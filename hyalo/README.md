@@ -34,7 +34,7 @@ Needs `rust`, `seatd` (libseat), `libinput`, `libdisplay-info`, `mesa`, `libxkbc
     nidara-hyalo msg config                        # the configuration in force
     nidara-hyalo msg settings '{"input":{"keyboard":{"numlock":true}}}'   # what Settings does
 
-The session entry the greeter lists is "Nidara — Hyalo preview" (`config/wayland-sessions/`).
+The session entry other display managers list is "Nidara" (`config/wayland-sessions/`).
 `Ctrl+Alt+Backspace` ends a Hyalo session — the way out while nothing else is.
 
 Configuration: `/usr/share/nidara/hyalo/hyalo.toml` (shipped), then

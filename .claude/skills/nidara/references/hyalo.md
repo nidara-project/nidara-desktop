@@ -2,9 +2,10 @@
 
 Hyalo (`hyalo/`) is Nidara's Wayland compositor, on Smithay (Rust). The decision and the plan
 are issue #680 (five blocks, #681–#685); the measurements that led there, #679. **Until the
-switch (#685) Hyprland is the session everybody gets**; Hyalo ships as a second session,
-"Nidara — Hyalo preview", in its own package (`nidara-hyalo`), which nothing depends on and
-`install.sh` does not install. Build and run instructions are in `hyalo/README.md` — this file
+switch (#685) released packages run Hyprland**. From the next release Hyalo IS the session:
+"Nidara", in `nidara-desktop` (the `nidara-hyalo` package was folded into it, #1195), started
+by nidara-login; the Hyprland entry is listed as "Nidara (Hyprland)" until it is removed. Build
+and run instructions are in `hyalo/README.md` — this file
 is the WHY and the traps.
 
 🔴 **Hyalo's Rust is NOT rustfmt-formatted: never run `cargo fmt` in `hyalo/`.** It is written with

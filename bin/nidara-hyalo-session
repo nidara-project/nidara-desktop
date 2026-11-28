@@ -1,13 +1,12 @@
 #!/bin/bash
 # ─────────────────────────────────────────────────────────────────────────────
-# nidara-hyalo-session — the "Nidara — Hyalo preview" session (#681)
-# Installed to /usr/bin by the nidara-hyalo package; started by the greeter through
+# nidara-hyalo-session — the "Nidara" session (#681)
+# Installed to /usr/bin by the nidara-desktop package; started by the greeter through
 # /usr/share/wayland-sessions/nidara-hyalo.desktop.
 #
 # The same environment as the Hyprland session (bin/nidara), then Hyalo under uwsm. Hyalo's
 # autostart (/usr/share/nidara/hyalo/hyalo.toml) runs `uwsm finalize` and starts the shell.
-# Nidara on Hyprland stays the default session; this one is for testing until Hyalo reaches
-# parity (#680).
+# The desktop's session: nidara-login starts it, and other display managers list it as "Nidara".
 # ─────────────────────────────────────────────────────────────────────────────
 
 exec 1>/dev/null 2>&1
@@ -35,4 +34,4 @@ fi
 
 # `--session`: this is a real session, so Hyalo runs its autostart. Its log goes to the
 # journal through uwsm's unit (`journalctl --user -u 'wayland-wm@*'`).
-exec uwsm start -e -D Nidara -N "Nidara — Hyalo preview" -- nidara-hyalo --session
+exec uwsm start -e -D Nidara -N "Nidara" -- nidara-hyalo --session
