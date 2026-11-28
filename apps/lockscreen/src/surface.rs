@@ -1309,8 +1309,7 @@ fn icon_reference() -> std::path::PathBuf {
     std::env::var_os("NK_ICON_REFERENCE")
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| {
-            let installed =
-                std::path::PathBuf::from("/usr/share/icons/nidara");
+            let installed = std::path::PathBuf::from("/usr/share/icons/nidara");
             if installed.is_dir() {
                 installed
             } else {

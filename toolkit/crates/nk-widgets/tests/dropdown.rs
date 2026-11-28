@@ -251,8 +251,8 @@ fn pixel(image: &[u8], x: f32, y: f32) -> [u8; 3] {
 #[test]
 fn trigger_uses_exported_geometry_arrow_and_states_without_a_hover_or_focus_size_jump() {
     let (mut tree, _, _, combo) = fixture();
-    let reference = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../../assets/icons/nidara");
+    let reference =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../assets/icons/nidara");
     tree.set_icon_theme(nk_icons::Icons::new("", &[], &reference).unwrap());
     let mut text = ParleyBackend::new(Arc::new(FontSet::discover_required().unwrap())).unwrap();
     tree.layout(

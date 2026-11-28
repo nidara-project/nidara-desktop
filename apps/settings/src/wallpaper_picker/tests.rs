@@ -321,8 +321,7 @@ fn full_exported_appearance_mounts_with_only_real_builders() {
     };
     let mut tree = Tree::new("Settings", styles.metrics, styles.text.clone()).unwrap();
     styles.apply(&mut tree).unwrap();
-    let icons =
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara");
+    let icons = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara");
     tree.set_icon_theme(nk_icons::Icons::new("", &[], &icons).unwrap());
     let content = tree.append(tree.root(), Kind::Scroll, "Content").unwrap();
     let mut builders = Builders::default();
