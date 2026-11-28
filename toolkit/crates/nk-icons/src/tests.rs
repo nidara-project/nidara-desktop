@@ -155,13 +155,13 @@ fn the_first_index_along_the_path_counts_and_every_base_is_searched() {
 /// The reference theme of this repository has every name `Icons.ts` registers, drawn.
 #[test]
 fn the_repository_reference_draws_every_registered_name() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../ui/shell");
-    let names = std::fs::read_to_string(root.join("core/Icons.ts")).unwrap();
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    let names = std::fs::read_to_string(repo.join("ui/shell/core/Icons.ts")).unwrap();
     let start = names.find("export const ICON_NAMES = [").unwrap();
     let end = start + names[start..].find("] as const").unwrap();
     let names: Vec<&str> = names[start..end].split('"').skip(1).step_by(2).collect();
     assert!(names.len() > 50, "parsed {} names", names.len());
-    let mut icons = Icons::new("", &[], &root.join("assets/icons/nidara")).unwrap();
+    let mut icons = Icons::new("", &[], &repo.join("assets/icons/nidara")).unwrap();
     for name in names {
         icons.get(name, 16).unwrap_or_else(|e| panic!("{e}"));
     }
