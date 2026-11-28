@@ -151,7 +151,7 @@ remain unsupported; never guess a bus.
 Fn invokes nidara-display-brightness; legacy fallback requires ServiceUnknown and confirmed
 absence of org.nidara.Session. Do not echo observed firmware changes or retry uncertain writes.
 No OSD/TS bridge is added. Native Settings now consumes Display1/DisplayBrightness1 in the separate Rust
-session; see toolkit/settings/src/display/README.md. Draft edits do not mutate,
+session; see apps/settings/src/display/README.md. Draft edits do not mutate,
 owned previews use a compact accessible confirmation with the server's monotonic
 deadline, and unmount closes a dedicated lease connection. The separate selector
 has app-id nidara-display-selector; Hyalo's display-selector action raises it from
@@ -2130,7 +2130,7 @@ alone could not give:
   same dispatch: nothing can be broadcast in between (one thread). Every windows/workspaces/focus
   event is full state, so a snapshot taken mid-round followed by that round's events is still
   right. Without `snapshot` the stream is as before; every consumer parses events loosely, so the
-  added fields and events break none (checked: toolkit/shell/src/hyalo.rs, sessiond's followers
+  added fields and events break none (checked: apps/shell/src/hyalo.rs, sessiond's followers
   and power provider, ui/shell/core/hyalo-ipc.ts).
 - **Launch correlation without the token.** `{"request":"observe_launch","token":…}` → `{kind:
   launch_observed, launch, already}`; then `launch_outcome {launch, outcome}` with outcome
@@ -2907,7 +2907,7 @@ an unapplied mutation, infrastructure failure or previous utterance as evidence.
   Hyalo now starts one Rust shell with `--bar` (#1017, owner 2026-11-05), through
   `nidara-rust-shell.service`, after all default sessiond services. No native-preview
   key, TS shell, separate dock or TS fallback. The package ships the Rust shell too.
-  `toolkit/shell/SESSION.md` records pending panels, the installed MCP transition/acceptance
+  `apps/shell/SESSION.md` records pending panels, the installed MCP transition/acceptance
   gap, and removal of only the three temporary rust-only.conf overrides after an
   owner-authorized install. Super+Shift+R restarts the Rust unit; nidara-ipc defaults
   to native routes without NIDARA_SESSION. Test logging A11Y_PUBLISHED remains
@@ -2948,7 +2948,7 @@ Both zero dimensions clear; negative/one-zero sizes fail with invalid_value.
 Both interfaces stay at v1, with existing request/event opcodes preserved and no
 since attribute, capability negotiation or version gate. Update Hyalo and its
 clients together; a newer client may be rejected by an older unpublished server.
-See toolkit/CONTRACT.md and toolkit/shell/CC.md.
+See toolkit/CONTRACT.md and apps/shell/CC.md.
 
 ## The wallpaper is Hyalo's (#1044, step 1)
 

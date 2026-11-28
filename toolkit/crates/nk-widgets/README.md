@@ -200,8 +200,8 @@ CPU tests do not prove native selection/cancel, material, pointer opening,
 AT-SPI/Orca, fractional scale or Settings app acceptance. Historical diagnostic
 binary results stay attached to their original source, not this rebuilt head.
 
-The separated `toolkit/settings/examples/dropdown-probe.rs` and
-`toolkit/settings/check-dropdown-headless.sh` use the existing private host and
+The separated `apps/settings/examples/dropdown-probe.rs` and
+`apps/settings/check-dropdown-headless.sh` use the existing private host and
 `scripts/ci/nk-dropdown-check.py`. The driver brackets select/cancel with handled
 input and parent commit markers and prepares ignore-selection/commit-on-cancel
 faults. It is not executed on this rebuilt head; build/syntax checks establish
@@ -352,8 +352,8 @@ those bounds. The host handles Right/Left/Escape and child-model lifecycle using
 nk-wayland's popup stack. Parent resize and portal updates can re-layout menus
 while leaving their surviving IDs and offsets intact.
 
-The local diagnostic is `toolkit/settings/examples/bounded-menu-probe.rs`;
-`toolkit/settings/check-bounded-menu-headless.sh` runs it with real input/AT-SPI
+The local diagnostic is `apps/settings/examples/bounded-menu-probe.rs`;
+`apps/settings/check-bounded-menu-headless.sh` runs it with real input/AT-SPI
 on private Cage/Hyalo, software rendering and disposable buses/settings. It tests
 1000 rows, child menus, output reservations, a live parent, fractional scale and
 reposition, plus deliberate no-clamp/no-reveal controls. This is not the Tray1

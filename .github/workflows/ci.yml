@@ -1024,7 +1024,7 @@ jobs:
           scripts/ci/apt.sh install fontconfig fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji fonts-inter-variable libwayland-dev libxkbcommon-dev pkg-config dbus-daemon libdav1d-dev libglib2.0-dev
       # The native Settings' tests read the real exports (its manifest parser refuses a field it
       # does not know, so a manifest.ts change it cannot draw fails here, not at start-up) and
-      # talk to a Config1 on a private dbus-daemon of their own (toolkit/settings/tests/bus.rs).
+      # talk to a Config1 on a private dbus-daemon of their own (apps/settings/tests/bus.rs).
       - uses: actions/setup-node@v4
         with:
           node-version: lts/*

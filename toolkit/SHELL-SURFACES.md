@@ -238,7 +238,7 @@ window list and the capture managers: an app's window never sees the compositor'
 
 A layer root takes drops like any window (`CONTRACT.md` → nk-wayland, "Drops from other
 clients"): `DragEnter`/`DragMotion`/`DragLeave`/`Drop`, and `accept_drop` to take one. The
-dock uses it for files and folders (`toolkit/shell/src/drops.rs`).
+dock uses it for files and folders (`apps/shell/src/drops.rs`).
 
 ## Evidence for T1 (contract §10)
 

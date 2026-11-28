@@ -51,10 +51,11 @@ their own desktop — and propose globally useful improvements back upstream.
 | `ui/shell/` | The desktop bundle → `build/nidara` (bar, dock, overlays) |
 | `ui/settings/` | Settings, its own process → `build/nidara-settings` |
 | `session/login/` | The login manager `nidara-login` (replaces greetd); its screen is `nidara-lock` (#1195) |
-| `toolkit/lockscreen/` | The lock screen in Rust → `nidara-lock` (#1195) |
+| `apps/lockscreen/` | The lock screen in Rust → `nidara-lock` (#1195) |
 | `ui/installer/` | The live medium's installer → `build/nidara-installer` (not shipped with the desktop) |
 | `ui/lib/` | Shared code + `nidara-kit/`, the reusable widget kit (frozen: #818) |
-| `toolkit/` | The new toolkit in Rust (#818) — phase 0; start at `toolkit/CONTRACT.md` |
+| `toolkit/` | The kit in Rust (#818), LGPL: its crates, tokens and gallery; start at `toolkit/CONTRACT.md` |
+| `apps/` | The desktop's Rust applications on the kit, GPL: `shell` (bar, dock, panels), `settings`, `lockscreen`, `file-chooser` |
 | `hyalo/` | Hyalo, the compositor (Rust) |
 | `lib/` | Our own C libraries with GIR typelibs (PAM auth, Wayland protocols) |
 | `bin/` | Session entry, CLI, IPC, agent, MCP server, portal backend, computer-use helpers |

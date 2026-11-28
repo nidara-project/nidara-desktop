@@ -84,7 +84,7 @@ phase_bundle() {
     # at `connect()` time, so a renamed or dropped signal is not a compile error
     # anywhere — it is an exception thrown the first time someone locks their
     # screen, on a surface no automated boot visits. These eight are the ones
-    # the lock screen connects to (toolkit/lockscreen/src/auth.rs).
+    # the lock screen connects to (apps/lockscreen/src/auth.rs).
     log "libnidara-auth…"
     local auth_build="$REPO/build/nidara-auth"
     "$REPO/lib/nidara-auth/build.sh" "$auth_build" >/dev/null

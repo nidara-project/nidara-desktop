@@ -104,7 +104,7 @@ agent and UI introspection routes lacking an implementation also explicitly refu
 not promise the helpers/MCP or full TS dumpState schema in Rust. See `session/ipc/README.md`
 for the exhaustive route inventory and `crates/nidara-shell-ipc/README.md` for the wire members.
 
-B3.2 (`toolkit/shell/B3.2.md`) adds Shell1 `surface:nc`: `nidara-ipc nc`,
+B3.2 (`apps/shell/B3.2.md`) adds Shell1 `surface:nc`: `nidara-ipc nc`,
 `toggleNC` and `toggleNotificationCenter` use that capability. The bar's clock
 uses the same hub state. GetState includes NC visibility; GetNotificationState
 also reports the selected output and history count (redacted while locked).
@@ -2030,12 +2030,12 @@ remain design until individually authorized.
 The existing TS model documented above is unchanged; IPC B is separate.
 
 **Apps (D4) is a LAYER of `nidara-shell`, not an app window** (owner, 2026-11-02, overriding
-the design's `nidara-apps` window): `toolkit/shell/src/launcher.rs`. Its entry
+the design's `nidara-apps` window): `apps/shell/src/launcher.rs`. Its entry
 `config/applications/org.nidara.Apps.desktop` runs `nidara-ipc toggleAppGrid`, i.e. Shell1
 `ToggleSurface("app-grid")`, which the Rust shell answers (`surface:app-grid`) by opening
 or closing the layer. Gotcha: in the Hyalo preview the TS shell owns `org.nidara.Shell`, so
 there the same entry opens the TS grid — only a Rust-only session (or the nested check,
-`toolkit/shell/check-dock-headless.sh`) reaches the Rust layer. Dragging from it uses
+`apps/shell/check-dock-headless.sh`) reaches the Rust layer. Dragging from it uses
 nk-wayland's drag source (`Window::start_drag`, `Event::DragEnded`, `toolkit/CONTRACT.md`).
 
 ### Applications1 A3 observation rules

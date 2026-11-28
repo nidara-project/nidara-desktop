@@ -932,7 +932,7 @@ export default {
     "cc.action.move-right": "右に移動",
     "cc.action.resize": "サイズ変更",
 
-    // The lock screen (toolkit/lockscreen, #1195).
+    // The lock screen (apps/lockscreen, #1195).
     "lock.title": "ロック画面",
     "lock.password": "パスワード",
     "lock.unlock": "ロック解除",

@@ -932,7 +932,7 @@ export default {
     "cc.action.move-right": "Mover para a direita",
     "cc.action.resize": "Redimensionar",
 
-    // The lock screen (toolkit/lockscreen, #1195).
+    // The lock screen (apps/lockscreen, #1195).
     "lock.title": "Tela de bloqueio",
     "lock.password": "Senha",
     "lock.unlock": "Desbloquear",

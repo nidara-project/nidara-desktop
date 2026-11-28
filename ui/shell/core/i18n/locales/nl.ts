@@ -932,7 +932,7 @@ export default {
     "cc.action.move-right": "Naar rechts verplaatsen",
     "cc.action.resize": "Formaat wijzigen",
 
-    // The lock screen (toolkit/lockscreen, #1195).
+    // The lock screen (apps/lockscreen, #1195).
     "lock.title": "Vergrendelscherm",
     "lock.password": "Wachtwoord",
     "lock.unlock": "Ontgrendelen",

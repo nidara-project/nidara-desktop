@@ -1,15 +1,15 @@
 ---
 name: nidara
-description: "Authoritative reference for working on the Nidara desktop environment codebase — a full Wayland session for Arch Linux on its own compositor, Hyalo (Rust, Smithay), with a Rust shell and a TypeScript/GJS Settings on GTK4 (no AGS, no Astal, no Hyprland). Use this skill whenever the user mentions Nidara, nidara-project, the shell bar, dock, control center, notification center, prism/search, app grid, overview, system menu, settings window, lockscreen, or greeter; asks to edit files under `ui/shell/`, `session/login/`, `toolkit/lockscreen/`, or `ui/lib/nidara-kit/`; wants to modify `hyalo.toml`, SCSS in `styles/`, a `core/` service, or run `install.sh`. Also trigger on questions about reloading the UI (Super+Shift+R), `nidara-ipc` IPC, `Status.ts`, the build bundles, or the Nidara design system. ALWAYS consult this skill BEFORE editing files in this repo — strict conventions (no `Adw.OverlaySplitView`, no transform scale on clickables, no hardcoded colors, scoped CSS only, IPC via `ShellActions` not `globalThis`) are easy to violate without it."
+description: "Authoritative reference for working on the Nidara desktop environment codebase — a full Wayland session for Arch Linux on its own compositor, Hyalo (Rust, Smithay), with a Rust shell and a TypeScript/GJS Settings on GTK4 (no AGS, no Astal, no Hyprland). Use this skill whenever the user mentions Nidara, nidara-project, the shell bar, dock, control center, notification center, prism/search, app grid, overview, system menu, settings window, lockscreen, or greeter; asks to edit files under `ui/shell/`, `session/login/`, `apps/lockscreen/`, or `ui/lib/nidara-kit/`; wants to modify `hyalo.toml`, SCSS in `styles/`, a `core/` service, or run `install.sh`. Also trigger on questions about reloading the UI (Super+Shift+R), `nidara-ipc` IPC, `Status.ts`, the build bundles, or the Nidara design system. ALWAYS consult this skill BEFORE editing files in this repo — strict conventions (no `Adw.OverlaySplitView`, no transform scale on clickables, no hardcoded colors, scoped CSS only, IPC via `ShellActions` not `globalThis`) are easy to violate without it."
 ---
 
 # Nidara
 
-> Repo: `github.com/nidara-project/nidara-desktop` · License: GPL-3.0-or-later, except `ui/lib/nidara-kit/` = LGPL-3.0-or-later (every kit file carries the SPDX line; CI checks it) · Version: read `VERSION` at the repo root (do not restate it here — this line said 0.1.0 while the file said 0.7.2).
+> Repo: `github.com/nidara-project/nidara-desktop` · License: GPL-3.0-or-later, except the kits = LGPL-3.0-or-later: `toolkit/` (the Rust kit; the applications on it live in `apps/` and are GPL) and `ui/lib/nidara-kit/` (every kit file carries the SPDX line; CI checks it) · Version: read `VERSION` at the repo root (do not restate it here — this line said 0.1.0 while the file said 0.7.2).
 
 ## What this project is
 
-Nidara is a **full Wayland desktop environment** for Arch Linux — not a theme, not a set of scripts. It registers as a proper Wayland session (like GNOME/KDE) and is launched by the display manager. The compositor is **Hyalo**, our own (below); the shell is Rust on the toolkit in `toolkit/`; what is still TypeScript (Settings, the installer, the kit they share) is **TypeScript → GJS** on **GTK4 + gtk4-layer-shell** (libadwaita fully removed), hosted by **our own `Gtk.Application` in `ui/lib/nidara-kit/platform/host.ts`** and bundled by **our own `scripts/bundle.sh`** (esbuild), styled with **SCSS** and painted with **Cairo** where shapes get custom (dock squircles, workspace dots, resource rings, schematic).
+Nidara is a **full Wayland desktop environment** for Arch Linux — not a theme, not a set of scripts. It registers as a proper Wayland session (like GNOME/KDE) and is launched by the display manager. The compositor is **Hyalo**, our own (below); the shell is Rust (`apps/shell`) on the kit in `toolkit/`; what is still TypeScript (Settings, the installer, the kit they share) is **TypeScript → GJS** on **GTK4 + gtk4-layer-shell** (libadwaita fully removed), hosted by **our own `Gtk.Application` in `ui/lib/nidara-kit/platform/host.ts`** and bundled by **our own `scripts/bundle.sh`** (esbuild), styled with **SCSS** and painted with **Cairo** where shapes get custom (dock squircles, workspace dots, resource rings, schematic).
 
 ⚠️ **Hyprland is GONE since #685** (owner's decision, 2026-11-28; the move was decided
 2026-10-01). The compositor is **Hyalo**, Nidara's own, on Smithay (Rust), in `hyalo/`; the plan
@@ -48,9 +48,9 @@ gtk4-layer-shell ⇒ no bar, no dock, nothing in the log). See `references/archi
 No TS shell or separate dock in Hyalo; `nidara-ipc` defaults to native routes.
 B2.3 is implemented with private validation; installed MCP transition/acceptance remains a gap. B2.2 details are
 implemented with private validation, not installed acceptance. See
-`toolkit/shell/SESSION.md`. B3.1 banners use the bar surface and one hub stack;
-read `toolkit/shell/B3.1.md` before changing notification timers, actions or cards.
-B3.2 adds the NC/calendar, `nc` route and journal; read `toolkit/shell/B3.2.md`
+`apps/shell/SESSION.md`. B3.1 banners use the bar surface and one hub stack;
+read `apps/shell/B3.1.md` before changing notification timers, actions or cards.
+B3.2 adds the NC/calendar, `nc` route and journal; read `apps/shell/B3.2.md`
 before changing history, hydration, bulk dismissal, restoration or retention.
 History snapshots have a sequence barrier; never replay them as fresh banners.
 Notification store errors must not stop sessiond or live delivery/dismissal.
@@ -60,9 +60,9 @@ pane per card, so each card has Hyalo's eight washes to itself (#1048).
 Notification ownership is signal-driven; do not add idle GetNameOwner polling.
 Sender expiry is presentation-only for ordinary records; transient records expire with their banner. Token actions are
 revision checked and directed to the sender. App/place/tray/banner artwork uses one process-wide
-`toolkit/shell/src/icon_memory.rs`; surfaces keep shared references and never
+`apps/shell/src/icon_memory.rs`; surfaces keep shared references and never
 start their own GetIcon worker or decoded cache (#1041). Interface glyphs and
-album/window pictures are separate resources. Read `toolkit/shell/ICONS.md` and
+album/window pictures are separate resources. Read `apps/shell/ICONS.md` and
 `session/design/APPLICATIONS1-DOCK.md` before adding an app-icon consumer; use its
 readiness API, invalidation and Busy retry rather than a surface-local loader.
 Daemon icon reads validate against `session/daemon/src/applications/icon_view.rs`,
@@ -106,7 +106,7 @@ This is the single most important fact to internalize before touching anything:
 | **Shell** | `ui/shell/` | `build/nidara` | Desktop: bar, dock, overlays |
 | **Settings** | `ui/settings/` | `build/nidara-settings` | Independent settings application (#571) |
 | ~~Greeter~~ | — | — | **Gone in #1195 step 4**: the login screen is `nidara-lock` in login mode, under our own login manager `session/login` (`nidara-login`); greetd is not used (`references/dev-workflow.md` → "The login manager") |
-| ~~Lockscreen~~ | — | — | **Rust since #1195**: `toolkit/lockscreen/` → `/usr/lib/nidara/nidara-lock`, an ext-session-lock-v1 client of the kit, started by Hyalo through `bin/nidara-lock` (`references/dev-workflow.md` → "The lock screen") |
+| ~~Lockscreen~~ | — | — | **Rust since #1195**: `apps/lockscreen/` → `/usr/lib/nidara/nidara-lock`, an ext-session-lock-v1 client of the kit, started by Hyalo through `bin/nidara-lock` (`references/dev-workflow.md` → "The lock screen") |
 | **Installer** | `ui/installer/` | `build/nidara-installer` | The live medium's installer — a GTK4 front-end over `archinstall` |
 
 Each has its own `app.ts`, its own `package.json`, its own `scripts/bundle.sh` invocation. The lock screen left the TS bundles for Rust in #1195, and the greeter went with greetd in its step 4.
@@ -339,7 +339,7 @@ apt.sh used to report as "the mirror is not answering" while every retry was doo
 
 ## When in doubt
 
-- **The TypeScript kit (`ui/lib/nidara-kit/`) is FROZEN** (owner, 2026-10-15, #818): fixes only, no new components, no new features. Nidara is getting its own toolkit, in Rust, designed together with Hyalo, starting with Settings. Anything added to the TS kit now would only be rewritten. If a task seems to need a new kit component, say so and point at #818 instead of building it here. The kit's design rules (measurements, tokens, the measured glass) stay valid: they are the new kit's specification. The new kit lives in `toolkit/` (its own Cargo workspace); what each of its pieces offers the others is `toolkit/CONTRACT.md`, changed before the code that depends on it. Its text layout is **Parley** (owner, 2026-10-15, after phase 0's corpus against Pango, #824): `toolkit/crates/nk-text`, whose README says why and how to run the corpus. The first native window is `toolkit/phase0` (`nk-phase0`, #826): `nk-render` paints nk-text's glyph runs with `vello_cpu`, `nk-wayland` is the Wayland transport (xdg-shell, shm, seat/xkb, text-input-v3, clipboard, `nidara-material-v1`). `nk-wayland` carries NO look: the app hands it the `Material` (glass, tone, shadow, shapes) with each frame. It is the ONE transport — the Settings slice runs on it too, with its own app-id (`Options`) and the window background of D6 (`Application::window_background`) — and it runs on any compositor (`capabilities()`, PHASE1.md D5: four protocols required, every other one has a fallback, unit-tested; `Options::require_material` for an app that needs Hyalo). Never give an app a Wayland host of its own: add what it lacks to `nk-wayland`. Its README has the owner's live fcitx5 steps; it needs Hyalo (the glass is Hyalo's). Accessibility is `toolkit/crates/nk-a11y`: a semantic tree the app owns (`TextInfo` is plain byte-offset data the app fills from `Editor`/`Layout`; nk-a11y converts to characters and depends on nothing of ours) projected by a **direct AT-SPI provider over zbus** (owner, 2026-10-15, #830 — AccessKit lost the comparison). A password's text is redacted in the tree before the provider sees it. Text extents come from the painted Layout as plain `TextInfo.geometry`; see `references/architecture.md` → "Native toolkit text geometry" for Unicode, coordinate and flat-review rules. The `hyalo` job drives the form through libatspi as Orca would (`scripts/ci/nk-a11y-check.py`, 18 checks each with its control — `active` included: Orca ignores focus inside a window that is not active; and a combo box's value goes through AT-SPI `Selection`, its change through `selection-changed`). Motion is Hyalo's: a layer is a synchronized `wl_subsurface` the app hands over through `nidara-layers-v1` (`Window::create_layer`, `set_position/scale/opacity`, `set_transition`, all landing with ONE parent commit); Hyalo animates it and hit-tests it where it is SEEN, even while the app is blocked (test 5, #831, `scripts/ci/nk-layer-motion-check.py`). A text field inside a layer names its layer for the IME cursor (`set_layer_text_input`): text-input-v3 focus stays on the root, and Hyalo maps the rectangle every frame. The native Settings is `toolkit/settings` (`nk-settings`, #915, split Claude/Sol there): its data layer — `session.rs` holds every `Config1` ordering rule of PHASE1.md [A3] as a pure state machine (no bus, unit-tested), `client.rs` is only the transport; the portal picks the token set, never `Config1`; the manifest parser refuses a field it does not know. What a builder may read and call is `CONTRACT.md` → "The native Settings"; `examples/data-report.rs` prints Appearance's rows against the live session, read-only.
+- **The TypeScript kit (`ui/lib/nidara-kit/`) is FROZEN** (owner, 2026-10-15, #818): fixes only, no new components, no new features. Nidara is getting its own toolkit, in Rust, designed together with Hyalo, starting with Settings. Anything added to the TS kit now would only be rewritten. If a task seems to need a new kit component, say so and point at #818 instead of building it here. The kit's design rules (measurements, tokens, the measured glass) stay valid: they are the new kit's specification. The new kit lives in `toolkit/`; the desktop's applications on it (shell, Settings, lock screen, file chooser) in `apps/`, members of the same Cargo workspace (`toolkit/Cargo.toml`, each app names it with `package.workspace`) so both build once with one `Cargo.lock` and one `toolkit/target`. A file under `toolkit/` is LGPL, under `apps/` GPL; what each of its pieces offers the others is `toolkit/CONTRACT.md`, changed before the code that depends on it. Its text layout is **Parley** (owner, 2026-10-15, after phase 0's corpus against Pango, #824): `toolkit/crates/nk-text`, whose README says why and how to run the corpus. The first native window is `toolkit/phase0` (`nk-phase0`, #826): `nk-render` paints nk-text's glyph runs with `vello_cpu`, `nk-wayland` is the Wayland transport (xdg-shell, shm, seat/xkb, text-input-v3, clipboard, `nidara-material-v1`). `nk-wayland` carries NO look: the app hands it the `Material` (glass, tone, shadow, shapes) with each frame. It is the ONE transport — the Settings slice runs on it too, with its own app-id (`Options`) and the window background of D6 (`Application::window_background`) — and it runs on any compositor (`capabilities()`, PHASE1.md D5: four protocols required, every other one has a fallback, unit-tested; `Options::require_material` for an app that needs Hyalo). Never give an app a Wayland host of its own: add what it lacks to `nk-wayland`. Its README has the owner's live fcitx5 steps; it needs Hyalo (the glass is Hyalo's). Accessibility is `toolkit/crates/nk-a11y`: a semantic tree the app owns (`TextInfo` is plain byte-offset data the app fills from `Editor`/`Layout`; nk-a11y converts to characters and depends on nothing of ours) projected by a **direct AT-SPI provider over zbus** (owner, 2026-10-15, #830 — AccessKit lost the comparison). A password's text is redacted in the tree before the provider sees it. Text extents come from the painted Layout as plain `TextInfo.geometry`; see `references/architecture.md` → "Native toolkit text geometry" for Unicode, coordinate and flat-review rules. The `hyalo` job drives the form through libatspi as Orca would (`scripts/ci/nk-a11y-check.py`, 18 checks each with its control — `active` included: Orca ignores focus inside a window that is not active; and a combo box's value goes through AT-SPI `Selection`, its change through `selection-changed`). Motion is Hyalo's: a layer is a synchronized `wl_subsurface` the app hands over through `nidara-layers-v1` (`Window::create_layer`, `set_position/scale/opacity`, `set_transition`, all landing with ONE parent commit); Hyalo animates it and hit-tests it where it is SEEN, even while the app is blocked (test 5, #831, `scripts/ci/nk-layer-motion-check.py`). A text field inside a layer names its layer for the IME cursor (`set_layer_text_input`): text-input-v3 focus stays on the root, and Hyalo maps the rectangle every frame. The native Settings is `apps/settings` (`nk-settings`, #915, split Claude/Sol there): its data layer — `session.rs` holds every `Config1` ordering rule of PHASE1.md [A3] as a pure state machine (no bus, unit-tested), `client.rs` is only the transport; the portal picks the token set, never `Config1`; the manifest parser refuses a field it does not know. What a builder may read and call is `CONTRACT.md` → "The native Settings"; `examples/data-report.rs` prints Appearance's rows against the live session, read-only.
 - The codebase is intentionally **pure GTK4 + Cairo** for anything custom-painted (Dock, Bar, dots, rings, schematic) and **GTK + custom CSS** for floating overlays. **libadwaita has been fully removed** — windows are `Gtk.Window`, `Adw.AlertDialog` → `showNidaraAlert`, `Adw.Clamp` → `NidaraClamp`, and dark/light is driven by `Gtk.Settings.gtk_application_prefer_dark_theme` in the shell (no `Adw.init()`). Every OTHER process — installer, lock screen, any app — learns the accent, the mode and the opacities from the **Settings portal and only from it**; the greeter, outside any session, reads the mirror. That is the appearance contract in `references/architecture.md` — read it before a new window needs a colour. Don't reintroduce any `Adw.*`. See `references/design-system.md`.
 - The state model is **one central GObject (`Status.ts`)** with mutually-exclusive overlay setters. Subscribe via `notify::prop`. See `references/state-and-ipc.md`.
 - The dock H/V split is **already deduplicated**: `DockHorizontal.tsx` and `DockVertical.tsx` are 7-line wrappers; shared logic lives in `DockCore.tsx` with axis differences isolated in `DockAxis.ts`. Edit those, not the wrappers — see `references/tech-debt.md`.
@@ -395,13 +395,13 @@ with their clip and their content's opacity. A pane never declares more than Hya
 washes, and every other shown control is declared at rest so its hover fades in. `layout_in`
 lays a view in part of its surface; `semantic_keys` + `request` answer a reader; `cascade` flings
 several cards off in turn and reports once. The NC is the first consumer and the only NC:
-`toolkit/shell/src/nc_view.rs` (#1048), separate glass cards with the calendar as one more;
+`apps/shell/src/nc_view.rs` (#1048), separate glass cards with the calendar as one more;
 `nc.rs` keeps only the month shown, the bulk-dismissal targets and the age and group names.
 `nk::Slider` is the Settings slider's rules (one `ValueRange`); `nk::Field` only SHOWS a
 field (the owner edits it, and a secret reaches the view as bullets, never its text);
 `nk::Slot::new` is room the surface paints itself (`VIEW.md` §12). The CC's detail pages are the
 second consumer: `ccdetail.rs` keeps the detail model, and its rows act on
-release, like every nk-view control (`toolkit/shell/CC.md`). The CC's grid is the third:
+release, like every nk-view control (`apps/shell/CC.md`). The CC's grid is the third:
 `nk::Grid::new` places tiles on cells the editor computes; a control can be `on` (white, content
 in the accent), a `surface` well, or `keys_only` (Tab and readers, no pointer); `Slider::fill`
 is the 1×2 tile slider. Edit mode is the fourth: `ccedit.rs` builds the panel and the size menu as two
@@ -573,7 +573,7 @@ Display/secret fields keep their owner's editing, never this editor or its IME c
 See VIEW.md §17 before extending the field; layer hosts/multiline/numeric remain later work.
 Settings' uninstalled `nidara-settings-view` (#1103 7a) is the ordinary-page
 AppWindow entry beside the old `nk-settings`. Its recursive admission rule reads
-its OWN page list (`toolkit/settings/pages.json`, built in; owner 18-11: the exported
+its OWN page list (`apps/settings/pages.json`, built in; owner 18-11: the exported
 TS `manifest.json` is frozen and no longer read) + Config1 control metadata; edit pages
 there, naming the native keys; never list pages by name or fabricate keys
 missing from the native service. Step 7b adds the fourteen native Notifications,
@@ -587,7 +587,7 @@ idempotent settings merge. The existing
 compositor monitor reads idle/input together and guards stale reads with one serial.
 Step 8 (the rest of Settings, plan in #1103) gives a page with code of its own a module of
 `settings-view`, admitted by its `builder` in `view_settings::own` (About first, 8a), never
-a builder on the old `Tree`. Machine facts have one reader, `toolkit/settings/src/system_info.rs`
+a builder on the old `Tree`. Machine facts have one reader, `apps/settings/src/system_info.rs`
 (the Rust twin of `SystemInfo.ts`: a surface asks, never reads; unknown is ""), and slow
 facts come from a worker the window polls. A count in words is `Exports::count(key, n)`:
 `{key}.one|few|many|other` by the locale's CLDR category (`nk_platform::exports::plural`),
@@ -624,7 +624,7 @@ coordinates. The Settings page owns the draft and applies snapping on release.
 Keep the Display1 client dedicated to the visit so leaving the page releases
 its preview lease. The shell displays a parentless Alert using Display1's
 monotonic deadline and returns the choice to the original Settings connection.
-Display1 owns automatic rollback. See `toolkit/settings/src/display/README.md`.
+Display1 owns automatic rollback. See `apps/settings/src/display/README.md`.
 Sound (8g) uses `nk_platform::audio` for the ordered Audio1 graph shared
 with the bar and Control Center. Subscribe before reading root properties and
 managed objects. Apply sparse changes in bus order and discard the graph on
@@ -656,7 +656,7 @@ write also clears runtime modes so Settings wins, as TS did.
 Read session/daemon/src/config/README.md for homes, followers, keyboard catalogue and
 physical-session limits. A dropdown reserves its widest option only within its available
 row width: keep its single-line shrink/ellipsis and complete semantic options when
-changing its body. toolkit/settings/README.md distinguishes 7a fixture evidence
+changing its body. apps/settings/README.md distinguishes 7a fixture evidence
 from 7b native-service checks. Reuse Session/Client,
 the shared Editor and row_values conversions. Failed+Changed in one reply batch
 keeps the failure after restoring the canonical value. Cancel unsent slider intent
@@ -787,11 +787,11 @@ dock or bar. Its gotchas:
 The checks are nested, not in CI: `toolkit/crates/nk-wayland/check-layer-headless.sh`
 with `NK_LAYER_CHECK`. Before acting, they wait for Hyalo's "Xwayland ready".
 
-The Rust dock is `toolkit/shell` (binary `nidara-shell`, D1–D2 of #959). Read
-`toolkit/shell/DOCK.md` first: what each step of the series owns, and what is not there yet.
-The Rust bar (B1) is the same process, started with `--bar`: `toolkit/shell/BAR.md`. Its
-check is `toolkit/shell/check-bar-headless.sh` (the dock's check plus the bar).
-Its Control Center (B2) is `toolkit/shell/CC.md`.
+The Rust dock is `apps/shell` (binary `nidara-shell`, D1–D2 of #959). Read
+`apps/shell/DOCK.md` first: what each step of the series owns, and what is not there yet.
+The Rust bar (B1) is the same process, started with `--bar`: `apps/shell/BAR.md`. Its
+check is `apps/shell/check-bar-headless.sh` (the dock's check plus the bar).
+Its Control Center (B2) is `apps/shell/CC.md`.
 B2.2 details replace the grid on this same surface. Read CC.md before editing:
 row identities pin service owners/epochs (seek also pins its track); stale replies
 belong only to their issuing view; slider writes coalesce per destination.
@@ -830,7 +830,7 @@ Out-of-grid moves are no-op/rollback; only capacity refusals use cc.menu.size-fu
 - The bar's readers (`status.rs`, `tray.rs`) log one line per failure, "the bar shows no
   …": start there when a widget or the tray is missing.
 - Look at it with `scripts/dev/rust-session.sh --applications nidara-shell`. Check it with
-  `toolkit/shell/check-dock-headless.sh`; other scales take
+  `apps/shell/check-dock-headless.sh`; other scales take
   `NK_WIDGETS_HYALO_CONFIG` = a Hyalo config with `[outputs.winit] scale = 1.25`.
 - A private schema overlay must link `*.enums.xml` too. Without them, every schema that
   names an enum is silently dropped, `org.gnome.desktop.interface` among them, and the
@@ -863,7 +863,7 @@ Out-of-grid moves are no-op/rollback; only capacity refusals use cc.menu.size-fu
   Its outside click uses blank space below the bar: `(10,10)` opens the System
   menu and legitimately prevents dock re-entry while its grab remains (#1040).
   A screenshot showing that menu is not evidence of a magnification regression.
-  See `toolkit/shell/POPUP-REENTRY.md`; CI inclusion is only a nightly proposal.
+  See `apps/shell/POPUP-REENTRY.md`; CI inclusion is only a nightly proposal.
 - Never build while the headless check runs: on this machine the load alone makes
   `nidara-hyalo msg` time out and the check fail for no reason of its own.
 - The fonts have no bold and the text engine refuses to fake one: a figure that must
@@ -890,12 +890,12 @@ same change**:
 
 ### Native dock drag hold expiry (#1024)
 
-In `toolkit/shell/src/dock.rs`, expiring a local `held`/`gone`/`dropped` hold uses
+In `apps/shell/src/dock.rs`, expiring a local `held`/`gone`/`dropped` hold uses
 `reslot`, even when Applications1 has sent no new frame: presentation can add or
 remove slots. `present` + `reshape` leaves the resting layout stale and can panic
 when painting the restored last pin. Keep frame and geometry together through
 `present_layout`; missing drawing geometry is skipped defensively. See
-`toolkit/shell/DOCK.md`, Reorder, and `hold_expiry_tests` for the regression.
+`apps/shell/DOCK.md`, Reorder, and `hold_expiry_tests` for the regression.
 
 ### Native dock sections (#1026)
 
@@ -906,4 +906,4 @@ the icon spring, without a ghost line. Places are found by kind, not separators.
 Dropping an app pin among running apps removes the pin and puts its surviving group
 at the dropped position in the hub's shared session order; no windows means it goes.
 Folders/files dropped over apps return. Keep count changes on relayout (#1024),
-including hold expiry, and check Rust alone. See `toolkit/shell/DOCK.md` §4/Reorder.
+including hold expiry, and check Rust alone. See `apps/shell/DOCK.md` §4/Reorder.

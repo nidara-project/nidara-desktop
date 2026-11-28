@@ -1193,7 +1193,7 @@ export default {
     "shell.prompt.pin": "PIN",
     "shell.bar.workspace-short": "Desk.",
 
-    // The lock screen (toolkit/lockscreen, #1195).
+    // The lock screen (apps/lockscreen, #1195).
     "lock.title": "Lock screen",
     "lock.password": "Password",
     "lock.unlock": "Unlock",

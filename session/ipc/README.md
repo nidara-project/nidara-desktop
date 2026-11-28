@@ -110,7 +110,7 @@ focuses bar/dock; Super+Shift+R restarts only nidara-rust-shell.service. With th
 environment unset, `nidara-ipc listActions` and `dumpState` use native routes.
 Unsupported panels return Unavailable, without starting or contacting TS.
 Explicit `--session=ts` remains available for the frozen Hyprland shell.
-See `toolkit/shell/SESSION.md` for pending surfaces, MCP gaps and temporary override cleanup.
+See `apps/shell/SESSION.md` for pending surfaces, MCP gaps and temporary override cleanup.
 No installed/live-session acceptance is claimed by these private tests.
 
 B3.2: `nc` is the direct alias of `toggleNC`/`toggleNotificationCenter` and requires
