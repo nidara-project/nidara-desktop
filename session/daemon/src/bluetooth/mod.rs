@@ -1527,6 +1527,11 @@ mod tests {
     }
     #[zbus::interface(name = "org.bluez.Adapter1")]
     impl FakeAdapter {
+        // A lease is only kept on a powered radio, and BlueZ always reports this property.
+        #[zbus(property)]
+        fn powered(&self) -> bool {
+            true
+        }
         #[zbus(property)]
         fn discoverable(&self) -> bool {
             self.visible
