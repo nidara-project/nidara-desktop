@@ -30,11 +30,12 @@ EOF
 # configuration would start a greeter that is gone, and the next boot would have no login
 # screen. So, only then: greetd goes and nidara-login takes over, from the next boot (the
 # running session is not touched). greetd set up with somebody else's greeter is theirs, and
-# stays. The fingerprint is the one nidara-setup used: our config points at
-# hyprland-greeter.lua.
+# stays. The fingerprint: our config started `nidara-greeter-session` (0.13.0, what the
+# installer wrote) or, before that, `hyprland-greeter.lua`. Found in the VM on 2026-11-28:
+# only the second was checked at first, and the 0.13.0 machine kept greetd.
 login_manager_switch() {
   systemctl is-enabled greetd.service 2>/dev/null | grep -q '^enabled' || return 0
-  grep -q 'hyprland-greeter.lua' /etc/greetd/config.toml 2>/dev/null || return 0
+  grep -qE 'nidara-greeter|hyprland-greeter[.]lua' /etc/greetd/config.toml 2>/dev/null || return 0
   systemctl disable greetd.service >/dev/null 2>&1 || true
   if systemctl enable nidara-login.service >/dev/null 2>&1; then
     cat <<'EOF'

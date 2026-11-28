@@ -713,9 +713,10 @@ _detect_dm() {
     done
     echo "none"
 }
-# greetd as Nidara set it up before nidara-login: its config pointed at our greeter.
+# greetd as Nidara set it up before nidara-login: its config started our greeter
+# (`nidara-greeter-session` in 0.13.0, `hyprland-greeter.lua` before it).
 _greetd_is_ours() {
-    grep -q 'hyprland-greeter.lua' /etc/greetd/config.toml 2>/dev/null
+    grep -qE 'nidara-greeter|hyprland-greeter[.]lua' /etc/greetd/config.toml 2>/dev/null
 }
 
 ACTIVE_DM=$(_detect_dm)

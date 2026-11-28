@@ -261,8 +261,9 @@ greetd. The pieces:
 - **It IS the display manager (step 4, 2026-11-28)**: greetd, `config/greetd`, `ui/greeter` and
   the Hyprland login are gone, and `nidara-hyalo` is part of `nidara-desktop` (`replaces`
   the old package). `nidara-setup` enables `nidara-login` when no other display manager is
-  enabled or when greetd still runs our OLD config (`hyprland-greeter.lua` in
-  `/etc/greetd/config.toml`); the package's `post_upgrade` does the same switch, so an
+  enabled or when greetd still runs our OLD config (`/etc/greetd/config.toml` names
+  `nidara-greeter-session`, as 0.13.0 wrote it, or `hyprland-greeter.lua`; the VM caught the
+  first check missing the 0.13.0 one); the package's `post_upgrade` does the same switch, so an
   upgrade never boots into a greeter that is no longer installed. Somebody else's display
   manager, greetd with another greeter included, is left alone. The `greeter` user and
   `/var/lib/greeter` come from our `sysusers.d`/`tmpfiles.d` (greetd's package used to make
