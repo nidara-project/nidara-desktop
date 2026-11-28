@@ -29,9 +29,9 @@ model). Other users would reasonably want it different.
 Examples (real):
 - Accent colour / theme tokens tuned to taste (e.g. a pink accent).
 - Dock pinned apps, dock size/position, magnification preference.
-- Keybinds added in `hyprland-user.lua`; autostart entries.
-- Wallpaper; keyboard layout (`nidara-settings.lua`); monitor mode/scale
-  (`nidara-monitor.lua`) — these are per-machine by definition.
+- Keybinds added in `~/.config/nidara/hyalo.toml`; autostart entries (`~/.config/autostart/`).
+- Wallpaper; keyboard layout and monitor mode/scale (Settings, or `hyalo.toml`'s
+  `[input.keyboard]` / `[outputs.NAME]`) — these are per-machine by definition.
 - A widget or script only meaningful to one person's setup.
 - **"When X happens, do Y"** — recolour my terminal when dark mode flips, back something up when an
   update lands, mute the speakers when the battery goes low. That is a **user hook**: an executable
@@ -61,7 +61,7 @@ Examples (real):
    only route to a capability with no replacement, it is a footgun, not a preference.
    Concretely (0.6.0): the bar's `showSystemMenu` toggle hid the launcher capsule, which
    owns the ONLY GUI path to log out / restart / shut down — and the exit-session keybind
-   is deliberately not shipped (`hyprland.lua`). It was removed. Every DE that is not an
+   is deliberately not shipped (`config/hyalo/hyalo.toml`, `[binds]`). It was removed. Every DE that is not an
    explicit panel-builder (Plasma) makes the same call: macOS, GNOME and Windows let you
    toggle informational items but never the control that governs leaving the session. Test
    before adding one: *"with this off, is there still a way to do the thing?"* If the honest
@@ -114,7 +114,7 @@ costs nothing; a noisy or taste-specific PR costs the maintainer review time and
   `nidara-ipc describeConfig`; if your client has the `nidara` MCP server
   registered, the same doors are the `describe_config`/`set_config`/`screenshot` tools) —
   it validates, persists and live-applies through the owning service, no reload needed. If the setting isn't exposed there yet, write to the
-  config layer (`~/.config/nidara/`, `hyprland-user.lua`, Settings UI) — and
+  config layer (`~/.config/nidara/`, `hyalo.toml`, Settings UI) — and
   consider exposing it in `config-entries.ts` as a small GLOBAL improvement. Never edit
   shared repo code for a personal preference. See the config ownership model in
   `references/dev-workflow.md`.

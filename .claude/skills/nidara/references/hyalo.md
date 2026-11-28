@@ -1,11 +1,11 @@
 # Hyalo — the compositor of our own
 
 Hyalo (`hyalo/`) is Nidara's Wayland compositor, on Smithay (Rust). The decision and the plan
-are issue #680 (five blocks, #681–#685); the measurements that led there, #679. **Until the
-switch (#685) released packages run Hyprland**. From the next release Hyalo IS the session:
-"Nidara", in `nidara-desktop` (the `nidara-hyalo` package was folded into it, #1195), started
-by nidara-login; the Hyprland entry is listed as "Nidara (Hyprland)" until it is removed. Build
-and run instructions are in `hyalo/README.md` — this file
+are issue #680 (five blocks, #681–#685); the measurements that led there, #679. **Hyalo IS
+the session** since #685 (released packages up to 0.13 ran Hyprland): "Nidara", in
+`nidara-desktop` (the `nidara-hyalo` package was folded into it, #1195), started by
+nidara-login; Hyprland is no longer shipped. The comparisons with Hyprland below are where each
+number and behaviour came from. Build and run instructions are in `hyalo/README.md` — this file
 is the WHY and the traps.
 
 🔴 **Hyalo's Rust is NOT rustfmt-formatted: never run `cargo fmt` in `hyalo/`.** It is written with

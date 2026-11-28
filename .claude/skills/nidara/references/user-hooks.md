@@ -1,7 +1,7 @@
 # User hooks
 
-The second of the desktop's two extension points that need no rebuild. `hyprland-user.lua` reaches
-the compositor; this reaches the shell.
+The second of the desktop's two extension points that need no rebuild. `~/.config/nidara/hyalo.toml`
+reaches the compositor; this reaches the shell.
 
     ~/.config/nidara/hooks/<event>.d/*     executables, run in order, on a named desktop event
 

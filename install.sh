@@ -318,7 +318,7 @@ SYNC_PACMAN="yes"
 # Only the two arrays are sourced — the same idiom the `pkgbuild` CI job uses —
 # never the whole file, so none of its functions or top-level statements run.
 #
-# ⚠️ Version constraints are stripped. `hyprland>=0.56` is valid *dependency*
+# ⚠️ Version constraints are stripped. `foo>=1.0` is valid *dependency*
 # syntax and is NOT a valid pacman target: passed through, it makes the install
 # fail to parse its own arguments. The floor stays enforced where it belongs, by
 # the package.
@@ -457,13 +457,6 @@ if [ "$MODE" = "dev" ]; then
     [ -d @girs ] || "$REPO_DIR/scripts/gen-types.sh" .
 fi
 
-if [ "$MODE" != "dev" ]; then
-    echo "  Bundling shell UI..."
-    mkdir -p build
-    "$REPO_DIR/scripts/bundle.sh" app.ts build/nidara --native-host=nidara-shell --kit-external=/usr/share/nidara-kit/js
-    echo "  [OK] Bundle: $REPO_DIR/ui/shell/build/nidara"
-fi
-
 echo "  Building Settings..."
 cd "$REPO_DIR/ui/shell"
 npx sass --no-charset ../settings/style.scss ../settings/style.css
@@ -504,11 +497,14 @@ done
 sudo mkdir -p /usr/share/nidara
 sudo cp "$REPO_DIR/VERSION" /usr/share/nidara/VERSION
 
-# Hyprland config (dev: symlink hyprland.lua to the repo so edits apply live;
-# system installs get a real copy from the package instead)
-sudo mkdir -p /usr/share/nidara/config/hypr
-sudo ln -sf "$REPO_DIR/config/hypr/hyprland.lua" /usr/share/nidara/config/hypr/hyprland.lua
-sudo cp "$REPO_DIR/config/hypr/hypridle.conf" /usr/share/nidara/config/hypr/hypridle.conf
+# Hyprland is gone (#685): the session is Hyalo's. What the Hyprland session installed here
+# goes with it, so a dev machine does not keep offering a session that cannot start.
+sudo rm -rf /usr/share/nidara/config/hypr /usr/share/nidara/ui/shell/build
+sudo rm -f /usr/bin/nidara /usr/bin/nidara-ui /usr/bin/nidara-before-sleep /usr/bin/nidara-after-sleep \
+    /usr/lib/systemd/user/nidara.service /usr/lib/systemd/user/nidara-sessiond-legacy.service \
+    /usr/share/wayland-sessions/nidara.desktop /usr/share/uwsm/env-hyprland.d/nidara-browser \
+    /usr/share/xdg-terminal-exec/Hyprland-xdg-terminals.list \
+    /etc/xdg-desktop-portal/hyprland-portals.conf
 
 # Setup payloads consumed by nidara-setup (per-user seeds) —
 # the same layout the nidara pacman package ships, so nidara-setup reads ONE
@@ -547,10 +543,6 @@ sudo cp "$REPO_DIR/ui/settings/style.css" /usr/share/nidara/ui/settings/
 # Replaced whole, so a file the export no longer writes does not linger.
 sudo rm -rf /usr/share/nidara/settings-data
 sudo cp -r "$REPO_DIR/build/settings-data" /usr/share/nidara/settings-data
-sudo mkdir -p /usr/share/nidara/ui/shell/build
-if [ "$MODE" != "dev" ]; then
-    sudo cp "$REPO_DIR/ui/shell/build/nidara" /usr/share/nidara/ui/shell/build/
-fi
 sudo cp "$REPO_DIR/ui/shell/style.css" /usr/share/nidara/ui/shell/
 # Static assets (icons, svgs) — resolved via SHELL_ROOT in prod (core/Paths.ts).
 sudo rm -rf /usr/share/nidara/ui/shell/assets
@@ -598,12 +590,8 @@ sudo rm -rf /usr/share/themes/crystal-shell
 sudo rm -rf /usr/share/nidara/ui/lockscreen
 
 # Session wrapper scripts
-sudo cp "$REPO_DIR/bin/nidara"     /usr/bin/nidara
-sudo cp "$REPO_DIR/bin/nidara-ui"  /usr/bin/nidara-ui
 sudo cp "$REPO_DIR/bin/nidara-settings" /usr/bin/nidara-settings
 sudo cp "$REPO_DIR/bin/nidara-lock"      /usr/bin/nidara-lock
-sudo cp "$REPO_DIR/bin/nidara-before-sleep" /usr/bin/nidara-before-sleep
-sudo cp "$REPO_DIR/bin/nidara-after-sleep"  /usr/bin/nidara-after-sleep
 sudo install -Dm755 "$REPO_DIR/bin/nidara-display-brightness" /usr/bin/nidara-display-brightness
 sudo cp "$REPO_DIR/bin/nidara-power-key" /usr/bin/nidara-power-key
 sudo cp "$REPO_DIR/bin/nidara-kbd-light" /usr/bin/nidara-kbd-light
@@ -629,7 +617,7 @@ sudo cp "$REPO_DIR/bin/nidara-language" /usr/bin/nidara-language
 sudo rm -rf /usr/share/nidara/migrations
 sudo mkdir -p /usr/share/nidara/migrations
 sudo cp "$REPO_DIR"/migrations/*.sh /usr/share/nidara/migrations/
-sudo chmod +x /usr/bin/nidara /usr/bin/nidara-ui /usr/bin/nidara-settings /usr/bin/nidara-lock /usr/bin/nidara-before-sleep /usr/bin/nidara-after-sleep /usr/bin/nidara-game-mode /usr/bin/nidara-doctor /usr/bin/nidara-portal /usr/bin/nidara-share-chooser /usr/bin/nidara-mcp /usr/bin/nidara-agent /usr/bin/nidara-a11y /usr/bin/nidara-act /usr/bin/nidara-type /usr/bin/nidara-click /usr/bin/nidara-wm /usr/bin/nidara-hook /usr/bin/nidara-update /usr/bin/nidara-setup /usr/bin/nidara-migrate /usr/bin/nidara-language
+sudo chmod +x /usr/bin/nidara-settings /usr/bin/nidara-lock /usr/bin/nidara-game-mode /usr/bin/nidara-doctor /usr/bin/nidara-portal /usr/bin/nidara-share-chooser /usr/bin/nidara-mcp /usr/bin/nidara-agent /usr/bin/nidara-a11y /usr/bin/nidara-act /usr/bin/nidara-type /usr/bin/nidara-click /usr/bin/nidara-wm /usr/bin/nidara-hook /usr/bin/nidara-update /usr/bin/nidara-setup /usr/bin/nidara-migrate /usr/bin/nidara-language
 
 # The private runners embed libgjs and keep each program's executable identity
 # (lib/nidara-host/hosts). The installer's belongs to its own package, not here.
@@ -764,30 +752,22 @@ sudo systemctl daemon-reload
 sudo install -Dm644 "$REPO_DIR/config/wireplumber/nidara-audio.lua" /usr/share/wireplumber/scripts/nidara/audio.lua
 sudo install -Dm644 "$REPO_DIR/config/wireplumber/60-nidara-audio.conf" /usr/share/wireplumber/wireplumber.conf.d/60-nidara-audio.conf
 
-# systemd user unit — the shell respawns on crash instead of leaving a bare
-# compositor (see bin/nidara.service). NOT enabled by target: it's
-# started explicitly from the Nidara Hyprland config so it can't leak into other
-# Hyprland sessions (see the unit's NOTE and the migration disable in step 7).
+# systemd user units — the session daemon and the shell, which respawns on crash instead
+# of leaving a bare compositor. Started by Hyalo's autostart (start-shell), never enabled.
 sudo mkdir -p /usr/lib/systemd/user
-sudo cp "$REPO_DIR/bin/nidara.service" /usr/lib/systemd/user/nidara.service
 sudo cp "$REPO_DIR/bin/nidara-sessiond.service" /usr/lib/systemd/user/nidara-sessiond.service
-sudo cp "$REPO_DIR/bin/nidara-sessiond-legacy.service" /usr/lib/systemd/user/nidara-sessiond-legacy.service
 sudo cp "$REPO_DIR/bin/nidara-rust-shell.service" /usr/lib/systemd/user/nidara-rust-shell.service
 # Only OPP asks our agent before receiving EACH file; FTP/PCSuite bypass it.
 sudo install -Dm644 "$REPO_DIR/config/bluetooth/obex-opp-only.conf" \
     /usr/lib/systemd/user/obex.service.d/50-nidara-opp-only.conf
 
-# Wayland session entry (shared file: config/wayland-sessions/, also shipped by
-# the nidara pacman package — keep ONE source, don't reintroduce a heredoc here)
-sudo mkdir -p /usr/share/wayland-sessions
-sudo cp "$REPO_DIR/config/wayland-sessions/nidara.desktop" /usr/share/wayland-sessions/nidara.desktop
 # uwsm env fragment: a system-wide $BROWSER must not contradict Settings → Default
 # Apps. Shared file (config/uwsm/), also shipped by the pacman package.
-sudo install -Dm644 "$REPO_DIR/config/uwsm/nidara-browser" /usr/share/uwsm/env-hyprland.d/nidara-browser
+sudo install -Dm644 "$REPO_DIR/config/uwsm/nidara-browser" /usr/share/uwsm/env-nidara-hyalo.d/nidara-browser
 # Default terminal for Terminal=true entries (config/xdg-terminal-exec/, also shipped by
 # the pacman package): a system default, so a user's own xdg-terminals.list still wins.
-sudo install -Dm644 "$REPO_DIR/config/xdg-terminal-exec/Hyprland-xdg-terminals.list" \
-    /usr/share/xdg-terminal-exec/Hyprland-xdg-terminals.list
+sudo install -Dm644 "$REPO_DIR/config/xdg-terminal-exec/Nidara-xdg-terminals.list" \
+    /usr/share/xdg-terminal-exec/Nidara-xdg-terminals.list
 # Default apps in the Nidara session (config/mimeapps/, also shipped by the pacman
 # package): a system default, so a user's own mimeapps.list still wins.
 sudo install -Dm644 "$REPO_DIR/config/mimeapps/nidara-mimeapps.list" \
@@ -801,14 +781,13 @@ sudo update-desktop-database /usr/share/applications/ 2>/dev/null || true
 # XDG portals
 # - nidara.portal declares Nidara's own Settings backend (nidara-portal
 #   daemon, D-Bus-activated): serves org.freedesktop.appearance accent-color so
-#   libadwaita/GNOME apps follow the Nidara accent under Hyprland. The Settings
+#   libadwaita/GNOME apps follow the Nidara accent. The Settings
 #   portal AGGREGATES backends (verified in x-d-p 1.20 src/settings.c): nidara
 #   serves the whole org.freedesktop.appearance namespace plus org.nidara.appearance
 #   (the appearance contract, architecture.md); gtk keeps serving
 #   org.gnome.desktop.interface (fonts, icons, cursor).
-# - Config goes in /etc/xdg-desktop-portal/hyprland-portals.conf (matched via
-#   XDG_CURRENT_DESKTOP=Hyprland; /etc outranks /usr/share, and the /usr/share
-#   one is OWNED BY THE HYPRLAND PACKAGE — never overwrite it). NOTE: the
+# - Config goes in /etc/xdg-desktop-portal/nidara-portals.conf (matched via
+#   XDG_CURRENT_DESKTOP=Nidara; /etc outranks /usr/share). NOTE: the
 #   portals/ subdir is for .portal files ONLY — a .conf there is dead (we
 #   shipped one there by mistake once; remove it on upgrade).
 # (Shared files: config/portal/, also shipped by the nidara pacman package —
@@ -817,7 +796,6 @@ sudo mkdir -p /usr/share/xdg-desktop-portal/portals /usr/share/dbus-1/services /
 sudo rm -f /usr/share/xdg-desktop-portal/portals/nidara.conf  # misplaced legacy
 sudo cp "$REPO_DIR/config/portal/nidara.portal" /usr/share/xdg-desktop-portal/portals/nidara.portal
 sudo cp "$REPO_DIR/config/portal/org.freedesktop.impl.portal.desktop.nidara.service" /usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.nidara.service
-sudo cp "$REPO_DIR/config/portal/hyprland-portals.conf" /etc/xdg-desktop-portal/hyprland-portals.conf
 # The Nidara session (Hyalo, XDG_CURRENT_DESKTOP=Nidara) reads nidara-portals.conf; its
 # screen sharing is xdg-desktop-portal-wlr with Nidara's picker (bin/nidara-share-chooser).
 sudo cp "$REPO_DIR/config/portal/nidara-portals.conf" /etc/xdg-desktop-portal/nidara-portals.conf
@@ -872,7 +850,7 @@ chown "$REAL_USER:" "${REAL_HOME}/.config" "$CONFIG_DIR"
 if [ "$MODE" = "dev" ]; then
     echo "$REPO_DIR" > "$CONFIG_DIR/.dev"
     chown "$REAL_USER:" "$CONFIG_DIR/.dev"
-    echo "  [Dev] nidara-ui will run from: $REPO_DIR"
+    echo "  [Dev] Settings will run from: $REPO_DIR"
 fi
 
 # ── Source registration ──────────────────────────────────────────────
@@ -890,8 +868,7 @@ fi
 # bin/nidara-setup: ONE idempotent implementation, shared with the package
 # path (`pacman -S nidara-desktop && nidara-setup`) and with nidara-update. §6 just
 # refreshed /usr/bin/nidara-setup and its /usr/share/nidara payloads, so run
-# the installed copy. (The old --dev-repo flag is gone: hypridle.conf is user
-# state written by Settings → Power, never a symlink into the repo.)
+# the installed copy.
 bash /usr/bin/nidara-setup
 
 # Restart what is running from the binaries just replaced, in both modes. A service left
@@ -903,8 +880,7 @@ bash /usr/bin/nidara-setup
 restart_session_services() {
     local uid units=() active=()
     uid="$(id -u "$REAL_USER")"
-    units=(nidara-sessiond.service nidara-sessiond-legacy.service
-           nidara-rust-shell.service nidara-dock.service nidara.service)
+    units=(nidara-sessiond.service nidara-rust-shell.service)
     [ -d "/run/user/$uid" ] || return 0
     for u in "${units[@]}"; do
         if run_user env XDG_RUNTIME_DIR="/run/user/$uid" \
@@ -933,7 +909,7 @@ if [ "$MODE" = "update-apply" ]; then
     fi
 else
     echo "  ✓ Dev install complete"
-    echo "  nidara-ui will run from source at $REPO_DIR"
+    echo "  Settings will run from source at $REPO_DIR"
     echo "  Select 'Nidara' at the login screen; update later with: nidara-update"
     echo ""
     # Leaving dev mode is no longer "run this script the other way" — this script

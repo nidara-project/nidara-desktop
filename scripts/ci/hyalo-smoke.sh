@@ -15,7 +15,7 @@
 #      (grim works too since 2026-10-02: scripts/ci/hyalo-screen-capture-check.sh tests it).
 #   6. The Rust shell and daemon stay alive; panics and surface/service failures fail the run.
 #
-# This is the Rust Hyalo session gate. The frozen Hyprland smoke remains separate.
+# This is the Rust Hyalo session gate.
 # ─────────────────────────────────────────────────────────────────────────────
 set -euo pipefail
 
@@ -46,13 +46,10 @@ phase_deps() {
     # The shell's runtime (as in headless-smoke.sh) plus Hyalo's build: rust, the libraries
     # Smithay links against, and Pango/Cairo for the title bar's text (here with gtk4).
     #
-    # `hyprland` although Hyprland never runs here: the shell still calls `hyprctl` at start,
-    # some of it synchronously (its Hyprland dependency is #682's to remove). On every real
-    # install the binary exists — nidara-desktop depends on hyprland — and answers "no
-    # instance", which the shell survives; with no binary at all the spawn throws at module
-    # top level and the shell never starts (the first run of this job, 2026-10-01).
+    # No `hyprland` (#685): the package no longer depends on it, and the Rust shell never
+    # calls `hyprctl`, so installing it here would hide a dependency the package lost.
     pacman -Syu --needed --noconfirm \
-        base-devel git rust clang hyprland \
+        base-devel git rust clang \
         libinput seatd libdisplay-info libxkbcommon mesa systemd dbus \
         gobject-introspection glib2-devel esbuild \
         gtk3 gtk4 gtk4-layer-shell pam \
@@ -130,7 +127,11 @@ phase_build() {
     # KDE's server-decoration is not in wayland-protocols: its XML, like input-method-v2's
     # below, comes with the wayland-protocols-misc crate.
     local dc="$REPO/build/dc" dc_xml=/usr/share/wayland-protocols/unstable/xdg-decoration/xdg-decoration-unstable-v1.xml kd_xml
+    # Fetched first: on a cold cache the real part has built no Hyalo yet (that is the
+    # package's, later), so the crate's sources would not be in the registry at all.
+    cargo fetch --manifest-path "$REPO/hyalo/Cargo.toml" --locked
     kd_xml=$(find "${CARGO_HOME:-$HOME/.cargo}/registry/src" -path '*wayland-protocols-misc*' -name server-decoration.xml | head -1)
+    [ -n "$kd_xml" ] || { log "FAIL: server-decoration.xml not found in the cargo registry"; exit 1; }
     mkdir -p "$dc"
     wayland-scanner client-header "$xs_xml" "$dc/xdg-shell-client-protocol.h"
     wayland-scanner private-code  "$xs_xml" "$dc/xdg-shell-protocol.c"
@@ -433,9 +434,22 @@ phase_run() {
     with_overlay="$(nidara-hyalo msg stats | jq -r '[.ok.stats.outputs[].frames_drawn] | max // -1')"
     nidara-hyalo msg screenshot /tmp/hyalo/debug-overlay.png >/dev/null || true
     nidara-hyalo msg stats > /tmp/hyalo/stats.json || true
+    if [ "$with_overlay" -gt $((idle + 10)) ]; then
+        log "FAIL: with the debug overlay on, the desktop at rest draws $with_overlay frames a second ($idle without it)"
+        cat /tmp/hyalo/stats.json
+        # Whose frames: the shell frozen (it can commit nothing), the overlay still on. Frames
+        # that go on are Hyalo's own loop; frames that stop were the shell's commits.
+        nidara-hyalo msg layers > /tmp/hyalo/overlay-fail-layers.json || true
+        kill -STOP "$shell_pid" 2>/dev/null || true
+        sleep 2
+        log "with the shell frozen: $(nidara-hyalo msg stats | jq -c '[.ok.stats.outputs[] | {frames_drawn, frames_whole, damage_share_avg, glass}]')"
+        kill -CONT "$shell_pid" 2>/dev/null || true
+        nidara-hyalo msg debug-overlay off >/dev/null
+        sleep 2
+        log "overlay off again: $(nidara-hyalo msg stats | jq -c '[.ok.stats.outputs[].frames_drawn]')"
+        exit 1
+    fi
     nidara-hyalo msg debug-overlay off >/dev/null
-    [ "$with_overlay" -le $((idle + 10)) ] \
-        || { log "FAIL: with the debug overlay on, the desktop at rest draws $with_overlay frames a second ($idle without it)"; cat /tmp/hyalo/stats.json; exit 1; }
     log "render stats OK (at rest: $idle frames/s, $with_overlay with the debug overlay; Hyalo's GPU time: $(jq -c '.ok.stats.gpu_time' /tmp/hyalo/stats.json))"
     # Hyalo's own animations are drawn at the moment the frame shows (#766 B): each frame queued
     # carries the vblank it was predicted for, checked against the kernel's timestamp of its flip.

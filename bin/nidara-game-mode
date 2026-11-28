@@ -12,7 +12,7 @@
 
 # Per-user runtime dir (also auto-cleaned at logout — game mode never outlives
 # the session it was toggled in).
-STATE_FILE="${XDG_RUNTIME_DIR:-/tmp}/nidara-game-mode-${HYPRLAND_INSTANCE_SIGNATURE}.state"
+STATE_FILE="${XDG_RUNTIME_DIR:-/tmp}/nidara-game-mode.state"
 
 _is_active() { [[ -f "$STATE_FILE" ]]; }
 

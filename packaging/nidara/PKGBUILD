@@ -58,7 +58,7 @@ pkgrel=1
 # the repo db) and a value computed inside package() is empty there — measured:
 # `ERROR: pkgver in provides cannot be empty`.
 _kitapi=0.1.0
-pkgdesc="Nidara — a fluid, glassmorphic desktop environment (Hyprland + GTK4/GJS)"
+pkgdesc="Nidara — a fluid, glassmorphic desktop environment on its own compositor, Hyalo"
 arch=(x86_64)
 url="https://github.com/nidara-project/nidara-desktop"
 license=(GPL-3.0-or-later LGPL-3.0-or-later)
@@ -71,14 +71,11 @@ license=(GPL-3.0-or-later LGPL-3.0-or-later)
 # last pinned Astal package (libastal-auth) went with the native PAM library —
 # so every runtime dep a bare `pacman -S nidara` needs must be listed HERE.
 depends=(
-  # compositor + session plumbing
-  # 'hyprland>=0.56': config/hypr/hyprland.lua's `glow` block is 0.56-only (added
-  # with the Assistant's focused-window glow). An older Hyprland parses the
-  # session config and rejects the unknown option, so this is a hard floor, not
-  # a preference — the README states the same number.
-  # QUOTED, and it must stay that way: unquoted, bash reads `>` as a redirection,
-  # the depends=() array never closes and the whole PKGBUILD stops sourcing.
-  'hyprland>=0.56' hypridle hyprsunset uwsm power-profiles-daemon polkit
+  # session plumbing. No Hyprland since #685: the compositor is Hyalo, below, and it does
+  # its own idle, night light and lock (what hypridle, hyprsunset and Hyprland's lock did).
+  # A version floor here must be QUOTED: unquoted, bash reads `>` as a redirection, the
+  # depends=() array never closes and the whole PKGBUILD stops sourcing.
+  uwsm power-profiles-daemon polkit
   # Hyalo, the login screen and the session (#1195): what was nidara-hyalo's. pango +
   # cairo: the title bar's text (render/title_bar.rs). xorg-xwayland: X11 apps — Steam and
   # most games — with Hyalo as their window manager (xwayland.rs, #683). No greetd: the
@@ -115,7 +112,7 @@ depends=(
   # that crackles as soon as the machine is busy. It is also what
   # xdg-desktop-portal's Realtime interface asks for.
   rtkit
-  xdg-desktop-portal-gtk xdg-desktop-portal-hyprland
+  xdg-desktop-portal-gtk
   # The screen shared in a call, in the Nidara session (Hyalo): config/portal/nidara-portals.conf.
   xdg-desktop-portal-wlr
   # tools the shell/keybinds shell out to
@@ -246,7 +243,7 @@ build() {
 
   lib/nidara-host/build.sh "$PWD/build/nidara-host"
 
-  # Shell: SCSS → CSS, TSX → GJS bundle (mirrors install.sh §4).
+  # The kit's and the shell's sheets (mirrors install.sh §4).
   # `npm install`, not `npm ci`: the lockfile is deliberately NOT committed (see
   # the repo's .gitignore). Only sass + lucide-static resolve from the registry,
   # both build-time-only — the bundler itself is the system `esbuild`.
@@ -262,8 +259,8 @@ build() {
   # The kit's modules (#108 phase 3): shell, greeter and lock import them at
   # runtime from /usr/share/nidara-kit/js. The installer does NOT (below).
   node ../../scripts/bundle.mjs kit ../lib/nidara-kit/build/js
-  mkdir -p build
-  ../../scripts/bundle.sh app.ts build/nidara --native-host=nidara-shell --kit-external=/usr/share/nidara-kit/js
+  # No TS shell bundle since #685: it ran only in the Hyprland session. Its sheet and
+  # assets stay: Settings is built from ui/shell and the icon theme lives in its assets.
 
   # Settings is a separate application, sharing the kit at runtime.
   npx sass --no-charset ../settings/style.scss ../settings/style.css
@@ -337,17 +334,15 @@ package_nidara-desktop() {
   # Its drawings are Lucide's — ISC, with MIT for the part inherited from Feather —
   # and its LICENSE travels inside the theme directory.
   # Hyalo adds what Smithay's examples brought (MIT) and Hyprland's focus-grab protocol
-  # (BSD-3-Clause, in protocols/hyprland-focus-grab-v1.xml).
+  # (BSD-3-Clause, in protocols/hyprland-focus-grab-v1.xml), which it implements.
   license=(GPL-3.0-or-later LGPL-3.0-or-later ISC MIT BSD-3-Clause)
-  backup=(etc/xdg-desktop-portal/hyprland-portals.conf
-          etc/xdg-desktop-portal/nidara-portals.conf
+  backup=(etc/xdg-desktop-portal/nidara-portals.conf
           etc/xdg/xdg-desktop-portal-wlr/Nidara
           etc/pam.d/nidara-lock
           etc/pam.d/nidara-login etc/pam.d/nidara-greeter etc/pam.d/nidara-autologin)
   # Installed by bin/nidara-language when the system language needs it (#703),
   # not by pacman for everybody — see the input-method note in depends.
   optdepends=('fcitx5-chinese-addons: typing Chinese (installed with Chinese as the system language)'
-              'polkit-gnome: graphical authentication in the legacy Hyprland session'
               'orca: the screen reader, offered in the accessibility menu of the login screen')
   # The rename dance, and all three are load-bearing:
   #   replaces  — an existing install migrates on the next `pacman -Syu`, with no
@@ -376,8 +371,8 @@ package_nidara-desktop() {
 
   # /usr/bin — session launchers, helpers, agent toolkit (install.sh §5 list)
   local b
-  for b in nidara nidara-ui nidara-settings nidara-lock nidara-before-sleep \
-           nidara-after-sleep nidara-display-brightness nidara-power-key nidara-kbd-light nidara-media-key nidara-game-mode nidara-doctor nidara-portal nidara-share-chooser \
+  for b in nidara-settings nidara-lock \
+           nidara-display-brightness nidara-power-key nidara-kbd-light nidara-media-key nidara-game-mode nidara-doctor nidara-portal nidara-share-chooser \
            nidara-mcp nidara-agent nidara-a11y nidara-act nidara-type nidara-click nidara-wm \
            nidara-hook nidara-update nidara-setup nidara-migrate nidara-language; do
     install -Dm755 "bin/$b" "$pkgdir/usr/bin/$b"
@@ -431,7 +426,6 @@ package_nidara-desktop() {
   # The native Settings' data (PHASE1.md D4), version file included.
   install -dm755 "$pkgdir/usr/share/nidara/settings-data"
   cp -r --no-preserve=mode build/settings-data/. "$pkgdir/usr/share/nidara/settings-data/"
-  install -Dm755 ui/shell/build/nidara "$pkgdir/usr/share/nidara/ui/shell/build/nidara"
   install -Dm644 ui/shell/style.css "$pkgdir/usr/share/nidara/ui/shell/style.css"
   cp -r ui/shell/assets "$pkgdir/usr/share/nidara/ui/shell/assets"
   # The theme where themes are found (Settings, theme authors), without a second copy.
@@ -439,10 +433,6 @@ package_nidara-desktop() {
   ln -s /usr/share/nidara/ui/shell/assets/icons/nidara "$pkgdir/usr/share/icons/nidara"
   # The kit (kit.css + the modules the three bundles import) is NOT here: it is
   # its own package, `nidara-kit` — see package_nidara-kit below.
-
-  # Shared Hyprland config (the session loads it via -c, see bin/nidara)
-  mkdir -p "$pkgdir/usr/share/nidara/config"
-  cp -r config/hypr "$pkgdir/usr/share/nidara/config/hypr"
 
   # Payloads consumed by first-time setup (per-user seeds).
   # The wallpaper already ships at its canonical path above — don't duplicate it.
@@ -458,23 +448,19 @@ package_nidara-desktop() {
   # perfectly on the maintainer's machine.
   cp -r skills "$pkgdir/usr/share/nidara/skills"
 
-  # Session entry + app entries
-  install -Dm644 config/wayland-sessions/nidara.desktop "$pkgdir/usr/share/wayland-sessions/nidara.desktop"
+  # App entries; the session entry is installed with Hyalo below.
   # A system-wide $BROWSER must not contradict Settings → Default Apps (see the file).
-  install -Dm644 config/uwsm/nidara-browser "$pkgdir/usr/share/uwsm/env-hyprland.d/nidara-browser"
+  install -Dm644 config/uwsm/nidara-browser "$pkgdir/usr/share/uwsm/env-nidara-hyalo.d/nidara-browser"
   # Default terminal for Terminal=true entries (uwsm's lookup); a user's own list wins.
-  install -Dm644 config/xdg-terminal-exec/Hyprland-xdg-terminals.list \
-    "$pkgdir/usr/share/xdg-terminal-exec/Hyprland-xdg-terminals.list"
+  install -Dm644 config/xdg-terminal-exec/Nidara-xdg-terminals.list \
+    "$pkgdir/usr/share/xdg-terminal-exec/Nidara-xdg-terminals.list"
   mkdir -p "$pkgdir/usr/share/applications"
   install -m644 config/applications/*.desktop "$pkgdir/usr/share/applications/"
   # Default apps in the Nidara session (folders → Nautilus); a user's own list wins.
   install -m644 config/mimeapps/nidara-mimeapps.list "$pkgdir/usr/share/applications/"
 
-  # systemd user unit (started by the Nidara Hyprland config, never enabled —
-  # see the unit's NOTE)
-  install -Dm644 bin/nidara.service "$pkgdir/usr/lib/systemd/user/nidara.service"
+  # systemd user units, started by the session (Hyalo's autostart), never enabled.
   install -Dm644 bin/nidara-sessiond.service "$pkgdir/usr/lib/systemd/user/nidara-sessiond.service"
-  install -Dm644 bin/nidara-sessiond-legacy.service "$pkgdir/usr/lib/systemd/user/nidara-sessiond-legacy.service"
   # Only OPP asks our agent before receiving EACH file; FTP/PCSuite bypass it.
   install -Dm644 config/bluetooth/obex-opp-only.conf \
     "$pkgdir/usr/lib/systemd/user/obex.service.d/50-nidara-opp-only.conf"
@@ -487,7 +473,6 @@ package_nidara-desktop() {
   install -Dm644 config/portal/nidara.portal "$pkgdir/usr/share/xdg-desktop-portal/portals/nidara.portal"
   install -Dm644 config/portal/org.freedesktop.impl.portal.desktop.nidara.service \
     "$pkgdir/usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.nidara.service"
-  install -Dm644 config/portal/hyprland-portals.conf "$pkgdir/etc/xdg-desktop-portal/hyprland-portals.conf"
   install -Dm644 config/portal/nidara-portals.conf "$pkgdir/etc/xdg-desktop-portal/nidara-portals.conf"
   install -Dm644 config/portal/xdpw-nidara.conf "$pkgdir/etc/xdg/xdg-desktop-portal-wlr/Nidara"
 
@@ -555,7 +540,7 @@ package_nidara-desktop() {
   install -Dm755 toolkit/target/release/nidara-kit-gallery "$pkgdir/usr/bin/nidara-kit-gallery"
   install -Dm644 toolkit/gallery/nidara-kit-gallery.desktop "$pkgdir/usr/share/applications/nidara-kit-gallery.desktop"
   install -Dm644 bin/nidara-rust-shell.service "$pkgdir/usr/lib/systemd/user/nidara-rust-shell.service"
-  # Starts the Rust shell; the TS unit belongs to the frozen Hyprland session.
+  # Starts the Rust shell.
   install -Dm755 hyalo/session/start-shell "$pkgdir/usr/lib/nidara-hyalo/start-shell"
   install -Dm644 config/hyalo/hyalo.toml "$pkgdir/usr/share/nidara/hyalo/hyalo.toml"
   install -Dm644 config/wayland-sessions/nidara-hyalo.desktop \

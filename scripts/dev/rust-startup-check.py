@@ -86,11 +86,10 @@ with tempfile.TemporaryDirectory(prefix='nidara-rust-startup-') as tmp:
         assert 'Requires=nidara-sessiond.service' in unit
         assert 'After=graphical-session.target nidara-sessiond.service' in unit
         assert 'Conflicts=nidara.service nidara-dock.service' in unit
-        legacy = (repo / 'bin/nidara-sessiond-legacy.service').read_text()
-        assert 'ExecStart=/usr/bin/nidara-sessiond --media --power' in legacy
-        assert 'Conflicts=nidara-sessiond.service' in legacy
-        assert 'nidara-sessiond-legacy.service' in (repo / 'bin/nidara.service').read_text()
-        print('PASS: all default interfaces ready; launcher starts one Rust unit, no TS/dock; legacy boot remains limited')
+        # The TS shell's units and the limited legacy daemon went with Hyprland (#685).
+        for gone in ('nidara.service', 'nidara-dock.service', 'nidara-sessiond-legacy.service'):
+            assert not (repo / 'bin' / gone).exists(), gone
+        print('PASS: all default interfaces ready; launcher starts one Rust unit, no TS/dock')
     finally:
         if daemon is not None:
             daemon.terminate()

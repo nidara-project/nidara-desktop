@@ -1,16 +1,15 @@
 #!/usr/bin/env bash
-# nidara-wm — the window manager's state as JSON, from whichever compositor runs the session.
+# nidara-wm — the window manager's state as JSON, from Hyalo.
 #
 #   nidara-wm activewindow | clients | monitors | cursorpos     (reads, JSON)
 #   nidara-wm dpms on|off | reload | lock-binds on|off          (actions)
 #
 # The SHAPES are Hyprland's (`hyprctl -j …`), because that is what the scripts in bin/ were
-# written against: on Hyprland this is `hyprctl -j` itself; on Hyalo ($HYALO_SOCKET set, the
-# compositor of our own, #680) the same fields are built from `nidara-hyalo msg`. A script
-# that needs the compositor's state asks this, never `hyprctl` (#682) — the shell's own
-# equivalent is core/CompositorState.ts.
+# written against, and they are kept now that Hyprland is gone (#685): the fields are built
+# from `nidara-hyalo msg`. A script that needs the compositor's state asks this, never Hyalo's
+# own messages directly, so the shapes stay in one place (#682).
 #
-# The fields that exist on both (what the computer-use helpers read):
+# The fields (what the computer-use helpers read):
 #   activewindow / clients  address ("0x…"), class, title, initialClass, initialTitle, pid,
 #                           at [x,y], size [w,h], workspace {id,name}, monitor (an index
 #                           into `monitors`' ids), floating, fullscreen (0/1/2), pinned,
@@ -23,10 +22,8 @@
 # The actions:
 #   dpms on|off        every output on or off (after a wake: bin/nidara-after-sleep).
 #   reload             the compositor re-reads its configuration (bin/nidara-update).
-#   lock-binds on|off  the session's key bindings off while the screen is locked
-#                      (bin/nidara-lock). Hyprland: its `lock` submap. Hyalo: nothing to do
-#                      here — a compositor with ext-session-lock refuses bindings itself
-#                      while locked, and Hyalo's lock is block #683.
+#   lock-binds on|off  nothing to do: Hyalo refuses the session's bindings itself while the
+#                      screen is locked. Kept so a caller written for Hyprland still works.
 set -euo pipefail
 
 if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
@@ -48,16 +45,8 @@ case "$what" in
 esac
 
 if [ -z "${HYALO_SOCKET:-}" ]; then
-    case "$what" in
-        # Lua-parser syntax: the legacy `hyprctl dispatch dpms on` is a Lua error on Nidara's
-        # Hyprland — and a wake that cannot switch the screens back on leaves them black.
-        dpms) [ "$arg" = on ] && a=enable || a=disable
-              exec hyprctl dispatch "hl.dsp.dpms({ action = \"$a\" })" ;;
-        reload) exec hyprctl reload ;;
-        lock-binds) [ "$arg" = on ] && m=lock || m=reset
-                    exec hyprctl dispatch "hl.dsp.submap(\"$m\")" ;;
-        *) exec hyprctl -j "$what" ;;
-    esac
+    echo "nidara-wm: not in a Hyalo session (HYALO_SOCKET is unset)" >&2
+    exit 1
 fi
 
 case "$what" in
