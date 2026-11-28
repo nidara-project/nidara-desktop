@@ -1,6 +1,6 @@
 //! Hyalo — the Nidara desktop's Wayland compositor, on Smithay (#680).
 //!
-//!     nidara-hyalo                 a session: DRM/KMS on the current seat (from a VT / greetd)
+//!     nidara-hyalo                 a session: DRM/KMS on the current seat (from a VT / nidara-login)
 //!     nidara-hyalo --winit         a window inside the current compositor (development)
 //!     nidara-hyalo --session       the session entry's way: also runs the config's autostart
 //!     nidara-hyalo -c CMD          also run CMD once the socket is up

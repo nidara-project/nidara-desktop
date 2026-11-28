@@ -9,7 +9,7 @@
 # pkgver MUST equal the repo's VERSION file (bumped together in the release
 # commit; CI enforces the match). The build mirrors install.sh §4 (npm + sass +
 # scripts/bundle.sh × 3) and the nidara-input compile from §5; package() mirrors
-# §5's file layout. First-time system/user setup (greetd, services, per-user
+# §5's file layout. First-time system/user setup (the login manager, services, per-user
 # config seeding) is NOT packaging's job — see install.sh / nidara-setup.
 # TWO packages out of one build (2026-08-25). `nidara` is the desktop; the second
 # is the graphical installer, and it is separate because an installed system must
@@ -22,9 +22,11 @@
 # A THIRD since 2026-09-23: `nidara-kit`, the platform library (tech-debt #108) —
 # the desktop depends on it, and so can an app that is not in this repo.
 #
-# A FOURTH since 2026-10-01: `nidara-hyalo`, the compositor of our own (hyalo/, #680). A
-# preview session next to the Hyprland one until it reaches parity; nothing depends on it
-# and install.sh does not install it.
+# Hyalo, the compositor of our own (hyalo/, #680), was a fourth package, `nidara-hyalo`,
+# from 2026-10-01 to #1195 step 4 (2026-11-28): a preview session nobody had to install.
+# Since the login is ours (nidara-login, on Hyalo in login mode) and greetd is gone, the
+# desktop cannot log anybody in without it, so it is part of `nidara-desktop` again, which
+# replaces the old package on an upgrade (#685).
 #
 # ⚠️ Anything that picks "the package makepkg just built" must now say WHICH:
 # install.sh installs `nidara-desktop` + `nidara-kit` by name (it installs the
@@ -46,7 +48,7 @@
 # `gnome` is in Arch. ⚠️ Do NOT create it while the `replaces=(nidara)` below is
 # still doing its job: a package named `nidara` and a package replacing `nidara`
 # in the same repository is a resolution somebody's `-Syu` has to guess at.
-pkgname=(nidara-desktop nidara-kit nidara-installer nidara-hyalo)
+pkgname=(nidara-desktop nidara-kit nidara-installer)
 pkgver=0.13.0
 pkgrel=1
 # The kit's API version (tech-debt #108) — NOT the release's. It must equal
@@ -61,7 +63,7 @@ arch=(x86_64)
 url="https://github.com/nidara-project/nidara-desktop"
 license=(GPL-3.0-or-later LGPL-3.0-or-later)
 # `install=` and `backup=` are set inside package_nidara-desktop(): at the top level they
-# would apply to BOTH packages, and nidara.install's greetd/setup work has nothing
+# would apply to BOTH packages, and nidara.install's login/setup work has nothing
 # to do with the installer.
 
 # Runtime deps: PACMAN_DEPS from install.sh minus the build toolchain. Since
@@ -76,7 +78,12 @@ depends=(
   # a preference — the README states the same number.
   # QUOTED, and it must stay that way: unquoted, bash reads `>` as a redirection,
   # the depends=() array never closes and the whole PKGBUILD stops sourcing.
-  'hyprland>=0.56' hypridle hyprsunset uwsm greetd power-profiles-daemon polkit
+  'hyprland>=0.56' hypridle hyprsunset uwsm power-profiles-daemon polkit
+  # Hyalo, the login screen and the session (#1195): what was nidara-hyalo's. pango +
+  # cairo: the title bar's text (render/title_bar.rs). xorg-xwayland: X11 apps — Steam and
+  # most games — with Hyalo as their window manager (xwayland.rs, #683). No greetd: the
+  # login manager is nidara-login.
+  libinput seatd libdisplay-info libxkbcommon mesa systemd-libs pango cairo xorg-xwayland
   # keyring: the Secret Service (org.freedesktop.secrets) the built-in Assistant
   # stores its API key in; libsecret provides the Secret-1 typelib the shell +
   # nidara-agent import (gi://Secret)
@@ -198,8 +205,8 @@ depends=(
 #
 # Hyalo's (Rust) build deps are their own array, spliced in at the end. makepkg and
 # nidara-repo's build-deps.sh source the whole file and see them; install.sh sources the
-# makedepends block ALONE, where the splice expands to nothing — deliberately: a dev install
-# runs the shell on Hyprland and never compiles Hyalo (hyalo/README.md builds it by hand).
+# makedepends block ALONE, where the splice expands to nothing: a dev install compiles Hyalo
+# too (#1195 step 4), and gets these libraries as the runtime depends=() they also are.
 _hyalo_makedepends=(
   libinput seatd libdisplay-info libxkbcommon mesa systemd-libs pango cairo
 )
@@ -269,19 +276,11 @@ build() {
   SASS="$PWD/node_modules/.bin/sass" \
     node --experimental-strip-types ../../scripts/export-tokens.mjs ../../build/settings-data
 
-  # Greeter (reuses the shell's sass install; no npm tree of its own)
-  npx sass --no-charset ../greeter/style.scss ../greeter/style.css
-  sed -i '/@charset/d' ../greeter/style.css
-
   # Installer — same arrangement, its own sheet. Built on every build: makepkg
   # runs every package_*() (pacman 7 has no `--pkg`), and install.sh picks the
   # packages it installs by name; it costs one sass call and one esbuild.
   npx sass --no-charset ../installer/style.scss ../installer/style.css
   sed -i '/@charset/d' ../installer/style.css
-  cd ../greeter
-  mkdir -p build
-  ../../scripts/bundle.sh app.ts build/nidara-greeter --native-host=nidara-greeter --kit-external=/usr/share/nidara-kit/js
-
   # Installer (ISO-only package — see package_nidara-installer)
   cd ../installer
   mkdir -p build
@@ -325,7 +324,7 @@ build() {
   # The lock screen (#1195), started by Hyalo through /usr/bin/nidara-lock.
   cargo build --release --locked --offline -p nidara-lock
 
-  # Hyalo (package nidara-hyalo). Offline: prepare() fetched everything.
+  # Hyalo. Offline: prepare() fetched everything.
   cd "$srcdir/nidara-desktop-$pkgver/hyalo"
   export RUSTUP_TOOLCHAIN=stable CARGO_TARGET_DIR=target
   cargo build --frozen --release
@@ -337,11 +336,14 @@ package_nidara-desktop() {
   # only copy of the interface drawings) and is linked into /usr/share/icons below.
   # Its drawings are Lucide's — ISC, with MIT for the part inherited from Feather —
   # and its LICENSE travels inside the theme directory.
-  license=(GPL-3.0-or-later LGPL-3.0-or-later ISC MIT)
+  # Hyalo adds what Smithay's examples brought (MIT) and Hyprland's focus-grab protocol
+  # (BSD-3-Clause, in protocols/hyprland-focus-grab-v1.xml).
+  license=(GPL-3.0-or-later LGPL-3.0-or-later ISC MIT BSD-3-Clause)
   backup=(etc/xdg-desktop-portal/hyprland-portals.conf
           etc/xdg-desktop-portal/nidara-portals.conf
           etc/xdg/xdg-desktop-portal-wlr/Nidara
-          etc/pam.d/nidara-lock)
+          etc/pam.d/nidara-lock
+          etc/pam.d/nidara-login etc/pam.d/nidara-greeter etc/pam.d/nidara-autologin)
   # Installed by bin/nidara-language when the system language needs it (#703),
   # not by pacman for everybody — see the input-method note in depends.
   optdepends=('fcitx5-chinese-addons: typing Chinese (installed with Chinese as the system language)'
@@ -358,9 +360,9 @@ package_nidara-desktop() {
   #               lockstep with this.
   # Drop them only when no reachable install can still carry the old name — which
   # is not a date, it is a decision somebody makes after the first public image.
-  provides=(nidara)
-  replaces=(nidara)
-  conflicts=(nidara)
+  provides=(nidara nidara-hyalo)
+  replaces=(nidara nidara-hyalo)
+  conflicts=(nidara nidara-hyalo)
   # The shell, greeter and lock import the kit from /usr/share/nidara-kit at
   # runtime (tech-debt #108), so without it none of them starts. Pinned to THIS
   # build: the three bundles were compiled against these module names and
@@ -374,7 +376,7 @@ package_nidara-desktop() {
 
   # /usr/bin — session launchers, helpers, agent toolkit (install.sh §5 list)
   local b
-  for b in nidara nidara-ui nidara-settings nidara-greeter nidara-greeter-session nidara-lock nidara-before-sleep \
+  for b in nidara nidara-ui nidara-settings nidara-lock nidara-before-sleep \
            nidara-after-sleep nidara-display-brightness nidara-power-key nidara-kbd-light nidara-media-key nidara-game-mode nidara-doctor nidara-portal nidara-share-chooser \
            nidara-mcp nidara-agent nidara-a11y nidara-act nidara-type nidara-click nidara-wm \
            nidara-hook nidara-update nidara-setup nidara-migrate nidara-language; do
@@ -435,8 +437,6 @@ package_nidara-desktop() {
   # The theme where themes are found (Settings, theme authors), without a second copy.
   install -dm755 "$pkgdir/usr/share/icons"
   ln -s /usr/share/nidara/ui/shell/assets/icons/nidara "$pkgdir/usr/share/icons/nidara"
-  install -Dm755 ui/greeter/build/nidara-greeter "$pkgdir/usr/share/nidara/ui/greeter/build/nidara-greeter"
-  install -Dm644 ui/greeter/style.css "$pkgdir/usr/share/nidara/ui/greeter/style.css"
   # The kit (kit.css + the modules the three bundles import) is NOT here: it is
   # its own package, `nidara-kit` — see package_nidara-kit below.
 
@@ -444,9 +444,8 @@ package_nidara-desktop() {
   mkdir -p "$pkgdir/usr/share/nidara/config"
   cp -r config/hypr "$pkgdir/usr/share/nidara/config/hypr"
 
-  # Payloads consumed by first-time setup (greetd templates, per-user seeds).
+  # Payloads consumed by first-time setup (per-user seeds).
   # The wallpaper already ships at its canonical path above — don't duplicate it.
-  cp -r config/greetd "$pkgdir/usr/share/nidara/config/greetd"
   cp -r defaults "$pkgdir/usr/share/nidara/defaults"
   rm -rf "$pkgdir/usr/share/nidara/defaults/wallpaper"
 
@@ -537,6 +536,31 @@ package_nidara-desktop() {
   install -d "$pkgdir/etc/fonts/conf.d"
   ln -s /usr/share/fontconfig/conf.avail/65-0-nidara-noto-cjk.conf \
     "$pkgdir/etc/fonts/conf.d/65-0-nidara-noto-cjk.conf"
+
+  # Hyalo, the lock and login screens, the login manager (#1195; was nidara-hyalo).
+  install -Dm755 hyalo/target/release/nidara-hyalo "$pkgdir/usr/bin/nidara-hyalo"
+  install -Dm755 bin/nidara-hyalo-session "$pkgdir/usr/bin/nidara-hyalo-session"
+  install -Dm755 toolkit/target/release/nidara-shell "$pkgdir/usr/bin/nidara-shell"
+  install -Dm755 toolkit/target/release/nidara-file-chooser "$pkgdir/usr/lib/nidara/nidara-file-chooser"
+  install -Dm755 toolkit/target/release/nidara-lock "$pkgdir/usr/lib/nidara/nidara-lock"
+  # The login manager (#1195 D8), enabled by nidara-setup; its user, its home, its bus name.
+  install -Dm755 session/target/release/nidara-login "$pkgdir/usr/lib/nidara/nidara-login"
+  install -Dm644 session/login/nidara-login.service "$pkgdir/usr/lib/systemd/system/nidara-login.service"
+  install -Dm644 session/login/org.nidara.Login.conf "$pkgdir/usr/share/dbus-1/system.d/org.nidara.Login.conf"
+  install -Dm644 session/login/nidara-login.sysusers "$pkgdir/usr/lib/sysusers.d/nidara-login.conf"
+  install -Dm644 session/login/nidara-login.tmpfiles "$pkgdir/usr/lib/tmpfiles.d/nidara-login.conf"
+  for p in nidara-login nidara-greeter nidara-autologin; do
+    install -Dm644 config/pam/$p "$pkgdir/etc/pam.d/$p"
+  done
+  install -Dm755 toolkit/target/release/nidara-kit-gallery "$pkgdir/usr/bin/nidara-kit-gallery"
+  install -Dm644 toolkit/gallery/nidara-kit-gallery.desktop "$pkgdir/usr/share/applications/nidara-kit-gallery.desktop"
+  install -Dm644 bin/nidara-rust-shell.service "$pkgdir/usr/lib/systemd/user/nidara-rust-shell.service"
+  # Starts the Rust shell; the TS unit belongs to the frozen Hyprland session.
+  install -Dm755 hyalo/session/start-shell "$pkgdir/usr/lib/nidara-hyalo/start-shell"
+  install -Dm644 config/hyalo/hyalo.toml "$pkgdir/usr/share/nidara/hyalo/hyalo.toml"
+  install -Dm644 config/wayland-sessions/nidara-hyalo.desktop \
+    "$pkgdir/usr/share/wayland-sessions/nidara-hyalo.desktop"
+  install -Dm644 hyalo/LICENSE-smithay-MIT.txt "$pkgdir/usr/share/licenses/nidara-desktop/LICENSE-smithay-MIT.txt"
 }
 
 # ── nidara-kit — the platform library every Nidara application wears ─────────
@@ -617,46 +641,4 @@ package_nidara-installer() {
   install -Dm644 ui/installer/style.css "$pkgdir/usr/share/nidara/ui/installer/style.css"
   install -Dm644 packaging/nidara-installer/nidara-installer.desktop \
     "$pkgdir/usr/share/applications/nidara-installer.desktop"
-}
-
-# ── nidara-hyalo — the compositor of our own, as a preview session ────────────
-#
-# Hyalo (hyalo/, #680) on Smithay. It adds a second session to the greeter, "Nidara —
-# Hyalo preview", next to Nidara on Hyprland, which stays the default; nothing switches
-# until Hyalo reaches parity (#685). Pinned to this build's desktop: the session starts
-# the same shell, and the shell and Hyalo speak protocols from the same tree (protocols/).
-package_nidara-hyalo() {
-  pkgdesc="Hyalo, Nidara's own Wayland compositor (preview session)"
-  # Ours, plus what Smithay's examples brought (MIT) and Hyprland's focus-grab protocol
-  # (BSD-3-Clause, in protocols/hyprland-focus-grab-v1.xml).
-  license=(GPL-3.0-or-later MIT BSD-3-Clause)
-  # pango + cairo: the title bar's text (render/title_bar.rs). xorg-xwayland: X11 apps — Steam
-  # and most games — with Hyalo as their window manager (xwayland.rs, #683).
-  depends=("nidara-desktop=$pkgver-$pkgrel" uwsm libinput seatd libdisplay-info libxkbcommon mesa
-           systemd-libs pango cairo xorg-xwayland)
-  # A PAM file edited on the machine survives an upgrade.
-  backup=(etc/pam.d/nidara-login etc/pam.d/nidara-greeter etc/pam.d/nidara-autologin)
-
-  cd "$srcdir/nidara-desktop-$pkgver"
-  install -Dm755 hyalo/target/release/nidara-hyalo "$pkgdir/usr/bin/nidara-hyalo"
-  install -Dm755 bin/nidara-hyalo-session "$pkgdir/usr/bin/nidara-hyalo-session"
-  install -Dm755 toolkit/target/release/nidara-shell "$pkgdir/usr/bin/nidara-shell"
-  install -Dm755 toolkit/target/release/nidara-file-chooser "$pkgdir/usr/lib/nidara/nidara-file-chooser"
-  install -Dm755 toolkit/target/release/nidara-lock "$pkgdir/usr/lib/nidara/nidara-lock"
-  # The login manager (#1195 D8), shipped but not enabled while greetd logs in (step 4).
-  install -Dm755 session/target/release/nidara-login "$pkgdir/usr/lib/nidara/nidara-login"
-  install -Dm644 session/login/nidara-login.service "$pkgdir/usr/lib/systemd/system/nidara-login.service"
-  install -Dm644 session/login/org.nidara.Login.conf "$pkgdir/usr/share/dbus-1/system.d/org.nidara.Login.conf"
-  for p in nidara-login nidara-greeter nidara-autologin; do
-    install -Dm644 config/pam/$p "$pkgdir/etc/pam.d/$p"
-  done
-  install -Dm755 toolkit/target/release/nidara-kit-gallery "$pkgdir/usr/bin/nidara-kit-gallery"
-  install -Dm644 toolkit/gallery/nidara-kit-gallery.desktop "$pkgdir/usr/share/applications/nidara-kit-gallery.desktop"
-  install -Dm644 bin/nidara-rust-shell.service "$pkgdir/usr/lib/systemd/user/nidara-rust-shell.service"
-  # Starts the Rust shell; the TS unit belongs to the frozen Hyprland session.
-  install -Dm755 hyalo/session/start-shell "$pkgdir/usr/lib/nidara-hyalo/start-shell"
-  install -Dm644 config/hyalo/hyalo.toml "$pkgdir/usr/share/nidara/hyalo/hyalo.toml"
-  install -Dm644 config/wayland-sessions/nidara-hyalo.desktop \
-    "$pkgdir/usr/share/wayland-sessions/nidara-hyalo.desktop"
-  install -Dm644 hyalo/LICENSE-smithay-MIT.txt "$pkgdir/usr/share/licenses/nidara-hyalo/LICENSE-smithay-MIT.txt"
 }

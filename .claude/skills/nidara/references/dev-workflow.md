@@ -258,6 +258,17 @@ greetd. The pieces:
   user's session opens on the same VT once the login screen's Hyalo has exited (the handover
   #1195 L6 measures). A user with an open session is switched to it with logind's
   `ActivateSession` (L3).
+- **It IS the display manager (step 4, 2026-11-28)**: greetd, `config/greetd`, `ui/greeter` and
+  the Hyprland login are gone, and `nidara-hyalo` is part of `nidara-desktop` (`replaces`
+  the old package). `nidara-setup` enables `nidara-login` when no other display manager is
+  enabled or when greetd still runs our OLD config (`hyprland-greeter.lua` in
+  `/etc/greetd/config.toml`); the package's `post_upgrade` does the same switch, so an
+  upgrade never boots into a greeter that is no longer installed. Somebody else's display
+  manager, greetd with another greeter included, is left alone. The `greeter` user and
+  `/var/lib/greeter` come from our `sysusers.d`/`tmpfiles.d` (greetd's package used to make
+  them). A dev `install.sh` builds and installs Hyalo and the login manager too
+  (`hyalo/scripts/install-preview.sh` is gone). The live medium (nidara-iso) changes with
+  the release that ships this, not before: the ISO installs released packages.
 - **Switching user (D8, step 3)**: `session/login/src/bus.rs` serves LightDM's
   `org.freedesktop.DisplayManager.Seat.SwitchToGreeter` at `/org/freedesktop/DisplayManager/Seat0`
   under `org.nidara.Login` and `org.freedesktop.DisplayManager` (policy:
@@ -2007,32 +2018,6 @@ per-machine test.
 needs both, and the cmdline half has no owner but us. `nowatchdog` and `modprobe.blacklist=` are
 duplicated by the package's drop-ins deliberately — the cmdline reaches the kernel before anything
 in `/etc` is read.
-
-### Testing the LOGIN itself, without a VM and without logging out
-
-`lock-probe.js` covers how the greeter looks. For what it *does* — the greetd conversation in
-`ui/greeter/lib/greetd.ts`, which the greeter speaks directly (no AstalGreet since 2026-08-17) —
-there is a fake daemon:
-
-```bash
-python3 scripts/dev/fake-greetd.py /tmp/greetd.sock /tmp/req.jsonl &   # add --big-endian for the control
-scripts/bundle.sh scripts/dev/greetd-probe.ts /tmp/greetd-probe
-GREETD_SOCK=/tmp/greetd.sock /tmp/greetd-probe                        # expect: PROBE-RESULT ALL PASS
-```
-
-The probe covers wrong password → `AuthError{isAuthFailure:true}`, right password → resolves, and
-no `GREETD_SOCK` → an error the card must NOT show as "wrong password".
-
-🔑 **Read `/tmp/req.jsonl`, not just the PASS lines.** It records the conversation the daemon saw,
-and that is the only place some of the contract is visible — a failed attempt must be followed by
-`cancel_session`, because greetd refuses the next `create_session` while a failed one is still
-under configuration. A client that skipped it would still print PASS.
-
-⚠️ **`--big-endian` exists so you can watch the probe FAIL before believing a green run** (it
-byte-swaps the reply's length prefix; a correct client reports a framing mismatch). Worth using:
-the bug it models is a real one — AstalGreet writes that prefix native-endian and reads it back
-big-endian, and it never surfaced upstream because `read_bytes_async` returns whatever is
-available instead of filling the count, so the nonsense length was harmless.
 
 ### Rebuilding the Wayland shim (`lib/nidara-wl/`)
 

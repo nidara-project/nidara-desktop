@@ -2899,11 +2899,8 @@ an unapplied mutation, infrastructure failure or previous utterance as evidence.
   and systemd.
 - The tty backend — the one that matters — is tested in the VM (maintainer harness), as a session
   from the greeter or from a VT; QEMU's `virtio-gpu,max_outputs=2` gives two outputs.
-- On real hardware: `hyalo/scripts/install-preview.sh` installs the session on a dev install
-  (the package cannot go there) — with the glass token export, which Hyalo's own glass needs
-  and only the package otherwise ships; it builds the checkout it is run from, so it warns
-  when that checkout is behind main (2026-10-20: one from before #884 installed controls
-  without their glass, and nothing said so) — and `measure-session.sh`, run once per session, gives the
+- On real hardware: `install.sh` installs the session (and the login) on a dev install, glass
+  tokens included (#1195 step 4 retired `hyalo/scripts/install-preview.sh`) — and `measure-session.sh`, run once per session, gives the
   like-for-like numbers #681 asks for. Running Hyalo on the maintainer's own GPU is the owner's
   step: it needs sudo, and the first boot on new hardware is the one most likely to fail.
   Hyalo now starts one Rust shell with `--bar` (#1017, owner 2026-11-05), through

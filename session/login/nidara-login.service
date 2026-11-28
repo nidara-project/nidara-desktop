@@ -1,8 +1,8 @@
 # Nidara's login manager (#1195 D8): the login screen on logind, in place of greetd.
 #
-# Shipped but not enabled while greetd is the login manager. It takes over with
-# `systemctl enable nidara-login.service` (the alias makes it the display manager), which
-# the package does when greetd goes (#1195, step 4).
+# nidara-setup enables it (the alias makes it the display manager) unless another display
+# manager is in use; the package's upgrade hook does when greetd ran Nidara's old greeter
+# (#1195 step 4).
 [Unit]
 Description=Nidara login manager
 Documentation=https://github.com/nidara-project/nidara-desktop/issues/1195

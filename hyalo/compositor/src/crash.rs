@@ -3,7 +3,7 @@
 //! On a panic (or a startup that fails) Hyalo writes a report to
 //! `$XDG_STATE_HOME/nidara/hyalo/crash-<unix time>.txt` — a place that survives the logout,
 //! unlike `$XDG_RUNTIME_DIR` — and `nidara-doctor` lists the latest one. The session then
-//! ends and greetd brings the greeter back; the user's apps are lost with the compositor
+//! ends and nidara-login brings the login screen back; the user's apps are lost with the compositor
 //! (that is what a crash means for every Wayland session), but never silently.
 
 use std::{io::Write, path::PathBuf};

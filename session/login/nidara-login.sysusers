@@ -1,0 +1,4 @@
+# The login screen's system user (#1195), which greetd's package used to create.
+# Installed to /usr/lib/sysusers.d/nidara-login.conf. The same name greetd gave it, so a
+# machine that had greetd keeps the account it has.
+u greeter - "Nidara login screen" /var/lib/greeter /usr/bin/nologin

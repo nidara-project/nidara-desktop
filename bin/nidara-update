@@ -12,7 +12,7 @@
 #             releases arrive through the [nidara] repo on a plain full upgrade,
 #             pacman owns files and deps, no git involved. nidara-setup then
 #             re-applies the idempotent system/user setup (new config seeds,
-#             greetd refresh, new services).
+#             the login manager, new services).
 #
 # ⚠️ There used to be a THIRD, "STABLE (script-era)": clone the newest release tag
 # into a temp dir and install from there, migrating a pre-package install to the

@@ -60,17 +60,10 @@ through a headless host never reaches a nested window. Verbs in `compositor/src/
 
 ## On your own machine (a dev install)
 
-    hyalo/scripts/install-preview.sh              # build, then install the session (sudo)
-    hyalo/scripts/install-preview.sh --uninstall
-
-The `nidara-hyalo` package needs the `nidara-desktop` package, which a dev install removes, so
-this script puts the same files where the package would and touches nothing else. The greeter
-lists "Nidara — Hyalo preview" from its next start.
-
-It also installs the native (Rust) dock, which the preview session runs instead of the TS one
-from the next login with `gsettings set org.nidara.dock native-preview true` (`false` to go
-back; `toolkit/shell/DOCK.md` §1). It needs nidara-sessiond's unit from the same checkout,
-which `install.sh` installs.
+`install.sh` builds and installs Hyalo, the session and the login manager from the checkout,
+as the `nidara-desktop` package does (#1195 step 4: the separate `nidara-hyalo` package and
+`hyalo/scripts/install-preview.sh` are gone). Hyalo is the only session the login screen
+starts.
 
     hyalo/scripts/measure-session.sh [seconds]    # run once on Hyprland, once on Hyalo
 

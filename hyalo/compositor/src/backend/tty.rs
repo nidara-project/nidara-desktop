@@ -1,5 +1,5 @@
 //! A real session: DRM/KMS + GBM for the screens, libinput for input, libseat (logind or
-//! seatd) for access to both, udev for hotplug. Started from greetd through uwsm, or from a VT.
+//! seatd) for access to both, udev for hotplug. Started by nidara-login through uwsm, or from a VT.
 //!
 //! Frames are paced by the hardware: a frame is drawn when something changed, queued, and the
 //! next one waits for its vblank. A frame with nothing new is not submitted; its frame

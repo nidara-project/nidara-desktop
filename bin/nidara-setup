@@ -8,7 +8,7 @@
 #   • GI_TYPELIB_PATH in /etc/environment (GJS finds the Astal typelibs)
 #   • per-user config seeding under ~/.config/nidara (never overwrites)
 #   • uwsm env files + NVIDIA GPU autodetection
-#   • display manager: greetd config + enable (only when ours, or none active)
+#   • display manager: nidara-login enabled (only when ours, or none active)
 #   • services: pipewire/wireplumber (user), power-profiles-daemon, bluetooth
 #
 # Payloads are read from /usr/share/nidara/{defaults,config} — shipped both by
@@ -55,8 +55,8 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-if [ ! -d "$SHARE/defaults" ] || [ ! -d "$SHARE/config/greetd" ]; then
-    echo "  [ERR] $SHARE/{defaults,config/greetd} not found — install the nidara" >&2
+if [ ! -d "$SHARE/defaults" ]; then
+    echo "  [ERR] $SHARE/defaults not found — install the nidara" >&2
     echo "        package (or run install.sh) first; nidara-setup only applies payloads." >&2
     exit 1
 fi
@@ -697,118 +697,43 @@ if command -v lspci >/dev/null 2>&1 \
 fi
 
 # ── Display manager (system — skipped by --user) ─────────────────────────────
-# Only install and enable greetd if no other display manager is already active.
-# If the user already has sddm/gdm/lightdm/etc. enabled we leave it untouched.
+# Nidara's login screen is nidara-login (#1195): Hyalo in login mode, our own manager on
+# logind. It is enabled when no other display manager is, or when the one enabled is greetd
+# with OUR old configuration (the greeter it pointed at is gone, so leaving it would leave
+# the machine with no login screen; the package's upgrade hook does the same). Anybody
+# else's display manager, greetd with another greeter included, is theirs and stays.
+# The login screen's user and home come with the package (sysusers.d, tmpfiles.d); the
+# keyring is unlocked by /etc/pam.d/nidara-login itself.
 if [ -z "$USER_ONLY" ]; then
 _detect_dm() {
-    for dm in sddm gdm lightdm lxdm xdm slim ly greetd; do
+    for dm in sddm gdm lightdm lxdm xdm slim ly greetd nidara-login; do
         if systemctl is-enabled "$dm" 2>/dev/null | grep -qE "^enabled"; then
             echo "$dm"; return 0
         fi
     done
     echo "none"
 }
+# greetd as Nidara set it up before nidara-login: its config pointed at our greeter.
+_greetd_is_ours() {
+    grep -q 'hyprland-greeter.lua' /etc/greetd/config.toml 2>/dev/null
+}
 
 ACTIVE_DM=$(_detect_dm)
-# /etc/greetd is (re)written only when it is recognizably OURS, or when there is
-# no DM at all. A bare "greetd is enabled" is NOT enough: greetd is the go-to
-# minimal DM for Wayland users running a different greeter (tuigreet/gtkgreet/
-# ReGreet), and clobbering their config would break their login. But never
-# refreshing it is how tech-debt #16 happened: a renamed greeter binary left
-# /etc/greetd pointing at a deleted executable and the greeter died on boot.
-# Fingerprints (both unmistakably Nidara's): our config.toml points greetd at
-# hyprland-greeter.lua; our greeter .lua launches nidara-greeter.
-_greetd_is_ours() {
-    grep -q 'hyprland-greeter.lua' /etc/greetd/config.toml 2>/dev/null && return 0
-    grep -q 'nidara-greeter' /etc/greetd/hyprland-greeter.lua 2>/dev/null && return 0
-    return 1
-}
-if [ "$ACTIVE_DM" = "none" ] || { [ "$ACTIVE_DM" = "greetd" ] && _greetd_is_ours; }; then
-    if [ "$ACTIVE_DM" = "none" ]; then
-        echo "  No display manager detected — installing greetd..."
-    else
-        echo "  greetd (Nidara) detected — refreshing /etc/greetd..."
+if [ "$ACTIVE_DM" = "none" ] || [ "$ACTIVE_DM" = "nidara-login" ] \
+    || { [ "$ACTIVE_DM" = "greetd" ] && _greetd_is_ours; }; then
+    if [ "$ACTIVE_DM" = "greetd" ]; then
+        echo "  greetd (Nidara's old login) detected — nidara-login takes over from the next boot..."
+        sudo systemctl disable greetd
     fi
-
-    # Install greetd config files.
-    #
-    # ⚠️ This used to pipe the greeter's config through
-    # `sed 's/kb_layout = "us"/…/'` to inject $SYS_KB_LAYOUT. The literal it
-    # looked for left that file on 2026-05-19, when the greeter got its own
-    # keyboard picker — seven days after the sed was written — and a sed that
-    # matches nothing succeeds, so for four months every installed machine
-    # greeted in `us` whatever the person had chosen (#434). The file now reads
-    # /etc/vconsole.conf itself, which also covers the machines that are already
-    # installed and the `install.sh`-onto-somebody's-Arch path, where nothing
-    # ever ran an installer to inject anything.
-    sudo mkdir -p /etc/greetd
-    sudo cp "$SHARE/config/greetd/config.toml" /etc/greetd/config.toml
-    sudo cp "$SHARE/config/greetd/hyprland-greeter.lua" /etc/greetd/hyprland-greeter.lua
-    sudo chmod 644 /etc/greetd/config.toml /etc/greetd/hyprland-greeter.lua
-
-    # The greeter session runs with HOME/XDG_CONFIG_HOME overridden to
-    # /var/lib/greeter (hyprland-greeter.lua), where it persists locale/kb
-    # prefs (greeter-prefs.json). Arch's greetd sysusers gives the greeter
-    # user home "/" and creates no dir, and the greeter can't mkdir under
-    # root-owned /var/lib — so without this, saving prefs silently fails on
-    # every boot and the language picker never sticks.
-    sudo mkdir -p /var/lib/greeter/.config/nidara
-    sudo chown -R greeter:greeter /var/lib/greeter
-    sudo chmod 755 /var/lib/greeter
-
-    # Align the passwd home too: with home "/" the greeter's stray artifacts
-    # (Hyprland's own config discovery, D-Bus-activated services like dconf —
-    # which inherit the LOGIN env, not the .lua's hl.env) land as dotfiles in
-    # the filesystem root. One home for everything: /var/lib/greeter.
-    _greeter_home=$(getent passwd greeter | cut -d: -f6)
-    if [ -n "$_greeter_home" ] && [ "$_greeter_home" != "/var/lib/greeter" ]; then
-        if sudo usermod -d /var/lib/greeter greeter 2>/dev/null; then
-            echo "  [Migrate] greeter home: $_greeter_home → /var/lib/greeter"
-        else
-            # usermod refuses while the greeter has live processes (rare: only
-            # when setup runs with the login screen up); next run converges.
-            echo "  [WARN] could not move greeter home (greeter busy?) — will retry on next update."
-        fi
-    fi
-    # Sweep the stray dotfiles from the old "/" home (ours only if greeter-owned).
-    if [ -d /.config ] && [ "$(stat -c %U /.config 2>/dev/null)" = "greeter" ]; then
-        sudo rm -rf /.config
-        echo "  [Migrate] removed stray greeter-owned /.config (home was /)"
-    fi
-
-    # Symlink greeter Hyprland config to the greeter user's default location
-    # (HYPRLAND_CONFIG in config.toml already points here; symlink is a fallback)
-    GREETER_HOME=$(getent passwd greeter | cut -d: -f6)
-    if [ -n "$GREETER_HOME" ]; then
-        sudo mkdir -p "$GREETER_HOME/.config/hypr"
-        sudo ln -sf /etc/greetd/hyprland-greeter.lua "$GREETER_HOME/.config/hypr/hyprland.lua"
-        sudo chown -R greeter:greeter "$GREETER_HOME/.config"
-        echo "  [OK] Greeter Hyprland config symlinked to $GREETER_HOME/.config/hypr/hyprland.lua"
-    fi
-
-    sudo systemctl enable greetd
-    echo "  [OK] greetd enabled."
-
-    # Auto-unlock the GNOME keyring at greetd login, so the DE offers a Secret
-    # Service (org.freedesktop.secrets) without a separate prompt — the built-in
-    # Assistant's API key lives there, and git/VS Code/browsers get it for free.
-    # Uses the login password greetd already collected. Idempotent (guarded on the
-    # module name). The keyring daemon's secrets component is launched per-session
-    # from hyprland.lua; these PAM lines are what unlock it. /etc/pam.d/greetd is
-    # shipped by the greetd package, present by the time deps are installed.
-    if [ -f /etc/pam.d/greetd ] && ! grep -q 'pam_gnome_keyring' /etc/pam.d/greetd; then
-        printf '%s\n' \
-            'auth       optional  pam_gnome_keyring.so' \
-            'session    optional  pam_gnome_keyring.so auto_start' \
-            | sudo tee -a /etc/pam.d/greetd > /dev/null
-        echo "  [OK] gnome-keyring PAM auto-unlock added to /etc/pam.d/greetd"
-    fi
+    sudo systemd-sysusers nidara-login.conf 2>/dev/null || sudo systemd-sysusers
+    sudo systemd-tmpfiles --create nidara-login.conf 2>/dev/null || true
+    sudo systemctl enable nidara-login
+    echo "  [OK] nidara-login enabled."
 elif [ "$ACTIVE_DM" = "greetd" ]; then
-    echo "  greetd is enabled but set up with a different greeter — leaving it untouched."
-    echo "  To use Nidara's greeter, point /etc/greetd/config.toml at the files in"
-    echo "  $SHARE/config/greetd/ and re-run nidara-setup."
+    echo "  greetd is enabled with a different greeter — leaving it untouched."
+    echo "  To use Nidara's login screen: sudo systemctl disable greetd && sudo systemctl enable nidara-login"
 else
-    echo "  Display manager '$ACTIVE_DM' already enabled — skipping greetd setup."
+    echo "  Display manager '$ACTIVE_DM' already enabled — leaving it; Nidara's login screen is not turned on."
 fi
 fi  # USER_ONLY
 

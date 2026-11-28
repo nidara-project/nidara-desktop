@@ -5,7 +5,6 @@
 # Bundles (scripts/bundle.sh --native-host=<name>):
 nidara-shell
 nidara-settings
-nidara-greeter
 nidara-installer
 # Helper scripts in bin/ (their shebang is #!/usr/lib/nidara/<name>):
 nidara-a11y
