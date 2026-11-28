@@ -32,12 +32,12 @@ const PICTURE_PX: u32 = 36;
 /// The mark's drawing, where the shell reads it (`apps/shell/src/paths.rs`).
 pub fn mark_path() -> PathBuf {
     let installed =
-        PathBuf::from("/usr/share/nidara/ui/shell/assets/nidara/assets/nidara-symbolic.svg");
+        PathBuf::from("/usr/share/nidara/assets/brand/nidara-symbolic.svg");
     if installed.is_file() {
         installed
     } else {
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../ui/shell/assets/nidara/assets/nidara-symbolic.svg")
+            .join("../../assets/brand/nidara-symbolic.svg")
     }
 }
 

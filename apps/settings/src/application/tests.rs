@@ -26,7 +26,7 @@ fn view() -> View {
     )
     .unwrap();
     let reference =
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ui/shell/assets/icons/nidara");
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara");
     view.shell
         .tree
         .set_icon_theme(icons("", &reference).unwrap());

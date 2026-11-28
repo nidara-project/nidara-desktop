@@ -152,7 +152,7 @@ fn run() -> Result<()> {
     )?;
     styles.apply(&mut tree)?;
     let reference =
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ui/shell/assets/icons/nidara");
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara");
     tree.set_icon_theme(nk_icons::Icons::new("", &[], &reference)?);
     let scroll = tree.append(tree.root(), Kind::Scroll, "Content")?;
     let group = tree.append(scroll, Kind::Group, "Options")?;

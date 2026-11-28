@@ -63,7 +63,7 @@ import { SHELL_ROOT } from "./Paths"
 
 // Assets resolve against SHELL_ROOT (source tree in dev, /usr/share in prod).
 // See core/Paths.ts. install.sh ships assets/ into both.
-const DIR = `${SHELL_ROOT}/assets/icons/nidara/scalable/actions`
+const DIR = `${SHELL_ROOT}/../../assets/icons/nidara/scalable/actions`
 const f = (name: string) => Gio.FileIcon.new(Gio.File.new_for_path(`${DIR}/${name}-symbolic.svg`))
 
 /** Absolute path of a shipped asset icon — for chains that fall back to our

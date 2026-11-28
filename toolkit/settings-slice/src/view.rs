@@ -298,7 +298,7 @@ impl View {
         if !self.icons.contains_key(&key) {
             let t = Instant::now();
             let root =
-                PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ui/shell/assets/icons");
+                PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons");
             let theme = if self.theme.is_empty() {
                 "nidara"
             } else {

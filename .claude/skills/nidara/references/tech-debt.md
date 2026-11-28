@@ -3497,7 +3497,7 @@ ask whether a wrong app is worse than `null` — for anything that LAUNCHES, it 
 
 ### 105. ⚠️ OPEN — some `nd-` icon names still do double duty, and two installer icons do not exist (2026-09-17)
 
-The Nidara icon spec (#587, `ui/shell/assets/icons/nidara/SPEC.md`) promises one meaning per name, because
+The Nidara icon spec (#587, `assets/icons/nidara/SPEC.md`) promises one meaning per name, because
 every theme made for it draws a name once. The rename split the three clearest cases, but these still
 share a name, and a theme author redrawing one changes the other:
 `nd-pan-up` (collapse, and the assistant's SEND button), `nd-network-vpn-disconnected` (VPN off, and the

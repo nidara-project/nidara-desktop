@@ -359,7 +359,7 @@ struct App {
     activations: Vec<Incoming>,
     display_commits: std::collections::BTreeMap<u64, u64>,
 }
-/// The reference theme's own name (`ui/shell/assets/icons/nidara`).
+/// The reference theme's own name (`assets/icons/nidara`).
 const REFERENCE_THEME: &str = "nidara";
 fn icons(theme: &str, reference: &std::path::Path) -> Result<nk_icons::Icons> {
     nk_icons::Icons::new(theme, &nk_icons::search_path(), reference)
@@ -1087,11 +1087,11 @@ pub fn run(activation: Option<String>) -> Result<()> {
     let reference = std::env::var_os("NK_ICON_REFERENCE")
         .map(PathBuf::from)
         .unwrap_or_else(|| {
-            let installed = PathBuf::from("/usr/share/nidara/ui/shell/assets/icons/nidara");
+            let installed = PathBuf::from("/usr/share/icons/nidara");
             if installed.is_dir() {
                 installed
             } else {
-                PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ui/shell/assets/icons/nidara")
+                PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara")
             }
         });
     // The header draws icons in its first frame, and Config1 — which names the user's theme —

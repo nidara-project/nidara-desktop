@@ -148,7 +148,7 @@ pub fn run() -> Result<()> {
     )?;
     styles.apply(&mut tree)?;
     let reference =
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ui/shell/assets/icons/nidara");
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara");
     tree.set_icon_theme(nk_icons::Icons::new("", &[], &reference)?);
     let mut load = Load::default();
     let view = if mode == "fonts" {

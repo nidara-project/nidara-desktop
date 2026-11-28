@@ -125,7 +125,7 @@ fn page_with(
     session.handle(Raw::Snapshot(Ok((EPOCH, 10, schema))));
     let mut tree = Tree::new("Settings", styles.metrics, styles.text.clone()).unwrap();
     styles.apply(&mut tree).unwrap();
-    let icons = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ui/shell/assets/icons/nidara");
+    let icons = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara");
     tree.set_icon_theme(nk_icons::Icons::new("", &[], &icons).unwrap());
     let r = tree.root();
     tree.append(r, Kind::TitleBar, "Settings").unwrap();

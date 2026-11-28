@@ -341,7 +341,7 @@ fn the_region_page_writes_the_zone_of_the_city_chosen_and_its_format() {
         text_scale: 1.,
     };
     let reference =
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ui/shell/assets/icons/nidara");
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara");
     let host = nk::AppWindow::new(
         nk::WindowLook::load(&e, &appearance).unwrap(),
         nk::Labels {
@@ -493,7 +493,7 @@ fn the_appearance_page_writes_its_accent_schedule_and_fonts_and_has_no_wallpaper
         text_scale: 1.,
     };
     let reference =
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ui/shell/assets/icons/nidara");
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara");
     let host = nk::AppWindow::new(
         nk::WindowLook::load(&e, &appearance).unwrap(),
         nk::Labels {
@@ -618,7 +618,7 @@ fn the_top_bar_page_writes_its_items_tray_and_clock() {
         text_scale: 1.,
     };
     let reference =
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ui/shell/assets/icons/nidara");
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara");
     let host = nk::AppWindow::new(
         nk::WindowLook::load(&e, &appearance).unwrap(),
         nk::Labels {

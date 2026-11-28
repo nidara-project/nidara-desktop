@@ -83,7 +83,7 @@ earlier version of this spec keeps working; the names added since fall back the 
 
 **The Nidara theme is the reference, and a template.** It is complete, in both sizes, and it is
 the theme this file lives in: `/usr/share/icons/nidara` on an installed system,
-`ui/shell/assets/icons/nidara/` in the repository. Copy the directory, rename it, change `Name=`,
+`assets/icons/nidara/` in the repository. Copy the directory, rename it, change `Name=`,
 and redraw what you want — delete the rest, and those icons fall back to Nidara's. Its drawings
 come from [Lucide](https://lucide.dev) (ISC, see `LICENSE`); keep that notice if you keep any of them.
 

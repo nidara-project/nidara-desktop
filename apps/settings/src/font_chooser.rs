@@ -734,7 +734,7 @@ mod tests {
             }],
         });
         let icons = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../ui/shell/assets/icons/nidara");
+            .join("../../assets/icons/nidara");
         tree.set_icon_theme(nk_icons::Icons::new("", &[], &icons).unwrap());
         let mut text =
             ParleyBackend::with_system_fonts(Arc::new(FontSet::discover_required().unwrap()))

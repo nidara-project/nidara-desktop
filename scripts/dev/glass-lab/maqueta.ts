@@ -442,7 +442,7 @@ function dockPiece(): Gtk.Widget {
 /** The promotional disc: one round pane with the Nidara mark. */
 function promoPiece(): Gtk.Widget {
     const mark = new Gtk.Image({ css_classes: ["glass-lab-mark"], pixel_size: 96, halign: Gtk.Align.CENTER, valign: Gtk.Align.CENTER,
-        gicon: Gio.FileIcon.new(Gio.File.new_for_path(`${REPO}/ui/shell/assets/nidara/assets/nidara-symbolic.svg`)) })
+        gicon: Gio.FileIcon.new(Gio.File.new_for_path(`${REPO}/assets/brand/nidara-symbolic.svg`)) })
     mark.pixel_size = Math.round(state.promoSize * 0.48)
     const disc = SquircleContainer({ child: mark, shape: Shape.CIRCLE, inset: 0, useShellOpacity: true, chrome: true })
     disc.set_size_request(state.promoSize, state.promoSize)

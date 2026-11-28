@@ -258,7 +258,7 @@ fn run() -> Result<()> {
     let (interface, apps) = themes();
     let reference = std::env::var_os("NK_ICON_REFERENCE")
         .map(PathBuf::from)
-        .unwrap_or_else(|| "/usr/share/nidara/ui/shell/assets/icons/nidara".into());
+        .unwrap_or_else(|| "/usr/share/icons/nidara".into());
     let mut glyphs = Glyphs::new(nk_icons::Icons::new(
         &interface,
         &nk_icons::search_path(),

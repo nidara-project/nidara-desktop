@@ -329,7 +329,7 @@ build() {
 
 package_nidara-desktop() {
   install=nidara.install
-  # The Nidara icon theme ships inside assets/ (ui/shell/assets/icons/nidara, the
+  # The Nidara icon theme ships inside assets/ (assets/icons/nidara, the
   # only copy of the interface drawings) and is linked into /usr/share/icons below.
   # Its drawings are Lucide's — ISC, with MIT for the part inherited from Feather —
   # and its LICENSE travels inside the theme directory.
@@ -427,10 +427,11 @@ package_nidara-desktop() {
   install -dm755 "$pkgdir/usr/share/nidara/settings-data"
   cp -r --no-preserve=mode build/settings-data/. "$pkgdir/usr/share/nidara/settings-data/"
   install -Dm644 ui/shell/style.css "$pkgdir/usr/share/nidara/ui/shell/style.css"
-  cp -r ui/shell/assets "$pkgdir/usr/share/nidara/ui/shell/assets"
+  # The icon theme and the brand mark: the repo's assets/ (ui/shell and ui/installer reach it as ../../assets).
+  cp -r --no-preserve=mode assets "$pkgdir/usr/share/nidara/assets"
   # The theme where themes are found (Settings, theme authors), without a second copy.
   install -dm755 "$pkgdir/usr/share/icons"
-  ln -s /usr/share/nidara/ui/shell/assets/icons/nidara "$pkgdir/usr/share/icons/nidara"
+  ln -s /usr/share/nidara/assets/icons/nidara "$pkgdir/usr/share/icons/nidara"
   # The kit (kit.css + the modules the three bundles import) is NOT here: it is
   # its own package, `nidara-kit` — see package_nidara-kit below.
 

@@ -477,7 +477,7 @@ fn run() -> Result<()> {
     let portal = Portal::watch(&bus)?;
     let styles = Styles::new(&exports, &portal.read()?)?;
     let reference =
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ui/shell/assets/icons/nidara");
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara");
     let mut icons = nk_icons::Icons::new("", &[], &reference)?;
     let menu_style = ActionMenuStyle {
         row: styles.menu.clone(),

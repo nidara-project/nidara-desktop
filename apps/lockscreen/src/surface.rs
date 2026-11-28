@@ -1310,12 +1310,12 @@ fn icon_reference() -> std::path::PathBuf {
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| {
             let installed =
-                std::path::PathBuf::from("/usr/share/nidara/ui/shell/assets/icons/nidara");
+                std::path::PathBuf::from("/usr/share/icons/nidara");
             if installed.is_dir() {
                 installed
             } else {
                 std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-                    .join("../../ui/shell/assets/icons/nidara")
+                    .join("../../assets/icons/nidara")
             }
         })
 }

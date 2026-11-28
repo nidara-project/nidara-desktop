@@ -259,7 +259,7 @@ export function registerConfigEntries() {
     // nothing. The row stays visible with "Nidara" alone — it is how a user learns
     // their own theme can go there.
     registerConfig("appearance.interfaceIconTheme", {
-        desc: "Icon theme for Nidara's own interface icons (bar, menus, Settings), separate from the app icon theme. 'nidara' = Nidara's own drawings (default). Only themes made for Nidara's icon spec (X-Nidara-Icon-Spec in index.theme, see ui/shell/assets/icons/nidara/SPEC.md) are listed. Any icon the chosen theme lacks, or cannot draw, falls back to Nidara's.",
+        desc: "Icon theme for Nidara's own interface icons (bar, menus, Settings), separate from the app icon theme. 'nidara' = Nidara's own drawings (default). Only themes made for Nidara's icon spec (X-Nidara-Icon-Spec in index.theme, see assets/icons/nidara/SPEC.md) are listed. Any icon the chosen theme lacks, or cannot draw, falls back to Nidara's.",
         type: "enum",
         enum: (() => {
             const themes = specIconThemes().filter(n => n !== "nidara")

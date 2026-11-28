@@ -191,7 +191,9 @@ adding an installer path that writes into the home, chown the dir **and its pare
 Code-shipped assets (icons in `assets/icons/`, `style.css`) resolve ONLY against
 `SHELL_ROOT` (`core/Paths.ts` = `$NIDARA_SHELL_ROOT`, set by `bin/nidara-ui`):
 the source tree `repo/ui/shell` in `--dev`, `/usr/share/nidara/ui/shell` in
-`--system`. `install.sh` ships `ui/shell/assets/` into `/usr/share/...`.
+`--system`. The icon theme and the brand mark are the repo's `assets/` (#1204), installed as
+`/usr/share/nidara/assets` (theme symlinked at `/usr/share/icons/nidara`); TS reaches them as
+`${SHELL_ROOT}/../../assets`, the Rust apps as `/usr/share/icons/nidara`.
 
 Do NOT resolve assets against `~/.config/nidara/` — an old secondary
 `${config}/nidara/ui/shell/...` path existed only because the config dir used
@@ -203,7 +205,7 @@ The greeter/lockscreen bundles have no `NIDARA_SHELL_ROOT` env; when shared code
 in `ui/lib/` needs a shipped shell asset (e.g. `avatar.ts`'s Settings-matching
 `user-round.svg` glyph), it falls back to the literal
 `/usr/share/nidara/ui/shell` — safe because those two bundles ALWAYS run from
-/usr/share (their bin wrappers) and install.sh ships `ui/shell/assets` there in
+/usr/share (their bin wrappers) and install.sh ships `assets/` to /usr/share/nidara/assets in
 BOTH install modes. Same pattern as the lockscreen loading the greeter's
 compiled `style.css` from its installed path. Always keep a theme-icon last
 resort for the missing-file case.

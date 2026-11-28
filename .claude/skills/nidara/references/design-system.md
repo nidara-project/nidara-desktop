@@ -2777,7 +2777,7 @@ only when someone boots a VM). The `styles` job now compiles it too.
   `assets/icons/nidara/scalable/actions/nd-network-wireless-symbolic.svg` — the same name, two
   places. `core/Icons.ts` holds `ICON_NAMES`, a flat LIST that exists so the compiler can refuse a
   name we do not ship. **Adding an icon is three things: the name there, the drawing beside it,
-  and its row in `ui/shell/assets/icons/nidara/SPEC.md`** — CI (`icon-registry-check.mjs`) fails on any
+  and its row in `assets/icons/nidara/SPEC.md`** — CI (`icon-registry-check.mjs`) fails on any
   one missing.
   - **why our own names (owner decision, 2026-09-17).** Until then these were freedesktop names,
     asked of whatever theme the user picked, and a name kept drawing a different THING in
@@ -2857,7 +2857,7 @@ only when someone boots a VM). The `styles` job now compiles it too.
     off-screen under `cage` — no theme, the theme, a misspelled name, and the same theme with the
     `X-Nidara-Icon-Spec` line removed — and fails unless those runs disagree the way they must,
     including what Settings would list.
-- **The Nidara icon theme is COMMITTED, and it is the only copy.** `ui/shell/assets/icons/nidara/`
+- **The Nidara icon theme is COMMITTED, and it is the only copy.** `assets/icons/nidara/`
   is a complete theme directory — `index.theme` (declaring `X-Nidara-Icon-Spec`), `scalable/actions`,
   `16x16/actions`, `SPEC.md`, Lucide's `LICENSE` — and it is at once what the shell draws, what the
   greeter/lock/installer read, and the spec's reference theme that authors copy. Installed, it is
@@ -2873,7 +2873,7 @@ only when someone boots a VM). The `styles` job now compiles it too.
   `scripts/icons/nidara-icons.py` maintains it: **`add <lucide.svg> <nd-name>`** converts a stroke SVG
   into both sizes; **`sync`** rewrites `16x16/actions` from `scalable/actions` (the scalable file is
   THE drawing — edit that, then sync); CI runs **`sync --check`** plus `icon-registry-check.mjs --theme
-  ui/shell/assets/icons/nidara`. What the conversion exists to get right:
+  assets/icons/nidara`. What the conversion exists to get right:
   - **symbolic classes, from the EFFECTIVE fill.** A shape's own `fill`, else the root's.
     `foreground-stroke` only when the stroke is `currentColor`, so a filled dot carrying
     `stroke="none"` does not get GTK's forced 2-unit stroke laid over it. Without classes, a

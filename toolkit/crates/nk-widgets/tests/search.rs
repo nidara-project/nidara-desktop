@@ -342,7 +342,7 @@ fn editor_font_reflow_keeps_preedit_selection_and_undo_and_rejects_invalid_style
 fn actual_paint_uses_source_background_focus_border_icon_and_selection_without_size_jump() {
     let (mut tree, id, _) = fixture();
     let reference = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../../ui/shell/assets/icons/nidara");
+        .join("../../../assets/icons/nidara");
     tree.set_icon_theme(nk_icons::Icons::new("", &[], &reference).unwrap());
     let c = |v| nk_render::rgba(v, v, v, 255);
     let paint = |tree: &Tree| {

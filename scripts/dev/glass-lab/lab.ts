@@ -576,7 +576,7 @@ function bigPanel(): Gtk.Widget {
 /** For promotional images and videos: one round pane of glass with the Nidara mark, alone and
  *  centred. On the split backdrop, the Lab can compare the current whole-glyph ink event with
  *  a zone-aligned two-colour rendering. Default: the app grid's icon size. */
-const promoGicon = () => Gio.FileIcon.new(Gio.File.new_for_path(`${REPO}/ui/shell/assets/nidara/assets/nidara-symbolic.svg`))
+const promoGicon = () => Gio.FileIcon.new(Gio.File.new_for_path(`${REPO}/assets/brand/nidara-symbolic.svg`))
 const promoMark = () => new Gtk.Image({ css_classes: ["glass-lab-mark"], gicon: promoGicon(),
     halign: Gtk.Align.CENTER, valign: Gtk.Align.CENTER })
 /** A split background asks for two contrasting inks at once. The split crosses the
