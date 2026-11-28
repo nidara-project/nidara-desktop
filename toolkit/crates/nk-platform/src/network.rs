@@ -2,171 +2,26 @@
 //! Ordered Network1 snapshots and presentation shared by the shell and Settings.
 use serde_json::Value;
 use std::{cmp::Reverse, collections::BTreeMap};
-use zbus::{
-    MatchRule,
-    blocking::{Connection, MessageIterator},
-    message::Type,
-};
+use zbus::blocking::Connection;
+
+pub use crate::document::{Snapshot, items, text};
 
 pub const NAME: &str = "org.nidara.Network";
 pub const PATH: &str = "/org/nidara/Network";
 pub const IFACE: &str = "org.nidara.Network1";
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct Snapshot {
-    pub owner: String,
-    pub epoch: u64,
-    pub revision: u64,
-    pub data: Value,
-}
-
-impl Snapshot {
-    fn decode(owner: String, (epoch, revision, json): (u64, u64, String)) -> Result<Self, String> {
-        let data: Value = serde_json::from_str(&json).map_err(|e| e.to_string())?;
-        if data["schemaVersion"] != 1 {
-            return Err("unsupported Network1 schema".into());
-        }
-        Ok(Self {
-            owner,
-            epoch,
-            revision,
-            data,
-        })
-    }
-
-    pub fn with_identity(self) -> Value {
-        let mut data = self.data;
-        data["_serviceOwner"] = Value::String(self.owner);
-        data["_serviceEpoch"] = Value::from(self.epoch);
-        data
-    }
-}
+pub const SERVICE: crate::document::Service = crate::document::Service {
+    name: NAME,
+    path: PATH,
+    iface: IFACE,
+};
 
 pub fn owner(conn: &Connection) -> Result<String, String> {
-    conn.call_method(
-        Some("org.freedesktop.DBus"),
-        "/org/freedesktop/DBus",
-        Some("org.freedesktop.DBus"),
-        "GetNameOwner",
-        &(NAME,),
-    )
-    .and_then(|reply| reply.body().deserialize())
-    .map_err(|e| e.to_string())
-}
-
-fn snapshot(conn: &Connection, owner: &str) -> Result<Snapshot, String> {
-    let packet = conn
-        .call_method(Some(owner), PATH, Some(IFACE), "Snapshot", &())
-        .and_then(|reply| reply.body().deserialize())
-        .map_err(|e| e.to_string())?;
-    Snapshot::decode(owner.into(), packet)
+    crate::document::owner(conn, SERVICE)
 }
 
 /// Use a dedicated connection so the caller can end the subscriptions at will.
-pub fn watch(
-    conn: &Connection,
-    mut emit: impl FnMut(Option<Snapshot>) -> bool,
-) -> Result<(), String> {
-    let mut messages = MessageIterator::from(conn);
-    let dbus = zbus::blocking::fdo::DBusProxy::new(conn).map_err(|e| e.to_string())?;
-    let signal = || MatchRule::builder().msg_type(Type::Signal);
-    let updated = signal()
-        .sender(NAME)
-        .unwrap()
-        .interface(IFACE)
-        .unwrap()
-        .member("Updated")
-        .unwrap()
-        .path(PATH)
-        .unwrap()
-        .build();
-    let owner_changed = signal()
-        .sender("org.freedesktop.DBus")
-        .unwrap()
-        .interface("org.freedesktop.DBus")
-        .unwrap()
-        .member("NameOwnerChanged")
-        .unwrap()
-        .add_arg(NAME)
-        .unwrap()
-        .build();
-    for rule in [updated, owner_changed] {
-        dbus.add_match_rule(rule).map_err(|e| e.to_string())?;
-    }
-    let mut current_owner = owner(conn).ok();
-    let mut latest = current_owner
-        .as_deref()
-        .and_then(|name| snapshot(conn, name).ok());
-    if !emit(latest.clone()) {
-        return Ok(());
-    }
-    for message in &mut messages {
-        let message = message.map_err(|e| e.to_string())?;
-        let header = message.header();
-        if header.message_type() != Type::Signal {
-            continue;
-        }
-        let interface = header.interface().map(|value| value.as_str());
-        let member = header.member().map(|value| value.as_str());
-        match (interface, member) {
-            (Some("org.freedesktop.DBus"), Some("NameOwnerChanged")) => {
-                let (name, _, _): (String, String, String) =
-                    message.body().deserialize().map_err(|e| e.to_string())?;
-                if name != NAME {
-                    continue;
-                }
-                let next = owner(conn).ok();
-                if next == current_owner {
-                    continue;
-                }
-                current_owner = next;
-                if latest.take().is_some() && !emit(None) {
-                    break;
-                }
-                latest = current_owner
-                    .as_deref()
-                    .and_then(|name| snapshot(conn, name).ok());
-                if latest.is_some() && !emit(latest.clone()) {
-                    break;
-                }
-            }
-            (Some(IFACE), Some("Updated"))
-                if header.path().is_some_and(|path| path.as_str() == PATH) =>
-            {
-                let Some(sender) = header.sender().map(|sender| sender.as_str()) else {
-                    continue;
-                };
-                if current_owner.as_deref() != Some(sender) {
-                    continue;
-                }
-                let packet: (u64, u64, String) =
-                    message.body().deserialize().map_err(|e| e.to_string())?;
-                if latest
-                    .as_ref()
-                    .is_some_and(|last| last.epoch != packet.0 || packet.1 <= last.revision)
-                {
-                    continue;
-                }
-                let Ok(next) = Snapshot::decode(sender.into(), packet) else {
-                    continue;
-                };
-                latest = Some(next);
-                if !emit(latest.clone()) {
-                    break;
-                }
-            }
-            _ => {}
-        }
-    }
-    Ok(())
-}
-
-pub fn items<'a>(value: &'a Value, key: &str) -> impl Iterator<Item = &'a Value> {
-    value[key].as_array().into_iter().flatten()
-}
-
-pub fn text<'a>(value: &'a Value, key: &str) -> &'a str {
-    value[key].as_str().unwrap_or_default()
+pub fn watch(conn: &Connection, emit: impl FnMut(Option<Snapshot>) -> bool) -> Result<(), String> {
+    crate::document::watch(conn, SERVICE, emit)
 }
 
 /// Prefer the currently active profile, then a saved profile with the same
@@ -339,16 +194,5 @@ mod tests {
             saved_ap(&snapshot, &json!({"active":"/"}), ap).unwrap()["uuid"],
             "enterprise"
         );
-    }
-
-    #[test]
-    fn network_snapshot_preserves_owner_epoch_and_revision_in_the_shared_reader() {
-        let snapshot =
-            Snapshot::decode(":1.5".into(), (7, 9, r#"{"schemaVersion":1}"#.into())).unwrap();
-        assert_eq!((snapshot.epoch, snapshot.revision), (7, 9));
-        let data = snapshot.with_identity();
-        assert_eq!(data["_serviceOwner"], ":1.5");
-        assert_eq!(data["_serviceEpoch"], 7);
-        assert!(Snapshot::decode(":1.5".into(), (7, 10, r#"{"schemaVersion":2}"#.into())).is_err());
     }
 }

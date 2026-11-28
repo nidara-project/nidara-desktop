@@ -22,6 +22,7 @@ pub mod about;
 pub mod appearance;
 pub mod audio;
 pub mod bar;
+pub mod bluetooth;
 pub mod builders;
 pub mod client;
 pub mod dropdown;

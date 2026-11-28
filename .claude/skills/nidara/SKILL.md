@@ -646,6 +646,14 @@ owns the Network1 secret renderer. The explicit Wi-Fi profile editor sends
 `ConnectProfile` when the user submits a hidden or WPA-Enterprise profile.
 Use the kit's `PasswordEntry` and a portal-selected CA for PEAP and TTLS.
 Its secret is never part of the view declaration, reader text or IME context.
+Bluetooth (8g) reads Bluetooth1 through `nk_platform::bluetooth`, which shares
+`nk_platform::document` (one ordered schemaVersion-1 document per service) with
+Network. The shell renders pairing and file consent for the whole session;
+Settings never calls `RegisterUi`. Pair and Connect carry an activation token
+for the shell's prompt. While the page is shown it holds a discovery and a
+visibility lease on its own connection, so leaving the page (which drops that
+connection) ends both: never release them by hand from somewhere else. The
+service keeps a held lease across the radio going off and on.
 `power.profile` is PPD's ActiveProfile on the system bus, announced by PPD's own
 signals; Config1 tests set `DBUS_SYSTEM_BUS_ADDRESS` to their private bus.
 `region.timezone` is timedated's, set asynchronously behind polkit: `Apply` answers the old zone and the new one is

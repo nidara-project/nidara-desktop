@@ -75,6 +75,12 @@ release their leases. Visibility we enabled uses a nonzero 180-second BlueZ time
 refreshed every 60 seconds only while leases survive. The final lease disables it.
 A crash therefore cannot leave visibility we enabled indefinite. Preexisting external
 visibility is observed and preserved, including an external timeout of zero.
+A lease outlives the radio. Powering an adapter off ends BlueZ's discovery clients and
+its visibility, so the lease tick forgets both for that adapter and, once it is powered
+again, starts discovery and turns visibility back on for the leases still held.
+`Discovering` off on a powered, held adapter also restarts it, which covers an
+off-and-on shorter than the tick. While a visibility lease is held the adapter stays
+visible, whatever turned it off; turning it back on makes it ours to end.
 
 BlueZ registers `/org/nidara/Session/BluetoothAgent` with KeyboardDisplay. OBEX uses
 `/org/nidara/Session/ObexAgent`. These differ from the TS path. Every callback checks

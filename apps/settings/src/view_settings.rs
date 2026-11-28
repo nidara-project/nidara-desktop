@@ -23,6 +23,7 @@ fn own(page: &Page) -> bool {
         || page.id == crate::display::view::ID
         || page.id == crate::audio::PAGE
         || page.id == crate::network::PAGE
+        || page.id == crate::bluetooth::PAGE
 }
 /// A subpage of a page (Top bar → Clock): shown like a page, under its parent's entry.
 fn parent_of(id: &str) -> Option<&'static str> {
@@ -78,6 +79,7 @@ pub struct Model {
     pub display: crate::display::view::Display,
     pub audio: crate::audio::Audio,
     pub network: crate::network::Network,
+    pub bluetooth: crate::bluetooth::Bluetooth,
     /// A font row pressed: its key and current choice, for the window to open the dialog.
     font_request: Option<(String, nk::FontChoice)>,
     /// Top bar's pictures, decoded once per file.
@@ -556,6 +558,8 @@ impl Model {
             content.extend(self.audio.rows(types, e)?);
         } else if page.is_some_and(|p| p.id == crate::network::PAGE) {
             content.extend(self.network.rows(types, e)?);
+        } else if page.is_some_and(|p| p.id == crate::bluetooth::PAGE) {
+            content.extend(self.bluetooth.rows(types, e)?);
         } else if sub == Some(crate::bar::CLOCK_PAGE) {
             let r = crate::bar::region(session);
             content.push(crate::bar::preview_rows(
