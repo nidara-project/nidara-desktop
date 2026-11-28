@@ -114,6 +114,15 @@ def setup(out,env):
     (out/'system-config/autostart/Files.desktop').write_text('[Desktop Entry]\nType=Application\nName=Files at login\n'+basic+'Hidden=true\nOnlyShowIn=Nidara;\nX-Custom=preserve-me\n')
     # This one app is deliberately activatable on the PRIVATE bus.
     (out/'services/org.example.Auto.service').write_text('[D-BUS Service]\nName=org.example.Auto\nExec=/usr/bin/python3 '+str(HERE)+' --activated\n')
+    # GIO lists the apps of a type from this index, which update-desktop-database writes on a
+    # real system (pacman's hook). Written here the same way, from each entry's MimeType.
+    index={}
+    for f in sorted(appdir.glob('*.desktop')):
+        for line in f.read_text().splitlines():
+            if line.startswith('MimeType='):
+                for t in filter(None,line.removeprefix('MimeType=').split(';')):index.setdefault(t,[]).append(f.name)
+                break
+    (appdir/'mimeinfo.cache').write_text('[MIME Cache]\n'+''.join(t+'='+';'.join(ids)+';\n' for t,ids in sorted(index.items())))
 
 def activated():
     out=Path(os.environ['XDG_DATA_HOME']).parent
@@ -269,6 +278,30 @@ def inside(binary,out):
             fail('SetAutostart','(tstb)',(e,'Files.desktop',apps['Files.desktop']['Generation'],True),'Conflict');duplicate.unlink()
             real=user.with_suffix('.saved');user.rename(real);user.symlink_to(real)
             fail('SetAutostart','(tstb)',(e,'Files.desktop',apps['Files.desktop']['Generation'],True),'AccessDenied');user.unlink();real.rename(user)
+            # Default apps: config-gated like autostart, written for every type of the category the
+            # app opens (Markdown is plain text's child), published before the reply.
+            def chosen():return {r['Category']:r for r in snap()[2]['DefaultApps']}
+            setting('allow-config-write',False)
+            fail('SetDefaultApp','(tsst)',(e,'editor','Many.desktop',apps['Many.desktop']['Generation']),'AccessDenied')
+            setting('allow-config-write',True)
+            defaults=chosen();assert {'editor','pdf','files'}<=set(defaults),snap()[2]['DefaultApps']
+            assert defaults['editor']['Candidates']==['Delayed.desktop','Many.desktop','Single.desktop'],defaults['editor']
+            assert defaults['pdf']['Candidates']==['Chrome.desktop'] and defaults['files']['Default']=='Files.desktop'
+            assert 'browser' not in defaults,'https alone does not make a browser: http defines it'
+            record=wait(lambda:call('SetDefaultApp','(tsst)',(e,'editor','Many.desktop',apps['Many.desktop']['Generation']))[0],'default-app permission')
+            assert record['Category']=='editor' and record['Default']=='Many.desktop',record
+            assert chosen()['editor']['Default']=='Many.desktop','published before the reply'
+            mime=(out/'config/mimeapps.list').read_text()
+            assert 'text/plain=Many.desktop' in mime and 'text/markdown=Many.desktop' in mime,mime
+            fail('SetDefaultApp','(tsst)',(e,'editor','Chrome.desktop',apps['Chrome.desktop']['Generation']),'Invalid')
+            fail('SetDefaultApp','(tsst)',(e,'spreadsheets','Many.desktop',apps['Many.desktop']['Generation']),'Invalid')
+            fail('SetDefaultApp','(tsst)',(e,'editor','Many.desktop',apps['Many.desktop']['Generation']+1),'Stale')
+            # The folder handler is the dock's Files target: it moves with the choice.
+            call('SetDefaultApp','(tsst)',(e,'files','OnlyOne.desktop',apps['OnlyOne.desktop']['Generation']))
+            assert snap()[2]['DefaultDirectoryApp']=='OnlyOne.desktop'
+            call('SetDefaultApp','(tsst)',(e,'files','Files.desktop',apps['Files.desktop']['Generation']))
+            assert snap()[2]['DefaultDirectoryApp']=='Files.desktop'
+            print('PASS: default apps are config-gated, written per opened type, published before the reply',flush=True)
             pdf=out/'example.pdf';pdf.write_bytes(b'%PDF-1.4\n')
             lid=launch('Chrome.desktop',request('open',Uris=[pdf.as_uri()]))
             assert done(lid)['State']=='dispatched'

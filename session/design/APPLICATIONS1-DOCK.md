@@ -65,7 +65,7 @@ search data. A missing provider never becomes an empty successful snapshot.
 
 Capabilities use this closed vocabulary: `catalogue`, `search`, `window-matching`,
 `icons`, `trash-icon`, `layout-icon`, `icon-overrides`, `layout-apps`, `layout-folders`,
-`layout-files`, `launch`, `open-directory`, `open-file`, `autostart`, `launch-correlation`, `foreground-usage`, `new-apps`,
+`layout-files`, `launch`, `open-directory`, `open-file`, `autostart`, `default-apps`, `launch-correlation`, `foreground-usage`, `new-apps`,
 `launcher-badges`. A1–A3 advertise only the ones
 actually implemented and available; individual app records can further restrict
 launch/open/new-window/autostart. Provider loss changes availability/reason, not
@@ -81,7 +81,7 @@ menus, launch IDs and mutations. Never retry a mutation after an ambiguous timeo
 | Root member | Wire shape and rule |
 | --- | --- |
 | Properties | Available:b, UnavailableReason:s, Capabilities:as, Epoch:t, Revision:t and the four domain revisions:t |
-| GetSnapshot | `() → (t epoch, t revision, a{sv} state)`; domain revisions, sorted first Apps/WindowMatches pages and continuation tokens, full ordered Layout, DefaultDirectoryApp, ActiveLaunches, capability/availability and launcher metadata |
+| GetSnapshot | `() → (t epoch, t revision, a{sv} state)`; domain revisions, sorted first Apps/WindowMatches pages and continuation tokens, full ordered Layout, DefaultDirectoryApp, DefaultApps, ActiveLaunches, capability/availability and launcher metadata |
 | ReadSnapshotPage | `(t epoch, s token) → (aa{sv} records, s nextToken)`; immutable Apps or WindowMatches page from that snapshot; empty nextToken means complete |
 | CloseSnapshot | `(t epoch, s token) → ()`; idempotently frees that sender's snapshot session and its continuation tokens |
 | Changed | signal `(t epoch, t revision, as domains)`; domains catalogue/layout/usage/launches/launcher/matching/defaults/autostart/icons |
@@ -98,6 +98,7 @@ menus, launch IDs and mutations. Never retry a mutation after an ambiguous timeo
 | SetIconOverride | `(t epoch, s desktopId, t generation, a{sv} source) → t iconRevision`; source file URI or themed name, no destination path |
 | ResetIconOverride | `(t epoch, s desktopId, t generation) → t iconRevision` |
 | SetAutostart | `(t epoch, s desktopId, t generation, b enabled) → a{sv} confirmedState` |
+| SetDefaultApp | `(t epoch, s category, s desktopId, t generation) → a{sv} categoryRecord`; capability `default-apps`; Settings, or computer control with config writes; the app must be a category candidate (Invalid otherwise); written for every type of the category the app opens, published before the reply. `DefaultApps` in the snapshot: one record per category with a candidate, `{Category, Default, Candidates}`, categories and types in `daemon/src/applications/defaults.rs` |
 | AcknowledgeNew | `(t epoch, as desktopIds) → t usageRevision`; acknowledgement is distinct from a failed launch |
 
 Record dictionaries have a versioned, documented allowed key set; reject unknown

@@ -2,6 +2,7 @@
 //! Opt-in Applications1 A1–A3. Coherent H1 consumption, no WM, renderer or TS bridge.
 mod autostart;
 mod catalogue;
+mod defaults;
 mod desktop;
 mod icon_cache;
 mod icon_view;
@@ -79,6 +80,7 @@ fn variant(v: &Json, key: &str) -> OwnedValue {
                 "WindowMatches",
                 "Narrowing",
                 "ActiveLaunches",
+                "DefaultApps",
             ]
             .contains(&key) =>
         {
@@ -468,6 +470,7 @@ impl Applications {
             "open-file",
             "layout-icon",
             "autostart",
+            "default-apps",
         ]
         .into_iter()
         .map(str::to_owned)
@@ -1101,6 +1104,29 @@ impl Applications {
                 s.mark("autostart");
                 s.invalidate_autostart();
                 Ok(dict(&state))
+            })
+            .await
+    }
+    async fn set_default_app(
+        &self,
+        epoch: u64,
+        category: String,
+        desktop_id: String,
+        generation: u64,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] conn: &Connection,
+    ) -> Result<Dict, Error> {
+        let _admission = self.admit(&header)?;
+        if category.len() > 64 || desktop_id.len() > 1024 {
+            return Err(Error::Invalid("default-app budget".into()));
+        }
+        let peer = self.peer(&header, conn).await?;
+        self.store
+            .call(move |s| {
+                s.epoch(epoch)?;
+                s.authorize(&peer, Operation::AppDefault)?;
+                s.app(&desktop_id, generation)?;
+                Ok(dict(&s.set_default_app(&category, &desktop_id)?))
             })
             .await
     }

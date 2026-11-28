@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Domain invalidation and bounded filesystem candidates. No live Store crosses threads.
-use super::{autostart, catalogue, icon_cache, icon_view, icons};
+use super::{autostart, catalogue, defaults, icon_cache, icon_view, icons};
 use gio::prelude::*;
 use std::{
     cell::{Cell, RefCell},
@@ -103,6 +103,7 @@ pub struct Output {
     pub assets: Option<Assets>,
     pub autostart: Option<(autostart::Index, Plan)>,
     pub default: Option<String>,
+    pub handlers: Option<Vec<defaults::Handler>>,
 }
 pub fn read(input: Input) -> Output {
     let _span = icon_cache::span("registry-read", "registry", 0);
@@ -114,6 +115,7 @@ pub fn read(input: Input) -> Output {
         assets: None,
         autostart: None,
         default: None,
+        handlers: None,
     };
     if input.domains & CATALOGUE != 0 {
         let _span = icon_cache::span("catalogue-scan", "catalogue", 0);
@@ -203,12 +205,8 @@ pub fn read(input: Input) -> Output {
     if input.domains & DEFAULTS != 0 {
         // Also rearms AppInfoMonitor after its one-shot changed notice. Objects are
         // local to this read; only the desktop ID returns to the GLib owner.
-        out.default = Some(
-            gio::AppInfo::default_for_type("inode/directory", false)
-                .and_then(|a| a.id())
-                .map(|s| s.to_string())
-                .unwrap_or_default(),
-        );
+        out.default = Some(defaults::directory());
+        out.handlers = Some(defaults::read());
     }
     out
 }

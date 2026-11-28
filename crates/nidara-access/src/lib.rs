@@ -37,6 +37,8 @@ pub enum Operation {
     AppIcon,
     AppLaunch,
     AppAutostart,
+    /// Which app opens a kind of file or link (Applications1 SetDefaultApp).
+    AppDefault,
     AppAcknowledge,
     Capture,
     Outputs,
@@ -85,7 +87,7 @@ fn permitted(role: Role, op: Operation, consent: Consent) -> bool {
         Role::LegacySettings => matches!(op, ActivateOwnWindow),
         Role::Settings => matches!(
             op,
-            Configure | EditPins | AppIcon | AppAutostart | AppAcknowledge
+            Configure | EditPins | AppIcon | AppAutostart | AppDefault | AppAcknowledge
         ),
         Role::Launcher => matches!(op, EditPins | AppLaunch | AppAcknowledge),
         Role::Session => matches!(op, Configure | Power | NightLight),
@@ -121,9 +123,8 @@ fn permitted(role: Role, op: Operation, consent: Consent) -> bool {
     }
     own || consent.control
         && match op {
-            Configure | ConfigureDock | EditPins | AppIcon | AppAutostart | AppAcknowledge => {
-                consent.config
-            }
+            Configure | ConfigureDock | EditPins | AppIcon | AppAutostart | AppDefault
+            | AppAcknowledge => consent.config,
             Capture => consent.capture,
             CloseWindow => consent.close,
             _ => true,
@@ -270,6 +271,7 @@ impl Peer {
                     | Operation::EditPins
                     | Operation::AppIcon
                     | Operation::AppAutostart
+                    | Operation::AppDefault
                     | Operation::AppAcknowledge => {
                         "configuration writes are disabled (allow-config-write)"
                     }
@@ -392,6 +394,10 @@ mod tests {
         assert!(permitted(Role::Settings, Operation::AppAutostart, no));
         assert!(!permitted(Role::Settings, Operation::AppLaunch, no));
         assert!(!permitted(Role::Launcher, Operation::AppAutostart, no));
+        // Only Settings chooses default apps; the shell and the launcher never do.
+        assert!(permitted(Role::Settings, Operation::AppDefault, no));
+        assert!(!permitted(Role::Shell, Operation::AppDefault, no));
+        assert!(!permitted(Role::Launcher, Operation::AppDefault, no));
         assert!(!permitted(Role::Session, Operation::AppLaunch, no));
         assert!(!permitted(Role::External, Operation::AppLaunch, no));
         assert!(permitted(
@@ -415,6 +421,7 @@ mod tests {
             Operation::EditPins,
             Operation::AppIcon,
             Operation::AppAutostart,
+            Operation::AppDefault,
             Operation::AppAcknowledge,
         ] {
             for (control, config) in [(false, false), (true, false), (false, true)] {
