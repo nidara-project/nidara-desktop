@@ -142,6 +142,9 @@
     "settings.defaultapps.editor.desc": "6bf2cf11",
     "settings.defaultapps.calendar": "adab5090",
     "settings.defaultapps.calendar.desc": "ab4830be",
+    "settings.defaultapps.none": "6eef6648",
+    "settings.defaultapps.empty": "e9626def",
+    "settings.defaultapps.error": "a55f67f2",
     "settings.accessibility.title": "d660049b",
     "settings.accessibility.group.vision": "40b0906c",
     "settings.accessibility.group.motion": "e040db2b",
@@ -1134,7 +1137,7 @@
   "locales": {
     "de": {
       "translated": 864,
-      "of": 1129,
+      "of": 1132,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -1215,6 +1218,9 @@
         "settings.bluetooth.pairing",
         "settings.bluetooth.searching",
         "settings.bluetooth.visible-as",
+        "settings.defaultapps.empty",
+        "settings.defaultapps.error",
+        "settings.defaultapps.none",
         "settings.desktop.default-mode",
         "settings.desktop.default-mode.desc",
         "settings.desktop.default-mode.opt.floating",
@@ -1405,14 +1411,14 @@
       "stale": []
     },
     "es": {
-      "translated": 1129,
-      "of": 1129,
+      "translated": 1132,
+      "of": 1132,
       "untranslated": [],
       "stale": []
     },
     "fr": {
       "translated": 864,
-      "of": 1129,
+      "of": 1132,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -1493,6 +1499,9 @@
         "settings.bluetooth.pairing",
         "settings.bluetooth.searching",
         "settings.bluetooth.visible-as",
+        "settings.defaultapps.empty",
+        "settings.defaultapps.error",
+        "settings.defaultapps.none",
         "settings.desktop.default-mode",
         "settings.desktop.default-mode.desc",
         "settings.desktop.default-mode.opt.floating",
@@ -1684,7 +1693,7 @@
     },
     "it": {
       "translated": 864,
-      "of": 1129,
+      "of": 1132,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -1765,6 +1774,9 @@
         "settings.bluetooth.pairing",
         "settings.bluetooth.searching",
         "settings.bluetooth.visible-as",
+        "settings.defaultapps.empty",
+        "settings.defaultapps.error",
+        "settings.defaultapps.none",
         "settings.desktop.default-mode",
         "settings.desktop.default-mode.desc",
         "settings.desktop.default-mode.opt.floating",
@@ -1956,7 +1968,7 @@
     },
     "ja": {
       "translated": 864,
-      "of": 1129,
+      "of": 1132,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -2037,6 +2049,9 @@
         "settings.bluetooth.pairing",
         "settings.bluetooth.searching",
         "settings.bluetooth.visible-as",
+        "settings.defaultapps.empty",
+        "settings.defaultapps.error",
+        "settings.defaultapps.none",
         "settings.desktop.default-mode",
         "settings.desktop.default-mode.desc",
         "settings.desktop.default-mode.opt.floating",
@@ -2228,7 +2243,7 @@
     },
     "nl": {
       "translated": 864,
-      "of": 1129,
+      "of": 1132,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -2309,6 +2324,9 @@
         "settings.bluetooth.pairing",
         "settings.bluetooth.searching",
         "settings.bluetooth.visible-as",
+        "settings.defaultapps.empty",
+        "settings.defaultapps.error",
+        "settings.defaultapps.none",
         "settings.desktop.default-mode",
         "settings.desktop.default-mode.desc",
         "settings.desktop.default-mode.opt.floating",
@@ -2500,7 +2518,7 @@
     },
     "pl": {
       "translated": 864,
-      "of": 1129,
+      "of": 1132,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -2581,6 +2599,9 @@
         "settings.bluetooth.pairing",
         "settings.bluetooth.searching",
         "settings.bluetooth.visible-as",
+        "settings.defaultapps.empty",
+        "settings.defaultapps.error",
+        "settings.defaultapps.none",
         "settings.desktop.default-mode",
         "settings.desktop.default-mode.desc",
         "settings.desktop.default-mode.opt.floating",
@@ -2772,7 +2793,7 @@
     },
     "pt-BR": {
       "translated": 864,
-      "of": 1129,
+      "of": 1132,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -2853,6 +2874,9 @@
         "settings.bluetooth.pairing",
         "settings.bluetooth.searching",
         "settings.bluetooth.visible-as",
+        "settings.defaultapps.empty",
+        "settings.defaultapps.error",
+        "settings.defaultapps.none",
         "settings.desktop.default-mode",
         "settings.desktop.default-mode.desc",
         "settings.desktop.default-mode.opt.floating",
@@ -3044,7 +3068,7 @@
     },
     "pt-PT": {
       "translated": 864,
-      "of": 1129,
+      "of": 1132,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -3125,6 +3149,9 @@
         "settings.bluetooth.pairing",
         "settings.bluetooth.searching",
         "settings.bluetooth.visible-as",
+        "settings.defaultapps.empty",
+        "settings.defaultapps.error",
+        "settings.defaultapps.none",
         "settings.desktop.default-mode",
         "settings.desktop.default-mode.desc",
         "settings.desktop.default-mode.opt.floating",
@@ -3316,7 +3343,7 @@
     },
     "ru": {
       "translated": 864,
-      "of": 1129,
+      "of": 1132,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -3397,6 +3424,9 @@
         "settings.bluetooth.pairing",
         "settings.bluetooth.searching",
         "settings.bluetooth.visible-as",
+        "settings.defaultapps.empty",
+        "settings.defaultapps.error",
+        "settings.defaultapps.none",
         "settings.desktop.default-mode",
         "settings.desktop.default-mode.desc",
         "settings.desktop.default-mode.opt.floating",
@@ -3588,7 +3618,7 @@
     },
     "zh-CN": {
       "translated": 864,
-      "of": 1129,
+      "of": 1132,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -3669,6 +3699,9 @@
         "settings.bluetooth.pairing",
         "settings.bluetooth.searching",
         "settings.bluetooth.visible-as",
+        "settings.defaultapps.empty",
+        "settings.defaultapps.error",
+        "settings.defaultapps.none",
         "settings.desktop.default-mode",
         "settings.desktop.default-mode.desc",
         "settings.desktop.default-mode.opt.floating",

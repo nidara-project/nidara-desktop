@@ -716,17 +716,29 @@ fn the_apps_hub_leads_only_to_subpages_drawn_here_and_none_is_in_the_sidebar() {
     assert_eq!(m.selected(), Some("apps"));
     let hub = m.page(&host, &f.session, &e).unwrap();
     let content = format!("{:?}", hub.content);
-    assert!(content.contains("page:apps/autostart"));
-    // Default apps and App icons have no page here yet: no row leads to them.
-    assert!(!content.contains("page:apps/default") && !content.contains("page:apps/icons"));
+    assert!(content.contains("page:apps/autostart") && content.contains("page:apps/default"));
+    // App icons has no page here yet: no row leads to it.
+    assert!(!content.contains("page:apps/icons"));
     let sidebar = format!("{:?}", hub.sidebar);
     assert!(sidebar.contains("page:apps\"") && !sidebar.contains("page:apps/"));
-    act(&mut m, &mut f, "page:apps/default");
+    act(&mut m, &mut f, "page:apps/icons");
     assert_eq!(
         m.selected(),
         Some("apps"),
         "a subpage not drawn here is not opened"
     );
+    act(&mut m, &mut f, "page:apps/default");
+    assert_eq!(m.selected(), Some("apps/default"));
+    let defaults = m.page(&host, &f.session, &e).unwrap();
+    assert_eq!(
+        defaults.title,
+        e.text("settings.defaultapps.title").unwrap()
+    );
+    assert!(
+        format!("{:?}", defaults.content).contains(e.text("settings.autostart.loading").unwrap())
+    );
+    act(&mut m, &mut f, nk::BACK);
+    assert_eq!(m.selected(), Some("apps"));
     act(&mut m, &mut f, "page:apps/autostart");
     act(&mut m, &mut f, "page:apps/autostart/add");
     assert_eq!(m.selected(), Some("apps/autostart/add"));

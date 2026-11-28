@@ -178,6 +178,9 @@ export default {
     "settings.defaultapps.editor.desc":    "Abre archivos de texto plano",
     "settings.defaultapps.calendar":       "Calendario",
     "settings.defaultapps.calendar.desc":  "Abre archivos de calendario (.ics)",
+    "settings.defaultapps.none": "Ninguna",
+    "settings.defaultapps.empty": "Aún no hay ninguna app instalada que abra estos archivos y enlaces",
+    "settings.defaultapps.error": "No se pudo cambiar la app predeterminada",
 
     // Accessibility
     "settings.accessibility.title": "Accesibilidad",
