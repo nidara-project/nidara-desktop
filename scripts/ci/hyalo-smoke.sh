@@ -236,10 +236,11 @@ phase_package() {
     find "$REPO" -mindepth 1 -maxdepth 1 ! -name .git -exec chown -R ci {} +
     runuser -u ci -- env CARGO_HOME="$CARGO_HOME" CARGO_INCREMENTAL=0 PKGEXT=.pkg.tar \
         bash -c "cd '$b' && makepkg -e -f --nodeps --noconfirm --noprogressbar"
-    # The desktop, its kit and Hyalo; not the installer, which only a live medium carries.
-    pacman -U --noconfirm "$b"/nidara-{desktop,kit,hyalo}-"$pkgver"-*.pkg.tar
+    # The desktop (Hyalo is part of it since #1195) and its kit; not the installer, which only
+    # a live medium carries.
+    pacman -U --noconfirm "$b"/nidara-{desktop,kit}-"$pkgver"-*.pkg.tar
     python "$REPO/scripts/ci/native-host-check.py" "$REPO/build/nidara-host"
-    log "package OK ($(pacman -Q nidara-desktop nidara-kit nidara-hyalo | tr '\n' ' '))"
+    log "package OK ($(pacman -Q nidara-desktop nidara-kit | tr '\n' ' '))"
 }
 
 phase_boot() {
