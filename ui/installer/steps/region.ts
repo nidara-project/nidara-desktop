@@ -7,7 +7,7 @@
 //
 // ⚠️ The fold is NOT because the live session already knows. It does not, and it
 // cannot: the ISO generates `en_US.UTF-8` and nothing else, symlinks /etc/localtime
-// to UTC and defaults Hyprland to `us`, so the three "detected" values are three
+// to UTC and leaves the keyboard at `us`, so the three "detected" values are three
 // constants. The page has to ASK, and the point of asking for the country first is
 // that one answer narrows all three — Britain to one timezone and `en_GB`,
 // Argentina to `es_AR`, Brazil to sixteen zones that still have to be chosen from.
@@ -36,7 +36,8 @@
 
 import Gtk from "gi://Gtk?version=4.0"
 import type { Step } from "../lib/flow"
-import { execAsync } from "../../lib/process"
+import GLib from "gi://GLib"
+import { writeFile } from "../../lib/nidara-kit/platform/file"
 import { NidaraList, NidaraRow, NidaraDropDownRow } from "../../lib/nidara-kit"
 import { t, setLocale, getLocale } from "../lib/i18n"
 import {
@@ -63,30 +64,36 @@ import { setLanguageAnswer } from "../lib/answers"
 import { countryName, countryHaystack, timezoneName } from "../../lib/locale-names"
 import { isPreview } from "../lib/preview"
 
-/** Escape for a Lua double-quoted string. Nothing in the xkb catalogue carries a
- *  quote or a backslash, and that is exactly why it is escaped here rather than
- *  trusted: an unbalanced quote does not fail loudly, it evals to something else. */
-const luaStr = (v: string) => v.replace(/\\/g, "\\\\").replace(/"/g, '\\"')
+/** Escape for a TOML basic string. Nothing in the xkb catalogue carries a quote or
+ *  a backslash, and that is exactly why it is escaped here rather than trusted: an
+ *  unbalanced quote does not fail loudly, it makes the whole file unreadable. */
+const tomlStr = (v: string) => v.replace(/\\/g, "\\\\").replace(/"/g, '\\"')
 
 /**
  * ⚠️ This is the installer reaching into the session it is RUNNING IN, not into
  * the system it is installing — which is exactly right on the live medium (you
  * should be able to test the layout you just picked) and unacceptable on
  * somebody's desktop, where it would change the keyboard they are typing on.
+ *
+ * The live session is Hyalo, which re-reads the user's own layer,
+ * `~/.config/nidara/hyalo.toml`, when it changes and applies a new keyboard at once
+ * (hyalo/compositor/src/config.rs). The file is written whole: on the live medium the
+ * account is fresh and nobody else writes it. Hyalo's IPC would need the computer-control
+ * permission for a settings change, which a live medium has no business granting.
  */
 function applyKeyboardLive(k: KeyboardLayout) {
   if (isPreview()) return
-  // ⚠️ `hyprctl keyword` is REJECTED under Hyprland's Lua parser — it answers
-  // "can't work with non-legacy parsers. Use eval." and changes nothing. The live
-  // medium runs the same `hyprland.lua` the installed desktop does, so the two
-  // keyword calls this used to make were a no-op from the day they were written:
-  // the test box under the row went on typing the medium's `us` whatever you
-  // picked, which is the one thing that box exists to disprove. Both keys go in
-  // ONE eval — two would leave a frame configured with the new layout and the old
-  // variant. Same form as the greeter's LocaleBar.
-  const expr = `hl.config({ input = { kb_layout = "${luaStr(k.layout)}", kb_variant = "${luaStr(k.variant)}" } })`
-  execAsync(["hyprctl", "-i", "0", "eval", expr])
-    .catch(e => console.warn("[region] live keyboard change:", e))
+  const path = GLib.build_filenamev([GLib.get_user_config_dir(), "nidara", "hyalo.toml"])
+  const toml =
+    "# Written by the installer: the keyboard picked on its Region page.\n" +
+    "[input.keyboard]\n" +
+    `layout = "${tomlStr(k.layout)}"\n` +
+    `variant = "${tomlStr(k.variant)}"\n`
+  try {
+    writeFile(path, toml, 0o644)
+  } catch (e) {
+    console.warn("[region] live keyboard change:", e)
+  }
 }
 
 /**

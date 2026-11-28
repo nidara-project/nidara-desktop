@@ -28,16 +28,8 @@
 #     rather than picking its own break point — a rule design-system.md already
 #     stated and six labels violated anyway, because it only shows once a string is
 #     long enough to wrap, i.e. in a locale or text size that is not yours. Logic in
-#     scripts/ci/wrapping-prose-check.mjs. (3) The blur threshold from BOTH sides:
-#     every layer's `ignore_alpha` is still BELOW the glass that layer actually paints
-#     (the shell's GLASS_RANGE.min or, for the login surfaces, LOCK_GLASS.fill.a), AND
-#     the login surfaces' un-blurred paint — the scrim plus the hero text-shadow that
-#     composites over it — stays under that same threshold. Those live in TypeScript
-#     and SCSS, the thresholds live in Lua, and crossing either way is silent: too high
-#     and a surface stops blurring outright, too low and the wallpaper grows a frosted
-#     band with a hard edge. Both have shipped. Logic in
-#     scripts/ci/blur-threshold-check.mjs.
-#     (4) Every layer-shell surface of the shell is inside the Appearance pin
+#     scripts/ci/wrapping-prose-check.mjs.
+#     (3) Every layer-shell surface of the shell is inside the Appearance pin
 #     (CHROME_SCOPE_WINDOWS) or explicitly exempt, and its GTK window name equals its
 #     Wayland namespace — the pin selects by `window#<name>`. A surface that leaves the
 #     bar's window leaves the pin with it, and only a user who pinned the shell AGAINST
@@ -826,13 +818,6 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - name: Install lua
-        run: scripts/ci/apt.sh install lua5.4
-      # The session's whole config is one Lua chunk: a syntax error anywhere in it
-      # means Hyprland starts with NO Nidara config at all — no keybinds, no rules,
-      # no game mode. `luac -p` needs none of the `hl` API to catch that.
-      - name: luac -p config/hypr/hyprland.lua (must parse)
-        run: luac5.4 -p config/hypr/hyprland.lua
       - uses: actions/setup-node@v4
         with:
           node-version: lts/*
@@ -861,14 +846,6 @@ jobs:
           fi
           cp /tmp/hyalo.toml.bak config/hyalo/hyalo.toml
           git diff --quiet config/hyalo/hyalo.toml
-      # The shell GENERATES Lua too — nidara-settings.lua and nidara-monitor.lua,
-      # both required by hyprland.lua at every login. `tsc` sees the generator's
-      # strings and luac never sees what they produced, so this renders the real
-      # thing and parses it. A step in THIS job rather than a job of its own:
-      # lua and node are already here, and a required check that can be skipped
-      # is a required check that stalls the queue.
-      - name: The Lua the shell generates parses (must succeed)
-        run: node scripts/ci/hypr-lua-check.mjs
       # Game mode's session — the wallpaper, the power profile, the notifications and the
       # way back, on both compositors (ui/shell/core/game-session-logic.ts) — has state that
       # outlives a single event: what the profile and the wallpaper WERE before the game.
@@ -921,11 +898,6 @@ jobs:
       # Verify that sameApp/nameTokens logic across bin/ helpers and app-search remain identical
       - name: sameApp helper consistency (must succeed)
         run: node scripts/ci/same-app-check.mjs
-      # The glass floor (TS) and every layer's ignore_alpha (Lua) are ONE decision in
-      # two languages. Cross it and the surface stops being blurred entirely — and it
-      # fails SILENTLY: the config parses, the shell boots, the smoke passes.
-      - name: Blur thresholds under the glass, un-blurred paint under them (must succeed)
-        run: node scripts/ci/blur-threshold-check.mjs
       # Every shell-skin surface must be inside the Appearance pin. A surface that
       # moves OUT of the bar's window silently leaves everything scoped to it — this
       # already cost the island and the app grid their pinned dark/light, and only a

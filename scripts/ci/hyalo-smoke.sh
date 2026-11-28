@@ -15,7 +15,7 @@
 #      (grim works too since 2026-10-02: scripts/ci/hyalo-screen-capture-check.sh tests it).
 #   6. The Rust shell and daemon stay alive; panics and surface/service failures fail the run.
 #
-# This is the Rust Hyalo session gate. The frozen Hyprland smoke remains separate.
+# This is the Rust Hyalo session gate.
 # ─────────────────────────────────────────────────────────────────────────────
 set -euo pipefail
 
@@ -46,13 +46,10 @@ phase_deps() {
     # The shell's runtime (as in headless-smoke.sh) plus Hyalo's build: rust, the libraries
     # Smithay links against, and Pango/Cairo for the title bar's text (here with gtk4).
     #
-    # `hyprland` although Hyprland never runs here: the shell still calls `hyprctl` at start,
-    # some of it synchronously (its Hyprland dependency is #682's to remove). On every real
-    # install the binary exists — nidara-desktop depends on hyprland — and answers "no
-    # instance", which the shell survives; with no binary at all the spawn throws at module
-    # top level and the shell never starts (the first run of this job, 2026-10-01).
+    # No `hyprland` (#685): the package no longer depends on it, and the Rust shell never
+    # calls `hyprctl`, so installing it here would hide a dependency the package lost.
     pacman -Syu --needed --noconfirm \
-        base-devel git rust clang hyprland \
+        base-devel git rust clang \
         libinput seatd libdisplay-info libxkbcommon mesa systemd dbus \
         gobject-introspection glib2-devel esbuild \
         gtk3 gtk4 gtk4-layer-shell pam \

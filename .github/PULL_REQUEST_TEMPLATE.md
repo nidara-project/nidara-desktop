@@ -24,7 +24,7 @@ See CONTRIBUTING.md for the personal-vs-global heuristic and conventions.
      reproduce. Fill what's relevant. -->
 
 - GPU / driver (`lspci -nn | grep -iE 'VGA|3D'`, `lsmod | grep -E 'nvidia|nouveau|amdgpu'`):
-- Hyprland version:
+- Hyalo version (`nidara-hyalo --version`):
 - Relevant adapters (WiFi/Bluetooth) if applicable:
 - Other:
 

@@ -18,8 +18,9 @@ autostart = [
   # No TS shell or separate dock in Hyalo (#1017).
   "/usr/lib/nidara-hyalo/start-shell",
   # No wallpaper program: Hyalo draws the user's choice (~/.config/nidara/wallpaper) itself.
-  # Completes the keyring PAM unlocked at login (see config/hypr/hyprland.lua for why this
-  # line is not a formality).
+  # Completes the keyring PAM unlocked at login. Not a formality: PAM's daemon holds the
+  # login password and waits for this `--start` to finish; without it the keyring stays
+  # locked and the first app that wants a secret asks for the password again (bin/nidara-setup).
   "uwsm app -s b -- gnome-keyring-daemon --start --components=secrets",
   # The clipboard history (the Control Center's clipboard panel): wl-paste watches through
   # data-control and hands every copy to cliphist. TWO watchers, one per type: with no --type
@@ -46,15 +47,14 @@ default_mode = "floating"
 
 # Window rules, by name (hyalo/compositor/src/wm/rules.rs). A rule applies to a window ONCE,
 # the first time it matches: when it opens, or later when it renames itself — so our windows
-# are matched by the app id they stamp when shown, which Hyprland's rules never see (#679,
-# item 13; config/hypr/hyprland.lua matches About by its title for that reason). `match` is
+# are matched by the app id they stamp when shown, which Hyprland's rules never saw (#679,
+# item 13: the Hyprland session matched About by its title for that reason). `match` is
 # regexes searched in app_id / title / initial_app_id / initial_title, and `game = true`
 # for a game (wm/games.rs); effects: float, center, workspace ("3", "special:NAME" or
 # "name:NAME") with silent; rounding = false (square corners), backdrop = false (no blur
 # behind it), follow_level = true (its blur is the window style the user chose), title_bar = false (no Hyalo title bar), controls = ["close"] (the only buttons
 # its window controls may show) and animate = false (it opens and closes at once). Your
 # hyalo.toml can add a rule, replace one by its name, or switch one off with `enabled = false`.
-# (The rest of hyprland.lua's rules wait for XWayland, #683.)
 [rules.about]
 match = { app_id = "^nidara-about$" }
 float = true
@@ -174,8 +174,7 @@ active = { range = 20, offset = 4, color = "#00000059" }
 inactive = { range = 12, offset = 2, color = "#00000033" }
 
 # Key and pointer bindings: modifiers + key = a command (hyalo/compositor/src/binds.rs for
-# the syntax, wm/actions.rs for the commands). The same set as the Hyprland session
-# (config/hypr/hyprland.lua). No binding ends the session on purpose — one stray chord must
+# the syntax, wm/actions.rs for the commands). The same set the Hyprland session had. No binding ends the session on purpose — one stray chord must
 # never lose everything; log out from the system menu. (Ctrl+Alt+Backspace, built in, is
 # the preview's way out until it is not a preview.)
 [binds]
@@ -305,7 +304,7 @@ natural_scroll = true
 disable_while_typing = true
 
 # Virtual machines: QEMU advertises a small or high-refresh preferred mode; the same default
-# the Hyprland session uses (config/hypr/hyprland.lua).
+# the Hyprland session had.
 [outputs.Virtual-1]
 mode = "1920x1080@60"
 

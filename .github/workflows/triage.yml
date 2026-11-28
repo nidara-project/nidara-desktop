@@ -136,7 +136,7 @@ jobs:
           if grep -qiE '\b(nvidia|nouveau|amdgpu|gpu|driver|wifi|bluetooth|adapter|hardware|compat)' <<< "${TITLE:-}"; then
             hw_filled="no"
             grep -qE '^\s*-\s*GPU / driver.*:\s*\S'        <<< "${BODY:-}" && hw_filled="yes"
-            grep -qE '^\s*-\s*Hyprland version:\s*\S'      <<< "${BODY:-}" && hw_filled="yes"
+            grep -qE '^\s*-\s*(Hyprland|Hyalo) version.*:\s*\S'  <<< "${BODY:-}" && hw_filled="yes"
             grep -qE '^\s*-\s*Relevant adapters.*:\s*\S'   <<< "${BODY:-}" && hw_filled="yes"
             grep -qE '^\s*-\s*Other:\s*\S'                 <<< "${BODY:-}" && hw_filled="yes"
             if [ "$hw_filled" = "no" ]; then

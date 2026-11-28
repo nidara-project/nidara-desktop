@@ -85,7 +85,6 @@ section "Versions"
     fi
     echo '```'
     echo "nidara: $ver"
-    echo "hyprland:      $(hyprctl version 2>/dev/null | head -1 || echo n/a)"
     echo "hyalo:         $(nidara-hyalo --version 2>/dev/null || echo n/a)"
     echo "gjs:           $(gjs --version 2>/dev/null || echo n/a)"
     echo "esbuild:       $(esbuild --version 2>/dev/null || echo n/a)"

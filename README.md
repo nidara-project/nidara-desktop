@@ -1,8 +1,7 @@
 # Nidara Desktop
 
-Nidara Desktop is a full **Wayland desktop environment** built on **GTK4** and **GJS**, running
-today on the **Hyprland** compositor and moving to **Hyalo**, a compositor of its own (see
-[Where it is going](#where-it-is-going-hyalo)). It is designed to be fast, visually premium, and
+Nidara Desktop is a full **Wayland desktop environment** running on **Hyalo**, a compositor of its
+own (see [Hyalo](#hyalo-a-compositor-of-its-own)). It is designed to be fast, visually premium, and
 tightly optimized for **Arch Linux**.
 
 > **Nidara Desktop** is the desktop environment — this repository, and what you install on an
@@ -36,33 +35,28 @@ so every clone is ready to be worked on by an agent out of the box.
 
 ---
 
-## Where it is going: Hyalo
+## Hyalo, a compositor of its own
 
-Nidara is building its own Wayland compositor, **Hyalo** (from the Greek *hyalos*, "glass"), on
-[Smithay](https://github.com/Smithay/smithay), and will leave Hyprland for it.
+Nidara runs on its own Wayland compositor, **Hyalo** (from the Greek *hyalos*, "glass"), built on
+[Smithay](https://github.com/Smithay/smithay). Releases up to 0.13 ran on Hyprland; the next one is
+Hyalo only.
 
-Hyprland has carried Nidara a long way, but it is a compositor made for everybody, and the desktop
+Hyprland carried Nidara a long way, but it is a compositor made for everybody, and the desktop
 kept running into what it allows: one blur for every surface, decided by alpha thresholds; no way
 for a surface to see what lies behind it; window animations that cannot start from a point we
 choose. A compositor of our own lets the glass **modify the backdrop** instead of painting over it —
 refraction at the edge, a tint that adapts pixel by pixel so text stays legible, a light on the rim
 — and lets every surface have its own material, cut to its exact shape.
 
-A prototype has already run the real shell, unmodified. Its blur per surface cost less than
-Hyprland's on the same scene, measured on real hardware, and a first refractive glass followed. The
-study is [#679](https://github.com/nidara-project/nidara-desktop/issues/679); the plan, with
-everything Hyprland does for us today and where each piece goes, is
+The study is [#679](https://github.com/nidara-project/nidara-desktop/issues/679); the plan, with
+everything Hyprland did for us and where each piece went, is
 [#680](https://github.com/nidara-project/nidara-desktop/issues/680).
-
-**Until Hyalo replaces it, Hyprland is the compositor** — everything below describes the desktop
-as it runs today. While Hyalo is built, a preview session will sit next to the regular one at
-login; the switch happens in a single release, when nothing is missing.
 
 ---
 
 ## Features
 
-- **Compositor**: Hyprland (Wayland) — smooth animations, tiling + floating window management. Moving to Hyalo, Nidara's own ([see above](#where-it-is-going-hyalo)).
+- **Compositor**: Hyalo, Nidara's own ([see above](#hyalo-a-compositor-of-its-own)) — floating and tiling window management, refractive glass, its own idle, night light and lock.
 - **Shell**: TypeScript on GTK4, bundled with esbuild — modular UI, custom-painted with Cairo.
 - **Bar**: Live clock, workspaces, system tray, resource indicators, system menu with inline power actions.
 - **Activity Island**: A capsule at the center of the bar that morphs into whatever is happening — workspace dots at rest, then media playback, screen recording, a low-battery warning, or the built-in Assistant — and expands into a panel for it.
@@ -77,9 +71,9 @@ login; the switch happens in a single release, when nothing is missing.
 - **Settings**: Independent application — a Settings crash leaves the bar and dock running. Multi-page panel — Network, Bluetooth, Appearance, Display, Audio, Top Bar, Dock, Control Center, Gaming, Notifications, Accessibility, Apps, Devices, Power, Language & Region, Autostart, Users, AI, and About.
 - **Nidara Design System**: Dynamic accent colors, glassmorphism tokens, dark/light mode.
 - **AI-native**: A built-in Assistant ships with the desktop, and an MCP server (`nidara-mcp`) lets any external coding agent perceive and drive the live desktop through the same official interface; an in-repo agent skill and a PR-based contribution model are built for AI-authored improvements. Built with AI, operable by AI, improved by AI — see [Using an AI agent](#using-an-ai-agent-with-your-desktop) and [Contributing](#contributing).
-- **Game Mode**: games (Steam's, or any that says it is one) move to a dedicated `gamespace` workspace (no blur/shadow/animations, `immediate` mode), with optional library-art wallpaper, performance power profile and notifications held back while you play — the same on Hyprland and Hyalo; `Super + B` floats the bar above any fullscreen window.
-- **Login & Lock**: Custom GTK4 apps — a greetd-based greeter (`nidara-greeter`) and a lock screen (`nidara-lock`) built on `ext-session-lock-v1`, both sharing the Nidara look. The greeter is launched directly by greetd (no regreet); the lock screen uses no hyprlock.
-- **Idle management**: hypridle — configurable screen-off, lock, and suspend timers.
+- **Game Mode**: games (Steam's, or any that says it is one) move to a dedicated `gamespace` workspace (no blur/shadow/animations, `immediate` mode), with optional library-art wallpaper, performance power profile and notifications held back while you play; `Super + B` floats the bar above any fullscreen window.
+- **Login & Lock**: Nidara's own login manager (`nidara-login`) and lock screen (`nidara-lock`), the same screen in both, on Hyalo. Switch user from the lock screen.
+- **Idle management**: screen-off, lock and suspend timers, kept by Hyalo (Settings → Power).
 - **Internationalization**: The shell ships in 12 languages — English, Spanish, French, German, Italian, Brazilian Portuguese, European Portuguese, Polish, Dutch, Russian, Simplified Chinese, and Japanese (Settings → Language & Region). Clocks and dates follow the system regional format (`LC_TIME`), including on the login and lock screens.
 
 ---
@@ -112,8 +106,8 @@ yet. Reports (and fixes) are the most valuable contribution you can make right n
 
 **❌ Not supported**
 
-- Derivatives with delayed or held-back packages (e.g. **Manjaro**) — Nidara pins
-  Hyprland ≥ 0.56 and builds its UI stack against current Arch libraries
+- Derivatives with delayed or held-back packages (e.g. **Manjaro**) — Nidara builds its
+  compositor and UI stack against current Arch libraries
 - **VirtualBox** (no usable 3D acceleration for Wayland compositors)
 - X11 (Wayland-only by design), ARM
 
@@ -190,7 +184,7 @@ decision to read and approve, which is the other reason it is written this way h
 configs (never overwritten afterwards), seeds your keyboard layout and timezone from the Arch
 setup you already have, generates the system locales for every language the UI ships, and enables
 `pipewire`, `wireplumber`, `power-profiles-daemon`, `bluetooth` and — only if no display manager
-is already enabled — `greetd` with the Nidara greeter. It never prompts, and it is idempotent:
+is already enabled — Nidara's login manager, `nidara-login`. It never prompts, and it is idempotent:
 running it again repairs rather than duplicates.
 
 **To start:** reboot and select _Nidara_ from the login screen.
@@ -264,33 +258,31 @@ is never touched either way. **Settings → About** also tells you when a new re
 
 User config lives in `~/.config/nidara/` and is **never overwritten** by updates.
 
-The Hyprland config is written in **Lua** (requires Hyprland ≥ 0.56). To customize
-Hyprland (monitors, keyboard layout, startup apps, extra keybinds), edit:
+The compositor, Hyalo, reads **`~/.config/nidara/hyalo.toml`** on top of its shipped
+configuration (`/usr/share/nidara/hyalo/hyalo.toml`, which lists every key with its meaning),
+key by key, so you only write what you change. An edit applies at once.
 
-**`~/.config/nidara/hyprland-user.lua`**
+```toml
+# Keyboard layout (otherwise the system's, from localectl)
+[input.keyboard]
+layout = "es"
 
-```lua
--- Keyboard layout
-hl.config({ input = { kb_layout = "es" } })
+# Monitors, by connector name (`nidara-hyalo msg outputs` lists them)
+[outputs.HDMI-A-1]
+mode = "1920x1080@60"
+scale = 1.25
 
--- Monitors
-hl.monitor({ output = "HDMI-A-1", mode = "1920x1080@60", position = "0x0", scale = 1 })
-
--- Custom keybinds
-hl.bind("SUPER + F1", hl.dsp.exec_cmd("firefox"))
-
--- Autostart (runs once on Hyprland start)
-hl.on("hyprland.start", function()
-    hl.exec_cmd("uwsm app -- my-app")
-end)
-
--- Override any Hyprland setting
-hl.config({ general = { gaps_out = 16 } })
+# Custom keybinds
+[binds]
+"Super+F1" = "spawn firefox"
 ```
 
+Programs to start at login go in `~/.config/autostart/` as `.desktop` entries (the XDG
+standard; the session starts them), not here: `autostart` in this file replaces the shipped
+list (a list is replaced, not merged), and that list is what starts the session.
+
 > **NVIDIA users** — set NVIDIA / Wayland environment variables in
-> `~/.config/uwsm/env` and `~/.config/uwsm/env-hyprland` (both created on first
-> install), not in the Hyprland config.
+> `~/.config/uwsm/env` (created on first install), not in Hyalo's config.
 
 ### Using an AI agent with your desktop
 
@@ -408,22 +400,19 @@ npm install   # IDE support (TypeScript autocomplete)
 
 ### Project Structure
 
-Nidara is **three independent bundles** (shell, greeter, lock screen), plus the
-provisioning and Hyprland config:
+Nidara is a compositor (Hyalo), a shell, a login manager and lock screen, and Settings, plus
+the provisioning and their config:
 
 ```
 nidara/
 ├── config/
-│   ├── hypr/                  # Hyprland Lua config + hypridle (→ /usr/share/nidara/)
-│   ├── greetd/                # greetd config + greeter Hyprland session
+│   ├── hyalo/                 # Hyalo's shipped config (→ /usr/share/nidara/hyalo/)
 │   └── applications/          # .desktop entries
 ├── defaults/                  # Seed user configs (copied once on first install; never overwritten)
-│   ├── uwsm/                  # env / env-hyprland templates (toolkit & NVIDIA vars)
+│   ├── uwsm/                  # env template (toolkit & NVIDIA vars)
 │   └── wallpaper/             # Default wallpaper (shipped asset)
 ├── bin/                       # Installed binaries/launchers (→ /usr/bin, /usr/lib/systemd)
-│   ├── nidara                 # Wayland session entry → /usr/bin/nidara
-│   ├── nidara-ui              # UI launcher (dev/system) → /usr/bin/nidara-ui
-│   ├── nidara-greeter         # Greeter launcher
+│   ├── nidara-hyalo-session   # Wayland session entry → /usr/bin/nidara-hyalo-session
 │   ├── nidara-lock            # Lock screen launcher (Super+L)
 │   ├── nidara-game-mode       # Game mode toggle (Super+Shift+G)
 │   ├── nidara-setup           # Idempotent first-time setup
@@ -431,12 +420,15 @@ nidara/
 │   ├── nidara-agent           # The built-in Assistant's daemon (Super+A)
 │   ├── nidara-mcp             # MCP server for external agents
 │   ├── nidara-a11y/-act       # AT-SPI perceive / act (computer use, opt-in)
-│   └── …                      # + portal, doctor, input, sleep hooks
+│   └── …                      # + portal, doctor, input
 ├── scripts/                   # Repo tooling (not installed): i18n extract/apply, dev helpers
+├── hyalo/                     # Hyalo, the compositor (Rust, on Smithay)
+├── session/                   # Session daemon, nidara-ipc, the login manager (Rust)
+├── toolkit/                   # The Rust shell, lock/login screen and the kit (Rust)
 ├── VERSION                    # Current version (semver)
 ├── install.sh                 # Provisioning script (system / --dev)
 └── ui/
-    ├── shell/                 # Main shell (TypeScript → GJS on GTK4)
+    ├── shell/                 # The TS shell's sources, which Settings is still built from
     │   ├── app.ts             # Entry point + IPC request handler
     │   ├── core/              # State (Status), theme engine (NidaraTheme), services
     │   ├── surfaces/          # Shell surfaces + shared Settings page sources
@@ -444,10 +436,7 @@ nidara/
     │   ├── common/            # Shared UI pieces (Slider, SquircleContainer, fade…)
     │   ├── styles/            # Modular SCSS (tokens, glass mixin, per-component)
     │   ├── style.css          # Compiled CSS — generated from styles/ (gitignored)
-    │   └── build/nidara    # Bundle output from scripts/bundle.sh (gitignored)
     ├── settings/              # Independent Settings entry point, styles and build
-    ├── greeter/               # Login screen (greetd + AstalGreet)
-    ├── lockscreen/            # Lock screen (ext-session-lock-v1, shares greeter CSS)
     └── lib/nidara-kit/        # GTK4 primitive widgets (no Adwaita): SplitView, Scrolled, Button…
 ```
 
@@ -457,14 +446,13 @@ with the code on purpose — see [Contributing](#contributing).
 
 ### Development Workflow
 
-- **Reload UI:** `Super + Shift + R`
-- **Logs:** `tail -f "$XDG_RUNTIME_DIR/nidara-ui.log"`
-- **Kill stale GJS process:** `killall gjs`
-- **Compile SCSS:** `cd ui/shell && sass --no-charset style.scss style.css && sed -i '/@charset/d' style.css`
-- **Type-check:** `cd ui/shell && npm run typecheck` (catches type errors before they reach the running shell)
+- **Restart the shell:** `Super + Shift + R` (`systemctl --user restart nidara-rust-shell.service`)
+- **Logs:** `journalctl --user -u nidara-rust-shell -u 'wayland-wm@*' -f`
+- **Compile SCSS (Settings):** `cd ui/shell && sass --no-charset style.scss style.css && sed -i '/@charset/d' style.css`
+- **Type-check (Settings):** `cd ui/shell && npm run typecheck`
 
 Optionally, you can drive the running shell from the CLI to test a specific surface — e.g.
-`nidara-ipc toggleAppGrid` (the full command list lives in the `requestHandler` in `ui/shell/app.ts`).
+`nidara-ipc toggleAppGrid` (`nidara-ipc --help` lists the commands).
 
 Before opening a PR, make sure the SCSS build passes (`cd ui/shell && npm run build`) and, if you
 have the git-ignored `@girs/` typings, the typecheck too. See [Contributing](#contributing) for the
@@ -497,15 +485,17 @@ Nidara Desktop stands on the work of some excellent open-source projects:
   and the reason it got off the ground. None of it is loaded any more — the application host, the
   bundler, every service and the PAM authentication are the project's own since 0.8.0 — and the
   credit stands anyway: from the first commit to that release, this was built on their work.
-- **[Hyprland](https://hyprland.org)** — the Wayland compositor at Nidara's core, along with
-  hypridle, hyprsunset, and xdg-desktop-portal-hyprland from the same ecosystem.
+- **[Hyprland](https://hyprland.org)** — the Wayland compositor Nidara ran on up to 0.13,
+  along with hypridle, hyprsunset, and xdg-desktop-portal-hyprland from the same ecosystem.
+- **[Smithay](https://github.com/Smithay/smithay)** — the library Hyalo, Nidara's compositor,
+  is built on.
 - **[GNOME](https://www.gnome.org)** — GTK4 and GJS, the toolkit and runtime under every Nidara surface.
 - **[Arch Linux](https://archlinux.org)** — the distribution Nidara Desktop is built for, and
   the base the Nidara operating system is built on.
 - **[Lucide](https://lucide.dev)** — the icon set used throughout the shell
   (ISC license; see [`NOTICE`](NOTICE)).
 
-…and the wider stack Nidara relies on every day: [greetd](https://git.sr.ht/~kennylevinsen/greetd),
+…and the wider stack Nidara relies on every day:
 [PipeWire](https://pipewire.org) & WirePlumber, [uwsm](https://github.com/Vladimir-csp/uwsm),
 and many more. Thank you.
 
