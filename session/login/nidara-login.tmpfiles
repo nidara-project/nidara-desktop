@@ -1,0 +1,3 @@
+# The login screen's home: what Hyalo and the screen keep between starts (font and shader
+# caches). Installed to /usr/lib/tmpfiles.d/nidara-login.conf.
+d /var/lib/greeter 0755 greeter greeter -

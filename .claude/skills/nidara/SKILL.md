@@ -1,6 +1,6 @@
 ---
 name: nidara
-description: "Authoritative reference for working on the Nidara desktop environment codebase — a full Wayland session for Arch Linux built with TypeScript/TSX → GJS on GTK4 + Hyprland (no AGS, no Astal). Use this skill whenever the user mentions Nidara, nidara-project, the shell bar, dock, control center, notification center, prism/search, app grid, overview, system menu, settings window, lockscreen, or greeter; asks to edit files under `ui/shell/`, `ui/greeter/`, `toolkit/lockscreen/`, or `ui/lib/nidara-kit/`; wants to modify `hyprland.lua`, SCSS in `styles/`, a `core/` service, or run `install.sh`. Also trigger on questions about reloading the UI (Super+Shift+R), `nidara-ipc` IPC, `Status.ts`, the five build bundles, or the Nidara design system. ALWAYS consult this skill BEFORE editing files in this repo — strict conventions (no `Adw.OverlaySplitView`, no transform scale on clickables, no hardcoded colors, scoped CSS only, IPC via `ShellActions` not `globalThis`) are easy to violate without it."
+description: "Authoritative reference for working on the Nidara desktop environment codebase — a full Wayland session for Arch Linux built with TypeScript/TSX → GJS on GTK4 + Hyprland (no AGS, no Astal). Use this skill whenever the user mentions Nidara, nidara-project, the shell bar, dock, control center, notification center, prism/search, app grid, overview, system menu, settings window, lockscreen, or greeter; asks to edit files under `ui/shell/`, `session/login/`, `toolkit/lockscreen/`, or `ui/lib/nidara-kit/`; wants to modify `hyprland.lua`, SCSS in `styles/`, a `core/` service, or run `install.sh`. Also trigger on questions about reloading the UI (Super+Shift+R), `nidara-ipc` IPC, `Status.ts`, the build bundles, or the Nidara design system. ALWAYS consult this skill BEFORE editing files in this repo — strict conventions (no `Adw.OverlaySplitView`, no transform scale on clickables, no hardcoded colors, scoped CSS only, IPC via `ShellActions` not `globalThis`) are easy to violate without it."
 ---
 
 # Nidara
@@ -19,8 +19,10 @@ work on both compositors. 🔑 **Since 2026-11-16 there is no floor on Hyprland 
 decision): a change need not keep the shell booting there, and the next release (Rust, Hyalo
 only) is a CLEAN INSTALL — no upgrade path from the TS release is built; the new installer only
 has to recognise an old install and say so, and old personal config it does not understand is
-ignored, never fatal. What still holds Hyprland in the package is the LOGIN, which starts on it
-(`config/greetd/hyprland-greeter.lua`) until Hyalo has its login mode. CI no longer boots
+ignored, never fatal. The LOGIN no longer holds Hyprland in the package either: since #1195
+step 4 it is our own manager, `nidara-login` (no greetd), running `nidara-lock` on Hyalo in
+login mode, and it starts only Hyalo sessions; `nidara-hyalo` is part of `nidara-desktop`
+again. Hyprland still ships, frozen, but nothing logs into it. CI no longer boots
 anything on Hyprland: the "Headless boot smoke" job builds the C libraries and bundles, and
 keeps its name only because it is a required check (`dev-workflow.md`). Work follows #680's WAVES (safe and usable daily →
 what the switch lost → the system → the switch), and Hyalo is built for this desktop alone: where
@@ -98,7 +100,7 @@ Hyalo own placement, activation, attention and the lock boundary. The kit owns
 response ordering and Enter/Escape. The shell's service model only supplies
 content, response eligibility and asynchronous replies. Start at `toolkit/DIALOGS.md`.
 
-## The repo is FIVE separate bundles, not one app
+## The repo is THREE separate TS bundles, not one app
 
 This is the single most important fact to internalize before touching anything:
 
@@ -106,11 +108,11 @@ This is the single most important fact to internalize before touching anything:
 |---|---|---|---|
 | **Shell** | `ui/shell/` | `build/nidara` | Desktop: bar, dock, overlays |
 | **Settings** | `ui/settings/` | `build/nidara-settings` | Independent settings application (#571) |
-| **Greeter** | `ui/greeter/` | `build/nidara-greeter` | Login (greetd, spoken directly — no AstalGreet) |
+| ~~Greeter~~ | — | — | **Gone in #1195 step 4**: the login screen is `nidara-lock` in login mode, under our own login manager `session/login` (`nidara-login`); greetd is not used (`references/dev-workflow.md` → "The login manager") |
 | ~~Lockscreen~~ | — | — | **Rust since #1195**: `toolkit/lockscreen/` → `/usr/lib/nidara/nidara-lock`, an ext-session-lock-v1 client of the kit, started by Hyalo through `bin/nidara-lock` (`references/dev-workflow.md` → "The lock screen") |
 | **Installer** | `ui/installer/` | `build/nidara-installer` | The live medium's installer — a GTK4 front-end over `archinstall` |
 
-Each has its own `app.ts`, its own `package.json`, its own `scripts/bundle.sh` invocation. The lock screen left the TS bundles for Rust in #1195; the greeter follows in its second round.
+Each has its own `app.ts`, its own `package.json`, its own `scripts/bundle.sh` invocation. The lock screen left the TS bundles for Rust in #1195, and the greeter went with greetd in its step 4.
 
 ⚠️ **The installer does not ship with the desktop.** `packaging/nidara/PKGBUILD` is a SPLIT
 package (since 2026-08-25): it builds `nidara-desktop`, `nidara-kit` (the platform library the
@@ -288,7 +290,7 @@ one with a `timeout-minutes`):
 | job | gates |
 |---|---|
 | `styles` | the SCSS of the shell, Settings, the greeter/lock sheet, the installer and the kit's own sheet (`kit.scss` → `kit.css`, loaded at runtime by the others: #108) compiles — **and the token contract holds in BOTH directions**: every bundle defines the `--nidara-*` its rules paint with (`token-contract-check.mjs`; an undefined custom property is silently dropped by GTK4, never an error), every token a bundle defines is read by something (`token-orphan-check.mjs`, with a control — an orphan is a value that drifts from the one on screen, which is how `--nidara-edge` was retuned in #600 and changed no pixel: tech-debt #106), and **the kit draws what the kit builds** (`style-ownership-check.mjs`, two controls — a kit component styled only in `ui/shell/styles/` is INVISIBLE in every other bundle, because those bundles load no GTK theme at all: tech-debt #59, commandment 11). **And the client-painted glass's model holds its numbers** (`scripts/dev/glass-legibility-probe.ts`, with a control that moves a tooltip floor — the least glass whose text reads 4.5:1 over any backdrop) |
-| `typecheck` | `tsc --noEmit` over all five bundles (installer, greeter and lock in full since 2026-09-22 — their one shim is `ui/lib/nidara-kit/gi-cairo.d.ts`, which must be FIRST in `include` or it is silently ignored), against a compressed `@girs/` snapshot pulled from the repo's `ci-assets` release (`@girs/` itself stays git-ignored, ≈58 MB generated; a maintainer refreshes the snapshot when it goes stale) |
+| `typecheck` | `tsc --noEmit` over the TS bundles (the installer in full since 2026-09-22 — their one shim is `ui/lib/nidara-kit/gi-cairo.d.ts`, which must be FIRST in `include` or it is silently ignored), against a compressed `@girs/` snapshot pulled from the repo's `ci-assets` release (`@girs/` itself stays git-ignored, ≈58 MB generated; a maintainer refreshes the snapshot when it goes stale) |
 | `widgets-gen` | the generated widget registry matches `widgets/` — **and the widget boundary holds**: `widgets/` imports nothing from `surfaces/`, and `common/widget-kit/` stays a leaf. Neither is a compile error (28 widget→surface imports type-checked on 2026-09-01) and the second one crashes the shell at BOOT, which `tsc` cannot see. **Also the Settings import closure** (`settings-closure-check.mjs`, #571): what Settings.tsx reaches transitively may not include another surface, a widget or a shell-only module beyond a shrink-only allowlist. **And the kit is a package** (`kit-boundary-check.mjs`, #108): nothing under `ui/lib/nidara-kit/` imports from outside it — an app outside this repo has the kit and nothing else. **And a child process never inherits our `GTK_THEME=Empty`** (`child-env-check.mjs`, with a control: every process starts through `spawn()`, commandment 11) |
 | `smoke` | **a real headless boot** — official Arch packages in a container, build both C libraries (`libnidara-wl`, `libnidara-auth` + its eight signals), bundle the shell, boot it on real Hyprland over a virtual display (kernel vkms + llvmpipe); fails on death, silent IPC, JS errors or **a toolkit CRITICAL** (Gtk/Gdk/Gsk/GLib/Gjs — a failed assertion is a bug that draws nothing wrong on the spot; only a missing accessibility bus is exempt, that is the container), prints the grouped warning summary every run, and uploads screenshots as artifacts |
 | `i18n` | translation parity + the ledger (`scripts/ci/i18n-check.mjs --check`) — see `dev-workflow.md` — **and the export the native Settings reads** — its tokens too: `scripts/export-tokens.mjs` (styles job) runs the token ENGINE itself over all 72 inputs (accent × mode × reduce/window transparency) over `_base.scss` COMPILED, plus `_tokens.scss`'s variables (`meta.module-variables`) and `tokens.ts`'s data; a `gi://` stub loader runs the frozen kit untouched; `settings-tokens-check.py` requires every `var(--nidara-*)` of the Settings/kit sheets in every set; and `tokens/glass.json`, the kit's glass material ASKED through its own source (`registerGlassMaterial` with a stub host; `./material` and `gi://GLib`/`Gtk` stubbed in the loader): tone/ink/shadow by pane side as steps, per dark/light × reduce transparency (a dropped-`panel` copy must fail) — (`scripts/export-settings-data.mjs` → `build/settings-data/{manifest.json,i18n/*.json}`, from the same `manifest.ts`/`locales/*.ts`; `settings-data-check.py` compares it with a pattern reading of the sources, and a dropped-key copy must fail). Locales stay `.ts`: edit them as always, never the JSON |

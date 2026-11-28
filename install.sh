@@ -218,8 +218,8 @@ build_local_nidara_pkg() {
         --exclude='./.git' --exclude='./session/target' \
         --exclude='./lib/nidara-host/build' --exclude='./build/nidara-host' \
         --exclude='./ui/shell/node_modules' --exclude='./ui/shell/@girs' \
-        --exclude='./ui/settings/build' --exclude='./ui/shell/build' --exclude='./ui/greeter/build' \
-        --exclude='./ui/greeter/node_modules' \
+        --exclude='./ui/settings/build' --exclude='./ui/shell/build' \
+        --exclude='./hyalo/target' --exclude='./toolkit/target' \
         --exclude='./packaging/nidara/src' --exclude='./packaging/nidara/pkg' \
         --exclude='./packaging/nidara/*.tar.*' \
         --transform "s|^\.|nidara-desktop-$pkgver|SH" .
@@ -377,7 +377,7 @@ fi
 
 # (System environment detection — keyboard layout / timezone / locale — lives
 # in bin/nidara-setup now, next to its only consumers: the per-user config
-# seeds and the greetd template.)
+# seeds.)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -476,14 +476,6 @@ node --experimental-strip-types "$REPO_DIR/scripts/export-settings-data.mjs" "$R
 SASS="$REPO_DIR/ui/shell/node_modules/.bin/sass" \
     node --experimental-strip-types "$REPO_DIR/scripts/export-tokens.mjs" "$REPO_DIR/build/settings-data"
 
-echo "  Building greeter..."
-# Use the shell bundle's sass installation for SCSS compilation
-cd "$REPO_DIR/ui/shell"
-npx sass --no-charset ../greeter/style.scss ../greeter/style.css && sed -i '/@charset/d' ../greeter/style.css
-cd "$REPO_DIR/ui/greeter"
-mkdir -p build
-"$REPO_DIR/scripts/bundle.sh" app.ts build/nidara-greeter --native-host=nidara-greeter --kit-external=/usr/share/nidara-kit/js
-echo "  [OK] Greeter bundle: $REPO_DIR/ui/greeter/build/nidara-greeter"
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -518,14 +510,13 @@ sudo mkdir -p /usr/share/nidara/config/hypr
 sudo ln -sf "$REPO_DIR/config/hypr/hyprland.lua" /usr/share/nidara/config/hypr/hyprland.lua
 sudo cp "$REPO_DIR/config/hypr/hypridle.conf" /usr/share/nidara/config/hypr/hypridle.conf
 
-# Setup payloads consumed by nidara-setup (greetd templates, per-user seeds) —
+# Setup payloads consumed by nidara-setup (per-user seeds) —
 # the same layout the nidara pacman package ships, so nidara-setup reads ONE
 # place regardless of how Nidara was installed. defaults/wallpaper is excluded:
 # the wallpaper already ships at its canonical /usr/share/nidara/wallpaper.jpg.
 sudo rm -rf /usr/share/nidara/defaults /usr/share/nidara/config/greetd
 sudo cp -r "$REPO_DIR/defaults" /usr/share/nidara/defaults
 sudo rm -rf /usr/share/nidara/defaults/wallpaper
-sudo cp -r "$REPO_DIR/config/greetd" /usr/share/nidara/config/greetd
 
 # Assistant skills: markdown playbooks bin/nidara-agent loads on demand (its
 # load_skill tool). Replaced wholesale rather than merged, so a skill deleted
@@ -592,10 +583,8 @@ sudo rm -rf /usr/share/nidara-kit/src
     sudo xargs -0 -I{} install -Dm644 {} /usr/share/nidara-kit/src/{})
 sudo chmod -R a+rX /usr/share/nidara-kit
 
-# Greeter bundle + style
-sudo mkdir -p /usr/share/nidara/ui/greeter/build
-sudo cp "$REPO_DIR/ui/greeter/build/nidara-greeter" /usr/share/nidara/ui/greeter/build/
-sudo cp "$REPO_DIR/ui/greeter/style.css" /usr/share/nidara/ui/greeter/
+# The TS greeter is gone (#1195 step 4): the login screen is nidara-lock on Hyalo.
+sudo rm -rf /usr/share/nidara/ui/greeter /usr/bin/nidara-greeter /usr/bin/nidara-greeter-session
 
 # Nidara installs NO GTK theme (commandment 11, tech-debt #107). Our processes ask
 # for `Empty`, which GTK resolves out of its own gresource — see ui/lib/nidara-kit/platform/gtk-theme.ts
@@ -612,7 +601,6 @@ sudo rm -rf /usr/share/nidara/ui/lockscreen
 sudo cp "$REPO_DIR/bin/nidara"     /usr/bin/nidara
 sudo cp "$REPO_DIR/bin/nidara-ui"  /usr/bin/nidara-ui
 sudo cp "$REPO_DIR/bin/nidara-settings" /usr/bin/nidara-settings
-sudo cp "$REPO_DIR/bin/nidara-greeter"   /usr/bin/nidara-greeter
 sudo cp "$REPO_DIR/bin/nidara-lock"      /usr/bin/nidara-lock
 sudo cp "$REPO_DIR/bin/nidara-before-sleep" /usr/bin/nidara-before-sleep
 sudo cp "$REPO_DIR/bin/nidara-after-sleep"  /usr/bin/nidara-after-sleep
@@ -634,7 +622,6 @@ sudo cp "$REPO_DIR/bin/nidara-wm"        /usr/bin/nidara-wm
 sudo cp "$REPO_DIR/bin/nidara-hook"      /usr/bin/nidara-hook
 sudo cp "$REPO_DIR/bin/nidara-update" /usr/bin/nidara-update
 sudo cp "$REPO_DIR/bin/nidara-setup" /usr/bin/nidara-setup
-sudo cp "$REPO_DIR/bin/nidara-greeter-session" /usr/bin/nidara-greeter-session
 sudo cp "$REPO_DIR/bin/nidara-migrate" /usr/bin/nidara-migrate
 sudo cp "$REPO_DIR/bin/nidara-language" /usr/bin/nidara-language
 # The migration units, at the same path the package ships them to, so
@@ -642,7 +629,7 @@ sudo cp "$REPO_DIR/bin/nidara-language" /usr/bin/nidara-language
 sudo rm -rf /usr/share/nidara/migrations
 sudo mkdir -p /usr/share/nidara/migrations
 sudo cp "$REPO_DIR"/migrations/*.sh /usr/share/nidara/migrations/
-sudo chmod +x /usr/bin/nidara /usr/bin/nidara-ui /usr/bin/nidara-settings /usr/bin/nidara-greeter /usr/bin/nidara-greeter-session /usr/bin/nidara-lock /usr/bin/nidara-before-sleep /usr/bin/nidara-after-sleep /usr/bin/nidara-game-mode /usr/bin/nidara-doctor /usr/bin/nidara-portal /usr/bin/nidara-share-chooser /usr/bin/nidara-mcp /usr/bin/nidara-agent /usr/bin/nidara-a11y /usr/bin/nidara-act /usr/bin/nidara-type /usr/bin/nidara-click /usr/bin/nidara-wm /usr/bin/nidara-hook /usr/bin/nidara-update /usr/bin/nidara-setup /usr/bin/nidara-migrate /usr/bin/nidara-language
+sudo chmod +x /usr/bin/nidara /usr/bin/nidara-ui /usr/bin/nidara-settings /usr/bin/nidara-lock /usr/bin/nidara-before-sleep /usr/bin/nidara-after-sleep /usr/bin/nidara-game-mode /usr/bin/nidara-doctor /usr/bin/nidara-portal /usr/bin/nidara-share-chooser /usr/bin/nidara-mcp /usr/bin/nidara-agent /usr/bin/nidara-a11y /usr/bin/nidara-act /usr/bin/nidara-type /usr/bin/nidara-click /usr/bin/nidara-wm /usr/bin/nidara-hook /usr/bin/nidara-update /usr/bin/nidara-setup /usr/bin/nidara-migrate /usr/bin/nidara-language
 
 # The private runners embed libgjs and keep each program's executable identity
 # (lib/nidara-host/hosts). The installer's belongs to its own package, not here.
@@ -749,6 +736,31 @@ sudo install -Dm755 "$REPO_DIR/toolkit/target/release/nidara-file-chooser" /usr/
 sudo install -Dm755 "$REPO_DIR/toolkit/target/release/nidara-lock" /usr/lib/nidara/nidara-lock
 sudo install -Dm755 "$REPO_DIR/toolkit/target/release/nidara-kit-gallery" /usr/bin/nidara-kit-gallery
 sudo install -Dm644 "$REPO_DIR/toolkit/gallery/nidara-kit-gallery.desktop" /usr/share/applications/nidara-kit-gallery.desktop
+# Hyalo, the session it runs, and the login (#1195 step 4): the files the package ships,
+# from this checkout. What hyalo/scripts/install-preview.sh used to install by hand, plus
+# the login manager, which is the display manager nidara-setup turns on below.
+echo "  Building Hyalo..."
+(cd "$REPO_DIR/hyalo" && run_user env CARGO_TARGET_DIR=target RUSTUP_TOOLCHAIN=stable cargo build --release --locked)
+sudo install -Dm755 "$REPO_DIR/hyalo/target/release/nidara-hyalo" /usr/bin/nidara-hyalo
+sudo install -Dm755 "$REPO_DIR/bin/nidara-hyalo-session" /usr/bin/nidara-hyalo-session
+sudo install -Dm755 "$REPO_DIR/hyalo/session/start-shell" /usr/lib/nidara-hyalo/start-shell
+sudo install -Dm644 "$REPO_DIR/config/hyalo/hyalo.toml" /usr/share/nidara/hyalo/hyalo.toml
+sudo install -Dm644 "$REPO_DIR/config/wayland-sessions/nidara-hyalo.desktop" /usr/share/wayland-sessions/nidara-hyalo.desktop
+sudo install -Dm755 "$REPO_DIR/session/target/release/nidara-login" /usr/lib/nidara/nidara-login
+sudo install -Dm644 "$REPO_DIR/session/login/nidara-login.service" /usr/lib/systemd/system/nidara-login.service
+sudo install -Dm644 "$REPO_DIR/session/login/org.nidara.Login.conf" /usr/share/dbus-1/system.d/org.nidara.Login.conf
+sudo install -Dm644 "$REPO_DIR/session/login/nidara-login.sysusers" /usr/lib/sysusers.d/nidara-login.conf
+sudo install -Dm644 "$REPO_DIR/session/login/nidara-login.tmpfiles" /usr/lib/tmpfiles.d/nidara-login.conf
+# The PAM files: kept when edited here, as pacman's backup= would.
+for p in nidara-login nidara-greeter nidara-autologin; do
+    if [ ! -f "/etc/pam.d/$p" ]; then
+        sudo install -Dm644 "$REPO_DIR/config/pam/$p" "/etc/pam.d/$p"
+    elif ! cmp -s "$REPO_DIR/config/pam/$p" "/etc/pam.d/$p"; then
+        sudo install -Dm644 "$REPO_DIR/config/pam/$p" "/etc/pam.d/$p.new"
+        echo "  [WARN] /etc/pam.d/$p differs from the shipped version and was KEPT (new one: $p.new)."
+    fi
+done
+sudo systemctl daemon-reload
 sudo install -Dm644 "$REPO_DIR/config/wireplumber/nidara-audio.lua" /usr/share/wireplumber/scripts/nidara/audio.lua
 sudo install -Dm644 "$REPO_DIR/config/wireplumber/60-nidara-audio.conf" /usr/share/wireplumber/wireplumber.conf.d/60-nidara-audio.conf
 
@@ -874,7 +886,7 @@ if [ "$MODE" = "dev" ]; then
 fi
 
 # Everything else a first login needs — per-user config seeding, uwsm env +
-# NVIDIA autodetect, greetd/DM setup, service enablement — lives in
+# NVIDIA autodetect, the login manager (nidara-login), service enablement — lives in
 # bin/nidara-setup: ONE idempotent implementation, shared with the package
 # path (`pacman -S nidara-desktop && nidara-setup`) and with nidara-update. §6 just
 # refreshed /usr/bin/nidara-setup and its /usr/share/nidara payloads, so run

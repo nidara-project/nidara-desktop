@@ -11,9 +11,8 @@ no service is enabled on a generic target, and a missing Rust binary never falls
 back to TS. PartOf stops the services at logout. Super+Shift+R restarts only the
 Rust shell, leaving session services and notification history alive.
 
-The package's Hyalo component ships the Rust binary/unit. Dev `install.sh`
-builds/installs them too; `hyalo/scripts/install-preview.sh` installs the compositor
-and shell, but requires install.sh from the same checkout for sessiond and IPC.
+The `nidara-desktop` package ships the Rust binary/unit. A dev `install.sh` builds and
+installs them with the compositor, sessiond and IPC, from the same checkout.
 Neither source changes nor private tests update an installed session.
 
 `nidara-sessiond` with no arguments starts notifications, Config1, Applications1,

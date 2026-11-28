@@ -5,11 +5,12 @@
 post_install() {
   cat <<'EOF'
   Nidara is installed, but a login session needs one-time setup
-  (greeter, services, per-user config). Run, as your normal user:
+  (the login screen, services, per-user config). Run, as your normal user:
 
       nidara-setup
 
-  Then pick "Nidara" at the login screen.
+  It turns on Nidara's login screen (nidara-login) unless another display
+  manager is in use. Reboot afterwards.
 EOF
 }
 
@@ -17,10 +18,35 @@ post_upgrade() {
   cat <<'EOF'
   Nidara upgraded. If a Nidara session is running, reload the shell
   with Super+Shift+R and run `hyprctl reload` to clear the compositor's
-  config banner (nidara-update does both for you; greeter and lockscreen
-  update on next use).
+  config banner (nidara-update does both for you; the login and lock
+  screens update on next use).
 EOF
   chinese_engine_note "$2"
+  login_manager_switch
+}
+
+# Up to the release that brought nidara-login (#1195 step 4) the login was greetd running
+# Nidara's own greeter, which this package no longer ships. greetd left enabled with OUR
+# configuration would start a greeter that is gone, and the next boot would have no login
+# screen. So, only then: greetd goes and nidara-login takes over, from the next boot (the
+# running session is not touched). greetd set up with somebody else's greeter is theirs, and
+# stays. The fingerprint: our config started `nidara-greeter-session` (0.13.0, what the
+# installer wrote) or, before that, `hyprland-greeter.lua`. Found in the VM on 2026-11-28:
+# only the second was checked at first, and the 0.13.0 machine kept greetd.
+login_manager_switch() {
+  systemctl is-enabled greetd.service 2>/dev/null | grep -q '^enabled' || return 0
+  grep -qE 'nidara-greeter|hyprland-greeter[.]lua' /etc/greetd/config.toml 2>/dev/null || return 0
+  systemctl disable greetd.service >/dev/null 2>&1 || true
+  if systemctl enable nidara-login.service >/dev/null 2>&1; then
+    cat <<'EOF'
+  The login screen is now Nidara's own (nidara-login) in place of greetd,
+  from the next boot. greetd is still installed and can be removed:
+      sudo pacman -Rns greetd
+EOF
+  else
+    systemctl enable greetd.service >/dev/null 2>&1 || true
+    echo "  [WARN] nidara-login could not be enabled; greetd stays: run sudo nidara-setup"
+  fi
 }
 
 # Up to 0.13.0 nidara-desktop depended on fcitx5-chinese-addons for everybody

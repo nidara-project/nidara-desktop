@@ -50,7 +50,7 @@ their own desktop — and propose globally useful improvements back upstream.
 |---|---|
 | `ui/shell/` | The desktop bundle → `build/nidara` (bar, dock, overlays) |
 | `ui/settings/` | Settings, its own process → `build/nidara-settings` |
-| `ui/greeter/` | The login bundle → `build/nidara-greeter` |
+| `session/login/` | The login manager `nidara-login` (replaces greetd); its screen is `nidara-lock` (#1195) |
 | `toolkit/lockscreen/` | The lock screen in Rust → `nidara-lock` (#1195) |
 | `ui/installer/` | The live medium's installer → `build/nidara-installer` (not shipped with the desktop) |
 | `ui/lib/` | Shared code + `nidara-kit/`, the reusable widget kit (frozen: #818) |
@@ -60,7 +60,7 @@ their own desktop — and propose globally useful improvements back upstream.
 | `bin/` | Session entry, CLI, IPC, agent, MCP server, portal backend, computer-use helpers |
 | `config/`, `defaults/`, `packaging/` | Compositor config, seeded user state, the Arch package |
 
-**The five bundles are separate applications**, each with its own `app.ts`, `package.json` and
+**The three TS bundles are separate applications**, each with its own `app.ts`, `package.json` and
 build invocation. That is the first thing to internalize; the skill explains what follows from it.
 
 ## Two traps that waste real time

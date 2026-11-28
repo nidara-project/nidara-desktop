@@ -7,7 +7,7 @@
 # Gates here:
 #   - styles: the SCSS stylesheet compiles (catches CSS syntax errors). Pure JS,
 #     no system libraries needed.
-#   - typecheck: `tsc --noEmit` over ui/shell, ui/installer and ui/greeter. The GI typings it needs (@girs/,
+#   - typecheck: `tsc --noEmit` over ui/shell and ui/installer. The GI typings it needs (@girs/,
 #     ~58 MB generated, git-ignored) can't be produced on a runner —
 #     scripts/gen-types.sh reads the system's .gir files, which means a machine
 #     with the whole GI stack installed. Instead a maintainer publishes a ~4 MB
@@ -231,19 +231,7 @@ jobs:
         working-directory: ui/shell
         run: npx --yes sass@1.97.3 --no-charset ../lib/nidara-kit/styles/kit.scss /tmp/kit.css
 
-      # The greeter's sheet was compiled by
-      # nothing here until 2026-08-10, and it is the one that could least afford
-      # it: those two surfaces have NO dev mode — they load a fixed
-      # /usr/share path, so a break shows up only when someone boots a VM.
-      # It now `@use`s ui/lib/nidara-kit/styles/, which the shell's compile above already
-      # gates for syntax, but not for what the GREETER needs from it (its own
-      # `radius-vars`, its own token contract). Cheap, and it closes the gap the
-      # kit import opened.
-      - name: Compile the greeter/lock SCSS (must succeed)
-        working-directory: ui/shell
-        run: npx --yes sass@1.97.3 --no-charset ../greeter/style.scss /tmp/greeter.css
-
-      # The installer's sheet, for the same reason as the greeter's: that bundle
+      # The installer's sheet: that bundle
       # ships only on the live medium, so a break in it is invisible until an ISO
       # is booted — the longest feedback loop in the project.
       - name: Compile the installer SCSS (must succeed)
@@ -539,14 +527,8 @@ jobs:
       # catches that class too.)
       - name: tsc --noEmit on independent Settings (must succeed)
         run: npx --yes -p typescript@5.7.3 tsc --noEmit -p ui/settings/tsconfig.json
-      - name: tsc --noEmit on installer / greeter (must succeed)
-        run: |
-          fail=0
-          for b in installer greeter; do
-            echo "── ui/$b"
-            (cd "ui/$b" && npx --yes -p typescript@5.7.3 tsc --noEmit -p tsconfig.json) || fail=1
-          done
-          exit $fail
+      - name: tsc --noEmit on the installer (must succeed)
+        run: (cd ui/installer && npx --yes -p typescript@5.7.3 tsc --noEmit -p tsconfig.json)
 
   smoke:
     name: Headless boot smoke
@@ -1138,8 +1120,9 @@ jobs:
       - name: Install private-bus and GJS client test dependencies
         run: |
           # libglib2.0-dev: the gio crate (Config1's GSettings); gsettings-desktop-schemas:
-          # the GNOME keys its integration test compiles with ours.
-          scripts/ci/apt.sh install dbus-daemon libnotify-bin python3-gi gjs libglib2.0-dev gsettings-desktop-schemas
+          # the GNOME keys its integration test compiles with ours. libpam0g-dev: nidara-login
+          # (#1195) is in the same workspace and links PAM.
+          scripts/ci/apt.sh install dbus-daemon libnotify-bin python3-gi gjs libglib2.0-dev gsettings-desktop-schemas libpam0g-dev
           npm install -g esbuild@0.28.2
       - name: Build the real shell client probe
         run: scripts/bundle.sh --js scripts/dev/notifd-probe.ts /tmp/notifd-client.js
