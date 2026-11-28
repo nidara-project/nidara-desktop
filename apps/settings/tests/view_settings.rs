@@ -659,3 +659,87 @@ fn the_top_bar_page_writes_its_items_tray_and_clock() {
         assert!(bar.contains(expected), "{expected}");
     }
 }
+
+#[test]
+fn the_apps_hub_leads_only_to_subpages_drawn_here_and_none_is_in_the_sidebar() {
+    let root = std::env::var_os("NK_SETTINGS_DATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../build/settings-data")
+        });
+    let e = Exports::load(&root).expect("generate settings-data before running Settings tests");
+    let (mut session, _) = Session::start();
+    session.handle(Raw::Snapshot(Ok((
+        7,
+        1,
+        json!({"schemaVersion":1,"keys":{}}).to_string(),
+    ))));
+    let mut f = Fake {
+        session,
+        sent: vec![],
+    };
+    let mut m = Model::default();
+    m.reconcile(&e, &f.session);
+    let now = Instant::now();
+    let act = |m: &mut Model, f: &mut Fake, name: &str| {
+        m.activate(action(name, None), false, f, &e, now).unwrap();
+    };
+    let appearance = nk_platform::portal::Appearance {
+        accent: [0., 136. / 255., 1.],
+        dark: true,
+        reduce_transparency: false,
+        window_background: "tinted".into(),
+        reduced_motion: false,
+        font: "Inter 11".into(),
+        text_scale: 1.,
+    };
+    let reference =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ui/shell/assets/icons/nidara");
+    let host = nk::AppWindow::new(
+        nk::WindowLook::load(&e, &appearance).unwrap(),
+        nk::Labels {
+            show_sidebar: "s".into(),
+            hide_sidebar: "h".into(),
+            back: "b".into(),
+            forward: "f".into(),
+        },
+        "Settings",
+        Box::new(
+            nk_text::ParleyBackend::with_system_fonts(std::sync::Arc::new(
+                nk_text::FontSet::discover_required().unwrap(),
+            ))
+            .unwrap(),
+        ),
+        nk::Glyphs::new(nk_icons::Icons::new("", &[], &reference).unwrap()),
+        false,
+    );
+    act(&mut m, &mut f, "page:apps");
+    assert_eq!(m.selected(), Some("apps"));
+    let hub = m.page(&host, &f.session, &e).unwrap();
+    let content = format!("{:?}", hub.content);
+    assert!(content.contains("page:apps/autostart"));
+    // Default apps and App icons have no page here yet: no row leads to them.
+    assert!(!content.contains("page:apps/default") && !content.contains("page:apps/icons"));
+    let sidebar = format!("{:?}", hub.sidebar);
+    assert!(sidebar.contains("page:apps\"") && !sidebar.contains("page:apps/"));
+    act(&mut m, &mut f, "page:apps/default");
+    assert_eq!(
+        m.selected(),
+        Some("apps"),
+        "a subpage not drawn here is not opened"
+    );
+    act(&mut m, &mut f, "page:apps/autostart");
+    act(&mut m, &mut f, "page:apps/autostart/add");
+    assert_eq!(m.selected(), Some("apps/autostart/add"));
+    let picker = m.page(&host, &f.session, &e).unwrap();
+    assert_eq!(
+        picker.title,
+        e.text("settings.autostart.add.title").unwrap()
+    );
+    // No Applications1 connection in a test: the picker says it is still loading.
+    assert!(
+        format!("{:?}", picker.content).contains(e.text("settings.autostart.loading").unwrap())
+    );
+    act(&mut m, &mut f, nk::BACK);
+    assert_eq!(m.selected(), Some("apps/autostart"));
+}

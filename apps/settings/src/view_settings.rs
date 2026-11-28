@@ -24,15 +24,50 @@ fn own(page: &Page) -> bool {
         || page.id == crate::audio::PAGE
         || page.id == crate::network::PAGE
         || page.id == crate::bluetooth::PAGE
+        || page.id == crate::applications::PAGE
+        || page.id == crate::applications::STARTUP
 }
-/// A subpage of a page (Top bar → Clock): shown like a page, under its parent's entry.
-fn parent_of(id: &str) -> Option<&'static str> {
-    (id == crate::bar::CLOCK_PAGE).then_some(crate::bar::PAGE)
+/// A subpage drawn here that the manifest does not declare, and the page it is under.
+fn undeclared_parent(id: &str) -> Option<&'static str> {
+    match id {
+        crate::bar::CLOCK_PAGE => Some(crate::bar::PAGE),
+        crate::applications::ADD => Some(crate::applications::STARTUP),
+        _ => None,
+    }
 }
-/// Whether the history may hold `id`: a page this window draws, or a subpage of one.
+/// The page a subpage is under (Top bar → Clock, Apps → Startup apps): shown like a page,
+/// under its top page's entry in the sidebar.
+fn parent_of<'a>(id: &str, e: &'a Exports) -> Option<&'a str> {
+    undeclared_parent(id).or_else(|| e.page(id).and_then(|p| p.parent.as_deref()))
+}
+/// The sidebar entry `id` is shown under.
+fn top_of<'a>(id: &'a str, e: &'a Exports) -> &'a str {
+    let mut id = id;
+    for _ in 0..4 {
+        match parent_of(id, e) {
+            Some(parent) => id = parent,
+            None => break,
+        }
+    }
+    id
+}
+/// Whether the history may hold `id`: a page this window draws, and every page it is under.
 fn shown_here(id: &str, e: &Exports, session: &Session) -> bool {
-    let id = parent_of(id).unwrap_or(id);
-    e.page(id).is_some_and(|p| listed(p, session))
+    let mut id = id;
+    for _ in 0..4 {
+        let drawn = match e.page(id) {
+            Some(page) => listed(page, session),
+            None => undeclared_parent(id).is_some(),
+        };
+        if !drawn {
+            return false;
+        }
+        match parent_of(id, e) {
+            Some(parent) => id = parent,
+            None => return true,
+        }
+    }
+    false
 }
 /// Whether this window draws `page`: its own module, or every row of it ordinary.
 pub fn listed(page: &Page, session: &Session) -> bool {
@@ -80,6 +115,7 @@ pub struct Model {
     pub audio: crate::audio::Audio,
     pub network: crate::network::Network,
     pub bluetooth: crate::bluetooth::Bluetooth,
+    pub applications: crate::applications::Applications,
     /// A font row pressed: its key and current choice, for the window to open the dialog.
     font_request: Option<(String, nk::FontChoice)>,
     /// Top bar's pictures, decoded once per file.
@@ -157,6 +193,18 @@ impl Model {
         self.display.activate(action, held, size, inset, activation)
     }
 
+    /// Back to `page` when it is where this page was reached from, else on to it.
+    fn back_to(&mut self, page: &str) {
+        if self.at > 0 && self.history[self.at - 1] == page {
+            self.at -= 1;
+        } else {
+            self.history.truncate(self.at + 1);
+            self.history.push(page.into());
+            self.at = self.history.len() - 1;
+        }
+        self.held.clear();
+    }
+
     pub fn selected(&self) -> Option<&str> {
         self.history.get(self.at).map(String::as_str)
     }
@@ -174,7 +222,7 @@ impl Model {
             self.history = exports
                 .pages
                 .iter()
-                .find(|p| listed(p, session))
+                .find(|p| listed(p, session) && p.parent.is_none())
                 .map(|p| vec![p.id.clone()])
                 .unwrap_or_default();
             self.at = 0;
@@ -254,6 +302,11 @@ impl Model {
             self.errors.insert(key.into(), failure(&error, e)?);
         }
         Ok(())
+    }
+    /// Whether the Apps pages have anything new to draw.
+    pub fn poll_applications(&mut self) -> bool {
+        let page = self.selected().map(str::to_owned);
+        self.applications.poll(page.as_deref())
     }
     pub fn poll_region(&mut self, editor: &mut dyn Editor, e: &Exports) -> Result<bool, String> {
         let (changed, value) = self.region.poll(editor.session());
@@ -370,6 +423,15 @@ impl Model {
                     self.icon_request = true
                 }
                 _ => {}
+            }
+            return Ok(false);
+        }
+        if a.action.starts_with("apps:") {
+            if self.applications.activate(&a) == crate::applications::Effect::Added
+                && self.selected() == Some(crate::applications::ADD)
+            {
+                self.back_to(crate::applications::STARTUP);
+                return Ok(true);
             }
             return Ok(false);
         }
@@ -508,7 +570,7 @@ impl Model {
         let sidebar = e
             .pages
             .iter()
-            .filter(|p| listed(p, session))
+            .filter(|p| listed(p, session) && p.parent.is_none())
             .map(|p| {
                 Ok::<_, String>(
                     nk::SidebarEntry::new(
@@ -522,15 +584,12 @@ impl Model {
                         body(),
                         host.look().frame.icon,
                     )
-                    .selected(
-                        self.selected().map(|id| parent_of(id).unwrap_or(id))
-                            == Some(p.id.as_str()),
-                    ),
+                    .selected(self.selected().map(|id| top_of(id, e)) == Some(p.id.as_str())),
                 )
             })
             .collect::<Result<Vec<_>, String>>()?;
         let page = self.selected().and_then(|id| e.page(id));
-        let sub = self.selected().filter(|id| parent_of(id).is_some());
+        let sub = self.selected().filter(|id| undeclared_parent(id).is_some());
         let mut content: Vec<Node> = Vec::new();
         if let Some(status) = &self.status {
             content.push(nk::Label::new("settings-status", status, body()).into());
@@ -560,6 +619,28 @@ impl Model {
             content.extend(self.network.rows(types, e)?);
         } else if page.is_some_and(|p| p.id == crate::bluetooth::PAGE) {
             content.extend(self.bluetooth.rows(types, e)?);
+        } else if page.is_some_and(|p| p.id == crate::applications::PAGE) {
+            // A row for each of its subpages this window draws, in the manifest's order.
+            let mut rows = Vec::new();
+            for p in e.pages.iter().filter(|p| {
+                p.parent.as_deref() == Some(crate::applications::PAGE) && listed(p, session)
+            }) {
+                let key = format!("apps/hub/{}", p.id);
+                let mut row = nk::ListRow::new(key.clone(), e.text(&p.label)?, body())
+                    .trailing(nk::Image::new(format!("{key}/more"), "nd-pan-end", 16.).alpha(0.4))
+                    .action(format!("page:{}", p.id));
+                if let Some(subtitle) = &p.subtitle {
+                    row = row.subtitle(e.text(subtitle)?, small());
+                }
+                rows.push(row.into());
+            }
+            content.push(
+                nk::Group::new("apps/hub/group", nk::Column::new("apps/hub/rows", rows)).into(),
+            );
+        } else if page.is_some_and(|p| p.id == crate::applications::STARTUP) {
+            content.extend(self.applications.startup_rows(types, e)?);
+        } else if sub == Some(crate::applications::ADD) {
+            content.extend(self.applications.picker_rows(types, e)?);
         } else if sub == Some(crate::bar::CLOCK_PAGE) {
             let r = crate::bar::region(session);
             content.push(crate::bar::preview_rows(
@@ -775,6 +856,8 @@ impl Model {
                 .into(),
             title: if sub == Some(crate::bar::CLOCK_PAGE) {
                 Some(e.text("settings.bar.item.clock")?)
+            } else if sub == Some(crate::applications::ADD) {
+                Some(e.text("settings.autostart.add.title")?)
             } else {
                 page.map(|p| e.text(&p.label)).transpose()?
             }

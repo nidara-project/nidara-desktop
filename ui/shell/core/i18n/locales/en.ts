@@ -392,6 +392,17 @@ export default {
     "settings.autostart.title": "Autostart",
     "settings.autostart.tooltip.remove": "Remove",
     "settings.autostart.entry.placeholder": "Command (e.g. nm-applet)",
+    "settings.autostart.next-login": "Apps open the next time you log in.",
+    "settings.autostart.add.title": "Add a startup app",
+    "settings.autostart.search": "Search apps",
+    "settings.autostart.search.clear": "Clear the search",
+    "settings.autostart.no-match": "No apps match",
+    "settings.autostart.unsupported": "This kind of app can't open at login yet",
+    "settings.autostart.other-desktops": "Set to open only on other desktops",
+    "settings.autostart.locked": "Its startup entry can't be changed",
+    "settings.autostart.error": "Couldn't change the startup apps",
+    "settings.autostart.error.no-service": "Apps service unavailable",
+    "settings.autostart.loading": "Loading apps…",
 
     // Bluetooth
     "settings.bluetooth.group.search": "Search devices",
