@@ -51,8 +51,9 @@ needs_gates() {
         toolkit/settings-slice/*) return 1 ;;
         # The native Settings (#915): nothing the matrices drive yet. Its own keyboard and Orca
         # walk (PHASE1.md gate 2) comes with its window; then it joins this list.
-        toolkit/settings/*) return 1 ;;
-        toolkit/*) return 0 ;;
+        apps/settings/*) return 1 ;;
+        # The kit, and the desktop's applications on it (the shell runs in the real part too).
+        toolkit/*|apps/*) return 0 ;;
         protocols/nidara-layers-v1.xml|config/hyalo/*) return 0 ;;
         scripts/ci/nk-fcitx5-check.py|scripts/ci/nk-orca-check.py|scripts/ci/nk-real-common.py|scripts/ci/nk-widgets-check.py) return 0 ;;
         scripts/ci/nk-a11y-check.py|scripts/ci/nk-choices-check.py|scripts/ci/nk-choices-orca-check.py) return 0 ;;
@@ -133,7 +134,7 @@ if [ "${1:-}" = --self-test ]; then
     check_gates false scripts/ci/hyalo-smoke.sh .github/workflows/ci.yml .gitignore
     check_gates false hyalo/compositor/src/newmodule.rs newdir/anything
     check_gates false toolkit/crates/nk-text/README.md
-    check_gates false toolkit/settings/src/session.rs toolkit/settings/tests/bus.rs
+    check_gates false apps/settings/src/session.rs apps/settings/tests/bus.rs
     # What does: the matrices.
     check_gates true hyalo/compositor/src/control.rs
     check_gates true hyalo/compositor/src/render/decor.rs hyalo/compositor/src/input.rs
@@ -148,6 +149,8 @@ if [ "${1:-}" = --self-test ]; then
     check_gates true scripts/ci/nk-choices-check.py
     check_gates true toolkit/crates/nk-newcrate/src/lib.rs
     check_gates true toolkit/phase0/src/main.rs
+    check_gates true apps/shell/src/bar.rs
+    check_gates false apps/settings/src/lib.rs
     check_gates true scripts/ci/nk-real-common.py
     check_gates true ui/shell/app.ts toolkit/crates/nk-text/src/lib.rs
     check_gates true protocols/nidara-layers-v1.xml

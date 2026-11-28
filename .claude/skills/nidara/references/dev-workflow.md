@@ -143,7 +143,7 @@ separate dock. sessiond defaults to all services; explicit flags select a subset
 for private harnesses, with --notifications-only for the notification harness.
 The readiness name is acquired after selected services register. IPC defaults to
 Rust; --session=ts is explicit legacy compatibility. The Hyalo package and dev
-install ship the Rust shell/unit. See `toolkit/shell/SESSION.md` for gaps, live
+install ship the Rust shell/unit. See `apps/shell/SESSION.md` for gaps, live
 acceptance and removal of only temporary rust-only.conf files after installation.
 
 
@@ -224,7 +224,7 @@ nidara-ipc toggleAppGrid                # send an IPC command
 
 ### The lock screen (Rust, #1195); the GREETER still has no dev mode
 
-The lock screen is `toolkit/lockscreen` (`nidara-lock`), a client of ext-session-lock-v1
+The lock screen is `apps/lockscreen` (`nidara-lock`), a client of ext-session-lock-v1
 built from the kit; Hyalo owns the lock itself (`hyalo/compositor/src/lock.rs`: what is hidden,
 the veil, saying "locked", relaunching the client). Hyalo starts `bin/nidara-lock`, which holds
 the one-client-per-session lock and `exec`s `/usr/lib/nidara/nidara-lock` — or, on a `--dev`
@@ -3294,7 +3294,7 @@ applied at `map`, not `realize`, because GTK stamps the process-wide id on the
 
 ### Exercising bounded native menus (#959 B)
 
-Use `toolkit/settings/check-bounded-menu-headless.sh` with absolute HYALO_BIN,
+Use `apps/settings/check-bounded-menu-headless.sh` with absolute HYALO_BIN,
 NK_WIDGETS_BIN (the built `bounded-menu-probe` example), NK_SETTINGS_DATA exports
 and a fresh NK_WIDGETS_LOG. It runs the existing private Cage/Hyalo harness, not
 the owner's Wayland socket/bus/settings. Check disk first; stop below 10 GiB.

@@ -18,6 +18,7 @@ on:
       - "hyalo/**"
       - "session/**"
       - "toolkit/**"
+      - "apps/**"
       - "crates/**"
       - "packaging/nidara/PKGBUILD"
       - "scripts/ci/hyalo-smoke.sh"

@@ -126,7 +126,7 @@ for (const file of walk("ui")) {
 // WM actions also use that name). These belong to the Hyalo check only; they do
 // not change the legacy GTK birth/stamp rules above.
 const NATIVE = new Map()   // app-id → source declaring nk-wayland Options
-for (const file of walk("toolkit")) {
+for (const file of [...walk("toolkit"), ...walk("apps")]) {
     if (!file.endsWith(".rs")) continue
     const src = readFileSync(file, "utf8")
     if (!/\bnk_wayland\b/.test(src)) continue
@@ -319,7 +319,7 @@ if (existsSync(HYALO_CONFIG)) {
             if (r[key] === null) continue
             for (const a of alternatives(r[key]))
                 if (/^(org\.nidara\.|nidara-)/.test(a) && !known.has(a))
-                    fail(`Hyalo rule ${r.name} (${where}) names \`${a}\` in ${key}, which no window in ui/ or toolkit/ declares.\n` +
+                    fail(`Hyalo rule ${r.name} (${where}) names \`${a}\` in ${key}, which no window in ui/, toolkit/ or apps/ declares.\n` +
                          `        The app ids that exist: ${[...known].join(", ")}`)
         }
         for (const key of ["title", "initial_title"]) {

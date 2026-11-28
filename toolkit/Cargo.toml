@@ -1,11 +1,20 @@
 [workspace]
 resolver = "3"
-members = ["crates/nk-a11y", "crates/nk-text", "crates/nk-files", "crates/nk-render", "crates/nk-wayland", "phase0", "settings-slice", "crates/nk-widgets", "widgets-demo", "settings", "file-chooser", "crates/nk-icons", "crates/nk-view", "crates/nidara-kit", "crates/nk-platform", "shell", "gallery", "lockscreen"]
+# The kit, and the desktop's applications built on it. The applications live in ../apps (GPL);
+# they are members here so that the kit and they build once, with one Cargo.lock and one
+# target/ (each names this workspace with `package.workspace`).
+members = [
+    "crates/nk-a11y", "crates/nk-text", "crates/nk-files", "crates/nk-render", "crates/nk-wayland",
+    "crates/nk-widgets", "crates/nk-icons", "crates/nk-view", "crates/nidara-kit", "crates/nk-platform",
+    "phase0", "settings-slice", "widgets-demo", "gallery",
+    "../apps/shell", "../apps/settings", "../apps/lockscreen", "../apps/file-chooser",
+]
 
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.90"
+# The kit's licence; the applications in ../apps set their own (GPL-3.0-or-later).
 license = "LGPL-3.0-or-later"
 publish = false
 

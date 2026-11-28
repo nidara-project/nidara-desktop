@@ -903,7 +903,7 @@ The compatibility rules now live in `session/daemon/src/{model,store,main}.rs`:
   never expires history: positive milliseconds override the user's banner timeout;
   zero and critical never expire; negative uses the configured default. Hover/DND/
   cap retirement belongs to the native hub and never deletes history. No daemon
-  timer or host-registration mode exists. See `toolkit/shell/B3.1.md`.
+  timer or host-registration mode exists. See `apps/shell/B3.1.md`.
 - Invoke emits `ActionInvoked` before resolving (reason 3), unless `resident`.
   Dismiss resolves with reason 2; sender close with 3. Already-gone ids are no-ops.
   Additive `DismissBanner(id, revision)` and `InvokeActionWithToken(id, key, token,
@@ -1213,7 +1213,7 @@ monitor hot-plugged mid-session, which nothing else currently handles.
 
 ### The lock screen: Hyalo locks, `nidara-lock` only draws (#1195)
 
-Since #1195 the lock screen is Rust: `toolkit/lockscreen` → `/usr/lib/nidara/nidara-lock`, a
+Since #1195 the lock screen is Rust: `apps/lockscreen` → `/usr/lib/nidara/nidara-lock`, a
 client of `ext-session-lock-v1` built from the kit (`nk::ViewState`, `nk-wayland`'s
 `lock_session`). The TS bundle `ui/lockscreen/` and everything it worked around on Hyprland —
 `hideForLock`, the `lock` submap, its own blurred `GlassBackdrop` — are gone.
@@ -3110,7 +3110,7 @@ export cannot satisfy manifest/i18n tests and must not be reported as complete.
 
 ### Native Settings window assembly (#915)
 
-`toolkit/settings/src/window.rs` assembles retained sidebar Page nodes, title bar,
+`apps/settings/src/window.rs` assembles retained sidebar Page nodes, title bar,
 one content Scroll for Rendered and one control capsule. It reuses the existing
 Composition/CapsuleComposition and shared installed material readers. No second
 host/provider or material parser. Window labels and capsule metrics are caller
@@ -3736,7 +3736,7 @@ input staging; collecting the full tree for each unchanged row makes staging
 quadratic. Real transitions still capture the old order before mutation and use
 that order for focus repair; an unknown id still returns an error.
 The new Settings search and font-search real-IME rows live in
-`nk-settings-ime-check.py` and `toolkit/settings/IME.md`. The `ime-gates` feature
+`nk-settings-ime-check.py` and `apps/settings/IME.md`. The `ime-gates` feature
 and binary are opt-in: CI builds/runs them only with the existing
 schedule/workflow_dispatch flag `HYALO_ANIMATION_CHECKS`, never for a PR. Reuse
 `nk-real-common.start_ime` for profile/theme isolation. Hangul may commit then

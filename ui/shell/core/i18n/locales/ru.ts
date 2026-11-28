@@ -939,7 +939,7 @@ export default {
     "cc.action.move-right": "Переместить вправо",
     "cc.action.resize": "Изменить размер",
 
-    // The lock screen (toolkit/lockscreen, #1195).
+    // The lock screen (apps/lockscreen, #1195).
     "lock.title": "Экран блокировки",
     "lock.password": "Пароль",
     "lock.unlock": "Разблокировать",

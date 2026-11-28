@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+[package]
+workspace = "../../toolkit"
+name = "nidara-shell"
+description = "The Rust shell process: the dock first (#959 D1)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "GPL-3.0-or-later"
+publish.workspace = true
+
+[dependencies]
+async-channel = "2"
+async-io = "2"
+async-signal = "0.2"
+futures-lite = "2"
+gio = "0.22"
+glib = "0.22"
+libc = "0.2"
+libloading = "0.8"
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg"] }
+serde = "1"
+serde_json = "1"
+zbus = "5.19"
+png = "0.18"
+resvg = { version = "0.45", default-features = false }
+nidara-access = { path = "../../crates/nidara-access" }
+nidara-shell-ipc = { path = "../../crates/nidara-shell-ipc" }
+nk-a11y = { path = "../../toolkit/crates/nk-a11y" }
+nk-icons = { path = "../../toolkit/crates/nk-icons" }
+nk-render = { path = "../../toolkit/crates/nk-render" }
+nidara-kit = { path = "../../toolkit/crates/nidara-kit" }
+nk-platform = { path = "../../toolkit/crates/nk-platform" }
+nk-text = { path = "../../toolkit/crates/nk-text", features = ["system-fonts"] }
+nk-wayland = { path = "../../toolkit/crates/nk-wayland" }
+nk-widgets = { path = "../../toolkit/crates/nk-widgets" }
+unicode-segmentation = "1.12"

@@ -25,7 +25,7 @@ is pulled into the dock's first block.
 | Applications module in `nidara-sessiond --applications` | desktop catalogue, search, app identity/matching, app icon resolution/overrides, default handlers, launch/actions/open, usage/new markers, pin layout, app autostart preferences, Unity launcher metadata | windows/focus/minimize, thumbnails, glass, dock geometry/input or Shell1 |
 | Config1 | ordinary dock preferences, existing GSettings validation/announcements | a second app catalogue or second pin-order cache |
 | Rust shell process, working binary `nidara-shell` | dock surface per output, ordered view, interactions, popups/chooser, trash UI, retained focus/a11y, Shell1 methods implemented by that process | acting as a privileged proxy for arbitrary clients |
-| Apps, a layer of the Rust shell process (owner, 2026-11-02; `toolkit/shell/src/launcher.rs`) | app-grid/search layer, own `.desktop` (opened through Shell1 `surface:app-grid`), launch and drag source | a fixed dock slot, a window, a workspace strip |
+| Apps, a layer of the Rust shell process (owner, 2026-11-02; `apps/shell/src/launcher.rs`) | app-grid/search layer, own `.desktop` (opened through Shell1 `surface:app-grid`), launch and drag source | a fixed dock slot, a window, a workspace strip |
 | Hyalo | authoritative windows/workspaces/focus/lock/output/workarea, attention requests, activation validation, capture, minimize targets/motion, glass/material/controls | client content, application search, pin storage or client accessibility |
 | nk-wayland/nk-widgets | reusable layer-shell host, real input/serials, activation-token creation, capture client, DnD, compatible popup parent and bounded menus/chooser | a second Wayland host in the shell; app-specific launch policy |
 
@@ -292,7 +292,7 @@ app generation or layout membership, never the captured old Arc. This view is
 for icon reads, not a substitute for current usage/window/launch snapshots.
 Cache hits bypass the eight decode permits; cancellation keeps a permit until
 its blocking decode finishes. Both caches are process-local; there
-is no disk cache. See `toolkit/shell/ICONS.md` for consumers and measurement.
+is no disk cache. See `apps/shell/ICONS.md` for consumers and measurement.
 No pixels in broadcast signals or bulk catalogue records. Persist overrides atomically under the user's
 Nidara icon area; import existing raw-key overrides read-only on first lookup.
 New per-app overrides win over legacy shared raw-icon keys; Reset removes only

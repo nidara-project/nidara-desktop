@@ -932,7 +932,7 @@ export default {
     "cc.action.move-right": "Przenieś w prawo",
     "cc.action.resize": "Zmień rozmiar",
 
-    // The lock screen (toolkit/lockscreen, #1195).
+    // The lock screen (apps/lockscreen, #1195).
     "lock.title": "Ekran blokady",
     "lock.password": "Hasło",
     "lock.unlock": "Odblokuj",

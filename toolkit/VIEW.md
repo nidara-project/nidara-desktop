@@ -55,7 +55,7 @@ are the kit's own: the rest of this file names the public types.
 The Rust shell is about 17,000 lines across bar, dock, Apps, CC and NC, and it hardly uses the
 kit: only `popup.rs` takes the action menu from `nk-widgets`. Each surface places, hit-tests and
 paints with its own numbers. The NC writes a card as 112 or 152 high, its close button at
-`right − 36, y + 8`, and gaps of 16 and 32 (`toolkit/shell/src/notification_card.rs`).
+`right − 36, y + 8`, and gaps of 16 and 32 (`apps/shell/src/notification_card.rs`).
 
 Two measured consequences:
 
@@ -79,7 +79,7 @@ It has to be rebuilt anyway, and it is the surface with the most visible faults.
 toolkit/crates/nk-view     nk-view → nk-text, nk-render, nk-a11y, nk-wayland (material types)
 ```
 
-- `nk-view` depends on nothing in `toolkit/shell`. The shell depends on it.
+- `nk-view` depends on nothing in `apps/shell`. The shell depends on it.
 - It uses `nk-widgets` only for models two surfaces share with the native Settings: the scroll
   bar (§8) and the slider's range (§12.1). `nk-widgets` does not depend on it.
 - It owns no Wayland connection. The surface hands `nk-view`'s output (placed rects, paint,
@@ -174,7 +174,7 @@ The surface receives only the effect: `Activated(key, action)`.
 - **Hover and press are Hyalo's washes.** For each `Pane`, `nk-view` produces that pane's
   `StateRegion`s (`nk-wayland::control_material`), with the wash and fade taken from the exported
   glass tokens (`tokens/glass.json`, its `states`: hover 8 %, press, destructive hover and
-  press, 150 ms), as the native Settings already reads them (`settings/src/material/control.rs`). A surface writes
+  press, 150 ms), as the native Settings already reads them (`apps/settings/src/material/control.rs`). A surface writes
   no wash value. The bar's client-painted 8 % goes away when the bar is ported.
 - **The focus ring is content**, drawn by `nk-view`, as `nk-widgets` does (D8). It follows the
   control's shape and spends no wash.
@@ -514,7 +514,7 @@ because the run has no consent for computer control.
 
 ## 12. The Control Center (owner, 2026-11-11)
 
-The CC is about 7,700 lines (`toolkit/shell/src/cc*.rs`) that place, hit-test, focus, wash and
+The CC is about 7,700 lines (`apps/shell/src/cc*.rs`) that place, hit-test, focus, wash and
 paint by hand, as the NC did. It moves onto `nk-view` in three steps, each merged before the
 next: **the detail pages** (`ccdetail.rs`: Wi-Fi, Bluetooth, VPN, Ethernet, sound, brightness,
 battery, clipboard, media, screenshot, recording, network passwords), then **the grid and its
@@ -1459,5 +1459,5 @@ the replacement data. This uses the existing popup close path, without an
 application-specific protocol. `AppWindow::captured()` exposes the current control
 owning a pointer sequence, so a release-only settings binding does not mistake a
 concurrent keyboard/reader request for another control's drag. Settings' new
-uninstalled entry is described in `settings/README.md`; it adds no app-specific
+uninstalled entry is described in `apps/settings/README.md`; it adds no app-specific
 case to the view state or components.

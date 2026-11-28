@@ -1,0 +1,20 @@
+[package]
+workspace = "../../toolkit"
+name = "nidara-file-chooser"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "GPL-3.0-or-later"
+publish.workspace = true
+
+[dependencies]
+nidara-kit = { path = "../../toolkit/crates/nidara-kit" }
+nk-icons = { path = "../../toolkit/crates/nk-icons" }
+nk-platform = { path = "../../toolkit/crates/nk-platform" }
+nk-render = { path = "../../toolkit/crates/nk-render" }
+nk-text = { path = "../../toolkit/crates/nk-text", features = ["system-fonts"] }
+nk-wayland = { path = "../../toolkit/crates/nk-wayland" }
+gio = "0.22"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+zbus = "5.19"

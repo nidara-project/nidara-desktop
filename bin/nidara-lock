@@ -4,7 +4,7 @@
 # Installed to /usr/bin/nidara-lock
 # Started by Hyalo (lock.rs: sleep, idle, `loginctl lock-session`, Super+L, and again when the
 # lock client dies), which owns everything about the lock but the screen itself.
-# The client is toolkit/lockscreen (#1195), installed to /usr/lib/nidara/nidara-lock.
+# The client is apps/lockscreen (#1195), installed to /usr/lib/nidara/nidara-lock.
 # ─────────────────────────────────────────────────────────────────────────────
 
 CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/nidara"

@@ -1608,7 +1608,7 @@ No new host, fake Config1 data, compositor mutation or accessibility manager is
 created. This view can still read/edit actual Config1 through normal controls;
 opening it performs no Apply. It is not material/D7 acceptance or a fix for the
 unresolved normal-mode disconnect.
-Real new-field IME acceptance is documented in `settings/IME.md`: an opt-in
+Real new-field IME acceptance is documented in `apps/settings/IME.md`: an opt-in
 `ime-gates` client drives the actual SearchInput/FontChooser View with real
 engines; the new matrix compiles and runs only on schedule/manual CI. It adds no
 PR gate. A forwarded Escape after an IME finishes composition consumes that
@@ -1644,7 +1644,7 @@ Config1. `page::Page` mounts rows in the host's retained Tree and uses its share
 Bridge; output LIST selection, spin controls, ordering and the draggable diagram
 share logical coordinates. Edits remain drafts until Validate/Preview. Styles and
 all labels come from the existing portal/exports; values and persistent display
-profiles remain service-owned. See `settings/src/display/README.md` for the wire,
+profiles remain service-owned. See `apps/settings/src/display/README.md` for the wire,
 lease and lifecycle rules. `client::Client::start` takes a dedicated connection
 which it closes on Drop: never lend it the Config1 connection. Brightness pending
 values coalesce per device/generation, and discovery/observation never writes.
