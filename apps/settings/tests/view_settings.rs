@@ -693,8 +693,7 @@ fn the_apps_hub_leads_only_to_subpages_drawn_here_and_none_is_in_the_sidebar() {
         font: "Inter 11".into(),
         text_scale: 1.,
     };
-    let reference =
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ui/shell/assets/icons/nidara");
+    let reference = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara");
     let host = nk::AppWindow::new(
         nk::WindowLook::load(&e, &appearance).unwrap(),
         nk::Labels {
