@@ -434,9 +434,22 @@ phase_run() {
     with_overlay="$(nidara-hyalo msg stats | jq -r '[.ok.stats.outputs[].frames_drawn] | max // -1')"
     nidara-hyalo msg screenshot /tmp/hyalo/debug-overlay.png >/dev/null || true
     nidara-hyalo msg stats > /tmp/hyalo/stats.json || true
+    if [ "$with_overlay" -gt $((idle + 10)) ]; then
+        log "FAIL: with the debug overlay on, the desktop at rest draws $with_overlay frames a second ($idle without it)"
+        cat /tmp/hyalo/stats.json
+        # Whose frames: the shell frozen (it can commit nothing), the overlay still on. Frames
+        # that go on are Hyalo's own loop; frames that stop were the shell's commits.
+        nidara-hyalo msg layers > /tmp/hyalo/overlay-fail-layers.json || true
+        kill -STOP "$shell_pid" 2>/dev/null || true
+        sleep 2
+        log "with the shell frozen: $(nidara-hyalo msg stats | jq -c '[.ok.stats.outputs[] | {frames_drawn, frames_whole, damage_share_avg, glass}]')"
+        kill -CONT "$shell_pid" 2>/dev/null || true
+        nidara-hyalo msg debug-overlay off >/dev/null
+        sleep 2
+        log "overlay off again: $(nidara-hyalo msg stats | jq -c '[.ok.stats.outputs[].frames_drawn]')"
+        exit 1
+    fi
     nidara-hyalo msg debug-overlay off >/dev/null
-    [ "$with_overlay" -le $((idle + 10)) ] \
-        || { log "FAIL: with the debug overlay on, the desktop at rest draws $with_overlay frames a second ($idle without it)"; cat /tmp/hyalo/stats.json; exit 1; }
     log "render stats OK (at rest: $idle frames/s, $with_overlay with the debug overlay; Hyalo's GPU time: $(jq -c '.ok.stats.gpu_time' /tmp/hyalo/stats.json))"
     # Hyalo's own animations are drawn at the moment the frame shows (#766 B): each frame queued
     # carries the vblank it was predicted for, checked against the kernel's timestamp of its flip.
