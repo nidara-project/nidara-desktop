@@ -10,11 +10,13 @@
 //! | `material` | the exported glass: a panel's and a control's material |
 //! | `font_description` | a Pango font description, as the portal gives it |
 //! | `audio` | the shared Audio1 graph and commands |
+//! | `applications` | the shared Applications1 snapshot, its hydration rules, Search and GetIcon |
 //! | `document` | a session service's whole state as one ordered document (Network1, Bluetooth1) |
 //! | `network` | the shared Network1 snapshots and how a network is presented |
 //! | `bluetooth` | the shared Bluetooth1 snapshots and how a device is named and drawn |
 //! | `clock` | the bar's clock as text, for the bar and Settings' preview |
 
+pub mod applications;
 pub mod audio;
 pub mod bluetooth;
 pub mod clock;
