@@ -127,7 +127,11 @@ phase_build() {
     # KDE's server-decoration is not in wayland-protocols: its XML, like input-method-v2's
     # below, comes with the wayland-protocols-misc crate.
     local dc="$REPO/build/dc" dc_xml=/usr/share/wayland-protocols/unstable/xdg-decoration/xdg-decoration-unstable-v1.xml kd_xml
+    # Fetched first: on a cold cache the real part has built no Hyalo yet (that is the
+    # package's, later), so the crate's sources would not be in the registry at all.
+    cargo fetch --manifest-path "$REPO/hyalo/Cargo.toml" --locked
     kd_xml=$(find "${CARGO_HOME:-$HOME/.cargo}/registry/src" -path '*wayland-protocols-misc*' -name server-decoration.xml | head -1)
+    [ -n "$kd_xml" ] || { log "FAIL: server-decoration.xml not found in the cargo registry"; exit 1; }
     mkdir -p "$dc"
     wayland-scanner client-header "$xs_xml" "$dc/xdg-shell-client-protocol.h"
     wayland-scanner private-code  "$xs_xml" "$dc/xdg-shell-protocol.c"
