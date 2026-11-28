@@ -132,7 +132,7 @@ export default function AboutWindow(): Gtk.Window | null {
     // the VM has no Arch distributor logo). Our own mark always resolves and is
     // mode-aware (recoloured to --nidara-text via .about-logo). 72px is a big
     // surface; the symbolic mark is plain geometry, so it is the design itself at any size.
-    const markPath = `${SHELL_ROOT}/assets/nidara/assets/nidara-symbolic.svg`
+    const markPath = `${SHELL_ROOT}/../../assets/brand/nidara-symbolic.svg`
     const headerBox = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 4, halign: Gtk.Align.CENTER, margin_bottom: 16 })
     headerBox.append(new Gtk.Image({ gicon: Gio.FileIcon.new(Gio.File.new_for_path(markPath)), pixel_size: 72, css_classes: ["about-logo"], halign: Gtk.Align.CENTER }))
     // The name under the mark is the DESKTOP's, and nothing else goes here. The

@@ -431,8 +431,8 @@ fn flanking_icons_move_the_track_and_are_drawn_from_the_icon_theme() {
             .contains("icon theme"),
         "icons drawn with no icon theme"
     );
-    let reference = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../../ui/shell/assets/icons/nidara");
+    let reference =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../assets/icons/nidara");
     f.tree
         .set_icon_theme(nk_icons::Icons::new("", &[], &reference).unwrap());
     let pixels = f.tree.paint(frame, Surface::Content, palette).unwrap();

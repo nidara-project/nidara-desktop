@@ -544,9 +544,10 @@ sudo cp "$REPO_DIR/ui/settings/style.css" /usr/share/nidara/ui/settings/
 sudo rm -rf /usr/share/nidara/settings-data
 sudo cp -r "$REPO_DIR/build/settings-data" /usr/share/nidara/settings-data
 sudo cp "$REPO_DIR/ui/shell/style.css" /usr/share/nidara/ui/shell/
-# Static assets (icons, svgs) — resolved via SHELL_ROOT in prod (core/Paths.ts).
-sudo rm -rf /usr/share/nidara/ui/shell/assets
-sudo cp -r "$REPO_DIR/ui/shell/assets" /usr/share/nidara/ui/shell/
+# Static assets (the icon theme, the brand mark): the repo's assets/ is /usr/share/nidara/assets,
+# so a path relative to ui/shell or ui/installer finds them in both (core/Paths.ts).
+sudo rm -rf /usr/share/nidara/ui/shell/assets /usr/share/nidara/assets
+sudo cp -r "$REPO_DIR/assets" /usr/share/nidara/assets
 
 # The Nidara icon theme (#587) lives inside assets/ — the only copy of those
 # drawings. /usr/share/icons/nidara is a symlink to it, so the theme sits where
@@ -555,7 +556,7 @@ sudo cp -r "$REPO_DIR/ui/shell/assets" /usr/share/nidara/ui/shell/
 # nidara-symbolic theme, which was that second copy.
 sudo rm -rf /usr/share/icons/nidara-symbolic
 sudo rm -rf /usr/share/icons/nidara
-sudo ln -s /usr/share/nidara/ui/shell/assets/icons/nidara /usr/share/icons/nidara
+sudo ln -s /usr/share/nidara/assets/icons/nidara /usr/share/icons/nidara
 
 # The kit's compiled sheet, where every app that wears the kit finds it when it
 # is not running from a checkout. Its own directory, not under nidara/: it is the

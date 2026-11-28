@@ -8,9 +8,9 @@
  *
  * `core/Icons.ts` lists the icon names the shell, the greeter, the lock screen
  * and the installer ask for. Since 2026-09-17 every one of them is an `nd-` name
- * of the Nidara icon spec (#587), defined in `ui/shell/assets/icons/nidara/SPEC.md`. A
+ * of the Nidara icon spec (#587), defined in `assets/icons/nidara/SPEC.md`. A
  * name is looked for in the user's interface icon theme — only one that declares
- * the spec — first, and in `ui/shell/assets/…/<name>-symbolic.svg` second, so the
+ * the spec — first, and in `assets/…/<name>-symbolic.svg` second, so the
  * shipped drawing is the end of the chain and the chain must never end in a gap.
  *
  * It breaks silently. A missing icon file is not a compile error and not a
@@ -34,7 +34,7 @@
  *
  * With `--theme <dir>` it also checks an icon theme DIRECTORY as a spec theme:
  * it declares the spec version, and every name resolves in it in BOTH size
- * directories. CI runs it on `ui/shell/assets/icons/nidara`, our own theme, which
+ * directories. CI runs it on `assets/icons/nidara`, our own theme, which
  * must be complete. The second half matters on its own: an earlier alias pass
  * wrote names only into `scalable/`, and at 16px GTK then silently drew the thin one.
  */
@@ -43,7 +43,7 @@ import { readFileSync, readdirSync, existsSync } from "node:fs"
 import { join } from "node:path"
 
 const REGISTRY = "ui/shell/core/Icons.ts"
-const ASSETS = "ui/shell/assets/icons/nidara/scalable/actions"
+const ASSETS = "assets/icons/nidara/scalable/actions"
 
 let failed = false
 const log = s => console.log(s)
@@ -84,8 +84,8 @@ for (const file of files) {
 if (files.every(f => used.has(f))) pass(`${files.length} files, all asked for`)
 
 // ── 4. The spec and the code agree ───────────────────────────────────────────
-const SPEC = "ui/shell/assets/icons/nidara/SPEC.md"
-const THEME_INDEX = "ui/shell/assets/icons/nidara/index.theme"
+const SPEC = "assets/icons/nidara/SPEC.md"
+const THEME_INDEX = "assets/icons/nidara/index.theme"
 log("\nThe spec lists exactly the names the code asks for:")
 for (const name of names) {
     if (!name.startsWith("nd-")) error(`"${name}" is not an nd- name. Interface icons use Nidara's icon spec only; freedesktop names belong to APP icons.`)

@@ -926,14 +926,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: lts/*
-      # The theme is COMMITTED, once: ui/shell/assets/icons/nidara is both what the
+      # The theme is COMMITTED, once: assets/icons/nidara is both what the
       # shell draws and the spec's reference theme (#587). Its 16x16 variant is
       # derived from the scalable drawings — a drawing changed in one size and
       # forgotten in the other must not land.
       - name: The 16x16 variant matches the scalable drawings (must succeed)
         run: python3 scripts/icons/nidara-icons.py sync --check
       - name: Every name resolves in the theme, in both sizes, and it declares the spec (must succeed)
-        run: node scripts/ci/icon-registry-check.mjs --theme ui/shell/assets/icons/nidara
+        run: node scripts/ci/icon-registry-check.mjs --theme assets/icons/nidara
 
   i18n:
     name: Translations (parity + ledger)

@@ -7,23 +7,21 @@ pub fn icon_reference() -> PathBuf {
     std::env::var_os("NK_ICON_REFERENCE")
         .map(PathBuf::from)
         .unwrap_or_else(|| {
-            let installed = PathBuf::from("/usr/share/nidara/ui/shell/assets/icons/nidara");
+            let installed = PathBuf::from("/usr/share/icons/nidara");
             if installed.is_dir() {
                 installed
             } else {
-                PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ui/shell/assets/icons/nidara")
+                PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara")
             }
         })
 }
 
 /// Nidara's mark, the bar's system-menu icon (the TS bar's `nidara` launcher preset).
 pub fn logo() -> PathBuf {
-    let installed =
-        PathBuf::from("/usr/share/nidara/ui/shell/assets/nidara/assets/nidara-symbolic.svg");
+    let installed = PathBuf::from("/usr/share/nidara/assets/brand/nidara-symbolic.svg");
     if installed.is_file() {
         installed
     } else {
-        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../ui/shell/assets/nidara/assets/nidara-symbolic.svg")
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/brand/nidara-symbolic.svg")
     }
 }

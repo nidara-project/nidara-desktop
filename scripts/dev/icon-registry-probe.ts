@@ -25,10 +25,10 @@ Gtk.init()
 const settings = new (imports.gi.Gio.Settings)({ schema_id: "org.nidara.appearance" })
 print(`THEME ${settings.get_string("interface-icon-theme")}`)
 
-// The shipped drawings are the ones under the shell's own assets tree; anything
+// The shipped drawings are the ones under the repo's assets/ tree; anything
 // else came from the interface theme. Comparing paths rather than trusting the
 // resolver is the point — this probe exists to catch the resolver being wrong.
-const SHIPPED = "/ui/shell/assets/icons/"
+const SHIPPED = "/assets/icons/"
 
 let fromTheme = 0, fromShipped = 0
 for (const name of ICON_NAMES) {

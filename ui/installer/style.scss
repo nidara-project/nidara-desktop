@@ -16,7 +16,7 @@
 // Wired per bundle, never from the kit's shared sheet — see the note there.
 // Its chevrons from the path this sheet has always used (the kit's own sheet reads
 // the kit's copies instead — see `$chevron-dir` in the base layer).
-@use '../lib/nidara-kit/styles/base-layer' with ($chevron-dir: "../shell/assets/icons/nidara/scalable/actions/");
+@use '../lib/nidara-kit/styles/base-layer' with ($chevron-dir: "../../assets/icons/nidara/scalable/actions/");
 @use '../lib/nidara-kit/styles/components';
 
 * {
@@ -335,7 +335,7 @@ window.nidara-installer-window {
         min-width: 14px;
         min-height: 14px;
         margin-right: 6px;
-        -gtk-icon-source: url("../shell/assets/icons/nidara/scalable/actions/nd-pan-end-symbolic.svg");
+        -gtk-icon-source: url("../../assets/icons/nidara/scalable/actions/nd-pan-end-symbolic.svg");
         // `url()` loads a plain texture: it does NOT follow `color` the way a
         // looked-up symbolic icon does (measured 2026-09-20 — the same probe that
         // found the node name). The installer is permanently dark glass, so landing
@@ -344,7 +344,7 @@ window.nidara-installer-window {
       }
 
       &:checked expander {
-        -gtk-icon-source: url("../shell/assets/icons/nidara/scalable/actions/nd-pan-down-symbolic.svg");
+        -gtk-icon-source: url("../../assets/icons/nidara/scalable/actions/nd-pan-down-symbolic.svg");
       }
     }
   }

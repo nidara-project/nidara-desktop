@@ -26,7 +26,7 @@ export DISPLAY_SETTINGS_RUN
 DISPLAY_SETTINGS_RUN=$(mktemp -d "$HOME/Nidara/ChatGPT/ds.XXXXXX")
 trap 'rm -rf "$DISPLAY_SETTINGS_RUN"' EXIT
 mkdir -m 700 "$DISPLAY_SETTINGS_RUN/runtime" "$DISPLAY_SETTINGS_RUN/data" "$DISPLAY_SETTINGS_RUN/config" "$DISPLAY_SETTINGS_RUN/cache" "$DISPLAY_SETTINGS_RUN/state"
-export NK_ICON_REFERENCE="$repo/ui/shell/assets/icons/nidara"
+export NK_ICON_REFERENCE="$repo/assets/icons/nidara"
 status=0
 timeout --signal=TERM --kill-after=5s 180s bwrap --die-with-parent --unshare-pid --bind / / --dev-bind /dev /dev --proc /proc \
     --tmpfs /tmp --tmpfs "/run/user/$(id -u)" \

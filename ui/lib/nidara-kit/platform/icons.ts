@@ -70,7 +70,7 @@ function getCandidateShellRoots(): string[] {
 function getCandidateIconDirs(): string[] {
     const dirs: string[] = []
     for (const root of getCandidateShellRoots()) {
-        dirs.push(`${root}/assets/icons/nidara/scalable/actions`)
+        dirs.push(`${root}/../../assets/icons/nidara/scalable/actions`)
     }
     dirs.push("/usr/share/icons/nidara/scalable/actions")
     return dirs
@@ -99,7 +99,7 @@ export function ndIcon(name: string): Gio.FileIcon | null {
 export function nidaraLogoIcon(): Gio.FileIcon | null {
     // The installed path is already one of the roots — no need to name it twice.
     const candidates = getCandidateShellRoots()
-        .map(r => `${r}/assets/nidara/assets/nidara-symbolic.svg`)
+        .map(r => `${r}/../../assets/brand/nidara-symbolic.svg`)
     for (const path of candidates) {
         if (GLib.file_test(path, GLib.FileTest.EXISTS)) {
             return Gio.FileIcon.new(Gio.File.new_for_path(path))

@@ -75,8 +75,8 @@ fn fixture(with_style: bool) -> Fixture {
         disabled_opacity: 0.45,
     })
     .unwrap();
-    let reference = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../../ui/shell/assets/icons/nidara");
+    let reference =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../assets/icons/nidara");
     tree.set_icon_theme(nk_icons::Icons::new("", &[], &reference).unwrap());
     let root = tree.root();
     tree.append(root, Kind::TitleBar, "Title").unwrap();

@@ -63,7 +63,7 @@ parent="$WAYLAND_DISPLAY"; case "$parent" in /*) ;; *) parent="$XDG_RUNTIME_DIR/
 
 if [ $# -eq 0 ]; then
     [ -n "$settings" ] || { echo "no native Settings: build toolkit/ (nk-settings)" >&2; exit 1; }
-    set -- env NK_SETTINGS_DATA="$data" NK_ICON_REFERENCE="$repo/ui/shell/assets/icons/nidara" "$settings"
+    set -- env NK_SETTINGS_DATA="$data" NK_ICON_REFERENCE="$repo/assets/icons/nidara" "$settings"
 fi
 printf -v app '%q ' "$@"
 # The session's services first, then what was asked for. The accessibility registry by hand:

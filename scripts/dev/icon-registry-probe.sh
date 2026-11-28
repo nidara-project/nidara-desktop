@@ -30,7 +30,7 @@
 #
 # Usage: scripts/dev/icon-registry-probe.sh [theme-directory]
 #   A theme that declares the spec. Defaults to Nidara's own, in this checkout
-#   (ui/shell/assets/icons/nidara); a theme you are making works the same.
+#   (assets/icons/nidara); a theme you are making works the same.
 #   It is put on a private XDG_DATA_HOME and asked for by its directory name, so
 #   nothing gets installed anywhere.
 #
@@ -38,7 +38,7 @@
 set -euo pipefail
 
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
-arg="${1:-$repo/ui/shell/assets/icons/nidara}"
+arg="${1:-$repo/assets/icons/nidara}"
 work="$(mktemp -d -t nidara-icon-probe-XXXXXX)"
 trap 'rm -rf "$work"' EXIT
 

@@ -52,7 +52,7 @@ export function updateBarSettings(partial: Partial<BarSettings>) {
 // the Control Centre, the island, Prism, the notification server — into anything that
 // builds the Settings page (#571).
 export const LAUNCHER_ICON_PRESETS: Record<string, string> = {
-    "nidara": `${SHELL_ROOT}/assets/nidara/assets/nidara-symbolic.svg`,
+    "nidara": `${SHELL_ROOT}/../../assets/brand/nidara-symbolic.svg`,
 }
 
 export const DEFAULT_LAUNCHER_ICON = "nidara"

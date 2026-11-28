@@ -21,7 +21,7 @@ The checker records stderr before waiting for a mapped window, so an early failu
 always includes its exit code and startup error.
 Every manifest page appears in the scrollable sidebar; subpages without an icon
 inherit their parent's icon. Appearance is selected; other pages are draw-only.
-The interface icon theme is resolved under `ui/shell/assets/icons/<theme>/`, with
+The interface icon theme is resolved under `assets/icons/<theme>/`, with
 the reference theme as the last link for partial themes, like `Icons.ts`.
 
 The four controls come from the two manifest groups, with their labels, subtitles,

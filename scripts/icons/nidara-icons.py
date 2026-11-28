@@ -5,7 +5,7 @@ nidara-icons.py — maintain the Nidara icon theme (#587).
     scripts/icons/nidara-icons.py sync [--check]
     scripts/icons/nidara-icons.py add <source.svg> <nd-name>
 
-The theme lives in the repository, once: `ui/shell/assets/icons/nidara/`. Its
+The theme lives in the repository, once: `assets/icons/nidara/`. Its
 `scalable/actions/*-symbolic.svg` are THE drawings — reviewed, committed, what the
 shell draws. Everything else in the theme follows from them, and this is the tool
 that does the following.
@@ -271,7 +271,7 @@ def convert(src_path, size):
 
 # ── the theme ───────────────────────────────────────────────────────────────
 
-THEME = os.path.normpath(os.path.join(HERE, "..", "..", "ui", "shell", "assets", "icons", "nidara"))
+THEME = os.path.normpath(os.path.join(HERE, "..", "..", "assets", "icons", "nidara"))
 SIZES = {24: os.path.join(THEME, "scalable", "actions"), 16: os.path.join(THEME, "16x16", "actions")}
 
 
