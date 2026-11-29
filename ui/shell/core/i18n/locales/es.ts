@@ -362,6 +362,16 @@ export default {
     "wallpaper.transition.right": "Desde la derecha",
     "wallpaper.transition.top": "Desde arriba",
     "wallpaper.transition.bottom": "Desde abajo",
+
+    // El fondo más allá de su imagen (#1146)
+    "settings.wallpaper.fit": "Ajuste",
+    "settings.wallpaper.fit.desc": "Cómo se adapta la imagen a una pantalla de otra forma",
+    "settings.wallpaper.fit.fill": "Llenar la pantalla",
+    "settings.wallpaper.fit.fit": "Ajustar a la pantalla",
+    "settings.wallpaper.fit.center": "Centrar",
+    "settings.wallpaper.fit.color": "Solo color",
+    "settings.wallpaper.per-monitor": "Uno por pantalla",
+    "settings.wallpaper.per-monitor.desc": "Elige un fondo distinto para cada pantalla",
     "settings.apps.choose-image": "Elegir imagen…",
     "settings.apps.restore": "Restaurar",
     "settings.apps.subtitle": "Personaliza los iconos de las aplicaciones instaladas",
