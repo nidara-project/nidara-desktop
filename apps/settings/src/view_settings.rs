@@ -14,6 +14,17 @@ use std::{
     time::{Duration, Instant},
 };
 
+/// What the search field over the sidebar reports as its text changes.
+pub const SEARCH: &str = "search:edit";
+
+/// The sidebar: the search field over the pages' entries, as in the current Settings.
+fn sidebar_list(search: nk::SearchEntry, entries: Vec<nk::SidebarEntry>) -> Node {
+    nk::SidebarList::new("settings-sidebar")
+        .search(search)
+        .entries(entries)
+        .into()
+}
+
 /// A page with a module of its own here rather than rows from the manifest.
 fn own(page: &Page) -> bool {
     page.builder.as_deref() == Some("about")
@@ -147,6 +158,9 @@ pub struct Model {
     icon_request: Option<IconFor>,
     /// The Clock subpage's preview as last drawn.
     clock_text: String,
+    /// What the search field over the sidebar holds. While it holds words, the page gives way
+    /// to what they match; choosing a result or a sidebar entry empties it.
+    query: String,
 }
 impl Model {
     /// The font row pressed since last asked: its key and its current choice.
@@ -406,15 +420,29 @@ impl Model {
         e: &Exports,
         now: Instant,
     ) -> Result<bool, String> {
+        if a.action == SEARCH {
+            if let Some(nk::Value::Text(text)) = a.value
+                && text != self.query
+            {
+                self.query = text;
+                return Ok(true);
+            }
+            return Ok(false);
+        }
         if let Some(page) = a.action.strip_prefix("page:") {
-            if shown_here(page, e, editor.session()) && self.selected() != Some(page) {
+            if !shown_here(page, e, editor.session()) {
+                return Ok(false);
+            }
+            // A result or a sidebar entry chosen while searching: the page, not the results.
+            let searched = !std::mem::take(&mut self.query).trim().is_empty();
+            if self.selected() != Some(page) {
                 self.history.truncate(self.at + 1);
                 self.history.push(page.into());
                 self.at = self.history.len() - 1;
                 self.held.clear();
                 return Ok(true);
             }
-            return Ok(false);
+            return Ok(searched);
         }
         match a.action.as_str() {
             BACK if self.at > 0 => {
@@ -651,6 +679,95 @@ impl Model {
                         })
                 }))
     }
+    /// What the search field matches, among the pages this window draws: the pages first,
+    /// then their rows, each with the page it is on. Choosing one opens that page.
+    fn results(
+        &self,
+        host: &AppWindow,
+        session: &Session,
+        e: &Exports,
+    ) -> Result<Vec<Node>, String> {
+        let types = &host.look().types;
+        let found: Vec<_> = crate::search::find(e, session.store(), &self.query)?
+            .into_iter()
+            .filter(|m| shown_here(&m.page, e, session))
+            .collect();
+        if found.is_empty() {
+            // As the current Settings has it: centred under the band, dimmed.
+            let none = nk::Label::new(
+                "search/none",
+                e.text("settings.search.no-results")?,
+                types.style(Type::Subtitle, Weight::Regular),
+            )
+            .ink(Ink::Dim);
+            return Ok(vec![
+                nk::Row::new("search/none-row", vec![none.into()])
+                    .justify(nk::Justify::Center)
+                    .padding(Padding {
+                        top: Some(Space::S10),
+                        right: None,
+                        bottom: None,
+                        left: None,
+                    })
+                    .into(),
+            ]);
+        }
+        let rows = found
+            .iter()
+            .enumerate()
+            .map(|(i, m)| {
+                let key = format!("search/result/{i}");
+                // A subpage without a glyph of its own shows its sidebar entry's.
+                let icon = [m.page.as_str(), top_of(&m.page, e)]
+                    .into_iter()
+                    .find_map(|id| e.page(id).and_then(|p| p.icon.as_deref()))
+                    .unwrap_or("nd-settings")
+                    .trim_end_matches("-symbolic");
+                let mut row = nk::ListRow::new(
+                    key.clone(),
+                    &m.label,
+                    types.style(Type::Body, Weight::Regular),
+                )
+                .leading(
+                    nk::Image::new(format!("{key}/icon"), icon, 18.).alpha(if m.is_page {
+                        1.
+                    } else {
+                        0.6
+                    }),
+                )
+                .action(format!("page:{}", m.page));
+                if !m.subtitle.is_empty() {
+                    row = row.subtitle(&m.subtitle, types.style(Type::Small, Weight::Regular));
+                }
+                let mut end: Vec<Node> = Vec::new();
+                // A page's own result would only repeat its name.
+                if !m.is_page {
+                    end.push(
+                        nk::Badge::new(
+                            format!("{key}/page"),
+                            &m.page_label,
+                            types.style(Type::Caption, Weight::Medium),
+                        )
+                        .into(),
+                    );
+                }
+                end.push(
+                    nk::Image::new(format!("{key}/more"), "nd-pan-end", 16.)
+                        .alpha(0.4)
+                        .into(),
+                );
+                row.trailing(
+                    nk::Row::new(format!("{key}/end"), end)
+                        .gap(Space::S3)
+                        .align(nk::Align::Center),
+                )
+                .into()
+            })
+            .collect();
+        Ok(vec![
+            nk::Group::new("search/group", nk::Column::new("search/rows", rows)).into(),
+        ])
+    }
     pub fn page(
         &self,
         host: &AppWindow,
@@ -660,6 +777,7 @@ impl Model {
         let types = &host.look().types;
         let body = || types.style(Type::Body, Weight::Regular);
         let small = || types.style(Type::Small, Weight::Regular);
+        let searching = !self.query.trim().is_empty();
         let sidebar = e
             .pages
             .iter()
@@ -677,15 +795,39 @@ impl Model {
                         body(),
                         host.look().frame.icon,
                     )
-                    .selected(self.selected().map(|id| top_of(id, e)) == Some(p.id.as_str())),
+                    .selected(
+                        !searching
+                            && self.selected().map(|id| top_of(id, e)) == Some(p.id.as_str()),
+                    ),
                 )
             })
             .collect::<Result<Vec<_>, String>>()?;
+        let search = nk::SearchEntry::new(
+            "settings-search",
+            e.text("settings.search.placeholder")?,
+            SEARCH,
+            self.query.clone(),
+            e.text("settings.native.font.clear")?,
+        )
+        .placeholder(e.text("settings.search.placeholder")?);
         let page = self.selected().and_then(|id| e.page(id));
         let sub = self.selected().filter(|id| undeclared_parent(id).is_some());
         let mut content: Vec<Node> = Vec::new();
         if let Some(status) = &self.status {
             content.push(nk::Label::new("settings-status", status, body()).into());
+        }
+        if searching {
+            content.extend(self.results(host, session, e)?);
+            return Ok(nk::Page {
+                sidebar: sidebar_list(search, sidebar),
+                content: nk::Column::new("settings-content", content)
+                    .gap(Space::S3)
+                    .padding(Padding::all(Space::S3))
+                    .into(),
+                title: e.text("settings.search.results")?.to_owned(),
+                can_back: self.at > 0,
+                can_forward: self.at + 1 < self.history.len(),
+            });
         }
         let group = |content: &mut Vec<Node>, id: &str, title: &str, rows: Vec<Node>| {
             content.push(
@@ -1068,9 +1210,7 @@ impl Model {
             );
         }
         Ok(nk::Page {
-            sidebar: nk::SidebarList::new("settings-sidebar")
-                .entries(sidebar)
-                .into(),
+            sidebar: sidebar_list(search, sidebar),
             content: nk::Column::new("settings-content", content)
                 .gap(Space::S3)
                 .padding(Padding::all(Space::S3))

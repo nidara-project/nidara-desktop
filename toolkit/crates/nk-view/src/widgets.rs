@@ -1542,6 +1542,7 @@ impl From<SidebarEntry> for Node {
 pub struct SidebarList {
     key: Key,
     sections: Vec<SidebarSection>,
+    search: Option<Node>,
 }
 /// A section of a sidebar: its heading and that heading's type, if any, and its entries.
 type SidebarSection = (Option<(String, TextStyle)>, Vec<Node>);
@@ -1550,7 +1551,14 @@ impl SidebarList {
         Self {
             key: key.into(),
             sections: Vec::new(),
+            search: None,
         }
+    }
+    /// A search field over the entries (Settings' search), in line with them, that stays in
+    /// place while they scroll. What it finds is the app's to show.
+    pub fn search(mut self, field: SearchEntry) -> Self {
+        self.search = Some(field.into());
+        self
     }
     /// A section without a heading: an app's pages.
     pub fn entries(mut self, entries: impl IntoIterator<Item = SidebarEntry>) -> Self {
@@ -1576,6 +1584,7 @@ impl SidebarList {
 impl From<SidebarList> for Node {
     fn from(list: SidebarList) -> Node {
         let key = list.key.0;
+        let list_search = list.search;
         let sections = list
             .sections
             .into_iter()
@@ -1600,11 +1609,27 @@ impl From<SidebarList> for Node {
                 Node::column(section, entries).gap(Space::S1)
             })
             .collect();
-        Node::scroll(
+        let list = Node::scroll(
             format!("{key}/scroll"),
-            Node::column(key, sections)
+            Node::column(key.clone(), sections)
                 .gap(Space::S4)
                 .padding(Padding::all(Space::S2)),
+        );
+        let Some(search) = list_search else {
+            return list;
+        };
+        // The list's own padding is the space under the field.
+        Node::column(
+            format!("{key}/searched"),
+            vec![
+                Node::column(format!("{key}/search"), vec![search]).padding(Padding {
+                    top: Some(Space::S2),
+                    right: Some(Space::S2),
+                    bottom: None,
+                    left: Some(Space::S2),
+                }),
+                list,
+            ],
         )
     }
 }

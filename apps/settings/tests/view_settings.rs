@@ -7,7 +7,7 @@ use nk_settings::{
     exports::Exports,
     manifest,
     session::{ApplyError, Command, Raw, Session},
-    view_settings::{IconFor, Model, listed, ordinary},
+    view_settings::{IconFor, Model, SEARCH, listed, ordinary},
 };
 use serde_json::json;
 use std::{
@@ -1106,4 +1106,120 @@ fn gaming_is_one_switch_that_works_and_is_drawn_only_while_config1_serves_it() {
         f.sent,
         vec![("gaming.silenceNotifications".into(), Value::Bool(false))]
     );
+}
+
+/// The search over the sidebar (#1103 8z): its words replace the page with what they match
+/// among the pages drawn here, unselect the sidebar, and a result chosen opens its page and
+/// empties the field.
+#[test]
+fn the_search_shows_what_matches_here_and_a_result_opens_its_page() {
+    let root = std::env::var_os("NK_SETTINGS_DATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../build/settings-data")
+        });
+    let e = Exports::load(&root).expect("generate settings-data before running Settings tests");
+    let (mut session, _) = Session::start();
+    session.handle(Raw::Snapshot(Ok((
+        7,
+        1,
+        json!({"schemaVersion":1,"keys":{}}).to_string(),
+    ))));
+    let mut f = Fake {
+        session,
+        sent: vec![],
+    };
+    let mut m = Model::default();
+    m.reconcile(&e, &f.session);
+    let now = Instant::now();
+    let appearance = nk_platform::portal::Appearance {
+        accent: [0., 136. / 255., 1.],
+        dark: true,
+        reduce_transparency: false,
+        window_background: "tinted".into(),
+        reduced_motion: false,
+        font: "Inter 11".into(),
+        text_scale: 1.,
+    };
+    let reference = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara");
+    let host = nk::AppWindow::new(
+        nk::WindowLook::load(&e, &appearance).unwrap(),
+        nk::Labels {
+            show_sidebar: "s".into(),
+            hide_sidebar: "h".into(),
+            back: "b".into(),
+            forward: "f".into(),
+        },
+        "Settings",
+        Box::new(
+            nk_text::ParleyBackend::with_system_fonts(std::sync::Arc::new(
+                nk_text::FontSet::discover_required().unwrap(),
+            ))
+            .unwrap(),
+        ),
+        nk::Glyphs::new(nk_icons::Icons::new("", &[], &reference).unwrap()),
+        false,
+    );
+    let search = |m: &mut Model, f: &mut Fake, text: &str| {
+        m.activate(
+            action(SEARCH, Some(nk::Value::Text(text.into()))),
+            false,
+            f,
+            &e,
+            now,
+        )
+        .unwrap()
+    };
+    m.activate(action("page:about", None), false, &mut f, &e, now)
+        .unwrap();
+    let about = e.text(&e.page("about").unwrap().label).unwrap();
+    let results = e.text("settings.search.results").unwrap();
+    let none = e.text("settings.search.no-results").unwrap();
+    let sidebar = format!("{:?}", m.page(&host, &f.session, &e).unwrap().sidebar);
+    assert!(
+        sidebar.contains("marked: true"),
+        "About is chosen in the sidebar"
+    );
+
+    assert!(search(&mut m, &mut f, about));
+    assert!(
+        !search(&mut m, &mut f, about),
+        "the same words draw nothing new"
+    );
+    let page = m.page(&host, &f.session, &e).unwrap();
+    assert_eq!(page.title, results);
+    let content = format!("{:?}", page.content);
+    assert!(content.contains("\"page:about\""), "{content}");
+    assert!(!content.contains(none));
+    assert!(!format!("{:?}", page.sidebar).contains("marked: true"));
+
+    // Widgets is not drawn here until it is ported (8j), so its name finds no page.
+    let widgets = e.text(&e.page("widgets").unwrap().label).unwrap();
+    search(&mut m, &mut f, widgets);
+    let content = format!("{:?}", m.page(&host, &f.session, &e).unwrap().content);
+    assert!(!content.contains("page:widgets"), "{content}");
+
+    search(&mut m, &mut f, "zzqx");
+    let content = format!("{:?}", m.page(&host, &f.session, &e).unwrap().content);
+    assert!(content.contains(none), "{content}");
+
+    // Choosing the page already open still leaves the results for it, and empties the field.
+    search(&mut m, &mut f, about);
+    assert!(
+        m.activate(action("page:about", None), false, &mut f, &e, now)
+            .unwrap()
+    );
+    let page = m.page(&host, &f.session, &e).unwrap();
+    assert_ne!(page.title, results);
+    assert!(format!("{:?}", page.sidebar).contains("marked: true"));
+    assert!(search(&mut m, &mut f, about), "the field was emptied");
+
+    // A result on another page opens it; clearing the field returns to the page it was on.
+    m.activate(action("page:region", None), false, &mut f, &e, now)
+        .unwrap();
+    assert_eq!(m.selected(), Some("region"));
+    search(&mut m, &mut f, "zzqx");
+    assert!(search(&mut m, &mut f, ""));
+    assert_eq!(m.selected(), Some("region"));
+    assert_ne!(m.page(&host, &f.session, &e).unwrap().title, results);
 }

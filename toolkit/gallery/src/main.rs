@@ -219,6 +219,11 @@ impl Gallery {
                     self.model.time = text;
                 }
             }
+            "win-side-search" => {
+                if let Some(nk::Value::Text(text)) = a.value {
+                    self.model.window_search = text;
+                }
+            }
             "city-edit" => {
                 if let Some(nk::Value::Text(text)) = a.value {
                     self.model.city = text;
