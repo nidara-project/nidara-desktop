@@ -634,6 +634,9 @@ keys, and no other page writes them.
   a new account sees it marked.
 - **The old nk_widgets window** still has its `wallpaperPicker`. Its tests take the old group
   from `tests/fixtures/old-appearance-wallpaper.json`, since `pages.json` no longer has it.
+Gaming (8d) is an ordinary page with one row, `gaming.silenceNotifications` (owner, 29-11:
+only what works). The Rust shell already holds banners back during a game; the game art and
+the power profile have no one to act on them, so the page does not offer them.
 Top bar (8e) is `bar.rs`. It holds only what belongs to the bar itself, right to left: the
 clock, whose Configure opens the **Clock subpage** `bar/clock`; the Control Center, fixed; the
 window title; the system menu's icon, changed through the portal's file chooser

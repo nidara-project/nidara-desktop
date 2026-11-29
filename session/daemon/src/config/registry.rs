@@ -117,6 +117,7 @@ const POWER: &str = "org.nidara.power";
 const AI: &str = "org.nidara.ai";
 const DOCK: &str = "org.nidara.dock";
 const NOTIFICATIONS: &str = "org.nidara.notifications";
+const GAMING: &str = "org.nidara.gaming";
 const BAR: &str = "org.nidara.bar";
 const WIDGETS: &str = "org.nidara.widgets";
 
@@ -148,6 +149,7 @@ impl Store {
             POWER,
             DOCK,
             NOTIFICATIONS,
+            GAMING,
             BAR,
             WIDGETS,
             bar::REGION,

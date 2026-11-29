@@ -9,6 +9,7 @@ AI policy and installation are outside this step.
 | --- | --- | --- |
 | `notifications.doNotDisturb` | `org.nidara.notifications/do-not-disturb`, bool | Rust shell `prefs::watch_notifications`, banner policy |
 | `notifications.popupTimeout` | Same schema, `popup-timeout`, 2–15 seconds, nearest integer | Same preference watch, banner timeout |
+| `gaming.silenceNotifications` | `org.nidara.gaming/silence-notifications`, bool | Same preference watch: banners wait while Hyalo says a game runs, and 3 s after (`GAME_GRACE_MS`) |
 | `accessibility.textScale` | `org.gnome.desktop.interface/text-scaling-factor`, .75–1.5, two decimal places | Settings portal appearance; nk-platform/AppWindow |
 | `accessibility.cursorSize` | Same schema, `cursor-size`, 16–96 px, nearest integer | Existing Config1 GTK/cursor follower → Hyalo |
 | `accessibility.reduceMotion` | Same schema, inverse of `enable-animations` | Rust shell/toolkit motion policy and Config1 follower → Hyalo animations |

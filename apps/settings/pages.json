@@ -241,37 +241,6 @@
   "icon": "nd-input-gaming",
   "groups": [
    {
-    "i18n": "settings.gaming.group.wallpaper",
-    "items": [
-     "gaming.wallpaperMode",
-     {
-      "decoration": "customWallpaperPreview",
-      "visibleWhen": {
-       "key": "gaming.wallpaperMode",
-       "in": [
-        "custom"
-       ]
-      }
-     },
-     {
-      "custom": "customWallpaperPicker",
-      "i18n": "settings.gaming.custom-wallpaper",
-      "visibleWhen": {
-       "key": "gaming.wallpaperMode",
-       "in": [
-        "custom"
-       ]
-      }
-     }
-    ]
-   },
-   {
-    "i18n": "settings.gaming.group.performance",
-    "items": [
-     "gaming.performanceProfile"
-    ]
-   },
-   {
     "i18n": "settings.gaming.group.notifications",
     "items": [
      "gaming.silenceNotifications"

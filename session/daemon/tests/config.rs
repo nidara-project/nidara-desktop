@@ -1271,6 +1271,7 @@ async fn ordinary_pages_share_homes_and_hyalo_is_the_only_input_writer() {
     let expected = [
         "notifications.doNotDisturb",
         "notifications.popupTimeout",
+        "gaming.silenceNotifications",
         "accessibility.textScale",
         "accessibility.cursorSize",
         "accessibility.reduceMotion",
@@ -1312,6 +1313,11 @@ async fn ordinary_pages_share_homes_and_hyalo_is_the_only_input_writer() {
             "notifications.popupTimeout",
             OwnedValue::from(5.6f64),
             json!(6.),
+        ),
+        (
+            "gaming.silenceNotifications",
+            OwnedValue::from(false),
+            json!(false),
         ),
         (
             "accessibility.textScale",
@@ -1384,6 +1390,7 @@ async fn ordinary_pages_share_homes_and_hyalo_is_the_only_input_writer() {
     for (name, key, value) in [
         ("org.nidara.notifications", "do-not-disturb", "true"),
         ("org.nidara.notifications", "popup-timeout", "6"),
+        ("org.nidara.gaming", "silence-notifications", "false"),
         ("org.gnome.desktop.interface", "text-scaling-factor", "1.24"),
         ("org.gnome.desktop.interface", "cursor-size", "32"),
         ("org.gnome.desktop.interface", "enable-animations", "false"),
