@@ -129,6 +129,9 @@ fn parse(args: &[String]) -> Result<Option<String>, String> {
         "wallpaper" => Request::Wallpaper {
             path: args.get(1).ok_or("wallpaper needs the absolute path of a picture")?.clone(),
             transition: args.get(2).cloned(),
+            fit: args.get(3).cloned(),
+            color: args.get(4).cloned(),
+            monitors: None,
         },
         "night-light" => {
             let arg = args.get(1).ok_or("night-light needs a temperature in kelvin, or `off`")?;

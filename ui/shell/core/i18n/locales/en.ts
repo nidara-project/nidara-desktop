@@ -342,6 +342,16 @@ export default {
     "wallpaper.transition.top": "From top",
     "wallpaper.transition.bottom": "From bottom",
 
+    // The wallpaper beyond its picture (#1146)
+    "settings.wallpaper.fit": "Fit",
+    "settings.wallpaper.fit.desc": "How the picture meets a screen of another shape",
+    "settings.wallpaper.fit.fill": "Fill screen",
+    "settings.wallpaper.fit.fit": "Fit to screen",
+    "settings.wallpaper.fit.center": "Center",
+    "settings.wallpaper.fit.color": "Color only",
+    "settings.wallpaper.per-monitor": "One per screen",
+    "settings.wallpaper.per-monitor.desc": "Choose a different wallpaper for each screen",
+
     // Apps
     "settings.apps.choose-image": "Choose image…",
     "settings.apps.restore": "Restore",

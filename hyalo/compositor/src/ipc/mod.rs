@@ -227,6 +227,18 @@ pub struct WorkspaceInfo {
     pub last_window: Option<WindowId>,
 }
 
+/// One monitor's wallpaper in a `wallpaper` request: a field left out is the one for every
+/// output.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct MonitorWallpaper {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fit: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "request", rename_all = "snake_case")]
 pub enum Request {
@@ -283,13 +295,23 @@ pub enum Request {
     /// X11 apps: Xwayland's display, whether its window manager is up, the scale it draws at
     /// (xwayland.rs).
     Xwayland,
-    /// The wallpaper: the picture at `path` (absolute) on every output, from now on. Not saved:
-    /// the user's choice is Config1's, which sends this. `transition` is Config1's name for
-    /// how it replaces the one shown (render/wallpaper.rs).
+    /// The wallpaper, from now on (render/wallpaper.rs). Not saved: the user's choice is
+    /// Config1's, which sends this. `path` is the picture for every output (absolute; empty for
+    /// the shipped one), `fit` how it fits (`fill`, `fit`, `center`, `color`), `color` the colour
+    /// around it or alone (`#rrggbb`), and `monitors`, with a wallpaper per monitor, each
+    /// monitor's own by Display1 identity, a field it leaves out being the one for every output.
+    /// `transition` is Config1's name for how it replaces the one shown.
     Wallpaper {
+        #[serde(default)]
         path: String,
         #[serde(default)]
         transition: Option<String>,
+        #[serde(default)]
+        fit: Option<String>,
+        #[serde(default)]
+        color: Option<String>,
+        #[serde(default)]
+        monitors: Option<std::collections::BTreeMap<String, MonitorWallpaper>>,
     },
     /// Night light: the screens warmed to `temperature` kelvin, or neutral with none.
     NightLight {

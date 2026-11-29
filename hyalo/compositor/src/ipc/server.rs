@@ -298,14 +298,16 @@ fn handle(state: &mut Hyalo, req: Request) -> Reply {
             state.queue_redraw(None);
             Reply::Ok(Response::Handled)
         }
-        Request::Wallpaper { path, transition } => {
-            let path = std::path::PathBuf::from(path);
-            if !path.is_absolute() {
+        Request::Wallpaper { path, transition, fit, color, monitors } => {
+            let relative = |p: &str| !p.is_empty() && !std::path::Path::new(p).is_absolute();
+            if relative(&path) || monitors.iter().flatten().filter_map(|(_, m)| m.path.as_deref()).any(relative) {
                 return Reply::Error("wallpaper: the path must be absolute".into());
             }
+            let json = serde_json::json!({"path": path, "fit": fit, "color": color, "monitors": monitors});
+            let wallpaper = crate::render::wallpaper::Wallpaper::from_json(&json, monitors.is_some());
             let transition = crate::render::wallpaper::Transition::named(transition.as_deref().unwrap_or("none"));
             let fade = std::time::Duration::from_millis(state.config.animations.fade as u64);
-            crate::render::wallpaper::set(path, transition, fade);
+            crate::render::wallpaper::set(wallpaper, transition, fade);
             state.queue_redraw(None);
             Reply::Ok(Response::Handled)
         }

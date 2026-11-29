@@ -441,6 +441,9 @@ fn refresh(state: &mut Hyalo) -> bool {
     if state.displays.outputs != outputs {
         state.displays.outputs = outputs;
     }
+    // Which monitor each output is, for a wallpaper per monitor (render/wallpaper.rs). Here, not
+    // in publish(): the first inventory, at start, is never published.
+    crate::render::wallpaper::identities(state.displays.outputs.iter().map(|o| (o.connector.clone(), o.identity.clone())));
     changed
 }
 fn reconcile(state: &mut Hyalo) {

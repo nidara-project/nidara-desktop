@@ -3,17 +3,26 @@
 //! nothing to start, to wait for or to stop in order, and the glass refracts a picture Hyalo
 //! already holds.
 //!
-//! **Whose choice it is.** The user's wallpaper is `~/.config/nidara/wallpaper` (JSON, `path`),
-//! which the session's Config1 owns. Hyalo reads it once when it starts, so the first frame has
-//! the picture, and after that is told of each change over IPC (`wallpaper`, from
+//! **Whose choice it is.** The user's wallpaper is `~/.config/nidara/wallpaper` (JSON: `path`,
+//! `fit`, `color`, and with a wallpaper per monitor `perMonitor` and `monitors`), which the
+//! session's Config1 owns. Hyalo reads it once when it starts, so the first frame has the
+//! picture, and after that is told of each change over IPC (`wallpaper`, from
 //! `nidara-sessiond`). A file that is missing or cannot be read shows the shipped default,
 //! never a bare background.
 //!
-//! **How it is drawn.** The file is decoded and scaled to cover the output (the middle kept,
-//! what does not fit cut off), at the output's own size in pixels: one buffer per output, as
-//! large as the screen and no larger. An output's first picture is decoded where it is first
-//! drawn, so that frame shows it; every later one (another wallpaper, another size) is decoded
-//! on a thread of its own and swapped in when ready, the one before it shown until then.
+//! **Which picture an output shows.** One choice for every output, or with a wallpaper per
+//! monitor (#1146) the choice of that monitor, found by its Display1 identity
+//! (make/model/serial or EDID: display/), so a monitor keeps its picture on another port. An
+//! output Display1 does not know, or a monitor with no choice of its own, shows the one for
+//! every output.
+//!
+//! **How it is drawn.** The file is decoded at the output's own size in pixels, one buffer per
+//! output, as large as the screen and no larger, and placed by the choice's fit: covering the
+//! output (the middle kept, what does not fit cut off), inside it whole, or at its own size in
+//! the middle, the choice's colour around it; or no picture, the colour alone. An output's first
+//! picture is decoded where it is first drawn, so that frame shows it; every later one (another
+//! wallpaper, another size) is decoded on a thread of its own and swapped in when ready, the one
+//! before it shown until then.
 //!
 //! **Changing it.** The new picture fades in over the old one (`[animations] fade`), or
 //! replaces it at once with the transition `none` or with motion reduced. An animated file
@@ -22,7 +31,7 @@ use std::{
     collections::{HashMap, HashSet},
     path::{Path, PathBuf},
     sync::{LazyLock, Mutex},
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime},
 };
 
 use smithay::{
@@ -58,18 +67,121 @@ impl Transition {
     }
 }
 
-/// The wallpaper asked for. `serial` tells one request from the next, the same file included.
+/// How a picture meets an output it is not the shape of (Config1's `wallpaper.fit`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum Fitting {
+    /// Scaled to cover the output, the middle kept and what does not fit cut off.
+    #[default]
+    Fill,
+    /// Scaled to fit inside it whole, the colour around it.
+    Fit,
+    /// At its own size in the output's logical pixels, in the middle, the colour around it.
+    Center,
+    /// No picture: the colour alone.
+    Color,
+}
+
+impl Fitting {
+    /// By Config1's name. Anything else fills, as every wallpaper did before there was a choice.
+    pub fn named(name: &str) -> Self {
+        match name {
+            "fit" => Self::Fit,
+            "center" => Self::Center,
+            "color" => Self::Color,
+            _ => Self::Fill,
+        }
+    }
+}
+
+/// `#rrggbb`, or black.
+pub fn color(text: &str) -> [u8; 3] {
+    let hex = text.strip_prefix('#').filter(|h| h.len() == 6 && h.bytes().all(|b| b.is_ascii_hexdigit()));
+    match hex {
+        Some(h) => [0, 2, 4].map(|i| u8::from_str_radix(&h[i..i + 2], 16).unwrap_or(0)),
+        None => [0, 0, 0],
+    }
+}
+
+/// What an output shows: a picture, how it fits, and the colour around it (or alone).
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Choice {
+    pub path: PathBuf,
+    pub fit: Fitting,
+    pub color: [u8; 3],
+}
+
+impl Default for Choice {
+    fn default() -> Self {
+        Self { path: PathBuf::from(DEFAULT), fit: Fitting::Fill, color: [0, 0, 0] }
+    }
+}
+
+/// The user's wallpaper: the choice for every output, and with a wallpaper per monitor each
+/// monitor's own, by Display1 identity.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Wallpaper {
+    pub all: Choice,
+    pub monitors: HashMap<String, Choice>,
+}
+
+impl Wallpaper {
+    /// One picture, filled, on every output.
+    pub fn only(path: PathBuf) -> Self {
+        Self { all: Choice { path, ..Choice::default() }, monitors: HashMap::new() }
+    }
+
+    /// From what Config1 keeps or sends: `path` (absolute, or a `file://` URI; anything else is
+    /// the default), `fit`, `color`, and `monitors` (identity → the same three, each one missing
+    /// taken from the choice for every output) when there is a wallpaper per monitor.
+    pub fn from_json(json: &serde_json::Value, per_monitor: bool) -> Self {
+        let field = |v: &serde_json::Value, k: &str| v.get(k).and_then(|f| f.as_str()).map(str::to_owned);
+        let choice = |v: &serde_json::Value, base: &Choice| Choice {
+            path: field(v, "path").and_then(|p| absolute(&p)).unwrap_or_else(|| base.path.clone()),
+            fit: field(v, "fit").map_or(base.fit, |f| Fitting::named(&f)),
+            color: field(v, "color").map_or(base.color, |c| color(&c)),
+        };
+        let all = choice(json, &Choice::default());
+        let monitors = match json.get("monitors").and_then(|m| m.as_object()).filter(|_| per_monitor) {
+            Some(m) => m.iter().filter(|(id, v)| !id.is_empty() && v.is_object()).map(|(id, v)| (id.clone(), choice(v, &all))).collect(),
+            None => HashMap::new(),
+        };
+        Self { all, monitors }
+    }
+
+    /// The choice for the monitor with `identity`.
+    fn of(&self, identity: Option<&String>) -> &Choice {
+        identity.and_then(|i| self.monitors.get(i)).unwrap_or(&self.all)
+    }
+
+    fn paths(&self) -> impl Iterator<Item = &PathBuf> {
+        std::iter::once(&self.all.path).chain(self.monitors.values().map(|c| &c.path))
+    }
+}
+
+/// An absolute path, from one or from a `file://` URI.
+fn absolute(text: &str) -> Option<PathBuf> {
+    let path = text.strip_prefix("file://").unwrap_or(text);
+    Some(PathBuf::from(path)).filter(|p| p.is_absolute())
+}
+
+/// The wallpaper asked for.
 struct Want {
-    path: PathBuf,
-    /// When the file was last written: the same path can come to hold another picture.
-    written: Option<std::time::SystemTime>,
+    wallpaper: Wallpaper,
+    /// When each of its files was last written: the same path can come to hold another picture.
+    written: HashMap<PathBuf, Option<SystemTime>>,
     fade: Option<Duration>,
-    serial: u64,
+}
+
+/// What an output's picture is made from: the choice, and when its file was written.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Key {
+    choice: Choice,
+    written: Option<SystemTime>,
 }
 
 /// A decoded picture for one output, or `None` when neither the file nor the default decoded.
 struct Decoded {
-    serial: u64,
+    key: Key,
     size: (i32, i32),
     bgra: Option<Vec<u8>>,
 }
@@ -81,6 +193,8 @@ struct Shared {
     ready: HashMap<String, Decoded>,
     /// Outputs a thread is decoding for.
     pending: HashSet<String>,
+    /// Each output's Display1 identity, by output name (display/ tells it of every change).
+    identities: HashMap<String, String>,
     /// Asks the event loop for a frame once a picture is ready.
     wake: Option<Ping>,
 }
@@ -89,7 +203,7 @@ static SHARED: LazyLock<Mutex<Shared>> = LazyLock::new(Default::default);
 
 struct Layer {
     buffer: MemoryRenderBuffer,
-    serial: u64,
+    key: Key,
     size: (i32, i32),
 }
 
@@ -100,66 +214,75 @@ struct Shown {
     /// The picture being faded out from under `now`.
     before: Option<Layer>,
     fade: Option<(Instant, Duration)>,
-    /// A request and size nothing could be decoded for: not tried again each frame.
-    failed: Option<(u64, (i32, i32))>,
+    /// A picture and size nothing could be decoded for: not tried again each frame.
+    failed: Option<(Key, (i32, i32))>,
 }
 
 struct ShownData(Mutex<Shown>);
 
-/// The path in the user's wallpaper file, if it names one.
-fn saved_path(text: &str) -> Option<PathBuf> {
-    let json: serde_json::Value = serde_json::from_str(text).ok()?;
-    let path = json.get("path")?.as_str()?;
-    let path = path.strip_prefix("file://").unwrap_or(path);
-    Some(PathBuf::from(path)).filter(|p| p.is_absolute())
-}
-
 /// The user's wallpaper as saved, or the default. `HYALO_WALLPAPER` names another, for a
 /// nested Hyalo whose home is a throwaway one (hyalo/scripts/sandboxed-shell.sh).
-pub fn saved() -> PathBuf {
+pub fn saved() -> Wallpaper {
     if let Some(path) = std::env::var_os("HYALO_WALLPAPER").map(PathBuf::from).filter(|p| p.is_absolute()) {
-        return path;
+        return Wallpaper::only(path);
     }
     // The login screen shows the system's wallpaper, not the login user's (#1195 L5).
     if crate::login_mode() {
-        return PathBuf::from(DEFAULT);
+        return Wallpaper::default();
     }
     let file = crate::config::user_config_path().with_file_name("wallpaper");
-    std::fs::read_to_string(file)
-        .ok()
-        .and_then(|text| saved_path(&text))
-        .filter(|p| p.is_file())
-        .unwrap_or_else(|| PathBuf::from(DEFAULT))
+    std::fs::read_to_string(file).ok().and_then(|text| saved_in(&text)).unwrap_or_default()
+}
+
+/// The wallpaper a saved file holds, if it is one.
+fn saved_in(text: &str) -> Option<Wallpaper> {
+    let json: serde_json::Value = serde_json::from_str(text).ok().filter(serde_json::Value::is_object)?;
+    let per_monitor = json.get("perMonitor").and_then(|v| v.as_bool()).unwrap_or(false);
+    Some(Wallpaper::from_json(&json, per_monitor))
 }
 
 /// Once, when Hyalo starts: the saved wallpaper is the one to show, with no transition.
 pub fn init(wake: Ping) {
     let mut shared = SHARED.lock().unwrap();
     shared.wake = Some(wake);
-    let path = saved();
-    shared.want = Some(Want { written: written(&path), path, fade: None, serial: 1 });
+    let wallpaper = saved();
+    shared.want = Some(Want { written: written(&wallpaper), wallpaper, fade: None });
 }
 
-fn written(path: &Path) -> Option<std::time::SystemTime> {
-    std::fs::metadata(path).and_then(|m| m.modified()).ok()
+fn written(wallpaper: &Wallpaper) -> HashMap<PathBuf, Option<SystemTime>> {
+    wallpaper.paths().map(|p| (p.clone(), std::fs::metadata(p).and_then(|m| m.modified()).ok())).collect()
 }
 
-/// Another wallpaper, from now on. `fade` is how long a fade takes. The file already shown,
-/// unchanged, is not decoded again: the session restates its settings when outputs change.
-pub fn set(path: PathBuf, transition: Transition, fade: Duration) {
+/// Another wallpaper, from now on. `fade` is how long a fade takes. A wallpaper already shown,
+/// its files unchanged, is not decoded again: the session restates its settings when outputs
+/// change.
+pub fn set(wallpaper: Wallpaper, transition: Transition, fade: Duration) {
     let mut shared = SHARED.lock().unwrap();
-    let written = written(&path);
-    if shared.want.as_ref().is_some_and(|w| w.path == path && w.written == written) {
+    let written = written(&wallpaper);
+    if shared.want.as_ref().is_some_and(|w| w.wallpaper == wallpaper && w.written == written) {
         return;
     }
-    let serial = shared.want.as_ref().map_or(1, |w| w.serial + 1);
-    shared.want = Some(Want { path, written, fade: (transition == Transition::Fade).then_some(fade), serial });
+    shared.want = Some(Want { wallpaper, written, fade: (transition == Transition::Fade).then_some(fade) });
 }
 
-/// `path` scaled to cover `size`, as the bytes of an opaque Argb8888 buffer. Falls back to
-/// `default` when `path` cannot be read; `None` when neither can.
-fn decode(path: &Path, default: &Path, (w, h): (i32, i32)) -> Option<Vec<u8>> {
-    let read = |p: &Path| -> Result<image::RgbaImage, String> {
+/// Each output's Display1 identity, by output name: which monitor is where, for a wallpaper per
+/// monitor. A frame is asked for when it changed, so a monitor shows its own picture at once.
+pub fn identities(map: impl IntoIterator<Item = (String, String)>) {
+    let map: HashMap<String, String> = map.into_iter().filter(|(_, identity)| !identity.is_empty()).collect();
+    let mut shared = SHARED.lock().unwrap();
+    if shared.identities != map {
+        shared.identities = map;
+        if let Some(wake) = &shared.wake {
+            wake.ping();
+        }
+    }
+}
+
+/// `choice` at `size` (output pixels), as the bytes of an opaque Argb8888 buffer. `scale` is the
+/// output's, for a picture shown at its own size. Falls back to `default` when the picture
+/// cannot be read; `None` when neither can.
+fn decode(choice: &Choice, default: &Path, (w, h): (i32, i32), scale: f64) -> Option<Vec<u8>> {
+    let read = |p: &Path| -> Result<image::DynamicImage, String> {
         use image::ImageDecoder;
         let reader = image::ImageReader::open(p).map_err(|e| e.to_string())?.with_guessed_format().map_err(|e| e.to_string())?;
         let mut decoder = reader.into_decoder().map_err(|e| e.to_string())?;
@@ -167,25 +290,45 @@ fn decode(path: &Path, default: &Path, (w, h): (i32, i32)) -> Option<Vec<u8>> {
         let orientation = decoder.orientation().map_err(|e| e.to_string())?;
         let mut picture = image::DynamicImage::from_decoder(decoder).map_err(|e| e.to_string())?;
         picture.apply_orientation(orientation);
-        Ok(picture.resize_to_fill(w as u32, h as u32, image::imageops::FilterType::CatmullRom).into_rgba8())
+        Ok(picture)
     };
-    let picture = match read(path) {
-        Ok(p) => p,
-        Err(err) => {
-            tracing::warn!(?path, %err, "wallpaper not read, showing the default");
-            if path == default {
-                return None;
-            }
-            match read(default) {
-                Ok(p) => p,
-                Err(err) => {
-                    tracing::warn!(path = ?default, %err, "default wallpaper not read");
+    let [r, g, b] = choice.color;
+    let mut canvas = image::RgbaImage::from_pixel(w as u32, h as u32, image::Rgba([r, g, b, 255]));
+    if choice.fit != Fitting::Color {
+        let picture = match read(&choice.path) {
+            Ok(p) => p,
+            Err(err) => {
+                tracing::warn!(path = ?choice.path, %err, "wallpaper not read, showing the default");
+                if choice.path == default {
                     return None;
                 }
+                match read(default) {
+                    Ok(p) => p,
+                    Err(err) => {
+                        tracing::warn!(path = ?default, %err, "default wallpaper not read");
+                        return None;
+                    }
+                }
             }
+        };
+        let filter = image::imageops::FilterType::CatmullRom;
+        let placed = match choice.fit {
+            Fitting::Fill => picture.resize_to_fill(w as u32, h as u32, filter),
+            Fitting::Fit => picture.resize(w as u32, h as u32, filter),
+            Fitting::Center | Fitting::Color => {
+                let (pw, ph) = ((picture.width() as f64 * scale).round() as u32, (picture.height() as f64 * scale).round() as u32);
+                if (pw, ph) == (picture.width(), picture.height()) { picture } else { picture.resize_exact(pw.max(1), ph.max(1), filter) }
+            }
+        };
+        if choice.fit == Fitting::Fill {
+            // Covers it all: drawn as it is, opaque whatever the file says.
+            canvas = placed.into_rgba8();
+        } else {
+            let (x, y) = ((w as i64 - placed.width() as i64) / 2, (h as i64 - placed.height() as i64) / 2);
+            image::imageops::overlay(&mut canvas, &placed.into_rgba8(), x, y);
         }
-    };
-    let mut bytes = picture.into_raw();
+    }
+    let mut bytes = canvas.into_raw();
     // RGBA in the file's order to little-endian ARGB, and opaque whatever the file says.
     for px in bytes.as_chunks_mut::<4>().0 {
         px.swap(0, 2);
@@ -194,9 +337,9 @@ fn decode(path: &Path, default: &Path, (w, h): (i32, i32)) -> Option<Vec<u8>> {
     Some(bytes)
 }
 
-fn layer(bgra: &[u8], serial: u64, size: (i32, i32)) -> Layer {
+fn layer(bgra: &[u8], key: Key, size: (i32, i32)) -> Layer {
     let opaque = vec![Rectangle::from_size(Size::from(size))];
-    Layer { buffer: MemoryRenderBuffer::from_slice(bgra, Fourcc::Argb8888, size, 1, Transform::Normal, Some(opaque)), serial, size }
+    Layer { buffer: MemoryRenderBuffer::from_slice(bgra, Fourcc::Argb8888, size, 1, Transform::Normal, Some(opaque)), key, size }
 }
 
 /// The wallpaper on `output`, front to back: the picture, and under it the one it is
@@ -218,6 +361,7 @@ pub fn elements<R: HyaloRenderer>(
     if size.0 <= 0 || size.1 <= 0 {
         return Vec::new();
     }
+    let scale = if logical.w > 0 { physical.w as f64 / logical.w as f64 } else { 1.0 };
     let name = output.name();
     output.user_data().insert_if_missing(|| ShownData(Mutex::new(Shown::default())));
     let mut shown = output.user_data().get::<ShownData>().unwrap().0.lock().unwrap();
@@ -226,27 +370,31 @@ pub fn elements<R: HyaloRenderer>(
     let mut first = None;
     {
         let mut shared = SHARED.lock().unwrap();
-        let Some((path, serial, fade)) = shared.want.as_ref().map(|w| (w.path.clone(), w.serial, w.fade)) else {
+        let Some(want) = shared.want.as_ref() else {
             return Vec::new();
         };
-        // What a thread brought for an older request or another size is dropped.
-        if let Some(d) = shared.ready.remove(&name).filter(|d| d.serial == serial && d.size == size) {
+        let choice = want.wallpaper.of(shared.identities.get(&name)).clone();
+        let key = Key { written: want.written.get(&choice.path).copied().flatten(), choice };
+        let fade = want.fade;
+        // What a thread brought for an older choice or another size is dropped.
+        if let Some(d) = shared.ready.remove(&name).filter(|d| d.key == key && d.size == size) {
             arrived = Some((d, fade));
         }
-        let have = shown.now.as_ref().map(|l| (l.serial, l.size));
-        let wanted = Some((serial, size));
-        if arrived.is_none() && have != wanted && shown.failed != wanted && !shared.pending.contains(&name) {
+        let have = shown.now.as_ref().map(|l| (&l.key, l.size));
+        let wanted = Some((&key, size));
+        let failed = shown.failed.as_ref().map(|(k, s)| (k, *s));
+        if arrived.is_none() && have != wanted && failed != wanted && !shared.pending.contains(&name) {
             if shown.now.is_none() {
-                first = Some((path, serial));
+                first = Some(key);
             } else {
                 shared.pending.insert(name.clone());
                 let wake = shared.wake.clone();
                 let output = name.clone();
                 std::thread::spawn(move || {
-                    let bgra = decode(&path, Path::new(DEFAULT), size);
+                    let bgra = decode(&key.choice, Path::new(DEFAULT), size, scale);
                     let mut shared = SHARED.lock().unwrap();
                     shared.pending.remove(&output);
-                    shared.ready.insert(output, Decoded { serial, size, bgra });
+                    shared.ready.insert(output, Decoded { key, size, bgra });
                     if let Some(wake) = wake {
                         wake.ping();
                     }
@@ -255,13 +403,14 @@ pub fn elements<R: HyaloRenderer>(
         }
     }
     // An output's first picture, decoded here: the frame being built is the one that shows it.
-    if let Some((path, serial)) = first {
-        arrived = Some((Decoded { serial, size, bgra: decode(&path, Path::new(DEFAULT), size) }, None));
+    if let Some(key) = first {
+        let bgra = decode(&key.choice, Path::new(DEFAULT), size, scale);
+        arrived = Some((Decoded { key, size, bgra }, None));
     }
     if let Some((decoded, fade)) = arrived {
         match decoded.bgra {
             Some(bgra) => {
-                let old = shown.now.replace(layer(&bgra, decoded.serial, size));
+                let old = shown.now.replace(layer(&bgra, decoded.key, size));
                 shown.failed = None;
                 // A fade is between two pictures of one size: after a change of mode or scale
                 // the new one is simply shown.
@@ -276,7 +425,7 @@ pub fn elements<R: HyaloRenderer>(
                     }
                 }
             }
-            None => shown.failed = Some((decoded.serial, size)),
+            None => shown.failed = Some((decoded.key, size)),
         }
     }
 
@@ -319,12 +468,43 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_saved_file_names_an_absolute_path_or_nothing() {
-        assert_eq!(saved_path(r#"{"path":"/home/u/a b.jpg","transition":"random"}"#), Some(PathBuf::from("/home/u/a b.jpg")));
-        assert_eq!(saved_path(r#"{"path":"file:///home/u/a.png"}"#), Some(PathBuf::from("/home/u/a.png")));
-        assert_eq!(saved_path(r#"{"path":"relative.png"}"#), None);
-        assert_eq!(saved_path(r#"{"transition":"fade"}"#), None);
-        assert_eq!(saved_path("not json"), None);
+    fn the_saved_file_names_an_absolute_path_or_the_default() {
+        let path = |text: &str| saved_in(text).map(|w| w.all.path);
+        assert_eq!(path(r#"{"path":"/home/u/a b.jpg","transition":"random"}"#), Some(PathBuf::from("/home/u/a b.jpg")));
+        assert_eq!(path(r#"{"path":"file:///home/u/a.png"}"#), Some(PathBuf::from("/home/u/a.png")));
+        assert_eq!(path(r#"{"path":"relative.png"}"#), Some(PathBuf::from(DEFAULT)));
+        assert_eq!(path(r#"{"transition":"fade"}"#), Some(PathBuf::from(DEFAULT)));
+        assert_eq!(path("not json"), None);
+    }
+
+    #[test]
+    fn the_saved_file_says_how_it_fits_and_its_colour() {
+        let w = saved_in(r##"{"path":"/a.jpg","fit":"center","color":"#1E2f30"}"##).unwrap();
+        assert_eq!(w.all, Choice { path: "/a.jpg".into(), fit: Fitting::Center, color: [0x1e, 0x2f, 0x30] });
+        // What it does not know fills, on black.
+        let w = saved_in(r#"{"path":"/a.jpg","fit":"tile","color":"blue"}"#).unwrap();
+        assert_eq!((w.all.fit, w.all.color), (Fitting::Fill, [0, 0, 0]));
+        assert_eq!([Fitting::named("fit"), Fitting::named("color"), Fitting::named("")], [Fitting::Fit, Fitting::Color, Fitting::Fill]);
+    }
+
+    #[test]
+    fn each_monitor_shows_its_own_only_with_a_wallpaper_per_monitor() {
+        let text = |per: bool| {
+            format!(r##"{{"path":"/all.jpg","fit":"fit","color":"#102030","perMonitor":{per},
+                "monitors":{{"Dell U2720Q 1234":{{"path":"/dell.png"}},"BOE 0x0bca":{{"fit":"color","color":"#ffffff"}}}}}}"##)
+        };
+        let w = saved_in(&text(true)).unwrap();
+        let (dell, boe, other) = ("Dell U2720Q 1234".to_owned(), "BOE 0x0bca".to_owned(), "LG 1".to_owned());
+        // Its own picture, and the fit and colour of the choice for every output it leaves out.
+        assert_eq!(w.of(Some(&dell)), &Choice { path: "/dell.png".into(), fit: Fitting::Fit, color: [0x10, 0x20, 0x30] });
+        assert_eq!(w.of(Some(&boe)), &Choice { path: "/all.jpg".into(), fit: Fitting::Color, color: [255, 255, 255] });
+        // A monitor with none of its own, and an output Display1 does not know.
+        assert_eq!(w.of(Some(&other)), &w.all);
+        assert_eq!(w.of(None), &w.all);
+        // Off, every monitor shows the one for all: what each would show is kept, not shown.
+        let w = saved_in(&text(false)).unwrap();
+        assert!(w.monitors.is_empty());
+        assert_eq!(w.of(Some(&dell)), &w.all);
     }
 
     #[test]
@@ -349,18 +529,65 @@ mod tests {
         img.save(path).unwrap();
     }
 
+    fn choice(path: &Path, fit: Fitting, color: [u8; 3]) -> Choice {
+        Choice { path: path.to_owned(), fit, color }
+    }
+
+    /// The pixel at (x, y) of a `w` wide buffer, as blue, green, red, alpha.
+    fn px(bytes: &[u8], w: usize, x: usize, y: usize) -> [u8; 4] {
+        bytes[(y * w + x) * 4..][..4].try_into().unwrap()
+    }
+
     #[test]
     fn a_picture_covers_the_output_keeping_its_middle_and_is_opaque() {
         let dir = scratch("cover");
         let file = dir.join("wide.png");
         // Four times as wide as the output is: the middle half is kept, a quarter cut each side.
         picture(&file, 400, 50);
-        let bytes = decode(&file, &dir.join("none.png"), (100, 50)).expect("decoded");
+        let bytes = decode(&choice(&file, Fitting::Fill, [0, 255, 0]), &dir.join("none.png"), (100, 50), 1.0).expect("decoded");
         assert_eq!(bytes.len(), 100 * 50 * 4);
-        let px = |x: usize, y: usize| &bytes[(y * 100 + x) * 4..][..4];
-        // Blue, green, red, alpha: the left is still red and the right blue, both opaque.
-        assert_eq!(px(5, 25), [0, 0, 255, 255]);
-        assert_eq!(px(94, 25), [255, 0, 0, 255]);
+        // The left is still red and the right blue, both opaque, and no colour shows.
+        assert_eq!(px(&bytes, 100, 5, 25), [0, 0, 255, 255]);
+        assert_eq!(px(&bytes, 100, 94, 25), [255, 0, 0, 255]);
+    }
+
+    #[test]
+    fn a_fitted_picture_is_whole_with_the_colour_around_it() {
+        let dir = scratch("fit");
+        let file = dir.join("wide.png");
+        // Twice as wide as tall on a square output: 100 by 50 in the middle, bands above and below.
+        picture(&file, 400, 200);
+        let bytes = decode(&choice(&file, Fitting::Fit, [0, 255, 0]), &dir.join("none.png"), (100, 100), 1.0).expect("decoded");
+        assert_eq!(px(&bytes, 100, 50, 5), [0, 255, 0, 255], "the colour above");
+        assert_eq!(px(&bytes, 100, 50, 94), [0, 255, 0, 255], "and below");
+        // Both halves of the picture, over the colour (it is half transparent).
+        assert_eq!(px(&bytes, 100, 2, 50)[2], 128, "red, from edge to edge");
+        assert_eq!(px(&bytes, 100, 97, 50)[0], 128, "blue");
+    }
+
+    #[test]
+    fn a_centred_picture_keeps_its_size_in_logical_pixels() {
+        let dir = scratch("center");
+        let file = dir.join("small.png");
+        picture(&file, 20, 10);
+        // At scale 2 it is 40 by 20 output pixels, in the middle of 100 by 100.
+        let bytes = decode(&choice(&file, Fitting::Center, [0, 0, 0]), &dir.join("none.png"), (100, 100), 2.0).expect("decoded");
+        assert_eq!(px(&bytes, 100, 29, 50), [0, 0, 0, 255], "the colour, left of it");
+        assert_eq!(px(&bytes, 100, 31, 50)[2], 128, "its red half");
+        assert_eq!(px(&bytes, 100, 68, 50)[0], 128, "its blue half");
+        assert_eq!(px(&bytes, 100, 71, 50), [0, 0, 0, 255], "the colour, right of it");
+        assert_eq!(px(&bytes, 100, 50, 38), [0, 0, 0, 255], "above it");
+    }
+
+    #[test]
+    fn a_colour_alone_reads_no_file() {
+        let dir = scratch("color");
+        let bytes = decode(&choice(&dir.join("gone.png"), Fitting::Color, [0x12, 0x34, 0x56]), &dir.join("none.png"), (8, 4), 1.0).expect("a colour");
+        assert!(bytes.as_chunks::<4>().0.iter().all(|p| *p == [0x56, 0x34, 0x12, 255]));
+        assert_eq!(color("#123456"), [0x12, 0x34, 0x56]);
+        for bad in ["123456", "#12345", "#12345g", ""] {
+            assert_eq!(color(bad), [0, 0, 0], "{bad}");
+        }
     }
 
     #[test]
@@ -371,9 +598,9 @@ mod tests {
         let broken = dir.join("broken.jpg");
         std::fs::write(&broken, b"not a picture").unwrap();
         for missing in [dir.join("gone.png"), broken] {
-            let bytes = decode(&missing, &default, (20, 20)).expect("the default");
+            let bytes = decode(&choice(&missing, Fitting::Fill, [0, 0, 0]), &default, (20, 20), 1.0).expect("the default");
             assert_eq!(&bytes[..4], [0, 0, 255, 255]);
-            assert!(decode(&missing, &dir.join("no-default.png"), (20, 20)).is_none());
+            assert!(decode(&choice(&missing, Fitting::Fill, [0, 0, 0]), &dir.join("no-default.png"), (20, 20), 1.0).is_none());
         }
     }
 }

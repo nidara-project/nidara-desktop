@@ -254,6 +254,18 @@ async fn config1_snapshot_apply_gate_and_other_writers() {
     assert_eq!(schema["keys"]["dock.iconSize"]["value"], 64.);
     assert_eq!(schema["keys"]["dock.maxIconSize"]["max"], 128.);
     assert_eq!(schema["keys"]["dock.hideDelay"]["ui"]["control"], "slider");
+    // The wallpaper beyond its picture (#1146).
+    assert_eq!(
+        schema["keys"]["wallpaper.fit"]["values"],
+        serde_json::json!(["fill", "fit", "center", "color"])
+    );
+    assert_eq!(schema["keys"]["wallpaper.fit"]["value"], "fill");
+    assert_eq!(schema["keys"]["wallpaper.color"]["value"], "#000000");
+    assert_eq!(
+        schema["keys"]["wallpaper.perMonitor"]["ui"]["control"],
+        "toggle"
+    );
+    assert_eq!(schema["keys"]["wallpaper.monitors"]["value"], "{}");
     assert!(
         schema["keys"]["wallpaper.transition"]["values"]
             .as_array()
@@ -346,6 +358,26 @@ async fn config1_snapshot_apply_gate_and_other_writers() {
     )
     .unwrap();
     assert_eq!(file["path"], image.display().to_string());
+    // How it fits and its colour sit beside it in the same file (#1146).
+    for (key, value, field, kept) in [
+        ("wallpaper.fit", "center", "fit", "center"),
+        ("wallpaper.color", "#1E2F30", "color", "#1e2f30"),
+    ] {
+        let (_, value): (u64, OwnedValue) = call(&conn, "Apply", &(key, Value::from(value)))
+            .await
+            .unwrap();
+        assert_eq!(String::try_from(value).unwrap(), kept);
+        let file: serde_json::Value = serde_json::from_str(
+            &std::fs::read_to_string(env.dir.join("config/nidara/wallpaper")).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(file[field], kept);
+        assert_eq!(
+            file["path"],
+            image.display().to_string(),
+            "the picture is kept"
+        );
+    }
 
     // A gate, even with every gate open: an agent allowed control would otherwise grant
     // itself the rest. Refused before anything is written.
@@ -363,10 +395,17 @@ async fn config1_snapshot_apply_gate_and_other_writers() {
         .unwrap();
     assert!(!bool::try_from(sight["ai.allowComputerUse"].clone()).unwrap());
 
-    // Errors: out of range, not in the enum.
+    // Errors: out of range, not in the enum, not a colour, a monitor's picture that is not one.
     for (key, value) in [
         ("nightlight.temperature", Value::from(100.)),
         ("appearance.windowBackground", Value::from("glass")),
+        ("wallpaper.fit", Value::from("tile")),
+        ("wallpaper.color", Value::from("red")),
+        (
+            "wallpaper.monitors",
+            Value::from(r#"{"DEL 1":{"path":"/no/such.png"}}"#),
+        ),
+        ("wallpaper.monitors", Value::from("[]")),
     ] {
         let err = call::<(u64, OwnedValue)>(&conn, "Apply", &(key, value))
             .await
@@ -712,7 +751,7 @@ if os.path.exists(os.path.join(os.environ['HOME'], 'awww-refuse')):
             .collect::<Vec<_>>()
     };
     // On Hyalo the compositor draws the wallpaper: it is told, and no program is run.
-    peer.expect(json!({"request":"wallpaper","path":image,"transition":"fade"}))
+    peer.expect(json!({"request":"wallpaper","path":image,"transition":"fade","fit":"fill","color":"#000000"}))
         .await;
     let wallpapers = || {
         let mut pending = peer.pending.lock().unwrap();
@@ -751,7 +790,7 @@ if os.path.exists(os.path.join(os.environ['HOME'], 'awww-refuse')):
         "picture-uri",
         &format!("'file://{}'", by_app.display()),
     );
-    peer.expect(json!({"request":"wallpaper","path":by_app,"transition":"fade"}))
+    peer.expect(json!({"request":"wallpaper","path":by_app,"transition":"fade","fit":"fill","color":"#000000"}))
         .await;
     let saved = || {
         let text = std::fs::read_to_string(env.dir.join("config/nidara/wallpaper")).unwrap();
@@ -765,6 +804,30 @@ if os.path.exists(os.path.join(os.environ['HOME'], 'awww-refuse')):
     );
     tokio::time::sleep(std::time::Duration::from_millis(400)).await;
     assert_eq!(saved(), json!(by_app), "a missing picture is not adopted");
+    // How it fits and its colour reach Hyalo with it; a monitor's own only while there is one
+    // per monitor (#1146).
+    let apply = |key: &'static str, value: Value<'static>| {
+        let conn = conn.clone();
+        async move {
+            let _: (u64, OwnedValue) = call(&conn, "Apply", &(key, value)).await.unwrap();
+        }
+    };
+    apply("wallpaper.fit", Value::from("fit")).await;
+    apply("wallpaper.color", Value::from("#102030")).await;
+    let fitted = json!({"request":"wallpaper","path":by_app,"transition":"fade","fit":"fit","color":"#102030"});
+    peer.expect(fitted.clone()).await;
+    let own = json!({"DEL 1": {"path": image.display().to_string(), "fit": "center"}});
+    apply("wallpaper.monitors", Value::from(own.to_string())).await;
+    apply("wallpaper.perMonitor", Value::from(true)).await;
+    let mut each = fitted.clone();
+    each["monitors"] = own;
+    peer.expect(each).await;
+    apply("wallpaper.perMonitor", Value::from(false)).await;
+    peer.expect(fitted).await;
+    apply("wallpaper.fit", Value::from("fill")).await;
+    apply("wallpaper.color", Value::from("#000000")).await;
+    peer.expect(json!({"request":"wallpaper","path":by_app,"transition":"fade","fit":"fill","color":"#000000"}))
+        .await;
     env.gsettings_set(
         "org.gnome.desktop.interface",
         "color-scheme",
@@ -856,7 +919,7 @@ if os.path.exists(os.path.join(os.environ['HOME'], 'awww-refuse')):
         json!({"path":image,"transition":"wipe"}).to_string(),
     )
     .unwrap();
-    let expected = json!({"request":"wallpaper","path":image,"transition":"wipe"});
+    let expected = json!({"request":"wallpaper","path":image,"transition":"wipe","fit":"fill","color":"#000000"});
     peer.expect(expected.clone()).await;
     peer.refuse
         .store(false, std::sync::atomic::Ordering::Relaxed);

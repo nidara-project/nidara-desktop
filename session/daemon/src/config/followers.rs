@@ -30,7 +30,17 @@ pub(super) struct Snapshot {
     gtk: Option<Gtk>,
     night: Option<Night>,
     animations: Option<bool>,
-    wallpaper: Option<(String, String)>,
+    wallpaper: Option<Wallpaper>,
+}
+/// What Hyalo is told of the wallpaper (#1146): the picture for every monitor, how it fits, its
+/// colour, and each monitor's own while there is one per monitor.
+#[derive(Clone, Debug, PartialEq)]
+struct Wallpaper {
+    path: String,
+    transition: String,
+    fit: String,
+    color: String,
+    monitors: Option<Json>,
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Gtk {
@@ -98,7 +108,19 @@ impl Snapshot {
             _ => unreachable!(),
         };
         let path = text("wallpaper.current");
-        let wallpaper = (!path.is_empty()).then(|| (path, text("wallpaper.transition")));
+        let fit = text("wallpaper.fit");
+        let per_monitor =
+            registry::get(st, registry::find("wallpaper.perMonitor").unwrap()) == Value::Bool(true);
+        // Nothing chosen yet: Hyalo shows the shipped wallpaper by itself.
+        let wallpaper = (!path.is_empty() || fit == "color" || per_monitor).then(|| Wallpaper {
+            transition: text("wallpaper.transition"),
+            color: text("wallpaper.color"),
+            monitors: per_monitor.then(|| {
+                serde_json::from_str(&text("wallpaper.monitors")).unwrap_or_else(|_| json!({}))
+            }),
+            path,
+            fit,
+        });
         Self {
             gtk,
             night,
@@ -201,13 +223,19 @@ async fn request(path: &Path, value: Json) -> Result<(), String> {
 }
 /// On Hyalo the compositor draws the wallpaper and is told of it (#1044); on the frozen
 /// Hyprland session a separate program still does.
-async fn wallpaper((path, transition): (String, String)) -> Result<(), String> {
+async fn wallpaper(w: Wallpaper) -> Result<(), String> {
     if let Some(hyalo) = socket().filter(|p| p.exists()) {
-        return request(
-            &hyalo,
-            json!({"request":"wallpaper", "path":path, "transition":transition}),
-        )
-        .await;
+        let mut asked = json!({"request":"wallpaper", "path":w.path, "transition":w.transition,
+            "fit":w.fit, "color":w.color});
+        if let Some(monitors) = w.monitors {
+            asked["monitors"] = monitors;
+        }
+        return request(&hyalo, asked).await;
+    }
+    let (path, transition) = (w.path, w.transition);
+    if path.is_empty() {
+        // The frozen Hyprland session's program shows a picture or nothing.
+        return Ok(());
     }
     // No shell: a path, including whitespace or metacharacters, stays a single argument.
     let mut command = tokio::process::Command::new("awww");

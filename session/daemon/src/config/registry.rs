@@ -25,6 +25,8 @@ mod ordinary;
 mod profile;
 #[path = "region.rs"]
 mod region;
+#[path = "wallpaper.rs"]
+mod wallpaper;
 
 use gio::prelude::*;
 use serde_json::{Value as Json, json};
@@ -780,6 +782,7 @@ fn table() -> Vec<Key> {
         },
     ];
     keys.extend(ai::keys());
+    keys.extend(wallpaper::keys());
     keys.extend(power_keys());
     keys.extend(dock_keys());
     keys.extend(ordinary::keys());
