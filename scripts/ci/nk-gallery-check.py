@@ -31,7 +31,7 @@ TITLE = 'Nidara Kit Gallery'
 PAGES = [('status', 'Status'), ('button', 'Button'), ('switch', 'Switch'),
          ('check', 'Checkbox and radio'), ('dropdown', 'Dropdown'),
          ('segmented', 'Segmented choice'), ('swatches', 'Swatches'), ('row', 'List row'), ('slider', 'Slider'),
-         ('glass', 'Glass card'), ('text', 'Text'), ('icons', 'Icons'),
+         ('glass', 'Glass card'), ('text', 'Text'), ('icons', 'Icons'), ('pictures', 'Pictures'),
          ('layout', 'Layout'), ('scroll', 'Scroll'), ('overlay', 'Overlay'), ('grid', 'Grid'),
          ('reveal', 'Reveal'), ('disclosure', 'Disclosure'), ('entry','Text field'), ('search','Search'), ('list','Long list')]
 if os.environ.get('NK_GALLERY_TEST') == 'vkms':
@@ -502,6 +502,29 @@ def run(directory, fault=None, shots=True, editor_only=False, list_only=False):
                         # Keep the model's chosen state as visual evidence too.
                         pump(.3)
                         ipc('screenshot', directory / 'swatches-chosen.png')
+                elif page == 'pictures':
+                    nodes = walk(root)
+                    images = [n.get_name() for n in nodes if n.get_role() == Atspi.Role.IMAGE]
+                    live = find(root, 'Pictures to try', Atspi.Role.LIST_BOX)
+                    options = ([live.get_child_at_index(i) for i in range(live.get_child_count())]
+                               if live is not None else [])
+                    check('pictures/list', 'A landscape' in images and len(options) == 6
+                          and all(o.get_role() == Atspi.Role.LIST_ITEM for o in options)
+                          and sum(has_state(o, Atspi.StateType.SELECTED) for o in options) == 1,
+                          'not an image and a list box of six options with one chosen')
+                    target = next(o for o in options if not has_state(o, Atspi.StateType.SELECTED))
+                    name = target.get_name()
+                    published(lambda: target.get_action_iface().do_action(0))
+                    live = find(root, 'Pictures to try', Atspi.Role.LIST_BOX)
+                    chosen = [o.get_name() for o in
+                              (live.get_child_at_index(i) for i in range(live.get_child_count()))
+                              if has_state(o, Atspi.StateType.SELECTED)]
+                    check('pictures/choose', chosen == [name]
+                          and find(root, f'Try it: {name}') is not None,
+                          f'chosen {chosen}, or the picture did not reach the model')
+                    if shots:
+                        pump(.3)
+                        ipc('screenshot', directory / 'pictures-chosen.png')
                 elif page == 'row':
                     check('row/inert', find(root, 'Title only', Atspi.Role.PUSH_BUTTON) is None
                           and find(root, 'Ending in a switch', Atspi.Role.TOGGLE_BUTTON) is not None,

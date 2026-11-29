@@ -31,6 +31,7 @@ the tree with `.into()`. The setters every piece has (`grow`, `width`, `height`,
 | Settings' card; a piece of glass | `nk::Group`, `nk::Pane` |
 | Room; a row not built; room the app paints | `nk::Spacer`, `nk::Placeholder`, `nk::Slot` |
 | Text; a glyph | `nk::Label`, `nk::Image` |
+| A picture at a size; pictures to choose one of | `nk::Picture`, `nk::PictureGrid` |
 | A button (labelled, or `with_child` anything) | `nk::Button` |
 | On/off; checkbox or radio | `nk::Switch`, `nk::CheckButton` |
 | One of several; one of a few; colour samples | `nk::DropDown`, `nk::Segmented`, `nk::Swatches` |
@@ -1107,7 +1108,36 @@ The Swatches gallery page shows rest, selected, hover, pressed, focus and disabl
 a live Accent colour choice. These checks do not replace owner review in the installed session.
 
 
-### 13.12 Done
+### 13.12 Pictures (#1146)
+
+`nk::Picture::new(key, picture, description, size)` shows the raster supplied under `picture`
+(`AppWindow::set_pictures`) at the caller's `size`: it fills the frame (cover), cut to the
+`picture.radius` corner inside the `picture.border`, on `picture.background` until the raster
+is there. It is the one drawing a reader hears on its own: an image named by `description`
+(`Component::image`), when it lies in no control. Where it sits is its stack's to say: in a
+row that stretches its children it is stretched too.
+
+`nk::PictureGrid::new(key, name, action, pictures, chosen, columns)` is pictures to choose one
+of (a `Gtk.FlowBox` of picture buttons, GNOME Settings' backgrounds): tiles in rows of
+`columns`, `picture.grid.gap` apart across and down.
+
+- A reader hears a list box named `name`, of options named as `pictures` name them, the chosen
+  one selected. Choosing tile `n` (a click, Enter, Space, a reader) reports `action` with
+  `Value::Index(n)`, as `nk::ListBox` does; the app rebuilds with the new `chosen`.
+- The tiles return `Membership::Grid`: one Tab stop, on the chosen tile or else the first.
+  Left and Right move the focus to the tile before and after, across the end of a row; Up and
+  Down a row up and down. The arrows never choose: choosing a wallpaper changes the desktop.
+- Each tile is the picture (`grid.width` × `grid.height`, in a `grid.pictureBorder` line) inside
+  `grid.padding` and a `grid.border` drawn only under the pointer (`grid.hover`) and when chosen
+  (`grid.selected`); never a wash over the picture. The kit's focus ring goes round the tile.
+  Disabled, all of it is at `grid.disabledOpacity`.
+- The app decodes each picture at `grid.decode`: twice the shown size, for scale 2.
+
+The measures are the TS Settings' wallpaper preview and thumbnails (`toolkit/tokens/picture.json`),
+for the owner's live review. The Pictures gallery page shows both, the grid in every state, and
+one to try.
+
+### 13.13 Done
 
 A component is in the kit when, in one change: its function is in `nk-view` with its tokens;
 its page is in the gallery with every state; the gallery's check covers that page; and its row

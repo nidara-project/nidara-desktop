@@ -526,7 +526,12 @@ A component that paints a picture names it (`Component::picture`) and gets the s
 raster as `Paint::picture`, never a raster of its own. `nk::ImageCropper` (#1103 8i) is
 the first: the app owns its `nk::Crop` (a square in the picture's own pixels), both the
 picture (`Value::Crop`) and its zoom slider (`Value::Number`) report on one action, and
-`ImageCropper::apply` turns either into the square. A framed `nk::Entry` asks for five field
+`ImageCropper::apply` turns either into the square. `nk::Picture` and `nk::PictureGrid`
+(#1146, `VIEW.md` §13.12) are the others: a picture at its caller's size, the one drawing a
+reader hears (`Component::image`), and pictures to choose one of, whose tiles are
+`Membership::Grid` (arrows move the focus across rows and down columns and never choose;
+choosing reports `Value::Index` as `nk::ListBox` does). Decode at `tokens.picture.grid.decode`.
+A framed `nk::Entry` asks for five field
 heights of width (`FIELD_LEAST`, as `PasswordEntry` does), so at a row's end it never folds
 to its padding: give a field no width of its own. A spacer takes a stack's spare room
 before any grower does: a composition that wants a grower gives its gaps fixed widths.

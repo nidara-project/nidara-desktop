@@ -43,6 +43,8 @@ mod badge;
 mod button;
 mod check;
 mod cropper;
+mod picture;
+mod picture_grid;
 mod segmented;
 pub use segmented::SegmentedRow;
 mod swatches;
@@ -54,6 +56,8 @@ pub use badge::Badge;
 pub use button::{Button, ButtonAppearance};
 pub use check::Check;
 pub use cropper::{Crop, CropArea, Cropper};
+pub use picture::Picture;
+pub use picture_grid::{PictureGrid, PictureTile};
 pub use segment::Segment;
 pub use swatch::Swatch;
 pub use switch::Switch;
@@ -142,9 +146,24 @@ impl Paint<'_> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Membership {
     None,
-    Adjacent { selected: bool },
-    Named { key: Key, selected: bool },
-    List { key: Key, selected: bool },
+    Adjacent {
+        selected: bool,
+    },
+    Named {
+        key: Key,
+        selected: bool,
+    },
+    List {
+        key: Key,
+        selected: bool,
+    },
+    /// One of a list laid out in rows of `columns` (`nk::PictureGrid`): Left and Right move the
+    /// focus to the one before and after, Up and Down a row up and down, and none chooses.
+    Grid {
+        key: Key,
+        selected: bool,
+        columns: usize,
+    },
 }
 /// A component may own its selected mark, so its enclosing glass control must not add
 /// another selected wash or draw the focus ring through the mark.
@@ -200,6 +219,11 @@ pub trait Component: Any {
     /// The picture it paints, by the identifier the surface was supplied it under
     /// (`AppWindow::set_pictures`): handed to `paint` as `Paint::picture`.
     fn picture(&self) -> Option<&str> {
+        None
+    }
+    /// What a reader hears it as when it lies in no control: an image, by this description
+    /// (`nk::Picture`). None, as for every other drawing: decoration, or part of its control.
+    fn image(&self) -> Option<&str> {
         None
     }
     fn ink(
@@ -351,6 +375,9 @@ pub enum Part {
     Badge(Badge),
     CropArea(CropArea),
     Cropper(Cropper),
+    Picture(Picture),
+    PictureGrid(PictureGrid),
+    PictureTile(PictureTile),
 }
 impl Part {
     pub fn configured(&self, property: Configure) -> Self {
@@ -394,6 +421,9 @@ impl Part {
             Self::Badge(c) => c,
             Self::CropArea(c) => c,
             Self::Cropper(c) => c,
+            Self::Picture(c) => c,
+            Self::PictureGrid(c) => c,
+            Self::PictureTile(c) => c,
         }
     }
 }

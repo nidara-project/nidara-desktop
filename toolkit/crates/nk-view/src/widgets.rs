@@ -329,6 +329,78 @@ impl Avatar {
     }
 }
 const AVATAR_GLYPH: &str = "nd-avatar-default";
+widget!(
+    /// A picture shown at a size (`Gtk.Picture`; AppKit's `NSImageView`): the raster supplied
+    /// under `picture`'s identifier (`AppWindow::set_pictures`), filling its frame (cover) and
+    /// cut to its corner, in the kit's border; the frame's background until it is supplied. A
+    /// reader hears an image, by `description`.
+    Picture
+);
+impl Picture {
+    /// `size` is the frame's, border included: the caller's, from its own tokens.
+    pub fn new(
+        key: impl Into<Key>,
+        picture: impl Into<String>,
+        description: impl Into<String>,
+        size: (f64, f64),
+    ) -> Self {
+        Self(Node::drawing(
+            key,
+            Part::Picture(crate::components::Picture {
+                picture: picture.into(),
+                description: description.into(),
+                size,
+            }),
+        ))
+    }
+}
+widget!(
+    /// Pictures to choose one of (a `Gtk.FlowBox` of picture buttons; GNOME Settings'
+    /// backgrounds): tiles in rows of `columns`, the chosen one in the accent's border. A reader
+    /// hears a list box of options; the arrows move the focus across the rows and down the
+    /// columns, and Enter, Space or a click chooses. Choosing tile `n` reports `action` with
+    /// `Value::Index(n)`, as `ListBox` does. Its tiles are `{key}/{n}`.
+    ///
+    /// `pictures` are each tile's raster identifier (`AppWindow::set_pictures`) and what a
+    /// reader calls it. The tile's size is the kit's: decode each picture at
+    /// `Tokens::picture.grid.decode`.
+    PictureGrid
+);
+impl PictureGrid {
+    pub fn new(
+        key: impl Into<Key>,
+        name: impl Into<String>,
+        action: impl Into<String>,
+        pictures: Vec<(String, String)>,
+        chosen: Option<usize>,
+        columns: usize,
+    ) -> Self {
+        Self(Node::drawing(
+            key,
+            Part::PictureGrid(crate::components::PictureGrid {
+                name: name.into(),
+                pictures,
+                chosen,
+                action: action.into(),
+                columns: columns.max(1),
+                disabled: false,
+                shown: Vec::new(),
+            }),
+        ))
+    }
+    pub fn enabled(mut self, on: bool) -> Self {
+        if let Kind::Drawing(d) = &mut self.0.kind
+            && let Part::PictureGrid(g) = d.part.as_mut()
+        {
+            g.disabled = !on;
+        }
+        self
+    }
+    setters! {
+        /// Gallery fixture: tile `index` shown in `shown` for good.
+        sample_state(index: usize, shown: Shown);
+    }
+}
 /// What an image cropper keeps: a square of the picture, in its own pixels.
 pub use crate::components::Crop;
 /// A picture framed for an avatar (GNOME Settings' crop area; AppKit's `IKPictureTaker`):

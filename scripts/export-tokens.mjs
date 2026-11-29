@@ -156,6 +156,7 @@ const capsule = JSON.parse(readFileSync(join(repo, "toolkit/tokens/capsule.json"
 const tile = JSON.parse(readFileSync(join(repo, "toolkit/tokens/tile.json"), "utf8"))
 const iconGrid = JSON.parse(readFileSync(join(repo, "toolkit/tokens/icon-grid.json"), "utf8"))
 const notification = JSON.parse(readFileSync(join(repo, "toolkit/tokens/notification.json"), "utf8"))
+const picture = JSON.parse(readFileSync(join(repo, "toolkit/tokens/picture.json"), "utf8"))
 const variantFor = (recipe, dark, reduceTransparency) => recipe.variants
     .filter(o => (o.dark ?? dark) === dark && (o.reduceTransparency ?? reduceTransparency) === reduceTransparency)
     .reduce((acc, o) => ({ ...acc, ...Object.fromEntries(Object.entries(o).filter(([k]) => k !== "dark" && k !== "reduceTransparency")) }),
@@ -209,6 +210,7 @@ for (const dark of [true, false])
             tile: variantFor(tile, dark, reduceTransparency),
             iconGrid: variantFor(iconGrid, dark, reduceTransparency),
             notification: variantFor(notification, dark, reduceTransparency),
+            picture: variantFor(picture, dark, reduceTransparency),
             header: variantFor(header, dark, reduceTransparency),
             search: variantFor(search, dark, reduceTransparency),
             wallpaper: variantFor(wallpaper, dark, reduceTransparency),
