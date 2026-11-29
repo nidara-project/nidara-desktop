@@ -34,13 +34,18 @@ fn private_bus(name: &str) -> (PrivateBus, String) {
     (bus, address.trim().into())
 }
 
-async fn connection(address: &str) -> Connection {
+/// A peer that serves an object does it through the builder's `serve_at`, which
+/// listens for method calls before the connection reads anything. Registering
+/// with `object_server().at()` after `build()` returns before that listener is
+/// up, so a call read in between reaches no handler and the caller times out.
+fn builder(address: &str) -> zbus::connection::Builder<'_> {
     zbus::connection::Builder::address(address)
         .unwrap()
         .method_timeout(Duration::from_secs(2))
-        .build()
-        .await
-        .unwrap()
+}
+
+async fn connection(address: &str) -> Connection {
+    builder(address).build().await.unwrap()
 }
 
 async fn begin(caller: &Connection, agent: &Connection, cookie: &str) -> zbus::Result<()> {
@@ -77,7 +82,6 @@ fn private_bus_checks_the_owner_and_admits_one_request() {
         let authority = connection(address).await;
         let outsider = connection(address).await;
         authority.request_name(NAME).await.unwrap();
-        let shell = connection(address).await;
         let state = Arc::new(Mutex::new(State {
             owner: authority.unique_name().map(ToString::to_string),
             pending: None,
@@ -88,17 +92,16 @@ fn private_bus_checks_the_owner_and_admits_one_request() {
         // SAFETY: getuid has no arguments or preconditions. All fake bus clients
         // have that UID, so this also exercises the unique name check.
         let uid = unsafe { libc::getuid() };
-        shell
-            .object_server()
-            .at(
-                AGENT,
-                Agent {
-                    state: state.clone(),
-                    status: status.clone(),
-                    uid,
-                    jobs,
-                },
-            )
+        let agent = Agent {
+            state: state.clone(),
+            status: status.clone(),
+            uid,
+            jobs,
+        };
+        let shell = builder(address)
+            .serve_at(AGENT, agent)
+            .unwrap()
+            .build()
             .await
             .unwrap();
         let error = begin(&outsider, &shell, "fake").await.unwrap_err();
@@ -271,25 +274,22 @@ fn losing_the_authority_revokes_its_pending_request() {
 fn registration_end(bus_name: &str, lose_owner: bool) {
     let (_bus, address) = private_bus(bus_name);
     future::block_on(async {
-        let login = connection(&address).await;
         // SAFETY: getuid has no arguments or preconditions.
         let uid = unsafe { libc::getuid() };
-        login
-            .object_server()
-            .at("/org/freedesktop/login1", Login)
-            .await
-            .unwrap();
-        login
-            .object_server()
-            .at(SESSION, LogindSession(uid))
+        let login = builder(&address)
+            .serve_at("/org/freedesktop/login1", Login)
+            .unwrap()
+            .serve_at(SESSION, LogindSession(uid))
+            .unwrap()
+            .build()
             .await
             .unwrap();
         login.request_name("org.freedesktop.login1").await.unwrap();
-        let authority = connection(&address).await;
         let (calls, recorded) = async_channel::bounded(2);
-        authority
-            .object_server()
-            .at(AUTHORITY, Authority(calls))
+        let authority = builder(&address)
+            .serve_at(AUTHORITY, Authority(calls))
+            .unwrap()
+            .build()
             .await
             .unwrap();
         authority.request_name(NAME).await.unwrap();
