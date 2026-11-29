@@ -361,6 +361,8 @@ export default {
     "settings.apps.filter.images": "SVG / PNG images",
     "settings.apps.detail.group.icon": "Icon",
     "settings.apps.detail.icon.desc": "Choose an SVG or PNG image, or restore the theme icon",
+    "settings.apps.detail.missing": "This app is no longer installed",
+    "settings.apps.icon.error": "Couldn't change the icon",
 
     // Audio
     "settings.audio.group.output": "Output devices",

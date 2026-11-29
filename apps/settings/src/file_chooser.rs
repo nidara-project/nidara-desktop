@@ -374,6 +374,24 @@ fn folder_bytes(path: &Path) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
+/// A local absolute path as a `file://` URI, the inverse of what a chooser answers: every
+/// byte but an unreserved one or `/` escaped. None for a relative path or one with a NUL.
+pub fn file_uri(path: &Path) -> Option<String> {
+    let bytes = path.as_os_str().as_bytes();
+    if !path.is_absolute() || bytes.contains(&0) {
+        return None;
+    }
+    let mut uri = String::from("file://");
+    for &b in bytes {
+        if b.is_ascii_alphanumeric() || b"/-._~".contains(&b) {
+            uri.push(b as char);
+        } else {
+            uri.push_str(&format!("%{b:02X}"));
+        }
+    }
+    Some(uri)
+}
+
 fn file_path(uri: &str) -> Result<PathBuf> {
     let rest = uri
         .strip_prefix("file://")
@@ -445,6 +463,24 @@ mod tests {
             "completed chooser result crossed mounts"
         );
         assert!(!chooser.pending());
+    }
+    #[test]
+    fn a_path_becomes_the_uri_a_chooser_would_answer_for_it() {
+        for path in [
+            "/home/a/Picture #?.png",
+            "/home/a/日.png",
+            "/a/100%.svg",
+            "/plain/icon.png",
+        ] {
+            let uri = file_uri(Path::new(path)).unwrap();
+            assert!(!uri[7..].contains(['#', '?', ' ']), "{uri}");
+            assert_eq!(file_path(&uri).unwrap(), PathBuf::from(path));
+        }
+        assert_eq!(
+            file_uri(Path::new("/home/a/b c.png")).as_deref(),
+            Some("file:///home/a/b%20c.png")
+        );
+        assert_eq!(file_uri(Path::new("relative.png")), None);
     }
     #[test]
     fn local_uri_decoding_does_not_reinterpret_encoded_path_bytes_as_uri_syntax() {

@@ -7,7 +7,7 @@ use nk_settings::{
     exports::Exports,
     manifest,
     session::{ApplyError, Command, Raw, Session},
-    view_settings::{Model, ordinary},
+    view_settings::{IconFor, Model, ordinary},
 };
 use serde_json::json;
 use std::{
@@ -569,9 +569,15 @@ fn the_top_bar_page_writes_its_items_tray_and_clock() {
     act(&mut m, &mut f, "bar:tray:steam", None);
     act(&mut m, &mut f, "bar:tray:not-offered", None);
     act(&mut m, &mut f, "bar:icon:change", None);
-    assert!(m.take_icon_request(), "Change icon opens the chooser");
-    m.icon_chosen(std::path::Path::new("/home/a/new.svg"), &mut f, &e)
-        .unwrap();
+    let whose = m.take_icon_request();
+    assert_eq!(whose, Some(IconFor::Bar), "Change icon opens the chooser");
+    m.icon_chosen(
+        &whose.unwrap(),
+        std::path::Path::new("/home/a/new.svg"),
+        &mut f,
+        &e,
+    )
+    .unwrap();
     act(&mut m, &mut f, "page:bar/clock", None);
     assert_eq!(m.selected(), Some("bar/clock"));
     act(&mut m, &mut f, "set:region.showSeconds", None);
@@ -717,16 +723,21 @@ fn the_apps_hub_leads_only_to_subpages_drawn_here_and_none_is_in_the_sidebar() {
     let hub = m.page(&host, &f.session, &e).unwrap();
     let content = format!("{:?}", hub.content);
     assert!(content.contains("page:apps/autostart") && content.contains("page:apps/default"));
-    // App icons has no page here yet: no row leads to it.
-    assert!(!content.contains("page:apps/icons"));
+    assert!(content.contains("page:apps/icons"));
     let sidebar = format!("{:?}", hub.sidebar);
     assert!(sidebar.contains("page:apps\"") && !sidebar.contains("page:apps/"));
     act(&mut m, &mut f, "page:apps/icons");
-    assert_eq!(
-        m.selected(),
-        Some("apps"),
-        "a subpage not drawn here is not opened"
-    );
+    assert_eq!(m.selected(), Some("apps/icons"));
+    let icons = m.page(&host, &f.session, &e).unwrap();
+    assert_eq!(icons.title, e.text("settings.apps.title").unwrap());
+    assert!(format!("{:?}", icons.content).contains(e.text("settings.autostart.loading").unwrap()));
+    // An app's own page is under App icons, as its sidebar entry and Back say.
+    act(&mut m, &mut f, "page:apps/icons/firefox.desktop");
+    assert_eq!(m.selected(), Some("apps/icons/firefox.desktop"));
+    act(&mut m, &mut f, nk::BACK);
+    assert_eq!(m.selected(), Some("apps/icons"));
+    act(&mut m, &mut f, nk::BACK);
+    assert_eq!(m.selected(), Some("apps"));
     act(&mut m, &mut f, "page:apps/default");
     assert_eq!(m.selected(), Some("apps/default"));
     let defaults = m.page(&host, &f.session, &e).unwrap();

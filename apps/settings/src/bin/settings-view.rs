@@ -20,9 +20,11 @@ struct Settings {
     /// The page shown last: arriving on a page is what asks its slow facts again.
     shown: Option<String>,
     bus: zbus::blocking::Connection,
-    /// The system menu's icon being chosen in the portal's file chooser.
+    /// An icon being chosen in the portal's file chooser: the system menu's, or an app's.
     chooser: nk_settings::file_chooser::Chooser,
     choosing: u64,
+    /// Whose icon the chooser is open for.
+    icon_for: Option<nk_settings::view_settings::IconFor>,
 }
 impl Settings {
     fn commit(&mut self, window: &mut Window) -> Result<()> {
@@ -160,24 +162,39 @@ impl Settings {
             if let Some((key, initial)) = self.model.take_font_request() {
                 self.choose_font(window, &launcher, &key, initial)?;
             }
-            if self.model.take_icon_request() {
-                self.choose_icon()?;
+            if let Some(whose) = self.model.take_icon_request() {
+                self.choose_icon(whose)?;
             }
         }
         Ok(())
     }
-    /// The system menu's icon, from the portal's file chooser; the model writes the answer.
-    fn choose_icon(&mut self) -> Result<()> {
+    /// The system menu's icon or an app's, from the portal's file chooser; the model writes
+    /// the answer.
+    fn choose_icon(&mut self, whose: nk_settings::view_settings::IconFor) -> Result<()> {
         use nk_settings::file_chooser::{Open, Operation, StartError};
+        use nk_settings::view_settings::IconFor;
+        // One chooser at a time: a second press while it is open does nothing.
+        if self.chooser.pending() {
+            return Ok(());
+        }
         let e = &self.exports;
-        self.choosing += 1;
-        let open = Open {
-            parent: String::new(),
-            title: e.text("settings.bar.change-icon")?.to_owned(),
-            images_label: e.text("settings.bar.icon-custom")?.to_owned(),
-            mimes: nk_settings::bar::ICON_IMAGES,
-            current_folder: None,
+        let open = match &whose {
+            IconFor::Bar => Open {
+                parent: String::new(),
+                title: e.text("settings.bar.change-icon")?.to_owned(),
+                images_label: e.text("settings.bar.icon-custom")?.to_owned(),
+                mimes: nk_settings::bar::ICON_IMAGES,
+                current_folder: None,
+            },
+            IconFor::App(_) => Open {
+                parent: String::new(),
+                title: e.text("settings.apps.dialog.select-icon")?.to_owned(),
+                images_label: e.text("settings.apps.filter.images")?.to_owned(),
+                mimes: nk_settings::applications::ICON_IMAGES,
+                current_folder: None,
+            },
         };
+        self.choosing += 1;
         match self.chooser.start(
             &self.bus,
             Operation {
@@ -186,8 +203,11 @@ impl Settings {
             },
             open,
         ) {
-            // One chooser at a time: a second press while it is open does nothing.
-            Ok(()) | Err(StartError::Busy) => Ok(()),
+            Ok(()) => {
+                self.icon_for = Some(whose);
+                Ok(())
+            }
+            Err(StartError::Busy) => Ok(()),
             Err(StartError::Failed(e)) => Err(e),
         }
     }
@@ -198,12 +218,18 @@ impl Settings {
         };
         match self.chooser.poll(current) {
             Some(Ok(Some(path))) => {
-                self.model
-                    .icon_chosen(&path, &mut self.client, &self.exports)?;
-                self.dirty = true;
+                if let Some(whose) = self.icon_for.take() {
+                    self.model
+                        .icon_chosen(&whose, &path, &mut self.client, &self.exports)?;
+                    self.dirty = true;
+                }
             }
-            Some(Ok(None)) | None => {}
-            Some(Err(e)) => eprintln!("nidara-settings-view: the icon chooser failed: {e}"),
+            Some(Ok(None)) => self.icon_for = None,
+            None => {}
+            Some(Err(e)) => {
+                self.icon_for = None;
+                eprintln!("nidara-settings-view: the icon chooser failed: {e}")
+            }
         }
         Ok(())
     }
@@ -481,6 +507,7 @@ fn run() -> Result<()> {
         bus,
         chooser: Default::default(),
         choosing: 0,
+        icon_for: None,
     };
     settings.host.show(settings.model.page(
         &settings.host,

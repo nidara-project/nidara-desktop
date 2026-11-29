@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The Apps pages on AppWindow (#1103 8h): the hub that leads to each of them, Startup apps
-//! with its picker, and Default apps. What opens at login is Applications1's XDG autostart
+//! with its picker, Default apps, and Installed apps with a page for each app. What opens at login is Applications1's XDG autostart
 //! preference (`session/daemon/src/applications/A2.md`): one switch per app, kept by the
 //! service, run by the session's own XDG autostart at the next login. Which app opens each
 //! kind of file or link is the service's too (`DefaultApps`, `SetDefaultApp`): its categories
 //! and their content types live in `session/daemon/src/applications/defaults.rs`, so this page
-//! names them and the service decides what each one means. The catalogue and the icons are
-//! read through the shared reader (`nk_platform::applications`), on a connection of this
+//! names them and the service decides what each one means. An app's own icon is the service's
+//! as well (`SetIconOverride`, `ResetIconOverride`, `IconOverrides`): this page picks the image
+//! and the service decodes it, keeps it and draws it everywhere. The catalogue and the icons
+//! are read through the shared reader (`nk_platform::applications`), on a connection of this
 //! page's.
 use crate::exports::Exports;
 use nk::{Activated, Node, Space, Type, TypeScale, Weight};
@@ -30,15 +32,38 @@ pub const STARTUP: &str = "apps/autostart";
 /// Startup apps' picker: in the history like a page, under Apps in the sidebar.
 pub const ADD: &str = "apps/autostart/add";
 pub const DEFAULTS: &str = "apps/default";
+/// Installed apps: every app a person opens, each leading to its own page.
+pub const ICONS: &str = "apps/icons";
+/// An app's own page is this and its desktop ID: in the history like a page, under Installed
+/// apps in the sidebar.
+const APP: &str = "apps/icons/";
+/// The images an app's icon may be: what the service decodes.
+pub const ICON_IMAGES: &[&str] = &["image/svg+xml", "image/png"];
 const PREFIX: &str = "apps:";
 const SEARCH: &str = "apps:search";
-/// App icons are drawn at this size and asked for at twice it, for a scale-2 output.
+const ICONS_SEARCH: &str = "apps:icons-search";
+/// App icons in lists are drawn at this size, and every icon is asked for at twice its size,
+/// for a scale-2 output.
 const ICON: f64 = 32.;
 const ICON_SCALE: f64 = 2.;
+/// An app's own page shows its icon larger: at this size in its header, and at `PREVIEW` where
+/// it is changed, from the one picture.
+const HEADER: f64 = 56.;
+const PREVIEW: f64 = 40.;
 
 /// Whether `page` is one of those this module draws with its catalogue.
 pub fn reads_catalogue(page: Option<&str>) -> bool {
-    matches!(page, Some(STARTUP | ADD | DEFAULTS))
+    matches!(page, Some(STARTUP | ADD | DEFAULTS | ICONS)) || page.and_then(app_of).is_some()
+}
+
+/// The page of the app `id`.
+pub fn app_page(id: &str) -> String {
+    format!("{APP}{id}")
+}
+
+/// The app whose page `page` is.
+pub fn app_of(page: &str) -> Option<&str> {
+    page.strip_prefix(APP).filter(|id| !id.is_empty())
 }
 
 /// Default apps' groups and their categories, by the service's category names, in the order
@@ -130,8 +155,11 @@ struct App {
     preference: bool,
     /// That entry applies to this desktop (OnlyShowIn and NotShowIn).
     applies: bool,
-    /// Where it is installed from: `flatpak` and `snap` tell two apps of one name apart.
+    /// Where it is installed from: `flatpak` and `snap` tell two apps of one name apart, and
+    /// a Flatpak is the one kind that runs sandboxed.
     origin: String,
+    /// Its icon is one a person chose for it, which Restore takes away.
+    own_icon: bool,
 }
 
 /// A kind of file or link and the app that opens it, as the service answers.
@@ -153,11 +181,18 @@ struct Catalogue {
     writable: bool,
     /// The service offers SetDefaultApp at all.
     choosable: bool,
+    /// The service offers Set/ResetIconOverride at all.
+    icons_writable: bool,
+    /// Its icons' revision: art asked for before a change is asked for again.
+    icon_revision: u64,
     apps: Vec<App>,
     categories: Vec<Category>,
 }
 
 fn catalogue(snapshot: &Snapshot) -> Catalogue {
+    let own: HashSet<String> = strings(snapshot.state.get("IconOverrides"))
+        .into_iter()
+        .collect();
     let apps = snapshot
         .apps
         .iter()
@@ -175,6 +210,7 @@ fn catalogue(snapshot: &Snapshot) -> Catalogue {
                 preference: flag(&start, "PreferenceEnabled"),
                 applies: flag(&start, "AppliesToDesktop"),
                 origin: text(a, "Origin"),
+                own_icon: own.contains(&text(a, "DesktopId")),
             }
         })
         .filter(|a| !a.id.is_empty() && !a.name.is_empty())
@@ -184,11 +220,7 @@ fn catalogue(snapshot: &Snapshot) -> Catalogue {
         .map(|r| Category {
             id: text(r, "Category"),
             default: text(r, "Default"),
-            candidates: r
-                .get("Candidates")
-                .and_then(|v| v.try_clone().ok())
-                .and_then(|v| Vec::<String>::try_from(v).ok())
-                .unwrap_or_default(),
+            candidates: strings(r.get("Candidates")),
         })
         .filter(|c| !c.id.is_empty())
         .collect();
@@ -198,9 +230,19 @@ fn catalogue(snapshot: &Snapshot) -> Catalogue {
         revision: snapshot.revision,
         writable: snapshot.can("autostart"),
         choosable: snapshot.can("default-apps"),
+        icons_writable: snapshot.can("icon-overrides"),
+        icon_revision: number(&snapshot.state, "IconRevision"),
         apps,
         categories,
     }
+}
+
+/// A list of strings (`as`) the service sent; none when it sent something else.
+fn strings(value: Option<&zbus::zvariant::OwnedValue>) -> Vec<String> {
+    value
+        .and_then(|v| v.try_clone().ok())
+        .and_then(|v| Vec::<String>::try_from(v).ok())
+        .unwrap_or_default()
 }
 
 struct Client {
@@ -227,6 +269,8 @@ enum Asked {
     Autostart(String),
     /// Which app opens this category.
     Default(String),
+    /// This app's own icon.
+    Icon(String),
 }
 
 struct Ask {
@@ -234,6 +278,8 @@ struct Ask {
     epoch: u64,
     id: String,
     generation: u64,
+    /// Its logical size.
+    size: u32,
 }
 
 struct Art {
@@ -241,6 +287,7 @@ struct Art {
     epoch: u64,
     id: String,
     generation: u64,
+    size: u32,
     raster: Option<Arc<Raster>>,
 }
 
@@ -269,6 +316,7 @@ impl Client {
                     epoch: ask.epoch,
                     id: ask.id,
                     generation: ask.generation,
+                    size: ask.size,
                     raster,
                 };
                 if drawn.send(answer).is_err() {
@@ -322,6 +370,36 @@ impl Client {
         );
     }
 
+    /// Makes the image at `uri` the app's own icon, or with None takes its own icon away.
+    fn icon(&self, catalogue: &Catalogue, app: &App, uri: Option<String>, sequence: u64) {
+        let (id, generation) = (app.id.clone(), app.generation);
+        self.ask(
+            catalogue,
+            Asked::Icon(id.clone()),
+            sequence,
+            move |conn, owner, epoch| match uri {
+                Some(uri) => {
+                    let source = HashMap::from([
+                        ("Kind", zbus::zvariant::Value::from("file")),
+                        ("Value", zbus::zvariant::Value::from(uri.as_str())),
+                    ]);
+                    service::call_at::<_, u64>(
+                        conn,
+                        owner,
+                        "SetIconOverride",
+                        &(epoch, id.as_str(), generation, source),
+                    )
+                }
+                None => service::call_at::<_, u64>(
+                    conn,
+                    owner,
+                    "ResetIconOverride",
+                    &(epoch, id.as_str(), generation),
+                ),
+            },
+        );
+    }
+
     /// Asks the service on a thread of its own, and answers on the replies channel.
     fn ask<T>(
         &self,
@@ -353,9 +431,9 @@ impl Drop for Client {
     }
 }
 
-/// One app's art at the page's size; a service too busy to decode now is asked again shortly.
+/// One app's art at its size; a service too busy to decode now is asked again shortly.
 fn icon(conn: &Connection, ask: &Ask) -> Option<Raster> {
-    let (logical, scale) = service::icon_request(ICON, ICON_SCALE);
+    let (logical, scale) = service::icon_request(f64::from(ask.size), ICON_SCALE);
     for _ in 0..20 {
         match service::get_icon(
             conn,
@@ -394,6 +472,17 @@ struct Choice {
     answered: Option<u64>,
 }
 
+/// An app's own icon asked of the service and not yet seen in a snapshot: shown as asked
+/// meanwhile.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Iconing {
+    /// Whether it will be an icon of the app's own.
+    own: bool,
+    sequence: u64,
+    /// Answered at this revision: the next snapshot says what is true.
+    answered: Option<u64>,
+}
+
 /// What a press on these pages asks of the window.
 #[derive(Debug, PartialEq)]
 pub enum Effect {
@@ -401,6 +490,9 @@ pub enum Effect {
     Redraw,
     /// An app was added from the picker: back to the list it was added to.
     Added,
+    /// "Choose image…" for this app: the window opens the file chooser, and gives the image
+    /// it answers to `icon_chosen`.
+    ChooseIcon(String),
 }
 
 #[derive(Default)]
@@ -416,9 +508,16 @@ pub struct Applications {
     error: Option<&'static str>,
     /// Default apps' own: a failed choice is not Startup apps' to show.
     default_error: Option<&'static str>,
+    /// By app.
+    iconing: BTreeMap<String, Iconing>,
+    /// An app page's own: an icon that could not be changed.
+    icon_error: Option<&'static str>,
     query: String,
-    art: HashMap<(String, u64), Arc<Raster>>,
-    asked: HashSet<(String, u64)>,
+    /// Installed apps' own search.
+    icons_query: String,
+    /// By app, generation and logical size.
+    art: HashMap<(String, u64, u32), Arc<Raster>>,
+    asked: HashSet<(String, u64, u32)>,
 }
 
 impl Applications {
@@ -442,23 +541,7 @@ impl Applications {
         let replies: Vec<_> = client.replies.try_iter().collect();
         let art: Vec<_> = client.art.try_iter().collect();
         if let Some(latest) = latest {
-            self.loaded = true;
-            if self
-                .catalogue
-                .as_ref()
-                .zip(latest.as_ref())
-                .is_none_or(|(a, b)| a.owner != b.owner || a.epoch != b.epoch)
-            {
-                // Another service generation: nothing asked of the old one is answered here,
-                // and its generations of art are not this one's.
-                self.pending.clear();
-                self.choosing.clear();
-                self.art.clear();
-                self.asked.clear();
-                self.error = None;
-                self.default_error = None;
-            }
-            self.catalogue = latest;
+            self.adopt(latest);
             changed = true;
         }
         for reply in replies {
@@ -471,12 +554,44 @@ impl Applications {
             if self.current(&a.owner, a.epoch)
                 && let Some(raster) = a.raster
             {
-                self.art.insert((a.id, a.generation), raster);
+                self.art.insert((a.id, a.generation, a.size), raster);
                 changed = true;
             }
         }
         self.ask_icons(page);
         changed
+    }
+
+    /// The service's latest snapshot, or that there is none.
+    fn adopt(&mut self, latest: Option<Catalogue>) {
+        self.loaded = true;
+        if self
+            .catalogue
+            .as_ref()
+            .zip(latest.as_ref())
+            .is_none_or(|(a, b)| a.owner != b.owner || a.epoch != b.epoch)
+        {
+            // Another service generation: nothing asked of the old one is answered here,
+            // and its generations of art are not this one's.
+            self.pending.clear();
+            self.choosing.clear();
+            self.iconing.clear();
+            self.art.clear();
+            self.asked.clear();
+            self.error = None;
+            self.default_error = None;
+            self.icon_error = None;
+        } else if self
+            .catalogue
+            .as_ref()
+            .zip(latest.as_ref())
+            .is_some_and(|(a, b)| a.icon_revision != b.icon_revision)
+        {
+            // An icon changed, or the theme: what is shown is asked for again, and the old
+            // art stays until the new comes, so nothing blinks.
+            self.asked.clear();
+        }
+        self.catalogue = latest;
     }
 
     /// Takes the service's answer to a change still asked; whether there is anything to draw.
@@ -520,6 +635,23 @@ impl Applications {
                     }
                 }
             }
+            Asked::Icon(id) => {
+                if self.iconing.get(id).map(|i| i.sequence) != Some(reply.sequence) {
+                    return false;
+                }
+                match reply.result {
+                    Ok(()) => {
+                        if let Some(i) = self.iconing.get_mut(id) {
+                            i.answered = Some(revision);
+                        }
+                    }
+                    Err(error) => {
+                        self.iconing.remove(id);
+                        eprintln!("nidara-settings-view: changing the icon failed: {error}");
+                        self.icon_error = Some("settings.apps.icon.error");
+                    }
+                }
+            }
         }
         true
     }
@@ -552,6 +684,16 @@ impl Applications {
                             .is_some_and(|k| k.default != choice.app)
                 }
             });
+        self.iconing.retain(|id, i| match i.answered {
+            None => true,
+            Some(at) => {
+                c.revision <= at
+                    && c.apps
+                        .iter()
+                        .find(|a| &a.id == id)
+                        .is_some_and(|a| a.own_icon != i.own)
+            }
+        });
     }
 
     fn current(&self, owner: &str, epoch: u64) -> bool {
@@ -565,35 +707,44 @@ impl Applications {
         let (Some(client), Some(c)) = (&self.client, &self.catalogue) else {
             return;
         };
-        let shown = match page {
-            Some(STARTUP) => self.starting(),
-            Some(ADD) => self.offered(),
-            Some(DEFAULTS) => c
-                .categories
-                .iter()
-                .filter_map(|k| {
-                    let chosen = self.chosen(k);
-                    c.apps.iter().find(|a| a.id == chosen)
-                })
-                .collect(),
-            _ => return,
+        let (shown, size) = match page {
+            Some(STARTUP) => (self.starting(), ICON),
+            Some(ADD) => (self.offered(), ICON),
+            Some(ICONS) => (self.installed(), ICON),
+            Some(DEFAULTS) => (
+                c.categories
+                    .iter()
+                    .filter_map(|k| {
+                        let chosen = self.chosen(k);
+                        c.apps.iter().find(|a| a.id == chosen)
+                    })
+                    .collect(),
+                ICON,
+            ),
+            Some(page) => match app_of(page) {
+                Some(id) => (c.apps.iter().filter(|a| a.id == id).collect(), HEADER),
+                None => return,
+            },
+            None => return,
         };
-        let new: Vec<(String, u64)> = shown
+        let size = size as u32;
+        let new: Vec<(String, u64, u32)> = shown
             .into_iter()
-            .map(|app| (app.id.clone(), app.generation))
+            .map(|app| (app.id.clone(), app.generation, size))
             .filter(|key| !self.asked.contains(key))
             .collect();
-        for (id, generation) in new {
+        for (id, generation, size) in new {
             let ask = Ask {
                 owner: c.owner.clone(),
                 epoch: c.epoch,
                 id: id.clone(),
                 generation,
+                size,
             };
             if client.asks.send(ask).is_err() {
                 return;
             }
-            self.asked.insert((id, generation));
+            self.asked.insert((id, generation, size));
         }
     }
 
@@ -601,7 +752,9 @@ impl Applications {
     pub fn pictures(&self) -> HashMap<String, Arc<Raster>> {
         self.art
             .iter()
-            .map(|((id, generation), raster)| (picture(id, *generation), raster.clone()))
+            .map(|((id, generation, size), raster)| {
+                (picture(id, *generation, f64::from(*size)), raster.clone())
+            })
             .collect()
     }
 
@@ -640,9 +793,13 @@ impl Applications {
     }
 
     pub fn activate(&mut self, activated: &Activated) -> Effect {
-        if activated.action == SEARCH {
+        if activated.action == SEARCH || activated.action == ICONS_SEARCH {
             if let Some(nk::Value::Text(text)) = &activated.value {
-                self.query = text.clone();
+                if activated.action == SEARCH {
+                    self.query = text.clone();
+                } else {
+                    self.icons_query = text.clone();
+                }
                 return Effect::Redraw;
             }
             return Effect::None;
@@ -664,6 +821,23 @@ impl Applications {
         }
         if verb == "default" {
             return self.choose(id, activated.value.as_ref());
+        }
+        if verb == "icon" || verb == "restore" {
+            if !c.icons_writable || self.iconing.contains_key(id) {
+                return Effect::None;
+            }
+            let Some(app) = c.apps.iter().find(|a| a.id == id) else {
+                return Effect::None;
+            };
+            if verb == "icon" {
+                return Effect::ChooseIcon(app.id.clone());
+            }
+            if !self.own_icon(app) {
+                return Effect::None;
+            }
+            let app = app.clone();
+            self.ask_icon(&app, None);
+            return Effect::Redraw;
         }
         if !c.writable || self.pending.contains_key(id) {
             return Effect::None;
@@ -693,6 +867,266 @@ impl Applications {
         } else {
             Effect::Redraw
         }
+    }
+
+    /// The image chosen for the app `id`'s icon: the service makes it the app's own.
+    pub fn icon_chosen(&mut self, id: &str, path: &std::path::Path) -> bool {
+        let (Some(c), Some(_)) = (&self.catalogue, &self.client) else {
+            return false;
+        };
+        if !c.icons_writable || self.iconing.contains_key(id) {
+            return false;
+        }
+        let Some(app) = c.apps.iter().find(|a| a.id == id).cloned() else {
+            return false;
+        };
+        let Some(uri) = crate::file_chooser::file_uri(path) else {
+            self.icon_error = Some("settings.apps.icon.error");
+            return true;
+        };
+        self.ask_icon(&app, Some(uri));
+        true
+    }
+
+    /// Asks the service for the app's own icon, from `uri`, or for its theme icon back.
+    fn ask_icon(&mut self, app: &App, uri: Option<String>) {
+        let (Some(c), Some(client)) = (&self.catalogue, &self.client) else {
+            return;
+        };
+        self.sequence += 1;
+        let own = uri.is_some();
+        client.icon(c, app, uri, self.sequence);
+        self.iconing.insert(
+            app.id.clone(),
+            Iconing {
+                own,
+                sequence: self.sequence,
+                answered: None,
+            },
+        );
+        self.icon_error = None;
+    }
+
+    /// Whether the app's icon is its own, as asked if a change is under way.
+    fn own_icon(&self, app: &App) -> bool {
+        self.iconing.get(&app.id).map_or(app.own_icon, |i| i.own)
+    }
+
+    /// The apps a person opens, by name, that Installed apps' search finds: by name or by
+    /// desktop ID.
+    fn installed(&self) -> Vec<&App> {
+        let query = fold(self.icons_query.trim());
+        let mut apps: Vec<_> = self
+            .catalogue
+            .iter()
+            .flat_map(|c| &c.apps)
+            .filter(|a| a.listed)
+            .filter(|a| {
+                query.is_empty() || fold(&a.name).contains(&query) || fold(&a.id).contains(&query)
+            })
+            .collect();
+        apps.sort_by_cached_key(|a| (fold(&a.name), a.id.clone()));
+        apps
+    }
+
+    /// The name of the app whose page `page` is: its page's title.
+    pub fn app_title(&self, page: &str) -> Option<&str> {
+        let id = app_of(page)?;
+        self.catalogue
+            .iter()
+            .flat_map(|c| &c.apps)
+            .find(|a| a.id == id)
+            .map(|a| a.name.as_str())
+    }
+
+    /// Installed apps: a search, and every app a person opens, each leading to its own page.
+    pub fn icons_rows(&self, types: &TypeScale, e: &Exports) -> Result<Vec<Node>, String> {
+        if self.catalogue.is_none() {
+            return Ok(vec![self.status(types, e)?]);
+        }
+        let mut rows = vec![
+            nk::SearchEntry::new(
+                "apps/icons/search",
+                e.text("settings.autostart.search")?,
+                ICONS_SEARCH,
+                self.icons_query.clone(),
+                e.text("settings.autostart.search.clear")?,
+            )
+            .placeholder(e.text("settings.apps.entry.search")?)
+            .into(),
+        ];
+        let mut body = Vec::new();
+        for app in self.installed() {
+            let key = format!("apps/icons/row/{}", app.id);
+            let mut ends: Vec<Node> = Vec::new();
+            if self.own_icon(app) {
+                ends.push(
+                    nk::Label::new(
+                        format!("{key}/own"),
+                        e.text("settings.apps.badge.override")?,
+                        types.style(Type::Small, Weight::Regular),
+                    )
+                    .ink(nk::Ink::Secondary)
+                    .into(),
+                );
+            }
+            // Only the sandboxed are marked in the list: "Not sandboxed" on nearly every row
+            // would be noise, and the app's own page says it either way.
+            if app.origin == "flatpak" {
+                ends.push(isolation(&key, app, types, e)?);
+            }
+            ends.push(
+                nk::Image::new(format!("{key}/more"), "nd-pan-end", 16.)
+                    .alpha(0.4)
+                    .into(),
+            );
+            body.push(
+                nk::ListRow::new(
+                    key.as_str(),
+                    &app.name,
+                    types.style(Type::Body, Weight::Regular),
+                )
+                .subtitle(&app.id, types.style(Type::Small, Weight::Regular))
+                .leading(
+                    nk::Image::new(
+                        format!("{key}/icon"),
+                        picture(&app.id, app.generation, ICON),
+                        ICON,
+                    )
+                    .picture(),
+                )
+                .trailing(
+                    nk::Row::new(format!("{key}/ends"), ends)
+                        .gap(Space::S4)
+                        .align(nk::Align::Center),
+                )
+                .action(format!("page:{}", app_page(&app.id)))
+                .into(),
+            );
+        }
+        if body.is_empty() {
+            body.push(label(
+                "apps/icons/empty",
+                "settings.autostart.no-match",
+                types,
+                e,
+            )?);
+        }
+        rows.push(
+            nk::Group::new("apps/icons/group", nk::Column::new("apps/icons/rows", body)).into(),
+        );
+        Ok(rows)
+    }
+
+    /// An app's own page: who it is and where it comes from, and its icon.
+    pub fn app_rows(
+        &self,
+        page: &str,
+        types: &TypeScale,
+        e: &Exports,
+    ) -> Result<Vec<Node>, String> {
+        let Some(c) = &self.catalogue else {
+            return Ok(vec![self.status(types, e)?]);
+        };
+        let Some(app) = app_of(page).and_then(|id| c.apps.iter().find(|a| a.id == id)) else {
+            return Ok(vec![label(
+                "apps/app/missing",
+                "settings.apps.detail.missing",
+                types,
+                e,
+            )?]);
+        };
+        let shown = picture(&app.id, app.generation, HEADER);
+        let origin = match app.origin.as_str() {
+            "flatpak" => Some("settings.apps.origin.flatpak"),
+            "snap" => Some("settings.apps.origin.snap"),
+            "user" => Some("settings.apps.origin.user"),
+            "system" => Some("settings.apps.origin.system"),
+            _ => None,
+        };
+        let subtitle = match origin {
+            Some(o) => format!("{} · {}", app.id, e.text(o)?),
+            None => app.id.clone(),
+        };
+        // Who the app is: not a control.
+        let mut header = nk::ListRow::new(
+            "apps/app/header",
+            &app.name,
+            types.style(Type::Body, Weight::Medium),
+        )
+        .subtitle(subtitle, types.style(Type::Small, Weight::Regular))
+        .leading(nk::Image::new("apps/app/header/icon", shown.clone(), HEADER).picture());
+        if matches!(app.origin.as_str(), "flatpak" | "system" | "user") {
+            header = header.trailing(isolation("apps/app/header", app, types, e)?);
+        }
+        let mut rows = vec![
+            nk::Group::new(
+                "apps/app/header/group",
+                nk::Column::new("apps/app/header/rows", vec![header.into()]),
+            )
+            .into(),
+        ];
+        if let Some(error) = self.icon_error {
+            rows.push(label("apps/app/error", error, types, e)?);
+        }
+        let own = self.own_icon(app);
+        let free = c.icons_writable && !self.iconing.contains_key(&app.id);
+        let buttons = nk::Row::new(
+            "apps/app/icon/buttons",
+            vec![
+                nk::Button::new(
+                    "apps/app/icon/choose",
+                    e.text("settings.apps.choose-image")?,
+                    action(c, "icon", &app.id),
+                    types.style(Type::Body, Weight::Regular),
+                )
+                .appearance(nk::ButtonAppearance::Default)
+                .enabled(free)
+                .into(),
+                nk::Button::new(
+                    "apps/app/icon/restore",
+                    e.text("settings.apps.restore")?,
+                    action(c, "restore", &app.id),
+                    types.style(Type::Body, Weight::Regular),
+                )
+                .enabled(free && own)
+                .into(),
+            ],
+        )
+        .gap(Space::S2)
+        .align(nk::Align::Center);
+        rows.push(
+            nk::Label::new(
+                "apps/app/icon/title",
+                e.text("settings.apps.detail.group.icon")?,
+                types.style(Type::Body, Weight::Medium),
+            )
+            .into(),
+        );
+        rows.push(
+            nk::Group::new(
+                "apps/app/icon/group",
+                nk::Column::new(
+                    "apps/app/icon/rows",
+                    vec![
+                        nk::ListRow::new(
+                            "apps/app/icon",
+                            e.text("settings.apps.dialog.icon")?,
+                            types.style(Type::Body, Weight::Regular),
+                        )
+                        .subtitle(
+                            e.text("settings.apps.detail.icon.desc")?,
+                            types.style(Type::Small, Weight::Regular),
+                        )
+                        .leading(nk::Image::new("apps/app/icon/preview", shown, PREVIEW).picture())
+                        .trailing(buttons)
+                        .into(),
+                    ],
+                ),
+            )
+            .into(),
+        );
+        Ok(rows)
     }
 
     /// What opens `category` now, as chosen if a choice is under way.
@@ -849,7 +1283,7 @@ impl Applications {
             row = row.leading(
                 nk::Image::new(
                     format!("{key}/icon"),
-                    picture(&app.id, app.generation),
+                    picture(&app.id, app.generation, ICON),
                     ICON,
                 )
                 .picture(),
@@ -1006,7 +1440,7 @@ impl Applications {
             .leading(
                 nk::Image::new(
                     format!("{key}/icon"),
-                    picture(&app.id, app.generation),
+                    picture(&app.id, app.generation, ICON),
                     ICON,
                 )
                 .picture(),
@@ -1047,8 +1481,29 @@ fn shown_name(app: &App, among: &[&App]) -> String {
     }
 }
 
-fn picture(id: &str, generation: u64) -> String {
-    format!("apps/icon/{generation}/{id}")
+fn picture(id: &str, generation: u64, size: f64) -> String {
+    format!("apps/icon/{size}/{generation}/{id}")
+}
+
+/// Whether the app runs sandboxed, as a badge: a Flatpak reaches the camera, the microphone
+/// and the files only through the portals, so what Settings allows binds it; anything else
+/// runs unconfined. A Snap's confinement varies, so it is called neither.
+fn isolation(key: &str, app: &App, types: &TypeScale, e: &Exports) -> Result<Node, String> {
+    let (text, glyph) = if app.origin == "flatpak" {
+        ("settings.apps.badge.sandboxed", "nd-network-vpn")
+    } else {
+        (
+            "settings.apps.badge.unsandboxed",
+            "nd-network-vpn-disconnected",
+        )
+    };
+    Ok(nk::Badge::new(
+        format!("{key}/isolation"),
+        e.text(text)?,
+        types.style(Type::Caption, Weight::Medium),
+    )
+    .icon(glyph)
+    .into())
 }
 
 fn action(c: &Catalogue, verb: &str, id: &str) -> String {
@@ -1091,6 +1546,7 @@ mod tests {
             preference,
             applies: true,
             origin: "system".into(),
+            own_icon: false,
         }
     }
 
@@ -1102,6 +1558,8 @@ mod tests {
                 revision: 5,
                 writable: true,
                 choosable: true,
+                icons_writable: true,
+                icon_revision: 1,
                 apps,
                 categories: Vec::new(),
             }),
@@ -1276,7 +1734,7 @@ mod tests {
         // By name; two of one name told apart by where they come from.
         assert!(page.contains("\"GIMP\", \"Image Viewer\", \"Image Viewer (Flatpak)\""));
         // What opens it now is the one shown, and its art leads the row.
-        assert!(page.contains(&picture("loupe.desktop", 1)));
+        assert!(page.contains(&picture("loupe.desktop", 1, ICON)));
         // Nothing opens links yet: the list says None before the one app there is.
         assert!(page.contains(&format!(
             "\"{}\", \"Firefox\"",
@@ -1400,21 +1858,30 @@ mod tests {
         .into_iter()
         .map(|(k, x)| (k.to_owned(), x))
         .collect();
-        let state: HashMap<String, OwnedValue> =
-            [("DefaultApps".to_owned(), v(Value::from(vec![category])))]
-                .into_iter()
-                .collect();
+        let state: HashMap<String, OwnedValue> = [
+            ("DefaultApps", v(Value::from(vec![category]))),
+            ("IconOverrides", v(Value::from(vec!["foot.desktop"]))),
+            ("IconRevision", v(4u64.into())),
+        ]
+        .into_iter()
+        .map(|(k, x)| (k.to_owned(), x))
+        .collect();
         let snapshot = Snapshot {
             owner: ":1.7".into(),
             epoch: 2,
             revision: 5,
-            capabilities: vec!["autostart".into(), "default-apps".into()],
+            capabilities: vec![
+                "autostart".into(),
+                "default-apps".into(),
+                "icon-overrides".into(),
+            ],
             state,
             apps: vec![record],
             ..Default::default()
         };
         let c = catalogue(&snapshot);
-        assert!(c.writable && c.choosable);
+        assert!(c.writable && c.choosable && c.icons_writable);
+        assert_eq!(c.icon_revision, 4);
         assert_eq!(
             c.categories,
             vec![Category {
@@ -1427,5 +1894,241 @@ mod tests {
         assert_eq!((foot.id.as_str(), foot.generation), ("foot.desktop", 3));
         assert!(foot.listed && foot.unsupported && foot.available);
         assert!(foot.preference && !foot.applies);
+        assert!(foot.own_icon, "named among the icons of their own");
+    }
+
+    /// Sample's apps, Signal a Flatpak and Firefox with an icon of its own.
+    fn with_icons() -> Applications {
+        let mut a = sample();
+        let c = a.catalogue.as_mut().unwrap();
+        c.apps[0].origin = "flatpak".into();
+        c.apps[1].own_icon = true;
+        a
+    }
+
+    /// Whether the node for `action` in `page` is enabled, as its Debug form says.
+    fn enabled(page: &str, action: &str) -> bool {
+        let at = page
+            .find(&format!("action: \"{action}\""))
+            .unwrap_or_else(|| panic!("{action} not on the page"));
+        let rest = &page[at..];
+        let flag = rest.find("enabled: ").unwrap();
+        rest[flag..].starts_with("enabled: true")
+    }
+
+    #[test]
+    fn an_app_s_page_is_under_app_icons_by_its_desktop_id() {
+        let page = app_page("org.signal.Signal.desktop");
+        assert_eq!(app_of(&page), Some("org.signal.Signal.desktop"));
+        assert_eq!(app_of(ICONS), None);
+        assert_eq!(app_of("apps/icons/"), None);
+        assert!(reads_catalogue(Some(&page)) && reads_catalogue(Some(ICONS)));
+    }
+
+    #[test]
+    fn app_icons_lists_every_app_a_person_opens_each_leading_to_its_page() {
+        let (e, types) = exports();
+        let a = with_icons();
+        let list = format!("{:?}", a.icons_rows(&types, &e).unwrap());
+        // Every app a person opens, startup apps and those that cannot open at login alike.
+        for name in ["Signal", "Firefox", "Ánima", "Files"] {
+            assert!(list.contains(name), "{name}");
+        }
+        assert!(!list.contains("Network applet"), "not offered to a person");
+        assert!(list.contains(&format!("page:{}", app_page("firefox.desktop"))));
+        assert!(list.contains(&picture("firefox.desktop", 1, ICON)));
+        // Said once each: Firefox's own icon, and Signal's sandbox; the rest say nothing.
+        let count = |key: &str| list.matches(e.text(key).unwrap()).count();
+        assert_eq!(count("settings.apps.badge.override"), 1);
+        assert_eq!(count("settings.apps.badge.sandboxed"), 1);
+        assert_eq!(count("settings.apps.badge.unsandboxed"), 0);
+        let at = |name: &str| list.find(name).unwrap();
+        assert!(at("Ánima") < at("Files") && at("Files") < at("Firefox"));
+        assert!(at("Firefox") < at("Signal"));
+    }
+
+    #[test]
+    fn app_icons_search_finds_an_app_by_name_or_desktop_id() {
+        let (e, types) = exports();
+        let mut a = with_icons();
+        let search = |a: &mut Applications, text: &str| {
+            a.activate(&Activated {
+                key: "k".into(),
+                action: ICONS_SEARCH.into(),
+                value: Some(nk::Value::Text(text.into())),
+            })
+        };
+        assert_eq!(search(&mut a, "NAUTILUS"), Effect::Redraw);
+        let list = format!("{:?}", a.icons_rows(&types, &e).unwrap());
+        assert!(list.contains("Files") && !list.contains("Firefox"));
+        // Its own search: the startup picker's is not touched.
+        assert!(a.query.is_empty());
+        search(&mut a, "anima");
+        let list = format!("{:?}", a.icons_rows(&types, &e).unwrap());
+        assert!(list.contains("Ánima") && !list.contains("Files"));
+        search(&mut a, "zzz");
+        let list = format!("{:?}", a.icons_rows(&types, &e).unwrap());
+        assert!(list.contains(e.text("settings.autostart.no-match").unwrap()));
+    }
+
+    #[test]
+    fn an_app_s_page_says_who_it_is_and_offers_its_icon() {
+        let (e, types) = exports();
+        let mut a = with_icons();
+        let c = a.catalogue.clone().unwrap();
+        let signal = app_page("org.signal.Signal.desktop");
+        assert_eq!(a.app_title(&signal), Some("Signal"));
+        let page = format!("{:?}", a.app_rows(&signal, &types, &e).unwrap());
+        assert!(page.contains(&format!(
+            "org.signal.Signal.desktop · {}",
+            e.text("settings.apps.origin.flatpak").unwrap()
+        )));
+        assert!(page.contains(e.text("settings.apps.badge.sandboxed").unwrap()));
+        assert!(page.contains(&picture("org.signal.Signal.desktop", 1, HEADER)));
+        // Its theme's icon: an image can be chosen, there is nothing to restore.
+        assert!(enabled(
+            &page,
+            &action(&c, "icon", "org.signal.Signal.desktop")
+        ));
+        assert!(!enabled(
+            &page,
+            &action(&c, "restore", "org.signal.Signal.desktop")
+        ));
+        // A package from the system says it is not sandboxed; its own icon can be restored.
+        let firefox = app_page("firefox.desktop");
+        let page = format!("{:?}", a.app_rows(&firefox, &types, &e).unwrap());
+        assert!(page.contains(e.text("settings.apps.badge.unsandboxed").unwrap()));
+        assert!(enabled(&page, &action(&c, "restore", "firefox.desktop")));
+        // A service that cannot change icons offers neither.
+        a.catalogue.as_mut().unwrap().icons_writable = false;
+        let page = format!("{:?}", a.app_rows(&firefox, &types, &e).unwrap());
+        assert!(!enabled(&page, &action(&c, "icon", "firefox.desktop")));
+        assert!(!enabled(&page, &action(&c, "restore", "firefox.desktop")));
+        // An app no longer there says so.
+        let gone = app_page("gone.desktop");
+        assert_eq!(a.app_title(&gone), None);
+        let page = format!("{:?}", a.app_rows(&gone, &types, &e).unwrap());
+        assert!(page.contains(e.text("settings.apps.detail.missing").unwrap()));
+    }
+
+    #[test]
+    fn an_icon_change_shows_as_asked_until_a_snapshot_says_what_is_true() {
+        let (e, types) = exports();
+        let mut a = with_icons();
+        let c = a.catalogue.clone().unwrap();
+        // No client: nothing is asked of a service that is not there.
+        assert_eq!(
+            a.activate(&pressed(action(&c, "icon", "org.signal.Signal.desktop"))),
+            Effect::None
+        );
+        assert!(!a.icon_chosen(
+            "org.signal.Signal.desktop",
+            std::path::Path::new("/home/a/signal.svg")
+        ));
+        assert!(a.iconing.is_empty());
+        a.iconing.insert(
+            "org.signal.Signal.desktop".into(),
+            Iconing {
+                own: true,
+                sequence: 1,
+                answered: Some(5),
+            },
+        );
+        let signal = app_page("org.signal.Signal.desktop");
+        let page = format!("{:?}", a.app_rows(&signal, &types, &e).unwrap());
+        // As asked meanwhile, and nothing more is asked while it is under way.
+        let list = format!("{:?}", a.icons_rows(&types, &e).unwrap());
+        assert_eq!(
+            list.matches(e.text("settings.apps.badge.override").unwrap())
+                .count(),
+            2
+        );
+        assert!(!enabled(
+            &page,
+            &action(&c, "icon", "org.signal.Signal.desktop")
+        ));
+        assert!(!enabled(
+            &page,
+            &action(&c, "restore", "org.signal.Signal.desktop")
+        ));
+        // The service publishes before it answers: the snapshot that shows it settles it.
+        a.catalogue.as_mut().unwrap().apps[0].own_icon = true;
+        a.settle();
+        assert!(a.iconing.is_empty());
+        // A newer snapshot that says otherwise is the truth.
+        a.iconing.insert(
+            "org.signal.Signal.desktop".into(),
+            Iconing {
+                own: false,
+                sequence: 2,
+                answered: Some(5),
+            },
+        );
+        a.catalogue.as_mut().unwrap().revision = 6;
+        a.settle();
+        assert!(a.iconing.is_empty());
+        assert!(a.own_icon(&a.catalogue.as_ref().unwrap().apps[0]));
+    }
+
+    #[test]
+    fn a_failed_icon_change_is_said_on_the_app_s_page_only() {
+        let (e, types) = exports();
+        let mut a = with_icons();
+        a.iconing.insert(
+            "firefox.desktop".into(),
+            Iconing {
+                own: false,
+                sequence: 3,
+                answered: None,
+            },
+        );
+        let reply = |sequence| Reply {
+            owner: ":1.7".into(),
+            epoch: 2,
+            asked: Asked::Icon("firefox.desktop".into()),
+            sequence,
+            result: Err("Failed".into()),
+        };
+        // An answer to an older press changes nothing.
+        assert!(!a.answer(reply(2)));
+        assert!(a.iconing.contains_key("firefox.desktop"));
+        assert!(a.answer(reply(3)));
+        assert!(a.iconing.is_empty());
+        assert_eq!(a.icon_error, Some("settings.apps.icon.error"));
+        assert_eq!((a.error, a.default_error), (None, None));
+        let error = e.text("settings.apps.icon.error").unwrap();
+        let page = format!(
+            "{:?}",
+            a.app_rows(&app_page("firefox.desktop"), &types, &e)
+                .unwrap()
+        );
+        assert!(page.contains(error));
+        let startup = format!("{:?}", a.startup_rows(&types, &e).unwrap());
+        assert!(!startup.contains(error));
+    }
+
+    #[test]
+    fn a_new_icon_revision_asks_for_art_again_and_keeps_the_old_meanwhile() {
+        let mut a = with_icons();
+        let key = ("firefox.desktop".to_owned(), 1, ICON as u32);
+        let raster = Arc::new(Raster::from_rgba(1, 1, vec![0; 4]).unwrap());
+        a.art.insert(key.clone(), raster);
+        a.asked.insert(key.clone());
+        let mut next = a.catalogue.clone().unwrap();
+        next.revision += 1;
+        a.adopt(Some(next.clone()));
+        assert!(a.asked.contains(&key), "the icons did not change");
+        next.icon_revision += 1;
+        a.adopt(Some(next.clone()));
+        assert!(a.asked.is_empty());
+        assert!(
+            a.pictures()
+                .contains_key(&picture("firefox.desktop", 1, ICON))
+        );
+        // Another service generation: its art and its answers are not this one's.
+        a.icon_error = Some("settings.apps.icon.error");
+        next.epoch += 1;
+        a.adopt(Some(next));
+        assert!(a.art.is_empty() && a.icon_error.is_none());
     }
 }

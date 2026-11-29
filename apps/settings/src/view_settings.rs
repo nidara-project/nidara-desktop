@@ -27,12 +27,14 @@ fn own(page: &Page) -> bool {
         || page.id == crate::applications::PAGE
         || page.id == crate::applications::STARTUP
         || page.id == crate::applications::DEFAULTS
+        || page.id == crate::applications::ICONS
 }
 /// A subpage drawn here that the manifest does not declare, and the page it is under.
 fn undeclared_parent(id: &str) -> Option<&'static str> {
     match id {
         crate::bar::CLOCK_PAGE => Some(crate::bar::PAGE),
         crate::applications::ADD => Some(crate::applications::STARTUP),
+        _ if crate::applications::app_of(id).is_some() => Some(crate::applications::ICONS),
         _ => None,
     }
 }
@@ -97,6 +99,14 @@ pub fn ordinary(page: &Page, session: &Session) -> bool {
             .iter()
             .all(|g| g.custom.is_none() && g.items.iter().all(|i| supported(i, session)))
 }
+/// Whose icon the file chooser is open for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum IconFor {
+    /// The system menu's, in the top bar.
+    Bar,
+    /// This app's own.
+    App(String),
+}
 struct Held {
     value: Value,
     at: Instant,
@@ -121,8 +131,8 @@ pub struct Model {
     font_request: Option<(String, nk::FontChoice)>,
     /// Top bar's pictures, decoded once per file.
     pub bar_pictures: crate::bar::Pictures,
-    /// "Change icon" pressed: the window opens the file chooser.
-    icon_request: bool,
+    /// "Change icon" or "Choose image…" pressed: the window opens the file chooser.
+    icon_request: Option<IconFor>,
     /// The Clock subpage's preview as last drawn.
     clock_text: String,
 }
@@ -151,17 +161,22 @@ impl Model {
         }
         Ok(())
     }
-    /// "Change icon" pressed since last asked.
-    pub fn take_icon_request(&mut self) -> bool {
-        std::mem::take(&mut self.icon_request)
+    /// "Change icon" or "Choose image…" pressed since last asked: whose icon it is.
+    pub fn take_icon_request(&mut self) -> Option<IconFor> {
+        self.icon_request.take()
     }
-    /// The file chosen for the system menu's icon.
+    /// The file chosen for `whose` icon.
     pub fn icon_chosen(
         &mut self,
+        whose: &IconFor,
         path: &std::path::Path,
         editor: &mut dyn Editor,
         e: &Exports,
     ) -> Result<(), String> {
+        if let IconFor::App(id) = whose {
+            self.applications.icon_chosen(id, path);
+            return Ok(());
+        }
         let key = "bar.launcherIcon";
         if !self.editable(key, editor.session(), e) {
             return Ok(());
@@ -421,18 +436,24 @@ impl Model {
                 crate::bar::Effect::ChooseIcon
                     if self.editable("bar.launcherIcon", editor.session(), e) =>
                 {
-                    self.icon_request = true
+                    self.icon_request = Some(IconFor::Bar)
                 }
                 _ => {}
             }
             return Ok(false);
         }
         if a.action.starts_with("apps:") {
-            if self.applications.activate(&a) == crate::applications::Effect::Added
-                && self.selected() == Some(crate::applications::ADD)
-            {
-                self.back_to(crate::applications::STARTUP);
-                return Ok(true);
+            match self.applications.activate(&a) {
+                crate::applications::Effect::Added
+                    if self.selected() == Some(crate::applications::ADD) =>
+                {
+                    self.back_to(crate::applications::STARTUP);
+                    return Ok(true);
+                }
+                crate::applications::Effect::ChooseIcon(id) => {
+                    self.icon_request = Some(IconFor::App(id))
+                }
+                _ => {}
             }
             return Ok(false);
         }
@@ -642,6 +663,10 @@ impl Model {
             content.extend(self.applications.startup_rows(types, e)?);
         } else if page.is_some_and(|p| p.id == crate::applications::DEFAULTS) {
             content.extend(self.applications.default_rows(types, e)?);
+        } else if page.is_some_and(|p| p.id == crate::applications::ICONS) {
+            content.extend(self.applications.icons_rows(types, e)?);
+        } else if let Some(id) = sub.filter(|id| crate::applications::app_of(id).is_some()) {
+            content.extend(self.applications.app_rows(id, types, e)?);
         } else if sub == Some(crate::applications::ADD) {
             content.extend(self.applications.picker_rows(types, e)?);
         } else if sub == Some(crate::bar::CLOCK_PAGE) {
@@ -861,6 +886,8 @@ impl Model {
                 Some(e.text("settings.bar.item.clock")?)
             } else if sub == Some(crate::applications::ADD) {
                 Some(e.text("settings.autostart.add.title")?)
+            } else if let Some(name) = sub.and_then(|id| self.applications.app_title(id)) {
+                Some(name)
             } else {
                 page.map(|p| e.text(&p.label)).transpose()?
             }
