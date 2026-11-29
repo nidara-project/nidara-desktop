@@ -261,6 +261,17 @@ async fn config1_snapshot_apply_gate_and_other_writers() {
     );
     assert_eq!(schema["keys"]["wallpaper.fit"]["value"], "fill");
     assert_eq!(schema["keys"]["wallpaper.color"]["value"], "#000000");
+    // The colours offered, each a valid value with a name for a reader.
+    let offered = schema["keys"]["wallpaper.color"]["ui"]["options"]
+        .as_array()
+        .unwrap();
+    assert_eq!(offered.len(), 8);
+    assert_eq!(offered[0]["value"], "#000000");
+    assert_eq!(offered[0]["i18n"], "settings.wallpaper.color.black");
+    assert!(offered.iter().all(|o| {
+        let v = o["value"].as_str().unwrap();
+        v.len() == 7 && v.starts_with('#') && v[1..].chars().all(|c| c.is_ascii_hexdigit())
+    }));
     assert_eq!(
         schema["keys"]["wallpaper.perMonitor"]["ui"]["control"],
         "toggle"

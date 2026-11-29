@@ -147,6 +147,7 @@ export const ICON_NAMES = [
     "nd-preferences-desktop-accessibility",
     "nd-preferences-desktop-peripherals",
     "nd-preferences-desktop-theme",
+    "nd-preferences-desktop-wallpaper",
     "nd-preferences-system",
     "nd-preferences-system-network",
     "nd-preferences-system-notifications",
@@ -199,7 +200,7 @@ const THEME_KEY = "interface-icon-theme"
  * names added since simply fall back to ours; a newer one is used too, and the
  * names we do not know are never asked for. Bump this when `SPEC.md` gains names.
  */
-export const ICON_SPEC_VERSION = 6
+export const ICON_SPEC_VERSION = 7
 const SPEC_KEY = "X-Nidara-Icon-Spec"
 
 /**

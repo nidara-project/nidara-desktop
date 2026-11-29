@@ -446,6 +446,7 @@ impl Network {
             images_label: title.into(),
             mimes: join::CERTIFICATES,
             current_folder: None,
+            directory: false,
         };
         match self.chooser.start(&client.conn, operation, open) {
             Ok(()) => self.certificate_pick = Some(operation),

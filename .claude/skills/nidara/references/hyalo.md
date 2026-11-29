@@ -2964,7 +2964,11 @@ maps is drawn over it.
   start, so the first frame has the picture, and `nidara-sessiond`'s follower sends each
   change as the IPC request `wallpaper` (`path`, `transition`, `fit`, `color`, and `monitors`
   while there is one per monitor), guarded as `Configure`. Hyalo never saves it. A file that
-  cannot be read shows `/usr/share/nidara/wallpaper.jpg`.
+  cannot be read shows `/usr/share/nidara/wallpaper.jpg`. With none chosen, Config1's
+  `wallpaper.current` READS the same picture at its place in the catalogue
+  (`/usr/share/nidara/wallpapers/wallpaper.jpg`), so Settings can mark it. The follower
+  therefore asks `registry::chosen_wallpaper`, never that key, and sends nothing until a
+  wallpaper is chosen.
 - **How it fits (#1146):** `fill` covers the output, the middle kept (what every wallpaper did
   before); `fit` shows it whole with `color` around it; `center` at its own size in the
   output's LOGICAL pixels, the colour around it; `color` is the colour alone and reads no file.

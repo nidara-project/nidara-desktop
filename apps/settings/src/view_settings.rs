@@ -30,6 +30,7 @@ fn own(page: &Page) -> bool {
         || page.id == crate::applications::ICONS
         || page.id == crate::users::PAGE
         || page.id == crate::ai::PAGE
+        || page.id == crate::wallpaper_page::PAGE
 }
 /// A subpage drawn here that the manifest does not declare, and the page it is under.
 fn undeclared_parent(id: &str) -> Option<&'static str> {
@@ -102,7 +103,7 @@ pub fn ordinary(page: &Page, session: &Session) -> bool {
             .iter()
             .all(|g| g.custom.is_none() && g.items.iter().all(|i| supported(i, session)))
 }
-/// Whose icon the file chooser is open for.
+/// What the file chooser is open for: an icon, a photo, or the wallpaper.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum IconFor {
     /// The system menu's, in the top bar.
@@ -111,6 +112,10 @@ pub enum IconFor {
     App(String),
     /// Your photo, in Users: framed after it is chosen.
     Photo,
+    /// The wallpaper: every screen's, or the one Wallpaper edits.
+    Wallpaper,
+    /// The folder the wallpaper changes through.
+    WallpaperFolder,
 }
 struct Held {
     value: Value,
@@ -133,6 +138,7 @@ pub struct Model {
     pub bluetooth: crate::bluetooth::Bluetooth,
     pub applications: crate::applications::Applications,
     pub users: crate::users::Users,
+    pub wallpaper: crate::wallpaper_page::Wallpaper,
     /// A font row pressed: its key and current choice, for the window to open the dialog.
     font_request: Option<(String, nk::FontChoice)>,
     /// Top bar's pictures, decoded once per file.
@@ -186,6 +192,23 @@ impl Model {
             }
             IconFor::Photo => {
                 self.users.photo_chosen(path);
+                return Ok(());
+            }
+            IconFor::Wallpaper => {
+                if let crate::wallpaper_page::Effect::Apply(key, value) =
+                    self.wallpaper.chosen(path, editor.session())
+                    && self.editable(key, editor.session(), e)
+                {
+                    self.send(key, value, editor, e)?;
+                }
+                return Ok(());
+            }
+            IconFor::WallpaperFolder => {
+                let key = "wallpaper.rotateFolder";
+                if self.editable(key, editor.session(), e) {
+                    let folder = path.to_string_lossy().into_owned();
+                    self.send(key, Value::Text(folder), editor, e)?;
+                }
                 return Ok(());
             }
             IconFor::Bar => {}
@@ -479,6 +502,26 @@ impl Model {
             }
             return Ok(false);
         }
+        if let Some(action) = a.action.strip_prefix("wallpaper:") {
+            use crate::wallpaper_page::Effect;
+            match self.wallpaper.act(action, a.value, editor.session()) {
+                Effect::Apply(key, value) if self.editable(key, editor.session(), e) => {
+                    self.send(key, value, editor, e)?
+                }
+                Effect::ChoosePicture
+                    if self.editable("wallpaper.current", editor.session(), e) =>
+                {
+                    self.icon_request = Some(IconFor::Wallpaper)
+                }
+                Effect::ChooseFolder
+                    if self.editable("wallpaper.rotateFolder", editor.session(), e) =>
+                {
+                    self.icon_request = Some(IconFor::WallpaperFolder)
+                }
+                _ => {}
+            }
+            return Ok(false);
+        }
         if a.action.starts_with("users:") {
             // What it asks for, the window opens (`Users::take_request`).
             self.users.activate(&a);
@@ -599,12 +642,11 @@ impl Model {
                     (p.id == "region" && crate::region::KEYS.contains(&key))
                         || (p.id == crate::bar::PAGE && crate::bar::KEYS.contains(&key))
                         || (p.id == "appearance" && crate::appearance::KEYS.contains(&key))
+                        || (p.id == crate::wallpaper_page::PAGE
+                            && crate::wallpaper_page::KEYS.contains(&key))
                         || p.groups.iter().enumerate().any(|(i, g)| {
-                            // Appearance leaves its wallpaper out (#1146), AI the Assistant's
-                            // groups: not drawn, not written.
-                            !(p.id == "appearance"
-                                && g.i18n.as_deref() == Some(crate::appearance::WALLPAPER_GROUP))
-                                && !(p.id == crate::ai::PAGE && !crate::ai::drawn(g))
+                            // AI leaves the Assistant's groups out: not drawn, not written.
+                            !(p.id == crate::ai::PAGE && !crate::ai::drawn(g))
                                 && allowed(&g.items, key, s, &self.open, &format!("{}/{i}", p.id))
                         })
                 }))
@@ -787,9 +829,6 @@ impl Model {
             );
         } else if let Some(p) = page.filter(|p| p.id == "appearance") {
             for (i, g) in p.groups.iter().enumerate() {
-                if g.i18n.as_deref() == Some(crate::appearance::WALLPAPER_GROUP) {
-                    continue;
-                }
                 let id = format!("{}/{i}", p.id);
                 let mut rows = vec![];
                 for (n, item) in g.items.iter().enumerate() {
@@ -854,6 +893,69 @@ impl Model {
                         nk::Column::new(format!("{id}/rows"), rows),
                     )
                     .into(),
+                );
+            }
+        } else if page.is_some_and(|p| p.id == crate::wallpaper_page::PAGE) {
+            let error = |key: &str| self.errors.get(key).cloned();
+            let rows = crate::wallpaper_page::Rows {
+                types,
+                session,
+                exports: e,
+                page: &self.wallpaper,
+                error: &error,
+            };
+            let key = |k: &str| Item::Key {
+                key: k.into(),
+                visible_when: None,
+                sensitive_when: None,
+            };
+            let mut picture = rows.picture()?;
+            picture.extend(self.items(
+                &[key("wallpaper.transition")],
+                "wallpaper/transition",
+                host,
+                session,
+                e,
+            )?);
+            if !picture.is_empty() {
+                group(
+                    &mut content,
+                    "wallpaper/picture",
+                    e.text("settings.appearance.group.wallpaper")?,
+                    picture,
+                );
+            }
+            if rows.screens() {
+                let screens = self.items(
+                    &[key("wallpaper.perMonitor")],
+                    "wallpaper/screens",
+                    host,
+                    session,
+                    e,
+                )?;
+                if !screens.is_empty() {
+                    group(
+                        &mut content,
+                        "wallpaper/screens",
+                        e.text("settings.wallpaper.group.screens")?,
+                        screens,
+                    );
+                }
+            }
+            let mut rotation = self.items(
+                &[key("wallpaper.rotate")],
+                "wallpaper/rotation",
+                host,
+                session,
+                e,
+            )?;
+            rotation.extend(rows.rotation()?);
+            if !rotation.is_empty() {
+                group(
+                    &mut content,
+                    "wallpaper/rotation",
+                    e.text("settings.wallpaper.group.rotation")?,
+                    rotation,
                 );
             }
         } else if let Some(p) = page.filter(|p| p.id == crate::ai::PAGE) {

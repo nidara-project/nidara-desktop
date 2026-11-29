@@ -119,7 +119,7 @@ impl<E: Editor> Fixture<E> {
         let mut tree = Tree::new("Settings", styles.metrics, styles.text.clone()).unwrap();
         styles.apply(&mut tree).unwrap();
         let content = tree.append(tree.root(), Kind::Scroll, "Content").unwrap();
-        let mut page = exports.page("appearance").unwrap().clone();
+        let mut page = appearance_with_wallpaper(&exports);
         page.groups.retain(|g| {
             g.items
                 .iter()
@@ -346,7 +346,7 @@ fn full_exported_appearance_mounts_with_only_real_builders() {
     };
     let rendered = Rendered::build(
         h,
-        exports.page("appearance").unwrap(),
+        &appearance_with_wallpaper(&exports),
         &mut builders,
         content,
         21,
@@ -397,6 +397,26 @@ fn full_exported_appearance_mounts_with_only_real_builders() {
         .unwrap();
 }
 
+/// The old window's Appearance as it was before the wallpaper left it for a page of its own
+/// (#1146, `wallpaper_page`): these builders draw that group, which no built-in page has now.
+fn appearance_with_wallpaper(exports: &Exports) -> crate::manifest::Page {
+    let mut page = exports.page("appearance").unwrap().clone();
+    page.groups.insert(1, old_wallpaper_group());
+    page
+}
+/// `tests/fixtures/old-appearance-wallpaper.json`, as the manifest reads a group.
+fn old_wallpaper_group() -> crate::manifest::Group {
+    let group: serde_json::Value = serde_json::from_str(include_str!(
+        "../../tests/fixtures/old-appearance-wallpaper.json"
+    ))
+    .unwrap();
+    let mut old = crate::manifest::parse(&serde_json::json!([{
+        "id": "old", "kind": "preference", "label": "settings.appearance.title",
+        "groups": [group]
+    }]))
+    .unwrap();
+    old.remove(0).groups.remove(0)
+}
 struct Bus {
     daemon: std::process::Child,
     directory: PathBuf,

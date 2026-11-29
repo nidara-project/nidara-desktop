@@ -38,6 +38,8 @@ pub struct Open {
     /// The image types offered under `images_label`.
     pub mimes: &'static [&'static str],
     pub current_folder: Option<PathBuf>,
+    /// A folder is chosen rather than a file (the portal's `directory`).
+    pub directory: bool,
 }
 /// The wallpaper's types.
 pub const WALLPAPER_IMAGES: &[&str] = &[
@@ -251,6 +253,9 @@ async fn run(
     ]);
     if let Some(folder) = folder {
         options.insert("current_folder", Value::from(folder));
+    }
+    if open.directory {
+        options.insert("directory", Value::from(true));
     }
     let result = bounded(async {
         let p = Proxy::new(

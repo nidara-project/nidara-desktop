@@ -615,8 +615,25 @@ Appearance (8c) is a page module too (`appearance.rs`): its schema-control keys 
 rows; the accent is `nk::Swatches` in Config1's value order with the exported colours, the night
 schedule two `nk::TimeField`s, each font an `nk::FontButton` whose press asks the window
 (`Model::take_font_request`) to run `nk::FontDialog` modally, the answer written in points as
-a Pango description (`font_value`). The wallpaper group is neither drawn nor writable there: it
-moves to its own page (#1146, owner 23-11).
+a Pango description (`font_value`). The wallpaper is not there: it has its own page.
+Wallpaper (#1146) is `wallpaper_page.rs`, after Appearance. It holds Config1's nine `wallpaper.*`
+keys, and no other page writes them.
+- **The picture group:** an `nk::Picture` preview and an `nk::PictureGrid` of the catalogue,
+  then the picture shown if it is none of them. Below are Browse… (the file chooser), the fit
+  and the colour (`nk::Swatches` of Config1's named options; it is hidden with `fill`).
+- **The screen list** shows only with one per screen. That switch has its own group, drawn
+  when there is more than one output or the switch is on. With it on, every choice goes into
+  the chosen screen's entry of `wallpaper.monitors`, keyed by Display1's `identity`; with it
+  off, choices go to the common keys.
+- **The automatic change:** a folder through the chooser with `file_chooser::Open { directory:
+  true }` (the portal's `directory` option), and the interval as presets, plus the value set
+  if it is not one of them.
+- **Pictures** decode on `image_load`'s workers, one `Load` per picture and size, with a
+  budget. A file that fails is not asked for again. Colour-only is a 1×1 raster of the colour.
+- **Nothing chosen:** `wallpaper.current` reads the shipped wallpaper (sessiond, `shown`), so
+  a new account sees it marked.
+- **The old nk_widgets window** still has its `wallpaperPicker`. Its tests take the old group
+  from `tests/fixtures/old-appearance-wallpaper.json`, since `pages.json` no longer has it.
 Top bar (8e) is `bar.rs`. It holds only what belongs to the bar itself, right to left: the
 clock, whose Configure opens the **Clock subpage** `bar/clock`; the Control Center, fixed; the
 window title; the system menu's icon, changed through the portal's file chooser
@@ -683,7 +700,8 @@ App icons lists every app a person opens; an app's page (`apps/icons/<desktop-id
 `app_page`/`app_of`) is in `undeclared_parent`. Its own icon is the snapshot's
 `IconOverrides`, from the off-actor icon audit (never a stat on the actor); a shared
 legacy override is not the app's own. Settings sends the image as a `file://` URI
-(`file_chooser::file_uri`); `IconFor` says whose icon the chooser is open for. Art is
+(`file_chooser::file_uri`); `IconFor` says what the chooser is open for (an icon, a photo,
+the wallpaper or its folder). Art is
 keyed by size and asked again on an `IconRevision` change, the old kept meanwhile.
 Sandboxed / Not sandboxed is `nk::Badge`: drawn, no focus, its text a label.
 A Flatpak's page shows its permissions (`permissions.rs`), read and written where Flatseal

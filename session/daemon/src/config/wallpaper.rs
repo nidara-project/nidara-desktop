@@ -9,6 +9,18 @@ use super::*;
 
 const FITS: &[&str] = &["fill", "fit", "center", "color"];
 const BLACK: &str = "#000000";
+/// The colours Settings offers for wallpaper.color, each with its name for a reader: dark, as
+/// the shell's white text needs. Any other #rrggbb is still taken.
+const COLORS: &[(&str, &str)] = &[
+    (BLACK, "black"),
+    ("#2e3036", "graphite"),
+    ("#3b4658", "slate"),
+    ("#1c2a48", "navy"),
+    ("#1d4b4f", "teal"),
+    ("#23412f", "forest"),
+    ("#432a4d", "plum"),
+    ("#4d2230", "wine"),
+];
 /// How often the wallpaper rotates until the user says otherwise, in minutes.
 const EVERY: f64 = 30.;
 /// What a folder's pictures may be for the rotation: the formats Hyalo draws. AVIF, which
@@ -46,7 +58,15 @@ pub(super) fn keys() -> Vec<Key> {
             validate: Some(valid_color),
             get: |st| Value::Text(color(&read_wallpaper(st)["color"])),
             set: Some(|st, v| write_wallpaper(st, |c| c["color"] = json!(text(v)))),
-            ui: None,
+            ui: Some(|_| {
+                let options: Vec<Json> = COLORS
+                    .iter()
+                    .map(|(value, name)| {
+                        json!({"value": value, "i18n": format!("settings.wallpaper.color.{name}")})
+                    })
+                    .collect();
+                json!({"i18n": "settings.wallpaper.color", "control": "swatches", "options": options})
+            }),
             watch: &[],
             file: true,
         },
@@ -333,6 +353,17 @@ mod tests {
         assert_eq!(color(&json!("#ABCDEF")), "#abcdef");
         assert_eq!(color(&json!("blue")), BLACK);
         assert_eq!(color(&Json::Null), BLACK);
+        // Every colour offered is one Config1 keeps as it is, and none twice.
+        for (value, _) in COLORS {
+            assert_eq!(
+                valid_color(value),
+                Ok(Value::Text((*value).into())),
+                "{value}"
+            );
+        }
+        let mut names: Vec<_> = COLORS.iter().map(|(_, n)| n).collect();
+        names.dedup();
+        assert_eq!(names.len(), COLORS.len());
     }
 
     #[test]

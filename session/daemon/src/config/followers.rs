@@ -109,7 +109,8 @@ impl Snapshot {
             Value::Text(s) => s,
             _ => unreachable!(),
         };
-        let path = text("wallpaper.current");
+        // The one chosen, not wallpaper.current: that reads the shipped one while none is.
+        let path = registry::chosen_wallpaper(st);
         let fit = text("wallpaper.fit");
         let per_monitor =
             registry::get(st, registry::find("wallpaper.perMonitor").unwrap()) == Value::Bool(true);
