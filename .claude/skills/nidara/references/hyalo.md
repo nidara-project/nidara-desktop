@@ -2817,7 +2817,11 @@ screenshot, and check the value moved (a drag beside the slider still drew every
   Only scene-driven captures renew flashes; the cost counters still report ALL real
   rendered frames, damage and captures. Offscreen screenshots do not advance this
   tracker. One entry per rectangle; it shows in `msg screenshot` too. The unchanged
-  smoke requires an idle desktop to settle with the overlay enabled.
+  smoke requires an idle desktop to settle with the overlay enabled. ⚠️ The overlay
+  turns ONE client commit into a 400 ms fade (~24 frames at 60 Hz), so "idle" means no
+  commits at all: a D-Bus property that changes for nothing makes the shell repaint and
+  fails it (#1209: Audio1's `Generation` on every failed PipeWire retry). `frames_drawn`
+  counts rendered frames only; a re-queued redraw with no damage is not one.
 
 
 ## Testing Hyalo

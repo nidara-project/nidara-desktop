@@ -29,7 +29,11 @@ times out.
 The root implements ObjectManager. Subscribe before `GetManagedObjects`, apply
 updates in bus order, and discard all proxies on bus name-owner change. Object
 paths include a provider generation and PipeWire serial; provider numeric IDs
-are never client identity. Root defaults become `/` before removed interfaces
+are never client identity. `Generation` advances only when a provider connects:
+a failed reconnect attempt keeps the last one and announces nothing unless its
+error text changed. Counting attempts made every Audio1 client (the bar and the
+dock, whole) redraw on each retry while PipeWire was absent, which is CI's case.
+Root defaults become `/` before removed interfaces
 are announced. Additions are installed before root references are published.
 PropertiesChanged carries values only for changed fields, with no invalidated
 properties or getter round-trips. A volume drag does not announce unchanged root
