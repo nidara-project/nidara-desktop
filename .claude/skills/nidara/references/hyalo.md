@@ -2978,6 +2978,15 @@ maps is drawn over it.
   An identity is a JSON array as text (`["DEL","U2720Q","1234"]`; under winit `["","winit"]`).
   With `wallpaper.perMonitor` off the follower sends no `monitors`, and each monitor's choice
   stays in the file for when it is turned on again.
+- **Rotation (#1146) is sessiond's, not Hyalo's.** `wallpaper.rotate`, `rotateFolder` and
+  `rotateMinutes` (1–1440, 30 by default) live in the same file; the followers' `rotation` loop
+  (followers.rs, beside the night-light schedule) makes the folder's next picture by name
+  `wallpaper.current` through `registry::set`, so Hyalo hears of it as of any other change,
+  with its transition. The count restarts on turning it on, on a new folder or interval and at
+  session start, never on the change it made itself (`Rotation::update` compares the folder
+  and interval only). Only the folder's own JPEG/PNG/WebP/GIF, hidden files out: AVIF is
+  accepted for `wallpaper.current` but Hyalo would show the default. A monitor with its own
+  picture keeps it.
 - **Per output:** one buffer at the output's size in pixels, for that output's choice. The first
   is decoded where it is first drawn; later ones on a thread, the one before shown meanwhile.
   A change of mode or scale decodes again.
