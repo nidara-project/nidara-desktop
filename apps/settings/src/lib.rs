@@ -20,6 +20,7 @@
 
 pub mod about;
 pub mod appearance;
+pub mod applications;
 pub mod audio;
 pub mod bar;
 pub mod bluetooth;

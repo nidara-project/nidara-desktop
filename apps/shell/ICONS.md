@@ -10,7 +10,9 @@ pictures are different resources. No artwork or theme has changed.
 
 Install once after connecting Applications1; subscribe with an RAII callback,
 request keys, query readiness, and paint shared assets. Never add a surface-local
-GetIcon connection/worker, filesystem resolver or decoded image cache. Application
+GetIcon connection/worker, filesystem resolver or decoded image cache. This memory is
+the shell's: another process (Settings' Apps pages) asks GetIcon through the same
+call and error classes in `nk_platform::applications`, with a cache of its own. Application
 keys include unique owner, epoch, icon revision, identity/generation, logical size
 and scale. A larger texture can serve a smaller size of the same identity. Owner,
 theme/revision or generation changes retire old keys and in-flight responses.

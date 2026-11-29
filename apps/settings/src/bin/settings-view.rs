@@ -56,6 +56,14 @@ impl Settings {
                 // Closing its connection ends the discovery and visibility leases.
                 self.model.bluetooth = Default::default();
             }
+            let catalogue = nk_settings::applications::reads_catalogue;
+            if catalogue(self.shown.as_deref()) && !catalogue(selected.as_deref()) {
+                // Startup apps and its picker share one connection, closed when both are left.
+                self.model.applications = Default::default();
+            }
+            if catalogue(selected.as_deref()) && !catalogue(self.shown.as_deref()) {
+                self.model.applications.visit();
+            }
             match selected.as_deref() {
                 Some(nk_settings::network::PAGE) => self.model.network.visit(),
                 Some(nk_settings::bluetooth::PAGE) => self.model.bluetooth.visit(),
@@ -74,6 +82,9 @@ impl Settings {
             }
             if self.model.selected() == Some(nk_settings::bar::PAGE) {
                 self.host.set_pictures(self.model.bar_pictures.current(s));
+            }
+            if nk_settings::applications::reads_catalogue(self.model.selected()) {
+                self.host.set_pictures(self.model.applications.pictures());
             }
         }
         let (m, e, s) = (&self.model, &self.exports, self.client.session());
@@ -266,6 +277,7 @@ impl Application for Settings {
             .model
             .poll_interval_ms(Instant::now(), self.host.poll_interval_ms());
         if self.chooser.pending()
+            || nk_settings::applications::reads_catalogue(self.shown.as_deref())
             || matches!(
                 self.shown.as_deref(),
                 Some(
@@ -302,6 +314,7 @@ impl Application for Settings {
         self.dirty |= self.model.audio.poll();
         self.dirty |= self.model.network.poll();
         self.dirty |= self.model.bluetooth.poll();
+        self.dirty |= self.model.poll_applications();
         if self.model.display.poll() {
             self.host.cancel_menu();
             self.dirty = true;
@@ -334,7 +347,11 @@ impl Application for Settings {
             self.host.cancel_menu();
             self.commit(window)?;
         }
-        if self.model.audio.poll() | self.model.network.poll() | self.model.bluetooth.poll() {
+        if self.model.audio.poll()
+            | self.model.network.poll()
+            | self.model.bluetooth.poll()
+            | self.model.poll_applications()
+        {
             self.dirty = true;
             self.commit(window)?;
         }

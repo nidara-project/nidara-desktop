@@ -654,6 +654,15 @@ for the shell's prompt. While the page is shown it holds a discovery and a
 visibility lease on its own connection, so leaving the page (which drops that
 connection) ends both: never release them by hand from somewhere else. The
 service keeps a held lease across the radio going off and on.
+Apps (8h) reads Applications1 through `nk_platform::applications`, the reader
+the dock uses. Each process keeps its own model and icon cache: the shell's is
+`icon_memory`, Settings' lives as long as its Apps pages. A subpage's parent is
+the manifest's `parent`; only pages the manifest does not declare (Clock, the
+Startup apps picker) are in `undeclared_parent`, and no subpage is in the
+sidebar. Startup apps is Applications1's XDG autostart preference, which the
+session's XDG autostart runs at the next login. D-Bus-activated, terminal,
+Flatpak and Snap apps cannot be added yet. Only the installed native Settings
+is granted SetAutostart.
 `power.profile` is PPD's ActiveProfile on the system bus, announced by PPD's own
 signals; Config1 tests set `DBUS_SYSTEM_BUS_ADDRESS` to their private bus.
 `region.timezone` is timedated's, set asynchronously behind polkit: `Apply` answers the old zone and the new one is

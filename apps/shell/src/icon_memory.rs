@@ -57,16 +57,7 @@ pub struct Asset {
 }
 impl Asset {
     fn new(raw: Icon) -> Result<Arc<Self>, FetchError> {
-        if raw.width == 0
-            || raw.height == 0
-            || raw.width > 1024
-            || raw.height > 1024
-            || raw.rgba.len() != raw.width as usize * raw.height as usize * 4
-        {
-            return Err(FetchError::Unavailable);
-        }
-        let raster = Raster::from_rgba(raw.width as u16, raw.height as u16, raw.rgba.clone())
-            .map_err(|_| FetchError::Unavailable)?;
+        let raster = raw.raster().ok_or(FetchError::Unavailable)?;
         Ok(Arc::new(Self {
             raw,
             raster: Arc::new(raster),
@@ -81,12 +72,7 @@ impl PartialEq for Asset {
         self.raw == other.raw
     }
 }
-#[derive(Clone, Debug, PartialEq)]
-pub enum FetchError {
-    Busy,
-    Retry,
-    Unavailable,
-}
+pub use nk_platform::applications::IconError as FetchError;
 #[derive(Clone)]
 enum Value {
     Pending,
@@ -621,27 +607,7 @@ fn worker(inner: Arc<Inner>) {
         }
     }
 }
-fn remote_error(e: zbus::Error) -> FetchError {
-    if let zbus::Error::MethodError(name, _, _) = &e {
-        if name.as_str().ends_with(".Busy") {
-            return FetchError::Busy;
-        }
-        if [
-            ".NotFound",
-            ".Unavailable",
-            ".Stale",
-            ".Invalid",
-            ".Unsupported",
-            ".AccessDenied",
-        ]
-        .iter()
-        .any(|s| name.as_str().ends_with(s))
-        {
-            return FetchError::Unavailable;
-        }
-    }
-    FetchError::Retry
-}
+use nk_platform::applications::icon_error as remote_error;
 fn fetch(conn: &zbus::blocking::Connection, key: &Key) -> Result<Icon, FetchError> {
     let (w, h, mut rgba) = match key {
         Key::App {
@@ -678,13 +644,17 @@ fn fetch(conn: &zbus::blocking::Connection, key: &Key) -> Result<Icon, FetchErro
                     "GetLayoutIcon",
                     &(*epoch, id, *logical, scale),
                 ),
-                _ => conn.call_method(
-                    Some(dest),
-                    crate::apps::PATH,
-                    Some(crate::apps::IFACE),
-                    "GetIcon",
-                    &(*epoch, id, *generation, *logical, scale),
-                ),
+                _ => {
+                    return nk_platform::applications::get_icon(
+                        conn,
+                        dest,
+                        *epoch,
+                        id,
+                        *generation,
+                        *logical,
+                        scale,
+                    );
+                }
             }
             .map_err(remote_error)?;
             let (_, w, h, rgba): (String, u32, u32, Vec<u8>) = reply
