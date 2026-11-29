@@ -3419,7 +3419,10 @@ modality protocol. PopupSnapshot tokens cover ordinary/modal/restored publicatio
 Requests require that snapshot and current view generation and cannot target
 parent controls. Stage external changes, invalidate/close first, apply after borrow
 ends; invalidation suppresses launcher focus restoration. Normal close restores
-only an available/showing/focusable launcher. run_dialog_with_options inherits the
+only an available/showing/focusable launcher. A launcher only scrolled out of its
+region counts as showing (`ViewState::on_page`): activated through AT-SPI (Orca, the
+Assistant's `do_app_action`) it is below the fold, and focus scrolls it back on close.
+Under a closed reveal it does not count. run_dialog_with_options inherits the
 parent's connection/app-id and accepts caller size/title; legacy run_dialog uses
 the same implementation. Window-local bounds are not a screen/parent-origin claim.
 CPU tests and compiled transport are not native FontChooser/IME/Orca acceptance.

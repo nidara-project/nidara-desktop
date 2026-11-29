@@ -526,7 +526,9 @@ A component that paints a picture names it (`Component::picture`) and gets the s
 raster as `Paint::picture`, never a raster of its own. `nk::ImageCropper` (#1103 8i) is
 the first: the app owns its `nk::Crop` (a square in the picture's own pixels), both the
 picture (`Value::Crop`) and its zoom slider (`Value::Number`) report on one action, and
-`ImageCropper::apply` turns either into the square. A spacer takes a stack's spare room
+`ImageCropper::apply` turns either into the square. A framed `nk::Entry` asks for five field
+heights of width (`FIELD_LEAST`, as `PasswordEntry` does), so at a row's end it never folds
+to its padding: give a field no width of its own. A spacer takes a stack's spare room
 before any grower does: a composition that wants a grower gives its gaps fixed widths.
 Disclosure is the first new component on that interface: data comes in its constructor,
 never a new Configure property. Disclosure.node builds its header plus a common Reveal;
@@ -686,6 +688,19 @@ keyfiles. The ID is the record's `OriginId`, checked as a Flatpak ID before any 
 argument. Its worker lives while the page is shown and follows the store's Changed and
 inotify on the user overrides dir. `scripts/dev/permissions-probe.sh` runs it against the
 real store and flatpak on a private bus; it is not in CI.
+Users (8i) is `users.rs` over AccountsService on the system bus (`users/accounts.rs`, a
+worker the page polls): the caller's own name and photo need no password, everything else
+is polkit's `auth_admin`, so those calls carry `AllowInteractiveAuth` and have no time
+limit, and `Denied` comes back as a row error. Another account is its own page
+(`users/<uid>`, in `undeclared_parent`). The photo goes through the portal's file chooser,
+then `nk::ImageCropper` in a dialog; the square is written to `~/.face` (256 px) and handed
+to `SetIconFile`. Creating an account sends a crypt(3) hash from libcrypt, never the
+password. Your OWN password is changed by `passwd`, as GNOME does, because AccountsService
+would ask a standard account for an administrator's (`users/passwd.rs`): PAM reads ONE
+line per prompt, so each answer is written only once its prompt has shown (an answer
+written ahead is swallowed; the test's fake `passwd` reads that way). A dialog that sends
+changes borrows the page's worker (`dialogs::Lent`) and hands back what it did not use.
+Never test any of it against a real account: run the tests, not `passwd`.
 `power.profile` is PPD's ActiveProfile on the system bus, announced by PPD's own
 signals; Config1 tests set `DBUS_SYSTEM_BUS_ADDRESS` to their private bus.
 `region.timezone` is timedated's, set asynchronously behind polkit: `Apply` answers the old zone and the new one is
