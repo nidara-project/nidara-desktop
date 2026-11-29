@@ -167,20 +167,28 @@ impl Config1 {
         self.store
             .call(move |st| {
                 let consent = registry::consent(st);
-                // The shell may write the dock's own keys (its dock menu), never the rest.
-                peer.authorize(Operation::Configure, consent)
-                    .or_else(|e| {
-                        if key.starts_with("dock.") {
-                            peer.authorize(Operation::ConfigureDock, consent)
-                        } else {
-                            Err(e)
-                        }
-                    })
-                    .map_err(ConfigError::AccessDenied)?;
+                // A gate is written only by Settings, never through the consent it changes.
+                let door = if registry::find(&key).is_some_and(registry::settings_only) {
+                    peer.authorize(Operation::ChangeConsent, consent)
+                        .map_err(ConfigError::AccessDenied)?;
+                    registry::Door::Settings
+                } else {
+                    // The shell may write the dock's own keys (its dock menu), never the rest.
+                    peer.authorize(Operation::Configure, consent)
+                        .or_else(|e| {
+                            if key.starts_with("dock.") {
+                                peer.authorize(Operation::ConfigureDock, consent)
+                            } else {
+                                Err(e)
+                            }
+                        })
+                        .map_err(ConfigError::AccessDenied)?;
+                    registry::Door::Ordinary
+                };
                 let before = registry::find(&key)
                     .filter(|k| registry::available(st, k))
                     .map(|k| registry::get(st, k));
-                let result = registry::set(st, &key, &raw);
+                let result = registry::set(st, &key, &raw, door);
                 if (registry::compositor_key(&key)
                     || matches!(key.as_str(), registry::LANGUAGE_KEY | registry::FORMAT_KEY))
                     && let Some(k) = registry::find(&key)

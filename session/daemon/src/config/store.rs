@@ -127,7 +127,12 @@ pub fn spawn(changes: Arc<Changes>) -> Handle {
                     .ok()
                     .filter(|l| !l.is_empty())
                 {
-                    if let Err(e) = registry::set(&store, registry::LANGUAGE_KEY, &lang) {
+                    if let Err(e) = registry::set(
+                        &store,
+                        registry::LANGUAGE_KEY,
+                        &lang,
+                        registry::Door::Ordinary,
+                    ) {
                         eprintln!("[config] the login screen's language was not kept: {e:?}");
                     }
                     // Once: a restart of this daemon must not undo what Settings changed since.

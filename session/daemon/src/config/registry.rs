@@ -13,6 +13,8 @@
 //!
 //! Lives on the GLib thread (`store.rs`): a `gio::Settings` is not `Send`.
 
+#[path = "ai.rs"]
+mod ai;
 #[path = "bar.rs"]
 mod bar;
 #[path = "desktop.rs"]
@@ -776,23 +778,8 @@ fn table() -> Vec<Key> {
             watch: &[(AUDIO, "alert-volume")],
             file: false,
         },
-        Key {
-            name: "ai.allowConfigWrite",
-            desc: "Whether agents may change settings via setConfig. Toggle it in Settings → AI.",
-            kind: Kind::Boolean,
-            // The gate itself: never through this door.
-            writable: false,
-            needs: &[AI],
-            values: None,
-            catalogue: None,
-            validate: None,
-            get: |st| Value::Bool(st.s(AI).boolean("allow-config-write")),
-            set: None,
-            ui: Some(|_| json!({"i18n": "settings.ai.allow-config-write", "control": "toggle"})),
-            watch: &[(AI, "allow-config-write")],
-            file: false,
-        },
     ];
+    keys.extend(ai::keys());
     keys.extend(power_keys());
     keys.extend(dock_keys());
     keys.extend(ordinary::keys());
@@ -834,6 +821,17 @@ pub fn get(st: &Store, key: &Key) -> Value {
 }
 fn writable(key: &Key) -> bool {
     key.writable && key.set.is_some()
+}
+/// Read-only through Config1 yet with a setter: an agent gate, written only by Settings.
+pub fn settings_only(key: &Key) -> bool {
+    !key.writable && key.set.is_some()
+}
+/// Who is writing, as `Config1::set` authorized it: a key that is `settings_only` is
+/// written only through `Door::Settings`, which takes `Operation::ChangeConsent`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Door {
+    Ordinary,
+    Settings,
 }
 /// Read consent at the point of effect on the GLib thread; no cached bus-name trust.
 pub fn consent(st: &Store) -> nidara_access::Consent {
@@ -901,11 +899,11 @@ pub fn parse(st: &Store, key: &Key, raw: &str) -> Result<Value, String> {
 }
 
 /// Validated and written; the value in force after it.
-pub fn set(st: &Store, name: &str, raw: &str) -> Result<Value, Refusal> {
+pub fn set(st: &Store, name: &str, raw: &str, door: Door) -> Result<Value, Refusal> {
     let key = find(name)
         .filter(|k| available(st, k))
         .ok_or_else(|| Refusal::Invalid(format!("unknown key: {name} — try `describeConfig`")))?;
-    if !writable(key) {
+    if !writable(key) && !(door == Door::Settings && settings_only(key)) {
         return Err(Refusal::Invalid(format!(
             "read-only key: {name} (changeable only from the Settings window)"
         )));
@@ -924,7 +922,7 @@ pub fn describe(st: &Store) -> Json {
     for key in keys() {
         let available = available(st, key);
         let mut e = json!({"desc": key.desc, "type": key.kind.name(), "writable": writable(key),
-            "available": available});
+            "settingsOnly": settings_only(key), "available": available});
         if let Kind::Number { min, max } = key.kind {
             e["min"] = json!(min);
             e["max"] = json!(max);
@@ -1267,7 +1265,7 @@ pub fn adopt_gnome_wallpaper(st: &Store, uri: &str) -> Result<bool, String> {
     if same {
         return Ok(false);
     }
-    match set(st, "wallpaper.current", &path) {
+    match set(st, "wallpaper.current", &path, Door::Ordinary) {
         Ok(_) => Ok(true),
         Err(Refusal::Invalid(e)) | Err(Refusal::Failed(e)) => Err(e),
     }
