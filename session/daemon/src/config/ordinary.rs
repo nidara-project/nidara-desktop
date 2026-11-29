@@ -201,6 +201,16 @@ pub(super) fn keys() -> Vec<Key> {
     );
     timeout.needs = &[NOTIFICATIONS];
     timeout.watch = &[(NOTIFICATIONS, "popup-timeout")];
+    let mut silence = key(
+        "gaming.silenceNotifications",
+        "While a game runs, and for a few seconds after, notification popups wait (critical ones still show). The shell does it; Hyalo only says which windows are games.",
+        Kind::Boolean,
+        |s| Value::Bool(s.s(GAMING).boolean("silence-notifications")),
+        |s, v| put_bool(s, GAMING, "silence-notifications", v),
+        |_| toggle("settings.gaming.silence-notifications"),
+    );
+    silence.needs = &[GAMING];
+    silence.watch = &[(GAMING, "silence-notifications")];
     let mut scale = key(
         "accessibility.textScale",
         "Text scale factor (0.75 to 1.50).",
@@ -274,6 +284,7 @@ pub(super) fn keys() -> Vec<Key> {
     vec![
         dnd,
         timeout,
+        silence,
         scale,
         cursor,
         motion,

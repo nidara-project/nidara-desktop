@@ -7,7 +7,7 @@ use nk_settings::{
     exports::Exports,
     manifest,
     session::{ApplyError, Command, Raw, Session},
-    view_settings::{IconFor, Model, ordinary},
+    view_settings::{IconFor, Model, listed, ordinary},
 };
 use serde_json::json;
 use std::{
@@ -1046,5 +1046,64 @@ fn the_wallpaper_page_writes_its_keys_and_asks_for_a_picture_and_a_folder() {
                 Value::Text("/home/me/Pictures".into())
             ),
         ]
+    );
+}
+#[test]
+fn gaming_is_one_switch_that_works_and_is_drawn_only_while_config1_serves_it() {
+    let root = std::env::var_os("NK_SETTINGS_DATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../build/settings-data")
+        });
+    let e = Exports::load(&root).expect("generate settings-data before running Settings tests");
+    let gaming = e.page("gaming").unwrap();
+    // Only what the desktop does: the game art and the power profile have no one to act on
+    // them, so the page does not offer them.
+    let keys: Vec<String> = gaming
+        .groups
+        .iter()
+        .flat_map(|g| g.items.iter())
+        .map(|i| match i {
+            manifest::Item::Key { key, .. } => key.clone(),
+            other => panic!("only Config1 rows on Gaming, found {other:?}"),
+        })
+        .collect();
+    assert_eq!(keys, ["gaming.silenceNotifications"]);
+    let snapshot = |keys: serde_json::Value| {
+        let (mut session, _) = Session::start();
+        session.handle(Raw::Snapshot(Ok((
+            7,
+            1,
+            json!({"schemaVersion": 1, "keys": keys}).to_string(),
+        ))));
+        session
+    };
+    assert!(!listed(gaming, &snapshot(json!({}))), "no key, no page");
+    let mut f = Fake {
+        session: snapshot(
+            json!({"gaming.silenceNotifications": {"type": "boolean", "value": true,
+            "available": true, "writable": true,
+            "ui": {"control": "toggle", "i18n": "settings.gaming.silence-notifications"}}}),
+        ),
+        sent: vec![],
+    };
+    assert!(listed(gaming, &f.session));
+    let mut m = Model::default();
+    m.reconcile(&e, &f.session);
+    let now = Instant::now();
+    m.activate(action("page:gaming", None), false, &mut f, &e, now)
+        .unwrap();
+    assert_eq!(m.selected(), Some("gaming"));
+    m.activate(
+        action("set:gaming.silenceNotifications", None),
+        false,
+        &mut f,
+        &e,
+        now,
+    )
+    .unwrap();
+    assert_eq!(
+        f.sent,
+        vec![("gaming.silenceNotifications".into(), Value::Bool(false))]
     );
 }
