@@ -26,7 +26,7 @@ mod profile;
 #[path = "region.rs"]
 mod region;
 #[path = "wallpaper.rs"]
-mod wallpaper;
+pub mod wallpaper;
 
 use gio::prelude::*;
 use serde_json::{Value as Json, json};
@@ -1304,7 +1304,7 @@ fn bundled_wallpapers(st: &Store) -> Vec<String> {
     out.sort();
     out
 }
-fn read_wallpaper(st: &Store) -> Json {
+pub(super) fn read_wallpaper(st: &Store) -> Json {
     std::fs::read_to_string(st.wallpaper_file())
         .ok()
         .and_then(|s| serde_json::from_str::<Json>(&s).ok())

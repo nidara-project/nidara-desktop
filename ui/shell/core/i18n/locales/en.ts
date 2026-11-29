@@ -352,6 +352,8 @@ export default {
     "settings.wallpaper.fit.color": "Color only",
     "settings.wallpaper.per-monitor": "One per screen",
     "settings.wallpaper.per-monitor.desc": "Choose a different wallpaper for each screen",
+    "settings.wallpaper.rotate": "Change automatically",
+    "settings.wallpaper.rotate.desc": "The next picture of a folder, every few minutes",
 
     // Apps
     "settings.apps.choose-image": "Choose image…",

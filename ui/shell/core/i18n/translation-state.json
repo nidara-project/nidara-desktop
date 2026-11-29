@@ -326,6 +326,8 @@
     "settings.wallpaper.fit.color": "549d95d7",
     "settings.wallpaper.per-monitor": "8def9756",
     "settings.wallpaper.per-monitor.desc": "16b884d3",
+    "settings.wallpaper.rotate": "356e41a5",
+    "settings.wallpaper.rotate.desc": "75a580d5",
     "settings.apps.choose-image": "d3ff09c7",
     "settings.apps.restore": "3cbe6d6b",
     "settings.apps.subtitle": "0591f294",
@@ -1168,7 +1170,7 @@
   "locales": {
     "de": {
       "translated": 865,
-      "of": 1163,
+      "of": 1165,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -1393,6 +1395,8 @@
         "settings.wallpaper.fit.fit",
         "settings.wallpaper.per-monitor",
         "settings.wallpaper.per-monitor.desc",
+        "settings.wallpaper.rotate",
+        "settings.wallpaper.rotate.desc",
         "shell.bar.battery-ac",
         "shell.bar.desktop-position",
         "shell.bar.desktops",
@@ -1472,14 +1476,14 @@
       "stale": []
     },
     "es": {
-      "translated": 1163,
-      "of": 1163,
+      "translated": 1165,
+      "of": 1165,
       "untranslated": [],
       "stale": []
     },
     "fr": {
       "translated": 865,
-      "of": 1163,
+      "of": 1165,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -1704,6 +1708,8 @@
         "settings.wallpaper.fit.fit",
         "settings.wallpaper.per-monitor",
         "settings.wallpaper.per-monitor.desc",
+        "settings.wallpaper.rotate",
+        "settings.wallpaper.rotate.desc",
         "shell.bar.battery-ac",
         "shell.bar.desktop-position",
         "shell.bar.desktops",
@@ -1784,7 +1790,7 @@
     },
     "it": {
       "translated": 865,
-      "of": 1163,
+      "of": 1165,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -2009,6 +2015,8 @@
         "settings.wallpaper.fit.fit",
         "settings.wallpaper.per-monitor",
         "settings.wallpaper.per-monitor.desc",
+        "settings.wallpaper.rotate",
+        "settings.wallpaper.rotate.desc",
         "shell.bar.battery-ac",
         "shell.bar.desktop-position",
         "shell.bar.desktops",
@@ -2089,7 +2097,7 @@
     },
     "ja": {
       "translated": 865,
-      "of": 1163,
+      "of": 1165,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -2314,6 +2322,8 @@
         "settings.wallpaper.fit.fit",
         "settings.wallpaper.per-monitor",
         "settings.wallpaper.per-monitor.desc",
+        "settings.wallpaper.rotate",
+        "settings.wallpaper.rotate.desc",
         "shell.bar.battery-ac",
         "shell.bar.desktop-position",
         "shell.bar.desktops",
@@ -2394,7 +2404,7 @@
     },
     "nl": {
       "translated": 865,
-      "of": 1163,
+      "of": 1165,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -2619,6 +2629,8 @@
         "settings.wallpaper.fit.fit",
         "settings.wallpaper.per-monitor",
         "settings.wallpaper.per-monitor.desc",
+        "settings.wallpaper.rotate",
+        "settings.wallpaper.rotate.desc",
         "shell.bar.battery-ac",
         "shell.bar.desktop-position",
         "shell.bar.desktops",
@@ -2699,7 +2711,7 @@
     },
     "pl": {
       "translated": 865,
-      "of": 1163,
+      "of": 1165,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -2924,6 +2936,8 @@
         "settings.wallpaper.fit.fit",
         "settings.wallpaper.per-monitor",
         "settings.wallpaper.per-monitor.desc",
+        "settings.wallpaper.rotate",
+        "settings.wallpaper.rotate.desc",
         "shell.bar.battery-ac",
         "shell.bar.desktop-position",
         "shell.bar.desktops",
@@ -3004,7 +3018,7 @@
     },
     "pt-BR": {
       "translated": 865,
-      "of": 1163,
+      "of": 1165,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -3229,6 +3243,8 @@
         "settings.wallpaper.fit.fit",
         "settings.wallpaper.per-monitor",
         "settings.wallpaper.per-monitor.desc",
+        "settings.wallpaper.rotate",
+        "settings.wallpaper.rotate.desc",
         "shell.bar.battery-ac",
         "shell.bar.desktop-position",
         "shell.bar.desktops",
@@ -3309,7 +3325,7 @@
     },
     "pt-PT": {
       "translated": 865,
-      "of": 1163,
+      "of": 1165,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -3534,6 +3550,8 @@
         "settings.wallpaper.fit.fit",
         "settings.wallpaper.per-monitor",
         "settings.wallpaper.per-monitor.desc",
+        "settings.wallpaper.rotate",
+        "settings.wallpaper.rotate.desc",
         "shell.bar.battery-ac",
         "shell.bar.desktop-position",
         "shell.bar.desktops",
@@ -3614,7 +3632,7 @@
     },
     "ru": {
       "translated": 865,
-      "of": 1163,
+      "of": 1165,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -3839,6 +3857,8 @@
         "settings.wallpaper.fit.fit",
         "settings.wallpaper.per-monitor",
         "settings.wallpaper.per-monitor.desc",
+        "settings.wallpaper.rotate",
+        "settings.wallpaper.rotate.desc",
         "shell.bar.battery-ac",
         "shell.bar.desktop-position",
         "shell.bar.desktops",
@@ -3919,7 +3939,7 @@
     },
     "zh-CN": {
       "translated": 865,
-      "of": 1163,
+      "of": 1165,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -4144,6 +4164,8 @@
         "settings.wallpaper.fit.fit",
         "settings.wallpaper.per-monitor",
         "settings.wallpaper.per-monitor.desc",
+        "settings.wallpaper.rotate",
+        "settings.wallpaper.rotate.desc",
         "shell.bar.battery-ac",
         "shell.bar.desktop-position",
         "shell.bar.desktops",

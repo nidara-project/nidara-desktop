@@ -1,13 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The wallpaper beyond its picture (#1146): how it fits, the colour around it or alone, and a
-//! wallpaper per monitor. They live in the wallpaper's file beside `path` and `transition`;
-//! Hyalo draws them (hyalo/compositor/src/render/wallpaper.rs), told by the follower
-//! (followers.rs). A monitor is named by its Display1 identity (make/model/serial, or its EDID),
-//! so it keeps its picture on another port.
+//! The wallpaper beyond its picture (#1146): how it fits, the colour around it or alone, a
+//! wallpaper per monitor, and a wallpaper that changes by itself from a folder. They live in the
+//! wallpaper's file beside `path` and `transition`; Hyalo draws them
+//! (hyalo/compositor/src/render/wallpaper.rs), told by the follower (followers.rs), which also
+//! runs the rotation. A monitor is named by its Display1 identity (make/model/serial, or its
+//! EDID), so it keeps its picture on another port.
 use super::*;
 
 const FITS: &[&str] = &["fill", "fit", "center", "color"];
 const BLACK: &str = "#000000";
+/// How often the wallpaper rotates until the user says otherwise, in minutes.
+const EVERY: f64 = 30.;
+/// What a folder's pictures may be for the rotation: the formats Hyalo draws. AVIF, which
+/// Config1 takes for wallpaper.current, would show the shipped wallpaper.
+const ROTATED: &[&str] = &["jpg", "jpeg", "png", "webp", "gif"];
 
 pub(super) fn keys() -> Vec<Key> {
     vec![
@@ -79,7 +85,142 @@ pub(super) fn keys() -> Vec<Key> {
             watch: &[],
             file: true,
         },
+        Key {
+            name: "wallpaper.rotate",
+            desc: "Whether the wallpaper changes by itself, every wallpaper.rotateMinutes, to the next picture of wallpaper.rotateFolder by name. Each change is a change of wallpaper.current, with its transition; a monitor with a picture of its own (wallpaper.monitors) keeps it.",
+            kind: Kind::Boolean,
+            writable: true,
+            needs: &[],
+            values: None,
+            catalogue: None,
+            validate: None,
+            get: |st| Value::Bool(read_wallpaper(st)["rotate"].as_bool().unwrap_or(false)),
+            set: Some(|st, v| {
+                write_wallpaper(st, |c| c["rotate"] = json!(*v == Value::Bool(true)))
+            }),
+            ui: Some(|_| json!({"i18n": "settings.wallpaper.rotate", "control": "toggle"})),
+            watch: &[],
+            file: true,
+        },
+        Key {
+            name: "wallpaper.rotateFolder",
+            desc: "The folder the wallpaper rotates through: an absolute path or a file:// URI, empty for none. Its own pictures, not its subfolders', in the formats Hyalo draws (JPEG, PNG, WebP, GIF).",
+            kind: Kind::Text,
+            writable: true,
+            needs: &[],
+            values: None,
+            catalogue: None,
+            validate: Some(valid_folder),
+            get: |st| {
+                Value::Text(
+                    read_wallpaper(st)["rotateFolder"]
+                        .as_str()
+                        .unwrap_or_default()
+                        .to_owned(),
+                )
+            },
+            set: Some(|st, v| write_wallpaper(st, |c| c["rotateFolder"] = json!(text(v)))),
+            ui: None,
+            watch: &[],
+            file: true,
+        },
+        Key {
+            name: "wallpaper.rotateMinutes",
+            desc: "How often the wallpaper rotates, in minutes. The count starts again whenever the rotation is turned on or its folder or interval changes, and when the session starts.",
+            kind: Kind::Number {
+                min: 1.,
+                max: 1440.,
+            },
+            writable: true,
+            needs: &[],
+            values: None,
+            catalogue: None,
+            validate: None,
+            get: |st| Value::Number(minutes(&read_wallpaper(st)) as f64),
+            set: Some(|st, v| {
+                let Value::Number(m) = v else {
+                    return Err("not a number".into());
+                };
+                write_wallpaper(st, |c| c["rotateMinutes"] = json!(m.round() as u64))
+            }),
+            ui: None,
+            watch: &[],
+            file: true,
+        },
     ]
+}
+
+/// The file's rotation interval in minutes: whole, at least one.
+fn minutes(file: &Json) -> u64 {
+    file["rotateMinutes"]
+        .as_f64()
+        .filter(|m| m.is_finite() && *m >= 1.)
+        .unwrap_or(EVERY)
+        .min(1440.)
+        .round() as u64
+}
+
+/// What the rotation runs on, from the wallpaper's file: its folder and how often, in minutes,
+/// while it is on and has a folder.
+pub fn rotation(file: &Json) -> Option<(PathBuf, u64)> {
+    let folder = file["rotateFolder"].as_str().unwrap_or_default();
+    (file["rotate"].as_bool() == Some(true) && !folder.is_empty())
+        .then(|| (PathBuf::from(folder), minutes(file)))
+}
+
+/// A folder to rotate through, kept as an absolute path; empty is none.
+fn valid_folder(raw: &str) -> Result<Value, String> {
+    let raw = raw.trim();
+    if raw.is_empty() {
+        return Ok(Value::Text(String::new()));
+    }
+    let path = if raw.starts_with("file://") {
+        glib::filename_from_uri(raw)
+            .map(|(p, _)| p)
+            .map_err(|_| format!("not a local file URI: {raw}"))?
+    } else {
+        PathBuf::from(raw)
+    };
+    if !path.is_absolute() {
+        return Err(format!("expected an absolute path, got: {raw}"));
+    }
+    if !path.is_dir() {
+        return Err(format!("no such folder: {}", path.display()));
+    }
+    Ok(Value::Text(path.to_string_lossy().into_owned()))
+}
+
+/// The pictures the rotation takes from `folder`, by name: its own files in the formats Hyalo
+/// draws, hidden ones left out.
+pub fn pictures(folder: &Path) -> Vec<PathBuf> {
+    let mut found: Vec<PathBuf> = std::fs::read_dir(folder)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.is_file())
+        .filter(|p| {
+            let name = p.file_name().and_then(|n| n.to_str()).unwrap_or(".");
+            let ext = p
+                .extension()
+                .and_then(|e| e.to_str())
+                .map(str::to_lowercase)
+                .unwrap_or_default();
+            !name.starts_with('.') && ROTATED.contains(&ext.as_str())
+        })
+        .collect();
+    found.sort();
+    found
+}
+
+/// The picture after `current` among `pictures`, wrapping round; the first when `current` is
+/// not one of them. None when there is no other to change to.
+pub fn next_picture(pictures: &[PathBuf], current: &Path) -> Option<PathBuf> {
+    let next = match pictures.iter().position(|p| p == current) {
+        Some(i) => pictures.get(i + 1).or(pictures.first()),
+        None => pictures.first(),
+    }?;
+    (next != current).then(|| next.clone())
 }
 
 /// The file's fit, or `fill`: what every wallpaper did before there was a choice.
@@ -192,6 +333,79 @@ mod tests {
         assert_eq!(color(&json!("#ABCDEF")), "#abcdef");
         assert_eq!(color(&json!("blue")), BLACK);
         assert_eq!(color(&Json::Null), BLACK);
+    }
+
+    #[test]
+    fn the_rotation_runs_while_it_is_on_and_has_a_folder() {
+        let on = json!({"rotate": true, "rotateFolder": "/p", "rotateMinutes": 5});
+        assert_eq!(rotation(&on), Some(("/p".into(), 5)));
+        assert_eq!(
+            rotation(&json!({"rotate": false, "rotateFolder": "/p"})),
+            None
+        );
+        assert_eq!(rotation(&json!({"rotate": true, "rotateFolder": ""})), None);
+        // Every half hour until the user says otherwise; a hand-edited interval is kept in range.
+        assert_eq!(
+            rotation(&json!({"rotate": true, "rotateFolder": "/p"})),
+            Some(("/p".into(), 30))
+        );
+        assert_eq!(minutes(&json!({"rotateMinutes": 0})), 30);
+        assert_eq!(minutes(&json!({"rotateMinutes": 99999})), 1440);
+        assert_eq!(minutes(&json!({"rotateMinutes": 2.6})), 3);
+    }
+
+    #[test]
+    fn the_rotation_takes_a_folder_s_own_pictures_in_name_order() {
+        let dir = std::env::temp_dir().join(format!("nidara-rotation-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("sub")).unwrap();
+        for name in [
+            "b.png",
+            "a.JPG",
+            "c.webp",
+            ".hidden.png",
+            "d.avif",
+            "notes.txt",
+            "sub/e.png",
+        ] {
+            std::fs::write(dir.join(name), b"fixture").unwrap();
+        }
+        let found = pictures(&dir);
+        assert_eq!(found, ["a.JPG", "b.png", "c.webp"].map(|n| dir.join(n)));
+        assert_eq!(
+            valid_folder(&format!(" {} ", dir.display())),
+            Ok(Value::Text(dir.display().to_string()))
+        );
+        assert_eq!(valid_folder(""), Ok(Value::Text(String::new())));
+        for bad in ["relative", "/no/such/folder"] {
+            assert!(valid_folder(bad).is_err(), "{bad}");
+        }
+        assert!(
+            valid_folder(&dir.join("b.png").display().to_string()).is_err(),
+            "a file is not a folder"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_next_picture_follows_the_current_one_and_wraps_round() {
+        let p = ["/f/a.png", "/f/b.png", "/f/c.png"].map(PathBuf::from);
+        assert_eq!(
+            next_picture(&p, Path::new("/f/a.png")),
+            Some("/f/b.png".into())
+        );
+        assert_eq!(
+            next_picture(&p, Path::new("/f/c.png")),
+            Some("/f/a.png".into())
+        );
+        // A wallpaper from elsewhere: the folder's first.
+        assert_eq!(
+            next_picture(&p, Path::new("/elsewhere.png")),
+            Some("/f/a.png".into())
+        );
+        // Nothing to change to.
+        assert_eq!(next_picture(&p[..1], Path::new("/f/a.png")), None);
+        assert_eq!(next_picture(&[], Path::new("/f/a.png")), None);
     }
 
     #[test]
