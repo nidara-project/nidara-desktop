@@ -2795,9 +2795,11 @@ only when someone boots a VM). The `styles` job now compiles it too.
     alone — owner's call: it is how a user learns their own theme can go there. Not detected by
     counting `nd-` files: a partial theme is legitimate, so any threshold would be invented. A theme
     chosen by hand without the key is ignored with a log line saying so. The version lives in
-    three places that CI keeps equal — `ICON_SPEC_VERSION` in `Icons.ts`, `**Version N.**` in
-    `SPEC.md`, `NIDARA_ICON_SPEC` in the theme generator; bump all three when the spec gains names
-    (an older theme keeps working, the new names fall back to ours).
+    four places. CI keeps three of them equal: `ICON_SPEC_VERSION` in `Icons.ts`,
+    `**Version N.**` in `SPEC.md`, and `X-Nidara-Icon-Spec` in `assets/icons/nidara/index.theme`
+    (`icon-registry-check.mjs`). No check holds the fourth, nk-icons' `ICON_SPEC_VERSION`, and it
+    was left at 5 through spec 6. Bump all four when the spec gains names (an older theme keeps
+    working, the new names fall back to ours).
   - **name by MEANING, one meaning per name.** Every theme made for the spec draws a name once, so
     two uses sharing a name become the same glyph everywhere. The rename split three that did
     double duty (`nd-window-tiling` from the Apps page's `nd-view-grid`, `nd-conversation-reset`
