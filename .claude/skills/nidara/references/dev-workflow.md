@@ -4263,3 +4263,10 @@ reaches no handler, and the caller waits out its method timeout. The builder sta
 listener before the connection reads anything. The polkit agent test failed this way at its
 first call: 14 of the 40 latest failed CI runs, and 9 of 400 local runs pinned to one CPU (0 of
 400 after the change). The shell's polkit agent itself already registers through the builder.
+
+### A file another process polls is renamed into place
+
+`Path.write_text` creates the file empty, then fills it, so a reader polling for it can read
+nothing. Write a name the reader skips (`<name>.tmp`), then `os.replace` it to the polled name;
+never make the reader swallow the parse error. The A2 check's probe children failed this way
+(`JSONDecodeError` in CI): 1 888 of 61 888 reads pinned to one CPU saw an empty file, 0 after.

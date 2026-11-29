@@ -89,7 +89,9 @@ def setup(out,env):
     (out/'probes').mkdir();(out/'working directory').mkdir()
     for name in ['input with spaces.txt','two.txt']:(out/name).write_text('fixture text\n')
     probe=out/'probe.py'
-    probe.write_text('''import json,os,sys\nfrom pathlib import Path\nPath(os.environ['XDG_DATA_HOME']).parent.joinpath('probes',str(os.getpid())+'.json').write_text(json.dumps(dict(argv=sys.argv[1:],cwd=os.getcwd(),env={k:os.environ.get(k) for k in ['GTK_THEME','INVOCATION_ID','XDG_ACTIVATION_TOKEN','MEMORY_PRESSURE_WATCH','GIO_LAUNCHED_DESKTOP_FILE']})))\n''')
+    # probes() globs *.json while other children still run, and write_text creates the file empty
+    # before filling it. So each child writes <pid>.tmp, which the glob skips, and renames it in.
+    probe.write_text('''import json,os,sys\nfrom pathlib import Path\np=Path(os.environ['XDG_DATA_HOME']).parent/'probes'/str(os.getpid())\np.with_suffix('.tmp').write_text(json.dumps(dict(argv=sys.argv[1:],cwd=os.getcwd(),env={k:os.environ.get(k) for k in ['GTK_THEME','INVOCATION_ID','XDG_ACTIVATION_TOKEN','MEMORY_PRESSURE_WATCH','GIO_LAUNCHED_DESKTOP_FILE']})))\nos.replace(p.with_suffix('.tmp'),p.with_suffix('.json'))\n''')
     appdir=out/'data/applications'
     def desktop(id,fields):
         text='[Desktop Entry]\nType=Application\nName='+id.removesuffix('.desktop')+'\n'+fields
