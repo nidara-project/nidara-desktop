@@ -24,9 +24,13 @@
 //! wallpaper, another size) is decoded on a thread of its own and swapped in when ready, the one
 //! before it shown until then.
 //!
-//! **Changing it.** The new picture fades in over the old one (`[animations] fade`), or
-//! replaces it at once with the transition `none` or with motion reduced. An animated file
-//! shows its first frame.
+//! **Changing it** (#1146). The new picture comes in over the old one in `[animations] fade`:
+//! fading in (`fade`), inside a circle that grows from the middle (`grow`), behind an edge that
+//! crosses the screen from the side reading starts on (`wipe`), or the same edge waving
+//! (`wave`); `random` is one of those four, drawn when the change is asked for. The shapes are a
+//! texture shader of ours (Smithay's `override_default_tex_program`, as the windows' corners,
+//! render/window.rs). `none`, or motion reduced, replaces it at once. An animated file shows its
+//! first frame.
 use std::{
     collections::{HashMap, HashSet},
     path::{Path, PathBuf},
@@ -37,14 +41,18 @@ use std::{
 use smithay::{
     backend::{
         allocator::Fourcc,
-        renderer::element::{
-            Kind,
-            memory::{MemoryRenderBuffer, MemoryRenderBufferRenderElement},
+        renderer::{
+            element::{
+                Element, Id, Kind, RenderElement, UnderlyingStorage,
+                memory::{MemoryRenderBuffer, MemoryRenderBufferRenderElement},
+            },
+            gles::{GlesTexProgram, Uniform, UniformName, UniformType},
+            utils::{CommitCounter, DamageSet, OpaqueRegions},
         },
     },
     output::Output,
     reexports::calloop::ping::Ping,
-    utils::{Logical, Physical, Rectangle, Size, Transform},
+    utils::{Buffer as BufferCoords, Logical, Physical, Point, Rectangle, Scale, Size, Transform, user_data::UserDataMap},
 };
 
 use super::HyaloRenderer;
@@ -52,19 +60,65 @@ use super::HyaloRenderer;
 /// What is shown when the user's choice is missing or cannot be read.
 pub const DEFAULT: &str = "/usr/share/nidara/wallpaper.jpg";
 
-/// How a new wallpaper replaces the one shown.
+/// How a new wallpaper replaces the one shown: Config1's `wallpaper.transition`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Transition {
     None,
+    Random,
+    Change(Effect),
+}
+
+/// What a change looks like while it runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Effect {
     Fade,
+    /// A circle from the middle of the screen.
+    Grow,
+    /// A straight edge from the side reading starts on.
+    Wipe,
+    /// The same edge, waving.
+    Wave,
+}
+
+impl Effect {
+    const ALL: [Effect; 4] = [Effect::Fade, Effect::Grow, Effect::Wipe, Effect::Wave];
 }
 
 impl Transition {
-    /// By the name Config1 keeps (`wallpaper.transition`). Every name but `none` fades until
-    /// the set of transitions is decided (#1044).
+    /// By Config1's name. A name it does not know fades: the twelve the frozen Hyprland
+    /// session's program had, still in a file saved there, among them.
     pub fn named(name: &str) -> Self {
-        if name == "none" { Self::None } else { Self::Fade }
+        match name {
+            "none" => Self::None,
+            "random" => Self::Random,
+            "grow" => Self::Change(Effect::Grow),
+            "wipe" => Self::Change(Effect::Wipe),
+            "wave" => Self::Change(Effect::Wave),
+            _ => Self::Change(Effect::Fade),
+        }
     }
+
+    /// What this change looks like; `random` draws one of the four with `draw`.
+    fn effect(self, draw: u32) -> Option<Effect> {
+        match self {
+            Self::None => None,
+            Self::Random => Some(Effect::ALL[draw as usize % Effect::ALL.len()]),
+            Self::Change(e) => Some(e),
+        }
+    }
+}
+
+/// Whether reading starts on the right in the session's language (Arabic, Hebrew, Persian…):
+/// a wipe enters from that side.
+fn reads_from_right(locale: &str) -> bool {
+    const RIGHT_TO_LEFT: [&str; 11] = ["ar", "he", "iw", "fa", "ur", "yi", "ps", "sd", "ug", "dv", "ckb"];
+    let language = locale.split(['_', '.', '@', '-']).next().unwrap_or_default();
+    RIGHT_TO_LEFT.contains(&language)
+}
+
+/// The session's language, as the C library reads it.
+fn session_locale() -> String {
+    ["LC_ALL", "LC_MESSAGES", "LANG"].iter().filter_map(|v| std::env::var(v).ok()).find(|v| !v.is_empty()).unwrap_or_default()
 }
 
 /// How a picture meets an output it is not the shape of (Config1's `wallpaper.fit`).
@@ -169,7 +223,8 @@ struct Want {
     wallpaper: Wallpaper,
     /// When each of its files was last written: the same path can come to hold another picture.
     written: HashMap<PathBuf, Option<SystemTime>>,
-    fade: Option<Duration>,
+    /// How it replaces the one shown, and in how long; none at once.
+    change: Option<(Effect, Duration)>,
 }
 
 /// What an output's picture is made from: the choice, and when its file was written.
@@ -211,14 +266,26 @@ struct Layer {
 #[derive(Default)]
 struct Shown {
     now: Option<Layer>,
-    /// The picture being faded out from under `now`.
+    /// The picture `now` is replacing, while it does.
     before: Option<Layer>,
-    fade: Option<(Instant, Duration)>,
+    running: Option<Running>,
     /// A picture and size nothing could be decoded for: not tried again each frame.
     failed: Option<(Key, (i32, i32))>,
 }
 
 struct ShownData(Mutex<Shown>);
+
+/// A change on one output.
+struct Running {
+    effect: Effect,
+    start: Instant,
+    duration: Duration,
+    /// The new picture is its own element while a shape reveals it, redrawn whole each frame.
+    id: Id,
+    commit: CommitCounter,
+    /// The session's language is read from the right: a wipe enters from there.
+    from_right: bool,
+}
 
 /// The user's wallpaper as saved, or the default. `HYALO_WALLPAPER` names another, for a
 /// nested Hyalo whose home is a throwaway one (hyalo/scripts/sandboxed-shell.sh).
@@ -246,23 +313,26 @@ pub fn init(wake: Ping) {
     let mut shared = SHARED.lock().unwrap();
     shared.wake = Some(wake);
     let wallpaper = saved();
-    shared.want = Some(Want { written: written(&wallpaper), wallpaper, fade: None });
+    shared.want = Some(Want { written: written(&wallpaper), wallpaper, change: None });
 }
 
 fn written(wallpaper: &Wallpaper) -> HashMap<PathBuf, Option<SystemTime>> {
     wallpaper.paths().map(|p| (p.clone(), std::fs::metadata(p).and_then(|m| m.modified()).ok())).collect()
 }
 
-/// Another wallpaper, from now on. `fade` is how long a fade takes. A wallpaper already shown,
-/// its files unchanged, is not decoded again: the session restates its settings when outputs
-/// change.
-pub fn set(wallpaper: Wallpaper, transition: Transition, fade: Duration) {
+/// Another wallpaper, from now on. `duration` is how long a change takes. A wallpaper already
+/// shown, its files unchanged, is not decoded again: the session restates its settings when
+/// outputs change.
+pub fn set(wallpaper: Wallpaper, transition: Transition, duration: Duration) {
     let mut shared = SHARED.lock().unwrap();
     let written = written(&wallpaper);
     if shared.want.as_ref().is_some_and(|w| w.wallpaper == wallpaper && w.written == written) {
         return;
     }
-    shared.want = Some(Want { wallpaper, written, fade: (transition == Transition::Fade).then_some(fade) });
+    // Drawn once for every output, so a random change looks the same on each.
+    let draw = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_or(0, |d| d.subsec_nanos());
+    let change = transition.effect(draw).map(|e| (e, duration));
+    shared.want = Some(Want { wallpaper, written, change });
 }
 
 /// Each output's Display1 identity, by output name: which monitor is where, for a wallpaper per
@@ -343,7 +413,7 @@ fn layer(bgra: &[u8], key: Key, size: (i32, i32)) -> Layer {
 }
 
 /// The wallpaper on `output`, front to back: the picture, and under it the one it is
-/// replacing while it fades in. `logical` is the output's size in the layout, `physical` the
+/// replacing while it comes in. `logical` is the output's size in the layout, `physical` the
 /// same in its own pixels; `at` is where the output's top left corner lands in the target,
 /// its pixels (0,0 on the output itself; a window capture moves it, capture.rs); `when` is
 /// the moment the frame shows.
@@ -356,7 +426,7 @@ pub fn elements<R: HyaloRenderer>(
     at: smithay::utils::Point<f64, Physical>,
     when: Instant,
     reduce_motion: bool,
-) -> Vec<MemoryRenderBufferRenderElement<R>> {
+) -> Vec<WallpaperElement<R>> {
     let size = (physical.w, physical.h);
     if size.0 <= 0 || size.1 <= 0 {
         return Vec::new();
@@ -375,10 +445,10 @@ pub fn elements<R: HyaloRenderer>(
         };
         let choice = want.wallpaper.of(shared.identities.get(&name)).clone();
         let key = Key { written: want.written.get(&choice.path).copied().flatten(), choice };
-        let fade = want.fade;
+        let change = want.change;
         // What a thread brought for an older choice or another size is dropped.
         if let Some(d) = shared.ready.remove(&name).filter(|d| d.key == key && d.size == size) {
-            arrived = Some((d, fade));
+            arrived = Some((d, change));
         }
         let have = shown.now.as_ref().map(|l| (&l.key, l.size));
         let wanted = Some((&key, size));
@@ -407,21 +477,28 @@ pub fn elements<R: HyaloRenderer>(
         let bgra = decode(&key.choice, Path::new(DEFAULT), size, scale);
         arrived = Some((Decoded { key, size, bgra }, None));
     }
-    if let Some((decoded, fade)) = arrived {
+    if let Some((decoded, change)) = arrived {
         match decoded.bgra {
             Some(bgra) => {
                 let old = shown.now.replace(layer(&bgra, decoded.key, size));
                 shown.failed = None;
-                // A fade is between two pictures of one size: after a change of mode or scale
+                // A change is between two pictures of one size: after a change of mode or scale
                 // the new one is simply shown.
-                match (old, fade.filter(|_| !reduce_motion)) {
-                    (Some(old), Some(duration)) if old.size == size && !duration.is_zero() => {
+                match (old, change.filter(|_| !reduce_motion)) {
+                    (Some(old), Some((effect, duration))) if old.size == size && !duration.is_zero() => {
                         shown.before = Some(old);
-                        shown.fade = Some((when, duration));
+                        shown.running = Some(Running {
+                            effect,
+                            start: when,
+                            duration,
+                            id: Id::new(),
+                            commit: CommitCounter::default(),
+                            from_right: reads_from_right(&session_locale()),
+                        });
                     }
                     _ => {
                         shown.before = None;
-                        shown.fade = None;
+                        shown.running = None;
                     }
                 }
             }
@@ -429,38 +506,248 @@ pub fn elements<R: HyaloRenderer>(
         }
     }
 
-    let progress = match shown.fade {
-        Some((start, duration)) => {
-            let t = when.saturating_duration_since(start).as_secs_f64() / duration.as_secs_f64();
-            if t >= 1.0 {
-                shown.before = None;
-                shown.fade = None;
-                1.0
-            } else {
-                t
-            }
+    let progress = match &mut shown.running {
+        Some(r) => {
+            let t = when.saturating_duration_since(r.start).as_secs_f64() / r.duration.as_secs_f64();
+            r.commit.increment();
+            t
         }
         None => 1.0,
     };
+    if progress >= 1.0 {
+        shown.before = None;
+        shown.running = None;
+    }
+    // The shapes, compiled once per GL context; without them every change fades.
+    let program = shown.running.as_ref().filter(|r| r.effect != Effect::Fade).and_then(|_| change_program(renderer));
     let mut out = Vec::new();
     // Drawn at the output's size whatever the buffer's: a picture of the size before a mode
     // change is stretched for the frames its replacement takes to decode.
-    let mut push = |l: &Layer, alpha: Option<f32>| match MemoryRenderBufferRenderElement::from_buffer(renderer, at, &l.buffer, alpha, None, Some(logical), Kind::Unspecified) {
-        Ok(e) => out.push(e),
+    let mut push = |l: &Layer, alpha: Option<f32>, shape: Option<Shape>| match MemoryRenderBufferRenderElement::from_buffer(renderer, at, &l.buffer, alpha, None, Some(logical), Kind::Unspecified) {
+        Ok(inner) => out.push(WallpaperElement { inner, shape }),
         Err(err) => tracing::warn!(?err, "wallpaper not drawn"),
     };
     if let Some(l) = &shown.now {
-        push(l, (progress < 1.0).then_some(progress as f32));
+        match (&shown.running, program) {
+            (Some(r), Some(program)) => {
+                let shape = Shape {
+                    program,
+                    effect: r.effect,
+                    progress: ease(progress) as f32,
+                    from_right: r.from_right,
+                    id: r.id.clone(),
+                    commit: r.commit,
+                };
+                push(l, None, Some(shape));
+            }
+            (Some(_), None) => push(l, Some(progress as f32), None),
+            (None, _) => push(l, None, None),
+        }
     }
     if let Some(l) = &shown.before {
-        push(l, None);
+        push(l, None, None);
     }
     out
 }
 
-/// Is `output`'s wallpaper fading from one picture to another (a frame until it settles)?
+/// Is `output`'s wallpaper changing from one picture to another (a frame until it settles)?
 pub fn animating(output: &Output) -> bool {
-    output.user_data().get::<ShownData>().is_some_and(|s| s.0.lock().unwrap().fade.is_some())
+    output.user_data().get::<ShownData>().is_some_and(|s| s.0.lock().unwrap().running.is_some())
+}
+
+/// A shape's progress, eased in and out: it starts and settles gently rather than at a constant
+/// speed. A fade keeps its own, linear.
+fn ease(t: f64) -> f64 {
+    let t = t.clamp(0.0, 1.0);
+    if t < 0.5 { 4.0 * t * t * t } else { 1.0 - (-2.0 * t + 2.0).powi(3) / 2.0 }
+}
+
+/// Smithay's texture shader (`texture.frag`) with the new picture shown only inside the shape at
+/// this frame's progress, its edge feathered. Positions are the picture's own, which covers the
+/// output: left is the screen's left whatever the output's transform.
+const FS_CHANGE: &str = r#"#version 100
+
+//_DEFINES_
+
+#if defined(EXTERNAL)
+#extension GL_OES_EGL_image_external : require
+#endif
+
+precision highp float;
+#if defined(EXTERNAL)
+uniform samplerExternalOES tex;
+#else
+uniform sampler2D tex;
+#endif
+
+uniform float alpha;
+varying vec2 v_coords;
+
+#if defined(DEBUG_FLAGS)
+uniform float tint;
+#endif
+
+uniform float shape;      // 1 grow, 2 wipe, 3 wave
+uniform float progress;   // 0 → 1, eased
+uniform vec2 size;        // the picture, pixels
+uniform float from_right; // 1 where reading starts on the right
+
+void main() {
+    vec4 color = texture2D(tex, v_coords);
+#if defined(NO_ALPHA)
+    color = vec4(color.rgb, 1.0) * alpha;
+#else
+    color = color * alpha;
+#endif
+
+    vec2 p = v_coords * size;
+    float soft = max(2.0, min(size.x, size.y) * 0.02);
+    float shown;
+    if (shape < 1.5) {
+        // A circle from the middle, until it covers the corners.
+        float reach = length(size * 0.5) + soft;
+        float edge = progress * reach;
+        shown = 1.0 - smoothstep(edge - soft, edge, length(p - size * 0.5));
+    } else {
+        // An edge from the side reading starts on, straight or waving, until it leaves the
+        // other side.
+        float x = from_right > 0.5 ? size.x - p.x : p.x;
+        float amplitude = shape > 2.5 ? min(size.x, size.y) * 0.04 : 0.0;
+        float wave = amplitude * sin(6.2831853 * (2.0 * p.y / size.y + progress));
+        float edge = progress * (size.x + soft + 2.0 * amplitude) - amplitude + wave;
+        shown = 1.0 - smoothstep(edge - soft, edge, x);
+    }
+    color *= shown;
+
+#if defined(DEBUG_FLAGS)
+    if (tint == 1.0)
+        color = vec4(0.0, 0.2, 0.0, 0.2) + color * 0.8;
+#endif
+
+    gl_FragColor = color;
+}
+"#;
+
+/// The compiled shader, once per GL context (its user data).
+struct ChangeProgram(Option<GlesTexProgram>);
+
+fn change_program<R: HyaloRenderer>(renderer: &mut R) -> Option<GlesTexProgram> {
+    let gles = renderer.gles();
+    if let Some(p) = gles.egl_context().user_data().get::<ChangeProgram>() {
+        return p.0.clone();
+    }
+    let compiled = gles
+        .compile_custom_texture_shader(
+            FS_CHANGE,
+            &[
+                UniformName::new("shape", UniformType::_1f),
+                UniformName::new("progress", UniformType::_1f),
+                UniformName::new("size", UniformType::_2f),
+                UniformName::new("from_right", UniformType::_1f),
+            ],
+        )
+        .map_err(|err| tracing::error!(?err, "the wallpaper's change shader did not compile: every change fades"))
+        .ok();
+    gles.egl_context().user_data().insert_if_missing(|| ChangeProgram(compiled.clone()));
+    compiled
+}
+
+/// How the new picture is revealed this frame.
+#[derive(Debug, Clone)]
+struct Shape {
+    program: GlesTexProgram,
+    effect: Effect,
+    progress: f32,
+    from_right: bool,
+    id: Id,
+    commit: CommitCounter,
+}
+
+/// A picture of the wallpaper: as it is, or, while a shape reveals it, through the change
+/// shader — then an element of its own, redrawn whole each frame and opaque nowhere, so the
+/// picture it replaces is drawn under it.
+pub struct WallpaperElement<R: smithay::backend::renderer::Renderer> {
+    inner: MemoryRenderBufferRenderElement<R>,
+    shape: Option<Shape>,
+}
+
+impl<R: smithay::backend::renderer::Renderer> std::fmt::Debug for WallpaperElement<R> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("WallpaperElement").field("inner", &self.inner).field("shape", &self.shape.as_ref().map(|s| (s.effect, s.progress))).finish()
+    }
+}
+
+impl<R: HyaloRenderer> Element for WallpaperElement<R> {
+    fn id(&self) -> &Id {
+        self.shape.as_ref().map_or_else(|| self.inner.id(), |s| &s.id)
+    }
+    fn current_commit(&self) -> CommitCounter {
+        self.shape.as_ref().map_or_else(|| self.inner.current_commit(), |s| s.commit)
+    }
+    fn location(&self, scale: Scale<f64>) -> Point<i32, Physical> {
+        self.inner.location(scale)
+    }
+    fn src(&self) -> Rectangle<f64, BufferCoords> {
+        self.inner.src()
+    }
+    fn transform(&self) -> Transform {
+        self.inner.transform()
+    }
+    fn geometry(&self, scale: Scale<f64>) -> Rectangle<i32, Physical> {
+        self.inner.geometry(scale)
+    }
+    fn damage_since(&self, scale: Scale<f64>, commit: Option<CommitCounter>) -> DamageSet<i32, Physical> {
+        match &self.shape {
+            Some(s) if commit == Some(s.commit) => DamageSet::default(),
+            Some(_) => DamageSet::from_slice(&[Rectangle::from_size(self.geometry(scale).size)]),
+            None => self.inner.damage_since(scale, commit),
+        }
+    }
+    fn opaque_regions(&self, scale: Scale<f64>) -> OpaqueRegions<i32, Physical> {
+        if self.shape.is_some() { OpaqueRegions::default() } else { self.inner.opaque_regions(scale) }
+    }
+    fn alpha(&self) -> f32 {
+        self.inner.alpha()
+    }
+    fn kind(&self) -> Kind {
+        self.inner.kind()
+    }
+}
+
+impl<R: HyaloRenderer> RenderElement<R> for WallpaperElement<R> {
+    fn draw(
+        &self,
+        frame: &mut R::Frame<'_, '_>,
+        src: Rectangle<f64, BufferCoords>,
+        dst: Rectangle<i32, Physical>,
+        damage: &[Rectangle<i32, Physical>],
+        opaque_regions: &[Rectangle<i32, Physical>],
+        cache: Option<&UserDataMap>,
+    ) -> Result<(), R::Error> {
+        let Some(s) = &self.shape else {
+            return self.inner.draw(frame, src, dst, damage, opaque_regions, cache);
+        };
+        let shape = match s.effect {
+            Effect::Grow => 1.0,
+            Effect::Wipe => 2.0,
+            // A fade never comes here: it is the picture's own alpha.
+            Effect::Wave | Effect::Fade => 3.0,
+        };
+        let uniforms = vec![
+            Uniform::new("shape", shape),
+            Uniform::new("progress", s.progress),
+            Uniform::new("size", (src.size.w as f32, src.size.h as f32)),
+            Uniform::new("from_right", if s.from_right { 1.0 } else { 0.0 }),
+        ];
+        R::gles_frame(frame).override_default_tex_program(s.program.clone(), uniforms);
+        let drawn = self.inner.draw(frame, src, dst, damage, opaque_regions, cache);
+        R::gles_frame(frame).clear_tex_program_override();
+        drawn
+    }
+
+    fn underlying_storage(&self, renderer: &mut R) -> Option<UnderlyingStorage<'_>> {
+        if self.shape.is_some() { None } else { self.inner.underlying_storage(renderer) }
+    }
 }
 
 #[cfg(test)]
@@ -508,11 +795,38 @@ mod tests {
     }
 
     #[test]
-    fn every_transition_but_none_fades() {
-        assert_eq!(Transition::named("none"), Transition::None);
-        for name in ["random", "fade", "simple", "wipe", ""] {
-            assert_eq!(Transition::named(name), Transition::Fade);
+    fn each_transition_by_its_name_and_any_other_fades() {
+        assert_eq!(Transition::named("none").effect(0), None);
+        assert_eq!(Transition::named("grow").effect(0), Some(Effect::Grow));
+        assert_eq!(Transition::named("wipe").effect(0), Some(Effect::Wipe));
+        assert_eq!(Transition::named("wave").effect(0), Some(Effect::Wave));
+        // The frozen Hyprland session's names, still in a file saved there.
+        for name in ["fade", "simple", "center", "outer", "left", ""] {
+            assert_eq!(Transition::named(name).effect(0), Some(Effect::Fade), "{name}");
         }
+    }
+
+    #[test]
+    fn random_is_each_of_the_four_and_never_none() {
+        let drawn: HashSet<_> = (0..8).filter_map(|d| Transition::named("random").effect(d)).collect();
+        assert_eq!(drawn, Effect::ALL.into_iter().collect());
+    }
+
+    #[test]
+    fn a_wipe_enters_from_the_side_reading_starts_on() {
+        for locale in ["ar_EG.UTF-8", "he_IL", "fa", "ckb_IQ.UTF-8", "ur_PK@latin"] {
+            assert!(reads_from_right(locale), "{locale}");
+        }
+        for locale in ["es_ES.UTF-8", "en_US", "C", "", "zh_CN.UTF-8", "pt-BR"] {
+            assert!(!reads_from_right(locale), "{locale}");
+        }
+    }
+
+    #[test]
+    fn a_shape_starts_and_settles_gently() {
+        assert_eq!((ease(0.0), ease(0.5), ease(1.0)), (0.0, 0.5, 1.0));
+        assert!(ease(0.1) < 0.1 && ease(0.9) > 0.9);
+        assert_eq!(ease(1.5), 1.0, "a late frame is the end");
     }
 
     /// A directory of this test's own under the build's, not the machine's temporary one.

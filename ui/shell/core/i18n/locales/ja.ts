@@ -302,12 +302,13 @@ export default {
 
     // Wallpaper transitions
     "wallpaper.transition.random": "ランダム",
+    "wallpaper.transition.none": "なし",
     "wallpaper.transition.simple": "ソフトフェード",
-    "wallpaper.transition.fade": "カーブフェード",
+    "wallpaper.transition.fade": "フェード",
     "wallpaper.transition.center": "中心から円形に",
     "wallpaper.transition.grow": "拡大",
     "wallpaper.transition.outer": "縮小",
-    "wallpaper.transition.wipe": "斜めワイプ",
+    "wallpaper.transition.wipe": "ワイプ",
     "wallpaper.transition.wave": "ウェーブ",
     "wallpaper.transition.left": "左から",
     "wallpaper.transition.right": "右から",

@@ -84,7 +84,7 @@ pub fn take(gles: &mut GlesRenderer, scene: &Scene<'_>, window: &Window, scale: 
         elements.extend(
             super::wallpaper::elements(gles, output, geo.size, pixels, at.to_physical(scale), scene.when, scene.reduce_motion)
                 .into_iter()
-                .map(OutputElement::Cursor),
+                .map(OutputElement::Wallpaper),
         );
     }
     picture(gles, &elements, size, scale, frame, pad, Vec::new())
