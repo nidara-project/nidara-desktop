@@ -97,6 +97,7 @@
         {"name": "Spinner", "nk": [], "gtk": "Gtk.Spinner", "appkit": "NSProgressIndicator (spinning)", "status": "missing", "users": ""},
         {"name": "Level bar", "nk": [], "gtk": "Gtk.LevelBar", "appkit": "NSLevelIndicator", "status": "missing", "users": ""},
         {"name": "Badge", "nk": [], "gtk": "no equivalent", "appkit": "badge", "status": "hand", "users": "dock, CC"},
+        {"name": "Status badge", "nk": ["nk::Badge"], "gtk": "Gtk.Label (composed)", "appkit": "NSTextField (composed)", "status": "view", "users": "Settings → Apps (#1103 8h)", "page": "text"},
         {"name": "Inline feedback", "nk": [], "gtk": "Adw.Banner (not used)", "appkit": "inline alert", "status": "missing", "users": ""},
         {"name": "Alert", "nk": ["nk::Alert"], "gtk": "Gtk.AlertDialog", "appkit": "NSAlert", "status": "both", "users": "Settings (old layer), this gallery (AppWindow)", "page": "dialog"},
         {"name": "File open and save", "nk": [], "gtk": "Gtk.FileDialog", "appkit": "NSOpenPanel / NSSavePanel", "status": "view", "users": "The portal chooser (nidara-file-chooser), built from nk::FileList, nk::PathBar and nk::PlacesSidebar", "page": "files"},

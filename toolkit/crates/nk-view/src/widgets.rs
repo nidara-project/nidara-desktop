@@ -274,6 +274,28 @@ impl Image {
     }
 }
 widget!(
+    /// A fact about what it sits beside, in a pill: "Sandboxed", "Custom icon" (a status badge;
+    /// GTK composes one from a label, AppKit from a text field). Never a control: no pointer,
+    /// no Tab stop, no hover, and neutral, since the accent marks selection and never a status.
+    /// Its text is read where it stands, or as part of the activatable row it lies in.
+    Badge
+);
+impl Badge {
+    /// `text` in `style`: the type scale's Caption at Medium weight, as the kit's own are.
+    pub fn new(key: impl Into<Key>, text: impl Into<String>, style: TextStyle) -> Self {
+        Self(Node::badge(key, text, style))
+    }
+    /// A glyph before its text, by its `nd-` name, when the fact has a symbol of its own.
+    pub fn icon(mut self, name: impl Into<String>) -> Self {
+        if let Kind::Drawing(d) = &mut self.0.kind
+            && let Part::Badge(b) = d.part.as_mut()
+        {
+            b.icon = Some(name.into());
+        }
+        self
+    }
+}
+widget!(
     /// A person's picture, `size` across, cut to a circle (`Adw.Avatar`): the raster supplied
     /// under `picture`'s identifier when there is one, the default avatar glyph when there is
     /// not. Decoration to a reader: the name next to it, or the button it is in, says who.

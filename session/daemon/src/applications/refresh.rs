@@ -94,6 +94,8 @@ pub struct Assets {
     pub signature: String,
     pub watches: Plan,
     pub apps: Vec<(String, String)>,
+    /// The apps whose icon is an override of their own (`icons::app_override`).
+    pub overrides: BTreeSet<String>,
 }
 pub struct Output {
     pub icon_revision: u64,
@@ -171,8 +173,12 @@ pub fn read(input: Input) -> Output {
         let _span = icon_cache::span("selected-icon-audit", "icons", 0);
         let mut signatures = String::new();
         let mut plan = Plan::new();
+        let mut overrides = BTreeSet::new();
         for app in apps.values() {
             if let Some(path) = icons::resolve(app, &input.theme, 64) {
+                if path == icons::app_override(&app.id) {
+                    overrides.insert(app.id.clone());
+                }
                 if let Ok(m) = path.metadata() {
                     signatures.push_str(&format!(
                         "{}:{}:{:?};",
@@ -193,6 +199,7 @@ pub fn read(input: Input) -> Output {
             signature: catalogue::hash(signatures.as_bytes()),
             watches: plan,
             apps: icon_ids(apps),
+            overrides,
         });
     }
     if input.domains & AUTOSTART != 0 {

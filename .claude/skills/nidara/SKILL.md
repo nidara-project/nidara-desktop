@@ -666,6 +666,13 @@ is granted SetAutostart. Default apps is Applications1's `DefaultApps` and
 `SetDefaultApp`; the categories and their types live in the daemon's
 `applications/defaults.rs`, never in a page. GIO lists a type's apps from
 `mimeinfo.cache`, not from the desktop files: a fixture must write that index.
+App icons lists every app a person opens; an app's page (`apps/icons/<desktop-id>`,
+`app_page`/`app_of`) is in `undeclared_parent`. Its own icon is the snapshot's
+`IconOverrides`, from the off-actor icon audit (never a stat on the actor); a shared
+legacy override is not the app's own. Settings sends the image as a `file://` URI
+(`file_chooser::file_uri`); `IconFor` says whose icon the chooser is open for. Art is
+keyed by size and asked again on an `IconRevision` change, the old kept meanwhile.
+Sandboxed / Not sandboxed is `nk::Badge`: drawn, no focus, its text a label.
 `power.profile` is PPD's ActiveProfile on the system bus, announced by PPD's own
 signals; Config1 tests set `DBUS_SYSTEM_BUS_ADDRESS` to their private bus.
 `region.timezone` is timedated's, set asynchronously behind polkit: `Apply` answers the old zone and the new one is

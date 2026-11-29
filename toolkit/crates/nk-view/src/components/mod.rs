@@ -39,6 +39,7 @@ mod surface;
 pub use surface::Surface;
 mod context;
 pub use context::*;
+mod badge;
 mod button;
 mod check;
 mod segmented;
@@ -48,6 +49,7 @@ pub use swatches::SwatchRow;
 mod segment;
 mod swatch;
 mod switch;
+pub use badge::Badge;
 pub use button::{Button, ButtonAppearance};
 pub use check::Check;
 pub use segment::Segment;
@@ -337,6 +339,7 @@ pub enum Part {
     Time(TimeField),
     Search(Search),
     SearchClear(Clear),
+    Badge(Badge),
 }
 impl Part {
     pub fn configured(&self, property: Configure) -> Self {
@@ -377,6 +380,7 @@ impl Part {
             Self::Time(c) => c,
             Self::Search(c) => c,
             Self::SearchClear(c) => c,
+            Self::Badge(c) => c,
         }
     }
 }

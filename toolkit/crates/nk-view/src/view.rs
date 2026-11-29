@@ -720,6 +720,17 @@ impl Node {
     }
     /// An on/off switch (VIEW.md §12.6), at the tokens' size. It is drawn only: put it in a
     /// control with `Role::Toggle` and `marked(on)`, which is what is pressed and said.
+    /// A status badge (`nk::Badge`): `text` in `style`, in its pill; drawn, never a control.
+    pub(crate) fn badge(key: impl Into<Key>, text: impl Into<String>, style: TextStyle) -> Self {
+        Self::drawing(
+            key,
+            crate::Part::Badge(crate::components::Badge {
+                text: text.into(),
+                style,
+                icon: None,
+            }),
+        )
+    }
     /// A switch as drawn, for a control that holds one (`switch_control`, or a row an app
     /// makes activatable as a whole).
     pub(crate) fn switch(key: impl Into<Key>, on: bool) -> Self {

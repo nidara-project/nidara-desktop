@@ -218,6 +218,12 @@ atomic rename. Reset removes only that app's own override and is idempotent;
 a legacy shared raw-key override can become visible again. Legacy shared files
 are read, never silently removed by a per-app reset.
 
+`IconOverrides` in the snapshot names the apps whose icon is their own override,
+what Reset removes; a legacy shared raw-key file is not counted. It is found by the
+selected-icon audit off the actor (the resolved path is `app_override(id)`) and
+committed with the audit that answers Set/ResetIconOverride, so the reply's
+snapshot already says it. Never stat the override files on the actor to answer it.
+
 ## Validation and boundary
 
 ```

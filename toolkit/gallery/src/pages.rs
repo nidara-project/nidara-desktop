@@ -1733,6 +1733,37 @@ fn text(t: &TypeScale) -> Vec<Node> {
     let long = "Text from outside is wrapped to the lines it is given and ends in an ellipsis; \
         its whole text stays with the readers. An interface label is one line and never cut: \
         a label that does not fit is a wording problem, not a layout one.";
+    // A status badge beside a row's text, as Settings → Apps says how an app is confined.
+    let badge =
+        |key: &str, text: &str| nk::Badge::new(key, text, t.style(Type::Caption, Weight::Medium));
+    let badges = nk::Column::new(
+        "t/badges",
+        vec![
+            nk::ListRow::new(
+                "t/badge/flatpak",
+                "A Flatpak",
+                t.style(Type::Body, Weight::Regular),
+            )
+            .trailing(badge("t/badge/flatpak/badge", "Sandboxed").icon("nd-network-vpn"))
+            .into(),
+            nk::ListRow::new(
+                "t/badge/system",
+                "A system package",
+                t.style(Type::Body, Weight::Regular),
+            )
+            .trailing(
+                badge("t/badge/system/badge", "Not sandboxed").icon("nd-network-vpn-disconnected"),
+            )
+            .into(),
+            nk::ListRow::new(
+                "t/badge/plain",
+                "Without a glyph",
+                t.style(Type::Body, Weight::Regular),
+            )
+            .trailing(badge("t/badge/plain/badge", "Custom icon"))
+            .into(),
+        ],
+    );
     vec![
         section(
             "t-scale",
@@ -1741,6 +1772,12 @@ fn text(t: &TypeScale) -> Vec<Node> {
             nk::Column::new("t/scale/col", scale).into(),
         ),
         section("t-inks", "Inks", t, inks),
+        section(
+            "t-badges",
+            "Status badge: a fact beside a row's text, never a control",
+            t,
+            badges.into(),
+        ),
         section(
             "t-lines",
             "Wrapped to two lines",

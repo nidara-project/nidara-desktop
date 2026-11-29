@@ -43,6 +43,7 @@ impl Tokens {
             scrollbar: scrollbar_from(&set.components["scrollbar"], &colors)?,
             slider: slider_from(&set.components["range"])?,
             switch: switch_from(&set.components["switch"], &colors)?,
+            badge: crate::tokens::badge_from(&set.components["badge"], &colors)?,
             button: button_from(&set.components["button"], &colors)?,
             tile: crate::tokens::tile_from(&set.components["tile"])?,
             notification: crate::tokens::notification_from(&set.components["notification"])?,
