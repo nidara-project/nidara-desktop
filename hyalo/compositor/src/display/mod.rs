@@ -291,8 +291,6 @@ fn hardware_snapshot(state: &Hyalo) -> hardware::Snapshot {
 
 fn publish(state: &mut Hyalo) {
     state.displays.revision += 1;
-    // Which monitor each output is, for a wallpaper per monitor (render/wallpaper.rs).
-    crate::render::wallpaper::identities(state.displays.outputs.iter().map(|o| (o.connector.clone(), o.identity.clone())));
     if let Some(s) = &state.displays.snapshot {
         *s.lock().unwrap() = snapshot(state);
     }
@@ -443,6 +441,9 @@ fn refresh(state: &mut Hyalo) -> bool {
     if state.displays.outputs != outputs {
         state.displays.outputs = outputs;
     }
+    // Which monitor each output is, for a wallpaper per monitor (render/wallpaper.rs). Here, not
+    // in publish(): the first inventory, at start, is never published.
+    crate::render::wallpaper::identities(state.displays.outputs.iter().map(|o| (o.connector.clone(), o.identity.clone())));
     changed
 }
 fn reconcile(state: &mut Hyalo) {
