@@ -2981,8 +2981,18 @@ maps is drawn over it.
 - **Per output:** one buffer at the output's size in pixels, for that output's choice. The first
   is decoded where it is first drawn; later ones on a thread, the one before shown meanwhile.
   A change of mode or scale decodes again.
-- **Transitions:** `none` replaces at once; every other name cross-fades over
-  `[animations] fade`, until the owner chooses the set. Reduce motion shows it at once.
+- **Transitions (#1146, owner 29-11):** `fade`, `none`, `grow` (a circle from the middle),
+  `wipe` (an edge from the side reading starts on: the session's `LC_ALL`/`LC_MESSAGES`/`LANG`,
+  right for Arabic, Hebrew, Persian…), `wave` (the same edge, waving) and `random` (one of the
+  four, drawn once in `set()` so every output shows the same). All take `[animations] fade`;
+  reduce motion is at once. A name Hyalo or Config1 does not know is a fade: that is how the
+  twelve of the frozen Hyprland session's program, still in a saved file, read.
+  - The shapes are `FS_CHANGE`, a texture shader over the new picture (the windows' corners'
+    pattern, render/window.rs). While one runs the picture is a `WallpaperElement` with an
+    `Id` of its own, a commit bumped every frame and NO opaque region: kept as the buffer's
+    element it would be skipped by damage (its commit does not move) and would hide the
+    picture it replaces (the buffer declares itself opaque). A fade stays the buffer's own
+    alpha, linear; the shapes are eased in and out.
 - **Formats:** PNG, JPEG, WebP, and a GIF's first frame. AVIF is not decoded yet though
   Config1 accepts it: such a file shows the default.
 - **`HYALO_WALLPAPER`** names the picture for a nested Hyalo (the harness).
