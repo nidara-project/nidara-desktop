@@ -69,8 +69,14 @@ fn the_worker_reads_writes_and_follows_the_real_store_and_overrides() {
     let watch = Watch::start(APP).unwrap();
     let mut failed = Vec::new();
     let first = next(&watch, 0, &mut failed);
-    assert_eq!(first.portal, Some([Decision::Ask, Decision::Ask]), "nobody asked yet");
-    let install = first.install.expect("installed in the scratch installation");
+    assert_eq!(
+        first.portal,
+        Some([Decision::Ask, Decision::Ask]),
+        "nobody asked yet"
+    );
+    let install = first
+        .install
+        .expect("installed in the scratch installation");
     assert_eq!(install.declared, [true, true, true, true]);
     assert_eq!(install.effective, install.declared);
 
@@ -79,9 +85,15 @@ fn the_worker_reads_writes_and_follows_the_real_store_and_overrides() {
     let f = next(&watch, 1, &mut failed);
     assert_eq!(f.portal, Some([Decision::Allow, Decision::Ask]));
     assert!(watch.ask(2, Change::Portal(Portal::Wallpaper, Decision::Deny)));
-    assert_eq!(next(&watch, 2, &mut failed).portal, Some([Decision::Allow, Decision::Deny]));
+    assert_eq!(
+        next(&watch, 2, &mut failed).portal,
+        Some([Decision::Allow, Decision::Deny])
+    );
     assert!(watch.ask(3, Change::Portal(Portal::Camera, Decision::Ask)));
-    assert_eq!(next(&watch, 3, &mut failed).portal, Some([Decision::Ask, Decision::Deny]));
+    assert_eq!(
+        next(&watch, 3, &mut failed).portal,
+        Some([Decision::Ask, Decision::Deny])
+    );
 
     // The user's override layer: the home folder taken away takes `host` with it.
     assert!(watch.ask(4, Change::Install(Install::Home, false)));
@@ -114,5 +126,7 @@ fn the_worker_reads_writes_and_follows_the_real_store_and_overrides() {
         &("devices", true, "camera", APP, vec!["yes"]),
     )
     .unwrap();
-    until(&watch, |f| f.portal.is_some_and(|p| p[0] == Decision::Allow));
+    until(&watch, |f| {
+        f.portal.is_some_and(|p| p[0] == Decision::Allow)
+    });
 }

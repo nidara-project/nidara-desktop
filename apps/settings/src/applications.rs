@@ -2558,7 +2558,7 @@ mod tests {
         let id = "org.signal.Signal.desktop";
         let p = a.permissions.as_mut().unwrap();
         p.asked.push((3, Change::Install(Install::Sound, true)));
-        assert_eq!(p.shown().unwrap().install.unwrap().effective[1], true);
+        assert!(p.shown().unwrap().install.unwrap().effective[1]);
         // One file: nothing else of the install layer while it is written.
         assert_eq!(permission_change(p, "install-network", None), None);
         assert_eq!(permission_change(p, "install-reset", None), None);
@@ -2577,7 +2577,7 @@ mod tests {
         facts.after = 3;
         p.take(vec![Event::Facts(facts)]);
         assert!(p.asked.is_empty());
-        assert_eq!(p.shown().unwrap().install.unwrap().effective[1], false);
+        assert!(!p.shown().unwrap().install.unwrap().effective[1]);
         // A change that could not be made says so on the page.
         p.asked
             .push((4, Change::Portal(Portal::Camera, Decision::Deny)));
