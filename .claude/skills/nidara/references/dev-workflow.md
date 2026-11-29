@@ -4253,3 +4253,13 @@ A test of Media must wait for the `org.nidara.Session` readiness name before cre
 its cached zbus proxy. An initial failed GetAll remains cached even after the name
 appears; repeatedly polling that proxy cannot recover. Keep the five-second
 readiness deadline and explicit `--config --media` subset.
+
+### A zbus test peer serves its objects from the builder
+
+A test peer that serves an object (a fake agent, logind, an authority) registers it with
+`connection::Builder::serve_at` before `build()`, never with `object_server().at()` after it.
+`at()` returns before zbus listens for method calls; a call the connection reads in between
+reaches no handler, and the caller waits out its method timeout. The builder starts that
+listener before the connection reads anything. The polkit agent test failed this way at its
+first call: 14 of the 40 latest failed CI runs, and 9 of 400 local runs pinned to one CPU (0 of
+400 after the change). The shell's polkit agent itself already registers through the builder.
