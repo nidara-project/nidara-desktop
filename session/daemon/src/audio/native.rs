@@ -1218,19 +1218,27 @@ pub fn start(
                     retry = std::time::Instant::now() + Duration::from_secs(1);
                 }
                 if worker.is_none() && std::time::Instant::now() >= retry {
-                    generation += 1;
-                    match Worker::new(&context, generation, prefs.clone(), streams.clone()) {
+                    // A generation names a provider's objects (README, client contract), so
+                    // only a connection that succeeded takes the next one. A failed attempt
+                    // publishes nothing new: counting attempts announced an empty "new"
+                    // generation on every retry, up to every 30 s for as long as PipeWire is
+                    // absent, and every Audio1 client redrew for nothing.
+                    match Worker::new(&context, generation + 1, prefs.clone(), streams.clone()) {
                         Ok(w) => {
+                            generation += 1;
                             worker = Some(w);
                             backoff = 1;
                             dirty.set(true);
                         }
                         Err(e) => {
-                            let _ = snapshots.send(Graph {
+                            let graph = Graph {
                                 generation,
                                 error: e,
                                 ..Default::default()
-                            });
+                            };
+                            if *snapshots.borrow() != graph {
+                                let _ = snapshots.send(graph);
+                            }
                             retry = std::time::Instant::now() + Duration::from_secs(backoff);
                             backoff = (backoff * 2).min(30);
                         }
