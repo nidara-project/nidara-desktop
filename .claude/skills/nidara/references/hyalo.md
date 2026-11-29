@@ -2962,10 +2962,24 @@ maps is drawn over it.
 
 - **The choice** stays Config1's (`~/.config/nidara/wallpaper`). Hyalo reads that file once at
   start, so the first frame has the picture, and `nidara-sessiond`'s follower sends each
-  change as the IPC request `wallpaper` (`path`, `transition`), guarded as `Configure`.
-  Hyalo never saves it. A file that cannot be read shows `/usr/share/nidara/wallpaper.jpg`.
-- **Per output:** one buffer at the output's size in pixels, scaled to cover it. The first is
-  decoded where it is first drawn; later ones on a thread, the one before shown meanwhile.
+  change as the IPC request `wallpaper` (`path`, `transition`, `fit`, `color`, and `monitors`
+  while there is one per monitor), guarded as `Configure`. Hyalo never saves it. A file that
+  cannot be read shows `/usr/share/nidara/wallpaper.jpg`.
+- **How it fits (#1146):** `fill` covers the output, the middle kept (what every wallpaper did
+  before); `fit` shows it whole with `color` around it; `center` at its own size in the
+  output's LOGICAL pixels, the colour around it; `color` is the colour alone and reads no file.
+  Config1's keys are `wallpaper.fit`, `wallpaper.color` (`#rrggbb`),
+  `wallpaper.perMonitor` and `wallpaper.monitors` (`session/daemon/src/config/wallpaper.rs`).
+- **One per monitor (#1146):** `monitors` maps a monitor's Display1 `identity` to its own
+  `path`/`fit`/`color`, a field left out being the one for every output, so a monitor keeps
+  its wallpaper on another port. Hyalo learns each output's identity from Display1's
+  `refresh()`, NOT `publish()`: the first inventory, at start, is never published, and a hook
+  there left a machine whose screens never change with the shared wallpaper (found headless).
+  An identity is a JSON array as text (`["DEL","U2720Q","1234"]`; under winit `["","winit"]`).
+  With `wallpaper.perMonitor` off the follower sends no `monitors`, and each monitor's choice
+  stays in the file for when it is turned on again.
+- **Per output:** one buffer at the output's size in pixels, for that output's choice. The first
+  is decoded where it is first drawn; later ones on a thread, the one before shown meanwhile.
   A change of mode or scale decodes again.
 - **Transitions:** `none` replaces at once; every other name cross-fades over
   `[animations] fade`, until the owner chooses the set. Reduce motion shows it at once.
