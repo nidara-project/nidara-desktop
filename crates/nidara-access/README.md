@@ -62,6 +62,9 @@ so window shortcuts and Super+Shift+P remain usable with control disabled.
 A denial is `{"error":"AccessDenied: ...","code":"AccessDenied"}`, keeps the
 connection usable, and has CLI exit status 1. Other legacy errors remain strings.
 Config1 returns `org.nidara.Config1.Error.AccessDenied`; reads stay public.
+Writing a gate itself (`ChangeConsent`, the keys Config1 marks `settingsOnly`) is
+the installed Settings' alone and is never granted through the consent it
+changes: an agent cannot open its own door, whatever is already open.
 
 This is cooperative consent within one Unix user, not a sandbox against hostile
 same-UID programs (which can launch/inject into another program, edit their own

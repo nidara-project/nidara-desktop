@@ -791,7 +791,8 @@ Rules:
   writable, because it turns a *signal* on and off and permits nothing. That also makes it
   answerable — "stop glowing my windows" is a reasonable thing to ask the Assistant, and it is
   the one thing on this page it can do about itself.
-- **Every gate in `org.nidara.ai` must be registered here, `writable: false`** — all eight of them
+- **Every gate in `org.nidara.ai` must be registered here, `writable: false`** (the TS registry;
+  sessiond registers six until the Assistant is ported — "The same registry on the bus") — all eight of them
   (`allowConfigWrite`, `allowScreenshot`, `allowWindowClose`, `allowMcp`, `allowComputerUse`,
   `allowComputerControl`, `allowFileRead`, `allowFileWrite`). The last four were added with the
   computer-use and file layers and **not registered until 2026-07-30**, which made
@@ -932,6 +933,18 @@ client and carries no setting logic (`toolkit/PHASE1.md`, D1). Members, only eve
   refused unless Settings → AI allows config writes. Read-only keys are refused for every
   caller. Cooperative consent, not a security boundary (owner, 2026-10-18; #840).
 - Only the shell exports it; the Settings process registers the same entries and must not.
+- **sessiond (the Rust session, `session/daemon/src/config/`) serves it now**, and knows a caller
+  by `nidara-access` (the role of its executable, inode-checked), not by a bus name. The agent
+  gates (`config/ai.rs`, #1103 8k) are `writable: false` WITH a setter, which `describe` reports
+  as `settingsOnly: true`: only the installed native Settings writes them
+  (`Operation::ChangeConsent`, `Role::Settings` alone and never through the consent it
+  changes); every other caller gets `AccessDenied`, with every gate open. Six are registered
+  (config write, screenshot, window close, see other apps, act in other apps, MCP). Seeing and
+  acting are written in one GSettings transaction (`computer()`): granting control grants
+  sight, revoking sight revokes control. The Assistant's keys (file read/write, glow,
+  provider/model/key) come with the Assistant's port (owner, 2026-11-29): nothing they guard
+  runs in the Rust session. A Settings built from the tree is not the installed one, so it is
+  refused the gates — that is the check working.
 - Checked in the Hyalo smoke by `scripts/ci/config-service-check.py` (13 assertions).
 - 🔴 `Get` takes a LIST (`as`) and answers `a{sv}`. A fixture or client written from memory as
   `Get(s) → v` passes against itself and fails against the shell (#862's first fixture did).

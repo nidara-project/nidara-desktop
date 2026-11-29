@@ -701,6 +701,16 @@ line per prompt, so each answer is written only once its prompt has shown (an an
 written ahead is swallowed; the test's fake `passwd` reads that way). A dialog that sends
 changes borrows the page's worker (`dialogs::Lent`) and hands back what it did not use.
 Never test any of it against a real account: run the tests, not `passwd`.
+AI (8k) is `ai.rs`. The six agent gates are ordinary Key rows: Config1 serves them
+`writable: false` + `settingsOnly: true`, which `Key::writable()` counts as writable for
+THIS window only (state-and-ipc.md, "The same registry on the bus"). Three facts sit at the
+row's end: the MCP manifest path, how many settings agents may change (no row before the
+first snapshot: "0" would be a claim), and "state is always readable". The Assistant's
+groups (model and key, glow, file access) are neither drawn nor written (`ai::drawn`, also
+in `editable`) until the Assistant is ported. A refusal (`Config1.Error.AccessDenied`)
+shows `settings.native.denied`, never the daemon's text — so a dev build, which is not the
+installed Settings, is refused the gates on screen. The Rust shell has no "agent may act"
+bar indicator yet, only the Super+Shift+Esc kill switch; the strings no longer promise one.
 `power.profile` is PPD's ActiveProfile on the system bus, announced by PPD's own
 signals; Config1 tests set `DBUS_SYSTEM_BUS_ADDRESS` to their private bus.
 `region.timezone` is timedated's, set asynchronously behind polkit: `Apply` answers the old zone and the new one is
