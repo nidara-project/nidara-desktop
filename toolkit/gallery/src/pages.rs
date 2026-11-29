@@ -1734,26 +1734,35 @@ fn text(t: &TypeScale) -> Vec<Node> {
         its whole text stays with the readers. An interface label is one line and never cut: \
         a label that does not fit is a wording problem, not a layout one.";
     // A status badge beside a row's text, as Settings → Apps says how an app is confined.
-    let badge = |key: &str, text: &str| nk::Badge::new(key, text, t.style(Type::Caption, Weight::Medium));
-    let badges = nk::Group::new(
+    let badge =
+        |key: &str, text: &str| nk::Badge::new(key, text, t.style(Type::Caption, Weight::Medium));
+    let badges = nk::Column::new(
         "t/badges",
-        nk::Column::new(
-            "t/badges/rows",
-            vec![
-                nk::ListRow::new("t/badge/flatpak", "A Flatpak", t.style(Type::Body, Weight::Regular))
-                    .trailing(badge("t/badge/flatpak/badge", "Sandboxed").icon("nd-network-vpn"))
-                    .into(),
-                nk::ListRow::new("t/badge/system", "A system package", t.style(Type::Body, Weight::Regular))
-                    .trailing(
-                        badge("t/badge/system/badge", "Not sandboxed")
-                            .icon("nd-network-vpn-disconnected"),
-                    )
-                    .into(),
-                nk::ListRow::new("t/badge/plain", "Without a glyph", t.style(Type::Body, Weight::Regular))
-                    .trailing(badge("t/badge/plain/badge", "Custom icon"))
-                    .into(),
-            ],
-        ),
+        vec![
+            nk::ListRow::new(
+                "t/badge/flatpak",
+                "A Flatpak",
+                t.style(Type::Body, Weight::Regular),
+            )
+            .trailing(badge("t/badge/flatpak/badge", "Sandboxed").icon("nd-network-vpn"))
+            .into(),
+            nk::ListRow::new(
+                "t/badge/system",
+                "A system package",
+                t.style(Type::Body, Weight::Regular),
+            )
+            .trailing(
+                badge("t/badge/system/badge", "Not sandboxed").icon("nd-network-vpn-disconnected"),
+            )
+            .into(),
+            nk::ListRow::new(
+                "t/badge/plain",
+                "Without a glyph",
+                t.style(Type::Body, Weight::Regular),
+            )
+            .trailing(badge("t/badge/plain/badge", "Custom icon"))
+            .into(),
+        ],
     );
     vec![
         section(

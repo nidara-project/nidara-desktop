@@ -38,12 +38,12 @@ pub use layer_menu::{LayerMenu, MenuKey, choose as choose_from_list};
 pub use layout::{Fitted, Placed, Rect, TextCache, What, first_line_centre};
 pub use state::{Activated, BUDGET, Frame, FramePane, KeyInput, ScrollBy, Ticked, ViewState};
 pub use tokens::{
-    BadgeStyle, Bezier, ButtonStyle, CheckStyle, DisclosureStyle, DropdownStyle, EntryStyle, IconGridStyle,
-    ListStyle, Look, MenuStyle, Motion, NotificationStyle, Radii, Radius, SegmentStyle,
-    SliderStyle, Space, Spacing, SwatchStyle, SwitchStyle, TileStyle, Tokens, TriggerStyle, Washes,
-    badge_from, button_from, check_from, disclosure_from, dropdown_from, entry_from, icon_grid_from, list_from,
-    notification_from, parse_color, scrollbar_from, segmented_from, slider_from, swatch_from,
-    switch_from, tile_from,
+    BadgeStyle, Bezier, ButtonStyle, CheckStyle, DisclosureStyle, DropdownStyle, EntryStyle,
+    IconGridStyle, ListStyle, Look, MenuStyle, Motion, NotificationStyle, Radii, Radius,
+    SegmentStyle, SliderStyle, Space, Spacing, SwatchStyle, SwitchStyle, TileStyle, Tokens,
+    TriggerStyle, Washes, badge_from, button_from, check_from, disclosure_from, dropdown_from,
+    entry_from, icon_grid_from, list_from, notification_from, parse_color, scrollbar_from,
+    segmented_from, slider_from, swatch_from, switch_from, tile_from,
 };
 pub use view::{
     Align, Axis, Cell, Corner, Ink, Justify, Key, Kind, Layer, Node, Padding, Role, Shown, Wash,
@@ -55,11 +55,11 @@ pub mod node {
 }
 mod widgets;
 pub use widgets::{
-    Arrangement, Avatar, Badge, Button, CheckButton, Column, DropDown, Entry, Expander, Field, FieldState,
-    FontButton, Grid, Group, Image, Label, ListBox, ListBoxOption, ListRow, ListView, MenuButton,
-    MenuItem, Overlay, Pane, PasswordEntry, Placeholder, Revealer, Row, Scroll, SearchEntry,
-    Segmented, SidebarEntry, SidebarList, Slider, SliderEnd, SliderRange, Slot, Spacer, Swatches,
-    Switch, TimeField, Widget, prelude,
+    Arrangement, Avatar, Badge, Button, CheckButton, Column, DropDown, Entry, Expander, Field,
+    FieldState, FontButton, Grid, Group, Image, Label, ListBox, ListBoxOption, ListRow, ListView,
+    MenuButton, MenuItem, Overlay, Pane, PasswordEntry, Placeholder, Revealer, Row, Scroll,
+    SearchEntry, Segmented, SidebarEntry, SidebarList, Slider, SliderEnd, SliderRange, Slot,
+    Spacer, Swatches, Switch, TimeField, Widget, prelude,
 };
 pub use window::{
     Alert, AlertCountdown, AppWindow, CONTENT, Dialog, DialogAnswer, DialogButton, DialogContent,
