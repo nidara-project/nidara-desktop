@@ -384,7 +384,7 @@ impl ViewState {
     }
     pub(crate) fn focus_lease(&self, key: &Key) -> Option<FocusLease> {
         let i = self.index(key)?;
-        if !self.enabled(i) || !self.shown(i) {
+        if !self.enabled(i) || !self.on_page(i) {
             return None;
         }
         Some(FocusLease {
@@ -399,7 +399,7 @@ impl ViewState {
             return false;
         };
         if !self.enabled(i)
-            || !self.shown(i)
+            || !self.on_page(i)
             || self.components.instance(&lease.key) != lease.instance
             || self.placed[i]
                 .part()
@@ -1175,9 +1175,25 @@ impl ViewState {
     /// while it is under the pointer or holds the focus, a text hidden with one while it is
     /// not, anything else always; and nothing that does not show.
     pub fn shown(&self, i: usize) -> bool {
-        if self.placed[i].visible().is_none() {
-            return false;
-        }
+        self.placed[i].visible().is_some() && self.unhidden(i)
+    }
+
+    /// Shown, or only scrolled out of its region's view: still on the page, where focus
+    /// scrolls it back. A modal's launcher may be that, activated through accessibility
+    /// rather than under the pointer. Under a reveal it has to show.
+    pub(crate) fn on_page(&self, i: usize) -> bool {
+        let scrolled_out = || {
+            // Its clip is its region's own when nothing between them clips it.
+            self.placed[i].scroll.is_some_and(|s| {
+                let region = self.placed[s].visible();
+                region.is_some() && self.placed[i].clip == region
+            })
+        };
+        (self.placed[i].visible().is_some() || scrolled_out()) && self.unhidden(i)
+    }
+
+    /// Not hidden by what reveals or hides it with its pane's hover or focus.
+    fn unhidden(&self, i: usize) -> bool {
         match &self.placed[i].what {
             What::Control(c) => c.revealed_with.as_ref().is_none_or(|k| self.hot(k)),
             What::Text { hidden_with, .. } => hidden_with.as_ref().is_none_or(|k| !self.hot(k)),
