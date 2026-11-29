@@ -213,7 +213,10 @@ impl Component for PasswordEntry {
         }
         FrameSpec {
             inset: (style.padding_x + style.border, style.border),
-            least: (style.min_height * 5., style.min_height),
+            least: (
+                style.min_height * super::editable::FIELD_LEAST,
+                style.min_height,
+            ),
             body: BodyPlacement::FillWidth,
         }
     }

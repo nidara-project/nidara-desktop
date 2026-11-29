@@ -6079,6 +6079,36 @@ fn a_launcher_scrolled_out_of_view_still_holds_a_modal_lease_and_comes_back() {
 }
 
 #[test]
+fn an_entry_at_the_end_of_a_row_keeps_a_field_s_width() {
+    let row = |field: Node| {
+        Node::row("row", vec![Node::text("label", "Name", style(14.)), field])
+            .align(crate::Align::Center)
+    };
+    let entry = laid(
+        &row(crate::Entry::new("f", "Name", "edit", "").into()),
+        (400., 100.),
+        1.,
+    );
+    let [_, _, w, h] = rect(&entry, "f");
+    assert_eq!(w, 5. * h, "empty, it is not folded to its padding");
+    let password = laid(
+        &row(crate::PasswordEntry::new("f", "Name", "edit").into()),
+        (400., 100.),
+        1.,
+    );
+    assert_eq!(rect(&password, "f")[2], w, "as wide as a password field");
+    let bare = laid(
+        &row(crate::Entry::new("f", "Name", "edit", "").bare().into()),
+        (400., 100.),
+        1.,
+    );
+    assert!(
+        rect(&bare, "f")[2] < w,
+        "a bare one is sized by what frames it"
+    );
+}
+
+#[test]
 fn list_box_moves_focus_before_activating_and_publishes_one_selected_row() {
     let list = |selected| {
         crate::ListBox::new(
