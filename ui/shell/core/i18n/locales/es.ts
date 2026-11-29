@@ -373,6 +373,8 @@ export default {
     "settings.wallpaper.fit.color": "Solo color",
     "settings.wallpaper.per-monitor": "Uno por pantalla",
     "settings.wallpaper.per-monitor.desc": "Elige un fondo distinto para cada pantalla",
+    "settings.wallpaper.rotate": "Cambiar automáticamente",
+    "settings.wallpaper.rotate.desc": "La siguiente imagen de una carpeta, cada pocos minutos",
     "settings.apps.choose-image": "Elegir imagen…",
     "settings.apps.restore": "Restaurar",
     "settings.apps.subtitle": "Personaliza los iconos de las aplicaciones instaladas",

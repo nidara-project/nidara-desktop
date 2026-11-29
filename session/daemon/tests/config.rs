@@ -266,6 +266,15 @@ async fn config1_snapshot_apply_gate_and_other_writers() {
         "toggle"
     );
     assert_eq!(schema["keys"]["wallpaper.monitors"]["value"], "{}");
+    assert_eq!(schema["keys"]["wallpaper.rotate"]["value"], false);
+    assert_eq!(
+        schema["keys"]["wallpaper.rotate"]["ui"]["control"],
+        "toggle"
+    );
+    assert_eq!(schema["keys"]["wallpaper.rotateFolder"]["value"], "");
+    assert_eq!(schema["keys"]["wallpaper.rotateMinutes"]["value"], 30.);
+    assert_eq!(schema["keys"]["wallpaper.rotateMinutes"]["min"], 1.);
+    assert_eq!(schema["keys"]["wallpaper.rotateMinutes"]["max"], 1440.);
     // The transitions Hyalo draws (#1146); a name it does not know reads as its fade.
     assert_eq!(
         schema["keys"]["wallpaper.transition"]["values"],
@@ -404,6 +413,8 @@ async fn config1_snapshot_apply_gate_and_other_writers() {
             Value::from(r#"{"DEL 1":{"path":"/no/such.png"}}"#),
         ),
         ("wallpaper.monitors", Value::from("[]")),
+        ("wallpaper.rotateMinutes", Value::from(0.)),
+        ("wallpaper.rotateFolder", Value::from("/no/such/folder")),
     ] {
         let err = call::<(u64, OwnedValue)>(&conn, "Apply", &(key, value))
             .await

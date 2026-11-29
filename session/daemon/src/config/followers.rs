@@ -31,6 +31,8 @@ pub(super) struct Snapshot {
     night: Option<Night>,
     animations: Option<bool>,
     wallpaper: Option<Wallpaper>,
+    /// The folder the wallpaper rotates through and how often, in minutes, while it does.
+    rotation: Option<(PathBuf, u64)>,
 }
 /// What Hyalo is told of the wallpaper (#1146): the picture for every monitor, how it fits, its
 /// colour, and each monitor's own while there is one per monitor.
@@ -129,6 +131,7 @@ impl Snapshot {
                 .filter(|_| st.has(INTERFACE, "enable-animations"))
                 .map(|s| s.boolean("enable-animations")),
             wallpaper,
+            rotation: registry::wallpaper::rotation(&registry::read_wallpaper(st)),
         }
     }
 }
@@ -380,6 +383,87 @@ async fn check_schedule(store: &Handle, mut state: Schedule) -> Schedule {
         .await
 }
 
+/// When the wallpaper next rotates (#1146): a whole interval after the rotation was turned on,
+/// changed or found at start, and after each change it makes. A change of anything else (the
+/// wallpaper it just set among them) leaves the count alone.
+#[derive(Debug, Default)]
+struct Rotation {
+    running: Option<((PathBuf, u64), tokio::time::Instant)>,
+}
+impl Rotation {
+    fn update(&mut self, wanted: Option<(PathBuf, u64)>, now: tokio::time::Instant) {
+        self.running = match (self.running.take(), wanted) {
+            (Some((was, due)), Some(wanted)) if was == wanted => Some((was, due)),
+            (_, Some(wanted)) => {
+                let due = now + Duration::from_secs(wanted.1 * 60);
+                Some((wanted, due))
+            }
+            (_, None) => None,
+        };
+    }
+    fn due(&self) -> Option<tokio::time::Instant> {
+        self.running.as_ref().map(|(_, due)| *due)
+    }
+    /// It has rotated at `now`: the folder to take the next picture from, the count started
+    /// again.
+    fn fired(&mut self, now: tokio::time::Instant) -> Option<PathBuf> {
+        let ((folder, minutes), due) = self.running.as_mut()?;
+        *due = now + Duration::from_secs(*minutes * 60);
+        Some(folder.clone())
+    }
+}
+async fn rotation(store: Handle, mut rx: watch::Receiver<Snapshot>) {
+    let mut state = Rotation::default();
+    loop {
+        let wanted = rx.borrow_and_update().rotation.clone();
+        state.update(wanted, tokio::time::Instant::now());
+        let due = state.due();
+        tokio::select! {
+            r = rx.changed() => if r.is_err() { return; },
+            _ = async {
+                match due {
+                    Some(due) => tokio::time::sleep_until(due).await,
+                    None => std::future::pending().await,
+                }
+            } => {
+                if let Some(folder) = state.fired(tokio::time::Instant::now()) {
+                    rotate(&store, folder).await;
+                }
+            }
+        }
+    }
+}
+/// The next picture of `folder` becomes the wallpaper, as any other change of it: with its
+/// transition, announced, and saved.
+async fn rotate(store: &Handle, folder: PathBuf) {
+    // A folder on a slow disk is read off the GLib thread.
+    let list = folder.clone();
+    let pictures = tokio::task::spawn_blocking(move || registry::wallpaper::pictures(&list))
+        .await
+        .unwrap_or_default();
+    let done = store
+        .call(move |st| {
+            let current = registry::read_wallpaper(st)["path"]
+                .as_str()
+                .unwrap_or_default()
+                .to_owned();
+            let next = registry::wallpaper::next_picture(&pictures, Path::new(&current))?;
+            Some(registry::set(
+                st,
+                "wallpaper.current",
+                &next.to_string_lossy(),
+                registry::Door::Ordinary,
+            ))
+        })
+        .await;
+    if let Some(Err(e)) = done {
+        eprintln!(
+            "[followers] wallpaper rotation in {}: {e:?}",
+            folder.display()
+        );
+    }
+}
+
 /// Reconnect after a compositor restart and restate runtime effects. Output hotplug also
 /// reapplies output-dependent effects. Hyalo also emits outputs_changed on ordinary
 /// config reloads: never use that notification to overwrite a persisted cursor.
@@ -428,7 +512,8 @@ pub(super) fn start(store: Handle, changes: Arc<Changes>) {
             }
         },
     ));
-    tokio::spawn(schedule(store, rx.clone()));
+    tokio::spawn(schedule(store.clone(), rx.clone()));
+    tokio::spawn(rotation(store, rx.clone()));
     if let Some(path) = socket() {
         let p = path.clone();
         tokio::spawn(lane(
@@ -504,6 +589,33 @@ pub(super) fn start(store: Handle, changes: Arc<Changes>) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_rotation_counts_a_whole_interval_from_each_start_and_change() {
+        use super::Rotation;
+        use std::time::Duration;
+        let t0 = tokio::time::Instant::now();
+        let minute = Duration::from_secs(60);
+        let folder = || std::path::PathBuf::from("/f");
+        let mut r = Rotation::default();
+        assert_eq!(r.due(), None, "off");
+        r.update(Some((folder(), 5)), t0);
+        assert_eq!(r.due(), Some(t0 + 5 * minute));
+        // The wallpaper it sets, or anything else, leaves the count alone.
+        r.update(Some((folder(), 5)), t0 + minute);
+        assert_eq!(r.due(), Some(t0 + 5 * minute));
+        // It rotates, and counts again.
+        assert_eq!(r.fired(t0 + 5 * minute), Some(folder()));
+        assert_eq!(r.due(), Some(t0 + 10 * minute));
+        // Another interval or folder starts it again.
+        r.update(Some((folder(), 2)), t0 + 6 * minute);
+        assert_eq!(r.due(), Some(t0 + 8 * minute));
+        r.update(Some(("/g".into(), 2)), t0 + 7 * minute);
+        assert_eq!(r.due(), Some(t0 + 9 * minute));
+        // Off, nothing is due and nothing fires.
+        r.update(None, t0 + 8 * minute);
+        assert_eq!((r.due(), r.fired(t0 + 9 * minute)), (None, None));
+    }
+
     use super::*;
     #[tokio::test]
     async fn output_notifications_do_not_reset_the_persisted_cursor() {
