@@ -209,7 +209,7 @@ fn apply_error(e: zbus::Error) -> ApplyError {
         let message = message.clone().unwrap_or_default();
         match name.as_str().strip_prefix(ERROR) {
             Some("Invalid") => return ApplyError::Invalid(message),
-            Some("Denied") => return ApplyError::Denied(message),
+            Some("AccessDenied") => return ApplyError::Denied(message),
             Some("Failed") => return ApplyError::Failed(message),
             _ => {}
         }

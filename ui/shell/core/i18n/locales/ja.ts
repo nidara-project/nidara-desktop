@@ -481,7 +481,7 @@ export default {
     "settings.ai.allow-computer-use": "エージェントによる他アプリの閲覧を許可",
     "settings.ai.allow-computer-use.desc": "computer-use レイヤーのために、エージェントがサードパーティアプリのアクセシビリティツリー(画面上のコントロールやテキスト)を読み取れるようにします。読み取り専用です。既定では無効です — シェルの範囲を超えるため、有効にするとシステムのアクセシビリティも有効になります。",
     "settings.ai.allow-computer-control": "エージェントによる他アプリの操作を許可",
-    "settings.ai.allow-computer-control.desc": "エージェントがサードパーティアプリを操作できるようにします — コントロール自体のアクセシビリティ操作(ボタンの実行、チェックボックスの切り替え)を呼び出したり、フォーカス中のアプリに対して仮想キーボードで入力したり、仮想ポインターでクリックしたりできます。既定では無効で、上の設定が必要です。有効な間はバーに赤いインジケーターが表示され、クリックする(または Super+Shift+Esc を押す)と即座に操作を停止できます。",
+    "settings.ai.allow-computer-control.desc": "エージェントがサードパーティアプリを操作できるようにします — コントロール自体のアクセシビリティ操作(ボタンの実行、チェックボックスの切り替え)を呼び出したり、フォーカス中のアプリに対して仮想キーボードで入力したり、仮想ポインターでクリックしたりできます。既定では無効で、上の設定が必要です。有効な間は、Super+Shift+Esc を押すと即座に操作を停止できます。",
     "settings.ai.group.surface": "エージェントインターフェース",
     "settings.ai.exposed-settings": "公開されている設定",
     "settings.ai.exposed-settings.desc": "エージェントが検出・変更できる設定です — `nidara-ipc describeConfig` を実行すると一覧を確認できます",

@@ -481,7 +481,7 @@ export default {
     "settings.ai.allow-computer-use": "Sta agents toe andere apps te zien",
     "settings.ai.allow-computer-use.desc": "Laat agents de toegankelijkheidsboom van apps van derden lezen (hun bedieningselementen en tekst op het scherm) voor de computer-use-laag. Alleen-lezen. Standaard uitgeschakeld — dit reikt buiten de shell; inschakelen zet ook systeemtoegankelijkheid aan.",
     "settings.ai.allow-computer-control": "Sta agents toe andere apps te bedienen",
-    "settings.ai.allow-computer-control.desc": "Laat agents handelen op apps van derden — het aanroepen van de eigen toegankelijkheidsactie van een element (een knop activeren, een selectievakje omschakelen), en, in de actieve app, typen met een synthetisch toetsenbord en klikken met een synthetische aanwijzer. Standaard uitgeschakeld en vereist de instelling hierboven. Zolang dit aanstaat, blijft een rode indicator op de balk staan; klik erop (of druk op Super+Shift+Esc) om de besturing direct te stoppen.",
+    "settings.ai.allow-computer-control.desc": "Laat agents handelen op apps van derden — het aanroepen van de eigen toegankelijkheidsactie van een element (een knop activeren, een selectievakje omschakelen), en, in de actieve app, typen met een synthetisch toetsenbord en klikken met een synthetische aanwijzer. Standaard uitgeschakeld en vereist de instelling hierboven. Zolang dit aanstaat, druk op Super+Shift+Esc om de besturing direct te stoppen.",
     "settings.ai.group.surface": "Agent-interface",
     "settings.ai.exposed-settings": "Blootgestelde instellingen",
     "settings.ai.exposed-settings.desc": "Instellingen die agents kunnen ontdekken en wijzigen — voer `nidara-ipc describeConfig` uit om ze weer te geven",

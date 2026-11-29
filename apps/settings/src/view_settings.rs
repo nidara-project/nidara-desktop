@@ -29,6 +29,7 @@ fn own(page: &Page) -> bool {
         || page.id == crate::applications::DEFAULTS
         || page.id == crate::applications::ICONS
         || page.id == crate::users::PAGE
+        || page.id == crate::ai::PAGE
 }
 /// A subpage drawn here that the manifest does not declare, and the page it is under.
 fn undeclared_parent(id: &str) -> Option<&'static str> {
@@ -599,9 +600,11 @@ impl Model {
                         || (p.id == crate::bar::PAGE && crate::bar::KEYS.contains(&key))
                         || (p.id == "appearance" && crate::appearance::KEYS.contains(&key))
                         || p.groups.iter().enumerate().any(|(i, g)| {
-                            // Appearance leaves its wallpaper out (#1146): not drawn, not written.
+                            // Appearance leaves its wallpaper out (#1146), AI the Assistant's
+                            // groups: not drawn, not written.
                             !(p.id == "appearance"
                                 && g.i18n.as_deref() == Some(crate::appearance::WALLPAPER_GROUP))
+                                && !(p.id == crate::ai::PAGE && !crate::ai::drawn(g))
                                 && allowed(&g.items, key, s, &self.open, &format!("{}/{i}", p.id))
                         })
                 }))
@@ -852,6 +855,64 @@ impl Model {
                     )
                     .into(),
                 );
+            }
+        } else if let Some(p) = page.filter(|p| p.id == crate::ai::PAGE) {
+            for (i, g) in p
+                .groups
+                .iter()
+                .enumerate()
+                .filter(|(_, g)| crate::ai::drawn(g))
+            {
+                let id = format!("{}/{i}", p.id);
+                let mut rows = vec![];
+                for (n, item) in g.items.iter().enumerate() {
+                    if item.visible_when().is_some_and(|w| !w.holds(session)) {
+                        continue;
+                    }
+                    let at = format!("{id}/{n}");
+                    match item {
+                        Item::Custom { name, i18n, .. } => rows.extend(crate::ai::fact(
+                            name,
+                            i18n.as_deref().unwrap_or_default(),
+                            &at,
+                            session,
+                            types,
+                            e,
+                        )?),
+                        _ => rows.extend(self.items(
+                            std::slice::from_ref(item),
+                            &at,
+                            host,
+                            session,
+                            e,
+                        )?),
+                    }
+                }
+                if rows.is_empty() {
+                    continue;
+                }
+                if let Some(label) = g.i18n.as_ref().filter(|label| !label.is_empty()) {
+                    group(&mut content, &id, e.text(label)?, rows);
+                } else {
+                    content.push(
+                        nk::Group::new(
+                            format!("{id}/group"),
+                            nk::Column::new(format!("{id}/rows"), rows),
+                        )
+                        .into(),
+                    );
+                }
+                if let Some(footer) = g
+                    .footer
+                    .as_ref()
+                    .filter(|_| g.footer_when.as_ref().is_none_or(|p| p.holds(session)))
+                {
+                    content.push(
+                        nk::Label::new(format!("{id}/footer"), e.text(footer)?, small())
+                            .ink(Ink::Dim)
+                            .into(),
+                    );
+                }
             }
         } else if page.is_some_and(own) {
             content.extend(self.about.content(e, types)?);
@@ -1156,7 +1217,10 @@ fn choices(
 }
 fn failure(error: &ApplyError, e: &Exports) -> Result<String, String> {
     match error {
-        ApplyError::Invalid(s) | ApplyError::Denied(s) | ApplyError::Failed(s) => Ok(s.clone()),
+        ApplyError::Invalid(s) | ApplyError::Failed(s) => Ok(s.clone()),
+        // The daemon's reason is for its log. Settings is refused only when it is not the
+        // installed one — a build of its own, or one an update replaced while it was open.
+        ApplyError::Denied(_) => e.text("settings.native.denied").map(str::to_owned),
         ApplyError::NoReply | ApplyError::Unavailable => {
             e.text("settings.native.unavailable").map(str::to_owned)
         }

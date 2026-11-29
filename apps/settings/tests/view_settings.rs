@@ -765,3 +765,121 @@ fn the_apps_hub_leads_only_to_subpages_drawn_here_and_none_is_in_the_sidebar() {
     act(&mut m, &mut f, nk::BACK);
     assert_eq!(m.selected(), Some("apps/autostart"));
 }
+
+/// Settings → AI (#1103 8k): the gates are drawn as switches and written from here although
+/// Config1 lists them read-only (`settingsOnly`); the Assistant's own groups are neither
+/// drawn nor written until it is ported.
+#[test]
+fn the_ai_page_writes_the_gates_and_leaves_the_assistant_s_settings_to_it() {
+    let root = std::env::var_os("NK_SETTINGS_DATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../build/settings-data")
+        });
+    let e = Exports::load(&root).expect("generate settings-data before running Settings tests");
+    let gate = |title: &str| {
+        json!({"type":"boolean","value":false,"available":true,"writable":false,
+            "settingsOnly":true,"ui":{"control":"toggle","title":title}})
+    };
+    let (mut session, _) = Session::start();
+    session.handle(Raw::Snapshot(Ok((
+        7,
+        1,
+        json!({"schemaVersion":1,"keys":{
+            "ai.allowConfigWrite": gate("Settings"),
+            "ai.allowScreenshot": gate("Screenshots"),
+            "ai.allowWindowClose": gate("Close windows"),
+            "ai.allowComputerUse": gate("See other apps"),
+            "ai.allowComputerControl": gate("Act in other apps"),
+            "ai.allowMcp": gate("MCP"),
+            "ai.assistantGlow":{"type":"boolean","value":true,"available":true,"writable":true,
+                "ui":{"control":"toggle","title":"Glow"}},
+            "ai.allowFileRead":{"type":"boolean","value":true,"available":true,"writable":true,
+                "ui":{"control":"toggle","title":"Read files"}}
+        }})
+        .to_string(),
+    ))));
+    let mut f = Fake {
+        session,
+        sent: vec![],
+    };
+    let mut m = Model::default();
+    m.reconcile(&e, &f.session);
+    let now = Instant::now();
+    let act = |m: &mut Model, f: &mut Fake, name: &str| {
+        m.activate(action(name, None), false, f, &e, now).unwrap();
+    };
+    act(&mut m, &mut f, "page:ai");
+    assert_eq!(m.selected(), Some("ai"));
+    act(&mut m, &mut f, "set:ai.allowComputerControl");
+    act(&mut m, &mut f, "set:ai.assistantGlow");
+    act(&mut m, &mut f, "set:ai.allowFileRead");
+    assert_eq!(
+        f.sent,
+        vec![("ai.allowComputerControl".into(), Value::Bool(true))]
+    );
+    let appearance = nk_platform::portal::Appearance {
+        accent: [0., 136. / 255., 1.],
+        dark: true,
+        reduce_transparency: false,
+        window_background: "tinted".into(),
+        reduced_motion: false,
+        font: "Inter 11".into(),
+        text_scale: 1.,
+    };
+    let reference = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara");
+    let host = nk::AppWindow::new(
+        nk::WindowLook::load(&e, &appearance).unwrap(),
+        nk::Labels {
+            show_sidebar: "s".into(),
+            hide_sidebar: "h".into(),
+            back: "b".into(),
+            forward: "f".into(),
+        },
+        "Settings",
+        Box::new(
+            nk_text::ParleyBackend::with_system_fonts(std::sync::Arc::new(
+                nk_text::FontSet::discover_required().unwrap(),
+            ))
+            .unwrap(),
+        ),
+        nk::Glyphs::new(nk_icons::Icons::new("", &[], &reference).unwrap()),
+        false,
+    );
+    let page = format!("{:?}", m.page(&host, &f.session, &e).unwrap().content);
+    for expected in [
+        "key/ai.allowConfigWrite",
+        "key/ai.allowScreenshot",
+        "key/ai.allowWindowClose",
+        "key/ai.allowComputerUse",
+        "key/ai.allowComputerControl",
+        "key/ai.allowMcp",
+        nk_settings::ai::CONNECT,
+        e.text("settings.ai.exposed-settings").unwrap(),
+        e.text("settings.ai.state-read.value").unwrap(),
+        e.text("settings.ai.group.other-apps.scope").unwrap(),
+    ] {
+        assert!(page.contains(expected), "{expected}");
+    }
+    for absent in ["key/ai.assistantGlow", "key/ai.allowFileRead"] {
+        assert!(!page.contains(absent), "{absent}");
+    }
+    // A copy of Settings that is not the installed one is refused: the row says so in words,
+    // not in the daemon's, and the switch goes back.
+    let (notices, _) = f.session.handle(Raw::Reply {
+        key: "ai.allowComputerControl".into(),
+        epoch: 7,
+        result: Err(ApplyError::Denied(
+            "AccessDenied: ChangeConsent: what agents may do is changed only in Settings → AI"
+                .into(),
+        )),
+    });
+    m.notices(&notices, &e).unwrap();
+    assert_eq!(
+        f.session.shown("ai.allowComputerControl"),
+        Some(&Value::Bool(false))
+    );
+    let page = format!("{:?}", m.page(&host, &f.session, &e).unwrap().content);
+    assert!(page.contains(e.text("settings.native.denied").unwrap()));
+    assert!(!page.contains("AccessDenied"));
+}

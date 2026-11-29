@@ -156,3 +156,27 @@ leaks in.
 
 Where each control appears (Wi-Fi, volume and the rest) is not here: #1144. The Rust bar
 follows these homes in #1177.
+
+## What agents may do (#1103 8k)
+
+`ai.rs` serves the agent gates of `org.nidara.ai`: `ai.allowConfigWrite`,
+`ai.allowScreenshot`, `ai.allowWindowClose`, `ai.allowComputerUse`,
+`ai.allowComputerControl` and `ai.allowMcp`. sessiond and Hyalo read the first,
+second, third and fifth through `nidara_access::Consent`; the MCP server and the
+computer-use helpers read the others from GSettings themselves.
+
+A gate an agent could flip through the door it guards is no gate. Each is
+`writable: false`, so `Describe` says `"writable": false, "settingsOnly": true`, and
+`Config1::set` writes it only after `Operation::ChangeConsent`, which only the
+installed native Settings holds (`nidara-access`): never an agent, whatever else
+it is allowed. The registry takes the same rule as `Door::Settings`, so no other
+caller writes one by accident.
+
+Acting needs sight: granting control grants sight, and taking sight away takes
+control with it, in one GSettings write on a `gio::Settings` of its own (a delayed
+one never leaves delay mode, and the store's is shared). Granting sight also turns
+on `toolkit-accessibility`, as AgentConfig.ts did, and never turns it back off.
+
+The built-in Assistant's settings (provider, model, endpoint, key, glow, file
+access) are not here: the Assistant runs only under the TypeScript shell, and they
+come with it when it is ported (owner, 29-11).

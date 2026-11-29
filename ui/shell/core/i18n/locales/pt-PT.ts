@@ -481,7 +481,7 @@ export default {
     "settings.ai.allow-computer-use": "Permitir que os agentes vejam outras aplicações",
     "settings.ai.allow-computer-use.desc": "Permite que os agentes leiam a árvore de acessibilidade de aplicações de terceiros (os seus controlos e texto no ecrã) para a camada de computer-use. Apenas leitura. Desativado por predefinição — isto vai além da shell; ativar também liga a acessibilidade do sistema.",
     "settings.ai.allow-computer-control": "Permitir que os agentes controlem outras aplicações",
-    "settings.ai.allow-computer-control.desc": "Permite que os agentes atuem sobre aplicações de terceiros — acionando a própria ação de acessibilidade de um controlo (ativar um botão, marcar uma caixa de verificação) e, na aplicação em foco, escrevendo com um teclado sintético e clicando com um ponteiro sintético. Desativado por predefinição e requer a definição acima. Enquanto ativo, mantém-se um indicador vermelho na barra; clique nele (ou prima Super+Shift+Esc) para parar o controlo instantaneamente.",
+    "settings.ai.allow-computer-control.desc": "Permite que os agentes atuem sobre aplicações de terceiros — acionando a própria ação de acessibilidade de um controlo (ativar um botão, marcar uma caixa de verificação) e, na aplicação em foco, escrevendo com um teclado sintético e clicando com um ponteiro sintético. Desativado por predefinição e requer a definição acima. Enquanto ativo, prima Super+Shift+Esc para parar o controlo instantaneamente.",
     "settings.ai.group.surface": "Interface do agente",
     "settings.ai.exposed-settings": "Definições expostas",
     "settings.ai.exposed-settings.desc": "Definições que os agentes podem descobrir e alterar — execute `nidara-ipc describeConfig` para as listar",

@@ -481,7 +481,7 @@ export default {
     "settings.ai.allow-computer-use": "允许智能体查看其他应用",
     "settings.ai.allow-computer-use.desc": "允许智能体读取第三方应用的辅助功能树(屏幕上的控件和文字),用于 computer-use 层。仅限读取。默认关闭 — 这会超出外壳范围;启用后也会开启系统辅助功能。",
     "settings.ai.allow-computer-control": "允许智能体控制其他应用",
-    "settings.ai.allow-computer-control.desc": "允许智能体操作第三方应用 — 调用控件自身的辅助功能操作(激活按钮、切换复选框),并在当前活动应用中使用模拟键盘输入和模拟指针点击。默认关闭,且需要先启用上方设置。启用期间,顶栏会显示一个红色指示器;点击它(或按 Super+Shift+Esc)可立即停止控制。",
+    "settings.ai.allow-computer-control.desc": "允许智能体操作第三方应用 — 调用控件自身的辅助功能操作(激活按钮、切换复选框),并在当前活动应用中使用模拟键盘输入和模拟指针点击。默认关闭,且需要先启用上方设置。启用期间,按 Super+Shift+Esc 可立即停止控制。",
     "settings.ai.group.surface": "智能体接口",
     "settings.ai.exposed-settings": "开放的设置",
     "settings.ai.exposed-settings.desc": "智能体可发现并更改的设置 — 运行 `nidara-ipc describeConfig` 查看列表",

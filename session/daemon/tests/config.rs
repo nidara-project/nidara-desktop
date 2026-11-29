@@ -12,6 +12,15 @@ use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 use zbus::zvariant::{OwnedValue, Value};
 
+/// The gates in `org.nidara.ai` Config1 serves (#1103 8k).
+const GATES: [&str; 6] = [
+    "ai.allowConfigWrite",
+    "ai.allowScreenshot",
+    "ai.allowWindowClose",
+    "ai.allowComputerUse",
+    "ai.allowComputerControl",
+    "ai.allowMcp",
+];
 struct Env {
     dir: PathBuf,
     bus: Child,
@@ -227,7 +236,15 @@ async fn config1_snapshot_apply_gate_and_other_writers() {
         dark["ui"]["title"].is_null(),
         "labels are the client's, from its catalogue"
     );
-    assert_eq!(schema["keys"]["ai.allowConfigWrite"]["writable"], false);
+    // What agents may do: read by everyone, written only by the installed native Settings.
+    for gate in GATES {
+        let entry = &schema["keys"][gate];
+        assert_eq!(entry["writable"], false, "{gate}");
+        assert_eq!(entry["settingsOnly"], true, "{gate}");
+        assert_eq!(entry["ui"]["control"], "toggle", "{gate}");
+    }
+    assert_eq!(schema["keys"]["ai.allowComputerControl"]["value"], false);
+    assert_eq!(schema["keys"]["appearance.darkMode"]["settingsOnly"], false);
     assert_eq!(
         schema["keys"]["appearance.windowControls"]["value"],
         "right"
@@ -330,11 +347,26 @@ async fn config1_snapshot_apply_gate_and_other_writers() {
     .unwrap();
     assert_eq!(file["path"], image.display().to_string());
 
-    // Errors: out of range, not in the enum, a read-only key.
+    // A gate, even with every gate open: an agent allowed control would otherwise grant
+    // itself the rest. Refused before anything is written.
+    for gate in GATES {
+        let denied = call::<(u64, OwnedValue)>(&conn, "Apply", &(gate, Value::from(true))).await;
+        assert_eq!(
+            error_name(denied.unwrap_err()),
+            "org.nidara.Config1.Error.AccessDenied",
+            "{gate}"
+        );
+    }
+    // Off by default, and still off.
+    let sight: HashMap<String, OwnedValue> = call(&conn, "Get", &(vec!["ai.allowComputerUse"],))
+        .await
+        .unwrap();
+    assert!(!bool::try_from(sight["ai.allowComputerUse"].clone()).unwrap());
+
+    // Errors: out of range, not in the enum.
     for (key, value) in [
         ("nightlight.temperature", Value::from(100.)),
         ("appearance.windowBackground", Value::from("glass")),
-        ("ai.allowConfigWrite", Value::from(true)),
     ] {
         let err = call::<(u64, OwnedValue)>(&conn, "Apply", &(key, value))
             .await

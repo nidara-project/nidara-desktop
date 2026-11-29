@@ -45,6 +45,9 @@ pub enum Operation {
     Power,
     NightLight,
     MinimizeTargets,
+    /// What agents may do: the gates in `org.nidara.ai`. Only Settings' own, never through
+    /// the consent it changes.
+    ChangeConsent,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Role {
@@ -87,7 +90,13 @@ fn permitted(role: Role, op: Operation, consent: Consent) -> bool {
         Role::LegacySettings => matches!(op, ActivateOwnWindow),
         Role::Settings => matches!(
             op,
-            Configure | EditPins | AppIcon | AppAutostart | AppDefault | AppAcknowledge
+            Configure
+                | EditPins
+                | AppIcon
+                | AppAutostart
+                | AppDefault
+                | AppAcknowledge
+                | ChangeConsent
         ),
         Role::Launcher => matches!(op, EditPins | AppLaunch | AppAcknowledge),
         Role::Session => matches!(op, Configure | Power | NightLight),
@@ -120,6 +129,10 @@ fn permitted(role: Role, op: Operation, consent: Consent) -> bool {
     // Ending the desktop is never authorized by the general computer-control gate.
     if op == EndSession {
         return false;
+    }
+    // Nor is a gate: an agent allowed control could otherwise grant itself the rest.
+    if op == ChangeConsent {
+        return own;
     }
     own || consent.control
         && match op {
@@ -262,7 +275,9 @@ impl Peer {
         if permitted(role, op, consent) {
             Ok(())
         } else {
-            let reason = if !consent.control {
+            let reason = if op == Operation::ChangeConsent {
+                "what agents may do is changed only in Settings → AI"
+            } else if !consent.control {
                 "computer control is disabled (Settings → AI)"
             } else {
                 match op {
@@ -374,6 +389,34 @@ mod tests {
         assert!(permitted(
             Role::Shell,
             Operation::SessionPrompt,
+            Consent::default()
+        ));
+    }
+
+    #[test]
+    fn only_settings_changes_what_agents_may_do() {
+        let all = Consent {
+            control: true,
+            config: true,
+            capture: true,
+            close: true,
+        };
+        for role in [
+            Role::External,
+            Role::Session,
+            Role::Shell,
+            Role::LegacyShell,
+            Role::LegacySettings,
+            Role::Launcher,
+        ] {
+            assert!(
+                !permitted(role, Operation::ChangeConsent, all),
+                "{role:?} with every gate open"
+            );
+        }
+        assert!(permitted(
+            Role::Settings,
+            Operation::ChangeConsent,
             Consent::default()
         ));
     }
