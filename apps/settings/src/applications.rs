@@ -1,12 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The Apps pages on AppWindow (#1103 8h): the hub that leads to each of them, and Startup
-//! apps with its picker. What opens at login is Applications1's XDG autostart preference
-//! (`session/daemon/src/applications/A2.md`): one switch per app, kept by the service, run
-//! by the session's own XDG autostart at the next login. The catalogue and the icons are read
-//! through the shared reader (`nk_platform::applications`), on a connection of this page's.
+//! The Apps pages on AppWindow (#1103 8h): the hub that leads to each of them, Startup apps
+//! with its picker, and Default apps. What opens at login is Applications1's XDG autostart
+//! preference (`session/daemon/src/applications/A2.md`): one switch per app, kept by the
+//! service, run by the session's own XDG autostart at the next login. Which app opens each
+//! kind of file or link is the service's too (`DefaultApps`, `SetDefaultApp`): its categories
+//! and their content types live in `session/daemon/src/applications/defaults.rs`, so this page
+//! names them and the service decides what each one means. The catalogue and the icons are
+//! read through the shared reader (`nk_platform::applications`), on a connection of this
+//! page's.
 use crate::exports::Exports;
 use nk::{Activated, Node, Space, Type, TypeScale, Weight};
-use nk_platform::applications::{self as service, Snapshot, Update, dict, flag, number, text};
+use nk_platform::applications::{
+    self as service, Snapshot, Update, dict, flag, number, records, text,
+};
 use nk_render::Raster;
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
@@ -23,6 +29,7 @@ pub const PAGE: &str = "apps";
 pub const STARTUP: &str = "apps/autostart";
 /// Startup apps' picker: in the history like a page, under Apps in the sidebar.
 pub const ADD: &str = "apps/autostart/add";
+pub const DEFAULTS: &str = "apps/default";
 const PREFIX: &str = "apps:";
 const SEARCH: &str = "apps:search";
 /// App icons are drawn at this size and asked for at twice it, for a scale-2 output.
@@ -31,8 +38,81 @@ const ICON_SCALE: f64 = 2.;
 
 /// Whether `page` is one of those this module draws with its catalogue.
 pub fn reads_catalogue(page: Option<&str>) -> bool {
-    matches!(page, Some(STARTUP | ADD))
+    matches!(page, Some(STARTUP | ADD | DEFAULTS))
 }
+
+/// Default apps' groups and their categories, by the service's category names, in the order
+/// the page shows them.
+/// A category's name at the service, and its title and details on the page.
+type Entry = (&'static str, &'static str, &'static str);
+
+const GROUPS: &[(&str, &[Entry])] = &[
+    (
+        "settings.defaultapps.group.web",
+        &[
+            (
+                "browser",
+                "settings.defaultapps.browser",
+                "settings.defaultapps.browser.desc",
+            ),
+            (
+                "email",
+                "settings.defaultapps.email",
+                "settings.defaultapps.email.desc",
+            ),
+        ],
+    ),
+    (
+        "settings.defaultapps.group.media",
+        &[
+            (
+                "files",
+                "settings.defaultapps.files",
+                "settings.defaultapps.files.desc",
+            ),
+            (
+                "images",
+                "settings.defaultapps.images",
+                "settings.defaultapps.images.desc",
+            ),
+            (
+                "video",
+                "settings.defaultapps.video",
+                "settings.defaultapps.video.desc",
+            ),
+            (
+                "music",
+                "settings.defaultapps.music",
+                "settings.defaultapps.music.desc",
+            ),
+            (
+                "pdf",
+                "settings.defaultapps.pdf",
+                "settings.defaultapps.pdf.desc",
+            ),
+            (
+                "archive",
+                "settings.defaultapps.archive",
+                "settings.defaultapps.archive.desc",
+            ),
+        ],
+    ),
+    (
+        "settings.defaultapps.group.text",
+        &[
+            (
+                "editor",
+                "settings.defaultapps.editor",
+                "settings.defaultapps.editor.desc",
+            ),
+            (
+                "calendar",
+                "settings.defaultapps.calendar",
+                "settings.defaultapps.calendar.desc",
+            ),
+        ],
+    ),
+];
 
 #[derive(Clone, Debug, Default, PartialEq)]
 struct App {
@@ -50,6 +130,18 @@ struct App {
     preference: bool,
     /// That entry applies to this desktop (OnlyShowIn and NotShowIn).
     applies: bool,
+    /// Where it is installed from: `flatpak` and `snap` tell two apps of one name apart.
+    origin: String,
+}
+
+/// A kind of file or link and the app that opens it, as the service answers.
+#[derive(Clone, Debug, Default, PartialEq)]
+struct Category {
+    id: String,
+    /// What opens it now; empty when the service names none.
+    default: String,
+    /// The apps a person may choose, by desktop ID.
+    candidates: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -59,7 +151,10 @@ struct Catalogue {
     revision: u64,
     /// The service offers SetAutostart at all.
     writable: bool,
+    /// The service offers SetDefaultApp at all.
+    choosable: bool,
     apps: Vec<App>,
+    categories: Vec<Category>,
 }
 
 fn catalogue(snapshot: &Snapshot) -> Catalogue {
@@ -79,16 +174,32 @@ fn catalogue(snapshot: &Snapshot) -> Catalogue {
                 available: flag(&start, "Available") && flag(&start, "Writable"),
                 preference: flag(&start, "PreferenceEnabled"),
                 applies: flag(&start, "AppliesToDesktop"),
+                origin: text(a, "Origin"),
             }
         })
         .filter(|a| !a.id.is_empty() && !a.name.is_empty())
+        .collect();
+    let categories = records(&snapshot.state, "DefaultApps")
+        .iter()
+        .map(|r| Category {
+            id: text(r, "Category"),
+            default: text(r, "Default"),
+            candidates: r
+                .get("Candidates")
+                .and_then(|v| v.try_clone().ok())
+                .and_then(|v| Vec::<String>::try_from(v).ok())
+                .unwrap_or_default(),
+        })
+        .filter(|c| !c.id.is_empty())
         .collect();
     Catalogue {
         owner: snapshot.owner.clone(),
         epoch: snapshot.epoch,
         revision: snapshot.revision,
         writable: snapshot.can("autostart"),
+        choosable: snapshot.can("default-apps"),
         apps,
+        categories,
     }
 }
 
@@ -104,9 +215,18 @@ struct Client {
 struct Reply {
     owner: String,
     epoch: u64,
-    id: String,
+    asked: Asked,
     sequence: u64,
     result: Result<(), String>,
+}
+
+/// What a reply answers.
+#[derive(Clone, Debug, PartialEq)]
+enum Asked {
+    /// Whether this app opens at login.
+    Autostart(String),
+    /// Which app opens this category.
+    Default(String),
 }
 
 struct Ask {
@@ -168,22 +288,57 @@ impl Client {
     }
 
     fn set(&self, catalogue: &Catalogue, app: &App, sequence: u64, enabled: bool) {
+        let (id, generation) = (app.id.clone(), app.generation);
+        self.ask(
+            catalogue,
+            Asked::Autostart(id.clone()),
+            sequence,
+            move |conn, owner, epoch| {
+                service::call_at::<_, HashMap<String, zbus::zvariant::OwnedValue>>(
+                    conn,
+                    owner,
+                    "SetAutostart",
+                    &(epoch, id.as_str(), generation, enabled),
+                )
+            },
+        );
+    }
+
+    fn choose(&self, catalogue: &Catalogue, category: &str, app: (String, u64), sequence: u64) {
+        let category = category.to_owned();
+        let (id, generation) = app;
+        self.ask(
+            catalogue,
+            Asked::Default(category.clone()),
+            sequence,
+            move |conn, owner, epoch| {
+                service::call_at::<_, HashMap<String, zbus::zvariant::OwnedValue>>(
+                    conn,
+                    owner,
+                    "SetDefaultApp",
+                    &(epoch, category.as_str(), id.as_str(), generation),
+                )
+            },
+        );
+    }
+
+    /// Asks the service on a thread of its own, and answers on the replies channel.
+    fn ask<T>(
+        &self,
+        catalogue: &Catalogue,
+        asked: Asked,
+        sequence: u64,
+        call: impl FnOnce(&Connection, &str, u64) -> Result<T, String> + Send + 'static,
+    ) {
         let conn = self.conn.clone();
         let send = self.send.clone();
         let (owner, epoch) = (catalogue.owner.clone(), catalogue.epoch);
-        let (id, generation) = (app.id.clone(), app.generation);
         std::thread::spawn(move || {
-            let result = service::call_at::<_, HashMap<String, zbus::zvariant::OwnedValue>>(
-                &conn,
-                &owner,
-                "SetAutostart",
-                &(epoch, id.as_str(), generation, enabled),
-            )
-            .map(drop);
+            let result = call(&conn, &owner, epoch).map(drop);
             let _ = send.send(Reply {
                 owner,
                 epoch,
-                id,
+                asked,
                 sequence,
                 result,
             });
@@ -230,6 +385,15 @@ struct Pending {
     answered: Option<u64>,
 }
 
+/// A default app asked of the service and not yet seen in a snapshot: shown as chosen meanwhile.
+#[derive(Clone, Debug, PartialEq)]
+struct Choice {
+    app: String,
+    sequence: u64,
+    /// Answered at this revision: the next snapshot says what is true.
+    answered: Option<u64>,
+}
+
 /// What a press on these pages asks of the window.
 #[derive(Debug, PartialEq)]
 pub enum Effect {
@@ -246,8 +410,12 @@ pub struct Applications {
     /// The first answer from the reader came: a snapshot, or that there is none.
     loaded: bool,
     pending: BTreeMap<String, Pending>,
+    /// By category.
+    choosing: BTreeMap<String, Choice>,
     sequence: u64,
     error: Option<&'static str>,
+    /// Default apps' own: a failed choice is not Startup apps' to show.
+    default_error: Option<&'static str>,
     query: String,
     art: HashMap<(String, u64), Arc<Raster>>,
     asked: HashSet<(String, u64)>,
@@ -284,32 +452,18 @@ impl Applications {
                 // Another service generation: nothing asked of the old one is answered here,
                 // and its generations of art are not this one's.
                 self.pending.clear();
+                self.choosing.clear();
                 self.art.clear();
                 self.asked.clear();
                 self.error = None;
+                self.default_error = None;
             }
             self.catalogue = latest;
             changed = true;
         }
         for reply in replies {
-            if !self.current(&reply.owner, reply.epoch)
-                || self.pending.get(&reply.id).map(|p| p.sequence) != Some(reply.sequence)
-            {
-                continue;
-            }
-            changed = true;
-            match reply.result {
-                Ok(()) => {
-                    let revision = self.catalogue.as_ref().map_or(0, |c| c.revision);
-                    if let Some(p) = self.pending.get_mut(&reply.id) {
-                        p.answered = Some(revision);
-                    }
-                }
-                Err(error) => {
-                    self.pending.remove(&reply.id);
-                    eprintln!("nidara-settings-view: SetAutostart failed: {error}");
-                    self.error = Some("settings.autostart.error");
-                }
+            if self.answer(reply) {
+                changed = true;
             }
         }
         self.settle();
@@ -323,6 +477,51 @@ impl Applications {
         }
         self.ask_icons(page);
         changed
+    }
+
+    /// Takes the service's answer to a change still asked; whether there is anything to draw.
+    fn answer(&mut self, reply: Reply) -> bool {
+        if !self.current(&reply.owner, reply.epoch) {
+            return false;
+        }
+        let revision = self.catalogue.as_ref().map_or(0, |c| c.revision);
+        match &reply.asked {
+            Asked::Autostart(id) => {
+                if self.pending.get(id).map(|p| p.sequence) != Some(reply.sequence) {
+                    return false;
+                }
+                match reply.result {
+                    Ok(()) => {
+                        if let Some(p) = self.pending.get_mut(id) {
+                            p.answered = Some(revision);
+                        }
+                    }
+                    Err(error) => {
+                        self.pending.remove(id);
+                        eprintln!("nidara-settings-view: SetAutostart failed: {error}");
+                        self.error = Some("settings.autostart.error");
+                    }
+                }
+            }
+            Asked::Default(category) => {
+                if self.choosing.get(category).map(|c| c.sequence) != Some(reply.sequence) {
+                    return false;
+                }
+                match reply.result {
+                    Ok(()) => {
+                        if let Some(c) = self.choosing.get_mut(category) {
+                            c.answered = Some(revision);
+                        }
+                    }
+                    Err(error) => {
+                        self.choosing.remove(category);
+                        eprintln!("nidara-settings-view: SetDefaultApp failed: {error}");
+                        self.default_error = Some("settings.defaultapps.error");
+                    }
+                }
+            }
+        }
+        true
     }
 
     /// An answered change is settled once the snapshot shows it, or once one newer than the
@@ -342,6 +541,17 @@ impl Applications {
                         .is_some_and(|a| a.preference != p.wanted)
             }
         });
+        self.choosing
+            .retain(|category, choice| match choice.answered {
+                None => true,
+                Some(at) => {
+                    c.revision <= at
+                        && c.categories
+                            .iter()
+                            .find(|k| &k.id == category)
+                            .is_some_and(|k| k.default != choice.app)
+                }
+            });
     }
 
     fn current(&self, owner: &str, epoch: u64) -> bool {
@@ -358,6 +568,14 @@ impl Applications {
         let shown = match page {
             Some(STARTUP) => self.starting(),
             Some(ADD) => self.offered(),
+            Some(DEFAULTS) => c
+                .categories
+                .iter()
+                .filter_map(|k| {
+                    let chosen = self.chosen(k);
+                    c.apps.iter().find(|a| a.id == chosen)
+                })
+                .collect(),
             _ => return,
         };
         let new: Vec<(String, u64)> = shown
@@ -441,12 +659,13 @@ impl Applications {
         let (Some(c), Some(client)) = (&self.catalogue, &self.client) else {
             return Effect::None;
         };
-        if fields.next().is_some()
-            || owner != c.owner
-            || epoch.parse::<u64>() != Ok(c.epoch)
-            || !c.writable
-            || self.pending.contains_key(id)
-        {
+        if fields.next().is_some() || owner != c.owner || epoch.parse::<u64>() != Ok(c.epoch) {
+            return Effect::None;
+        }
+        if verb == "default" {
+            return self.choose(id, activated.value.as_ref());
+        }
+        if !c.writable || self.pending.contains_key(id) {
             return Effect::None;
         }
         let Some(app) = c.apps.iter().find(|a| a.id == id && a.available) else {
@@ -474,6 +693,169 @@ impl Applications {
         } else {
             Effect::Redraw
         }
+    }
+
+    /// What opens `category` now, as chosen if a choice is under way.
+    fn chosen<'a>(&'a self, category: &'a Category) -> &'a str {
+        self.choosing
+            .get(&category.id)
+            .map_or(category.default.as_str(), |c| c.app.as_str())
+    }
+
+    /// The apps `category` offers, by name, and whether the list starts with None: nothing
+    /// opens it now that a person could choose again.
+    fn choices<'a>(&'a self, c: &'a Catalogue, category: &'a Category) -> (bool, Vec<&'a App>) {
+        let mut apps: Vec<&App> = category
+            .candidates
+            .iter()
+            .filter_map(|id| c.apps.iter().find(|a| &a.id == id))
+            .collect();
+        apps.sort_by_cached_key(|a| (fold(&a.name), a.id.clone()));
+        let chosen = self.chosen(category);
+        (!apps.iter().any(|a| a.id == chosen), apps)
+    }
+
+    /// A choice from a category's list: asks the service for it, and shows it as chosen.
+    fn choose(&mut self, category: &str, value: Option<&nk::Value>) -> Effect {
+        let (Some(c), Some(client)) = (&self.catalogue, &self.client) else {
+            return Effect::None;
+        };
+        let (Some(k), Some(nk::Value::Index(index))) =
+            (c.categories.iter().find(|k| k.id == category), value)
+        else {
+            return Effect::None;
+        };
+        if !c.choosable || self.choosing.contains_key(category) {
+            return Effect::None;
+        }
+        let (none, apps) = self.choices(c, k);
+        let Some(app) = index
+            .checked_sub(usize::from(none))
+            .and_then(|i| apps.get(i))
+        else {
+            return Effect::None;
+        };
+        if app.id == self.chosen(k) {
+            return Effect::None;
+        }
+        let app = (app.id.clone(), app.generation);
+        self.sequence += 1;
+        client.choose(c, category, app.clone(), self.sequence);
+        self.choosing.insert(
+            category.to_owned(),
+            Choice {
+                app: app.0,
+                sequence: self.sequence,
+                answered: None,
+            },
+        );
+        self.default_error = None;
+        Effect::Redraw
+    }
+
+    /// Default apps: each kind of file or link, the app that opens it, and the others to choose.
+    pub fn default_rows(&self, types: &TypeScale, e: &Exports) -> Result<Vec<Node>, String> {
+        let Some(c) = &self.catalogue else {
+            return Ok(vec![self.status(types, e)?]);
+        };
+        let mut rows = Vec::new();
+        if let Some(error) = self.default_error {
+            rows.push(label("apps/default/error", error, types, e)?);
+        }
+        for (group, categories) in GROUPS {
+            let short = group.rsplit('.').next().unwrap_or(group);
+            let mut body = Vec::new();
+            for (id, title, details) in *categories {
+                if let Some(k) = c.categories.iter().find(|k| k.id == *id) {
+                    body.push(self.category_row(
+                        c,
+                        k,
+                        e.text(title)?,
+                        e.text(details)?,
+                        types,
+                        e,
+                    )?);
+                }
+            }
+            if body.is_empty() {
+                continue;
+            }
+            rows.push(
+                nk::Label::new(
+                    format!("apps/default/{short}/title"),
+                    e.text(group)?,
+                    types.style(Type::Body, Weight::Medium),
+                )
+                .into(),
+            );
+            rows.push(
+                nk::Group::new(
+                    format!("apps/default/{short}"),
+                    nk::Column::new(format!("apps/default/{short}/rows"), body),
+                )
+                .into(),
+            );
+        }
+        if rows.is_empty() {
+            rows.push(label(
+                "apps/default/empty",
+                "settings.defaultapps.empty",
+                types,
+                e,
+            )?);
+        }
+        Ok(rows)
+    }
+
+    fn category_row(
+        &self,
+        c: &Catalogue,
+        k: &Category,
+        title: &str,
+        details: &str,
+        types: &TypeScale,
+        e: &Exports,
+    ) -> Result<Node, String> {
+        let key = format!("apps/default/{}", k.id);
+        let (none, apps) = self.choices(c, k);
+        let chosen = self.chosen(k);
+        let mut options = Vec::with_capacity(apps.len() + 1);
+        if none {
+            options.push(e.text("settings.defaultapps.none")?.to_owned());
+        }
+        options.extend(apps.iter().map(|a| shown_name(a, &apps)));
+        let index = apps
+            .iter()
+            .position(|a| a.id == chosen)
+            .map_or(0, |i| i + usize::from(none));
+        let choice = nk::DropDown::new(
+            format!("{key}/choice"),
+            title,
+            action(c, "default", &k.id),
+            options,
+            index,
+        )
+        .enabled(
+            c.choosable && !self.choosing.contains_key(&k.id) && apps.len() + usize::from(none) > 1,
+        );
+        let mut row = nk::ListRow::new(
+            key.as_str(),
+            title,
+            types.style(Type::Body, Weight::Regular),
+        )
+        .subtitle(details, types.style(Type::Small, Weight::Regular))
+        .trailing(choice);
+        if let Some(app) = apps.iter().find(|a| a.id == chosen) {
+            row = row.leading(
+                nk::Image::new(
+                    format!("{key}/icon"),
+                    picture(&app.id, app.generation),
+                    ICON,
+                )
+                .picture(),
+            );
+        }
+        Ok(row.into())
     }
 
     /// Startup apps: what opens at login, each with Remove, and the way to add one.
@@ -640,6 +1022,31 @@ impl Applications {
     }
 }
 
+/// An app's name in a list, told apart from another of the same name by where it comes from:
+/// a Flatpak or a Snap says so, and two of one kind say their desktop IDs.
+fn shown_name(app: &App, among: &[&App]) -> String {
+    let kind = |a: &App| match a.origin.as_str() {
+        "flatpak" => Some("Flatpak"),
+        "snap" => Some("Snap"),
+        _ => None,
+    };
+    let same: Vec<&&App> = among.iter().filter(|a| a.name == app.name).collect();
+    if same.len() < 2 {
+        return app.name.clone();
+    }
+    if same.iter().filter(|a| kind(a) == kind(app)).count() > 1 {
+        return format!(
+            "{} ({})",
+            app.name,
+            app.id.strip_suffix(".desktop").unwrap_or(&app.id)
+        );
+    }
+    match kind(app) {
+        Some(kind) => format!("{} ({kind})", app.name),
+        None => app.name.clone(),
+    }
+}
+
 fn picture(id: &str, generation: u64) -> String {
     format!("apps/icon/{generation}/{id}")
 }
@@ -683,6 +1090,7 @@ mod tests {
             available: true,
             preference,
             applies: true,
+            origin: "system".into(),
         }
     }
 
@@ -693,7 +1101,9 @@ mod tests {
                 epoch: 2,
                 revision: 5,
                 writable: true,
+                choosable: true,
                 apps,
+                categories: Vec::new(),
             }),
             loaded: true,
             ..Default::default()
@@ -816,6 +1226,146 @@ mod tests {
         assert!(a.pending.is_empty());
     }
 
+    /// Two image viewers, one of them twice (a Flatpak beside the package), and a browser.
+    fn with_defaults() -> Applications {
+        let mut flat = app("org.gnome.Loupe.desktop", "Image Viewer", false);
+        flat.origin = "flatpak".into();
+        let mut a = shown(vec![
+            app("loupe.desktop", "Image Viewer", false),
+            flat,
+            app("gimp.desktop", "GIMP", false),
+            app("firefox.desktop", "Firefox", false),
+        ]);
+        let c = a.catalogue.as_mut().unwrap();
+        c.categories = vec![
+            Category {
+                id: "images".into(),
+                default: "loupe.desktop".into(),
+                candidates: vec![
+                    "gimp.desktop".into(),
+                    "loupe.desktop".into(),
+                    "org.gnome.Loupe.desktop".into(),
+                ],
+            },
+            Category {
+                id: "browser".into(),
+                default: String::new(),
+                candidates: vec!["firefox.desktop".into()],
+            },
+        ];
+        a
+    }
+
+    fn picked(category: &str, index: usize) -> Activated {
+        Activated {
+            key: "k".into(),
+            action: format!("{PREFIX}:1.7|2|default|{category}"),
+            value: Some(nk::Value::Index(index)),
+        }
+    }
+
+    #[test]
+    fn default_apps_shows_each_category_with_the_app_that_opens_it() {
+        let (e, types) = exports();
+        let a = with_defaults();
+        let page = format!("{:?}", a.default_rows(&types, &e).unwrap());
+        // Grouped as the page always was, only categories the service names.
+        assert!(page.contains(e.text("settings.defaultapps.group.web").unwrap()));
+        assert!(page.contains(e.text("settings.defaultapps.images").unwrap()));
+        assert!(!page.contains(e.text("settings.defaultapps.music").unwrap()));
+        // By name; two of one name told apart by where they come from.
+        assert!(page.contains("\"GIMP\", \"Image Viewer\", \"Image Viewer (Flatpak)\""));
+        // What opens it now is the one shown, and its art leads the row.
+        assert!(page.contains(&picture("loupe.desktop", 1)));
+        // Nothing opens links yet: the list says None before the one app there is.
+        assert!(page.contains(&format!(
+            "\"{}\", \"Firefox\"",
+            e.text("settings.defaultapps.none").unwrap()
+        )));
+        let a = shown(vec![]);
+        let empty = format!("{:?}", a.default_rows(&types, &e).unwrap());
+        assert!(empty.contains(e.text("settings.defaultapps.empty").unwrap()));
+    }
+
+    #[test]
+    fn a_choice_shows_as_chosen_until_a_snapshot_says_what_is_true() {
+        let mut a = with_defaults();
+        // No client: nothing is asked of a service that is not there.
+        assert_eq!(a.activate(&picked("images", 0)), Effect::None);
+        let images = a.catalogue.as_ref().unwrap().categories[0].clone();
+        a.choosing.insert(
+            "images".into(),
+            Choice {
+                app: "gimp.desktop".into(),
+                sequence: 1,
+                answered: Some(5),
+            },
+        );
+        assert_eq!(a.chosen(&images), "gimp.desktop");
+        // The service publishes before it answers: the snapshot that shows it settles it.
+        a.catalogue.as_mut().unwrap().categories[0].default = "gimp.desktop".into();
+        a.settle();
+        assert!(a.choosing.is_empty());
+        // A newer snapshot that says otherwise is the truth.
+        a.choosing.insert(
+            "images".into(),
+            Choice {
+                app: "org.gnome.Loupe.desktop".into(),
+                sequence: 2,
+                answered: Some(5),
+            },
+        );
+        a.catalogue.as_mut().unwrap().revision = 6;
+        a.settle();
+        assert!(a.choosing.is_empty());
+        assert_eq!(
+            a.chosen(&a.catalogue.as_ref().unwrap().categories[0]),
+            "gimp.desktop"
+        );
+    }
+
+    #[test]
+    fn a_failed_choice_is_said_on_default_apps_only() {
+        let mut a = with_defaults();
+        a.choosing.insert(
+            "images".into(),
+            Choice {
+                app: "gimp.desktop".into(),
+                sequence: 3,
+                answered: None,
+            },
+        );
+        let reply = |sequence| Reply {
+            owner: ":1.7".into(),
+            epoch: 2,
+            asked: Asked::Default("images".into()),
+            sequence,
+            result: Err("Invalid".into()),
+        };
+        // An answer to an older press changes nothing.
+        assert!(!a.answer(reply(2)));
+        assert!(a.choosing.contains_key("images"));
+        assert!(a.answer(reply(3)));
+        assert!(a.choosing.is_empty());
+        assert_eq!(a.default_error, Some("settings.defaultapps.error"));
+        assert_eq!(a.error, None);
+        let (e, types) = exports();
+        let startup = format!("{:?}", a.startup_rows(&types, &e).unwrap());
+        assert!(!startup.contains(e.text("settings.defaultapps.error").unwrap()));
+    }
+
+    #[test]
+    fn a_choice_from_another_service_generation_does_nothing() {
+        let mut a = with_defaults();
+        let stale = Activated {
+            key: "k".into(),
+            action: format!("{PREFIX}:1.7|1|default|images"),
+            value: Some(nk::Value::Index(0)),
+        };
+        assert_eq!(a.activate(&stale), Effect::None);
+        assert!(a.choosing.is_empty());
+    }
+
     #[test]
     fn the_service_s_records_become_apps() {
         use zbus::zvariant::{OwnedValue, Value};
@@ -842,16 +1392,37 @@ mod tests {
         .into_iter()
         .map(|(k, x)| (k.to_owned(), x))
         .collect();
+        let category: HashMap<String, OwnedValue> = [
+            ("Category", v("pdf".into())),
+            ("Default", v("foot.desktop".into())),
+            ("Candidates", v(Value::from(vec!["foot.desktop"]))),
+        ]
+        .into_iter()
+        .map(|(k, x)| (k.to_owned(), x))
+        .collect();
+        let state: HashMap<String, OwnedValue> =
+            [("DefaultApps".to_owned(), v(Value::from(vec![category])))]
+                .into_iter()
+                .collect();
         let snapshot = Snapshot {
             owner: ":1.7".into(),
             epoch: 2,
             revision: 5,
-            capabilities: vec!["autostart".into()],
+            capabilities: vec!["autostart".into(), "default-apps".into()],
+            state,
             apps: vec![record],
             ..Default::default()
         };
         let c = catalogue(&snapshot);
-        assert!(c.writable);
+        assert!(c.writable && c.choosable);
+        assert_eq!(
+            c.categories,
+            vec![Category {
+                id: "pdf".into(),
+                default: "foot.desktop".into(),
+                candidates: vec!["foot.desktop".into()],
+            }]
+        );
         let foot = &c.apps[0];
         assert_eq!((foot.id.as_str(), foot.generation), ("foot.desktop", 3));
         assert!(foot.listed && foot.unsupported && foot.available);

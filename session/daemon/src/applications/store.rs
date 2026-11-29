@@ -2,7 +2,7 @@
 use super::{
     Error,
     catalogue::{self, App},
-    layout, refresh,
+    defaults, layout, refresh,
 };
 use gio::prelude::*;
 use serde_json::{Value, json};
@@ -50,6 +50,8 @@ pub struct Store {
     pub healthy: bool,
     pub diagnostics: Vec<String>,
     pub default: String,
+    /// Each default-app category as GIO answers it (`defaults::CATEGORIES` order).
+    pub handlers: Vec<defaults::Handler>,
     roots: Vec<PathBuf>,
     present: BTreeMap<PathBuf, String>,
     next_generation: u64,
@@ -175,6 +177,7 @@ impl Store {
             healthy: false,
             diagnostics: vec![],
             default: String::new(),
+            handlers: Vec::new(),
             roots: catalogue::roots(),
             present: catalogue::root_history(),
             next_generation: 0,
@@ -237,6 +240,19 @@ impl Store {
     }
     pub fn invalidate_autostart(&self) {
         self.dirty.mark(refresh::AUTOSTART);
+    }
+    /// Writes a default app and publishes what GIO says afterwards, before the reply: GIO
+    /// rereads its user configuration after a write of its own. The folder handler is read
+    /// with it, for the dock's Files pin and Trash.
+    pub fn set_default_app(&mut self, category: &str, id: &str) -> Result<Value, Error> {
+        defaults::set(category, id, &self.apps)?;
+        let (default, handlers) = (defaults::directory(), defaults::read());
+        if self.default != default || self.handlers != handlers {
+            self.default = default;
+            self.handlers = handlers;
+            self.mark("defaults");
+        }
+        Ok(defaults::record_of(category, &self.handlers, &self.apps))
     }
     pub fn mark(&mut self, domain: &str) {
         self.revision += 1;
@@ -439,10 +455,20 @@ impl Store {
         } else if result.artwork.is_some() || result.assets.is_some() {
             self.dirty.mark(refresh::ICONS);
         }
+        let mut defaults = false;
         if let Some(default) = result.default
             && self.default != default
         {
             self.default = default;
+            defaults = true;
+        }
+        if let Some(handlers) = result.handlers
+            && self.handlers != handlers
+        {
+            self.handlers = handlers;
+            defaults = true;
+        }
+        if defaults {
             self.mark("defaults");
         }
         if plans_changed
@@ -561,7 +587,7 @@ impl Store {
         }
     }
     pub fn metadata(&self) -> Value {
-        json!({"CatalogueRevision":self.catalogue_revision,"LayoutRevision":self.layout_revision,"UsageRevision":self.usage_revision,"LauncherRevision":self.launcher_revision,"IconRevision":self.icon_revision,"CatalogueComplete":self.healthy,"Diagnostics":self.diagnostics,"Apps":self.apps.values().map(|a|a.record.clone()).collect::<Vec<_>>(),"LayoutAvailable":self.layout_available(),"Layout":layout::records(&self.layout,&self.apps,&self.default),"DefaultDirectoryApp":self.default,"WindowMatches":self.matches,"HyaloEpoch":self.observation.epoch,"ActiveLaunches":self.launches.active(),"MatchingAvailable":self.observation.live,"UsageAvailable":self.observation.live&&self.usage.available(),"UsageReason":if self.usage.available(){&self.observation_reason}else{self.usage.unavailable_reason()},"NewAppsAvailable":self.usage.baseline_available(),"NewAppsReason":self.usage.unavailable_reason(),"LauncherAvailable":self.unity.available,"LauncherHydrationIncomplete":self.unity.incomplete,"LaunchAvailable":true,"LaunchObservationAvailable":self.observation.live})
+        json!({"CatalogueRevision":self.catalogue_revision,"LayoutRevision":self.layout_revision,"UsageRevision":self.usage_revision,"LauncherRevision":self.launcher_revision,"IconRevision":self.icon_revision,"CatalogueComplete":self.healthy,"Diagnostics":self.diagnostics,"Apps":self.apps.values().map(|a|a.record.clone()).collect::<Vec<_>>(),"LayoutAvailable":self.layout_available(),"Layout":layout::records(&self.layout,&self.apps,&self.default),"DefaultDirectoryApp":self.default,"DefaultApps":defaults::records(&self.handlers,&self.apps),"WindowMatches":self.matches,"HyaloEpoch":self.observation.epoch,"ActiveLaunches":self.launches.active(),"MatchingAvailable":self.observation.live,"UsageAvailable":self.observation.live&&self.usage.available(),"UsageReason":if self.usage.available(){&self.observation_reason}else{self.usage.unavailable_reason()},"NewAppsAvailable":self.usage.baseline_available(),"NewAppsReason":self.usage.unavailable_reason(),"LauncherAvailable":self.unity.available,"LauncherHydrationIncomplete":self.unity.incomplete,"LaunchAvailable":true,"LaunchObservationAvailable":self.observation.live})
     }
 }
 type Job = Box<dyn FnOnce(&mut Store) + Send>;

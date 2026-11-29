@@ -156,6 +156,9 @@ export default {
     "settings.defaultapps.editor.desc":    "Opens plain text files",
     "settings.defaultapps.calendar":       "Calendar",
     "settings.defaultapps.calendar.desc":  "Opens calendar files (.ics)",
+    "settings.defaultapps.none": "None",
+    "settings.defaultapps.empty": "No installed app opens these files and links yet",
+    "settings.defaultapps.error": "Couldn't change the default app",
 
     // Accessibility
     "settings.accessibility.title": "Accessibility",

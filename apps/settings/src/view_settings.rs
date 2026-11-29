@@ -26,6 +26,7 @@ fn own(page: &Page) -> bool {
         || page.id == crate::bluetooth::PAGE
         || page.id == crate::applications::PAGE
         || page.id == crate::applications::STARTUP
+        || page.id == crate::applications::DEFAULTS
 }
 /// A subpage drawn here that the manifest does not declare, and the page it is under.
 fn undeclared_parent(id: &str) -> Option<&'static str> {
@@ -639,6 +640,8 @@ impl Model {
             );
         } else if page.is_some_and(|p| p.id == crate::applications::STARTUP) {
             content.extend(self.applications.startup_rows(types, e)?);
+        } else if page.is_some_and(|p| p.id == crate::applications::DEFAULTS) {
+            content.extend(self.applications.default_rows(types, e)?);
         } else if sub == Some(crate::applications::ADD) {
             content.extend(self.applications.picker_rows(types, e)?);
         } else if sub == Some(crate::bar::CLOCK_PAGE) {

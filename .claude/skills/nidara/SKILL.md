@@ -662,7 +662,10 @@ Startup apps picker) are in `undeclared_parent`, and no subpage is in the
 sidebar. Startup apps is Applications1's XDG autostart preference, which the
 session's XDG autostart runs at the next login. D-Bus-activated, terminal,
 Flatpak and Snap apps cannot be added yet. Only the installed native Settings
-is granted SetAutostart.
+is granted SetAutostart. Default apps is Applications1's `DefaultApps` and
+`SetDefaultApp`; the categories and their types live in the daemon's
+`applications/defaults.rs`, never in a page. GIO lists a type's apps from
+`mimeinfo.cache`, not from the desktop files: a fixture must write that index.
 `power.profile` is PPD's ActiveProfile on the system bus, announced by PPD's own
 signals; Config1 tests set `DBUS_SYSTEM_BUS_ADDRESS` to their private bus.
 `region.timezone` is timedated's, set asynchronously behind polkit: `Apply` answers the old zone and the new one is

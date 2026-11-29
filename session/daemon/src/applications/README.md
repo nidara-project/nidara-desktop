@@ -120,6 +120,25 @@ accepts an explicit hidden diagnostic mode, uses localized collation and exact
 ID tie-breaks. Empty query gives visible alphabetical results. There is no
 launch-count ranking masquerading as foreground usage; A3 adds that metric.
 
+## Default apps by category (#1103 8h)
+
+`DefaultApps` in the snapshot and `SetDefaultApp` are Settings' Default apps page.
+The categories (browser, email, files, images, video, music, pdf, archive, editor,
+calendar) and their content types live in `defaults.rs`, and the reasons for each
+list are written there. A category's first type defines it: its candidates are the
+offered catalogue apps GIO lists for that type, and its default is what GIO would open
+it with (named even when hidden, never replaced by another app). A choice is written
+for every type of the category the app opens, then reread and published before the
+reply; the folder handler (`DefaultDirectoryApp`, the dock's Files target) is reread
+with it. `Operation::AppDefault` is Settings' own; anything else needs computer control
+with config writes, like autostart.
+
+⚠️ GIO lists the apps of a type from `applications/mimeinfo.cache`, the index
+`update-desktop-database` writes (pacman's hook on a real system), not from the
+desktop files. A fixture that writes desktop files must write that index too
+(`scripts/dev/applications2-check.py` does), or every category comes back empty but
+for explicit associations in `mimeapps.list`.
+
 ## Typed layout and policy
 
 Native layout uses **separate** `org.nidara.dock layout:as` and
