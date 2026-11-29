@@ -33,10 +33,10 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { register } from "node:module"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
-import { SETTINGS_DATA_VERSION } from "./settings-data-version.mjs"
+import { SETTINGS_DATA_VERSION, outDir } from "./settings-data-version.mjs"
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..")
-const out = resolve(process.argv[2] ?? join(repo, "build/settings-data"))
+const out = outDir(repo, "export-tokens.mjs")
 const kit = join(repo, "ui/lib/nidara-kit")
 const write = (path, data) => {
     mkdirSync(dirname(path), { recursive: true })
