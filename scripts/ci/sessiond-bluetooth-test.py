@@ -52,6 +52,9 @@ def fake(root):
         def setprop(c,s,path,iface,key,value):
             state['writes']+=1
             if key=='Trusted' and state['trustFail']:return False
+            if key=='Powered' and not value.unpack():
+                # As BlueZ: an adapter powered off loses its discovery clients and visibility.
+                discovery_clients.get(path,set()).clear();setp(bus,path,iface,'Discovering',v('b',False));setp(bus,path,iface,'Discoverable',v('b',False))
             setp(bus,path,iface,key,value);return True
         registration=bus.register_object(path,info.interfaces[0],dispatch,getprop,setprop);exports.append((bus,registration));registrations[(bus.get_unique_name(),path,iface)]=registration
     def invoke_agent(method,sig,args,key='promptResult',pair_inv=None):
@@ -273,6 +276,10 @@ def exercise(binary,root,managed=False):
         call(system,B,A,B+'.Adapter1','StartDiscovery');own=bt('HoldDiscovery','(o)',(A,),bus=ui)[0]
         bt('ReleaseDiscovery','(t)',(own,),bus=ui);check(snapshot()['adapters'][0]['discovering'],'release does not stop another BlueZ discovery client')
         call(system,B,A,B+'.Adapter1','StopDiscovery');wait(lambda:not snapshot()['adapters'][0]['discovering'],'external discovery ends')
+        seek=bt('HoldDiscovery','(o)',(A,),bus=ui)[0];shown=bt('HoldDiscoverable','(o)',(A,),bus=ui)[0];adapter=lambda:snapshot()['adapters'][0]
+        bt('SetPowered','(ob)',(A,False));wait(lambda:not adapter()['discovering']and not adapter()['discoverable'],'radio off ends held discovery and visibility')
+        bt('SetPowered','(ob)',(A,True));wait(lambda:adapter()['powered']and adapter()['discovering']and adapter()['discoverable'],'leases held across a power cycle resume')
+        bt('ReleaseDiscovery','(t)',(seek,),bus=ui);bt('ReleaseDiscoverable','(t)',(shown,),bus=ui);wait(lambda:not adapter()['discovering']and not adapter()['discoverable'],'leases resumed after a power cycle still release')
         pump();before=len(announced);started=time.monotonic();ctrl('Burst');wait(lambda:ctrl('Info').get('burst')==100,'RSSI burst');wait(lambda:snapshot()['devices'][0]['rssi']==-20,'last RSSI wins');pump();check(len(announced)-before<=math.ceil((time.monotonic()-started)*4)+1,'discovery updates coalesced to four per second plus boundary')
         # File consent: every incoming object asks even for a paired/trusted peer.
         def incoming(name='received.txt',size=5):

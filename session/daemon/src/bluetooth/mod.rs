@@ -606,6 +606,74 @@ impl Bluetooth {
             return;
         }
         let mut l = self.leases.lock().await;
+        // Powering an adapter off ends what we started on it: BlueZ drops its discovery
+        // clients and its visibility. Forget both then, so that a lease which outlives the
+        // radio resumes them when it comes back on, and so that nothing retries stopping a
+        // discovery BlueZ no longer has. `Discovering` off on a powered adapter we hold also
+        // means ours is gone (BlueZ reports it while any client discovers), which covers an
+        // off-and-on shorter than this tick.
+        let held: BTreeSet<_> = l
+            .holds
+            .values()
+            .map(|h| (h.adapter.clone(), h.visible))
+            .collect();
+        let watched: BTreeSet<String> = held
+            .iter()
+            .map(|(adapter, _)| adapter.clone())
+            .chain(l.discovery.iter().cloned())
+            .chain(l.visibility.keys().cloned())
+            .collect();
+        for path in watched {
+            let Ok(p) = peer.props(&path, bus::ADAPTER).await else {
+                continue;
+            };
+            if !flag(&p, "Powered") {
+                l.discovery.remove(&path);
+                l.visibility.remove(&path);
+                continue;
+            }
+            if held.contains(&(path.clone(), false))
+                && (!l.discovery.contains(&path) || !flag(&p, "Discovering"))
+                && matches!(
+                    peer.call::<()>(&path, bus::ADAPTER, "StartDiscovery", &())
+                        .await,
+                    Ok(()) | Err(Error::Busy(_))
+                )
+            {
+                l.discovery.insert(path.clone());
+            }
+            // A held visibility lease keeps the adapter visible, whatever turned it off: the
+            // radio, its timer, or another program. Turning it back on makes it ours to end.
+            if held.contains(&(path.clone(), true)) {
+                if !flag(&p, "Discoverable") {
+                    if peer
+                        .set(&path, bus::ADAPTER, "DiscoverableTimeout", 180u32.into())
+                        .await
+                        .is_ok()
+                        && peer
+                            .set(&path, bus::ADAPTER, "Discoverable", true.into())
+                            .await
+                            .is_ok()
+                    {
+                        l.visibility.insert(
+                            path.clone(),
+                            Visibility {
+                                owned: true,
+                                renewed: tokio::time::Instant::now(),
+                            },
+                        );
+                    }
+                } else if !l.visibility.contains_key(&path) {
+                    l.visibility.insert(
+                        path.clone(),
+                        Visibility {
+                            owned: false,
+                            renewed: tokio::time::Instant::now(),
+                        },
+                    );
+                }
+            }
+        }
         let mut remove = Vec::new();
         let visible_holds: BTreeSet<_> = l
             .holds
@@ -1459,6 +1527,11 @@ mod tests {
     }
     #[zbus::interface(name = "org.bluez.Adapter1")]
     impl FakeAdapter {
+        // A lease is only kept on a powered radio, and BlueZ always reports this property.
+        #[zbus(property)]
+        fn powered(&self) -> bool {
+            true
+        }
         #[zbus(property)]
         fn discoverable(&self) -> bool {
             self.visible

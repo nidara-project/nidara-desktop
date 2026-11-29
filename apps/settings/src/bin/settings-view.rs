@@ -13,7 +13,8 @@ struct Settings {
     host: AppWindow,
     pointer_down: bool,
     display_tokens: HashMap<nk_wayland::TokenRequest, nk::Activated>,
-    network_tokens: HashMap<nk_wayland::TokenRequest, nk::Activated>,
+    /// Network's and Bluetooth's actions waiting for a token for the shell's prompt.
+    prompt_tokens: HashMap<nk_wayland::TokenRequest, nk::Activated>,
     ready: bool,
     dirty: bool,
     /// The page shown last: arriving on a page is what asks its slow facts again.
@@ -40,14 +41,24 @@ impl Settings {
                     window.cancel_activation_token(request);
                 }
             }
-            if self.shown.as_deref() == Some(nk_settings::network::PAGE) {
-                for (request, _) in self.network_tokens.drain() {
+            if matches!(
+                self.shown.as_deref(),
+                Some(nk_settings::network::PAGE | nk_settings::bluetooth::PAGE)
+            ) {
+                for (request, _) in self.prompt_tokens.drain() {
                     window.cancel_activation_token(request);
                 }
+            }
+            if self.shown.as_deref() == Some(nk_settings::network::PAGE) {
                 self.model.network = Default::default();
+            }
+            if self.shown.as_deref() == Some(nk_settings::bluetooth::PAGE) {
+                // Closing its connection ends the discovery and visibility leases.
+                self.model.bluetooth = Default::default();
             }
             match selected.as_deref() {
                 Some(nk_settings::network::PAGE) => self.model.network.visit(),
+                Some(nk_settings::bluetooth::PAGE) => self.model.bluetooth.visit(),
                 Some(nk_settings::audio::PAGE) => self.model.audio.visit(),
                 Some("display") => self.model.display.visit(),
                 Some("about") => self.model.about.visit(),
@@ -109,10 +120,23 @@ impl Settings {
                     && let Ok(request) = window
                         .request_activation_token(serial, Some(nk_platform::SESSION_PROMPT_APP_ID))
                 {
-                    self.network_tokens.insert(request, a);
+                    self.prompt_tokens.insert(request, a);
                     continue;
                 }
                 if self.model.network.activate(&a, &self.exports, None) {
+                    continue;
+                }
+            }
+            if self.model.selected() == Some(nk_settings::bluetooth::PAGE) {
+                if nk_settings::bluetooth::Bluetooth::may_prompt(&a)
+                    && let Some(serial) = serial
+                    && let Ok(request) = window
+                        .request_activation_token(serial, Some(nk_platform::SESSION_PROMPT_APP_ID))
+                {
+                    self.prompt_tokens.insert(request, a);
+                    continue;
+                }
+                if self.model.bluetooth.activate(&a, None) {
                     continue;
                 }
             }
@@ -244,7 +268,12 @@ impl Application for Settings {
         if self.chooser.pending()
             || matches!(
                 self.shown.as_deref(),
-                Some("display" | nk_settings::audio::PAGE | nk_settings::network::PAGE)
+                Some(
+                    "display"
+                        | nk_settings::audio::PAGE
+                        | nk_settings::network::PAGE
+                        | nk_settings::bluetooth::PAGE
+                )
             )
         {
             ms.min(200)
@@ -272,6 +301,7 @@ impl Application for Settings {
         self.dirty |= self.model.poll_region(&mut self.client, &self.exports)?;
         self.dirty |= self.model.audio.poll();
         self.dirty |= self.model.network.poll();
+        self.dirty |= self.model.bluetooth.poll();
         if self.model.display.poll() {
             self.host.cancel_menu();
             self.dirty = true;
@@ -304,7 +334,7 @@ impl Application for Settings {
             self.host.cancel_menu();
             self.commit(window)?;
         }
-        if self.model.audio.poll() | self.model.network.poll() {
+        if self.model.audio.poll() | self.model.network.poll() | self.model.bluetooth.poll() {
             self.dirty = true;
             self.commit(window)?;
         }
@@ -319,10 +349,17 @@ impl Application for Settings {
             _ => None,
         };
         if let Some((request, token)) = outcome
-            && let Some(action) = self.network_tokens.remove(request)
-            && self.model.selected() == Some(nk_settings::network::PAGE)
+            && let Some(action) = self.prompt_tokens.remove(request)
         {
-            self.dirty |= self.model.network.activate(&action, &self.exports, token);
+            match self.model.selected() {
+                Some(nk_settings::network::PAGE) => {
+                    self.dirty |= self.model.network.activate(&action, &self.exports, token);
+                }
+                Some(nk_settings::bluetooth::PAGE) => {
+                    self.dirty |= self.model.bluetooth.activate(&action, token);
+                }
+                _ => {}
+            }
         }
         let display_token = match &event {
             Event::ActivationToken { request, token } => {
@@ -419,7 +456,7 @@ fn run() -> Result<()> {
         model: Model::default(),
         host,
         pointer_down: false,
-        network_tokens: HashMap::new(),
+        prompt_tokens: HashMap::new(),
         display_tokens: HashMap::new(),
         ready: false,
         dirty: true,
