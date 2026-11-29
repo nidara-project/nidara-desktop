@@ -718,8 +718,6 @@ impl Node {
     pub(crate) fn slot(key: impl Into<Key>, size: f64) -> Self {
         Self::icon(key, "", size)
     }
-    /// An on/off switch (VIEW.md §12.6), at the tokens' size. It is drawn only: put it in a
-    /// control with `Role::Toggle` and `marked(on)`, which is what is pressed and said.
     /// A status badge (`nk::Badge`): `text` in `style`, in its pill; drawn, never a control.
     pub(crate) fn badge(key: impl Into<Key>, text: impl Into<String>, style: TextStyle) -> Self {
         Self::drawing(
@@ -731,6 +729,8 @@ impl Node {
             }),
         )
     }
+    /// An on/off switch (VIEW.md §12.6), at the tokens' size. It is drawn only: put it in a
+    /// control with `Role::Toggle` and `marked(on)`, which is what is pressed and said.
     /// A switch as drawn, for a control that holds one (`switch_control`, or a row an app
     /// makes activatable as a whole).
     pub(crate) fn switch(key: impl Into<Key>, on: bool) -> Self {
@@ -1143,6 +1143,29 @@ impl Node {
         n
     }
 
+    /// An image cropper's picture (`nk::ImageCropper`): a control a reader hears as the image
+    /// it is, moved by dragging it or with the arrows.
+    pub(crate) fn crop_area(
+        key: impl Into<Key>,
+        name: impl Into<String>,
+        action: impl Into<String>,
+        area: crate::components::CropArea,
+    ) -> Self {
+        let key = key.into();
+        let body = Key(format!("{}/body", key.0));
+        let mut n = Self::control(key, name, action, Self::spacer(body));
+        if let Kind::Control(c) = &mut n.kind {
+            c.part = Some(Box::new(crate::Part::CropArea(area)));
+        }
+        n
+    }
+    /// The whole image cropper (`nk::ImageCropper`): its picture and its zoom slider.
+    pub(crate) fn cropper(cropper: crate::components::Cropper) -> Self {
+        Self::drawing(
+            format!("{}/cropper", cropper.owner.0),
+            crate::Part::Cropper(cropper),
+        )
+    }
     /// A text field (VIEW.md §12.2), its text in `style`; `action` is its Enter.
     pub(crate) fn field(
         key: impl Into<Key>,

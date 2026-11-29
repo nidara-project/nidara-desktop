@@ -1,0 +1,16 @@
+{
+  "$comment": [
+    "The image cropper of the native toolkit (nk::ImageCropper, #1103 8i): a picture framed for an avatar. Taken from the current Settings, which is the spec: ui/shell/common/AvatarCropper.ts. Final values require owner live review.",
+    "Default applies to every dark/reduceTransparency variant; variants override whole fields like list.json. Exported once as cropper in each components.json mode variant.",
+    "The veil and the edge are over a photograph, whatever the appearance: fixed, as the TS cropper's are. keyStep is the share of the shown square one arrow press moves it."
+  ],
+  "default": {
+    "size": 320,
+    "veil": "rgba(0, 0, 0, 0.55)",
+    "edge": "rgba(255, 255, 255, 0.9)",
+    "edgeWidth": 2,
+    "keyStep": 0.05,
+    "source": "DISPLAY 320 square; outside the circle rgba(0,0,0,0.55) (even-odd); ring 2px rgba(1,1,1,0.9) on the circle; zoom slider 1 to MAX_ZOOM 4 between nd-zoom-out and nd-zoom-in."
+  },
+  "variants": []
+}

@@ -42,6 +42,7 @@ pub use context::*;
 mod badge;
 mod button;
 mod check;
+mod cropper;
 mod segmented;
 pub use segmented::SegmentedRow;
 mod swatches;
@@ -52,6 +53,7 @@ mod switch;
 pub use badge::Badge;
 pub use button::{Button, ButtonAppearance};
 pub use check::Check;
+pub use cropper::{Crop, CropArea, Cropper};
 pub use segment::Segment;
 pub use swatch::Swatch;
 pub use switch::Switch;
@@ -129,6 +131,8 @@ pub struct Paint<'a> {
     pub caret: bool,
     pub read: Read<'a>,
     pub wash: Option<(Rect, f64, [f64; 4])>,
+    /// The raster the surface holds under `Component::picture`'s identifier, when it does.
+    pub picture: Option<std::sync::Arc<nk_render::Raster>>,
 }
 impl Paint<'_> {
     pub fn ink(&self, c: Color) -> Color {
@@ -193,6 +197,11 @@ pub trait Component: Any {
         FrameSpec::default()
     }
     fn paint(&self, _cx: &mut Paint<'_>, _phase: PaintPhase) {}
+    /// The picture it paints, by the identifier the surface was supplied it under
+    /// (`AppWindow::set_pictures`): handed to `paint` as `Paint::picture`.
+    fn picture(&self) -> Option<&str> {
+        None
+    }
     fn ink(
         &self,
         _look: ComponentLook<'_>,
@@ -340,6 +349,8 @@ pub enum Part {
     Search(Search),
     SearchClear(Clear),
     Badge(Badge),
+    CropArea(CropArea),
+    Cropper(Cropper),
 }
 impl Part {
     pub fn configured(&self, property: Configure) -> Self {
@@ -381,6 +392,8 @@ impl Part {
             Self::Search(c) => c,
             Self::SearchClear(c) => c,
             Self::Badge(c) => c,
+            Self::CropArea(c) => c,
+            Self::Cropper(c) => c,
         }
     }
 }

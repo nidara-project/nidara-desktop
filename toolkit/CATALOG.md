@@ -109,6 +109,7 @@ the reader tree through the common Reveal, as in the existing Settings implement
 | Resource link **(proposal)** | [Gtk.LinkButton], or links in [Gtk.Label] | [NSTextView] with [link text attributes][link-attributes]; no matching dedicated control in this mapping | `LINK`, destination/name | Inspect destination: `none`; open known resource: `reversible`; consequential external action requires its own `destructive` declaration | no | 1 |
 | Symbol content **(proposal)** | [Gtk.Image]; image display is broader than symbolic icons | [NSImageView]; no implied Nidara icon-name compatibility | `IMAGE` if meaningful; decorative content omitted, control uses its own role | Inspect accessible description: `none` | no | 1 |
 | Picture content **(proposal)** | [Gtk.Picture]; paintable sizing differs from icon display | [NSImageView]; editing/dragging options are not implied | `IMAGE`, description | Inspect permitted description: `none`; no default image-edit action | no | later |
+| `nk::ImageCropper` (picture framed for an avatar), `nk::Crop` its square | no GTK widget; GNOME Settings draws its own crop area | [IKPictureTaker]'s crop; no NSView class of its own | the picture an `IMAGE` that takes focus and is described; its zoom a `SLIDER` | Inspect square/zoom: `none`; move or zoom: `reversible` (nothing is saved until the app does it) | no | 1 |
 | Shortcut hint **(proposal)** | [Gtk.ShortcutLabel] is deprecated since 4.18; [Gtk.Label] is a composition alternative | [NSTextField] composition; menu key equivalents are a separate concept | `LABEL`, shortcut relation/metadata on its action | Inspect binding: `none`; displaying a binding does not invoke it | no | later |
 
 ## Lists & collections
@@ -283,6 +284,7 @@ Nidara existence claims come from repository sources rather than analogy with ei
 [Gtk.Paned]: https://docs.gtk.org/gtk4/class.Paned.html
 [Gtk.PasswordEntry]: https://docs.gtk.org/gtk4/class.PasswordEntry.html
 [Gtk.Picture]: https://docs.gtk.org/gtk4/class.Picture.html
+[IKPictureTaker]: https://developer.apple.com/documentation/quartz/ikpicturetaker
 [Gtk.Popover]: https://docs.gtk.org/gtk4/class.Popover.html
 [Gtk.PopoverMenu]: https://docs.gtk.org/gtk4/class.PopoverMenu.html
 [Gtk.PopoverMenuBar]: https://docs.gtk.org/gtk4/class.PopoverMenuBar.html

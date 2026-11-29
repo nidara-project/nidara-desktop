@@ -61,6 +61,8 @@ pub enum Value {
     Text(String),
     #[serde(skip)]
     Secret(Secret),
+    /// The square of a picture an image cropper keeps (`nk::ImageCropper`).
+    Crop(super::Crop),
 }
 impl Value {
     pub fn number(&self) -> Option<f64> {
