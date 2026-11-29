@@ -143,6 +143,8 @@ pub struct Model {
     pub window_side: String,
     pub modal_answers: u32,
     pub modal_result: String,
+    /// The image cropper's square of the sample photo.
+    pub crop: nk::Crop,
 }
 impl Default for Model {
     fn default() -> Self {
@@ -182,6 +184,7 @@ impl Default for Model {
             window_side: "home".into(),
             modal_answers: 0,
             modal_result: "Nothing answered".into(),
+            crop: nk::Crop::whole(PHOTO),
         }
     }
 }
@@ -382,7 +385,7 @@ fn page(id: &str, m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> Ve
         "slider" => sliders(m, t),
         "glass" => glass(t),
         "text" => text(t),
-        "icons" => icons(t),
+        "icons" => icons(m, t),
         "layout" => layout(t),
         "scroll" => scroll(t),
         "overlay" => overlay(t),
@@ -1789,7 +1792,50 @@ fn text(t: &TypeScale) -> Vec<Node> {
     ]
 }
 
-fn icons(t: &TypeScale) -> Vec<Node> {
+/// The image cropper's sample: a landscape drawn here, so the gallery needs no file.
+pub const PHOTO: (u32, u32) = (600, 400);
+pub const PHOTO_ID: &str = "gallery-photo";
+pub const AVATAR_ID: &str = "gallery-avatar";
+fn photo_pixel(x: f64, y: f64) -> [u8; 4] {
+    let (w, h) = (f64::from(PHOTO.0), f64::from(PHOTO.1));
+    let hill = h * 0.68 + 26. * (x / w * std::f64::consts::TAU * 1.5).sin();
+    if y > hill {
+        let shade = ((y - hill) / 3.).min(60.) as u8;
+        return [40, 140 - shade, 60, 255];
+    }
+    if (x - 420.).powi(2) + (y - 130.).powi(2) < 55f64.powi(2) {
+        return [250, 210, 80, 255];
+    }
+    let t = (y / hill).clamp(0., 1.);
+    let mix = |a: f64, b: f64| (a + (b - a) * t) as u8;
+    [mix(70., 240.), mix(120., 170.), mix(200., 120.), 255]
+}
+/// The sample photo, and the avatar `crop` makes of it, by their picture identifiers.
+pub fn photo_pictures(
+    crop: nk::Crop,
+) -> std::collections::HashMap<String, std::sync::Arc<nk_render::Raster>> {
+    let raster = |w: u32, h: u32, at: &dyn Fn(u32, u32) -> [u8; 4]| {
+        let mut px = Vec::with_capacity((w * h * 4) as usize);
+        for y in 0..h {
+            for x in 0..w {
+                px.extend_from_slice(&at(x, y));
+            }
+        }
+        std::sync::Arc::new(nk_render::Raster::from_rgba(w as u16, h as u16, px).unwrap())
+    };
+    let photo = raster(PHOTO.0, PHOTO.1, &|x, y| {
+        photo_pixel(f64::from(x), f64::from(y))
+    });
+    let crop = crop.kept(PHOTO);
+    let side = 96;
+    let avatar = raster(side, side, &|x, y| {
+        let at = |i: u32, from: f64| from + (f64::from(i) + 0.5) / f64::from(side) * crop.side;
+        photo_pixel(at(x, crop.x), at(y, crop.y))
+    });
+    [(PHOTO_ID.to_owned(), photo), (AVATAR_ID.to_owned(), avatar)].into()
+}
+
+fn icons(m: &Model, t: &TypeScale) -> Vec<Node> {
     let names = [
         "nd-system-search",
         "nd-notifications",
@@ -1873,6 +1919,54 @@ fn icons(t: &TypeScale) -> Vec<Node> {
                         "Marked",
                         t,
                         nk::Avatar::new("i/avatar/marked", 48.).mark(true).into(),
+                    ),
+                ],
+            ),
+        ),
+        section(
+            "i-cropper",
+            "Image cropper: drag the picture or use the arrows, the slider zooms; the avatar shows the square",
+            t,
+            row(
+                "i/cropper",
+                vec![
+                    nk::ImageCropper::new(
+                        "i/cropper/live",
+                        "Photo",
+                        "Zoom",
+                        "crop",
+                        PHOTO_ID,
+                        PHOTO,
+                        m.crop,
+                    )
+                    .description("Drag it, or use the arrow keys")
+                    .into(),
+                    sample(
+                        "i/cropper/avatar",
+                        &format!(
+                            "{:.0} px from {:.0}, {:.0}",
+                            m.crop.side, m.crop.x, m.crop.y
+                        ),
+                        t,
+                        nk::Avatar::new("i/cropper/avatar/pic", 96.)
+                            .picture(AVATAR_ID)
+                            .into(),
+                    ),
+                    sample(
+                        "i/cropper/off",
+                        "Disabled",
+                        t,
+                        nk::ImageCropper::new(
+                            "i/cropper/disabled",
+                            "Photo",
+                            "Zoom",
+                            "crop-off",
+                            PHOTO_ID,
+                            PHOTO,
+                            nk::Crop::whole(PHOTO).zoomed(PHOTO, 2.),
+                        )
+                        .enabled(false)
+                        .into(),
                     ),
                 ],
             ),

@@ -2486,6 +2486,10 @@ impl ViewState {
                             ..self.context(i)
                         },
                         wash: self.painted.get(&i).copied(),
+                        picture: component
+                            .component()
+                            .picture()
+                            .and_then(|id| app_icons.as_deref()?.picture(id)),
                     },
                     PaintPhase::Under,
                 );
@@ -2603,6 +2607,10 @@ impl ViewState {
                             ..self.context(i)
                         },
                         wash: self.painted.get(&i).copied(),
+                        picture: component
+                            .component()
+                            .picture()
+                            .and_then(|id| app_icons.as_deref()?.picture(id)),
                     },
                     PaintPhase::Over,
                 );

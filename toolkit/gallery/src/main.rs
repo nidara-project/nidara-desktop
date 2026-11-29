@@ -161,6 +161,15 @@ impl Gallery {
             }
             return self.rebuild();
         }
+        if action == "crop" {
+            if let Some(crop) =
+                nk::ImageCropper::apply(self.model.crop, pages::PHOTO, a.value.as_ref())
+            {
+                self.model.crop = crop;
+                self.window.set_pictures(pages::photo_pictures(crop));
+            }
+            return self.rebuild();
+        }
         if action.starts_with("files-") {
             self.model.files.activate(a);
             self.rebuild();
@@ -489,6 +498,8 @@ fn run() -> Result<()> {
         gallery.window.set_app_icon_theme(&app_icon_theme());
         gallery.model.files.start();
     }
+    let pictures = pages::photo_pictures(gallery.model.crop);
+    gallery.window.set_pictures(pictures);
     gallery.rebuild();
     nk_wayland::run(
         gallery,

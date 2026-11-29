@@ -145,6 +145,22 @@ impl Canvas {
         self.context
             .fill_path(&corner_path(rect(r), radius, self.scale));
     }
+    /// `r` filled all round a hole, `hole` rounded by `radius` with the same continuous
+    /// corners as `rounded_rect`: what lies outside a frame, veiled (an image cropper's).
+    pub fn rect_around(&mut self, r: Rect, hole: Rect, radius: f64, color: Color) {
+        let b = rect(r);
+        let mut path = BezPath::new();
+        path.move_to((b.x0, b.y0));
+        path.line_to((b.x1, b.y0));
+        path.line_to((b.x1, b.y1));
+        path.line_to((b.x0, b.y1));
+        path.close_path();
+        path.extend(corner_path(rect(hole), radius, self.scale));
+        self.context.set_paint(color);
+        self.context.set_fill_rule(Fill::EvenOdd);
+        self.context.fill_path(&path);
+        self.context.set_fill_rule(Fill::NonZero);
+    }
     /// An inward stroke follows the element silhouette without changing hit geometry.
     pub fn rounded_ring(&mut self, r: Rect, radius: f64, width: f64, color: Color) {
         if width <= 0. {

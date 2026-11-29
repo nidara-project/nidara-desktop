@@ -522,6 +522,12 @@ the actual published IDs/roles plus component identity, never a role guessed fro
 after the component changed it (e.g. Password). AppWindow implements Host for
 component-built ListSpec requests, with owner/data revalidation and generic popup/reader rules.
 PaintPhase::Over is over the current normal/lifted pass; 0..1 targets honour reduced motion.
+A component that paints a picture names it (`Component::picture`) and gets the surface's
+raster as `Paint::picture`, never a raster of its own. `nk::ImageCropper` (#1103 8i) is
+the first: the app owns its `nk::Crop` (a square in the picture's own pixels), both the
+picture (`Value::Crop`) and its zoom slider (`Value::Number`) report on one action, and
+`ImageCropper::apply` turns either into the square. A spacer takes a stack's spare room
+before any grower does: a composition that wants a grower gives its gaps fixed widths.
 Disclosure is the first new component on that interface: data comes in its constructor,
 never a new Configure property. Disclosure.node builds its header plus a common Reveal;
 the app applies the Bool activation and rebuilds before commit. Pending header values and

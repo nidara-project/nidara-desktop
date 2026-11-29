@@ -329,6 +329,71 @@ impl Avatar {
     }
 }
 const AVATAR_GLYPH: &str = "nd-avatar-default";
+/// What an image cropper keeps: a square of the picture, in its own pixels.
+pub use crate::components::Crop;
+/// A picture framed for an avatar (GNOME Settings' crop area; AppKit's `IKPictureTaker`):
+/// the picture in a square, veiled outside the circle the avatar shows, moved by dragging it
+/// or with the arrows; under it the zoom slider, between the zoom glyphs. The app owns the
+/// square: each change is reported on `action` as it happens, and `ImageCropper::apply` says
+/// what it moves the square to. Its side is the kit's (`cropper.size`).
+#[derive(Clone, Debug)]
+#[must_use]
+pub struct ImageCropper(crate::components::Cropper);
+impl ImageCropper {
+    /// `picture` is the raster's identifier (`AppWindow::set_pictures`), `size` the picture's
+    /// own pixels (the raster may be a smaller preview), `crop` the square shown. `name` is
+    /// what a reader calls the picture, `zoom` what it calls the slider.
+    pub fn new(
+        key: impl Into<Key>,
+        name: impl Into<String>,
+        zoom: impl Into<String>,
+        action: impl Into<String>,
+        picture: impl Into<String>,
+        size: (u32, u32),
+        crop: Crop,
+    ) -> Self {
+        Self(crate::components::Cropper {
+            owner: key.into(),
+            name: name.into(),
+            zoom: zoom.into(),
+            description: String::new(),
+            action: action.into(),
+            disabled: false,
+            area: crate::components::CropArea {
+                picture: picture.into(),
+                size,
+                crop: crop.kept(size),
+            },
+        })
+    }
+    /// What a reader is told after its name: how the picture is moved.
+    pub fn description(mut self, text: impl Into<String>) -> Self {
+        self.0.description = text.into();
+        self
+    }
+    pub fn enabled(mut self, on: bool) -> Self {
+        self.0.disabled = !on;
+        self
+    }
+    /// The square an activation of a cropper leaves `crop` at: the picture reports its
+    /// square, the slider its zoom. `None` for any other value.
+    pub fn apply(
+        crop: crate::Crop,
+        size: (u32, u32),
+        value: Option<&Value>,
+    ) -> Option<crate::Crop> {
+        match value? {
+            Value::Crop(c) => Some(c.kept(size)),
+            Value::Number(zoom) => Some(crop.zoomed(size, *zoom)),
+            _ => None,
+        }
+    }
+}
+impl From<ImageCropper> for Node {
+    fn from(c: ImageCropper) -> Node {
+        Node::cropper(c.0)
+    }
+}
 widget!(
     /// Room the app paints in itself, `size` square: a picture, a mark, a gauge. Never a control.
     Slot

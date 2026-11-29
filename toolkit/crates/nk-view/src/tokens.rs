@@ -659,6 +659,40 @@ pub fn badge_from(component: &Value, set: &Value) -> Result<BadgeStyle, String> 
     })
 }
 
+/// The image cropper's (`components.json` `cropper`, from `toolkit/tokens/cropper.json`):
+/// `nk::ImageCropper`, its square's side, the veil outside the circle and the circle's edge,
+/// and how far an arrow press moves the picture.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CropperStyle {
+    pub size: f64,
+    pub veil: Color,
+    pub edge: Color,
+    pub edge_width: f64,
+    /// The share of the square shown that one arrow press moves the picture.
+    pub key_step: f64,
+}
+pub fn cropper_from(component: &Value) -> Result<CropperStyle, String> {
+    let n = |k: &str| {
+        component[k]
+            .as_f64()
+            .filter(|v| v.is_finite() && *v > 0.)
+            .ok_or_else(|| format!("cropper: no {k}"))
+    };
+    let colour = |k: &str| {
+        component[k]
+            .as_str()
+            .ok_or_else(|| format!("cropper: no {k}"))
+            .and_then(parse_color)
+    };
+    Ok(CropperStyle {
+        size: n("size")?,
+        veil: colour("veil")?,
+        edge: colour("edge")?,
+        edge_width: n("edgeWidth")?,
+        key_step: n("keyStep")?,
+    })
+}
+
 /// The checkbox's and the radio's mark (`components.json` `check`, `toolkit/tokens/check.json`):
 /// a CheckButton's, off glass. The view paints its fill, border and states itself.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -1242,6 +1276,8 @@ pub struct Tokens {
     pub switch: SwitchStyle,
     /// The status badge's (`toolkit/tokens/badge.json`).
     pub badge: BadgeStyle,
+    /// The image cropper's (`toolkit/tokens/cropper.json`).
+    pub cropper: CropperStyle,
     pub check: CheckStyle,
     pub button: ButtonStyle,
     pub dropdown: DropdownStyle,

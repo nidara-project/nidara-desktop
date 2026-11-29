@@ -58,6 +58,9 @@ pub(crate) fn tokens() -> Tokens {
         .unwrap(),
         switch: switch_from(&switch(), &set).unwrap(),
         badge: crate::tokens::badge_from(&badge(), &set).unwrap(),
+        cropper: crate::tokens::cropper_from(&json!({"size": 320, "veil": "rgba(0, 0, 0, 0.55)",
+            "edge": "rgba(255, 255, 255, 0.9)", "edgeWidth": 2, "keyStep": 0.05}))
+        .unwrap(),
         check: check_from(&check(), &set, &Radii::from_static(&statics()).unwrap()).unwrap(),
         button: button_from(&button(), &set).unwrap(),
         dropdown: dropdown_from(
@@ -6631,4 +6634,212 @@ fn a_focused_cursor_blinks_as_gtks_and_stays_after_ten_seconds_without_a_key() {
     // Nothing focused that takes text: no cursor to blink.
     s.blur();
     assert_eq!(s.caret_phase(at(900)), (true, None));
+}
+
+/// A 400×200 picture: its left half red, its right half blue.
+fn halves() -> std::sync::Arc<nk_render::Raster> {
+    let (w, h) = (400usize, 200usize);
+    let mut px = Vec::with_capacity(w * h * 4);
+    for _ in 0..h {
+        for x in 0..w {
+            px.extend_from_slice(if x < w / 2 {
+                &[255, 0, 0, 255]
+            } else {
+                &[0, 0, 255, 255]
+            });
+        }
+    }
+    std::sync::Arc::new(nk_render::Raster::from_rgba(400, 200, px).unwrap())
+}
+const HALVES: (u32, u32) = (400, 200);
+fn cropper(crop: crate::Crop) -> Node {
+    crate::ImageCropper::new("c", "Picture", "Zoom", "crop", "photo", HALVES, crop)
+        .description("Drag it, or use the arrow keys")
+        .into()
+}
+
+#[test]
+fn a_crop_is_a_square_inside_its_picture() {
+    use crate::Crop;
+    let whole = Crop::whole(HALVES);
+    assert_eq!((whole.x, whole.y, whole.side), (100., 0., 200.));
+    assert_eq!(whole.zoom(HALVES), 1.);
+    let tall = Crop::whole((200, 400));
+    assert_eq!((tall.x, tall.y, tall.side), (0., 100., 200.));
+    // Zoomed round its centre, no further in than MAX_ZOOM nor out than the shorter side.
+    let twice = whole.zoomed(HALVES, 2.);
+    assert_eq!((twice.x, twice.y, twice.side), (150., 50., 100.));
+    assert_eq!(whole.zoomed(HALVES, 9.).side, 50.);
+    assert_eq!(twice.zoomed(HALVES, 0.5), whole);
+    assert_eq!(whole.zoomed(HALVES, f64::NAN), whole);
+    // Moved, never past an edge; a square larger than the picture is the whole of it.
+    assert_eq!(whole.moved(HALVES, -500., 30.).x, 0.);
+    assert_eq!(whole.moved(HALVES, 500., 0.).x, 200.);
+    assert_eq!(whole.moved(HALVES, 0., 30.).y, 0.);
+    let huge = Crop {
+        x: -5.,
+        y: f64::INFINITY,
+        side: 900.,
+    };
+    assert_eq!(
+        huge.kept(HALVES),
+        Crop {
+            x: 0.,
+            y: 0.,
+            side: 200.
+        }
+    );
+    let odd = Crop {
+        x: 199.6,
+        y: 0.2,
+        side: 200.4,
+    };
+    assert_eq!(odd.pixels(HALVES), [200, 0, 200]);
+}
+
+#[test]
+fn the_picture_follows_the_pointer_and_the_arrows_and_the_slider_zooms() {
+    let now = Instant::now();
+    let mut s = laid(&cropper(crate::Crop::whole(HALVES)), (400., 420.), 1.);
+    let area = rect(&s, "c");
+    assert_eq!((area[2], area[3]), (320., 320.), "the kit's side");
+    let zoom = rect(&s, "c/zoom");
+    assert_eq!(
+        (zoom[0], zoom[2]),
+        (area[0] + 28., 264.),
+        "the slider spans the picture's width between the glyphs and their gaps"
+    );
+    let centre = (area[0] + 160., area[1] + 160.);
+    // Dragged 32 px right at 1.6 px a picture pixel: the picture 20 px right, the square
+    // 20 px left of where it was.
+    s.pointer_motion(centre.0, centre.1);
+    assert!(
+        s.button(true, now).is_none(),
+        "a press alone reports nothing"
+    );
+    s.pointer_motion(centre.0 + 32., centre.1);
+    let live = s.take_drag_change().expect("reported while it moves");
+    assert_eq!(live.action, "crop");
+    let moved = crate::Crop {
+        x: 80.,
+        y: 0.,
+        side: 200.,
+    };
+    assert_eq!(live.value, Some(Value::Crop(moved)));
+    // Past the picture's edge it stops there.
+    s.pointer_motion(centre.0 + 300., centre.1);
+    let edge = s.take_drag_change().unwrap();
+    assert_eq!(
+        edge.value,
+        Some(Value::Crop(crate::Crop { x: 0., ..moved }))
+    );
+    let end = s.button(false, now).expect("released, it activates");
+    assert_eq!(end.value, Some(Value::Crop(crate::Crop { x: 0., ..moved })));
+    assert_eq!(
+        s.typed_value(&"c".into()),
+        Some(Value::Crop(crate::Crop { x: 0., ..moved })),
+        "shown where it was left until the app shows its own"
+    );
+
+    // The app shows the whole picture again; the arrows move it a twentieth of the square.
+    let mut s = laid(&cropper(crate::Crop::whole(HALVES)), (400., 420.), 1.);
+    s.pointer_motion(centre.0, centre.1);
+    s.button(true, now);
+    s.button(false, now);
+    assert_eq!(s.focus(), Some(&Key::from("c")));
+    let left = s.key(KeyInput::Left).expect("an arrow moves it");
+    assert_eq!(
+        left.value,
+        Some(Value::Crop(crate::Crop {
+            x: 110.,
+            y: 0.,
+            side: 200.
+        })),
+        "the picture left: the square right"
+    );
+    assert!(
+        s.key(KeyInput::Up).is_none(),
+        "at the top edge already: nothing changes, nothing is reported"
+    );
+
+    // Tab goes on to the zoom slider, whose Page Up is ten steps; it reports on the same
+    // action, and `apply` turns the zoom into the square, round its centre.
+    assert!(s.key(KeyInput::Tab).is_none());
+    assert_eq!(s.focus(), Some(&Key::from("c/zoom")));
+    let zoom = s.key(KeyInput::PageUp).expect("the slider reports");
+    assert_eq!(
+        (zoom.action.as_str(), zoom.value.clone()),
+        ("crop", Some(Value::Number(1.5)))
+    );
+    let zoom = s
+        .request_value(&"c/zoom".into(), 2.)
+        .expect("the slider reports on the same action");
+    let crop = crate::ImageCropper::apply(crate::Crop::whole(HALVES), HALVES, zoom.value.as_ref());
+    assert_eq!(
+        crop,
+        Some(crate::Crop {
+            x: 150.,
+            y: 50.,
+            side: 100.
+        })
+    );
+    assert_eq!(
+        crate::ImageCropper::apply(crate::Crop::whole(HALVES), HALVES, Some(&Value::Bool(true))),
+        None
+    );
+}
+
+#[test]
+fn a_reader_hears_the_picture_and_its_zoom_slider() {
+    let mut s = laid(&cropper(crate::Crop::whole(HALVES)), (400., 420.), 1.);
+    let tree = s.semantics(nk_a11y::Node::new(1, nk_a11y::Role::Window, "w"), 2);
+    let picture = tree
+        .nodes
+        .values()
+        .find(|n| n.name == "Picture")
+        .expect("the picture is a node");
+    assert_eq!(picture.role, nk_a11y::Role::Image);
+    assert_eq!(picture.description, "Drag it, or use the arrow keys");
+    assert_eq!(picture.actions, vec![nk_a11y::Action::Focus]);
+    let zoom = tree.nodes.values().find(|n| n.name == "Zoom").unwrap();
+    assert_eq!(zoom.role, nk_a11y::Role::Slider);
+    assert_eq!(
+        zoom.value.as_ref().map(|v| (v.min, v.max, v.current)),
+        Some((1., 4., 1.))
+    );
+}
+
+#[test]
+fn the_picture_fills_the_circle_and_is_veiled_outside_it() {
+    let node = cropper(crate::Crop::whole(HALVES));
+    let t = tokens();
+    let mut s = laid(&node, (400., 420.), 1.);
+    let reference =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../assets/icons/nidara");
+    let mut glyphs = crate::Glyphs::new(nk_icons::Icons::new("", &[], &reference).unwrap());
+    glyphs.set_pictures([("photo".to_owned(), halves())].into());
+    let mut c = nk_render::Canvas::new(400, 420, 1.);
+    s.frame(&t, Instant::now());
+    s.paint_with_glyphs(&mut c, t.with_types(&types()), &mut glyphs, None, false)
+        .unwrap();
+    let px = c.finish();
+    let area = rect(&s, "c");
+    let at = |fx: f64, fy: f64| bgra(&px, 400, (area[0] + fx * 320., area[1] + fy * 320.));
+    // The square is the picture's middle: red on its left, blue on its right, in full
+    // inside the circle.
+    let (red, blue) = (at(0.3, 0.5), at(0.7, 0.5));
+    assert!(red[2] > 240 && red[0] < 15, "red inside: {red:?}");
+    assert!(blue[0] > 240 && blue[2] < 15, "blue inside: {blue:?}");
+    // A corner is outside the circle: the same red, veiled to under half.
+    let corner = at(0.03, 0.03);
+    assert!(corner[2] > 80 && corner[2] < 140, "veiled red: {corner:?}");
+    // The circle's edge, nearly white, on the square's top.
+    let edge = at(0.5, 0.5 / 320.);
+    assert!(edge.iter().take(3).all(|&c| c > 200), "the edge: {edge:?}");
+
+    // Without its picture, the surface stands in, veiled the same.
+    let (s2, plain) = painted(&node, 400, 420);
+    let a2 = rect(&s2, "c");
+    let mid = bgra(&plain, 400, (a2[0] + 160., a2[1] + 160.));
+    assert!(mid[2] < 200, "no picture, no red: {mid:?}");
 }
