@@ -1217,7 +1217,10 @@ fn choices(
 }
 fn failure(error: &ApplyError, e: &Exports) -> Result<String, String> {
     match error {
-        ApplyError::Invalid(s) | ApplyError::Denied(s) | ApplyError::Failed(s) => Ok(s.clone()),
+        ApplyError::Invalid(s) | ApplyError::Failed(s) => Ok(s.clone()),
+        // The daemon's reason is for its log. Settings is refused only when it is not the
+        // installed one — a build of its own, or one an update replaced while it was open.
+        ApplyError::Denied(_) => e.text("settings.native.denied").map(str::to_owned),
         ApplyError::NoReply | ApplyError::Unavailable => {
             e.text("settings.native.unavailable").map(str::to_owned)
         }

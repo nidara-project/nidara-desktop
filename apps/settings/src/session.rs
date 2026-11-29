@@ -190,8 +190,8 @@ impl Store {
 pub enum ApplyError {
     /// The registry refused the value (`org.nidara.Config1.Error.Invalid`).
     Invalid(String),
-    /// The gate refused the writer (`…Denied`): this process does not own
-    /// `org.nidara.SettingsNative`.
+    /// The gate refused the writer (`…AccessDenied`): this process is not the installed
+    /// Settings, or the consent it needs is off.
     Denied(String),
     /// The service threw while applying it (`…Failed`), or the call failed on the bus.
     Failed(String),

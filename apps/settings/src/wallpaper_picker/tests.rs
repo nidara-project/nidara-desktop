@@ -452,7 +452,7 @@ impl Drop for Bus {
 #[zbus(prefix = "org.nidara.Config1.Error")]
 enum ConfigError {
     Invalid(String),
-    Denied(String),
+    AccessDenied(String),
 }
 struct ConfigState {
     value: String,
@@ -483,7 +483,7 @@ impl Config {
             .sender()
             .is_none_or(|sender| sender.as_str() != owner.as_str())
         {
-            return Err(ConfigError::Denied(
+            return Err(ConfigError::AccessDenied(
                 "not the SettingsNative connection".into(),
             ));
         }

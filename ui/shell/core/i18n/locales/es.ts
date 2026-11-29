@@ -57,6 +57,7 @@ export default {
     "settings.native.maximize": "Maximizar",
     "settings.native.loading": "Cargando configuración…",
     "settings.native.unavailable": "El servicio de configuración no está disponible",
+    "settings.native.denied": "No se permite desde esta copia de Ajustes. Vuelve a abrir Ajustes para cambiarlo.",
     "settings.native.font.search": "Buscar fuentes",
     "settings.native.font.placeholder": "Buscar fuentes…",
     "settings.native.font.clear": "Borrar la búsqueda",

@@ -831,6 +831,7 @@
     "settings.native.maximize": "35afae8b",
     "settings.native.loading": "bdc214d9",
     "settings.native.unavailable": "8ec51de3",
+    "settings.native.denied": "391c7323",
     "settings.native.font.search": "b6b87fcc",
     "settings.native.font.placeholder": "35b2777c",
     "settings.native.font.clear": "67300d0f",
@@ -1158,7 +1159,7 @@
   "locales": {
     "de": {
       "translated": 864,
-      "of": 1153,
+      "of": 1154,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -1284,6 +1285,7 @@
         "settings.gaming.group.notifications",
         "settings.gaming.silence-notifications",
         "settings.gaming.silence-notifications.desc",
+        "settings.native.denied",
         "settings.native.font.clear",
         "settings.native.font.none",
         "settings.network.ethernet.details",
@@ -1453,14 +1455,14 @@
       "stale": []
     },
     "es": {
-      "translated": 1153,
-      "of": 1153,
+      "translated": 1154,
+      "of": 1154,
       "untranslated": [],
       "stale": []
     },
     "fr": {
       "translated": 864,
-      "of": 1153,
+      "of": 1154,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -1586,6 +1588,7 @@
         "settings.gaming.group.notifications",
         "settings.gaming.silence-notifications",
         "settings.gaming.silence-notifications.desc",
+        "settings.native.denied",
         "settings.native.font.clear",
         "settings.native.font.none",
         "settings.network.ethernet.details",
@@ -1756,7 +1759,7 @@
     },
     "it": {
       "translated": 864,
-      "of": 1153,
+      "of": 1154,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -1882,6 +1885,7 @@
         "settings.gaming.group.notifications",
         "settings.gaming.silence-notifications",
         "settings.gaming.silence-notifications.desc",
+        "settings.native.denied",
         "settings.native.font.clear",
         "settings.native.font.none",
         "settings.network.ethernet.details",
@@ -2052,7 +2056,7 @@
     },
     "ja": {
       "translated": 864,
-      "of": 1153,
+      "of": 1154,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -2178,6 +2182,7 @@
         "settings.gaming.group.notifications",
         "settings.gaming.silence-notifications",
         "settings.gaming.silence-notifications.desc",
+        "settings.native.denied",
         "settings.native.font.clear",
         "settings.native.font.none",
         "settings.network.ethernet.details",
@@ -2348,7 +2353,7 @@
     },
     "nl": {
       "translated": 864,
-      "of": 1153,
+      "of": 1154,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -2474,6 +2479,7 @@
         "settings.gaming.group.notifications",
         "settings.gaming.silence-notifications",
         "settings.gaming.silence-notifications.desc",
+        "settings.native.denied",
         "settings.native.font.clear",
         "settings.native.font.none",
         "settings.network.ethernet.details",
@@ -2644,7 +2650,7 @@
     },
     "pl": {
       "translated": 864,
-      "of": 1153,
+      "of": 1154,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -2770,6 +2776,7 @@
         "settings.gaming.group.notifications",
         "settings.gaming.silence-notifications",
         "settings.gaming.silence-notifications.desc",
+        "settings.native.denied",
         "settings.native.font.clear",
         "settings.native.font.none",
         "settings.network.ethernet.details",
@@ -2940,7 +2947,7 @@
     },
     "pt-BR": {
       "translated": 864,
-      "of": 1153,
+      "of": 1154,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -3066,6 +3073,7 @@
         "settings.gaming.group.notifications",
         "settings.gaming.silence-notifications",
         "settings.gaming.silence-notifications.desc",
+        "settings.native.denied",
         "settings.native.font.clear",
         "settings.native.font.none",
         "settings.network.ethernet.details",
@@ -3236,7 +3244,7 @@
     },
     "pt-PT": {
       "translated": 864,
-      "of": 1153,
+      "of": 1154,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -3362,6 +3370,7 @@
         "settings.gaming.group.notifications",
         "settings.gaming.silence-notifications",
         "settings.gaming.silence-notifications.desc",
+        "settings.native.denied",
         "settings.native.font.clear",
         "settings.native.font.none",
         "settings.network.ethernet.details",
@@ -3532,7 +3541,7 @@
     },
     "ru": {
       "translated": 864,
-      "of": 1153,
+      "of": 1154,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -3658,6 +3667,7 @@
         "settings.gaming.group.notifications",
         "settings.gaming.silence-notifications",
         "settings.gaming.silence-notifications.desc",
+        "settings.native.denied",
         "settings.native.font.clear",
         "settings.native.font.none",
         "settings.network.ethernet.details",
@@ -3828,7 +3838,7 @@
     },
     "zh-CN": {
       "translated": 864,
-      "of": 1153,
+      "of": 1154,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -3954,6 +3964,7 @@
         "settings.gaming.group.notifications",
         "settings.gaming.silence-notifications",
         "settings.gaming.silence-notifications.desc",
+        "settings.native.denied",
         "settings.native.font.clear",
         "settings.native.font.none",
         "settings.network.ethernet.details",

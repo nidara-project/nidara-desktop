@@ -149,6 +149,7 @@ impl Config {
 #[zbus(prefix = "org.nidara.Config1.Error")]
 enum ConfigError {
     Invalid(String),
+    AccessDenied(String),
 }
 
 struct Strict;
@@ -165,8 +166,12 @@ impl Strict {
         (s.epoch, s.revision, schema(&s))
     }
 
-    fn apply(&self, _key: String, _value: OwnedValue) -> Result<(u64, OwnedValue), ConfigError> {
-        Err(ConfigError::Invalid("out of range".into()))
+    fn apply(&self, key: String, _value: OwnedValue) -> Result<(u64, OwnedValue), ConfigError> {
+        Err(if key == "appearance.darkMode" {
+            ConfigError::AccessDenied("AccessDenied: ChangeConsent: not here".into())
+        } else {
+            ConfigError::Invalid("out of range".into())
+        })
     }
 }
 
@@ -307,6 +312,22 @@ fn a_refusal_comes_back_by_its_name() {
         told.contains(&Notice::Failed {
             key: "nightlight.temperature".into(),
             error: ApplyError::Invalid("out of range".into())
+        }),
+        "{told:?}"
+    );
+    // Not allowed for this caller: Config1's AccessDenied.
+    client
+        .apply("appearance.darkMode", Value::Bool(false))
+        .unwrap();
+    let told = until(
+        &mut client,
+        "the denial",
+        |n| matches!(n, Notice::Failed { key, .. } if key == "appearance.darkMode"),
+    );
+    assert!(
+        told.contains(&Notice::Failed {
+            key: "appearance.darkMode".into(),
+            error: ApplyError::Denied("AccessDenied: ChangeConsent: not here".into())
         }),
         "{told:?}"
     );

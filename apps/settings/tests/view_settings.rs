@@ -864,4 +864,22 @@ fn the_ai_page_writes_the_gates_and_leaves_the_assistant_s_settings_to_it() {
     for absent in ["key/ai.assistantGlow", "key/ai.allowFileRead"] {
         assert!(!page.contains(absent), "{absent}");
     }
+    // A copy of Settings that is not the installed one is refused: the row says so in words,
+    // not in the daemon's, and the switch goes back.
+    let (notices, _) = f.session.handle(Raw::Reply {
+        key: "ai.allowComputerControl".into(),
+        epoch: 7,
+        result: Err(ApplyError::Denied(
+            "AccessDenied: ChangeConsent: what agents may do is changed only in Settings → AI"
+                .into(),
+        )),
+    });
+    m.notices(&notices, &e).unwrap();
+    assert_eq!(
+        f.session.shown("ai.allowComputerControl"),
+        Some(&Value::Bool(false))
+    );
+    let page = format!("{:?}", m.page(&host, &f.session, &e).unwrap().content);
+    assert!(page.contains(e.text("settings.native.denied").unwrap()));
+    assert!(!page.contains("AccessDenied"));
 }

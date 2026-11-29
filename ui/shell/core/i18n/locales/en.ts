@@ -898,6 +898,7 @@ export default {
     "settings.native.maximize": "Maximize",
     "settings.native.loading": "Loading settings…",
     "settings.native.unavailable": "Settings service unavailable",
+    "settings.native.denied": "Not allowed from this copy of Settings. Reopen Settings to change it.",
     "settings.native.font.search": "Search fonts",
     "settings.native.font.placeholder": "Search fonts…",
     "settings.native.font.clear": "Clear search",
