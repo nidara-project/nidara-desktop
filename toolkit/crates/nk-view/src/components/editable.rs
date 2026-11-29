@@ -5,6 +5,10 @@ use nk_text::{Affinity, Caret, Editor, Layout, Movement, Point};
 use std::borrow::Cow;
 use unicode_segmentation::UnicodeSegmentation;
 
+/// A framed field's least width, in field heights: room for a few words even when it is
+/// empty, so a field at the end of a row never folds to its padding.
+pub(crate) const FIELD_LEAST: f64 = 5.;
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct EditableField {
     pub text: String,
@@ -251,7 +255,11 @@ impl Component for EditableField {
         FrameSpec {
             inset: (pad, if self.chrome { s.border } else { 0. }),
             least: (
-                0.,
+                if self.chrome {
+                    s.min_height * FIELD_LEAST
+                } else {
+                    0.
+                },
                 if self.chrome {
                     s.min_height
                 } else {

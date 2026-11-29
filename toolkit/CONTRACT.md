@@ -1230,7 +1230,8 @@ the view's SearchInput/List/etc. It uses PopupSnapshot's process publication tok
 and the application's ONE Bridge. Requests require the last publication and current
 view generation and are confined to the dialog subtree. Invalidation rejects all
 requests/publication and suppresses launcher focus restoration. Normal close/error
-restores focus only to an alive, showing, available launcher. Dialog window bounds
+restores focus only to an alive, showing, available launcher; one only scrolled out of
+its region is showing, and focus scrolls it back. Dialog window bounds
 are window-local; no screen-position or parent-relative geometry is invented.
 The existing AT-SPI mapping of Role::Dialog exports MODAL. `run_dialog_with_options` uses the parent's
 connection/app-id, caller title/size, and the same teardown/input-drain as run_dialog.

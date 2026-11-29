@@ -6047,6 +6047,68 @@ fn modal_focus_lease_requires_the_same_shown_enabled_component_instance() {
 }
 
 #[test]
+fn a_launcher_scrolled_out_of_view_still_holds_a_modal_lease_and_comes_back() {
+    let page = |open| {
+        let mut rows: Vec<Node> = (0..10)
+            .map(|i| card(&format!("c{i}"), "Body", Align::FirstLine))
+            .collect();
+        rows.push(Node::button("launch", "Open", "open", style(14.)));
+        rows.push(Node::reveal(
+            "more",
+            open,
+            Node::button("hidden", "More", "more", style(14.)),
+        ));
+        feed_of(rows)
+    };
+    let mut state = laid(&page(false), (360., 200.), 1.);
+    assert!(
+        placed(&state, "launch").visible().is_none(),
+        "below the fold"
+    );
+    // Activated through accessibility, nothing scrolled it into view first.
+    let lease = state
+        .focus_lease(&"launch".into())
+        .expect("still on the page");
+    assert!(state.restore_focus(&lease));
+    assert_eq!(state.focus(), Some(&"launch".into()));
+    assert!(offset(&state) > 0., "focus scrolls it back");
+    assert!(
+        state.focus_lease(&"hidden".into()).is_none(),
+        "a closed reveal hides it"
+    );
+}
+
+#[test]
+fn an_entry_at_the_end_of_a_row_keeps_a_field_s_width() {
+    let row = |field: Node| {
+        Node::row("row", vec![Node::text("label", "Name", style(14.)), field])
+            .align(crate::Align::Center)
+    };
+    let entry = laid(
+        &row(crate::Entry::new("f", "Name", "edit", "").into()),
+        (400., 100.),
+        1.,
+    );
+    let [_, _, w, h] = rect(&entry, "f");
+    assert_eq!(w, 5. * h, "empty, it is not folded to its padding");
+    let password = laid(
+        &row(crate::PasswordEntry::new("f", "Name", "edit").into()),
+        (400., 100.),
+        1.,
+    );
+    assert_eq!(rect(&password, "f")[2], w, "as wide as a password field");
+    let bare = laid(
+        &row(crate::Entry::new("f", "Name", "edit", "").bare().into()),
+        (400., 100.),
+        1.,
+    );
+    assert!(
+        rect(&bare, "f")[2] < w,
+        "a bare one is sized by what frames it"
+    );
+}
+
+#[test]
 fn list_box_moves_focus_before_activating_and_publishes_one_selected_row() {
     let list = |selected| {
         crate::ListBox::new(

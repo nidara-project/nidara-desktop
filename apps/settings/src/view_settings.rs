@@ -28,6 +28,7 @@ fn own(page: &Page) -> bool {
         || page.id == crate::applications::STARTUP
         || page.id == crate::applications::DEFAULTS
         || page.id == crate::applications::ICONS
+        || page.id == crate::users::PAGE
 }
 /// A subpage drawn here that the manifest does not declare, and the page it is under.
 fn undeclared_parent(id: &str) -> Option<&'static str> {
@@ -35,6 +36,7 @@ fn undeclared_parent(id: &str) -> Option<&'static str> {
         crate::bar::CLOCK_PAGE => Some(crate::bar::PAGE),
         crate::applications::ADD => Some(crate::applications::STARTUP),
         _ if crate::applications::app_of(id).is_some() => Some(crate::applications::ICONS),
+        _ if crate::users::person_of(id).is_some() => Some(crate::users::PAGE),
         _ => None,
     }
 }
@@ -106,6 +108,8 @@ pub enum IconFor {
     Bar,
     /// This app's own.
     App(String),
+    /// Your photo, in Users: framed after it is chosen.
+    Photo,
 }
 struct Held {
     value: Value,
@@ -127,6 +131,7 @@ pub struct Model {
     pub network: crate::network::Network,
     pub bluetooth: crate::bluetooth::Bluetooth,
     pub applications: crate::applications::Applications,
+    pub users: crate::users::Users,
     /// A font row pressed: its key and current choice, for the window to open the dialog.
     font_request: Option<(String, nk::FontChoice)>,
     /// Top bar's pictures, decoded once per file.
@@ -173,9 +178,16 @@ impl Model {
         editor: &mut dyn Editor,
         e: &Exports,
     ) -> Result<(), String> {
-        if let IconFor::App(id) = whose {
-            self.applications.icon_chosen(id, path);
-            return Ok(());
+        match whose {
+            IconFor::App(id) => {
+                self.applications.icon_chosen(id, path);
+                return Ok(());
+            }
+            IconFor::Photo => {
+                self.users.photo_chosen(path);
+                return Ok(());
+            }
+            IconFor::Bar => {}
         }
         let key = "bar.launcherIcon";
         if !self.editable(key, editor.session(), e) {
@@ -319,6 +331,15 @@ impl Model {
         }
         Ok(())
     }
+    /// Whether Users has anything new to draw; an account deleted leaves its page.
+    pub fn poll_users(&mut self) -> bool {
+        let changed = self.users.poll();
+        if self.users.take_gone() && self.selected().and_then(crate::users::person_of).is_some() {
+            self.back_to(crate::users::PAGE);
+            return true;
+        }
+        changed
+    }
     /// Whether the Apps pages have anything new to draw.
     pub fn poll_applications(&mut self) -> bool {
         let page = self.selected().map(str::to_owned);
@@ -455,6 +476,11 @@ impl Model {
                 }
                 _ => {}
             }
+            return Ok(false);
+        }
+        if a.action.starts_with("users:") {
+            // What it asks for, the window opens (`Users::take_request`).
+            self.users.activate(&a);
             return Ok(false);
         }
         if let Some(action) = a.action.strip_prefix("region:") {
@@ -669,6 +695,10 @@ impl Model {
             content.extend(self.applications.app_rows(id, types, e)?);
         } else if sub == Some(crate::applications::ADD) {
             content.extend(self.applications.picker_rows(types, e)?);
+        } else if page.is_some_and(|p| p.id == crate::users::PAGE) {
+            content.extend(self.users.rows(types, e)?);
+        } else if let Some(id) = sub.filter(|id| crate::users::person_of(id).is_some()) {
+            content.extend(self.users.person_rows(id, types, e)?);
         } else if sub == Some(crate::bar::CLOCK_PAGE) {
             let r = crate::bar::region(session);
             content.push(crate::bar::preview_rows(
@@ -887,6 +917,8 @@ impl Model {
             } else if sub == Some(crate::applications::ADD) {
                 Some(e.text("settings.autostart.add.title")?)
             } else if let Some(name) = sub.and_then(|id| self.applications.app_title(id)) {
+                Some(name)
+            } else if let Some(name) = sub.and_then(|id| self.users.title(id)) {
                 Some(name)
             } else {
                 page.map(|p| e.text(&p.label)).transpose()?
