@@ -883,3 +883,168 @@ fn the_ai_page_writes_the_gates_and_leaves_the_assistant_s_settings_to_it() {
     assert!(page.contains(e.text("settings.native.denied").unwrap()));
     assert!(!page.contains("AccessDenied"));
 }
+
+/// Settings → Wallpaper (#1146), a page of its own after Appearance: a picture, how it fits,
+/// the transition, the change by itself and its folder and interval, each written only from
+/// this page; the file chooser asked for a picture and for a folder.
+#[test]
+fn the_wallpaper_page_writes_its_keys_and_asks_for_a_picture_and_a_folder() {
+    let root = std::env::var_os("NK_SETTINGS_DATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../build/settings-data")
+        });
+    let e = Exports::load(&root).expect("generate settings-data before running Settings tests");
+    let order: Vec<&str> = e.pages.iter().map(|p| p.id.as_str()).collect();
+    let at = order.iter().position(|p| *p == "appearance").unwrap();
+    assert_eq!(order.get(at + 1), Some(&"wallpaper"), "{order:?}");
+    let (mut session, _) = Session::start();
+    session.handle(Raw::Snapshot(Ok((7,1,json!({"schemaVersion":1,"keys":{
+        "appearance.darkMode":{"type":"boolean","value":true,"available":true,"writable":true,"ui":{"control":"toggle","title":"Dark mode"}},
+        "wallpaper.current":{"type":"string","value":"/w/b.jpg","available":true,"writable":true,"catalogue":["/w/a.jpg","/w/b.jpg"]},
+        "wallpaper.fit":{"type":"enum","value":"fill","available":true,"writable":true,"values":["fill","fit","center","color"]},
+        "wallpaper.color":{"type":"string","value":"#000000","available":true,"writable":true,
+            "ui":{"control":"swatches","options":[{"value":"#000000","i18n":"settings.wallpaper.color.black"}]}},
+        "wallpaper.perMonitor":{"type":"boolean","value":false,"available":true,"writable":true,"ui":{"control":"toggle","title":"One per screen"}},
+        "wallpaper.monitors":{"type":"string","value":"{}","available":true,"writable":true},
+        "wallpaper.transition":{"type":"enum","value":"fade","available":true,"writable":true,"values":["fade","grow"],
+            "ui":{"control":"dropdown","title":"Transition","options":[{"value":"fade","label":"Fade"},{"value":"grow","label":"Grow"}]}},
+        "wallpaper.rotate":{"type":"boolean","value":false,"available":true,"writable":true,"ui":{"control":"toggle","title":"Change automatically"}},
+        "wallpaper.rotateFolder":{"type":"string","value":"","available":true,"writable":true},
+        "wallpaper.rotateMinutes":{"type":"number","value":30,"min":1,"max":1440,"available":true,"writable":true}
+    }}).to_string()))));
+    let mut f = Fake {
+        session,
+        sent: vec![],
+    };
+    let mut m = Model::default();
+    m.reconcile(&e, &f.session);
+    let now = Instant::now();
+    let act = |m: &mut Model, f: &mut Fake, name: &str, value: Option<nk::Value>| {
+        m.activate(action(name, value), false, f, &e, now).unwrap();
+    };
+    // From another page the wallpaper's actions write nothing.
+    act(&mut m, &mut f, "page:appearance", None);
+    act(
+        &mut m,
+        &mut f,
+        "wallpaper:picture",
+        Some(nk::Value::Index(0)),
+    );
+    act(&mut m, &mut f, "wallpaper:browse", None);
+    assert_eq!(m.take_icon_request(), None);
+    assert!(f.sent.is_empty());
+    act(&mut m, &mut f, "page:wallpaper", None);
+    assert_eq!(m.selected(), Some("wallpaper"));
+
+    // The page as it opens: the TS page's rows, then how it fits, the transition and the
+    // change by itself; no colour while the picture fills the screen, no screens with none
+    // known.
+    let appearance = nk_platform::portal::Appearance {
+        accent: [0., 136. / 255., 1.],
+        dark: true,
+        reduce_transparency: false,
+        window_background: "tinted".into(),
+        reduced_motion: false,
+        font: "Inter 11".into(),
+        text_scale: 1.,
+    };
+    let reference = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara");
+    let host = nk::AppWindow::new(
+        nk::WindowLook::load(&e, &appearance).unwrap(),
+        nk::Labels {
+            show_sidebar: "s".into(),
+            hide_sidebar: "h".into(),
+            back: "b".into(),
+            forward: "f".into(),
+        },
+        "Settings",
+        Box::new(
+            nk_text::ParleyBackend::with_system_fonts(std::sync::Arc::new(
+                nk_text::FontSet::discover_required().unwrap(),
+            ))
+            .unwrap(),
+        ),
+        nk::Glyphs::new(nk_icons::Icons::new("", &[], &reference).unwrap()),
+        false,
+    );
+    let built = m.page(&host, &f.session, &e).unwrap();
+    assert_eq!(built.title, e.text("settings.wallpaper.title").unwrap());
+    let sidebar = format!("{:?}", built.sidebar);
+    assert!(sidebar.contains("page/wallpaper"), "{sidebar}");
+    let page = format!("{:?}", built.content);
+    for expected in [
+        "wallpaper/preview",
+        "wallpaper/pictures",
+        "wallpaper/browse",
+        "wallpaper/fit",
+        "key/wallpaper.transition",
+        "key/wallpaper.rotate",
+        "wallpaper/folder",
+        "wallpaper/every",
+    ] {
+        assert!(page.contains(expected), "{expected}");
+    }
+    for absent in [
+        "wallpaper/color",
+        "key/wallpaper.perMonitor",
+        "wallpaper/screen",
+    ] {
+        assert!(!page.contains(absent), "{absent}");
+    }
+
+    act(
+        &mut m,
+        &mut f,
+        "wallpaper:picture",
+        Some(nk::Value::Index(0)),
+    );
+    act(&mut m, &mut f, "wallpaper:fit", Some(nk::Value::Index(1)));
+    act(
+        &mut m,
+        &mut f,
+        "set:wallpaper.transition",
+        Some(nk::Value::Index(1)),
+    );
+    act(&mut m, &mut f, "set:wallpaper.rotate", None);
+    act(&mut m, &mut f, "wallpaper:every", Some(nk::Value::Index(0)));
+    // Config1 answers the picture chosen, so the next one is sent rather than held.
+    f.session.handle(Raw::Reply {
+        key: "wallpaper.current".into(),
+        epoch: 7,
+        result: Ok((2, Value::Text("/w/a.jpg".into()))),
+    });
+    act(&mut m, &mut f, "wallpaper:browse", None);
+    let whose = m.take_icon_request().expect("Browse opens the chooser");
+    assert_eq!(whose, IconFor::Wallpaper);
+    m.icon_chosen(&whose, std::path::Path::new("/home/me/own.png"), &mut f, &e)
+        .unwrap();
+    act(&mut m, &mut f, "wallpaper:folder", None);
+    let whose = m.take_icon_request().expect("Choose… opens the chooser");
+    assert_eq!(whose, IconFor::WallpaperFolder);
+    m.icon_chosen(
+        &whose,
+        std::path::Path::new("/home/me/Pictures"),
+        &mut f,
+        &e,
+    )
+    .unwrap();
+    assert_eq!(
+        f.sent,
+        vec![
+            ("wallpaper.current".into(), Value::Text("/w/a.jpg".into())),
+            ("wallpaper.fit".into(), Value::Text("fit".into())),
+            ("wallpaper.transition".into(), Value::Text("grow".into())),
+            ("wallpaper.rotate".into(), Value::Bool(true)),
+            ("wallpaper.rotateMinutes".into(), Value::Number(1.)),
+            (
+                "wallpaper.current".into(),
+                Value::Text("/home/me/own.png".into())
+            ),
+            (
+                "wallpaper.rotateFolder".into(),
+                Value::Text("/home/me/Pictures".into())
+            ),
+        ]
+    );
+}

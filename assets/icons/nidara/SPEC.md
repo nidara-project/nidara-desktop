@@ -1,6 +1,6 @@
 # Nidara icon spec
 
-**Version 6.** How to make an icon theme that changes Nidara's interface icons — the bar,
+**Version 7.** How to make an icon theme that changes Nidara's interface icons — the bar,
 the menus, the Control Centre, Settings, the login and lock screens.
 
 Nidara's interface asks for its own icon names, all starting with `nd-`. Only a theme that
@@ -161,6 +161,7 @@ check your drawing in place; it is not part of the contract and may grow.
 | `nd-preferences-desktop-accessibility` | Accessibility | Settings → Accessibility |
 | `nd-preferences-desktop-peripherals` | Pointer and touchpad | Settings → Input, pointer speed sliders |
 | `nd-preferences-desktop-theme` | Appearance | Settings → Appearance |
+| `nd-preferences-desktop-wallpaper` | Wallpaper; a picture | Settings → Wallpaper |
 | `nd-preferences-system` | Widgets | Settings → Widgets |
 | `nd-preferences-system-network` | Network | Settings → Network |
 | `nd-preferences-system-notifications` | Notification settings | Settings → Notifications |
@@ -190,6 +191,7 @@ check your drawing in place; it is not part of the contract and may grow.
 
 ## Changes
 
+- **7** — add `nd-preferences-desktop-wallpaper` (Settings' Wallpaper page, split from Appearance).
 - **6** — add `nd-view-reveal` and `nd-view-conceal` (show and hide a password).
 - **4** — add `nd-dialog-warning` (the installer's partition table marks a row that fails a rule).
 - **3** — add `nd-globe` (the installer's Region page, split from `nd-preferences-system-network`).

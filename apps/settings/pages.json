@@ -29,23 +29,6 @@
     ]
    },
    {
-    "i18n": "settings.appearance.group.wallpaper",
-    "items": [
-     {
-      "decoration": "wallpaperPreview"
-     },
-     {
-      "decoration": "wallpaperGallery",
-      "note": "Bundled wallpapers gallery. Only rendered if getBundledWallpapers() returns items; when empty, row is hidden (visible = false). Wallpaper.connect('changed') subscription is unconditional outside this check."
-     },
-     "wallpaper.transition",
-     {
-      "custom": "wallpaperPicker",
-      "i18n": "settings.appearance.image"
-     }
-    ]
-   },
-   {
     "i18n": "settings.appearance.group.theme",
     "items": [
      {
@@ -122,6 +105,14 @@
     ]
    }
   ]
+ },
+ {
+  "id": "wallpaper",
+  "kind": "preference",
+  "label": "settings.wallpaper.title",
+  "icon": "nd-preferences-desktop-wallpaper",
+  "builder": "wallpaper",
+  "reason": "Its own module (wallpaper_page.rs): the preview, the kit's picture grid, the file chooser, a screen's own wallpaper from Display1, and the folder it changes through."
  },
  {
   "id": "display",

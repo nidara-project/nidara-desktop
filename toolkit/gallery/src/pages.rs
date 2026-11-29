@@ -72,7 +72,7 @@ pub const PAGES: [(&str, &str, &str); 32] = [
     ("glass", "Glass card", "nd-preferences-desktop-theme"),
     ("text", "Text", "nd-clipboard-list"),
     ("icons", "Icons", "nd-globe"),
-    ("pictures", "Pictures", "nd-preferences-desktop-theme"),
+    ("pictures", "Pictures", "nd-preferences-desktop-wallpaper"),
     ("layout", "Layout", "nd-dock"),
     ("scroll", "Scroll", "nd-pan-down"),
     ("overlay", "Overlay", "nd-sidebar-show"),

@@ -59,14 +59,7 @@ impl Builder for Stub {
 }
 
 fn stubs(b: &mut Builders) {
-    for name in [
-        "wallpaperPreview",
-        "wallpaperGallery",
-        "wallpaperPicker",
-        "interfaceFont",
-        "monoFont",
-        "dropdown",
-    ] {
+    for name in ["interfaceFont", "monoFont", "dropdown"] {
         b.register(name, || Box::new(Stub));
     }
 }
@@ -307,9 +300,13 @@ fn appearance_draws_every_row_with_the_value_in_force() {
         .collect();
     assert_eq!(names[0], "Blue");
     assert_eq!(names.len(), 9);
-    for stub in ["wallpaperPicker", "interfaceFont", "monoFont"] {
+    for stub in ["interfaceFont", "monoFont"] {
         assert!(p.row(stub).is_some(), "{stub} not drawn");
     }
+    assert!(
+        p.row("wallpaperPicker").is_none(),
+        "the wallpaper has a page of its own (#1146)"
+    );
     assert!(
         p.row(&p.title("appearance.gtkTheme")).is_none(),
         "a dropdown drawn here"
@@ -487,13 +484,7 @@ fn a_missing_builder_or_key_is_an_error_not_a_skipped_row() {
     // Gate 1's control: one custom builder removed must fail the page.
     let mut without = Builders::default();
     builders::register(&mut without);
-    for name in [
-        "wallpaperPreview",
-        "wallpaperGallery",
-        "wallpaperPicker",
-        "monoFont",
-        "dropdown",
-    ] {
+    for name in ["monoFont", "dropdown"] {
         without.register(name, || Box::new(Stub));
     }
     let err = page_with(snapshot(|_| {}), &page, &mut without)

@@ -24,6 +24,8 @@ struct State {
     mode: Arc<AtomicU32>,
     opened: Arc<AtomicU32>,
     closed: Arc<AtomicU32>,
+    /// Requests that asked for a folder.
+    folders: Arc<AtomicU32>,
 }
 struct Bus {
     daemon: Child,
@@ -105,6 +107,10 @@ impl Portal {
             Vec::<u8>::try_from(options["current_folder"].try_clone().unwrap()).unwrap(),
             b"/home/test\0"
         );
+        if let Some(d) = options.get("directory") {
+            assert!(bool::try_from(d).unwrap());
+            self.0.folders.fetch_add(1, Ordering::SeqCst);
+        }
         let token = <&str>::try_from(&options["handle_token"]).unwrap();
         assert!(token.starts_with("nidara_") && token.len() > 25);
         let sender = header.sender().unwrap().as_str();
@@ -171,6 +177,9 @@ fn operation(request: u64) -> Operation {
     Operation { mount: 7, request }
 }
 fn start(chooser: &mut Chooser, connection: &Connection, request: u64) {
+    start_for(chooser, connection, request, false)
+}
+fn start_for(chooser: &mut Chooser, connection: &Connection, request: u64, directory: bool) {
     spin(|| {
         match chooser.start(
             connection,
@@ -181,6 +190,7 @@ fn start(chooser: &mut Chooser, connection: &Connection, request: u64) {
                 images_label: "Images".into(),
                 mimes: nk_settings::file_chooser::WALLPAPER_IMAGES,
                 current_folder: Some("/home/test".into()),
+                directory,
             },
         ) {
             Ok(()) => true,
@@ -217,6 +227,11 @@ fn private_bus_early_response_actual_path_cancel_and_owner_loss() {
         Some(PathBuf::from("/home/test/Wallpaper #.png")),
         "response must match the returned request path, not unrelated early signal"
     );
+    // A file is asked for without `directory`; a folder with it.
+    assert_eq!(state.folders.load(Ordering::SeqCst), 0);
+    start_for(&mut chooser, &client, 8, true);
+    assert!(result(&mut chooser, 8).unwrap().is_some());
+    assert_eq!(state.folders.load(Ordering::SeqCst), 1);
     state.mode.store(1, Ordering::SeqCst);
     start(&mut chooser, &client, 2);
     assert_eq!(result(&mut chooser, 2).unwrap(), None);

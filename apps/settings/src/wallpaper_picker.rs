@@ -254,6 +254,7 @@ impl Builder for Picker {
                     current_folder: std::env::var_os("HOME")
                         .map(PathBuf::from)
                         .filter(|p| p.is_absolute()),
+                    directory: false,
                 }))
             })();
             match open {

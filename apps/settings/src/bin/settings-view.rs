@@ -74,12 +74,17 @@ impl Settings {
             if users(selected.as_deref()) && !users(self.shown.as_deref()) {
                 self.model.users.visit();
             }
+            if self.shown.as_deref() == Some(nk_settings::wallpaper_page::PAGE) {
+                // Ends its Display1 connection and lets its pictures go.
+                self.model.wallpaper = Default::default();
+            }
             match selected.as_deref() {
                 Some(nk_settings::network::PAGE) => self.model.network.visit(),
                 Some(nk_settings::bluetooth::PAGE) => self.model.bluetooth.visit(),
                 Some(nk_settings::audio::PAGE) => self.model.audio.visit(),
                 Some("display") => self.model.display.visit(),
                 Some("about") => self.model.about.visit(),
+                Some(nk_settings::wallpaper_page::PAGE) => self.model.wallpaper.visit(),
                 _ => {}
             }
             self.shown = selected;
@@ -98,6 +103,11 @@ impl Settings {
             }
             if nk_settings::users::shown(self.model.selected()) {
                 self.host.set_pictures(self.model.users.pictures());
+            }
+            if self.model.selected() == Some(nk_settings::wallpaper_page::PAGE) {
+                let tile = self.host.look().tokens.picture.grid.decode;
+                self.host
+                    .set_pictures(self.model.wallpaper.pictures(s, tile));
             }
         }
         let (m, e, s) = (&self.model, &self.exports, self.client.session());
@@ -346,6 +356,7 @@ impl Settings {
                 images_label: e.text("settings.bar.icon-custom")?.to_owned(),
                 mimes: nk_settings::bar::ICON_IMAGES,
                 current_folder: None,
+                directory: false,
             },
             IconFor::Photo => Open {
                 parent: String::new(),
@@ -353,6 +364,7 @@ impl Settings {
                 images_label: e.text("settings.users.avatar.filter")?.to_owned(),
                 mimes: nk_settings::users::PHOTO_IMAGES,
                 current_folder: None,
+                directory: false,
             },
             IconFor::App(_) => Open {
                 parent: String::new(),
@@ -360,6 +372,30 @@ impl Settings {
                 images_label: e.text("settings.apps.filter.images")?.to_owned(),
                 mimes: nk_settings::applications::ICON_IMAGES,
                 current_folder: None,
+                directory: false,
+            },
+            IconFor::Wallpaper => Open {
+                parent: String::new(),
+                title: e.text("settings.appearance.dialog.wallpaper")?.to_owned(),
+                images_label: e.text("settings.appearance.filter.images")?.to_owned(),
+                mimes: nk_settings::file_chooser::WALLPAPER_IMAGES,
+                current_folder: None,
+                directory: false,
+            },
+            IconFor::WallpaperFolder => Open {
+                parent: String::new(),
+                title: e.text("settings.wallpaper.folder.dialog")?.to_owned(),
+                images_label: e.text("settings.appearance.filter.images")?.to_owned(),
+                mimes: nk_settings::file_chooser::WALLPAPER_IMAGES,
+                // Where it changes through now, when that is still a folder.
+                current_folder: self
+                    .client
+                    .session()
+                    .shown("wallpaper.rotateFolder")
+                    .and_then(|v| v.as_text())
+                    .map(PathBuf::from)
+                    .filter(|p| p.is_absolute() && p.is_dir()),
+                directory: true,
             },
         };
         self.choosing += 1;
@@ -471,6 +507,8 @@ impl Application for Settings {
             .model
             .poll_interval_ms(Instant::now(), self.host.poll_interval_ms());
         if self.chooser.pending()
+            || self.shown.as_deref() == Some(nk_settings::wallpaper_page::PAGE)
+                && self.model.wallpaper.busy()
             || nk_settings::applications::reads_catalogue(self.shown.as_deref())
             || nk_settings::users::shown(self.shown.as_deref())
             || matches!(
@@ -511,6 +549,7 @@ impl Application for Settings {
         self.dirty |= self.model.bluetooth.poll();
         self.dirty |= self.model.poll_applications();
         self.dirty |= self.model.poll_users();
+        self.dirty |= self.model.wallpaper.poll();
         if self.model.display.poll() {
             self.host.cancel_menu();
             self.dirty = true;
@@ -548,6 +587,7 @@ impl Application for Settings {
             | self.model.bluetooth.poll()
             | self.model.poll_applications()
             | self.model.poll_users()
+            | self.model.wallpaper.poll()
         {
             self.dirty = true;
             self.commit(window)?;

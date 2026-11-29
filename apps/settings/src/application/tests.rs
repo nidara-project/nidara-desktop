@@ -19,12 +19,29 @@ fn appearance() -> Appearance {
 fn schema() -> String {
     include_str!("../../tests/fixtures/appearance-snapshot.json").into()
 }
-fn view() -> View {
-    let mut view = View::new(
-        Exports::load(&Exports::root()).expect("actual exports required"),
-        appearance(),
-    )
+/// The old window's Appearance with the wallpaper group it had before the wallpaper got a page
+/// of its own (#1146): its picker is what these tests open the file chooser from.
+fn exports() -> Exports {
+    let mut exports = Exports::load(&Exports::root()).expect("actual exports required");
+    let group: serde_json::Value = serde_json::from_str(include_str!(
+        "../../tests/fixtures/old-appearance-wallpaper.json"
+    ))
     .unwrap();
+    let mut old = nk_settings::manifest::parse(&serde_json::json!([{
+        "id": "old", "kind": "preference", "label": "settings.appearance.title",
+        "groups": [group]
+    }]))
+    .unwrap();
+    let appearance = exports
+        .pages
+        .iter_mut()
+        .find(|p| p.id == "appearance")
+        .expect("an appearance page");
+    appearance.groups.insert(1, old.remove(0).groups.remove(0));
+    exports
+}
+fn view() -> View {
+    let mut view = View::new(exports(), appearance()).unwrap();
     let reference = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara");
     view.shell
         .tree
