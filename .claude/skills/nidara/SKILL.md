@@ -763,6 +763,8 @@ A new token file goes into `scripts/export-tokens.mjs` AND `scripts/ci/settings-
 until the owner reinstalls, `/usr/share/nidara/settings-data` lacks it, so run tests and the
 headless gallery against a fresh export (`SASS=sass node --experimental-strip-types
 scripts/export-tokens.mjs <dir>` over a copy of the installed data, then `NK_SETTINGS_DATA=<dir>`).
+Both exporters take one folder or none (`build/settings-data`) and refuse an option; `--help`
+prints the usage. An option used to be taken for the folder: a stray `--help/` export was committed.
 
 **nk-view is the kit's one way to build, for apps too (#1079, `VIEW.md` §13).** An application
 window IS the kit's: `nk_view::AppWindow` (§13.2), as `toolkit/gallery` uses it. The app keeps
