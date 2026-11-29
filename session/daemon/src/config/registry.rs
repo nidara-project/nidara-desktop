@@ -211,10 +211,10 @@ fn text(v: &Value) -> &str {
 pub const ACCENTS: &[&str] = &[
     "blue", "teal", "green", "yellow", "orange", "red", "pink", "purple", "slate",
 ];
-pub const TRANSITIONS: &[&str] = &[
-    "random", "simple", "fade", "center", "grow", "outer", "wipe", "wave", "left", "right", "top",
-    "bottom",
-];
+/// How a new wallpaper replaces the one shown, as Hyalo draws them (#1146): fading in, at once,
+/// inside a circle from the middle, behind an edge from the side reading starts on, the same
+/// edge waving, or one of those four at random.
+pub const TRANSITIONS: &[&str] = &["fade", "none", "grow", "wipe", "wave", "random"];
 const WINDOW_BACKGROUNDS: &[&str] = &["opaque", "tinted", "translucent"];
 const SIDES: &[&str] = &["right", "left"];
 /// The built-in GTK theme's name, offered though no directory holds it
@@ -469,19 +469,22 @@ fn table() -> Vec<Key> {
         },
         Key {
             name: "wallpaper.transition",
-            desc: "Wallpaper transition animation style.",
+            desc: "How a new wallpaper replaces the one shown: fade, none (at once), grow (a circle from the middle), wipe (an edge from the side reading starts on), wave (the same edge, waving) or random (one of fade, grow, wipe and wave). With motion reduced every change is at once.",
             kind: Kind::Enum,
             writable: true,
             needs: &[],
             values: Some(|_| owned(TRANSITIONS)),
             catalogue: None,
             validate: None,
+            // A name of the frozen Hyprland session's program, still in a file saved there,
+            // reads as the fade Hyalo draws for it.
             get: |st| {
-                let t = read_wallpaper(st)["transition"]
+                let saved = read_wallpaper(st)["transition"]
                     .as_str()
-                    .unwrap_or("random")
+                    .unwrap_or_default()
                     .to_owned();
-                Value::Text(t)
+                let known = TRANSITIONS.iter().find(|t| **t == saved);
+                Value::Text(known.copied().unwrap_or("fade").to_owned())
             },
             set: Some(|st, v| write_wallpaper(st, |c| c["transition"] = json!(text(v)))),
             ui: Some(|_| {

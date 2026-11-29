@@ -351,13 +351,14 @@ export default {
 
     // Wallpaper transitions
     "wallpaper.transition.random": "Aleatoria",
+    "wallpaper.transition.none": "Ninguna",
     "wallpaper.transition.simple": "Fundido suave",
-    "wallpaper.transition.fade": "Fundido con curva",
+    "wallpaper.transition.fade": "Fundido",
     "wallpaper.transition.center": "Círculo central",
-    "wallpaper.transition.grow": "Expansión",
+    "wallpaper.transition.grow": "Crecer",
     "wallpaper.transition.outer": "Contracción",
-    "wallpaper.transition.wipe": "Barrido diagonal",
-    "wallpaper.transition.wave": "Ola",
+    "wallpaper.transition.wipe": "Barrido",
+    "wallpaper.transition.wave": "Onda",
     "wallpaper.transition.left": "Desde la izquierda",
     "wallpaper.transition.right": "Desde la derecha",
     "wallpaper.transition.top": "Desde arriba",

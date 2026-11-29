@@ -153,6 +153,7 @@ smithay::backend::renderer::element::render_elements! {
     Fade=fade::FadeElement,
     Snapshot=snapshot::SnapshotElement,
     Cursor=MemoryRenderBufferRenderElement<R>,
+    Wallpaper=wallpaper::WallpaperElement<R>,
     Debug=smithay::backend::renderer::element::solid::SolidColorRenderElement,
 }
 
@@ -172,6 +173,7 @@ impl<R: HyaloRenderer> std::fmt::Debug for OutputElement<R> {
             Self::Fade(e) => f.debug_tuple("Fade").field(e).finish(),
             Self::Snapshot(e) => f.debug_tuple("Snapshot").field(e).finish(),
             Self::Cursor(e) => f.debug_tuple("Cursor").field(e).finish(),
+            Self::Wallpaper(e) => f.debug_tuple("Wallpaper").field(e).finish(),
             Self::Debug(e) => f.debug_tuple("Debug").field(e).finish(),
             Self::_GenericCatcher(_) => f.write_str("_GenericCatcher"),
         }
@@ -442,7 +444,7 @@ fn scene_elements<R: HyaloRenderer>(
     // locked one, under the `Background` layers a client may still put there.
     let push_wallpaper = |out: &mut Vec<OutputElement<R>>, renderer: &mut R| {
         let pixels = output_geo.size.to_f64().to_physical_precise_round(scale);
-        out.extend(wallpaper::elements(renderer, output, output_geo.size, pixels, (0.0, 0.0).into(), state.when, state.reduce_motion).into_iter().map(OutputElement::Cursor));
+        out.extend(wallpaper::elements(renderer, output, output_geo.size, pixels, (0.0, 0.0).into(), state.when, state.reduce_motion).into_iter().map(OutputElement::Wallpaper));
     };
     if state.dimmed {
         use smithay::backend::renderer::element::{Kind, solid::{SolidColorBuffer, SolidColorRenderElement}};

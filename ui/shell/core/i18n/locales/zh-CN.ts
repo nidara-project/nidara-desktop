@@ -302,12 +302,13 @@ export default {
 
     // Wallpaper transitions
     "wallpaper.transition.random": "随机",
+    "wallpaper.transition.none": "无",
     "wallpaper.transition.simple": "柔和淡入淡出",
-    "wallpaper.transition.fade": "曲线淡入淡出",
+    "wallpaper.transition.fade": "淡入淡出",
     "wallpaper.transition.center": "中心圆形",
     "wallpaper.transition.grow": "扩展",
     "wallpaper.transition.outer": "收缩",
-    "wallpaper.transition.wipe": "对角擦除",
+    "wallpaper.transition.wipe": "擦除",
     "wallpaper.transition.wave": "波浪",
     "wallpaper.transition.left": "从左侧",
     "wallpaper.transition.right": "从右侧",

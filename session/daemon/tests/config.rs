@@ -266,12 +266,10 @@ async fn config1_snapshot_apply_gate_and_other_writers() {
         "toggle"
     );
     assert_eq!(schema["keys"]["wallpaper.monitors"]["value"], "{}");
-    assert!(
-        schema["keys"]["wallpaper.transition"]["values"]
-            .as_array()
-            .unwrap()
-            .len()
-            >= 12
+    // The transitions Hyalo draws (#1146); a name it does not know reads as its fade.
+    assert_eq!(
+        schema["keys"]["wallpaper.transition"]["values"],
+        serde_json::json!(["fade", "none", "grow", "wipe", "wave", "random"])
     );
 
     // An agent (not the native Settings), writes not allowed: Denied.
@@ -454,6 +452,25 @@ async fn config1_snapshot_apply_gate_and_other_writers() {
         }
     }
     assert_eq!(heard.as_deref(), Some("wave"));
+    // A name of the frozen Hyprland session's program reads as the fade Hyalo draws for it.
+    std::fs::write(
+        env.dir.join("config/nidara/wallpaper"),
+        r#"{"path":"","transition":"simple"}"#,
+    )
+    .unwrap();
+    let mut heard = None;
+    for _ in 0..5 {
+        let Ok(Some(signal)) = tokio::time::timeout(Duration::from_secs(5), updated.next()).await
+        else {
+            break;
+        };
+        let (_, _, values): Updated = signal.body().deserialize().unwrap();
+        if let Some(v) = values.get("wallpaper.transition") {
+            heard = Some(String::try_from(v.clone()).unwrap());
+            break;
+        }
+    }
+    assert_eq!(heard.as_deref(), Some("fade"));
     // Revocation is effective on the same connection, even while it owns SettingsNative.
     env.gsettings_set("org.nidara.ai", "allow-computer-control", "false");
     let denied = call::<()>(&conn, "Set", &("appearance.darkMode", Value::from(false))).await;

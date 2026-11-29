@@ -302,12 +302,13 @@ export default {
 
     // Wallpaper transitions
     "wallpaper.transition.random": "Aleatória",
+    "wallpaper.transition.none": "Nenhuma",
     "wallpaper.transition.simple": "Fade suave",
-    "wallpaper.transition.fade": "Fade com curva",
+    "wallpaper.transition.fade": "Esmaecer",
     "wallpaper.transition.center": "Círculo central",
     "wallpaper.transition.grow": "Expandir",
     "wallpaper.transition.outer": "Contrair",
-    "wallpaper.transition.wipe": "Varredura diagonal",
+    "wallpaper.transition.wipe": "Varredura",
     "wallpaper.transition.wave": "Onda",
     "wallpaper.transition.left": "Da esquerda",
     "wallpaper.transition.right": "Da direita",

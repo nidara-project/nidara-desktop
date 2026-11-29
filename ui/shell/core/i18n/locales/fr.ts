@@ -302,12 +302,13 @@ export default {
 
     // Wallpaper transitions
     "wallpaper.transition.random": "Aléatoire",
+    "wallpaper.transition.none": "Aucune",
     "wallpaper.transition.simple": "Fondu doux",
-    "wallpaper.transition.fade": "Fondu avec courbe",
+    "wallpaper.transition.fade": "Fondu",
     "wallpaper.transition.center": "Cercle central",
     "wallpaper.transition.grow": "Expansion",
     "wallpaper.transition.outer": "Contraction",
-    "wallpaper.transition.wipe": "Balayage diagonal",
+    "wallpaper.transition.wipe": "Balayage",
     "wallpaper.transition.wave": "Vague",
     "wallpaper.transition.left": "Depuis la gauche",
     "wallpaper.transition.right": "Depuis la droite",

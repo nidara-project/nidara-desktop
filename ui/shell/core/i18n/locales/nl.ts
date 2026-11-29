@@ -302,12 +302,13 @@ export default {
 
     // Wallpaper transitions
     "wallpaper.transition.random": "Willekeurig",
+    "wallpaper.transition.none": "Geen",
     "wallpaper.transition.simple": "Zachte overvloeiing",
-    "wallpaper.transition.fade": "Overvloeiing met curve",
+    "wallpaper.transition.fade": "Overvloeien",
     "wallpaper.transition.center": "Cirkel vanuit het midden",
     "wallpaper.transition.grow": "Uitbreiden",
     "wallpaper.transition.outer": "Inkrimpen",
-    "wallpaper.transition.wipe": "Diagonale veeg",
+    "wallpaper.transition.wipe": "Veeg",
     "wallpaper.transition.wave": "Golf",
     "wallpaper.transition.left": "Van links",
     "wallpaper.transition.right": "Van rechts",

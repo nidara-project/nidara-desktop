@@ -309,12 +309,13 @@ export default {
 
     // Wallpaper transitions
     "wallpaper.transition.random": "Случайный",
+    "wallpaper.transition.none": "Нет",
     "wallpaper.transition.simple": "Мягкое затухание",
-    "wallpaper.transition.fade": "Затухание с кривой",
+    "wallpaper.transition.fade": "Затухание",
     "wallpaper.transition.center": "Круг из центра",
     "wallpaper.transition.grow": "Расширение",
     "wallpaper.transition.outer": "Сжатие",
-    "wallpaper.transition.wipe": "Диагональное стирание",
+    "wallpaper.transition.wipe": "Шторка",
     "wallpaper.transition.wave": "Волна",
     "wallpaper.transition.left": "Слева",
     "wallpaper.transition.right": "Справа",
