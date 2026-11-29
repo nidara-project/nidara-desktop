@@ -57,6 +57,8 @@ pub struct Store {
     next_generation: u64,
     icon_fingerprint: String,
     asset_fingerprint: String,
+    /// The apps whose icon is an override of their own, as the last icon audit found them.
+    icon_overrides: BTreeSet<String>,
     icon_waiters: Vec<(u64, oneshot::Sender<Result<u64, Error>>)>,
     autostarts: Option<super::autostart::Index>,
     monitor_plans: BTreeMap<u32, refresh::Plan>,
@@ -183,6 +185,7 @@ impl Store {
             next_generation: 0,
             icon_fingerprint: String::new(),
             asset_fingerprint: String::new(),
+            icon_overrides: BTreeSet::new(),
             icon_waiters: Vec::new(),
             autostarts: None,
             monitor_plans: BTreeMap::new(),
@@ -437,6 +440,7 @@ impl Store {
                 signature,
                 watches,
                 apps,
+                overrides,
             }) = result.assets
             {
                 if apps == refresh::icon_ids(&self.apps) {
@@ -444,6 +448,12 @@ impl Store {
                         !self.asset_fingerprint.is_empty() && self.asset_fingerprint != signature;
                     self.asset_fingerprint = signature;
                     plan(&mut self.monitor_plans, refresh::ASSETS, watches);
+                    // Committed with the audit that answers a Set/ResetIconOverride, so the
+                    // reply's snapshot already says whether the app's icon is its own.
+                    if self.icon_overrides != overrides {
+                        self.icon_overrides = overrides;
+                        self.mark("icons");
+                    }
                 } else {
                     settled = false;
                     self.dirty.mark(refresh::ICONS);
@@ -587,7 +597,7 @@ impl Store {
         }
     }
     pub fn metadata(&self) -> Value {
-        json!({"CatalogueRevision":self.catalogue_revision,"LayoutRevision":self.layout_revision,"UsageRevision":self.usage_revision,"LauncherRevision":self.launcher_revision,"IconRevision":self.icon_revision,"CatalogueComplete":self.healthy,"Diagnostics":self.diagnostics,"Apps":self.apps.values().map(|a|a.record.clone()).collect::<Vec<_>>(),"LayoutAvailable":self.layout_available(),"Layout":layout::records(&self.layout,&self.apps,&self.default),"DefaultDirectoryApp":self.default,"DefaultApps":defaults::records(&self.handlers,&self.apps),"WindowMatches":self.matches,"HyaloEpoch":self.observation.epoch,"ActiveLaunches":self.launches.active(),"MatchingAvailable":self.observation.live,"UsageAvailable":self.observation.live&&self.usage.available(),"UsageReason":if self.usage.available(){&self.observation_reason}else{self.usage.unavailable_reason()},"NewAppsAvailable":self.usage.baseline_available(),"NewAppsReason":self.usage.unavailable_reason(),"LauncherAvailable":self.unity.available,"LauncherHydrationIncomplete":self.unity.incomplete,"LaunchAvailable":true,"LaunchObservationAvailable":self.observation.live})
+        json!({"CatalogueRevision":self.catalogue_revision,"LayoutRevision":self.layout_revision,"UsageRevision":self.usage_revision,"LauncherRevision":self.launcher_revision,"IconRevision":self.icon_revision,"CatalogueComplete":self.healthy,"Diagnostics":self.diagnostics,"Apps":self.apps.values().map(|a|a.record.clone()).collect::<Vec<_>>(),"LayoutAvailable":self.layout_available(),"Layout":layout::records(&self.layout,&self.apps,&self.default),"DefaultDirectoryApp":self.default,"DefaultApps":defaults::records(&self.handlers,&self.apps),"IconOverrides":self.icon_overrides,"WindowMatches":self.matches,"HyaloEpoch":self.observation.epoch,"ActiveLaunches":self.launches.active(),"MatchingAvailable":self.observation.live,"UsageAvailable":self.observation.live&&self.usage.available(),"UsageReason":if self.usage.available(){&self.observation_reason}else{self.usage.unavailable_reason()},"NewAppsAvailable":self.usage.baseline_available(),"NewAppsReason":self.usage.unavailable_reason(),"LauncherAvailable":self.unity.available,"LauncherHydrationIncomplete":self.unity.incomplete,"LaunchAvailable":true,"LaunchObservationAvailable":self.observation.live})
     }
 }
 type Job = Box<dyn FnOnce(&mut Store) + Send>;

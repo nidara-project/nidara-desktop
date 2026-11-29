@@ -81,7 +81,7 @@ menus, launch IDs and mutations. Never retry a mutation after an ambiguous timeo
 | Root member | Wire shape and rule |
 | --- | --- |
 | Properties | Available:b, UnavailableReason:s, Capabilities:as, Epoch:t, Revision:t and the four domain revisions:t |
-| GetSnapshot | `() → (t epoch, t revision, a{sv} state)`; domain revisions, sorted first Apps/WindowMatches pages and continuation tokens, full ordered Layout, DefaultDirectoryApp, DefaultApps, ActiveLaunches, capability/availability and launcher metadata |
+| GetSnapshot | `() → (t epoch, t revision, a{sv} state)`; domain revisions, sorted first Apps/WindowMatches pages and continuation tokens, full ordered Layout, DefaultDirectoryApp, DefaultApps, IconOverrides, ActiveLaunches, capability/availability and launcher metadata |
 | ReadSnapshotPage | `(t epoch, s token) → (aa{sv} records, s nextToken)`; immutable Apps or WindowMatches page from that snapshot; empty nextToken means complete |
 | CloseSnapshot | `(t epoch, s token) → ()`; idempotently frees that sender's snapshot session and its continuation tokens |
 | Changed | signal `(t epoch, t revision, as domains)`; domains catalogue/layout/usage/launches/launcher/matching/defaults/autostart/icons |
@@ -95,7 +95,7 @@ menus, launch IDs and mutations. Never retry a mutation after an ambiguous timeo
 | EditLayout | `(t epoch, t expectedLayoutRevision, a{sv} edit) → (t newLayoutRevision, aa{sv} canonicalLayout)`; insert/remove/move by stable entry keys, not whole stale snapshots |
 | GetLayoutIcon | `(t epoch, s layoutKey, u logicalSize, d scale) → (s token, u width, u height, ay rgba)`; a pinned `folder:`/`file:` entry's art: the theme icons the file manager shows for it (a special folder's own, the file's content type), then the plain folder/file icon; only a key in the current layout; capability `layout-icon` |
 | GetTrashIcon | `(t epoch, b full, u logicalSize, d scale) → (s token, u width, u height, ay rgba)`; the Trash's art from the icon theme (`user-trash-full`/`user-trash` and older spellings), never a generic named-icon lookup; Unavailable when the theme has none; capability `trash-icon` |
-| SetIconOverride | `(t epoch, s desktopId, t generation, a{sv} source) → t iconRevision`; source file URI or themed name, no destination path |
+| SetIconOverride | `(t epoch, s desktopId, t generation, a{sv} source) → t iconRevision`; source file URI or themed name, no destination path. `IconOverrides` (`as`) in the snapshot: the apps whose icon is their own override, published before the reply of Set and Reset |
 | ResetIconOverride | `(t epoch, s desktopId, t generation) → t iconRevision` |
 | SetAutostart | `(t epoch, s desktopId, t generation, b enabled) → a{sv} confirmedState` |
 | SetDefaultApp | `(t epoch, s category, s desktopId, t generation) → a{sv} categoryRecord`; capability `default-apps`; Settings, or computer control with config writes; the app must be a category candidate (Invalid otherwise); written for every type of the category the app opens, published before the reply. `DefaultApps` in the snapshot: one record per category with a candidate, `{Category, Default, Candidates}`, categories and types in `daemon/src/applications/defaults.rs` |

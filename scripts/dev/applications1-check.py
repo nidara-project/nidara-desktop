@@ -243,15 +243,22 @@ def inside(binary, out):
         portal.own(True)
         wait(lambda:portal.reads==2 and portal_color(0),'portal owner return performs one read')
         source={'Kind':GLib.Variant('s','file'),'Value':GLib.Variant('s',(out/'blue.svg').as_uri())}
+        assert 'Sample.desktop' not in snap()[2]['IconOverrides']
         call('SetIconOverride','(tsta{sv})',(e,'Sample.desktop',g,source))
+        # Published before the reply: the snapshot already names the app's own icon.
+        assert 'Sample.desktop' in snap()[2]['IconOverrides']
         token,w,h,rgba=call('GetIcon','(tstud)',(e,'Sample.desktop',g,32,1.0));assert rgba[(h//2*w+w//2)*4+2]>200
         call('ResetIconOverride','(tst)',(e,'Sample.desktop',g))
+        assert 'Sample.desktop' not in snap()[2]['IconOverrides']
         # Restoring an app override retains an existing shared raw-icon override.
         _,_,_,current=all_apps();tg=current['Themed.desktop']['Generation']
         call('SetIconOverride','(tsta{sv})',(e,'Themed.desktop',tg,source))
+        assert 'Themed.desktop' in snap()[2]['IconOverrides']
         call('ResetIconOverride','(tst)',(e,'Themed.desktop',tg))
         legacy=Path(os.environ['XDG_DATA_HOME'])/'icons/nidara/scalable/apps/org.example.Color.svg'
         assert legacy.exists()
+        # A shared raw-icon override is not the app's own: Reset cannot remove it.
+        assert 'Themed.desktop' not in snap()[2]['IconOverrides']
         _,w,h,pixels=call('GetIcon','(tstud)',(e,'Themed.desktop',tg,32,1.0));assert pixels[(h//2*w+w//2)*4]>200
         # Refuse a parent symlink on both writes and resets, before touching its target.
         per_app=legacy.parents[2]/'per-app';real=per_app.with_name('per-app-real');per_app.rename(real)
