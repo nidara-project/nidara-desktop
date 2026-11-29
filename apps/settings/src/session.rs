@@ -42,8 +42,11 @@ pub struct Key {
 }
 
 impl Key {
+    /// Whether this window may write it: any writable key, and the ones only Settings
+    /// writes (`settingsOnly`, the agent gates), which an agent may not.
     pub fn writable(&self) -> bool {
         self.entry["writable"].as_bool().unwrap_or(false)
+            || self.entry["settingsOnly"].as_bool().unwrap_or(false)
     }
 }
 
@@ -554,7 +557,8 @@ mod tests {
             "keys": {
                 "appearance.darkMode": {"type": "boolean", "value": dark, "writable": true, "available": true},
                 "nightlight.temperature": {"type": "number", "value": temperature, "writable": true, "available": true},
-                "ai.allowConfigWrite": {"type": "boolean", "value": false, "writable": false, "available": true},
+                "ai.allowConfigWrite": {"type": "boolean", "value": false, "writable": false, "settingsOnly": true, "available": true},
+                "x.readOnly": {"type": "boolean", "value": false, "writable": false, "available": true},
                 "appearance.windowControls": {"type": "enum", "available": false, "writable": true},
             }
         })
@@ -817,9 +821,11 @@ mod tests {
     fn unavailable_and_read_only_keys_are_not_sent() {
         let mut s = ready(10);
         assert_eq!(
-            s.apply("ai.allowConfigWrite", Value::Bool(true)),
+            s.apply("x.readOnly", Value::Bool(true)),
             Err(ApplyError::Unavailable)
         );
+        // An agent gate: read-only to agents, written by this window.
+        assert!(s.apply("ai.allowConfigWrite", Value::Bool(true)).is_ok());
         assert_eq!(
             s.apply("appearance.windowControls", Value::Text("left".into())),
             Err(ApplyError::Unavailable)

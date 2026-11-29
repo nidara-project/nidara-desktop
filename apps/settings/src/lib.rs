@@ -19,6 +19,7 @@
 //! | `value` | a setting's value as `Config1` carries it |
 
 pub mod about;
+pub mod ai;
 pub mod appearance;
 pub mod applications;
 pub mod audio;

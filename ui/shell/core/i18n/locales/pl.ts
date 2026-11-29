@@ -481,7 +481,7 @@ export default {
     "settings.ai.allow-computer-use": "Zezwól agentom na widzenie innych aplikacji",
     "settings.ai.allow-computer-use.desc": "Pozwala agentom odczytywać drzewo dostępności aplikacji zewnętrznych (ich elementy sterujące i teksty na ekranie) na potrzeby warstwy computer-use. Tylko do odczytu. Domyślnie wyłączone — wykracza poza powłokę; włączenie tej opcji uruchamia również dostępność systemową.",
     "settings.ai.allow-computer-control": "Zezwól agentom na sterowanie innymi aplikacjami",
-    "settings.ai.allow-computer-control.desc": "Pozwala agentom działać na aplikacjach zewnętrznych — wywoływać własną akcję dostępności elementu (aktywować przycisk, przełączyć pole wyboru) oraz, w aktywnej aplikacji, pisać za pomocą syntetycznej klawiatury i klikać syntetycznym wskaźnikiem. Domyślnie wyłączone i wymaga powyższego ustawienia. Gdy jest włączone, na pasku pozostaje czerwony wskaźnik; kliknij go (lub naciśnij Super+Shift+Esc), aby natychmiast zatrzymać sterowanie.",
+    "settings.ai.allow-computer-control.desc": "Pozwala agentom działać na aplikacjach zewnętrznych — wywoływać własną akcję dostępności elementu (aktywować przycisk, przełączyć pole wyboru) oraz, w aktywnej aplikacji, pisać za pomocą syntetycznej klawiatury i klikać syntetycznym wskaźnikiem. Domyślnie wyłączone i wymaga powyższego ustawienia. Gdy jest włączone, naciśnij Super+Shift+Esc, aby natychmiast zatrzymać sterowanie.",
     "settings.ai.group.surface": "Interfejs agenta",
     "settings.ai.exposed-settings": "Udostępnione ustawienia",
     "settings.ai.exposed-settings.desc": "Ustawienia, które agenci mogą odkrywać i zmieniać — uruchom `nidara-ipc describeConfig`, aby je wyświetlić",
