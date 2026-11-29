@@ -66,6 +66,14 @@ impl Settings {
             if catalogue(selected.as_deref()) && !catalogue(self.shown.as_deref()) {
                 self.model.applications.visit();
             }
+            // Users and its people's pages share one worker, ended when both are left.
+            let users = nk_settings::users::shown;
+            if users(self.shown.as_deref()) && !users(selected.as_deref()) {
+                self.model.users = Default::default();
+            }
+            if users(selected.as_deref()) && !users(self.shown.as_deref()) {
+                self.model.users.visit();
+            }
             match selected.as_deref() {
                 Some(nk_settings::network::PAGE) => self.model.network.visit(),
                 Some(nk_settings::bluetooth::PAGE) => self.model.bluetooth.visit(),
@@ -87,6 +95,9 @@ impl Settings {
             }
             if nk_settings::applications::reads_catalogue(self.model.selected()) {
                 self.host.set_pictures(self.model.applications.pictures());
+            }
+            if nk_settings::users::shown(self.model.selected()) {
+                self.host.set_pictures(self.model.users.pictures());
             }
         }
         let (m, e, s) = (&self.model, &self.exports, self.client.session());
@@ -165,7 +176,157 @@ impl Settings {
             if let Some(whose) = self.model.take_icon_request() {
                 self.choose_icon(whose)?;
             }
+            if let Some(request) = self.model.users.take_request() {
+                self.users_dialog(window, &launcher, request)?;
+            }
         }
+        Ok(())
+    }
+    /// What Users asked for: the file chooser for a photo, or one of its dialogs, modal over
+    /// the window. What a dialog decides is the page's to ask of the accounts.
+    fn users_dialog(
+        &mut self,
+        window: &mut Window,
+        launcher: &nk::Key,
+        request: nk_settings::users::Request,
+    ) -> Result<()> {
+        use nk::{DialogAnswer, DialogButton};
+        use nk_settings::users::{Request, dialogs};
+        if let Request::Photo = request {
+            return self.choose_icon(nk_settings::view_settings::IconFor::Photo);
+        }
+        let (portal, e) = (&self.portal, &self.exports);
+        let mut appearance = || -> Result<Option<(WindowLook, bool)>> {
+            Ok(if portal.changed() {
+                let a = portal.read()?;
+                Some((WindowLook::load(e, &a)?, a.reduced_motion))
+            } else {
+                None
+            })
+        };
+        let (model, client) = (&self.model, &self.client);
+        let parent = |host: &AppWindow| {
+            model
+                .page(host, client.session(), e)
+                .expect("validated manifest page")
+        };
+        match request {
+            Request::Photo => {}
+            Request::Frame(photo) => {
+                let mut pictures = model.users.pictures();
+                pictures.insert(dialogs::CROP_PICTURE.into(), photo.preview.clone());
+                self.host.set_pictures(pictures);
+                let mut frame = dialogs::Frame::new(e, &mut appearance, photo.size());
+                let answer = self.host.run_dialog(
+                    window,
+                    launcher,
+                    dialogs::Frame::spec(e)?,
+                    &mut frame,
+                    parent,
+                );
+                let crop = frame.crop;
+                self.host.set_pictures(self.model.users.pictures());
+                if answer? == DialogAnswer::Button("use".into()) {
+                    self.model.users.framed(photo, crop);
+                }
+            }
+            Request::OwnPassword => {
+                let mut own = dialogs::OwnPassword::new(e, &mut appearance);
+                self.host.run_dialog(
+                    window,
+                    launcher,
+                    dialogs::OwnPassword::spec(e)?,
+                    &mut own,
+                    parent,
+                )?;
+            }
+            Request::Password(uid) => {
+                let Some(name) = model.users.person(uid).map(|p| p.name.clone()) else {
+                    return Ok(());
+                };
+                let spec = dialogs::SetPassword::spec(e, &name)?;
+                let Some(mut lent) = self.model.users.lend() else {
+                    return Ok(());
+                };
+                let answer = {
+                    let (model, client) = (&self.model, &self.client);
+                    let mut set = dialogs::SetPassword::new(&mut lent, e, &mut appearance, uid);
+                    self.host
+                        .run_dialog(window, launcher, spec, &mut set, |host| {
+                            model
+                                .page(host, client.session(), e)
+                                .expect("validated manifest page")
+                        })
+                };
+                self.model.users.restore(lent);
+                answer?;
+            }
+            Request::Add => {
+                let spec = dialogs::AddUser::spec(e)?;
+                let Some(mut lent) = self.model.users.lend() else {
+                    return Ok(());
+                };
+                let answer = {
+                    let (model, client) = (&self.model, &self.client);
+                    let mut add = dialogs::AddUser::new(&mut lent, e, &mut appearance);
+                    self.host
+                        .run_dialog(window, launcher, spec, &mut add, |host| {
+                            model
+                                .page(host, client.session(), e)
+                                .expect("validated manifest page")
+                        })
+                };
+                self.model.users.restore(lent);
+                answer?;
+            }
+            Request::Delete(uid) => {
+                let Some(p) = model.users.person(uid).cloned() else {
+                    return Ok(());
+                };
+                let alert = nk::Alert {
+                    title: e
+                        .text("settings.users.other.delete.confirm.title")?
+                        .to_owned(),
+                    message: e
+                        .text("settings.users.other.delete.confirm.message")?
+                        .replace("{0}", &p.name),
+                    detail: Some(
+                        e.text("settings.users.other.delete.confirm.detail")?
+                            .replace("{0}", &p.user),
+                    ),
+                    countdown: None,
+                    buttons: vec![
+                        dialogs::button(e, "cancel", "settings.users.other.cancel", false, true)?,
+                        DialogButton {
+                            destructive: true,
+                            ..dialogs::button(
+                                e,
+                                "delete",
+                                "settings.users.other.delete",
+                                false,
+                                true,
+                            )?
+                        },
+                    ],
+                };
+                let answer = self.host.run_alert(
+                    window,
+                    launcher,
+                    alert,
+                    || {
+                        Ok(nk::DialogUpdate {
+                            appearance: appearance()?,
+                            ..Default::default()
+                        })
+                    },
+                    parent,
+                )?;
+                if answer == DialogAnswer::Button("delete".into()) {
+                    self.model.users.delete(uid);
+                }
+            }
+        }
+        self.dirty = true;
         Ok(())
     }
     /// The system menu's icon or an app's, from the portal's file chooser; the model writes
@@ -184,6 +345,13 @@ impl Settings {
                 title: e.text("settings.bar.change-icon")?.to_owned(),
                 images_label: e.text("settings.bar.icon-custom")?.to_owned(),
                 mimes: nk_settings::bar::ICON_IMAGES,
+                current_folder: None,
+            },
+            IconFor::Photo => Open {
+                parent: String::new(),
+                title: e.text("settings.users.avatar.pick")?.to_owned(),
+                images_label: e.text("settings.users.avatar.filter")?.to_owned(),
+                mimes: nk_settings::users::PHOTO_IMAGES,
                 current_folder: None,
             },
             IconFor::App(_) => Open {
@@ -304,6 +472,7 @@ impl Application for Settings {
             .poll_interval_ms(Instant::now(), self.host.poll_interval_ms());
         if self.chooser.pending()
             || nk_settings::applications::reads_catalogue(self.shown.as_deref())
+            || nk_settings::users::shown(self.shown.as_deref())
             || matches!(
                 self.shown.as_deref(),
                 Some(
@@ -341,6 +510,7 @@ impl Application for Settings {
         self.dirty |= self.model.network.poll();
         self.dirty |= self.model.bluetooth.poll();
         self.dirty |= self.model.poll_applications();
+        self.dirty |= self.model.poll_users();
         if self.model.display.poll() {
             self.host.cancel_menu();
             self.dirty = true;
@@ -377,6 +547,7 @@ impl Application for Settings {
             | self.model.network.poll()
             | self.model.bluetooth.poll()
             | self.model.poll_applications()
+            | self.model.poll_users()
         {
             self.dirty = true;
             self.commit(window)?;

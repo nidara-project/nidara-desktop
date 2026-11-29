@@ -44,6 +44,7 @@ pub mod routing;
 pub mod session;
 pub mod styles;
 pub mod system_info;
+pub mod users;
 pub mod value;
 pub mod window;
 

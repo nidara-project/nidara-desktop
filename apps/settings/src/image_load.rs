@@ -4,7 +4,7 @@ use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader};
 use nk_render::{ImageFit, Raster};
 use std::{
     io::{Cursor, Read},
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{
         Arc, OnceLock,
         atomic::{AtomicBool, Ordering},
@@ -52,48 +52,67 @@ impl Request {
         Ok(())
     }
 }
-fn decode(request: Request) -> Result<Arc<Raster>> {
-    request.validate()?;
-    if !std::fs::metadata(&request.path)
+/// The file's bytes, refused past the budget.
+fn read(path: &Path, budget: Budget) -> Result<Vec<u8>> {
+    if !std::fs::metadata(path)
         .map_err(|e| format!("image metadata: {e}"))?
         .is_file()
     {
         return Err("image path is not a regular file".into());
     }
     let mut bytes = Vec::new();
-    std::fs::File::open(&request.path)
+    std::fs::File::open(path)
         .map_err(|e| format!("opening image: {e}"))?
-        .take(request.budget.encoded_bytes + 1)
+        .take(budget.encoded_bytes + 1)
         .read_to_end(&mut bytes)
         .map_err(|e| format!("reading image: {e}"))?;
-    if bytes.len() as u64 > request.budget.encoded_bytes {
+    if bytes.len() as u64 > budget.encoded_bytes {
         return Err("encoded image exceeds budget".into());
     }
-    let mut reader = ImageReader::new(Cursor::new(&bytes))
+    Ok(bytes)
+}
+/// A decoder of the formats a page takes, refusing to allocate past the budget.
+fn decoder(bytes: &[u8], budget: Budget) -> Result<(impl ImageDecoder + '_, ImageFormat)> {
+    let mut reader = ImageReader::new(Cursor::new(bytes))
         .with_guessed_format()
         .map_err(|e| e.to_string())?;
     let format = reader.format();
-    if !matches!(
-        format,
-        Some(
-            ImageFormat::Png
-                | ImageFormat::Jpeg
-                | ImageFormat::Gif
-                | ImageFormat::WebP
-                | ImageFormat::Avif
-        )
-    ) {
-        return Err("unsupported wallpaper image format".into());
-    }
+    let Some(
+        format @ (ImageFormat::Png
+        | ImageFormat::Jpeg
+        | ImageFormat::Gif
+        | ImageFormat::WebP
+        | ImageFormat::Avif),
+    ) = format
+    else {
+        return Err("unsupported image format".into());
+    };
     let mut limits = image::Limits::default();
-    limits.max_alloc = Some(request.budget.decoded_bytes);
+    limits.max_alloc = Some(budget.decoded_bytes);
     limits.max_image_width = Some(u16::MAX as u32);
     limits.max_image_height = Some(u16::MAX as u32);
     reader.limits(limits);
-    let mut decoder = reader.into_decoder().map_err(|e| e.to_string())?;
-    if decoder.total_bytes() > request.budget.decoded_bytes {
+    let decoder = reader.into_decoder().map_err(|e| e.to_string())?;
+    if decoder.total_bytes() > budget.decoded_bytes {
         return Err("decoded image exceeds budget".into());
     }
+    Ok((decoder, format))
+}
+/// A whole picture, upright, within `budget`: for a page that works on its own pixels
+/// (Users crops a photo). Synchronous: call it off the UI thread.
+pub fn decode_whole(path: &Path, budget: Budget) -> Result<DynamicImage> {
+    let bytes = read(path, budget)?;
+    let (mut decoder, _) = decoder(&bytes, budget)?;
+    let orientation = decoder.orientation().map_err(|e| e.to_string())?;
+    let mut image = DynamicImage::from_decoder(decoder).map_err(|e| e.to_string())?;
+    image.apply_orientation(orientation);
+    Ok(image)
+}
+fn decode(request: Request) -> Result<Arc<Raster>> {
+    request.validate()?;
+    let bytes = read(&request.path, request.budget)?;
+    let (mut decoder, format) = decoder(&bytes, request.budget)?;
+    let format = Some(format);
     let orientation = decoder.orientation().map_err(|e| e.to_string())?;
     let mut decoded = if format == Some(ImageFormat::Jpeg) {
         match jpeg_thumbnail(&bytes, &request, orientation)? {
@@ -437,7 +456,7 @@ mod tests {
         assert!(
             decode(request("README.md"))
                 .unwrap_err()
-                .contains("unsupported wallpaper image format")
+                .contains("unsupported image format")
         );
         let mut r = request("sample.png");
         r.path = "relative.png".into();
