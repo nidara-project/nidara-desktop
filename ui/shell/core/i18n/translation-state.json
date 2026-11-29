@@ -337,6 +337,7 @@
     "settings.apps.detail.icon.desc": "7c5a13df",
     "settings.apps.detail.missing": "a9ef8b8f",
     "settings.apps.icon.error": "c2c47543",
+    "settings.apps.permissions.error": "0eb76602",
     "settings.audio.group.output": "3c2c09c1",
     "settings.audio.group.input": "b3c4d64d",
     "settings.audio.error.no-service": "65d4fd7d",
@@ -1139,7 +1140,7 @@
   "locales": {
     "de": {
       "translated": 864,
-      "of": 1134,
+      "of": 1135,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -1180,6 +1181,7 @@
         "settings.appearance.window-controls.right",
         "settings.apps.detail.missing",
         "settings.apps.icon.error",
+        "settings.apps.permissions.error",
         "settings.audio.balance",
         "settings.audio.balance-direction",
         "settings.audio.choice-unavailable",
@@ -1415,14 +1417,14 @@
       "stale": []
     },
     "es": {
-      "translated": 1134,
-      "of": 1134,
+      "translated": 1135,
+      "of": 1135,
       "untranslated": [],
       "stale": []
     },
     "fr": {
       "translated": 864,
-      "of": 1134,
+      "of": 1135,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -1463,6 +1465,7 @@
         "settings.appearance.window-controls.right",
         "settings.apps.detail.missing",
         "settings.apps.icon.error",
+        "settings.apps.permissions.error",
         "settings.audio.balance",
         "settings.audio.balance-direction",
         "settings.audio.choice-unavailable",
@@ -1699,7 +1702,7 @@
     },
     "it": {
       "translated": 864,
-      "of": 1134,
+      "of": 1135,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -1740,6 +1743,7 @@
         "settings.appearance.window-controls.right",
         "settings.apps.detail.missing",
         "settings.apps.icon.error",
+        "settings.apps.permissions.error",
         "settings.audio.balance",
         "settings.audio.balance-direction",
         "settings.audio.choice-unavailable",
@@ -1976,7 +1980,7 @@
     },
     "ja": {
       "translated": 864,
-      "of": 1134,
+      "of": 1135,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -2017,6 +2021,7 @@
         "settings.appearance.window-controls.right",
         "settings.apps.detail.missing",
         "settings.apps.icon.error",
+        "settings.apps.permissions.error",
         "settings.audio.balance",
         "settings.audio.balance-direction",
         "settings.audio.choice-unavailable",
@@ -2253,7 +2258,7 @@
     },
     "nl": {
       "translated": 864,
-      "of": 1134,
+      "of": 1135,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -2294,6 +2299,7 @@
         "settings.appearance.window-controls.right",
         "settings.apps.detail.missing",
         "settings.apps.icon.error",
+        "settings.apps.permissions.error",
         "settings.audio.balance",
         "settings.audio.balance-direction",
         "settings.audio.choice-unavailable",
@@ -2530,7 +2536,7 @@
     },
     "pl": {
       "translated": 864,
-      "of": 1134,
+      "of": 1135,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -2571,6 +2577,7 @@
         "settings.appearance.window-controls.right",
         "settings.apps.detail.missing",
         "settings.apps.icon.error",
+        "settings.apps.permissions.error",
         "settings.audio.balance",
         "settings.audio.balance-direction",
         "settings.audio.choice-unavailable",
@@ -2807,7 +2814,7 @@
     },
     "pt-BR": {
       "translated": 864,
-      "of": 1134,
+      "of": 1135,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -2848,6 +2855,7 @@
         "settings.appearance.window-controls.right",
         "settings.apps.detail.missing",
         "settings.apps.icon.error",
+        "settings.apps.permissions.error",
         "settings.audio.balance",
         "settings.audio.balance-direction",
         "settings.audio.choice-unavailable",
@@ -3084,7 +3092,7 @@
     },
     "pt-PT": {
       "translated": 864,
-      "of": 1134,
+      "of": 1135,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -3125,6 +3133,7 @@
         "settings.appearance.window-controls.right",
         "settings.apps.detail.missing",
         "settings.apps.icon.error",
+        "settings.apps.permissions.error",
         "settings.audio.balance",
         "settings.audio.balance-direction",
         "settings.audio.choice-unavailable",
@@ -3361,7 +3370,7 @@
     },
     "ru": {
       "translated": 864,
-      "of": 1134,
+      "of": 1135,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -3402,6 +3411,7 @@
         "settings.appearance.window-controls.right",
         "settings.apps.detail.missing",
         "settings.apps.icon.error",
+        "settings.apps.permissions.error",
         "settings.audio.balance",
         "settings.audio.balance-direction",
         "settings.audio.choice-unavailable",
@@ -3638,7 +3648,7 @@
     },
     "zh-CN": {
       "translated": 864,
-      "of": 1134,
+      "of": 1135,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -3679,6 +3689,7 @@
         "settings.appearance.window-controls.right",
         "settings.apps.detail.missing",
         "settings.apps.icon.error",
+        "settings.apps.permissions.error",
         "settings.audio.balance",
         "settings.audio.balance-direction",
         "settings.audio.choice-unavailable",

@@ -37,6 +37,7 @@ pub mod image_load;
 pub mod manifest;
 pub mod network;
 pub mod page;
+pub mod permissions;
 pub mod region;
 pub mod render;
 pub mod routing;
