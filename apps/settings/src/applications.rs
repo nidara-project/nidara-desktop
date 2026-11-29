@@ -11,6 +11,7 @@
 //! are read through the shared reader (`nk_platform::applications`), on a connection of this
 //! page's.
 use crate::exports::Exports;
+use crate::permissions::{Change, DECISIONS, Event, Facts, INSTALL, PORTAL, Portal, Watch};
 use nk::{Activated, Node, Space, Type, TypeScale, Weight};
 use nk_platform::applications::{
     self as service, Snapshot, Update, dict, flag, number, records, text,
@@ -160,6 +161,8 @@ struct App {
     origin: String,
     /// Its icon is one a person chose for it, which Restore takes away.
     own_icon: bool,
+    /// Its Flatpak ID when it is a Flatpak: what its permissions are kept under.
+    flatpak: String,
 }
 
 /// A kind of file or link and the app that opens it, as the service answers.
@@ -211,6 +214,11 @@ fn catalogue(snapshot: &Snapshot) -> Catalogue {
                 applies: flag(&start, "AppliesToDesktop"),
                 origin: text(a, "Origin"),
                 own_icon: own.contains(&text(a, "DesktopId")),
+                flatpak: if text(a, "Origin") == "flatpak" {
+                    text(a, "OriginId")
+                } else {
+                    String::new()
+                },
             }
         })
         .filter(|a| !a.id.is_empty() && !a.name.is_empty())
@@ -483,6 +491,76 @@ struct Iconing {
     answered: Option<u64>,
 }
 
+/// The permissions of the Flatpak whose page is shown, while it is.
+struct Permissions {
+    /// Its desktop ID.
+    app: String,
+    flatpak: String,
+    /// None for an ID that is not a Flatpak's: nothing is read, and nothing shown.
+    watch: Option<Watch>,
+    /// None until the worker first reads them.
+    facts: Option<Facts>,
+    /// Asked and not yet read back, in the order asked.
+    asked: Vec<(u64, Change)>,
+    error: Option<&'static str>,
+}
+
+impl Permissions {
+    /// What is true, with what was asked since laid over it in order.
+    fn shown(&self) -> Option<Facts> {
+        let mut f = self.facts.clone()?;
+        for (_, c) in &self.asked {
+            match *c {
+                Change::Portal(p, d) => {
+                    if let Some(x) = &mut f.portal {
+                        x[PORTAL.iter().position(|q| *q == p).unwrap_or(0)] = d;
+                    }
+                }
+                Change::Install(i, on) => {
+                    if let Some(g) = &mut f.install {
+                        g.effective[INSTALL.iter().position(|q| *q == i).unwrap_or(0)] = on;
+                    }
+                }
+                Change::Reset => {
+                    if let Some(g) = &mut f.install {
+                        g.effective = g.declared;
+                    }
+                }
+            }
+        }
+        Some(f)
+    }
+
+    /// A portal permission's change is under way.
+    fn deciding(&self, p: Portal) -> bool {
+        self.asked
+            .iter()
+            .any(|(_, c)| matches!(c, Change::Portal(q, _) if *q == p))
+    }
+
+    /// An install permission's change, or Restore, is under way: they write one file.
+    fn granting(&self) -> bool {
+        self.asked
+            .iter()
+            .any(|(_, c)| matches!(c, Change::Install(..) | Change::Reset))
+    }
+
+    /// Takes the worker's news; whether there is anything to draw.
+    fn take(&mut self, events: Vec<Event>) -> bool {
+        let changed = !events.is_empty();
+        for event in events {
+            match event {
+                Event::Facts(f) => {
+                    self.asked.retain(|(sequence, _)| *sequence > f.after);
+                    self.facts = Some(f);
+                }
+                Event::Failed { .. } => self.error = Some("settings.apps.permissions.error"),
+            }
+        }
+        changed
+    }
+}
+
 /// What a press on these pages asks of the window.
 #[derive(Debug, PartialEq)]
 pub enum Effect {
@@ -518,6 +596,7 @@ pub struct Applications {
     /// By app, generation and logical size.
     art: HashMap<(String, u64, u32), Arc<Raster>>,
     asked: HashSet<(String, u64, u32)>,
+    permissions: Option<Permissions>,
 }
 
 impl Applications {
@@ -559,6 +638,37 @@ impl Applications {
             }
         }
         self.ask_icons(page);
+        self.follow_permissions(page) || changed
+    }
+
+    /// Follows the permissions of the Flatpak whose page `page` is, and only while it is
+    /// shown; whether there is anything new to draw.
+    fn follow_permissions(&mut self, page: Option<&str>) -> bool {
+        let wanted = page
+            .and_then(app_of)
+            .and_then(|id| self.catalogue.as_ref()?.apps.iter().find(|a| a.id == id))
+            .filter(|a| !a.flatpak.is_empty())
+            .map(|a| (a.id.clone(), a.flatpak.clone()));
+        let mut changed = false;
+        let following = self
+            .permissions
+            .as_ref()
+            .map(|p| (p.app.clone(), p.flatpak.clone()));
+        if following != wanted {
+            self.permissions = wanted.map(|(app, flatpak)| Permissions {
+                watch: Watch::start(&flatpak),
+                app,
+                flatpak,
+                facts: None,
+                asked: Vec::new(),
+                error: None,
+            });
+            changed = true;
+        }
+        if let Some(p) = &mut self.permissions {
+            let events = p.watch.as_ref().map(Watch::events).unwrap_or_default();
+            changed |= p.take(events);
+        }
         changed
     }
 
@@ -822,6 +932,9 @@ impl Applications {
         if verb == "default" {
             return self.choose(id, activated.value.as_ref());
         }
+        if verb.starts_with("portal-") || verb.starts_with("install-") {
+            return self.permit(verb, id, activated.value.as_ref());
+        }
         if verb == "icon" || verb == "restore" {
             if !c.icons_writable || self.iconing.contains_key(id) {
                 return Effect::None;
@@ -867,6 +980,28 @@ impl Applications {
         } else {
             Effect::Redraw
         }
+    }
+
+    /// A permission of the shown Flatpak changed on its page.
+    fn permit(&mut self, verb: &str, id: &str, value: Option<&nk::Value>) -> Effect {
+        let Some(p) = self.permissions.as_ref().filter(|p| p.app == id) else {
+            return Effect::None;
+        };
+        let Some(change) = permission_change(p, verb, value) else {
+            return Effect::None;
+        };
+        self.sequence += 1;
+        let p = self.permissions.as_mut().expect("checked above");
+        if !p
+            .watch
+            .as_ref()
+            .is_some_and(|w| w.ask(self.sequence, change))
+        {
+            return Effect::None;
+        }
+        p.asked.push((self.sequence, change));
+        p.error = None;
+        Effect::Redraw
     }
 
     /// The image chosen for the app `id`'s icon: the service makes it the app's own.
@@ -1066,6 +1201,9 @@ impl Applications {
             )
             .into(),
         ];
+        if let Some(p) = self.permissions.as_ref().filter(|p| p.app == app.id) {
+            rows.extend(permission_rows(c, p, types, e)?);
+        }
         if let Some(error) = self.icon_error {
             rows.push(label("apps/app/error", error, types, e)?);
         }
@@ -1506,6 +1644,163 @@ fn isolation(key: &str, app: &App, types: &TypeScale, e: &Exports) -> Result<Nod
     .into())
 }
 
+/// What a press on a permission's control asks for; none when it changes nothing, or a
+/// change of the same permission is under way.
+fn permission_change(p: &Permissions, verb: &str, value: Option<&nk::Value>) -> Option<Change> {
+    let shown = p.shown()?;
+    if let Some(name) = verb.strip_prefix("portal-") {
+        let at = PORTAL.iter().position(|q| q.name() == name)?;
+        let Some(nk::Value::Index(i)) = value else {
+            return None;
+        };
+        let wanted = *DECISIONS.get(*i)?;
+        return (!p.deciding(PORTAL[at]) && shown.portal?[at] != wanted)
+            .then_some(Change::Portal(PORTAL[at], wanted));
+    }
+    let g = shown.install?;
+    if p.granting() {
+        return None;
+    }
+    match verb.strip_prefix("install-")? {
+        "reset" => g.changed().then_some(Change::Reset),
+        name => {
+            let at = INSTALL.iter().position(|q| q.name() == name)?;
+            Some(Change::Install(INSTALL[at], !g.effective[at]))
+        }
+    }
+}
+
+/// A Flatpak's permissions: what the portal asks for, and what it was given at install.
+/// Nothing until they are first read; a layer that cannot be read is left out.
+fn permission_rows(
+    c: &Catalogue,
+    p: &Permissions,
+    types: &TypeScale,
+    e: &Exports,
+) -> Result<Vec<Node>, String> {
+    let Some(shown) = p.shown() else {
+        return Ok(Vec::new());
+    };
+    let body = || types.style(Type::Body, Weight::Regular);
+    let small = || types.style(Type::Small, Weight::Regular);
+    let title = |key: &str, text: &str| -> Node {
+        nk::Label::new(key, text, types.style(Type::Body, Weight::Medium)).into()
+    };
+    let footer = |key: &str, text: &str| -> Node {
+        nk::Label::new(key, text, small()).ink(nk::Ink::Dim).into()
+    };
+    let mut rows = Vec::new();
+    if let Some(error) = p.error {
+        rows.push(label("apps/app/permissions/error", error, types, e)?);
+    }
+    if let Some(decisions) = shown.portal {
+        let options = [
+            "settings.apps.permissions.ask",
+            "settings.apps.permissions.allow",
+            "settings.apps.permissions.deny",
+        ]
+        .iter()
+        .map(|k| e.text(k).map(str::to_owned))
+        .collect::<Result<Vec<_>, _>>()?;
+        let mut body_rows = Vec::new();
+        for (permission, decision) in PORTAL.iter().zip(decisions) {
+            let key = format!("apps/app/permissions/{}", permission.name());
+            let name = e.text(&format!("settings.apps.permissions.{}", permission.name()))?;
+            let index = DECISIONS.iter().position(|d| *d == decision).unwrap_or(0);
+            body_rows.push(
+                nk::ListRow::new(key.as_str(), name, body())
+                    .trailing(
+                        nk::DropDown::new(
+                            format!("{key}/choice"),
+                            name,
+                            action(c, &format!("portal-{}", permission.name()), &p.app),
+                            options.clone(),
+                            index,
+                        )
+                        .enabled(!p.deciding(*permission)),
+                    )
+                    .into(),
+            );
+        }
+        rows.push(title(
+            "apps/app/permissions/title",
+            e.text("settings.apps.permissions.group")?,
+        ));
+        rows.push(
+            nk::Group::new(
+                "apps/app/permissions/group",
+                nk::Column::new("apps/app/permissions/rows", body_rows),
+            )
+            .into(),
+        );
+        rows.push(footer(
+            "apps/app/permissions/footer",
+            e.text("settings.apps.permissions.footer")?,
+        ));
+    }
+    if let Some(g) = shown.install {
+        let free = !p.granting();
+        let mut body_rows = Vec::new();
+        for (at, permission) in INSTALL.iter().enumerate() {
+            let key = format!("apps/app/install/{}", permission.name());
+            let name = e.text(&format!("settings.apps.install.{}", permission.name()))?;
+            let asked = if g.declared[at] {
+                "settings.apps.install.requested"
+            } else {
+                "settings.apps.install.not-requested"
+            };
+            body_rows.push(
+                nk::ListRow::new(key.as_str(), name, body())
+                    .subtitle(e.text(asked)?, small())
+                    .trailing(
+                        nk::Switch::new(
+                            format!("{key}/switch"),
+                            name,
+                            action(c, &format!("install-{}", permission.name()), &p.app),
+                            g.effective[at],
+                        )
+                        .enabled(free),
+                    )
+                    .into(),
+            );
+        }
+        body_rows.push(
+            nk::ListRow::new(
+                "apps/app/install/reset",
+                e.text("settings.apps.install.restore")?,
+                body(),
+            )
+            .subtitle(e.text("settings.apps.install.restore.desc")?, small())
+            .trailing(
+                nk::Button::new(
+                    "apps/app/install/reset/button",
+                    e.text("settings.apps.restore")?,
+                    action(c, "install-reset", &p.app),
+                    body(),
+                )
+                .enabled(free && g.changed()),
+            )
+            .into(),
+        );
+        rows.push(title(
+            "apps/app/install/title",
+            e.text("settings.apps.install.group")?,
+        ));
+        rows.push(
+            nk::Group::new(
+                "apps/app/install/group",
+                nk::Column::new("apps/app/install/rows", body_rows),
+            )
+            .into(),
+        );
+        rows.push(footer(
+            "apps/app/install/footer",
+            e.text("settings.apps.install.footer")?,
+        ));
+    }
+    Ok(rows)
+}
+
 fn action(c: &Catalogue, verb: &str, id: &str) -> String {
     format!("{PREFIX}{}|{}|{verb}|{id}", c.owner, c.epoch)
 }
@@ -1547,6 +1842,7 @@ mod tests {
             applies: true,
             origin: "system".into(),
             own_icon: false,
+            flatpak: String::new(),
         }
     }
 
@@ -2130,5 +2426,183 @@ mod tests {
         next.epoch += 1;
         a.adopt(Some(next));
         assert!(a.art.is_empty() && a.icon_error.is_none());
+    }
+
+    /// Signal as a Flatpak with its permissions read: the camera allowed, the wallpaper never
+    /// asked; it asked for network, sound and the GPU, and its sound was taken away.
+    fn with_permissions() -> Applications {
+        use crate::permissions::{Decision, Granted};
+        let mut a = with_icons();
+        a.catalogue.as_mut().unwrap().apps[0].flatpak = "org.signal.Signal".into();
+        a.permissions = Some(Permissions {
+            app: "org.signal.Signal.desktop".into(),
+            flatpak: "org.signal.Signal".into(),
+            watch: None,
+            facts: Some(Facts {
+                after: 0,
+                portal: Some([Decision::Allow, Decision::Ask]),
+                install: Some(Granted {
+                    declared: [true, true, true, false],
+                    effective: [true, false, true, false],
+                }),
+            }),
+            asked: Vec::new(),
+            error: None,
+        });
+        a
+    }
+
+    #[test]
+    fn a_flatpak_s_page_shows_what_the_portal_asks_and_what_it_was_given() {
+        let (e, types) = exports();
+        let a = with_permissions();
+        let c = a.catalogue.clone().unwrap();
+        let page = format!(
+            "{:?}",
+            a.app_rows(&app_page("org.signal.Signal.desktop"), &types, &e)
+                .unwrap()
+        );
+        for key in [
+            "settings.apps.permissions.group",
+            "settings.apps.permissions.camera",
+            "settings.apps.permissions.wallpaper",
+            "settings.apps.permissions.deny",
+            "settings.apps.install.group",
+            "settings.apps.install.home",
+            "settings.apps.install.footer",
+        ] {
+            assert!(page.contains(e.text(key).unwrap()), "{key}");
+        }
+        // Each says whether the app asked for it.
+        let count = |key: &str| page.matches(e.text(key).unwrap()).count();
+        assert_eq!(count("settings.apps.install.requested"), 3);
+        assert_eq!(count("settings.apps.install.not-requested"), 1);
+        // Sound differs from what it asked for: Restore has something to undo.
+        let id = "org.signal.Signal.desktop";
+        assert!(enabled(&page, &action(&c, "install-reset", id)));
+        assert!(enabled(&page, &action(&c, "install-sound", id)));
+        assert!(enabled(&page, &action(&c, "portal-camera", id)));
+        // In the order the page shows them, before the icon.
+        let at = |key: &str| page.find(key).unwrap();
+        assert!(at("apps/app/header/group") < at("apps/app/permissions/title"));
+        assert!(at("apps/app/permissions/title") < at("apps/app/install/title"));
+        assert!(at("apps/app/install/title") < at("apps/app/icon/title"));
+        // Not a Flatpak: nothing of the kind.
+        let firefox = format!(
+            "{:?}",
+            a.app_rows(&app_page("firefox.desktop"), &types, &e)
+                .unwrap()
+        );
+        assert!(!firefox.contains(e.text("settings.apps.permissions.group").unwrap()));
+        assert!(!firefox.contains(e.text("settings.apps.install.group").unwrap()));
+    }
+
+    #[test]
+    fn a_press_asks_for_what_it_changes_and_nothing_else() {
+        use crate::permissions::{Decision, Install};
+        let a = with_permissions();
+        let p = a.permissions.as_ref().unwrap();
+        let index = |i| Some(nk::Value::Index(i));
+        assert_eq!(
+            permission_change(p, "portal-camera", index(2).as_ref()),
+            Some(Change::Portal(Portal::Camera, Decision::Deny))
+        );
+        // Allow is what it is already.
+        assert_eq!(
+            permission_change(p, "portal-camera", index(1).as_ref()),
+            None
+        );
+        assert_eq!(
+            permission_change(p, "portal-camera", index(9).as_ref()),
+            None
+        );
+        assert_eq!(permission_change(p, "portal-camera", None), None);
+        assert_eq!(
+            permission_change(p, "portal-location", index(1).as_ref()),
+            None
+        );
+        // A switch turns over what the app gets now.
+        assert_eq!(
+            permission_change(p, "install-sound", None),
+            Some(Change::Install(Install::Sound, true))
+        );
+        assert_eq!(
+            permission_change(p, "install-network", None),
+            Some(Change::Install(Install::Network, false))
+        );
+        assert_eq!(
+            permission_change(p, "install-reset", None),
+            Some(Change::Reset)
+        );
+        assert_eq!(permission_change(p, "install-disk", None), None);
+        // No worker: nothing is asked of one that is not there.
+        let mut a = with_permissions();
+        assert_eq!(
+            a.permit("install-sound", "org.signal.Signal.desktop", None),
+            Effect::None
+        );
+        assert!(a.permissions.as_ref().unwrap().asked.is_empty());
+        // A press for another app's page does nothing.
+        assert_eq!(
+            a.permit("install-sound", "firefox.desktop", None),
+            Effect::None
+        );
+    }
+
+    #[test]
+    fn a_permission_change_shows_as_asked_until_the_worker_reads_it_back() {
+        use crate::permissions::{Decision, Install};
+        let (e, types) = exports();
+        let mut a = with_permissions();
+        let c = a.catalogue.clone().unwrap();
+        let id = "org.signal.Signal.desktop";
+        let p = a.permissions.as_mut().unwrap();
+        p.asked.push((3, Change::Install(Install::Sound, true)));
+        assert!(p.shown().unwrap().install.unwrap().effective[1]);
+        // One file: nothing else of the install layer while it is written.
+        assert_eq!(permission_change(p, "install-network", None), None);
+        assert_eq!(permission_change(p, "install-reset", None), None);
+        // The portal's are another store.
+        assert!(permission_change(p, "portal-wallpaper", Some(&nk::Value::Index(2))).is_some());
+        let page = format!("{:?}", a.app_rows(&app_page(id), &types, &e).unwrap());
+        assert!(!enabled(&page, &action(&c, "install-network", id)));
+        assert!(!enabled(&page, &action(&c, "install-reset", id)));
+        assert!(enabled(&page, &action(&c, "portal-wallpaper", id)));
+        // Facts read before it are not the answer; those after it are the truth.
+        let p = a.permissions.as_mut().unwrap();
+        let mut facts = p.facts.clone().unwrap();
+        facts.after = 2;
+        assert!(p.take(vec![Event::Facts(facts.clone())]));
+        assert_eq!(p.asked.len(), 1);
+        facts.after = 3;
+        p.take(vec![Event::Facts(facts)]);
+        assert!(p.asked.is_empty());
+        assert!(!p.shown().unwrap().install.unwrap().effective[1]);
+        // A change that could not be made says so on the page.
+        p.asked
+            .push((4, Change::Portal(Portal::Camera, Decision::Deny)));
+        p.take(vec![Event::Failed {
+            sequence: 4,
+            error: "denied".into(),
+        }]);
+        assert_eq!(p.error, Some("settings.apps.permissions.error"));
+        let page = format!("{:?}", a.app_rows(&app_page(id), &types, &e).unwrap());
+        assert!(page.contains(e.text("settings.apps.permissions.error").unwrap()));
+    }
+
+    #[test]
+    fn permissions_are_followed_only_on_a_flatpak_s_own_page() {
+        let mut a = with_permissions();
+        // The list is no app's page: the worker goes.
+        assert!(a.follow_permissions(Some(ICONS)));
+        assert!(a.permissions.is_none());
+        assert!(!a.follow_permissions(Some(&app_page("firefox.desktop"))));
+        assert!(a.permissions.is_none());
+        // An ID that is not a Flatpak's: followed by no worker, and asked only once.
+        a.catalogue.as_mut().unwrap().apps[0].flatpak = "../x".into();
+        let signal = app_page("org.signal.Signal.desktop");
+        assert!(a.follow_permissions(Some(&signal)));
+        assert!(a.permissions.as_ref().unwrap().watch.is_none());
+        assert!(!a.follow_permissions(Some(&signal)));
     }
 }

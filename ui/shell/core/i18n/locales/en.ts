@@ -363,6 +363,7 @@ export default {
     "settings.apps.detail.icon.desc": "Choose an SVG or PNG image, or restore the theme icon",
     "settings.apps.detail.missing": "This app is no longer installed",
     "settings.apps.icon.error": "Couldn't change the icon",
+    "settings.apps.permissions.error": "Couldn't change the permission",
 
     // Audio
     "settings.audio.group.output": "Output devices",

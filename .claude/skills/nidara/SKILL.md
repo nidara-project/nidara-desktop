@@ -673,6 +673,13 @@ legacy override is not the app's own. Settings sends the image as a `file://` UR
 (`file_chooser::file_uri`); `IconFor` says whose icon the chooser is open for. Art is
 keyed by size and asked again on an `IconRevision` change, the old kept meanwhile.
 Sandboxed / Not sandboxed is `nk::Badge`: drawn, no focus, its text a label.
+A Flatpak's page shows its permissions (`permissions.rs`), read and written where Flatseal
+and GNOME Settings do, not through Applications1: the portal's PermissionStore (Ask = no
+entry, so Ask deletes it) and `flatpak override --user` over metadata + override
+keyfiles. The ID is the record's `OriginId`, checked as a Flatpak ID before any path or
+argument. Its worker lives while the page is shown and follows the store's Changed and
+inotify on the user overrides dir. `scripts/dev/permissions-probe.sh` runs it against the
+real store and flatpak on a private bus; it is not in CI.
 `power.profile` is PPD's ActiveProfile on the system bus, announced by PPD's own
 signals; Config1 tests set `DBUS_SYSTEM_BUS_ADDRESS` to their private bus.
 `region.timezone` is timedated's, set asynchronously behind polkit: `Apply` answers the old zone and the new one is
