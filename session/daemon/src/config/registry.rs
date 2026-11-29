@@ -496,14 +496,14 @@ fn table() -> Vec<Key> {
         },
         Key {
             name: "wallpaper.current",
-            desc: "The wallpaper image: an absolute path (or file:// URI) to a JPEG, PNG, GIF, WebP or AVIF file. The bundled wallpapers are offered in `catalogue`; any readable image of those types is accepted.",
+            desc: "The wallpaper image: an absolute path (or file:// URI) to a JPEG, PNG, GIF, WebP or AVIF file. The bundled wallpapers are offered in `catalogue`; any readable image of those types is accepted. While none is chosen it reads the shipped wallpaper, the one on the screen.",
             kind: Kind::Text,
             writable: true,
             needs: &[],
             values: None,
             catalogue: Some(bundled_wallpapers),
             validate: Some(valid_wallpaper),
-            get: |st| Value::Text(read_wallpaper(st)["path"].as_str().unwrap_or("").to_owned()),
+            get: |st| Value::Text(shown(chosen_wallpaper(st), Path::new(SHIPPED))),
             set: Some(|st, v| {
                 let path = text(v).to_owned();
                 write_wallpaper(st, |c| c["path"] = json!(path))?;
@@ -1304,6 +1304,21 @@ fn bundled_wallpapers(st: &Store) -> Vec<String> {
     out.sort();
     out
 }
+/// The shipped wallpaper at its place among the bundled ones: what Hyalo shows while none is
+/// chosen (its `/usr/share/nidara/wallpaper.jpg` is the same file, from one source).
+const SHIPPED: &str = "/usr/share/nidara/wallpapers/wallpaper.jpg";
+/// The wallpaper chosen: "" while none is.
+pub(super) fn chosen_wallpaper(st: &Store) -> String {
+    read_wallpaper(st)["path"].as_str().unwrap_or("").to_owned()
+}
+/// What `wallpaper.current` reads: the one chosen, or the shipped one while none is, so it
+/// names the picture on the screen and a page can mark it among the bundled ones.
+fn shown(chosen: String, shipped: &Path) -> String {
+    if chosen.is_empty() && shipped.is_file() {
+        return shipped.to_string_lossy().into_owned();
+    }
+    chosen
+}
 pub(super) fn read_wallpaper(st: &Store) -> Json {
     std::fs::read_to_string(st.wallpaper_file())
         .ok()
@@ -1783,6 +1798,25 @@ fn dock_keys() -> Vec<Key> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn with_none_chosen_the_wallpaper_reads_the_shipped_one_while_it_is_there() {
+        let dir = std::env::temp_dir().join(format!("sessiond-shipped-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let shipped = dir.join("wallpaper.jpg");
+        assert_eq!(
+            shown(String::new(), &shipped),
+            "",
+            "not installed: nothing to name"
+        );
+        std::fs::write(&shipped, b"jpeg").unwrap();
+        assert_eq!(shown(String::new(), &shipped), shipped.to_string_lossy());
+        assert_eq!(
+            shown("/home/me/own.png".into(), &shipped),
+            "/home/me/own.png"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn button_layout_round_trips_like_the_shell() {
