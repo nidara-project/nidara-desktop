@@ -1,0 +1,32 @@
+{
+  "$comment": [
+    "The kit's pictures (#1146): nk::Picture, a picture shown at a size (Gtk.Picture), and nk::PictureGrid, pictures to choose one of (a Gtk.FlowBox of picture buttons). Taken from the current Settings, which is the spec: ui/shell/styles/_settings.scss (wallpaper-preview, wallpaper-thumb-btn) and ui/shell/surfaces/settings/custom/appearance.ts (the 80x45 thumbnails, decoded at 160x90, 8 apart). wallpaper.json holds the same numbers for the old Settings, which goes with it. Final values require owner live review.",
+    "Default applies to every dark/reduceTransparency variant; variants override whole fields like list.json. Exported once as picture in each components.json mode variant.",
+    "Colours name tokens of colors.json or are literal. A picture's size is its caller's; a grid's tile is the picture's width x height inside padding and border."
+  ],
+  "default": {
+    "radius": "md",
+    "border": 2,
+    "borderColor": "--nidara-border",
+    "background": "--nidara-surface",
+    "grid": {
+      "width": 80,
+      "height": 45,
+      "decodeWidth": 160,
+      "decodeHeight": 90,
+      "radius": "sm",
+      "innerInset": 2,
+      "padding": 2,
+      "border": 2,
+      "pictureBorder": 1,
+      "pictureBorderColor": "--nidara-border",
+      "gap": 8,
+      "background": "--nidara-surface",
+      "hover": "--nidara-surface-strong",
+      "selected": "--nidara-accent",
+      "disabledOpacity": 0.45
+    },
+    "source": "preview: border-radius radius-md, 2px solid --nidara-border, background --nidara-surface. thumb button: padding 2px, radius-sm, 2px solid transparent (hover --nidara-surface-strong, active --nidara-accent), background --nidara-surface; its picture radius-sm minus 2px, 1px solid --nidara-border. Box spacing 8. disabledOpacity is the swatch's (choices.json)."
+  },
+  "variants": []
+}

@@ -1290,6 +1290,8 @@ pub struct Tokens {
     pub icon_grid: IconGridStyle,
     /// The notification card's measures (`toolkit/tokens/notification.json`).
     pub notification: NotificationStyle,
+    /// The pictures' (`toolkit/tokens/picture.json`).
+    pub picture: PictureStyle,
     /// A list row's least height (`static.json` `ts.ROW_HEIGHT.single`).
     pub row_height: f64,
     /// A group's corner (`components.json` `common.groupRadius`), as Settings' cards.
@@ -1549,6 +1551,109 @@ pub fn icon_grid_from(v: &Value) -> Result<IconGridStyle, String> {
         below: n(&["panel", "below"])?,
         panel_corner: n(&["panel", "corner"])?,
         blur_curve,
+    })
+}
+
+/// The kit's pictures (`components.json` `picture`, from `toolkit/tokens/picture.json`):
+/// `nk::Picture`'s frame round a picture of its caller's size, and `nk::PictureGrid`'s tiles.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PictureStyle {
+    pub radius: f64,
+    pub border: f64,
+    pub border_color: Color,
+    /// What shows where the picture is not drawn yet.
+    pub background: Color,
+    pub grid: PictureGridStyle,
+}
+/// A tile of `nk::PictureGrid`: the picture (`width` × `height`, decoded at `decode`) inside
+/// `padding` and a `border` drawn in `hover` under the pointer and `selected` when chosen.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PictureGridStyle {
+    pub width: f64,
+    pub height: f64,
+    /// The size a surface decodes each picture at: twice the shown one, for a scale-2 screen.
+    pub decode: (u16, u16),
+    pub radius: f64,
+    /// How much rounder the tile's corner is than its picture's.
+    pub inner_inset: f64,
+    pub padding: f64,
+    pub border: f64,
+    pub picture_border: f64,
+    pub picture_border_color: Color,
+    /// Between two tiles, across and down.
+    pub gap: f64,
+    pub background: Color,
+    pub hover: Color,
+    pub selected: Color,
+    pub disabled_opacity: f64,
+}
+impl PictureGridStyle {
+    /// A tile's whole size: the picture inside its padding and border.
+    pub fn tile(&self) -> (f64, f64) {
+        let edge = 2. * (self.padding + self.border);
+        (self.width + edge, self.height + edge)
+    }
+}
+pub fn picture_from(c: &Value, set: &Value, radii: &Radii) -> Result<PictureStyle, String> {
+    let n = |v: &Value, k: &str| {
+        v[k].as_f64()
+            .filter(|x| x.is_finite() && *x >= 0.)
+            .ok_or_else(|| format!("picture: no {k}"))
+    };
+    let color = |v: &Value, k: &str| -> Result<Color, String> {
+        let word = v[k].as_str().ok_or_else(|| format!("picture: no {k}"))?;
+        let value = if word.starts_with("--") {
+            set["tokens"][word]
+                .as_str()
+                .ok_or_else(|| format!("colors.json: no {word}"))?
+        } else {
+            word
+        };
+        parse_color(value)
+    };
+    let radius = |v: &Value| {
+        v["radius"]
+            .as_str()
+            .and_then(|r| Radius::ALL.into_iter().find(|x| x.token() == r))
+            .map(|r| radii.px(r))
+            .ok_or("picture: no radius")
+    };
+    let g = &c["grid"];
+    let decode = |k: &str| {
+        let v = n(g, k)?;
+        (v >= 1. && v.fract() == 0. && v <= f64::from(u16::MAX))
+            .then_some(v as u16)
+            .ok_or_else(|| format!("picture: grid.{k} is not a size"))
+    };
+    let grid = PictureGridStyle {
+        width: n(g, "width")?,
+        height: n(g, "height")?,
+        decode: (decode("decodeWidth")?, decode("decodeHeight")?),
+        radius: radius(g)?,
+        inner_inset: n(g, "innerInset")?,
+        padding: n(g, "padding")?,
+        border: n(g, "border")?,
+        picture_border: n(g, "pictureBorder")?,
+        picture_border_color: color(g, "pictureBorderColor")?,
+        gap: n(g, "gap")?,
+        background: color(g, "background")?,
+        hover: color(g, "hover")?,
+        selected: color(g, "selected")?,
+        disabled_opacity: n(g, "disabledOpacity")?,
+    };
+    if grid.width <= 0.
+        || grid.height <= 0.
+        || grid.disabled_opacity > 1.
+        || grid.inner_inset > grid.radius
+    {
+        return Err("picture: invalid grid measures".into());
+    }
+    Ok(PictureStyle {
+        radius: radius(c)?,
+        border: n(c, "border")?,
+        border_color: color(c, "borderColor")?,
+        background: color(c, "background")?,
+        grid,
     })
 }
 

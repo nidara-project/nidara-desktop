@@ -55,6 +55,7 @@ impl Gallery {
                 tile: &look.tokens.tile,
                 notification: &look.tokens.notification,
                 icon_grid: &look.tokens.icon_grid,
+                picture: &look.tokens.picture,
                 colors,
                 glyph: look.frame.icon,
                 files_window: host.scroll_window(&nk::FileList::scroll_key(&model.files.key())),
@@ -166,7 +167,9 @@ impl Gallery {
                 nk::ImageCropper::apply(self.model.crop, pages::PHOTO, a.value.as_ref())
             {
                 self.model.crop = crop;
-                self.window.set_pictures(pages::photo_pictures(crop));
+                let decode = self.window.look().tokens.picture.grid.decode;
+                self.window
+                    .set_pictures(pages::photo_pictures(crop, decode));
             }
             return self.rebuild();
         }
@@ -176,6 +179,11 @@ impl Gallery {
             return;
         }
         match action {
+            "picture" => {
+                if let Some(nk::Value::Index(index)) = a.value {
+                    self.model.picture = Some(index);
+                }
+            }
             "system-dialog-open" | "system-alert-open" | "system-alert-timed" => {
                 self.open_system_dialog(
                     action != "system-dialog-open",
@@ -498,7 +506,8 @@ fn run() -> Result<()> {
         gallery.window.set_app_icon_theme(&app_icon_theme());
         gallery.model.files.start();
     }
-    let pictures = pages::photo_pictures(gallery.model.crop);
+    let decode = gallery.window.look().tokens.picture.grid.decode;
+    let pictures = pages::photo_pictures(gallery.model.crop, decode);
     gallery.window.set_pictures(pictures);
     gallery.rebuild();
     nk_wayland::run(

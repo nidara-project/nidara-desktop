@@ -58,7 +58,7 @@ fn status_text(s: &str) -> &'static str {
 }
 
 /// Each page: its id (what the check and `--page` name), its title and its glyph.
-pub const PAGES: [(&str, &str, &str); 31] = [
+pub const PAGES: [(&str, &str, &str); 32] = [
     ("status", "Status", "nd-emblem-default"),
     ("window", "Window", "nd-sidebar-show"),
     ("button", "Button", "nd-hand"),
@@ -72,6 +72,7 @@ pub const PAGES: [(&str, &str, &str); 31] = [
     ("glass", "Glass card", "nd-preferences-desktop-theme"),
     ("text", "Text", "nd-clipboard-list"),
     ("icons", "Icons", "nd-globe"),
+    ("pictures", "Pictures", "nd-preferences-desktop-theme"),
     ("layout", "Layout", "nd-dock"),
     ("scroll", "Scroll", "nd-pan-down"),
     ("overlay", "Overlay", "nd-sidebar-show"),
@@ -145,6 +146,8 @@ pub struct Model {
     pub modal_result: String,
     /// The image cropper's square of the sample photo.
     pub crop: nk::Crop,
+    /// The live picture grid's choice.
+    pub picture: Option<usize>,
 }
 impl Default for Model {
     fn default() -> Self {
@@ -185,6 +188,7 @@ impl Default for Model {
             modal_answers: 0,
             modal_result: "Nothing answered".into(),
             crop: nk::Crop::whole(PHOTO),
+            picture: Some(0),
         }
     }
 }
@@ -195,6 +199,7 @@ pub struct Measures<'a> {
     pub tile: &'a nk::TileStyle,
     pub notification: &'a nk::NotificationStyle,
     pub icon_grid: &'a nk::IconGridStyle,
+    pub picture: &'a nk::PictureStyle,
     pub colors: &'a [(String, nk_render::Color)],
     pub glyph: f64,
     pub row_height: f64,
@@ -386,6 +391,7 @@ fn page(id: &str, m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> Ve
         "glass" => glass(t),
         "text" => text(t),
         "icons" => icons(m, t),
+        "pictures" => pictures(m, t, k.picture),
         "layout" => layout(t),
         "scroll" => scroll(t),
         "overlay" => overlay(t),
@@ -1810,9 +1816,11 @@ fn photo_pixel(x: f64, y: f64) -> [u8; 4] {
     let mix = |a: f64, b: f64| (a + (b - a) * t) as u8;
     [mix(70., 240.), mix(120., 170.), mix(200., 120.), 255]
 }
-/// The sample photo, and the avatar `crop` makes of it, by their picture identifiers.
+/// The sample photo, the avatar `crop` makes of it, and the picture grid's samples decoded at
+/// `decode` (the kit's `picture.grid.decode`), by their picture identifiers.
 pub fn photo_pictures(
     crop: nk::Crop,
+    decode: (u16, u16),
 ) -> std::collections::HashMap<String, std::sync::Arc<nk_render::Raster>> {
     let raster = |w: u32, h: u32, at: &dyn Fn(u32, u32) -> [u8; 4]| {
         let mut px = Vec::with_capacity((w * h * 4) as usize);
@@ -1832,7 +1840,170 @@ pub fn photo_pictures(
         let at = |i: u32, from: f64| from + (f64::from(i) + 0.5) / f64::from(side) * crop.side;
         photo_pixel(at(x, crop.x), at(y, crop.y))
     });
-    [(PHOTO_ID.to_owned(), photo), (AVATAR_ID.to_owned(), avatar)].into()
+    let mut all: std::collections::HashMap<_, _> =
+        [(PHOTO_ID.to_owned(), photo), (AVATAR_ID.to_owned(), avatar)].into();
+    // The grid's: the same landscape in other lights, at the grid's decode size.
+    let (w, h) = (u32::from(decode.0), u32::from(decode.1));
+    for (n, (_, light)) in SAMPLES.iter().enumerate() {
+        let sample = raster(w, h, &|x, y| {
+            let at = |i: u32, of: u32, across: u32| {
+                (f64::from(i) + 0.5) / f64::from(of) * f64::from(across)
+            };
+            let [r, g, b, a] = photo_pixel(at(x, w, PHOTO.0), at(y, h, PHOTO.1));
+            let tint = |c: u8, k: f64| (f64::from(c) * k).min(255.) as u8;
+            [tint(r, light[0]), tint(g, light[1]), tint(b, light[2]), a]
+        });
+        all.insert(sample_id(n), sample);
+    }
+    all
+}
+/// The picture grid's samples: a name and the light each channel is scaled by.
+const SAMPLES: [(&str, [f64; 3]); 6] = [
+    ("Day", [1., 1., 1.]),
+    ("Dusk", [1.2, 0.75, 0.6]),
+    ("Sea", [0.55, 0.9, 1.25]),
+    ("Night", [0.35, 0.4, 0.7]),
+    ("Violet", [1.0, 0.55, 1.2]),
+    ("Grey", [0.8, 0.8, 0.8]),
+];
+fn sample_id(n: usize) -> String {
+    format!("gallery-sample-{n}")
+}
+fn sample_pictures() -> Vec<(String, String)> {
+    SAMPLES
+        .iter()
+        .enumerate()
+        .map(|(n, (name, _))| (sample_id(n), (*name).to_owned()))
+        .collect()
+}
+
+/// `nk::Picture` and `nk::PictureGrid` (#1146): a picture at a size, and pictures to choose
+/// one of, as Settings' Wallpaper shows them; the grid in every state, and one to try.
+fn pictures(m: &Model, t: &TypeScale, k: &nk::PictureStyle) -> Vec<Node> {
+    let grid = |key: &str, chosen, on: bool, shown: &[(usize, Shown)], action: &str| {
+        let name = if action == "noop" {
+            "Sample pictures"
+        } else {
+            "Pictures to try"
+        };
+        let mut g = nk::PictureGrid::new(
+            format!("pg/{key}"),
+            name,
+            action,
+            sample_pictures(),
+            chosen,
+            3,
+        )
+        .enabled(on);
+        for (i, s) in shown {
+            g = g.sample_state(*i, *s);
+        }
+        g.into()
+    };
+    let frames = row(
+        "pic/frames",
+        vec![
+            sample(
+                "pic/photo",
+                "A picture, 320 × 180",
+                t,
+                nk::Picture::new("pic/photo/p", PHOTO_ID, "A landscape", (320., 180.)).into(),
+            ),
+            sample(
+                "pic/missing",
+                "Not supplied yet",
+                t,
+                nk::Picture::new("pic/missing/p", "gallery-none", "Not supplied", (160., 90.))
+                    .into(),
+            ),
+        ],
+    );
+    let states = nk::Column::new(
+        "pg/states",
+        vec![
+            row(
+                "pg/states/a",
+                vec![
+                    sample(
+                        "pg/rest",
+                        "Rest: the first chosen",
+                        t,
+                        grid("rest", Some(0), true, &[], "noop"),
+                    ),
+                    sample(
+                        "pg/hover",
+                        "Hover and pressed: the second and third",
+                        t,
+                        grid(
+                            "hover",
+                            Some(0),
+                            true,
+                            &[(1, Shown::Hover), (2, Shown::Press)],
+                            "noop",
+                        ),
+                    ),
+                ],
+            ),
+            row(
+                "pg/states/b",
+                vec![
+                    sample(
+                        "pg/focus",
+                        "Focus: the fifth",
+                        t,
+                        grid("focus", Some(0), true, &[(4, Shown::Focus)], "noop"),
+                    ),
+                    sample(
+                        "pg/off",
+                        "Disabled",
+                        t,
+                        grid("off", Some(0), false, &[], "noop"),
+                    ),
+                ],
+            ),
+        ],
+    )
+    .gap(Space::S5);
+    let chosen = m
+        .picture
+        .and_then(|i| SAMPLES.get(i))
+        .map_or("none", |(name, _)| *name);
+    let live = nk::Column::new(
+        "pg/try",
+        vec![
+            grid("live", m.picture, true, &[], "picture"),
+            nk::Label::new(
+                "pg/try/said",
+                format!("Try it: {chosen}"),
+                t.style(Type::Small, Weight::Regular),
+            )
+            .ink(Ink::Secondary)
+            .into(),
+        ],
+    )
+    .gap(Space::S3);
+    let (tw, th) = k.grid.tile();
+    vec![
+        section("pic-frames", "Picture", t, frames),
+        section("pg-states", "Picture grid in every state", t, states.into()),
+        section(
+            "pg-live",
+            "Try it: click one, or Tab to it, move with the arrows and press Space",
+            t,
+            live.into(),
+        ),
+        nk::Label::new(
+            "pic/note",
+            format!(
+                "nk::Picture: the raster supplied under its identifier, filling its frame and cut to its corner, in the kit's border; heard as an image. nk::PictureGrid: tiles of {tw} × {th} in rows, {} apart; a list box of options to a reader. The arrows move the focus and never choose.",
+                k.grid.gap
+            ),
+            t.style(Type::Small, Weight::Regular),
+        )
+        .ink(Ink::Secondary)
+        .lines(4)
+        .into(),
+    ]
 }
 
 fn icons(m: &Model, t: &TypeScale) -> Vec<Node> {
@@ -3176,6 +3347,19 @@ mod tests {
         walk(&json, out);
     }
 
+    /// The pictures' as `toolkit/tokens/picture.json` gives them, their colours any.
+    fn picture_style() -> nk::PictureStyle {
+        let file: serde_json::Value =
+            serde_json::from_str(include_str!("../../tokens/picture.json")).unwrap();
+        let grey = "#808080";
+        let set = serde_json::json!({"tokens": {"--nidara-border": grey,
+            "--nidara-surface": grey, "--nidara-surface-strong": grey, "--nidara-accent": grey}});
+        let radii = nk::Radii::from_static(&serde_json::json!({"ts": {"RADIUS":
+            {"xs": 4, "sm": 8, "md": 12, "lg": 16, "xl": 20}}}))
+        .unwrap();
+        nk::picture_from(&file["default"], &set, &radii).unwrap()
+    }
+
     /// The dropdown as `toolkit/tokens/dropdown.json` gives it, its colours any.
     fn dropdown() -> nk::DropdownStyle {
         let file: serde_json::Value =
@@ -3277,6 +3461,7 @@ mod tests {
                         .unwrap()["default"],
                     )
                     .unwrap(),
+                    picture: &picture_style(),
                     colors: &[
                         ("Blue".into(), nk_render::rgba(0, 128, 255, 255)),
                         ("Red".into(), nk_render::rgba(255, 0, 0, 255)),

@@ -49,6 +49,11 @@ impl Tokens {
             tile: crate::tokens::tile_from(&set.components["tile"])?,
             notification: crate::tokens::notification_from(&set.components["notification"])?,
             icon_grid: crate::tokens::icon_grid_from(&set.components["iconGrid"])?,
+            picture: crate::tokens::picture_from(
+                &set.components["picture"],
+                &colors,
+                &Radii::from_static(&e.statics)?,
+            )?,
 
             row_height: e.statics["ts"]["ROW_HEIGHT"]["single"]
                 .as_f64()

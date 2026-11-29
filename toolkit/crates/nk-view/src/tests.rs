@@ -101,6 +101,15 @@ pub(crate) fn tokens() -> Tokens {
             .unwrap()["default"],
         )
         .unwrap(),
+        picture: crate::tokens::picture_from(
+            &serde_json::from_str::<serde_json::Value>(include_str!(
+                "../../../tokens/picture.json"
+            ))
+            .unwrap()["default"],
+            &set,
+            &Radii::from_static(&statics()).unwrap(),
+        )
+        .unwrap(),
         row_height: 48.,
         group_radius: 16.,
     }

@@ -57,7 +57,7 @@
         {"name": "Text editor", "nk": [], "gtk": "Gtk.TextView", "appkit": "NSTextView", "status": "missing", "users": ""},
         {"name": "Link", "nk": [], "gtk": "Gtk.LinkButton", "appkit": "NSTextField (link)", "status": "missing", "users": ""},
         {"name": "Icon", "nk": ["nk::Image"], "gtk": "Gtk.Image", "appkit": "NSImageView (symbol)", "status": "both", "users": "everything", "page": "icons"},
-        {"name": "Picture", "nk": ["nk::Image"], "gtk": "Gtk.Picture", "appkit": "NSImageView", "status": "view", "users": "File chooser preview and icon grid; NC artwork and dock by hand"},
+        {"name": "Picture", "nk": ["nk::Picture"], "gtk": "Gtk.Picture", "appkit": "NSImageView", "status": "view", "users": "Settings' Wallpaper (#1146); a square one is an nk::Image picture (file chooser preview, icon grid); NC artwork and dock by hand", "page": "pictures"},
         {"name": "Avatar", "nk": ["nk::Avatar"], "gtk": "Adw.Avatar", "appkit": "NSImageView (circular)", "status": "view", "users": "Lock and login screens (#1195)", "page": "icons"},
         {"name": "Image cropper", "nk": ["nk::ImageCropper", "nk::Crop"], "gtk": "no equivalent (GNOME Settings' crop area)", "appkit": "IKPictureTaker", "status": "view", "users": "Settings' Users (#1103 8i)", "page": "icons"},
         {"name": "Shortcut hint", "nk": [], "gtk": "Gtk.ShortcutLabel", "appkit": "menu key equivalent", "status": "missing", "users": ""}
@@ -78,6 +78,7 @@
         {"name": "Notification card", "nk": ["nk::NotificationCard", "nk::NotificationAction"], "gtk": "—", "appkit": "— (Notification Center card)", "status": "view", "users": "NC", "page": "notification"},
         {"name": "Tree", "nk": [], "gtk": "Gtk.TreeListModel + Gtk.ListView", "appkit": "NSOutlineView", "status": "missing", "users": ""},
         {"name": "Table", "nk": [], "gtk": "Gtk.ColumnView", "appkit": "NSTableView (columns)", "status": "missing", "users": ""},
+        {"name": "Picture grid", "nk": ["nk::PictureGrid"], "gtk": "Gtk.FlowBox of picture buttons", "appkit": "NSCollectionView (pictures)", "status": "view", "users": "Settings' Wallpaper (#1146)", "page": "pictures"},
         {"name": "Wrapping group", "nk": [], "gtk": "Gtk.FlowBox", "appkit": "NSCollectionView (flow)", "status": "missing", "users": ""}
       ]
     },

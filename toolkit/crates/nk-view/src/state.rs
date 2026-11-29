@@ -1546,7 +1546,8 @@ impl ViewState {
         let joined = |j: usize| match (self.membership(order[j]), self.membership(order[j + 1])) {
             (Membership::Adjacent { .. }, Membership::Adjacent { .. }) => true,
             (Membership::Named { key: a, .. }, Membership::Named { key: b, .. })
-            | (Membership::List { key: a, .. }, Membership::List { key: b, .. }) => a == b,
+            | (Membership::List { key: a, .. }, Membership::List { key: b, .. })
+            | (Membership::Grid { key: a, .. }, Membership::Grid { key: b, .. }) => a == b,
             _ => false,
         };
         let run = |j: usize| {
@@ -1572,6 +1573,22 @@ impl ViewState {
                 // A list moves focus. A radio group also changes its choice.
                 let a = at.filter(|&a| grouped(a))?;
                 let g = run(a);
+                // A grid moves focus across its rows and down its columns.
+                if let Membership::Grid { columns, .. } = self.membership(order[a]) {
+                    let (first, last, columns) = (*g.start(), *g.end(), columns.max(1));
+                    let next = match k {
+                        KeyInput::Left if a > first => a - 1,
+                        KeyInput::Right if a < last => a + 1,
+                        KeyInput::Up if a >= first + columns => a - columns,
+                        KeyInput::Down if a + columns <= last => a + columns,
+                        _ => return None,
+                    };
+                    let i = order[next];
+                    self.focus = Some(self.placed[i].key.clone());
+                    self.focus_visible = true;
+                    self.scroll_to_focus(i);
+                    return None;
+                }
                 if matches!(self.membership(order[a]), Membership::List { .. }) {
                     let next = match k {
                         KeyInput::Up if a > *g.start() => a - 1,
@@ -1614,6 +1631,7 @@ impl ViewState {
                                 Membership::Adjacent { selected: true }
                                     | Membership::Named { selected: true, .. }
                                     | Membership::List { selected: true, .. }
+                                    | Membership::Grid { selected: true, .. }
                             )
                         }) {
                             Some(chosen) => chosen == j,
@@ -2056,6 +2074,10 @@ impl ViewState {
                 What::Text { full, .. } if p.control.is_none() => {
                     nk_a11y::Node::new(0, nk_a11y::Role::Label, full.clone())
                 }
+                What::Drawing(part) if p.control.is_none() => match part.component().image() {
+                    Some(said) => nk_a11y::Node::new(0, nk_a11y::Role::Image, said),
+                    None => continue,
+                },
                 _ => continue,
             };
             let next_semantic = &mut self.next_semantic;
@@ -2131,7 +2153,7 @@ impl ViewState {
     }
 
     /// Whether a placed node is a node of the semantic tree: a pane, a scroll region, a
-    /// control, or a text outside a control, while it shows at all.
+    /// control, or a text or an image outside a control, while it shows at all.
     fn in_semantics(&self, i: usize) -> bool {
         let p = &self.placed[i];
         p.alpha > 0.
@@ -2139,6 +2161,7 @@ impl ViewState {
             && match &p.what {
                 What::Pane(_) | What::Scroll { .. } | What::Control(_) | What::ListBox(_) => true,
                 What::Text { .. } => p.control.is_none(),
+                What::Drawing(part) => p.control.is_none() && part.component().image().is_some(),
                 _ => false,
             }
     }
