@@ -1,0 +1,18 @@
+{
+  "$comment": [
+    "The status badge of the native toolkit (nk::Badge, #1103 8h): a fact about what it sits beside, never a control. Taken from the current Settings, which is the spec: `.nidara-badge` in ui/lib/nidara-kit/styles/_components.scss and ui/lib/nidara-kit/badge.ts. Final values require owner live review.",
+    "Default applies to every dark/reduceTransparency variant; variants override whole fields like list.json. Exported once as badge in each components.json mode variant.",
+    "Its text style is the caller's (the type scale's Caption at Medium weight, $fse-caption and $fw-medium); its text and glyph are in --nidara-text-dim (Ink::Dim). The corner is the pill: half its height."
+  ],
+  "default": {
+    "paddingX": 10,
+    "paddingY": 3,
+    "gap": 6,
+    "iconSize": 14,
+    "border": 1,
+    "background": "--nidara-surface",
+    "borderColor": "--nidara-border",
+    "source": "padding 3px 10px, border-radius $nidara-radius-pill, background var(--nidara-surface), border 1px solid var(--nidara-border); label $fse-caption $fw-medium in var(--nidara-text-dim); icon 14px in var(--nidara-text-dim); spacing 6."
+  },
+  "variants": []
+}

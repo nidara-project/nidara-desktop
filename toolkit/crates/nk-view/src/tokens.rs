@@ -619,6 +619,46 @@ pub fn switch_from(component: &Value, set: &Value) -> Result<SwitchStyle, String
     Ok(style)
 }
 
+/// The status badge's measures and colours (`components.json` `badge`, from
+/// `toolkit/tokens/badge.json`): `nk::Badge`, a pill as tall as its text and its padding.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BadgeStyle {
+    pub padding_x: f64,
+    pub padding_y: f64,
+    /// Between its glyph and its text.
+    pub gap: f64,
+    pub icon_size: f64,
+    pub border: f64,
+    pub background: Color,
+    pub border_color: Color,
+}
+pub fn badge_from(component: &Value, set: &Value) -> Result<BadgeStyle, String> {
+    let n = |k: &str| {
+        component[k]
+            .as_f64()
+            .filter(|v| v.is_finite() && *v >= 0.)
+            .ok_or_else(|| format!("badge: no {k}"))
+    };
+    let colour = |k: &str| -> Result<Color, String> {
+        let name = component[k]
+            .as_str()
+            .ok_or_else(|| format!("badge: no {k}"))?;
+        set["tokens"][name]
+            .as_str()
+            .ok_or_else(|| format!("colors.json: no {name}"))
+            .and_then(parse_color)
+    };
+    Ok(BadgeStyle {
+        padding_x: n("paddingX")?,
+        padding_y: n("paddingY")?,
+        gap: n("gap")?,
+        icon_size: n("iconSize")?,
+        border: n("border")?,
+        background: colour("background")?,
+        border_color: colour("borderColor")?,
+    })
+}
+
 /// The checkbox's and the radio's mark (`components.json` `check`, `toolkit/tokens/check.json`):
 /// a CheckButton's, off glass. The view paints its fill, border and states itself.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -1200,6 +1240,8 @@ pub struct Tokens {
     pub scrollbar: ScrollbarStyle,
     pub slider: SliderStyle,
     pub switch: SwitchStyle,
+    /// The status badge's (`toolkit/tokens/badge.json`).
+    pub badge: BadgeStyle,
     pub check: CheckStyle,
     pub button: ButtonStyle,
     pub dropdown: DropdownStyle,

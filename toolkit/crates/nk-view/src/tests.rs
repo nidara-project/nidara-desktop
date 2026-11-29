@@ -57,6 +57,7 @@ pub(crate) fn tokens() -> Tokens {
         )
         .unwrap(),
         switch: switch_from(&switch(), &set).unwrap(),
+        badge: crate::tokens::badge_from(&badge(), &set).unwrap(),
         check: check_from(&check(), &set, &Radii::from_static(&statics()).unwrap()).unwrap(),
         button: button_from(&button(), &set).unwrap(),
         dropdown: dropdown_from(
@@ -116,6 +117,11 @@ fn switch() -> serde_json::Value {
         "checkedBorderColor": "rgba(0, 0, 0, 0.1)", "trackColor": "--nidara-surface",
         "checkedColor": "--nidara-accent", "thumbColor": "--nidara-thumb", "thumbMargin": 3,
         "disabledOpacity": 0.45})
+}
+/// `components.json` `badge`, as `toolkit/tokens/badge.json` exports it.
+fn badge() -> serde_json::Value {
+    json!({"paddingX": 10, "paddingY": 3, "gap": 6, "iconSize": 14, "border": 1,
+        "background": "--nidara-surface", "borderColor": "--nidara-border"})
 }
 /// `components.json` `check`, as `toolkit/tokens/check.json` exports it.
 fn check() -> serde_json::Value {
@@ -3022,6 +3028,45 @@ fn frame_style() -> crate::FrameStyle {
         nav_pad: 7.,
         gap: 12.,
         content: 800.,
+    }
+}
+
+#[test]
+fn a_badge_is_a_pill_around_its_text_that_readers_hear_and_tab_passes_by() {
+    let view = Node::column(
+        "col",
+        vec![
+            Node::badge("b", "Sandboxed", style(12.)),
+            crate::Badge::new("i", "Custom icon", style(12.))
+                .icon("nd-network-vpn")
+                .into(),
+            Node::button("after", "After", "after", style(14.)),
+        ],
+    );
+    let mut s = laid(&view, (300., 200.), 1.);
+    let (b, t) = (rect(&s, "b"), rect(&s, "b/text"));
+    // Its padding and border around its text (toolkit/tokens/badge.json: 10 and 3, border 1),
+    // the text centred across whatever room its stack gives it.
+    assert_eq!(b[3], t[3] + 8.);
+    assert!(((t[0] - b[0]) - (b[0] + b[2] - t[0] - t[2])).abs() <= 1.);
+    // The glyph leads, the token's gap before the text.
+    let (g, it) = (rect(&s, "i/icon"), rect(&s, "i/text"));
+    assert_eq!(g[2], 14.);
+    assert_eq!(it[0] - (g[0] + g[2]), 6.);
+    // Never glass, never a stop: Tab goes from nothing straight to the button.
+    let f = s.frame(&tokens(), Instant::now());
+    assert!(f.panes.is_empty());
+    s.key(KeyInput::Tab);
+    assert_eq!(s.focus(), Some(&Key::from("after")));
+    // A reader hears each badge's text as a label of its own.
+    let tree = s.semantics(nk_a11y::Node::new(1, nk_a11y::Role::Window, "x"), 2);
+    for text in ["Sandboxed", "Custom icon"] {
+        assert!(
+            tree.nodes
+                .values()
+                .any(|n| n.name == text && n.role == nk_a11y::Role::Label),
+            "{text}"
+        );
     }
 }
 

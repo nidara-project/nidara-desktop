@@ -38,10 +38,10 @@ pub use layer_menu::{LayerMenu, MenuKey, choose as choose_from_list};
 pub use layout::{Fitted, Placed, Rect, TextCache, What, first_line_centre};
 pub use state::{Activated, BUDGET, Frame, FramePane, KeyInput, ScrollBy, Ticked, ViewState};
 pub use tokens::{
-    Bezier, ButtonStyle, CheckStyle, DisclosureStyle, DropdownStyle, EntryStyle, IconGridStyle,
+    BadgeStyle, Bezier, ButtonStyle, CheckStyle, DisclosureStyle, DropdownStyle, EntryStyle, IconGridStyle,
     ListStyle, Look, MenuStyle, Motion, NotificationStyle, Radii, Radius, SegmentStyle,
     SliderStyle, Space, Spacing, SwatchStyle, SwitchStyle, TileStyle, Tokens, TriggerStyle, Washes,
-    button_from, check_from, disclosure_from, dropdown_from, entry_from, icon_grid_from, list_from,
+    badge_from, button_from, check_from, disclosure_from, dropdown_from, entry_from, icon_grid_from, list_from,
     notification_from, parse_color, scrollbar_from, segmented_from, slider_from, swatch_from,
     switch_from, tile_from,
 };
@@ -55,7 +55,7 @@ pub mod node {
 }
 mod widgets;
 pub use widgets::{
-    Arrangement, Avatar, Button, CheckButton, Column, DropDown, Entry, Expander, Field, FieldState,
+    Arrangement, Avatar, Badge, Button, CheckButton, Column, DropDown, Entry, Expander, Field, FieldState,
     FontButton, Grid, Group, Image, Label, ListBox, ListBoxOption, ListRow, ListView, MenuButton,
     MenuItem, Overlay, Pane, PasswordEntry, Placeholder, Revealer, Row, Scroll, SearchEntry,
     Segmented, SidebarEntry, SidebarList, Slider, SliderEnd, SliderRange, Slot, Spacer, Swatches,
