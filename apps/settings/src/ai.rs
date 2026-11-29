@@ -29,7 +29,8 @@ pub fn drawn(group: &Group) -> bool {
 /// The MCP manifest an agent is told to register: `nidara-setup` writes it.
 pub const CONNECT: &str = "~/.config/nidara/.mcp.json";
 
-/// One of the page's own rows: a fact, with its value at the row's end.
+/// One of the page's own rows: a fact, with its value at the row's end; none while the
+/// value is not known.
 pub fn fact(
     name: &str,
     i18n: &str,
@@ -37,27 +38,33 @@ pub fn fact(
     session: &Session,
     types: &TypeScale,
     e: &Exports,
-) -> Result<Node, String> {
+) -> Result<Option<Node>, String> {
     let value = match name {
         "mcpConnectPath" => CONNECT.to_owned(),
-        "exposedSettings" => exposed(session).to_string(),
+        "exposedSettings" => match exposed(session) {
+            Some(count) => count.to_string(),
+            // Not "0" before the registry answers: that would be a claim.
+            None => return Ok(None),
+        },
         "stateRead" => e.text("settings.ai.state-read.value")?.to_owned(),
         _ => return Err(format!("ai: no row {name}")),
     };
     let body = types.style(Type::Body, Weight::Regular);
-    Ok(nk::ListRow::new(id, e.text(i18n)?, body.clone())
-        .subtitle(
-            e.text(&format!("{i18n}.desc"))?,
-            types.style(Type::Small, Weight::Regular),
-        )
-        .trailing(nk::Label::new(format!("{id}/value"), value, body).ink(Ink::Dim))
-        .into())
+    Ok(Some(
+        nk::ListRow::new(id, e.text(i18n)?, body.clone())
+            .subtitle(
+                e.text(&format!("{i18n}.desc"))?,
+                types.style(Type::Small, Weight::Regular),
+            )
+            .trailing(nk::Label::new(format!("{id}/value"), value, body).ink(Ink::Dim))
+            .into(),
+    ))
 }
 
 /// How many settings an agent can find and change (`describeConfig`): the writable ones
-/// served here. The gates are not among them.
-pub fn exposed(session: &Session) -> usize {
-    session.store().map_or(0, |store| {
+/// served here. The gates are not among them. None before the first snapshot.
+pub fn exposed(session: &Session) -> Option<usize> {
+    session.store().map(|store| {
         store
             .keys()
             .filter(|(_, k)| k.available && k.entry["writable"].as_bool() == Some(true))
@@ -97,7 +104,7 @@ mod tests {
     #[test]
     fn only_what_an_agent_may_change_is_counted() {
         let (mut s, _) = Session::start();
-        assert_eq!(exposed(&s), 0, "nothing before the first snapshot");
+        assert_eq!(exposed(&s), None, "not known before the first snapshot");
         let schema = serde_json::json!({"schemaVersion": 1, "keys": {
             "a": {"type": "boolean", "value": true, "writable": true, "available": true},
             "b": {"type": "boolean", "value": true, "writable": true, "available": false},
@@ -109,6 +116,6 @@ mod tests {
             0,
             schema.to_string(),
         ))));
-        assert_eq!(exposed(&s), 1);
+        assert_eq!(exposed(&s), Some(1));
     }
 }

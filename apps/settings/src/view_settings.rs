@@ -871,7 +871,7 @@ impl Model {
                     }
                     let at = format!("{id}/{n}");
                     match item {
-                        Item::Custom { name, i18n, .. } => rows.push(crate::ai::fact(
+                        Item::Custom { name, i18n, .. } => rows.extend(crate::ai::fact(
                             name,
                             i18n.as_deref().unwrap_or_default(),
                             &at,
