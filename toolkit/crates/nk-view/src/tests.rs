@@ -3158,6 +3158,15 @@ fn the_window_frame_floats_the_sidebar_and_lets_the_content_reach_the_edges() {
 }
 
 fn band(f: &crate::FrameStyle, room: f64, side: Option<nk_wayland::ControlsSide>) -> ViewState {
+    band_of(f, room, side, true)
+}
+
+fn band_of(
+    f: &crate::FrameStyle,
+    room: f64,
+    side: Option<nk_wayland::ControlsSide>,
+    navigation: bool,
+) -> ViewState {
     let controls = side.map(|side| nk_wayland::ControlsLayout {
         side,
         width: 72.,
@@ -3169,6 +3178,7 @@ fn band(f: &crate::FrameStyle, room: f64, side: Option<nk_wayland::ControlsSide>
         controls,
         crate::Band {
             title: Node::text("band/title/text", "Title", style(14.)).lines(1),
+            navigation,
             sidebar: "Sidebar",
             back: "Back",
             forward: "Forward",
@@ -3230,6 +3240,32 @@ fn the_band_places_the_toggle_back_forward_and_title_around_the_users_controls()
     s.pointer_motion(r[0] + 4., r[1] + 4.);
     s.button(true, Instant::now());
     assert_eq!(s.button(false, Instant::now()), None, "forward is disabled");
+}
+
+/// A window of one page: no toggle and no back and forward, glass or reader's; the title
+/// from the band's inset, or past the window controls on the left, and clear of them on the
+/// right.
+#[test]
+fn a_band_of_one_page_holds_the_title_alone() {
+    use nk_wayland::ControlsSide::{Left, Right};
+    let f = frame_style();
+    let mut s = band_of(&f, 0., Some(Right), false);
+    for key in [
+        "band/sidebar",
+        "band/back",
+        "band/forward",
+        "band/nav/glass",
+    ] {
+        assert!(
+            s.rect(&crate::view::Key::from(key)).is_none(),
+            "{key} in a band of one page"
+        );
+    }
+    assert!(s.frame(&tokens(), Instant::now()).panes.is_empty());
+    let t = rect(&s, "band/title");
+    assert_eq!((t[0], t[0] + t[2]), (8., 1018. - 12.));
+    let t = rect(&band_of(&f, 0., Some(Left), false), "band/title");
+    assert_eq!((t[0], t[0] + t[2]), (10. + 72. + 12., 1100. - 8.));
 }
 
 #[test]
@@ -6166,6 +6202,41 @@ fn list_box_moves_focus_before_activating_and_publishes_one_selected_row() {
     assert_eq!(index, 2);
     let mut rebuilt = laid(&list(index), (400., 200.), 1.);
     assert_eq!(selected_names(&mut rebuilt), ["Power Saver"]);
+}
+
+/// An option the list cannot give now (a projection this machine lacks) is in the list, dimmed
+/// and named unavailable, and the arrows pass over it.
+#[test]
+fn a_list_box_option_that_cannot_be_chosen_is_skipped_and_named_so() {
+    let list: Node = crate::ListBox::new(
+        "projection",
+        "Projection",
+        "choose",
+        vec![
+            crate::ListBoxOption::new("Internal only"),
+            crate::ListBoxOption::new("Duplicate").enabled(false),
+            crate::ListBoxOption::new("Extend"),
+        ],
+        style(14.),
+    )
+    .selected(Some(0))
+    .into();
+    let mut view = laid(&list, (400., 200.), 1.);
+    view.key(KeyInput::Tab);
+    assert_eq!(view.focus(), Some(&Key::from("projection/0")));
+    assert!(view.key(KeyInput::Down).is_none());
+    assert_eq!(view.focus(), Some(&Key::from("projection/2")));
+    let tree = view.semantics(nk_a11y::Node::new(1, nk_a11y::Role::Window, "Display"), 2);
+    let state = |name: &str| {
+        tree.nodes
+            .values()
+            .find(|n| n.name == name && n.role == nk_a11y::Role::Option)
+            .unwrap()
+            .states
+            .disabled
+    };
+    assert!(state("Duplicate"));
+    assert!(!state("Extend"));
 }
 
 /// #1103 8b: a search field and the suggestions under it are one column to the arrows, as a

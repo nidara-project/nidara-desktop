@@ -6,7 +6,8 @@
 //! and its narrow mode; a press on the band moving the window; Escape; the reader; the paint.
 //!
 //! An app gives it a `Page` (its sidebar, its content, its title, whether back and forward
-//! lead anywhere) each time its model changes, and acts on the activations it gives back. It
+//! lead anywhere) each time its model changes, and acts on the activations it gives back. A
+//! window of one page (`single_page`) has no sidebar and no back and forward. It
 //! calls `commit` with its page builder at the end of each turn, after acting on them.
 //! The kit settles retained rebuild requests before returning; apps never route them as actions.
 //!
@@ -185,6 +186,8 @@ pub(crate) fn retain_rebuilds(state: &ViewState, requests: &mut Vec<ReplyTarget>
 
 pub struct AppWindow {
     modal_frame: Option<dialog::ModalFrame>,
+    /// One page: no sidebar, no back and forward; the band holds the title alone.
+    single: bool,
     page_fills_window: bool,
     suspended: bool,
     active: bool,
@@ -298,6 +301,7 @@ impl AppWindow {
         band.set_slides(false);
         Self {
             modal_frame: None,
+            single: false,
             page_fills_window: false,
             suspended: false,
             active: false,
@@ -339,6 +343,14 @@ impl AppWindow {
             host: vec![],
             paste_targets: std::collections::HashMap::new(),
         }
+    }
+
+    /// A window of one page (VIEW.md §13.2): no sidebar, and no back and forward, so its
+    /// band holds the page's title alone, past the window controls. A page's sidebar is not
+    /// drawn, and Alt+Left and Right are not taken. Before the window is configured.
+    pub fn single_page(mut self) -> Self {
+        self.single = true;
+        self
     }
 
     pub(crate) fn font_catalogue(&self) -> Option<Box<dyn nk_text::FontCatalogue>> {
@@ -392,12 +404,15 @@ impl AppWindow {
     pub fn cancel_menu(&mut self) {
         self.menu_request = Some(MenuRequest::Close);
     }
-    /// Focus the first enabled control in a newly presented section.
-    pub fn focus_first_under(&mut self, key: impl Into<Key>) {
-        if self.state.focus_first_under(&key.into()) {
+    /// Focus the first enabled control in a newly presented section; false when it holds
+    /// none (yet).
+    pub fn focus_first_under(&mut self, key: impl Into<Key>) -> bool {
+        let focused = self.state.focus_first_under(&key.into());
+        if focused {
             self.changed = true;
             self.paint_dirty = true;
         }
+        focused
     }
     /// Scrolls the content to its top, as a new page opens.
     pub fn to_top(&mut self) {
@@ -481,6 +496,7 @@ impl AppWindow {
                     self.look.types.style(Type::Subtitle, Weight::Semibold),
                 )
                 .lines(1),
+                navigation: !self.single,
                 sidebar: if self.sidebar.open() {
                     &self.labels.hide_sidebar
                 } else {
@@ -760,8 +776,9 @@ impl AppWindow {
                 _ => {}
             }
         }
+        let history = !self.single;
         if let Event::Key(key) = &event
-            && !(key.alt && matches!(key.sym, 0xff51 | 0xff53))
+            && !(history && key.alt && matches!(key.sym, 0xff51 | 0xff53))
         {
             let (handled, activated) = self.state.key_event(key);
             if handled {
@@ -790,7 +807,8 @@ impl AppWindow {
                     // Only with a layer to draw it on: without (D5) the window paints it.
                     self.state.lift(Some(SIDE.into()));
                 }
-                if self.has_band() {
+                // One page never opens a sidebar: it stays closed at every width.
+                if self.has_band() && !self.single {
                     self.sidebar.adapt(self.size.0, &self.look.frame);
                 }
                 self.lay(now);
@@ -844,8 +862,8 @@ impl AppWindow {
                 self.toggle_sidebar(false);
                 true
             }
-            // Alt+Left and Right: back and forward.
-            Event::Key(key) if key.alt && matches!(key.sym, 0xff51 | 0xff53) => {
+            // Alt+Left and Right: back and forward, where there is a history.
+            Event::Key(key) if history && key.alt && matches!(key.sym, 0xff51 | 0xff53) => {
                 let action = if key.sym == 0xff51 { BACK } else { FORWARD };
                 out.push(Activated {
                     key: "band".into(),

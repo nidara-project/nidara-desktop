@@ -13,9 +13,9 @@ cargo build -p nk-settings --bin nidara-settings-view
 
 The first native window (`window.rs`, `render.rs`, the page builders, `application.rs` and
 the `nk-settings` binary, with its Router) was deleted in #1103 8z (c); [EVIDENCE.md](EVIDENCE.md)
-keeps its history. What is left on nk-widgets until 8z (d): the display selector
-(`src/display/selector.rs`, `nidara-display-selector`) and the font chooser behind the
-`ime-gates` check (`nk-settings-ime`).
+keeps its history. The display selector (`src/display/selector.rs`,
+`nidara-display-selector`) is a one-page `AppWindow` since 8z (d). What is left on
+nk-widgets: the font chooser behind the `ime-gates` check (`nk-settings-ime`).
 
 The Config1 integration tests use Client::start with their private bus connection.
 Their daemon sockets live under toolkit/target/config-bus-<pid>-<counter>, with
@@ -61,12 +61,11 @@ focus restoration and parent accessibility; these are not transport acceptance.
 Protocol references: https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.FileChooser.html
 and https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Request.html
 
-The native sidebar now also draws Display, using Display1 and DisplayBrightness1
+The native sidebar also draws Display, using Display1 and DisplayBrightness1
 directly rather than Config1. The diagram, accessible controls, draft/preview/
 confirmation lifecycle and separate Super+P selector are described in
-[src/display/README.md](src/display/README.md). This is a consumer in the isolated
-Rust session; it does not enable a global Settings takeover. The standalone
-selector is packaged for factory Super+P, with pseudo on Super+Shift+P, and has a
+[src/display/README.md](src/display/README.md). The standalone selector is
+packaged for factory Super+P, with pseudo on Super+Shift+P, and has a
 floating/centered window rule.
 `rust-session.sh` accepts exact binary overrides for reproducible tests and uses
 the factory configuration unchanged.

@@ -5,7 +5,7 @@
     {
       "name": "Windows and structure",
       "items": [
-        {"name": "App window", "nk": ["nk::AppWindow"], "gtk": "Gtk.Window", "appkit": "NSWindow", "status": "both", "users": "Settings (nk-widgets), this gallery (nk-view FrameStyle)", "page": "window"},
+        {"name": "App window", "nk": ["nk::AppWindow"], "gtk": "Gtk.Window", "appkit": "NSWindow", "status": "both", "users": "Settings, the display selector (one page: single_page), this gallery; nk-widgets' copy goes with that crate (#1103 8z)", "page": "window"},
         {"name": "Dialog window", "nk": ["nk::Dialog"], "gtk": "Gtk.Window (modal)", "appkit": "NSPanel (sheet)", "status": "both", "users": "Settings (DialogTree), this gallery (AppWindow)", "page": "dialog"},
         {"name": "Auxiliary window", "nk": [], "gtk": "Gtk.Window", "appkit": "NSPanel", "status": "missing", "users": ""},
         {"name": "Title bar", "nk": [], "gtk": "Gtk.HeaderBar", "appkit": "NSTitlebarAccessoryViewController", "status": "both", "users": "Settings (with search), this gallery (sidebar toggle, back and forward, title; no search yet)", "page": "window"},

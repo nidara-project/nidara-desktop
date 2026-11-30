@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Display1 page for AppWindow. A visit owns its own lease connection.
+//! Display1 page for AppWindow. A visit owns its own lease connection. The same model draws
+//! Settings' page (`rows`) and the Super+P selector's (`selector_rows`): the monitors, and
+//! the projections as one list, where a choice is previewed at once.
 use super::{
     client::{Client, Command, State},
     model::*,
@@ -218,6 +220,25 @@ impl Display {
             }
             return true;
         }
+        // The selector's list: a projection chosen is previewed at once, and the session's
+        // alert asks to keep it, as Apply's preview is.
+        if let ("projection", Some(Value::Index(index))) = (action_name, &action.value) {
+            if let Some((_, choice)) = PRESETS.get(*index)
+                && !self.locked(snapshot)
+                && let Ok(layout) = preset(snapshot, *choice)
+                && layout != snapshot.layout
+            {
+                let command = Command::PreviewWithAlert {
+                    owner: self.state.owner.clone(),
+                    epoch: snapshot.epoch,
+                    revision: snapshot.revision,
+                    layout,
+                    activation,
+                };
+                self.send(command);
+            }
+            return true;
+        }
         let locked = self.locked(snapshot);
         let Some(layout) = self.draft.as_mut() else {
             return true;
@@ -308,6 +329,13 @@ impl Display {
             }
         }
         true
+    }
+
+    /// The projection the outputs are in now, as the selector's list counts them: what its
+    /// keyboard focus starts on.
+    pub fn current_projection(&self) -> Option<usize> {
+        let current = current_preset(self.state.snapshot.as_ref()?);
+        PRESETS.iter().position(|(_, choice)| *choice == current)
     }
 
     pub fn cancel_drag(&mut self) -> bool {
@@ -789,12 +817,158 @@ impl Display {
         );
         Ok(rows)
     }
+
+    /// The selector's page: its state, refresh, the monitors and the projections as one
+    /// list, each previewed when chosen; one the outputs cannot take is dimmed.
+    pub fn selector_rows(&self, host: &AppWindow, e: &Exports) -> Result<Vec<Node>, String> {
+        let types = &host.look().types;
+        let body = || types.style(Type::Body, Weight::Regular);
+        let note = |key: &str, text: &str| nk::Label::new(format!("display/{key}"), text, body());
+        let mut rows = Vec::new();
+        if self.state.error.is_some() {
+            rows.push(note("status", label(e, "native.error")?).into());
+        }
+        if self.state.owned.is_some() {
+            // The session's alert asks to keep it; here, only that one is waiting.
+            rows.push(note("pending", label(e, "native.busy")?).into());
+            return Ok(rows);
+        }
+        rows.push(
+            nk::Button::new(
+                "display/refresh",
+                label(e, "native.refresh")?,
+                format!("{PREFIX}refresh"),
+                body(),
+            )
+            .enabled(!self.busy)
+            .into(),
+        );
+        let Some(snapshot) = self.state.snapshot.as_ref() else {
+            if self.state.error.is_none() {
+                rows.push(note("loading", e.text("settings.native.loading")?).into());
+            }
+            return Ok(rows);
+        };
+        if snapshot.outputs.is_empty() {
+            rows.push(note("no-monitors", label(e, "error.no-monitors")?).into());
+            return Ok(rows);
+        }
+        if !snapshot.pending.token.is_empty() {
+            rows.push(note("busy", label(e, "native.busy")?).into());
+        }
+        let locked = self.locked(snapshot);
+        let monitors = snapshot
+            .outputs
+            .iter()
+            .map(|output| {
+                nk::ListBoxOption::new(format!(
+                    "{} · {} {} · {}",
+                    output.number, output.make, output.model, output.connector
+                ))
+            })
+            .collect();
+        rows.push(
+            nk::ListBox::new(
+                "display/output",
+                label(e, "group.all")?,
+                "display:output",
+                monitors,
+                body(),
+            )
+            .selected(
+                snapshot
+                    .outputs
+                    .iter()
+                    .position(|output| output.id == self.selected),
+            )
+            .into(),
+        );
+        let projection = label(e, "native.projection")?;
+        rows.push(
+            nk::Label::new(
+                "display/projection-title",
+                projection,
+                types.style(Type::Body, Weight::Medium),
+            )
+            .into(),
+        );
+        let choices = PRESETS
+            .iter()
+            .map(|(key, choice)| {
+                Ok::<_, String>(
+                    nk::ListBoxOption::new(label(e, &format!("native.{key}"))?)
+                        .enabled(preset(snapshot, *choice).is_ok()),
+                )
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        rows.push(
+            nk::ListBox::new(
+                PROJECTION,
+                projection,
+                format!("{PREFIX}projection"),
+                choices,
+                body(),
+            )
+            .selected(self.current_projection())
+            .enabled(!locked)
+            .into(),
+        );
+        Ok(rows)
+    }
 }
+
+/// The selector's list of projections; its row `n` is `display/projection/<n>`.
+pub(crate) const PROJECTION: &str = "display/projection";
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::display::tests::{Fixture, wait};
+
+    /// The selector previews a projection as soon as it is chosen, as Apply's draft is
+    /// previewed; the one the outputs are in already is no change and sends nothing.
+    #[test]
+    fn the_selector_previews_a_chosen_projection_at_once() {
+        let fixture = Fixture::new();
+        let mut page = Display {
+            client: Some(fixture.client()),
+            ..Display::default()
+        };
+        wait(|| {
+            page.poll();
+            page.state.snapshot.is_some()
+        });
+        // Both outputs on, the panel internal: extended, the third projection.
+        assert_eq!(page.current_projection(), Some(2));
+        let choose = |page: &mut Display, index| {
+            let action = Activated {
+                key: format!("{PROJECTION}/{index}").into(),
+                action: "display:projection".into(),
+                value: Some(Value::Index(index)),
+            };
+            assert!(page.activate(&action, false, (300., 150.), 12., None));
+        };
+        // A command sent makes the page busy at once, before its worker reaches Display1.
+        choose(&mut page, 2);
+        assert!(!page.busy, "the projection in use was sent");
+        choose(&mut page, 1);
+        assert!(page.busy, "the chosen projection was not sent");
+        wait(|| {
+            page.poll();
+            !page.busy
+                && fixture
+                    .fake
+                    .calls
+                    .lock()
+                    .unwrap()
+                    .iter()
+                    .any(|call| call == "cancel")
+        });
+        assert_eq!(
+            &*fixture.fake.calls.lock().unwrap(),
+            &["validate", "preview", "cancel"]
+        );
+    }
 
     #[test]
     fn appwindow_draft_preview_and_page_lifetime_share_the_display_lease() {

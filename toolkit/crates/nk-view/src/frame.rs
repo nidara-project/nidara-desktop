@@ -9,7 +9,8 @@
 //! The band has the sidebar's toggle and back and forward, as Settings' header: glass
 //! buttons in a layer of their own over the blur, so Hyalo draws their hover and press. The
 //! sidebar slides in and out with the kit's motion, and below the width the window layout
-//! gives a sidebar and a page it closes and opens over the content instead (`Sidebar`).
+//! gives a sidebar and a page it closes and opens over the content instead (`Sidebar`). A
+//! window of one page has neither: no sidebar, and the title alone in the band.
 //!
 //! The sidebar's pane (`frame/side`) is drawn on a layer of its own over the page
 //! (`ViewState::lift`, VIEW.md §13.2), with Settings' panel glass, so it shows the page
@@ -265,6 +266,26 @@ impl FrameStyle {
             Some((c, (cx, _))) if c.side == ControlsSide::Left => cx + c.width + self.gap,
             _ => self.inset,
         };
+        let right = match at {
+            Some((c, (cx, _))) if c.side == ControlsSide::Right => cx - self.gap,
+            _ => size.0 - self.inset,
+        };
+        let title_row = |title: Node, x: f64| {
+            Node::row("band/title", vec![title.grow()])
+                .align(Align::Center)
+                .width((right - x).max(0.))
+                .height(self.band)
+        };
+        let base = empty("band/base").width(size.0).height(self.band);
+        if !band.navigation {
+            // One page (`AppWindow::single_page`): no sidebar to show, nowhere to go back
+            // to. The title alone, from the inset, or past the window controls on the left.
+            return Node::overlay("band", base).layer_at(
+                after_controls,
+                0.,
+                title_row(band.title, after_controls),
+            );
+        }
         let tx = (edge + self.inset).max(after_controls);
         let nx = tx + self.button + self.inset;
         // Each navigation button as the bar's items are (owner, #1156): as wide as its glyph and
@@ -272,10 +293,6 @@ impl FrameStyle {
         let nav_w = self.nav_icon + 2. * self.nav_pad;
         let nw = 2. * self.nav_edge + 2. * nav_w + self.nav_gap;
         let title_x = nx + nw + self.title_gap;
-        let right = match at {
-            Some((c, (cx, _))) if c.side == ControlsSide::Right => cx - self.gap,
-            _ => size.0 - self.inset,
-        };
         let glyph = |key: String, name: &str, px: f64, side: f64, enabled: bool| {
             Node::row(
                 format!("{key}/row"),
@@ -342,11 +359,8 @@ impl FrameStyle {
             .align(Align::Center)
             .height(self.nav_height),
         );
-        let title = Node::row("band/title", vec![band.title.grow()])
-            .align(Align::Center)
-            .width((right - title_x).max(0.))
-            .height(self.band);
-        Node::overlay("band", empty("band/base").width(size.0).height(self.band))
+        let title = title_row(band.title, title_x);
+        Node::overlay("band", base)
             .layer_at(tx, self.inset, toggle)
             .layer_at(nx, self.inset, nav)
             .layer_at(title_x, 0., title)
@@ -414,6 +428,9 @@ impl FrameStyle {
 /// whether back and forward lead anywhere.
 pub struct Band<'a> {
     pub title: Node,
+    /// The sidebar's toggle and back and forward: false in a window of one page, whose band
+    /// holds the title alone.
+    pub navigation: bool,
     pub sidebar: &'a str,
     pub back: &'a str,
     pub forward: &'a str,

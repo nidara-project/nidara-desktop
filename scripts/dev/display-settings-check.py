@@ -158,11 +158,17 @@ try:
     wait(lambda:next((w for w in msg('windows')['windows'] if w['id']==selector['id'] and w['focused']),None),'repeat shortcut focus')
     assert len([w for w in msg('windows')['windows'] if w['app_id']=='nidara-display-selector'])==1
     screenshot('selector')
-    control('key 108\nkey 28');wait(pending,'selector keyboard preview')
-    control('key 1');wait(lambda:not pending(),'Escape rollback')
-    assert display()[4]==confirmed
+    # The keyboard starts on the projection in use. One nested output has no other to
+    # preview (each one it can take is the same layout); a chosen projection previewed with
+    # the alert is the_selector_previews_a_chosen_projection_at_once, on two outputs.
+    current=wait(lambda:next((n for n in nodes('Display') if n.get_role()==Atspi.Role.LIST_ITEM
+                              and n.get_state_set().contains(Atspi.StateType.FOCUSED)),None),
+                 'keyboard on the projection in use')
+    assert current.get_state_set().contains(Atspi.StateType.SELECTED),current.get_name()
+    control('key 1')
     wait(lambda:not any(w['app_id']=='nidara-display-selector' for w in msg('windows')['windows']),'selector close')
-    report('ok: factory Super+P binding, floating/centered on a tiling workspace, app-id, accessible choices, unsupported mode refusal, repeated activation, Escape rollback')
+    assert display()[4]==confirmed and not pending(),'the selector changed outputs'
+    report('ok: factory Super+P binding, floating/centered on a tiling workspace, app-id, accessible choices, unsupported projection refusal, repeated activation, keyboard on the projection in use, Escape close')
     (OUT/'result.json').write_text(json.dumps({'passed':True,'scope':'private rust-session/winit/AT-SPI; no hardware/Orca/installation acceptance'},indent=2))
 finally:
     for child in (process, shell):

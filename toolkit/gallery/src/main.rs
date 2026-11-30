@@ -6,6 +6,7 @@
 //! the window gives back.
 mod dialogs;
 mod files;
+mod one_page;
 mod pages;
 
 use nk::{Activated, AppWindow, BACK, FORWARD, Glyphs, Labels, Page, WindowLook};
@@ -33,6 +34,8 @@ struct Gallery {
     paste_replies: usize,
     dialog_request: Option<(nk::Key, String)>,
     system_dialog: Option<std::sync::mpsc::Receiver<std::result::Result<nk::DialogAnswer, String>>>,
+    /// The window of one page, while it is open.
+    one_page: Option<std::thread::JoinHandle<()>>,
 }
 
 impl Gallery {
@@ -183,6 +186,10 @@ impl Gallery {
                 if let Some(nk::Value::Index(index)) = a.value {
                     self.model.picture = Some(index);
                 }
+            }
+            "one-page-open" => {
+                self.open_one_page();
+                return;
             }
             "system-dialog-open" | "system-alert-open" | "system-alert-timed" => {
                 self.open_system_dialog(
@@ -506,6 +513,7 @@ fn run() -> Result<()> {
         paste_replies: 0,
         dialog_request: None,
         system_dialog: None,
+        one_page: None,
     };
     if PAGES[page].0 == "files" {
         gallery.window.set_app_icon_theme(&app_icon_theme());

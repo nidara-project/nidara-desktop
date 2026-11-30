@@ -791,16 +791,7 @@ fn run(activation: Option<String>) -> Result<()> {
     let appearance = portal.read()?;
     let client = Client::start(bus.clone())?;
     let look = WindowLook::load(&exports, &appearance)?;
-    let reference = std::env::var_os("NK_ICON_REFERENCE")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| {
-            let installed = PathBuf::from("/usr/share/icons/nidara");
-            if installed.is_dir() {
-                installed
-            } else {
-                PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara")
-            }
-        });
+    let reference = nk_settings::exports::icon_reference();
     let title = exports.text("settings.native.application")?.to_owned();
     let labels = Labels {
         show_sidebar: exports.text("settings.window.sidebar-toggle")?.to_owned(),

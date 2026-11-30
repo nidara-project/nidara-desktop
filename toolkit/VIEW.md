@@ -763,6 +763,12 @@ reference. What it does:
   their actions). `Sidebar` slides it with the kit's motion and, below `WINDOW_LAYOUT`'s
   sidebar plus content, closes it and opens it over the page instead, where Escape or a
   choice closes it again.
+- **A window of one page** (`AppWindow::single_page`, #1103 8z): no sidebar and nowhere to go
+  back to, so the band holds the page's title alone (`Band::navigation` false), from the inset
+  or past the window controls on the left. The sidebar never opens at any width, a page's
+  sidebar is not drawn, and Alt+Left and Right are not taken. Everything else is the same
+  window: the content under the band's blur, the controls, the reader. The display selector
+  (Super+P) is one; the gallery opens one from its window page.
 - **Glass is for what lies over content** (owner, 2026-11-12): a sidebar, a menu, a popover, a
   tooltip, a button. A section of a page is a **group** (`nk::Group`), Settings' card on the
   window's background (`--nidara-surface`, `common.groupRadius`), with its caption above it.
