@@ -113,6 +113,11 @@ struct State {
     hide_preedit_caret: bool,
     finished_composition: bool,
 }
+#[cfg(feature = "ime-gates")]
+pub(crate) fn probe_editor(state: &dyn std::any::Any) -> Option<&Editor> {
+    state.downcast_ref::<State>()?.editor.as_ref()
+}
+
 #[derive(PartialEq)]
 struct Snapshot {
     text: String,

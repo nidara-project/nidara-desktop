@@ -3322,20 +3322,10 @@ This is a widget primitive reused by the modal consumer below; real FontChooser
 AT-SPI/Orca acceptance remains separate.
 
 
-Settings' font_chooser::choose consumes SearchInput, font_catalog,
-embedded LIST and the shared system-font backend in an nk-wayland modal dialog.
-It returns Selection { family, points, attributes } and never writes Config1. The existing
-SpinButton edits unscaled points; its range and portal text_scale are supplied by
-the caller. Initial sizes that the range would clamp are refused. A translated
-sample uses Tree::set_label_style and one retained system-font Layout, with size
-points * 96/72 * text_scale. Filtering out a family prevents acceptance. The second
-embedded LIST selects supported catalogue style attributes; exact face/named-instance
-selection remains pending. The controlled font builders below reuse this consumer.
-Supply labels,
-window/list constraints, actual icon theme preparation and the external-notice hook.
-Enumeration starts on this call, with the existing mount/request token and bounded
-worker. Errors stay in the loading/status row; Cancel/close returns None. Escape
-first cancels the one Editor's preedit via SearchInput before closing the dialog.
+Settings now uses `nk::FontDialog` over its `AppWindow`. The dialog builds
+the kit's search and lists from the shared system-font catalogue. It returns a
+draft font on confirmation. The Settings controller owns its Config1 write.
+The focused `SearchEntry` handles composition before the dialog handles Escape.
 
 DialogTree borrows its parent, allocates the view above the parent's next unused
 ID and retires all transient IDs on Drop, even on error. Publish its snapshots
@@ -3523,13 +3513,16 @@ focus order. Renderer refresh repeats these setters for the page's rows during
 input staging; collecting the full tree for each unchanged row makes staging
 quadratic. Real transitions still capture the old order before mutation and use
 that order for focus repair; an unknown id still returns an error.
-The new Settings search and font-search real-IME rows live in
-`nk-settings-ime-check.py` and `apps/settings/IME.md`. The `ime-gates` feature
-and binary are opt-in: CI builds/runs them only with the existing
-schedule/workflow_dispatch flag `HYALO_ANIMATION_CHECKS`, never for a PR. Reuse
-`nk-real-common.start_ime` for profile/theme isolation. Hangul may commit then
-forward Escape: preserve SearchInput's one-shot finished-composition boundary
-and FontChooser's matching close guard; otherwise one Escape also erases/closes.
+The Settings real-IME gate covers the kit's `SearchEntry` in `AppWindow` and
+the `SearchEntry` built by `FontDialog` (`apps/settings/IME.md`). The font
+probe uses the same dialog draft as the product, in a single independent
+toplevel for the checker's PID-based geometry. The default-off
+`nk-view/ime-gates` feature exposes the dispatch and cursor boundaries.
+Faults live in `nk-settings-ime`. CI builds and runs it only on schedule or
+manual dispatch through `HYALO_ANIMATION_CHECKS`. Reuse
+`nk-real-common.start_ime` for profile and theme isolation. Hangul may commit
+and then forward Escape. The retained editor consumes that forwarded Escape
+through its one-shot finished-composition boundary.
 
 
 ### Menus of commands (#959 B, #1103 8z)

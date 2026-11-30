@@ -1272,3 +1272,32 @@ Logs: toolkit/target/rebase-20261025/ and toolkit/target/ime-after-rebase/settin
 The later commit changes CI flag forwarding only, verified for unset/false/true;
 this entry adds documentation only. This remains nested IME evidence, not full
 Settings/Config1 Apply/Orca or live visual acceptance.
+
+
+## Settings IME gate on the toolkit (#1103 8z d5)
+
+2026-11-30, stacked on #1232 at `5ca26570`. The real gate exercised
+`SearchEntry` in an `AppWindow` and the search in the kit's `FontDialog`.
+All 48 baseline assertions and 48 fault targets passed for Mozc, Pinyin
+and Hangul at scales 1 and 1.25, including 72 prerequisite assertions
+rerun by the controls. The report marked `complete_matrix: true`.
+
+The feature-enabled probe used an existing Hyalo release binary and the
+unmodified `nk-settings-ime-check.py` in private Cage and nested Hyalo.
+Podman failed to initialize its user namespace at `newuidmap`.
+The same local Arch test image ran with Bubblewrap, a temporary overlay
+and separate D-Bus, AT-SPI and configuration. This covers the component
+fields in a private Wayland session.
+
+An initial run showed the toolkit's blue focus ring joining the candidate
+pane in the screenshot oracle. The probe now uses the exported orange
+accent so both remain visible and distinguishable. A cold Mozc run also
+showed a first key reaching the editor before the engine's keyboard grab.
+The probe now waits for an IME batch before marking the field ready.
+
+- Feature-enabled Rust tests for `nk-settings`, `nk-view` and
+  `nk-widgets-demo` passed (390 passed, two existing opt-in tests ignored).
+- All-target Clippy with `-D warnings`, default-feature checks for
+  `nk-settings` and `nk-view`, Rustfmt, skill-docs and diff checks passed.
+- Local reports, Wayland traces and screenshots are in
+  `toolkit/target/d5-ime-evidence/image-readiness-full/settings-ime/`.

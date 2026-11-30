@@ -147,13 +147,27 @@ impl FontDialog {
         parent_page: impl FnMut(&AppWindow) -> Page,
     ) -> Result<Option<FontChoice>, String> {
         let mut draft = Draft::new(self, host.font_catalogue(), updates);
-        let spec = Dialog {
-            title: draft.labels.title.clone(),
-            close_label: draft.labels.close.clone(),
-            buttons: draft.responses(),
-        };
+        let spec = draft.dialog();
         let response = host.run_dialog(window, launcher, spec, &mut draft, parent_page)?;
         Ok(draft.answer(response))
+    }
+
+    /// Run the same font picker in a single independently mapped toplevel for
+    /// the Wayland IME gate, which identifies the tested surface by process ID.
+    #[cfg(feature = "ime-gates")]
+    pub fn run_ime_gate(
+        self,
+        host: AppWindow,
+        options: nk_wayland::Options<'_>,
+    ) -> Result<(), String> {
+        let mut draft = Draft::new(self, host.font_catalogue(), || Ok(DialogUpdate::default()));
+        if draft.families.is_empty() {
+            return Err("font catalogue is empty".into());
+        }
+        draft
+            .dialog()
+            .run_parentless(host, options, None, &mut draft)?;
+        Ok(())
     }
 }
 
@@ -240,6 +254,14 @@ impl<U> Draft<U> {
         let face = self.faces.get(self.face)?.clone();
         Some(FontChoice::new(family, self.picked_size()?).face(face))
     }
+    fn dialog(&self) -> Dialog {
+        Dialog {
+            title: self.labels.title.clone(),
+            close_label: self.labels.close.clone(),
+            buttons: self.responses(),
+        }
+    }
+
     fn responses(&self) -> Vec<DialogButton> {
         vec![
             DialogButton {

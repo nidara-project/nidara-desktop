@@ -33,6 +33,8 @@ mod notification_card;
 pub use icon_grid::{IconItem, PanelLayout, panel_layout};
 pub use notification_card::{NotificationAction, NotificationCard};
 mod font_dialog;
+#[cfg(feature = "ime-gates")]
+pub mod ime_gate;
 pub use font_dialog::{FontChoice, FontDialog, FontDialogLabels, FontSize};
 pub use nk_text::FontFace;
 mod frame;

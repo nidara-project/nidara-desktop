@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Diagnostic composition: retained dropdown + standard popup, forced D5 on private Hyalo.
-use nk_settings::{exports::Exports, portal::Portal, styles::Styles};
+use nk_platform::{exports::Exports, portal::Portal};
 use nk_text::{FontSet, ParleyBackend, Size};
 use nk_wayland::{Application, Event, Frame, Material, Options, PopupPlacement, Window};
+use nk_widgets::styles::Styles;
 use nk_widgets::{Effect, Kind, Tree, window::Composition};
 use std::{sync::Arc, time::Instant};
 type Result<T> = std::result::Result<T, String>;

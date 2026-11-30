@@ -1235,17 +1235,9 @@ are window-local; no screen-position or parent-relative geometry is invented.
 The existing AT-SPI mapping of Role::Dialog exports MODAL. `run_dialog_with_options` uses the parent's
 connection/app-id, caller title/size, and the same teardown/input-drain as run_dialog.
 
-The Settings family/style/size picker consumer is `font_chooser::choose`: actual
-modal native UI with SearchInput, lazy font_catalog, embedded LIST, Cancel/Select
-and the shared system-font backend. Its result is Selection { family, points, attributes }, never
-Apply. Point-size editing and a retained sample share the existing widgets/layout.
-The style list and controlled Config1 builders reuse these primitives; this UI
-is not full FontChooser parity or native/Orca acceptance. All labels,
-window size and list-height constraint are supplied by the host, without defaults.
-
-Modal Escape checks `Tree::search_composing(id)` before closing: composing text
-gets the existing SearchInput cancellation path first. This reads the one Editor's
-preedit state; it does not derive input policy from semantic geometry.
+Settings uses the kit's `FontDialog` for family, style and size selection.
+The focused `SearchEntry` handles composition before the dialog handles Escape.
+The dialog returns a draft choice for the caller to apply.
 
 DialogTree clears parent widget focus on entry and does not publish dialog focus
 until its actual host Focus(true); provider state diff then orders activation
@@ -1270,19 +1262,9 @@ https://docs.gtk.org/Pango/type_func.FontDescription.from_string.html .
 Tree::set_label_style(id, Option<TextStyle>) applies an explicit style only to a
 Label, validating before mutation and invalidating the retained layout; None
 restores the window style. The same measured Layout supplies paint and bounds.
-FontChooser's family view consumes this for a translated sample in the selected
-family, at the draft point size and current UI attributes. It does not prove a
-particular named font instance or implement face/style selection.
-
-The chooser consumer is extended from family-only choose_family to
-`font_chooser::choose(host, launcher, initial: Selection)`: Selection carries a
-family and unscaled point size, and the result is still a draft, never Apply.
-Host supplies a strictly positive point ValueRange and portal text scale explicitly; no size limits
-are invented in the widget. A SpinButton reuses existing range input/Value semantics.
-An initial size not representable by the caller's range is rejected before opening.
-The preview uses points * 96/72 * text_scale logical pixels and the one retained
-Label layout. Choosing family/size does not yet choose an arbitrary face/style;
-Exact face/named-instance selection and native end-to-end acceptance remain pending.
+The current Settings font picker is `nk::FontDialog`. It builds a preview
+using the selected family's attributes and the draft point or pixel size.
+The kit returns the choice on confirmation and Settings serializes it for Config1.
 
 GlyphRun carries the actual Parley synthesis skew in degrees. nk-render applies it per glyph
 around that glyph's baseline, leaving positions and advances from the shared Layout intact.
@@ -1298,10 +1280,8 @@ Canonical output is a Pango-compatible point description, with an ambiguity comm
 when the family ends in a style word/number. Absolute px sizes convert at 72/96,
 independently of portal text scale. Unsupported variant/gravity/features/family lists
 return an explicit error; they are never silently discarded or previewed as regular.
-Styles::font_style and the real chooser share this interpretation. The chooser's
-Selection includes attributes, and its embedded style LIST uses the catalogue's raw
-style labels (translated unnamed label for an empty style), retaining initial axis
-settings until an explicit family/style change. Canonical point precision follows Pango's
+The platform's `font_style` and Settings' font choice binding share this
+interpretation. The kit's `FontChoice` carries a family, face attributes and size. Canonical point precision follows Pango's
 1/1024 unit; output preserves supported attributes, not the exact spelling of its
 input. Unsupported named styles and high-index named-instance records cannot be
 selected. Unsupported initial attributes are preserved without preview/acceptance
@@ -1572,11 +1552,14 @@ focus/activation requires native validation; CPU/private-bus tests do not establ
 
 The opaque preview (`NK_SETTINGS_OPAQUE_PREVIEW=1`) went with the old `nk-settings` binary.
 Real new-field IME acceptance is documented in `apps/settings/IME.md`: an opt-in
-`ime-gates` client drives the actual SearchInput/FontChooser View with real
-engines; the new matrix compiles and runs only on schedule/manual CI. It adds no
-PR gate. A forwarded Escape after an IME finishes composition consumes that
-operation's one-shot boundary; it must not also clear the committed query or
-close FontChooser. A following Escape retains its normal clear/close behavior.
+`ime-gates` client drives the kit's `SearchEntry` and `FontDialog` search with
+real engines. The checker identifies a single toplevel by PID, so the font
+mode opens the same dialog draft in an independent `AppWindow`. The default-off
+`nk-view/ime-gates` feature exposes the event, focused editor and cursor
+observation points. The probe owns fault injection. The matrix compiles and
+runs only on schedule/manual CI. A forwarded Escape after an IME finishes
+composition consumes that operation's one-shot boundary and preserves the
+committed query.
 
 Settings' D7 header geometry is exported from tokens/header.json, sourced from
 Main.dc.html in the owner's 23-10 artifact. Header controls are 32 high at y=8;

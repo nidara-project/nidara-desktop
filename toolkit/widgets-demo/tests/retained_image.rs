@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Real exported styles/Tree/CPU paint; synthetic image pixels, no native/provider claim.
+use nk_platform::{exports::Exports, portal::Appearance};
 use nk_render::{ImageFit, Raster};
-use nk_settings::{exports::Exports, portal::Appearance, styles::Styles};
 use nk_text::{FontSet, ParleyBackend, Size};
+use nk_widgets::styles::Styles;
 use nk_widgets::{ImageStyle, Kind, Surface, Tree};
 use std::sync::Arc;
 #[test]

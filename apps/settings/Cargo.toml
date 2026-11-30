@@ -14,7 +14,6 @@ nidara-kit = { path = "../../toolkit/crates/nidara-kit" }
 nk-a11y = { path = "../../toolkit/crates/nk-a11y" }
 nk-render = { path = "../../toolkit/crates/nk-render" }
 nk-text = { path = "../../toolkit/crates/nk-text", features = ["system-fonts"] }
-nk-widgets = { path = "../../toolkit/crates/nk-widgets" }
 nk-wayland = { path = "../../toolkit/crates/nk-wayland" }
 nk-platform = { path = "../../toolkit/crates/nk-platform" }
 serde_json = "1"
@@ -31,7 +30,7 @@ jpeg-decoder = { version = "0.3.2", default-features = false }
 nk-icons = { path = "../../toolkit/crates/nk-icons" }
 
 [features]
-ime-gates = ["nk-widgets/ime-gates"]
+ime-gates = ["nidara-kit/ime-gates"]
 
 [[bin]]
 name = "nk-settings-ime"
