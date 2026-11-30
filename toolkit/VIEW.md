@@ -81,8 +81,8 @@ toolkit/crates/nk-view     nk-view → nk-text, nk-render, nk-a11y, nk-wayland (
 ```
 
 - `nk-view` depends on nothing in `apps/shell`. The shell depends on it.
-- It uses `nk-widgets` only for models two surfaces share with the native Settings: the scroll
-  bar (§8) and the slider's range (§12.1). `nk-widgets` does not depend on it.
+- It depends on no other widget layer: the scroll bar (§8) and the slider's range (§12.1) are
+  its own (#1103 8z d1), and `nk-widgets`, which once lent them, is gone (d6).
 - It owns no Wayland connection. The surface hands `nk-view`'s output (placed rects, paint,
   semantics, panes with their state regions) to `nk-wayland`, as today.
 
@@ -111,7 +111,7 @@ The view is `serde`-serializable, as #1048 asks. Actions are names, never code.
 
 ## 3. Layout (piece 1)
 
-**Two passes, as in `nk-widgets`.** First each node is measured under a width constraint, keeping
+**Two passes, as `nk-widgets` had.** First each node is measured under a width constraint, keeping
 the `nk-text` layout that paint will use. Then it is placed. The same placed rectangles feed paint,
 hit-testing, semantics and the material. Nothing computes a position twice.
 
@@ -175,9 +175,9 @@ The surface receives only the effect: `Activated(key, action)`.
 - **Hover and press are Hyalo's washes.** For each `Pane`, `nk-view` produces that pane's
   `StateRegion`s (`nk-wayland::control_material`), with the wash and fade taken from the exported
   glass tokens (`tokens/glass.json`, its `states`: hover 8 %, press, destructive hover and
-  press, 150 ms), as the old Tree's control recipe read them (`widgets-demo/src/control.rs`). A surface writes
+  press, 150 ms), as the old Tree's control recipe read them. A surface writes
   no wash value. The bar's client-painted 8 % goes away when the bar is ported.
-- **The focus ring is content**, drawn by `nk-view`, as `nk-widgets` does (D8). It follows the
+- **The focus ring is content**, drawn by `nk-view`, as `nk-widgets` did (D8). It follows the
   control's shape and spends no wash.
 - **Without the material protocol (D5)**, `nk-view` paints the same washes in the client, from
   the same tokens: one fallback path, not one per surface.
@@ -491,7 +491,7 @@ panel does.
 
 Measured with `toolkit/crates/nk-wayland/examples/glass-count-probe.rs`: one layer surface with
 N cards of 232 × 60, moved one pixel every frame so that the glass is redrawn every frame, in the
-private nested Hyalo of `toolkit/widgets-demo/check-headless.sh` on this machine's GPU, at
+private nested Hyalo of `toolkit/harness/check-headless.sh` on this machine's GPU, at
 1272 × 688. The figures are the averages from `nidara-hyalo msg stats`:
 
 | Glass | Captures per frame | GPU per frame | Glass textures |
@@ -680,8 +680,8 @@ hand is the view's.
 
 `nk-view` is the kit's one way to build an interface, for apps as well as the shell. Every
 interface uses only kit components (SKILL.md, commandment 13); a component the kit lacks is added
-here first, then used. `nk-widgets` keeps serving Settings until each of its components has
-moved here, and is then retired. Nothing in §1–§12 changes for the surfaces already built on
+here first, then used. `nk-widgets` served Settings until each of its components had moved
+here, and was deleted in #1103 8z (d6). Nothing in §1–§12 changes for the surfaces already built on
 this contract.
 
 A shell toplevel that presents a session prompt can call
@@ -699,9 +699,8 @@ same retained input, IME and clipboard routing as an application page.
   get it from the same value.
 - **Its keyboard is the view's** (§4): what it adds (a checkbox's Space, a radio group's arrows)
   goes into `ViewState`, not into the app.
-- **It has one copy.** A component that exists in `nk-widgets` too moves here with its
-  behaviour (focus, IME, keys, readers, agent risk), and the `nk-widgets` copy goes when its
-  last user does.
+- **It has one copy.** A component is built here once, with its behaviour (focus, IME, keys,
+  readers, agent risk). The second copies `nk-widgets` held went with that crate (#1103 8z d6).
 
 ### 13.2 An application window
 
@@ -1268,14 +1267,14 @@ content from Tab order and the reader tree. A disabled header neither activates 
 accepts a reader request. No new Configure property or view-specific dispatch is needed:
 new components receive their data in their constructor.
 
-Measures and tones match Settings' existing nk-widgets disclosure: common padding,
+Measures and tones matched Settings' nk-widgets disclosure: common padding,
 ROW_HEIGHT.single, body text and disabled inks, a full-row neutral hover and the shared focus
 outline (§13.4), both at the `sm` corner of an activatable list row (§13.6): square, they looked
 like no other row in the kit (owner, #1156). rows.disclosure exports the 16px icon and the nd-pan-end 24-unit path/stroke;
 turning it by 90 degrees reproduces nd-pan-down, with intermediate angles supplied by
 the generic target motion. The body reserves its icon slot with a fixed empty row,
-not a flex spacer. The gallery catalogue now records both implementations; Settings
-keeps nk-widgets until its own migration.
+not a flex spacer. Settings kept nk-widgets until its own migration (#1103 8z), and the
+catalogue now records nk-view's alone.
 
 Enabling reduced motion during an existing target/Reveal ease now drops that ease at
 the next tick and uses its destination immediately. This fixes the common motion engine,

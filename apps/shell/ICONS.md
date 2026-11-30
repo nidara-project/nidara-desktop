@@ -49,7 +49,7 @@ reuse removes reopen traffic without one.
 
 Run `check-icons-headless.sh` with `NK_ICON_OWNER_FIXTURE` pointing to JSON with
 `theme` and serialized typed dock `layout`, plus `NK_SESSIOND_BIN`, `NK_DOCK_BIN`,
-`HYALO_BIN`, `NK_SETTINGS_DATA` and `NK_WIDGETS_LOG`. `NK_ICON_ASSERT=1` requires
+`HYALO_BIN`, `NK_SETTINGS_DATA` and `NK_HARNESS_LOG`. `NK_ICON_ASSERT=1` requires
 complete first visible batches and zero GetIcon on warm Apps reopen. This is a
 private bus, catalogue and settings database under software Hyalo, using copies
 of installed desktop entries and the real theme. It does not alter the owner's

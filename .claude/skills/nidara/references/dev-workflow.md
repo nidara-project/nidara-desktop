@@ -3297,8 +3297,8 @@ applied at `map`, not `realize`, because GTK stamps the process-wide id on the
 ### Exercising bounded native menus (#959 B)
 
 Use `apps/settings/check-bounded-menu-headless.sh` with absolute HYALO_BIN,
-NK_WIDGETS_BIN (the built `bounded-menu-probe` example), NK_SETTINGS_DATA exports
-and a fresh NK_WIDGETS_LOG. It runs the existing private Cage/Hyalo harness, not
+NK_HARNESS_BIN (the built `bounded-menu-probe` example), NK_SETTINGS_DATA exports
+and a fresh NK_HARNESS_LOG. It runs the existing private Cage/Hyalo harness, not
 the owner's Wayland socket/bus/settings. Check disk first; stop below 10 GiB.
 The two GTK reservation fixtures use Cairo/shm: default GTK GL/dmabuf on this
 software headless path can fail import and crash before the popup is tested.

@@ -13,7 +13,7 @@ import gi
 gi.require_version('Gio','2.0')
 from gi.repository import Gio,GLib
 root=__import__('pathlib').Path(sys.argv[1])
-log=__import__('pathlib').Path(os.environ['NK_WIDGETS_LOG'])/'cc-network-actions'
+log=__import__('pathlib').Path(os.environ['NK_HARNESS_LOG'])/'cc-network-actions'
 password='privatepassword'
 def args(*types,direction='in'):
     return ''.join('<arg type="'+t+'" direction="'+direction+'"/>' for t in types)

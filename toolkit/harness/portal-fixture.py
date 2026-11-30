@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LGPL-3.0-or-later
-"""Only for the private local headless demo check, never installed or CI evidence."""
+"""Only for the private local headless checks (check-headless.sh), never installed or CI evidence."""
 import os
 from pathlib import Path
 import subprocess
@@ -8,7 +8,7 @@ import sys
 import threading
 from gi.repository import Gio, GLib
 
-if Path(os.environ['XDG_RUNTIME_DIR']).resolve() != Path(os.environ['NK_WIDGETS_RUN']).resolve() / 'runtime':
+if Path(os.environ['XDG_RUNTIME_DIR']).resolve() != Path(os.environ['NK_HARNESS_RUN']).resolve() / 'runtime':
     raise SystemExit('private widget runtime required')
 XML = '''<node><interface name="org.freedesktop.portal.Settings">
 <method name="ReadAll"><arg direction="in" type="as"/><arg direction="out" type="a{sa{sv}}"/></method>

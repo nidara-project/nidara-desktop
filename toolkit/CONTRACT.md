@@ -35,11 +35,10 @@ toolkit/                     its own Cargo workspace, like hyalo/ and session/ (
     nk-a11y/                 the semantic tree + its AT-SPI projection     (pure, no Wayland)
     nk-render/               rasterises a frame into pixels                (no Wayland)
     nk-wayland/              the connection: window, buffers, input, IME, our protocols
-    nk-widgets/              retained structural widgets, derived semantics (phase 1)
     nk-icons/                interface icons by name, as vector shapes      (pure, no Wayland)
     nk-platform/             how a program learns its appearance: tokens, portal, styles, glass
   phase0/                    the test window (a binary, nk-phase0), and its checks
-  widgets-demo/              the fixed-data structural-widget demo (phase 1)
+  harness/                   the checks' private headless cage → nested Hyalo, and its portal fixture
   settings/                  the native Settings (phase 1, #915): nk-settings
 protocols/
   nidara-layers-v1.xml       NEW, the layers protocol (below) — both ends, like the others
@@ -48,12 +47,12 @@ hyalo/compositor/src/protocols/layers.rs   its server half
 
 - **Dependencies point one way:** `phase0 → nk-wayland, nk-render, nk-a11y, nk-text`;
   `nk-render → nk-text` (it paints glyph runs); phase 1 adds
-  `nk-widgets → nk-platform, nk-text, nk-render, nk-a11y, nk-wayland` and
-  `widgets-demo → nk-widgets` (the demo also uses the transport/provider/text public APIs),
-  `nk-platform → nk-wayland, nk-render, nk-text`, and `settings → nk-platform, nk-widgets` and the rest (its
-  data layer depends on nothing of ours: `zbus` and `serde_json` only). An app never depends on
-  another app: the shell and the widgets demo reach their appearance through `nk-platform`,
-  never through `nk-settings` (#1072). `nk-text` and `nk-a11y` never
+  `nk-platform → nk-wayland, nk-render, nk-text`, and the applications (`settings`, the shell,
+  the lock screen, the file chooser) on `nidara-kit` (`nk::`, over `nk-view`), `nk-platform` and
+  the rest (Settings' data layer depends on nothing of ours: `zbus` and `serde_json` only). An
+  app never depends on another app: the shell reaches its appearance through `nk-platform`,
+  never through `nk-settings` (#1072). The phase-1 retained layer, `nk-widgets`, and its demo
+  were removed in #1103 8z (d6): everything on them moved onto `nk-view`. `nk-text` and `nk-a11y` never
   import Wayland or each other, so they are built and tested with no compositor.
 - **One workspace for the toolkit, separate from Hyalo's.** Nothing Rust is shared with Hyalo in
   phase 0: what both ends share is the protocol XML in `protocols/`, which each end generates
@@ -280,8 +279,8 @@ press on the empty track jumps there, then drags. The hit lane never grows. Time
 only through `Tree::tick_scrollbars(now)`, which the app calls from its idle; a press the bar
 takes never reaches the row under it. Without the style there is no bar. The bar itself
 (`ScrollBar`, `BarGeometry`, `ScrollbarStyle::geometry`) stands apart from the Tree; `nk-view`
-has the same bar in `src/scrollbar.rs` (VIEW.md §8), and the Tree's copy goes with `nk-widgets`
-(#1103 8z).
+has the same bar in `src/scrollbar.rs` (VIEW.md §8); the Tree's copy went with `nk-widgets`
+(#1103 8z d6).
 
 ### Dropdown menu list (#882/#915)
 
@@ -481,7 +480,7 @@ require dedicated evidence, not compilation of this controller.
 
 The separate `dropdown-provider-probe` diagnostic composes this controller with
 one real Bridge and the standard nk-wayland host, using opaque fallback. Its
-private-bus wrapper reuses widgets-demo/check-headless.sh; all evidence/runtime
+private-bus wrapper reuses toolkit/harness/check-headless.sh; all evidence/runtime
 must stay under target or the owner's task directory. The checker observes
 completed input, a new parent commit and provider publication before asserting
 selection/focus/stable IDs. Fault controls must reach their own value assertion;
@@ -571,138 +570,16 @@ the actual Rust bar and Settings preferences remain C.
 
 This primitive alone is not a Dropdown, keyboard/Orca gate or native acceptance.
 
-## nk-widgets (phase 1, #873)
+## nk-widgets (phase 1, #873) — removed
 
-Dependencies point one way: `nk-widgets → nk-text, nk-render, nk-a11y, nk-wayland`.
-Applications use `nk-wayland::Application`; no widget or demo owns a Wayland connection.
-Phase 0 remains an independent client of those four crates.
-
-- A retained, window-owned tree allocates monotonically increasing ids, never reused.
-  Targets pair an id with the tree generation; stale, hidden and disabled actions fail.
-  Semantics, label relations, painting and hit-testing all derive from this tree.
-- Layout measures under constraints, retaining the `nk-text::Layout` it paints, then places.
-  Layout, paint and semantics invalidations are distinct. Font/text scale changes remeasure
-  while keeping ids, focus and scroll offsets. There is one focus and one pointer capture;
-  Tab order follows tree order, and release belongs to the node that was pressed.
-- `Tree::set_active` is idempotent: repeating the current physical activation state
-  preserves pending invalidations and adds none. A real transition invalidates root
-  semantics and search caret paint; it preserves retained focus and widget ids.
-  Unchanged hidden/disabled setters validate the id and return before traversing
-  focus order; focus repair is required only for a real availability transition.
-- Window, sidebar/page list, title bar, scroll region, group/header/row, switch and button
-  are the phase-1 foundations. Hidden subtrees leave semantics; offscreen subtrees remain
-  VISIBLE, with SHOWING determined by intersection with the unoccluded viewport. Focus
-  scrolls into that viewport. Groups and controls have explicit label relations.
-- D7: the root content buffer spans the whole window. Sidebar and title bar have independent
-  synchronized layers above it; layout reserves leading/top insets. Content can scroll under
-  both. The title bar has no divider. Collapse releases the leading inset on the pane's
-  curve; content is measured/placed again at each sample, with the title pane following
-  that inset. `Metrics.content` is the fixed WINDOW_LAYOUT content width: the breakpoint
-  is sidebar + content, never a page's natural size. Below it, the title's sidebar button
-  opens an overlay with zero inset; a page choice, Escape or outside click dismisses it.
-  At/above the breakpoint, it docks again. The title bar
-  exposes its sidebar action with `Tree::sidebar_button`; other buttons stay app actions.
-  Pane materials are resolved separately at their actual shorter side on resize,
-  from the portal-selected glass export variant and its size steps.
-  Missing material OR layers uses D5: opaque panes and content clipped to the insets.
-  Missing material also paints an opaque root base; otherwise D6 still owns that background.
-  The application supplies exported colours/measurements and the menus' panel Material.
-  `Tree::set_sidebar_frame` supplies the floating margin/radius. The title uses
-  `TitlebarStyle` and `nk-wayland::set_layer_blur` with explicit `Blur`/`GradedPane`
-  bands, no glass tone/rim. The background fade is Hyalo's: the kit asks for it with
-  `set_layer_fade` (`nidara-material-v1` `set_background_fade`) and Hyalo paints the
-  window's own background at its level (#1148 point 11); reduced transparency makes it
-  opaque and unblurred. The provisional recipe remains the owner's D7 choice.
-  `Tree::window_controls` supplies retained client buttons; a server layout replaces
-  them and reserves its actual side/size. The app opts in before configure with
-  `Application::window_controls`, places the root-local box, and sends fallback
-  actions through `Window::window_action` from the same activation path.
-  D8: `highlight_shape` is shared by selection, hover and keyboard-only focus.
-  Lists take inset/opacity and separator thickness/colour from
-  `toolkit/tokens/list.json` via `components.json`'s mode variant `list` object.
-  Shared focus colour/width/gap come from `toolkit/tokens/focus.json` via the
-  sibling `focus` object (#1103 step 5b), also consumed by the legacy adapter. Readers
-  select the portal variant and reject absent fields rather than guessing defaults.
-  Common geometry and named content widths live in components.json too; glass.json
-  remains material-only. Group + rows is the shared reusable options component.
-  `Tree::set_page_width` names Form/None; Reading requires measured tokens first.
-  Form aliases WINDOW_LAYOUT.content/contentFloor and centres in the sampled
-  content viewport beside the sidebar, preserving horizontal access below its floor.
-  Content scrolling dirties root content, not the pane buffers. The sidebar has its own
-  clamped vertical offset and reveals focused pages below its fixed header. Vertical
-  layer scroll routes to sidebar/content for sidebar/title respectively; horizontal
-  layer scroll routes to content through nk-wayland::LayerEvent::HorizontalScroll.
-  A scroll event carries a `ScrollAmount`: its pixels, and its wheel detents when a wheel
-  gave it (seat v8 `axis_value120`, or `axis_discrete` from an older seat). This Tree scrolls
-  by the pixels; `nk-view` scrolls a wheel by its detents (VIEW.md §8).
-  The no-layers fallback uses one
-  sampled client timeline for paint/hit-testing/focus, with AT-SPI bounds at model values;
-  reduced motion omits the transition. Hyalo's layer glass is separate work.
-- **Radio groups (#882)**: `Tree::choices(group, label, ChoiceKind, options, selected)` makes a
-  row whose control is a `Choices` holding one `Choice` per option, one always chosen. The
-  segmented choice (also the preset choice) and the swatch choice are ONE component with two
-  looks (`ChoiceKind`); the look's numbers and colours come from `toolkit/tokens/choices.json`
-  through `components.json`'s `choices` (taken from the current Settings, provisional until the
-  owner's review), handed over as `ChoiceStyle` — measuring a group without it is an error.
-  Keyboard as a radio group: ONE Tab stop per group, its chosen option; the arrows, Home and End
-  move the focus AND the choice, wrapping and passing over disabled options
-  (`Tree::control_key`, called by `Composition::event` before Tab/activation). A click or
-  Space/Enter chooses; `set_choice` updates from the model without activating. AT-SPI: the group
-  is a `Panel` named and labelled by its row, each option a `RadioButton` with its own name and
-  `checked`. The keyboard ring of a choice goes OUTSIDE its shape (the kit's
-  `nidara-focus-ring` offset): on the chosen segment, the accent, an inner ring would not show.
-  `scripts/ci/nk-choices-check.py` drives the demo's `--choices` mode through libatspi with a
-  control per assertion (two chosen, an unnamed swatch, a swatch that is not a radio, arrows
-  ignored).
-- **Range controls (#882)**: `Tree::slider(group, label, ValueRange, value)` and
-  `Tree::fields(group, label, [(name, ValueRange, value)])` (the time fields: one spin button
-  per part, each named, "From hour"). A `ValueRange` is min, max, step, whether it wraps (a
-  clock's hours do, a slider never), zero padding, decimals and unit; its text is what the
-  control shows and a reader says ("4500 K", "07"). Every source of a value goes through ONE
-  clamp-and-step (`set_value`): the model, the keys, the pointer, and AT-SPI's
-  `Value.CurrentValue` (`request_value`, generation-checked, like a click). A changed value is
-  `Effect::Changed(id)`. Keys (`control_key`): a slider takes ←/→ and ↑/↓ one step, Page Up/Down
-  `pageSteps`, Home/End its ends; a spin button only ↑/↓, Page and Home/End — ←/→ stay the field
-  caret's. Pointer: a press puts the slider's thumb under it and a captured drag follows; a click
-  on a spin button's − / + steps it. A value's room is measured from its widest text (min or
-  max), so a change never moves the row. Look from `toolkit/tokens/range.json` (the kit's
-  `slider.ts` + `NidaraSliderRow`, `spinbutton.time-spin`) through `components.json`'s `range`,
-  as `RangeStyle`; none compiled in. AT-SPI: `Slider` named by its row, `Panel` of
-  `SpinButton`s labelled by its row, each with `ValueInfo` and `Action::SetValue` (not
-  Activate). `nk-choices-check.py` asserts them with a control each: the spoken text dropped,
-  a Value that stays at the old number after a key, a `SetValue` ignored, an unnamed spin.
-  `nk-choices-orca-check.py` is their real Orca walk (the A7 "real Orca rows"): focus on the
-  chosen segment and → to the next, the slider and →, the hour and ↑, each asserted on Orca's
-  SPEECH OUTPUT, each with a fault that must silence its step.
-- **Icons (#915)**: `nk-icons` is the shell's `Icons.ts` lookup for the toolkit — the
-  interface icon theme only if installed and declaring `X-Nidara-Icon-Spec`, the file GTK would
-  take for the size, the reference theme for a name the theme lacks or draws nothing for — and
-  hands back vector shapes, not pixels. `nk-render`'s `Canvas::icon` paints them in one ink as
-  ONE layer at the ink's alpha (a symbolic icon's crossing strokes are not laid twice). A tree
-  draws its icons from `Tree::set_icon_theme(Icons)`; an icon drawn without it is an error. The
-  slider's flanking icons: `Tree::set_slider_icons(slider, [lesser, greater])`, sized, faded
-  and spaced by `RangeStyle` (`range.json` `iconSize`/`iconOpacity`/`iconGap`, the kit's
-  `NidaraSliderRow`). Dependencies: `nk-render → nk-icons`, `nk-widgets → nk-icons`.
-- **Row texts and the disclosure (#915)**: `Tree::set_subtitle(row, text)` — a second line
-  under the row's label, the two centred as one block; AT-SPI: the description of the row and
-  of its control. `Tree::set_footer(group, text)` — under the group's card, which stops
-  `footer_gap` above it; hidden like any node, which is how `footerWhen` is followed.
-  `Tree::disclosure(group, label, expanded)` — a focusable row, activated anywhere on it (its
-  state already flipped, `Effect::Activated`), a chevron at its trailing edge; the application
-  shows and hides what follows it; AT-SPI: an expandable `ToggleButton` (`States::expandable`,
-  new in nk-a11y). Look: `RowTextStyle` (`toolkit/tokens/rows.json` → `components.json`
-  `rows`: the kit's `.nidara-row-subtitle`, `.nidara-list-footer`, the Settings' "Advanced" row).
-- **Switch look (#915)**: `Tree::set_switch_style(SwitchStyle)` — border and its checked
-  colour, track, checked fill, thumb, the thumb's margin, the disabled opacity — from
-  `toolkit/tokens/switch.json` through `components.json`'s `switch` (the kit's
-  `.nidara-switch`). Its size stays `Metrics::switch_width` × `Metrics::control`, which come
-  from the same entry. A switch painted without it is an error. Not carried yet: the kit's
-  shadows (nk-render has none) and its colour transition.
-- `nk-a11y` projects panel/list/scroll-pane/toggle-button roles, label relations and separate
-  hidden/offscreen state. Its existing phase-0 roles and hidden-state semantics remain valid.
-- `widgets-demo` and `scripts/ci/nk-widgets-check.py` exercise the tree through the public
-  AT-SPI provider and Hyalo's layer listing; faults belong only to the demo. Each oracle
-  requires a logged applied mutation and a failed assertion (never a crash or timeout).
+The retained structural layer (`toolkit/crates/nk-widgets`: the window-owned Tree, its kinds,
+derived semantics and Composition) and its fixed-data demo (`toolkit/widgets-demo`, checked by
+`nk-widgets-check.py` and the radio-group checks of #882) were deleted in #1103 8z (d6), once
+Settings, the shell and the display selector had moved onto `nk-view` (VIEW.md §13). The
+sections below marked #915 or #882 describe that layer: they are the record of what nk-view's
+components had to match, not a description of code that exists. Where each component stands
+now is `toolkit/gallery/catalogue.json`. The checks' headless harness, which lived in the demo,
+is `toolkit/harness/check-headless.sh`.
 
 ## Who draws what on glass
 
@@ -921,14 +798,14 @@ native demo.
 
 ## The platform (`crates/nk-platform`, #1072)
 
-The one door to appearance for any Nidara program: the shell, Settings, the widgets demo and
+The one door to appearance for any Nidara program: the shell, Settings, the gallery and
 every later app (Apps, bar apps). Nothing in it is an app's own, and it carries no window.
 
 | Module | Offers |
 |---|---|
 | `portal` | `Portal::watch(connection)`, `read()` → `Appearance` (accent, dark, reduce transparency, window background, reduced motion, interface font and text scale), `changed()`. What a program paints with; `Config1` is for editing only |
 | `exports` | `Exports::load(root)` (`NK_SETTINGS_DATA`, else `/usr/share/nidara/settings-data`; another `version` is an error), `text(i18n key)` (the shell's locale rule from `LANG`, English per key), `tokens(&Appearance)` → the colour set, the glass variant, the components variant — or an error, never the nearest; `read(root, file)` for one more file of the export |
-| `styles` | `colour(&Tokens, name)`, `parse`, `number`, `font_style`: the token readers. The mapping to `nk-widgets`' styles (`Styles::new`, `apply(&mut Tree)`) is `nk_widgets::styles`, and goes with that crate (#1103 8z) |
+| `styles` | `colour(&Tokens, name)`, `parse`, `number`, `font_style`: the token readers |
 | `material` | `panel::PanelMaterial`: the strict reader of the exported panel glass |
 | `font_description` | a `Config1`/portal Pango font description, parsed |
 
@@ -939,7 +816,7 @@ platform's plus `pages`/`page(id)`), which dereferences to the platform's type.
 
 `nk_platform::material::panel` (formerly `nk_settings::material`) owns the strict installed-export
 reader PanelMaterial; nothing re-parses a material recipe. The control recipe (ControlRecipe,
-capsule_metrics) has one reader, the widgets demo, and lives there (`widgets-demo/src/control.rs`).
+capsule_metrics) had one reader, the widgets demo, and went with it (#1103 8z d6).
 The move preserves exact portal variants, short-side selection, validation,
 null state-ink semantics and separation of glass/component geometry. Exports and
 portal values are caller inputs; this module does not create a host or connect
@@ -989,9 +866,7 @@ either half depends on it.
   are the manifest's `custom`/`decoration` and `dropdown` (every row whose `ui.control` is
   `dropdown`). Claude's are in `builders` (`accentPicker`, `nightScheduleTimes`); Sol's in their
   own modules.
-- `styles`: the platform's `Styles` (above) plus this app's `header` and `wallpaper` looks. The
-  widgets demo uses the platform's alone (`widgets-demo → nk-platform`); its own panel and title
-  bar recipe stay in the demo.
+- `styles`: the platform's `Styles` (above) plus this app's `header` and `wallpaper` looks.
 
 The Router exports its Request interface in both Native and EntryPoint modes;
 only EntryPoint takes the legacy entry-point name. A second native process hands
@@ -1005,7 +880,7 @@ its launcher/wait policy. The native side never launches a second legacy entry.
 ### Settings window composition (Sol, #915)
 
 `settings::material::{panel, control}` owns the exact exported panel/control readers,
-including capsule geometry from components.json. The widgets demo reuses those readers;
+including capsule geometry from components.json. The widgets demo reused those readers;
 the app does not copy their recipes or fall back to compiled material numbers.
 `settings::window::Shell` builds the retained sidebar, title bar, content scroll region
 and one capsule of window-control Buttons. Labels are supplied by the caller, already
@@ -1602,8 +1477,8 @@ compositor cancels even when a reply is late. Ordinary value edits keep semantic
 control IDs; topology/selection/confirmation replace the corresponding content
 with a fresh publication namespace. The native app still owns one Bridge.
 
-The separate `nidara-display-selector` binary uses nk-wayland/nk-widgets and one
-Bridge, with its own app-id. Hyalo's locked-state-guarded `display-selector` action
+The separate `nidara-display-selector` binary is a one-page `nk::AppWindow`
+(`single_page`, #1103 8z d4), with its own app-id. Hyalo's locked-state-guarded `display-selector` action
 raises a mapped instance instead of inventing a client activation token. Super+P
 launches the packaged selector; Super+Shift+P retains pseudo. An app-id rule makes
 it floating and centered even in tiling. PKGBUILD and install.sh build/install

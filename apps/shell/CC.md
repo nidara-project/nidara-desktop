@@ -354,7 +354,7 @@ in the log. AT-SPI stable English action identifiers are independent of their
 localized names/descriptions, supplied by each current semantic node.
 
 `cc_edit_locale_check.py` runs a short private Spanish reader walk via
-`check-notifications-headless.sh` with `NK_WIDGETS_CHECK` selecting that file.
+`check-notifications-headless.sh` with `NK_HARNESS_CHECK` selecting that file.
 It checks stable English action IDs against localized names/descriptions and the
 existing capacity key. The normal edit walk also covers keyboard and pointer
 out-of-grid targets; pure tests cover write acknowledgement versus a concurrent

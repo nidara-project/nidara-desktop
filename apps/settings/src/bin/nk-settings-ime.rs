@@ -78,7 +78,7 @@ impl Observer for Gate {
             "barrier": read_to_string(&self.barrier).map_err(|e| e.to_string())?,
             // Only advertise readiness after fcitx has acknowledged the text input.
             // A mapped window and a populated catalogue can both precede its keyboard grab.
-            "catalogue_ready": self.ime_count > 0,
+            "ready": self.ime_count > 0,
         });
         writeln!(self.log, "IME_STATE {state}").map_err(|e| e.to_string())?;
         self.log.flush().map_err(|e| e.to_string())?;

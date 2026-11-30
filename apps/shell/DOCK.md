@@ -500,7 +500,7 @@ CI proposal. `NK_DOCK_POINTER_TRACE=1` records client Wayland events on failure.
   rectangles inside its slots, and libatspi walks every item. It also requires the Trash's
   theme art (both looks) and its fill (a file trashed in the private session), and a
   minimized window's picture. Other output scales: pass a Hyalo config with
-  `[outputs.winit] scale = 1.25` (or 2) as `NK_WIDGETS_HYALO_CONFIG`; 1, 1.25 and 2 pass. D2's steps
+  `[outputs.winit] scale = 1.25` (or 2) as `NK_HARNESS_HYALO_CONFIG`; 1, 1.25 and 2 pass. D2's steps
   pass at all three too (2026-11-01); at scale 2 the nested output is only 636×344
   logical, so magnification grows a 64 px icon to 85 rather than 121, as the envelope's
   bounds say, and the check asks only that it grows.
@@ -515,7 +515,7 @@ This uses the same private Cage/Hyalo harness, never the installed session. It
 drags the only running app into pins, a live pin back among running apps, and a
 pin without windows into running. It reads back the stored layout and AT-SPI
 order, checks no adjacent/end separators during the drag, and keeps screenshots
-and a JSON report in `NK_WIDGETS_LOG`. The ordinary D1/D2 checker remains unchanged
+and a JSON report in `NK_HARNESS_LOG`. The ordinary D1/D2 checker remains unchanged
 when the variable is absent.
 
 Local software rendering and unit spring checks do not establish the owner's

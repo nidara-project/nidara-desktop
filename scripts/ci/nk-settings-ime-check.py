@@ -46,7 +46,7 @@ def run(p, field, engine, scale, target=None):
         fcitx = native.start_ime(p, engine, label, engine_log, env)
         app = p.start([native.BIN, field], client_log, env)
         win = native.wait(lambda: next((w for w in p.msg('windows')['windows'] if w['pid'] == app.pid), None), 'mapped Settings field')
-        native.wait(lambda: (directory / 'state.jsonl').stat().st_size and ime.state(directory)['catalogue_ready'], 'real field/catalogue ready')
+        native.wait(lambda: (directory / 'state.jsonl').stat().st_size and ime.state(directory)['ready'], 'real field ready for the input method')
         native.wait(lambda: 'Loaded addon ' + engine in engine_log.read_text(), 'engine loaded', 20)
 
         def drain():

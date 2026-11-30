@@ -218,7 +218,7 @@ These are non-negotiable. Violating them produces bugs that are hard to debug be
     kit for apps and shell, comparable to GTK or AppKit, with `nk-view` as its base; it covers the
     whole of `toolkit/CATALOG.md`, checkboxes included. Truly custom content (a chart, a picture)
     is drawn inside the kit's drawing node, never as a stand-in for a widget. Today's hand-made
-    shell surfaces and `nk-widgets` are debt that #1079 moves onto the kit. Exceptions are the
+    shell surfaces are debt that #1079 moves onto the kit. Exceptions are the
     owner's alone; the dock, with its own measure rule, may be one. A PR that adds a hand-made
     widget is not merged.
 
@@ -349,14 +349,14 @@ apt.sh used to report as "the mirror is not answering" while every retry was doo
 
 ### Native structural widgets
 
-The Rust structural layer is `toolkit/crates/nk-widgets` (#873): retained tree,
-measure/place, focus/capture and derived AT-SPI, with the D7 sidebar/title layers
-and D5 opaque fallback. D7 collapse reflows the inset; narrow windows use an
-overlay, and the sidebar scrolls independently. Start at its README and `references/architecture.md` →
-"Native toolkit structural widgets" before building on it. Apps use nk-wayland;
-phase0 stays independent. The fixed-data demo and libatspi controls live in
-`toolkit/widgets-demo` and `scripts/ci/nk-widgets-check.py`. Builds, evidence and
-logs for this work belong in target/ or ~/Nidara/ChatGPT/, never /tmp.
+The Rust structural layer is `nk-view`, which apps reach as `nk::` (`crates/nidara-kit`): start at
+`toolkit/VIEW.md` §13 and the gallery (`toolkit/gallery`, its `catalogue.json` says where each
+component stands). The old retained layer `nk-widgets` (#873) and its demo were deleted in #1103
+8z (d6); sections of `references/architecture.md` that describe its Tree are its record, not
+code. The checks' headless harness is `toolkit/harness/check-headless.sh`: a private cage →
+nested Hyalo running the check named by `NK_HARNESS_CHECK` against `NK_HARNESS_BIN`, evidence in
+`NK_HARNESS_LOG`. Builds, evidence and logs for this work belong in target/ or ~/Nidara/ChatGPT/,
+never /tmp.
 
 The phase0 pixel check confirms each typed key before saving its committed reference:
 at 1.25, the first glyph alone can pass the two-key ink threshold. Keep the original
@@ -540,7 +540,7 @@ before any grower does: a composition that wants a grower gives its gaps fixed w
 Disclosure is the first new component on that interface: data comes in its constructor,
 never a new Configure property. Disclosure.node builds its header plus a common Reveal;
 the app applies the Bool activation and rebuilds before commit. Pending header values and
-reader expansion last until reconciliation. Settings still uses nk-widgets. Its row/icon
+reader expansion last until reconciliation. Its row/icon
 measures and path come from rows/common/static exports, with the same neutral hover and
 focus. A fixed empty row reserves an icon slot; Spacer consumes spare space in a stack.
 Changing to reduced motion midflight must clear existing eases too, not just stop new ones.
@@ -634,8 +634,6 @@ keys, and no other page writes them.
   budget. A file that fails is not asked for again. Colour-only is a 1×1 raster of the colour.
 - **Nothing chosen:** `wallpaper.current` reads the shipped wallpaper (sessiond, `shown`), so
   a new account sees it marked.
-- **The old nk_widgets window** still has its `wallpaperPicker`. Its tests take the old group
-  from `tests/fixtures/old-appearance-wallpaper.json`, since `pages.json` no longer has it.
 Gaming (8d) is an ordinary page with one row, `gaming.silenceNotifications` (owner, 29-11:
 only what works). The Rust shell already holds banners back during a game; the game art and
 the power profile have no one to act on them, so the page does not offer them.
@@ -803,7 +801,7 @@ component is done when it is in nk-view with a page there. **Enforced** (#1156):
 catalogue names a type the kit lacks. A new component and its page land in the same PR.
 **A kit name says what the piece is, never who used it first**: `nk::ListRow` was
 `nk::SettingRow` until #1156, though any app uses it for any list. Check it with
-`toolkit/gallery/check-headless.sh` (the widgets demo's private harness: pages opened by a reader,
+`toolkit/gallery/check-headless.sh` (on the shared private harness: pages opened by a reader,
 screenshots at 1 and 1.25, the live samples driven, an inert control that must be caught); look at
 the screenshots, not only the PASS lines.
 
@@ -928,7 +926,7 @@ Out-of-grid moves are no-op/rollback; only capacity refusals use cc.menu.size-fu
   …": start there when a widget or the tray is missing.
 - Look at it with `scripts/dev/rust-session.sh --applications nidara-shell`. Check it with
   `apps/shell/check-dock-headless.sh`; other scales take
-  `NK_WIDGETS_HYALO_CONFIG` = a Hyalo config with `[outputs.winit] scale = 1.25`.
+  `NK_HARNESS_HYALO_CONFIG` = a Hyalo config with `[outputs.winit] scale = 1.25`.
 - A private schema overlay must link `*.enums.xml` too. Without them, every schema that
   names an enum is silently dropped, `org.gnome.desktop.interface` among them, and the
   icon theme reads as none (hicolor only). This cost two rounds.

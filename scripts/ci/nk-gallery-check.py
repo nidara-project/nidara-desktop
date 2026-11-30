@@ -24,8 +24,8 @@ gi.require_version('Atspi', '2.0')
 from gi.repository import Atspi, Gio, GLib
 
 ROOT = Path(__file__).resolve().parents[2]
-LOG = Path(os.environ.get('NK_WIDGETS_LOG', ROOT / 'toolkit/target/gallery-evidence')).resolve()
-BIN = os.environ.get('NK_WIDGETS_BIN', str(ROOT / 'toolkit/target/debug/nidara-kit-gallery'))
+LOG = Path(os.environ.get('NK_HARNESS_LOG', ROOT / 'toolkit/target/gallery-evidence')).resolve()
+BIN = os.environ.get('NK_HARNESS_BIN', str(ROOT / 'toolkit/target/debug/nidara-kit-gallery'))
 MSG = [os.environ.get('HYALO_BIN', 'nidara-hyalo'), 'msg']
 TITLE = 'Nidara Kit Gallery'
 PAGES = [('status', 'Status'), ('button', 'Button'), ('switch', 'Switch'),
@@ -41,7 +41,7 @@ if os.environ.get('NK_GALLERY_TEST') == 'vkms':
             or Path(os.environ['HYALO_CONTROL']).resolve() != Path('/tmp/hyalo/control')):
         raise RuntimeError('use the private hyalo-smoke vkms session')
 else:
-    if Path(os.environ['XDG_RUNTIME_DIR']).resolve() != Path(os.environ['NK_WIDGETS_RUN']).resolve() / 'runtime':
+    if Path(os.environ['XDG_RUNTIME_DIR']).resolve() != Path(os.environ['NK_HARNESS_RUN']).resolve() / 'runtime':
         raise RuntimeError('use toolkit/gallery/check-headless.sh')
 if LOG == Path('/tmp') or Path('/tmp') in LOG.parents:
     raise RuntimeError('gallery evidence must not use /tmp')

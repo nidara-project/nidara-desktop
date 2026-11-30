@@ -95,7 +95,7 @@ phase_build() {
     # twice in release on every run, ≈ 5 minutes each (measured 2026-11-04).
     local rustflags
     rustflags="$(makepkg_rustflags)"
-    RUSTFLAGS="$rustflags" cargo build --manifest-path "$REPO/toolkit/Cargo.toml" --release --locked -p nk-phase0 -p nk-settings-slice -p nk-widgets-demo
+    RUSTFLAGS="$rustflags" cargo build --manifest-path "$REPO/toolkit/Cargo.toml" --release --locked -p nk-phase0 -p nk-settings-slice
 
     # The checks' own clients below; everything of the product comes from the package.
     # The sandbox probe (what a Flatpak app sees, hyalo/compositor/src/sandbox.rs).
@@ -292,11 +292,9 @@ phase_run() {
         done
         if [ -d /tmp/hyalo/nk-layer-motion ]; then cp -a /tmp/hyalo/nk-layer-motion "$OUT/toolkit-layer-motion"; fi
         if [ -d "$REPO/toolkit/target/settings-ime-evidence" ]; then cp -a "$REPO/toolkit/target/settings-ime-evidence" "$OUT/toolkit-settings-ime"; fi
-        if [ -d "$REPO/toolkit/target/widgets-evidence" ]; then cp -a "$REPO/toolkit/target/widgets-evidence" "$OUT/toolkit-widgets"; fi
         if [ -d /tmp/hyalo/nk-phase0 ]; then cp -a /tmp/hyalo/nk-phase0 "$OUT/toolkit-phase0"; fi
         if [ -d /tmp/ni ]; then cp -a /tmp/ni "$OUT/toolkit-fcitx5"; fi
         if [ -d /tmp/no ]; then cp -a /tmp/no "$OUT/toolkit-orca"; fi
-        if [ -d /tmp/nc ]; then cp -a /tmp/nc "$OUT/toolkit-choices-orca"; fi
         chmod -R a+rX "$OUT"
         cp -f "$HOME"/.local/state/nidara/hyalo/crash-*.txt "$OUT"/ 2>/dev/null || true
         if [ $rc -ne 0 ]; then
@@ -849,8 +847,8 @@ PY
     if desktop_part && [ "${NK_GALLERY_NIGHTLY:-false}" = true ]; then
         phase "gallery"
         local gallery_started=$SECONDS gallery_status=0
-        NK_GALLERY_TEST=vkms NK_WIDGETS_BIN=/usr/bin/nidara-kit-gallery \
-            NK_WIDGETS_LOG="$OUT/toolkit-gallery" NK_SETTINGS_DATA=/usr/share/nidara/settings-data \
+        NK_GALLERY_TEST=vkms NK_HARNESS_BIN=/usr/bin/nidara-kit-gallery \
+            NK_HARNESS_LOG="$OUT/toolkit-gallery" NK_SETTINGS_DATA=/usr/share/nidara/settings-data \
             HYALO_IME_PROBE_BIN=/usr/local/bin/hyalo-ime-probe \
             python "$REPO/scripts/ci/nk-gallery-check.py" > "$OUT/gallery-nightly.log" 2>&1 \
             || gallery_status=$?
@@ -862,7 +860,7 @@ PY
         [ "$gallery_status" -eq 0 ] || { log "FAIL: nightly gallery acceptance"; exit "$gallery_status"; }
     fi
 
-    # Settings SearchInput + actual font chooser View, nightly/manual only.
+    # Settings' search fields (the kit's SearchEntry and FontDialog), nightly/manual only.
     if desktop_part && [ "${NK_SETTINGS_IME_NIGHTLY:-false}" = true ]; then
         phase "Settings input method"
         NK_PHASE0_TEST=vkms NK_PHASE0_LOG="$REPO/toolkit/target/settings-ime-evidence" \
@@ -901,7 +899,7 @@ PY
         # The baseline alone (scale 1, no controls) unless the checks or their faults changed
         # (ci-scope `full`); the nightly run has everything.
         if [ "${NK_REAL_FULL:-true}" = false ]; then
-            export NK_FCITX5_SCALES=1 NK_CHOICES_SCALES=1 NK_REAL_CONTROLS=0
+            export NK_FCITX5_SCALES=1 NK_REAL_CONTROLS=0
             log "real IME/Orca: baseline at scale 1 only, controls and scale 1.25 left to the nightly run (ci-scope full=false)"
         fi
         phase "real fcitx5"
@@ -912,30 +910,7 @@ PY
         NK_PHASE0_TEST=vkms NK_PHASE0_LOG=/tmp/no HYALO_LOG="$hyalo_log" python "$REPO/scripts/ci/nk-orca-check.py" \
             > /tmp/hyalo/nk-orca.log 2>&1 || real_status=1
         cat /tmp/hyalo/nk-orca.log
-        # The radio groups (#882) through libatspi, in the demo's --choices mode. Its evidence
-        # goes beside the widgets' (disk, not tmpfs).
-        phase "choices and choices with Orca"
-        mkdir -p "$REPO/toolkit/target/widgets-evidence"
-        NK_WIDGETS_TEST=vkms NK_SETTINGS_DATA=/usr/share/nidara/settings-data \
-            NK_WIDGETS_LOG="$REPO/toolkit/target/widgets-evidence" python "$REPO/scripts/ci/nk-choices-check.py" \
-            > "$REPO/toolkit/target/widgets-evidence/choices-check.log" 2>&1 || real_status=1
-        cat "$REPO/toolkit/target/widgets-evidence/choices-check.log"
-        # The same controls with real Orca (#882). A short log path: the speech socket's.
-        NK_PHASE0_TEST=vkms NK_PHASE0_LOG=/tmp/nc NK_SETTINGS_DATA=/usr/share/nidara/settings-data \
-            python "$REPO/scripts/ci/nk-choices-orca-check.py" > /tmp/hyalo/nk-choices-orca.log 2>&1 || real_status=1
-        cat /tmp/hyalo/nk-choices-orca.log
-        [ "$real_status" -eq 0 ] || { log "FAIL: real IME/Orca/choices gates; inspect toolkit-fcitx5, toolkit-orca, toolkit-choices-orca and widgets-evidence artifacts"; exit 1; }
-    fi
-
-    if desktop_part; then
-        phase "widgets"
-        # Phase 1 foundations beside phase 0. New evidence uses disk, not tmpfs.
-        mkdir -p "$REPO/toolkit/target/widgets-evidence"
-        NK_WIDGETS_TEST=vkms NK_SETTINGS_DATA=/usr/share/nidara/settings-data \
-            NK_WIDGETS_LOG="$REPO/toolkit/target/widgets-evidence" env -u NK_WIDGETS_STAGES python "$REPO/scripts/ci/nk-widgets-check.py" \
-            > "$REPO/toolkit/target/widgets-evidence/check.log" 2>&1 \
-            || { cat "$REPO/toolkit/target/widgets-evidence/check.log"; exit 1; }
-        cat "$REPO/toolkit/target/widgets-evidence/check.log"
+        [ "$real_status" -eq 0 ] || { log "FAIL: real IME/Orca gates; inspect the toolkit-fcitx5 and toolkit-orca artifacts"; exit 1; }
     fi
 
     # ── 4. Every product process must still be alive, with no panic.

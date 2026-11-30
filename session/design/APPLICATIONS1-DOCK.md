@@ -27,7 +27,7 @@ is pulled into the dock's first block.
 | Rust shell process, working binary `nidara-shell` | dock surface per output, ordered view, interactions, popups/chooser, trash UI, retained focus/a11y, Shell1 methods implemented by that process | acting as a privileged proxy for arbitrary clients |
 | Apps, a layer of the Rust shell process (owner, 2026-11-02; `apps/shell/src/launcher.rs`) | app-grid/search layer, own `.desktop` (opened through Shell1 `surface:app-grid`), launch and drag source | a fixed dock slot, a window, a workspace strip |
 | Hyalo | authoritative windows/workspaces/focus/lock/output/workarea, attention requests, activation validation, capture, minimize targets/motion, glass/material/controls | client content, application search, pin storage or client accessibility |
-| nk-wayland/nk-widgets | reusable layer-shell host, real input/serials, activation-token creation, capture client, DnD, compatible popup parent and bounded menus/chooser | a second Wayland host in the shell; app-specific launch policy |
+| nk-wayland/nk-view | reusable layer-shell host, real input/serials, activation-token creation, capture client, DnD, compatible popup parent and bounded menus/chooser | a second Wayland host in the shell; app-specific launch policy |
 
 Applications1 is opt-in on the nested Rust bus. It neither acquires the TS
 Shell name nor calls TS services. Shell1 belongs to the process which draws:

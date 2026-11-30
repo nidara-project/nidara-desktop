@@ -11,8 +11,8 @@ import re
 import subprocess
 import time
 
-LOG = Path(os.environ['NK_WIDGETS_LOG']).resolve()
-PROBE = Path(os.environ['NK_WIDGETS_BIN']).resolve().with_name('capture-probe')
+LOG = Path(os.environ['NK_HARNESS_LOG']).resolve()
+PROBE = Path(os.environ['NK_HARNESS_BIN']).resolve().with_name('capture-probe')
 TARGET = PROBE.with_name('capture-target')
 HYALO = os.environ['HYALO_BIN']
 ids, closed = LOG / 'capture.id', LOG / 'closed'

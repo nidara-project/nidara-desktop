@@ -10,8 +10,8 @@ from pathlib import Path
 import re
 import subprocess
 
-LOG = Path(os.environ['NK_WIDGETS_LOG']).resolve()
-PROBE = Path(os.environ['NK_WIDGETS_BIN']).resolve().with_name('output-probe')
+LOG = Path(os.environ['NK_HARNESS_LOG']).resolve()
+PROBE = Path(os.environ['NK_HARNESS_BIN']).resolve().with_name('output-probe')
 log = LOG / 'output.log'
 with log.open('w') as out:
     rc = subprocess.run([str(PROBE)], stdout=out, stderr=out, timeout=30).returncode

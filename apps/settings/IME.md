@@ -45,7 +45,7 @@ controls also rerun their prerequisite assertions. Missing required rows prevent
 `complete_matrix`.
 
 The fresh fcitx5 profile/theme/startup is shared with phase 0 through
-`nk-real-common.start_ime`. The probe starts reporting `catalogue_ready` after
+`nk-real-common.start_ime`. The probe starts reporting `ready` after
 the field exists and the first IME batch arrives. Mapping can precede the
 engine's keyboard grab on a cold compositor. Snapshot barriers wait for
 received IME batches and a fresh idle after seat dispatch. Clipboard seeds
