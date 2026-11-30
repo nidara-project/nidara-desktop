@@ -285,6 +285,12 @@ impl Session {
         self.store.as_ref()
     }
 
+    /// Whether the first snapshot has answered or failed: until then, which of the pages
+    /// drawn from Config1 exist is not known, so a request to show one waits.
+    pub fn settled(&self) -> bool {
+        self.store.is_some() || !self.asking
+    }
+
     /// Whether controls may be operated: a store that is the service's present state.
     pub fn available(&self) -> bool {
         self.current && self.store.is_some()

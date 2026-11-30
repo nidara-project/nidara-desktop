@@ -457,12 +457,9 @@ if [ "$MODE" = "dev" ]; then
     [ -d @girs ] || "$REPO_DIR/scripts/gen-types.sh" .
 fi
 
-echo "  Building Settings..."
-cd "$REPO_DIR/ui/shell"
-npx sass --no-charset ../settings/style.scss ../settings/style.css
-cd "$REPO_DIR/ui/settings"
-mkdir -p build
-"$REPO_DIR/scripts/bundle.sh" app.ts build/nidara-settings --native-host=nidara-settings --kit-external=/usr/share/nidara-kit/js
+# No GJS Settings since #1103 8z: Settings is the native application, built with the
+# toolkit below.
+cd "$REPO_DIR"
 # What the native Settings reads besides Config1 (toolkit/PHASE1.md D4), as the PKGBUILD
 # exports it: pages, strings and tokens with their format version.
 node --experimental-strip-types "$REPO_DIR/scripts/export-settings-data.mjs" "$REPO_DIR/build/settings-data"
@@ -537,9 +534,9 @@ fi
 # Shell UI bundle + style
 # Migration: drop the pre-rename system tree (ui/ags-v3 → ui/shell, 2026-06)
 sudo rm -rf /usr/share/nidara/ui/ags-v3
-sudo mkdir -p /usr/share/nidara/ui/settings/build
-sudo cp "$REPO_DIR/ui/settings/build/nidara-settings" /usr/share/nidara/ui/settings/build/
-sudo cp "$REPO_DIR/ui/settings/style.css" /usr/share/nidara/ui/settings/
+# The GJS Settings is gone (#1103 8z): its bundle and its runner leave with it.
+sudo rm -rf /usr/share/nidara/ui/settings
+sudo rm -f /usr/lib/nidara/nidara-settings
 # Replaced whole, so a file the export no longer writes does not linger.
 sudo rm -rf /usr/share/nidara/settings-data
 sudo cp -r "$REPO_DIR/build/settings-data" /usr/share/nidara/settings-data
@@ -626,6 +623,8 @@ HOST_BUILD="$(mktemp -d)"
 "$REPO_DIR/lib/nidara-host/build.sh" "$HOST_BUILD"
 for host in "$HOST_BUILD"/nidara-*; do
     [ "${host##*/}" = nidara-installer ] && continue
+    # Settings is the native application since #1103 8z.
+    [ "${host##*/}" = nidara-settings ] && continue
     sudo install -Dm755 "$host" "/usr/lib/nidara/${host##*/}"
 done
 rm -rf "$HOST_BUILD"
@@ -714,10 +713,13 @@ if [ "$MODE" = "dev" ] || [ "$MODE" = "update-apply" ]; then
     sudo /usr/bin/python3 "$REPO_DIR/scripts/dev/register-ipc-access.py" \
         --repo "$REPO_DIR" --uid "$(id -u "$REAL_USER")"
 fi
-# The factory Super+P action launches this Rust toplevel. Build/install only the
-# selector; this does not install or take over the native Settings application.
-echo "  Building nidara-display-selector, the Rust shell and the kit gallery..."
-(cd "$REPO_DIR/toolkit" && run_user env CARGO_TARGET_DIR=target RUSTUP_TOOLCHAIN=stable cargo build --release --locked -p nk-settings --bin nidara-display-selector -p nidara-shell --bin nidara-shell -p nk-gallery --bin nidara-kit-gallery -p nidara-file-chooser --bin nidara-file-chooser -p nidara-lock --bin nidara-lock)
+# Settings (#1103 8z), the factory Super+P selector, the Rust shell and the kit gallery.
+echo "  Building Settings, nidara-display-selector, the Rust shell and the kit gallery..."
+(cd "$REPO_DIR/toolkit" && run_user env CARGO_TARGET_DIR=target RUSTUP_TOOLCHAIN=stable cargo build --release --locked -p nk-settings --bin nidara-settings-view --bin nidara-display-selector -p nidara-shell --bin nidara-shell -p nk-gallery --bin nidara-kit-gallery -p nidara-file-chooser --bin nidara-file-chooser -p nidara-lock --bin nidara-lock)
+# At the one path Config1 trusts as Settings (nidara-access); /usr/bin/nidara-settings and
+# D-Bus activation of org.nidara.Settings start it.
+sudo install -Dm755 "$REPO_DIR/toolkit/target/release/nidara-settings-view" /usr/lib/nidara/nidara-settings-native
+sudo install -Dm644 "$REPO_DIR/config/dbus/org.nidara.Settings.service" /usr/share/dbus-1/services/org.nidara.Settings.service
 sudo install -Dm755 "$REPO_DIR/toolkit/target/release/nidara-display-selector" /usr/bin/nidara-display-selector
 sudo install -Dm755 "$REPO_DIR/toolkit/target/release/nidara-shell" /usr/bin/nidara-shell
 # The kit's gallery (#1079), an application Apps lists like any other.

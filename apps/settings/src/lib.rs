@@ -29,6 +29,7 @@ pub mod builders;
 pub mod client;
 pub mod dropdown;
 pub mod dropdown_builder;
+pub mod entry;
 pub mod exports;
 pub mod font_builder;
 pub mod font_catalog;

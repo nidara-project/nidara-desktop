@@ -1,0 +1,6 @@
+# Settings answers its name when it is not open (#1103 8z): the shell's system menu and
+# dock menu call org.nidara.Settings.Request, and offer Settings only while the name is
+# owned or activatable. The executable is the one path Config1 trusts as Settings.
+[D-BUS Service]
+Name=org.nidara.Settings
+Exec=/usr/lib/nidara/nidara-settings-native

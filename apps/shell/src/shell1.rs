@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Shell1 (`crates/nidara-shell-ipc`), served by the process that paints the Rust shell.
-//! Implemented surfaces are the dock, Apps and the Notification Center. Other
-//! members answer Unavailable (or Invalid outside
-//! the vocabulary) and is never a no-op. The state is the hub's: locked, Apps open or
-//! not, no island.
+//! Implemented surfaces are the dock, Apps and the Notification Center; OpenSettings is
+//! handed to Settings' own entry point. Other members answer Unavailable (or Invalid
+//! outside the vocabulary) and is never a no-op. The state is the hub's: locked, Apps
+//! open or not, no island.
 //!
 //! Policy: FocusSurface is the common OpenSurface rule and GetState is Read, both open to
 //! any caller on the session bus (`nidara-access`), so no caller is identified here.
@@ -19,6 +19,7 @@ pub const CAPABILITIES: &[&str] = &[
     "surface:app-grid",
     "notifications:banners",
     "surface:nc",
+    "settings",
 ];
 const SURFACES: &[&str] = &[
     "cc",
@@ -282,16 +283,54 @@ impl Shell1 {
     fn set_island(&self, _mode: &str) -> Result<(), Error> {
         Err(Error::Unavailable("this shell has no island yet".into()))
     }
-    fn open_settings(&self, _page: &str, _app: &str) -> Result<(), Error> {
-        Err(Error::Unavailable(
-            "this shell does not open Settings yet".into(),
-        ))
+    /// Hands the request to Settings over its entry point, which starts it if it is not
+    /// running. An IPC caller brings no input event, so no activation token: an open
+    /// window turns to the page without rising.
+    async fn open_settings(
+        &self,
+        page: &str,
+        app: &str,
+        #[zbus(connection)] connection: &zbus::Connection,
+    ) -> Result<(), Error> {
+        let args: Vec<&str> = match (page, app) {
+            ("", "") => vec![],
+            (page, "") => vec!["page", page],
+            ("", app) => vec!["app", app],
+            _ => return Err(Error::Invalid("a page or an app, not both".into())),
+        };
+        let reply = connection
+            .call_method(
+                Some("org.nidara.Settings"),
+                "/org/nidara/Settings",
+                Some("org.nidara.Settings"),
+                "Request",
+                &(args,),
+            )
+            .await
+            .map_err(|e| Error::Unavailable(format!("Settings: {e}")))?;
+        let answer: String = reply
+            .body()
+            .deserialize()
+            .map_err(|e| Error::Failed(format!("Settings: {e}")))?;
+        settings_answer(answer)
     }
     fn show_osd(&self, kind: &str, _value: f64, _muted: bool, _label: &str) -> Result<(), Error> {
         match kind {
             "volume" | "brightness" => Err(Error::Unavailable("this shell has no OSD yet".into())),
             other => Err(Error::Invalid(format!("unknown OSD kind {other:?}"))),
         }
+    }
+}
+
+/// Settings answers in words: `ok` (and whether it rose), a page it does not have, or a
+/// request it could not read.
+fn settings_answer(answer: String) -> Result<(), Error> {
+    if answer == "ok" || answer.starts_with("ok;") {
+        Ok(())
+    } else if answer.starts_with("unknown page") || answer.starts_with("usage") {
+        Err(Error::Invalid(answer))
+    } else {
+        Err(Error::Failed(answer))
     }
 }
 
@@ -387,6 +426,24 @@ mod tests {
         ));
         assert!(matches!(focus("bar", false, 1), Err(Error::Unavailable(_))));
         assert!(matches!(focus("Dock", false, 1), Err(Error::Invalid(_))));
+    }
+
+    #[test]
+    fn settings_answers_map_to_ipc_errors() {
+        assert!(settings_answer("ok".into()).is_ok());
+        assert!(settings_answer("ok; no activation token, not raised".into()).is_ok());
+        assert!(matches!(
+            settings_answer("unknown page: widgets — valid: dock".into()),
+            Err(Error::Invalid(_))
+        ));
+        assert!(matches!(
+            settings_answer("usage: settingsPage <page-id>".into()),
+            Err(Error::Invalid(_))
+        ));
+        assert!(matches!(
+            settings_answer("unsupported: no queryUI".into()),
+            Err(Error::Failed(_))
+        ));
     }
 
     #[test]

@@ -3578,18 +3578,14 @@ both explicitly.
 
 ### Checking the independent Settings application
 
-`bin/nidara-settings` is the supported entry point: it sets the process role before
-imports and supplies the two resource roots. In dev mode it compiles its own stylesheet
-and its own JS bundle (`~/.cache/nidara/dev-settings/`, never the running shell's), and
-**only when something changed**: a file under `ui/`, the bundler or `lib/nidara-host/`
-newer than the stamp (directories too, so deletions count; generated `*.css` do not), or
-another git HEAD. Rebuilding every launch cost ~580 ms of a ~1.5 s open (2026-10-17).
-`NIDARA_SETTINGS_REBUILD=1` forces it. In a release it runs the packaged fifth executable
-with the shared kit.
-`NIDARA_SETTINGS_REPO` overrides the dev marker for an isolated source walk;
-`NIDARA_SETTINGS_EXECUTABLE` selects a prebuilt executable in the smoke containers,
-where the unprivileged desktop cannot compile into the root-owned checkout.
+`bin/nidara-settings` execs `/usr/lib/nidara/nidara-settings-native`, the Rust Settings
+(#1103 8z), or `NIDARA_SETTINGS_EXECUTABLE` when it is set: a build of
+`cargo build -p nk-settings --bin nidara-settings-view` in `toolkit/`. Config1 trusts Settings
+only at the installed path, so an uninstalled build reads every value but its writes are
+refused; a write is checked on an install. The bus entry it answers, and what it says to a page
+it does not draw, are in architecture.md → "Settings is its own application".
 
+What follows is about the GJS Settings, which no longer ships.
 Both compositor smokes invoke `settings-process-check.sh` with the private-session
 arming flag. It checks separate processes, navigation, queryUI, crash isolation and
 reopening. Never run its kill walk against the user's session. The nested shell bench
