@@ -58,13 +58,14 @@ fn status_text(s: &str) -> &'static str {
 }
 
 /// Each page: its id (what the check and `--page` name), its title and its glyph.
-pub const PAGES: [(&str, &str, &str); 32] = [
+pub const PAGES: [(&str, &str, &str); 33] = [
     ("status", "Status", "nd-emblem-default"),
     ("window", "Window", "nd-sidebar-show"),
     ("button", "Button", "nd-hand"),
     ("switch", "Switch", "nd-light-mode"),
     ("check", "Checkbox and radio", "nd-preferences-desktop"),
     ("dropdown", "Dropdown", "nd-pan-down"),
+    ("menu", "Menu", "nd-clipboard-list"),
     ("segmented", "Segmented choice", "nd-view-grid"),
     ("swatches", "Swatches", "nd-view-grid"),
     ("row", "List row", "nd-preferences-system"),
@@ -387,6 +388,7 @@ fn page(id: &str, m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> Ve
         "switch" => switches(m, t),
         "check" => checks(m, t),
         "dropdown" => dropdowns(m, t, k.dropdown),
+        "menu" => menus(t, k.dropdown),
         "segmented" => segmenteds(m, t),
         "swatches" => swatches(m, t, k.colors),
         "row" => rows(m, t),
@@ -1233,6 +1235,47 @@ fn dropdowns(m: &Model, t: &TypeScale, dd: &DropdownStyle) -> Vec<Node> {
             menu_buttons(m, t).into(),
         ),
     ]
+}
+
+/// A menu of commands (`nk::PopupMenu`): its rows as its popup shows them, on the same panel
+/// glass as a dropdown's list. The dock's and the bar's menus open it.
+fn menus(t: &TypeScale, dd: &DropdownStyle) -> Vec<Node> {
+    let rows = nk::Pane::new(
+        "mn/menu",
+        Corner::Fixed(dd.menu.radius.round() as u32),
+        nk::Column::new(
+            "mn/menu/rows",
+            vec![
+                nk::MenuItem::action("mn/open", "Open", "noop").into(),
+                nk::MenuItem::action("mn/lit", "Under the pointer", "noop")
+                    .shown(Shown::Hover)
+                    .into(),
+                nk::MenuItem::action("mn/press", "Pressed", "noop")
+                    .shown(Shown::Press)
+                    .into(),
+                nk::MenuItem::action("mn/off", "Unavailable", "noop")
+                    .enabled(false)
+                    .into(),
+                nk::MenuSeparator::new("mn/sep1").into(),
+                nk::MenuItem::check("mn/keep", "Check, on", "noop", true).into(),
+                nk::MenuItem::check("mn/login", "Check, off", "noop", false).into(),
+                nk::MenuItem::check("mn/keep-lit", "Check, on, under the keyboard", "noop", true)
+                    .shown(Shown::Focus)
+                    .into(),
+                nk::MenuSeparator::new("mn/sep2").into(),
+                nk::MenuItem::radio("mn/one", "Radio, the one in use", "noop", true).into(),
+                nk::MenuItem::radio("mn/two", "Radio, another", "noop", false).into(),
+            ],
+        )
+        .padding(Padding::all(Space::S2)),
+    )
+    .width(280.);
+    vec![section(
+        "mn-rows",
+        "Menu (commands in a popup; the host hears only the row chosen)",
+        t,
+        nk::Row::new("mn/row", vec![rows.into()]).into(),
+    )]
 }
 
 /// The live segmented choice's options.
@@ -3532,6 +3575,8 @@ mod catalogue_tests {
             "Slot",
             "room a surface paints itself: an app window cannot paint into it yet (#1103)",
         ),
+        ("MenuPlacement", "where and how a PopupMenu opens"),
+        ("MenuOutcome", "what an event on a PopupMenu came to"),
     ];
 
     /// The names in `pub use <module>::{…};` of nk-view's lib.rs.
@@ -3561,6 +3606,7 @@ mod catalogue_tests {
         public.extend(exported(lib, "tiles"));
         public.extend(exported(lib, "notification_card"));
         public.extend(exported(lib, "icon_grid"));
+        public.extend(exported(lib, "popup_menu"));
         public.extend(["AppWindow", "Alert", "Dialog", "FontDialog"].map(String::from));
         let cat = Catalogue::load().unwrap();
         let pages: BTreeSet<&str> = PAGES.iter().map(|(id, _, _)| *id).collect();

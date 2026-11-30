@@ -1,10 +1,13 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-//! The dock's popups point at their item, as the TS kit's glass bubble does
-//! (glass-bubble.ts `bubbleGeometry`): a body and a short rounded pointer, which Hyalo
-//! draws as one glass (`Pane::pointer`). The popup is opened `ARROW_H` larger on the side
-//! toward its anchor; once the compositor has placed it, the pointer goes on whichever side
-//! faces the anchor (it may have flipped it) and slides along that edge to the anchor's
-//! centre (it may have slid it), never into the corner arcs.
+// SPDX-License-Identifier: LGPL-3.0-or-later
+//! The kit's glass bubble, as the TS kit's (glass-bubble.ts `bubbleGeometry`): a popup that
+//! points at what opened it (a dock's item) is a body and a short rounded pointer, which
+//! Hyalo draws as one glass (`Pane::pointer`). `nk::PopupMenu` opens one with `pointer`; the
+//! dock's window chooser and tooltip use it too.
+//!
+//! The popup is opened `ARROW_H` larger on the side toward its anchor; once the compositor
+//! has placed it, the pointer goes on whichever side faces the anchor (it may have flipped
+//! it) and slides along that edge to the anchor's centre (it may have slid it), never into
+//! the corner arcs.
 use nk_wayland::{Frame, Pane, Pointer, PopupSide};
 
 /// The pointer's base width and how far it protrudes: 16:8, about a right angle at the tip.

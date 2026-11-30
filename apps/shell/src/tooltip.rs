@@ -5,7 +5,7 @@
 //! or a click, and it gives way to a menu or the chooser (one popup at a time). Its
 //! measures are the kit's tooltip's (tooltip.ts): 11 × 6 padding, 13 px text, radius 13.
 //! Hyalo paints the glass (the menus' panel material) and its pointer toward the item
-//! (bubble.rs); the text is ours.
+//! (`nk::bubble`); the text is ours.
 use crate::popup::Look;
 use nk_render::{Canvas, rgba};
 use nk_text::{Layout, TextBackend};
@@ -52,7 +52,7 @@ impl Tooltip {
             (m.width as f64 + 2. * PAD_X).ceil() as u32,
             (m.height as f64 + 2. * PAD_Y).ceil() as u32,
         );
-        let size = crate::bubble::with_pointer(natural, side);
+        let size = nk::bubble::with_pointer(natural, side);
         let id = w.open_passive_popup(PopupPlacement { anchor: rect, size }, side)?;
         Ok(Self {
             id,
@@ -79,7 +79,7 @@ impl Tooltip {
             return Ok(());
         }
         (self.rect, self.side) = (rect, side);
-        self.size = crate::bubble::with_pointer(self.natural, side);
+        self.size = nk::bubble::with_pointer(self.natural, side);
         w.reposition_popup_overlay(
             self.id,
             PopupPlacement {
@@ -113,7 +113,7 @@ impl Tooltip {
         if self.placed != Some((geometry, self.rect)) {
             self.placed = Some((geometry, self.rect));
             let (width, height) = (geometry[2].max(1) as f64, geometry[3].max(1) as f64);
-            let pane = crate::bubble::place(geometry, self.rect, RADIUS).unwrap_or((
+            let pane = nk::bubble::place(geometry, self.rect, RADIUS).unwrap_or((
                 [0., 0., width, height],
                 Pane {
                     x: 0.,

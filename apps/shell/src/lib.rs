@@ -7,7 +7,6 @@ pub mod attention;
 pub mod autohide;
 pub mod bar;
 pub mod barmodel;
-pub mod bubble;
 mod capture;
 pub mod cc;
 mod ccauth;

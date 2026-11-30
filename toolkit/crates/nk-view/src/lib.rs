@@ -11,9 +11,12 @@ pub use components::{ListSource, RowInfo};
 pub mod appear;
 pub mod diagnostics;
 pub use appear::{Appear, Look as AppearLook, Style as AppearStyle};
+pub mod bubble;
 mod host;
 mod layout;
 mod motion;
+mod popup_menu;
+pub use popup_menu::{MenuOutcome, MenuPlacement, PopupMenu};
 mod range;
 mod scrollbar;
 pub use scrollbar::ScrollbarStyle;
@@ -61,9 +64,10 @@ mod widgets;
 pub use widgets::{
     Arrangement, Avatar, Badge, Button, CheckButton, Column, Crop, DropDown, Entry, Expander,
     Field, FieldState, FontButton, Grid, Group, Image, ImageCropper, Label, ListBox, ListBoxOption,
-    ListRow, ListView, MenuButton, MenuItem, Overlay, Pane, PasswordEntry, Picture, PictureGrid,
-    Placeholder, Revealer, Row, Scroll, SearchEntry, Segmented, SidebarEntry, SidebarList, Slider,
-    SliderEnd, SliderRange, Slot, Spacer, Swatches, Switch, TimeField, Widget, prelude,
+    ListRow, ListView, MenuButton, MenuItem, MenuSeparator, Overlay, Pane, PasswordEntry, Picture,
+    PictureGrid, Placeholder, Revealer, Row, Scroll, SearchEntry, Segmented, SidebarEntry,
+    SidebarList, Slider, SliderEnd, SliderRange, Slot, Spacer, Swatches, Switch, TimeField, Widget,
+    prelude,
 };
 pub use window::{
     Alert, AlertCountdown, AppWindow, CONTENT, Dialog, DialogAnswer, DialogButton, DialogContent,

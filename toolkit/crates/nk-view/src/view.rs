@@ -1100,19 +1100,42 @@ impl Node {
         action: impl Into<String>,
         chosen: bool,
     ) -> Self {
+        Self::marked_row(
+            key,
+            label,
+            action,
+            crate::components::RowMark::Option,
+            chosen,
+        )
+    }
+    /// A row of a menu of commands (`nk::PopupMenu`): a command, or one that is on or off,
+    /// or one choice of several; `on` is whether it is.
+    pub(crate) fn marked_row(
+        key: impl Into<Key>,
+        label: impl Into<String>,
+        action: impl Into<String>,
+        mark: crate::components::RowMark,
+        on: bool,
+    ) -> Self {
         let key = key.into();
         let label = label.into();
+        let role = if mark == crate::components::RowMark::Option {
+            Role::Option
+        } else {
+            Role::Button
+        };
         let mut n = Self::control(
             key.clone(),
             label.clone(),
             action,
             Self::spacer(format!("{}/body", key.0)),
         )
-        .role(Role::Option);
+        .role(role);
         if let Kind::Control(c) = &mut n.kind {
             c.part = Some(Box::new(crate::Part::MenuRow(crate::components::MenuRow {
                 label,
-                selected: chosen,
+                selected: on,
+                mark,
             })));
         }
         n

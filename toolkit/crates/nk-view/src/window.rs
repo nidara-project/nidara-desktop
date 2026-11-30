@@ -1180,7 +1180,7 @@ impl AppWindow {
             r[2],
             (f64::INFINITY, self.size.1),
             self.scale,
-            &self.look,
+            self.look.tokens.with_types(&self.look.types),
             self.text.as_mut(),
         );
         let id = window.open_menu_popup(MenuPopupPlacement {
