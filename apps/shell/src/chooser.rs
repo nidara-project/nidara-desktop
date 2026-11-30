@@ -396,7 +396,7 @@ impl Chooser {
         if self.placed != Some((geometry, self.rect)) {
             self.placed = Some((geometry, self.rect));
             let (width, height) = (geometry[2].max(1) as f64, geometry[3].max(1) as f64);
-            let radius = f64::from(look.styles.menu.radius);
+            let radius = look.window.tokens.dropdown.menu.radius;
             let (body, pane) = nk::bubble::place(geometry, self.rect, radius).unwrap_or((
                 [0., 0., width, height],
                 Pane {
@@ -412,9 +412,10 @@ impl Chooser {
             self.body = body;
             self.scroll = self.scroll.min(self.max_scroll());
             self.material = look
+                .window
                 .panel
-                .as_ref()
-                .and_then(|p| p.at(pane.width.min(pane.height)).ok())
+                .at(pane.width.min(pane.height))
+                .ok()
                 .map(|mut m| {
                     m.shapes = vec![pane];
                     m
@@ -439,8 +440,8 @@ impl Chooser {
     }
 
     fn paint(&self, f: nk_wayland::Frame, look: &mut Look) -> Result<Vec<u8>, String> {
-        let menu = look.style.row.clone();
-        let radius = f64::from(look.styles.menu.radius);
+        let menu = look.window.tokens.dropdown.menu.clone();
+        let radius = menu.radius;
         let mut c = Canvas::new(f.pixel_width, f.pixel_height, f.scale);
         let (width, height) = (f.width as f32, f.height as f32);
         if !(f.material && self.material.is_some()) {
@@ -456,9 +457,7 @@ impl Chooser {
                 menu.background,
             );
         }
-        let mut text = look.styles.text.clone();
-        text.size *= menu.text_scale;
-        text.weight = menu.weight;
+        let text = look.menu_text();
         c.clip(Rect {
             x: 0.,
             y: 0.,
@@ -480,7 +479,7 @@ impl Chooser {
             let lit = self.hover == Some(n) || self.focus == Some(n);
             // The shell's menus fill the row under the pointer with the accent.
             if lit {
-                c.rounded_rect(tile, f64::from(menu.row_radius), menu.accent);
+                c.rounded_rect(tile, menu.row_radius, menu.accent);
             }
             let picture = Rect {
                 x: (x + PAD) as f32,

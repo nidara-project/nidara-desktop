@@ -364,7 +364,7 @@ impl Bar {
     }
 
     fn style(&self) -> Option<TextStyle> {
-        let mut s = self.look.as_ref()?.styles.text.clone();
+        let mut s = self.look.as_ref()?.base.clone();
         s.size = TEXT_SIZE;
         Some(s)
     }
@@ -703,6 +703,21 @@ impl Bar {
                 eprintln!("nidara-shell: the bar's input region: {e}");
             }
             self.input = input;
+        }
+    }
+
+    /// Draw the open menu for what Hyalo configured, when anything changed.
+    fn sync_popup(&mut self, w: &mut Window) {
+        let (Some(popup), Some(look)) = (self.popup.as_mut(), self.look.as_mut()) else {
+            return;
+        };
+        match popup.sync(w, look) {
+            Ok(true) => self.publish_semantics(w),
+            Ok(false) => {}
+            Err(e) => {
+                eprintln!("nidara-shell: the system menu cannot be drawn: {e}");
+                self.close_popup(w);
+            }
         }
     }
 
@@ -2070,6 +2085,7 @@ impl Application for Bar {
     fn poll_interval_ms(&self) -> u32 {
         if (self.nc_open && self.nc_view.animating())
             || self.cc_detail_animating()
+            || self.popup.as_ref().is_some_and(|p| p.animating())
             || self.cc_appear.moving(std::time::Instant::now())
             || self.nc_appear.moving(std::time::Instant::now())
         {
@@ -2382,8 +2398,8 @@ impl Application for Bar {
                 self.tray_scroll(delta, true)
             }
             Event::PopupOverlay { id, event } => {
-                if let Some(popup) = self.popup.as_mut().filter(|p| p.id == id) {
-                    let outcome = popup.event(w, event);
+                if let Some(popup) = self.popup.as_mut().filter(|p| p.id() == id) {
+                    let outcome = popup.event(event);
                     self.popup_outcome(w, outcome);
                 }
             }
@@ -2489,20 +2505,14 @@ impl Application for Bar {
             }
             self.refresh(w);
         }
-        if let (Some(popup), Some(look)) = (self.popup.as_mut(), self.look.as_mut()) {
-            match popup.sync(w, look) {
-                Ok(true) => self.publish_semantics(w),
-                Ok(false) => {}
-                Err(e) => {
-                    eprintln!("nidara-shell: the system menu cannot be drawn: {e}");
-                    self.close_popup(w);
-                }
-            }
-        }
+        self.sync_popup(w);
         Ok(())
     }
 
     fn idle(&mut self, w: &mut Window) -> nk_wayland::Result<()> {
+        if self.popup.as_ref().is_some_and(|p| p.animating()) {
+            self.sync_popup(w);
+        }
         if self.cc_appear.moving(std::time::Instant::now()) {
             w.redraw();
             self.cc_moved = true;
@@ -2578,7 +2588,15 @@ impl Application for Bar {
         if !self.frame.hidden {
             if !f.material {
                 // No compositor glass: the capsules' own opaque base (D5).
-                let base = self.look.as_ref().unwrap().style.row.background;
+                let base = self
+                    .look
+                    .as_ref()
+                    .unwrap()
+                    .window
+                    .tokens
+                    .dropdown
+                    .menu
+                    .background;
                 for g in &self.layout.glass {
                     c.rounded_rect(rect(*g), g[3] / 2., base);
                 }
@@ -2670,7 +2688,16 @@ impl Application for Bar {
         if self.cc_visible() {
             let now = self.cc_appear.frame(std::time::Instant::now());
             let pivot = self.panel_pivot();
-            let fallback = (!f.material).then(|| self.look.as_ref().unwrap().style.row.background);
+            let fallback = (!f.material).then(|| {
+                self.look
+                    .as_ref()
+                    .unwrap()
+                    .window
+                    .tokens
+                    .dropdown
+                    .menu
+                    .background
+            });
             let look = self.look.as_mut().unwrap();
             c.push_zoom(pivot, now.scale);
             c.push_opacity(now.content);

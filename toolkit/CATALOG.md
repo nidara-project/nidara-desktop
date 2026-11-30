@@ -138,6 +138,11 @@ the reader tree through the common Reveal, as in the existing Settings implement
 | App command bar **(proposal)** | [Gtk.PopoverMenuBar] in an application window | [NSMenu] with [NSApplication]; macOS app-global menu placement differs | `MENU_BAR`, menus and items | Inspect menus: `none`; open/navigate: `reversible`; each command keeps its risk | yes, host pane only | later |
 | Hover explanation **(proposal)** | [Gtk.Tooltip]; often configured through widget tooltip properties | [NSView.toolTip][view-tooltip]; property, not a standalone tooltip class | `TOOL_TIP`, relation to described control | Read explanation: `none`; show/dismiss: `reversible`; no hidden command activation | yes, tooltip pane | later |
 
+The command menu and its commands are in nk-view: `nk::PopupMenu` holding
+`nk::MenuItem::{action, check, radio}` rows and `nk::MenuSeparator`s (VIEW.md §19, gallery
+page `menu`), which the dock's, the bar's and the tray's menus use. Submenus, row icons and
+accelerators, anchored content and the tooltip remain catalogue targets.
+
 ## Feedback & dialogs
 
 | Nidara Kit | GTK4 | AppKit | AT-SPI role | Agent view (proposal) | Glass | Phase |

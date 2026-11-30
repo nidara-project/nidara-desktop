@@ -205,7 +205,7 @@ impl Cc {
         let Some(tokens) = self.tokens.clone() else {
             return;
         };
-        let base = look.styles.text.clone();
+        let base = look.base.clone();
         // The editor's panel first: its scroll region places the grid (VIEW.md §12.7).
         let views = self.editor.build(status, Some(look), &base);
         self.editor.lay_out(
@@ -823,7 +823,7 @@ impl Cc {
         };
         placed.rect[0] = 6.;
         placed.rect[1] = 6.;
-        let base = look.styles.text.clone();
+        let base = look.base.clone();
         let view = tile_view(&placed, status, Some(look), &base, &tokens.tile);
         let state = self.layers.entry(id).or_insert_with(|| {
             let mut s = nk::ViewState::new(REGIONS);
@@ -870,7 +870,7 @@ impl Cc {
                 "×",
                 &TextStyle {
                     size: 16.,
-                    ..look.styles.text.clone()
+                    ..look.base.clone()
                 },
                 [placed.rect[2] - 14., 6., 20., 24.],
                 1,
@@ -1458,7 +1458,7 @@ fn paint_slots(
                 };
                 let style = TextStyle {
                     size: if large { 18. } else { 12. },
-                    ..look.styles.text.clone()
+                    ..look.base.clone()
                 };
                 let l = lay_out(look, &number, &style, f32::MAX)?;
                 let m = l.measured_size();
@@ -1905,7 +1905,7 @@ fn texts(id: &str, s: &Status, look: &Look) -> (String, String) {
 }
 
 fn style(look: &Look, size: f32, weight: f32) -> TextStyle {
-    sized(&look.styles.text, size, weight)
+    sized(&look.base, size, weight)
 }
 fn sized(base: &TextStyle, size: f32, weight: f32) -> TextStyle {
     let mut s = base.clone();

@@ -448,7 +448,7 @@ impl Launcher {
         }
         let l = nk::panel_layout(&s, (f64::from(self.size.0), f64::from(self.size.1)));
         self.layout = Some(l);
-        let Some(base) = self.look.as_ref().map(|look| look.styles.text.clone()) else {
+        let Some(base) = self.look.as_ref().map(|look| look.base.clone()) else {
             return;
         };
         let Some(view) = self.view(&l, &base) else {
@@ -983,7 +983,7 @@ fn glyph(
 
 /// The panel glass for a frame's panes, each pane's tone and shadow for its size.
 fn glass(look: Option<&Look>, frame: &nk::Frame) -> Option<Material> {
-    let panel = look?.panel.as_ref()?;
+    let panel = &look?.window.panel;
     let base = panel.at(0.).ok()?;
     let groups = frame
         .groups(base.tone, base.shadow)
@@ -1267,7 +1267,10 @@ impl Application for Launcher {
         }
         let first = !self.icons_presented;
         self.icons_presented = true;
-        let accent = self.look.as_ref().map(|l| l.style.row.accent);
+        let accent = self
+            .look
+            .as_ref()
+            .map(|l| l.window.tokens.dropdown.menu.accent);
         let Some(kit) = self.kit.as_mut() else {
             return Ok(c.finish());
         };

@@ -221,7 +221,7 @@ impl Card {
         let r = self.rect;
         c.clip_rounded_rect(rect(r), RADIUS.min(r[3] / 2.));
         if !material {
-            c.rounded_rect(rect(r), RADIUS, look.style.row.background);
+            c.rounded_rect(rect(r), RADIUS, look.window.tokens.dropdown.menu.background);
         }
         let image = b.notice.hint("image-path");
         let thumbnail = if image.is_empty() {
@@ -248,7 +248,7 @@ impl Card {
         let style = TextStyle {
             size: 13.,
             line_height: 1.35,
-            ..look.styles.text.clone()
+            ..look.base.clone()
         };
         text(
             c,

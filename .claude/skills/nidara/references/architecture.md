@@ -3532,27 +3532,23 @@ forward Escape: preserve SearchInput's one-shot finished-composition boundary
 and FontChooser's matching close guard; otherwise one Escape also erases/closes.
 
 
-### Bounded native action menus (#959 B)
+### Menus of commands (#959 B, #1103 8z)
 
-Long action menus use the retained `Tree::action_menu` and nk-wayland's
-`open_menu_popup`, not the exclusive-parent `run_popup` dropdown loop. The
-existing popup overlay transport now admits one nonmodal Suggestions popup OR
-sixteen modal parented xdg popups on the parent's event queue. Configure,
-repaint, buffer releases and portal polling continue in the parent. Actual
-acknowledged geometry supplies layout and provider origins; hints only cap
-requested size and the compositor constrains the result. Right/Left/Escape
-and child model lifetime remain host decisions.
+The shell's menus (dock, bar, tray, Apps) are the kit's `nk::PopupMenu` (`toolkit/VIEW.md`
+§19): `nk::MenuItem::{action, check, radio}` rows and `nk::MenuSeparator`s on nk-wayland's
+`open_menu_popup`, not the exclusive-parent `run_popup` dropdown loop. The popup overlay
+transport admits one nonmodal Suggestions popup OR sixteen modal parented xdg popups on the
+parent's event queue, so configure, repaint, buffer releases and portal polling continue in
+the parent. The acknowledged geometry supplies the layout and the reader's origin; the host's
+width bounds only cap the requested size, and the compositor constrains the result.
 
-Menu/check/radio/submenu/separator roles are distinct from dropdown Option
-Selection. Scroll bands, row clipping, focus/reveal and hit/AT-SPI bounds derive
-from the same Tree. Checks/radios are controlled, never toggled speculatively.
-Allocate every level from the owning parent with `action_menu_child`, not from
-a child menu; `action_menu_snapshot` projects those reserved IDs into the real
-parent's provider with publication/generation validation. Hidden/dead IDs cannot
-act, and dismissal keys/releases/repeats do not replay into the parent. Read the
-nk-widgets/nk-wayland READMEs and CONTRACT.md before adding a consumer. The native
-probe/checker supplies isolated evidence; Tray1 adapter, Rust bar and layer-shell
-parent support remain the next consumer step.
+Menu/check/radio/separator roles are distinct from a dropdown's Option selection. Checks and
+radios are controlled: the host rebuilds them, never toggled speculatively. The host hears only
+the key of the row chosen (`MenuOutcome`); what it does, and opening a submenu level in the
+menu's place (the tray's dbusmenu, `apps/shell/BAR.md`), is the host's. It keeps calling `sync`
+while `animating()` (the scroll bar's fade), as an `AppWindow` does for its list. The menu
+draws no rim: Hyalo draws the glass's edge. nk-widgets' `Tree::action_menu` (scroll bands,
+child menus) has no shipped user left and goes with that crate (#1103 8z).
 
 ### Editable search suggestions (#915)
 

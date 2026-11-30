@@ -379,9 +379,9 @@ glass-bubble.ts `bubbleGeometry`: 16 × 8, tip radius 4, base radius 8). Each op
 larger toward its item; once Hyalo has placed it, the pointer goes on the side that faces
 the item (Hyalo may have flipped it) and slides to the item's centre (Hyalo may have slid
 it), never into the corner arcs. Hyalo draws body and pointer as one glass
-(`Pane::pointer`, `add_shape_pointed`). A menu's rows and the chooser's tiles are laid out
-and painted for the body alone and copied beside the pointer's room; their input and
-accessible bounds move by the same offset. Without compositor glass the opaque fallback has
+(`Pane::pointer`, `add_shape_pointed`). A menu is the kit's (`nk::PopupMenu`, VIEW.md §19),
+which lays its rows out in the body; the chooser's tiles are painted for the body alone and
+copied beside the pointer's room. Their input and accessible bounds move by the same offset. Without compositor glass the opaque fallback has
 no pointer (D5).
 
 **Tooltip (D2).** Hovering an item 500 ms names it in a small panel-material capsule

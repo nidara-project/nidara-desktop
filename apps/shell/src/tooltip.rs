@@ -44,7 +44,7 @@ impl Tooltip {
         rect: [i32; 4],
         side: PopupSide,
     ) -> Result<Self, String> {
-        let mut style = look.styles.text.clone();
+        let mut style = look.base.clone();
         style.size = TEXT;
         let layout = look.text.layout(text, &style, 4096.)?;
         let m = layout.measured_size();
@@ -127,9 +127,10 @@ impl Tooltip {
             ));
             self.body = pane.0;
             self.material = look
+                .window
                 .panel
-                .as_ref()
-                .and_then(|p| p.at(pane.1.width.min(pane.1.height)).ok())
+                .at(pane.1.width.min(pane.1.height))
+                .ok()
                 .map(|mut m| {
                     m.shapes = vec![pane.1];
                     m

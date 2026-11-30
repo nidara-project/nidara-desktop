@@ -1280,7 +1280,7 @@ impl Editor {
         look: &mut Look,
         base: Option<Color>,
     ) -> nk_wayland::Result<()> {
-        self.accent = look.styles.palette.accent.components.map(f64::from);
+        self.accent = look.window.tokens.look.accent.components.map(f64::from);
         self.accent[3] = 0.2;
         let Some(tokens) = self.tokens.clone() else {
             return Ok(());
@@ -1322,7 +1322,7 @@ impl Editor {
                     "×",
                     &TextStyle {
                         size: 16.,
-                        ..look.styles.text.clone()
+                        ..look.base.clone()
                     },
                     [r[0] + 8., r[1] + 2., 20., 24.],
                     1,
