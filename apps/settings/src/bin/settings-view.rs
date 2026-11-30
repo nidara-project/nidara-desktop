@@ -1,7 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Uninstalled AppWindow entry, alongside the old nk-settings window (#1103 7a).
+//! Settings, the application (#1103 8z): installed as `/usr/lib/nidara/nidara-settings-native`,
+//! the one path Config1 trusts as Settings, and started by `nidara-settings` or by D-Bus
+//! activation of `org.nidara.Settings` (`entry`).
 use nk::{AppWindow, Glyphs, Labels, WindowLook};
-use nk_settings::{client::Client, exports::Exports, portal::Portal, view_settings::Model};
+use nk_settings::{
+    client::Client,
+    entry::{self, Asked},
+    exports::Exports,
+    portal::Portal,
+    view_settings::{Model, listed},
+};
 use nk_text::{FontSet, ParleyBackend};
 use nk_wayland::{Application, Event, Frame, Material, Options, Result, Window, WindowBackground};
 use std::{collections::HashMap, path::PathBuf, sync::Arc, time::Instant};
@@ -25,8 +33,104 @@ struct Settings {
     choosing: u64,
     /// Whose icon the chooser is open for.
     icon_for: Option<nk_settings::view_settings::IconFor>,
+    /// What `org.nidara.Settings` is asked: by the shell, or by a second start.
+    requests: async_channel::Receiver<entry::Request>,
+    /// Requests that came with a token, and their answers: answered once the window is
+    /// raised, which it can be only after its first painted frame.
+    raising: Vec<(entry::Request, String)>,
+    /// The token this process was started with.
+    startup_activation: Option<String>,
+    /// The page this process was started for, shown once Config1 has answered.
+    first: Option<Asked>,
 }
 impl Settings {
+    /// Shows `id`, as its sidebar entry or a search result does; what to answer when this
+    /// window does not draw it (as the GJS Settings answered).
+    fn show(&mut self, id: &str) -> Result<Option<String>> {
+        let page = nk::Activated {
+            key: "settings/request".into(),
+            action: format!("page:{id}"),
+            value: None,
+        };
+        let changed =
+            self.model
+                .activate(page, false, &mut self.client, &self.exports, Instant::now())?;
+        self.dirty |= changed;
+        if changed || self.model.selected() == Some(id) {
+            return Ok(None);
+        }
+        let s = self.client.session();
+        let valid: Vec<&str> = (self.exports.pages.iter())
+            .filter(|p| p.parent.is_none() && listed(p, s))
+            .map(|p| p.id.as_str())
+            .collect();
+        Ok(Some(format!(
+            "unknown page: {id} — valid: {}",
+            valid.join(", ")
+        )))
+    }
+    /// What was asked, once the pages drawn from Config1 are known.
+    fn requests(&mut self) -> Result<()> {
+        if !self.client.session().settled() {
+            return Ok(());
+        }
+        let first = match self.first.take() {
+            Some(Asked::Page(id)) => self.show(&id)?,
+            Some(Asked::App(id)) => {
+                self.show(&format!("{}/{id}", nk_settings::applications::ICONS))?
+            }
+            _ => None,
+        };
+        if let Some(unknown) = first {
+            eprintln!("nidara-settings: {unknown}");
+        }
+        while let Ok(request) = self.requests.try_recv() {
+            let answer = match &request.asked {
+                Asked::Open => None,
+                Asked::Page(id) => self.show(id)?,
+                Asked::App(id) => {
+                    self.show(&format!("{}/{id}", nk_settings::applications::ICONS))?
+                }
+                Asked::Query => {
+                    request.respond(
+                        "unsupported: this Settings has no queryUI; read its window through AT-SPI",
+                    );
+                    continue;
+                }
+            };
+            let answer = answer.unwrap_or_else(|| "ok".into());
+            if request.activation.is_some() {
+                self.raising.push((request, answer));
+            } else if answer == "ok" {
+                request.respond("ok; no activation token, not raised");
+            } else {
+                request.respond(answer);
+            }
+        }
+        Ok(())
+    }
+    /// Raises the window for the tokens waiting, once it has painted.
+    fn raise(&mut self, window: &mut Window) -> Result<()> {
+        // The first commit is the empty one that configures the window.
+        if window.commits() < 2 {
+            return Ok(());
+        }
+        if let Some(token) = self.startup_activation.take()
+            && window.activate(token)? == nk_wayland::Activation::Unsupported
+        {
+            eprintln!("nidara-settings: the compositor has no xdg-activation");
+        }
+        for (mut request, answer) in std::mem::take(&mut self.raising) {
+            let Some(token) = request.activation.take() else {
+                continue;
+            };
+            request.respond(match window.activate(token) {
+                Ok(_) => answer,
+                Err(error) => format!("{answer}; not raised: {error}"),
+            });
+        }
+        Ok(())
+    }
     fn commit(&mut self, window: &mut Window) -> Result<()> {
         self.model.reconcile(&self.exports, self.client.session());
         let selected = self.model.selected().map(str::to_owned);
@@ -527,6 +631,7 @@ impl Application for Settings {
         }
     }
     fn idle(&mut self, window: &mut Window) -> Result<()> {
+        self.requests()?;
         let notices = self.client.poll();
         self.model.notices(&notices, &self.exports)?;
         if !notices.is_empty() {
@@ -561,9 +666,15 @@ impl Application for Settings {
         self.dirty |= self
             .model
             .flush(&mut self.client, &self.exports, Instant::now())?;
-        self.commit(window)
+        self.commit(window)?;
+        self.raise(window)
     }
     fn event(&mut self, event: Event, window: &mut Window) -> Result<()> {
+        if matches!(event, Event::Wake) {
+            self.requests()?;
+            self.commit(window)?;
+            return self.raise(window);
+        }
         if matches!(event, Event::PointerLeave | Event::Focus(false)) {
             self.dirty |= self.model.display.cancel_drag();
         }
@@ -629,7 +740,8 @@ impl Application for Settings {
         }
         let (_, actions) = self.host.event(event, window)?;
         self.actions(actions, window, serial)?;
-        self.commit(window)
+        self.commit(window)?;
+        self.raise(window)
     }
     fn paint(&mut self, frame: Frame) -> Result<Vec<u8>> {
         self.host.paint(frame)
@@ -647,19 +759,34 @@ impl Application for Settings {
         }
     }
 }
-fn run() -> Result<()> {
+fn run(activation: Option<String>) -> Result<()> {
     let start = Instant::now();
+    // The command line is a request's words: `page <id>`, `app <desktop-id>`, or nothing.
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let (asked, token) = entry::asked(&args)?;
+    // A launcher's token (the dock, Apps) came in the environment: a window already open is
+    // the one it must raise, so it goes with the request handed over.
+    let mut handed = args.clone();
+    if token.is_none()
+        && let Some(t) = &activation
+    {
+        handed.extend([nk_settings::routing::ACTIVATION_ARG.to_owned(), t.clone()]);
+    }
+    let (waker, wake) = nk_wayland::wake_channel()?;
+    let (bus, requests) = match entry::start(
+        &handed,
+        Box::new(move || {
+            let _ = waker.wake();
+        }),
+    )? {
+        entry::Started::Here(bus, requests) => (bus, requests),
+        entry::Started::Handed => return Ok(()),
+    };
     let exports = Exports::load(&Exports::root())?;
     let catalogue = Exports::load(&Exports::root())?;
     nk_settings::session::set_translator(Box::new(move |key| {
         catalogue.text(key).ok().map(str::to_owned)
     }));
-    let bus = zbus::blocking::Connection::session().map_err(|e| e.to_string())?;
-    bus.request_name_with_flags(
-        nk_settings::routing::NATIVE,
-        zbus::fdo::RequestNameFlags::DoNotQueue.into(),
-    )
-    .map_err(|e| e.to_string())?;
     let portal = Portal::watch(&bus)?;
     let appearance = portal.read()?;
     let client = Client::start(bus.clone())?;
@@ -719,27 +846,40 @@ fn run() -> Result<()> {
         chooser: Default::default(),
         choosing: 0,
         icon_for: None,
+        requests,
+        raising: Vec::new(),
+        startup_activation: token.or(activation),
+        first: Some(asked),
     };
     settings.host.show(settings.model.page(
         &settings.host,
         settings.client.session(),
         &settings.exports,
     )?);
-    nk_wayland::run(
+    nk_wayland::run_woken(
         settings,
         Options {
             material: true,
             map: true,
-            app_id: "nidara-settings-view",
+            // The id the desktop entry and Hyalo's window rules know Settings by.
+            app_id: "nidara-settings",
             title: Box::leak(title.to_owned().into_boxed_str()),
             size,
             require_material: None,
         },
+        wake,
         start,
     )
 }
 fn main() {
-    if let Err(error) = run() {
+    let activation = std::env::var_os("XDG_ACTIVATION_TOKEN");
+    // SAFETY: this is the binary entry, before any bus, font, portal or worker
+    // initialization: no other thread exists yet. Children never inherit the token.
+    unsafe {
+        std::env::remove_var("XDG_ACTIVATION_TOKEN");
+    }
+    let activation = activation.and_then(|v| v.into_string().ok());
+    if let Err(error) = run(activation) {
         eprintln!("SETTINGS_VIEW_ERROR {error}");
         std::process::exit(1);
     }

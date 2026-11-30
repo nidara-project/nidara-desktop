@@ -50,9 +50,11 @@ pub enum Route {
 
 /// Optional metadata on the existing Request(as), not a new remote action method.
 pub const ACTIVATION_ARG: &str = "--xdg-activation-token";
-fn activation_metadata(args: &[String]) -> Result<(&[String], Option<String>), String> {
+pub(crate) fn activation_metadata(args: &[String]) -> Result<(&[String], Option<String>), String> {
     // page/app IDs are positional; a literal ID equal to this marker is still an ID.
     let positional = match args.first().map(String::as_str) {
+        // The token alone: the system menu's "open Settings".
+        Some(ACTIVATION_ARG) => 0,
         Some("page" | "app") => 2,
         Some("queryUI") if args.get(1).is_some_and(|a| a != ACTIVATION_ARG) => 2,
         _ => 1,

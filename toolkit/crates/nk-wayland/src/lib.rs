@@ -114,7 +114,8 @@ pub enum Event {
     Closed,
     /// The compositor requested that this toplevel close. The loop ends after delivery.
     CloseRequested,
-    /// A `Waker` of this loop was woken (layer roots started with a `WakeSource`).
+    /// A `Waker` of this loop was woken (a root started with a `WakeSource`: a layer root,
+    /// a lock surface, or a toplevel through `run_woken`).
     Wake,
     PopupDone,
     PopupOverlay {
@@ -1235,6 +1236,17 @@ pub fn capabilities<'a>(globals: impl IntoIterator<Item = &'a str>) -> Result<Ca
 pub fn run(app: impl Application, options: Options<'_>, start: Instant) -> Result<()> {
     run_inner(app, options, start, None, None, None, None).map(|_| ())
 }
+/// `run`, with another thread able to reach the app (`Event::Wake`) instead of waiting for
+/// its next poll: Settings answers a request to show a page as it arrives.
+pub fn run_woken(
+    app: impl Application,
+    options: Options<'_>,
+    wake: WakeSource,
+    start: Instant,
+) -> Result<()> {
+    let root = Some(Root::Toplevel(Some(wake)));
+    run_inner(app, options, start, None, None, root, None).map(|_| ())
+}
 /// A layer-shell root (SHELL-SURFACES.md §1) on its own connection: the one
 /// `OutputWatch::bind_output` made when `layer.output` is set, else a new one. `options.size`
 /// is the initial logical size; `options.title` is unused. Ends on `Event::Closed` or
@@ -1324,6 +1336,8 @@ pub fn run_foreign_dialog(
 enum Root {
     Layer(LayerSpec, Option<WakeSource>),
     Lock(LockOutput, Option<WakeSource>),
+    /// An ordinary toplevel that another thread wakes (`run_woken`).
+    Toplevel(Option<WakeSource>),
 }
 /// One lock surface (`session_lock.rs`) for `output`, on the lock's connection and its own
 /// event queue; run it on its own thread when there are several outputs. `options.map` and
@@ -1361,7 +1375,7 @@ fn run_inner(
     let own = match &root {
         Some(Root::Layer(spec, _)) => spec.output.as_ref().map(|o| o.connection.clone()),
         Some(Root::Lock(output, _)) => Some(output.output.connection.clone()),
-        None => None,
+        Some(Root::Toplevel(_)) | None => None,
     };
     if matches!(root, Some(Root::Lock(..))) {
         options.map = false;
@@ -1542,6 +1556,9 @@ fn run_inner(
     );
     let surface = compositor.create_surface(&qh, ());
     let mut xdg = None;
+    if let Some(Root::Toplevel(wake)) = &mut root {
+        w.wake = wake.take();
+    }
     if let Some(Root::Lock(output, wake)) = &mut root {
         w.wake = wake.take();
         w.make_lock_surface(&surface, output);

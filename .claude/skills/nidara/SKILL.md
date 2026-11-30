@@ -104,7 +104,7 @@ This is the single most important fact to internalize before touching anything:
 | Bundle | Source | Output binary | Role |
 |---|---|---|---|
 | **Shell** | `ui/shell/` | `build/nidara` | Desktop: bar, dock, overlays |
-| **Settings** | `ui/settings/` | `build/nidara-settings` | Independent settings application (#571) |
+| **Settings** | `apps/settings/` (Rust since #1103 8z; `ui/settings/` no longer ships) | `/usr/lib/nidara/nidara-settings-native` | Independent settings application (#571) |
 | ~~Greeter~~ | — | — | **Gone in #1195 step 4**: the login screen is `nidara-lock` in login mode, under our own login manager `session/login` (`nidara-login`); greetd is not used (`references/dev-workflow.md` → "The login manager") |
 | ~~Lockscreen~~ | — | — | **Rust since #1195**: `apps/lockscreen/` → `/usr/lib/nidara/nidara-lock`, an ext-session-lock-v1 client of the kit, started by Hyalo through `bin/nidara-lock` (`references/dev-workflow.md` → "The lock screen") |
 | **Installer** | `ui/installer/` | `build/nidara-installer` | The live medium's installer — a GTK4 front-end over `archinstall` |
@@ -228,7 +228,7 @@ Before doing anything that touches code:
 
 - **Writing or changing a WIDGET** (a bar pill / CC tile) → `references/writing-a-widget.md` is the
   whole thing on one page: the file, the vocabulary, and the boundary CI enforces.
-- **Working on independent Settings** → `references/architecture.md` → "Settings is its own application" (process role, portal paint, IPC, rollback). Start it with `bin/nidara-settings`, not a bare `gjs` invocation.
+- **Working on independent Settings** → `references/architecture.md` → "Settings is its own application" (the bus entry, process role, IPC, rollback). It is the Rust app since #1103 8z; `bin/nidara-settings` starts it.
 - **Editing TSX widgets, adding overlays, changing dock/bar/CC behaviour** → read `references/architecture.md` first, then `references/state-and-ipc.md`.
 - **Editing SCSS, restyling anything, working on the design tokens** → read `references/design-system.md`.
 - **Anything about how the glass behaves** (its kinds, shadows, veil, a control's answer to its backdrop) → `references/design-system.md` → "The glass material": the ONE base and its exceptions. Do not give a piece behaviour of its own.
@@ -586,7 +586,7 @@ Search composes the same editor, glyph and clear control with one chrome, return
 Escape finishes composition, then clears, then leaves. Use freshly exported search.clearIcon.
 Display/secret fields keep their owner's editing, never this editor or its IME context.
 See VIEW.md §17 before extending the field; layer hosts/multiline/numeric remain later work.
-Settings' uninstalled `nidara-settings-view` (#1103 7a) is the ordinary-page
+Settings' `nidara-settings-view` (#1103 7a; THE installed Settings since 8z) is the
 AppWindow entry beside the old `nk-settings`. Its recursive admission rule reads
 its OWN page list (`apps/settings/pages.json`, built in; owner 18-11: the exported
 TS `manifest.json` is frozen and no longer read) + Config1 control metadata; edit pages

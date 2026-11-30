@@ -262,10 +262,7 @@ build() {
   # No TS shell bundle since #685: it ran only in the Hyprland session. Its sheet and
   # assets stay: Settings is built from ui/shell and the icon theme lives in its assets.
 
-  # Settings is a separate application, sharing the kit at runtime.
-  npx sass --no-charset ../settings/style.scss ../settings/style.css
-  sed -i '/@charset/d' ../settings/style.css
-  ( cd ../settings; mkdir -p build; ../../scripts/bundle.sh app.ts build/nidara-settings --native-host=nidara-settings --kit-external=/usr/share/nidara-kit/js )
+  # No GJS Settings since #1103 8z: Settings is the native application, built below.
   # What the native Settings reads besides Config1 (toolkit/PHASE1.md D4): its pages, strings
   # and tokens, exported from the same sources, with their format version. The tokens
   # compile with the sass `npm install` just put here (no download inside build()).
@@ -309,9 +306,10 @@ build() {
   cargo build --release --locked --offline --workspace --features audio-native
   install -m755 target/release/nidara-ipc ../build/nidara-ipc
 
-  # Standalone Super+P client only; native Settings is not installed by this cut.
+  # Settings (#1103 8z) and the standalone Super+P client.
   cd "$srcdir/nidara-desktop-$pkgver/toolkit"
-  cargo build --release --locked --offline -p nk-settings --bin nidara-display-selector
+  cargo build --release --locked --offline -p nk-settings \
+    --bin nidara-settings-view --bin nidara-display-selector
 
   # The Hyalo session owns the Rust bar/dock/panels (#1017).
   cargo build --release --locked --offline -p nidara-shell --bin nidara-shell
@@ -381,8 +379,10 @@ package_nidara-desktop() {
   install -Dm755 build/nidara-ipc "$pkgdir/usr/bin/nidara-ipc"
   # One private GJS runner per program (lib/nidara-host/hosts); the installer's
   # ships with nidara-installer.
+  # Nor Settings': it is the native application since #1103 8z.
   for host in build/nidara-host/nidara-*; do
     [ "${host##*/}" = nidara-installer ] && continue
+    [ "${host##*/}" = nidara-settings ] && continue
     install -Dm755 "$host" "$pkgdir/usr/lib/nidara/${host##*/}"
   done
 
@@ -421,8 +421,11 @@ package_nidara-desktop() {
   fi
   mkdir -p "$pkgdir/usr/share/nidara/wallpapers"
   install -m644 defaults/wallpaper/*.jpg "$pkgdir/usr/share/nidara/wallpapers/"
-  install -Dm755 ui/settings/build/nidara-settings "$pkgdir/usr/share/nidara/ui/settings/build/nidara-settings"
-  install -Dm644 ui/settings/style.css "$pkgdir/usr/share/nidara/ui/settings/style.css"
+  # Settings (#1103 8z), at the one path Config1 trusts as Settings (nidara-access), started
+  # by /usr/bin/nidara-settings or by D-Bus activation of org.nidara.Settings.
+  install -Dm755 toolkit/target/release/nidara-settings-view "$pkgdir/usr/lib/nidara/nidara-settings-native"
+  install -Dm644 config/dbus/org.nidara.Settings.service \
+    "$pkgdir/usr/share/dbus-1/services/org.nidara.Settings.service"
   # The native Settings' data (PHASE1.md D4), version file included.
   install -dm755 "$pkgdir/usr/share/nidara/settings-data"
   cp -r --no-preserve=mode build/settings-data/. "$pkgdir/usr/share/nidara/settings-data/"

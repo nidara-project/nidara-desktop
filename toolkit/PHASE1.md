@@ -82,6 +82,9 @@ ids**, and each name has one job:
 | `org.nidara.Settings` | the legacy Settings **until** the takeover; the native one **after** | the entry point every client calls: the shell's `openSettings`/`settingsPage`/`settingsApp`/`queryUI`, `core/SettingsAppClient.ts`, the desktop entry |
 | `org.nidara.SettingsLegacy` | the legacy Settings **after** the takeover | where the native Settings sends a page it does not draw (D3) |
 
+**Since #1103 8z** the native Settings owns `org.nidara.Settings` as well (`apps/settings/src/entry.rs`),
+nobody owns `org.nidara.SettingsLegacy`, and nothing is forwarded: the GJS Settings no longer ships.
+
 - The native Settings uses **one bus connection** for everything: owning its names and calling
   `Config1` — the trusted check is "the sender owns `org.nidara.SettingsNative`", per call.
 - At the takeover the launchers swap: `nidara-settings` runs the native app; the legacy one keeps

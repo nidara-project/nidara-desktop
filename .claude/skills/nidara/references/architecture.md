@@ -127,8 +127,8 @@ fails `native-host-check.py`.
 
 In dev, `scripts/run.sh` selects the native shell ONLY for this checkout's
 `ui/shell/app.ts`; probes and other entrypoints (the lock in dev mode included)
-retain GJS. `bin/nidara-settings` builds/runs the native Settings host and still
-cleans up its own temporary JS. Both paths compile the hosts from the checkout,
+retain GJS. (`bin/nidara-settings` runs no JS since #1103 8z: it starts the Rust
+Settings.) `scripts/run.sh` compiles the hosts from the checkout,
 without installing anything. The gtk4-layer-shell preload is retained in every
 bundle path and removed by the TypeScript host before any child is launched.
 Native runner semantics, every listed host, the generated wrappers and the
@@ -1781,6 +1781,21 @@ bundled temporary copy and must fail at that assertion. Both runs are in `widget
 
 ### Settings is its own application (#571, 2026-10-14)
 
+🔑 **Since #1103 8z the Settings that ships is the native one**: `apps/settings`, binary
+`nidara-settings-view`, installed as `/usr/lib/nidara/nidara-settings-native` (the one path
+Config1 trusts as Settings). The package and `install.sh --dev` no longer build the GJS
+Settings this section goes on to describe; its source goes in a later step. What carries over
+is the entry point: the native process owns `org.nidara.Settings` beside
+`org.nidara.SettingsNative` and answers `Request(as) → s` at `/org/nidara/Settings` with the
+same verbs, `open` (or nothing), `page <id>`, `app <desktop-id>` (`apps/settings/src/entry.rs`).
+`bin/nidara-settings` only execs it; `config/dbus/org.nidara.Settings.service` starts it for a
+caller while it is closed. One window: a second start hands its request, with the launcher's
+activation token, to the open one and ends. A page it does not draw is answered
+`unknown page: <id> — valid: …` (no legacy Settings is routed to, owner 2026-10-26), and
+`queryUI` as unsupported: read its window through AT-SPI. It rises only with an activation
+token: the system menu and the dock send theirs, while an IPC caller (`nidara-ipc settingsPage`,
+through Shell1 `OpenSettings`) has none, so an open window turns to the page without rising.
+
 The fifth bundle is `ui/settings/app.ts`, launched by `bin/nidara-settings`. The launcher
 sets `NIDARA_SETTINGS_PROCESS=1` BEFORE GJS evaluates imports, pins GTK to Wayland and
 supplies the shell asset root plus the application's own CSS root. A bare invocation
@@ -3125,7 +3140,9 @@ window policies and integrate service/portal/routing/mount lifetimes.
 
 🔑 **The takeover is dropped (owner, 2026-10-26, PHASE1.md revision 3):** the Rust desktop
 grows as its own session and never routes to the GJS Settings. The routing below stays as
-code until it is in the way; nothing is added to it.
+code until it is in the way; nothing is added to it. Since #1103 8z the native Settings owns
+`org.nidara.Settings` itself (`apps/settings/src/entry.rs`), and the Native/EntryPoint
+routing below is unused; step 8z (c) deletes it with the old window.
 
 Native Settings exports the Request object in Native mode too, before acquiring
 its native bus name. Only EntryPoint mode acquires org.nidara.Settings; pre-takeover
