@@ -3125,53 +3125,20 @@ export cannot satisfy manifest/i18n tests and must not be reported as complete.
 
 ### Native Settings window assembly (#915)
 
-`apps/settings/src/window.rs` assembles retained sidebar Page nodes, title bar,
-one content Scroll for Rendered and one control capsule. It reuses the existing
-Composition/CapsuleComposition and shared installed material readers. No second
-host/provider or material parser. Window labels and capsule metrics are caller
-inputs. Titlebar/transition policy must be supplied explicitly before sync.
-Sidebar activation reports a page ID to Router and restores the previous selection
-until routing and mounting succeed; only selected() commits the new title/page.
-The app mounts Rendered under Shell::content. Keep the shell separate from the
-native main loop: this assembly alone does not claim live routing, portal updates,
-AT-SPI/Orca, presentation or performance acceptance. Main still needs to supply
-window policies and integrate service/portal/routing/mount lifetimes.
-
+🔑 **The window this section describes was deleted in #1103 8z (c)**: `window.rs`, `render.rs`,
+the page builders (`builders`, `dropdown`, `dropdown_builder`, `font_builder`, `wallpaper`,
+`wallpaper_picker`, `page`), `application.rs` with the `nk-settings` binary, and the Router with
+its Native/EntryPoint modes and legacy forwarding. Settings is `nidara-settings-view` on the
+kit's `AppWindow` (`view_settings` plus one module per page with code of its own), and its bus
+entry is `entry.rs` ("Settings is its own application"). What follows is kept for the
+mechanisms that outlive that window: nk-widgets' retained Tree (deleted in 8z (d), with the
+display selector and the font chooser's IME gate that still use it), nk-wayland's popups and
+activation, the accessibility Bridge.
 
 🔑 **The takeover is dropped (owner, 2026-10-26, PHASE1.md revision 3):** the Rust desktop
-grows as its own session and never routes to the GJS Settings. The routing below stays as
-code until it is in the way; nothing is added to it. Since #1103 8z the native Settings owns
-`org.nidara.Settings` itself (`apps/settings/src/entry.rs`), and the Native/EntryPoint
-routing below is unused; step 8z (c) deletes it with the old window.
-
-Native Settings exports the Request object in Native mode too, before acquiring
-its native bus name. Only EntryPoint mode acquires org.nidara.Settings; pre-takeover
-second native instances must still reach Request at org.nidara.SettingsNative.
-Propagate handoff errors instead of reporting AlreadyRunning without delivery.
-Routing tests use explicit private dbus-daemon socket paths under toolkit/target
-and explicit connections, without changing DBUS_SESSION_BUS_ADDRESS. A test-only
-RoutingReady endpoint confirms the real object server responds before a missing-
-Request control is tested; it implements no Request and no UI/provider behavior.
-The control must fail its handoff assertion with UnknownInterface, not a timeout.
-
-
-Native-mode forwarding goes directly to org.nidara.Settings (ENTRY), with no
-legacy launcher or LEGACY_START wait: the existing legacy process is still the
-entry point, or D-Bus activates it, or the call returns a clear error. Pass Mode
-into Service; do not route pre-takeover pages/apps to the post-takeover LEGACY
-name. EntryPoint mode retains LEGACY plus launcher. Private routing tests omit
-activation service directories so missing-entry cases cannot start installed apps;
-each Bus Drop stops its daemon then removes only its own target/rb runtime.
-
-The native Settings window capsule uses components.json capsule.windowInset for both
-corner axes, independently of generic row padding/gap. The owner #921 geometry is
-72 by 24 at 12/12; generated-export window tests check both sides and D5/D7 layouts.
-
-Settings positions its three window-control buttons from the current exported
-CapsuleMetrics before one layout pass. Tree::capsule_metrics returns the current
-metrics, including portal updates staged before layout; no cached measured bounds
-or second layout is needed just to compute the capsule's horizontal placement.
-
+grows as its own session and never routes to the GJS Settings. Since #1103 8z the native
+Settings owns `org.nidara.Settings` itself (`apps/settings/src/entry.rs`); the Router and its
+routing tests went with the old window in 8z (c).
 
 The native popup seam is nk-wayland::run_popup: standard xdg_popup on the parent's
 connection, not a D7 layer or new toplevel. Positive integer anchor/size are
@@ -3281,68 +3248,12 @@ checks still apply. `published` acknowledges successful updates; `check` reports
 fatal worker errors. Widgets-demo reexports this worker; the Settings popup controller consumes it.
 Builder integration remains pending. This does not replace real Orca validation.
 
-`nk-settings::dropdown::show` now supplies the reusable popup controller over
-DropdownPopup, configured origin and the application's existing Bridge. The host
-lends text/styles/Window and a keep_open hook that stages external notices while
-the parent Tree is borrowed. False closes before input/selection acceptance;
-apply staged notices after return. `DropdownPopup::invalidate` suppresses stale
-trigger focus restoration and rejects subsequent actions/snapshots/choices. An
-ordinary dismissal preserves value and restores available focus. Parent snapshots
-use `PopupSnapshot::new` so restored and modal tokens share one namespace. Optional
-exported panel material resolves at actual size; no recipe forces opaque paint.
-This controller does not write Config1; the manifest builder below owns that mapping.
-The provider diagnostic is extracted separately; compilation/CPU tests of this
-controller do not prove real libatspi, Orca speech or owner live parity.
-
-
-The separate `dropdown-provider-probe` composes nk-settings::dropdown::show with
-its one Bridge and the nk-wayland host in opaque fallback. Its wrapper reuses
-widgets-demo/check-headless.sh with private bus/runtime; evidence stays under
-target or the owner's task directory. The checker waits for completed input,
-a new parent commit and provider publication before its value/focus/identity
-assertions. Three faults must fail their own selected-value assertion after
-setup, never a timeout. This extraction builds/static-checks the diagnostic;
-the checker is NOT EXECUTED here. It does not establish current native/provider,
-Config1 builder, Orca speech or performance acceptance. Keep historical fixed
-binary evidence attributed to its original source/hash. The exclusive parent
-Tree borrow remains bounded to short menus, with no concurrent parent servicing.
-
-
-The real Dropdown manifest builder is `nk-settings::dropdown_builder::register`:
-ui.options value/label pairs and Session::shown drive the same retained component.
-Canonical reads/notices never Apply; Selection Changed and accepted popup changes
-map back to Cx.apply. Unknown current strings appear as an additional option.
-Reconciliation keeps the combo/surviving option IDs, retires obsolete options and
-atomically reorders the remaining children through reorder_dropdown_options.
-Failed notices are delivered after Changed within the same batch, retaining the
-error rather than immediately replacing it with the normal subtitle. Availability
-hides all builder rows; writability disables them. Wrong-mount/hidden/unmounted
-operations do not write. The builder has no independently asynchronous work.
-
-Renderer Host.modal lends a Modal only for effect/idle; Cx.open_dropdown requires
-it and a parent Window. dropdown::Native owns the single application's Bridge,
-text backend, panel recipe, revision and staged notices. Editor::poll delegates
-to Client::poll in production; any notice closes the modal before choices apply.
-The app drains Native.notices into Rendered after return. Its owned external hook
-stages portal/routing/visibility changes as well. No second provider or default
-replacement widget is created when context is missing: opening returns an error.
-
 Settings Config1 bus tests bind dbus-daemon with an explicit unix:dir under
 `toolkit/target/config-bus-<pid>-<counter>`, clean it after daemon termination, and
 pass the private connection to Client::start. Client::connect would contact the
-live session; neither the session address nor its accessibility bus is changed.
+live session; neither the session address nor its accessibility bus is changed. Use an explicit short
+socket path: dbus-daemon's generated socket name can exceed Unix's limit in long worktrees.
 
-
-For native Dropdown builder diagnostics, reuse the provider check's registry and
-private Cage/Hyalo runtime with NK_DROPDOWN_BUILDER=1 and dropdown-builder-probe.
-Its Config1 fixture is a separate real bus service; the probe consumes Client,
-Rendered and dropdown::Native. A Settings proxy filters signals by their owner:
-emitting SettingChanged from the checker connection does not simulate the portal.
-The private portal-fixture.py exposes org.nidara.TestPortal.ChangeScale only to this
-isolated test so the actual fixture owner updates ReadAll and emits SettingChanged.
-Reset scale before each case to ensure baseline and control both change it.
-Private test code is never installed. Preserve failed EGL/context-loss runs;
-a missing post-input parent commit is setup failure, not acceptance/control evidence.
 
 The accessibility Bridge keeps one pending (revision, tree), replacing it when
 the app outpaces the backend. The worker diffs the last published tree against
@@ -3491,38 +3402,6 @@ Actual installed Noto Sans Bold bytes/index are checked against Fontconfig separ
 from the CPU chooser test's synthetic catalogue. Exact named instances, native/Orca
 acceptance and main integration remain pending.
 
-Register nk-settings::font_builder for interfaceFont and monoFont: one factory per
-item, fixed Config1 registry keys from PHASE1, row labels/help from the actual
-manifest i18n. Session.shown is displayed verbatim (unknown strings included);
-parsing only styles a supported launcher caption or prepares an explicit opening.
-A real Button retains its row LabelledBy title; set_button_description exposes the
-current raw font plus help/error, while set_button_text_style uses the same retained
-layout override as Label previews. No new button renderer or visual constants.
-Styles retains the actual portal text_scale. Mounted builders refresh caption
-styles on scale/line-height changes during idle, never Apply and never repeatedly
-invalidate while appearance is unchanged.
-
-Cx.open_font/Modal::font route to dropdown::Native's existing Bridge/revision and
-notice queue. Configure its font option with FontsArc, owned translated DialogLabels,
-caller window/list/point constraints and actual interface icon-theme preparation.
-Title is the item's translated row label, as in the legacy builder. Configuration
-has no invented defaults, static translation leak, second provider or startup
-catalogue enumeration. The real native implementation requires a parent Window;
-only headless decision-fixture tests pass None. stage_modal_notices is shared with
-Dropdown: Client.poll notices stage/cancel before input/acceptance, then the app
-must drain them and apply routing/appearance/visibility changes after return.
-Font Operation combines the mount with a process-wide nonwrapping open counter.
-
-Accepted drafts are canonicalized and compared semantically: same font, cancel and
-invalidation write nothing; a changed accepted draft calls Cx.apply once after
-fresh availability/writability/hidden/mount guards. The canonical reply wins and
-Failed-last preserves its error. Builders do not mutate GTK/dconf or encode font
-setting logic. Private-bus tests use real Client/Config1 and the actual exported
-fonts group, with a test-only modal decision seam (no Window/provider/chooser is
-fabricated). That is data-path acceptance, not native chooser/portal/Orca proof.
-Main font Configuration/i18n/constraint preparation and native end-to-end gates
-remain pending.
-
 Description changes now have a real semantic diff event and the existing provider
 emits PropertyChange/accessible-description, so a focused font launcher's current
 value/error can update without renaming the row. Unchanged descriptions emit
@@ -3543,17 +3422,6 @@ an error. Before a native selected family reaches Apply, the same rendering
 collection must resolve and load a valid face without fallback substitution.
 Catalogue timing/count logs describe each lazy enumeration; there is no second
 shaper or silent family fallback acceptance.
-
-Native Settings page replacement uses page::Mounted, never an untracked set of
-rows. Build the replacement first, then consume the old mount and commit sidebar
-selection. Rendered::build now rolls back newly-created content on any error and
-unmounts the failing builder plus every completed builder. Cleanup callbacks run
-before nodes are removed; one callback error does not skip the others. Existing
-content/chrome survive failed construction. Mounted owns its content roots and
-retires them even when unmount reports an error. This lifecycle does not supply a
-Window/provider or bypass Config1; full Appearance still requires every named
-builder, with missing builders remaining explicit construction errors.
-
 
 Use Tree::image for decoded pictures: one retained IMAGE, accessible name separate
 from pixels, explicit logical size/ImageStyle, no file loading in paint/layout.
@@ -3591,31 +3459,6 @@ mapping belong to builders, and geometry/visual/native acceptance stays separate
 reorder_thumbnails accepts an exact permutation only, preserving IDs/pixels and
 selection while invalidating layout and old action targets. Invalid input is atomic.
 
-Native wallpaper decorations are wallpaper::register(Builders, Budget). They consume
-wallpaper.current and its catalogue from Config1; no UI-thread directory discovery
-or second catalogue is introduced. Only wallpaperPreview/wallpaperGallery register
-here; wallpaperPicker still requires its real parented portal path. Surviving
-catalogue options keep IDs/order, exact paths define canonical selection, unknown
-paths select none, and changed guarded activation uses Cx.apply. Preview follows
-Session::shown during idle too, so a request from another builder replaces pixels
-before its asynchronous reply. Failed notices restore canonical state and keep
-visible error text; image decode errors never write settings.
-
-Loading starts only after layout says an image is showing. Hidden/offscreen,
-unavailable, replaced and unmounted requests are canceled through image_load.
-Host supplies byte budgets. Wallpaper component exports carry the current legacy
-picture dimensions, borders, colours and radius references for every portal mode;
-missing values are errors. CSS border transition150ms and ICC/HDR accuracy remain
-explicit debts; this is not whole-window/native wallpaper parity.
-
-Builder::row_visible adds content visibility to renderer-owned availability,
-predicates and disclosures; it cannot override them. Renderer refreshes after idle
-so asynchronous errors/empty content do not leave blank visible rows. A newly
-built builder starts shown (the renderer's initial state); shown(false) is sent
-when its renderer predicates hide it. Do not wait for an initial shown(true) call
-to begin eligible work. Private test buses use an explicit short target/cb-*/bus
-socket; dbus-daemon's generated socket name can exceed Unix's limit in long worktrees.
-
 nk-wayland Window::portal_parent is the lazy xdg-foreign-v2 path for portal dialogs.
 Unsupported alone permits an empty parent string. Pending must wait without blocking
 or unparented fallback; Ready borrows the received opaque wayland: identifier. It
@@ -3634,80 +3477,17 @@ protocol calls are bounded; user dialog duration is not. Cancel/Drop/retirement
 requests Close on the captured owner/request; failure is best-effort cleanup,
 not a native closed-dialog guarantee. Random handle_token bytes avoid other
 libraries' requests. Multiple/remote/malformed file URIs are errors. Success returns
-one local absolute UTF-8 PathBuf; it never Applies or decodes. Mounted picker/main
+one local absolute UTF-8 PathBuf; it never Applies or decodes. Its caller
 must still enforce availability/write/visibility/baseline guards and restore focus/
 parent accessibility. Its private-bus fixture is a synthetic portal and parent
 identifier, not native chooser/Wayland parenting proof. No blocking signal-forwarder
 thread is left behind; async streams and worker retire together.
-
-wallpaper_picker::register supplies the wallpaperPicker custom builder. It uses
-wallpaper.current, the existing Button/description/subtitle, ready real Window
-portal_parent and the Editor's same trusted connection. Epoch/value/mount and
-process-wide per-open tokens guard completion; no dialog fabricated when Window
-is absent. Repeated activation while pending is ignored; parent Pending waits,
-Unsupported alone allows empty parent. Cancel/same/invalidation do not Apply;
-accepted changed path calls Cx.apply once, with canonical refusal/error retained.
-Hidden/unmounted/schema/key/owner changes cancel without restoring launcher focus;
-normal completion may restore it if still eligible. HOME is suggested with the
-portal's filesystem-byte current_folder terminated by NUL; no environment mutation.
-
-For asynchronous completion, Rendered::idle now polls the real Editor FIRST and
-applies these notices before any builder idle callback. It returns Vec<Notice>;
-the app must process them for dependencies outside its rows, not discard them.
-This is also how a queued Config1 change retires a completed file choice before
-acceptance. The app must stage external portal/routing/visibility first.
-Builder/Rendered::external_modal_active tells the host to suppress parent
-accessibility actions and publish parent inactivity during an external chooser.
-No growing staging queue or extra provider. The local nk-settings executable now
-consumes this flag and these returned notices (application.rs); actual native
-execution/parent modality is still pending. CPU/private-bus proofs do not establish it.
-Full exported Appearance now mounts/layouts with the real five registration modules
-(including separate wallpaper preview/gallery and picker), no substitute builders;
-that CPU check neither opens a native window nor validates all wallpaper pixels.
-Existing native Button is reused; exact secondary/pill appearance remains visual debt.
 
 Settings wallpaper JPEG thumbnails select IDCT reduction before allocating the
 RGB pixels (`image_load::jpeg_thumbnail`). Preserve the source/encoded budgets
 and EXIF-aware Cover/Contain sizing when changing it; other codecs still use
 bounded full decode. The ignored `real_wallpaper_decode_timing` test accepts an
 absolute `NK_THUMB_BENCH` JPEG path for local timing, never as a CI speed threshold.
-
-The local nk-settings executable assembles Shell, Mounted, the five real builder
-registrations, Client, Portal, Router in Native mode, and one shared Bridge/Native
-context. All use the same bus connection. There is no installed launcher or ENTRY
-takeover. No snapshot fixture is a production fallback. Loading/error rows precede
-the authoritative Snapshot; CONTENT_READY is emitted only by a successful root
-commit after the page is mounted and the Client available. The provider/layers
-are not created before a real Configure. This milestone is not presentation time.
-
-Stage portal and native queued routes before input/idle acceptance; consume both
-Native.notices and Rendered::idle's returned notices. New Ready snapshots rebuild
-Mounted roots transactionally so previously unavailable generic rows can appear.
-Ordinary Changed updates retain IDs. Portal/native-route invalidation retires an
-external picker before accepting its reply. Its pending flag masks parent semantic
-actions/focus and physical input. A queued request requires current publication
-revision AND current Tree generation. Bridge acknowledgements are drained.
-
-Icon theme comes from canonical Config1 appearance.interfaceIconTheme; portal
-values alone pick paint. Material recipes are rebuilt on appearance changes,
-not every idle. The owned font configuration uses actual translated labels,
-System-font Parley, the same Bridge, current interface icons and exported form
-geometry. Its precision/range/layout remain local caller policy, not GTK parity.
-Image budgets are 64/256 MiB input/output policies, not hard decoder memory limits.
-NK_ICON_REFERENCE selects a development reference directory; installed reference
-and existing icon search paths are used otherwise. All new labels are translated
-in the twelve locales and both real exporters must be regenerated.
-
-This first executable still polls at16ms, uses provisional loose controls/panel
-titlebar and opens at the exported WINDOW_LAYOUT minHeight (not GTK's760 default).
-No adaptive scheduling or final chrome acceptance is claimed. Nested font/popup
-hosting still suspends parent servicing. Tokenized Raise now uses the standard
-activation consumer below; missing tokens/protocol remain explicit and focus is
-not guaranteed. queryUI still refuses until agent-view policy/serialization is integrated.
-Undrawn sidebar requests forward to ENTRY on a worker without changing native
-selection; those directly forwarded Router calls do not currently enter the
-nested-modal staging queue. Search/sidebar results, this forwarding/modal edge,
-real Window/dialog/provider/Orca and installed performance/live gates remain owed.
 
 Standard activation consumption lives in nk-wayland Window::activate(String): one
 optional xdg_activation_v1 proxy on the existing queue sends the caller's opaque
@@ -3718,29 +3498,18 @@ input serials, alternate host, repaint-as-raise or environment access. Proxy is
 destroyed with Window. Caller owns real initiating-token handoff/retirement.
 
 
-Native Request(as) can carry trailing --xdg-activation-token plus an opaque token;
-routing::with_activation attaches it. Existing verb/positional arguments remain
-unchanged; Incoming.activation belongs only to queued native requests. Metadata
-is validated without echoing tokens. Forwarded legacy requests retain the old
-argument shape; tokenized legacy activation is not implemented by this addition.
-The binary consumes/removes XDG_ACTIVATION_TOKEN at its single-threaded main entry
-before creating a bus, library worker or font job, then either hands it to the
-already-running Native owner or holds it for the first painted root. Never move
-that process-env mutation into a library callback or a threaded test. Launch
-metadata and subsequent Incoming tokens are taken once, not logged or minted.
-Window::activate is called after the buffer and replies only request submitted,
-unsupported or error. Bare open cannot promise raise without an initiator token.
-Native queued routes invalidate modals before the request; compositor focus,
-environment retirement and actual startup/modal timing still need native proof.
+`Request(as)` can carry trailing `--xdg-activation-token <token>`; `routing::activation_metadata`
+separates it from the request's words and validates it without echoing it. `settings-view`
+consumes/removes XDG_ACTIVATION_TOKEN at its single-threaded `main`, before creating a bus,
+library worker or font job, then either hands it with the request to the Settings already
+open or holds it for its first painted frame. Never move that process-env mutation into a
+library callback or a threaded test. `Window::activate` is called after the buffer and answers
+only submitted, unsupported or error; a request without a token is answered, not raised.
+`NK_ICON_REFERENCE` selects a development icon reference; the installed one is used otherwise.
 
-NK_SETTINGS_OPAQUE_PREVIEW=1 is a local diagnostic opt-in on the same nk-settings
-binary. Options.material=false uses nk-wayland's existing material/layer mask;
-root paint uses the existing opaque D5 fallback and App sends no background
-protocol declaration. No setting writes, new host, synthetic schema or compositor
-manager is introduced by opening this mode. Native visual inspection of it does
-not accept the normal D7/material path. Never enable HYALO_A11Y_MANAGER on a nested
-compositor connected to the live session bus: it can replace that session's manager
-name, and quitting the nested instance does not restore the original ownership.
+Never enable HYALO_A11Y_MANAGER on a nested compositor connected to the live session bus:
+it can replace that session's manager name, and quitting the nested instance does not restore
+the original ownership.
 
 Native Tree activation staging is idempotent. Apps may stage their current physical
 focus state before ordinary input, but Tree::set_active must add no invalidation

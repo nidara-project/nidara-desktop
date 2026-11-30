@@ -1536,33 +1536,9 @@ budgets still apply. Other codecs and uncommon JPEG pixel formats keep their
 bounded decoder path; they have no claimed reduced-decode guarantee.
 ### Local native application assembly (#915)
 
-The `nk-settings` binary is a separate, explicitly launched application, hosted only
-by nk-wayland. It never installs a launcher or takes the ENTRY name: Router Native,
-Client and portal share one session-bus connection. Startup paints a translated
-loading row until a real Config1 Snapshot; CONTENT_READY names only a successful
-root commit with a mounted authoritative Appearance page. No cached fixture is a
-production fallback. Portal/read/export errors remain errors.
-
-The application registers all five existing builder modules, owns Mounted roots,
-stages portal/routing changes before input and asynchronous acceptance, drains
-Native notices after nested dialogs and Renderer::idle notices for app dependencies.
-Fresh snapshots reconcile the mounted page (including formerly unavailable keys);
-ordinary updates preserve retained controls. External portal selection masks parent
-semantic actions/focus and input while pending. One Bridge serves parent and dialogs;
-requests must match both the published revision and current Tree generation.
-
-This first assembly polls at 16 ms: it does not close the adaptive scheduling debt.
-Nested popup/font hosting retains its documented exclusive-parent limitation.
-Existing loose control glyphs and panel titlebar policy remain provisional. Raise
-and queryUI are explicitly unsupported until standard activation and the existing
-agent-view policy/shape are integrated; no redraw is reported as a successful raise.
-Undrawn sidebar requests use ENTRY asynchronously, keeping the native selection.
-The font dialog uses caller geometry derived from exported window/form metrics;
-point sizes use the supported description precision (1/1024 pt, positive signed
-32-bit Pango unit domain), not a claimed GTK size-choice parity. Image input/output
-budgets are application resource policy (64/256 MiB), not codec allocation limits.
-Native execution, Orca, installed startup/performance and live acceptance remain
-separate gates, not consequences of compilation or CPU/private-bus tests.
+Deleted in #1103 8z (c): the `nk-settings` binary, its window, renderer, page builders and
+Router. Settings is `nidara-settings-view` on nk-view's `AppWindow`, installed as
+`/usr/lib/nidara/nidara-settings-native` and owning `org.nidara.Settings` (`apps/settings/src/entry.rs`).
 
 ### Standard activation-token consumption (#915)
 
@@ -1580,35 +1556,22 @@ This transport cut does not wire Settings routing or claim native activation.
 
 ### Native activation handoff (#915)
 
-The existing Request(as) accepts an optional trailing --xdg-activation-token,
-opaque-token pair. with_activation(args, token) produces it; malformed/duplicate
-metadata is an error without echoing the token. Legacy verbs and arguments are
-unchanged. Incoming.activation carries the token only for native queued routes;
-forwarded legacy requests retain their previous argument shape, without new token
-support claimed. No new action/provider transport is introduced.
+`Request(as)` accepts an optional trailing `--xdg-activation-token`, opaque-token pair;
+`routing::activation_metadata` separates it, and malformed/duplicate metadata is an error
+without echoing the token. The verbs and their arguments are those of the GJS Settings.
 
-The binary reads/removes XDG_ACTIVATION_TOKEN in main BEFORE any bus/worker/library
+`settings-view` reads/removes XDG_ACTIVATION_TOKEN in `main` BEFORE any bus/worker/library
 initialization (the only single-threaded process-environment mutation). It is not
-inherited by child jobs. Startup passes the same token to Router's second-instance
-handoff or holds it for the first mapped root buffer. Each received token is taken
-once and sent through Window::activate after that buffer; tokens are never logged
-or synthesized. Replies distinguish request sent, unsupported protocol, missing
-token and actual transport errors, never confirmed raise/focus. Bare open without
-a caller token remains explicitly unable to guarantee activation. Native queued
-routes cancel pending modals before handoff; queryUI and legacy forwarding gaps
-remain as documented. Actual compositor focus/activation and launch-environment
-retirement require native validation; CPU/private-bus tests do not establish them.
+inherited by child jobs. Startup hands the same token, with its request, to the Settings
+already open, or holds it for the first painted root buffer. Each received token is taken
+once and sent through Window::activate after that buffer; tokens are never logged or
+synthesized. Replies distinguish request sent and transport errors, never confirmed
+raise/focus; a request without a token is answered without raising. Actual compositor
+focus/activation requires native validation; CPU/private-bus tests do not establish it.
 
-### Explicit opaque preview (#915)
+### Explicit opaque preview and real IME (#915)
 
-NK_SETTINGS_OPAQUE_PREVIEW=1 is a diagnostic launch opt-in, not a saved setting:
-the same Settings composition uses nk-wayland Options.material=false, disables
-D7 through the host's existing capability mask, paints the existing opaque D5
-fallback and sends no window-background declaration. Default launch is unchanged.
-No new host, fake Config1 data, compositor mutation or accessibility manager is
-created. This view can still read/edit actual Config1 through normal controls;
-opening it performs no Apply. It is not material/D7 acceptance or a fix for the
-unresolved normal-mode disconnect.
+The opaque preview (`NK_SETTINGS_OPAQUE_PREVIEW=1`) went with the old `nk-settings` binary.
 Real new-field IME acceptance is documented in `apps/settings/IME.md`: an opt-in
 `ime-gates` client drives the actual SearchInput/FontChooser View with real
 engines; the new matrix compiles and runs only on schedule/manual CI. It adds no
@@ -1635,7 +1598,7 @@ the list is open. No nested host, duplicate editor or clipboard/IME route exists
 Only popup-local pointer events target the list. Configured popup geometry, never
 its requested position, supplies accessible option bounds. Suggestion IDs and
 active descendant belong to the retained semantic tree; stale publications fail.
-Settings supplies its index and opens ordinary content results only on selection.
+Settings' own search no longer uses it: since #1103 8z its field is the sidebar's (nk-view).
 
 
 ### Native Display1 page and Super+P consumer (#959)

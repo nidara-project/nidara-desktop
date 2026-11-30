@@ -3581,8 +3581,9 @@ both explicitly.
 `bin/nidara-settings` execs `/usr/lib/nidara/nidara-settings-native`, the Rust Settings
 (#1103 8z), or `NIDARA_SETTINGS_EXECUTABLE` when it is set: a build of
 `cargo build -p nk-settings --bin nidara-settings-view` in `toolkit/`. Config1 trusts Settings
-only at the installed path, so an uninstalled build reads every value but its writes are
-refused; a write is checked on an install. The bus entry it answers, and what it says to a page
+at the installed path and, on a `--dev` install, at this checkout's release build
+(`toolkit/target/release/nidara-settings-view`, `scripts/dev/register-ipc-access.py`); any
+other build reads every value but its writes are refused. The bus entry it answers, and what it says to a page
 it does not draw, are in architecture.md → "Settings is its own application".
 
 What follows is about the GJS Settings, which no longer ships.

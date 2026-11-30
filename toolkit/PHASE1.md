@@ -83,7 +83,8 @@ ids**, and each name has one job:
 | `org.nidara.SettingsLegacy` | the legacy Settings **after** the takeover | where the native Settings sends a page it does not draw (D3) |
 
 **Since #1103 8z** the native Settings owns `org.nidara.Settings` as well (`apps/settings/src/entry.rs`),
-nobody owns `org.nidara.SettingsLegacy`, and nothing is forwarded: the GJS Settings no longer ships.
+nobody owns `org.nidara.SettingsLegacy`, and nothing is forwarded: the GJS Settings no longer ships. The Router that would
+have forwarded was deleted with the old window in 8z (c).
 
 - The native Settings uses **one bus connection** for everything: owning its names and calling
   `Config1` — the trusted check is "the sender owns `org.nidara.SettingsNative`", per call.
