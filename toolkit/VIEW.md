@@ -994,6 +994,8 @@ A window's sidebar is `nk::SidebarList::new(key)`, with `.entries(..)` for a sec
 heading and `.section(heading, caption_style, ..)` for a titled one. The list scrolls on its
 own, so the wheel over it never scrolls the page. Its padding, the space between entries and
 between sections, and the headings' ink are the kit's. Each app passes only the entries.
+`.search(SearchEntry)` puts a search field over them (Settings' search), in line with the
+entries and outside the scroll, so it stays while they move; what it finds is the app's to show.
 
 `nk::SidebarEntry::new(key, title, glyph, action, style, glyph_size).selected(..)`:
 a page a window's sidebar offers (`Gtk.StackSidebar`'s row), its glyph at the frame's glyph size

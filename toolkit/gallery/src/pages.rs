@@ -142,6 +142,8 @@ pub struct Model {
     pub font: nk::FontChoice,
     /// The entry chosen in the Window page's sample sidebar.
     pub window_side: String,
+    /// What the sample sidebar's search field holds.
+    pub window_search: String,
     pub modal_answers: u32,
     pub modal_result: String,
     /// The image cropper's square of the sample photo.
@@ -185,6 +187,7 @@ impl Default for Model {
             files: crate::files::Browser::default(),
             font: nk::FontChoice::new("Inter Variable", nk::FontSize::Points(11.)),
             window_side: "home".into(),
+            window_search: String::new(),
             modal_answers: 0,
             modal_result: "Nothing answered".into(),
             crop: nk::Crop::whole(PHOTO),
@@ -453,6 +456,16 @@ fn window(m: &Model, t: &TypeScale, k: &Measures) -> Vec<Node> {
     };
     let chosen = m.window_side.as_str();
     let list = nk::SidebarList::new("win/side")
+        .search(
+            nk::SearchEntry::new(
+                "win/side/search",
+                "Search",
+                "win-side-search",
+                m.window_search.clone(),
+                "Clear search",
+            )
+            .placeholder("Search"),
+        )
         .entries([
             entry("home", "Home", "nd-user-home", chosen == "home"),
             entry(
@@ -498,10 +511,10 @@ fn window(m: &Model, t: &TypeScale, k: &Measures) -> Vec<Node> {
         ),
         section(
             "win-side",
-            "A sidebar list, with sections",
+            "A sidebar list, with a search field and sections",
             t,
             nk::Column::new("win/side-box", vec![list.into()])
-                .height(260.)
+                .height(300.)
                 .into(),
         ),
     ]
