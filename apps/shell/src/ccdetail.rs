@@ -293,7 +293,7 @@ impl Detail {
         }
         let labels: Vec<String> = self.rows.iter().map(|r| r.label(Some(look))).collect();
         let remove = super::edit::Editor::action_label("Remove", Some(look));
-        let style = look.styles.text.clone();
+        let style = look.base.clone();
         self.lay(&mut look.text, &style, &labels, &remove, panel);
     }
     fn model(&mut self, status: &Status) {
@@ -787,7 +787,7 @@ impl Detail {
             {
                 let b = rect(p.rect);
                 if on {
-                    c.rounded_rect(b, 5., look.styles.palette.accent);
+                    c.rounded_rect(b, 5., look.window.tokens.look.accent);
                 } else {
                     c.rounded_ring(b, 5., 1., ink(DIM));
                 }

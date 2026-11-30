@@ -776,7 +776,7 @@ impl View {
             self.state
                 .set_reduced_motion(look.appearance.reduced_motion);
         }
-        let style = look.styles.text.clone();
+        let style = look.base.clone();
         let strings = Strings::of(look);
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)

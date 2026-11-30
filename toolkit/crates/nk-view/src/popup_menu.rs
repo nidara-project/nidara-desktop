@@ -556,6 +556,17 @@ mod tests {
         );
         rows
     }
+    /// The first frame holds its rows, with no tick between: a menu is never shown empty.
+    #[test]
+    fn its_rows_are_drawn_in_the_first_frame() {
+        let (t, ty) = (tokens(), types());
+        let m = menu(false);
+        let (w, h) = (m.body[2] as u16, m.body[3] as u16);
+        let mut c = nk_render::Canvas::new(w, h, 1.);
+        m.paint(&mut c, t.with_types(&ty), false).unwrap();
+        let bytes = c.finish();
+        assert!(bytes.chunks(4).any(|p| p[3] > 0), "nothing drawn");
+    }
     fn lit(m: &Rows) -> Option<&str> {
         m.view.focus().map(|k| k.0.as_str())
     }

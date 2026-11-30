@@ -1313,7 +1313,6 @@ dependencies = [
  "nk-render",
  "nk-text",
  "nk-wayland",
- "nk-widgets",
  "png 0.18.1",
  "resvg",
  "serde",

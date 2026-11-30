@@ -367,10 +367,10 @@ structured rejection on stdout). See `toolkit/phase0/README.md`.
 ### Appearance for a native program (nk-platform)
 
 Any Rust program of ours learns its appearance from `toolkit/crates/nk-platform` (#1072): the
-portal, the exported tokens and strings, the `nk-widgets` styles and the glass readers. Never
-depend on `nk-settings` for that — it is an application, and the shell compiled it in until
-#1072. Settings adds its pages and its header/wallpaper looks on top, through wrappers that
-dereference to the platform's `Exports` and `Styles`. `toolkit/CONTRACT.md` → "The platform".
+portal, the exported tokens and strings, the token readers and the glass readers; the kit's
+`nk::WindowLook` is loaded from them (the shell's in its dark skin, `apps/shell/src/popup.rs`).
+Never depend on `nk-settings` for that — it is an application, and the shell compiled it in
+until #1072. `toolkit/CONTRACT.md` → "The platform".
 
 ### Shell views (nk-view)
 
@@ -390,7 +390,7 @@ kit's curves and durations). Hover, press and focus are derived by key. A `Revea
 closes in place, moved panes slide, and a `swipe(action)` control is swiped off and reported by
 `tick` when it is gone; the surface calls `tick` while `animating()`. A `Scroll` region builds
 only the rows inside `window(key)` (placeholders for the rest), keeps what is read in place on a
-rebuild, and draws the kit's one scroll bar (`nk-widgets` `ScrollBar`, shared with Settings). An `Overlay` places layers (a card's floating close) over a base without changing its size. Panes are declared whole,
+rebuild, and draws the kit's one scroll bar (`nk-view`'s `scrollbar.rs`, VIEW.md §8). An `Overlay` places layers (a card's floating close) over a base without changing its size. Panes are declared whole,
 with their clip and their content's opacity. A pane never declares more than Hyalo's eight lit
 washes, and every other shown control is declared at rest so its hover fades in. `layout_in`
 lays a view in part of its surface; `semantic_keys` + `request` answer a reader; `cascade` flings

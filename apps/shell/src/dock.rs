@@ -2444,11 +2444,11 @@ impl Dock {
             count.to_string()
         };
         let layout = self.look.as_mut().and_then(|look| {
-            let mut style = look.styles.text.clone();
+            let mut style = look.base.clone();
             style.size = (pill * 0.62) as f32;
             // The menus' weight: the fonts have no bold of their own to reach for, and the
             // text engine refuses to fake one.
-            style.weight = look.style.row.weight;
+            style.weight = look.menu_text().weight;
             look.text
                 .layout(&text, &style, 4096.)
                 .map_err(|e| eprintln!("nidara-shell: a count's figure: {e}"))
@@ -2484,10 +2484,12 @@ impl Application for Dock {
                 .as_millis()
                 .clamp(1, 1000) as u32;
         }
-        // Everything arrives by Wake; a bounce wants its frames.
+        // Everything arrives by Wake; a bounce wants its frames, and so does a menu's
+        // motion.
         if self
             .attention
             .wants_frames(Instant::now(), self.frame.prefs.reduce_motion)
+            || self.popup.as_ref().is_some_and(|p| p.animating())
         {
             return crate::attention::FRAME.as_millis() as u32;
         }
@@ -2546,6 +2548,9 @@ impl Application for Dock {
         }
         if self.thumbs.waiting() {
             self.capture(w);
+        }
+        if self.popup.as_ref().is_some_and(|p| p.animating()) {
+            self.sync_popup(w);
         }
         if self
             .attention
@@ -2726,7 +2731,7 @@ impl Application for Dock {
             }
             Event::PopupOverlay { id, event } => {
                 if let Some(popup) = self.popup.as_mut().filter(|p| p.id() == id) {
-                    let outcome = popup.event(w, event);
+                    let outcome = popup.event(event);
                     self.popup_event(w, outcome)?;
                 }
             }
