@@ -1342,6 +1342,7 @@ pub struct ListBoxOption {
     title: String,
     subtitle: Option<String>,
     icon: Option<String>,
+    enabled: bool,
 }
 impl ListBoxOption {
     pub fn new(title: impl Into<String>) -> Self {
@@ -1349,7 +1350,14 @@ impl ListBoxOption {
             title: title.into(),
             subtitle: None,
             icon: None,
+            enabled: true,
         }
+    }
+    /// An option that cannot be chosen now: shown dimmed, skipped by Up and Down, and named
+    /// unavailable to readers. The whole list is disabled with [ListBox::enabled].
+    pub fn enabled(mut self, on: bool) -> Self {
+        self.enabled = on;
+        self
     }
     /// A second line under the title, in the list's subtitle style.
     pub fn subtitle(mut self, text: impl Into<String>) -> Self {
@@ -1417,20 +1425,17 @@ impl From<ListBox> for Node {
             .map(|(index, option)| {
                 let key = format!("{}/{index}", list.key.0);
                 let selected = list.selected == Some(index);
+                let enabled = list.enabled && option.enabled;
                 let mut row = ListRow::new(key.clone(), option.title, list.style.clone())
                     .action(&list.action)
                     .role(Role::Option)
-                    .enabled(list.enabled)
+                    .enabled(enabled)
                     .marked(selected);
                 if let Some(text) = option.subtitle {
                     let style = list.subtitle_style.clone();
                     row = row.subtitle(text, style.unwrap_or_else(|| list.style.clone()));
                 }
-                let ink = if list.enabled {
-                    Ink::Primary
-                } else {
-                    Ink::Disabled
-                };
+                let ink = if enabled { Ink::Primary } else { Ink::Disabled };
                 row.row.leading = option
                     .icon
                     .map(|name| Node::icon(format!("{key}/icon"), name, 20.).ink(ink));

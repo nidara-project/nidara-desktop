@@ -652,8 +652,10 @@ window title; the system menu's icon, changed through the portal's file chooser
 - The mark is a glyph Settings brings itself (`Glyphs::add`, drawn in the ink). A custom icon
   and a tray icon given as a file are pictures (`bar::Pictures`, through `nk_icons::read_app_icon`).
 - The Rust bar follows these homes in #1177.
-Displays (8f) is a page module under `display/view.rs`. It uses the
-Display1 client and geometry model shared with the projection selector.
+Displays (8f) is a page module under `display/view.rs`. The same model draws the
+Super+P projection selector (`selector_rows`), a one-page `AppWindow`
+(`single_page`, VIEW.md §13.2): a projection chosen there is previewed at once, with
+the same alert as Apply.
 The kit's `nk::Arrangement` reports displacements in the diagram's logical
 coordinates. The Settings page owns the draft and applies snapping on release.
 Keep the Display1 client dedicated to the visit so leaving the page releases

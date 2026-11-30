@@ -13,21 +13,20 @@ X and Y accept signed integers. Scale lists quarter-step values and keeps the
 current scale if it falls between steps. The page holds a dedicated Display1
 connection while selected. The shell presents the active preview as a system alert.
 
-`page::Page` owns retained rows in the existing nk-widgets Tree. Its output LIST
-publishes selection and the compositor's snapshot numbers/names; the diagram uses
-the same logical coordinates. Select an output, drag it beside another, or use the
-X/Y spin buttons and before/after controls with keyboard or AT-SPI. Changing a
-mode, scale, transform, VRR, enablement or primary updates a draft. Internal-only,
-external-only, extend and duplicate presets are drafts in Settings; the selector
-previews the chosen preset directly. Unsupported presets are disabled. No preview
-is made on discovery, selection, styling or a draft edit.
+Its output list publishes selection and the compositor's snapshot numbers/names;
+the diagram uses the same logical coordinates. Select an output, drag it beside
+another, or use the X/Y fields and before/after controls with keyboard or AT-SPI.
+Changing a mode, scale, transform, VRR, enablement or primary updates a draft.
+Internal-only, external-only, extend and duplicate presets are drafts in Settings;
+the selector previews the chosen one directly. Unsupported presets are disabled.
+No preview is made on discovery, selection, styling or a draft edit.
 
 Apply sends Validate and then Preview using the captured unique owner, epoch and
 revision. Geometry/resource validation and durable profiles remain Hyalo's job.
 Observed layout changes replace stale drafts. The native Settings page asks Shell1
 to present a system alert and returns Revert or Keep to the connection that owns
 the preview. Its accessible countdown reads the compositor's CLOCK_MONOTONIC
-deadline. The legacy projection selector keeps its compact confirmation. A
+deadline. The selector's preview is confirmed in the same alert. A
 foreign preview can be observed but not adopted. Closing, unmounting, navigation away or an
 uncertain Preview closes the dedicated lease connection, including replies that
 arrive late. A definite remote MethodError leaves the connection usable for a
@@ -45,12 +44,17 @@ Each observation carries the number of completed UI commands. An older Changed
 observation cannot release the busy state of a later queued action. No UI error or
 timeout retries a mutation. There is no OSD or software brightness.
 
-`nidara-display-selector` is a separate nk-wayland toplevel with app-id
-`nidara-display-selector`, an ordinary retained Tree and one shared AT-SPI Bridge.
-Escape closes it and releases its lease. Hyalo's `display-selector` action refuses
-while locked and focuses an existing mapped instance, otherwise starting the
-selector. It does not mint activation tokens or create compositor-owned controls
-without semantics.
+`nidara-display-selector` is a separate toplevel with app-id
+`nidara-display-selector`: a window of one page of the kit's
+(`nk::AppWindow::single_page`, #1103 8z step d), drawn by `view::Display::selector_rows`
+from the same model as the page. It lists the monitors and the projections; the
+keyboard starts on the projection in use, Up and Down skip one the outputs cannot
+take, and Enter or a click previews the one chosen with the same system alert as
+Apply (an activation token is asked for the alert only). Escape closes the window
+and its Display1 connection, which ends a preview still waiting. Hyalo's
+`display-selector` action refuses while locked and focuses an existing mapped
+instance, otherwise starting the selector; a second start finds
+`org.nidara.DisplaySelector` taken and leaves.
 
 The page runs in the separate Rust session. Build `nidara-settings-view` and
 `nidara-display-selector` and run `scripts/dev/rust-session.sh`, optionally with
@@ -60,12 +64,11 @@ shortcut-launched selector PIDs in the session's existing child cleanup list.
 The script loads the factory configuration without modifying its bindings.
 Factory Hyalo binds Super+P to the selector and Super+Shift+P to pseudo. Its
 app-id rule makes the selector floating and centered even in a tiling workspace.
-PKGBUILD and install.sh build/install only the standalone selector, with its
-existing complete data export and required fonts/libraries. Native Settings itself
-is not installed or routed globally. The existing TS Display page is unchanged.
+PKGBUILD and install.sh build and install the selector beside native Settings,
+with the complete data export and required fonts/libraries.
 
 Verification uses pure preset/geometry/deadline tests, private Display1/brightness
-services, and retained Tree actions with real exports. The manual
+services, and the page's and the selector's activations with real exports. The manual
 `scripts/dev/check-display-settings-headless.sh` runs the actual clients inside
 rust-session.sh, headless Cage, a private PID namespace, bus, runtime, configuration
 and portal fixture. It requires a final success marker, has a bounded lifetime and

@@ -46,6 +46,21 @@ impl DerefMut for Exports {
     }
 }
 
+/// Where the interface glyphs (`nd-` names) are read: `NK_ICON_REFERENCE`, else the installed
+/// theme, else the repository's copy beside this crate.
+pub fn icon_reference() -> PathBuf {
+    std::env::var_os("NK_ICON_REFERENCE")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            let installed = PathBuf::from("/usr/share/icons/nidara");
+            if installed.is_dir() {
+                installed
+            } else {
+                PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara")
+            }
+        })
+}
+
 /// The app's own page list.
 pub fn pages() -> Result<Vec<Page>, String> {
     let json = serde_json::from_str(include_str!("../pages.json"))
@@ -54,19 +69,34 @@ pub fn pages() -> Result<Vec<Page>, String> {
 }
 
 pub fn open_size(exports: &Exports) -> Result<(u32, u32), String> {
-    let layout = &exports.statics["ts"]["WINDOW_LAYOUT"];
-    let number = |key: &str| -> Result<f64, String> {
-        let v = layout[key]
-            .as_f64()
-            .ok_or_else(|| format!("WINDOW_LAYOUT {key} missing"))?;
-        if v.is_finite() && v > 0. {
-            Ok(v)
-        } else {
-            Err(format!("invalid WINDOW_LAYOUT {key}"))
-        }
-    };
-    let width = number("sidebar")? + number("content")? + number("openGutter")?;
-    let height = number("minHeight")?;
+    let number = |key: &str| layout_number(exports, key);
+    size(
+        number("sidebar")? + number("content")? + number("openGutter")?,
+        number("minHeight")?,
+    )
+}
+
+/// The display selector's window: one page, at the page's narrowest (`contentFloor`) and
+/// the window's least height.
+pub fn selector_size(exports: &Exports) -> Result<(u32, u32), String> {
+    size(
+        layout_number(exports, "contentFloor")?,
+        layout_number(exports, "minHeight")?,
+    )
+}
+
+fn layout_number(exports: &Exports, key: &str) -> Result<f64, String> {
+    let v = exports.statics["ts"]["WINDOW_LAYOUT"][key]
+        .as_f64()
+        .ok_or_else(|| format!("WINDOW_LAYOUT {key} missing"))?;
+    if v.is_finite() && v > 0. {
+        Ok(v)
+    } else {
+        Err(format!("invalid WINDOW_LAYOUT {key}"))
+    }
+}
+
+fn size(width: f64, height: f64) -> Result<(u32, u32), String> {
     if width > u32::MAX as f64 || height > u32::MAX as f64 {
         return Err("window size overflow".into());
     }

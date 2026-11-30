@@ -512,6 +512,18 @@ fn window(m: &Model, t: &TypeScale, k: &Measures) -> Vec<Node> {
             .into(),
         ),
         section(
+            "win-one",
+            "A window of one page (no sidebar, no back and forward), as the display selector is",
+            t,
+            nk::Button::new(
+                "win/one",
+                "Open a window of one page",
+                "one-page-open",
+                body(),
+            )
+            .into(),
+        ),
+        section(
             "win-side",
             "A sidebar list, with a search field and sections",
             t,
@@ -899,14 +911,16 @@ fn rows(m: &Model, t: &TypeScale) -> Vec<Node> {
         section("rw-live", "Try it", t, live.into()),
         section(
             "rw-profiles",
-            "Power profile",
+            "Power profile (an option this machine lacks is shown, and skipped)",
             t,
             nk::ListBox::new(
                 "rw/profiles",
                 "Power profile",
                 "profile-select",
                 vec![
-                    nk::ListBoxOption::new("Performance").icon("nd-power-profile-performance"),
+                    nk::ListBoxOption::new("Performance")
+                        .icon("nd-power-profile-performance")
+                        .enabled(false),
                     nk::ListBoxOption::new("Balanced").icon("nd-power-profile-balanced"),
                     nk::ListBoxOption::new("Power Saver").icon("nd-power-profile-power-saver"),
                 ],
