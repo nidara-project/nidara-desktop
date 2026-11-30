@@ -2,7 +2,7 @@
   "$comment": [
     "A control on glass (toolkit/CONTRACT.md, 'Floating control capsule'): how it answers its",
     "backdrop, the washes of its states and the inks of its glyphs. scripts/export-tokens.mjs merges",
-    "it into every step of the control piece of each tokens/glass.json variant; nk-widgets and",
+    "it into every step of the control piece of each tokens/glass.json variant; nk-view and",
     "Hyalo's window controls read it there, and nowhere else. 'default' applies to every variant;",
     "each entry of 'variants' then to those whose dark/reduceTransparency it names.",
     "Every number is PROVISIONAL until the owner tunes it live in the native demo. Where each one",

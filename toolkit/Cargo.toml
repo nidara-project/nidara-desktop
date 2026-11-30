@@ -5,8 +5,8 @@ resolver = "3"
 # target/ (each names this workspace with `package.workspace`).
 members = [
     "crates/nk-a11y", "crates/nk-text", "crates/nk-files", "crates/nk-render", "crates/nk-wayland",
-    "crates/nk-widgets", "crates/nk-icons", "crates/nk-view", "crates/nidara-kit", "crates/nk-platform",
-    "phase0", "settings-slice", "widgets-demo", "gallery",
+    "crates/nk-icons", "crates/nk-view", "crates/nidara-kit", "crates/nk-platform",
+    "phase0", "settings-slice", "gallery",
     "../apps/shell", "../apps/settings", "../apps/lockscreen", "../apps/file-chooser",
 ]
 

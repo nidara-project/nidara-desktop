@@ -13,8 +13,8 @@ import gi
 gi.require_version('Atspi', '2.0')
 from gi.repository import Atspi, Gio, GLib
 
-LOG = Path(os.environ['NK_WIDGETS_LOG']).resolve()
-RUN = Path(os.environ['NK_WIDGETS_RUN']).resolve()
+LOG = Path(os.environ['NK_HARNESS_LOG']).resolve()
+RUN = Path(os.environ['NK_HARNESS_RUN']).resolve()
 if Path(os.environ['XDG_RUNTIME_DIR']).resolve() != RUN / 'runtime':
     raise RuntimeError('private check-headless.sh runtime required')
 MSG = [os.environ['HYALO_BIN'], 'msg']

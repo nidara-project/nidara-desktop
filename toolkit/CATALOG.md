@@ -74,7 +74,7 @@ cell hierarchies, XML/nib files and layout algorithms are not a migration recipe
 | Detail disclosure **(proposal)** | [Gtk.Expander] | [NSButton] with [disclosure bezel style][disclosure-style], plus child layout; no matching container | `TOGGLE_BUTTON`, expanded state and controlled content relation | Inspect expanded state: `none`; expand/collapse: `reversible` | no | 1 |
 | History navigator **(proposal)** | [Gtk.Stack] plus app-owned history; the stack is not a history model | [NSPageController]; swipe navigation is additional behavior | `PANEL`, named back/forward `PUSH_BUTTON` children | Inspect destination: `none`; back/forward: `reversible` subject to pending-edit policy | no | later |
 
-Disclosure is available in both nk-view and nk-widgets, with gallery page `disclosure`.
+Disclosure is in nk-view (`nk::Expander`), with gallery page `disclosure`.
 The current reader bridge exposes ToggleButton and expandable/expanded states; the explicit
 controlled-content relation in the table remains a catalogue target. Closed content leaves
 the reader tree through the common Reveal, as in the existing Settings implementation.
@@ -358,9 +358,9 @@ Nidara existence claims come from repository sources rather than analogy with ei
 [NSVisualEffectView]: https://developer.apple.com/documentation/appkit/nsvisualeffectview
 [NSWindow]: https://developer.apple.com/documentation/appkit/nswindow
 
-Single-line editable input and search now have nk-view gallery pages (`entry`, `search`)
-as well as the existing nk-widgets implementation. They expose Text/EditableText and native
-selection/caret geometry. Secret fields retain their existing owner-managed policy; multiline
+Single-line editable input and search have nk-view gallery pages (`entry`, `search`). They
+expose Text/EditableText and native selection/caret geometry. Secret fields retain their
+existing owner-managed policy; multiline
 and numeric fields are outside this migration. A search can name the `nk::ListBox` of its
 suggestions (`SearchEntry::suggestions`), shown in the flow under it: Down moves from the field to
 the first suggestion and Up from it back, and a suggestion may carry a subtitle (`ListBoxOption::

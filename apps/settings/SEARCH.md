@@ -19,7 +19,7 @@ Builder-owned runtime objects that supply neither registry nor manifest labels
 search parity. Results and View all labels are translated in all twelve catalogs and their
 ledger is reconciled in the same change.
 
-The reusable component is nk-widgets::suggestions::Suggestions. It keeps one real
+The reusable component was nk-widgets::suggestions::Suggestions (deleted in #1103 8z d6). It kept one real
 editor and uses the existing MenuList in a nonmodal xdg popup on nk-wayland's
 parent connection/queue. It introduces no new host, protocol XML, workflow step or
 per-PR gate. The popup has its own acknowledged geometry, scale, frame callbacks

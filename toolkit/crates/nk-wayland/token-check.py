@@ -9,11 +9,11 @@ from pathlib import Path
 import subprocess
 import time
 
-LOG = Path(os.environ['NK_WIDGETS_LOG']).resolve()
-PROBE = Path(os.environ['NK_WIDGETS_BIN']).resolve()
+LOG = Path(os.environ['NK_HARNESS_LOG']).resolve()
+PROBE = Path(os.environ['NK_HARNESS_BIN']).resolve()
 TARGET = PROBE.with_name('token-target')
 HYALO = os.environ['HYALO_BIN']
-if Path(os.environ['XDG_RUNTIME_DIR']).resolve() != Path(os.environ['NK_WIDGETS_RUN']).resolve() / 'runtime':
+if Path(os.environ['XDG_RUNTIME_DIR']).resolve() != Path(os.environ['NK_HARNESS_RUN']).resolve() / 'runtime':
     raise RuntimeError('private check-headless.sh runtime required')
 
 

@@ -2786,6 +2786,10 @@ publication, not as a reader saying a number the control cannot show (#882, tool
 
 ## Native toolkit radio groups
 
+This and the range-control paragraph after it describe `nk-widgets`, deleted in #1103 8z (d6);
+the kit's are `nk::Segmented`, `nk::CheckButton`, `nk::Swatches` and `nk::Slider` in `nk-view`.
+The traps they record still apply.
+
 One component, two looks (#882): the segmented/preset choice and the accent swatches are both
 `Kind::Choices` holding `Kind::Choice`s, built by `Tree::choices` as a row's control. What
 differs is only `ChoiceKind` and the exported `ChoiceStyle` (`toolkit/tokens/choices.json` →
@@ -2795,11 +2799,10 @@ move focus AND choice (`Tree::control_key`, called first in `Composition::event`
 controls hook their keys there too). AT-SPI: the group is a Panel labelled by its row, each
 option a RadioButton. Trap found building it: the keyboard ring drawn ON a shape is invisible
 on the chosen segment (accent on accent); a choice's ring is offset outside it
-(`choice_focus_shape`), as the kit's `nidara-focus-ring` is. Its libatspi gate is
-`scripts/ci/nk-choices-check.py` (demo `--choices`), run in the hyalo job's real-gates block;
-its real Orca walk is `scripts/ci/nk-choices-orca-check.py`, beside it, sharing Orca's set-up
-(speech server, private registry, Num Lock observed off) with phase 0's through
-`nk-real-common.py`'s `start_reader` — one Orca for the run, the demo restarted per fault.
+(`choice_focus_shape`), as the kit's `nidara-focus-ring` is. Its libatspi gate
+(`nk-choices-check.py`, the demo's `--choices`) and its real Orca walk (`nk-choices-orca-check.py`,
+sharing Orca's set-up with phase 0's through `nk-real-common.py`'s `start_reader`) went with the
+demo in d6.
 
 Range controls (`ranges.rs`: `Slider`, `Fields` of `Spin`s) keep ONE clamp-and-step for every
 source — model, keys, pointer, AT-SPI SetValue — and report `Effect::Changed`. Two traps met
@@ -2829,6 +2832,10 @@ The authentic KP_Up full-line speech assertion and wrong-extents control live in
 
 
 ## Native toolkit structural widgets (#873)
+
+Deleted in #1103 8z (d6), with its demo: this section is the record of `nk-widgets`, which
+`nk-view` (VIEW.md §13) replaced, not a description of code that exists. The checks' headless
+harness that lived in the demo is `toolkit/harness/check-headless.sh`.
 
 `toolkit/crates/nk-widgets` is the retained structural layer over `nk-text`,
 `nk-render`, `nk-a11y` and `nk-wayland`; phase0 remains beside it. `Tree::group` and
@@ -3114,9 +3121,8 @@ A post-screenshot-only readiness test has a settling race and is insufficient.
 
 The panel material reader is nk_platform::material::panel, shared by the shell,
 Settings and nk-view; its fixture is nk-platform/tests/fixtures/glass.json. The
-control recipe (ControlRecipe, capsule_metrics) has one reader, the widgets demo,
-so it lives there (widgets-demo/src/control.rs, its fixture in
-widgets-demo/tests/fixtures) and goes with the demo (#1103 8z). Null/absent state
+control recipe (ControlRecipe, capsule_metrics) had one reader, the widgets demo,
+and went with it (#1103 8z d6). Null/absent state
 ink and all exact variant/size/validation rules are preserved. Settings export tests
 honor the caller's absolute NK_SETTINGS_DATA with NK_REQUIRE_EXPORT=1; a token-only
 export cannot satisfy manifest/i18n tests and must not be reported as complete.
@@ -3130,9 +3136,9 @@ the page builders (`builders`, `dropdown`, `dropdown_builder`, `font_builder`, `
 its Native/EntryPoint modes and legacy forwarding. Settings is `nidara-settings-view` on the
 kit's `AppWindow` (`view_settings` plus one module per page with code of its own), and its bus
 entry is `entry.rs` ("Settings is its own application"). What follows is kept for the
-mechanisms that outlive that window: nk-widgets' retained Tree (deleted in 8z (d), with the
-display selector and the font chooser's IME gate that still use it), nk-wayland's popups and
-activation, the accessibility Bridge.
+mechanisms that outlived that window: nk-widgets' retained Tree (deleted in 8z (d6), once the
+display selector and the font chooser's IME gate had moved onto nk-view), nk-wayland's popups
+and activation, the accessibility Bridge.
 
 🔑 **The takeover is dropped (owner, 2026-10-26, PHASE1.md revision 3):** the Rust desktop
 grows as its own session and never routes to the GJS Settings. Since #1103 8z the native
@@ -3154,7 +3160,7 @@ While this nested loop is open, the parent does not repaint or service its
 configure, scale or appearance changes. Keep it bounded to short menus; a
 long-running child needs parent servicing that this primitive does not provide.
 
-The popup diagnostic reuses widgets-demo/check-headless.sh through
+The popup diagnostic reuses toolkit/harness/check-headless.sh through
 nk-wayland/check-popup-headless.sh, with evidence/runtime under target. The
 checker requires completed lifecycle setup before its role-substitution assertion,
 and verifies destruction before return on callback error. Compilation and syntax
@@ -3273,9 +3279,9 @@ never invent Regular. Enumeration/search are metadata only; the chooser below
 consumes them for the controlled font builders.
 
 
-SearchInput is now a real nk-widgets kind backed by one nk-text::Editor. Reuse it
-for Settings search and FontChooser filtering; do not build another text buffer or
-provider. Its SearchStyle comes from toolkit/tokens/search.json (Settings search
+SearchInput was an nk-widgets kind backed by one nk-text::Editor (deleted in d6). The
+kit's `nk::SearchEntry` keeps the rule for Settings search and the font dialog's filter: one
+Editor, never another text buffer or provider. Its SearchStyle comes from toolkit/tokens/search.json (Settings search
 box CSS/TSX, shared selection accent30/text, pill radius from the resolved CSS
 --nidara-radius-pill dimension). Name/placeholder are not the editable value.
 Canonical set_search_text emits nothing; committed user changes emit Changed once.
@@ -3541,9 +3547,11 @@ the key of the row chosen (`MenuOutcome`); what it does, and opening a submenu l
 menu's place (the tray's dbusmenu, `apps/shell/BAR.md`), is the host's. It keeps calling `sync`
 while `animating()` (the scroll bar's fade), as an `AppWindow` does for its list. The menu
 draws no rim: Hyalo draws the glass's edge. nk-widgets' `Tree::action_menu` (scroll bands,
-child menus) has no shipped user left and goes with that crate (#1103 8z).
+child menus) had no shipped user left and went with that crate (#1103 8z d6).
 
 ### Editable search suggestions (#915)
+
+The record of `nk-widgets`' suggestions, deleted in #1103 8z (d6).
 
 `nk_widgets::suggestions::Suggestions` attaches to an existing SearchInput before
 its first semantic publication. That field remains an editable ComboBox throughout

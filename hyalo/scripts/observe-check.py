@@ -14,13 +14,13 @@ import subprocess
 import threading
 import time
 
-LOG = Path(os.environ['NK_WIDGETS_LOG']).resolve()
-PROBE = Path(os.environ['NK_WIDGETS_BIN']).resolve()
+LOG = Path(os.environ['NK_HARNESS_LOG']).resolve()
+PROBE = Path(os.environ['NK_HARNESS_BIN']).resolve()
 TARGET = PROBE.with_name('token-target')
 SOCKET = os.environ['HYALO_SOCKET']
 CONTROL = os.environ['HYALO_CONTROL']
 IDLE_MS = int(os.environ['HYALO_TEST_USAGE_IDLE_MS'])
-if Path(os.environ['XDG_RUNTIME_DIR']).resolve() != Path(os.environ['NK_WIDGETS_RUN']).resolve() / 'runtime':
+if Path(os.environ['XDG_RUNTIME_DIR']).resolve() != Path(os.environ['NK_HARNESS_RUN']).resolve() / 'runtime':
     raise RuntimeError('private check-headless.sh runtime required')
 procs = []
 results = {}

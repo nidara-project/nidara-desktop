@@ -133,7 +133,7 @@ and a stand-in tray item. It checks the bar's layer and reader tree; the system 
 log-out confirmation and Cancel (nothing ends); the island disabled; the widgets this
 machine has; Do Not Disturb on and its click turning it off; the Wi-Fi icon following
 `Updated`; and the tray item's icon, its click, its menu with a checkmark, the submenu in
-place and the row clicked through dbusmenu. Shots land in `$NK_WIDGETS_LOG` (`bar*.png`).
+place and the row clicked through dbusmenu. Shots land in `$NK_HARNESS_LOG` (`bar*.png`).
 
 What it cannot cover: the battery and volume in a real session (no battery here, no
 PipeWire in the harness); their reading is unit-tested, and the battery glyph was checked

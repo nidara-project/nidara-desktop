@@ -1495,36 +1495,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "nk-widgets"
-version = "0.1.0"
-dependencies = [
- "nk-a11y",
- "nk-icons",
- "nk-platform",
- "nk-render",
- "nk-text",
- "nk-wayland",
- "serde_json",
- "unicode-segmentation",
-]
-
-[[package]]
-name = "nk-widgets-demo"
-version = "0.1.0"
-dependencies = [
- "image",
- "nk-a11y",
- "nk-icons",
- "nk-platform",
- "nk-render",
- "nk-text",
- "nk-wayland",
- "nk-widgets",
- "serde_json",
- "zbus",
-]
-
-[[package]]
 name = "num-bigint"
 version = "0.4.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"

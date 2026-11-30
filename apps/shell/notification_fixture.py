@@ -14,8 +14,8 @@ import gi
 gi.require_version('Atspi', '2.0')
 gi.require_version('GdkPixbuf','2.0')
 from gi.repository import Atspi, Gio, GLib, GdkPixbuf
-LOG = Path(os.environ['NK_WIDGETS_LOG']).resolve()
-RUN = Path(os.environ['NK_WIDGETS_RUN']).resolve()
+LOG = Path(os.environ['NK_HARNESS_LOG']).resolve()
+RUN = Path(os.environ['NK_HARNESS_RUN']).resolve()
 REPO = Path(__file__).resolve().parents[2]
 assert Path(os.environ['XDG_RUNTIME_DIR']).resolve() == RUN / 'runtime'
 BUS = Gio.bus_get_sync(Gio.BusType.SESSION, None)

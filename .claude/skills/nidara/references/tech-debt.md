@@ -117,17 +117,6 @@ parent size/appearance while the popup is held open and a control that freezes
 the parent again. Compiling or closing the menu is not acceptance of that behavior.
 
 
-### Toolkit capsule demo adaptive scheduling (#889, 2026-10-25)
-
-The foundations widgets demo polls/syncs every 16 ms even after the D5 capsule
-wash settles. It does not consume `CapsuleComposition::is_animating()`. Settled
-paint invalidation tests do not establish idle scheduling, CPU or frame counts.
-To close: connect the real demo caller to fast frame opportunities only while
-`is_animating()` is true, return to idle when settled, and prove the transition
-with a discriminating caller test that fails if constant 16 ms polling returns.
-Preserve input, portal and accessibility wakeups. Lab-specific scheduling is not
-acceptance of the foundations demo or native Settings host.
-
 ### Native Settings first executable — remaining integration/gates (#915, 2026-10-24)
 
 The local main/application composition exists, with a real private-bus full-page

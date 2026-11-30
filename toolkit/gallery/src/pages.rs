@@ -50,8 +50,6 @@ impl Catalogue {
 fn status_text(s: &str) -> &'static str {
     match s {
         "view" => "In the kit",
-        "both" => "Two copies",
-        "widgets" => "Old layer only",
         "hand" => "By hand",
         _ => "Missing",
     }
@@ -542,11 +540,9 @@ fn status(cat: &Catalogue, t: &TypeScale) -> Vec<Node> {
         .count();
     let count = |s: &str| all.iter().filter(|i| i.status == s).count();
     let summary = format!(
-        "{done} of {} components are in the kit with a page here. In the kit: {}. Two copies: {}. Old layer only: {}. By hand: {}. Missing: {}.",
+        "{done} of {} components are in the kit with a page here. In the kit: {}. By hand: {}. Missing: {}.",
         all.len(),
         count("view"),
-        count("both"),
-        count("widgets"),
         count("hand"),
         count("missing"),
     );
@@ -3566,7 +3562,7 @@ mod tests {
                     );
                 }
                 assert!(
-                    ["view", "both", "widgets", "hand", "missing"].contains(&i.status.as_str()),
+                    ["view", "hand", "missing"].contains(&i.status.as_str()),
                     "{}: status {}",
                     i.name,
                     i.status

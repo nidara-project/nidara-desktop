@@ -10,10 +10,10 @@ import subprocess
 import time
 
 ROOT = Path(__file__).resolve().parents[2]
-LOG = Path(os.environ['NK_WIDGETS_LOG']).resolve()
-BIN = Path(os.environ['NK_WIDGETS_BIN']).resolve()
+LOG = Path(os.environ['NK_HARNESS_LOG']).resolve()
+BIN = Path(os.environ['NK_HARNESS_BIN']).resolve()
 HYALO = Path(os.environ['HYALO_BIN']).resolve()
-if Path(os.environ['XDG_RUNTIME_DIR']).resolve() != Path(os.environ['NK_WIDGETS_RUN']).resolve() / 'runtime':
+if Path(os.environ['XDG_RUNTIME_DIR']).resolve() != Path(os.environ['NK_HARNESS_RUN']).resolve() / 'runtime':
     raise RuntimeError('private check-headless.sh runtime required')
 if Path('/tmp') in LOG.parents or LOG == Path('/tmp'):
     raise RuntimeError('evidence must not use /tmp')

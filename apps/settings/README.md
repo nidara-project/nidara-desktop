@@ -16,8 +16,8 @@ the `nk-settings` binary, with its Router) was deleted in #1103 8z (c); [EVIDENC
 keeps its history. The display selector (`src/display/selector.rs`,
 `nidara-display-selector`) is a one-page `AppWindow` since 8z (d4).
 The optional [IME gate](IME.md) exercises the kit's `SearchEntry` and
-`FontDialog`. Settings has no dependency on `nk-widgets`. The old widget
-diagnostics and tests live under `toolkit/widgets-demo`.
+`FontDialog`. Nothing of Settings uses `nk-widgets` any more; that crate and its demo
+were deleted in #1103 8z (d6).
 
 The Config1 integration tests use Client::start with their private bus connection.
 Their daemon sockets live under toolkit/target/config-bus-<pid>-<counter>, with
