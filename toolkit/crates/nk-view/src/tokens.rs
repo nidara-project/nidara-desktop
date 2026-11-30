@@ -3,8 +3,8 @@
 //! surface: the kit's spacing scale (`tokens/static.json`), the text and focus colours
 //! (`tokens/colors.json`) and the washes of a control's states (`tokens/glass.json`).
 use crate::host::{Type, Weight};
+use crate::scrollbar::ScrollbarStyle;
 use nk_render::Color;
-use nk_widgets::ScrollbarStyle;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -373,8 +373,7 @@ impl Washes {
 }
 
 /// The kit's scroll bar (`components.json` `scrollbar`, from `toolkit/tokens/scrollbar.json`),
-/// its colours named by token and resolved in one set of `tokens/colors.json`: the one bar the
-/// native Tree draws too.
+/// its colours named by token and resolved in one set of `tokens/colors.json`.
 pub fn scrollbar_from(component: &Value, set: &Value) -> Result<ScrollbarStyle, String> {
     let n = |k: &str| {
         component[k]

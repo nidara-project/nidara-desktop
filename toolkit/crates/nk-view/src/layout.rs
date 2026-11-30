@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
-//! Two passes, as in `nk-widgets` (VIEW.md §3): each node is measured under a width, keeping
+//! Two passes (VIEW.md §3): each node is measured under a width, keeping
 //! the text layout paint will use; then it is placed. The placed rectangles feed paint,
 //! hit-testing, semantics and the material, so nothing computes a position twice.
 use crate::components::{BodyPlacement, ComponentLook, FrameSpec, Part};

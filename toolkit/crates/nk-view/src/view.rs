@@ -475,7 +475,7 @@ pub struct Field {
 }
 
 /// What a slider holds: its value in a range, and how the value is said. The rules (steps,
-/// keys, the pointer) are `nk-widgets`' `ValueRange`'s, the native Settings slider's.
+/// keys, the pointer) are `ValueRange`'s (`range.rs`).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Slider {
     pub min: f64,
@@ -522,13 +522,11 @@ impl Slider {
         self.unit = unit.into();
         self
     }
-    pub fn range(&self) -> nk_widgets::ValueRange {
-        nk_widgets::ValueRange {
+    pub(crate) fn range(&self) -> crate::range::ValueRange {
+        crate::range::ValueRange {
             min: self.min as f32,
             max: self.max as f32,
             step: self.step as f32,
-            wrap: false,
-            digits: 0,
             decimals: self.decimals,
             unit: self.unit.clone(),
         }

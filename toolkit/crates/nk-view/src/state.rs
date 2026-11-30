@@ -8,12 +8,12 @@ use crate::components::{
 };
 use crate::layout::{Layouter, Placed, Rect, TextCache, What};
 use crate::motion::{MotionState, SWIPE_CLAIM};
+use crate::scrollbar::{BarGeometry, ScrollBar};
 use crate::tokens::Tokens;
 use crate::view::{Key, Node, Role, Shown};
 use nk_a11y::{Action, Bounds, NodeId, Tree};
 use nk_render::Canvas;
 use nk_wayland::{Group, MaterialRect, Pane, Shadow, StateRegion, Tone};
-use nk_widgets::{BarGeometry, ScrollBar};
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 

@@ -366,9 +366,8 @@ centre's list used, over GTK's `ScrolledWindow`.
   `nk::Placeholder::new(key, height)` for each other row, at the height `ViewState::rect` gave
   for it when it was built. Nothing unbuilt is shaped. This is what B3.2's index does today
   for up to 2,000 records.
-- **The bar** is the kit's one scroll bar, `nk-widgets`' `ScrollBar`, which the native Settings
-  draws: moved out of its `Tree` so both share it, with its look exported in
-  `toolkit/tokens/scrollbar.json` (`Tokens::scrollbar`). It is a pill painted in a lane of
+- **The bar** is the kit's one scroll bar, `ScrollBar` (`nk-view/src/scrollbar.rs`), with its
+  look exported in `toolkit/tokens/scrollbar.json` (`Tokens::scrollbar`). It is a pill painted in a lane of
   12 px at the trailing edge, shown by a scroll or by motion over the region, and faded out
   1,100 ms later over 250 ms, unless the pointer is on the lane or drags it. On the lane it
   widens from 4 to 8 px and shows a faint track. A press on the track jumps there, then drags,
@@ -526,9 +525,8 @@ missing, and this section adds them.
 ### 12.1 Slider
 
 `nk::Slider::new(key, name, action, SliderRange::new(min, max, step, value))`: a control holding a value. The range is
-`nk-widgets`' `ValueRange` (min, max, step, how the value is said, "4500 K"), the one the native
-Settings slider holds. Its stepping, clamping and keys move out of `Tree` into a model both use,
-as the scroll bar did (§8), so there is one slider and its rules are written once:
+a `ValueRange` (`nk-view/src/range.rs`: min, max, step, how the value is said, "4500 K"), so
+its stepping, clamping and keys are written once:
 
 - **Pointer.** A press on the track puts the value under the pointer and captures the pointer;
   a drag keeps doing so, past the ends too; the release ends it. The press never starts a swipe.
