@@ -1397,7 +1397,6 @@ dependencies = [
  "nk-render",
  "nk-text",
  "nk-wayland",
- "nk-widgets",
  "serde_json",
  "zbus",
 ]
@@ -1503,9 +1502,11 @@ version = "0.1.0"
 dependencies = [
  "nk-a11y",
  "nk-icons",
+ "nk-platform",
  "nk-render",
  "nk-text",
  "nk-wayland",
+ "serde_json",
  "unicode-segmentation",
 ]
 

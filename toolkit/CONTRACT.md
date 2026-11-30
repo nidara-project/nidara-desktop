@@ -48,9 +48,9 @@ hyalo/compositor/src/protocols/layers.rs   its server half
 
 - **Dependencies point one way:** `phase0 → nk-wayland, nk-render, nk-a11y, nk-text`;
   `nk-render → nk-text` (it paints glyph runs); phase 1 adds
-  `nk-widgets → nk-text, nk-render, nk-a11y, nk-wayland` and `widgets-demo → nk-widgets`
-  (the demo also uses the transport/provider/text public APIs), `nk-platform → nk-widgets,
-  nk-wayland, nk-render, nk-text`, and `settings → nk-platform, nk-widgets` and the rest (its
+  `nk-widgets → nk-platform, nk-text, nk-render, nk-a11y, nk-wayland` and
+  `widgets-demo → nk-widgets` (the demo also uses the transport/provider/text public APIs),
+  `nk-platform → nk-wayland, nk-render, nk-text`, and `settings → nk-platform, nk-widgets` and the rest (its
   data layer depends on nothing of ours: `zbus` and `serde_json` only). An app never depends on
   another app: the shell and the widgets demo reach their appearance through `nk-platform`,
   never through `nk-settings` (#1072). `nk-text` and `nk-a11y` never
@@ -928,20 +928,18 @@ every later app (Apps, bar apps). Nothing in it is an app's own, and it carries 
 |---|---|
 | `portal` | `Portal::watch(connection)`, `read()` → `Appearance` (accent, dark, reduce transparency, window background, reduced motion, interface font and text scale), `changed()`. What a program paints with; `Config1` is for editing only |
 | `exports` | `Exports::load(root)` (`NK_SETTINGS_DATA`, else `/usr/share/nidara/settings-data`; another `version` is an error), `text(i18n key)` (the shell's locale rule from `LANG`, English per key), `tokens(&Appearance)` → the colour set, the glass variant, the components variant — or an error, never the nearest; `read(root, file)` for one more file of the export |
-| `styles` | `Styles::new(&Exports, &Appearance)` → `Palette`, `Metrics`, the controls' styles, the accents by name and the interface `TextStyle`; `apply(&mut Tree)`. The ONE mapping from the exports to `nk-widgets`' styles |
-| `material` | `panel::PanelMaterial`, `control::ControlRecipe`, `capsule_metrics`: the strict readers of the exported glass |
+| `styles` | `colour(&Tokens, name)`, `parse`, `number`, `font_style`: the token readers. The mapping to `nk-widgets`' styles (`Styles::new`, `apply(&mut Tree)`) is `nk_widgets::styles`, and goes with that crate (#1103 8z) |
+| `material` | `panel::PanelMaterial`: the strict reader of the exported panel glass |
 | `font_description` | a `Config1`/portal Pango font description, parsed |
 
 Settings keeps what only it has on top: its pages (`nk_settings::exports::Exports` = the
-platform's plus `pages`/`page(id)`) and its header and wallpaper looks
-(`nk_settings::styles::Styles` = the platform's plus `header`/`wallpaper`); both dereference to
-the platform's type.
+platform's plus `pages`/`page(id)`), which dereferences to the platform's type.
 
 ## The native Settings (`settings/`, #915)
 
-`nk_platform::material::{panel,control}` (formerly `nk_settings::material`) owns the existing strict installed-export
-readers: PanelMaterial, ControlRecipe and capsule_metrics. Settings and the
-widgets demo consume these same readers; neither re-parses a material recipe.
+`nk_platform::material::panel` (formerly `nk_settings::material`) owns the strict installed-export
+reader PanelMaterial; nothing re-parses a material recipe. The control recipe (ControlRecipe,
+capsule_metrics) has one reader, the widgets demo, and lives there (`widgets-demo/src/control.rs`).
 The move preserves exact portal variants, short-side selection, validation,
 null state-ink semantics and separation of glass/component geometry. Exports and
 portal values are caller inputs; this module does not create a host or connect
