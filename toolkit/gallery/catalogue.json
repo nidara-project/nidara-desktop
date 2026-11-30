@@ -86,8 +86,7 @@
       "name": "Menus and popovers",
       "items": [
         {"name": "Popover", "nk": [], "gtk": "Gtk.Popover", "appkit": "NSPopover", "status": "widgets", "users": "shell menus"},
-        {"name": "Menu button", "nk": [], "gtk": "Gtk.MenuButton", "appkit": "NSPopUpButton (pull-down)", "status": "missing", "users": ""},
-        {"name": "Menu and item", "nk": ["nk::MenuItem"], "gtk": "Gtk.PopoverMenu", "appkit": "NSMenu", "status": "both", "users": "dropdown lists (nk-view); dock, bar, tray and Apps menus (old layer)", "page": "dropdown"},
+        {"name": "Menu and item", "nk": ["nk::PopupMenu", "nk::MenuItem", "nk::MenuSeparator"], "gtk": "Gtk.PopoverMenu", "appkit": "NSMenu", "status": "both", "users": "dropdown lists (nk-view); dock, bar, tray and Apps menus (old layer, until #1103 8z d3b)", "page": "menu"},
         {"name": "App menu bar", "nk": [], "gtk": "Gtk.PopoverMenuBar", "appkit": "NSMenu (main)", "status": "missing", "users": ""},
         {"name": "Tooltip", "nk": [], "gtk": "Gtk.Tooltip", "appkit": "toolTip", "status": "hand", "users": "dock"}
       ]

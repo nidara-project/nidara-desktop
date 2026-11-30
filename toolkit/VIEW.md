@@ -1491,3 +1491,43 @@ owning a pointer sequence, so a release-only settings binding does not mistake a
 concurrent keyboard/reader request for another control's drag. Settings' new
 uninstalled entry is described in `apps/settings/README.md`; it adds no app-specific
 case to the view state or components.
+
+## 19. Menu of commands (#1103 8z, step d3)
+
+`nk::PopupMenu::open(window, title, rows, placement, first_id, look, text)` opens a menu of
+commands on a popup of the host's window (`Gtk.PopoverMenu`, `NSMenu`; the TS kit's
+`GlassBubbleMenu`): the dock's, the bar's and the tray's menus. A dropdown's list (§13.9) is
+the same rows on the same glass, but it holds one choice and the window owns it; a menu holds
+commands and the host owns it.
+
+- **Its rows** are `nk::MenuItem`s and `nk::MenuSeparator`s. `MenuItem::action(key, label,
+  action)` is a plain command, `check(…, on)` carries the tick while on, `radio(…, on)` a dot
+  half the tick's size while on (GTK's radio item; the TS menus drew a tick for both). They are
+  the dropdown's rows (`Part::MenuRow`, `dropdown.menu`), so the row under the pointer or the
+  keyboard is filled with the accent; a disabled row is drawn in `look.disabled` and is never
+  lit. A separator is a 1 px rule with `S1` above and below it.
+- **Placement** (`MenuPlacement`): the anchor in the host surface's coordinates, the side,
+  the grab serial, whether it was opened from the keyboard (its first command is lit at once;
+  opened by the pointer, nothing is until it moves), `pointer` for a glass bubble pointing at
+  the anchor (`nk::bubble`, the dock's menus), `align_end` for a menu whose right edge is the
+  anchor's (the bar's right side), and the width bounds. Inside the bounds it is as wide as its
+  widest row; the host gives them (the shell: 160 to 420).
+- **Hyalo paints its glass**: the window's panel glass by the popup's short side, one pane or
+  the bubble's body and pointer as one shape. The menu draws no rim of its own (Hyalo draws the
+  edge). Without the compositor's glass (D5) it fills the body with `dropdown.menu`'s
+  background, opaque.
+- **Keys:** Up and Down move along the enabled commands round their ends, Home and End go to
+  the ends (with nothing lit, Down and Home light the first, Up and End the last), Enter, the
+  keypad's Enter or Space chooses the lit row, Escape closes. A press and release on a command
+  chooses it; on a disabled row or a separator nothing happens. When Hyalo gives it less height
+  than its rows need it scrolls with the kit's bar (§8), where the TS menus had arrow bands.
+- **The host hears only the key of the row chosen** (`MenuOutcome::Chosen(key, serial)`), or
+  that it closed (`Closed`: Escape, a press elsewhere, the compositor). What the row does is the
+  host's. `follow` moves it with its anchor; `sync` lays out and paints when anything changed.
+- **A reader hears a menu** named by `title`, at `first_id`, holding its rows as menu items,
+  check menu items or radio menu items (checked while on), disabled rows insensitive, at their
+  places in the host surface. Its nodes join the host's reader tree; there is no second window.
+  Activating one chooses it.
+
+Not carried yet: submenus, rows with icons or accelerators, and typing to find a row; no menu
+in the shell asks for them.

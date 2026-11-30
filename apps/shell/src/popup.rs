@@ -154,7 +154,7 @@ pub struct Popup {
     pub rect: [i32; 4],
     /// It points at its item (the dock's); the bar's hang flush with their capsule instead.
     pointer: bool,
-    /// The rows' size, and the popup's: that and the pointer toward its item (bubble.rs).
+    /// The rows' size, and the popup's: that and the pointer toward its item (`nk::bubble`).
     natural: (u32, u32),
     size: (u32, u32),
     /// Where it was placed, and for which anchor: the body and its pointer follow both.
@@ -422,7 +422,7 @@ impl Popup {
             let radius = f64::from(look.styles.menu.radius);
             let (body, pane) = self
                 .pointer
-                .then(|| crate::bubble::place(geometry, self.rect, radius))
+                .then(|| nk::bubble::place(geometry, self.rect, radius))
                 .flatten()
                 .unwrap_or((
                     [0., 0., width, height],
@@ -463,11 +463,11 @@ impl Popup {
         };
         frame.material &= self.material.is_some();
         // The rows fill the body; the pointer's room beside it stays clear.
-        let (inner, at) = crate::bubble::inset(frame, self.body);
+        let (inner, at) = nk::bubble::inset(frame, self.body);
         let bytes = self
             .tree
             .paint(inner, Surface::Content, look.styles.palette)?;
-        let bytes = crate::bubble::blit(frame, inner, at, &bytes);
+        let bytes = nk::bubble::blit(frame, inner, at, &bytes);
         if w.paint_popup_overlay(self.id, frame, &bytes, self.material.as_ref())? {
             self.tree.acknowledge();
             self.dirty = false;
@@ -547,7 +547,7 @@ impl Overlay {
 /// the compositor's whole-pixel centring does not shift it half a pixel.
 fn sized(natural: (u32, u32), side: PopupSide, pointer: bool) -> (u32, u32) {
     if pointer {
-        crate::bubble::with_pointer(natural, side)
+        nk::bubble::with_pointer(natural, side)
     } else {
         (natural.0 + natural.0 % 2, natural.1)
     }

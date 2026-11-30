@@ -278,6 +278,7 @@ fn disabled_and_menu_controls_have_no_extra_ring() {
         c.part = Some(Box::new(crate::Part::MenuRow(crate::components::MenuRow {
             label: "Option".into(),
             selected: false,
+            mark: Default::default(),
         })));
     }
     for node in [

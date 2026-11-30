@@ -124,7 +124,7 @@ pub struct Chooser {
     scroll: f64,
     /// Where it was placed, and for which anchor: the body and its pointer follow both.
     placed: Option<([i32; 4], [i32; 4])>,
-    /// The tiles' place in the popup, beside the pointer's room (bubble.rs).
+    /// The tiles' place in the popup, beside the pointer's room (`nk::bubble`).
     body: [f64; 4],
     material: Option<Material>,
     dirty: bool,
@@ -147,7 +147,7 @@ impl Chooser {
     pub fn open(w: &mut Window, r: Request) -> Result<Self, String> {
         let grid = Grid::new(r.candidates.len());
         let natural = grid.size();
-        let size = crate::bubble::with_pointer(natural, r.side);
+        let size = nk::bubble::with_pointer(natural, r.side);
         let id = w.open_menu_popup(MenuPopupPlacement {
             placement: PopupPlacement {
                 anchor: r.rect,
@@ -248,7 +248,7 @@ impl Chooser {
             return Ok(());
         }
         (self.rect, self.side) = (rect, side);
-        self.size = crate::bubble::with_pointer(self.grid.size(), side);
+        self.size = nk::bubble::with_pointer(self.grid.size(), side);
         w.reposition_popup_overlay(
             self.id,
             PopupPlacement {
@@ -397,7 +397,7 @@ impl Chooser {
             self.placed = Some((geometry, self.rect));
             let (width, height) = (geometry[2].max(1) as f64, geometry[3].max(1) as f64);
             let radius = f64::from(look.styles.menu.radius);
-            let (body, pane) = crate::bubble::place(geometry, self.rect, radius).unwrap_or((
+            let (body, pane) = nk::bubble::place(geometry, self.rect, radius).unwrap_or((
                 [0., 0., width, height],
                 Pane {
                     x: 0.,
@@ -428,9 +428,9 @@ impl Chooser {
             return Ok(false);
         };
         // The tiles fill the body; the pointer's room beside it stays clear.
-        let (inner, at) = crate::bubble::inset(frame, self.body);
+        let (inner, at) = nk::bubble::inset(frame, self.body);
         let bytes = self.paint(inner, look)?;
-        let bytes = crate::bubble::blit(frame, inner, at, &bytes);
+        let bytes = nk::bubble::blit(frame, inner, at, &bytes);
         if w.paint_popup_overlay(self.id, frame, &bytes, self.material.as_ref())? {
             self.dirty = false;
             return Ok(true);

@@ -32,7 +32,7 @@ pub use time_field::{TimeField, parse_time};
 mod dropdown;
 pub use dropdown::Dropdown;
 mod menu_row;
-pub use menu_row::MenuRow;
+pub use menu_row::{MenuRow, RowMark};
 mod menu_button;
 pub use menu_button::MenuButton;
 mod surface;

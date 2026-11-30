@@ -1,9 +1,25 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 use super::*;
+/// What a menu row is: an option of a dropdown's list, or a row of a menu of commands
+/// (`nk::PopupMenu`): a command, a command that is on or off, or one choice of several.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum RowMark {
+    /// An option of an owner's list; `selected` is the one chosen, and carries the tick.
+    #[default]
+    Option,
+    /// A command.
+    Action,
+    /// A command that is on or off (`selected`): the tick when on.
+    Check,
+    /// One choice of several (`selected`: it is the one in use): a dot when it is.
+    Radio,
+}
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct MenuRow {
     pub label: String,
     pub selected: bool,
+    #[serde(default)]
+    pub mark: RowMark,
 }
 impl MenuRow {
     fn lit(&self, cx: &Read<'_>) -> bool {
@@ -42,14 +58,24 @@ impl Component for MenuRow {
         }
     }
     fn selected(&self) -> bool {
-        self.selected
+        // Only a chosen option is marked: a check or radio row that is on is not lit, so a
+        // separator next to it stays.
+        self.selected && self.mark == RowMark::Option
     }
     fn semantics(&self, _cx: &Read<'_>, n: &mut nk_a11y::Node, _: &mut Vec<SemanticChild>) {
-        n.states.checked = false;
+        n.role = match self.mark {
+            RowMark::Option => n.role,
+            RowMark::Action => nk_a11y::Role::MenuItem,
+            RowMark::Check => nk_a11y::Role::CheckMenuItem,
+            RowMark::Radio => nk_a11y::Role::RadioMenuItem,
+        };
+        n.states.checked = self.mark != RowMark::Option && self.selected;
     }
     fn ink(&self, look: ComponentLook<'_>, i: Interaction, _glyph: bool) -> Option<Color> {
         let m = &look.tokens.dropdown.menu;
-        Some(if i.enabled && (i.hover || i.focus_ring || i.pressed) {
+        Some(if !i.enabled {
+            look.tokens.look.disabled
+        } else if i.hover || i.focus_ring || i.pressed {
             m.accent_text
         } else {
             m.text
@@ -84,13 +110,34 @@ impl Component for MenuRow {
             let side = t[2].min(t[3]);
             let (x, y) = (t[0] + (t[2] - side) / 2., t[1] + (t[3] - side) / 2.);
             let at = |u: f64, v: f64| (x + u * side / 24., y + v * side / 24.);
-            let tick = if lit { m.accent_text } else { m.text };
+            let tick = if lit {
+                m.accent_text
+            } else if cx.interaction.enabled {
+                m.text
+            } else {
+                cx.look.tokens.look.disabled
+            };
             cx.canvas.clip(rect(&cx.visible));
-            cx.canvas.polyline(
-                &[at(4., 12.), at(9., 17.), at(20., 6.)],
-                m.check_stroke * side / 24.,
-                cx.ink(tick),
-            );
+            if self.mark == RowMark::Radio {
+                // GTK's radio menu item: a dot, half the tick's size, where the tick goes.
+                let d = side / 2.;
+                cx.canvas.rounded_rect(
+                    nk_text::Rect {
+                        x: (x + (side - d) / 2.) as f32,
+                        y: (y + (side - d) / 2.) as f32,
+                        width: d as f32,
+                        height: d as f32,
+                    },
+                    d / 2.,
+                    cx.ink(tick),
+                );
+            } else {
+                cx.canvas.polyline(
+                    &[at(4., 12.), at(9., 17.), at(20., 6.)],
+                    m.check_stroke * side / 24.,
+                    cx.ink(tick),
+                );
+            }
             cx.canvas.pop_clip();
         }
     }

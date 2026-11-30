@@ -66,11 +66,10 @@ pub(crate) fn measure(
     width: f64,
     room: (f64, f64),
     scale: f64,
-    look: &WindowLook,
+    tokens: crate::components::ComponentLook<'_>,
     text: &mut dyn TextBackend,
 ) -> (f64, f64) {
     let edge = list.edge;
-    let tokens = look.tokens.with_types(&look.types);
     let lay = |view: &mut ViewState, text: &mut dyn TextBackend, w: f64| {
         view.layout_in(
             &list.node,
@@ -148,7 +147,7 @@ impl LayerMenu {
             r[2],
             (surface.0, below.max(above).max(1.)),
             scale,
-            look,
+            look.tokens.with_types(&look.types),
             text,
         );
         let y = if h <= below || below >= above {

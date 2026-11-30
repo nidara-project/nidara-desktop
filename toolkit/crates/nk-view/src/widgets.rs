@@ -9,7 +9,7 @@
 //! (its size and how it shares a stack's room) are `Widget`'s, in `nk::prelude`.
 pub use crate::components::Arrangement;
 use crate::components::{
-    ButtonAppearance, Disclosure, EditableField, ListSource, LongList, Search,
+    ButtonAppearance, Disclosure, EditableField, ListSource, LongList, RowMark, Search,
 };
 use crate::tokens::Space;
 use crate::view::{
@@ -1639,6 +1639,7 @@ widget!(
     MenuItem
 );
 impl MenuItem {
+    /// An option of a dropdown's list; `chosen` carries the tick.
     pub fn new(
         key: impl Into<Key>,
         label: impl Into<String>,
@@ -1647,7 +1648,51 @@ impl MenuItem {
     ) -> Self {
         Self(Node::menu_row(key, label, action, chosen))
     }
+    /// A command of a menu (`nk::PopupMenu`).
+    pub fn action(
+        key: impl Into<Key>,
+        label: impl Into<String>,
+        action: impl Into<String>,
+    ) -> Self {
+        Self(Node::marked_row(key, label, action, RowMark::Action, false))
+    }
+    /// A command that is on or off: the tick when `on` (`Gtk.PopoverMenu`'s check item).
+    pub fn check(
+        key: impl Into<Key>,
+        label: impl Into<String>,
+        action: impl Into<String>,
+        on: bool,
+    ) -> Self {
+        Self(Node::marked_row(key, label, action, RowMark::Check, on))
+    }
+    /// One choice of several: a dot when it is the one in use (`Gtk.PopoverMenu`'s radio
+    /// item).
+    pub fn radio(
+        key: impl Into<Key>,
+        label: impl Into<String>,
+        action: impl Into<String>,
+        on: bool,
+    ) -> Self {
+        Self(Node::marked_row(key, label, action, RowMark::Radio, on))
+    }
     control_setters!();
+}
+widget!(
+    /// The line between two groups of a menu's rows (`Gtk.PopoverMenu`'s section), with
+    /// the smallest space of the scale above and below it.
+    MenuSeparator
+);
+impl MenuSeparator {
+    pub fn new(key: impl Into<Key>) -> Self {
+        let key = key.into();
+        let line = Node::rule(format!("{}/line", key.0)).height(1.);
+        Self(Node::column(key, vec![line]).padding(Padding {
+            top: Some(Space::S1),
+            right: None,
+            bottom: Some(Space::S1),
+            left: None,
+        }))
+    }
 }
 
 /// What every widget file starts with: `use nk::prelude::*;`.
