@@ -11,7 +11,7 @@
 # must also provide a private DBUS_SYSTEM_BUS_ADDRESS, not the host NetworkManager/BlueZ.
 # OBEX must be a private fake on the nested session bus too.
 #
-# From a checkout: this checkout's Hyalo, nidara-sessiond, nk-settings and exports when they
+# From a checkout: this checkout's Hyalo, nidara-sessiond, nidara-settings-view and exports when they
 # are built (`cargo build --release` in hyalo/ and toolkit/;
 # `cargo build --release --workspace --features audio-native` in session/; `node
 # --experimental-strip-types scripts/export-settings-data.mjs build/settings-data` +
@@ -33,7 +33,7 @@ ipc=$(pick "${NIDARA_IPC_BIN:-}" "$repo/session/target/release/nidara-ipc" "$rep
 if ! "$ipc" --help | grep -q -- '--session=ts|rust'; then
     echo "nidara-ipc is too old: build session/ (including -p nidara-ipc)" >&2; exit 1
 fi
-settings=$(pick "${NK_SETTINGS_BIN:-}" "$repo/toolkit/target/release/nk-settings" /usr/lib/nidara/nidara-settings-native) || settings=""
+settings=$(pick "${NK_SETTINGS_BIN:-}" "$repo/toolkit/target/release/nidara-settings-view" /usr/lib/nidara/nidara-settings-native) || settings=""
 data="${NK_SETTINGS_DATA:-$repo/build/settings-data}"; [ -f "$data/version" ] || data=/usr/share/nidara/settings-data
 
 # A short path: a Unix socket's name is capped (SUN_LEN), and Hyalo's lives in here.
@@ -62,7 +62,7 @@ done
 parent="$WAYLAND_DISPLAY"; case "$parent" in /*) ;; *) parent="$XDG_RUNTIME_DIR/$parent" ;; esac
 
 if [ $# -eq 0 ]; then
-    [ -n "$settings" ] || { echo "no native Settings: build toolkit/ (nk-settings)" >&2; exit 1; }
+    [ -n "$settings" ] || { echo "no native Settings: build toolkit/ (nidara-settings-view)" >&2; exit 1; }
     set -- env NK_SETTINGS_DATA="$data" NK_ICON_REFERENCE="$repo/assets/icons/nidara" "$settings"
 fi
 printf -v app '%q ' "$@"

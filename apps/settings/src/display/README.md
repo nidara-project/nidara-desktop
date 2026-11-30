@@ -52,7 +52,7 @@ while locked and focuses an existing mapped instance, otherwise starting the
 selector. It does not mint activation tokens or create compositor-owned controls
 without semantics.
 
-The page runs in the separate Rust session. Build `nk-settings` and
+The page runs in the separate Rust session. Build `nidara-settings-view` and
 `nidara-display-selector` and run `scripts/dev/rust-session.sh`, optionally with
 `HYALO_BIN`, `SESSIOND_BIN`, `NK_SETTINGS_BIN`, `DISPLAY_SELECTOR_BIN` and
 `NK_SETTINGS_DATA` selecting exact development binaries/exports. Its wrapper records

@@ -587,7 +587,7 @@ Escape finishes composition, then clears, then leaves. Use freshly exported sear
 Display/secret fields keep their owner's editing, never this editor or its IME context.
 See VIEW.md §17 before extending the field; layer hosts/multiline/numeric remain later work.
 Settings' `nidara-settings-view` (#1103 7a; THE installed Settings since 8z) is the
-AppWindow entry beside the old `nk-settings`. Its recursive admission rule reads
+AppWindow entry; the old `nk-settings` window is gone (8z (c)). Its recursive admission rule reads
 its OWN page list (`apps/settings/pages.json`, built in; owner 18-11: the exported
 TS `manifest.json` is frozen and no longer read) + Config1 control metadata; edit pages
 there, naming the native keys; never list pages by name or fabricate keys

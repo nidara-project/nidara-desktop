@@ -36,7 +36,7 @@ assert m.st_uid == 0 and stat.S_IMODE(m.st_mode) == 0o644
 assert stat.S_IMODE(config.parent.stat().st_mode) == 0o755, 'installer umask made policy unreadable'
 text = config.read_text()
 assert '\t0\t/work/dev-repo/lib/nidara-host/build/nidara-shell' in text
-assert '\t0\t/work/dev-repo/toolkit/target/release/nk-settings' in text
+assert '\t0\t/work/dev-repo/toolkit/target/release/nidara-settings-view' in text
 assert 'legacy-settings\t0\t/work/dev-repo/lib/nidara-host/build/nidara-settings' in text
 assert '\t0\t/work/dev-repo/session/target/release/nidara-sessiond' in text
 subprocess.run(command, check=True)

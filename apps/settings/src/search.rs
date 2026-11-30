@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Settings owns the index and ordinary results page; the kit owns suggestions.
+//! Settings' search index: what the sidebar's field finds (`view_settings` draws the results).
 use crate::{
     exports::Exports,
     manifest::{Item, Page},
     session::Store,
 };
-use nk_widgets::{Kind, NodeId, Result, Tree};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use unicode_normalization::UnicodeNormalization;
 fn normalized(text: &str) -> String {
     text.nfd()
@@ -15,7 +14,7 @@ fn normalized(text: &str) -> String {
         .flat_map(char::to_lowercase)
         .collect()
 }
-pub const ALL: u64 = u64::MAX;
+type Result<T> = std::result::Result<T, String>;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Match {
     pub page: String,
@@ -127,78 +126,6 @@ pub fn find(exports: &Exports, store: Option<&Store>, query: &str) -> Result<Vec
     });
     all.sort_by_key(|m| !m.is_page);
     Ok(all)
-}
-pub fn suggestions(
-    matches: &[Match],
-    exports: &Exports,
-) -> Result<Vec<nk_widgets::suggestions::Suggestion>> {
-    let mut values: Vec<_> = matches
-        .iter()
-        .take(8)
-        .enumerate()
-        .map(|(at, m)| nk_widgets::suggestions::Suggestion {
-            key: at as u64,
-            label: m.label.clone(),
-            description: if m.is_page {
-                String::new()
-            } else {
-                m.page_label.clone()
-            },
-        })
-        .collect();
-    values.push(nk_widgets::suggestions::Suggestion {
-        key: ALL,
-        label: exports
-            .text("settings.search.view-all")?
-            .replace("{count}", &matches.len().to_string()),
-        description: if matches.is_empty() {
-            exports.text("settings.search.no-results")?.into()
-        } else {
-            String::new()
-        },
-    });
-    Ok(values)
-}
-pub struct Results {
-    pub root: NodeId,
-    rows: HashMap<NodeId, String>,
-    pub query: String,
-}
-impl Results {
-    pub fn build(
-        tree: &mut Tree,
-        content: NodeId,
-        exports: &Exports,
-        query: &str,
-        matches: &[Match],
-    ) -> Result<Self> {
-        let root = tree.group(content, exports.text("settings.search.results")?)?;
-        let mut rows = HashMap::new();
-        if matches.is_empty() {
-            let row = tree.append(root, Kind::Row, "")?;
-            tree.append(
-                row,
-                Kind::Label,
-                exports.text("settings.search.no-results")?,
-            )?;
-        }
-        for m in matches {
-            let (row, button) = tree.row(root, &m.label, Kind::Button)?;
-            tree.set_name(button, &m.page_label)?;
-            if !m.subtitle.is_empty() {
-                tree.set_subtitle(row, Some(&m.subtitle))?;
-            }
-            rows.insert(button, m.page.clone());
-        }
-        Ok(Self {
-            root,
-            rows,
-            query: query.into(),
-        })
-    }
-    pub fn target(&self, id: NodeId) -> Option<&str> {
-        self.rows.get(&id).map(String::as_str)
-    }
 }
 
 #[cfg(test)]

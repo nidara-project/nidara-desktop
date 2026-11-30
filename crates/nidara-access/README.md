@@ -102,7 +102,7 @@ worktree remain External. Hyalo logs the denial and the registration command.
 `install.sh --dev` and `--update-apply` invoke
 `scripts/dev/register-ipc-access.py` to atomically replace only `dev-UID.conf`
 after installing sessiond. They register this checkout's exact dedicated TS shell/Settings hosts,
-release nk-settings and release sessiond paths, including paths not built yet.
+release Settings (`nidara-settings-view`) and release sessiond paths, including paths not built yet.
 The helper validates root directory/file ownership and modes without following
 symlinks, writes/fsyncs an exclusive temporary file, sets 0644 and renames it.
 It never follows a user HOME marker or environment variable as authorization.
