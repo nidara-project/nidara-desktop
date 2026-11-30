@@ -1622,7 +1622,7 @@ impl From<SidebarList> for Node {
         Node::column(
             format!("{key}/searched"),
             vec![
-                Node::column(format!("{key}/search"), vec![search]).padding(Padding {
+                Node::column(format!("{key}/search-slot"), vec![search]).padding(Padding {
                     top: Some(Space::S2),
                     right: Some(Space::S2),
                     bottom: None,
