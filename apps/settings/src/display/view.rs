@@ -948,9 +948,11 @@ mod tests {
             };
             assert!(page.activate(&action, false, (300., 150.), 12., None));
         };
+        // A command sent makes the page busy at once, before its worker reaches Display1.
         choose(&mut page, 2);
-        assert!(fixture.fake.calls.lock().unwrap().is_empty());
+        assert!(!page.busy, "the projection in use was sent");
         choose(&mut page, 1);
+        assert!(page.busy, "the chosen projection was not sent");
         wait(|| {
             page.poll();
             !page.busy
