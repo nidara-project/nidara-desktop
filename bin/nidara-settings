@@ -1,9 +1,0 @@
-#!/usr/bin/env bash
-# Settings, the native application (#1103 8z). One window: run again while it is open, it
-# hands its request to that window and ends.
-#   nidara-settings                      open Settings, or raise it
-#   nidara-settings page <id>            open it on a page
-#   nidara-settings app <desktop-id>     open an application's page (App icons)
-# NIDARA_SETTINGS_EXECUTABLE runs another build of it, as a test does.
-set -euo pipefail
-exec "${NIDARA_SETTINGS_EXECUTABLE:-/usr/lib/nidara/nidara-settings-native}" "$@"

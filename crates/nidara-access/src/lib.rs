@@ -215,7 +215,7 @@ impl Peer {
             return Err(invalid());
         }
         let installed_role = match path.to_str() {
-            Some("/usr/lib/nidara/nidara-settings-native") => Some(Role::Settings),
+            Some("/usr/bin/nidara-settings") => Some(Role::Settings),
             Some("/usr/bin/nidara-sessiond") => Some(Role::Session),
             Some("/usr/bin/nidara-shell") => Some(Role::Shell),
             Some("/usr/bin/nidara-apps") => Some(Role::Launcher),

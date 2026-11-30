@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Settings, the application (#1103 8z): installed as `/usr/lib/nidara/nidara-settings-native`,
-//! the one path Config1 trusts as Settings, and started by `nidara-settings` or by D-Bus
-//! activation of `org.nidara.Settings` (`entry`).
+//! Settings, the application (#1103 8z): installed as `/usr/bin/nidara-settings`, the one
+//! path Config1 trusts as Settings, and started as that command or by D-Bus activation of
+//! `org.nidara.Settings` (`entry`).
 use nk::{AppWindow, Glyphs, Labels, WindowLook};
 use nk_settings::{
     client::Client,

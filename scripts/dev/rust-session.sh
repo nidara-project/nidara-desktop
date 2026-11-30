@@ -33,7 +33,7 @@ ipc=$(pick "${NIDARA_IPC_BIN:-}" "$repo/session/target/release/nidara-ipc" "$rep
 if ! "$ipc" --help | grep -q -- '--session=ts|rust'; then
     echo "nidara-ipc is too old: build session/ (including -p nidara-ipc)" >&2; exit 1
 fi
-settings=$(pick "${NK_SETTINGS_BIN:-}" "$repo/toolkit/target/release/nidara-settings-view" /usr/lib/nidara/nidara-settings-native) || settings=""
+settings=$(pick "${NK_SETTINGS_BIN:-}" "$repo/toolkit/target/release/nidara-settings-view" /usr/bin/nidara-settings) || settings=""
 data="${NK_SETTINGS_DATA:-$repo/build/settings-data}"; [ -f "$data/version" ] || data=/usr/share/nidara/settings-data
 
 # A short path: a Unix socket's name is capped (SUN_LEN), and Hyalo's lives in here.

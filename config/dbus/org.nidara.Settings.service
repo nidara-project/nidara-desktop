@@ -3,4 +3,4 @@
 # owned or activatable. The executable is the one path Config1 trusts as Settings.
 [D-BUS Service]
 Name=org.nidara.Settings
-Exec=/usr/lib/nidara/nidara-settings-native
+Exec=/usr/bin/nidara-settings

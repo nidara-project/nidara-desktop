@@ -104,7 +104,7 @@ This is the single most important fact to internalize before touching anything:
 | Bundle | Source | Output binary | Role |
 |---|---|---|---|
 | **Shell** | `ui/shell/` | `build/nidara` | Desktop: bar, dock, overlays |
-| **Settings** | `apps/settings/` (Rust since #1103 8z; `ui/settings/` no longer ships) | `/usr/lib/nidara/nidara-settings-native` | Independent settings application (#571) |
+| **Settings** | `apps/settings/` (Rust since #1103 8z; `ui/settings/` no longer ships) | `/usr/bin/nidara-settings` | Independent settings application (#571) |
 | ~~Greeter~~ | — | — | **Gone in #1195 step 4**: the login screen is `nidara-lock` in login mode, under our own login manager `session/login` (`nidara-login`); greetd is not used (`references/dev-workflow.md` → "The login manager") |
 | ~~Lockscreen~~ | — | — | **Rust since #1195**: `apps/lockscreen/` → `/usr/lib/nidara/nidara-lock`, an ext-session-lock-v1 client of the kit, started by Hyalo through `bin/nidara-lock` (`references/dev-workflow.md` → "The lock screen") |
 | **Installer** | `ui/installer/` | `build/nidara-installer` | The live medium's installer — a GTK4 front-end over `archinstall` |

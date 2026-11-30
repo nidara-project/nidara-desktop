@@ -4,7 +4,7 @@
 The contract is [PHASE1.md](../../toolkit/PHASE1.md) and [CONTRACT.md](../../toolkit/CONTRACT.md).
 Settings is `nidara-settings-view` (`src/bin/settings-view.rs`), a window of the kit's
 `AppWindow`: `view_settings` draws the ordinary pages and one module per page has code of its
-own. It is installed as `/usr/lib/nidara/nidara-settings-native` and owns the bus entry
+own. It is installed as `/usr/bin/nidara-settings` and owns the bus entry
 `org.nidara.Settings` (`src/entry.rs`) since #1103 8z. Development build, from `toolkit/`:
 
 ```sh

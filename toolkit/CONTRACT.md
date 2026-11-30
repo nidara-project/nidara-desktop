@@ -1392,7 +1392,7 @@ bounded decoder path; they have no claimed reduced-decode guarantee.
 
 Deleted in #1103 8z (c): the `nk-settings` binary, its window, renderer, page builders and
 Router. Settings is `nidara-settings-view` on nk-view's `AppWindow`, installed as
-`/usr/lib/nidara/nidara-settings-native` and owning `org.nidara.Settings` (`apps/settings/src/entry.rs`).
+`/usr/bin/nidara-settings` and owning `org.nidara.Settings` (`apps/settings/src/entry.rs`).
 
 ### Standard activation-token consumption (#915)
 

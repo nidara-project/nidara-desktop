@@ -3578,8 +3578,8 @@ both explicitly.
 
 ### Checking the independent Settings application
 
-`bin/nidara-settings` execs `/usr/lib/nidara/nidara-settings-native`, the Rust Settings
-(#1103 8z), or `NIDARA_SETTINGS_EXECUTABLE` when it is set: a build of
+Settings is installed as `/usr/bin/nidara-settings`, the Rust binary itself (#1103 8z), with no
+launcher script in front. To try another build, run it directly: a build of
 `cargo build -p nk-settings --bin nidara-settings-view` in `toolkit/`. Config1 trusts Settings
 at the installed path and, on a `--dev` install, at this checkout's release build
 (`toolkit/target/release/nidara-settings-view`, `scripts/dev/register-ipc-access.py`); any
