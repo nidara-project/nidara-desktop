@@ -957,6 +957,11 @@ impl ViewState {
     pub fn set_double_click_ms(&mut self, ms: u32) {
         self.double_click = Some(Duration::from_millis(ms.into()));
     }
+    #[cfg(feature = "ime-gates")]
+    pub(crate) fn probe_editor(&self) -> Option<&nk_text::Editor> {
+        crate::components::probe_editor(self.components.get(self.focus.as_ref()?)?)
+    }
+
     pub fn text_input(&self) -> nk_wayland::TextInput {
         self.focus
             .as_ref()

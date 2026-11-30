@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Actual retained Choice/Image/layout/paint with synthetic gallery data; no native claim.
+use nk_platform::{exports::Exports, portal::Appearance};
 use nk_render::{ImageFit, Raster, rgba};
-use nk_settings::{exports::Exports, portal::Appearance, styles::Styles};
 use nk_text::{FontSet, ParleyBackend, Point, Size};
+use nk_widgets::styles::Styles;
 use nk_widgets::{
     Command, Effect, ImageStyle, Kind, Surface, ThumbnailStyle, Tree, window::Composition,
 };

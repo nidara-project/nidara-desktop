@@ -14,6 +14,8 @@ mod long_list;
 pub use long_list::{ListSource, LongList, MultipleSelection, RowInfo};
 mod editable;
 pub use editable::EditableField;
+#[cfg(feature = "ime-gates")]
+pub(crate) use editable::probe_editor;
 mod search;
 use search::Clear;
 pub use search::Search;

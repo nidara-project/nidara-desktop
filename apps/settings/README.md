@@ -14,28 +14,19 @@ cargo build -p nk-settings --bin nidara-settings-view
 The first native window (`window.rs`, `render.rs`, the page builders, `application.rs` and
 the `nk-settings` binary, with its Router) was deleted in #1103 8z (c); [EVIDENCE.md](EVIDENCE.md)
 keeps its history. The display selector (`src/display/selector.rs`,
-`nidara-display-selector`) is a one-page `AppWindow` since 8z (d). What is left on
-nk-widgets: the font chooser behind the `ime-gates` check (`nk-settings-ime`).
+`nidara-display-selector`) is a one-page `AppWindow` since 8z (d4).
+The optional [IME gate](IME.md) exercises the kit's `SearchEntry` and
+`FontDialog`. Settings has no dependency on `nk-widgets`. The old widget
+diagnostics and tests live under `toolkit/widgets-demo`.
 
 The Config1 integration tests use Client::start with their private bus connection.
 Their daemon sockets live under toolkit/target/config-bus-<pid>-<counter>, with
 scoped cleanup after exit; they never replace the live session bus address.
 
-FontChooser metadata is available through font_catalog::Load: start only on chooser
-open with Operation { mount, request }, poll nonblockingly with the current token,
-and cancel on hide/unmount or a newer open. A single worker serializes actual
-Fontconfig enumeration with one queued job maximum. Catalogue preserves primary
-family/style names, exact files and full face indices, and supports family-name
-filtering. It reads metadata without loading the font files. Empty style names from
-Fontconfig stay unnamed. font_chooser::choose consumes this in the existing modal
-DIALOG with SearchInput, embedded family/style LISTs, point-size SpinButton and
-retained selected-family sample. It returns Selection { family, points, attributes },
-never Apply. Caller supplies the point range, portal text scale, labels, icon
-preparation and staged-notice hook. Supported standard style attributes and canonical
-point descriptions share font_description with Styles. Unsupported styles/named
-instances are disabled, and an unsupported initial style is preserved without
-acceptance. Exact face/index selection remains pending;
-CPU paint/semantic tests are not native chooser or Orca acceptance.
+Settings opens `nk::FontDialog` over its own window. The kit supplies the
+system-font catalogue and returns a draft selection on confirmation.
+Settings serializes the selection at the Config1 boundary via
+`font_description`.
 
 The font-description integration test requires Python 3 and installed libpango-1.0
 for an independent metadata oracle. No Pango dependency was added to production

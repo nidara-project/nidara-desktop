@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Isolated diagnostic for the retained action menu and nonblocking popup stack.
 use nk_a11y::{Request, bridge::Bridge};
-use nk_settings::{exports::Exports, portal::Portal, styles::Styles};
+use nk_platform::{exports::Exports, portal::Portal};
 use nk_text::{FontSet, ParleyBackend, Point, Size};
 use nk_wayland::{
     Application, Event, Frame, LayerEvent, Material, MenuPopupPlacement, Options, PopupEvent,
     PopupId, PopupPlacement, PopupSide, Window,
 };
+use nk_widgets::styles::Styles;
 use nk_widgets::{
     ActionMenuRow, ActionMenuStyle, Command, Effect, Kind, MenuActionKind, PopupSnapshot, Result,
     Surface, Tree, action_menu_snapshot, window::Composition,

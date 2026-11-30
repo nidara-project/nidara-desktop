@@ -11,6 +11,9 @@ publish.workspace = true
 # Apps write `nk::Button`, as gtk-rs apps write `gtk::Button` (#1079).
 name = "nk"
 
+[features]
+ime-gates = ["nk-view/ime-gates"]
+
 [dependencies]
 nk-files = { path = "../nk-files" }
 nk-view = { path = "../nk-view" }

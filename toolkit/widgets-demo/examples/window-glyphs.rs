@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Local #936 pixel evidence: CPU vector paths and the former font control, no compositor.
-//! NK_SETTINGS_DATA=build/settings-data cargo run -p nk-settings --example window-glyphs -- OUT
+//! NK_SETTINGS_DATA=build/settings-data cargo run -p nk-widgets-demo --example window-glyphs -- OUT
+use nk_platform::exports::Exports;
 use nk_render::{Canvas, WindowGlyph, rgba};
-use nk_settings::{exports::Exports, styles::window_glyph_style};
 use nk_text::{FontSet, ParleyBackend, Rect, TextBackend, TextStyle};
+use nk_widgets::styles::window_glyph_style;
 use std::{path::PathBuf, sync::Arc};
 fn main() -> Result<(), String> {
     let out = PathBuf::from(std::env::args().nth(1).ok_or("provide output directory")?);

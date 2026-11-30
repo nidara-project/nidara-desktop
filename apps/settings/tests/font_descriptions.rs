@@ -88,7 +88,7 @@ print(json.dumps([[parse(a),parse(b)] for a,b in zip(json.loads(sys.argv[1]),jso
             roundtrip["size"].as_i64().unwrap()
         );
         assert_eq!(roundtrip["size_is_absolute"], 0);
-        let rendered = nk_settings::styles::font_style(raw, 1.25, 1.3).unwrap();
+        let rendered = nk_platform::styles::font_style(raw, 1.25, 1.3).unwrap();
         assert_eq!(rendered.family, d.family);
         assert_eq!(rendered.weight, original["weight"].as_f64().unwrap() as f32);
         assert_eq!(rendered.slant, d.attributes.slant);

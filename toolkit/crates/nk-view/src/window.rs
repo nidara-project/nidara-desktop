@@ -246,6 +246,8 @@ pub struct AppWindow {
     keys: bool,
     host: Vec<HostRequest>,
     paste_targets: std::collections::HashMap<u64, ReplyTarget>,
+    #[cfg(feature = "ime-gates")]
+    ime_gate: Option<Box<dyn crate::ime_gate::Observer>>,
 }
 
 fn row_of(list: &ListSpec, key: &Key) -> Option<usize> {
@@ -342,6 +344,8 @@ impl AppWindow {
             keys: false,
             host: vec![],
             paste_targets: std::collections::HashMap::new(),
+            #[cfg(feature = "ime-gates")]
+            ime_gate: None,
         }
     }
 
@@ -568,7 +572,16 @@ impl AppWindow {
         out.push(a);
     }
 
+    #[cfg(feature = "ime-gates")]
+    pub fn observe_ime(&mut self, observer: impl crate::ime_gate::Observer + 'static) {
+        self.ime_gate = Some(Box::new(observer));
+    }
+
     pub fn poll_interval_ms(&self) -> u32 {
+        #[cfg(feature = "ime-gates")]
+        if self.ime_gate.is_some() {
+            return 16;
+        }
         if !self.pending.is_empty() || !self.rebuilds.is_empty() {
             return 0;
         }
@@ -732,6 +745,20 @@ impl AppWindow {
     /// An event for the window. What it does not take (a key no control wants) comes back as
     /// `false`, for the app's own shortcuts; activations come back for the app to act on.
     pub fn event(&mut self, event: Event, window: &mut Window) -> Result<(bool, Vec<Activated>)> {
+        #[cfg(feature = "ime-gates")]
+        let event = {
+            let mut event = event;
+            if let Some(observer) = &mut self.ime_gate {
+                let composing = self
+                    .state
+                    .probe_editor()
+                    .is_some_and(|e| e.preedit().is_some());
+                if !observer.dispatch(&mut event, composing) {
+                    return Ok((true, vec![]));
+                }
+            }
+            event
+        };
         if let Event::Focus(active) = &event {
             self.active = *active;
             if !active {
@@ -964,6 +991,22 @@ impl AppWindow {
             self.state.text_input()
         } else {
             Default::default()
+        };
+        #[cfg(feature = "ime-gates")]
+        let input = {
+            let mut input = input;
+            if input.focused
+                && let Some(observer) = &mut self.ime_gate
+                && let Some(editor) = self.state.probe_editor()
+            {
+                input.rect = observer.cursor(crate::ime_gate::Snapshot {
+                    text: editor.text(),
+                    display: editor.display_text(),
+                    preedit: editor.preedit().map_or("", |p| p.text.as_str()),
+                    rect: input.rect,
+                })?;
+            }
+            input
         };
         Host::request(self, HostRequest::TextInput { input });
         for request in std::mem::take(&mut self.host) {
