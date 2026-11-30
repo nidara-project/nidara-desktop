@@ -6,8 +6,8 @@
 //! |---|---|
 //! | `portal` | the four appearance values that pick the token set, plus reduced motion and the font |
 //! | `exports` | `settings-data`'s strings and token sets |
-//! | `styles` | the exported tokens as `nk-widgets`' styles, once for every reader |
-//! | `material` | the exported glass: a panel's and a control's material |
+//! | `styles` | the exported tokens' readers: a colour, a number, a font |
+//! | `material` | the exported glass of a panel |
 //! | `font_description` | a Pango font description, as the portal gives it |
 //! | `audio` | the shared Audio1 graph and commands |
 //! | `applications` | the shared Applications1 snapshot, its hydration rules, Search and GetIcon |

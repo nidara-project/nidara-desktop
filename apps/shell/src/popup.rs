@@ -11,12 +11,12 @@ use crate::menu::{Command, Label, Mark, Row};
 use nk_platform::exports::Exports;
 use nk_platform::material::panel::PanelMaterial;
 use nk_platform::portal::{Appearance, Portal};
-use nk_platform::styles::Styles;
 use nk_text::{FontSet, ParleyBackend, Size, TextBackend};
 use nk_wayland::{
     Event, LayerEvent, Material, MenuPopupPlacement, Pane, PopupEvent, PopupId, PopupPlacement,
     PopupSide, Window,
 };
+use nk_widgets::styles::Styles;
 use nk_widgets::{
     ActionMenuRow, ActionMenuStyle, Effect, MenuActionKind, NodeId, Surface, Tree,
     window::Composition,

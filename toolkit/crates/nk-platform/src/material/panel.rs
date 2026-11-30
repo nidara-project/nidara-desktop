@@ -1,21 +1,24 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! The installed glass export, selected with the portal and each pane's real size.
 use nk_wayland::{Glass, Material, Shadow, Tone};
-use nk_widgets::Result;
 use serde_json::Value;
+
+type Result<T> = std::result::Result<T, String>;
 
 #[derive(Clone)]
 pub struct PanelMaterial {
     steps: Vec<(f64, Material)>,
 }
 
-pub(crate) fn number(v: &Value, key: &str) -> Result<f64> {
+/// A finite number of the export, by key.
+pub fn number(v: &Value, key: &str) -> Result<f64> {
     v[key]
         .as_f64()
         .filter(|n| n.is_finite())
         .ok_or_else(|| format!("glass export: missing or invalid {key}"))
 }
-pub(crate) fn tone(v: &Value) -> Result<Tone> {
+/// A tone of the export (saturation, ceiling, lift, gain, wash, ambient).
+pub fn tone(v: &Value) -> Result<Tone> {
     Ok(Tone {
         saturation: number(v, "saturation")?,
         ceiling: number(v, "ceiling")?,

@@ -34,6 +34,7 @@ mod ranges;
 mod rows;
 mod search;
 mod semantics;
+pub mod styles;
 pub use search::SearchStyle;
 mod header;
 pub mod suggestions;

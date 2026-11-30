@@ -175,7 +175,7 @@ The surface receives only the effect: `Activated(key, action)`.
 - **Hover and press are Hyalo's washes.** For each `Pane`, `nk-view` produces that pane's
   `StateRegion`s (`nk-wayland::control_material`), with the wash and fade taken from the exported
   glass tokens (`tokens/glass.json`, its `states`: hover 8 %, press, destructive hover and
-  press, 150 ms), as the native Settings already reads them (`apps/settings/src/material/control.rs`). A surface writes
+  press, 150 ms), as the old Tree's control recipe read them (`widgets-demo/src/control.rs`). A surface writes
   no wash value. The bar's client-painted 8 % goes away when the bar is ported.
 - **The focus ring is content**, drawn by `nk-view`, as `nk-widgets` does (D8). It follows the
   control's shape and spends no wash.
