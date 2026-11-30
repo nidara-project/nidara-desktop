@@ -201,12 +201,11 @@ impl Component for SliderControl {
         let value = self.current(cx.state.as_deref());
         cx.effects.handled = true;
         cx.effects.keyboard_focus = true;
-        if let Some(next) = self.range.range().key(
-            value as f32,
-            sym,
-            true,
-            read.look.tokens.slider.page_steps as f32,
-        ) {
+        if let Some(next) =
+            self.range
+                .range()
+                .key(value as f32, sym, read.look.tokens.slider.page_steps as f32)
+        {
             self.change(cx, f64::from(next), false, false);
             cx.effects.handled = true;
         }
