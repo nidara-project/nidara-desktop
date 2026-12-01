@@ -369,7 +369,7 @@ package_nidara-desktop() {
 
   # /usr/bin — session launchers, helpers, agent toolkit (install.sh §5 list)
   local b
-  for b in nidara-settings nidara-lock \
+  for b in nidara-lock \
            nidara-display-brightness nidara-power-key nidara-kbd-light nidara-media-key nidara-game-mode nidara-doctor nidara-portal nidara-share-chooser \
            nidara-mcp nidara-agent nidara-a11y nidara-act nidara-type nidara-click nidara-wm \
            nidara-hook nidara-update nidara-setup nidara-migrate nidara-language; do
@@ -421,9 +421,9 @@ package_nidara-desktop() {
   fi
   mkdir -p "$pkgdir/usr/share/nidara/wallpapers"
   install -m644 defaults/wallpaper/*.jpg "$pkgdir/usr/share/nidara/wallpapers/"
-  # Settings (#1103 8z), at the one path Config1 trusts as Settings (nidara-access), started
-  # by /usr/bin/nidara-settings or by D-Bus activation of org.nidara.Settings.
-  install -Dm755 toolkit/target/release/nidara-settings-view "$pkgdir/usr/lib/nidara/nidara-settings-native"
+  # Settings (#1103 8z), at the one path Config1 trusts as Settings (nidara-access): the
+  # command itself, and what D-Bus activation of org.nidara.Settings starts.
+  install -Dm755 toolkit/target/release/nidara-settings-view "$pkgdir/usr/bin/nidara-settings"
   install -Dm644 config/dbus/org.nidara.Settings.service \
     "$pkgdir/usr/share/dbus-1/services/org.nidara.Settings.service"
   # The native Settings' data (PHASE1.md D4), version file included.

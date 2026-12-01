@@ -588,7 +588,6 @@ sudo rm -rf /usr/share/themes/crystal-shell
 sudo rm -rf /usr/share/nidara/ui/lockscreen
 
 # Session wrapper scripts
-sudo cp "$REPO_DIR/bin/nidara-settings" /usr/bin/nidara-settings
 sudo cp "$REPO_DIR/bin/nidara-lock"      /usr/bin/nidara-lock
 sudo install -Dm755 "$REPO_DIR/bin/nidara-display-brightness" /usr/bin/nidara-display-brightness
 sudo cp "$REPO_DIR/bin/nidara-power-key" /usr/bin/nidara-power-key
@@ -615,7 +614,7 @@ sudo cp "$REPO_DIR/bin/nidara-language" /usr/bin/nidara-language
 sudo rm -rf /usr/share/nidara/migrations
 sudo mkdir -p /usr/share/nidara/migrations
 sudo cp "$REPO_DIR"/migrations/*.sh /usr/share/nidara/migrations/
-sudo chmod +x /usr/bin/nidara-settings /usr/bin/nidara-lock /usr/bin/nidara-game-mode /usr/bin/nidara-doctor /usr/bin/nidara-portal /usr/bin/nidara-share-chooser /usr/bin/nidara-mcp /usr/bin/nidara-agent /usr/bin/nidara-a11y /usr/bin/nidara-act /usr/bin/nidara-type /usr/bin/nidara-click /usr/bin/nidara-wm /usr/bin/nidara-hook /usr/bin/nidara-update /usr/bin/nidara-setup /usr/bin/nidara-migrate /usr/bin/nidara-language
+sudo chmod +x /usr/bin/nidara-lock /usr/bin/nidara-game-mode /usr/bin/nidara-doctor /usr/bin/nidara-portal /usr/bin/nidara-share-chooser /usr/bin/nidara-mcp /usr/bin/nidara-agent /usr/bin/nidara-a11y /usr/bin/nidara-act /usr/bin/nidara-type /usr/bin/nidara-click /usr/bin/nidara-wm /usr/bin/nidara-hook /usr/bin/nidara-update /usr/bin/nidara-setup /usr/bin/nidara-migrate /usr/bin/nidara-language
 
 # The private runners embed libgjs and keep each program's executable identity
 # (lib/nidara-host/hosts). The installer's belongs to its own package, not here.
@@ -716,9 +715,11 @@ fi
 # Settings (#1103 8z), the factory Super+P selector, the Rust shell and the kit gallery.
 echo "  Building Settings, nidara-display-selector, the Rust shell and the kit gallery..."
 (cd "$REPO_DIR/toolkit" && run_user env CARGO_TARGET_DIR=target RUSTUP_TOOLCHAIN=stable cargo build --release --locked -p nk-settings --bin nidara-settings-view --bin nidara-display-selector -p nidara-shell --bin nidara-shell -p nk-gallery --bin nidara-kit-gallery -p nidara-file-chooser --bin nidara-file-chooser -p nidara-lock --bin nidara-lock)
-# At the one path Config1 trusts as Settings (nidara-access); /usr/bin/nidara-settings and
-# D-Bus activation of org.nidara.Settings start it.
-sudo install -Dm755 "$REPO_DIR/toolkit/target/release/nidara-settings-view" /usr/lib/nidara/nidara-settings-native
+# At the one path Config1 trusts as Settings (nidara-access): the command itself, and what
+# D-Bus activation of org.nidara.Settings starts. It used to sit behind a launcher script, at
+# /usr/lib/nidara/nidara-settings-native; that copy goes.
+sudo install -Dm755 "$REPO_DIR/toolkit/target/release/nidara-settings-view" /usr/bin/nidara-settings
+sudo rm -f /usr/lib/nidara/nidara-settings-native
 sudo install -Dm644 "$REPO_DIR/config/dbus/org.nidara.Settings.service" /usr/share/dbus-1/services/org.nidara.Settings.service
 sudo install -Dm755 "$REPO_DIR/toolkit/target/release/nidara-display-selector" /usr/bin/nidara-display-selector
 sudo install -Dm755 "$REPO_DIR/toolkit/target/release/nidara-shell" /usr/bin/nidara-shell

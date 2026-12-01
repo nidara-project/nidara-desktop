@@ -19,7 +19,7 @@ The explicit native executable roles are:
 
 | Executable | Operations without external consent |
 | --- | --- |
-| `/usr/lib/nidara/nidara-settings-native` | configuration, native pin layout, app icons, app autostart and new-marker acknowledgement |
+| `/usr/bin/nidara-settings` | configuration, native pin layout, app icons, app autostart and new-marker acknowledgement |
 | `/usr/lib/nidara/nidara-settings` (dedicated TS host; not installed since #1103 8z) | activate only a mapped native Wayland window belonging to its authenticated PID |
 | `/usr/bin/nidara-sessiond` | configuration, power, night light |
 | `/usr/bin/nidara-shell` (future Rust) | windows, close requests, minimize target rectangles, native pin layout, app icons, app launch, autostart and new-marker acknowledgement |
