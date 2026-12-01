@@ -3599,7 +3599,8 @@ Run the first pass in private Hyalo with the real portal and shell. Pass
 `shell.log` from that session. For collecting the user's journal, supply
 `--hyalo-pid` and `--sessiond-pid` instead. `--locale` selects the exported
 labels, and `--app-label` selects the Installed apps row to exercise the icon
-chooser on. The script writes `--report` even when individual steps fail.
+chooser on. Use `--cpu-note` to identify the build sampled. The script writes
+`--report` even when individual steps fail.
 
 What follows is about the GJS Settings, which no longer ships.
 Both compositor smokes invoke `settings-process-check.sh` with the private-session

@@ -20,6 +20,7 @@ gi.require_version("Atspi", "2.0")
 from gi.repository import Atspi, GLib
 
 EXCLUDED = {"network", "bluetooth", "display", "power", "users", "ai"}
+KNOWN_UNMIGRATED = {"widgets": "#1103 8j"}
 ACTIONS = {"activate", "click", "press", "open"}
 BUTTON = Atspi.Role.PUSH_BUTTON
 PAGE_ROLES = {BUTTON, Atspi.Role.TOGGLE_BUTTON, Atspi.Role.RADIO_BUTTON, Atspi.Role.LIST_ITEM}
@@ -253,11 +254,18 @@ class Walk:
 
         if opened():
             raise RuntimeError("El panel ya estaba abierto")
-        activate(wait_for(find_launcher, f"el botón de {panel}"))
-        found = wait_for(opened, "que el panel publique su contenido")
+        try:
+            activate(wait_for(find_launcher, f"el botón de {panel}"))
+            self.events.append("El proveedor aceptó la acción de apertura.")
+            found = wait_for(opened, "que el panel publique su contenido")
+        except RuntimeError as error:
+            raise RuntimeError(f"Apertura · {error}") from error
         self.snapshot_notes.append(f"Vista intermedia · {found.summary()}")
-        activate(wait_for(find_launcher, f"el botón de cierre de {panel}"))
-        wait_for(lambda: not opened(), "el cierre del panel")
+        try:
+            activate(wait_for(find_launcher, f"el botón de cierre de {panel}"))
+            wait_for(lambda: not opened(), "el cierre del panel")
+        except RuntimeError as error:
+            raise RuntimeError(f"Cierre tras ver {found.name} · {error}") from error
         return f"Se abrió y cerró {found.name}"
 
     def positions(self):
@@ -358,6 +366,7 @@ def main():
     parser.add_argument("--data", type=Path, default=Path(os.environ.get("NK_SETTINGS_DATA", "/usr/share/nidara/settings-data")))
     parser.add_argument("--locale", default=(locale.getlocale(locale.LC_MESSAGES)[0] or "en").split("_")[0])
     parser.add_argument("--private-logs", type=Path, help="directory with the private session's process logs")
+    parser.add_argument("--cpu-note", help="build or revision used for the CPU sample")
     parser.add_argument("--app-label", help="representative Installed apps row for the image chooser")
     parser.add_argument("--report", type=Path, required=True)
     args = parser.parse_args()
@@ -381,13 +390,19 @@ def main():
               "Se omiten por alcance Red, Bluetooth, Pantallas, Usuarios, Energía e IA.",
               "Se abren páginas y diálogos sin confirmar cambios. Se restaura el texto de búsqueda.",
               "La CPU incluye la actividad del proveedor AT-SPI durante cada paso.", ""]
+    if args.cpu_note:
+        report[2:2] = [args.cpu_note, ""]
     seen_pages = set()
+    unmigrated = []
 
     for item in pages:
         page_id = item["id"]
         if page_id in EXCLUDED:
             continue
         page = label(item["label"])
+        if page_id in KNOWN_UNMIGRATED and not named(entries(args.settings_pid), page, PAGE_ROLES):
+            unmigrated.append(f"{page} ({KNOWN_UNMIGRATED[page_id]})")
+            continue
         if "/" in page_id:
             root = label(next(p["label"] for p in pages if p["id"] == page_id.split("/")[0]))
             if not walk.step(page, f"Volver a {root}", "Página principal visible",
@@ -438,9 +453,10 @@ def main():
               args.settings_pid, walk.search)
     shell = (
         ("settings.widgets.col.bar", "settings.bar.item.control-center", "settings.bar.item.control-center"),
-        ("settings.widgets.col.bar", "settings.bar.item.system-menu", "bar.system-menu.about"),
         ("settings.widgets.col.bar", None, "shell.nc.title"),
         ("settings.dock.title", "settings.apps.section", "settings.apps.section"),
+        # While open, this menu can suspend the bar's other accessible actions.
+        ("settings.widgets.col.bar", "settings.bar.item.system-menu", "bar.system-menu.about"),
     )
     for root_key, key, result in shell:
         panel = label(root_key)
@@ -461,7 +477,10 @@ def main():
         walk.step(panel, f"Abrir y cerrar {action_name}", "Contenido visible y cierre por AT-SPI",
                   args.shell_pid, lambda: walk.shell_toggle(panel, launcher, opened))
 
-    report.extend([f"Páginas comprobadas **{len(seen_pages)}/{len(pages) - len(EXCLUDED)}**.",
+    total = len(pages) - len(EXCLUDED) - len(unmigrated)
+    if unmigrated:
+        report.extend(["Migraciones pendientes conocidas · " + ", ".join(unmigrated), ""])
+    report.extend([f"Páginas comprobadas **{len(seen_pages)}/{total}**.",
                    f"Pasos con error **{walk.errors}**.", "", *walk.sections])
     args.report.write_text("\n".join(report) + "\n")
     print(f"{args.report} · {len(seen_pages)} páginas · {walk.errors} pasos con error")
