@@ -887,6 +887,8 @@ The Rust dock is `apps/shell` (binary `nidara-shell`, D1–D2 of #959). Read
 `apps/shell/DOCK.md` first: what each step of the series owns, and what is not there yet.
 The Rust bar (B1) is the same process, started with `--bar`: `apps/shell/BAR.md`. Its
 check is `apps/shell/check-bar-headless.sh` (the dock's check plus the bar).
+The System menu keeps the bar's AT-SPI actions available so its opener can
+close it and other bar controls can dismiss it before acting.
 Its Control Center (B2) is `apps/shell/CC.md`.
 B2.2 details replace the grid on this same surface. Read CC.md before editing:
 row identities pin service owners/epochs (seek also pins its track); stale replies
