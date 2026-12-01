@@ -107,9 +107,9 @@ pub struct Key {
 }
 
 const INTERFACE: &str = "org.gnome.desktop.interface";
-const WM: &str = "org.gnome.desktop.wm.preferences";
+pub(super) const WM: &str = "org.gnome.desktop.wm.preferences";
 pub const BACKGROUND: &str = "org.gnome.desktop.background";
-const APPEARANCE: &str = "org.nidara.appearance";
+pub(super) const APPEARANCE: &str = "org.nidara.appearance";
 const NIGHT: &str = "org.nidara.night-light";
 const MEDIA: &str = "org.nidara.media";
 const AUDIO: &str = "org.nidara.audio";

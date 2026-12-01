@@ -1005,6 +1005,12 @@ stored canonical value/revision, not a claim that an asynchronous effect has suc
 - **Cursor:** the interface's `cursor-theme` and `cursor-size` go to Hyalo's `settings` merge
   patch (`cursor.theme/size`). Size is watched even though Config1 has no size picker yet.
   Only Hyalo writes its settings TOML. This does not write the user's Xcursor default mirror.
+- **Window appearance:** Config1 reads and writes the GSettings homes. The session follower
+  sends the window background level, reduce-transparency, and the side and buttons from
+  `org.gnome.desktop.wm.preferences button-layout` to Hyalo at startup and on changes. Hyalo
+  owns the background presets and pushes the controls layout to open kit windows through
+  `nidara-window-controls-v1`. The Settings portal exports the same `button-layout` for
+  GTK and other clients that draw their own decorations.
 - **Night light:** enabled/temperature become `night_light` with kelvin or null. The schedule
   checks local time each minute (overnight intervals wrap, equal endpoints mean off) and
   writes `enabled` only when crossing a start/end boundary. At startup and when enabling or

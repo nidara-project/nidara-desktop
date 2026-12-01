@@ -710,6 +710,75 @@ fn ini(env: &Env, toolkit: &str, key: &str) -> Option<String> {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn window_preferences_follow_config1_and_external_writers() {
+    use serde_json::json;
+    let mut env = setup();
+    env.gsettings_set(
+        "org.gnome.desktop.wm.preferences",
+        "button-layout",
+        "'appmenu:minimize,maximize,close'",
+    );
+    let peer = HyaloPeer::new(env.dir.join("hyalo.sock"));
+    env.start();
+    let conn = connect(&env.address).await;
+    wait_for_config(&conn).await;
+    let patch = |level, reduce, side, buttons| {
+        json!({"request":"settings","patch":{"windows":{
+            "background":{"level":level,"reduce_transparency":reduce},
+            "controls":{"side":side,"buttons":buttons},
+        }}})
+    };
+    peer.expect(patch(
+        "opaque",
+        false,
+        "right",
+        vec!["minimize", "maximize", "close"],
+    ))
+    .await;
+
+    let _: (u64, OwnedValue) = call(
+        &conn,
+        "Apply",
+        &("appearance.windowBackground", Value::from("translucent")),
+    )
+    .await
+    .unwrap();
+    peer.expect(patch(
+        "translucent",
+        false,
+        "right",
+        vec!["minimize", "maximize", "close"],
+    ))
+    .await;
+
+    let _: (u64, OwnedValue) = call(
+        &conn,
+        "Apply",
+        &("appearance.windowControls", Value::from("left")),
+    )
+    .await
+    .unwrap();
+    peer.expect(patch(
+        "translucent",
+        false,
+        "left",
+        vec!["minimize", "maximize", "close"],
+    ))
+    .await;
+
+    env.gsettings_set(
+        "org.gnome.desktop.wm.preferences",
+        "button-layout",
+        "':close'",
+    );
+    peer.expect(patch("translucent", false, "right", vec!["close"]))
+        .await;
+    env.gsettings_set("org.nidara.appearance", "reduce-transparency", "true");
+    peer.expect(patch("translucent", true, "right", vec!["close"]))
+        .await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn followers_apply_initial_values_changes_retries_and_reconnect() {
     use serde_json::json;
     use std::io::Write;

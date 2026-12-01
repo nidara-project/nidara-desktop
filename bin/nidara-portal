@@ -100,12 +100,15 @@ const NIDARA_NS = "org.nidara.appearance"
  * one value two ways eventually reads two different values — which is the appearance
  * contract's own rule (#534), broken by our own routing.
  *
- * So we serve all three namespaces and `portals.conf` names only us. The keys are
+ * `portals.conf` names only us for Settings. The interface keys are
  * enumerated from the SCHEMA rather than listed here: a hand-written list is a list
  * of what somebody remembered, and a key we forget is a setting that silently stops
  * reaching every GTK3, Qt and Chromium application on the desktop.
  */
 const GNOME_NS = "org.gnome.desktop.interface"
+// GTK's Wayland backend reads this key for client-side window controls.
+const WM_NS = "org.gnome.desktop.wm.preferences"
+const BUTTON_LAYOUT = "button-layout"
 // `shell-appearance` is gone (#676), and a key the schema no longer has cannot be read.
 // The glass is served as the SWITCHES (#674), not as four opacities: what they mean is a
 // table in the kit (theme-tokens.ts GLASS_FLOORS), and each reader derives the numbers
@@ -278,7 +281,11 @@ const BACKGROUND_IFACE_XML = `
   </interface>
 </node>`
 
-const interfaceSettings = new Gio.Settings({ schema_id: "org.gnome.desktop.interface" })
+const interfaceSettings = new Gio.Settings({ schema_id: GNOME_NS })
+const wmSchema = Gio.SettingsSchemaSource.get_default()?.lookup(WM_NS, true)
+const wmSettings = wmSchema?.has_key(BUTTON_LAYOUT)
+    ? new Gio.Settings({ settings_schema: wmSchema })
+    : null
 let a11ySettings = null
 try {
     a11ySettings = new Gio.Settings({ schema_id: "org.gnome.desktop.a11y.interface" })
@@ -482,6 +489,9 @@ class SettingsBackend {
             }
         }
         if (nsMatches(namespaces, GNOME_NS)) dict[GNOME_NS] = gnomeKeys()
+        if (wmSettings && nsMatches(namespaces, WM_NS)) {
+            dict[WM_NS] = { [BUTTON_LAYOUT]: wmSettings.get_value(BUTTON_LAYOUT) }
+        }
         if (nsMatches(namespaces, NIDARA_NS)) dict[NIDARA_NS] = nidaraKeys()
         invocation.return_value(new GLib.Variant("(a{sa{sv}})", [dict]))
     }
@@ -519,6 +529,10 @@ class SettingsBackend {
                 invocation.return_value(new GLib.Variant("(v)", [keys[key]]))
                 return
             }
+        }
+        if (wmSettings && namespace === WM_NS && key === BUTTON_LAYOUT) {
+            invocation.return_value(new GLib.Variant("(v)", [wmSettings.get_value(key)]))
+            return
         }
         // Nothing to fall through to: portals.conf names us alone for Settings.
         invocation.return_dbus_error(
@@ -937,6 +951,13 @@ Gio.bus_own_name(
             exportedSettings.emit_signal(
                 "SettingChanged",
                 new GLib.Variant("(ssv)", [APPEARANCE_NS, "reduced-motion", reducedMotionVariant()]),
+            )
+        })
+
+        wmSettings?.connect(`changed::${BUTTON_LAYOUT}`, (_settings, key) => {
+            exportedSettings.emit_signal(
+                "SettingChanged",
+                new GLib.Variant("(ssv)", [WM_NS, key, wmSettings.get_value(key)]),
             )
         })
 

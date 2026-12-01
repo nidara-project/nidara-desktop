@@ -30,6 +30,7 @@ pub(super) struct Snapshot {
     gtk: Option<Gtk>,
     night: Option<Night>,
     animations: Option<bool>,
+    windows: Option<Json>,
     wallpaper: Option<Wallpaper>,
     /// The folder the wallpaper rotates through and how often, in minutes, while it does.
     rotation: Option<(PathBuf, u64)>,
@@ -124,9 +125,33 @@ impl Snapshot {
             path,
             fit,
         });
+        // The same GSettings homes used by Config1, the portal and apps with their
+        // own decorations. Hyalo owns the material presets and the button geometry.
+        let mut windows = serde_json::Map::new();
+        if let Some(settings) = st.settings(registry::APPEARANCE).filter(|_| {
+            ["window-background", "reduce-transparency"]
+                .into_iter()
+                .all(|key| st.has(registry::APPEARANCE, key))
+        }) {
+            windows.insert(
+                "background".into(),
+                json!({
+                    "level": settings.string("window-background").as_str(),
+                    "reduce_transparency": settings.boolean("reduce-transparency"),
+                }),
+            );
+        }
+        if let Some(settings) = st
+            .settings(registry::WM)
+            .filter(|_| st.has(registry::WM, "button-layout"))
+        {
+            let (side, buttons) = registry::parse_button_layout(&settings.string("button-layout"));
+            windows.insert("controls".into(), json!({"side": side, "buttons": buttons}));
+        }
         Self {
             gtk,
             night,
+            windows: (!windows.is_empty()).then_some(Json::Object(windows)),
             animations: st
                 .settings(INTERFACE)
                 .filter(|_| st.has(INTERFACE, "enable-animations"))
@@ -467,8 +492,8 @@ async fn rotate(store: &Handle, folder: PathBuf) {
 
 /// Reconnect after a compositor restart and restate runtime effects. Output hotplug also
 /// reapplies output-dependent effects. Hyalo also emits outputs_changed on ordinary
-/// config reloads: never use that notification to overwrite a persisted cursor.
-async fn events(path: PathBuf, reset: watch::Sender<u64>, cursor_reset: watch::Sender<u64>) {
+/// config reloads. Cursor and window preferences only need to be restated on reconnect.
+async fn events(path: PathBuf, reset: watch::Sender<u64>, connection_reset: watch::Sender<u64>) {
     loop {
         if let Ok(mut stream) = UnixStream::connect(&path).await
             && stream
@@ -476,7 +501,7 @@ async fn events(path: PathBuf, reset: watch::Sender<u64>, cursor_reset: watch::S
                 .await
                 .is_ok()
         {
-            cursor_reset.send_modify(|n| *n += 1);
+            connection_reset.send_modify(|n| *n += 1);
             reset.send_modify(|n| *n += 1);
             let mut lines = BufReader::new(stream).lines();
             while let Ok(Some(line)) = lines.next_line().await {
@@ -497,7 +522,7 @@ pub(super) fn start(store: Handle, changes: Arc<Changes>) {
     // This sender is retained by the GTK worker even without Hyalo, so reset.changed()
     // remains pending instead of spinning on a closed channel.
     let (reset, reset_rx) = watch::channel(0);
-    let (cursor_reset, cursor_reset_rx) = watch::channel(0);
+    let (connection_reset, connection_reset_rx) = watch::channel(0);
     let keep = reset.clone();
     tokio::spawn(lane(
         "gtk-settings",
@@ -520,12 +545,29 @@ pub(super) fn start(store: Handle, changes: Arc<Changes>) {
         tokio::spawn(lane(
             "cursor",
             rx.clone(),
-            cursor_reset_rx,
+            connection_reset_rx.clone(),
             |s| s.gtk.as_ref().map(|g| (g.cursor.clone(), g.size)),
             move |(theme, size)| {
                 let p = p.clone();
                 async move {
                     request(&p, json!({"request":"settings", "patch":{"cursor":{"theme":theme,"size":size}}})).await
+                }
+            },
+        ));
+        let p = path.clone();
+        tokio::spawn(lane(
+            "window-preferences",
+            rx.clone(),
+            connection_reset_rx,
+            |s| s.windows.clone(),
+            move |windows| {
+                let p = p.clone();
+                async move {
+                    request(
+                        &p,
+                        json!({"request":"settings","patch":{"windows":windows}}),
+                    )
+                    .await
                 }
             },
         ));
@@ -574,7 +616,7 @@ pub(super) fn start(store: Handle, changes: Arc<Changes>) {
                 }
             },
         ));
-        tokio::spawn(events(path, reset, cursor_reset));
+        tokio::spawn(events(path, reset, connection_reset));
     }
     // Never run a live-session wallpaper client from a bus-only daemon/test.
     if std::env::var_os("WAYLAND_DISPLAY").is_some() {
@@ -627,8 +669,8 @@ mod tests {
         let path = dir.join("hyalo.sock");
         let listener = tokio::net::UnixListener::bind(&path).unwrap();
         let (reset, mut effects) = watch::channel(0);
-        let (cursor_reset, mut cursor) = watch::channel(0);
-        let task = tokio::spawn(events(path, reset, cursor_reset));
+        let (connection_reset, mut cursor) = watch::channel(0);
+        let task = tokio::spawn(events(path, reset, connection_reset));
         let (stream, _) = listener.accept().await.unwrap();
         let mut stream = BufReader::new(stream);
         let mut line = String::new();
