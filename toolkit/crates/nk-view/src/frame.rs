@@ -500,8 +500,8 @@ impl Sidebar {
 }
 
 /// A graded blur `width` × `height` from `curve` (its strength at evenly spaced steps, top to
-/// bottom): one pane per step of at least one device pixel, their shared edges snapped so no sharp line shows
-/// between two bands. A window's header and what floats over a panel (Apps' search) use it.
+/// bottom). Bands at least one device pixel high get a pane, with shared snapped edges
+/// so no sharp line shows between bands. Window headers and Apps' search use it.
 pub fn graded_panes(
     curve: &[f64],
     width: f64,
