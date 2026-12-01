@@ -3306,9 +3306,9 @@ ParleyBackend::with_system_fonts, rather than copying the Settings slice's
 independent glyph export into each chooser. Its Fontique collection enables system
 fonts. ParleyBackend::new remains isolated for the corpus. Shaped runs share
 Fontique's system font blob or the supplied `FontSet` blob. A canvas reuses
-that blob's ID when it sends a run to Vello. Keep one `nk_render::Renderer`
-for a window or menu and create each paint's canvas from it so Vello can
-retain and maintain its glyph caches across paints. The export preserves
+that blob's ID when it sends a run to Vello. The paint thread retains Vello's
+resources for all its canvases. Vello maintains the glyph caches after each
+canvas renders, including shell and lock-screen surfaces. The export preserves
 collection index and normalized variation axis tags. The installed-face byte/lifetime test
 requires DejaVu Sans and fails if system resolution is bypassed. This is shaping
 acceptance only, not FontChooser UI, native publication, startup or Orca evidence.

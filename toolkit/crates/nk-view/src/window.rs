@@ -197,7 +197,6 @@ pub struct AppWindow {
     name: String,
     text: Box<dyn TextBackend>,
     glyphs: Glyphs,
-    renderer: nk_render::Renderer,
     page: Option<Page>,
     /// The page and its sidebar, one view: what the reader, focus and Tab go through.
     state: ViewState,
@@ -314,7 +313,6 @@ impl AppWindow {
             name: name.into(),
             text,
             glyphs,
-            renderer: nk_render::Renderer::default(),
             page: None,
             state,
             band,
@@ -1141,7 +1139,7 @@ impl AppWindow {
         window.set_layer_material(side, self.look.glass(&f).as_ref())?;
         let (state, tokens, glyphs) = (&self.state, &self.look.tokens, &mut self.glyphs);
         let painted = window.paint_layer(side, |frame| {
-            let mut c = self.renderer.canvas_at(
+            let mut c = nk_render::Canvas::at(
                 frame.pixel_width,
                 frame.pixel_height,
                 frame.scale,
@@ -1197,9 +1195,7 @@ impl AppWindow {
         window.set_layer_material(band, self.look.glass(&self.band_last).as_ref())?;
         let (state, tokens, glyphs) = (&self.band, &self.look.tokens, &mut self.glyphs);
         let b = window.paint_layer(band, |frame| {
-            let mut c = self
-                .renderer
-                .canvas(frame.pixel_width, frame.pixel_height, frame.scale);
+            let mut c = nk_render::Canvas::new(frame.pixel_width, frame.pixel_height, frame.scale);
             state.paint(
                 &mut c,
                 tokens.with_types(&self.look.types),
@@ -1445,9 +1441,7 @@ impl AppWindow {
         let Some(frame) = window.popup_overlay_frame(m.id)? else {
             return Ok(());
         };
-        let mut c = self
-            .renderer
-            .canvas(frame.pixel_width, frame.pixel_height, frame.scale);
+        let mut c = nk_render::Canvas::new(frame.pixel_width, frame.pixel_height, frame.scale);
         let whole = nk_text::Rect {
             x: 0.,
             y: 0.,
@@ -1605,9 +1599,7 @@ impl AppWindow {
     /// The window's own surface: the page (the sidebar is on its layer), or, without a
     /// compositor's glass and layers (D5), all of it on an opaque base of our own.
     pub fn paint(&mut self, frame: Frame) -> Result<Vec<u8>> {
-        let mut c = self
-            .renderer
-            .canvas(frame.pixel_width, frame.pixel_height, frame.scale);
+        let mut c = nk_render::Canvas::new(frame.pixel_width, frame.pixel_height, frame.scale);
         if !frame.material {
             let [r, g, b] = self.look.background;
             c.rect(

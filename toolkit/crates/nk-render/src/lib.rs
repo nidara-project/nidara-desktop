@@ -2,7 +2,7 @@
 //! CPU painting only. Layout, glyph IDs, face index and normalized coordinates
 //! come unchanged from nk-text; this crate never shapes or discovers fonts.
 use nk_text::{GlyphRun, Layout, Rect};
-use std::{cell::RefCell, rc::Rc, sync::Arc};
+use std::{cell::RefCell, sync::Arc};
 use vello_cpu::{
     Glyph, Pixmap, RenderContext, Resources,
     color::AlphaColor,
@@ -61,29 +61,9 @@ impl Raster {
         }
     }
 }
-/// Reuses Vello's font and outline caches across the canvases painted by one
-/// window or layer on its paint thread. Each render maintains the caches.
-#[derive(Default)]
-pub struct Renderer {
-    resources: Rc<RefCell<Resources>>,
-}
-impl Renderer {
-    pub fn canvas(&self, width: u16, height: u16, scale: f64) -> Canvas {
-        self.canvas_at(width, height, scale, (0., 0.))
-    }
-
-    /// The canvas's top left is the logical point `origin` in the window.
-    pub fn canvas_at(&self, width: u16, height: u16, scale: f64, origin: (f64, f64)) -> Canvas {
-        let mut context = RenderContext::new(width, height);
-        context.set_transform(Affine::scale(scale) * Affine::translate((-origin.0, -origin.1)));
-        Canvas {
-            context,
-            resources: self.resources.clone(),
-            scale,
-            origin,
-            zoom: Vec::new(),
-        }
-    }
+thread_local! {
+    // Each paint thread retains its own Vello glyph caches between scenes.
+    static RESOURCES: RefCell<Resources> = RefCell::new(Resources::new());
 }
 
 fn renderer_font(run: &GlyphRun) -> FontData {
@@ -105,7 +85,6 @@ fn renderer_coords(run: &GlyphRun) -> Vec<i16> {
 
 pub struct Canvas {
     context: RenderContext,
-    resources: Rc<RefCell<Resources>>,
     scale: f64,
     /// The logical point at the canvas's top left: what is laid out in a window's
     /// coordinates paints into a layer placed at `origin` (`Canvas::at`).
@@ -120,7 +99,14 @@ impl Canvas {
     /// A canvas whose top left is the logical point `origin`: a layer at `origin` in its
     /// window paints what lies under it in the window's coordinates.
     pub fn at(width: u16, height: u16, scale: f64, origin: (f64, f64)) -> Self {
-        Renderer::default().canvas_at(width, height, scale, origin)
+        let mut context = RenderContext::new(width, height);
+        context.set_transform(Affine::scale(scale) * Affine::translate((-origin.0, -origin.1)));
+        Self {
+            context,
+            scale,
+            origin,
+            zoom: Vec::new(),
+        }
     }
     fn base(&self) -> Affine {
         Affine::scale(self.scale)
@@ -383,17 +369,19 @@ impl Canvas {
         let font = renderer_font(run);
         let coords = renderer_coords(run);
         self.context.set_paint(color);
-        self.context
-            .glyph_run(&mut self.resources.borrow_mut(), &font)
-            .font_size(run.size)
-            .glyph_transform(Affine::skew(-run.skew_degrees.to_radians() as f64, 0.))
-            .normalized_coords(&coords)
-            .fill_glyphs(run.glyphs.iter().map(|&(id, x, y)| Glyph {
-                id,
-                x: x + origin.0,
-                y: y + origin.1,
-            }))
-            .map_err(|e| format!("glyph rasterization: {e:?}"))
+        RESOURCES.with(|resources| {
+            self.context
+                .glyph_run(&mut resources.borrow_mut(), &font)
+                .font_size(run.size)
+                .glyph_transform(Affine::skew(-run.skew_degrees.to_radians() as f64, 0.))
+                .normalized_coords(&coords)
+                .fill_glyphs(run.glyphs.iter().map(|&(id, x, y)| Glyph {
+                    id,
+                    x: x + origin.0,
+                    y: y + origin.1,
+                }))
+                .map_err(|e| format!("glyph rasterization: {e:?}"))
+        })
     }
     /// A symbolic icon in one ink, its own units fitted into `r` (nk-icons: vector shapes,
     /// sharp at any scale). Painted opaque into a layer that takes the ink's alpha, as GTK
@@ -458,8 +446,10 @@ impl Canvas {
     pub fn finish(mut self) -> Vec<u8> {
         let mut target = Pixmap::new(self.context.width(), self.context.height());
         self.context.flush();
-        self.context
-            .render(&mut target, &mut self.resources.borrow_mut());
+        RESOURCES.with(|resources| {
+            self.context
+                .render(&mut target, &mut resources.borrow_mut())
+        });
         let mut bytes = vec![0; target.data().len() * 4];
         let (words, _) = bytes.as_chunks_mut::<4>();
         for (pixel, word) in target.data().iter().zip(words) {

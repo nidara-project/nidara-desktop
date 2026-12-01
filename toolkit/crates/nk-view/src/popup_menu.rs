@@ -68,7 +68,6 @@ pub struct PopupMenu {
     /// Where it was placed, and for which anchor: the body and its pointer follow both.
     placed: Option<([i32; 4], [i32; 4])>,
     material: Option<Material>,
-    renderer: nk_render::Renderer,
     rows: Rows,
 }
 
@@ -119,7 +118,6 @@ impl PopupMenu {
             size,
             placed: None,
             material: None,
-            renderer: nk_render::Renderer::default(),
             rows,
         })
     }
@@ -232,9 +230,7 @@ impl PopupMenu {
             return Ok(false);
         };
         frame.material &= self.material.is_some();
-        let mut c = self
-            .renderer
-            .canvas(frame.pixel_width, frame.pixel_height, frame.scale);
+        let mut c = nk_render::Canvas::new(frame.pixel_width, frame.pixel_height, frame.scale);
         self.rows.paint(&mut c, tokens, !frame.material)?;
         let bytes = c.finish();
         if window.paint_popup_overlay(self.id, frame, &bytes, self.material.as_ref())? {

@@ -182,11 +182,11 @@ geometry. A group with no clip and opacity 1 retains the original transport.
   the GPU, delivered to Hyalo. It decides the renderer for phase 1 (#818 triage, point 10):
   formats, synchronisation, fractional scale, and what it costs against the CPU path.
 - Premultiplied alpha, sRGB. Glyphs rasterised here from `nk-text`'s runs.
-- A window or menu keeps an `nk_render::Renderer` and creates a fresh canvas
-  for each paint. The canvas uses the existing font blob identity and the
-  renderer's Vello resources. Vello maintains the glyph caches after rendering
-  each canvas. The renderer passes the default variation location as an empty
-  slice to match the hinter's cache key.
+- Each paint creates a fresh canvas and uses the existing font blob identity.
+  Vello's resources belong to the paint thread and serve all of its canvases.
+  Vello maintains the glyph caches after rendering each canvas. The renderer
+  passes the default variation location as an empty slice to match the hinter's
+  cache key.
 
 ## nk-wayland
 
