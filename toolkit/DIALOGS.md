@@ -144,11 +144,12 @@ its own sake. The root owns the glass and content uses ordinary kit nodes.
 Measure the actual expanded content, title and response row using existing kit metrics.
 The existing form preferred width caps the request. Hyalo fits a parented dialog to the
 usable area of its output. For a parentless dialog the caller also supplies size limits.
-The body can scroll between the header and the response row. If the body already
-owns a scroll viewport, declare that through `DialogContent::body_has_scroll` and give
-that viewport a preferred height and a floor. Fixed fields and the response row then
-keep their space as the viewport shrinks. The measured minimum includes those fields
-and the viewport's floor.
+The body can scroll between the header and the response row. If it contains a
+scrolling list or another viewport that handles the body's scrolling,
+`DialogContent::body_has_scroll` must return `true`. Give the viewport a preferred
+height and a minimum with `Node::shrinkable_height`. The viewport can then give up
+space while the fixed fields and response row keep their height. The measured
+minimum includes those controls and the viewport's minimum.
 
 Normal/default/destructive button looks reuse the existing kit CSS recipes and exported
 colours, preserving the normal recipe. Any token/checker addition is prepared for direct

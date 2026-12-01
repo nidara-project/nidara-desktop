@@ -1314,7 +1314,8 @@ impl Node {
         self
     }
 
-    pub(crate) fn shrinkable_height(mut self, preferred: f64, minimum: f64) -> Self {
+    /// Request a preferred height that may shrink to the given minimum.
+    pub fn shrinkable_height(mut self, preferred: f64, minimum: f64) -> Self {
         self.height = Some(preferred);
         self.height_floor = Some(minimum);
         self
