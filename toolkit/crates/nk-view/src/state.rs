@@ -434,8 +434,15 @@ impl ViewState {
     /// Natural size of the already expanded view; measuring never reconciles
     /// component state again or invents a second component tree.
     pub(crate) fn natural_size(&mut self, backend: &mut dyn nk_text::TextBackend) -> (f64, f64) {
+        self.size_metrics(backend).0
+    }
+
+    pub(crate) fn size_metrics(
+        &mut self,
+        backend: &mut dyn nk_text::TextBackend,
+    ) -> ((f64, f64), f64) {
         let Some(view) = &self.view else {
-            return (0., 0.);
+            return ((0., 0.), 0.);
         };
         let tokens = self.tokens.as_ref().expect("laid view");
         let reveals = self.motion.progress(Instant::now());
@@ -449,7 +456,7 @@ impl ViewState {
             look: tokens.with_types(self.types.as_ref().expect("laid types")),
             row: tokens.row_height,
         }
-        .natural_size(view, self.bounds[2])
+        .size_metrics(view, self.bounds[2])
     }
     pub fn layout_metrics(&self) -> LayoutMetrics {
         self.metrics

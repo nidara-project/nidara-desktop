@@ -1457,8 +1457,9 @@ update eligibility, and `poll` reports appearance/content/parent changes. The pa
 builder must read the current owner model; it is rerun on `parent_changed` and on return.
 
 A child reuses the AppWindow look, text backend, glyph cache and content components, with
-its own IME/clipboard state. Bounds are measured from content and chrome, capped by the
-parent and the existing form width; excess content scrolls. Dialogs request only the
+its own IME/clipboard state. Bounds are measured from content and chrome. Hyalo fits
+the child to the output's usable area. A body with its own shrinkable list uses that
+list as its scroll viewport and keeps the response row below it. Dialogs request only the
 compositor close button; alerts request no window controls. Header dragging uses the
 press serial. Hyalo owns parent centering and the standard xdg-dialog modal hint.
 

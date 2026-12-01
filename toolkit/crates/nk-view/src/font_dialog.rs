@@ -319,6 +319,10 @@ impl ListSource for Families<'_> {
 }
 
 impl<U: FnMut() -> Result<DialogUpdate, String>> DialogContent for Draft<U> {
+    fn body_has_scroll(&self) -> bool {
+        true
+    }
+
     fn content(&mut self, host: &AppWindow) -> Node {
         let look = host.look();
         let body = look.types.style(Type::Body, Weight::Regular);
@@ -346,7 +350,7 @@ impl<U: FnMut() -> Result<DialogUpdate, String>> DialogContent for Draft<U> {
             content
                 .push(Label::new("font/no-matches", &self.labels.no_matches, body.clone()).into());
         } else {
-            content.push(
+            let list = Node::from(
                 ListView::new(
                     list_key,
                     &self.labels.family,
@@ -357,10 +361,9 @@ impl<U: FnMut() -> Result<DialogUpdate, String>> DialogContent for Draft<U> {
                     look.tokens.row_height,
                 )
                 .selected(selected)
-                .window(viewport.or(Some((0., height))))
-                .height(height)
-                .into(),
+                .window(viewport.or(Some((0., height)))),
             );
+            content.push(list.shrinkable_height(height, look.tokens.row_height));
         }
         if !self.faces.is_empty() {
             let faces = self.faces.iter().map(|f| f.name.clone()).collect();

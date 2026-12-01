@@ -328,9 +328,9 @@ impl Layouter<'_> {
         out
     }
 
-    pub(crate) fn natural_size(&mut self, root: &Node, width: f64) -> (f64, f64) {
+    pub(crate) fn size_metrics(&mut self, root: &Node, width: f64) -> ((f64, f64), f64) {
         let m = self.measure(root, width);
-        (m.w, m.h)
+        ((m.w, m.h), m.h - m.give)
     }
 
     fn measure_frame(&mut self, body: &Node, width: f64, f: FrameSpec) -> Measure {
@@ -434,7 +434,9 @@ impl Layouter<'_> {
         }
         if let Some(h) = n.height {
             m.h = self.up(h);
-            m.give = 0.;
+            m.give = n
+                .height_floor
+                .map_or(0., |floor| (m.h - self.up(floor)).max(0.));
         } else if n.row_floor {
             m.h = m.h.max(self.up(self.row));
         }

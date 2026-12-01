@@ -102,6 +102,10 @@ impl Dialog {
 pub trait DialogContent {
     fn content(&mut self, host: &AppWindow) -> Node;
     fn activated(&mut self, action: Activated) -> Result<()>;
+    /// The body manages its own scroll viewport and yields height to fixed controls.
+    fn body_has_scroll(&self) -> bool {
+        false
+    }
     /// Called once after the first painted frame is committed to the compositor.
     fn opened(&mut self) -> Result<()> {
         Ok(())
@@ -308,6 +312,7 @@ pub(super) struct ModalFrame {
     pub(super) namespace: Namespace,
     pub(super) parent: Option<Rc<RefCell<Tree>>>,
     pub(super) close_label: String,
+    body_has_scroll: bool,
     countdown: Option<Countdown>,
     announcement: Option<String>,
 }
@@ -399,6 +404,12 @@ impl ModalFrame {
                 })
             })
             .collect();
+        let body = Node::column("dialog/content", vec![page.content.clone()]);
+        let body = if self.body_has_scroll {
+            body
+        } else {
+            Node::scroll("dialog/scroll", body)
+        };
         Node::pane(
             "dialog/pane",
             Corner::Token(crate::Radius::Md),
@@ -408,10 +419,7 @@ impl ModalFrame {
                     Node::row("dialog/header", header)
                         .gap(Space::S3)
                         .align(crate::Align::Center),
-                    Node::scroll(
-                        "dialog/scroll",
-                        Node::column("dialog/content", vec![page.content.clone()]),
-                    ),
+                    body,
                     Node::row("dialog/responses", responses)
                         .gap(Space::S2)
                         .justify(crate::Justify::End),
@@ -834,7 +842,7 @@ fn fit_size(natural: (f64, f64), minimum: (f64, f64), maximum: (f64, f64)) -> Re
         || maximum.0 < 1.
         || maximum.1 < 1.
     {
-        return Err("dialog header/responses do not fit the parent's available size".into());
+        return Err("dialog minimum does not fit the available size".into());
     }
     Ok((
         natural.0.clamp(minimum.0, maximum.0),
@@ -920,16 +928,8 @@ impl AppWindow {
             self.glyphs.clone(),
             self.reduced,
         );
-        let parent_size = window.size();
         child.scale = self.scale;
-        let limits = prepare(
-            &mut child,
-            spec,
-            kind,
-            model,
-            Some(snapshot.clone()),
-            parent_size,
-        )?;
+        let limits = prepare(&mut child, spec, kind, model, Some(snapshot.clone()), None)?;
         self.publish(window)?;
         self.suspended = true;
         self.active = false;
@@ -999,7 +999,7 @@ fn prepare(
     kind: ModalKind,
     model: &mut dyn DialogContent,
     parent: Option<Rc<RefCell<Tree>>>,
-    available: (u32, u32),
+    available: Option<(u32, u32)>,
 ) -> Result<((u32, u32), (u32, u32))> {
     let (alert, description, countdown) = match kind {
         ModalKind::Dialog => (false, String::new(), None),
@@ -1032,13 +1032,15 @@ fn prepare(
         description,
         namespace: Namespace::new()?,
         parent,
+        body_has_scroll: model.body_has_scroll(),
         countdown: countdown.map(Countdown::new),
         announcement: None,
     });
-    let maximum = (
-        f64::from(available.0).min(child.look.frame.content),
-        f64::from(available.1),
-    );
+    // A parent sizes its own viewport. Hyalo fits the child to the work area of
+    // the output where it maps the child, including reserved panel edges.
+    let maximum = available.map_or((child.look.frame.content, f64::from(u16::MAX)), |(w, h)| {
+        (f64::from(w).min(child.look.frame.content), f64::from(h))
+    });
     child.size = maximum;
     let page = Page {
         sidebar: Node::spacer("dialog/unused-sidebar"),
@@ -1048,7 +1050,7 @@ fn prepare(
         can_forward: false,
     };
     child.show(page);
-    let natural = child.state.natural_size(child.text.as_mut());
+    let (natural, minimum_height) = child.state.size_metrics(child.text.as_mut());
     let modal = child.modal_frame.as_ref().expect("modal host");
     let chrome = Page {
         sidebar: Node::spacer("unused"),
@@ -1067,10 +1069,17 @@ fn prepare(
         child.text.as_mut(),
         Instant::now(),
     );
-    let minimum = measured.natural_size(child.text.as_mut());
+    let mut minimum = measured.natural_size(child.text.as_mut());
+    if modal.body_has_scroll {
+        minimum.1 = minimum.1.max(minimum_height);
+    }
     child.size = fit_size(natural, minimum, maximum)?;
     child.lay(Instant::now());
-    Ok((size(minimum), size(maximum)))
+    let mut limits = size(maximum);
+    if available.is_none() {
+        limits.1 = 0;
+    }
+    Ok((size(minimum), limits))
 }
 
 impl Dialog {
@@ -1122,7 +1131,7 @@ fn run_parentless(
 ) -> Result<DialogAnswer> {
     child.name.clone_from(&spec.title);
     let title = spec.title.clone();
-    let limits = prepare(&mut child, spec, kind, model, None, options.size)?;
+    let limits = prepare(&mut child, spec, kind, model, None, Some(options.size))?;
     let initial_size = size(child.size);
     let mut answer = None;
     nk_wayland::run(
@@ -1389,6 +1398,7 @@ mod tests {
             namespace: namespace.clone(),
             parent: None,
             close_label: String::new(),
+            body_has_scroll: false,
             countdown: None,
             announcement: None,
         };

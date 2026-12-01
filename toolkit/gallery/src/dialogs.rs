@@ -58,6 +58,10 @@ struct Draft<'a> {
     opened: u32,
 }
 impl DialogContent for Draft<'_> {
+    fn body_has_scroll(&self) -> bool {
+        true
+    }
+
     fn content(&mut self, host: &AppWindow) -> Node {
         let look = host.look();
         let source = Rows(&look.types);
@@ -65,19 +69,20 @@ impl DialogContent for Draft<'_> {
             "draft/content",
             vec![
                 nk::Entry::new("draft/name", "Name", "draft-name", self.text.clone()).into(),
-                nk::ListView::new(
-                    "draft/list",
-                    "Dialog choices",
-                    "draft-select",
-                    &source,
-                    5000,
-                    self.selected,
-                    look.tokens.row_height,
+                Node::from(
+                    nk::ListView::new(
+                        "draft/list",
+                        "Dialog choices",
+                        "draft-select",
+                        &source,
+                        5000,
+                        self.selected,
+                        look.tokens.row_height,
+                    )
+                    .window(host.scroll_window(&nk::ListView::scroll_key(&"draft/list".into())))
+                    .activate("draft-open"),
                 )
-                .window(host.scroll_window(&nk::ListView::scroll_key(&"draft/list".into())))
-                .activate("draft-open")
-                .height(look.tokens.row_height * 4.)
-                .into(),
+                .shrinkable_height(look.tokens.row_height * 4., look.tokens.row_height),
                 nk::Label::new(
                     "draft/opened",
                     format!("Rows opened: {}", self.opened),

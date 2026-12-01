@@ -196,6 +196,32 @@ fn placed<'a>(s: &'a ViewState, k: &str) -> &'a Placed {
     s.placed().iter().find(|p| p.key == Key::from(k)).unwrap()
 }
 
+#[test]
+fn a_shrinkable_list_yields_to_the_fields_and_responses_below_it() {
+    let view = Node::column(
+        "dialog",
+        vec![
+            Node::row("header", vec![]).height(40.),
+            Node::scroll(
+                "list",
+                Node::column("rows", vec![Node::placeholder("families", 1000.)]),
+            )
+            .shrinkable_height(240., 48.),
+            Node::row("size", vec![]).height(48.),
+            Node::row("preview", vec![]).height(32.),
+            Node::row("responses", vec![]).height(40.),
+        ],
+    );
+    let state = laid(&view, (800., 245.), 1.);
+    assert_eq!(state.rect(&"list".into()).unwrap()[3], 85.);
+    let size = state.rect(&"size".into()).unwrap();
+    let preview = state.rect(&"preview".into()).unwrap();
+    let responses = state.rect(&"responses".into()).unwrap();
+    assert_eq!(size[1] + size[3], preview[1]);
+    assert_eq!(preview[1] + preview[3], responses[1]);
+    assert_eq!(responses[1] + responses[3], 245.);
+}
+
 /// A notification card as the NC pilot will build it: an icon beside a title and a body
 /// that wraps, a close button revealed with the card, the whole card a control without wash.
 fn card(id: &str, body: &str, align: Align) -> Node {
