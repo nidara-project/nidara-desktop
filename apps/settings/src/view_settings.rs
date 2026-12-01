@@ -466,11 +466,15 @@ impl Model {
         if let Some(action) = a.action.strip_prefix("appearance:") {
             let session = editor.session();
             let effect = match (action, a.value) {
-                ("accent", Some(nk::Value::Index(i))) => session
-                    .store()
-                    .and_then(|s| s.key("appearance.accent"))
-                    .and_then(|k| k.entry["values"][i].as_str().map(str::to_owned))
-                    .map(|v| ("appearance.accent".to_owned(), Value::Text(v))),
+                (swatch, Some(nk::Value::Index(i)))
+                    if swatch.strip_prefix("accent:").and_then(|n| n.parse().ok()) == Some(i) =>
+                {
+                    session
+                        .store()
+                        .and_then(|s| s.key("appearance.accent"))
+                        .and_then(|k| k.entry["values"][i].as_str().map(str::to_owned))
+                        .map(|v| ("appearance.accent".to_owned(), Value::Text(v)))
+                }
                 (time, Some(nk::Value::Text(t))) if time.starts_with("time:") => {
                     let key = &time["time:".len()..];
                     crate::appearance::KEYS

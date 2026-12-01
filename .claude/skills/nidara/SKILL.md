@@ -614,8 +614,9 @@ its suggestions `ListBox` (cities under their area, tzdata aliases left out), an
 applies it. Language is a per-user Config1 dropdown (#1193). Settings waits for a
 missing input engine to install before applying the language.
 Appearance (8c) is a page module too (`appearance.rs`): its schema-control keys are ordinary
-rows; the accent is `nk::Swatches` in Config1's value order with the exported colours, the night
-schedule two `nk::TimeField`s, each font an `nk::FontButton` whose press asks the window
+rows; the accent is `nk::Swatches` in Config1's value order with the exported colours. Each swatch
+emits its action with `:index` and an index value, which Settings resolves against the current
+Config1 catalogue before applying `appearance.accent`. The night schedule two `nk::TimeField`s, each font an `nk::FontButton` whose press asks the window
 (`Model::take_font_request`) to run `nk::FontDialog` modally, the answer written in points as
 a Pango description (`font_value`). The wallpaper is not there: it has its own page.
 Wallpaper (#1146) is `wallpaper_page.rs`, after Appearance. It holds Config1's nine `wallpaper.*`
