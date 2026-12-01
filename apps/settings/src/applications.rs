@@ -1247,8 +1247,10 @@ impl Applications {
                 nk::Column::new(
                     "apps/app/icon/rows",
                     vec![
+                        // Not `apps/app/icon`: a row's title is keyed `<row>/title`, which is
+                        // the section's title above.
                         nk::ListRow::new(
-                            "apps/app/icon",
+                            "apps/app/icon/row",
                             e.text("settings.apps.dialog.icon")?,
                             types.style(Type::Body, Weight::Regular),
                         )
@@ -2426,6 +2428,64 @@ mod tests {
         next.epoch += 1;
         a.adopt(Some(next));
         assert!(a.art.is_empty() && a.icon_error.is_none());
+    }
+
+    /// The keys of a page's nodes that more than one node has. A node is what has a key and a
+    /// kind; the kit's own parts of a node (a row's title, its line) are nodes too.
+    fn shared_keys(rows: &[Node]) -> Vec<String> {
+        fn walk(v: &serde_json::Value, keys: &mut Vec<String>) {
+            match v {
+                serde_json::Value::Object(o) => {
+                    if let (Some(serde_json::Value::String(k)), true) =
+                        (o.get("key"), o.contains_key("kind"))
+                    {
+                        keys.push(k.clone());
+                    }
+                    o.values().for_each(|v| walk(v, keys));
+                }
+                serde_json::Value::Array(a) => a.iter().for_each(|v| walk(v, keys)),
+                _ => {}
+            }
+        }
+        let mut keys = Vec::new();
+        walk(&serde_json::to_value(rows).unwrap(), &mut keys);
+        keys.sort();
+        let mut shared: Vec<_> = keys
+            .windows(2)
+            .filter(|w| w[0] == w[1])
+            .map(|w| w[0].clone())
+            .collect();
+        shared.dedup();
+        shared
+    }
+
+    /// Two nodes with one key are one node to the reader, under two parents: the kit refused
+    /// that tree and Settings closed on every app's page (the icon row's title was keyed like
+    /// the section's title).
+    #[test]
+    fn no_two_nodes_of_an_apps_page_share_a_key() {
+        let (e, types) = exports();
+        let a = with_permissions();
+        let pages = [
+            ("icons", a.icons_rows(&types, &e).unwrap()),
+            (
+                "flatpak",
+                a.app_rows(&app_page("org.signal.Signal.desktop"), &types, &e)
+                    .unwrap(),
+            ),
+            (
+                "system",
+                a.app_rows(&app_page("firefox.desktop"), &types, &e)
+                    .unwrap(),
+            ),
+            ("defaults", a.default_rows(&types, &e).unwrap()),
+            ("startup", a.startup_rows(&types, &e).unwrap()),
+            ("picker", a.picker_rows(&types, &e).unwrap()),
+        ];
+        for (page, rows) in pages {
+            assert!(!rows.is_empty(), "{page}: nothing built");
+            assert_eq!(shared_keys(&rows), Vec::<String>::new(), "{page}");
+        }
     }
 
     /// Signal as a Flatpak with its permissions read: the camera allowed, the wallpaper never
