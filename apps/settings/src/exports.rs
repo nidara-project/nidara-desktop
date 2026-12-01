@@ -70,10 +70,9 @@ pub fn pages() -> Result<Vec<Page>, String> {
 
 pub fn open_size(exports: &Exports) -> Result<(u32, u32), String> {
     let number = |key: &str| layout_number(exports, key);
-    size(
-        number("sidebar")? + number("content")? + number("openGutter")?,
-        number("minHeight")?,
-    )
+    let width = number("sidebar")? + number("content")? + number("openGutter")?;
+    // Give the two-column Settings window an opening height near a 3:2 aspect.
+    size(width, number("minHeight")?.max(720.))
 }
 
 /// The display selector's window: one page, at the page's narrowest (`contentFloor`) and
@@ -132,6 +131,8 @@ mod tests {
             return;
         }
         let e = Exports::load(&root).unwrap();
+        assert_eq!(open_size(&e).unwrap(), (1098, 720));
+        assert_eq!(selector_size(&e).unwrap(), (560, 480));
         let appearance = e.page("appearance").expect("an appearance page");
         assert!(!appearance.groups.is_empty());
         for p in &e.pages {

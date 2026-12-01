@@ -3128,6 +3128,13 @@ honor the caller's absolute NK_SETTINGS_DATA with NK_REQUIRE_EXPORT=1; a token-o
 export cannot satisfy manifest/i18n tests and must not be reported as complete.
 
 
+### Native Settings opening size
+
+`apps/settings/src/exports.rs` opens the main Settings window at 1098 × 720
+logical pixels with the standard layout export. Its width comes from the
+docked sidebar, page and gutter. The shared minimum height remains the
+display selector's opening height.
+
 ### Native Settings window assembly (#915)
 
 🔑 **The window this section describes was deleted in #1103 8z (c)**: `window.rs`, `render.rs`,
