@@ -422,12 +422,46 @@ fn the_appearance_page_writes_its_accent_schedule_and_fonts_and_has_no_wallpaper
     };
     act(&mut m, &mut f, "page:appearance", None);
     assert_eq!(m.selected(), Some("appearance"));
-    act(
-        &mut m,
-        &mut f,
-        "appearance:accent:2",
-        Some(nk::Value::Index(2)),
+    let appearance = nk_platform::portal::Appearance {
+        accent: [0., 136. / 255., 1.],
+        dark: true,
+        reduce_transparency: false,
+        window_background: "tinted".into(),
+        reduced_motion: false,
+        font: "Inter 11".into(),
+        text_scale: 1.,
+    };
+    let reference = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara");
+    let fonts = std::sync::Arc::new(nk_text::FontSet::discover_required().unwrap());
+    let host = nk::AppWindow::new(
+        nk::WindowLook::load(&e, &appearance).unwrap(),
+        nk::Labels {
+            show_sidebar: "s".into(),
+            hide_sidebar: "h".into(),
+            back: "b".into(),
+            forward: "f".into(),
+        },
+        "Settings",
+        Box::new(nk_text::ParleyBackend::with_system_fonts(fonts.clone()).unwrap()),
+        nk::Glyphs::new(nk_icons::Icons::new("", &[], &reference).unwrap()),
+        false,
     );
+    let page = m.page(&host, &f.session, &e).unwrap();
+    let look = host.look();
+    let mut text = nk_text::ParleyBackend::with_system_fonts(fonts).unwrap();
+    let mut state = nk::ViewState::new(1);
+    state.layout(
+        &page.content,
+        (800., 720.),
+        1.,
+        look.tokens.with_types(&look.types),
+        &mut text,
+        now,
+    );
+    let accent = state
+        .request(&nk::Key::from("key/appearance.accent/2"), true)
+        .expect("the built Green swatch exposes its action");
+    m.activate(accent, false, &mut f, &e, now).unwrap();
     act(
         &mut m,
         &mut f,
@@ -482,34 +516,6 @@ fn the_appearance_page_writes_its_accent_schedule_and_fonts_and_has_no_wallpaper
     );
     // The page builds: the swatches, both times while the schedule is on, both fonts, and
     // nothing of the wallpaper.
-    let appearance = nk_platform::portal::Appearance {
-        accent: [0., 136. / 255., 1.],
-        dark: true,
-        reduce_transparency: false,
-        window_background: "tinted".into(),
-        reduced_motion: false,
-        font: "Inter 11".into(),
-        text_scale: 1.,
-    };
-    let reference = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara");
-    let host = nk::AppWindow::new(
-        nk::WindowLook::load(&e, &appearance).unwrap(),
-        nk::Labels {
-            show_sidebar: "s".into(),
-            hide_sidebar: "h".into(),
-            back: "b".into(),
-            forward: "f".into(),
-        },
-        "Settings",
-        Box::new(
-            nk_text::ParleyBackend::with_system_fonts(std::sync::Arc::new(
-                nk_text::FontSet::discover_required().unwrap(),
-            ))
-            .unwrap(),
-        ),
-        nk::Glyphs::new(nk_icons::Icons::new("", &[], &reference).unwrap()),
-        false,
-    );
     let page = format!("{:?}", m.page(&host, &f.session, &e).unwrap().content);
     for expected in [
         "key/appearance.accent",
