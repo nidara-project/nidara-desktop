@@ -142,12 +142,13 @@ its own sake. The root owns the glass and content uses ordinary kit nodes.
 ## Size and tokens
 
 Measure the actual expanded content, title and response row using existing kit metrics.
-Minimum comes from the mandatory header/buttons, not a new pixel constant. Maximum is
-the parent's available client size, with the existing form preferred width as a cap.
-Height is content-derived and capped by the parent; its content scrolls before the
-header/buttons lose space. Missing metrics or impossible mandatory content is an error.
-Do not copy run_inner's fixed400x300 minimum into the dialog. No new numeric bound is
-approved here. If measurements show a further bound is needed, bring it to the owner.
+The existing form preferred width caps the request. Hyalo fits a parented dialog to the
+usable area of its output. For a parentless dialog the caller also supplies size limits.
+The body can scroll between the header and the response row. If the body already
+owns a scroll viewport, declare that through `DialogContent::body_has_scroll` and give
+that viewport a preferred height and a floor. Fixed fields and the response row then
+keep their space as the viewport shrinks. The measured minimum includes those fields
+and the viewport's floor.
 
 Normal/default/destructive button looks reuse the existing kit CSS recipes and exported
 colours, preserving the normal recipe. Any token/checker addition is prepared for direct

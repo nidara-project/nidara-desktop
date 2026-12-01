@@ -570,6 +570,7 @@ impl StateStore {
                 pane.grow = std::mem::take(&mut inner.grow);
                 pane.width = inner.width.take();
                 pane.height = inner.height.take();
+                pane.height_floor = inner.height_floor.take();
                 pane.row_floor = std::mem::take(&mut inner.row_floor);
                 pane.presentation = true;
                 if let Kind::Pane(p) = &mut pane.kind {

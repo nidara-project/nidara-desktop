@@ -28,6 +28,9 @@ pub struct Node {
     pub width: Option<f64>,
     #[serde(default)]
     pub height: Option<f64>,
+    /// A preferred height may yield to this floor when its column runs short.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub height_floor: Option<f64>,
     /// At least the kit's row height (`ROW_HEIGHT.single`), whatever its content measures; taller
     /// when its content is.
     #[serde(default)]
@@ -567,6 +570,7 @@ impl Node {
             grow: false,
             width: None,
             height: None,
+            height_floor: None,
             row_floor: false,
             presentation: false,
             list_row: false,
@@ -1306,6 +1310,13 @@ impl Node {
     /// Laid out at this height, from a token, whatever its content measures.
     pub fn height(mut self, px: f64) -> Self {
         self.height = Some(px);
+        self.height_floor = None;
+        self
+    }
+
+    pub(crate) fn shrinkable_height(mut self, preferred: f64, minimum: f64) -> Self {
+        self.height = Some(preferred);
+        self.height_floor = Some(minimum);
         self
     }
     /// At least the kit's row height (`ROW_HEIGHT.single`), its content centred in it when its

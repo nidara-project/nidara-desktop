@@ -2956,6 +2956,10 @@ destructive/disabled buttons; leave it empty when no safe response exists. Focus
 does not turn a response into a declared default. New default/destructive button recipes
 come from button.json; shared focus is unchanged. Agent risk/consent was explicitly
 reserved for another step by the owner (17-11); do not infer it from red button styling.
+
+Parented dialogs request their measured size and Hyalo constrains it to the output's
+usable area. The font dialog declares its own scroll viewport. The family list gives
+up height before the size, preview or response controls, with a one-row floor.
 For workspace tests, NK_SETTINGS_DATA must point at both fresh exporters' output
 (export-tokens.mjs plus export-settings-data.mjs): a token-only gallery fixture lacks
 Settings' manifest, and installed exports may predate the new component fields.
