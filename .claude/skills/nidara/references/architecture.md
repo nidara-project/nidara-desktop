@@ -2916,10 +2916,6 @@ position feeds `Tree::server_controls_bounds` and Composition's compositor reque
 keep the kit's 12/12 position independent of content/sidebar insets and SSD margins.
 The existing protocol is bound in nk-wayland, never in a second app host.
 
-The native view keeps accessible rows outside the viewport in the tree for
-reader navigation and marks them offscreen using layout clips and view bounds.
-Partially visible rows still report showing.
-
 Container accessible names are not visual labels: the native Sidebar/Scroll names
 stay in AT-SPI; visible text needs a Label, Page, Button or TitleBar. Painting a
 container name centres it over its children (the misplaced “Pages” in #898).
@@ -3392,10 +3388,11 @@ modality protocol. PopupSnapshot tokens cover ordinary/modal/restored publicatio
 Requests require that snapshot and current view generation and cannot target
 parent controls. Stage external changes, invalidate/close first, apply after borrow
 ends; invalidation suppresses launcher focus restoration. Normal close restores
-only an available/showing/focusable launcher. A launcher only scrolled out of its
-region counts as showing (`ViewState::on_page`): activated through AT-SPI (Orca, the
-Assistant's `do_app_action`) it is below the fold, and focus scrolls it back on close.
-Under a closed reveal it does not count. run_dialog_with_options inherits the
+only an available launcher on the page (`ViewState::on_page`). A launcher only
+scrolled below the fold still qualifies and focus scrolls it back on close.
+The reader can still discover and activate offscreen rows. AT-SPI Showing requires
+an intersection with the layout clips and view bounds, including partial rows.
+A launcher under a closed reveal is ineligible. run_dialog_with_options inherits the
 parent's connection/app-id and accepts caller size/title; legacy run_dialog uses
 the same implementation. Window-local bounds are not a screen/parent-origin claim.
 CPU tests and compiled transport are not native FontChooser/IME/Orca acceptance.
