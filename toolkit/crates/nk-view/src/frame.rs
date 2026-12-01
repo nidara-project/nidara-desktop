@@ -500,7 +500,7 @@ impl Sidebar {
 }
 
 /// A graded blur `width` × `height` from `curve` (its strength at evenly spaced steps, top to
-/// bottom): one pane per step, their shared edges on physical pixels so no sharp line shows
+/// bottom): one pane per step of at least one device pixel, their shared edges snapped so no sharp line shows
 /// between two bands. A window's header and what floats over a panel (Apps' search) use it.
 pub fn graded_panes(
     curve: &[f64],
@@ -508,29 +508,39 @@ pub fn graded_panes(
     height: f64,
     scale: f64,
 ) -> Vec<nk_wayland::GradedPane> {
+    let pixel_height = height * scale;
+    if width * scale < 1. || pixel_height < 1. {
+        return Vec::new();
+    }
     let count = curve.len().saturating_sub(1).max(1);
     let edge = |i: usize| {
         if i == count {
-            height
+            pixel_height
         } else {
-            (height * i as f64 / count as f64 * scale).round() / scale
+            (pixel_height * i as f64 / count as f64)
+                .round()
+                .min(pixel_height)
         }
     };
     curve
         .windows(2)
         .enumerate()
-        .map(|(i, v)| nk_wayland::GradedPane {
-            pane: nk_wayland::Pane {
-                x: 0.,
-                y: edge(i),
-                width,
-                height: edge(i + 1) - edge(i),
-                radius: 0.,
-                exponent: 2.,
-                pointer: None,
-            },
-            top: v[0],
-            bottom: v[1],
+        .filter_map(|(i, v)| {
+            let start = edge(i);
+            let band_height = edge(i + 1) - start;
+            (band_height >= 1.).then_some(nk_wayland::GradedPane {
+                pane: nk_wayland::Pane {
+                    x: 0.,
+                    y: start / scale,
+                    width,
+                    height: band_height / scale,
+                    radius: 0.,
+                    exponent: 2.,
+                    pointer: None,
+                },
+                top: v[0],
+                bottom: v[1],
+            })
         })
         .collect()
 }

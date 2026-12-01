@@ -3210,6 +3210,17 @@ fn the_window_frame_floats_the_sidebar_and_lets_the_content_reach_the_edges() {
     assert_eq!(graded[2].pane.y + graded[2].pane.height, 68.);
 }
 
+#[test]
+fn graded_blur_skips_bands_smaller_than_a_device_pixel() {
+    for scale in [1., 1.25] {
+        let panes = crate::frame::graded_panes(&[1., 0.6, 0.], 1., 1., scale);
+        assert_eq!(panes.len(), 1);
+        assert_eq!(panes[0].pane.y, 0.);
+        assert_eq!(panes[0].pane.height, 1. / scale);
+        assert_eq!((panes[0].top, panes[0].bottom), (1., 0.6));
+    }
+}
+
 fn band(f: &crate::FrameStyle, room: f64, side: Option<nk_wayland::ControlsSide>) -> ViewState {
     band_of(f, room, side, true)
 }
