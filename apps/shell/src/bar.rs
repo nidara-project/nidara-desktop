@@ -1023,6 +1023,15 @@ impl Bar {
                         }
                     });
             }
+            Item::Widget(Widget::Volume) if self.frame.status.volume.is_some() => {
+                if !self.cc_open {
+                    self.toggle_cc(w);
+                }
+                if self.cc_open {
+                    self.act(crate::cc::Act::OpenDetail("volume"), w);
+                    self.refresh(w);
+                }
+            }
             Item::ControlCenter => self.toggle_cc(w),
             Item::Clock => self.toggle_nc(w),
             other => eprintln!("nidara-shell: the bar's {other:?} opens nothing yet"),
@@ -2009,8 +2018,7 @@ fn tree(
                 let (name, state) = widget_node(*w, status);
                 let mut n = Node::new(id, Role::Button, name);
                 n.description = state;
-                // Only focus acts here; the others' panels come with the Control Center.
-                n.states.disabled = *w != Widget::Focus;
+                n.states.disabled = !matches!(w, Widget::Focus | Widget::Volume);
                 n
             }
         };
@@ -2018,7 +2026,7 @@ fn tree(
             item,
             Item::Logo
                 | Item::Tray(_)
-                | Item::Widget(Widget::Focus)
+                | Item::Widget(Widget::Focus | Widget::Volume)
                 | Item::ControlCenter
                 | Item::Clock
         ) {
@@ -2272,7 +2280,9 @@ impl Application for Bar {
                     if self.nc_open && item != Item::Clock {
                         self.toggle_nc(w);
                     }
-                    if self.cc_open && item != Item::ControlCenter {
+                    if self.cc_open
+                        && !matches!(item, Item::ControlCenter | Item::Widget(Widget::Volume))
+                    {
                         self.toggle_cc(w);
                     }
                     self.click(item, Some(serial), w);
@@ -2939,6 +2949,26 @@ mod preference_tests {
         for id in controls.into_iter().map(|item| id_of(item).unwrap()) {
             assert_eq!(bar.nodes[&id].actions, activate);
         }
+    }
+
+    #[test]
+    fn the_volume_widget_offers_its_action_to_readers() {
+        let volume = Item::Widget(Widget::Volume);
+        let layout = Layout {
+            items: vec![(volume, [24., 0., 24., 24.])],
+            ..Layout::default()
+        };
+        let status = crate::status::Status {
+            volume: Some(crate::status::Volume {
+                level: 0.4,
+                muted: false,
+            }),
+            ..Default::default()
+        };
+        let tree = tree(&layout, 100., false, &status, &[], false);
+        let node = &tree.nodes[&id_of(volume).unwrap()];
+        assert!(!node.states.disabled);
+        assert_eq!(node.actions, vec![Action::Activate]);
     }
 
     #[test]
