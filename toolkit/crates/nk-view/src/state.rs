@@ -2110,6 +2110,11 @@ impl ViewState {
                 Self::said_shared(&mut self.shared_keys, &p.key, node.role);
                 continue;
             }
+            let offscreen = p
+                .visible()
+                .and_then(|visible| crate::layout::intersect(visible, self.bounds))
+                .is_none();
+            node.states.offscreen |= offscreen;
             node.id = id;
             node.bounds = Bounds {
                 x: p.rect[0],
@@ -2152,6 +2157,7 @@ impl ViewState {
                     continue;
                 }
                 let mut node = child.node;
+                node.states.offscreen |= offscreen;
                 node.id = oid;
                 nodes.get_mut(&id).expect("just placed").children.push(oid);
                 nodes.insert(oid, node);

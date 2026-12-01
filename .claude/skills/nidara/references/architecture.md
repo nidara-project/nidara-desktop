@@ -2916,6 +2916,10 @@ position feeds `Tree::server_controls_bounds` and Composition's compositor reque
 keep the kit's 12/12 position independent of content/sidebar insets and SSD margins.
 The existing protocol is bound in nk-wayland, never in a second app host.
 
+The native view keeps accessible rows outside the viewport in the tree for
+reader navigation and marks them offscreen using layout clips and view bounds.
+Partially visible rows still report showing.
+
 Container accessible names are not visual labels: the native Sidebar/Scroll names
 stay in AT-SPI; visible text needs a Label, Page, Button or TitleBar. Painting a
 container name centres it over its children (the misplaced “Pages” in #898).
