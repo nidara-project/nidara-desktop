@@ -125,8 +125,10 @@ widget with its state ("Wi-Fi", "connected, signal 3 of 3"), the Control Center 
 panel and tiles, `CC.md`) and the clock (Notification Center/calendar). An open menu's rows join under the root, as on the
 dock (#971). The System menu leaves the bar's actions available to the reader.
 Activating the System menu button again closes it. Activating another bar control
-dismisses the menu before running that control's action. Activate does what a
-click does, without a token.
+dismisses the menu before running that control's action. Tray menus keep their
+own action scope while they hold the Tray1 menu session. Their rows are the
+reader's action targets until the menu closes and the bar releases its token.
+Activate does what a click does, without a token.
 
 ## Evidence
 
