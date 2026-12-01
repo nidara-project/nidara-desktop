@@ -218,7 +218,7 @@ pub const ACCENTS: &[&str] = &[
 /// edge waving, or one of those four at random.
 pub const TRANSITIONS: &[&str] = &["fade", "none", "grow", "wipe", "wave", "random"];
 const WINDOW_BACKGROUNDS: &[&str] = &["opaque", "tinted", "translucent"];
-const SIDES: &[&str] = &["right", "left"];
+const SIDES: &[&str] = &["left", "right"];
 /// The built-in GTK theme's name, offered though no directory holds it
 /// (`ui/lib/nidara-kit/platform/gtk-theme.ts`).
 const GTK_BUILTIN_THEME: &str = "Adwaita";

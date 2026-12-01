@@ -148,6 +148,13 @@ impl Snapshot {
             let (side, buttons) = registry::parse_button_layout(&settings.string("button-layout"));
             windows.insert("controls".into(), json!({"side": side, "buttons": buttons}));
         }
+        if let Some(settings) = st
+            .settings(INTERFACE)
+            .filter(|_| st.has(INTERFACE, "font-name"))
+            && let Some((family, _, _)) = registry::font_parts(&settings.string("font-name"))
+        {
+            windows.insert("title_bar".into(), json!({"font": family}));
+        }
         Self {
             gtk,
             night,

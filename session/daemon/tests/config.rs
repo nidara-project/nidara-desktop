@@ -718,14 +718,32 @@ async fn window_preferences_follow_config1_and_external_writers() {
         "button-layout",
         "'appmenu:minimize,maximize,close'",
     );
+    env.gsettings_set(
+        "org.gnome.desktop.interface",
+        "font-name",
+        "'DejaVu Sans Bold 11'",
+    );
     let peer = HyaloPeer::new(env.dir.join("hyalo.sock"));
     env.start();
     let conn = connect(&env.address).await;
     wait_for_config(&conn).await;
-    let patch = |level, reduce, side, buttons| {
+    let (_, _, raw): (u64, u64, String) = call(&conn, "Snapshot", &()).await.unwrap();
+    let schema: serde_json::Value = serde_json::from_str(&raw).unwrap();
+    let controls = &schema["keys"]["appearance.windowControls"];
+    assert_eq!(controls["value"], "right");
+    assert_eq!(controls["values"], json!(["left", "right"]));
+    assert_eq!(
+        controls["ui"]["options"],
+        json!([
+            {"value":"left", "i18n":"settings.appearance.window-controls.left"},
+            {"value":"right", "i18n":"settings.appearance.window-controls.right"},
+        ])
+    );
+    let patch = |level, reduce, side, buttons, font| {
         json!({"request":"settings","patch":{"windows":{
             "background":{"level":level,"reduce_transparency":reduce},
             "controls":{"side":side,"buttons":buttons},
+            "title_bar":{"font":font},
         }}})
     };
     peer.expect(patch(
@@ -733,6 +751,7 @@ async fn window_preferences_follow_config1_and_external_writers() {
         false,
         "right",
         vec!["minimize", "maximize", "close"],
+        "DejaVu Sans",
     ))
     .await;
 
@@ -748,6 +767,7 @@ async fn window_preferences_follow_config1_and_external_writers() {
         false,
         "right",
         vec!["minimize", "maximize", "close"],
+        "DejaVu Sans",
     ))
     .await;
 
@@ -763,6 +783,7 @@ async fn window_preferences_follow_config1_and_external_writers() {
         false,
         "left",
         vec!["minimize", "maximize", "close"],
+        "DejaVu Sans",
     ))
     .await;
 
@@ -771,11 +792,36 @@ async fn window_preferences_follow_config1_and_external_writers() {
         "button-layout",
         "':close'",
     );
-    peer.expect(patch("translucent", false, "right", vec!["close"]))
-        .await;
+    peer.expect(patch(
+        "translucent",
+        false,
+        "right",
+        vec!["close"],
+        "DejaVu Sans",
+    ))
+    .await;
     env.gsettings_set("org.nidara.appearance", "reduce-transparency", "true");
-    peer.expect(patch("translucent", true, "right", vec!["close"]))
-        .await;
+    peer.expect(patch(
+        "translucent",
+        true,
+        "right",
+        vec!["close"],
+        "DejaVu Sans",
+    ))
+    .await;
+    env.gsettings_set(
+        "org.gnome.desktop.interface",
+        "font-name",
+        "'DejaVu Serif 13px'",
+    );
+    peer.expect(patch(
+        "translucent",
+        true,
+        "right",
+        vec!["close"],
+        "DejaVu Serif",
+    ))
+    .await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
