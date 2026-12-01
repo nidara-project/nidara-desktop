@@ -425,7 +425,7 @@ fn the_appearance_page_writes_its_accent_schedule_and_fonts_and_has_no_wallpaper
     act(
         &mut m,
         &mut f,
-        "appearance:accent",
+        "appearance:accent:2",
         Some(nk::Value::Index(2)),
     );
     act(
