@@ -82,11 +82,11 @@ Owns everything between a string and positioned glyphs, and the editing model on
   `nk-text/system-fonts` feature, `ParleyBackend::with_system_fonts` uses Fontique's
   system collection (`system_fonts: true`) alongside the supplied fallback files.
   This is the reusable Settings/chooser shaping path, not catalogue enumeration.
-  Fontique resolves and loads faces used by a layout. Exported system font bytes
-  are copied once per blob per retained layout into `Arc<[u8]>`, shared by its
-  runs and reflows, and released with that layout; there is no process-wide cache
-  of every previewed font. Collection indices and normalized variation axes come
-  from the actual shaped run. Layouts and glyphs remain valid after backend drop.
+  Fontique resolves and loads faces used by a layout. Exported runs share the
+  source font blob across layouts and reflows. Private fonts retain their
+  `FontSet` blob and system fonts retain Fontique's blob. Collection indices
+  and normalized variation axes come from the shaped run. Layouts and glyphs
+  retain the font data after the backend drops.
   Linux enables Fontconfig through dlopen, as the measured Settings slice does.
   This API does not validate a Config1 font description or implement chooser UI.
 - `Layout` is the ONE object that is measured and painted: `size(max_width)`,
@@ -182,6 +182,11 @@ geometry. A group with no clip and opacity 1 retains the original transport.
   the GPU, delivered to Hyalo. It decides the renderer for phase 1 (#818 triage, point 10):
   formats, synchronisation, fractional scale, and what it costs against the CPU path.
 - Premultiplied alpha, sRGB. Glyphs rasterised here from `nk-text`'s runs.
+- Each paint creates a fresh canvas and uses the existing font blob identity.
+  Vello's resources belong to the paint thread and serve all of its canvases.
+  Vello maintains the glyph caches after rendering each canvas. The renderer
+  passes the default variation location as an empty slice to match the hinter's
+  cache key.
 
 ## nk-wayland
 

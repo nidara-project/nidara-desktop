@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 use crate::{Font, Result, Variation};
+use linebender_resource_handle::Blob;
 use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
     path::{Path, PathBuf},
     process::Command,
-    sync::Arc,
 };
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -18,7 +18,7 @@ pub struct FontFile {
 pub struct FontSet {
     pub files: Vec<FontFile>,
     pub variable_family: String,
-    data: BTreeMap<PathBuf, Arc<[u8]>>,
+    data: BTreeMap<PathBuf, Blob<u8>>,
 }
 impl FontSet {
     pub fn discover_required() -> Result<Self> {
@@ -68,7 +68,7 @@ impl FontSet {
                         file.path.display()
                     )
                 })?;
-                data.insert(file.path.clone(), Arc::from(bytes));
+                data.insert(file.path.clone(), Blob::from(bytes));
             }
         }
         if files.is_empty() {
@@ -80,7 +80,7 @@ impl FontSet {
             data,
         })
     }
-    pub fn font_files(&self) -> impl Iterator<Item = (&Path, &Arc<[u8]>)> {
+    pub fn font_files(&self) -> impl Iterator<Item = (&Path, &Blob<u8>)> {
         self.data
             .iter()
             .map(|(path, bytes)| (path.as_path(), bytes))
@@ -105,8 +105,8 @@ impl FontSet {
         Ok(font(data, index, coords))
     }
 }
-pub(crate) fn font(data: Arc<[u8]>, index: u32, coords: &[i16]) -> Font {
-    let variations = ttf_parser::Face::parse(&data, index)
+pub(crate) fn font(data: Blob<u8>, index: u32, coords: &[i16]) -> Font {
+    let variations = ttf_parser::Face::parse(data.data(), index)
         .ok()
         .map(|face| {
             face.variation_axes()

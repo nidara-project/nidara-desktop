@@ -2,13 +2,13 @@
 //! CPU painting only. Layout, glyph IDs, face index and normalized coordinates
 //! come unchanged from nk-text; this crate never shapes or discovers fonts.
 use nk_text::{GlyphRun, Layout, Rect};
-use std::sync::Arc;
+use std::{cell::RefCell, sync::Arc};
 use vello_cpu::{
     Glyph, Pixmap, RenderContext, Resources,
     color::AlphaColor,
     color::Srgb,
     kurbo::{Affine, BezPath, Cap, Join, Rect as BoxRect, Stroke},
-    peniko::{Blob, Fill, FontData},
+    peniko::{Fill, FontData},
 };
 
 pub type Color = AlphaColor<Srgb>;
@@ -61,9 +61,30 @@ impl Raster {
         }
     }
 }
+thread_local! {
+    // Each paint thread retains its own Vello glyph caches between scenes.
+    static RESOURCES: RefCell<Resources> = RefCell::new(Resources::new());
+}
+
+fn renderer_font(run: &GlyphRun) -> FontData {
+    FontData::new(run.font.data.clone(), run.font.index)
+}
+
+fn renderer_coords(run: &GlyphRun) -> Vec<i16> {
+    // Skrifa stores the default location as an empty slice. Glifo matches the
+    // incoming coordinates against that slice when looking up the hinter.
+    if run.font.variations.iter().all(|axis| axis.normalized == 0) {
+        return Vec::new();
+    }
+    run.font
+        .variations
+        .iter()
+        .map(|axis| axis.normalized)
+        .collect()
+}
+
 pub struct Canvas {
     context: RenderContext,
-    resources: Resources,
     scale: f64,
     /// The logical point at the canvas's top left: what is laid out in a window's
     /// coordinates paints into a layer placed at `origin` (`Canvas::at`).
@@ -82,7 +103,6 @@ impl Canvas {
         context.set_transform(Affine::scale(scale) * Affine::translate((-origin.0, -origin.1)));
         Self {
             context,
-            resources: Resources::new(),
             scale,
             origin,
             zoom: Vec::new(),
@@ -346,20 +366,22 @@ impl Canvas {
         origin: (f32, f32),
         color: Color,
     ) -> Result<(), String> {
-        let font = FontData::new(Blob::new(Arc::new(run.font.data.clone())), run.font.index);
-        let coords: Vec<_> = run.font.variations.iter().map(|v| v.normalized).collect();
+        let font = renderer_font(run);
+        let coords = renderer_coords(run);
         self.context.set_paint(color);
-        self.context
-            .glyph_run(&mut self.resources, &font)
-            .font_size(run.size)
-            .glyph_transform(Affine::skew(-run.skew_degrees.to_radians() as f64, 0.))
-            .normalized_coords(&coords)
-            .fill_glyphs(run.glyphs.iter().map(|&(id, x, y)| Glyph {
-                id,
-                x: x + origin.0,
-                y: y + origin.1,
-            }))
-            .map_err(|e| format!("glyph rasterization: {e:?}"))
+        RESOURCES.with(|resources| {
+            self.context
+                .glyph_run(&mut resources.borrow_mut(), &font)
+                .font_size(run.size)
+                .glyph_transform(Affine::skew(-run.skew_degrees.to_radians() as f64, 0.))
+                .normalized_coords(&coords)
+                .fill_glyphs(run.glyphs.iter().map(|&(id, x, y)| Glyph {
+                    id,
+                    x: x + origin.0,
+                    y: y + origin.1,
+                }))
+                .map_err(|e| format!("glyph rasterization: {e:?}"))
+        })
     }
     /// A symbolic icon in one ink, its own units fitted into `r` (nk-icons: vector shapes,
     /// sharp at any scale). Painted opaque into a layer that takes the ink's alpha, as GTK
@@ -424,12 +446,16 @@ impl Canvas {
     pub fn finish(mut self) -> Vec<u8> {
         let mut target = Pixmap::new(self.context.width(), self.context.height());
         self.context.flush();
-        self.context.render(&mut target, &mut self.resources);
-        target
-            .data()
-            .iter()
-            .flat_map(|p| u32::from_be_bytes([p.a, p.r, p.g, p.b]).to_ne_bytes())
-            .collect()
+        RESOURCES.with(|resources| {
+            self.context
+                .render(&mut target, &mut resources.borrow_mut())
+        });
+        let mut bytes = vec![0; target.data().len() * 4];
+        let (words, _) = bytes.as_chunks_mut::<4>();
+        for (pixel, word) in target.data().iter().zip(words) {
+            *word = u32::from_be_bytes([pixel.a, pixel.r, pixel.g, pixel.b]).to_ne_bytes();
+        }
+        bytes
     }
 }
 fn bez(segments: &[nk_icons::Segment]) -> BezPath {
@@ -491,6 +517,48 @@ pub fn offset(mut r: Rect, origin: (f32, f32)) -> Rect {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn separate_runs_of_a_face_share_the_renderer_font_id() {
+        use nk_text::{FontSet, ParleyBackend, TextBackend, TextStyle};
+        let fonts = Arc::new(FontSet::discover_required().unwrap());
+        let mut backend = ParleyBackend::new(fonts).unwrap();
+        let style = TextStyle {
+            family: "Noto Sans".into(),
+            ..TextStyle::default()
+        };
+        let first = backend.layout("First", &style, 100.).unwrap();
+        let second = backend.layout("Second", &style, 100.).unwrap();
+        let first = renderer_font(&first.glyph_runs()[0]);
+        let second = renderer_font(&second.glyph_runs()[0]);
+        assert_eq!(
+            (first.data.id(), first.index),
+            (second.data.id(), second.index)
+        );
+    }
+
+    #[test]
+    fn renderer_uses_skrifas_default_variation_location() {
+        use nk_text::{FontSet, ParleyBackend, TextBackend, TextStyle, Variation};
+        let fonts = Arc::new(FontSet::discover_required().unwrap());
+        let mut backend = ParleyBackend::new(fonts).unwrap();
+        let layout = backend.layout("Text", &TextStyle::default(), 100.).unwrap();
+        let mut run = layout.glyph_runs()[0].clone();
+        run.font.variations = vec![
+            Variation {
+                axis: *b"wght",
+                normalized: 0,
+            },
+            Variation {
+                axis: *b"wdth",
+                normalized: 0,
+            },
+        ];
+        assert!(renderer_coords(&run).is_empty());
+        run.font.variations[1].normalized = 8192;
+        assert_eq!(renderer_coords(&run), [0, 8192]);
+    }
+
     #[test]
     fn dots_land_on_whole_physical_pixels() {
         for scale in [1., 1.25, 1.5, 2.] {
