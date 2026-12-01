@@ -93,6 +93,15 @@ A surface builds a `View` from its model on each change, in plain Rust:
 with a **stable key** that the surface takes from its model (a notification's id, a group's
 key), never from its position.
 
+**A key names one node.** The kit's own parts of a node take keys under it: a list row's title is
+`<row>/title` and its second line `<row>/subtitle`. So a node next to the row never takes one of
+those keys. Settings once keyed an app page's icon row `apps/app/icon`, beside the section title
+`apps/app/icon/title`; Settings then closed on every app's page. A key built twice is still the
+app's mistake, but `semantics` no longer passes it on. It gives the reader the first node and
+logs the key once (`nk-view: two nodes have the key …`). Before, it handed `nk-a11y` one id under
+two parents, which `nk-a11y` refuses, and that refusal ends the app's loop. Settings' Apps tests
+check that no two nodes of a page share a key.
+
 The node kinds are closed:
 
 | Kind | What it is | Children |

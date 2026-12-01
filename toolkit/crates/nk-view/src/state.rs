@@ -194,6 +194,8 @@ pub struct ViewState {
     /// across updates, and nk-a11y refuses an id that comes back as another role.
     semantic_ids: HashMap<(Key, nk_a11y::Role), NodeId>,
     next_semantic: NodeId,
+    /// Keys the view gave two nodes of one role, said once each (`semantics`).
+    shared_keys: HashSet<(Key, nk_a11y::Role)>,
     /// The bindings actually published by semantics, after a component resolves its role.
     published_controls: HashMap<NodeId, (Key, std::any::TypeId)>,
     /// The regions that showed a wash in the last frame.
@@ -258,6 +260,7 @@ impl ViewState {
             id_base,
             semantic_ids: HashMap::new(),
             next_semantic: 0,
+            shared_keys: HashSet::new(),
             published_controls: HashMap::new(),
             lit: HashSet::new(),
             painted: HashMap::new(),
@@ -2093,6 +2096,13 @@ impl ViewState {
                     *next_semantic += 1;
                     *next_semantic - 1
                 });
+            // A key the view built twice is the app's mistake, but one id under two parents is
+            // a tree nk-a11y refuses, and the app's loop ends with it: the reader gets the
+            // first node, and the log names the key.
+            if nodes.contains_key(&id) {
+                Self::said_shared(&mut self.shared_keys, &p.key, node.role);
+                continue;
+            }
             node.id = id;
             node.bounds = Bounds {
                 x: p.rect[0],
@@ -2125,11 +2135,15 @@ impl ViewState {
                 let next_semantic = &mut self.next_semantic;
                 let oid = *self
                     .semantic_ids
-                    .entry((child.key, child.node.role))
+                    .entry((child.key.clone(), child.node.role))
                     .or_insert_with(|| {
                         *next_semantic += 1;
                         *next_semantic - 1
                     });
+                if nodes.contains_key(&oid) {
+                    Self::said_shared(&mut self.shared_keys, &child.key, child.node.role);
+                    continue;
+                }
                 let mut node = child.node;
                 node.id = oid;
                 nodes.get_mut(&id).expect("just placed").children.push(oid);
@@ -2154,6 +2168,15 @@ impl ViewState {
         Tree {
             root: root_id,
             nodes,
+        }
+    }
+
+    fn said_shared(said: &mut HashSet<(Key, nk_a11y::Role)>, key: &Key, role: nk_a11y::Role) {
+        if said.insert((key.clone(), role)) {
+            eprintln!(
+                "nk-view: two nodes have the key {:?}; the reader gets the first",
+                key.0
+            );
         }
     }
 

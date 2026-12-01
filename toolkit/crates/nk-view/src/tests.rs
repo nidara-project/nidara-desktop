@@ -416,6 +416,33 @@ fn outside_text_wraps_to_its_lines_and_ends_in_an_ellipsis_keeping_its_whole_tex
     assert!(tree.nodes.values().any(|n| n.role == nk_a11y::Role::Panel));
 }
 
+/// Settings keyed an app page's icon row so that the row's title had the key of the section's
+/// title above it: the reader's tree held one id under two parents, nk-a11y refused it, and
+/// Settings closed. A key built twice is still the app's mistake, but the reader now gets the
+/// first node and the tree stands.
+#[test]
+fn a_key_built_twice_gives_the_reader_the_first_node_and_a_tree_that_stands() {
+    let view = Node::column(
+        "page",
+        vec![
+            Node::text("same", "First", style(12.)),
+            Node::text("same", "Second", style(12.)),
+            Node::text("other", "Other", style(12.)),
+        ],
+    );
+    let mut s = laid(&view, (200., 120.), 1.);
+    let tree = s.semantics(nk_a11y::Node::new(1, nk_a11y::Role::Window, "W"), 2);
+    tree.validate().unwrap();
+    let mut labels: Vec<_> = tree
+        .nodes
+        .values()
+        .filter(|n| n.role == nk_a11y::Role::Label)
+        .map(|n| n.name.as_str())
+        .collect();
+    labels.sort();
+    assert_eq!(labels, ["First", "Other"]);
+}
+
 #[test]
 fn a_text_keeps_its_layout_until_its_string_style_or_width_changes() {
     let mut s = ViewState::new(0);
