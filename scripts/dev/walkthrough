@@ -198,7 +198,18 @@ class Walk:
             raise RuntimeError(f"El diálogo {title} ya estaba abierto")
         focus(self.nearby_button(label))
         activate(self.nearby_button(label))
-        dialog = wait_for(lambda: self.dialog(owner, title), f"el diálogo {title}")
+        try:
+            dialog = wait_for(lambda: self.dialog(owner, title), f"el diálogo {title}")
+        except RuntimeError:
+            if external:
+                raise
+            # The native font launch can overlap a tree refresh while scrolling
+            # the launcher into view. Retry once against the current tree.
+            self.events.append("Se agotó la primera espera de apertura y se reintentó.")
+            if not self.dialog(owner, title):
+                focus(self.nearby_button(label))
+                activate(self.nearby_button(label))
+            dialog = wait_for(lambda: self.dialog(owner, title), f"el diálogo {title}")
         cancel = self.text("settings.native.cancel")
         close = unique(named(list(tree(dialog.node)), cancel, {BUTTON}), cancel)
         if not close:
