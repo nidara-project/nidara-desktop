@@ -1011,6 +1011,23 @@ stored canonical value/revision, not a claim that an asynchronous effect has suc
   owns the background presets and pushes the controls layout to open kit windows through
   `nidara-window-controls-v1`. The Settings portal exports the same `button-layout` for
   GTK and other clients that draw their own decorations.
+- **AppearanceSync migration (#1237):** The old TypeScript shell wrote the following
+  appearance effects. Keep the scope of each writer in mind when diagnosing a setting.
+
+  | Former effect | Rust session |
+  |---|---|
+  | GTK 3 and 4 `settings.ini` (theme, dark, icons, interface font, cursor theme and size) | The Config1 GTK follower keeps both files current. |
+  | Hyalo cursor theme and size | The Config1 cursor follower patches Hyalo. |
+  | Xcursor default theme in `~/.local/share/icons/default/index.theme` | No Rust writer for the mirror. |
+  | Hyalo `windows.background` (level, reduce transparency, tinted/translucent presets) | This follower patches the level and reduce transparency. Hyalo owns the matching built-in presets. |
+  | Hyalo `windows.controls` (side and buttons) | This follower patches both from `button-layout`. The portal also exports the source key. |
+  | Hyalo `windows.title_bar.font` (family extracted from the interface font) | No Rust follower. The configured Hyalo title-bar family stays in effect. |
+  | Hyprland groupbar accent | The old Hyalo implementation was a no-op. The Settings portal publishes the accent to kit and third-party clients. |
+  | Shared greeter `appearance.json` | No Rust writer for the old mirror. |
+  | GSettings interface and monospace font seeds, px-to-pt repair and startup text-scale clamp | The old seeds and repairs have no Rust equivalent. Config1 bounds its own text-scale writes. |
+
+  The former glass registration installed a material provider in the shell process. Native shell
+  and kit surfaces supply their own material from the exported tokens and the current appearance.
 - **Night light:** enabled/temperature become `night_light` with kelvin or null. The schedule
   checks local time each minute (overnight intervals wrap, equal endpoints mean off) and
   writes `enabled` only when crossing a start/end boundary. At startup and when enabling or
