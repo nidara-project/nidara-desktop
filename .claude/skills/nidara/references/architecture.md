@@ -1005,6 +1005,30 @@ stored canonical value/revision, not a claim that an asynchronous effect has suc
 - **Cursor:** the interface's `cursor-theme` and `cursor-size` go to Hyalo's `settings` merge
   patch (`cursor.theme/size`). Size is watched even though Config1 has no size picker yet.
   Only Hyalo writes its settings TOML. This does not write the user's Xcursor default mirror.
+- **Window appearance:** Config1 reads and writes the GSettings homes. The session follower
+  sends the window background level, reduce-transparency, the interface font family, and
+  the side and buttons from `org.gnome.desktop.wm.preferences button-layout` to Hyalo at
+  startup and on changes. Settings shows the choices in spatial order, left then right. Hyalo
+  owns the background presets and pushes the controls layout to open kit windows through
+  `nidara-window-controls-v1`. The Settings portal exports the same `button-layout` for
+  GTK and other clients that draw their own decorations.
+- **AppearanceSync migration (#1237):** The old TypeScript shell wrote the following
+  appearance effects. Keep the scope of each writer in mind when diagnosing a setting.
+
+  | Former effect | Rust session |
+  |---|---|
+  | GTK 3 and 4 `settings.ini` (theme, dark, icons, interface font, cursor theme and size) | The Config1 GTK follower keeps both files current. |
+  | Hyalo cursor theme and size | The Config1 cursor follower patches Hyalo. |
+  | Xcursor default theme in `~/.local/share/icons/default/index.theme` | XWayland clients that resolve the default theme through this mirror still need a separate Rust writer. |
+  | Hyalo `windows.background` (level, reduce transparency, tinted/translucent presets) | This follower patches the level and reduce transparency. Hyalo owns the matching built-in presets. |
+  | Hyalo `windows.controls` (side and buttons) | This follower patches both from `button-layout`. The portal also exports the source key. |
+  | Hyalo `windows.title_bar.font` (family extracted from the interface font) | The window follower sends the family via the same merge patch as the background and controls. |
+  | Hyprland groupbar accent | The old Hyalo implementation was a no-op. The Settings portal publishes the accent to kit and third-party clients. |
+  | Shared greeter `appearance.json` | The Rust lock/greeter uses the portal when available and the shipped look before a session. Neither path reads the mirror. |
+  | GSettings interface and monospace font seeds, px-to-pt repair and startup text-scale clamp | The old seeds selected first-run fonts. Rust uses the available schema defaults until the user picks a font. Config1 normalizes pixel sizes and bounds its own text-scale writes. The legacy startup repairs are unnecessary on a clean Rust install. |
+
+  The former glass registration installed a material provider in the shell process. Native shell
+  and kit surfaces supply their own material from the exported tokens and the current appearance.
 - **Night light:** enabled/temperature become `night_light` with kelvin or null. The schedule
   checks local time each minute (overnight intervals wrap, equal endpoints mean off) and
   writes `enabled` only when crossing a start/end boundary. At startup and when enabling or

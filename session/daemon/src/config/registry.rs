@@ -107,9 +107,9 @@ pub struct Key {
 }
 
 const INTERFACE: &str = "org.gnome.desktop.interface";
-const WM: &str = "org.gnome.desktop.wm.preferences";
+pub(super) const WM: &str = "org.gnome.desktop.wm.preferences";
 pub const BACKGROUND: &str = "org.gnome.desktop.background";
-const APPEARANCE: &str = "org.nidara.appearance";
+pub(super) const APPEARANCE: &str = "org.nidara.appearance";
 const NIGHT: &str = "org.nidara.night-light";
 const MEDIA: &str = "org.nidara.media";
 const AUDIO: &str = "org.nidara.audio";
@@ -218,7 +218,7 @@ pub const ACCENTS: &[&str] = &[
 /// edge waving, or one of those four at random.
 pub const TRANSITIONS: &[&str] = &["fade", "none", "grow", "wipe", "wave", "random"];
 const WINDOW_BACKGROUNDS: &[&str] = &["opaque", "tinted", "translucent"];
-const SIDES: &[&str] = &["right", "left"];
+const SIDES: &[&str] = &["left", "right"];
 /// The built-in GTK theme's name, offered though no directory holds it
 /// (`ui/lib/nidara-kit/platform/gtk-theme.ts`).
 const GTK_BUILTIN_THEME: &str = "Adwaita";
