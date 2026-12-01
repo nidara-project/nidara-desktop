@@ -3586,6 +3586,22 @@ at the installed path and, on a `--dev` install, at this checkout's release buil
 other build reads every value but its writes are refused. The bus entry it answers, and what it says to a page
 it does not draw, are in architecture.md → "Settings is its own application".
 
+#### AT-SPI walkthrough
+
+`scripts/dev/walkthrough` walks the native Settings pages and the shell controls
+that open panels. It takes the Settings and shell PIDs and uses only AT-SPI
+actions. The report records each action, the observed tree diff, relevant log
+lines, process CPU and survival. Dialogs are cancelled and search text is
+restored. The route skips Network, Bluetooth, Displays, Users, Power and AI.
+
+Run the first pass in private Hyalo with the real portal and shell. Pass
+`--private-logs DIR` with `settings.log`, `cage.log`, `session.log` and
+`shell.log` from that session. For collecting the user's journal, supply
+`--hyalo-pid` and `--sessiond-pid` instead. `--locale` selects the exported
+labels, and `--app-label` selects the Installed apps row to exercise the icon
+chooser on. Use `--cpu-note` to identify the build sampled. The script writes
+`--report` even when individual steps fail.
+
 What follows is about the GJS Settings, which no longer ships.
 Both compositor smokes invoke `settings-process-check.sh` with the private-session
 arming flag. It checks separate processes, navigation, queryUI, crash isolation and

@@ -1,0 +1,502 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Exercise the native desktop through AT-SPI and write a Markdown report."""
+
+import argparse
+from collections import Counter
+from dataclasses import dataclass
+from datetime import datetime
+import json
+import locale
+import os
+from pathlib import Path
+import re
+import subprocess
+import time
+
+import gi
+
+gi.require_version("Atspi", "2.0")
+from gi.repository import Atspi, GLib
+
+EXCLUDED = {"network", "bluetooth", "display", "power", "users", "ai"}
+KNOWN_UNMIGRATED = {"widgets": "#1103 8j"}
+ACTIONS = {"activate", "click", "press", "open"}
+BUTTON = Atspi.Role.PUSH_BUTTON
+PAGE_ROLES = {BUTTON, Atspi.Role.TOGGLE_BUTTON, Atspi.Role.RADIO_BUTTON, Atspi.Role.LIST_ITEM}
+DIALOG_ROLES = {Atspi.Role.DIALOG, Atspi.Role.FILE_CHOOSER, Atspi.Role.FRAME}
+DEADLINE = 4
+DIFF_LIMIT = 12
+
+
+@dataclass
+class Entry:
+    node: Atspi.Accessible
+    name: str
+    role: Atspi.Role
+    state: Atspi.StateSet
+
+    def summary(self):
+        flag_names = ("CHECKED", "SELECTED", "EXPANDED", "FOCUSED", "SHOWING")
+        flags = [name.lower() for name in flag_names if self.state.contains(getattr(Atspi.StateType, name))]
+        return f"{self.node.get_role_name()} {self.name} {' '.join(flags)}".strip()
+
+
+def tree(node):
+    if node is None:
+        return
+    state = node.get_state_set()
+    if state.contains(Atspi.StateType.DEFUNCT):
+        return
+    name = " ".join(node.get_name().split()).removeprefix("nk-phase0 — ")
+    yield Entry(node, name, node.get_role(), state)
+    for index in range(node.get_child_count()):
+        yield from tree(node.get_child_at_index(index))
+
+
+def apps():
+    desktop = Atspi.get_desktop(0)
+    return [desktop.get_child_at_index(index) for index in range(desktop.get_child_count())]
+
+
+def exe(pid):
+    try:
+        return Path(os.readlink(f"/proc/{pid}/exe")).name
+    except OSError:
+        return ""
+
+
+def entries(owner):
+    names = owner if isinstance(owner, set) else None
+    roots = (app for app in apps() if app is not None)
+    if names is not None:
+        roots = (app for app in roots if exe(app.get_process_id()) in names)
+    else:
+        roots = (app for app in roots if app.get_process_id() == owner)
+    return [entry for app in roots for entry in tree(app)]
+
+
+def wait_for(get, expected, timeout=DEADLINE):
+    until = time.monotonic() + timeout
+    while time.monotonic() < until:
+        try:
+            if result := get():
+                return result
+        except GLib.Error:
+            pass  # The tree can disappear briefly as a modal replaces it.
+        time.sleep(0.10)
+    raise RuntimeError(f"No se observó {expected}")
+
+
+def unique(items, label):
+    if len(items) > 1:
+        raise RuntimeError(f"El árbol contiene varios controles para {label}")
+    return items[0] if items else None
+
+
+def named(nodes, name, roles):
+    return [entry for entry in nodes if entry.name == name and entry.role in roles]
+
+
+def direct(node):
+    return [node.get_child_at_index(index) for index in range(node.get_child_count())]
+
+
+def activate(entry):
+    if not entry.state.contains(Atspi.StateType.SENSITIVE):
+        raise RuntimeError(f"El control {entry.name} no está habilitado")
+    actions = entry.node.get_action_iface()
+    if actions is None:
+        raise RuntimeError(f"El control {entry.name} no ofrece una acción AT-SPI")
+    for index in range(actions.get_n_actions()):
+        if actions.get_action_name(index).lower() in ACTIONS:
+            if actions.do_action(index):
+                return
+            break
+    raise RuntimeError(f"El proveedor rechazó la acción de {entry.name}")
+
+
+def focus(entry):
+    component = entry.node.get_component_iface()
+    if component is not None and component.grab_focus():
+        time.sleep(0.15)
+
+
+def ticks(pid):
+    try:
+        values = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
+        if values[0] != "Z":
+            return int(values[11]) + int(values[12]), values[19]
+    except (OSError, ValueError, IndexError):
+        pass
+    return None
+
+
+class Walk:
+    def __init__(self, args, texts):
+        self.args = args
+        self.texts = texts
+        self.hz = os.sysconf("SC_CLK_TCK")
+        self.sections = []
+        self.errors = 0
+
+    def text(self, key):
+        return " ".join(self.texts[key].split())
+
+    def route(self, pid, name, roles=PAGE_ROLES):
+        return wait_for(lambda: unique(named(entries(pid), name, roles), name), name)
+
+    def verify_page(self, label, timeout=DEADLINE):
+        def shown():
+            nodes = entries(self.args.settings_pid)
+            return any(entry.name == label and (entry.role in {Atspi.Role.HEADING, Atspi.Role.LABEL}
+                or entry.state.contains(Atspi.StateType.SELECTED)
+                or entry.state.contains(Atspi.StateType.CHECKED)) for entry in nodes)
+        wait_for(shown, f"la página {label}", timeout)
+        return f"Página publicada {label}"
+
+    def open_page(self, label, expected=None, landing_control=None):
+        def verify(timeout=DEADLINE):
+            if landing_control:
+                wait_for(lambda: named(entries(self.args.settings_pid), landing_control, {BUTTON}),
+                         f"{landing_control} en la página {label}", timeout)
+                return f"Página publicada {label}"
+            return self.verify_page(expected or label, timeout)
+
+        control = self.route(self.args.settings_pid, label)
+        activate(control)
+        try:
+            return verify(timeout=0.8)
+        except RuntimeError:
+            focus(self.route(self.args.settings_pid, label))
+            activate(self.route(self.args.settings_pid, label))
+        return verify()
+
+    def nearby_button(self, label):
+        nodes = entries(self.args.settings_pid)
+        matches = named(nodes, label, {BUTTON})
+        if matches:
+            return unique(matches, label)
+        font_labels = {self.text(key) for key in ("settings.appearance.interface-font",
+                                                   "settings.appearance.mono-font")}
+        if label in font_labels:
+            row = unique(named(nodes, label, {Atspi.Role.LABEL}), label)
+            if row:
+                for entry in nodes[nodes.index(row) + 1:]:
+                    if entry.name in font_labels:
+                        break
+                    if entry.role == BUTTON and re.search(r"\d(?:pt|px)$", entry.name):
+                        return entry
+        raise RuntimeError(f"No se encontró el botón asociado a {label}")
+
+    def dialog(self, owner, title):
+        return unique(named(entries(owner), title, DIALOG_ROLES), title)
+
+    def use_dialog(self, label, title, external=False):
+        owner = {"nidara-file-chooser"} if external else self.args.settings_pid
+        if self.dialog(owner, title):
+            raise RuntimeError(f"El diálogo {title} ya estaba abierto")
+        focus(self.nearby_button(label))
+        activate(self.nearby_button(label))
+        try:
+            dialog = wait_for(lambda: self.dialog(owner, title), f"el diálogo {title}")
+        except RuntimeError:
+            if external:
+                raise
+            # The native font launch can overlap a tree refresh while scrolling
+            # the launcher into view. Retry once against the current tree.
+            self.events.append("Se agotó la primera espera de apertura y se reintentó.")
+            if not self.dialog(owner, title):
+                focus(self.nearby_button(label))
+                activate(self.nearby_button(label))
+            dialog = wait_for(lambda: self.dialog(owner, title), f"el diálogo {title}")
+        cancel = self.text("settings.native.cancel")
+        close = unique(named(list(tree(dialog.node)), cancel, {BUTTON}), cancel)
+        if not close:
+            raise RuntimeError(f"El diálogo {title} no publica Cancelar")
+        self.events.append(f"Se abrió {title} y publicó {cancel}.")
+        self.snapshot_notes.append(f"Vista intermedia · {dialog.summary()}, {close.summary()}")
+        focus(close)
+        activate(close)
+        wait_for(lambda: self.dialog(owner, title) is None, f"el cierre de {title}")
+        return f"Se cerró {title} con {cancel}"
+
+    def search(self):
+        label = self.text("settings.search.placeholder")
+        field = self.route(self.args.settings_pid, label, {Atspi.Role.ENTRY, Atspi.Role.TEXT})
+        edit = field.node.get_editable_text_iface()
+        read = field.node.get_text_iface()
+        if edit is None or read is None:
+            raise RuntimeError("La búsqueda no ofrece edición AT-SPI")
+        original = Atspi.Text.get_text(read, 0, -1)
+        query = self.text("settings.appearance.title")
+        if original == query:
+            query = self.text("settings.wallpaper.title")
+        try:
+            if not edit.set_text_contents(query):
+                raise RuntimeError("La búsqueda rechazó el texto AT-SPI")
+            expected = self.text("settings.search.results")
+            def result():
+                return next((entry for entry in entries(self.args.settings_pid)
+                             if entry.name == expected or
+                             (entry.name == query and entry.role == BUTTON)), None)
+            found = wait_for(result, "los resultados de la búsqueda")
+            self.snapshot_notes.append(f"Vista intermedia · {found.summary()}")
+        finally:
+            field = self.route(self.args.settings_pid, label, {Atspi.Role.ENTRY, Atspi.Role.TEXT})
+            if not field.node.get_editable_text_iface().set_text_contents(original):
+                raise RuntimeError("No se pudo restaurar el texto original de búsqueda")
+            wait_for(lambda: Atspi.Text.get_text(field.node.get_text_iface(), 0, -1) == original,
+                     "el valor original del campo de búsqueda")
+            self.events.append("Se restauró el texto anterior del campo de búsqueda.")
+        return "La búsqueda mostró resultados y se restauró el texto del campo"
+
+    def shell_root(self, label):
+        return next((entry for entry in entries(self.args.shell_pid)
+                     if entry.name == label and entry.role in {Atspi.Role.FRAME, Atspi.Role.PANEL, Atspi.Role.WINDOW}), None)
+
+    def shell_toggle(self, panel, launcher, opened):
+        def find_launcher():
+            host = self.shell_root(panel)
+            if host:
+                matches = [entry for n in direct(host.node) for entry in tree(n)
+                           if entry.role == BUTTON and launcher(entry)]
+                return unique(matches, panel)
+
+        if opened():
+            raise RuntimeError("El panel ya estaba abierto")
+        try:
+            activate(wait_for(find_launcher, f"el botón de {panel}"))
+            self.events.append("El proveedor aceptó la acción de apertura.")
+            found = wait_for(opened, "que el panel publique su contenido")
+        except RuntimeError as error:
+            raise RuntimeError(f"Apertura · {error}") from error
+        self.snapshot_notes.append(f"Vista intermedia · {found.summary()}")
+        try:
+            activate(wait_for(find_launcher, f"el botón de cierre de {panel}"))
+            wait_for(lambda: not opened(), "el cierre del panel")
+        except RuntimeError as error:
+            raise RuntimeError(f"Cierre tras ver {found.name} · {error}") from error
+        return f"Se abrió y cerró {found.name}"
+
+    def positions(self):
+        if not self.args.private_logs:
+            return {}
+        root = self.args.private_logs
+        return {key: (root / file).stat().st_size if (root / file).exists() else 0
+                for key, file in (("settings", "settings.log"), ("hyalo", "cage.log"),
+                                  ("sessiond", "session.log"), ("shell", "shell.log"))}
+
+    def journal(self, before, start, end):
+        if self.args.private_logs:
+            names = {"settings": "settings.log", "hyalo": "cage.log",
+                     "sessiond": "session.log", "shell": "shell.log"}
+            lines = []
+            for name, pos in before.items():
+                log = self.args.private_logs / names[name]
+                if log.exists():
+                    with log.open("rb") as stream:
+                        stream.seek(pos)
+                        new = stream.read().decode(errors="replace").splitlines()
+                    lines.extend(f"{name} · {line}" for line in new[-5:])
+            return lines
+        owners = [p for p in (self.args.settings_pid, self.args.shell_pid,
+                             self.args.hyalo_pid, self.args.sessiond_pid) if p]
+        matches = [f"_PID={p}" for p in owners]
+        query = [item for index, match in enumerate(matches)
+                 for item in (["+", match] if index else [match])]
+        try:
+            result = subprocess.run(["journalctl", "--user", "--no-pager", "-q",
+                                     "--since", f"@{start:.6f}", "--until", f"@{end:.6f}",
+                                     "-o", "short-iso-precise", *query],
+                                    capture_output=True, text=True, timeout=3, check=False)
+            if result.returncode:
+                return ["Journal no disponible", result.stderr.strip()]
+            return result.stdout.splitlines()[-20:]
+        except (OSError, subprocess.TimeoutExpired) as error:
+            return [f"Journal no disponible · {error}"]
+
+    def step(self, page, action, expected, pid, run):
+        begin = time.time()
+        clock = time.monotonic()
+        old_cpu = ticks(pid)
+        old_logs = self.positions()
+        error = ""
+        seen = ""
+        before = Counter()
+        after = Counter()
+        self.events = []
+        self.snapshot_notes = []
+
+        def snapshot():
+            return Counter(entry.summary() for entry in entries(pid) if entry.name)
+
+        try:
+            before = snapshot()
+            seen = run()
+        except (RuntimeError, GLib.Error, OSError) as exc:
+            error = str(exc)
+        try:
+            after = snapshot()
+        except GLib.Error as exc:
+            error = f"{error} · {exc}" if error else str(exc)
+        new_cpu = ticks(pid)
+        elapsed = time.monotonic() - clock
+        live = bool(old_cpu and new_cpu and new_cpu[1] == old_cpu[1])
+        cpu = f"{100 * (new_cpu[0] - old_cpu[0]) / (self.hz * elapsed):.1f} %" if live else "sin muestra"
+        if not live:
+            error = f"{error} · El proceso original ya no está vivo" if error else "El proceso original ya no está vivo"
+        if error:
+            self.errors += 1
+        diff = [f"- {line}" for line in sorted((before - after).elements())][:DIFF_LIMIT]
+        diff += [f"+ {line}" for line in sorted((after - before).elements())][:DIFF_LIMIT]
+        diff += self.snapshot_notes
+        logs = self.journal(old_logs, begin, time.time())
+        stamp = datetime.fromtimestamp(begin).astimezone().isoformat(timespec="seconds")
+        self.sections.extend([
+            f"### {page} — {action}", "",
+            "| Hora | Esperado | Visto | Error | CPU de un núcleo | Proceso vivo |",
+            "| --- | --- | --- | --- | --- | --- |",
+            "| " + " | ".join(cell.replace("|", r"\|").replace("\n", " ") or "—"
+                              for cell in (stamp, expected, seen, error, cpu, "sí" if live else "no")) + " |",
+            "", *self.events, *([""] if self.events else []),
+            "<details><summary>Árbol y registro</summary>", "", "```text",
+            *(diff or ["Sin cambios persistentes en el árbol"]),
+            "--- registro ---", *(logs or ["Sin líneas nuevas"]), "```", "", "</details>", "",
+        ])
+        print(f"{page} · {action} · {error or seen}", flush=True)
+        return not error
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--settings-pid", type=int, required=True)
+    parser.add_argument("--shell-pid", type=int, required=True)
+    parser.add_argument("--hyalo-pid", type=int)
+    parser.add_argument("--sessiond-pid", type=int)
+    parser.add_argument("--data", type=Path, default=Path(os.environ.get("NK_SETTINGS_DATA", "/usr/share/nidara/settings-data")))
+    parser.add_argument("--locale", default=(locale.getlocale(locale.LC_MESSAGES)[0] or "en").split("_")[0])
+    parser.add_argument("--private-logs", type=Path, help="directory with the private session's process logs")
+    parser.add_argument("--cpu-note", help="build or revision used for the CPU sample")
+    parser.add_argument("--app-label", help="representative Installed apps row for the image chooser")
+    parser.add_argument("--report", type=Path, required=True)
+    args = parser.parse_args()
+    settings_names = {"nidara-settings", "nidara-settings-native", "nidara-settings-view"}
+    if exe(args.settings_pid) not in settings_names or exe(args.shell_pid) != "nidara-shell":
+        parser.error("the Settings and shell PIDs must identify their native binaries")
+    if args.private_logs is None and (not args.hyalo_pid or not args.sessiond_pid):
+        parser.error("specify both journal source PIDs, or use --private-logs")
+    catalogue = args.data / "i18n" / (args.locale + ".json")
+    if not catalogue.exists():
+        parser.error(f"missing accessibility labels for {args.locale}")
+    texts = json.loads((args.data / "i18n" / "en.json").read_text())
+    texts.update(json.loads(catalogue.read_text()))
+    pages_file = Path(__file__).resolve().parents[2] / "apps/settings/pages.json"
+    pages = json.loads(pages_file.read_text())
+    Atspi.init()
+    Atspi.set_timeout(1000, 4000)
+    walk = Walk(args, texts)
+    label = walk.text
+    report = ["# Recorrido AT-SPI de Nidara", "",
+              "Se omiten por alcance Red, Bluetooth, Pantallas, Usuarios, Energía e IA.",
+              "Se abren páginas y diálogos sin confirmar cambios. Se restaura el texto de búsqueda.",
+              "La CPU incluye la actividad del proveedor AT-SPI durante cada paso.", ""]
+    if args.cpu_note:
+        report[2:2] = [args.cpu_note, ""]
+    seen_pages = set()
+    unmigrated = []
+
+    for item in pages:
+        page_id = item["id"]
+        if page_id in EXCLUDED:
+            continue
+        page = label(item["label"])
+        if page_id in KNOWN_UNMIGRATED and not named(entries(args.settings_pid), page, PAGE_ROLES):
+            unmigrated.append(f"{page} ({KNOWN_UNMIGRATED[page_id]})")
+            continue
+        if "/" in page_id:
+            root = label(next(p["label"] for p in pages if p["id"] == page_id.split("/")[0]))
+            if not walk.step(page, f"Volver a {root}", "Página principal visible",
+                             args.settings_pid, lambda: walk.open_page(root, landing_control=page)):
+                continue
+        if not walk.step(page, "Abrir página", "Contenido de la página en el árbol",
+                         args.settings_pid, lambda: walk.open_page(page)):
+            continue
+        seen_pages.add(page_id)
+        if page_id == "appearance":
+            for key in ("settings.appearance.interface-font", "settings.appearance.mono-font"):
+                text = label(key)
+                if not walk.step(page, f"Abrir y cancelar {text}", "Diálogo visible y cierre",
+                                 args.settings_pid, lambda: walk.use_dialog(text, text)):
+                    break
+        if page_id in {"wallpaper", "bar"}:
+            controls = {
+                "wallpaper": [("settings.appearance.browse", "settings.appearance.dialog.wallpaper"),
+                              ("settings.wallpaper.folder.choose", "settings.wallpaper.folder.dialog")],
+                "bar": [("settings.bar.change-icon", "settings.bar.change-icon")],
+            }
+            for control, title in controls[page_id]:
+                text = label(control)
+                walk.step(page, f"Abrir y cancelar {text}", "Selector del portal visible y cierre",
+                          args.settings_pid, lambda: walk.use_dialog(text, label(title), external=True))
+        if page_id == "bar":
+            clock = label("settings.bar.item.clock")
+            configure = label("settings.widgets.configure")
+            if walk.step(page, f"Abrir {clock}", "Página del reloj en el árbol",
+                         args.settings_pid, lambda: walk.open_page(configure, clock)):
+                walk.step(page, f"Volver desde {clock}", "El contenido de la barra vuelve a estar visible",
+                          args.settings_pid, lambda: walk.open_page(label("settings.nav.back"), page))
+        if page_id == "apps/icons" and args.app_label:
+            if walk.step(page, f"Abrir ficha {args.app_label}", "Ficha de aplicación visible",
+                         args.settings_pid, lambda: walk.open_page(args.app_label)):
+                text = label("settings.apps.dialog.select-icon")
+                control = label("settings.apps.choose-image")
+                walk.step(page, "Abrir y cancelar el selector de icono", "Selector del portal visible y cierre",
+                          args.settings_pid, lambda: walk.use_dialog(control, text, external=True))
+        if page_id == "apps/autostart":
+            text = label("settings.autostart.add-app")
+            if walk.step(page, "Abrir el catálogo de inicio", "Catálogo visible sin añadir una aplicación",
+                         args.settings_pid, lambda: walk.open_page(text, label("settings.autostart.add.title"))):
+                walk.step(page, "Cerrar el catálogo de inicio", "La página Autostart vuelve a estar visible",
+                          args.settings_pid, lambda: walk.open_page(label("settings.nav.back"), page))
+
+    walk.step("Ajustes", "Buscar por AT-SPI", "Opciones de búsqueda y texto original restaurado",
+              args.settings_pid, walk.search)
+    shell = (
+        ("settings.widgets.col.bar", "settings.bar.item.control-center", "settings.bar.item.control-center"),
+        ("settings.widgets.col.bar", None, "shell.nc.title"),
+        ("settings.dock.title", "settings.apps.section", "settings.apps.section"),
+        # While open, this menu can suspend the bar's other accessible actions.
+        ("settings.widgets.col.bar", "settings.bar.item.system-menu", "bar.system-menu.about"),
+    )
+    for root_key, key, result in shell:
+        panel = label(root_key)
+        title = label(result)
+
+        def launcher(entry):
+            if key is not None:
+                return entry.name == label(key)
+            return entry.state.contains(Atspi.StateType.EXPANDABLE) and entry.name != label("settings.bar.item.control-center")
+
+        def opened():
+            if root_key == "settings.dock.title":
+                return walk.shell_root(title)
+            return next((entry for entry in entries(args.shell_pid)
+                         if entry.name == title and (key != result or entry.state.contains(Atspi.StateType.EXPANDED))), None)
+
+        action_name = label(key) if key else title
+        walk.step(panel, f"Abrir y cerrar {action_name}", "Contenido visible y cierre por AT-SPI",
+                  args.shell_pid, lambda: walk.shell_toggle(panel, launcher, opened))
+
+    total = len(pages) - len(EXCLUDED) - len(unmigrated)
+    if unmigrated:
+        report.extend(["Migraciones pendientes conocidas · " + ", ".join(unmigrated), ""])
+    report.extend([f"Páginas comprobadas **{len(seen_pages)}/{total}**.",
+                   f"Pasos con error **{walk.errors}**.", "", *walk.sections])
+    args.report.write_text("\n".join(report) + "\n")
+    print(f"{args.report} · {len(seen_pages)} páginas · {walk.errors} pasos con error")
+    return int(walk.errors != 0)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
