@@ -635,7 +635,7 @@ function selectTargets(filter) {
             const appName = safe(() => app.get_name(), "") || cand.primaryName
             for (const win of children(app)) {
                 const winName = safe(() => win.get_name(), "")
-                const label = winName ? `${appName} — ${winName}` : appName
+                const label = winName && appName !== winName ? `${appName} — ${winName}` : appName
                 targets.push({ frame: win, label })
             }
         }
@@ -657,7 +657,7 @@ function selectTargets(filter) {
             if (!tolerant) apps.push(appName)
             for (const win of children(app)) {
                 const winName = safe(() => win.get_name(), "")
-                const label = winName ? `${appName} — ${winName}` : appName
+                const label = winName && appName !== winName ? `${appName} — ${winName}` : appName
                 const match = filter
                     ? tolerant ? sameApp(appName, filter) : appName.toLowerCase().includes(filter)
                     : activeClass
