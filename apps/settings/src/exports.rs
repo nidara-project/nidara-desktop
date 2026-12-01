@@ -71,13 +71,10 @@ pub fn pages() -> Result<Vec<Page>, String> {
 pub fn open_size(exports: &Exports) -> Result<(u32, u32), String> {
     let number = |key: &str| layout_number(exports, key);
     let width = number("sidebar")? + number("content")? + number("openGutter")?;
-    let minimum = number("minHeight")?;
-    let preferred = exports.statics["ts"]["WINDOW_LAYOUT"]
-        .get("settingsOpenHeight")
-        .map(|_| number("settingsOpenHeight"))
-        .transpose()?
-        .unwrap_or(minimum);
-    size(width, preferred.max(minimum))
+    size(
+        width,
+        number("settingsOpenHeight")?.max(number("minHeight")?),
+    )
 }
 
 /// The display selector's window: one page, at the page's narrowest (`contentFloor`) and
@@ -147,6 +144,10 @@ mod tests {
             .as_object_mut()
             .unwrap()
             .remove("settingsOpenHeight");
-        assert_eq!(open_size(&e).unwrap(), (1098, 480));
+        assert_eq!(
+            open_size(&e).unwrap_err(),
+            "WINDOW_LAYOUT settingsOpenHeight missing"
+        );
+        assert_eq!(selector_size(&e).unwrap(), (560, 480));
     }
 }
