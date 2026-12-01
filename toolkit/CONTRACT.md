@@ -191,6 +191,11 @@ geometry. A group with no clip and opacity 1 retains the original transport.
 ## nk-wayland
 
 - `wayland-client`; our protocols generated from `../../protocols/*.xml`.
+- Explicit client flushes share one bounded write wait. A full socket waits for
+  `POLLOUT` and retries after a signal or a partial flush. The ordinary deadline
+  is three seconds. The raw output handshake uses its existing deadline.
+- Protocol and socket failures and exhausted write deadlines still reach the
+  caller through its existing error path.
 - A toplevel (xdg-shell), shm buffers, frame callbacks, `wp_presentation` feedback, fractional
   scale, the seat (pointer, keyboard with xkbcommon: Compose, dead keys, repeat).
 - **text-input-v3 as a client** (the IME test): enable/disable with focus, `set_surrounding_text`

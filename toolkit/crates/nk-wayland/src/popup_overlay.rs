@@ -312,7 +312,7 @@ impl Window {
         p.surface.frame(&self.qh, id);
         p.pending = true;
         p.surface.commit();
-        self.connection.flush().map_err(err)?;
+        crate::flush::connection(&self.connection).map_err(err)?;
         Ok(true)
     }
 }

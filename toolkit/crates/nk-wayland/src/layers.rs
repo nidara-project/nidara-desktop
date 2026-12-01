@@ -517,14 +517,14 @@ impl Window {
         }
         self.stage_layers();
         self.surface.as_ref().unwrap().commit();
-        self.connection.flush().map_err(err)
+        crate::flush::connection(&self.connection).map_err(err)
     }
     /// Fault injection used only by phase0's negative control: deliberately omit
     /// the parent commit, leaving all changes in the synchronized child cache.
     #[doc(hidden)]
     pub fn control_commit_children_only(&mut self) -> Result<()> {
         self.stage_layers();
-        self.connection.flush().map_err(err)
+        crate::flush::connection(&self.connection).map_err(err)
     }
 }
 impl Dispatch<nidara_layer_v1::NidaraLayerV1, LayerId> for Window {

@@ -22,6 +22,7 @@ pub use popup_overlay::{PopupEvent, PopupId};
 mod capture;
 pub use capture::{CaptureFailure, CaptureId, Image};
 mod connect;
+mod flush;
 mod layer_shell;
 mod session_lock;
 pub use session_lock::{LockBinder, LockOutput, LockStatus, SessionLock, lock_session};
@@ -781,7 +782,7 @@ impl Window {
             icon,
             dropped: false,
         });
-        let _ = self.connection.flush();
+        let _ = crate::flush::connection(&self.connection);
         Ok(())
     }
     /// A drag started here is over: its source and picture go, and the app is told once.
@@ -1076,7 +1077,7 @@ impl Window {
         self.stage_layers();
         surface.commit();
         self.dirty = false;
-        self.connection.flush().map_err(err)?;
+        crate::flush::connection(&self.connection).map_err(err)?;
         app.committed(self.commits);
         Ok(())
     }
@@ -1805,7 +1806,7 @@ fn run_inner(
         if !w.dirty && (w.cursor_pending || w.layers.iter().any(|l| l.pending)) {
             w.commit()?;
         }
-        conn.flush().map_err(|e| format!("Wayland flush: {e}"))?;
+        crate::flush::connection(&conn).map_err(|e| format!("Wayland flush: {e}"))?;
         if let Some(guard) = queue.borrow().prepare_read() {
             use rustix::event::{PollFd, PollFlags, Timespec, poll};
             let fd = guard.connection_fd();
@@ -1861,7 +1862,7 @@ fn run_inner(
     }
     w.end_requests(rest, &mut app)?;
     w.destroy_surfaces();
-    conn.flush().map_err(|e| format!("Wayland flush: {e}"))?;
+    crate::flush::connection(&conn).map_err(|e| format!("Wayland flush: {e}"))?;
     Ok(w.serial)
 }
 
@@ -1936,7 +1937,7 @@ impl Window {
 impl Drop for Window {
     fn drop(&mut self) {
         self.destroy_surfaces();
-        let _ = self.connection.flush();
+        let _ = crate::flush::connection(&self.connection);
     }
 }
 

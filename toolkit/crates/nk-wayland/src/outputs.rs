@@ -284,7 +284,7 @@ pub(crate) fn read_once<S: 'static>(
     state: &mut S,
     timeout: Option<Duration>,
 ) -> Result<()> {
-    connection.flush().map_err(err)?;
+    crate::flush::connection(connection).map_err(err)?;
     let Some(guard) = queue.prepare_read() else {
         return queue.dispatch_pending(state).map(|_| ()).map_err(err);
     };
@@ -382,9 +382,18 @@ fn raw_sync(connection: &Connection, deadline: Instant) -> std::result::Result<(
         if left.is_zero() {
             return Err(SyncError::Timeout);
         }
-        connection.flush().map_err(|e| failed(e.to_string()))?;
+        match crate::flush::until(connection, deadline) {
+            Ok(()) => {}
+            Err(wayland_client::backend::WaylandError::Io(e))
+                if e.kind() == std::io::ErrorKind::TimedOut =>
+            {
+                return Err(SyncError::Timeout);
+            }
+            Err(e) => return Err(failed(e.to_string())),
+        };
         if let Some(guard) = connection.prepare_read() {
-            poll_read(guard, Some(left)).map_err(failed)?;
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            poll_read(guard, Some(remaining)).map_err(failed)?;
         }
     }
 }

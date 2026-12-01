@@ -131,7 +131,7 @@ impl Window {
             .ok_or("layer placement requires a layer root")?;
         placement.send(s);
         self.surface.as_ref().ok_or("no root surface")?.commit();
-        self.connection.flush().map_err(err)?;
+        crate::flush::connection(&self.connection).map_err(err)?;
         Ok(())
     }
     /// Change the stacking layer in place (zwlr_layer_surface_v1 v2).
@@ -145,7 +145,7 @@ impl Window {
         }
         s.set_layer(level(layer));
         self.surface.as_ref().ok_or("no root surface")?.commit();
-        self.connection.flush().map_err(err)?;
+        crate::flush::connection(&self.connection).map_err(err)?;
         Ok(())
     }
     /// Logical input rectangles in root coordinates; None restores the whole surface.

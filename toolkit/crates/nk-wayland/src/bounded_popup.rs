@@ -45,7 +45,7 @@ impl Window {
     /// Applications keep servicing the normal queue until ProtocolBarrier(token).
     pub fn protocol_barrier(&self, token: u32) -> Result<()> {
         self.connection.display().sync(&self.qh, Barrier(token));
-        self.connection.flush().map_err(err)?;
+        crate::flush::connection(&self.connection).map_err(err)?;
         Ok(())
     }
 }

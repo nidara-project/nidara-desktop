@@ -3164,6 +3164,11 @@ buffer and nk-wayland applies it before the next paint.
 
 ### Native Settings window assembly (#915)
 
+When a native window generates more Wayland requests than the compositor can
+accept immediately, `nk-wayland`'s common flush waits for writability and retries
+within a deadline (#1243). The caller can still report a lost connection, protocol
+error, or a socket that stays full through the write deadline.
+
 🔑 **The window this section describes was deleted in #1103 8z (c)**: `window.rs`, `render.rs`,
 the page builders (`builders`, `dropdown`, `dropdown_builder`, `font_builder`, `wallpaper`,
 `wallpaper_picker`, `page`), `application.rs` with the `nk-settings` binary, and the Router with
