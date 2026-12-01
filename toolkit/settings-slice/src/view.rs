@@ -8,12 +8,11 @@ use nk_render::{Canvas, rgba};
 use nk_text::{Font, GlyphRun, Rect};
 use parley::{FontContext, LayoutContext, PositionedLayoutItem, StyleProperty};
 use serde_json::{Value, json};
-use std::{collections::HashMap, path::PathBuf, sync::Arc, time::Instant};
+use std::{collections::HashMap, path::PathBuf, time::Instant};
 
 pub struct Fonts {
     fonts: FontContext,
     layout: LayoutContext<()>,
-    data: HashMap<u64, Arc<[u8]>>,
 }
 impl Fonts {
     pub fn new() -> Self {
@@ -29,7 +28,6 @@ impl Fonts {
         Self {
             fonts,
             layout: LayoutContext::new(),
-            data: HashMap::new(),
         }
     }
     pub fn text(
@@ -59,11 +57,7 @@ impl Fonts {
                     runs.push(GlyphRun {
                         skew_degrees: r.synthesis().skew().unwrap_or(0.),
                         font: Font {
-                            data: self
-                                .data
-                                .entry(r.font().data.id())
-                                .or_insert_with(|| Arc::from(r.font().data.data()))
-                                .clone(),
+                            data: r.font().data.clone(),
                             index: r.font().index,
                             variations: r
                                 .normalized_coords()

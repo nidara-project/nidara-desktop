@@ -313,7 +313,7 @@ fn glyphs(layout: &Layout) -> Result<()> {
         )?;
     }
     for run in layout.glyph_runs() {
-        let face = ttf_parser::Face::parse(&run.font.data, run.font.index)
+        let face = ttf_parser::Face::parse(run.font.data.data(), run.font.index)
             .map_err(|e| format!("font data/index cannot be rasterised: {e:?}"))?;
         require(
             run.size.is_finite() && (run.size - layout.style().size).abs() < 0.1,
@@ -528,7 +528,7 @@ fn fallback(layout: &Layout, fonts: &FontSet, primary: &str, chars: &[char]) -> 
             .iter()
             .find(|run| run.range.contains(&offset))
             .ok_or("fallback produced no run")?;
-        let fallback = ttf_parser::Face::parse(&run.font.data, run.font.index)
+        let fallback = ttf_parser::Face::parse(run.font.data.data(), run.font.index)
             .map_err(|e| format!("{e:?}"))?;
         require(
             fallback.glyph_index(*ch).is_some(),

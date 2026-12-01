@@ -62,9 +62,9 @@ for the Settings and chooser path. Fontique resolves installed fonts with
 families are absent. Installed families retain their full system face collection,
 rather than being replaced with a required regular file. A blob mixing installed
 and private declared families is refused because whole-blob registration could
-shadow installed faces. A system face outside
-`FontSet` is copied once per blob per retained layout into shared `Arc` bytes,
-reused by all runs and reflows, and released with the layout. Exported glyphs
+shadow installed faces. Runs of a system face outside `FontSet` share
+Fontique's original blob. Runs of supplied faces share the `FontSet` blob.
+Both preserve the font identity across layout and reflow. Exported glyphs
 retain their data after backend and layout destruction. Indices and axis tags/
 normalized coordinates come from the shaped face, using the same export as the
 isolated path. Linux uses Fontconfig via dlopen, as the measured Settings slice

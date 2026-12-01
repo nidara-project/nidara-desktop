@@ -12,6 +12,7 @@ parley = ["dep:parley"]
 system-fonts = ["parley", "parley/system", "dep:fontique"]
 
 [dependencies]
+linebender_resource_handle = "0.1"
 parley = { version = "0.12", default-features = false, features = ["std", "complex-scripts"], optional = true }
 unicode-segmentation = "1.12"
 serde = { version = "1", features = ["derive"] }

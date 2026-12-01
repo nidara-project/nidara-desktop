@@ -4,7 +4,7 @@ use crate::{
     Line, Point, Rect, Result, Size, TextBackend, TextStyle,
 };
 use parley::{Cursor, FontContext, LayoutContext, PositionedLayoutItem, StyleProperty};
-use std::{borrow::Cow, collections::BTreeMap, ops::Range, sync::Arc};
+use std::{borrow::Cow, ops::Range, sync::Arc};
 
 pub struct ParleyBackend {
     fonts: Arc<FontSet>,
@@ -57,7 +57,7 @@ impl ParleyBackend {
             }
             if font_context
                 .collection
-                .register_fonts(parley::fontique::Blob::new(Arc::new(bytes.clone())), None)
+                .register_fonts(bytes.clone(), None)
                 .is_empty()
             {
                 return Err("Parley could not register a required font".into());
@@ -219,7 +219,6 @@ impl TextBackend for ParleyBackend {
                 native,
                 fonts: self.fonts.clone(),
                 system_fonts: self.system_fonts,
-                system_data: BTreeMap::new(),
                 alignment: style.alignment,
                 empty: text.is_empty(),
                 runs: Vec::new(),
@@ -234,7 +233,6 @@ struct ParleyLayout {
     native: parley::Layout<()>,
     fonts: Arc<FontSet>,
     system_fonts: bool,
-    system_data: BTreeMap<u64, Arc<[u8]>>,
     alignment: Alignment,
     empty: bool,
     runs: Vec<GlyphRun>,
@@ -349,12 +347,7 @@ impl LayoutEngine for ParleyLayout {
                     ) {
                         Ok(font) => font,
                         Err(_) if self.system_fonts => {
-                            let data = self
-                                .system_data
-                                .entry(run.font().data.id())
-                                .or_insert_with(|| Arc::from(run.font().data.data()))
-                                .clone();
-                            crate::fonts::font(data, run.font().index, &coords)
+                            crate::fonts::font(run.font().data.clone(), run.font().index, &coords)
                         }
                         Err(error) => return Err(error),
                     };

@@ -109,6 +109,7 @@ pub struct LayerMenu {
     /// Where it is on the surface, and its size.
     rect: [f64; 4],
     material: Option<Material>,
+    renderer: nk_render::Renderer,
     dirty: bool,
 }
 
@@ -191,6 +192,7 @@ impl LayerMenu {
             view,
             rect: [x.round(), y.round(), w.ceil(), h.ceil()],
             material,
+            renderer: nk_render::Renderer::default(),
             dirty: true,
         }))
     }
@@ -278,7 +280,9 @@ impl LayerMenu {
         let view = &self.view;
         let has_glass = self.material.is_some();
         let painted = window.paint_layer(self.id, |frame| {
-            let mut c = nk_render::Canvas::new(frame.pixel_width, frame.pixel_height, frame.scale);
+            let mut c = self
+                .renderer
+                .canvas(frame.pixel_width, frame.pixel_height, frame.scale);
             let whole = nk_text::Rect {
                 x: 0.,
                 y: 0.,

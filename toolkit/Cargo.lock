@@ -1454,6 +1454,7 @@ name = "nk-text"
 version = "0.1.0"
 dependencies = [
  "fontique",
+ "linebender_resource_handle",
  "parley",
  "serde",
  "serde_json",

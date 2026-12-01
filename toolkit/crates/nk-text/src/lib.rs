@@ -10,10 +10,11 @@ mod parley_backend;
 
 pub use editor::{Editor, Movement, Preedit};
 pub use fonts::{FontFile, FontSet};
+use linebender_resource_handle::Blob;
 #[cfg(feature = "parley")]
 pub use parley_backend::ParleyBackend;
 use serde::{Deserialize, Serialize};
-use std::{ops::Range, sync::Arc};
+use std::ops::Range;
 use unicode_segmentation::UnicodeSegmentation;
 
 pub type Result<T> = std::result::Result<T, String>;
@@ -144,12 +145,20 @@ pub struct Variation {
     pub axis: [u8; 4],
     pub normalized: i16,
 }
-/// Renderer-ready font bytes + collection face index and actual variations.
-#[derive(Clone, Debug, PartialEq)]
+/// Shared renderer-ready font data, collection face index and actual variations.
+/// Cloning the blob preserves the identity used by the renderer's glyph caches.
+#[derive(Clone, Debug)]
 pub struct Font {
-    pub data: Arc<[u8]>,
+    pub data: Blob<u8>,
     pub index: u32,
     pub variations: Vec<Variation>,
+}
+impl PartialEq for Font {
+    fn eq(&self, other: &Self) -> bool {
+        self.index == other.index
+            && self.variations == other.variations
+            && (self.data == other.data || self.data.data() == other.data.data())
+    }
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct GlyphRun {

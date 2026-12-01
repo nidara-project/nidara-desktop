@@ -46,7 +46,7 @@ fn installed_face_bytes_survive_backend_drop_and_reflow() {
         layout
             .glyph_runs()
             .iter()
-            .all(|run| run.font.index == index && Arc::ptr_eq(&run.font.data, &retained))
+            .all(|run| run.font.index == index && run.font.data.id() == retained.id())
     );
     assert!(
         layout
@@ -55,6 +55,8 @@ fn installed_face_bytes_survive_backend_drop_and_reflow() {
             .flat_map(|run| &run.glyphs)
             .all(|g| g.0 != 0)
     );
+    let other = backend.layout("Another preview", &style, 400.).unwrap();
+    assert_eq!(other.glyph_runs()[0].font.data.id(), retained.id());
     drop(backend);
     layout.size(95.).unwrap();
     assert!(layout.lines().len() > 1);
@@ -62,11 +64,11 @@ fn installed_face_bytes_survive_backend_drop_and_reflow() {
         layout
             .glyph_runs()
             .iter()
-            .all(|run| Arc::ptr_eq(&run.font.data, &retained))
+            .all(|run| run.font.data.id() == retained.id())
     );
     let exported = layout.glyph_runs()[0].clone();
     drop(layout);
-    assert!(ttf_parser::Face::parse(&exported.font.data, exported.font.index).is_ok());
+    assert!(ttf_parser::Face::parse(exported.font.data.data(), exported.font.index).is_ok());
     assert!(exported.font.data.as_ref() == bytes);
 }
 
@@ -116,7 +118,7 @@ fn installed_oblique_face_and_explicit_variation_settings_reach_the_shaper() {
     };
     let variable = backend.layout("Preview", &style, 400.).unwrap();
     let run = &variable.glyph_runs()[0];
-    let mut face = ttf_parser::Face::parse(&run.font.data, run.font.index).unwrap();
+    let mut face = ttf_parser::Face::parse(run.font.data.data(), run.font.index).unwrap();
     let axis = face
         .variation_axes()
         .into_iter()
