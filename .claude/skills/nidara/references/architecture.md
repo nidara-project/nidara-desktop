@@ -3130,10 +3130,12 @@ export cannot satisfy manifest/i18n tests and must not be reported as complete.
 
 ### Native Settings opening size
 
-`apps/settings/src/exports.rs` opens the main Settings window at 1098 × 720
-logical pixels with the standard layout export. Its width comes from the
-docked sidebar, page and gutter. The shared minimum height remains the
-display selector's opening height.
+`apps/settings/src/exports.rs` asks for 1098 × 720 logical pixels with the
+standard layout export. The width comes from the docked sidebar, page and
+gutter, and the height from `WINDOW_LAYOUT.settingsOpenHeight`. The app uses
+`minHeight` with older exports and for the display selector. On a smaller
+floating area, Hyalo sends a smaller xdg-toplevel configure after the first
+buffer and nk-wayland applies it before the next paint.
 
 ### Native Settings window assembly (#915)
 
