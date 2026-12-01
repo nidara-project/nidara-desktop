@@ -70,9 +70,10 @@ pub fn pages() -> Result<Vec<Page>, String> {
 
 pub fn open_size(exports: &Exports) -> Result<(u32, u32), String> {
     let number = |key: &str| layout_number(exports, key);
+    let width = number("sidebar")? + number("content")? + number("openGutter")?;
     size(
-        number("sidebar")? + number("content")? + number("openGutter")?,
-        number("minHeight")?,
+        width,
+        number("settingsOpenHeight")?.max(number("minHeight")?),
     )
 }
 
@@ -131,11 +132,22 @@ mod tests {
             eprintln!("skipped: no build/settings-data (set NK_REQUIRE_EXPORT to require it)");
             return;
         }
-        let e = Exports::load(&root).unwrap();
+        let mut e = Exports::load(&root).unwrap();
+        assert_eq!(open_size(&e).unwrap(), (1098, 720));
+        assert_eq!(selector_size(&e).unwrap(), (560, 480));
         let appearance = e.page("appearance").expect("an appearance page");
         assert!(!appearance.groups.is_empty());
         for p in &e.pages {
             e.text(&p.label).unwrap();
         }
+        e.statics["ts"]["WINDOW_LAYOUT"]
+            .as_object_mut()
+            .unwrap()
+            .remove("settingsOpenHeight");
+        assert_eq!(
+            open_size(&e).unwrap_err(),
+            "WINDOW_LAYOUT settingsOpenHeight missing"
+        );
+        assert_eq!(selector_size(&e).unwrap(), (560, 480));
     }
 }

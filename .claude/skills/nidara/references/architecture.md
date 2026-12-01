@@ -3129,6 +3129,15 @@ honor the caller's absolute NK_SETTINGS_DATA with NK_REQUIRE_EXPORT=1; a token-o
 export cannot satisfy manifest/i18n tests and must not be reported as complete.
 
 
+### Native Settings opening size
+
+`apps/settings/src/exports.rs` asks for 1098 × 720 logical pixels with the
+standard layout export. The width comes from the docked sidebar, page and
+gutter, and the height from `WINDOW_LAYOUT.settingsOpenHeight`. This field is
+required for the main window. The display selector uses `minHeight`. On a smaller
+floating area, Hyalo sends a smaller xdg-toplevel configure after the first
+buffer and nk-wayland applies it before the next paint.
+
 ### Native Settings window assembly (#915)
 
 🔑 **The window this section describes was deleted in #1103 8z (c)**: `window.rs`, `render.rs`,

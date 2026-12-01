@@ -509,6 +509,8 @@ export const WINDOW_LAYOUT = {
      *  view is taller than its own first row. The installer's floor (it caps it by the
      *  monitor); a kit window asks for `heightFloor` instead — see there. */
     minHeight: 480,
+    /** Preferred opening height of the native Settings window, near a 3:2 aspect. */
+    settingsOpenHeight: 720,
     /**
      * The HEIGHT a kit window asks the compositor for: the distress height, like
      * `contentFloor` is the distress width, and for the same reason (window.ts, "The

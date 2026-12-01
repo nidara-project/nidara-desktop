@@ -11,6 +11,11 @@ own. It is installed as `/usr/bin/nidara-settings` and owns the bus entry
 cargo build -p nk-settings --bin nidara-settings-view
 ```
 
+Settings prefers 1098 × 720 logical pixels with the standard layout export.
+Its width reserves the sidebar and page together. Hyalo caps floating windows
+to the usable area inside the desktop's reserved edges, gaps and border.
+The display selector uses the kit's compact width and minimum height.
+
 The first native window (`window.rs`, `render.rs`, the page builders, `application.rs` and
 the `nk-settings` binary, with its Router) was deleted in #1103 8z (c); [EVIDENCE.md](EVIDENCE.md)
 keeps its history. The display selector (`src/display/selector.rs`,
