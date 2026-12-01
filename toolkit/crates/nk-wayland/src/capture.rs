@@ -385,7 +385,7 @@ impl Window {
             },
             Instant::now() + DEADLINE,
         );
-        let _ = self.connection.flush();
+        let _ = crate::flush::connection(&self.connection);
         Ok(id)
     }
     /// Cancel a pending capture; its one terminal event is `Cancelled`.
@@ -542,7 +542,7 @@ impl Dispatch<session_v1::ExtImageCopyCaptureSessionV1, CaptureId> for Window {
                 if let Err(reason) = w.start_frame(id) {
                     w.captures.fail(id, reason, &mut w.events);
                 }
-                let _ = w.connection.flush().map_err(err);
+                let _ = crate::flush::connection(&w.connection).map_err(err);
             }
             session_v1::Event::Stopped => {
                 w.captures.fail(id, CaptureFailure::Stopped, &mut w.events);

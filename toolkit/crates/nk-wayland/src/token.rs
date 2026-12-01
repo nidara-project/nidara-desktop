@@ -216,7 +216,7 @@ impl Window {
         proxy.commit();
         self.tokens
             .insert(request, proxy, Instant::now() + DEADLINE);
-        let _ = self.connection.flush();
+        let _ = crate::flush::connection(&self.connection);
         Ok(request)
     }
     /// Cancel a pending request; its one terminal event is `Cancelled`.

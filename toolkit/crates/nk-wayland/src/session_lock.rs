@@ -84,7 +84,7 @@ pub fn lock_session(timeout: Duration) -> Result<SessionLock> {
     let lock = manager.lock(&qh, ());
     // The lock object outlives its manager.
     manager.destroy();
-    connection.flush().map_err(err)?;
+    crate::flush::connection(&connection).map_err(err)?;
     Ok(SessionLock {
         connection,
         queue,
