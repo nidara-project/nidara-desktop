@@ -461,10 +461,9 @@ impl Canvas {
         self.context
             .render(&mut target, &mut self.resources.borrow_mut());
         let mut bytes = vec![0; target.data().len() * 4];
-        for (pixel, dst) in target.data().iter().zip(bytes.chunks_exact_mut(4)) {
-            dst.copy_from_slice(
-                &u32::from_be_bytes([pixel.a, pixel.r, pixel.g, pixel.b]).to_ne_bytes(),
-            );
+        let (words, _) = bytes.as_chunks_mut::<4>();
+        for (pixel, word) in target.data().iter().zip(words) {
+            *word = u32::from_be_bytes([pixel.a, pixel.r, pixel.g, pixel.b]).to_ne_bytes();
         }
         bytes
     }
