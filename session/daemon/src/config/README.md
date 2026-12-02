@@ -52,10 +52,11 @@ GSettings changes use the existing key watches; cursor-size now uses its registr
 watch to publish the existing follower snapshot rather than adding another watch.
 
 The Xcursor follower mirrors the same cursor theme to
-`~/.local/share/icons/default/index.theme`. It can replace an exact file marked
-`# Managed by nidara-sessiond`, and leaves existing files with any other content
-or file type in place. It publishes only complete files and keeps the inode when
-the theme is unchanged.
+`~/.local/share/icons/default/index.theme`. It recognizes the exact marked daemon
+format and the exact `Name=Default` / `Comment=Default Cursor Theme` legacy shell
+format. Both must contain just one inherited theme. Files with local additions
+and other file types stay in place. An unchanged theme keeps the inode.
+The special theme `default` leaves the existing file in place without logging.
 
 ## Validation and limits
 

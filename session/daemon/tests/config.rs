@@ -735,9 +735,12 @@ async fn the_cursor_theme_follows_config1_without_overwriting_an_unowned_default
             .unwrap();
         }
     };
+    let legacy =
+        "[Icon Theme]\nName=Default\nComment=Default Cursor Theme\nInherits=FixtureCursorOne\n";
+    std::fs::write(&path, legacy).unwrap();
     set_theme("FixtureCursorTwo").await;
     eventually("updated cursor default", || {
-        content().ends_with("Inherits=FixtureCursorTwo\n")
+        content() == "# Managed by nidara-sessiond\n[Icon Theme]\nInherits=FixtureCursorTwo\n"
     })
     .await;
     let updated = inode();
@@ -745,8 +748,11 @@ async fn the_cursor_theme_follows_config1_without_overwriting_an_unowned_default
 
     set_theme("FixtureCursorTwo").await;
     assert_eq!(inode(), updated, "the same theme keeps the inode");
-    let foreign = "[Icon Theme]\nName=Personal\nInherits=FixtureCursorTwo\n";
-    std::fs::write(&path, foreign).unwrap();
+    let foreign = format!(
+        "{}# Kept by the user\n",
+        legacy.replace("FixtureCursorOne", "FixtureCursorTwo")
+    );
+    std::fs::write(&path, &foreign).unwrap();
     set_theme("FixtureCursorOne").await;
     eventually("GTK cursor follows the same Config1 write", || {
         ini(&env, "gtk-4.0", "gtk-cursor-theme-name").as_deref() == Some("FixtureCursorOne")

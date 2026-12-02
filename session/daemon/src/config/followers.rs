@@ -223,21 +223,23 @@ fn gtk_ini(g: Gtk) -> Result<(), String> {
 
 const XCURSOR_MANAGED: &str = "# Managed by nidara-sessiond\n[Icon Theme]\nInherits=";
 
+const XCURSOR_LEGACY: &str = "[Icon Theme]\nName=Default\nComment=Default Cursor Theme\nInherits=";
+
 fn cursor_theme_value(theme: &str) -> bool {
-    !theme.is_empty()
-        && theme.trim() == theme
-        && theme != "default"
-        && !theme.contains(['\n', '\r', '\0', ';', ','])
+    !theme.is_empty() && theme.trim() == theme && !theme.contains(['\n', '\r', '\0', ';', ','])
 }
 
 /// Mirror the theme libXcursor loads by default. Existing files are ours only if the
-/// whole file is the generated form, so a locally added comment or directive preserves it.
+/// whole file matches the daemon or legacy shell output. Local additions preserve it.
 fn xcursor_default(path: &Path, theme: &str) -> Result<(), String> {
     use std::{
         fs,
         io::{ErrorKind, Write},
     };
 
+    if theme == "default" {
+        return Ok(());
+    }
     if !cursor_theme_value(theme) {
         return Err(format!("invalid Xcursor inheritance theme {theme:?}"));
     }
@@ -249,14 +251,15 @@ fn xcursor_default(path: &Path, theme: &str) -> Result<(), String> {
             let (old, etag) = file
                 .load_contents(gio::Cancellable::NONE)
                 .map_err(|e| e.to_string())?;
-            if old.as_slice() == contents.as_bytes() {
-                return Ok(());
-            }
-            let owned = std::str::from_utf8(&old)
+            let owned_theme = std::str::from_utf8(&old)
                 .ok()
-                .and_then(|old| old.strip_prefix(XCURSOR_MANAGED)?.strip_suffix('\n'))
-                .is_some_and(cursor_theme_value);
-            if owned {
+                .and_then(|old| {
+                    old.strip_prefix(XCURSOR_MANAGED)
+                        .or_else(|| old.strip_prefix(XCURSOR_LEGACY))?
+                        .strip_suffix('\n')
+                })
+                .filter(|value| cursor_theme_value(value));
+            if owned_theme.is_some_and(|old| old != theme) {
                 let etag = etag.as_deref().ok_or("missing Xcursor file etag")?;
                 file.replace_contents(
                     contents.as_bytes(),
@@ -750,6 +753,11 @@ mod tests {
     }
 
     use super::*;
+    #[test]
+    fn default_cursor_theme_does_not_need_a_file_path() {
+        xcursor_default(Path::new(""), "default").unwrap();
+    }
+
     #[tokio::test]
     async fn output_notifications_do_not_reset_the_persisted_cursor() {
         let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
