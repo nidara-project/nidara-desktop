@@ -1655,18 +1655,7 @@ impl Bar {
             }
         }
         if let Some(menu) = self.popup.as_mut().and_then(|p| p.semantics(w)) {
-            for node in tree.nodes.values_mut() {
-                node.actions.clear();
-            }
-            let children = menu.nodes[&menu.root].children.clone();
-            if let Some(root) = tree.nodes.get_mut(&tree.root) {
-                root.children.extend(children);
-            }
-            for (id, node) in menu.nodes {
-                if id != menu.root {
-                    tree.nodes.insert(id, node);
-                }
-            }
+            append_menu_semantics(&mut tree, menu, self.tray_menu.is_none());
         }
         let shape: Vec<_> = tree
             .nodes
@@ -1839,6 +1828,11 @@ impl Bar {
             if let Some(item) = item_of(id)
                 && activate
             {
+                // Moving from the System menu to another bar control dismisses it.
+                // The logo handles its own toggle in click.
+                if item != Item::Logo && self.tray_menu.is_none() {
+                    self.close_popup(w);
+                }
                 // No input event behind it, so no activation token.
                 self.click(item, None, w);
             }
@@ -1880,6 +1874,23 @@ fn id_of(item: Item) -> Option<NodeId> {
     match item {
         Item::Tray(i) => Some(TRAY_IDS + i as NodeId),
         _ => ITEMS.iter().find(|(i, _)| *i == item).map(|(_, n)| *n),
+    }
+}
+
+fn append_menu_semantics(tree: &mut Tree, menu: Tree, system: bool) {
+    for node in tree.nodes.values_mut() {
+        if !system || item_of(node.id).is_none() {
+            node.actions.clear();
+        }
+    }
+    let children = menu.nodes[&menu.root].children.clone();
+    if let Some(root) = tree.nodes.get_mut(&tree.root) {
+        root.children.extend(children);
+    }
+    for (id, node) in menu.nodes {
+        if id != menu.root {
+            tree.nodes.insert(id, node);
+        }
     }
 }
 
@@ -2904,6 +2915,31 @@ impl Drop for Bar {
 #[cfg(test)]
 mod preference_tests {
     use super::*;
+
+    #[test]
+    fn system_menu_keeps_the_bar_controls_available_to_a_reader() {
+        let activate = vec![Action::Activate];
+        let menu = Tree {
+            root: 1000,
+            nodes: [(1000, Node::new(1000, Role::Menu, "System"))].into(),
+        };
+        let mut bar = Tree {
+            root: ROOT,
+            nodes: [(ROOT, Node::new(ROOT, Role::Window, "Bar"))].into(),
+        };
+        let controls = [Item::Logo, Item::ControlCenter, Item::Clock, Item::Tray(0)];
+        for id in controls.into_iter().map(|item| id_of(item).unwrap()) {
+            let mut node = Node::new(id, Role::Button, "Bar button");
+            node.actions = activate.clone();
+            bar.nodes.insert(id, node);
+        }
+
+        append_menu_semantics(&mut bar, menu, true);
+
+        for id in controls.into_iter().map(|item| id_of(item).unwrap()) {
+            assert_eq!(bar.nodes[&id].actions, activate);
+        }
+    }
 
     #[test]
     fn title_switch_removes_its_slot_and_glass_width() {
