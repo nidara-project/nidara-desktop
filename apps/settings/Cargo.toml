@@ -44,3 +44,7 @@ path = "src/bin/display-selector.rs"
 [[bin]]
 name = "nidara-settings-view"
 path = "src/bin/settings-view.rs"
+
+[[bin]]
+name = "nidara-about"
+path = "src/bin/about.rs"

@@ -125,8 +125,7 @@ impl System {
 }
 
 /// The system menu: about, settings, lock and suspend, then the three that end
-/// something. About is the TS shell's own window, which the Rust shell has not got yet:
-/// shown, but not offered. Settings only when it can be reached.
+/// something. About opens a separate window. Settings is offered when it can be reached.
 pub fn system_menu(can_settings: bool) -> Vec<Row> {
     let sys = |key, action, enabled| Row {
         enabled,
@@ -139,7 +138,7 @@ pub fn system_menu(can_settings: bool) -> Vec<Row> {
         )
     };
     vec![
-        sys("bar.system-menu.about", System::About, false),
+        sys("bar.system-menu.about", System::About, true),
         separator(),
         sys("bar.system-menu.settings", System::Settings, can_settings),
         separator(),
@@ -501,7 +500,7 @@ mod tests {
                 _ => None,
             })
             .collect();
-        assert_eq!(chosen[0], (System::About, true, false));
+        assert_eq!(chosen[0], (System::About, true, true));
         assert!(chosen.contains(&(System::Lock, true, true)));
         assert!(chosen.contains(&(System::Shutdown, false, true)));
         assert!(!system_menu(false).iter().any(|r| r.enabled
