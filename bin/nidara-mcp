@@ -206,7 +206,7 @@ const TOOLS = [
     {
         name: "query_ui",
         description:
-            "Snapshot what the shell is actually rendering as JSON — a flat list of on-screen widgets carrying signal (test-id, CSS class, visible text, or interactive role), each with its ancestor path. Read-only, like dump_state. Use it to ASSERT UI content (e.g. the bar app-title text, an open menu's rows, the Display page's monitor sections) instead of eyeballing a screenshot. Optional `selector`: `.cssClass`, `#id`, `Type`, or `selector@window`.",
+            "Read the legacy GTK shell's widget snapshot, with flat nodes for test IDs, CSS classes, text, roles and ancestor paths. The native Rust shell does not implement query_ui. Use query_app for its bar, dock, Control Center and Settings. On the legacy shell, the optional selector accepts `.cssClass`, `#id`, `Type`, or `selector@window`.",
         inputSchema: {
             type: "object",
             properties: {
@@ -236,14 +236,7 @@ const TOOLS = [
     {
         name: "query_app",
         description:
-            "Snapshot a THIRD-PARTY application's UI via the accessibility tree (AT-SPI) — the same flat-node shape as query_ui (role/name/text/actions/bounds per node), but for a foreign window (a browser, file manager, editor) instead of the shell. Read-only, like query_ui. Default targets the focused window; pass `app` to target another by name (e.g. \"nautilus\", \"firefox\"). "
-            // Parity with the daemon again: THIRD-PARTY was already in the first
-            // sentence and a model still aimed this at the shell's own Settings
-            // window, so the exclusion is now explicit rather than implied.
-            + "Nidara's own windows are not in this tree under any name — use query_ui for the bar, dock, Control Center, island and Settings. "
-            // Parity with the daemon's own description — same measured failure applies
-            // to any client: an old result in the conversation reads exactly like a
-            // current one unless the tool says otherwise.
+            "Read a UI snapshot from the accessibility tree (AT-SPI). Results include the role, name, text, actions and bounds of accessible nodes. Native Nidara surfaces such as Settings, the bar, dock and Control Center expose their trees here, as do third-party apps. Omit `app` for the focused window or pass a name to select another target. "
             + "It is a SNAPSHOT of one instant, not a view that stays open: a screen changes on its own — a terminal scrolls, a dialog opens, a page loads. Before answering about what is on screen NOW, call it again; an earlier result in the conversation describes a screen that no longer exists. "
             + "Gated by Settings → AI → Allow Agents to See Other Apps (off by default). Some toolkits expose little (Qt needs QT_ACCESSIBILITY=1, Chromium/Electron --force-renderer-accessibility) — fall back to the screenshot tool there.",
         inputSchema: {
