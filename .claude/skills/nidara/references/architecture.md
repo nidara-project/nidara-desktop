@@ -2936,6 +2936,10 @@ D7 graded-title bands share edges snapped to physical pixels at the current outp
 scale: separate antialiased shapes meeting inside a pixel can expose sharp content
 between them. Keep these edges shared when changing title height or scale.
 
+A placed control derives its component mark ownership once per layout. Paint
+and input consult it by placement index. Geometry-only swipes preserve those
+indices.
+
 D8's `focus_visible` is input modality, not semantic focus. Do not use `tab()` for
 automatic focus recovery: it marks keyboard input; internal recovery traverses
 without changing modality. Pointer input in root or layer coordinates hides the
