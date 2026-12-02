@@ -1811,6 +1811,43 @@ fn placeholders_stand_in_for_rows_outside_the_window_at_the_height_they_had() {
 }
 
 #[test]
+fn the_reader_can_find_rows_outside_the_viewport_without_hearing_them_as_showing() {
+    let row =
+        |key, name| Node::control(key, name, key, Node::spacer(format!("{key}/inner"))).height(40.);
+    let scroller = Node::scroll(
+        "list",
+        Node::column(
+            "rows",
+            vec![row("first", "First row"), row("second", "Second row")],
+        ),
+    )
+    .height(50.);
+    let mut state = laid(
+        &Node::column("root", vec![scroller.clone()]),
+        (240., 80.),
+        1.,
+    );
+    let tree = state.semantics(nk_a11y::Node::new(1, nk_a11y::Role::Window, "Test"), 2);
+    let node = |name| tree.nodes.values().find(|node| node.name == name).unwrap();
+    assert!(!node("First row").states.offscreen);
+    assert!(!node("Second row").states.offscreen);
+
+    let mut state = laid(
+        &Node::column("root", vec![scroller.height(40.)]),
+        (240., 80.),
+        1.,
+    );
+    let tree = state.semantics(nk_a11y::Node::new(1, nk_a11y::Role::Window, "Test"), 2);
+    let second = tree
+        .nodes
+        .values()
+        .find(|n| n.name == "Second row")
+        .unwrap();
+    assert!(second.states.offscreen);
+    assert!(second.actions.contains(&nk_a11y::Action::Activate));
+}
+
+#[test]
 fn a_scroll_region_is_a_scroll_pane_holding_its_cards() {
     let mut s = laid(&feed(3), (360., 400.), 1.);
     let tree = s.semantics(nk_a11y::Node::new(1, nk_a11y::Role::Panel, "NC"), 2);
