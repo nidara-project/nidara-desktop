@@ -3392,6 +3392,8 @@ only an available launcher on the page (`ViewState::on_page`). A launcher only
 scrolled below the fold still qualifies and focus scrolls it back on close.
 The reader can still discover and activate offscreen rows. AT-SPI Showing requires
 an intersection with the layout clips and view bounds, including partial rows.
+The `nidara-a11y` and `nidara-act` helpers filter to Showing. For rows below
+the viewport, scroll with `scroll_app` before using `query_app` or `do_app_action`.
 A launcher under a closed reveal is ineligible. run_dialog_with_options inherits the
 parent's connection/app-id and accepts caller size/title; legacy run_dialog uses
 the same implementation. Window-local bounds are not a screen/parent-origin claim.
