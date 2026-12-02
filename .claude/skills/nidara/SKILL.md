@@ -599,7 +599,9 @@ write, including both pointer and touchpad fields for unified controls. The Conf
 reduce-motion follower must also reach Hyalo at startup, on change and after reload/
 reconnect: false while reducing, null to release the override when restoring; never
 force true over the user's lower layers. Reuse effect lanes/reset and Hyalo's
-idempotent settings merge. The existing
+idempotent settings merge. The Xcursor follower recognizes the exact legacy shell
+and marked daemon forms of `default/index.theme` (#1248). Explicit theme changes
+update the file. The theme `default` leaves it in place. The existing
 compositor monitor reads idle/input together and guards stale reads with one serial.
 Step 8 (the rest of Settings, plan in #1103) gives a page with code of its own a module of
 `settings-view`, admitted by its `builder` in `view_settings::own` (About first, 8a), never

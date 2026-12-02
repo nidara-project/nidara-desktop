@@ -699,6 +699,68 @@ async fn eventually(label: &str, test: impl Fn() -> bool) {
     }
     panic!("{label}");
 }
+#[tokio::test]
+async fn the_cursor_theme_follows_config1_without_overwriting_an_unowned_default() {
+    use std::os::unix::fs::MetadataExt;
+
+    let mut env = setup();
+    let icons = env.dir.join(".local/share/icons");
+    for theme in ["FixtureCursorOne", "FixtureCursorTwo"] {
+        std::fs::create_dir_all(icons.join(theme).join("cursors")).unwrap();
+    }
+    env.gsettings_set(
+        "org.gnome.desktop.interface",
+        "cursor-theme",
+        "'FixtureCursorOne'",
+    );
+    env.start();
+    let conn = connect(&env.address).await;
+    let path = icons.join("default/index.theme");
+    let content = || std::fs::read_to_string(&path).unwrap_or_default();
+    let inode = || std::fs::metadata(&path).unwrap().ino();
+    eventually("initial cursor default", || {
+        content().ends_with("Inherits=FixtureCursorOne\n")
+    })
+    .await;
+    let initial = inode();
+    let set_theme = |theme| {
+        let conn = &conn;
+        async move {
+            call::<(u64, OwnedValue)>(
+                conn,
+                "Apply",
+                &("appearance.cursorTheme", Value::from(theme)),
+            )
+            .await
+            .unwrap();
+        }
+    };
+    let legacy =
+        "[Icon Theme]\nName=Default\nComment=Default Cursor Theme\nInherits=FixtureCursorOne\n";
+    std::fs::write(&path, legacy).unwrap();
+    set_theme("FixtureCursorTwo").await;
+    eventually("updated cursor default", || {
+        content() == "# Managed by nidara-sessiond\n[Icon Theme]\nInherits=FixtureCursorTwo\n"
+    })
+    .await;
+    let updated = inode();
+    assert_ne!(updated, initial, "the theme was published as a new inode");
+
+    set_theme("FixtureCursorTwo").await;
+    assert_eq!(inode(), updated, "the same theme keeps the inode");
+    let foreign = format!(
+        "{}# Kept by the user\n",
+        legacy.replace("FixtureCursorOne", "FixtureCursorTwo")
+    );
+    std::fs::write(&path, &foreign).unwrap();
+    set_theme("FixtureCursorOne").await;
+    eventually("GTK cursor follows the same Config1 write", || {
+        ini(&env, "gtk-4.0", "gtk-cursor-theme-name").as_deref() == Some("FixtureCursorOne")
+    })
+    .await;
+    assert_eq!(content(), foreign);
+}
+
 fn ini(env: &Env, toolkit: &str, key: &str) -> Option<String> {
     let kf = glib::KeyFile::new();
     kf.load_from_file(

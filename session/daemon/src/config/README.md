@@ -51,6 +51,13 @@ registry, including these behavior details.
 GSettings changes use the existing key watches; cursor-size now uses its registry
 watch to publish the existing follower snapshot rather than adding another watch.
 
+The Xcursor follower mirrors the same cursor theme to
+`~/.local/share/icons/default/index.theme`. It recognizes the exact marked daemon
+format and the exact `Name=Default` / `Comment=Default Cursor Theme` legacy shell
+format. Both must contain just one inherited theme. Files with local additions
+and other file types stay in place. An unchanged theme keeps the inode.
+The special theme `default` leaves the existing file in place without logging.
+
 ## Validation and limits
 
 `tests/config.rs` exercises all fourteen writes through Config1, exact homes,

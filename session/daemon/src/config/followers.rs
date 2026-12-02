@@ -221,6 +221,78 @@ fn gtk_ini(g: Gtk) -> Result<(), String> {
     Ok(())
 }
 
+const XCURSOR_MANAGED: &str = "# Managed by nidara-sessiond\n[Icon Theme]\nInherits=";
+
+const XCURSOR_LEGACY: &str = "[Icon Theme]\nName=Default\nComment=Default Cursor Theme\nInherits=";
+
+fn cursor_theme_value(theme: &str) -> bool {
+    !theme.is_empty() && theme.trim() == theme && !theme.contains(['\n', '\r', '\0', ';', ','])
+}
+
+/// Mirror the theme libXcursor loads by default. Existing files are ours only if the
+/// whole file matches the daemon or legacy shell output. Local additions preserve it.
+fn xcursor_default(path: &Path, theme: &str) -> Result<(), String> {
+    use std::{
+        fs,
+        io::{ErrorKind, Write},
+    };
+
+    if theme == "default" {
+        return Ok(());
+    }
+    if !cursor_theme_value(theme) {
+        return Err(format!("invalid Xcursor inheritance theme {theme:?}"));
+    }
+    let contents = format!("{XCURSOR_MANAGED}{theme}\n");
+    let file = gio::File::for_path(path);
+    match fs::symlink_metadata(path) {
+        Ok(meta) if !meta.is_file() || meta.len() > 4096 => return Ok(()),
+        Ok(_) => {
+            let (old, etag) = file
+                .load_contents(gio::Cancellable::NONE)
+                .map_err(|e| e.to_string())?;
+            let owned_theme = std::str::from_utf8(&old)
+                .ok()
+                .and_then(|old| {
+                    old.strip_prefix(XCURSOR_MANAGED)
+                        .or_else(|| old.strip_prefix(XCURSOR_LEGACY))?
+                        .strip_suffix('\n')
+                })
+                .filter(|value| cursor_theme_value(value));
+            if owned_theme.is_some_and(|old| old != theme) {
+                let etag = etag.as_deref().ok_or("missing Xcursor file etag")?;
+                file.replace_contents(
+                    contents.as_bytes(),
+                    Some(etag),
+                    false,
+                    gio::FileCreateFlags::REPLACE_DESTINATION,
+                    gio::Cancellable::NONE,
+                )
+                .map_err(|e| e.to_string())?;
+            }
+            return Ok(());
+        }
+        Err(e) if e.kind() == ErrorKind::NotFound => {}
+        Err(e) => return Err(e.to_string()),
+    }
+
+    let parent = path.parent().ok_or("Xcursor default file has no parent")?;
+    fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    let temp = parent.join(format!(".index.theme.{}", glib::uuid_string_random()));
+    let mut pending = fs::File::create_new(&temp).map_err(|e| e.to_string())?;
+    let result = (|| {
+        pending.write_all(contents.as_bytes())?;
+        pending.sync_all()?;
+        // A simultaneous writer wins the initial filename without ever seeing partial contents.
+        match fs::hard_link(&temp, path) {
+            Err(e) if e.kind() == ErrorKind::AlreadyExists => Ok(()),
+            result => result,
+        }
+    })();
+    let _ = fs::remove_file(&temp);
+    result.map_err(|e| e.to_string())
+}
+
 fn socket() -> Option<PathBuf> {
     std::env::var_os("HYALO_SOCKET")
         .map(PathBuf::from)
@@ -545,6 +617,20 @@ pub(super) fn start(store: Handle, changes: Arc<Changes>) {
             }
         },
     ));
+    tokio::spawn(lane(
+        "xcursor-default",
+        rx.clone(),
+        reset_rx.clone(),
+        |s| s.gtk.as_ref().map(|g| g.cursor.clone()),
+        |theme| async move {
+            tokio::task::spawn_blocking(move || {
+                let path = glib::home_dir().join(".local/share/icons/default/index.theme");
+                xcursor_default(&path, &theme).map_err(|e| format!("{}: {e}", path.display()))
+            })
+            .await
+            .map_err(|e| e.to_string())?
+        },
+    ));
     tokio::spawn(schedule(store.clone(), rx.clone()));
     tokio::spawn(rotation(store, rx.clone()));
     if let Some(path) = socket() {
@@ -667,6 +753,11 @@ mod tests {
     }
 
     use super::*;
+    #[test]
+    fn default_cursor_theme_does_not_need_a_file_path() {
+        xcursor_default(Path::new(""), "default").unwrap();
+    }
+
     #[tokio::test]
     async fn output_notifications_do_not_reset_the_persisted_cursor() {
         let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
