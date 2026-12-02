@@ -2935,6 +2935,8 @@ demo trigger the full fcitx5/Orca matrices in ci-scope.sh.
 D7 graded-title bands share edges snapped to physical pixels at the current output
 scale: separate antialiased shapes meeting inside a pixel can expose sharp content
 between them. Keep these edges shared when changing title height or scale.
+The shared `graded_panes` omits bands under one device pixel, including bands
+whose snapped edges coincide on Apps' hidden 1×1 search blur layer.
 
 D8's `focus_visible` is input modality, not semantic focus. Do not use `tab()` for
 automatic focus recovery: it marks keyboard input; internal recovery traverses
