@@ -357,13 +357,13 @@ impl AppWindow {
         self
     }
 
-    /// Initial logical height of a one-page window at a given width.
-    pub fn single_page_height(&mut self, width: u32, content: &Node) -> u32 {
+    /// Natural logical height of a one-page window at a given width and scale.
+    pub fn single_page_height(&mut self, width: u32, scale: f64, content: &Node) -> u32 {
         let mut measured = ViewState::new(0);
         measured.layout(
             content,
             (f64::from(width), 0.),
-            1.,
+            scale,
             self.look.tokens.with_types(&self.look.types),
             self.text.as_mut(),
             Instant::now(),

@@ -426,6 +426,7 @@ pub struct Window {
     width: u32,
     height: u32,
     pending_size: Option<(u32, u32)>,
+    configure_bounds: (u32, u32),
     popup_geometry: popup::Geometry,
     scale: u32,
     configured: bool,
@@ -503,6 +504,25 @@ impl Window {
     }
     pub fn size(&self) -> (u32, u32) {
         (self.width, self.height)
+    }
+    /// The compositor's suggested toplevel bounds. Zero means no suggestion on
+    /// that axis, including on compositors predating xdg-shell version 4.
+    pub fn configure_bounds(&self) -> (u32, u32) {
+        self.configure_bounds
+    }
+    /// Choose a new logical size for a content-sized toplevel. The caller must
+    /// update its layout before the next paint if the size changed.
+    pub fn set_fixed_size(&mut self, size: (u32, u32)) -> Result<bool> {
+        if size.0 == 0 || size.1 == 0 {
+            return Err("fixed toplevel size must be positive".into());
+        }
+        self.set_size_limits(size, size)?;
+        let changed = self.size() != size;
+        if changed {
+            (self.width, self.height) = size;
+            self.redraw();
+        }
+        Ok(changed)
     }
     /// Latest pointer focus on the root surface, in root-local logical coordinates.
     /// Modal menu filtering does not freeze this state. Query before closing a
@@ -1466,6 +1486,7 @@ fn run_inner(
         width: options.size.0,
         height: options.size.1,
         pending_size: None,
+        configure_bounds: (0, 0),
         popup_geometry: Default::default(),
         scale: 120,
         configured: false,
@@ -1504,7 +1525,8 @@ fn run_inner(
     }
     // v6: preferred_buffer_scale, the integer fallback's source.
     let compositor = bind!(wl_compositor::WlCompositor, 6).unwrap();
-    let base = bind!(xdg_wm_base::XdgWmBase, 3).unwrap();
+    // v4 advertises the suggested bounds of a content-sized toplevel.
+    let base = bind!(xdg_wm_base::XdgWmBase, 4).unwrap();
     let materials = bind!(nidara_material_manager_v1::NidaraMaterialManagerV1, 1);
     w.drag_feedback = bind!(nidara_drag_feedback_v1::NidaraDragFeedbackV1, 1);
     let viewporter = bind!(wp_viewporter::WpViewporter, 1);
@@ -2023,6 +2045,9 @@ impl Dispatch<xdg_toplevel::XdgToplevel, ()> for Window {
                     if width > 0 { width as u32 } else { w.width },
                     if height > 0 { height as u32 } else { w.height },
                 ));
+            }
+            xdg_toplevel::Event::ConfigureBounds { width, height } => {
+                w.configure_bounds = (width.max(0) as u32, height.max(0) as u32);
             }
             xdg_toplevel::Event::Close => w.events.push(Event::CloseRequested),
             _ => {}

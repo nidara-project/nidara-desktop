@@ -213,6 +213,9 @@ geometry. A group with no clip and opacity 1 retains the original transport.
 - The app names its window (`Options`: app-id, title, initial size) and is told after each
   frame's commit has been flushed (`Application::committed`, with the root commit's number —
   the initial empty commit is 1 — which `Event::Presented` carries back).
+- A content-sized toplevel can measure within `Window::configure_bounds()` when the
+  compositor provides them and use `Window::set_fixed_size()` to update its logical size
+  and min/max limits together. The app updates its layout before the next paint.
 - `nidara-layers-v1` (below).
 - `Window::root_pointer_position()` reports the latest dispatched pointer focus:
   root-surface-local logical coordinates while the pointer is on that root,

@@ -76,9 +76,7 @@ fn page(host: &AppWindow, labels: &[String], values: &[String], more: &str, unkn
                         .ink(nk::Ink::Secondary)
                         .into(),
                     Node::from(
-                        Label::new(format!("about/value/{i}"), value, value_style.clone())
-                            .wrap()
-                            .reserve(if i == 3 { 2 } else { 1 }),
+                        Label::new(format!("about/value/{i}"), value, value_style.clone()).wrap(),
                     )
                     .grow(),
                 ],
@@ -127,15 +125,39 @@ fn page(host: &AppWindow, labels: &[String], values: &[String], more: &str, unkn
     }
 }
 
+fn content_size(host: &mut AppWindow, page: &Page, bounds: (u32, u32), scale: f64) -> (u32, u32) {
+    let fit = |size, bound| {
+        if bound == 0 {
+            size
+        } else {
+            u32::min(size, bound)
+        }
+    };
+    let width = CARD_WIDTH + (2. * host.look().tokens.spacing.px(Space::S6)) as u32;
+    let width = fit(width, bounds.0);
+    let height = host.single_page_height(width, scale, &page.content);
+    (width, fit(height, bounds.1))
+}
+
 impl About {
-    fn show(&mut self) {
-        self.host.show(page(
+    fn refresh_page(&mut self, window: &mut Window) -> Result<bool> {
+        let page = page(
             &self.host,
             &self.labels,
             &self.values,
             &self.more_label,
             &self.unknown_label,
-        ));
+        );
+        let size = content_size(
+            &mut self.host,
+            &page,
+            window.configure_bounds(),
+            window.scale(),
+        );
+        let resized = size != self.size && window.set_fixed_size(size)?;
+        self.size = size;
+        self.host.show(page);
+        Ok(resized)
     }
 
     fn open_settings(&self, token: Option<String>) {
@@ -230,8 +252,8 @@ impl Application for About {
                 Err(mpsc::TryRecvError::Empty) => {}
             }
         }
-        if dirty {
-            self.show();
+        if dirty && self.refresh_page(window)? {
+            self.host.event(Event::Configure, window)?;
         }
         let actions = self.host.idle()?;
         self.actions(actions, None, window);
@@ -241,6 +263,9 @@ impl Application for About {
     fn event(&mut self, event: Event, window: &mut Window) -> Result<()> {
         if window.is_closed() {
             return Ok(());
+        }
+        if matches!(event, Event::Configure) {
+            self.refresh_page(window)?;
         }
         let (serial, escape) = match &event {
             Event::Button { serial, .. } => (Some(*serial), false),
@@ -295,7 +320,6 @@ fn run(startup_token: Option<String>) -> Result<()> {
     let portal = Portal::watch(&bus)?;
     let appearance = portal.read()?;
     let look = WindowLook::load(&exports, &appearance)?;
-    let width = CARD_WIDTH + (2. * look.tokens.spacing.px(Space::S6)) as u32;
     let mut glyphs = Glyphs::new(nk_icons::Icons::new(
         "",
         &[],
@@ -338,7 +362,7 @@ fn run(startup_token: Option<String>) -> Result<()> {
     let more_label = exports.text("settings.about.more-info")?.to_owned();
     let unknown_label = exports.text("settings.about.unavailable")?.to_owned();
     let initial = page(&host, &labels, &values, &more_label, &unknown_label);
-    let size = (width, host.single_page_height(width, &initial.content));
+    let size = content_size(&mut host, &initial, (0, 0), 1.);
     host.show(initial);
     let (tx, rx) = mpsc::channel();
     std::thread::spawn(move || {
@@ -451,7 +475,23 @@ mod tests {
             "Plus d’informations…",
             "Indisponible",
         );
-        let height = host.single_page_height(508, &p.content);
+        let mut pending = values.clone();
+        pending[3] = "…".into();
+        let pending = page(
+            &host,
+            &labels,
+            &pending,
+            "Plus d’informations…",
+            "Indisponible",
+        );
+        let (width, height) = content_size(&mut host, &p, (0, 0), 1.25);
+        let (_, pending_height) = content_size(&mut host, &pending, (0, 0), 1.25);
+        assert_eq!(width, 508);
+        assert!(height > pending_height);
+        assert_eq!(
+            content_size(&mut host, &p, (0, pending_height), 1.25),
+            (width, pending_height)
+        );
         let look = host.look();
         let mut state = ViewState::new(0);
         state.layout(
