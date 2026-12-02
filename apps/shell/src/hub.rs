@@ -1611,7 +1611,32 @@ impl Hub {
     fn system(&self, action: crate::menu::System, token: Option<String>) {
         use crate::menu::System;
         match action {
-            System::About => {}
+            System::About => {
+                let shown = self
+                    .windows
+                    .iter()
+                    .find(|w| w.window.app_id == "nidara-about")
+                    .map(|w| w.window.id);
+                worker(move || {
+                    // The watcher may still know a window that Escape just destroyed.
+                    // If the focus request loses that race, the singleton can start again.
+                    if let Some(id) = shown
+                        && crate::hyalo::act("focus-window", id).is_ok()
+                    {
+                        return Ok(());
+                    }
+                    let mut command = std::process::Command::new("nidara-about");
+                    command.env_remove("XDG_ACTIVATION_TOKEN");
+                    if let Some(token) = token {
+                        command.env("XDG_ACTIVATION_TOKEN", token);
+                    }
+                    let status = command.status().map_err(|e| format!("nidara-about: {e}"))?;
+                    status
+                        .success()
+                        .then_some(())
+                        .ok_or_else(|| format!("nidara-about: {status}"))
+                });
+            }
             System::Settings => self.open_settings(None, token),
             _ => worker(move || run_session_command(action)),
         }

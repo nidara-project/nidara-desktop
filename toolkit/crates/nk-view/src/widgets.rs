@@ -233,6 +233,10 @@ impl Label {
     pub fn new(key: impl Into<Key>, text: impl Into<String>, style: TextStyle) -> Self {
         Self(Node::text(key, text, style))
     }
+    /// Wrap the whole label, including individual long words when needed.
+    pub fn wrap(self) -> Self {
+        self.lines(usize::MAX)
+    }
     setters! {
         ink(ink: Ink);
         /// Text from outside: wrapped to `n` lines and ended in an ellipsis.

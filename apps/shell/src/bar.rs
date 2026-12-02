@@ -946,13 +946,19 @@ impl Bar {
                 }
             }
             Command::System {
-                action: System::Settings,
+                action: action @ (System::Settings | System::About),
                 ..
-            } if serial.is_some() => {
-                // Settings comes to the front with a token from the click that chose it.
-                match w.request_activation_token(serial.unwrap(), Some("org.nidara.Settings")) {
-                    Ok(t) => self.pending = Some((t, command)),
-                    Err(_) => self.send(command, None),
+            } => {
+                let app_id = match action {
+                    System::About => "nidara-about",
+                    _ => "nidara-settings",
+                };
+                if let Some(serial) = serial
+                    && let Ok(t) = w.request_activation_token(serial, Some(app_id))
+                {
+                    self.pending = Some((t, command));
+                } else {
+                    self.send(command, None);
                 }
             }
             Command::System { .. } => self.send(command, None),

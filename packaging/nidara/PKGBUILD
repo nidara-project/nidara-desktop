@@ -309,7 +309,7 @@ build() {
   # Settings (#1103 8z) and the standalone Super+P client.
   cd "$srcdir/nidara-desktop-$pkgver/toolkit"
   cargo build --release --locked --offline -p nk-settings \
-    --bin nidara-settings-view --bin nidara-display-selector
+    --bin nidara-settings-view --bin nidara-display-selector --bin nidara-about
 
   # The Hyalo session owns the Rust bar/dock/panels (#1017).
   cargo build --release --locked --offline -p nidara-shell --bin nidara-shell
@@ -470,6 +470,7 @@ package_nidara-desktop() {
     "$pkgdir/usr/lib/systemd/user/obex.service.d/50-nidara-opp-only.conf"
   install -Dm755 session/target/release/nidara-sessiond "$pkgdir/usr/bin/nidara-sessiond"
   install -Dm755 toolkit/target/release/nidara-display-selector "$pkgdir/usr/bin/nidara-display-selector"
+  install -Dm755 toolkit/target/release/nidara-about "$pkgdir/usr/bin/nidara-about"
   install -Dm644 config/wireplumber/nidara-audio.lua "$pkgdir/usr/share/wireplumber/scripts/nidara/audio.lua"
   install -Dm644 config/wireplumber/60-nidara-audio.conf "$pkgdir/usr/share/wireplumber/wireplumber.conf.d/60-nidara-audio.conf"
 

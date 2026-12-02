@@ -357,6 +357,21 @@ impl AppWindow {
         self
     }
 
+    /// Natural logical height of a one-page window at a given width and scale.
+    pub fn single_page_height(&mut self, width: u32, scale: f64, content: &Node) -> u32 {
+        let mut measured = ViewState::new(0);
+        measured.layout(
+            content,
+            (f64::from(width), 0.),
+            scale,
+            self.look.tokens.with_types(&self.look.types),
+            self.text.as_mut(),
+            Instant::now(),
+        );
+        let (_, height) = measured.natural_size(self.text.as_mut());
+        (height + self.look.frame.band + self.look.frame.content_gap).ceil() as u32
+    }
+
     pub(crate) fn font_catalogue(&self) -> Option<Box<dyn nk_text::FontCatalogue>> {
         self.text.font_catalogue()
     }

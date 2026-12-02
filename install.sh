@@ -712,9 +712,9 @@ if [ "$MODE" = "dev" ] || [ "$MODE" = "update-apply" ]; then
     sudo /usr/bin/python3 "$REPO_DIR/scripts/dev/register-ipc-access.py" \
         --repo "$REPO_DIR" --uid "$(id -u "$REAL_USER")"
 fi
-# Settings (#1103 8z), the factory Super+P selector, the Rust shell and the kit gallery.
-echo "  Building Settings, nidara-display-selector, the Rust shell and the kit gallery..."
-(cd "$REPO_DIR/toolkit" && run_user env CARGO_TARGET_DIR=target RUSTUP_TOOLCHAIN=stable cargo build --release --locked -p nk-settings --bin nidara-settings-view --bin nidara-display-selector -p nidara-shell --bin nidara-shell -p nk-gallery --bin nidara-kit-gallery -p nidara-file-chooser --bin nidara-file-chooser -p nidara-lock --bin nidara-lock)
+# Settings, About, the Super+P selector, the Rust shell and the kit gallery.
+echo "  Building Settings, About, nidara-display-selector, the Rust shell and the kit gallery..."
+(cd "$REPO_DIR/toolkit" && run_user env CARGO_TARGET_DIR=target RUSTUP_TOOLCHAIN=stable cargo build --release --locked -p nk-settings --bin nidara-settings-view --bin nidara-display-selector --bin nidara-about -p nidara-shell --bin nidara-shell -p nk-gallery --bin nidara-kit-gallery -p nidara-file-chooser --bin nidara-file-chooser -p nidara-lock --bin nidara-lock)
 # At the one path Config1 trusts as Settings (nidara-access): the command itself, and what
 # D-Bus activation of org.nidara.Settings starts. It used to sit behind a launcher script, at
 # /usr/lib/nidara/nidara-settings-native; that copy goes.
@@ -722,6 +722,7 @@ sudo install -Dm755 "$REPO_DIR/toolkit/target/release/nidara-settings-view" /usr
 sudo rm -f /usr/lib/nidara/nidara-settings-native
 sudo install -Dm644 "$REPO_DIR/config/dbus/org.nidara.Settings.service" /usr/share/dbus-1/services/org.nidara.Settings.service
 sudo install -Dm755 "$REPO_DIR/toolkit/target/release/nidara-display-selector" /usr/bin/nidara-display-selector
+sudo install -Dm755 "$REPO_DIR/toolkit/target/release/nidara-about" /usr/bin/nidara-about
 sudo install -Dm755 "$REPO_DIR/toolkit/target/release/nidara-shell" /usr/bin/nidara-shell
 # The kit's gallery (#1079), an application Apps lists like any other.
 sudo install -Dm755 "$REPO_DIR/toolkit/target/release/nidara-file-chooser" /usr/lib/nidara/nidara-file-chooser

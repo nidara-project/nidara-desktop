@@ -607,7 +607,12 @@ Step 8 (the rest of Settings, plan in #1103) gives a page with code of its own a
 `settings-view`, admitted by its `builder` in `view_settings::own` (About first, 8a), never
 a builder on the old `Tree`. Machine facts have one reader, `apps/settings/src/system_info.rs`
 (the Rust twin of `SystemInfo.ts`: a surface asks, never reads; unknown is ""), and slow
-facts come from a worker the window polls. A count in words is `Exports::count(key, n)`:
+facts come from a worker the window polls. The shell opens the independent `nidara-about`
+binary from the same crate. About uses a one-page AppWindow. Its specification
+values use `Label::wrap` to fit complete text, including long words. It measures again
+when the graphics result or appearance changes and fits the new height to the
+compositor's suggested bounds, leaving overflow in the page's scroll region. More
+information opens the native Settings About page. A count in words is `Exports::count(key, n)`:
 `{key}.one|few|many|other` by the locale's CLDR category (`nk_platform::exports::plural`),
 falling back to `.other` and then English; add only the categories a language has.
 A page module writes only the Config1 keys it names (Region: `region::KEYS`, checked in

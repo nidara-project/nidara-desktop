@@ -167,6 +167,21 @@ impl TextBackend for ParleyBackend {
         "parley"
     }
     fn layout(&mut self, text: &str, style: &TextStyle, max_width: f32) -> Result<Layout> {
+        self.shape(text, style, max_width, parley::OverflowWrap::Normal)
+    }
+    fn layout_wrapped(&mut self, text: &str, style: &TextStyle, max_width: f32) -> Result<Layout> {
+        self.shape(text, style, max_width, parley::OverflowWrap::Anywhere)
+    }
+}
+
+impl ParleyBackend {
+    fn shape(
+        &mut self,
+        text: &str,
+        style: &TextStyle,
+        max_width: f32,
+        overflow_wrap: parley::OverflowWrap,
+    ) -> Result<Layout> {
         style.validate(max_width)?;
         let families = self.fonts.families(&style.family);
         let names: Vec<_> = families
@@ -187,6 +202,7 @@ impl TextBackend for ParleyBackend {
             Cow::Borrowed(&names),
         )));
         builder.push_default(StyleProperty::FontSize(style.size));
+        builder.push_default(StyleProperty::OverflowWrap(overflow_wrap));
         builder.push_default(StyleProperty::FontStyle(match style.slant {
             crate::Slant::Normal => parley::FontStyle::Normal,
             crate::Slant::Italic => parley::FontStyle::Italic,
