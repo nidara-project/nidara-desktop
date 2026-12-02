@@ -242,9 +242,9 @@ impl Object {
             let tree = self.tree.lock().unwrap();
             tree.nodes
                 .get(&tree.root)
-                .and_then(|n| n.attributes.get("application-name"))
+                .map(|n| n.attributes.get("application-name").unwrap_or(&n.name))
                 .cloned()
-                .unwrap_or_else(|| "nk-phase0".into())
+                .unwrap_or_default()
         } else {
             self.node().map(|n| n.name).unwrap_or_default()
         }
@@ -369,7 +369,7 @@ struct AppInterface {
 impl AppInterface {
     #[zbus(property)]
     fn toolkit_name(&self) -> &str {
-        "nk-phase0"
+        "Nidara Kit"
     }
     #[zbus(property)]
     fn version(&self) -> &str {
@@ -1222,6 +1222,15 @@ mod tests {
         let mut app = object.clone();
         app.id = 0;
         assert_eq!(app.name(), "Widgets demo");
+        app.tree
+            .lock()
+            .unwrap()
+            .nodes
+            .get_mut(&1)
+            .unwrap()
+            .attributes
+            .remove("application-name");
+        assert_eq!(app.name(), "Control");
         let relations = object.get_relation_set();
         assert_eq!(
             relations[0].0,
