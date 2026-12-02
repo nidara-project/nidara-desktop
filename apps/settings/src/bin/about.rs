@@ -77,7 +77,7 @@ fn page(host: &AppWindow, labels: &[String], values: &[String], more: &str, unkn
                         .into(),
                     Node::from(
                         Label::new(format!("about/value/{i}"), value, value_style.clone())
-                            .lines(usize::MAX)
+                            .wrap()
                             .reserve(if i == 3 { 2 } else { 1 }),
                     )
                     .grow(),
@@ -418,8 +418,9 @@ mod tests {
         .map(str::to_owned);
         let graphics =
             "Advanced Micro Devices Radeon RX 5600 OEM and Radeon 5700 Series graphics adapter";
+        let hostname = "nidaratestmachinewithanamewithoutanyordinarybreakpoints";
         let values = [
-            "Nidara",
+            hostname,
             "AMD Ryzen",
             "32 GB",
             graphics,
@@ -471,5 +472,8 @@ mod tests {
         let value = state.text().get(&"about/value/3".into()).unwrap();
         assert_eq!(value.shown, graphics);
         assert!(value.layout.lines().len() > 1);
+        let device = state.text().get(&"about/value/0".into()).unwrap();
+        assert_eq!(device.shown, hostname);
+        assert!(device.layout.lines().len() > 1);
     }
 }

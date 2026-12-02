@@ -144,6 +144,16 @@ fn fit_as(
         let layout = backend.layout(&s, style, UNBOUNDED).ok()?;
         return Some((Fitted { shown: s, layout }, 1));
     };
+    if n == usize::MAX {
+        let layout = backend.layout_wrapped(text, style, width).ok()?;
+        return Some((
+            Fitted {
+                shown: text.to_owned(),
+                layout,
+            },
+            1,
+        ));
+    }
     let s = if n == 1 {
         one_line(text)
     } else {

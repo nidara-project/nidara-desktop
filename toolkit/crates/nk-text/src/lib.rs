@@ -223,6 +223,10 @@ pub trait TextBackend {
     }
     fn name(&self) -> &'static str;
     fn layout(&mut self, text: &str, style: &TextStyle, max_width: f32) -> Result<Layout>;
+    /// Lay out text that must stay whole, allowing a long word to break if needed.
+    fn layout_wrapped(&mut self, text: &str, style: &TextStyle, max_width: f32) -> Result<Layout> {
+        self.layout(text, style, max_width)
+    }
 }
 // Private native-layout seam: each engine keeps its own caret/bidi/selection rules.
 pub(crate) trait LayoutEngine {
