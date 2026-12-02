@@ -914,21 +914,12 @@ impl Applications {
             }
             return Effect::None;
         }
-        let Some(action) = activated.action.strip_prefix(PREFIX) else {
-            return Effect::None;
-        };
-        let mut fields = action.split('|');
-        let [Some(owner), Some(epoch), Some(verb), Some(id)] =
-            std::array::from_fn(|_| fields.next())
-        else {
-            return Effect::None;
-        };
         let (Some(c), Some(client)) = (&self.catalogue, &self.client) else {
             return Effect::None;
         };
-        if fields.next().is_some() || owner != c.owner || epoch.parse::<u64>() != Ok(c.epoch) {
+        let Some((verb, id)) = action_target(c, &activated.action) else {
             return Effect::None;
-        }
+        };
         if verb == "default" {
             return self.choose(id, activated.value.as_ref());
         }
@@ -1807,6 +1798,19 @@ fn action(c: &Catalogue, verb: &str, id: &str) -> String {
     format!("{PREFIX}{}|{}|{verb}|{id}", c.owner, c.epoch)
 }
 
+fn action_target<'a>(c: &Catalogue, action: &'a str) -> Option<(&'a str, &'a str)> {
+    let mut fields = action.strip_prefix(PREFIX)?.split('|');
+    let [Some(owner), Some(epoch), Some(verb), Some(id)] = std::array::from_fn(|_| fields.next())
+    else {
+        return None;
+    };
+    let epoch = epoch.parse::<u64>().ok()?;
+    // Opening the picker is local. activate resolves the ID and checks writability
+    // again in the current catalogue; mutations and indexed actions stay epoch-bound.
+    (fields.next().is_none() && owner == c.owner && (verb == "icon" || epoch == c.epoch))
+        .then_some((verb, id))
+}
+
 /// What a search and a sort compare: lower case, without accents.
 fn fold(text: &str) -> String {
     text.chars()
@@ -2307,6 +2311,25 @@ mod tests {
         assert_eq!(a.app_title(&gone), None);
         let page = format!("{:?}", a.app_rows(&gone, &types, &e).unwrap());
         assert!(page.contains(e.text("settings.apps.detail.missing").unwrap()));
+    }
+
+    #[test]
+    fn an_icon_picker_press_survives_a_catalogue_epoch_change_from_the_same_owner() {
+        let mut a = with_icons();
+        let mut next = a.catalogue.clone().unwrap();
+        let id = "firefox.desktop";
+        let choose = action(&next, "icon", id);
+        let restore = action(&next, "restore", id);
+
+        next.epoch += 1;
+        a.adopt(Some(next.clone()));
+        let current = a.catalogue.as_ref().unwrap();
+        assert_eq!(action_target(current, &choose), Some(("icon", id)));
+        assert_eq!(action_target(current, &restore), None);
+
+        next.owner = ":1.8".into();
+        a.adopt(Some(next));
+        assert_eq!(action_target(a.catalogue.as_ref().unwrap(), &choose), None);
     }
 
     #[test]
