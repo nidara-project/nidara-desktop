@@ -9,5 +9,5 @@ publish.workspace = true
 [dependencies]
 nk-text = { path = "../nk-text" }
 nk-icons = { path = "../nk-icons" }
-vello_cpu = "0.3"
+vello_cpu = "0.4"
 nidara-corner = { path = "../../../crates/nidara-corner" }

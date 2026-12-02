@@ -1614,6 +1614,22 @@ impl AppWindow {
     /// The window's own surface: the page (the sidebar is on its layer), or, without a
     /// compositor's glass and layers (D5), all of it on an opaque base of our own.
     pub fn paint(&mut self, frame: Frame) -> Result<Vec<u8>> {
+        // The sidebar and band paint on their own layers. The root has only
+        // the page, clipped to its viewport, and transparent pixels to its left.
+        let left = if frame.material
+            && self.has_band()
+            && self.side_layer.is_some()
+            && self.band_layer.is_some()
+            && self.state.lifted_rect().is_some()
+            && self.size == (f64::from(frame.width), f64::from(frame.height))
+            && self.scale == frame.scale
+        {
+            self.state
+                .rect(&CONTENT.into())
+                .map_or(0, |rect| (rect[0] * frame.scale).floor() as u16)
+        } else {
+            0
+        };
         let mut c = nk_render::Canvas::new(frame.pixel_width, frame.pixel_height, frame.scale);
         if !frame.material {
             let [r, g, b] = self.look.background;
@@ -1657,7 +1673,7 @@ impl AppWindow {
                 Some(&self.band_last),
             )?;
         }
-        Ok(c.finish())
+        Ok(c.finish_with_left_crop(left))
     }
     pub fn material(&self) -> Option<Material> {
         self.look.glass(&self.last)

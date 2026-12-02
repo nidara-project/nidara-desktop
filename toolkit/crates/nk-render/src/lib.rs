@@ -4,7 +4,7 @@
 use nk_text::{GlyphRun, Layout, Rect};
 use std::{cell::RefCell, sync::Arc};
 use vello_cpu::{
-    Glyph, Pixmap, RenderContext, Resources,
+    Glyph, Pixmap, RasterizerSettings, RenderContext, Resources,
     color::AlphaColor,
     color::Srgb,
     kurbo::{Affine, BezPath, Cap, Join, Rect as BoxRect, Stroke},
@@ -443,17 +443,47 @@ impl Canvas {
         self.context.pop_layer();
     }
     /// Native-endian wl_shm ARGB8888: premultiplied, sRGB encoded.
-    pub fn finish(mut self) -> Vec<u8> {
-        let mut target = Pixmap::new(self.context.width(), self.context.height());
+    pub fn finish(self) -> Vec<u8> {
+        self.finish_with_left_crop(0)
+    }
+
+    /// Omit a known-transparent left margin while rasterizing in scene coordinates.
+    /// The omitted columns are transparent in the full-size output buffer.
+    pub fn finish_with_left_crop(mut self, left: u16) -> Vec<u8> {
+        let output_width = self.context.width();
+        let left = left.min(output_width.saturating_sub(1));
+        let mut target = Pixmap::new(output_width - left, self.context.height());
         self.context.flush();
         RESOURCES.with(|resources| {
-            self.context
-                .render(&mut target, &mut resources.borrow_mut())
+            self.context.render_with(
+                &mut target,
+                &mut resources.borrow_mut(),
+                RasterizerSettings {
+                    offset: (-i32::from(left), 0),
+                    ..RasterizerSettings::default()
+                },
+            )
         });
-        let mut bytes = vec![0; target.data().len() * 4];
-        let (words, _) = bytes.as_chunks_mut::<4>();
-        for (pixel, word) in target.data().iter().zip(words) {
-            *word = u32::from_be_bytes([pixel.a, pixel.r, pixel.g, pixel.b]).to_ne_bytes();
+        let width = usize::from(target.width());
+        let left = usize::from(left);
+        let stride = usize::from(output_width) * 4;
+        let mut bytes = vec![0; stride * usize::from(target.height())];
+        let write_pixels = |pixels: &[vello_cpu::color::PremulRgba8], bytes: &mut [u8]| {
+            let (words, _) = bytes.as_chunks_mut::<4>();
+            for (pixel, word) in pixels.iter().zip(words) {
+                *word = u32::from_be_bytes([pixel.a, pixel.r, pixel.g, pixel.b]).to_ne_bytes();
+            }
+        };
+        if left == 0 {
+            write_pixels(target.data(), &mut bytes);
+        } else {
+            for (row, dst) in target
+                .data()
+                .chunks_exact(width)
+                .zip(bytes.chunks_exact_mut(stride))
+            {
+                write_pixels(row, &mut dst[left * 4..]);
+            }
         }
         bytes
     }
@@ -517,6 +547,40 @@ pub fn offset(mut r: Rect, origin: (f32, f32)) -> Rect {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_left_crop_preserves_antialiasing_in_scene_coordinates() {
+        for scale in [1., 1.25] {
+            let scene = || {
+                let mut canvas = Canvas::new(192, 96, scale);
+                for (y, color) in [
+                    (7.3, rgba(20, 96, 238, 191)),
+                    (15.7, rgba(227, 33, 72, 160)),
+                ] {
+                    canvas.rounded_rect(
+                        Rect {
+                            x: 49.3,
+                            y,
+                            width: 61.7,
+                            height: 24.9,
+                        },
+                        9.35,
+                        color,
+                    );
+                }
+                canvas
+            };
+            let full = scene().finish();
+            assert!(full.iter().any(|byte| *byte != 0));
+            for left in [33, 40, 47] {
+                assert_eq!(
+                    scene().finish_with_left_crop(left),
+                    full,
+                    "scale {scale}, left margin {left}"
+                );
+            }
+        }
+    }
 
     #[test]
     fn separate_runs_of_a_face_share_the_renderer_font_id() {

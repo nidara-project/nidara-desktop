@@ -187,6 +187,10 @@ geometry. A group with no clip and opacity 1 retains the original transport.
   Vello maintains the glyph caches after rendering each canvas. The renderer
   passes the default variation location as an empty slice to match the hinter's
   cache key.
+- `Canvas::finish_with_left_crop` can omit a known-transparent left margin in
+  device pixels. Vello CPU 0.4 crops at raster output while keeping the scene's
+  origin and scale. The full-width ARGB8888 buffer includes zeroed margin pixels,
+  so each Wayland buffer is complete even when buffers alternate.
 
 ## nk-wayland
 
