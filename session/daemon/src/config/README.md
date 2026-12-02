@@ -51,6 +51,12 @@ registry, including these behavior details.
 GSettings changes use the existing key watches; cursor-size now uses its registry
 watch to publish the existing follower snapshot rather than adding another watch.
 
+The Xcursor follower mirrors the same cursor theme to
+`~/.local/share/icons/default/index.theme`. It can replace an exact file marked
+`# Managed by nidara-sessiond`, and leaves existing files with any other content
+or file type in place. It publishes only complete files and keeps the inode when
+the theme is unchanged.
+
 ## Validation and limits
 
 `tests/config.rs` exercises all fourteen writes through Config1, exact homes,

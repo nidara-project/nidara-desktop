@@ -221,6 +221,75 @@ fn gtk_ini(g: Gtk) -> Result<(), String> {
     Ok(())
 }
 
+const XCURSOR_MANAGED: &str = "# Managed by nidara-sessiond\n[Icon Theme]\nInherits=";
+
+fn cursor_theme_value(theme: &str) -> bool {
+    !theme.is_empty()
+        && theme.trim() == theme
+        && theme != "default"
+        && !theme.contains(['\n', '\r', '\0', ';', ','])
+}
+
+/// Mirror the theme libXcursor loads by default. Existing files are ours only if the
+/// whole file is the generated form, so a locally added comment or directive preserves it.
+fn xcursor_default(path: &Path, theme: &str) -> Result<(), String> {
+    use std::{
+        fs,
+        io::{ErrorKind, Write},
+    };
+
+    if !cursor_theme_value(theme) {
+        return Err(format!("invalid Xcursor inheritance theme {theme:?}"));
+    }
+    let contents = format!("{XCURSOR_MANAGED}{theme}\n");
+    let file = gio::File::for_path(path);
+    match fs::symlink_metadata(path) {
+        Ok(meta) if !meta.is_file() || meta.len() > 4096 => return Ok(()),
+        Ok(_) => {
+            let (old, etag) = file
+                .load_contents(gio::Cancellable::NONE)
+                .map_err(|e| e.to_string())?;
+            if old.as_slice() == contents.as_bytes() {
+                return Ok(());
+            }
+            let owned = std::str::from_utf8(&old)
+                .ok()
+                .and_then(|old| old.strip_prefix(XCURSOR_MANAGED)?.strip_suffix('\n'))
+                .is_some_and(cursor_theme_value);
+            if owned {
+                let etag = etag.as_deref().ok_or("missing Xcursor file etag")?;
+                file.replace_contents(
+                    contents.as_bytes(),
+                    Some(etag),
+                    false,
+                    gio::FileCreateFlags::REPLACE_DESTINATION,
+                    gio::Cancellable::NONE,
+                )
+                .map_err(|e| e.to_string())?;
+            }
+            return Ok(());
+        }
+        Err(e) if e.kind() == ErrorKind::NotFound => {}
+        Err(e) => return Err(e.to_string()),
+    }
+
+    let parent = path.parent().ok_or("Xcursor default file has no parent")?;
+    fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    let temp = parent.join(format!(".index.theme.{}", glib::uuid_string_random()));
+    let mut pending = fs::File::create_new(&temp).map_err(|e| e.to_string())?;
+    let result = (|| {
+        pending.write_all(contents.as_bytes())?;
+        pending.sync_all()?;
+        // A simultaneous writer wins the initial filename without ever seeing partial contents.
+        match fs::hard_link(&temp, path) {
+            Err(e) if e.kind() == ErrorKind::AlreadyExists => Ok(()),
+            result => result,
+        }
+    })();
+    let _ = fs::remove_file(&temp);
+    result.map_err(|e| e.to_string())
+}
+
 fn socket() -> Option<PathBuf> {
     std::env::var_os("HYALO_SOCKET")
         .map(PathBuf::from)
@@ -543,6 +612,20 @@ pub(super) fn start(store: Handle, changes: Arc<Changes>) {
                     .await
                     .map_err(|e| e.to_string())?
             }
+        },
+    ));
+    tokio::spawn(lane(
+        "xcursor-default",
+        rx.clone(),
+        reset_rx.clone(),
+        |s| s.gtk.as_ref().map(|g| g.cursor.clone()),
+        |theme| async move {
+            tokio::task::spawn_blocking(move || {
+                let path = glib::home_dir().join(".local/share/icons/default/index.theme");
+                xcursor_default(&path, &theme).map_err(|e| format!("{}: {e}", path.display()))
+            })
+            .await
+            .map_err(|e| e.to_string())?
         },
     ));
     tokio::spawn(schedule(store.clone(), rx.clone()));
