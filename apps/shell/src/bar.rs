@@ -1024,6 +1024,10 @@ impl Bar {
                     });
             }
             Item::Widget(Widget::Volume) if self.frame.status.volume.is_some() => {
+                if self.cc_open && self.cc.detail.as_ref().is_some_and(|d| d.page == "volume") {
+                    self.toggle_cc(w);
+                    return;
+                }
                 if !self.cc_open {
                     self.toggle_cc(w);
                 }
