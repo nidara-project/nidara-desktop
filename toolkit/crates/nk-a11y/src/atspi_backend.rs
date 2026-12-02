@@ -429,6 +429,8 @@ impl Actions {
     fn declared(&self) -> Vec<Action> {
         self.0
             .node()
+            .ok()
+            .filter(|n| !n.states.disabled)
             .map(|n| {
                 n.actions
                     .into_iter()
@@ -1076,6 +1078,7 @@ mod tests {
             .unwrap()
             .states
             .disabled = true;
+        assert!(actions.get_actions().is_empty());
         assert!(!actions.do_action(2));
         tree.lock().unwrap().nodes.remove(&1);
         assert!(!actions.do_action(0));

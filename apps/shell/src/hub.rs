@@ -1575,26 +1575,7 @@ impl Hub {
                 };
                 worker(move || crate::prefs::apply(&conn, key, &value));
             }
-            Command::DockSettings => {
-                let Some(conn) = self.apps_conn.clone() else {
-                    return;
-                };
-                worker(move || {
-                    let mut args = vec!["page".to_string(), "dock".to_string()];
-                    if let Some(t) = token {
-                        args.extend(["--xdg-activation-token".to_string(), t]);
-                    }
-                    conn.call_method(
-                        Some("org.nidara.Settings"),
-                        "/org/nidara/Settings",
-                        Some("org.nidara.Settings"),
-                        "Request",
-                        &(args,),
-                    )
-                    .map(|_| ())
-                    .map_err(|e| format!("Settings: {e}"))
-                });
-            }
+            Command::DockSettings => self.open_settings(Some("dock"), token),
             Command::System {
                 action,
                 confirmed: false,
@@ -1631,28 +1612,30 @@ impl Hub {
         use crate::menu::System;
         match action {
             System::About => {}
-            System::Settings => {
-                let Some(conn) = self.apps_conn.clone() else {
-                    return;
-                };
-                worker(move || {
-                    let mut args: Vec<String> = vec![];
-                    if let Some(t) = token {
-                        args.extend(["--xdg-activation-token".to_string(), t]);
-                    }
-                    conn.call_method(
-                        Some("org.nidara.Settings"),
-                        "/org/nidara/Settings",
-                        Some("org.nidara.Settings"),
-                        "Request",
-                        &(args,),
-                    )
-                    .map(|_| ())
-                    .map_err(|e| format!("Settings: {e}"))
-                });
-            }
+            System::Settings => self.open_settings(None, token),
             _ => worker(move || run_session_command(action)),
         }
+    }
+
+    fn open_settings(&self, page: Option<&'static str>, token: Option<String>) {
+        let Some(conn) = self.apps_conn.clone() else {
+            return;
+        };
+        worker(move || {
+            let mut args = page.map_or_else(Vec::new, |id| vec!["page".into(), id.into()]);
+            if let Some(t) = token {
+                args.extend(["--xdg-activation-token".into(), t]);
+            }
+            conn.call_method(
+                Some("org.nidara.Settings"),
+                "/org/nidara/Settings",
+                Some("org.nidara.Settings"),
+                "Request",
+                &(args,),
+            )
+            .map(|_| ())
+            .map_err(|e| format!("Settings: {e}"))
+        });
     }
 
     /// One EditLayout against the revision this hub last read: a concurrent edit is a
