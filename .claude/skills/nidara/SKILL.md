@@ -898,7 +898,8 @@ The Rust bar (B1) is the same process, started with `--bar`: `apps/shell/BAR.md`
 check is `apps/shell/check-bar-headless.sh` (the dock's check plus the bar).
 The System menu keeps the bar's AT-SPI actions available so its opener can
 close it and other bar controls can dismiss it before acting.
-Its Control Center (B2) is `apps/shell/CC.md`.
+Its Control Center (B2) is `apps/shell/CC.md`. The bar volume button opens its
+existing volume detail through the shared pointer and reader action.
 B2.2 details replace the grid on this same surface. Read CC.md before editing:
 row identities pin service owners/epochs (seek also pins its track); stale replies
 belong only to their issuing view; slider writes coalesce per destination.
