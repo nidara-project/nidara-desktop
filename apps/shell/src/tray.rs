@@ -127,10 +127,17 @@ pub fn items_of(
             if status == "Passive" {
                 return None;
             }
-            let title = [text(p, "Title"), text(p, "ToolTipTitle"), text(p, "Id")]
-                .into_iter()
-                .find(|t| !t.is_empty())
-                .unwrap_or_default();
+            let title = text(p, "Title");
+            let title = if title.trim().is_empty() {
+                p.get("ToolTip")
+                    .and_then(|value| value.try_clone().ok())
+                    .and_then(|value| <(String, String, String)>::try_from(value).ok())
+                    .map(|(_, title, _)| title)
+                    .filter(|title| !title.trim().is_empty())
+                    .unwrap_or_else(|| text(p, "Id"))
+            } else {
+                title
+            };
             Some(TrayItem {
                 id: text(p, "Id"),
                 handle: text(p, "Handle"),
@@ -459,6 +466,23 @@ mod tests {
         assert_eq!(items[0].pid, Some(42));
         assert!(items[0].menu && !items[0].item_is_menu);
         assert_eq!(asked, [("a".to_string(), false)]);
+    }
+
+    #[test]
+    fn the_tray_falls_back_to_the_title_in_the_wire_tooltip_before_the_raw_id() {
+        let tooltip = Value::from(("browser-icon", "Browser", "Browser is running"));
+        let row = |title| {
+            props(&[
+                ("Handle", Value::from("a")),
+                ("Generation", Value::from(1u64)),
+                ("Id", Value::from("browser_status_icon_1")),
+                ("Title", Value::from(title)),
+                ("ToolTip", tooltip.try_clone().unwrap()),
+            ])
+        };
+        let items = items_of(&[row(""), row("Browser profile")], |_, _| None);
+        assert_eq!(items[0].title, "Browser");
+        assert_eq!(items[1].title, "Browser profile");
     }
 
     #[test]

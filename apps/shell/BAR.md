@@ -120,7 +120,8 @@ suspend`, `uwsm stop`, `systemctl reboot`, `systemctl poweroff`.
 ## Accessibility
 
 A window "Bar" with its items in the order drawn: the mark ("System menu"), the title (a
-label), the island ("Desktops", "desktop N of 5"), each tray item by its title, each
+label), the island ("Desktops", "desktop N of 5"), each tray item by its title
+(with the Tray1 tooltip title, then SNI Id as fallbacks), each
 widget with its state ("Wi-Fi", "connected, signal 3 of 3"), the Control Center (its
 panel and tiles, `CC.md`) and the clock (Notification Center/calendar). An open menu's rows join under the root, as on the
 dock (#971). The System menu leaves the bar's actions available to the reader.

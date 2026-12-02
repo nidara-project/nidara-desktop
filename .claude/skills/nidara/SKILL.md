@@ -887,6 +887,9 @@ dock or bar. Its gotchas:
 The checks are nested, not in CI: `toolkit/crates/nk-wayland/check-layer-headless.sh`
 with `NK_LAYER_CHECK`. Before acting, they wait for Hyalo's "Xwayland ready".
 
+The native tray uses the SNI Title first, then the title in Tray1's
+`ToolTip (sss)` metadata. The Id stays the preference and identity key.
+
 The Rust dock is `apps/shell` (binary `nidara-shell`, D1–D2 of #959). Read
 `apps/shell/DOCK.md` first: what each step of the series owns, and what is not there yet.
 The Rust bar (B1) is the same process, started with `--bar`: `apps/shell/BAR.md`. Its
