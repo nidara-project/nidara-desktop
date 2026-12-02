@@ -2942,6 +2942,10 @@ between them. Keep these edges shared when changing title height or scale.
 The shared `graded_panes` omits bands under one device pixel, including bands
 whose snapped edges coincide on Apps' hidden 1×1 search blur layer.
 
+A placed control derives its component mark ownership once per layout. Paint
+and input consult it by placement index. Geometry-only swipes preserve those
+indices.
+
 D8's `focus_visible` is input modality, not semantic focus. Do not use `tab()` for
 automatic focus recovery: it marks keyboard input; internal recovery traverses
 without changing modality. Pointer input in root or layer coordinates hides the

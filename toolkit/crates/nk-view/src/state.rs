@@ -162,6 +162,8 @@ pub struct ViewState {
     profile: bool,
     metrics: LayoutMetrics,
     placed: Vec<Placed>,
+    /// Mark ownership by controlling placement index. Swipes only change geometry.
+    control_marks: Vec<bool>,
     /// The placement before swipes move it; what a rebuild compares panes against.
     laid: Vec<Placed>,
     now: Instant,
@@ -236,6 +238,7 @@ impl ViewState {
             profile: false,
             metrics: LayoutMetrics::default(),
             placed: vec![],
+            control_marks: Vec::new(),
             laid: vec![],
             now: Instant::now(),
             drag: None,
@@ -673,6 +676,15 @@ impl ViewState {
         self.motion
             .slide(&mut placed, now, &tokens.motion, self.scale);
         self.now = now;
+        self.control_marks.clear();
+        self.control_marks.resize(placed.len(), false);
+        for p in &placed {
+            if let Some(owner) = p.control
+                && p.part().is_some_and(|part| part.component().owns_mark())
+            {
+                self.control_marks[owner] = true;
+            }
+        }
         self.laid = placed;
         self.reswipe();
         if self
@@ -1042,9 +1054,7 @@ impl ViewState {
         std::mem::take(&mut self.host_requests)
     }
     fn holds_mark(&self, i: usize) -> bool {
-        self.placed.iter().any(|p| {
-            p.control == Some(i) && p.part().is_some_and(|part| part.component().owns_mark())
-        })
+        self.control_marks[i]
     }
     fn silhouette(&self, i: usize) -> Option<Rect> {
         let p = &self.placed[i];

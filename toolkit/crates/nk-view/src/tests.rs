@@ -4283,6 +4283,25 @@ fn a_row_with_a_switch_is_not_lit_as_selected() {
     };
     assert!(lit_at("choice"), "a selected choice is lit");
     assert!(!lit_at("wifi"), "the switch shows it; the row is not lit");
+
+    let rebuilt = Node::pane(
+        "glass",
+        Corner::Token(Radius::Lg),
+        row("wifi", Node::text("wifi/t", "Wi-Fi", style(14.))),
+    );
+    let now = Instant::now();
+    s.layout(
+        &rebuilt,
+        (200., 80.),
+        1.,
+        t.with_types(&types()),
+        &mut backend(),
+        now,
+    );
+    assert!(
+        s.frame(&t, now).states.iter().any(|st| st.wash[3] > 0.),
+        "a rebuilt plain row with the same key paints its own mark"
+    );
 }
 
 #[test]
