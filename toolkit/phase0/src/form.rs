@@ -311,6 +311,8 @@ impl Form {
     fn tree(&self) -> Tree {
         let mut nodes = BTreeMap::new();
         let mut root = Node::new(ROOT, Role::Window, "Nidara accessibility form");
+        root.attributes
+            .insert("application-name".into(), "Nidara Kit demo".into());
         // While the dialog is up it holds the keyboard, and `active` follows it there.
         root.states.active =
             self.active && !self.dialog && self.control.as_deref() != Some("active");
