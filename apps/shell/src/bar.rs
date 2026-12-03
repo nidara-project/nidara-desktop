@@ -2699,13 +2699,19 @@ impl Application for Bar {
                         };
                         let style = self.style().unwrap();
                         let look = self.look.as_mut().unwrap();
-                        if let Ok(layout) = look.text.layout(&text, &style, f32::MAX) {
-                            let h = f64::from(layout.measured_size().height);
-                            let at = (
-                                (b[0] + m::TEXT_PAD) as f32,
-                                (b[1] + (b[3] - h) / 2.).round() as f32,
-                            );
-                            c.layout(&layout, at, ink(1.))?;
+                        let painted =
+                            look.text
+                                .layout(&text, &style, f32::MAX)
+                                .and_then(|layout| {
+                                    let h = f64::from(layout.measured_size().height);
+                                    let at = (
+                                        (b[0] + m::TEXT_PAD) as f32,
+                                        (b[1] + (b[3] - h) / 2.).round() as f32,
+                                    );
+                                    c.layout(&layout, at, ink(1.))
+                                });
+                        if let Err(error) = painted {
+                            nk::diagnostics::warning(format!("paint bar {item:?}: {error}"));
                         }
                     }
                     Item::Island => {}
@@ -2739,7 +2745,7 @@ impl Application for Bar {
             let look = self.look.as_mut().unwrap();
             c.push_zoom(pivot, now.scale);
             c.push_opacity(now.content);
-            self.cc.paint(&mut c, look, &self.frame.status, fallback)?;
+            self.cc.paint(&mut c, look, &self.frame.status, fallback);
             c.pop_opacity();
             c.pop_zoom();
         }
@@ -2793,7 +2799,7 @@ impl Application for Bar {
                     namespace: &self.name,
                     scale: f.scale,
                 },
-            )?;
+            );
         }
         Ok(c.finish())
     }

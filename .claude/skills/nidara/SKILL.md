@@ -951,6 +951,9 @@ The Rust bar (B1) is the same process, started with `--bar`: `apps/shell/BAR.md`
 check is `apps/shell/check-bar-headless.sh` (the dock's check plus the bar).
 The System menu keeps the bar's AT-SPI actions available so its opener can
 close it and other bar controls can dismiss it before acting.
+Manually drawn bar, notification and Control Center labels report render
+errors through `nk::diagnostics::warning`. Restore any clip and opacity for the
+affected text before drawing further content.
 Its Control Center (B2) is `apps/shell/CC.md`. The bar volume button opens its
 existing volume detail through the shared pointer and reader action.
 The Control Center editor registers every layer before preparing it. If a

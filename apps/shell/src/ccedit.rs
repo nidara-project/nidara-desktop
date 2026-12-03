@@ -1274,16 +1274,11 @@ impl Editor {
             base_rect(c, p, base);
         }
     }
-    pub fn paint(
-        &mut self,
-        c: &mut Canvas,
-        look: &mut Look,
-        base: Option<Color>,
-    ) -> nk_wayland::Result<()> {
+    pub fn paint(&mut self, c: &mut Canvas, look: &mut Look, base: Option<Color>) {
         self.accent = look.window.tokens.look.accent.components.map(f64::from);
         self.accent[3] = 0.2;
         let Some(tokens) = self.tokens.clone() else {
-            return Ok(());
+            return;
         };
         self.last = self.view.frame(&tokens, std::time::Instant::now());
         if let Some(base) = base {
@@ -1327,7 +1322,7 @@ impl Editor {
                     [r[0] + 8., r[1] + 2., 20., 24.],
                     1,
                     1.,
-                )?;
+                );
                 c.pop_clip();
                 c.pop_opacity();
             }
@@ -1335,7 +1330,6 @@ impl Editor {
         if self.menu_rect.is_some() && !self.menu_layered {
             self.paint_menu(c, base);
         }
-        Ok(())
     }
     /// The size menu, on its own layer in Hyalo or on the panel without layers.
     pub fn paint_menu(&mut self, c: &mut Canvas, base: Option<Color>) {

@@ -763,9 +763,10 @@ impl Cc {
         look: &mut Look,
         status: &Status,
         fallback: Option<Color>,
-    ) -> nk_wayland::Result<()> {
+    ) {
         if let Some(d) = &mut self.detail {
-            return d.paint(c, look, fallback);
+            d.paint(c, look, fallback);
+            return;
         }
         self.editor.paint_under(c, fallback);
         c.clip(rect(self.editor.viewport));
@@ -793,11 +794,10 @@ impl Cc {
             ) {
                 eprintln!("nidara-shell: the CC grid cannot be drawn: {e}");
             }
-            paint_slots(c, look, &self.state, status, cover.as_deref(), &mut glyph)?;
+            paint_slots(c, look, &self.state, status, cover.as_deref(), &mut glyph);
         }
         c.pop_clip();
-        self.editor.paint(c, look, fallback)?;
-        Ok(())
+        self.editor.paint(c, look, fallback);
     }
 
     pub fn edit_tiles(&self) -> Vec<(&'static str, [f64; 4], Size)> {
@@ -862,7 +862,7 @@ impl Cc {
             &mut glyph,
             None,
         )?;
-        paint_slots(c, look, state, status, cover.as_deref(), &mut glyph)?;
+        paint_slots(c, look, state, status, cover.as_deref(), &mut glyph);
         if !layout::meta_of(id).unwrap().fixed {
             crate::notification_card::text(
                 c,
@@ -875,7 +875,7 @@ impl Cc {
                 [placed.rect[2] - 14., 6., 20., 24.],
                 1,
                 1.,
-            )?;
+            );
         }
         Ok(())
     }
@@ -1404,7 +1404,7 @@ fn paint_slots(
     status: &Status,
     cover: Option<&Raster>,
     glyph: &mut dyn FnMut(&str, f64) -> Option<Arc<nk_icons::Icon>>,
-) -> nk_wayland::Result<()> {
+) {
     for n in state.placed() {
         let (Some((id, part)), Some(visible)) = (n.key.0.split_once('/'), n.visible()) else {
             continue;
@@ -1415,101 +1415,106 @@ fn paint_slots(
         let r = n.rect;
         c.push_opacity(n.alpha);
         c.clip(rect(visible));
-        match (id, part) {
-            ("media", "cover") => {
-                let radius = if r[2] >= layout::UNIT {
-                    r[2] / 2.
-                } else if r[2] > 50. {
-                    15.
-                } else {
-                    10.
-                };
-                match cover {
-                    Some(art) => {
-                        c.clip_rounded_rect(rect(r), radius);
-                        c.image(art, rect(r), ImageFit::Cover);
-                        c.pop_clip();
-                    }
-                    None if r[2] >= layout::UNIT => {
-                        if let Some(i) = glyph("nd-media-playback-start", 22.) {
-                            c.icon(&i, centred(r, 22.), ink(1.));
-                        }
-                    }
-                    None => c.rounded_rect(rect(r), radius, ink(SURFACE as f32)),
-                }
-            }
-            ("battery", "glyph") => {
-                if let Some(b) = status.battery {
-                    crate::bar::paint_battery(c, rect(r), b);
-                }
-            }
-            ("cpu_memory", ring) if ring.starts_with("ring") => {
-                let (cpu, ram) = status.aux.resources.unwrap_or((0., 0.));
-                let value = if ring == "ring0" { cpu } else { ram };
-                let large = r[2] > 40.;
-                let (cx, cy) = (r[0] + r[2] / 2., r[1] + r[3] / 2.);
-                let width = if large { 5. } else { 4. };
-                c.progress_arc((cx, cy), r[2] / 2. - 3., width, 1., ink(0.18));
-                c.progress_arc((cx, cy), r[2] / 2. - 3., width, value, ink(1.));
-                let number = if status.aux.resources.is_some() {
-                    format!("{:.0}", value * 100.)
-                } else {
-                    "—".into()
-                };
-                let style = TextStyle {
-                    size: if large { 18. } else { 12. },
-                    ..look.base.clone()
-                };
-                let l = lay_out(look, &number, &style, f32::MAX)?;
-                let m = l.measured_size();
-                c.layout(
-                    &l,
-                    (
-                        (cx - f64::from(m.width) / 2.) as f32,
-                        (cy - f64::from(m.height) / 2.) as f32,
-                    ),
-                    ink(1.),
-                )?;
-            }
-            ("volume" | "brightness", "value") => {
-                let key = key_of(Target::Slider(if id == "volume" {
-                    "volume"
-                } else {
-                    "brightness"
-                }))
-                .unwrap();
-                let value = state.value(&key).unwrap_or(0.);
-                let label = format!("{value}%");
-                let tall = state.rect(&key).is_some_and(|s| s[3] > s[2]);
-                let style = if tall {
-                    style(look, TEXT, BOLD)
-                } else {
-                    style(look, SMALL, 400.)
-                };
-                let l = lay_out(look, &label, &style, f32::MAX)?;
-                let m = l.measured_size();
-                let (w, h) = (f64::from(m.width), f64::from(m.height));
-                let y = r[1] + (r[3] - h) / 2.;
-                if tall {
-                    // Over the fill it turns dark, as nk-view's own content does.
-                    let s = state.rect(&key).unwrap_or(r);
-                    let top = s[1] + s[3] * (1. - value / 100.);
-                    let colour = if y + h / 2. >= top {
-                        Color::new([0., 0., 0., 0.85])
+        let painted = (|| -> nk_text::Result<()> {
+            match (id, part) {
+                ("media", "cover") => {
+                    let radius = if r[2] >= layout::UNIT {
+                        r[2] / 2.
+                    } else if r[2] > 50. {
+                        15.
                     } else {
-                        ink(1.)
+                        10.
                     };
-                    c.layout(&l, ((r[0] + (r[2] - w) / 2.) as f32, y as f32), colour)?;
-                } else {
-                    c.layout(&l, ((r[0] + r[2] - w) as f32, y as f32), ink(DIM))?;
+                    match cover {
+                        Some(art) => {
+                            c.clip_rounded_rect(rect(r), radius);
+                            c.image(art, rect(r), ImageFit::Cover);
+                            c.pop_clip();
+                        }
+                        None if r[2] >= layout::UNIT => {
+                            if let Some(i) = glyph("nd-media-playback-start", 22.) {
+                                c.icon(&i, centred(r, 22.), ink(1.));
+                            }
+                        }
+                        None => c.rounded_rect(rect(r), radius, ink(SURFACE as f32)),
+                    }
                 }
+                ("battery", "glyph") => {
+                    if let Some(b) = status.battery {
+                        crate::bar::paint_battery(c, rect(r), b);
+                    }
+                }
+                ("cpu_memory", ring) if ring.starts_with("ring") => {
+                    let (cpu, ram) = status.aux.resources.unwrap_or((0., 0.));
+                    let value = if ring == "ring0" { cpu } else { ram };
+                    let large = r[2] > 40.;
+                    let (cx, cy) = (r[0] + r[2] / 2., r[1] + r[3] / 2.);
+                    let width = if large { 5. } else { 4. };
+                    c.progress_arc((cx, cy), r[2] / 2. - 3., width, 1., ink(0.18));
+                    c.progress_arc((cx, cy), r[2] / 2. - 3., width, value, ink(1.));
+                    let number = if status.aux.resources.is_some() {
+                        format!("{:.0}", value * 100.)
+                    } else {
+                        "—".into()
+                    };
+                    let style = TextStyle {
+                        size: if large { 18. } else { 12. },
+                        ..look.base.clone()
+                    };
+                    let l = lay_out(look, &number, &style, f32::MAX)?;
+                    let m = l.measured_size();
+                    c.layout(
+                        &l,
+                        (
+                            (cx - f64::from(m.width) / 2.) as f32,
+                            (cy - f64::from(m.height) / 2.) as f32,
+                        ),
+                        ink(1.),
+                    )?;
+                }
+                ("volume" | "brightness", "value") => {
+                    let key = key_of(Target::Slider(if id == "volume" {
+                        "volume"
+                    } else {
+                        "brightness"
+                    }))
+                    .unwrap();
+                    let value = state.value(&key).unwrap_or(0.);
+                    let label = format!("{value}%");
+                    let tall = state.rect(&key).is_some_and(|s| s[3] > s[2]);
+                    let style = if tall {
+                        style(look, TEXT, BOLD)
+                    } else {
+                        style(look, SMALL, 400.)
+                    };
+                    let l = lay_out(look, &label, &style, f32::MAX)?;
+                    let m = l.measured_size();
+                    let (w, h) = (f64::from(m.width), f64::from(m.height));
+                    let y = r[1] + (r[3] - h) / 2.;
+                    if tall {
+                        // Over the fill it turns dark, as nk-view's own content does.
+                        let s = state.rect(&key).unwrap_or(r);
+                        let top = s[1] + s[3] * (1. - value / 100.);
+                        let colour = if y + h / 2. >= top {
+                            Color::new([0., 0., 0., 0.85])
+                        } else {
+                            ink(1.)
+                        };
+                        c.layout(&l, ((r[0] + (r[2] - w) / 2.) as f32, y as f32), colour)?;
+                    } else {
+                        c.layout(&l, ((r[0] + r[2] - w) as f32, y as f32), ink(DIM))?;
+                    }
+                }
+                _ => {}
             }
-            _ => {}
-        }
+            Ok(())
+        })();
         c.pop_clip();
         c.pop_opacity();
+        if let Err(error) = painted {
+            nk::diagnostics::warning(format!("paint Control Center {}: {error}", n.key.0));
+        }
     }
-    Ok(())
 }
 
 /// Whether a tile can be shown: its service there, its hardware present. A widget the

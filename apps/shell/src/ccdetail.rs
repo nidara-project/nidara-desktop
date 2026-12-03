@@ -745,14 +745,9 @@ impl Detail {
     }
     /// The rows, then what nk-view leaves to the surface: a toggle row's mark and a clipboard
     /// entry's picture, in their slots (VIEW.md §12.3).
-    pub fn paint(
-        &mut self,
-        c: &mut Canvas,
-        look: &mut Look,
-        fallback: Option<Color>,
-    ) -> nk_wayland::Result<()> {
+    pub fn paint(&mut self, c: &mut Canvas, look: &mut Look, fallback: Option<Color>) {
         let Some(tokens) = self.tokens.as_ref() else {
-            return Ok(());
+            return;
         };
         if let Some(base) = fallback {
             c.rounded_rect(rect(self.panel), SQUARE_RADIUS, base);
@@ -801,7 +796,6 @@ impl Detail {
             c.pop_clip();
             c.pop_opacity();
         }
-        Ok(())
     }
     /// The washes the last painted frame declared.
     pub fn states(&self) -> Vec<StateRegion> {

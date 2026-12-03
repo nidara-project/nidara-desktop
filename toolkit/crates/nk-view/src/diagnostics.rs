@@ -27,8 +27,8 @@ pub fn critical(message: String) {
     report_once("nk-CRITICAL", message);
 }
 
-/// Report a recoverable failure without interrupting the window loop.
-pub(crate) fn warning(message: String) {
+/// Report a recoverable failure once per message without interrupting the window loop.
+pub fn warning(message: String) {
     report_once("nk-WARNING", message);
 }
 
