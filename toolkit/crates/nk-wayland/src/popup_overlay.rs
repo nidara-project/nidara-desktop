@@ -115,6 +115,14 @@ impl Window {
         };
         let shell = self.wm.as_ref().ok_or("xdg shell missing")?;
         let compositor = self.compositor.as_ref().ok_or("compositor missing")?;
+        let grab = grab
+            .map(|serial| {
+                self.seat
+                    .as_ref()
+                    .map(|seat| (seat, serial))
+                    .ok_or("popup grab requires a seat")
+            })
+            .transpose()?;
 
         let id = PopupId(NEXT.fetch_add(1, Ordering::Relaxed));
         let surface = compositor.create_surface(&self.qh, id);
@@ -128,11 +136,8 @@ impl Window {
             layer.get_popup(&popup);
         }
         positioner.destroy();
-        if let Some(serial) = grab {
-            popup.grab(
-                self.seat.as_ref().ok_or("popup grab requires a seat")?,
-                serial,
-            );
+        if let Some((seat, serial)) = grab {
+            popup.grab(seat, serial);
         }
         let viewport = self
             .viewporter
@@ -260,6 +265,22 @@ impl Window {
         bytes: &[u8],
         material: Option<&Material>,
     ) -> Result<bool> {
+        let painted = self.stage_popup_overlay(id, frame, bytes, material)?;
+        if painted {
+            crate::flush::connection(&self.connection).map_err(err)?;
+        }
+        Ok(painted)
+    }
+
+    /// Queue the popup buffer for the window loop's flush. Errors here are local to
+    /// preparation of this popup. The loop still reports connection failures.
+    pub fn stage_popup_overlay(
+        &mut self,
+        id: PopupId,
+        frame: Frame,
+        bytes: &[u8],
+        material: Option<&Material>,
+    ) -> Result<bool> {
         let actual = self
             .popup_overlay_frame(id)?
             .ok_or("popup frame unavailable")?;
@@ -312,7 +333,6 @@ impl Window {
         p.surface.frame(&self.qh, id);
         p.pending = true;
         p.surface.commit();
-        crate::flush::connection(&self.connection).map_err(err)?;
         Ok(true)
     }
 }
@@ -355,7 +375,11 @@ impl Dispatch<xdg_popup::XdgPopup, PopupId> for Window {
                     height,
                 } => {
                     if let Err(error) = o.geometry.stage(x, y, width, height) {
-                        w.events.push(Event::Error(error));
+                        eprintln!("nk-wayland: dismissing popup {id:?}: {error}");
+                        w.events.push(Event::PopupOverlay {
+                            id: *id,
+                            event: PopupEvent::Done,
+                        });
                     }
                 }
                 xdg_popup::Event::Repositioned { token } => w.events.push(Event::PopupOverlay {

@@ -568,6 +568,11 @@ xdg_popup + xdg_surface configure geometry, never requested placement. Repositio
 requires xdg-shell v3 and reports the acknowledged token. The host updates its
 hint when output/workarea changes; the compositor also re-constrains live popups.
 
+An invalid overlay configure is handled as popup dismissal. AppWindow also dismisses
+a popup after a local buffer preparation failure, clears its expanded state and restores
+eligible owner focus. Its buffer staging goes through the window loop's Wayland flush,
+where connection errors still terminate the loop.
+
 Hyalo constrains normal-window popup roots to its actual arranged usable output
 area, including exclusive layer reservations. Layer-shell roots use the whole
 output so their own reserved bar does not exclude their menus. Reposition and

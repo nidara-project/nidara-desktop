@@ -155,6 +155,11 @@ impl Window {
             .subcompositor
             .as_ref()
             .ok_or("missing wl_subcompositor")?;
+        let viewporter = self.viewporter.as_ref().ok_or("missing wp_viewporter")?;
+        let materials = self
+            .materials
+            .as_ref()
+            .ok_or("missing nidara-material-v1")?;
         let id = LayerId(NEXT_ID.fetch_add(1, Ordering::Relaxed));
         let surface = self
             .compositor
@@ -164,16 +169,8 @@ impl Window {
         let subsurface = sub.get_subsurface(&surface, self.surface.as_ref().unwrap(), &self.qh, ());
         subsurface.set_sync();
         let proxy = manager.get_layer(&surface, &self.qh, id);
-        let viewport = self
-            .viewporter
-            .as_ref()
-            .ok_or("missing wp_viewporter")?
-            .get_viewport(&surface, &self.qh, ());
-        let material = self
-            .materials
-            .as_ref()
-            .ok_or("missing nidara-material-v1")?
-            .get_material(&surface, &self.qh, ());
+        let viewport = viewporter.get_viewport(&surface, &self.qh, ());
+        let material = materials.get_material(&surface, &self.qh, ());
         self.layers.push(Layer {
             id,
             surface,
