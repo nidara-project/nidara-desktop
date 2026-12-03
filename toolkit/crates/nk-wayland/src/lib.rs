@@ -56,7 +56,7 @@ use protocol::material::{nidara_material_manager_v1, nidara_material_v1};
 use std::{
     fs::File,
     io::{Read, Write},
-    os::{fd::AsFd, unix::fs::FileExt},
+    os::fd::AsFd,
     time::{Duration, Instant},
 };
 use wayland_client::{
@@ -2245,8 +2245,7 @@ impl Dispatch<wl_seat::WlSeat, ()> for Window {
                 }
             } else if let Some(k) = w.keyboard_proxy.take() {
                 k.release();
-                w.keyboard.root_enter = None;
-                w.keyboard.reset();
+                w.keyboard.remove_device();
                 w.events.push(Event::Focus(false));
             }
             if c.contains(wl_seat::Capability::Pointer) {
@@ -2277,28 +2276,7 @@ impl Dispatch<wl_keyboard::WlKeyboard, ()> for Window {
                 fd,
                 size,
             } => {
-                // A compositor may send dup()s of the same keymap fd to many
-                // clients. Positioned reads MUST leave its shared offset alone.
-                let file = File::from(fd);
-                let mut bytes = vec![0; size.min(16 * 1024 * 1024) as usize];
-                let read = file.read_exact_at(&mut bytes, 0);
-                let map = read
-                    .ok()
-                    .and_then(|_| String::from_utf8(bytes).ok())
-                    .and_then(|s| {
-                        xkbcommon::xkb::Keymap::new_from_string(
-                            &w.keyboard.context,
-                            s,
-                            xkbcommon::xkb::KEYMAP_FORMAT_TEXT_V1,
-                            xkbcommon::xkb::KEYMAP_COMPILE_NO_FLAGS,
-                        )
-                    });
-                if let Some(m) = map {
-                    w.keyboard.state = Some(xkbcommon::xkb::State::new(&m));
-                    w.keyboard.reset();
-                } else {
-                    w.events.push(Event::Error("invalid XKB keymap".into()));
-                }
+                w.keyboard.set_keymap(File::from(fd), size);
             }
             wl_keyboard::Event::Enter {
                 serial, surface, ..

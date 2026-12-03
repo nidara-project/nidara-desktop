@@ -32,8 +32,55 @@ pub(super) struct Controls {
     pub manager: Option<nidara_window_controls_manager_v1::NidaraWindowControlsManagerV1>,
     proxy: Option<nidara_window_controls_v1::NidaraWindowControlsV1>,
     layout: Option<ControlsLayout>,
+    last_bad_layout: Option<&'static str>,
     sent: Option<(f64, f64, bool)>,
 }
+impl Controls {
+    fn update_layout(
+        &mut self,
+        side: WEnum<nidara_window_controls_v1::Side>,
+        width: f64,
+        height: f64,
+    ) -> Option<ControlsLayout> {
+        let layout = match decode_layout(side, width, height) {
+            Ok(layout) => layout,
+            Err(reason) => {
+                if self.last_bad_layout != Some(reason) {
+                    eprintln!("nk-wayland: discarded window control layout: {reason}");
+                    self.last_bad_layout = Some(reason);
+                }
+                return None;
+            }
+        };
+        self.last_bad_layout = None;
+        if self.layout == Some(layout) {
+            return None;
+        }
+        self.layout = Some(layout);
+        Some(layout)
+    }
+}
+
+fn decode_layout(
+    side: WEnum<nidara_window_controls_v1::Side>,
+    width: f64,
+    height: f64,
+) -> std::result::Result<ControlsLayout, &'static str> {
+    let side = match side {
+        WEnum::Value(nidara_window_controls_v1::Side::Left) => ControlsSide::Left,
+        WEnum::Value(nidara_window_controls_v1::Side::Right) => ControlsSide::Right,
+        _ => return Err("unknown side"),
+    };
+    if !width.is_finite() || !height.is_finite() || width <= 0. || height <= 0. {
+        return Err("invalid dimensions");
+    }
+    Ok(ControlsLayout {
+        side,
+        width,
+        height,
+    })
+}
+
 impl Window {
     /// The caller supplies the serial of the initiating pointer press, not a
     /// later configure, keyboard event or release from the drained event queue.
@@ -128,31 +175,52 @@ impl Dispatch<nidara_window_controls_v1::NidaraWindowControlsV1, ()> for Window 
             width,
             height,
         } = event;
-        {
-            let side = match side {
-                WEnum::Value(nidara_window_controls_v1::Side::Left) => ControlsSide::Left,
-                WEnum::Value(nidara_window_controls_v1::Side::Right) => ControlsSide::Right,
-                _ => {
-                    w.events.push(Event::Error("unknown controls side".into()));
-                    return;
-                }
-            };
-            if !width.is_finite() || !height.is_finite() || width <= 0. || height <= 0. {
-                w.events
-                    .push(Event::Error("invalid server control layout".into()));
-                return;
-            }
-            let layout = ControlsLayout {
-                side,
-                width,
-                height,
-            };
-            if w.controls.layout != Some(layout) {
-                w.controls.layout = Some(layout);
-                w.events.push(Event::ControlsLayout(layout));
-                w.redraw();
-            }
+        if let Some(layout) = w.controls.update_layout(side, width, height) {
+            w.events.push(Event::ControlsLayout(layout));
+            w.redraw();
         }
     }
 }
 delegate_noop!(Window: ignore nidara_window_controls_manager_v1::NidaraWindowControlsManagerV1);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use nidara_window_controls_v1::Side;
+
+    #[test]
+    fn malformed_control_layouts_keep_the_last_valid_box() {
+        let mut controls = Controls::default();
+        assert!(
+            controls
+                .update_layout(WEnum::Unknown(42), 96., 24.)
+                .is_none()
+        );
+        assert!(controls.layout.is_none());
+
+        let right = controls.update_layout(WEnum::Value(Side::Right), 96., 24.);
+        assert_eq!(right.unwrap().side, ControlsSide::Right);
+        for (width, height) in [(0., 24.), (-1., 24.), (96., 0.), (f64::NAN, 24.)] {
+            assert!(
+                controls
+                    .update_layout(WEnum::Value(Side::Left), width, height)
+                    .is_none()
+            );
+            assert_eq!(controls.layout, right);
+        }
+        assert!(
+            controls
+                .update_layout(WEnum::Unknown(42), 96., 24.)
+                .is_none()
+        );
+        assert_eq!(controls.layout, right);
+        let left = controls.update_layout(WEnum::Value(Side::Left), 60., 24.);
+        assert_eq!(left.unwrap().side, ControlsSide::Left);
+        assert_eq!(controls.layout, left);
+        assert!(
+            controls
+                .update_layout(WEnum::Value(Side::Left), 60., 24.)
+                .is_none()
+        );
+    }
+}

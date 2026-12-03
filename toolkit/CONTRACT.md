@@ -209,6 +209,9 @@ errors leave the native window loop and which failures are handled locally.
   caller through its existing error path.
 - A toplevel (xdg-shell), shm buffers, frame callbacks, `wp_presentation` feedback, fractional
   scale, the seat (pointer, keyboard with xkbcommon: Compose, dead keys, repeat).
+- XKB and window-control layout updates take effect after validation. A malformed
+  update keeps the existing map or controls box. The first valid update enables
+  keyboard decoding or provides the box to reserve.
 - **text-input-v3 as a client** (the IME test): enable/disable with focus, `set_surrounding_text`
   (never for a password field: `content_type` purpose password, no surrounding text),
   `set_cursor_rectangle` in the field's surface coordinates, preedit and commit applied through

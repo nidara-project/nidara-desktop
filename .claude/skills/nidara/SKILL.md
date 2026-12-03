@@ -811,6 +811,7 @@ rest. A local failure in an AppWindow dialog cancels the draft and restores the 
 reader publication and eligible launcher focus. Parent-loop and connection failures
 propagate. When a local repaint fails after an ordinary AppWindow's first valid frame,
 nk-wayland keeps the committed pixels and retries the latest state after 250 ms.
+A malformed keymap or server control layout leaves the last valid map or layout in use.
 See the native window exit paths in `toolkit/WINDOW-ERRORS.md`.
 The shared view layout retains measured subtrees while their expanded content, width and
 layout inputs hold. It places the current tree against the current scroll offsets and clips
