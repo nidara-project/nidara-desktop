@@ -487,6 +487,10 @@ SaveFile shows a Name field (focused; a file picked in the list lends its name; 
 typed enters it) and asks with an `Alert` whose Replace is destructive before writing over a file;
 SaveFiles chooses a folder and numbers a name that is taken (`a (2).txt`), never asking. New
 Folder (saving or choosing folders) makes the folder and enters it.
+If a new listing worker cannot start, the chooser reports the failure and keeps
+its current directory, selection, history and view options. Both save methods
+leave the dialog open when a destination lookup fails. A dangling symlink
+occupies a name for SaveFiles and requires confirmation for SaveFile.
 `nk::FontButton` previews the current face with its explicit pt/px unit. `nk::FontDialog`
 uses the parent text backend's own catalogue and loads faces only for the selected family.
 Monospace filtering checks one default face per family. Choose returns the draft; the size field

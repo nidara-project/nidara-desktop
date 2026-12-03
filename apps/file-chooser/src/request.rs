@@ -3,6 +3,8 @@ use nk::files::Filter;
 use serde::{Deserialize, Serialize};
 use std::{
     ffi::OsString,
+    fs::{self, Metadata},
+    io,
     os::unix::ffi::OsStringExt,
     path::{Path, PathBuf},
 };
@@ -129,10 +131,14 @@ pub fn valid_name(name: &std::ffi::OsStr) -> bool {
 
 /// `name` in `folder`, or `name (2)`, `name (3)`… before its extension when that is taken:
 /// how SaveFiles keeps every file it was given without writing over one already there.
-pub fn free_name(folder: &Path, name: &std::ffi::OsStr, taken: impl Fn(&Path) -> bool) -> PathBuf {
+pub fn free_name(
+    folder: &Path,
+    name: &std::ffi::OsStr,
+    mut taken: impl FnMut(&Path) -> io::Result<bool>,
+) -> io::Result<PathBuf> {
     let first = folder.join(name);
-    if !taken(&first) {
-        return first;
+    if !taken(&first)? {
+        return Ok(first);
     }
     let path = Path::new(name);
     let stem = path.file_stem().unwrap_or(name).to_string_lossy();
@@ -142,8 +148,29 @@ pub fn free_name(folder: &Path, name: &std::ffi::OsStr, taken: impl Fn(&Path) ->
         .unwrap_or_default();
     (2..)
         .map(|n| folder.join(format!("{stem} ({n}){extension}")))
-        .find(|candidate| !taken(candidate))
+        .find_map(|candidate| match taken(&candidate) {
+            Ok(true) => None,
+            Ok(false) => Some(Ok(candidate)),
+            Err(error) => Some(Err(error)),
+        })
         .expect("an unbounded range finds a free name")
+}
+
+/// Whether a directory entry exists, including a symlink whose target is absent.
+pub fn entry_metadata(path: &Path) -> io::Result<Option<Metadata>> {
+    match fs::symlink_metadata(path) {
+        Ok(metadata) => Ok(Some(metadata)),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
+pub fn check_folder(path: &Path) -> io::Result<()> {
+    if fs::metadata(path)?.is_dir() {
+        Ok(())
+    } else {
+        Err(io::ErrorKind::NotADirectory.into())
+    }
 }
 
 pub fn location(input: &str, home: &Path) -> Option<PathBuf> {
@@ -200,18 +227,20 @@ fn save_names_are_one_name_and_never_overwrite_in_save_files() {
     assert!(file_name(b"../x\0".to_vec()).is_none());
     assert!(file_name(b"..\0".to_vec()).is_none());
     assert!(!valid_name(OsStr::new("")));
-    let taken = |p: &Path| p.ends_with("a.txt") || p.ends_with("a (2).txt");
+    let taken = |p: &Path| Ok(p.ends_with("a.txt") || p.ends_with("a (2).txt"));
     assert_eq!(
-        free_name(Path::new("/f"), OsStr::new("a.txt"), taken),
+        free_name(Path::new("/f"), OsStr::new("a.txt"), taken).unwrap(),
         Path::new("/f/a (3).txt")
     );
     assert_eq!(
-        free_name(Path::new("/f"), OsStr::new("b"), taken),
+        free_name(Path::new("/f"), OsStr::new("b"), taken).unwrap(),
         Path::new("/f/b")
     );
     assert_eq!(
-        free_name(Path::new("/f"), OsStr::new("a.txt"), |p: &Path| p
-            .ends_with("a.txt")),
+        free_name(Path::new("/f"), OsStr::new("a.txt"), |p| Ok(
+            p.ends_with("a.txt")
+        ))
+        .unwrap(),
         Path::new("/f/a (2).txt")
     );
 }

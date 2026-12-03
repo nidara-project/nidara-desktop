@@ -55,7 +55,7 @@ impl Dialog {
             window.close();
             return Ok(());
         }
-        let outcome = self.browser.activate(action)?;
+        let outcome = self.browser.activate(action);
         self.finish(outcome, window)
     }
     /// What accepting led to: the answer, or first the question whether to replace the
@@ -145,7 +145,7 @@ impl Application for Dialog {
                 return Ok(());
             }
         }
-        self.dirty |= self.browser.poll()?;
+        self.dirty |= self.browser.poll();
         self.commit(window)
     }
     fn event(&mut self, event: Event, window: &mut Window) -> Result<()> {
@@ -157,7 +157,7 @@ impl Application for Dialog {
         }
         if let Event::Key(key) = &event {
             if key.ctrl && !key.alt && matches!(key.sym, 0x68 | 0x48) {
-                self.browser.toggle_hidden()?;
+                self.browser.toggle_hidden();
                 self.dirty = true;
                 return self.commit(window);
             }
@@ -198,12 +198,10 @@ impl Application for Dialog {
             }
         }
         if default_response {
-            let outcome = self.browser.accept()?;
-            if outcome.is_some() {
-                self.finish(outcome, window)?;
-                if window.is_closed() {
-                    return Ok(());
-                }
+            let outcome = self.browser.accept();
+            self.finish(outcome, window)?;
+            if window.is_closed() {
+                return Ok(());
             }
         }
         self.commit(window)
