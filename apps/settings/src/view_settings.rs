@@ -183,7 +183,7 @@ impl Model {
         let same = now.and_then(|n| nk_platform::font_description::Description::parse(n).ok())
             == nk_platform::font_description::Description::parse(&value).ok();
         if !same {
-            self.send(key, Value::Text(value), editor, e)?;
+            self.send(key, Value::Text(value), editor, e);
         }
         Ok(())
     }
@@ -198,42 +198,42 @@ impl Model {
         path: &std::path::Path,
         editor: &mut dyn Editor,
         e: &Exports,
-    ) -> Result<(), String> {
+    ) {
         match whose {
             IconFor::App(id) => {
                 self.applications.icon_chosen(id, path);
-                return Ok(());
+                return;
             }
             IconFor::Photo => {
                 self.users.photo_chosen(path);
-                return Ok(());
+                return;
             }
             IconFor::Wallpaper => {
                 if let crate::wallpaper_page::Effect::Apply(key, value) =
                     self.wallpaper.chosen(path, editor.session())
                     && self.editable(key, editor.session(), e)
                 {
-                    self.send(key, value, editor, e)?;
+                    self.send(key, value, editor, e);
                 }
-                return Ok(());
+                return;
             }
             IconFor::WallpaperFolder => {
                 let key = "wallpaper.rotateFolder";
                 if self.editable(key, editor.session(), e) {
                     let folder = path.to_string_lossy().into_owned();
-                    self.send(key, Value::Text(folder), editor, e)?;
+                    self.send(key, Value::Text(folder), editor, e);
                 }
-                return Ok(());
+                return;
             }
             IconFor::Bar => {}
         }
         let key = "bar.launcherIcon";
         if !self.editable(key, editor.session(), e) {
-            return Ok(());
+            return;
         }
         let path = path.to_string_lossy().into_owned();
         self.bar_pictures.forget(&path);
-        self.send(key, Value::Text(path), editor, e)
+        self.send(key, Value::Text(path), editor, e);
     }
     /// On the Clock subpage, whether its preview reads differently now.
     pub fn tick(&mut self, session: &Session) -> bool {
@@ -295,7 +295,7 @@ impl Model {
             self.held.clear();
         }
     }
-    pub fn notices(&mut self, notices: &[Notice], exports: &Exports) -> Result<(), String> {
+    pub fn notices(&mut self, notices: &[Notice], exports: &Exports) {
         for notice in notices {
             match notice {
                 Notice::Ready => {
@@ -305,7 +305,7 @@ impl Model {
                 }
                 Notice::Unavailable => {
                     self.held.clear();
-                    self.status = Some(exports.text("settings.native.unavailable")?.to_owned());
+                    self.status = Some(config_unavailable(exports).to_owned());
                 }
                 Notice::Changed(keys) => {
                     for key in keys {
@@ -325,10 +325,9 @@ impl Model {
         // Apply failures last so that same-batch Changed cannot erase their message.
         for notice in notices {
             if let Notice::Failed { key, error } = notice {
-                self.errors.insert(key.clone(), failure(error, exports)?);
+                self.errors.insert(key.clone(), failure(error, exports));
             }
         }
-        Ok(())
     }
     pub fn poll_interval_ms(&self, now: Instant, host: u32) -> u32 {
         self.held
@@ -356,18 +355,11 @@ impl Model {
                 u32::MAX
             })
     }
-    fn send(
-        &mut self,
-        key: &str,
-        value: Value,
-        editor: &mut dyn Editor,
-        e: &Exports,
-    ) -> Result<(), String> {
+    fn send(&mut self, key: &str, value: Value, editor: &mut dyn Editor, e: &Exports) {
         self.errors.remove(key);
         if let Err(error) = editor.apply(key, value) {
-            self.errors.insert(key.into(), failure(&error, e)?);
+            self.errors.insert(key.into(), failure(&error, e));
         }
-        Ok(())
     }
     /// Whether Users has anything new to draw; an account deleted leaves its page.
     pub fn poll_users(&mut self) -> bool {
@@ -383,19 +375,14 @@ impl Model {
         let page = self.selected().map(str::to_owned);
         self.applications.poll(page.as_deref())
     }
-    pub fn poll_region(&mut self, editor: &mut dyn Editor, e: &Exports) -> Result<bool, String> {
+    pub fn poll_region(&mut self, editor: &mut dyn Editor, e: &Exports) -> bool {
         let (changed, value) = self.region.poll(editor.session());
         if let Some(value) = value {
-            self.send(crate::region::LANGUAGE, value, editor, e)?;
+            self.send(crate::region::LANGUAGE, value, editor, e);
         }
-        Ok(changed)
+        changed
     }
-    pub fn flush(
-        &mut self,
-        editor: &mut dyn Editor,
-        e: &Exports,
-        now: Instant,
-    ) -> Result<bool, String> {
+    pub fn flush(&mut self, editor: &mut dyn Editor, e: &Exports, now: Instant) -> bool {
         let ready: Vec<_> = self
             .held
             .iter()
@@ -406,10 +393,10 @@ impl Model {
         for key in ready {
             let held = self.held.remove(&key).unwrap();
             if self.editable(&key, editor.session(), e) {
-                self.send(&key, held.value, editor, e)?;
+                self.send(&key, held.value, editor, e);
             }
         }
-        Ok(changed)
+        changed
     }
     /// Pointer press/release is host input, never inferred from timing or a value change.
     pub fn activate(
@@ -499,7 +486,7 @@ impl Model {
             if let Some((key, value)) = effect
                 && self.editable(&key, editor.session(), e)
             {
-                self.send(&key, value, editor, e)?;
+                self.send(&key, value, editor, e);
             }
             return Ok(false);
         }
@@ -508,7 +495,7 @@ impl Model {
                 crate::bar::Effect::Apply(key, value)
                     if self.editable(key, editor.session(), e) =>
                 {
-                    self.send(key, value, editor, e)?
+                    self.send(key, value, editor, e);
                 }
                 crate::bar::Effect::ChooseIcon
                     if self.editable("bar.launcherIcon", editor.session(), e) =>
@@ -538,7 +525,7 @@ impl Model {
             use crate::wallpaper_page::Effect;
             match self.wallpaper.act(action, a.value, editor.session()) {
                 Effect::Apply(key, value) if self.editable(key, editor.session(), e) => {
-                    self.send(key, value, editor, e)?
+                    self.send(key, value, editor, e);
                 }
                 Effect::ChoosePicture
                     if self.editable("wallpaper.current", editor.session(), e) =>
@@ -564,7 +551,7 @@ impl Model {
                 self.region.act(action, a.value, editor.session())
                 && self.editable(key, editor.session(), e)
             {
-                self.send(key, value, editor, e)?;
+                self.send(key, value, editor, e);
             }
             return Ok(false);
         }
@@ -624,7 +611,8 @@ impl Model {
                         release,
                     },
                 );
-                return self.flush(editor, e, now).map(|_| false);
+                self.flush(editor, e, now);
+                return Ok(false);
             }
             _ => return Ok(false),
         };
@@ -634,7 +622,7 @@ impl Model {
                 self.region.choose_language(language, editor.session());
             }
         } else {
-            self.send(&key, value, editor, e)?;
+            self.send(&key, value, editor, e);
         }
         Ok(false)
     }
@@ -951,7 +939,12 @@ impl Model {
                 );
             }
         } else if let Some(p) = page.filter(|p| p.id == "region") {
-            content.extend(self.region.timezone(e, types, session)?);
+            content.extend(self.region.timezone(
+                e,
+                types,
+                session,
+                self.errors.get(crate::region::TIMEZONE).map(String::as_str),
+            )?);
             let items = [crate::region::LANGUAGE, crate::region::FORMAT].map(|key| Item::Key {
                 key: key.into(),
                 visible_when: None,
@@ -1203,11 +1196,11 @@ impl Model {
             content.push(
                 nk::Label::new(
                     "loading",
-                    e.text(if session.store().is_none() {
-                        "settings.native.loading"
+                    if session.store().is_none() {
+                        e.text("settings.native.loading")?
                     } else {
-                        "settings.native.unavailable"
-                    })?,
+                        config_unavailable(e)
+                    },
                     body(),
                 )
                 .into(),
@@ -1282,14 +1275,8 @@ impl Model {
                     let title = ui["title"]
                         .as_str()
                         .ok_or_else(|| format!("{key}: no title"))?;
-                    let language_status = if language {
-                        self.region
-                            .language_status()
-                            .map(|status| e.text(status))
-                            .transpose()?
-                    } else {
-                        None
-                    };
+                    let language_status =
+                        language.then(|| self.region.language_status(e)).flatten();
                     let subtitle = language_status
                         .or_else(|| self.errors.get(key).map(String::as_str))
                         .or(ui["subtitle"].as_str());
@@ -1461,16 +1448,24 @@ fn choices(
     }
     Ok(options)
 }
-fn failure(error: &ApplyError, e: &Exports) -> Result<String, String> {
+fn config_unavailable(e: &Exports) -> &str {
+    e.optional_text(
+        "settings.native.unavailable",
+        "Settings service unavailable",
+    )
+}
+
+fn failure(error: &ApplyError, e: &Exports) -> String {
     match error {
-        ApplyError::Invalid(s) | ApplyError::Failed(s) => Ok(s.clone()),
-        // The daemon's reason is for its log. Settings is refused only when it is not the
-        // installed one — a build of its own, or one an update replaced while it was open.
-        ApplyError::Denied(_) => e.text("settings.native.denied").map(str::to_owned),
-        ApplyError::NoReply | ApplyError::Unavailable => {
-            e.text("settings.native.unavailable").map(str::to_owned)
-        }
+        ApplyError::Invalid(s) | ApplyError::Failed(s) => s,
+        // The daemon's reason is for its log.
+        ApplyError::Denied(_) => e.optional_text(
+            "settings.native.denied",
+            "Not allowed from this copy of Settings. Reopen Settings to change it.",
+        ),
+        ApplyError::NoReply | ApplyError::Unavailable => config_unavailable(e),
     }
+    .to_owned()
 }
 
 #[cfg(test)]
@@ -1494,15 +1489,13 @@ mod tests {
             result: Err(ApplyError::Invalid("refused".into())),
         });
         let mut model = Model::default();
-        model.notices(&notices, &exports).unwrap();
+        model.notices(&notices, &exports);
         assert_eq!(session.shown("switch"), Some(&Value::Bool(false)));
         assert_eq!(
             model.errors.get("switch").map(String::as_str),
             Some("refused")
         );
-        model
-            .notices(&[Notice::Changed(vec!["switch".into()])], &exports)
-            .unwrap();
+        model.notices(&[Notice::Changed(vec!["switch".into()])], &exports);
         assert!(!model.errors.contains_key("switch"));
     }
 }

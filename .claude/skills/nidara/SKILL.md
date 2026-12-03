@@ -623,6 +623,10 @@ A page module writes only the Config1 keys it names (Region: `region::KEYS`, che
 its suggestions `ListBox` (cities under their area, tzdata aliases left out), and choosing one
 applies it. Language is a per-user Config1 dropdown (#1193). Settings waits for a
 missing input engine to install before applying the language.
+The timezone row shows Config1 rejections alongside the restored value. Area
+names fall back to tzdata. Missing translations for Config1 diagnostics and the
+language worker's status are logged once and use English text so Settings can
+show the failure.
 Appearance (8c) is a page module too (`appearance.rs`): its schema-control keys are ordinary
 rows; the accent is `nk::Swatches` in Config1's value order with the exported colours. Each swatch
 emits its action with `:index` and an index value, which Settings resolves against the current

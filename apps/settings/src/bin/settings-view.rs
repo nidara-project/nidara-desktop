@@ -513,7 +513,7 @@ impl Settings {
             Err(StartError::Failed(e)) => Err(e),
         }
     }
-    fn chosen_icon(&mut self) -> Result<()> {
+    fn chosen_icon(&mut self) {
         let current = nk_settings::file_chooser::Operation {
             mount: 1,
             request: self.choosing,
@@ -522,7 +522,7 @@ impl Settings {
             Some(Ok(Some(path))) => {
                 if let Some(whose) = self.icon_for.take() {
                     self.model
-                        .icon_chosen(&whose, &path, &mut self.client, &self.exports)?;
+                        .icon_chosen(&whose, &path, &mut self.client, &self.exports);
                     self.dirty = true;
                 }
             }
@@ -533,7 +533,6 @@ impl Settings {
                 eprintln!("nidara-settings-view: the icon chooser failed: {e}")
             }
         }
-        Ok(())
     }
     /// A font row's dialog, modal over the window; its answer is written by the model.
     fn choose_font(
@@ -622,7 +621,7 @@ impl Application for Settings {
     fn idle(&mut self, window: &mut Window) -> Result<()> {
         self.requests()?;
         let notices = self.client.poll();
-        self.model.notices(&notices, &self.exports)?;
+        self.model.notices(&notices, &self.exports);
         if !notices.is_empty() {
             self.dirty = true;
             self.host.cancel_menu();
@@ -633,7 +632,7 @@ impl Application for Settings {
             self.dirty = true;
         }
         self.dirty |= self.model.about.poll();
-        self.dirty |= self.model.poll_region(&mut self.client, &self.exports)?;
+        self.dirty |= self.model.poll_region(&mut self.client, &self.exports);
         self.dirty |= self.model.audio.poll();
         self.dirty |= self.model.network.poll();
         self.dirty |= self.model.bluetooth.poll();
@@ -645,12 +644,12 @@ impl Application for Settings {
             self.dirty = true;
         }
         self.dirty |= self.model.tick(self.client.session());
-        self.chosen_icon()?;
+        self.chosen_icon();
         let actions = self.host.idle()?;
         self.actions(actions, window, None)?;
         self.dirty |= self
             .model
-            .flush(&mut self.client, &self.exports, Instant::now())?;
+            .flush(&mut self.client, &self.exports, Instant::now());
         self.commit(window)?;
         self.raise(window)
     }
@@ -672,7 +671,7 @@ impl Application for Settings {
             self.pointer_down = *pressed;
         }
         let notices = self.client.poll();
-        self.model.notices(&notices, &self.exports)?;
+        self.model.notices(&notices, &self.exports);
         if !notices.is_empty() {
             self.dirty = true;
             self.host.cancel_menu();
