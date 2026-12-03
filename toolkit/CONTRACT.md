@@ -856,6 +856,12 @@ every later app (Apps, bar apps). Nothing in it is an app's own, and it carries 
 | `material` | `panel::PanelMaterial`: the strict reader of the exported panel glass |
 | `font_description` | a `Config1`/portal Pango font description, parsed |
 
+`nk::WindowAppearance::start(bus, exports)` subscribes to the portal and requires a
+valid first `WindowLook`. Poll it from the window and any open app-modal dialog.
+`poll(exports)` yields a complete look and motion preference for `set_look` or
+`DialogUpdate::appearance`. Refresh reads run on a worker with a two-second
+deadline. A failure keeps the applied look and retries after one second.
+
 Settings keeps what only it has on top: its pages (`nk_settings::exports::Exports` = the
 platform's plus `pages`/`page(id)`), which dereferences to the platform's type.
 

@@ -1,12 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 use nk::{
     Activated, Align, AppWindow, Button, Column, Glyphs, Image, Label, Labels, MenuSeparator, Node,
-    Padding, Page, Row, Space, Type, Weight,
+    Padding, Page, Row, Space, Type, Weight, WindowAppearance,
 };
-use nk_settings::{
-    bar, exports::Exports, routing::ACTIVATION_ARG, system_info,
-    window_appearance::WindowAppearance,
-};
+use nk_settings::{bar, exports::Exports, routing::ACTIVATION_ARG, system_info};
 use nk_text::{FontSet, ParleyBackend};
 use nk_wayland::{
     Application, Event, Frame, Material, Options, Result, TokenRequest, Window, WindowBackground,

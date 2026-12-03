@@ -1,11 +1,11 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: LGPL-3.0-or-later
 //! Keep the applied window appearance while a portal refresh is incomplete or invalid.
 
-use crate::{
+use crate::WindowLook;
+use nk_platform::{
     exports::Exports,
     portal::{Appearance, Portal},
 };
-use nk::WindowLook;
 use std::{
     sync::mpsc::{self, Receiver, TryRecvError},
     time::{Duration, Instant},
@@ -78,7 +78,7 @@ impl WindowAppearance {
 
     fn retry(&mut self, error: &str) {
         if self.retry_at.is_none() {
-            eprintln!("nk-settings: appearance refresh failed: {error}; keeping the last look");
+            eprintln!("nk-view: appearance refresh failed: {error}. Keeping the last look.");
         }
         self.retry_at = Some(Instant::now() + RETRY_DELAY);
     }

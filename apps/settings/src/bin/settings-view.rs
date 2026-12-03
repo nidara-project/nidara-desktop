@@ -2,14 +2,13 @@
 //! Settings, the application (#1103 8z): installed as `/usr/bin/nidara-settings`, the one
 //! path Config1 trusts as Settings, and started as that command or by D-Bus activation of
 //! `org.nidara.Settings` (`entry`).
-use nk::{AppWindow, Glyphs, Labels};
+use nk::{AppWindow, Glyphs, Labels, WindowAppearance};
 use nk_settings::{
     client::Client,
     entry::{self, Asked},
     exports::Exports,
     file_chooser::{Open, Operation, StartError, WALLPAPER_IMAGES},
     view_settings::{IconFor, Model, listed},
-    window_appearance::WindowAppearance,
 };
 use nk_text::{FontSet, ParleyBackend};
 use nk_wayland::{Application, Event, Frame, Material, Options, Result, Window, WindowBackground};

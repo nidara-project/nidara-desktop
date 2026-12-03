@@ -38,7 +38,6 @@ pub mod system_info;
 pub mod users;
 pub mod value;
 pub mod wallpaper_page;
-pub mod window_appearance;
 
 pub use nk_platform::{font_description, material, portal};
 pub use value::Value;

@@ -8,8 +8,8 @@
 //! Hyalo raises an instance already open from the shortcut; this client never forges an
 //! activation of its own window. The one token it asks for is the alert's.
 use super::view::{Display, PROJECTION, diagram_metrics};
-use crate::{exports::Exports, window_appearance::WindowAppearance};
-use nk::{Activated, AppWindow, Glyphs, Labels, Padding, Page, Space};
+use crate::exports::Exports;
+use nk::{Activated, AppWindow, Glyphs, Labels, Padding, Page, Space, WindowAppearance};
 use nk_text::{FontSet, ParleyBackend};
 use nk_wayland::{
     Application, Event, Frame, Material, Options, Result, TokenRequest, Window, WindowBackground,

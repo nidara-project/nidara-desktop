@@ -1478,6 +1478,8 @@ dependencies = [
 name = "nk-view"
 version = "0.1.0"
 dependencies = [
+ "async-io",
+ "futures-lite",
  "jiff",
  "nk-a11y",
  "nk-files",
@@ -1489,6 +1491,7 @@ dependencies = [
  "serde",
  "serde_json",
  "unicode-segmentation",
+ "zbus",
 ]
 
 [[package]]

@@ -829,10 +829,12 @@ invalid returned font choice log the failed action while the parent remains usab
 When a local repaint fails after an ordinary AppWindow's first valid frame,
 nk-wayland keeps the committed pixels and retries the latest state after 250 ms.
 A malformed keymap or server control layout leaves the last valid map or layout in use.
-Settings, its dialogs, About and the display selector keep the applied look while a
-runtime portal appearance update fails. A signal starts one background read with a
-two-second deadline. A failed read or token selection retries after one second, even
-without another signal. The first look still requires valid portal data and tokens.
+Settings, About, the display selector and the file chooser use
+`nk::WindowAppearance` to keep the applied look through a failed portal update.
+Their app-modal dialogs poll the same reader and update with their parent. A signal
+starts one background read with a two-second deadline. A failed read or token
+selection retries after one second, even without another signal. The first look
+requires valid portal data and tokens.
 See the native window exit paths in `toolkit/WINDOW-ERRORS.md`.
 The shared view layout retains measured subtrees while their expanded content, width and
 layout inputs hold. It places the current tree against the current scroll offsets and clips

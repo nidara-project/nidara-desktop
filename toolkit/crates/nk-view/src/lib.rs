@@ -75,6 +75,8 @@ pub use window::{
     Alert, AlertCountdown, AppWindow, CONTENT, Dialog, DialogAnswer, DialogButton, DialogContent,
     DialogUpdate, Labels, Page, WindowLook,
 };
+mod window_appearance;
+pub use window_appearance::WindowAppearance;
 
 #[cfg(test)]
 mod tests;
