@@ -449,43 +449,58 @@ impl Canvas {
 
     /// Omit a known-transparent left margin while rasterizing in scene coordinates.
     /// The omitted columns are transparent in the full-size output buffer.
-    pub fn finish_with_left_crop(mut self, left: u16) -> Vec<u8> {
-        let output_width = self.context.width();
-        let left = left.min(output_width.saturating_sub(1));
-        let mut target = Pixmap::new(output_width - left, self.context.height());
+    pub fn finish_with_left_crop(self, left: u16) -> Vec<u8> {
+        let width = self.context.width();
+        let height = self.context.height();
+        let left = left.min(width.saturating_sub(1));
+        let stride = usize::from(width) * 4;
+        let mut bytes = vec![0; stride * usize::from(height)];
+        if height > 0 {
+            self.raster_region(
+                [left, 0, width - left, height],
+                &mut bytes[usize::from(left) * 4..],
+                stride,
+            );
+        }
+        bytes
+    }
+
+    /// Rasterize a device-pixel rectangle without translating the scene's
+    /// drawing coordinates. The destination starts at the rectangle's origin.
+    fn raster_region(mut self, [x, y, width, height]: [u16; 4], bytes: &mut [u8], stride: usize) {
+        if width == 0 || height == 0 {
+            return;
+        }
+        let mut target = Pixmap::new(width, height);
         self.context.flush();
         RESOURCES.with(|resources| {
             self.context.render_with(
                 &mut target,
                 &mut resources.borrow_mut(),
                 RasterizerSettings {
-                    offset: (-i32::from(left), 0),
+                    offset: (-i32::from(x), -i32::from(y)),
                     ..RasterizerSettings::default()
                 },
             )
         });
-        let width = usize::from(target.width());
-        let left = usize::from(left);
-        let stride = usize::from(output_width) * 4;
-        let mut bytes = vec![0; stride * usize::from(target.height())];
+        let width = usize::from(width);
         let write_pixels = |pixels: &[vello_cpu::color::PremulRgba8], bytes: &mut [u8]| {
             let (words, _) = bytes.as_chunks_mut::<4>();
             for (pixel, word) in pixels.iter().zip(words) {
                 *word = u32::from_be_bytes([pixel.a, pixel.r, pixel.g, pixel.b]).to_ne_bytes();
             }
         };
-        if left == 0 {
-            write_pixels(target.data(), &mut bytes);
+        if stride == width * 4 {
+            write_pixels(target.data(), bytes);
         } else {
             for (row, dst) in target
                 .data()
                 .chunks_exact(width)
-                .zip(bytes.chunks_exact_mut(stride))
+                .zip(bytes.chunks_mut(stride))
             {
-                write_pixels(row, &mut dst[left * 4..]);
+                write_pixels(row, dst);
             }
         }
-        bytes
     }
 }
 fn bez(segments: &[nk_icons::Segment]) -> BezPath {
@@ -578,6 +593,51 @@ mod tests {
                     full,
                     "scale {scale}, left margin {left}"
                 );
+            }
+        }
+    }
+
+    #[test]
+    fn rasterizing_a_region_replaces_moved_content_at_both_scales() {
+        for scale in [1., 1.25] {
+            let size = (172, 92);
+            let scene = |knob_x| {
+                let mut c = Canvas::new(size.0, size.1, scale);
+                c.rounded_rect(
+                    Rect {
+                        x: 7.3,
+                        y: 7.3,
+                        width: 120.7,
+                        height: 53.9,
+                    },
+                    9.35,
+                    rgba(20, 96, 238, 191),
+                );
+                c.push_opacity(0.65);
+                c.rounded_rect(
+                    Rect {
+                        x: knob_x,
+                        y: 19.3,
+                        width: 17.7,
+                        height: 17.7,
+                    },
+                    8.,
+                    rgba(227, 33, 72, 200),
+                );
+                c.pop_opacity();
+                c
+            };
+            // Both marks fit inside this rectangle, whose origin lies inside
+            // a tile in each direction.
+            let region = [33, 13, 80, 40];
+            let stride = usize::from(size.0) * 4;
+            let start = usize::from(region[1]) * stride + usize::from(region[0]) * 4;
+            let mut retained = scene(43.1).finish();
+            for x in [61.6, 43.1, 50.2] {
+                let full = scene(x).finish();
+                assert!(retained != full, "the mark must actually move");
+                scene(x).raster_region(region, &mut retained[start..], stride);
+                assert!(retained == full, "device pixels differ at {scale}×");
             }
         }
     }
