@@ -508,6 +508,91 @@ fn a_text_keeps_its_layout_until_its_string_style_or_width_changes() {
 }
 
 #[test]
+fn aligned_labels_keep_the_narrowed_fit_when_remeasured_at_the_same_width() {
+    let t = tokens();
+    let types = types();
+    let look = t.with_types(&types);
+    let mut text = backend();
+    let now = Instant::now();
+    for alignment in [nk_text::Alignment::Center, nk_text::Alignment::End] {
+        let view = Node::text(
+            "label",
+            "A label held in its own box",
+            TextStyle {
+                alignment,
+                ..style(14.)
+            },
+        )
+        .lines(2);
+        let mut state = ViewState::new(0);
+        state.set_profile(true);
+        state.layout(&view, (280., 100.), 1., look, &mut text, now);
+        assert!(state.layout_metrics().shaped > 0);
+        let label = Key::from("label");
+        let glyphs = state
+            .text()
+            .get(&label)
+            .unwrap()
+            .layout
+            .glyph_runs()
+            .to_vec();
+
+        state.layout(&view, (280., 100.), 1.25, look, &mut text, now);
+        assert_eq!(state.layout_metrics().remeasured, 1);
+        assert_eq!(state.layout_metrics().shaped, 0);
+        assert_eq!(
+            state.text().get(&label).unwrap().layout.glyph_runs(),
+            glyphs
+        );
+
+        let new_size = (90., 100.);
+        state.layout(&view, new_size, 1.25, look, &mut text, now);
+        assert!(state.layout_metrics().shaped > 0);
+        let fresh = laid(&view, new_size, 1.25);
+        let a = state.text().get(&label).unwrap();
+        let b = fresh.text().get(&label).unwrap();
+        assert_eq!(a.shown, b.shown);
+        assert_eq!(a.layout.glyph_runs(), b.layout.glyph_runs());
+    }
+}
+
+#[test]
+fn a_label_reuses_its_reservation_samples_until_they_change() {
+    let t = tokens();
+    let types = types();
+    let look = t.with_types(&types);
+    let mut text = backend();
+    let now = Instant::now();
+    let label = |value: &str, room: Vec<String>| Node::text("value", value, style(13.)).room(room);
+    let samples = vec!["1000 K".into(), "9999 K".into()];
+    let mut state = ViewState::new(0);
+    state.set_profile(true);
+    let size = (240., 80.);
+    state.layout(
+        &label("4100 K", samples.clone()),
+        size,
+        1.,
+        look,
+        &mut text,
+        now,
+    );
+    assert_eq!(state.layout_metrics().shaped, 3);
+
+    state.layout(&label("4200 K", samples), size, 1., look, &mut text, now);
+    assert_eq!(state.layout_metrics().shaped, 1);
+
+    state.layout(
+        &label("4200 K", vec!["10000 K".into()]),
+        size,
+        1.,
+        look,
+        &mut text,
+        now,
+    );
+    assert_eq!(state.layout_metrics().shaped, 1);
+}
+
+#[test]
 fn unchanged_subtrees_keep_their_measures_and_place_like_a_fresh_view() {
     let view = |label: &str| {
         Node::scroll(

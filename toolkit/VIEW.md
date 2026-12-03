@@ -128,6 +128,9 @@ An unchanged expanded subtree keeps its intrinsic measurements when its availabl
 tokens, type scale, output scale and reveal progress are unchanged. Rebuilding still expands
 components and places the current tree, including scroll offsets and clips. Text keys must
 be unique for reuse, since each key owns one fitted text layout.
+A label's fitted layout includes the original width constraint for centre and end alignment.
+The same key also keeps the width of its reservation samples while their strings and text style
+match. A failed sample measurement remains eligible for retry.
 
 **A view may take part of its surface.** `layout_in(view, bounds, …)` lays the root out in a rect
 of the surface (the NC along the bar surface's right edge); everything given back, from
