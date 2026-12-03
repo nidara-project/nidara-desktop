@@ -15,7 +15,7 @@ pub type Result<T> = std::result::Result<T, String>;
 /// The window's appearance when it changed since last asked.
 pub type Appearance<'a> = &'a mut dyn FnMut() -> Result<Option<(WindowLook, bool)>>;
 
-pub fn button(
+fn button(
     e: &Exports,
     id: &str,
     label: &str,
@@ -29,6 +29,25 @@ pub fn button(
         cancel: id == "cancel",
         destructive: false,
         enabled,
+    })
+}
+
+pub fn delete_alert(e: &Exports, name: &str, user: &str) -> Result<nk::Alert> {
+    let title = e.text("settings.users.other.delete.confirm.title")?;
+    let message = e.text("settings.users.other.delete.confirm.message")?;
+    let detail = e.text("settings.users.other.delete.confirm.detail")?;
+    Ok(nk::Alert {
+        title: title.to_owned(),
+        message: message.replace("{0}", name),
+        detail: Some(detail.replace("{0}", user)),
+        countdown: None,
+        buttons: vec![
+            button(e, "cancel", "settings.users.other.cancel", false, true)?,
+            DialogButton {
+                destructive: true,
+                ..button(e, "delete", "settings.users.other.delete", false, true)?
+            },
+        ],
     })
 }
 

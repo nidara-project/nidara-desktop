@@ -815,7 +815,10 @@ An unusable configure dismisses its own popup in either transport. A text raster
 error reports the affected node while the view draws the
 rest. A local failure in an AppWindow dialog cancels the draft and restores the parent's
 reader publication and eligible launcher focus. Parent-loop and connection failures
-propagate. When a local repaint fails after an ordinary AppWindow's first valid frame,
+propagate. Settings prepares each dialog before lending account state or changing
+the parent's pictures. Invalid dialog options, a failed file chooser start, and an
+invalid returned font choice log the failed action while the parent remains usable.
+When a local repaint fails after an ordinary AppWindow's first valid frame,
 nk-wayland keeps the committed pixels and retries the latest state after 250 ms.
 A malformed keymap or server control layout leaves the last valid map or layout in use.
 Settings, its dialogs, About and the display selector keep the applied look while a
