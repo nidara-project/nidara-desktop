@@ -124,6 +124,11 @@ The view is `serde`-serializable, as #1048 asks. Actions are names, never code.
 the `nk-text` layout that paint will use. Then it is placed. The same placed rectangles feed paint,
 hit-testing, semantics and the material. Nothing computes a position twice.
 
+An unchanged expanded subtree keeps its intrinsic measurements when its available width,
+tokens, type scale, output scale and reveal progress are unchanged. Rebuilding still expands
+components and places the current tree, including scroll offsets and clips. Text keys must
+be unique for reuse, since each key owns one fitted text layout.
+
 **A view may take part of its surface.** `layout_in(view, bounds, …)` lays the root out in a rect
 of the surface (the NC along the bar surface's right edge); everything given back, from
 hit-testing to the regions, is in surface coordinates. `layout(view, size, …)` is the whole

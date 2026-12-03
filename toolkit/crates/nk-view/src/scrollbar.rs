@@ -11,7 +11,7 @@ use nk_text::{Point, Rect};
 use std::time::Instant;
 
 /// The exported look (`components.json` `scrollbar`); no geometry, timing or colour defaults.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ScrollbarStyle {
     /// Hit lane width at the pane's trailing edge.
     pub lane: f32,

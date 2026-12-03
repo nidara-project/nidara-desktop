@@ -760,6 +760,10 @@ impl AppWindow {
     /// An event for the window. What it does not take (a key no control wants) comes back as
     /// `false`, for the app's own shortcuts; activations come back for the app to act on.
     pub fn event(&mut self, event: Event, window: &mut Window) -> Result<(bool, Vec<Activated>)> {
+        if matches!(event, Event::PreparePaint) {
+            self.prepare_paint(window)?;
+            return Ok((true, vec![]));
+        }
         #[cfg(feature = "ime-gates")]
         let event = {
             let mut event = event;
@@ -945,8 +949,8 @@ impl AppWindow {
     }
 
     /// The end of a turn, after the app acted on what it was given: the window controls
-    /// placed, the reader's tree published, the layers painted and the window redrawn as far
-    /// as anything changed. The callback builds a Page from the app model and this host
+    /// placed, the reader's tree published and a paint requested if anything changed.
+    /// The callback builds a Page from the app model and this host
     /// (including scroll windows). Stale requests are discarded and simultaneous requests
     /// share one callback. Non-convergence keeps the last built view and logs once; transport
     /// errors still propagate. Ordinary pending activations remain for the next idle turn.
@@ -1067,6 +1071,13 @@ impl AppWindow {
             self.publish(window)?;
             self.paint_dirty = true;
         }
+        if self.paint_dirty || self.band_dirty {
+            window.request_paint_preparation();
+        }
+        Ok(())
+    }
+
+    fn prepare_paint(&mut self, window: &mut Window) -> Result<()> {
         if self.paint_dirty {
             self.paint_dirty = false;
             self.take_frame(window)?;

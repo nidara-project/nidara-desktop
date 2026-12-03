@@ -217,6 +217,10 @@ geometry. A group with no clip and opacity 1 retains the original transport.
 - The app names its window (`Options`: app-id, title, initial size) and is told after each
   frame's commit has been flushed (`Application::committed`, with the root commit's number —
   the initial empty commit is 1 — which `Event::Presented` carries back).
+- `Window::request_paint_preparation()` coalesces requests into `Event::PreparePaint`
+  after input and idle work, when the root can submit a new frame. AppWindow stages
+  its synchronized chrome layers on this event. A layer-only update gets a root
+  frame callback too, without repainting the root buffer.
 - A content-sized toplevel can measure within `Window::configure_bounds()` when the
   compositor provides them and use `Window::set_fixed_size()` to update its logical size
   and min/max limits together. The app updates its layout before the next paint.

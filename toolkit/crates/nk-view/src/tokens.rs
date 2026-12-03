@@ -1113,7 +1113,7 @@ pub fn dropdown_from(
 }
 
 /// Settings' disclosure row, from rows/common/list and the shared row-height token.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct DisclosureStyle {
     pub padding: f64,
     pub height: f64,
@@ -1167,7 +1167,7 @@ pub fn disclosure_from(components: &Value, statics: &Value) -> Result<Disclosure
 }
 
 /// Single-line entry/search chrome, shared with Settings' existing search export.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct EntryStyle {
     pub padding_x: f64,
     pub border: f64,
@@ -1261,7 +1261,7 @@ pub fn entry_from(
 }
 
 /// Everything a view is laid out and drawn with.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Tokens {
     pub focus: FocusStyle,
     pub list: ListStyle,

@@ -110,6 +110,9 @@ impl ScrollAmount {
 #[derive(Clone, Debug)]
 pub enum Event {
     Configure,
+    /// A requested paint can be prepared after input and idle work for this turn.
+    /// Synchronized layers prepared here are submitted with the next root commit.
+    PreparePaint,
     /// A layer root was closed by the compositor (its output went away). The run
     /// loop ends after the app has seen this; a new output gets a new surface.
     Closed,
@@ -432,6 +435,7 @@ pub struct Window {
     configured: bool,
     dirty: bool,
     frame_pending: bool,
+    prepare_paint: bool,
     closed: bool,
     serial: u32,
     ime_serial: u32,
@@ -545,6 +549,10 @@ impl Window {
     }
     pub fn redraw(&mut self) {
         self.dirty = true;
+    }
+    /// Coalesce prepare requests until the end of a dispatch turn whose frame is ready.
+    pub fn request_paint_preparation(&mut self) {
+        self.prepare_paint = true;
     }
     pub fn set_text_input(&mut self, input: TextInput) {
         self.clear_layer_cursor();
@@ -1038,6 +1046,41 @@ impl Window {
             .unwrap_or(1);
         self.preferred_scale(scale as u32 * 120);
     }
+
+    fn finish_turn(&mut self, app: &mut (impl Application + ?Sized)) -> Result<()> {
+        app.idle(self)?;
+        if self.closed {
+            return Ok(());
+        }
+        let prepare = self.configured
+            && !self.frame_pending
+            && self.buffers.iter().filter(|b| b.busy).count() < 2
+            && std::mem::take(&mut self.prepare_paint);
+        if prepare {
+            app.event(Event::PreparePaint, self)?;
+            if self.closed {
+                return Ok(());
+            }
+        }
+        self.paint(app)?;
+        let has_layers = self.layers.iter().any(|l| l.pending);
+        if !self.dirty && (self.cursor_pending || has_layers) {
+            if prepare && has_layers {
+                // Layer-only paints share the same cadence without repainting the root.
+                self.request_frame_callback();
+            }
+            self.commit()?;
+        }
+        Ok(())
+    }
+
+    fn request_frame_callback(&mut self) {
+        if !self.frame_pending {
+            self.surface.as_ref().unwrap().frame(&self.qh, ());
+            self.frame_pending = true;
+        }
+    }
+
     fn paint<A: Application + ?Sized>(&mut self, app: &mut A) -> Result<()> {
         if !self.configured || !self.dirty || self.frame_pending {
             return Ok(());
@@ -1088,8 +1131,7 @@ impl Window {
         }
         surface.attach(Some(&b.proxy), 0, 0);
         surface.damage_buffer(0, 0, frame.pixel_width as i32, frame.pixel_height as i32);
-        surface.frame(&self.qh, ());
-        self.frame_pending = true;
+        self.request_frame_callback();
         self.commits += 1;
         if let Some(p) = &self.presentation {
             p.feedback(&surface, &self.qh, self.commits);
@@ -1492,6 +1534,7 @@ fn run_inner(
         configured: false,
         dirty: true,
         frame_pending: false,
+        prepare_paint: false,
         closed: false,
         serial: 0,
         ime_serial: 0,
@@ -1820,13 +1863,9 @@ fn run_inner(
         if w.closed {
             break;
         }
-        app.idle(&mut w)?;
+        w.finish_turn(&mut app)?;
         if w.closed {
             break;
-        }
-        w.paint(&mut app)?;
-        if !w.dirty && (w.cursor_pending || w.layers.iter().any(|l| l.pending)) {
-            w.commit()?;
         }
         crate::flush::connection(&conn).map_err(|e| format!("Wayland flush: {e}"))?;
         if let Some(guard) = queue.borrow().prepare_read() {
