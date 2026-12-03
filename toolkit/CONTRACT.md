@@ -197,6 +197,12 @@ geometry. A group with no clip and opacity 1 retains the original transport.
   so each Wayland buffer is complete even when buffers alternate.
   The raster step accepts a device-pixel rectangle and a destination stride,
   so an interior rectangle can be drawn into the same scene coordinates.
+- AppWindow records the kit's paint commands and retains the previous frame's
+  pixels. When the scope commands and raster geometry match, it unions the old
+  and new bounds of changed draws, replays all draws intersecting that rectangle
+  in their original order, and rasterizes only that rectangle. Scope changes
+  such as moved clips or a changed opacity stack use a complete replay. These
+  paths use the same scene coordinates and leave a complete buffer for Wayland.
 
 ## nk-wayland
 

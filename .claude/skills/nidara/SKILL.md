@@ -866,6 +866,10 @@ layout inputs hold. It places the current tree against the current scroll offset
 (`VIEW.md` §3).
 The Wayland root reports changes relative to the last submitted buffer in device pixels.
 It fills each released buffer completely, since the pool can return an older frame.
+AppWindow retains its root paint commands and pixels. When the raster geometry and
+paint scopes match, replay bounds include both the old and new draws that changed
+(`toolkit/CONTRACT.md`, nk-render). A changed clip, transform or opacity scope takes
+the full paint path.
 **Glass only for what lies over content** (sidebar, menu, popover, tooltip, button); a page's
 section is `nk::Group`, not a pane. A button IN a page's content is `nk::Button` (no glass:
 Settings' row button from `button.json`, painted by nk-view); only one OVER content (the band, a
