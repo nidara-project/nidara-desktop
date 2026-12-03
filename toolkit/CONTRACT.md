@@ -228,6 +228,10 @@ errors leave the native window loop and which failures are handled locally.
   after input and idle work, when the root can submit a new frame. AppWindow stages
   its synchronized chrome layers on this event. A layer-only update gets a root
   frame callback too, without repainting the root buffer.
+- An ordinary AppWindow opts into keeping its last committed root buffer after a
+  local paint, size or allocation error. It retries the newest state after 250 ms,
+  including while idle. The failed frame submits neither its root buffer nor its
+  synchronized layers. First-frame and shared Wayland errors propagate.
 - A content-sized toplevel can measure within `Window::configure_bounds()` when the
   compositor provides them and use `Window::set_fixed_size()` to update its logical size
   and min/max limits together. The app updates its layout before the next paint.

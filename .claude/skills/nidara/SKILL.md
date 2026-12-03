@@ -807,7 +807,9 @@ pointer input to the root. A local popup failure dismisses the menu and restores
 owner focus. A text rasterization error reports the affected node while the view draws the
 rest. A local failure in an AppWindow dialog cancels the draft and restores the parent's
 reader publication and eligible launcher focus. Parent-loop and connection failures
-propagate. See the native window exit paths in `toolkit/WINDOW-ERRORS.md`.
+propagate. When a local repaint fails after an ordinary AppWindow's first valid frame,
+nk-wayland keeps the committed pixels and retries the latest state after 250 ms.
+See the native window exit paths in `toolkit/WINDOW-ERRORS.md`.
 The shared view layout retains measured subtrees while their expanded content, width and
 layout inputs hold. It places the current tree against the current scroll offsets and clips
 (`VIEW.md` §3).

@@ -276,6 +276,39 @@ pub trait Application {
     /// After a painted frame's root commit has been flushed to the compositor.
     fn committed(&mut self, _commit: u64) {}
 }
+const ROOT_PAINT_RETRY_DELAY: Duration = Duration::from_millis(250);
+
+#[derive(Default)]
+struct RootPaintRecovery {
+    enabled: bool,
+    has_frame: bool,
+    retry_at: Option<Instant>,
+    last_error: Option<String>,
+}
+impl RootPaintRecovery {
+    fn ready(&self, now: Instant) -> bool {
+        self.retry_at.is_none_or(|retry| now >= retry)
+    }
+
+    fn failed(&mut self, now: Instant, error: String) -> Result<()> {
+        if !self.enabled || !self.has_frame {
+            return Err(error);
+        }
+        if self.last_error.as_ref() != Some(&error) {
+            eprintln!("nk-wayland: keeping the last frame: {error}");
+            self.last_error = Some(error);
+        }
+        self.retry_at = Some(now + ROOT_PAINT_RETRY_DELAY);
+        Ok(())
+    }
+
+    fn committed(&mut self) {
+        self.has_frame = true;
+        self.retry_at = None;
+        self.last_error = None;
+    }
+}
+
 struct Buffer {
     proxy: wl_buffer::WlBuffer,
     map: MmapMut,
@@ -438,6 +471,7 @@ pub struct Window {
     dirty: bool,
     frame_pending: bool,
     prepare_paint: bool,
+    root_paint: RootPaintRecovery,
     closed: bool,
     serial: u32,
     ime_serial: u32,
@@ -556,6 +590,14 @@ impl Window {
     pub fn redraw(&mut self) {
         self.dirty = true;
     }
+    /// Let an ordinary toplevel recover from local frame preparation errors after
+    /// its first valid frame has been sent to Wayland. Its last pixels stay attached.
+    pub fn keep_last_frame_on_paint_error(&mut self) {
+        if self.toplevel.is_some() && self.modal_hint.is_none() {
+            self.root_paint.enabled = true;
+        }
+    }
+
     /// Coalesce prepare requests until the end of a dispatch turn whose frame is ready.
     pub fn request_paint_preparation(&mut self) {
         self.prepare_paint = true;
@@ -1017,8 +1059,9 @@ impl Window {
         let scale = self.scale as f64 / 120.;
         let pw = (self.width as f64 * scale).ceil();
         let ph = (self.height as f64 * scale).ceil();
-        if pw > 8192. || ph > 8192. || pw * ph > 32_000_000. {
-            return Err("configured buffer exceeds phase-0 limit".into());
+        if self.width == 0 || self.height == 0 || pw > 8192. || ph > 8192. || pw * ph > 32_000_000.
+        {
+            return Err("root buffer exceeds size limits (or is empty)".into());
         }
         Ok(Frame {
             width: self.width,
@@ -1058,17 +1101,20 @@ impl Window {
         if self.closed {
             return Ok(());
         }
-        let prepare = self.configured
+        let ready = self.configured
             && !self.frame_pending
-            && self.buffers.iter().filter(|b| b.busy).count() < 2
-            && std::mem::take(&mut self.prepare_paint);
+            && self.root_paint.ready(Instant::now())
+            && self.buffers.iter().filter(|b| b.busy).count() < 2;
+        let prepare = ready && std::mem::take(&mut self.prepare_paint);
         if prepare {
             app.event(Event::PreparePaint, self)?;
             if self.closed {
                 return Ok(());
             }
         }
-        self.paint(app)?;
+        if ready && self.dirty {
+            self.paint(app)?;
+        }
         let has_layers = self.layers.iter().any(|l| l.pending);
         if !self.dirty && (self.cursor_pending || has_layers) {
             if prepare && has_layers {
@@ -1087,35 +1133,53 @@ impl Window {
         }
     }
 
-    fn paint<A: Application + ?Sized>(&mut self, app: &mut A) -> RunResult<()> {
-        if !self.configured || !self.dirty || self.frame_pending {
-            return Ok(());
-        }
+    fn prepare_root_buffer(
+        &mut self,
+        app: &mut (impl Application + ?Sized),
+    ) -> Result<(Frame, usize)> {
         let frame = self.frame()?;
-        // Old busy buffers survive a resize until release. Never write into a
-        // buffer the compositor still owns, including during configure storms.
+        let bytes = app.paint(frame)?;
+        if bytes.len() != usize::from(frame.pixel_width) * usize::from(frame.pixel_height) * 4 {
+            return Err("renderer returned a buffer of the wrong length".into());
+        }
+
+        // Do not discard an old buffer until the replacement pixels and storage
+        // are ready. A busy buffer survives a size change until its release.
+        let matching = |b: &Buffer| b.width == frame.pixel_width && b.height == frame.pixel_height;
+        let replacement = (!self.buffers.iter().any(|b| !b.busy && matching(b)))
+            .then(|| self.new_buffer(frame))
+            .transpose()?;
         self.buffers.retain(|b| {
-            let keep = b.busy || (b.width == frame.pixel_width && b.height == frame.pixel_height);
+            let keep = b.busy || matching(b);
             if !keep {
                 b.proxy.destroy();
             }
             keep
         });
-        let slot = self.buffers.iter().position(|b| !b.busy);
-        let slot = if let Some(i) = slot {
-            i
-        } else if self.buffers.len() < 2 {
-            self.buffers.push(self.new_buffer(frame)?);
-            self.buffers.len() - 1
-        } else {
-            return Ok(());
-        };
-        let bytes = app.paint(frame)?;
-        let b = &mut self.buffers[slot];
-        if b.map.len() != bytes.len() {
-            return Err("renderer returned a buffer of the wrong length".into());
+        if let Some(buffer) = replacement {
+            self.buffers.push(buffer);
         }
-        b.map.copy_from_slice(&bytes);
+        // finish_turn already waited for a spare slot in the two-buffer pool.
+        let slot = self
+            .buffers
+            .iter()
+            .position(|b| !b.busy)
+            .expect("root buffer slot");
+        self.buffers[slot].map.copy_from_slice(&bytes);
+        Ok((frame, slot))
+    }
+
+    fn paint<A: Application + ?Sized>(&mut self, app: &mut A) -> RunResult<()> {
+        let (frame, slot) = match self.prepare_root_buffer(app) {
+            Ok(prepared) => prepared,
+            Err(error) => {
+                return self
+                    .root_paint
+                    .failed(Instant::now(), error)
+                    .map_err(Into::into);
+            }
+        };
+        let b = &mut self.buffers[slot];
         b.busy = true;
         let surface = self.surface.as_ref().unwrap().clone();
         if let Some(v) = &self.viewport {
@@ -1146,6 +1210,7 @@ impl Window {
         surface.commit();
         self.dirty = false;
         crate::flush::connection(&self.connection).map_err(|e| ModalRunError::Fatal(err(e)))?;
+        self.root_paint.committed();
         app.committed(self.commits);
         Ok(())
     }
@@ -1561,6 +1626,7 @@ fn run_inner(
         dirty: true,
         frame_pending: false,
         prepare_paint: false,
+        root_paint: RootPaintRecovery::default(),
         closed: false,
         serial: 0,
         ime_serial: 0,
@@ -1954,11 +2020,17 @@ fn run_loop(
             } else {
                 i64::from(app.poll_interval_ms().clamp(1, 1000))
             };
+            let now = Instant::now();
+            if let Some(retry) = w.root_paint.retry_at
+                && retry > now
+            {
+                ms = ms.min((retry - now).as_millis() as i64 + 1);
+            }
             // A pending token's deadline is an active timer only while it waits.
-            if let Some(wait) = w.captures.wait(Instant::now()) {
+            if let Some(wait) = w.captures.wait(now) {
                 ms = ms.min(wait.as_millis() as i64 + 1);
             }
-            if let Some(wait) = w.tokens.wait(Instant::now()) {
+            if let Some(wait) = w.tokens.wait(now) {
                 ms = ms.min(wait.as_millis() as i64 + 1);
             }
             let timeout = Timespec {
@@ -2921,6 +2993,38 @@ delegate_noop!(Window: ignore wl_data_device_manager::WlDataDeviceManager);
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn root_paint_recovery_requires_a_committed_frame_and_waits_before_retrying() {
+        let now = Instant::now();
+        let bad_frame = "unusable frame";
+        let mut strict = RootPaintRecovery::default();
+        strict.committed();
+        assert_eq!(strict.failed(now, bad_frame.into()), Err(bad_frame.into()));
+
+        let mut recovery = RootPaintRecovery {
+            enabled: true,
+            ..Default::default()
+        };
+        assert_eq!(
+            recovery.failed(now, bad_frame.into()),
+            Err(bad_frame.into())
+        );
+        assert!(recovery.ready(now));
+
+        recovery.committed();
+        recovery.failed(now, bad_frame.into()).unwrap();
+        assert!(!recovery.ready(now));
+        let retry = now + ROOT_PAINT_RETRY_DELAY;
+        assert!(recovery.ready(retry));
+
+        recovery.failed(retry, bad_frame.into()).unwrap();
+        assert!(!recovery.ready(retry));
+        recovery.committed();
+        assert!(recovery.ready(retry));
+        assert!(recovery.last_error.is_none());
+    }
+
     const ALL: [&str; 12] = [
         "wl_compositor",
         "wl_shm",

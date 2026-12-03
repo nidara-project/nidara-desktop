@@ -869,6 +869,9 @@ impl AppWindow {
         let taken = match event {
             Event::Error(e) => return Err(e),
             Event::Configure | Event::PreferredScale(_) => {
+                if self.has_band() {
+                    window.keep_last_frame_on_paint_error();
+                }
                 let (w, h) = window.size();
                 self.size = (w as f64, h as f64);
                 self.scale = window.scale();
