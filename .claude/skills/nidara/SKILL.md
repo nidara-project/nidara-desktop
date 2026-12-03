@@ -669,6 +669,10 @@ Displays (8f) is a page module under `display/view.rs`. The same model draws the
 Super+P projection selector (`selector_rows`), a one-page `AppWindow`
 (`single_page`, VIEW.md §13.2): a projection chosen there is previewed at once, with
 the same alert as Apply.
+The selector can rebuild after a Display1 failure or a preview state change
+even with incomplete translations. Its controls and statuses fall back to
+English and report each missing label once. The Displays page shares the
+fallback for failure and pending-preview notices.
 The kit's `nk::Arrangement` reports displacements in the diagram's logical
 coordinates. The Settings page owns the draft and applies snapping on release.
 Keep the Display1 client dedicated to the visit so leaving the page releases

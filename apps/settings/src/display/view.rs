@@ -25,11 +25,11 @@ const TRANSFORMS: [&str; 8] = [
     "flipped-270",
 ];
 const VRR: [&str; 3] = ["off", "on", "games"];
-const PRESETS: [(&str, Preset); 4] = [
-    ("internal", Preset::Internal),
-    ("external", Preset::External),
-    ("extend", Preset::Extend),
-    ("mirror", Preset::Mirror),
+const PRESETS: [(&str, Preset, &str); 4] = [
+    ("internal", Preset::Internal, "Internal only"),
+    ("external", Preset::External, "External only"),
+    ("extend", Preset::Extend, "Extend"),
+    ("mirror", Preset::Mirror, "Duplicate"),
 ];
 
 #[derive(Default)]
@@ -51,6 +51,22 @@ struct Drag {
 
 fn label<'a>(e: &'a Exports, key: &str) -> Result<&'a str, String> {
     e.text(&format!("settings.display.{key}"))
+}
+
+fn label_or<'a>(e: &'a Exports, key: &str, fallback: &'a str) -> &'a str {
+    e.optional_text(&format!("settings.display.{key}"), fallback)
+}
+
+fn display_error(e: &Exports) -> &str {
+    label_or(
+        e,
+        "native.error",
+        "Could not read or apply display settings. See the journal for details.",
+    )
+}
+
+fn display_busy(e: &Exports) -> &str {
+    label_or(e, "native.busy", "Display change in progress…")
 }
 
 fn diagram_items(
@@ -223,7 +239,7 @@ impl Display {
         // The selector's list: a projection chosen is previewed at once, and the session's
         // alert asks to keep it, as Apply's preview is.
         if let ("projection", Some(Value::Index(index))) = (action_name, &action.value) {
-            if let Some((_, choice)) = PRESETS.get(*index)
+            if let Some((_, choice, _)) = PRESETS.get(*index)
                 && !self.locked(snapshot)
                 && let Ok(layout) = preset(snapshot, *choice)
                 && layout != snapshot.layout
@@ -306,9 +322,9 @@ impl Display {
                 revision: snapshot.revision,
             }),
             action_name if action_name.starts_with("preset:") => {
-                if let Some((_, choice)) = PRESETS
+                if let Some((_, choice, _)) = PRESETS
                     .iter()
-                    .find(|(key, _)| Some(*key) == action_name.strip_prefix("preset:"))
+                    .find(|(key, ..)| Some(*key) == action_name.strip_prefix("preset:"))
                     && let Ok(next) = preset(snapshot, *choice)
                 {
                     *layout = next;
@@ -335,7 +351,7 @@ impl Display {
     /// keyboard focus starts on.
     pub fn current_projection(&self) -> Option<usize> {
         let current = current_preset(self.state.snapshot.as_ref()?);
-        PRESETS.iter().position(|(_, choice)| *choice == current)
+        PRESETS.iter().position(|(_, choice, _)| *choice == current)
     }
 
     pub fn cancel_drag(&mut self) -> bool {
@@ -504,10 +520,10 @@ impl Display {
         };
         let mut rows = Vec::new();
         if self.state.error.is_some() {
-            rows.push(nk::Label::new("display/status", label(e, "native.error")?, body()).into());
+            rows.push(nk::Label::new("display/status", display_error(e), body()).into());
         }
         if self.state.owned.is_some() {
-            rows.push(nk::Label::new("display/pending", label(e, "native.busy")?, body()).into());
+            rows.push(nk::Label::new("display/pending", display_busy(e), body()).into());
             return Ok(rows);
         }
         rows.push(button("refresh", "native.refresh", !self.busy)?);
@@ -539,7 +555,7 @@ impl Display {
             return Ok(rows);
         };
         if !snapshot.pending.token.is_empty() {
-            rows.push(nk::Label::new("display/busy", label(e, "native.busy")?, body()).into());
+            rows.push(nk::Label::new("display/busy", display_busy(e), body()).into());
         }
         let locked = self.locked(snapshot);
         let primary_text = label(e, "native.primary-label")?;
@@ -605,7 +621,7 @@ impl Display {
         }
         let presets = PRESETS
             .iter()
-            .map(|(key, preset_kind)| {
+            .map(|(key, preset_kind, _)| {
                 button(
                     &format!("preset:{key}"),
                     &format!("native.{key}"),
@@ -820,23 +836,23 @@ impl Display {
 
     /// The selector's page: its state, refresh, the monitors and the projections as one
     /// list, each previewed when chosen; one the outputs cannot take is dimmed.
-    pub fn selector_rows(&self, host: &AppWindow, e: &Exports) -> Result<Vec<Node>, String> {
+    pub fn selector_rows(&self, host: &AppWindow, e: &Exports) -> Vec<Node> {
         let types = &host.look().types;
         let body = || types.style(Type::Body, Weight::Regular);
         let note = |key: &str, text: &str| nk::Label::new(format!("display/{key}"), text, body());
         let mut rows = Vec::new();
         if self.state.error.is_some() {
-            rows.push(note("status", label(e, "native.error")?).into());
+            rows.push(note("status", display_error(e)).into());
         }
         if self.state.owned.is_some() {
             // The session's alert asks to keep it; here, only that one is waiting.
-            rows.push(note("pending", label(e, "native.busy")?).into());
-            return Ok(rows);
+            rows.push(note("pending", display_busy(e)).into());
+            return rows;
         }
         rows.push(
             nk::Button::new(
                 "display/refresh",
-                label(e, "native.refresh")?,
+                label_or(e, "native.refresh", "Refresh displays"),
                 format!("{PREFIX}refresh"),
                 body(),
             )
@@ -845,16 +861,28 @@ impl Display {
         );
         let Some(snapshot) = self.state.snapshot.as_ref() else {
             if self.state.error.is_none() {
-                rows.push(note("loading", e.text("settings.native.loading")?).into());
+                rows.push(
+                    note(
+                        "loading",
+                        e.optional_text("settings.native.loading", "Loading settings…"),
+                    )
+                    .into(),
+                );
             }
-            return Ok(rows);
+            return rows;
         };
         if snapshot.outputs.is_empty() {
-            rows.push(note("no-monitors", label(e, "error.no-monitors")?).into());
-            return Ok(rows);
+            rows.push(
+                note(
+                    "no-monitors",
+                    label_or(e, "error.no-monitors", "No monitors detected."),
+                )
+                .into(),
+            );
+            return rows;
         }
         if !snapshot.pending.token.is_empty() {
-            rows.push(note("busy", label(e, "native.busy")?).into());
+            rows.push(note("busy", display_busy(e)).into());
         }
         let locked = self.locked(snapshot);
         let monitors = snapshot
@@ -870,7 +898,7 @@ impl Display {
         rows.push(
             nk::ListBox::new(
                 "display/output",
-                label(e, "group.all")?,
+                label_or(e, "group.all", "All displays"),
                 "display:output",
                 monitors,
                 body(),
@@ -883,7 +911,7 @@ impl Display {
             )
             .into(),
         );
-        let projection = label(e, "native.projection")?;
+        let projection = label_or(e, "native.projection", "Projection mode");
         rows.push(
             nk::Label::new(
                 "display/projection-title",
@@ -894,13 +922,11 @@ impl Display {
         );
         let choices = PRESETS
             .iter()
-            .map(|(key, choice)| {
-                Ok::<_, String>(
-                    nk::ListBoxOption::new(label(e, &format!("native.{key}"))?)
-                        .enabled(preset(snapshot, *choice).is_ok()),
-                )
+            .map(|(key, choice, fallback)| {
+                nk::ListBoxOption::new(label_or(e, &format!("native.{key}"), fallback))
+                    .enabled(preset(snapshot, *choice).is_ok())
             })
-            .collect::<Result<Vec<_>, _>>()?;
+            .collect();
         rows.push(
             nk::ListBox::new(
                 PROJECTION,
@@ -913,7 +939,7 @@ impl Display {
             .enabled(!locked)
             .into(),
         );
-        Ok(rows)
+        rows
     }
 }
 
