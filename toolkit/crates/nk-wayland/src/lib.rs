@@ -969,6 +969,10 @@ impl Window {
         })
     }
     fn preferred_scale(&mut self, scale: u32) {
+        if self.popup.is_some() && !self.popup_geometry.allows_scale(scale) {
+            eprintln!("nk-wayland: discarded scale {scale} of nested popup");
+            return;
+        }
         let scale = scale.max(1);
         self.events
             .push(Event::PreferredScale(f64::from(scale) / 120.));
@@ -989,7 +993,7 @@ impl Window {
             .copied()
             .max()
             .unwrap_or(1);
-        self.preferred_scale(scale as u32 * 120);
+        self.preferred_scale((scale as u32).saturating_mul(120));
     }
 
     fn finish_turn(&mut self, app: &mut (impl Application + ?Sized)) -> RunResult<()> {
@@ -2840,7 +2844,15 @@ impl Dispatch<wl_surface::WlSurface, ()> for Window {
         }
         match e {
             wl_surface::Event::PreferredBufferScale { factor } => {
-                w.preferred_scale(factor.max(1) as u32 * 120)
+                let scale = if w.popup.is_some() {
+                    u32::try_from(factor)
+                        .ok()
+                        .and_then(|f| f.checked_mul(120))
+                        .unwrap_or(0)
+                } else {
+                    (factor.max(1) as u32).saturating_mul(120)
+                };
+                w.preferred_scale(scale);
             }
             wl_surface::Event::Enter { output } => {
                 w.entered.insert(output.id());

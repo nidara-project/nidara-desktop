@@ -548,8 +548,9 @@ invented serial. `Key::serial` is Some only for a physical key press; repeats ha
 None. Accessibility activation may open without an explicit input grab.
 
 The host acknowledges xdg_surface.configure before painting the compositor's
-configured dimensions. `PopupDone` closes the nested host; destroying the popup
-also dismisses it. `Window::reposition_popup` uses a new placement and caller token
+configured dimensions. `PopupDone` closes the nested host. An unusable configure
+takes the same dismissal path before queued child input is delivered.
+Destroying the popup also dismisses it. `Window::reposition_popup` uses a new placement and caller token
 on xdg-shell v3+, and returns an error on older versions (no fake reposition).
 `PopupRepositioned(token)` carries the compositor acknowledgement. Destruction
 happens before the parent's event queue resumes; after ordinary close queued modal key events are not
@@ -579,7 +580,9 @@ xdg_popup + xdg_surface configure geometry, never requested placement. Repositio
 requires xdg-shell v3 and reports the acknowledged token. The host updates its
 hint when output/workarea changes; the compositor also re-constrains live popups.
 
-An invalid overlay configure is handled as popup dismissal. AppWindow also dismisses
+An invalid overlay configure is handled as popup dismissal. Both popup transports
+keep their previous scale when a scale notification is invalid or would exceed
+the buffer limits. AppWindow also dismisses
 a popup after a local buffer preparation failure, clears its expanded state and restores
 eligible owner focus. Its buffer staging goes through the window loop's Wayland flush,
 where connection errors still terminate the loop.

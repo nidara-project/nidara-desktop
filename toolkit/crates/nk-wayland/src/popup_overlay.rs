@@ -31,6 +31,18 @@ pub(super) struct Overlay {
     pending: bool,
 }
 impl Overlay {
+    fn set_scale(&mut self, scale: u32) -> Option<Event> {
+        if !self.geometry.allows_scale(scale) {
+            eprintln!("nk-wayland: discarded scale {scale} of popup {:?}", self.id);
+            return None;
+        }
+        self.scale = scale;
+        Some(Event::PopupOverlay {
+            id: self.id,
+            event: PopupEvent::Configure,
+        })
+    }
+
     fn destroy(self) {
         if let Some(m) = self.material {
             m.destroy();
@@ -374,7 +386,7 @@ impl Dispatch<xdg_popup::XdgPopup, PopupId> for Window {
                     width,
                     height,
                 } => {
-                    if let Err(error) = o.geometry.stage(x, y, width, height) {
+                    if let Err(error) = o.geometry.stage([x, y, width, height], o.scale) {
                         eprintln!("nk-wayland: dismissing popup {id:?}: {error}");
                         w.events.push(Event::PopupOverlay {
                             id: *id,
@@ -410,15 +422,14 @@ impl Dispatch<wl_surface::WlSurface, PopupId> for Window {
                 .iter_mut()
                 .find(|p| p.id == *id && p.fractional.is_none())
         {
-            if factor <= 0 || factor > 8 {
-                w.events.push(Event::Error("invalid popup scale".into()));
-                return;
+            let scale = if (1..=8).contains(&factor) {
+                factor as u32 * 120
+            } else {
+                0
+            };
+            if let Some(event) = p.set_scale(scale) {
+                w.events.push(event);
             }
-            p.scale = factor as u32 * 120;
-            w.events.push(Event::PopupOverlay {
-                id: *id,
-                event: PopupEvent::Configure,
-            });
         }
     }
 }
@@ -433,16 +444,9 @@ impl Dispatch<wp_fractional_scale_v1::WpFractionalScaleV1, PopupId> for Window {
     ) {
         if let wp_fractional_scale_v1::Event::PreferredScale { scale } = e
             && let Some(o) = w.overlay.iter_mut().find(|o| o.id == *id)
+            && let Some(event) = o.set_scale(scale)
         {
-            if scale == 0 {
-                w.events.push(Event::Error("zero popup scale".into()));
-                return;
-            }
-            o.scale = scale;
-            w.events.push(Event::PopupOverlay {
-                id: *id,
-                event: PopupEvent::Configure,
-            });
+            w.events.push(event);
         }
     }
 }

@@ -806,7 +806,9 @@ publication after two seconds when the bus or registry is lost, including while 
 A rejected snapshot leaves the last valid tree available to the reader.
 A local chrome layer failure retires the three layers together and moves painting and
 pointer input to the root. A local popup failure dismisses the menu and restores eligible
-owner focus. A text rasterization error reports the affected node while the view draws the
+owner focus. A malformed scale update leaves the popup at its last usable scale.
+An unusable configure dismisses its own popup in either transport. A text rasterization
+error reports the affected node while the view draws the
 rest. A local failure in an AppWindow dialog cancels the draft and restores the parent's
 reader publication and eligible launcher focus. Parent-loop and connection failures
 propagate. When a local repaint fails after an ordinary AppWindow's first valid frame,
