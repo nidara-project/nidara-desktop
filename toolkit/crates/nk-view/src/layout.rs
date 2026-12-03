@@ -7,7 +7,8 @@ use crate::tokens::Spacing;
 use crate::view::{Align, Axis, Control, Corner, Icon, Ink, Justify, Key, Kind, Node, Stack};
 use nk_text::{Layout, TextBackend, TextStyle};
 use std::collections::HashMap as Map;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 use unicode_segmentation::UnicodeSegmentation;
 
 /// Wide enough that a text never breaks: its natural, one-line width.
@@ -191,15 +192,77 @@ fn fit_as(
 
 /// A measured node: its size, the smallest width it can take, where its first text line's
 /// centre lies below its top, and its children's measures.
-struct Measure {
+#[derive(Clone)]
+pub(crate) struct Measure {
     w: f64,
     h: f64,
     first_line: Option<f64>,
-    children: Vec<Measure>,
+    children: Rc<[Measured]>,
     /// A horizontal stack with `FirstLine`: each child's offset from the top.
     cross: Vec<f64>,
     /// How much height it can give up when its column runs short: its scroll regions'.
     give: f64,
+}
+
+/// A reusable intrinsic measure and the width it was measured at. Equal stacks
+/// may set a different assigned width on their copy of the root measure.
+#[derive(Clone)]
+pub(crate) struct Measured {
+    available: f64,
+    intrinsic_width: f64,
+    geometry: Measure,
+}
+impl std::ops::Deref for Measured {
+    type Target = Measure;
+    fn deref(&self) -> &Measure {
+        &self.geometry
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Previous<'a> {
+    node: &'a Node,
+    measure: &'a Measured,
+}
+impl<'a> Previous<'a> {
+    fn child(self, index: usize) -> Option<Self> {
+        Some(Self {
+            node: child_at(self.node, index)?,
+            measure: self.measure.children.get(index)?,
+        })
+    }
+}
+
+fn child_at(node: &Node, index: usize) -> Option<&Node> {
+    match &node.kind {
+        Kind::Stack(n) => n.children.get(index),
+        Kind::Overlay(n) => match index {
+            0 => Some(&n.base),
+            i => n.layers.get(i - 1).map(|l| &l.child),
+        },
+        Kind::Grid(n) => n.cells.get(index).map(|c| &c.child),
+        Kind::Control(n) if index == 0 => Some(&n.child),
+        Kind::Drawing(n) if index == 0 => Some(&n.child),
+        Kind::Group(n) if index == 0 => Some(&n.child),
+        Kind::Pane(n) if index == 0 => Some(&n.child),
+        Kind::Scroll(n) if index == 0 => Some(&n.child),
+        Kind::Reveal(n) if index == 0 => Some(&n.child),
+        _ => None,
+    }
+}
+
+/// One text key owns one fitted layout. A malformed view with a shared key
+/// retains the ordinary traversal and its last-writer behaviour.
+pub(crate) fn unique_text_keys(root: &Node) -> bool {
+    fn visit<'a>(node: &'a Node, seen: &mut HashSet<&'a Key>) -> bool {
+        if matches!(node.kind, Kind::Text(_)) && !seen.insert(&node.key) {
+            return false;
+        }
+        (0..)
+            .map_while(|i| child_at(node, i))
+            .all(|child| visit(child, seen))
+    }
+    visit(root, &mut HashSet::new())
 }
 
 /// One placed node, in tree order.
@@ -309,6 +372,8 @@ pub struct Layouter<'a> {
     pub look: ComponentLook<'a>,
     /// The kit's row height (`row_floor`).
     pub row: f64,
+    pub remeasured: usize,
+    pub text_failed: bool,
 }
 
 impl Layouter<'_> {
@@ -320,8 +385,14 @@ impl Layouter<'_> {
     }
     /// Lays the view out in a `size` box at the origin; returns every node placed, in tree
     /// order. Texts whose key left the view are dropped from the cache.
-    pub fn run(&mut self, root: &Node, bounds: Rect) -> Vec<Placed> {
-        let m = self.measure(root, bounds[2]);
+    pub(crate) fn run(
+        &mut self,
+        root: &Node,
+        bounds: Rect,
+        previous: Option<(&Node, &Measured)>,
+    ) -> (Vec<Placed>, Measured) {
+        let previous = previous.map(|(node, measure)| Previous { node, measure });
+        let m = self.measure(root, bounds[2], previous);
         let mut out = Vec::new();
         let ctx = Ctx {
             parent: None,
@@ -335,17 +406,23 @@ impl Layouter<'_> {
         self.place(root, &m, bounds, ctx, &mut out);
         let live: std::collections::HashSet<Key> = out.iter().map(|p| p.key.clone()).collect();
         self.cache.retain(&live);
-        out
+        (out, m)
     }
 
     pub(crate) fn size_metrics(&mut self, root: &Node, width: f64) -> ((f64, f64), f64) {
-        let m = self.measure(root, width);
+        let m = self.measure(root, width, None);
         ((m.w, m.h), m.h - m.give)
     }
 
-    fn measure_frame(&mut self, body: &Node, width: f64, f: FrameSpec) -> Measure {
+    fn measure_frame(
+        &mut self,
+        body: &Node,
+        width: f64,
+        f: FrameSpec,
+        previous: Option<Previous<'_>>,
+    ) -> Measure {
         let (x, y) = f.inset;
-        let c = self.measure(body, (width - 2. * x).max(0.));
+        let c = self.measure(body, (width - 2. * x).max(0.), previous);
         let h = (c.h + 2. * y).max(self.up(f.least.1));
         Measure {
             w: (c.w + 2. * x).max(self.up(f.least.0)),
@@ -356,7 +433,7 @@ impl Layouter<'_> {
             } else {
                 0.
             },
-            children: vec![c],
+            children: [c].into(),
             cross: vec![],
         }
     }
@@ -395,8 +472,13 @@ impl Layouter<'_> {
     fn room(&mut self, t: &crate::view::Text) -> f64 {
         t.room
             .iter()
-            .filter_map(|r| self.text.layout(r, &t.style, UNBOUNDED).ok())
-            .map(|l| natural_width(&l))
+            .map(|r| match self.text.layout(r, &t.style, UNBOUNDED) {
+                Ok(layout) => natural_width(&layout),
+                Err(_) => {
+                    self.text_failed = true;
+                    0.
+                }
+            })
             .fold(0., f64::max)
     }
     fn min(&mut self, n: &Node) -> f64 {
@@ -437,8 +519,22 @@ impl Layouter<'_> {
         }
     }
 
-    fn measure(&mut self, n: &Node, width: f64) -> Measure {
-        let mut m = self.measure_kind(n, n.width.unwrap_or(width));
+    fn measure(&mut self, n: &Node, width: f64, previous: Option<Previous<'_>>) -> Measured {
+        let available = n.width.unwrap_or(width);
+        let previous = previous.filter(|p| {
+            p.node.key == n.key
+                && std::mem::discriminant(&p.node.kind) == std::mem::discriminant(&n.kind)
+        });
+        if let Some(p) = previous
+            && p.measure.available == available
+            && (std::ptr::eq(n, p.node) || n == p.node)
+        {
+            let mut cached = p.measure.clone();
+            cached.geometry.w = cached.intrinsic_width;
+            return cached;
+        }
+        self.remeasured += 1;
+        let mut m = self.measure_kind(n, available, previous);
         if let Some(w) = n.width {
             m.w = self.up(w);
         }
@@ -450,24 +546,32 @@ impl Layouter<'_> {
         } else if n.row_floor {
             m.h = m.h.max(self.up(self.row));
         }
-        m
+        Measured {
+            available,
+            intrinsic_width: m.w,
+            geometry: m,
+        }
     }
 
-    fn measure_kind(&mut self, n: &Node, width: f64) -> Measure {
+    fn measure_kind(&mut self, n: &Node, width: f64, previous: Option<Previous<'_>>) -> Measure {
+        let prior = |i| previous.and_then(|p| p.child(i));
         let leaf = |w, h, first_line| Measure {
             w,
             h,
             first_line,
-            children: vec![],
+            children: Rc::default(),
             cross: vec![],
             give: 0.,
         };
         match &n.kind {
             Kind::Spacer => leaf(0., 0., None),
             Kind::Icon(i) => leaf(self.up(i.size), self.up(i.size), None),
-            Kind::Drawing(d) => {
-                self.measure_frame(&d.child, width, d.part.component().frame(self.look))
-            }
+            Kind::Drawing(d) => self.measure_frame(
+                &d.child,
+                width,
+                d.part.component().frame(self.look),
+                prior(0),
+            ),
             Kind::Text(t) => {
                 // A centred or end-aligned text laid out across more room than its lines
                 // take is aligned within that room, while its box is narrower: placed, it
@@ -477,17 +581,21 @@ impl Layouter<'_> {
                 if matches!(
                     t.style.alignment,
                     nk_text::Alignment::Center | nk_text::Alignment::End
-                ) && let Some(f) = self
-                    .cache
-                    .fit(self.text, &n.key, &t.text, &t.style, t.lines, fit_width)
-                {
-                    let widest = f
-                        .layout
-                        .lines()
-                        .iter()
-                        .map(|l| l.bounds.width)
-                        .fold(0., f32::max);
-                    fit_width = fit_width.min(widest.ceil() + 1.);
+                ) {
+                    if let Some(f) = self
+                        .cache
+                        .fit(self.text, &n.key, &t.text, &t.style, t.lines, fit_width)
+                    {
+                        let widest = f
+                            .layout
+                            .lines()
+                            .iter()
+                            .map(|l| l.bounds.width)
+                            .fold(0., f32::max);
+                        fit_width = fit_width.min(widest.ceil() + 1.);
+                    } else {
+                        self.text_failed = true;
+                    }
                 }
                 let (w, h, first) = match self
                     .cache
@@ -506,7 +614,10 @@ impl Layouter<'_> {
                         let h = (size.height as f64).max(reserved);
                         (natural_width(&f.layout).max(0.), h, first)
                     }
-                    None => (0., 0., None),
+                    None => {
+                        self.text_failed = true;
+                        (0., 0., None)
+                    }
                 };
                 // A reserved label still keeps its stable width when it fits;
                 // line-limited text may give up that room under constraint.
@@ -518,45 +629,45 @@ impl Layouter<'_> {
                 leaf(self.up(w), self.up(h), first)
             }
             Kind::Group(g) => {
-                let c = self.measure(&g.child, width);
+                let c = self.measure(&g.child, width, prior(0));
                 Measure {
                     w: c.w,
                     h: c.h,
                     first_line: c.first_line,
                     give: c.give,
-                    children: vec![c],
+                    children: [c].into(),
                     cross: vec![],
                 }
             }
             Kind::Pane(p) => {
-                let c = self.measure(&p.child, width);
+                let c = self.measure(&p.child, width, prior(0));
                 Measure {
                     w: c.w,
                     h: c.h,
                     first_line: c.first_line,
                     give: c.give,
-                    children: vec![c],
+                    children: [c].into(),
                     cross: vec![],
                 }
             }
             Kind::Scroll(sc) => {
                 // As tall as its content where there is room; it gives all of it up first.
-                let c = self.measure(&sc.child, width);
+                let c = self.measure(&sc.child, width, prior(0));
                 Measure {
                     w: c.w,
                     h: c.h,
                     first_line: None,
                     give: c.h,
-                    children: vec![c],
+                    children: [c].into(),
                     cross: vec![],
                 }
             }
             Kind::Placeholder(h) => leaf(0., self.up(*h), None),
             Kind::Overlay(o) => {
                 // The base gives the size; each layer is measured within it, never added.
-                let base = self.measure(&o.base, width);
+                let base = self.measure(&o.base, width, prior(0));
                 let mut children = Vec::with_capacity(o.layers.len() + 1);
-                for l in &o.layers {
+                for (i, l) in o.layers.iter().enumerate() {
                     let sp = self.spacing;
                     let room =
                         (base.w.max(width) - sp.of(l.inset.left) - sp.of(l.inset.right)).max(0.);
@@ -567,7 +678,7 @@ impl Layouter<'_> {
                     } else {
                         self.natural(&l.child).min(room)
                     };
-                    children.push(self.measure(&l.child, w));
+                    children.push(self.measure(&l.child, w, prior(i + 1)));
                 }
                 children.insert(0, base);
                 Measure {
@@ -575,45 +686,49 @@ impl Layouter<'_> {
                     h: children[0].h,
                     first_line: children[0].first_line,
                     give: children[0].give,
-                    children,
+                    children: children.into(),
                     cross: vec![],
                 }
             }
             Kind::Reveal(r) => {
                 let p = self.progress(&n.key, r.open);
-                let c = self.measure(&r.child, width);
+                let c = self.measure(&r.child, width, prior(0));
                 Measure {
                     w: c.w,
                     h: self.round(c.h * p),
                     first_line: if p >= 1. { c.first_line } else { None },
-                    children: vec![c],
+                    children: [c].into(),
                     cross: vec![],
                     give: 0.,
                 }
             }
-            Kind::Control(ctl) => self.measure_frame(&ctl.child, width, self.control_frame(ctl)),
+            Kind::Control(ctl) => {
+                self.measure_frame(&ctl.child, width, self.control_frame(ctl), prior(0))
+            }
 
             Kind::Grid(g) => {
                 // Its size is its cells'; each tile is measured at the width it spans.
                 let children = g
                     .cells
                     .iter()
-                    .map(|c| self.measure(&c.child, g.span(c.span.0)))
-                    .collect();
+                    .enumerate()
+                    .map(|(i, c)| self.measure(&c.child, g.span(c.span.0), prior(i)))
+                    .collect::<Vec<_>>();
                 Measure {
                     w: g.span(g.columns),
                     h: g.span(g.rows()),
                     first_line: None,
-                    children,
+                    children: children.into(),
                     cross: vec![],
                     give: 0.,
                 }
             }
-            Kind::Stack(s) => self.measure_stack(s, width),
+            Kind::Stack(s) => self.measure_stack(s, width, previous),
         }
     }
 
-    fn measure_stack(&mut self, s: &Stack, width: f64) -> Measure {
+    fn measure_stack(&mut self, s: &Stack, width: f64, previous: Option<Previous<'_>>) -> Measure {
+        let prior = |i| previous.and_then(|p| p.child(i));
         let sp = self.spacing;
         let (pt, pr, pb, pl) = (
             sp.of(s.padding.top),
@@ -647,14 +762,15 @@ impl Layouter<'_> {
                         })
                         .collect()
                 };
-                let children: Vec<Measure> = s
+                let children: Vec<Measured> = s
                     .children
                     .iter()
                     .zip(&widths)
-                    .map(|(c, w)| {
-                        let mut measure = self.measure(c, *w);
+                    .enumerate()
+                    .map(|(i, (c, w))| {
+                        let mut measure = self.measure(c, *w, prior(i));
                         if s.equal {
-                            measure.w = *w;
+                            measure.geometry.w = *w;
                         }
                         measure
                     })
@@ -702,20 +818,20 @@ impl Layouter<'_> {
                     w: self.up(w),
                     h: self.up(h + pt + pb),
                     first_line,
-                    children,
+                    children: children.into(),
                     cross,
                     give: 0.,
                 }
             }
             Axis::Vertical => {
                 let mut children = Vec::with_capacity(s.children.len());
-                for c in &s.children {
+                for (i, c) in s.children.iter().enumerate() {
                     let w = if s.align == Align::Stretch {
                         inner
                     } else {
                         self.natural(c).min(inner)
                     };
-                    children.push(self.measure(c, w));
+                    children.push(self.measure(c, w, prior(i)));
                 }
                 let mut first_line = None;
                 let mut y = pt;
@@ -736,7 +852,7 @@ impl Layouter<'_> {
                     h: self.up(children.iter().map(|c| c.h).sum::<f64>() + gaps + pt + pb),
                     first_line,
                     give: children.iter().map(|c| c.give).sum(),
-                    children,
+                    children: children.into(),
                     cross: vec![],
                 }
             }
@@ -971,7 +1087,7 @@ impl Layouter<'_> {
                 }
             }
             Kind::Grid(g) => {
-                for (c, cm) in g.cells.iter().zip(&m.children) {
+                for (c, cm) in g.cells.iter().zip(m.children.iter()) {
                     let cell = [
                         r[0] + g.start(c.at.0),
                         r[1] + g.start(c.at.1),
@@ -1018,7 +1134,7 @@ impl Layouter<'_> {
         let give: f64 = m.children.iter().map(|c| c.give).sum();
         if !horizontal && used > main && give > 0. {
             let take = (used - main).min(give);
-            for (size, c) in sizes.iter_mut().zip(&m.children) {
+            for (size, c) in sizes.iter_mut().zip(m.children.iter()) {
                 *size -= c.give * take / give;
             }
             used -= take;
@@ -1054,7 +1170,7 @@ impl Layouter<'_> {
             }
         }
         let mut at = start;
-        for (i, (c, cm)) in s.children.iter().zip(&m.children).enumerate() {
+        for (i, (c, cm)) in s.children.iter().zip(m.children.iter()).enumerate() {
             let len = sizes[i] + extra[i];
             let size = if horizontal { cm.h } else { cm.w };
             let (offset, across) = match s.align {

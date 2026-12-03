@@ -798,6 +798,9 @@ fractional-scale pixels against the full raster when changing that paint path.
 AppWindow commits input and reader updates promptly and prepares its layers
 after the input batch, when nk-wayland can submit another frame (#1262).
 The layer-only path also waits for a root frame callback.
+The shared view layout retains measured subtrees while their expanded content, width and
+layout inputs hold. It places the current tree against the current scroll offsets and clips
+(`VIEW.md` §3).
 **Glass only for what lies over content** (sidebar, menu, popover, tooltip, button); a page's
 section is `nk::Group`, not a pane. A button IN a page's content is `nk::Button` (no glass:
 Settings' row button from `button.json`, painted by nk-view); only one OVER content (the band, a

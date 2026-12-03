@@ -508,6 +508,106 @@ fn a_text_keeps_its_layout_until_its_string_style_or_width_changes() {
 }
 
 #[test]
+fn unchanged_subtrees_keep_their_measures_and_place_like_a_fresh_view() {
+    let view = |label: &str| {
+        Node::scroll(
+            "scroll",
+            Node::column(
+                "page",
+                vec![
+                    Node::text("changed", label, style(13.)).lines(3),
+                    Node::column(
+                        "unchanged",
+                        (0..12)
+                            .map(|i| Node::text(format!("label/{i}"), LONG, style(13.)).lines(2))
+                            .collect(),
+                    )
+                    .align(Align::Stretch),
+                ],
+            )
+            .align(Align::Stretch),
+        )
+    };
+    let t = tokens();
+    let types = types();
+    let look = t.with_types(&types);
+    let mut text = backend();
+    let mut state = ViewState::new(0);
+    state.set_profile(true);
+    let now = Instant::now();
+    for scale in [1., 1.25] {
+        let size = (240., 100.);
+        let first = view("Short");
+        let later = view(LONG);
+        state.layout(&first, size, scale, look, &mut text, now);
+        let all = state.layout_metrics().remeasured;
+        assert_eq!(all, 16);
+        state.layout(&later, size, scale, look, &mut text, now);
+        let changed = state.layout_metrics().remeasured;
+        assert_eq!(changed, 3);
+        state.layout(&later, size, scale, look, &mut text, now);
+        assert_eq!(state.layout_metrics().remeasured, 0);
+
+        for size in [size, (160., 100.)] {
+            state.layout(&later, size, scale, look, &mut text, now);
+            let mut fresh = ViewState::new(0);
+            fresh.layout(&later, size, scale, look, &mut text, now);
+            for s in [&mut state, &mut fresh] {
+                assert!(s.scroll_region(&Key::from("scroll"), ScrollBy::Pixels(24.)));
+                s.tick(look, &mut text, now);
+            }
+            let geometry = |s: &ViewState| {
+                s.placed()
+                    .iter()
+                    .map(|p| (p.key.clone(), p.rect, p.visible()))
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(geometry(&state), geometry(&fresh));
+            let paint = |s: &ViewState| {
+                let mut canvas =
+                    nk_render::Canvas::new((size.0 * scale) as u16, (size.1 * scale) as u16, scale);
+                s.paint(&mut canvas, look, &mut |_: &str, _: f64| None, None)
+                    .unwrap();
+                canvas.finish()
+            };
+            assert!(paint(&state) == paint(&fresh), "pixels differ at {scale}×");
+            for s in [&mut state, &mut fresh] {
+                assert!(s.scroll_region(&Key::from("scroll"), ScrollBy::Pixels(-24.)));
+                s.tick(look, &mut text, now);
+            }
+        }
+    }
+}
+
+#[test]
+fn an_added_duplicate_text_key_preserves_the_full_measurement_order() {
+    let page = |duplicate: &str| {
+        Node::column(
+            "page",
+            vec![
+                Node::text(duplicate, "First", style(12.)),
+                Node::text("same", "Second", style(12.)),
+            ],
+        )
+    };
+    let mut state = ViewState::new(0);
+    let mut text = backend();
+    let t = tokens();
+    let types = types();
+    let look = t.with_types(&types);
+    let now = Instant::now();
+    let size = (200., 100.);
+    state.set_profile(true);
+    state.layout(&page("unique"), size, 1., look, &mut text, now);
+    state.layout(&page("same"), size, 1., look, &mut text, now);
+    assert_eq!(state.layout_metrics().remeasured, 3);
+    assert_eq!(
+        state.text().get(&Key::from("same")).unwrap().shown,
+        "Second"
+    );
+}
+
+#[test]
 fn hover_is_the_innermost_control_and_a_release_outside_cancels() {
     let mut s = laid(&card("n", "Body", Align::FirstLine), (360., 400.), 1.);
     let close = rect(&s, "n/close");

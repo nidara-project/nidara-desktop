@@ -6,7 +6,7 @@ use crate::components::{
     Capture, ComponentLook, HostRequest, Input, Interaction, ListSpec, Membership, Outcome, Paint,
     PaintPhase, Read, ReplyTarget, Request, SemanticChild, StateStore, Value,
 };
-use crate::layout::{Layouter, Placed, Rect, TextCache, What};
+use crate::layout::{Layouter, Measured, Placed, Rect, TextCache, What, unique_text_keys};
 use crate::motion::{MotionState, SWIPE_CLAIM};
 use crate::scrollbar::{BarGeometry, ScrollBar};
 use crate::tokens::Tokens;
@@ -141,6 +141,8 @@ pub struct LayoutMetrics {
     pub expansion: std::time::Duration,
     pub layout: std::time::Duration,
     pub shaped: usize,
+    /// Expanded nodes measured during the last profiled rebuild.
+    pub remeasured: usize,
 }
 
 /// A restoration lease, bound to the same key, component type and instance.
@@ -180,6 +182,8 @@ pub struct ViewState {
     /// A bar is showing, fading or waiting to hide.
     bars_busy: bool,
     view: Option<Node>,
+    measured: Option<(HashMap<Key, f64>, Measured)>,
+    unique_text_keys: bool,
     /// Where the view lies on the surface: the root takes this whole rect.
     bounds: Rect,
     scale: f64,
@@ -250,6 +254,8 @@ impl ViewState {
             bars: HashMap::new(),
             bars_busy: false,
             view: None,
+            measured: None,
+            unique_text_keys: true,
             bounds: [0.; 4],
             scale: 1.,
             motion: MotionState::default(),
@@ -444,6 +450,8 @@ impl ViewState {
         &mut self,
         backend: &mut dyn nk_text::TextBackend,
     ) -> ((f64, f64), f64) {
+        // A separate measurement can replace fitted text at another width.
+        self.measured = None;
         let Some(view) = &self.view else {
             return ((0., 0.), 0.);
         };
@@ -458,6 +466,8 @@ impl ViewState {
             scale: self.scale,
             look: tokens.with_types(self.types.as_ref().expect("laid types")),
             row: tokens.row_height,
+            remeasured: 0,
+            text_failed: false,
         }
         .size_metrics(view, self.bounds[2])
     }
@@ -506,13 +516,20 @@ impl ViewState {
         let expanded = self.components.expand(view, look, text);
         let expanded_at = start.map(|_| Instant::now());
         self.motion.view(&expanded, now, &tokens.motion);
+        if self.tokens.as_ref() != Some(tokens)
+            || self.types.as_ref() != Some(look.types)
+            || self.scale != scale
+        {
+            self.measured = None;
+        }
+        self.unique_text_keys = unique_text_keys(&expanded);
         self.tokens = Some(tokens.clone());
         self.types = Some(look.types.clone());
-        self.view = Some(expanded);
+        let previous = self.view.replace(expanded);
         self.bounds = bounds;
         self.scale = scale;
         let before = self.slides.then_some(&before);
-        self.relayout(tokens, text, now, before);
+        let remeasured = self.relayout(tokens, text, now, before, previous.as_ref());
         let live: HashSet<Key> = self
             .controls()
             .filter(|&i| self.enabled(i))
@@ -549,6 +566,7 @@ impl ViewState {
                 expansion: expanded.duration_since(start),
                 layout: expanded.elapsed(),
                 shaped: self.text.shaped - shaped_before,
+                remeasured,
             };
         }
     }
@@ -579,7 +597,7 @@ impl ViewState {
             })
             .collect();
         if moving {
-            self.relayout(tokens, text, now, None);
+            self.relayout(tokens, text, now, None, None);
             self.rehover();
         }
         self.bars_busy = false;
@@ -614,9 +632,10 @@ impl ViewState {
         text: &mut dyn nk_text::TextBackend,
         now: Instant,
         rebuilt: Option<&HashMap<Key, Rect>>,
-    ) {
+        previous: Option<&Node>,
+    ) -> usize {
         let Some(view) = &self.view else {
-            return;
+            return 0;
         };
         let reveals = self.motion.progress(now);
         let anchors = if rebuilt.is_some() {
@@ -624,7 +643,11 @@ impl ViewState {
         } else {
             vec![]
         };
-        let mut placed = Layouter {
+        let can_reuse = self.unique_text_keys && self.tokens.as_ref() == Some(tokens);
+        let previous = self.measured.as_ref().and_then(|(old_reveals, m)| {
+            (can_reuse && *old_reveals == reveals).then_some((previous.unwrap_or(view), m))
+        });
+        let mut layouter = Layouter {
             spacing: &tokens.spacing,
             reveals: &reveals,
             offsets: &self.offsets,
@@ -633,8 +656,12 @@ impl ViewState {
             scale: self.scale,
             look: tokens.with_types(self.types.as_ref().expect("layout supplies types")),
             row: tokens.row_height,
-        }
-        .run(view, self.bounds);
+            remeasured: 0,
+            text_failed: false,
+        };
+        let (mut placed, mut measured) = layouter.run(view, self.bounds, previous);
+        let mut remeasured = layouter.remeasured;
+        let mut text_failed = layouter.text_failed;
         // A rebuild keeps what the reader was looking at in place: each scrolled region's
         // first pane in view stays where it was drawn, whatever changed above it.
         let mut anchored = false;
@@ -649,7 +676,7 @@ impl ViewState {
             }
         }
         if anchored {
-            placed = Layouter {
+            let mut layouter = Layouter {
                 spacing: &tokens.spacing,
                 reveals: &reveals,
                 offsets: &self.offsets,
@@ -658,9 +685,18 @@ impl ViewState {
                 scale: self.scale,
                 look: tokens.with_types(self.types.as_ref().expect("layout supplies types")),
                 row: tokens.row_height,
-            }
-            .run(view, self.bounds);
+                remeasured: 0,
+                text_failed: false,
+            };
+            (placed, measured) = layouter.run(
+                view,
+                self.bounds,
+                (can_reuse && !text_failed).then_some((view, &measured)),
+            );
+            remeasured += layouter.remeasured;
+            text_failed = layouter.text_failed;
         }
+        self.measured = (can_reuse && !text_failed).then_some((reveals, measured));
         self.offsets = placed
             .iter()
             .filter_map(|p| match p.what {
@@ -700,6 +736,7 @@ impl ViewState {
                 self.component_layout(i);
             }
         }
+        remeasured
     }
 
     /// Each scrolled region's first pane in view, and how far below the region's top it is.

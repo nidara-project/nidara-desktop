@@ -260,7 +260,7 @@ impl Weight {
 
 /// The type scale on the user's interface font: `style(Type::Small, Weight::Medium)` is
 /// that font at `$fse-small` and `$fw-medium`. A text's size is never a number in a view.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct TypeScale {
     base: nk_text::TextStyle,
     sizes: [f32; 8],
