@@ -791,6 +791,10 @@ and glass buttons are layers, Hyalo's window controls on the user's side), the s
 narrow mode, the band moving the window, Escape, the reader (`nk_a11y::bridge::Bridge`), the
 paint. Never wire layers, a frame or a sidebar by hand in an app: that is what made the
 gallery's sidebar opaque while Settings' was glass (2026-11-13).
+With the sidebar lifted and the header on its own layer, AppWindow can crop the
+transparent columns left of the content viewport from the root raster (#1244).
+It keeps the scene's coordinates and emits a complete Wayland buffer. Check
+fractional-scale pixels against the full raster when changing that paint path.
 **Glass only for what lies over content** (sidebar, menu, popover, tooltip, button); a page's
 section is `nk::Group`, not a pane. A button IN a page's content is `nk::Button` (no glass:
 Settings' row button from `button.json`, painted by nk-view); only one OVER content (the band, a
