@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 use nk::{
     Activated, Align, AppWindow, Button, Column, Glyphs, Image, Label, Labels, MenuSeparator, Node,
-    Padding, Page, Row, Space, Type, Weight, WindowLook,
+    Padding, Page, Row, Space, Type, Weight,
 };
-use nk_settings::{bar, exports::Exports, portal::Portal, routing::ACTIVATION_ARG, system_info};
+use nk_settings::{
+    bar, exports::Exports, routing::ACTIVATION_ARG, system_info,
+    window_appearance::WindowAppearance,
+};
 use nk_text::{FontSet, ParleyBackend};
 use nk_wayland::{
     Application, Event, Frame, Material, Options, Result, TokenRequest, Window, WindowBackground,
@@ -28,7 +31,7 @@ const KEYS: [&str; 5] = [
 struct About {
     bus: zbus::blocking::Connection,
     exports: Exports,
-    portal: Portal,
+    appearance: WindowAppearance,
     host: AppWindow,
     labels: Vec<String>,
     more_label: String,
@@ -229,12 +232,8 @@ impl Application for About {
 
     fn idle(&mut self, window: &mut Window) -> Result<()> {
         let mut dirty = false;
-        if self.portal.changed() {
-            let appearance = self.portal.read()?;
-            self.host.set_look(
-                WindowLook::load(&self.exports, &appearance)?,
-                appearance.reduced_motion,
-            );
+        if let Some((look, reduced_motion)) = self.appearance.poll(&self.exports) {
+            self.host.set_look(look, reduced_motion);
             dirty = true;
         }
         if let Some(rx) = &self.graphics {
@@ -317,9 +316,7 @@ fn run(startup_token: Option<String>) -> Result<()> {
         Err(e) => return Err(e.to_string()),
     }
     let exports = Exports::load(&Exports::root())?;
-    let portal = Portal::watch(&bus)?;
-    let appearance = portal.read()?;
-    let look = WindowLook::load(&exports, &appearance)?;
+    let (appearance, look, reduced_motion) = WindowAppearance::start(&bus, &exports)?;
     let mut glyphs = Glyphs::new(nk_icons::Icons::new(
         "",
         &[],
@@ -343,7 +340,7 @@ fn run(startup_token: Option<String>) -> Result<()> {
             FontSet::discover_required()?,
         ))?),
         glyphs,
-        appearance.reduced_motion,
+        reduced_motion,
     )
     .single_page();
     let mut labels = KEYS
@@ -372,7 +369,7 @@ fn run(startup_token: Option<String>) -> Result<()> {
         About {
             bus,
             exports,
-            portal,
+            appearance,
             host,
             labels,
             more_label,
@@ -416,7 +413,7 @@ mod tests {
     #[test]
     fn about_wraps_complete_values_beside_one_shared_key_column() {
         let exports = Exports::load(&Exports::root()).unwrap();
-        let look = WindowLook::load(
+        let look = nk::WindowLook::load(
             &exports,
             &Appearance {
                 accent: [0., 136. / 255., 1.],

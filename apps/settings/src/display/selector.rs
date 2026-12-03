@@ -8,8 +8,8 @@
 //! Hyalo raises an instance already open from the shortcut; this client never forges an
 //! activation of its own window. The one token it asks for is the alert's.
 use super::view::{Display, PROJECTION, diagram_metrics};
-use crate::{exports::Exports, portal::Portal};
-use nk::{Activated, AppWindow, Glyphs, Labels, Padding, Page, Space, WindowLook};
+use crate::{exports::Exports, window_appearance::WindowAppearance};
+use nk::{Activated, AppWindow, Glyphs, Labels, Padding, Page, Space};
 use nk_text::{FontSet, ParleyBackend};
 use nk_wayland::{
     Application, Event, Frame, Material, Options, Result, TokenRequest, Window, WindowBackground,
@@ -21,7 +21,7 @@ const CHOOSE: &str = "display:projection";
 
 struct Selector {
     exports: Exports,
-    portal: Portal,
+    appearance: WindowAppearance,
     host: AppWindow,
     display: Display,
     /// Choices waiting for the token that lets the alert take the focus.
@@ -104,12 +104,8 @@ impl Application for Selector {
         self.host.poll_interval_ms().min(100)
     }
     fn idle(&mut self, window: &mut Window) -> Result<()> {
-        if self.portal.changed() {
-            let appearance = self.portal.read()?;
-            self.host.set_look(
-                WindowLook::load(&self.exports, &appearance)?,
-                appearance.reduced_motion,
-            );
+        if let Some((look, reduced_motion)) = self.appearance.poll(&self.exports) {
+            self.host.set_look(look, reduced_motion);
             self.dirty = true;
         }
         if self.display.poll() {
@@ -178,8 +174,7 @@ pub fn run() -> Result<()> {
         return Ok(());
     }
     let exports = Exports::load(&Exports::root())?;
-    let portal = Portal::watch(&bus)?;
-    let appearance = portal.read()?;
+    let (appearance, look, reduced_motion) = WindowAppearance::start(&bus, &exports)?;
     let title = exports.text("settings.display.title")?.to_owned();
     // One page: the band has no sidebar to show, nor back and forward, to name.
     let labels = Labels {
@@ -189,7 +184,7 @@ pub fn run() -> Result<()> {
         forward: String::new(),
     };
     let host = AppWindow::new(
-        WindowLook::load(&exports, &appearance)?,
+        look,
         labels,
         title.as_str(),
         Box::new(ParleyBackend::with_system_fonts(Arc::new(
@@ -200,7 +195,7 @@ pub fn run() -> Result<()> {
             &[],
             &crate::exports::icon_reference(),
         )?),
-        appearance.reduced_motion,
+        reduced_motion,
     )
     .single_page();
     let size = crate::exports::selector_size(&exports)?;
@@ -208,7 +203,7 @@ pub fn run() -> Result<()> {
     display.visit();
     let mut selector = Selector {
         exports,
-        portal,
+        appearance,
         host,
         display,
         tokens: HashMap::new(),

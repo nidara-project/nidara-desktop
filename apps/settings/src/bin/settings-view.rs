@@ -2,20 +2,20 @@
 //! Settings, the application (#1103 8z): installed as `/usr/bin/nidara-settings`, the one
 //! path Config1 trusts as Settings, and started as that command or by D-Bus activation of
 //! `org.nidara.Settings` (`entry`).
-use nk::{AppWindow, Glyphs, Labels, WindowLook};
+use nk::{AppWindow, Glyphs, Labels};
 use nk_settings::{
     client::Client,
     entry::{self, Asked},
     exports::Exports,
-    portal::Portal,
     view_settings::{Model, listed},
+    window_appearance::WindowAppearance,
 };
 use nk_text::{FontSet, ParleyBackend};
 use nk_wayland::{Application, Event, Frame, Material, Options, Result, Window, WindowBackground};
 use std::{collections::HashMap, path::PathBuf, sync::Arc, time::Instant};
 struct Settings {
     exports: Exports,
-    portal: Portal,
+    appearance: WindowAppearance,
     client: Client,
     model: Model,
     host: AppWindow,
@@ -309,15 +309,9 @@ impl Settings {
         if let Request::Photo = request {
             return self.choose_icon(nk_settings::view_settings::IconFor::Photo);
         }
-        let (portal, e) = (&self.portal, &self.exports);
-        let mut appearance = || -> Result<Option<(WindowLook, bool)>> {
-            Ok(if portal.changed() {
-                let a = portal.read()?;
-                Some((WindowLook::load(e, &a)?, a.reduced_motion))
-            } else {
-                None
-            })
-        };
+        let e = &self.exports;
+        let appearance = &mut self.appearance;
+        let mut appearance = || Ok(appearance.poll(e));
         let (model, client) = (&self.model, &self.client);
         let parent = |host: &AppWindow| {
             model
@@ -569,7 +563,7 @@ impl Settings {
             no_matches: t("settings.native.font.none")?,
             sample: t("settings.native.font.preview")?,
         };
-        let (portal, model, client) = (&self.portal, &self.model, &self.client);
+        let (appearance, model, client) = (&mut self.appearance, &self.model, &self.client);
         let chosen = nk::FontDialog::new(initial)
             .labels(labels)
             .monospace_only(key == "appearance.monoFont")
@@ -578,14 +572,9 @@ impl Settings {
                 window,
                 launcher,
                 || {
-                    Ok(if portal.changed() {
-                        let a = portal.read()?;
-                        nk::DialogUpdate {
-                            appearance: Some((WindowLook::load(e, &a)?, a.reduced_motion)),
-                            ..Default::default()
-                        }
-                    } else {
-                        nk::DialogUpdate::default()
+                    Ok(nk::DialogUpdate {
+                        appearance: appearance.poll(e),
+                        ..Default::default()
                     })
                 },
                 |host| {
@@ -639,13 +628,9 @@ impl Application for Settings {
             self.host.cancel_menu();
             self.commit(window)?;
         }
-        if self.portal.changed() {
+        if let Some((look, reduced_motion)) = self.appearance.poll(&self.exports) {
+            self.host.set_look(look, reduced_motion);
             self.dirty = true;
-            let appearance = self.portal.read()?;
-            self.host.set_look(
-                WindowLook::load(&self.exports, &appearance)?,
-                appearance.reduced_motion,
-            );
         }
         self.dirty |= self.model.about.poll();
         self.dirty |= self.model.poll_region(&mut self.client, &self.exports)?;
@@ -787,10 +772,8 @@ fn run(activation: Option<String>) -> Result<()> {
     nk_settings::session::set_translator(Box::new(move |key| {
         catalogue.text(key).ok().map(str::to_owned)
     }));
-    let portal = Portal::watch(&bus)?;
-    let appearance = portal.read()?;
+    let (appearance, look, reduced_motion) = WindowAppearance::start(&bus, &exports)?;
     let client = Client::start(bus.clone())?;
-    let look = WindowLook::load(&exports, &appearance)?;
     let reference = nk_settings::exports::icon_reference();
     let title = exports.text("settings.native.application")?.to_owned();
     let labels = Labels {
@@ -818,12 +801,12 @@ fn run(activation: Option<String>) -> Result<()> {
             }
             glyphs
         },
-        appearance.reduced_motion,
+        reduced_motion,
     );
     let size = nk_settings::exports::open_size(&exports)?;
     let mut settings = Settings {
         exports,
-        portal,
+        appearance,
         client,
         model: Model::default(),
         host,

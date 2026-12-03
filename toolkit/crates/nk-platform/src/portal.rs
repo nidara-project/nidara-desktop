@@ -91,7 +91,7 @@ impl Appearance {
 }
 
 pub struct Portal {
-    connection: Connection,
+    proxy: Proxy<'static>,
     changed: Receiver<()>,
 }
 
@@ -99,7 +99,14 @@ impl Portal {
     /// Subscribes on `connection`; read with [`Portal::read`], and again whenever
     /// [`Portal::changed`] says so.
     pub fn watch(connection: &Connection) -> Result<Self, String> {
-        let signals = proxy(connection)?
+        let proxy = Proxy::new(
+            connection,
+            "org.freedesktop.portal.Desktop",
+            "/org/freedesktop/portal/desktop",
+            "org.freedesktop.portal.Settings",
+        )
+        .map_err(|e| format!("portal proxy: {e}"))?;
+        let signals = proxy
             .receive_signal("SettingChanged")
             .map_err(|e| format!("portal SettingChanged: {e}"))?;
         let (tx, changed) = mpsc::sync_channel(1);
@@ -118,33 +125,33 @@ impl Portal {
                 }
             })
             .map_err(|e| e.to_string())?;
-        Ok(Self {
-            connection: connection.clone(),
-            changed,
-        })
+        Ok(Self { proxy, changed })
     }
 
     pub fn read(&self) -> Result<Appearance, String> {
-        let all: Namespaces = proxy(&self.connection)?
-            .call("ReadAll", &(NAMESPACES.to_vec(),))
+        let all: Namespaces = self
+            .proxy
+            .call("ReadAll", &(&NAMESPACES[..],))
             .map_err(|e| format!("portal ReadAll: {e}"))?;
         Appearance::from_portal(&all)
+    }
+
+    /// Read on a worker without borrowing the signal receiver.
+    pub fn read_async(&self) -> impl Future<Output = Result<Appearance, String>> + Send + 'static {
+        let proxy = self.proxy.inner().clone();
+        async move {
+            let all: Namespaces = proxy
+                .call("ReadAll", &(&NAMESPACES[..],))
+                .await
+                .map_err(|e| format!("portal ReadAll: {e}"))?;
+            Appearance::from_portal(&all)
+        }
     }
 
     /// Whether something changed since the last call (then `read` again).
     pub fn changed(&self) -> bool {
         self.changed.try_recv().is_ok()
     }
-}
-
-fn proxy(connection: &Connection) -> Result<Proxy<'static>, String> {
-    Proxy::new(
-        connection,
-        "org.freedesktop.portal.Desktop",
-        "/org/freedesktop/portal/desktop",
-        "org.freedesktop.portal.Settings",
-    )
-    .map_err(|e| format!("portal proxy: {e}"))
 }
 
 #[cfg(test)]

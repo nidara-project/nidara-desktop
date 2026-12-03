@@ -850,7 +850,7 @@ every later app (Apps, bar apps). Nothing in it is an app's own, and it carries 
 
 | Module | Offers |
 |---|---|
-| `portal` | `Portal::watch(connection)`, `read()` → `Appearance` (accent, dark, reduce transparency, window background, reduced motion, interface font and text scale), `changed()`. What a program paints with; `Config1` is for editing only |
+| `portal` | `Portal::watch(connection)`, `changed()`, and `read()` or `read_async()` → `Appearance` (accent, dark, reduce transparency, window background, reduced motion, interface font and text scale). The async read can run on a worker under a caller's deadline. Window appearance comes from the portal, and editing goes through `Config1`. |
 | `exports` | `Exports::load(root)` (`NK_SETTINGS_DATA`, else `/usr/share/nidara/settings-data`; another `version` is an error), `text(i18n key)` (the shell's locale rule from `LANG`, English per key), `tokens(&Appearance)` → the colour set, the glass variant, the components variant — or an error, never the nearest; `read(root, file)` for one more file of the export |
 | `styles` | `colour(&Tokens, name)`, `parse`, `number`, `font_style`: the token readers |
 | `material` | `panel::PanelMaterial`: the strict reader of the exported panel glass |
