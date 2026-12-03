@@ -436,6 +436,10 @@ Start/End semantics remain logical alignment for other text. SearchInput itself
 owns no provider, timer, Config1 operation or search results.
 Composition::event_with_window routes Ctrl+C/X/V through nk-wayland, retaining a
 paste target until delivery and dropping it after focus/generation invalidation.
+Both the identified path and legacy `Window::paste` read complete UTF-8 text
+with a 16 MiB limit and a five-second deadline. Errors discard the transfer.
+Identified requests deliver one reply, with no text on failure or cancellation.
+Legacy paste emits its text event only on success.
 Composition::sync_search_input (also called by sync) follows layout; it publishes
 committed surrounding text and the painted caret, with the existing layer-local
 cursor association for a sidebar input. It resets context when the focused input

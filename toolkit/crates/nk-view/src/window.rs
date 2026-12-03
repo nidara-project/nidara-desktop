@@ -1000,12 +1000,13 @@ impl AppWindow {
             Event::PasteReply { request, text } => {
                 if let Some(target) = self.paste_targets.remove(&request)
                     && let Some(text) = text
-                    && let Some(a) = self.state.reply(&target, ComponentRequest::Paste(text))
                 {
-                    self.route(a, &mut out);
+                    if let Some(a) = self.state.reply(&target, ComponentRequest::Paste(text)) {
+                        self.route(a, &mut out);
+                    }
+                    self.changed = true;
+                    self.paint_dirty = true;
                 }
-                self.changed = true;
-                self.paint_dirty = true;
                 true
             }
             Event::Focus(false) => {

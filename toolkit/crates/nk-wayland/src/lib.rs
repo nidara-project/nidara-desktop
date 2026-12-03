@@ -15,6 +15,7 @@ mod ime;
 mod keyboard;
 pub use foreign::ForeignParent;
 mod bounded_popup;
+mod clipboard;
 mod popup;
 mod popup_overlay;
 pub use bounded_popup::{MenuPopupPlacement, PopupSide};
@@ -170,7 +171,7 @@ pub enum Event {
     HorizontalScroll(ScrollAmount),
     Ime(ImeBatch),
     Paste(String),
-    /// An identified clipboard read; None is cancellation, invalid data or timeout.
+    /// An identified clipboard read. None means the request ended without text.
     PasteReply {
         request: u64,
         text: Option<String>,
@@ -451,8 +452,7 @@ pub struct Window {
     selection: Option<wl_data_offer::WlDataOffer>,
     sources: Vec<(wl_data_source::WlDataSource, String)>,
     drag_out: Option<DragOut>,
-    receive: Option<Transfer>,
-    paste_request: Option<(u64, Instant)>,
+    receive: Option<clipboard::PasteRead>,
     next_paste_request: u64,
     sends: Vec<Send>,
     drag: Option<Drag>,
@@ -502,16 +502,16 @@ impl Window {
     pub fn capabilities(&self) -> Capabilities {
         self.capabilities
     }
-    /// End the run loop. Pending activation tokens and captures still get their one
-    /// terminal event (`Closed`) before it ends, and none of them succeeds after this.
+    /// End the run loop. Pending paste, activation and capture requests receive
+    /// their terminal event before it ends.
     pub fn close(&mut self) {
         self.closed = true;
     }
-    /// After the loop: every request still open, or answered in a batch the app did not
-    /// read, ends `Closed` exactly once (a success the app never saw becomes `Closed` too).
+    /// Turn outstanding or undelivered results into one terminal event per request.
     fn end_requests(&mut self, rest: Vec<Event>, app: &mut impl Application) -> Result<()> {
         // A drag still under way ends with the window, not dropped.
         self.end_drag_out(false);
+        self.cancel_paste();
         let mut tail = terminals_on_close(rest.into_iter().chain(std::mem::take(&mut self.events)));
         self.tokens.close_all(&mut tail);
         self.captures.close_all(&mut tail);
@@ -885,64 +885,7 @@ impl Window {
             self.events.push(Event::DragLeave);
         }
     }
-    pub fn paste(&mut self) -> Result<()> {
-        self.cancel_paste_request();
-        self.receive = None;
-        self.paste_inner()
-    }
-    fn cancel_paste_request(&mut self) {
-        if let Some((request, _)) = self.paste_request.take() {
-            self.events.push(Event::PasteReply {
-                request,
-                text: None,
-            });
-        }
-    }
-    /// Starts a bounded read whose answer retains this exact request identity.
-    pub fn request_paste(&mut self) -> Result<u64> {
-        let request = self
-            .next_paste_request
-            .checked_add(1)
-            .ok_or("clipboard request exhausted")?;
-        self.next_paste_request = request;
-        self.cancel_paste_request();
-        self.receive = None;
-        let result = self.paste_inner();
-        if self.receive.is_some() && result.is_ok() {
-            self.paste_request = Some((request, Instant::now()));
-        } else {
-            self.events.push(Event::PasteReply {
-                request,
-                text: None,
-            });
-        }
-        result.map(|_| request)
-    }
-    fn paste_inner(&mut self) -> Result<()> {
-        let Some(selection) = self.selection.as_ref() else {
-            return Ok(());
-        };
-        let Some(offer) = self.offers.iter().find(|o| o.proxy == *selection) else {
-            return Ok(());
-        };
-        let mime = if offer.utf8 {
-            MIME
-        } else if offer.plain {
-            "text/plain"
-        } else {
-            return Ok(());
-        };
-        let (read, write) = rustix::pipe::pipe().map_err(err)?;
-        rustix::fs::fcntl_setfl(&read, rustix::fs::OFlags::NONBLOCK).map_err(err)?;
-        selection.receive(mime.into(), write.as_fd());
-        drop(write);
-        self.receive = Some(Transfer {
-            file: read.into(),
-            bytes: Vec::new(),
-        });
-        Ok(())
-    }
-    fn transfers(&mut self) -> Result<()> {
+    fn transfers(&mut self) {
         if let Some(d) = &mut self.drag
             && let Some((mime, preview)) = &mut d.preview
             && let Some(result) = preview.poll(Instant::now())
@@ -991,53 +934,7 @@ impl Window {
                 }
             }
         }
-        if self
-            .paste_request
-            .is_some_and(|(_, start)| start.elapsed() >= Duration::from_secs(5))
-        {
-            self.receive = None;
-            self.cancel_paste_request();
-        }
-        if let Some(t) = &mut self.receive {
-            let mut buf = [0; 8192];
-            loop {
-                match t.file.read(&mut buf) {
-                    Ok(0) => {
-                        let t = self.receive.take().unwrap();
-                        let text = String::from_utf8(t.bytes);
-                        if let Some((request, _)) = self.paste_request.take() {
-                            self.events.push(Event::PasteReply {
-                                request,
-                                text: text.ok(),
-                            });
-                        } else {
-                            self.events.push(Event::Paste(text.map_err(err)?));
-                        }
-                        break;
-                    }
-                    Ok(n) => {
-                        t.bytes.extend_from_slice(&buf[..n]);
-                        if t.bytes.len() > 16 * 1024 * 1024 {
-                            self.receive = None;
-                            if self.paste_request.is_some() {
-                                self.cancel_paste_request();
-                                break;
-                            }
-                            return Err("clipboard exceeds 16 MiB".into());
-                        }
-                    }
-                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => break,
-                    Err(e) => {
-                        if self.paste_request.is_some() {
-                            self.receive = None;
-                            self.cancel_paste_request();
-                            break;
-                        }
-                        return Err(err(e));
-                    }
-                }
-            }
-        }
+        self.poll_paste();
         self.sends.retain_mut(|s| {
             loop {
                 match s.file.write(&s.bytes[s.written..]) {
@@ -1053,7 +950,6 @@ impl Window {
                 }
             }
         });
-        Ok(())
     }
     fn frame(&self) -> Result<Frame> {
         let scale = self.scale as f64 / 120.;
@@ -1261,6 +1157,10 @@ fn terminals_on_close(events: impl IntoIterator<Item = Event>) -> Vec<Event> {
                 id,
                 result: Err(CaptureFailure::Closed),
             }),
+            Event::PasteReply { request, .. } => Some(Event::PasteReply {
+                request,
+                text: None,
+            }),
             e @ (Event::ActivationTokenFailed { .. }
             | Event::Capture { .. }
             | Event::DragEnded { .. }) => Some(e),
@@ -1292,6 +1192,14 @@ mod close_tests {
                 id: CaptureId(2),
                 result: Err(CaptureFailure::Stopped),
             },
+            Event::PasteReply {
+                request: 3,
+                text: Some("undelivered clipboard text".into()),
+            },
+            Event::PasteReply {
+                request: 4,
+                text: None,
+            },
             Event::FrameDone,
         ]);
         assert!(matches!(
@@ -1304,6 +1212,14 @@ mod close_tests {
                 Event::Capture {
                     id: CaptureId(2),
                     result: Err(CaptureFailure::Stopped)
+                },
+                Event::PasteReply {
+                    request: 3,
+                    text: None
+                },
+                Event::PasteReply {
+                    request: 4,
+                    text: None
                 }
             ]
         ));
@@ -1606,7 +1522,6 @@ fn run_inner(
         selection: None,
         sources: Vec::new(),
         receive: None,
-        paste_request: None,
         next_paste_request: 0,
         sends: Vec::new(),
         drag_out: None,
@@ -1893,7 +1808,7 @@ fn run_loop(
                 w.close();
             }
         }
-        w.transfers()?;
+        w.transfers();
         if let Some(k) = w.keyboard.tick() {
             w.push_key(k);
         }

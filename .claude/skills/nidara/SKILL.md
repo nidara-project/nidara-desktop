@@ -583,6 +583,8 @@ Raw key/IME/arrange/blur questions stay generic; blur must not cancel another co
 input. Changes carry Text, Enter has an optional distinct action, and no-op requests do not activate.
 The clipboard host uses key/type/process-unique instance/revision plus Window request IDs;
 a newer paste intent invalidates an older reply. Never reuse a wire ID after replacing a host.
+Both Wayland paste paths discard invalid UTF-8, text over 16 MiB and stalled reads after five
+seconds. An identified request that ends without text releases its host target.
 Search composes the same editor, glyph and clear control with one chrome, returning focus;
 Escape finishes composition, then clears, then leaves. Use freshly exported search.clearIcon.
 Display/secret fields keep their owner's editing, never this editor or its IME context.
