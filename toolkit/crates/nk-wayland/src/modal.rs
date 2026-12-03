@@ -37,11 +37,7 @@ pub(super) fn pump_parent(parent: &mut Window, adapter: &mut dyn Application) ->
         }
     }
     if !parent.closed {
-        adapter.idle(parent)?;
-        parent.paint(adapter)?;
-        if !parent.dirty && (parent.cursor_pending || parent.layers.iter().any(|l| l.pending)) {
-            parent.commit()?;
-        }
+        parent.finish_turn(adapter)?;
     }
     Ok(())
 }

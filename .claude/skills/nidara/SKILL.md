@@ -795,6 +795,9 @@ With the sidebar lifted and the header on its own layer, AppWindow can crop the
 transparent columns left of the content viewport from the root raster (#1244).
 It keeps the scene's coordinates and emits a complete Wayland buffer. Check
 fractional-scale pixels against the full raster when changing that paint path.
+AppWindow commits input and reader updates promptly and prepares its layers
+after the input batch, when nk-wayland can submit another frame (#1262).
+The layer-only path also waits for a root frame callback.
 **Glass only for what lies over content** (sidebar, menu, popover, tooltip, button); a page's
 section is `nk::Group`, not a pane. A button IN a page's content is `nk::Button` (no glass:
 Settings' row button from `button.json`, painted by nk-view); only one OVER content (the band, a
