@@ -990,9 +990,6 @@ impl AppWindow {
         for request in self.state.take_host_requests() {
             Host::request(self, request);
         }
-        if let Some((key, error)) = self.state.component_errors().into_iter().next() {
-            return Err(format!("component {}: {error}", key.0));
-        }
         for request in std::mem::take(&mut self.host) {
             match request {
                 HostRequest::Copy { text } => window.copy(text),

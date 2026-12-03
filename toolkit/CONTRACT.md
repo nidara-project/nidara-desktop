@@ -194,6 +194,9 @@ geometry. A group with no clip and opacity 1 retains the original transport.
 
 ## nk-wayland
 
+The [window error inventory](WINDOW-ERRORS.md) records where startup and runtime
+errors leave the native window loop and which failures are handled locally.
+
 - `wayland-client`; our protocols generated from `../../protocols/*.xml`.
 - Explicit client flushes share one bounded write wait. A full socket waits for
   `POLLOUT` and retries after a signal or a partial flush. The ordinary deadline

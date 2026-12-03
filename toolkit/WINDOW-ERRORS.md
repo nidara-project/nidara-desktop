@@ -1,0 +1,50 @@
+# Errors at a native window boundary
+
+A Wayland connection or protocol failure ends its window loop. The app also needs
+its required resources and protocols to show the first window. During use,
+bad view data and failures of optional services belong to the operation that
+failed. Record them once for the affected context and keep the window running.
+A close request or the compositor retiring a surface is ordinary lifecycle.
+
+The inventory follows the exit points. Calls grouped under a callback can all
+reach the same exit through `?`. The “still propagates” entries are open parts of
+[#1244](https://github.com/nidara-project/nidara-desktop/issues/1244).
+
+## Wayland transport
+
+| Path | Classification and current handling |
+| --- | --- |
+| `run_inner` and the toplevel, layer, popup, modal and lock entry points | Startup can stop on failure to connect, discover a required global, allocate a queue or create a role. Invalid startup options stop before the surface starts. |
+| `run_inner` dispatch, read, poll and flush, and `modal::pump_parent` | Connection loss, protocol errors, dead event queues and persistent socket failures end the affected loop. Interrupted polling and a temporarily non-writable socket already retry. The write deadline still ends a stalled connection. |
+| Protocol callbacks producing `Event::Error` | The loop and the modal parent treat it as terminal. Invalid keymaps and control layouts can keep the previous state. Invalid optional popup geometry can close that popup. Those local failures still propagate at this boundary. |
+| `Window::transfers`, clipboard receipt, drag and drop | The identified paste path replies with no text on malformed, oversized or failed reads. Drag reads already end their own transfer. The legacy paste path still propagates UTF-8, size and pipe errors. |
+| `Window::finish_turn`, `Window::paint` and layer or popup buffer preparation | App callbacks still propagate through event delivery, idle, paint preparation and rasterization. Invalid frame dimensions, buffer allocation and rendered length can stop before attachment. A runtime render or allocation failure can keep the last valid buffer, and a bad child surface can be retired independently. Those fallbacks still need implementation. |
+| Buffer attachment, child commits, `Window::end_requests` and destruction | Requests go through the connection. A transport failure here ends the window. Release and frame callbacks govern buffer reuse. A callback can still return an error while the loop delivers cancellations and terminal replies on close. |
+
+## View and window host
+
+| Path | Classification and current handling |
+| --- | --- |
+| `StateStore::expand` and `AppWindow::commit_once` | Component preparation can reject malformed data or fail to build text. The view logs the error once, keeps an empty layout slot and leaves that component out of input and accessibility. Other controls keep working and a later build can re-enable the component. |
+| `AppWindow::idle` and `publish`, including modal publication | AT-SPI startup, worker failure and publication errors can still close the window. A bad tree can keep the last valid snapshot. A lost reader service can disable and then re-establish publication independently of the visible window. |
+| `AppWindow::event`, `commit_once` and `prepare_paint` | Optional chrome layers and popup menus should fail within the child surface. Role, geometry, material, input-region and buffer errors still propagate through creation, synchronization and paint. A connection error remains terminal. |
+| `ViewState::paint`, `paint_with_glyphs` and the app window, layer and popup paint callbacks | A missing themed glyph already falls back to empty ink. Backend glyph rendering errors still propagate. A last good frame or empty ink for the failed draw are recovery points. |
+| `AppWindow::run_dialog_model` and the modal runner | A dialog can reject its model or fail to build, publish, size, poll or respond. The nested loop restores the parent, then returns the error to the caller. Callers that use `?` can still close the parent on a dialog-local failure. |
+
+## Application entry points
+
+Startup failures below stop only that launch. At runtime the error reaches the
+window through the named callbacks unless that path already handles it locally.
+
+| Consumer | Startup and runtime exits |
+| --- | --- |
+| Settings, `apps/settings/src/bin/settings-view.rs` | Startup requires the entry bus, exports, appearance, model and text engine. `idle` and `event` propagate from instance requests, model notices and writes, appearance reads and look updates, region polling, actions, dialogs and chooser callbacks, page building, window raising and the common host. Optional reads and actions should leave the last valid model or appearance available. |
+| About and display selector, `apps/settings/src/bin/about.rs` and `apps/settings/src/display/selector.rs` | Bus ownership, initial data and look can stop startup. Appearance refresh, page sizing, host callbacks and the selector's display actions still propagate at runtime. About's graphics worker already handles a disconnected result locally. |
+| File chooser, `apps/file-chooser/src/main.rs` | An unreadable or invalid initial request can stop launch. In the window, portal reads, browser scans and path actions, accepting a response, sizing and the host callbacks still propagate. A failed operation on one path can leave the chooser open. Its response is required to complete the portal request. |
+| Shell bar, dock, launcher and prompt windows, `apps/shell/src` | Surfaces launch through `nk-wayland`. Their event, idle and paint callbacks propagate surface, buffer and rendering errors. The shell logs failed surface workers. The bar, dock and launcher already handle accessibility publication errors in their own paths. Optional bus and icon discovery failures have local fallbacks in the shell. |
+| Lock and login screen, `apps/lockscreen/src/main.rs` and `surface.rs` | Startup requires a lock connection, outputs, text and the lock scene. A refused lock or a failed required surface exits through the lock supervision path. Paint and compositor errors can stop a surface. An authentication or lock failure must keep the session locked. It cannot be handled like closing an ordinary window. |
+| Phase 0, gallery, Settings IME probe and Settings slice | Test programs can intentionally propagate errors so failures reach their harness. They also exercise the transport, host, text and reader paths above. |
+
+For a new path, name the failed operation and its recovery boundary when adding
+an error return. An optional service failure can preserve the last committed
+state. Only report an action as complete when its result was delivered.

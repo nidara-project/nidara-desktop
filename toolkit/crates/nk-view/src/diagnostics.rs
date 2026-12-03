@@ -24,13 +24,22 @@ pub fn critical(message: String) {
     if fatal() {
         panic!("nk-CRITICAL: {message}");
     }
-    static SAID: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
+    report_once("nk-CRITICAL", message);
+}
+
+/// Report a recoverable failure without interrupting the window loop.
+pub(crate) fn warning(message: String) {
+    report_once("nk-WARNING", message);
+}
+
+fn report_once(level: &'static str, message: String) {
+    static SAID: OnceLock<Mutex<HashSet<(&'static str, String)>>> = OnceLock::new();
     let said = SAID.get_or_init(Default::default);
     if said
         .lock()
-        .map(|mut s| s.insert(message.clone()))
+        .map(|mut s| s.insert((level, message.clone())))
         .unwrap_or(true)
     {
-        eprintln!("nk-CRITICAL: {message}");
+        eprintln!("{level}: {message}");
     }
 }
