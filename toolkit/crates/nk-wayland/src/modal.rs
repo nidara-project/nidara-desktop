@@ -5,6 +5,32 @@ pub(super) use wayland_protocols::xdg::dialog::v1::client::{
     xdg_dialog_v1::XdgDialogV1, xdg_wm_dialog_v1::XdgWmDialogV1,
 };
 
+/// Failure from a nested dialog on the parent's Wayland connection.
+#[derive(Debug)]
+pub enum ModalRunError {
+    /// The child could not start or complete its own operation.
+    Child(String),
+    /// The shared connection or the parent loop failed.
+    Fatal(String),
+}
+impl From<String> for ModalRunError {
+    fn from(error: String) -> Self {
+        Self::Child(error)
+    }
+}
+impl From<&str> for ModalRunError {
+    fn from(error: &str) -> Self {
+        Self::Child(error.into())
+    }
+}
+impl From<ModalRunError> for String {
+    fn from(error: ModalRunError) -> Self {
+        match error {
+            ModalRunError::Child(error) | ModalRunError::Fatal(error) => error,
+        }
+    }
+}
+
 /// Keep protocol/configure/presentation alive without letting a modal parent act.
 fn parent_event(event: &Event) -> bool {
     matches!(
@@ -37,7 +63,7 @@ pub(super) fn pump_parent(parent: &mut Window, adapter: &mut dyn Application) ->
         }
     }
     if !parent.closed {
-        parent.finish_turn(adapter)?;
+        parent.finish_turn(adapter).map_err(String::from)?;
     }
     Ok(())
 }

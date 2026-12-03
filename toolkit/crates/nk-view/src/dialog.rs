@@ -852,6 +852,7 @@ fn fit_size(natural: (f64, f64), minimum: (f64, f64), maximum: (f64, f64)) -> Re
 impl AppWindow {
     /// A modal draft on this window. The parent builder sees the latest owner model
     /// on appearance/explicit model updates, and once more before focus restoration.
+    /// A local dialog failure cancels the draft. Parent and connection failures propagate.
     pub fn run_dialog(
         &mut self,
         window: &mut Window,
@@ -907,29 +908,41 @@ impl AppWindow {
         parent_page: &mut dyn FnMut(&AppWindow) -> Page,
     ) -> Result<DialogAnswer> {
         if self.suspended || self.modal_frame.is_some() {
-            return Err("another modal host is already active".into());
+            return Ok(cancelled(launcher, "another modal host is already active"));
         }
-        let lease = self
-            .state
-            .focus_lease(launcher)
-            .ok_or("dialog launcher is not an eligible retained control")?;
+        let Some(lease) = self.state.focus_lease(launcher) else {
+            return Ok(cancelled(
+                launcher,
+                "dialog launcher is not an eligible retained control",
+            ));
+        };
         self.close_menu(window);
         let snapshot = Rc::new(RefCell::new(self.semantic_tree(window)));
-        let mut child = AppWindow::new(
-            self.look.clone(),
-            Labels {
-                show_sidebar: String::new(),
-                hide_sidebar: String::new(),
-                back: String::new(),
-                forward: String::new(),
-            },
-            spec.title.clone(),
-            self.text.fork()?,
-            self.glyphs.clone(),
-            self.reduced,
-        );
-        child.scale = self.scale;
-        let limits = prepare(&mut child, spec, kind, model, Some(snapshot.clone()), None)?;
+        let prepared = (|| -> Result<_> {
+            let mut child = AppWindow::new(
+                self.look.clone(),
+                Labels {
+                    show_sidebar: String::new(),
+                    hide_sidebar: String::new(),
+                    back: String::new(),
+                    forward: String::new(),
+                },
+                spec.title.clone(),
+                self.text.fork()?,
+                self.glyphs.clone(),
+                self.reduced,
+            );
+            child.scale = self.scale;
+            let limits = prepare(&mut child, spec, kind, model, Some(snapshot.clone()), None)?;
+            Ok((child, limits))
+        })();
+        let (mut child, limits) = match prepared {
+            Ok(prepared) => prepared,
+            Err(error) => {
+                self.focus_restore = Some(lease);
+                return Ok(cancelled(launcher, error));
+            }
+        };
         self.publish(window);
         self.suspended = true;
         self.active = false;
@@ -950,7 +963,7 @@ impl AppWindow {
             size: size(child.size),
             require_material: Some("dialog requires Nidara material support"),
         };
-        let result = nk_wayland::run_dialog_with_options(
+        let result = nk_wayland::run_dialog_checked(
             Runner {
                 parent: Some(SuspendedParent {
                     host: self,
@@ -974,17 +987,27 @@ impl AppWindow {
         );
         self.reader = std::mem::take(&mut child.reader);
         self.suspended = false;
-        let page = parent_page(self);
-        self.show(page);
-        self.focus_restore = (!window.is_closed()).then_some(lease);
-        // Removing the modal namespace and restoring the one parent publication
-        // happens on ordinary cancellation and every returned error.
-        let restored = self.commit(window, &mut *parent_page);
-        result?;
-        restored?;
-        Ok(answer.unwrap_or(DialogAnswer::Cancel))
+        let answer = match result {
+            Ok(()) => answer.unwrap_or(DialogAnswer::Cancel),
+            Err(nk_wayland::ModalRunError::Child(error)) => cancelled(launcher, error),
+            Err(nk_wayland::ModalRunError::Fatal(error)) => return Err(error),
+        };
+        if !window.is_closed() {
+            self.active = window.has_keyboard_focus();
+            self.show(parent_page(self));
+            self.focus_restore = Some(lease);
+            // Retire the modal publication even when focus has not returned yet.
+            self.commit(window, &mut *parent_page)?;
+        }
+        Ok(answer)
     }
 }
+
+fn cancelled(launcher: &Key, error: impl std::fmt::Display) -> DialogAnswer {
+    crate::diagnostics::warning(format!("dialog {} cancelled: {error}", launcher.0));
+    DialogAnswer::Cancel
+}
+
 enum ModalKind {
     Dialog,
     Alert(String, Option<AlertCountdown>),

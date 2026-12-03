@@ -1472,7 +1472,9 @@ The nested run loop services the parent's protocol queue and painting through a 
 adapter. The parent ignores input and shares its one AT-SPI Bridge with the active child:
 parent actions are absent; Dialog/Alert has MODAL, with the alert message as description.
 Child semantic IDs and relations have a process-unique lifetime namespace; stale objects
-cannot address the parent or a later modal. Every returned error restores publication.
+cannot address the parent or a later modal. A child setup or runtime error reports cancellation
+and restores parent publication and eligible launcher focus. A parent-loop or connection error
+propagates to the caller.
 There is no additional modal nesting or agent-risk/consent mechanism in this step (owner
 explicitly deferred risk). Default/destructive button paints use the exported `button`
 primary/destructive records; ordinary button and shared focus recipes are preserved.

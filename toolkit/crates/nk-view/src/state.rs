@@ -403,7 +403,8 @@ impl ViewState {
     }
     pub(crate) fn focus_lease(&self, key: &Key) -> Option<FocusLease> {
         let i = self.index(key)?;
-        if !self.enabled(i) || !self.on_page(i) {
+        if !matches!(self.placed[i].what, What::Control(_)) || !self.enabled(i) || !self.on_page(i)
+        {
             return None;
         }
         Some(FocusLease {
@@ -417,7 +418,8 @@ impl ViewState {
         let Some(i) = self.index(&lease.key) else {
             return false;
         };
-        if !self.enabled(i)
+        if !matches!(self.placed[i].what, What::Control(_))
+            || !self.enabled(i)
             || !self.on_page(i)
             || self.components.instance(&lease.key) != lease.instance
             || self.placed[i]

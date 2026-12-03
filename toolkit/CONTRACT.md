@@ -1142,6 +1142,9 @@ its region is showing, and focus scrolls it back. Dialog window bounds
 are window-local; no screen-position or parent-relative geometry is invented.
 The existing AT-SPI mapping of Role::Dialog exports MODAL. `run_dialog_with_options` uses the parent's
 connection/app-id, caller title/size, and the same teardown/input-drain as run_dialog.
+AppWindow uses `run_dialog_checked` to distinguish a child-local failure from
+a parent-loop error or shared connection loss. A child-local failure cancels the draft
+and restores the parent. The existing transport entry points return error strings.
 
 Settings uses the kit's `FontDialog` for family, style and size selection.
 The focused `SearchEntry` handles composition before the dialog handles Escape.

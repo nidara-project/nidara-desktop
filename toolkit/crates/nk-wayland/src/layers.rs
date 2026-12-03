@@ -507,14 +507,17 @@ impl Window {
     /// repainting the parent. For parent pixel changes use redraw(), which stages
     /// the layers with those new pixels. Flushes before returning (safe to block).
     pub fn commit(&mut self) -> Result<()> {
+        self.commit_layers().map_err(String::from)
+    }
+    pub(super) fn commit_layers(&mut self) -> RunResult<()> {
         if self.dirty {
-            return Err(
+            return Err(ModalRunError::Child(
                 "parent pixels are dirty; let redraw finish before committing layers".into(),
-            );
+            ));
         }
         self.stage_layers();
         self.surface.as_ref().unwrap().commit();
-        crate::flush::connection(&self.connection).map_err(err)
+        crate::flush::connection(&self.connection).map_err(|e| ModalRunError::Fatal(err(e)))
     }
     /// Fault injection used only by phase0's negative control: deliberately omit
     /// the parent commit, leaving all changes in the synchronized child cache.
