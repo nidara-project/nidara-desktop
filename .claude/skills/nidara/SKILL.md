@@ -953,6 +953,9 @@ The System menu keeps the bar's AT-SPI actions available so its opener can
 close it and other bar controls can dismiss it before acting.
 Its Control Center (B2) is `apps/shell/CC.md`. The bar volume button opens its
 existing volume detail through the shared pointer and reader action.
+The Control Center editor registers every layer before preparing it. If a
+layer fails, the bar retires the editor's layers and draws it on the root until
+the current edit ends.
 B2.2 details replace the grid on this same surface. Read CC.md before editing:
 row identities pin service owners/epochs (seek also pins its track); stale replies
 belong only to their issuing view; slider writes coalesce per destination.

@@ -298,6 +298,11 @@ no client timer paints glass or drives motion. Both interfaces stay at v1 with n
 capability/version gate; Hyalo and the toolkit must be updated together. See
 toolkit/CONTRACT.md.
 
+The bar tracks each tile or size-menu layer from the moment it is created. If
+setup or layer painting fails, it retires the editor's layers, ends their
+settling interval, and draws the editor on the bar for the rest of that edit.
+The next edit starts with fresh layers.
+
 ### Additional sources
 
 Battery reads Power1's display device, state and known time remaining, using the

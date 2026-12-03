@@ -233,6 +233,7 @@ pub struct Bar {
     nc_moved: bool,
     cc_layers: std::collections::HashMap<&'static str, CcLayer>,
     cc_menu_layer: Option<(nk_wayland::LayerId, [f64; 4])>,
+    cc_layers_failed: bool,
     cc_motion_serial: u32,
     cc_resources_visible: bool,
     /// The notification centre (#1048): its month, and its view on nk-view.
@@ -332,6 +333,7 @@ impl Bar {
             nc_moved: false,
             cc_layers: Default::default(),
             cc_menu_layer: None,
+            cc_layers_failed: false,
             cc_motion_serial: 10,
             cc_resources_visible: false,
             nc: Default::default(),
@@ -1380,10 +1382,13 @@ impl Bar {
         }
         self.cc.editor.layered = false;
         self.cc.editor.menu_layered = false;
+        self.cc.editor.settling = None;
     }
     fn sync_cc_layers(&mut self, w: &mut Window) -> nk_wayland::Result<()> {
-        if !self.cc_open
-            || !self.cc.editor.active
+        let editing = self.cc_open && self.cc.editor.active;
+        self.cc_layers_failed &= editing;
+        if !editing
+            || self.cc_layers_failed
             || !w.supports_layers()
             || self.look.is_none()
             || self.frame.tokens.is_none()
@@ -1411,13 +1416,15 @@ impl Bar {
                 w.destroy_layer(old)?;
             }
             let existing = self.cc_layers.get(id).copied();
-            let layer = if let Some((layer, _, _)) = existing {
-                layer
-            } else {
-                let layer = w.create_layer(pixels)?;
-                w.set_layer_input_region(layer, Some(&[]))?;
-                layer
+            let layer = match existing {
+                Some((layer, _, _)) => layer,
+                None => w.create_layer(pixels)?,
             };
+            // Track the surface before any setup or paint that may fail.
+            self.cc_layers.insert(id, (layer, pixels, r));
+            if existing.is_none() {
+                w.set_layer_input_region(layer, Some(&[]))?;
+            }
             let changed = existing.is_some_and(|old| old.2 != r);
             if changed || existing.is_none() {
                 self.cc_motion_serial = self.cc_motion_serial.wrapping_add(1).max(10);
@@ -1512,7 +1519,6 @@ impl Bar {
                     .paint_edit_layer(id, &mut c, look, &self.frame.status)?;
                 Ok(c.finish())
             })?;
-            self.cc_layers.insert(id, (layer, pixels, r));
         }
         self.cc.editor.layered = true;
         if let Some(r) = self.cc.editor.menu_rect() {
@@ -1524,9 +1530,9 @@ impl Bar {
                 id
             } else {
                 let id = w.create_layer((r[2].ceil() as u32, r[3].ceil() as u32))?;
+                self.cc_menu_layer = Some((id, r));
                 w.set_layer_input_region(id, Some(&[]))?;
                 w.set_position(id, r[0], r[1])?;
-                self.cc_menu_layer = Some((id, r));
                 id
             };
             let pane = Pane {
@@ -1585,7 +1591,8 @@ impl Bar {
             crate::ccaux::mapped(&self.name, resources);
         }
         if let Err(error) = self.sync_cc_layers(w) {
-            eprintln!("nidara-shell: CC layers: {error}");
+            eprintln!("nidara-shell: CC layers: {error}. Painting the editor on the bar.");
+            self.cc_layers_failed = true;
             self.clear_cc_layers(w);
         }
         self.sync_surface(w);
