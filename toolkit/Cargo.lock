@@ -1345,6 +1345,7 @@ name = "nk-a11y"
 version = "0.1.0"
 dependencies = [
  "atspi-common",
+ "futures-lite",
  "zbus",
 ]
 

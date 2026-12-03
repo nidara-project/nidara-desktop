@@ -127,6 +127,10 @@ geometry. A group with no clip and opacity 1 retains the original transport.
   actions, bounds, text: Option<TextInfo> }`. `id` is stable for the node's life and never
   reused within the window. `bounds` are window coordinates of the MODEL (the final values,
   not an animation's intermediate ones — as on the reference platform).
+- The AT-SPI worker keeps the last accepted snapshot if it rejects a subsequent tree.
+  AppWindow discards requests for earlier revisions. A missing bus, replaced registry or
+  stopped worker pauses publication while the window continues handling input and painting.
+  After two seconds AppWindow retries with the current tree, including while idle.
 - `TextInfo` gives what AT-SPI Text and EditableText need: the text, caret, selection, and
   the boundaries (char/word/line). It is **plain data in UTF-8 byte offsets**, filled by the
   app from `nk-text`'s `Editor` (text, caret, selection, words) and `Layout` (lines);

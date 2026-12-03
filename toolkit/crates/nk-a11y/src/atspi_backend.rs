@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 use crate::*;
 use atspi_common::{Role as AtRole, State, StateSet};
+use futures_lite::StreamExt;
 use std::{
     collections::HashMap,
     sync::{
@@ -17,6 +18,7 @@ use zbus::{
     zvariant::{OwnedObjectPath, Value},
 };
 type Address = (String, OwnedObjectPath);
+const REGISTRY: &str = "org.a11y.atspi.Registry";
 const ROOT: &str = "/org/a11y/atspi/accessible/root";
 const NULL: &str = "/org/a11y/atspi/null";
 fn path(id: NodeId) -> String {
@@ -745,6 +747,7 @@ pub struct Backend {
     callback: VersionedCallback,
     revision: Arc<AtomicU64>,
     registered: BTreeSet<NodeId>,
+    registry_owner: String,
 }
 impl Backend {
     pub fn new(tree: Tree, callback: Callback) -> Result<Self> {
@@ -768,6 +771,7 @@ impl Backend {
             snapshot,
             callback,
             registered: BTreeSet::new(),
+            registry_owner: String::new(),
         };
         b.connection
             .object_server()
@@ -778,17 +782,52 @@ impl Backend {
             b.register(*id)?;
         }
         let root = b.object(0).address(0);
-        let socket = Proxy::new(
-            &b.connection,
-            "org.a11y.atspi.Registry",
-            ROOT,
-            "org.a11y.atspi.Socket",
-        )
-        .map_err(error)?;
-        let _desktop: Address = socket.call("Embed", &(root,)).map_err(error)?;
+        let socket =
+            Proxy::new(&b.connection, REGISTRY, ROOT, "org.a11y.atspi.Socket").map_err(error)?;
+        let reply = socket.call_method("Embed", &(root,)).map_err(error)?;
+        let _desktop: Address = reply.body().deserialize().map_err(error)?;
+        b.registry_owner = reply
+            .header()
+            .sender()
+            .ok_or("AT-SPI registry reply lacked an owner")?
+            .to_string();
         b.snapshot.tree = Some(tree);
         Ok(b)
     }
+    /// One notification for a replaced registry or disconnected accessibility bus.
+    /// Dropping the task cancels the subscription with the worker.
+    pub(crate) fn watch_registry(
+        &self,
+        status: std::sync::mpsc::Sender<Result<()>>,
+    ) -> zbus::Task<()> {
+        let connection = self.connection.inner().clone();
+        let owner = self.registry_owner.clone();
+        self.connection.inner().executor().spawn(
+            async move {
+                let watch = async {
+                    let socket =
+                        zbus::Proxy::new(&connection, REGISTRY, ROOT, "org.a11y.atspi.Socket")
+                            .await
+                            .map_err(error)?;
+                    let mut changes = socket.receive_owner_changed().await.map_err(error)?;
+                    let bus = fdo::DBusProxy::new(&connection).await.map_err(error)?;
+                    let name = zbus::names::BusName::try_from(REGISTRY).map_err(error)?;
+                    // Compare after subscribing in case the registry changed during Embed.
+                    if bus.get_name_owner(name).await.map_err(error)?.as_str() == owner {
+                        let _ = changes.next().await;
+                    }
+                    Ok::<(), String>(())
+                };
+                let reason = watch
+                    .await
+                    .err()
+                    .unwrap_or_else(|| "AT-SPI registry disconnected or changed owner".into());
+                let _ = status.send(Err(reason));
+            },
+            "nk-a11y registry watch",
+        )
+    }
+
     fn object(&self, id: NodeId) -> Object {
         Object {
             id,
@@ -860,10 +899,34 @@ impl Backend {
             .map_err(error)
     }
 }
+pub(crate) enum UpdateError {
+    InvalidTree(String),
+    Backend(String),
+}
+
+impl From<String> for UpdateError {
+    fn from(error: String) -> Self {
+        Self::Backend(error)
+    }
+}
+
 impl Backend {
     pub fn update_versioned(&mut self, revision: u64, tree: Tree) -> Result<()> {
-        let tree = self.snapshot.accept(tree)?;
-        let events = diff(self.snapshot.tree.as_ref(), &tree)?;
+        self.publish(revision, tree).map_err(|error| match error {
+            UpdateError::InvalidTree(error) | UpdateError::Backend(error) => error,
+        })
+    }
+
+    pub(crate) fn publish(
+        &mut self,
+        revision: u64,
+        tree: Tree,
+    ) -> std::result::Result<(), UpdateError> {
+        let tree = self
+            .snapshot
+            .accept(tree)
+            .map_err(UpdateError::InvalidTree)?;
+        let events = diff(self.snapshot.tree.as_ref(), &tree).map_err(UpdateError::InvalidTree)?;
         {
             let mut shared = self.shared.lock().unwrap();
             *shared = tree.clone();

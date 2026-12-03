@@ -799,8 +799,10 @@ AppWindow commits input and reader updates promptly and prepares its layers
 after the input batch, when nk-wayland can submit another frame (#1262).
 The layer-only path also waits for a root frame callback.
 A component that fails preparation logs once and leaves an empty layout slot. Its controls
-and reader nodes stay absent until a later build succeeds. The native window exit paths are
-classified in `toolkit/WINDOW-ERRORS.md`.
+and reader nodes stay absent until a later build succeeds. AppWindow retries AT-SPI
+publication after two seconds when the bus or registry is lost, including while idle.
+A rejected snapshot leaves the last valid tree available to the reader. See the native
+window exit paths in `toolkit/WINDOW-ERRORS.md`.
 The shared view layout retains measured subtrees while their expanded content, width and
 layout inputs hold. It places the current tree against the current scroll offsets and clips
 (`VIEW.md` §3).

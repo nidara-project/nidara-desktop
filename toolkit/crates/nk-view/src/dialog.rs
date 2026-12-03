@@ -930,7 +930,7 @@ impl AppWindow {
         );
         child.scale = self.scale;
         let limits = prepare(&mut child, spec, kind, model, Some(snapshot.clone()), None)?;
-        self.publish(window)?;
+        self.publish(window);
         self.suspended = true;
         self.active = false;
         self.changed = true;
@@ -940,8 +940,7 @@ impl AppWindow {
         self.band.blur();
         self.paste_targets.clear();
         window.set_text_input(Default::default());
-        child.a11y = self.a11y.take();
-        child.revision = self.revision;
+        child.reader = std::mem::take(&mut self.reader);
         let mut answer = None;
         let options = nk_wayland::Options {
             material: true,
@@ -973,8 +972,7 @@ impl AppWindow {
             window,
             options,
         );
-        self.a11y = child.a11y.take();
-        self.revision = child.revision;
+        self.reader = std::mem::take(&mut child.reader);
         self.suspended = false;
         let page = parent_page(self);
         self.show(page);

@@ -26,7 +26,7 @@ use nk_wayland::{
     ControlsLayout, Event, Frame, LayerEvent, LayerId, Material, MenuPopupPlacement, Pane,
     PopupEvent, PopupId, PopupPlacement, PopupSide, Result, Window, WindowAction, WindowBackground,
 };
-use std::time::Instant;
+use std::time::{Duration, Instant};
 #[path = "dialog.rs"]
 mod dialog;
 pub use dialog::{
@@ -184,6 +184,31 @@ pub(crate) fn retain_rebuilds(state: &ViewState, requests: &mut Vec<ReplyTarget>
     !requests.is_empty()
 }
 
+const READER_RETRY_DELAY: Duration = Duration::from_secs(2);
+
+#[derive(Default)]
+struct Reader {
+    bridge: Option<Bridge>,
+    revision: u64,
+    retry_at: Option<Instant>,
+}
+
+impl Reader {
+    fn failed(&mut self, now: Instant, error: String) {
+        crate::diagnostics::warning(format!("AT-SPI publication unavailable: {error}"));
+        self.bridge = None;
+        self.retry_at = Some(now + READER_RETRY_DELAY);
+    }
+
+    fn check(&mut self, now: Instant) {
+        if let Some(bridge) = &self.bridge
+            && let Err(error) = bridge.check()
+        {
+            self.failed(now, error);
+        }
+    }
+}
+
 pub struct AppWindow {
     modal_frame: Option<dialog::ModalFrame>,
     /// One page: no sidebar, no back and forward; the band holds the title alone.
@@ -230,8 +255,7 @@ pub struct AppWindow {
     scale: f64,
     reduced: bool,
     controls: Option<ControlsLayout>,
-    a11y: Option<Bridge>,
-    revision: u64,
+    reader: Reader,
     /// Activations of a tick taken in `commit`, given to the app on the next turn.
     pending: Vec<Activated>,
     rebuilds: Vec<ReplyTarget>,
@@ -333,8 +357,7 @@ impl AppWindow {
             scale: 1.,
             reduced,
             controls: None,
-            a11y: None,
-            revision: 0,
+            reader: Reader::default(),
             pending: vec![],
             rebuilds: vec![],
             convergence: Convergence::default(),
@@ -618,13 +641,14 @@ impl AppWindow {
         }
         let mut out = self.take_actions();
         let now = Instant::now();
-        if let Some(a) = &self.a11y {
-            a.check()?;
-        }
-        while let Some((revision, request)) =
-            self.a11y.as_ref().and_then(|a| a.requests.try_recv().ok())
+        self.reader.check(now);
+        while let Some((revision, request)) = self
+            .reader
+            .bridge
+            .as_ref()
+            .and_then(|bridge| bridge.requests.try_recv().ok())
         {
-            if revision != self.revision {
+            if revision != self.reader.revision {
                 continue;
             }
             let request = if let Some(modal) = &self.modal_frame {
@@ -1065,8 +1089,10 @@ impl AppWindow {
             for request in self.state.take_host_requests() {
                 Host::request(self, request);
             }
-            self.publish(window)?;
+            self.publish(window);
             self.paint_dirty = true;
+        } else if self.reader.retry_at.is_some_and(|at| Instant::now() >= at) {
+            self.publish(window);
         }
         if self.paint_dirty || self.band_dirty {
             window.request_paint_preparation();
@@ -1118,20 +1144,39 @@ impl AppWindow {
         self.place_options(&mut tree, window);
         tree
     }
-    fn publish(&mut self, window: &Window) -> Result<()> {
-        if self.suspended {
-            return Ok(());
+    fn publish(&mut self, window: &Window) {
+        let now = Instant::now();
+        if self.suspended || self.reader.retry_at.is_some_and(|at| now < at) {
+            return;
         }
+        self.reader.retry_at = None;
+        self.reader.revision += 1;
         let mut tree = self.semantic_tree(window);
         if let Some(modal) = &self.modal_frame {
-            tree = modal.publish(tree, self.active)?;
+            match modal.publish(tree, self.active) {
+                Ok(snapshot) => tree = snapshot,
+                Err(error) => {
+                    crate::diagnostics::warning(format!(
+                        "AT-SPI modal snapshot discarded: {error}"
+                    ));
+                    if self.reader.bridge.is_none() {
+                        self.reader.retry_at = Some(now + READER_RETRY_DELAY);
+                    }
+                    return;
+                }
+            }
         }
-        self.revision += 1;
-        match &self.a11y {
-            Some(a) => a.update(self.revision, tree)?,
-            None => self.a11y = Some(Bridge::new(self.revision, tree)),
+        match &self.reader.bridge {
+            Some(bridge) => {
+                if let Err(error) = bridge.update(self.reader.revision, tree) {
+                    self.reader.failed(now, error);
+                }
+            }
+            None => {
+                self.reader.bridge =
+                    Some(Bridge::new_with_registry_watch(self.reader.revision, tree));
+            }
         }
-        Ok(())
     }
 
     /// The view's frame for this turn: the window's glass and washes, and the sidebar's,
