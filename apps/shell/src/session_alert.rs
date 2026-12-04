@@ -9,9 +9,9 @@ use crate::prompts::{
 use crate::shell1::Status;
 use nk::{
     Activated, Alert, AlertCountdown, AppWindow, DialogAnswer, DialogButton, DialogContent,
-    DialogUpdate, Node, WindowLook,
+    DialogUpdate, Node, WindowAppearance,
 };
-use nk_platform::{exports::Exports, portal::Portal};
+use nk_platform::exports::Exports;
 use nk_wayland::Result;
 use std::{
     sync::{Arc, atomic::Ordering},
@@ -52,7 +52,7 @@ struct Content<'a> {
     kind: Kind,
     buttons: Vec<DialogButton>,
     locale_generation: u64,
-    portal: &'a Portal,
+    appearance: WindowAppearance,
     status: &'a Status,
     lock_generation: usize,
     answer: &'a async_channel::Sender<bool>,
@@ -88,13 +88,8 @@ impl DialogContent for Content<'_> {
             update.countdown_text = labels.countdown.map(|countdown| countdown.text);
             update.content_changed = true;
         }
-        if self.portal.changed() && !self.revoked {
-            let mut appearance = self.portal.read()?;
-            appearance.dark = true;
-            update.appearance = Some((
-                WindowLook::load(self.exports, &appearance)?,
-                appearance.reduced_motion,
-            ));
+        if !self.revoked {
+            update.appearance = self.appearance.poll(self.exports);
         }
         Ok(update)
     }
@@ -190,22 +185,17 @@ pub(crate) fn open(
                     return Ok(false);
                 }
                 let bus = Connection::session().map_err(|error| error.to_string())?;
-                let portal = Portal::watch(&bus)?;
                 let exports = Exports::load(&Exports::root())?;
-                let mut appearance = portal.read()?;
-                appearance.dark = true;
+                let (appearance, look, reduced_motion) =
+                    WindowAppearance::start_dark(&bus, &exports)?;
                 let alert = alert(&exports, kind)?;
-                let host = dialog_host(
-                    WindowLook::load(&exports, &appearance)?,
-                    &alert.title,
-                    appearance.reduced_motion,
-                )?;
+                let host = dialog_host(look, &alert.title, reduced_motion)?;
                 let mut model = Content {
                     exports: &exports,
                     kind,
                     buttons: alert.buttons.clone(),
                     locale_generation: crate::i18n::generation(),
-                    portal: &portal,
+                    appearance,
                     status: &slot.0,
                     lock_generation: generation,
                     answer: &answer,

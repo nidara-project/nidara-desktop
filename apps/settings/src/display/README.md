@@ -55,6 +55,10 @@ and its Display1 connection, which ends a preview still waiting. Hyalo's
 `display-selector` action refuses while locked and focuses an existing mapped
 instance, otherwise starting the selector; a second start finds
 `org.nidara.DisplaySelector` taken and leaves.
+The selector uses fallback labels for its controls and statuses if a catalogue
+entry is missing. This keeps Refresh available after a service read failure and
+lets the selector show the error of a refused preview and the state of a live
+lease. The Displays page shares the two status labels.
 
 The page runs in the separate Rust session. Build `nidara-settings-view` and
 `nidara-display-selector` and run `scripts/dev/rust-session.sh`, optionally with

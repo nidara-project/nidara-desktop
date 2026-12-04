@@ -210,13 +210,7 @@ impl Card {
         tree.nodes.get_mut(&tree.root).unwrap().children.push(n.id);
         tree.nodes.insert(n.id, n);
     }
-    pub fn paint(
-        &self,
-        c: &mut Canvas,
-        look: &mut Look,
-        material: bool,
-        art: &Artwork<'_>,
-    ) -> nk_wayland::Result<()> {
+    pub fn paint(&self, c: &mut Canvas, look: &mut Look, material: bool, art: &Artwork<'_>) {
         let b = &self.banner;
         let r = self.rect;
         c.clip_rounded_rect(rect(r), RADIUS.min(r[3] / 2.));
@@ -266,7 +260,7 @@ impl Card {
             ],
             1,
             0.65,
-        )?;
+        );
         if let Some(age) = &self.age {
             text(
                 c,
@@ -279,7 +273,7 @@ impl Card {
                 [r[0] + r[2] - 100., r[1] + 12., 60., 16.],
                 1,
                 0.65,
-            )?;
+            );
         }
         text(
             c,
@@ -292,7 +286,7 @@ impl Card {
             [text_x, r[1] + 31., room, 20.],
             1,
             1.,
-        )?;
+        );
         let body_bottom = self
             .buttons
             .iter()
@@ -315,7 +309,7 @@ impl Card {
             ],
             2,
             0.85,
-        )?;
+        );
         for (t, label, br) in &self.buttons {
             if *t == Target::Close {
                 text(
@@ -329,7 +323,7 @@ impl Card {
                     *br,
                     1,
                     0.65,
-                )?;
+                );
             } else {
                 c.rounded_rect(rect(*br), 14., ink(0.08));
                 text(
@@ -340,7 +334,7 @@ impl Card {
                     [br[0] + 8., br[1] + 5., (br[2] - 16.).max(1.), 20.],
                     1,
                     1.,
-                )?;
+                );
             }
         }
         if !b.error.is_empty() {
@@ -352,10 +346,9 @@ impl Card {
                 [r[0] + 16., r[1] + r[3] - 28., r[2] - 32., 20.],
                 1,
                 1.,
-            )?;
+            );
         }
         c.pop_clip();
-        Ok(())
     }
 }
 pub(crate) fn asset_image(
@@ -502,7 +495,7 @@ pub(crate) fn text(
     r: [f64; 4],
     lines: usize,
     alpha: f32,
-) -> nk_wayland::Result<()> {
+) {
     let s = s.replace(['\r', '\n'], " ");
     let graphemes: Vec<_> = s
         .grapheme_indices(true)
@@ -532,12 +525,15 @@ pub(crate) fn text(
         }
         out = format!("{}…", s[..graphemes[lo]].trim_end());
     }
-    c.clip(rect(r));
-    if let Ok(layout) = crate::cc::lay_out(look, &out, style, r[2].max(1.) as f32) {
-        c.layout(&layout, (r[0] as f32, r[1] as f32), ink(alpha))?;
+    let painted = crate::cc::lay_out(look, &out, style, r[2].max(1.) as f32).and_then(|layout| {
+        c.clip(rect(r));
+        let result = c.layout(&layout, (r[0] as f32, r[1] as f32), ink(alpha));
+        c.pop_clip();
+        result
+    });
+    if let Err(error) = painted {
+        nk::diagnostics::warning(format!("paint shell label: {error}"));
     }
-    c.pop_clip();
-    Ok(())
 }
 pub fn inside(r: [f64; 4], p: (f64, f64)) -> bool {
     p.0 >= r[0] && p.1 >= r[1] && p.0 < r[0] + r[2] && p.1 < r[1] + r[3]

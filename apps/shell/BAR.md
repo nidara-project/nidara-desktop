@@ -68,6 +68,9 @@ on this bar's surface, with declared controlCenter glass. The surface grows whil
 banners are present; only card/bar glass takes input, never the gaps. Its Overlay
 level permits banners above fullscreen while the bar row stays hidden. Lock removes
 all cards and pending activations. The CC and banners share right-dock avoidance.
+Text shaping and glyph failures in the bar's own labels, the banners and the
+Control Center's numeric labels are logged and contained at the affected text.
+Each paint restores any local clip and opacity before drawing the rest.
 See `B3.1.md` for timer/history/action semantics, accessibility and local validation.
 No Notification Center, calendar or clock route is added in B3.1.
 
@@ -116,6 +119,9 @@ System settings… (enabled while
 Log out…, Restart…, Shut down…. The last three ask first, in a second popup in the same
 place (the question, the verb, Cancel). The hub runs them: `nidara-lock`, `systemctl
 suspend`, `uwsm stop`, `systemctl reboot`, `systemctl poweroff`.
+
+The bar opens menus with its last usable dark look while a portal refresh runs
+on the kit's reader. It applies the refreshed look between menus.
 
 ## Accessibility
 

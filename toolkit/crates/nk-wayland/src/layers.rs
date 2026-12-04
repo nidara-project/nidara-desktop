@@ -155,6 +155,11 @@ impl Window {
             .subcompositor
             .as_ref()
             .ok_or("missing wl_subcompositor")?;
+        let viewporter = self.viewporter.as_ref().ok_or("missing wp_viewporter")?;
+        let materials = self
+            .materials
+            .as_ref()
+            .ok_or("missing nidara-material-v1")?;
         let id = LayerId(NEXT_ID.fetch_add(1, Ordering::Relaxed));
         let surface = self
             .compositor
@@ -164,16 +169,8 @@ impl Window {
         let subsurface = sub.get_subsurface(&surface, self.surface.as_ref().unwrap(), &self.qh, ());
         subsurface.set_sync();
         let proxy = manager.get_layer(&surface, &self.qh, id);
-        let viewport = self
-            .viewporter
-            .as_ref()
-            .ok_or("missing wp_viewporter")?
-            .get_viewport(&surface, &self.qh, ());
-        let material = self
-            .materials
-            .as_ref()
-            .ok_or("missing nidara-material-v1")?
-            .get_material(&surface, &self.qh, ());
+        let viewport = viewporter.get_viewport(&surface, &self.qh, ());
+        let material = materials.get_material(&surface, &self.qh, ());
         self.layers.push(Layer {
             id,
             surface,
@@ -510,14 +507,17 @@ impl Window {
     /// repainting the parent. For parent pixel changes use redraw(), which stages
     /// the layers with those new pixels. Flushes before returning (safe to block).
     pub fn commit(&mut self) -> Result<()> {
+        self.commit_layers().map_err(String::from)
+    }
+    pub(super) fn commit_layers(&mut self) -> RunResult<()> {
         if self.dirty {
-            return Err(
+            return Err(ModalRunError::Child(
                 "parent pixels are dirty; let redraw finish before committing layers".into(),
-            );
+            ));
         }
         self.stage_layers();
         self.surface.as_ref().unwrap().commit();
-        crate::flush::connection(&self.connection).map_err(err)
+        crate::flush::connection(&self.connection).map_err(|e| ModalRunError::Fatal(err(e)))
     }
     /// Fault injection used only by phase0's negative control: deliberately omit
     /// the parent commit, leaving all changes in the synchronized child cache.

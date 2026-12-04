@@ -127,6 +127,10 @@ geometry. A group with no clip and opacity 1 retains the original transport.
   actions, bounds, text: Option<TextInfo> }`. `id` is stable for the node's life and never
   reused within the window. `bounds` are window coordinates of the MODEL (the final values,
   not an animation's intermediate ones — as on the reference platform).
+- The AT-SPI worker keeps the last accepted snapshot if it rejects a subsequent tree.
+  AppWindow discards requests for earlier revisions. A missing bus, replaced registry or
+  stopped worker pauses publication while the window continues handling input and painting.
+  After two seconds AppWindow retries with the current tree, including while idle.
 - `TextInfo` gives what AT-SPI Text and EditableText need: the text, caret, selection, and
   the boundaries (char/word/line). It is **plain data in UTF-8 byte offsets**, filled by the
   app from `nk-text`'s `Editor` (text, caret, selection, words) and `Layout` (lines);
@@ -194,6 +198,9 @@ geometry. A group with no clip and opacity 1 retains the original transport.
 
 ## nk-wayland
 
+The [window error inventory](WINDOW-ERRORS.md) records where startup and runtime
+errors leave the native window loop and which failures are handled locally.
+
 - `wayland-client`; our protocols generated from `../../protocols/*.xml`.
 - Explicit client flushes share one bounded write wait. A full socket waits for
   `POLLOUT` and retries after a signal or a partial flush. The ordinary deadline
@@ -202,6 +209,9 @@ geometry. A group with no clip and opacity 1 retains the original transport.
   caller through its existing error path.
 - A toplevel (xdg-shell), shm buffers, frame callbacks, `wp_presentation` feedback, fractional
   scale, the seat (pointer, keyboard with xkbcommon: Compose, dead keys, repeat).
+- XKB and window-control layout updates take effect after validation. A malformed
+  update keeps the existing map or controls box. The first valid update enables
+  keyboard decoding or provides the box to reserve.
 - **text-input-v3 as a client** (the IME test): enable/disable with focus, `set_surrounding_text`
   (never for a password field: `content_type` purpose password, no surrounding text),
   `set_cursor_rectangle` in the field's surface coordinates, preedit and commit applied through
@@ -221,6 +231,10 @@ geometry. A group with no clip and opacity 1 retains the original transport.
   after input and idle work, when the root can submit a new frame. AppWindow stages
   its synchronized chrome layers on this event. A layer-only update gets a root
   frame callback too, without repainting the root buffer.
+- An ordinary AppWindow opts into keeping its last committed root buffer after a
+  local paint, size or allocation error. It retries the newest state after 250 ms,
+  including while idle. The failed frame submits neither its root buffer nor its
+  synchronized layers. First-frame and shared Wayland errors propagate.
 - A content-sized toplevel can measure within `Window::configure_bounds()` when the
   compositor provides them and use `Window::set_fixed_size()` to update its logical size
   and min/max limits together. The app updates its layout before the next paint.
@@ -425,6 +439,10 @@ Start/End semantics remain logical alignment for other text. SearchInput itself
 owns no provider, timer, Config1 operation or search results.
 Composition::event_with_window routes Ctrl+C/X/V through nk-wayland, retaining a
 paste target until delivery and dropping it after focus/generation invalidation.
+Both the identified path and legacy `Window::paste` read complete UTF-8 text
+with a 16 MiB limit and a five-second deadline. Errors discard the transfer.
+Identified requests deliver one reply, with no text on failure or cancellation.
+Legacy paste emits its text event only on success.
 Composition::sync_search_input (also called by sync) follows layout; it publishes
 committed surrounding text and the painted caret, with the existing layer-local
 cursor association for a sidebar input. It resets context when the focused input
@@ -530,8 +548,9 @@ invented serial. `Key::serial` is Some only for a physical key press; repeats ha
 None. Accessibility activation may open without an explicit input grab.
 
 The host acknowledges xdg_surface.configure before painting the compositor's
-configured dimensions. `PopupDone` closes the nested host; destroying the popup
-also dismisses it. `Window::reposition_popup` uses a new placement and caller token
+configured dimensions. `PopupDone` closes the nested host. An unusable configure
+takes the same dismissal path before queued child input is delivered.
+Destroying the popup also dismisses it. `Window::reposition_popup` uses a new placement and caller token
 on xdg-shell v3+, and returns an error on older versions (no fake reposition).
 `PopupRepositioned(token)` carries the compositor acknowledgement. Destruction
 happens before the parent's event queue resumes; after ordinary close queued modal key events are not
@@ -560,6 +579,13 @@ horizontal flip for submenus. Viewport and semantic origin always use confirmed
 xdg_popup + xdg_surface configure geometry, never requested placement. Reposition
 requires xdg-shell v3 and reports the acknowledged token. The host updates its
 hint when output/workarea changes; the compositor also re-constrains live popups.
+
+An invalid overlay configure is handled as popup dismissal. Both popup transports
+keep their previous scale when a scale notification is invalid or would exceed
+the buffer limits. AppWindow also dismisses
+a popup after a local buffer preparation failure, clears its expanded state and restores
+eligible owner focus. Its buffer staging goes through the window loop's Wayland flush,
+where connection errors still terminate the loop.
 
 Hyalo constrains normal-window popup roots to its actual arranged usable output
 area, including exclusive layer reservations. Layer-shell roots use the whole
@@ -824,11 +850,24 @@ every later app (Apps, bar apps). Nothing in it is an app's own, and it carries 
 
 | Module | Offers |
 |---|---|
-| `portal` | `Portal::watch(connection)`, `read()` → `Appearance` (accent, dark, reduce transparency, window background, reduced motion, interface font and text scale), `changed()`. What a program paints with; `Config1` is for editing only |
+| `portal` | `Portal::watch(connection)`, `changed()`, and `read()` or `read_async()` → `Appearance` (accent, dark, reduce transparency, window background, reduced motion, interface font and text scale). The async read can run on a worker under a caller's deadline. Window appearance comes from the portal, and editing goes through `Config1`. |
 | `exports` | `Exports::load(root)` (`NK_SETTINGS_DATA`, else `/usr/share/nidara/settings-data`; another `version` is an error), `text(i18n key)` (the shell's locale rule from `LANG`, English per key), `tokens(&Appearance)` → the colour set, the glass variant, the components variant — or an error, never the nearest; `read(root, file)` for one more file of the export |
 | `styles` | `colour(&Tokens, name)`, `parse`, `number`, `font_style`: the token readers |
 | `material` | `panel::PanelMaterial`: the strict reader of the exported panel glass |
 | `font_description` | a `Config1`/portal Pango font description, parsed |
+
+`nk::WindowAppearance::start(bus, exports)` subscribes to the portal and requires a
+valid first `WindowLook`. Poll it from the window and any open app-modal dialog.
+`poll(exports)` yields a complete look and motion preference for `set_look` or
+`DialogUpdate::appearance`. Refresh reads run on a worker with a two-second
+deadline. A failure keeps the applied look and retries after one second.
+`start_dark(bus, exports)` uses that recovery with the dark skin fixed for
+system prompts. Accent, font, motion and the other appearance settings still
+follow the portal.
+
+`nk::AppearanceRefresh` shares that reader with surfaces that derive their
+own additional styles. Its `poll` takes their validation function and yields
+a replacement when the full appearance is usable.
 
 Settings keeps what only it has on top: its pages (`nk_settings::exports::Exports` = the
 platform's plus `pages`/`page(id)`), which dereferences to the platform's type.
@@ -1130,6 +1169,9 @@ its region is showing, and focus scrolls it back. Dialog window bounds
 are window-local; no screen-position or parent-relative geometry is invented.
 The existing AT-SPI mapping of Role::Dialog exports MODAL. `run_dialog_with_options` uses the parent's
 connection/app-id, caller title/size, and the same teardown/input-drain as run_dialog.
+AppWindow uses `run_dialog_checked` to distinguish a child-local failure from
+a parent-loop error or shared connection loss. A child-local failure cancels the draft
+and restores the parent. The existing transport entry points return error strings.
 
 Settings uses the kit's `FontDialog` for family, style and size selection.
 The focused `SearchEntry` handles composition before the dialog handles Escape.
@@ -1426,8 +1468,10 @@ Activation::Unsupported means the optional global is absent. Empty/NUL tokens,
 non-toplevel/destroyed surfaces and activation before the first painted buffer
 are errors. Unsupported does not require a mapped buffer. The optional proxy is
 released with the Window. Capabilities.activation reflects the exact global.
-Caller owns token acquisition/handoff, one-use policy and environment retirement.
-This transport cut does not wire Settings routing or claim native activation.
+The caller owns token acquisition, handoff and environment retirement. To activate a
+new window, give the token to `Application::take_startup_activation`. The Wayland
+host sends it once after flushing the first painted root commit. An invalid token or
+an unavailable activation protocol leaves the window open and logs the reason.
 
 ### Native activation handoff (#915)
 
@@ -1438,10 +1482,10 @@ without echoing the token. The verbs and their arguments are those of the GJS Se
 `settings-view` reads/removes XDG_ACTIVATION_TOKEN in `main` BEFORE any bus/worker/library
 initialization (the only single-threaded process-environment mutation). It is not
 inherited by child jobs. Startup hands the same token, with its request, to the Settings
-already open, or holds it for the first painted root buffer. Each received token is taken
-once and sent through Window::activate after that buffer; tokens are never logged or
-synthesized. Replies distinguish request sent and transport errors, never confirmed
-raise/focus; a request without a token is answered without raising. Actual compositor
+already open, or gives it to the shared launch path. Instance requests hold their own
+tokens until there is a painted root buffer and send each through `Window::activate`
+once. Replies distinguish a sent request from an unsupported protocol or invalid
+token. A request without a token is answered without raising. Actual compositor
 focus/activation requires native validation; CPU/private-bus tests do not establish it.
 
 ### Explicit opaque preview and real IME (#915)

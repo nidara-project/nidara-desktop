@@ -84,6 +84,7 @@ impl PopupPlacement {
 }
 
 /// Run a popup until selection/cancellation closes it or the compositor dismisses it.
+/// An unusable configure dismisses only this popup.
 /// The optional serial must come from the initiating physical input event.
 pub fn run_popup(
     app: impl Application,
@@ -112,7 +113,12 @@ pub fn run_popup(
         None,
         None,
     )?;
-    parent.ignore_input_before = Some(last_serial);
+    let serial = if last_serial == 0 {
+        parent.serial
+    } else {
+        last_serial
+    };
+    parent.ignore_input_before = Some(serial);
     parent.keyboard.reset();
     Ok(())
 }
@@ -124,13 +130,30 @@ pub(super) struct Geometry {
     pub(super) current: Option<[i32; 4]>,
 }
 impl Geometry {
-    pub(super) fn stage(&mut self, x: i32, y: i32, width: i32, height: i32) -> Result<()> {
-        if width <= 0 || height <= 0 {
-            return Err("invalid popup configure size".into());
+    pub(super) fn stage(&mut self, rect: [i32; 4], scale: u32) -> Result<()> {
+        let [x, y, width, height] = rect;
+        if width <= 0
+            || height <= 0
+            || x.checked_add(width).is_none()
+            || y.checked_add(height).is_none()
+        {
+            return Err("invalid popup configure rectangle".into());
         }
-        self.pending = Some([x, y, width, height]);
+        layers::frame((width as u32, height as u32), scale)
+            .map_err(|_| "popup configure exceeds buffer limits")?;
+        self.pending = Some(rect);
         Ok(())
     }
+
+    pub(super) fn allows_scale(&self, scale: u32) -> bool {
+        scale > 0
+            && layers::frame((1, 1), scale).is_ok()
+            && [self.pending, self.current]
+                .into_iter()
+                .flatten()
+                .all(|[_, _, w, h]| layers::frame((w as u32, h as u32), scale).is_ok())
+    }
+
     pub(super) fn commit(&mut self) {
         if let Some(geometry) = self.pending.take() {
             self.current = Some(geometry);
@@ -139,6 +162,12 @@ impl Geometry {
 }
 
 impl Window {
+    fn dismiss_nested_popup(&mut self) {
+        self.closed = true;
+        // Deliver dismissal before any configure or input already queued for the child.
+        self.events.insert(0, Event::PopupDone);
+    }
+
     /// Latest acknowledged popup rectangle in parent window-geometry logical coordinates.
     /// None for toplevels and before the first popup configure acknowledgement.
     pub fn popup_geometry(&self) -> Option<[i32; 4]> {
@@ -169,20 +198,23 @@ impl Dispatch<xdg_popup::XdgPopup, ()> for Window {
         _: &Connection,
         _: &QueueHandle<Self>,
     ) {
+        if w.closed {
+            return;
+        }
         match event {
             xdg_popup::Event::Configure {
                 x,
                 y,
                 width,
                 height,
-            } => match w.popup_geometry.stage(x, y, width, height) {
+            } => match w.popup_geometry.stage([x, y, width, height], w.scale) {
                 Ok(()) => w.pending_size = Some((width as u32, height as u32)),
-                Err(error) => w.events.push(Event::Error(error)),
+                Err(error) => {
+                    eprintln!("nk-wayland: dismissing nested popup: {error}");
+                    w.dismiss_nested_popup();
+                }
             },
-            xdg_popup::Event::PopupDone => {
-                w.closed = true;
-                w.events.push(Event::PopupDone);
-            }
+            xdg_popup::Event::PopupDone => w.dismiss_nested_popup(),
             xdg_popup::Event::Repositioned { token } => {
                 w.events.push(Event::PopupRepositioned(token));
             }
@@ -200,18 +232,35 @@ mod tests {
     fn popup_geometry_is_atomic_with_surface_configure_and_keeps_signed_actual_origin() {
         let mut geometry = Geometry::default();
         assert_eq!(geometry.current, None);
-        geometry.stage(-40, -180, 200, 120).unwrap();
+        geometry.stage([-40, -180, 200, 120], 120).unwrap();
         assert_eq!(geometry.current, None);
         geometry.commit();
         assert_eq!(geometry.current, Some([-40, -180, 200, 120]));
-        geometry.stage(31, 77, 190, 110).unwrap();
+        geometry.stage([31, 77, 190, 110], 150).unwrap();
         assert_eq!(geometry.current, Some([-40, -180, 200, 120]));
-        assert!(geometry.stage(99, 88, 0, 90).is_err());
+        assert!(geometry.stage([99, 88, 0, 90], 150).is_err());
         geometry.commit();
         assert_eq!(geometry.current, Some([31, 77, 190, 110]));
         geometry.commit();
         assert_eq!(geometry.current, Some([31, 77, 190, 110]));
     }
+    #[test]
+    fn popup_scale_must_fit_the_current_and_pending_buffers() {
+        let mut geometry = Geometry::default();
+        assert!(!geometry.allows_scale(0));
+        assert!(geometry.allows_scale(150));
+        geometry.stage([-20, 10, 300, 200], 150).unwrap();
+        geometry.commit();
+        geometry.stage([-20, 10, 6000, 200], 120).unwrap();
+        assert!(geometry.allows_scale(150));
+        assert!(!geometry.allows_scale(180));
+        assert!(geometry.stage([0, 0, 6000, 200], 180).is_err());
+        assert!(geometry.stage([i32::MAX, 0, 1, 200], 120).is_err());
+        assert_eq!(geometry.current, Some([-20, 10, 300, 200]));
+        geometry.commit();
+        assert_eq!(geometry.current, Some([-20, 10, 6000, 200]));
+    }
+
     #[test]
     fn positioner_requires_a_nonempty_anchor_and_size_without_integer_overflow() {
         let valid = PopupPlacement {

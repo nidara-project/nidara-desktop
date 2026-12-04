@@ -14,6 +14,7 @@ use nk::{
 use std::{
     collections::BTreeSet,
     ffi::OsString,
+    io,
     path::{Path, PathBuf},
     sync::{
         Arc,
@@ -203,31 +204,37 @@ impl Browser {
         format!("chooser/files/{}/{}", self.generation, self.columns()).into()
     }
     /// To another folder, by the user's hand: remembered for back.
-    fn go(&mut self, path: PathBuf) -> Result<(), String> {
+    fn go(&mut self, path: PathBuf) -> bool {
         if path == self.path {
-            return Ok(());
+            return self.listing.error().is_none() || self.navigate(path);
         }
         let from = self.path.clone();
-        self.navigate(path)?;
-        self.back.push(from);
-        self.forward.clear();
-        Ok(())
+        let started = self.navigate(path);
+        if started {
+            self.back.push(from);
+            self.forward.clear();
+        }
+        started
     }
-    fn step(&mut self, back: bool) -> Result<(), String> {
-        let (from, to) = if back {
-            (&mut self.back, &mut self.forward)
-        } else {
-            (&mut self.forward, &mut self.back)
+    fn step(&mut self, back: bool) {
+        let from = if back { &self.back } else { &self.forward };
+        let Some(path) = from.last().cloned() else {
+            return;
         };
-        let Some(path) = from.pop() else {
-            return Ok(());
-        };
-        to.push(self.path.clone());
-        self.navigate(path)
+        let current = self.path.clone();
+        if self.navigate(path) {
+            let (from, to) = if back {
+                (&mut self.back, &mut self.forward)
+            } else {
+                (&mut self.forward, &mut self.back)
+            };
+            let _ = from.pop();
+            to.push(current);
+        }
     }
     /// Lists `path`: a move the history does not see (a refresh, the first folder's fallback).
-    fn navigate(&mut self, path: PathBuf) -> Result<(), String> {
-        self.listing = Listing::start(
+    fn navigate(&mut self, path: PathBuf) -> bool {
+        let listing = Listing::start(
             path.clone(),
             Options {
                 show_hidden: self.show_hidden,
@@ -236,8 +243,18 @@ impl Browser {
                 ..Default::default()
             },
             self.mime.clone(),
-        )
-        .map_err(|error| error.to_string())?;
+        );
+        let listing = match listing {
+            Ok(listing) => listing,
+            Err(error) => {
+                self.location_error(format_args!(
+                    "cannot start reading {}: {error}",
+                    path.display()
+                ));
+                return false;
+            }
+        };
+        self.listing = listing;
         self.path = path;
         self.generation += 1;
         self.fallback_home = false;
@@ -248,7 +265,12 @@ impl Browser {
         self.pending_path = None;
         self.message = None;
         self.new_folder = None;
-        Ok(())
+        true
+    }
+
+    fn location_error(&mut self, error: impl std::fmt::Display) {
+        eprintln!("nidara-file-chooser: {error}");
+        self.message = Some(self.strings.unreadable_location.clone());
     }
 
     pub fn location_open(&self) -> bool {
@@ -259,17 +281,18 @@ impl Browser {
         self.location =
             Some(initial.map_or_else(|| self.path.to_string_lossy().into_owned(), str::to_owned));
     }
-    fn submit_location(&mut self) -> Result<(), String> {
+    fn submit_location(&mut self) {
         let Some(path) = self
             .location
             .as_ref()
             .and_then(|text| request::location(text, &self.sources.home))
         else {
             self.message = Some(self.strings.invalid_location.clone());
-            return Ok(());
+            return;
         };
+        self.pending_path = None;
         let (send, receive) = mpsc::sync_channel(1);
-        std::thread::Builder::new()
+        let started = std::thread::Builder::new()
             .name("chooser-location".into())
             .spawn(move || {
                 let result = path.canonicalize().and_then(|path| {
@@ -281,52 +304,66 @@ impl Browser {
                     }
                 });
                 let _ = send.send(result);
-            })
-            .map_err(|error| error.to_string())?;
-        self.pending_path = Some(receive);
-        self.message = None;
-        Ok(())
+            });
+        match started {
+            Ok(_) => {
+                self.pending_path = Some(receive);
+                self.message = None;
+            }
+            Err(error) => {
+                self.location_error(format_args!("cannot start location lookup: {error}"))
+            }
+        }
     }
-    fn poll_location(&mut self) -> Result<bool, String> {
+    fn poll_location(&mut self) -> bool {
         let Some(receive) = &self.pending_path else {
-            return Ok(false);
+            return false;
         };
         let outcome = match receive.try_recv() {
             Ok(outcome) => outcome,
-            Err(TryRecvError::Empty) => return Ok(false),
+            Err(TryRecvError::Empty) => return false,
             Err(TryRecvError::Disconnected) => Err(std::io::ErrorKind::Other.into()),
         };
         self.pending_path = None;
         match outcome {
-            Ok((path, true)) => self.go(path)?,
+            Ok((path, true)) => {
+                self.go(path);
+            }
             Ok((_, false)) if self.directories => {
                 self.message = Some(self.strings.folder_only.clone())
             }
             Ok((path, false)) => {
-                let parent = path.parent().ok_or("file has no parent")?.to_owned();
-                self.go(parent)?;
-                self.cursor = Some(path.clone());
-                self.anchor = Some(path.clone());
-                self.selection.insert(path);
+                if let Some(parent) = path.parent() {
+                    if self.go(parent.to_owned()) {
+                        self.cursor = Some(path.clone());
+                        self.anchor = Some(path.clone());
+                        self.selection.insert(path);
+                    }
+                } else {
+                    self.location_error("file has no parent folder");
+                }
             }
-            Err(error) => {
-                eprintln!("nidara-file-chooser: cannot read location: {error}");
-                self.message = Some(self.strings.unreadable_location.clone());
-            }
+            Err(error) => self.location_error(format_args!("cannot read location: {error}")),
         }
-        Ok(true)
+        true
     }
-    pub fn poll(&mut self) -> Result<bool, String> {
-        let changed = self.poll_location()?;
+    pub fn poll(&mut self) -> bool {
+        let changed = self.poll_location();
         let rows_changed = self.listing.poll();
+        if rows_changed && let Some(error) = self.listing.error() {
+            eprintln!(
+                "nidara-file-chooser: cannot read {}: {error}",
+                self.path.display()
+            );
+        }
         if self.fallback_home && !self.listing.loading() {
             self.fallback_home = false;
             if self.listing.error().is_some() && self.path != self.sources.home {
-                self.navigate(self.sources.home.clone())?;
-                return Ok(true);
+                self.navigate(self.sources.home.clone());
+                return true;
             }
         }
-        Ok(changed || rows_changed)
+        changed || rows_changed
     }
     pub fn pending(&self) -> bool {
         self.listing.loading() || self.pending_path.is_some() || self.pictures.pending()
@@ -401,20 +438,38 @@ impl Browser {
         (self.directories && !self.listing.loading() && self.listing.error().is_none())
             .then(|| vec![self.path.as_path()])
     }
-    fn response(&self) -> Option<Response> {
+    fn response(&mut self) -> Option<Response> {
         match &self.saving {
             Saving::Many { names } => {
                 let [folder] = self.accepted_paths()?[..] else {
                     return None;
                 };
+                let folder = folder.to_owned();
+                if let Err(error) = request::check_folder(&folder) {
+                    self.location_error(format_args!("cannot use {}: {error}", folder.display()));
+                    return None;
+                }
                 // Each file under its own name, or a numbered one where that is taken —
                 // by a file already there or by one of the others.
                 let mut chosen: Vec<PathBuf> = Vec::new();
                 for name in names {
-                    let path = request::free_name(folder, name, |p| {
-                        chosen.iter().any(|c| c == p) || p.symlink_metadata().is_ok()
+                    let path = request::free_name(&folder, name, |p| {
+                        if chosen.iter().any(|c| c == p) {
+                            return Ok(true);
+                        }
+                        request::entry_metadata(p).map(|metadata| metadata.is_some())
                     });
-                    chosen.push(path);
+                    match path {
+                        Ok(path) => chosen.push(path),
+                        Err(error) => {
+                            let message = format!(
+                                "cannot check name {name:?} in {}: {error}",
+                                folder.display()
+                            );
+                            self.location_error(message);
+                            return None;
+                        }
+                    }
                 }
                 self.finish(chosen.iter().map(PathBuf::as_path))
             }
@@ -429,44 +484,62 @@ impl Browser {
         let name = std::ffi::OsStr::new(name.as_str());
         (request::valid_name(name) && self.listing.error().is_none()).then(|| self.path.join(name))
     }
-    fn save(&mut self) -> Result<Option<Outcome>, String> {
+    fn save(&mut self) -> Option<Outcome> {
         let Saving::One { name } = &self.saving else {
-            return Ok(None);
+            return None;
         };
         // Nothing typed and a folder picked in the list: into it, as Enter on it does.
         if name.is_empty()
             && let Some(folder) = self.cursor_folder()
         {
-            self.go(folder)?;
-            return Ok(None);
+            self.go(folder);
+            return None;
+        }
+        if self.listing.error().is_some() {
+            return None;
         }
         let Some(target) = self.save_target() else {
             self.message = Some(self.strings.invalid_name.clone());
-            return Ok(None);
+            return None;
         };
         let name = name.clone();
-        match target.metadata() {
-            // A folder's name typed: into it (GTK and Finder alike).
-            Ok(metadata) if metadata.is_dir() => {
-                self.go(target)?;
-                Ok(None)
+        let metadata = match target.metadata() {
+            Ok(metadata) => Ok(Some(metadata)),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                request::entry_metadata(&target)
             }
-            Ok(_) => {
-                let Some(response) = self.finish([target.as_path()]) else {
-                    return Ok(None);
-                };
+            Err(error) => Err(error),
+        };
+        match metadata {
+            // A folder's name typed: into it (GTK and Finder alike).
+            Ok(Some(metadata)) if metadata.is_dir() => {
+                self.go(target);
+                None
+            }
+            Ok(Some(_)) => {
+                let response = self.finish([target.as_path()])?;
                 let folder = self
                     .path
                     .file_name()
                     .map_or_else(|| self.path.to_string_lossy(), |f| f.to_string_lossy())
                     .into_owned();
-                Ok(Some(Outcome::Replace {
+                Some(Outcome::Replace {
                     name,
                     folder,
                     response,
-                }))
+                })
             }
-            Err(_) => Ok(self.finish([target.as_path()]).map(Outcome::Done)),
+            Ok(None) => match request::check_folder(&self.path) {
+                Ok(()) => self.finish([target.as_path()]).map(Outcome::Done),
+                Err(error) => {
+                    self.location_error(format_args!("cannot use {}: {error}", target.display()));
+                    None
+                }
+            },
+            Err(error) => {
+                self.location_error(format_args!("cannot inspect {}: {error}", target.display()));
+                None
+            }
         }
     }
     fn cursor_folder(&self) -> Option<PathBuf> {
@@ -487,10 +560,10 @@ impl Browser {
             current_filter: self.filters.wire(),
         })
     }
-    pub fn accept(&mut self) -> Result<Option<Outcome>, String> {
+    pub fn accept(&mut self) -> Option<Outcome> {
         if self.new_folder.is_some() {
-            self.create_folder()?;
-            return Ok(None);
+            self.create_folder();
+            return None;
         }
         if matches!(self.saving, Saving::One { .. }) {
             return self.save();
@@ -509,11 +582,11 @@ impl Browser {
             if let Some(path) = folder
                 && (!self.multiple || self.selection.len() == 1 && self.selection.contains(&path))
             {
-                self.go(path)?;
-                return Ok(None);
+                self.go(path);
+                return None;
             }
         }
-        Ok(self.response().map(Outcome::Done))
+        self.response().map(Outcome::Done)
     }
     fn can_accept(&self) -> bool {
         if let Saving::One { name } = &self.saving {
@@ -530,34 +603,38 @@ impl Browser {
                 })
     }
 
-    fn set_hidden(&mut self, hidden: bool) -> Result<(), String> {
-        self.show_hidden = hidden;
-        self.navigate(self.path.clone())
+    fn set_hidden(&mut self, hidden: bool) {
+        let old = std::mem::replace(&mut self.show_hidden, hidden);
+        if !self.navigate(self.path.clone()) {
+            self.show_hidden = old;
+        }
     }
-    pub fn toggle_hidden(&mut self) -> Result<(), String> {
-        self.set_hidden(!self.show_hidden)
+    pub fn toggle_hidden(&mut self) {
+        self.set_hidden(!self.show_hidden);
     }
 
     /// Where a new folder can be made: saving, or choosing a folder.
     fn can_make_folders(&self) -> bool {
         !matches!(self.saving, Saving::No) || self.directories
     }
-    fn create_folder(&mut self) -> Result<(), String> {
+    fn create_folder(&mut self) {
         let Some(name) = self.new_folder.clone() else {
-            return Ok(());
+            return;
         };
         if !request::valid_name(std::ffi::OsStr::new(&name)) {
             self.message = Some(self.strings.invalid_name.clone());
-            return Ok(());
+            return;
         }
         let path = self.path.join(&name);
         match std::fs::create_dir(&path) {
             // Made: into it, as Finder does; GTK's selects it, which saving then needs a
             // second step for.
-            Ok(()) => self.go(path),
+            Ok(()) => {
+                self.new_folder = None;
+                self.go(path);
+            }
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
                 self.message = Some(self.strings.folder_exists.clone());
-                Ok(())
             }
             Err(error) => {
                 eprintln!(
@@ -565,12 +642,11 @@ impl Browser {
                     path.display()
                 );
                 self.message = Some(self.strings.cannot_create.clone());
-                Ok(())
             }
         }
     }
 
-    pub fn activate(&mut self, action: Activated) -> Result<Option<Outcome>, String> {
+    pub fn activate(&mut self, action: Activated) -> Option<Outcome> {
         match (action.action.as_str(), action.value) {
             ("accept", _) => return self.accept(),
             ("name-change", Some(Value::Text(value))) => {
@@ -590,34 +666,37 @@ impl Browser {
                     self.message = None;
                 }
             }
-            ("new-folder-go", _) => self.create_folder()?,
+            ("new-folder-go", _) => self.create_folder(),
             ("new-folder-cancel", _) => {
                 self.new_folder = None;
                 self.message = None;
             }
-            (nk::BACK, _) => self.step(true)?,
-            (nk::FORWARD, _) => self.step(false)?,
+            (nk::BACK, _) => self.step(true),
+            (nk::FORWARD, _) => self.step(false),
             ("location-change", Some(Value::Text(value))) => {
                 self.pending_path = None;
                 self.location = Some(value);
             }
-            ("location-go", _) => self.submit_location()?,
+            ("location-go", _) => self.submit_location(),
             ("hidden", Some(Value::Bool(hidden))) => {
-                self.set_hidden(hidden)?;
+                self.set_hidden(hidden);
             }
             ("layout:0", _) => self.grid = false,
             ("layout:1", _) => self.grid = true,
-            ("filter", Some(Value::Index(i))) if self.filters.select(i) => {
-                self.navigate(self.path.clone())?
+            ("filter", Some(Value::Index(i))) => {
+                let old = self.filters.chosen;
+                if self.filters.select(i) && !self.navigate(self.path.clone()) {
+                    self.filters.chosen = old;
+                }
             }
             ("place", Some(Value::Index(i))) => {
                 if let Some(path) = self.places.get(i).and_then(Place::path) {
-                    self.go(path.to_owned())?;
+                    self.go(path.to_owned());
                 }
             }
             ("breadcrumb", Some(Value::Index(i))) => {
                 if let Some(path) = PathBar::locations(&self.path).into_iter().nth(i) {
-                    self.go(path)?;
+                    self.go(path);
                 }
             }
             ("cursor", Some(Value::Index(i))) => {
@@ -651,7 +730,7 @@ impl Browser {
             ("open-row", Some(Value::Index(i))) => {
                 if let Some(entry) = self.listing.entries().get(i) {
                     if entry.is_dir {
-                        self.go(entry.path.clone())?;
+                        self.go(entry.path.clone());
                     } else if let Saving::One { name } = &mut self.saving {
                         // Saving over this file: its name, then asked as Save asks.
                         if let Some(file) = entry.path.file_name() {
@@ -659,15 +738,15 @@ impl Browser {
                         }
                         return self.save();
                     } else if self.multiple && self.selection.contains(&entry.path) {
-                        return Ok(self.response().map(Outcome::Done));
+                        return self.response().map(Outcome::Done);
                     } else {
-                        return Ok(self.finish([entry.path.as_path()]).map(Outcome::Done));
+                        return self.finish([entry.path.as_path()]).map(Outcome::Done);
                     }
                 }
             }
             _ => {}
         }
-        Ok(None)
+        None
     }
 
     pub fn page(&self, host: &AppWindow) -> Page {
@@ -957,7 +1036,7 @@ mod tests {
     }
     fn settle(b: &mut Browser) {
         for _ in 0..500 {
-            b.poll().unwrap();
+            b.poll();
             if !b.listing.loading() {
                 return;
             }
@@ -966,13 +1045,11 @@ mod tests {
         panic!("the listing never finished");
     }
     fn act(b: &mut Browser, action: &str, value: Option<Value>) -> Option<Outcome> {
-        let outcome = b
-            .activate(Activated {
-                key: "test".into(),
-                action: action.into(),
-                value,
-            })
-            .unwrap();
+        let outcome = b.activate(Activated {
+            key: "test".into(),
+            action: action.into(),
+            value,
+        });
         settle(b);
         outcome
     }
@@ -1037,7 +1114,7 @@ mod tests {
         // Picking a file in the list lends its name.
         std::fs::write(dir.join("Docs/Inside/picked.odt"), "x").unwrap();
         act(&mut b, "new-folder-cancel", None);
-        b.navigate(dir.join("Docs/Inside")).unwrap();
+        assert!(b.navigate(dir.join("Docs/Inside")));
         settle(&mut b);
         let i = b
             .listing
@@ -1064,6 +1141,44 @@ mod tests {
                 format!("{base}/a%20(3).txt"),
             ]
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn save_checks_the_destination_and_asks_before_replacing_a_dangling_symlink() {
+        let dir = folder("save-destination");
+        let target = dir.join("destination");
+        std::fs::create_dir(&target).unwrap();
+        std::os::unix::fs::symlink("gone", target.join("link.txt")).unwrap();
+        let mut b = browser(&target, "SaveFile", "link.txt", &[]);
+        assert!(matches!(
+            act(&mut b, "accept", None),
+            Some(Outcome::Replace { .. })
+        ));
+
+        act(&mut b, "name-change", Some(Value::Text("x".repeat(300))));
+        assert!(act(&mut b, "accept", None).is_none());
+        assert!(b.message.is_some());
+        act(&mut b, "name-change", Some(Value::Text("valid.txt".into())));
+        assert_eq!(
+            uris(act(&mut b, "accept", None)),
+            [files::file_uri(&target.join("valid.txt")).unwrap()]
+        );
+
+        std::fs::remove_file(target.join("link.txt")).unwrap();
+        std::fs::remove_dir(&target).unwrap();
+        assert!(act(&mut b, "accept", None).is_none());
+        assert!(b.message.is_some());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn save_files_reports_lookup_failure_without_returning_a_partial_batch() {
+        let dir = folder("save-files-destination");
+        let huge = "x".repeat(300);
+        let mut b = browser(&dir, "SaveFiles", "", &["valid.txt", &huge]);
+        assert!(act(&mut b, "accept", None).is_none());
+        assert!(b.message.is_some());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

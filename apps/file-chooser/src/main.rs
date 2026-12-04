@@ -7,9 +7,9 @@ mod strings;
 use browser::{Browser, Outcome};
 use nk::{
     Activated, Alert, AppWindow, DialogAnswer, DialogButton, DialogUpdate, Glyphs, Host,
-    HostRequest, Labels, WindowLook,
+    HostRequest, Labels, WindowAppearance,
 };
-use nk_platform::{exports::Exports, portal::Portal};
+use nk_platform::exports::Exports;
 use nk_text::{FontSet, ParleyBackend};
 use nk_wayland::{Application, Event, Frame, Material, Options, Result, Window, WindowBackground};
 use request::{Request, Response};
@@ -24,7 +24,7 @@ use std::{
 struct Dialog {
     host: AppWindow,
     browser: Browser,
-    portal: Portal,
+    appearance: WindowAppearance,
     exports: Exports,
     answer: Rc<RefCell<Option<Response>>>,
     dirty: bool,
@@ -55,7 +55,7 @@ impl Dialog {
             window.close();
             return Ok(());
         }
-        let outcome = self.browser.activate(action)?;
+        let outcome = self.browser.activate(action);
         self.finish(outcome, window)
     }
     /// What accepting led to: the answer, or first the question whether to replace the
@@ -98,11 +98,17 @@ impl Dialog {
                     ],
                 };
                 let browser = &self.browser;
+                let (appearance, exports) = (&mut self.appearance, &self.exports);
                 let answer = self.host.run_alert(
                     window,
                     &"chooser/accept".into(),
                     alert,
-                    || Ok(DialogUpdate::default()),
+                    || {
+                        Ok(DialogUpdate {
+                            appearance: appearance.poll(exports),
+                            ..Default::default()
+                        })
+                    },
                     |host| browser.page(host),
                 )?;
                 if answer != DialogAnswer::Button("replace".into()) {
@@ -131,12 +137,8 @@ impl Application for Dialog {
         }
     }
     fn idle(&mut self, window: &mut Window) -> Result<()> {
-        if self.portal.changed() {
-            let appearance = self.portal.read()?;
-            self.host.set_look(
-                WindowLook::load(&self.exports, &appearance)?,
-                appearance.reduced_motion,
-            );
+        if let Some((look, reduced_motion)) = self.appearance.poll(&self.exports) {
+            self.host.set_look(look, reduced_motion);
             self.dirty = true;
         }
         for action in self.host.idle()? {
@@ -145,7 +147,7 @@ impl Application for Dialog {
                 return Ok(());
             }
         }
-        self.dirty |= self.browser.poll()?;
+        self.dirty |= self.browser.poll();
         self.commit(window)
     }
     fn event(&mut self, event: Event, window: &mut Window) -> Result<()> {
@@ -157,7 +159,7 @@ impl Application for Dialog {
         }
         if let Event::Key(key) = &event {
             if key.ctrl && !key.alt && matches!(key.sym, 0x68 | 0x48) {
-                self.browser.toggle_hidden()?;
+                self.browser.toggle_hidden();
                 self.dirty = true;
                 return self.commit(window);
             }
@@ -198,12 +200,10 @@ impl Application for Dialog {
             }
         }
         if default_response {
-            let outcome = self.browser.accept()?;
-            if outcome.is_some() {
-                self.finish(outcome, window)?;
-                if window.is_closed() {
-                    return Ok(());
-                }
+            let outcome = self.browser.accept();
+            self.finish(outcome, window)?;
+            if window.is_closed() {
+                return Ok(());
             }
         }
         self.commit(window)
@@ -252,9 +252,7 @@ fn run() -> Result<()> {
     let exports = Exports::load(&Exports::root())?;
     let browser = Browser::new(spec, sources, strings::Strings::load(&exports)?)?;
     let bus = zbus::blocking::Connection::session().map_err(|error| error.to_string())?;
-    let portal = Portal::watch(&bus)?;
-    let appearance = portal.read()?;
-    let look = WindowLook::load(&exports, &appearance)?;
+    let (appearance, look, reduced_motion) = WindowAppearance::start(&bus, &exports)?;
     let (interface, apps) = themes();
     let reference = std::env::var_os("NK_ICON_REFERENCE")
         .map(PathBuf::from)
@@ -278,7 +276,7 @@ fn run() -> Result<()> {
             FontSet::discover_required()?,
         ))?),
         glyphs,
-        appearance.reduced_motion,
+        reduced_motion,
     );
     host.set_page_fills_window(true);
     host.show(browser.page(&host));
@@ -286,7 +284,7 @@ fn run() -> Result<()> {
     let dialog = Dialog {
         host,
         browser,
-        portal,
+        appearance,
         exports,
         answer: answer.clone(),
         dirty: false,

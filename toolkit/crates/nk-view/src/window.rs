@@ -26,7 +26,7 @@ use nk_wayland::{
     ControlsLayout, Event, Frame, LayerEvent, LayerId, Material, MenuPopupPlacement, Pane,
     PopupEvent, PopupId, PopupPlacement, PopupSide, Result, Window, WindowAction, WindowBackground,
 };
-use std::time::Instant;
+use std::time::{Duration, Instant};
 #[path = "dialog.rs"]
 mod dialog;
 pub use dialog::{
@@ -184,6 +184,31 @@ pub(crate) fn retain_rebuilds(state: &ViewState, requests: &mut Vec<ReplyTarget>
     !requests.is_empty()
 }
 
+const READER_RETRY_DELAY: Duration = Duration::from_secs(2);
+
+#[derive(Default)]
+struct Reader {
+    bridge: Option<Bridge>,
+    revision: u64,
+    retry_at: Option<Instant>,
+}
+
+impl Reader {
+    fn failed(&mut self, now: Instant, error: String) {
+        crate::diagnostics::warning(format!("AT-SPI publication unavailable: {error}"));
+        self.bridge = None;
+        self.retry_at = Some(now + READER_RETRY_DELAY);
+    }
+
+    fn check(&mut self, now: Instant) {
+        if let Some(bridge) = &self.bridge
+            && let Err(error) = bridge.check()
+        {
+            self.failed(now, error);
+        }
+    }
+}
+
 pub struct AppWindow {
     modal_frame: Option<dialog::ModalFrame>,
     /// One page: no sidebar, no back and forward; the band holds the title alone.
@@ -211,6 +236,7 @@ pub struct AppWindow {
     laid_size: (f64, f64),
     /// The band's blur (no pointer), the band's buttons over it, and the sidebar over both,
     /// created in that order so they stack so.
+    chrome_layers_failed: bool,
     blur_layer: Option<LayerId>,
     band_layer: Option<LayerId>,
     side_layer: Option<LayerId>,
@@ -230,8 +256,7 @@ pub struct AppWindow {
     scale: f64,
     reduced: bool,
     controls: Option<ControlsLayout>,
-    a11y: Option<Bridge>,
-    revision: u64,
+    reader: Reader,
     /// Activations of a tick taken in `commit`, given to the app on the next turn.
     pending: Vec<Activated>,
     rebuilds: Vec<ReplyTarget>,
@@ -319,6 +344,7 @@ impl AppWindow {
             sidebar: Sidebar::default(),
             sliding: false,
             laid_size: (0., 0.),
+            chrome_layers_failed: false,
             blur_layer: None,
             band_layer: None,
             side_layer: None,
@@ -333,8 +359,7 @@ impl AppWindow {
             scale: 1.,
             reduced,
             controls: None,
-            a11y: None,
-            revision: 0,
+            reader: Reader::default(),
             pending: vec![],
             rebuilds: vec![],
             convergence: Convergence::default(),
@@ -581,7 +606,7 @@ impl AppWindow {
         if hosted {
             return;
         }
-        if self.sidebar.over_content() && self.state.lifts(&a.key) {
+        if self.sidebar.over_content() && self.state.is_in_subtree(&a.key, &SIDE.into()) {
             self.toggle_sidebar(false);
         }
         out.push(a);
@@ -618,13 +643,14 @@ impl AppWindow {
         }
         let mut out = self.take_actions();
         let now = Instant::now();
-        if let Some(a) = &self.a11y {
-            a.check()?;
-        }
-        while let Some((revision, request)) =
-            self.a11y.as_ref().and_then(|a| a.requests.try_recv().ok())
+        self.reader.check(now);
+        while let Some((revision, request)) = self
+            .reader
+            .bridge
+            .as_ref()
+            .and_then(|bridge| bridge.requests.try_recv().ok())
         {
-            if revision != self.revision {
+            if revision != self.reader.revision {
                 continue;
             }
             let request = if let Some(modal) = &self.modal_frame {
@@ -761,7 +787,7 @@ impl AppWindow {
     /// `false`, for the app's own shortcuts; activations come back for the app to act on.
     pub fn event(&mut self, event: Event, window: &mut Window) -> Result<(bool, Vec<Activated>)> {
         if matches!(event, Event::PreparePaint) {
-            self.prepare_paint(window)?;
+            self.prepare_paint(window);
             return Ok((true, vec![]));
         }
         #[cfg(feature = "ime-gates")]
@@ -805,7 +831,11 @@ impl AppWindow {
         if let Some(m) = &self.menu {
             match event {
                 Event::PopupOverlay { id, event } if id == m.id => {
-                    self.menu_event(event, &mut out);
+                    if matches!(event, PopupEvent::Done) {
+                        self.close_menu(window);
+                    } else {
+                        self.menu_event(event, &mut out);
+                    }
                     return Ok((true, out));
                 }
                 // Without a grab (a reader opened it) the keys still come here: they are the
@@ -839,19 +869,19 @@ impl AppWindow {
         let taken = match event {
             Event::Error(e) => return Err(e),
             Event::Configure | Event::PreferredScale(_) => {
+                if self.has_band() {
+                    window.keep_last_frame_on_paint_error();
+                }
                 let (w, h) = window.size();
                 self.size = (w as f64, h as f64);
                 self.scale = window.scale();
-                if self.has_band() && self.band_layer.is_none() && window.supports_layers() {
-                    // The blur first, so the band's buttons lie over it, and the sidebar
-                    // last, over both. The blur takes no pointer.
-                    let blur = window.create_layer((1, 1))?;
-                    window.set_layer_input_region(blur, Some(&[]))?;
-                    self.blur_layer = Some(blur);
-                    self.band_layer = Some(window.create_layer((1, 1))?);
-                    self.side_layer = Some(window.create_layer((1, 1))?);
-                    // Only with a layer to draw it on: without (D5) the window paints it.
-                    self.state.lift(Some(SIDE.into()));
+                if self.has_band()
+                    && !self.chrome_layers_failed
+                    && self.band_layer.is_none()
+                    && window.supports_layers()
+                    && let Err(error) = self.create_chrome(window)
+                {
+                    self.use_inline_chrome(window, error);
                 }
                 // One page never opens a sidebar: it stays closed at every width.
                 if self.has_band() && !self.single {
@@ -866,14 +896,25 @@ impl AppWindow {
                 true
             }
             Event::Layer { id, event } if Some(id) == self.band_layer => {
-                self.band_event(event, window, &mut out)?;
+                self.band_event(event, window, &mut out);
                 true
             }
             Event::Layer { id, event } if Some(id) == self.side_layer => {
                 self.side_event(event, &mut out);
                 true
             }
+            Event::Motion(x, y)
+                if self.band_is_inline()
+                    && (0. ..self.look.frame.band).contains(&y)
+                    && self.state.captured().is_none() =>
+            {
+                self.band_event(LayerEvent::Motion(x, y), window, &mut out);
+                true
+            }
             Event::Motion(x, y) => {
+                if self.band_is_inline() && self.band_pointer.is_some() {
+                    self.band_event(LayerEvent::Leave, window, &mut out);
+                }
                 self.paint_dirty |= self.state.pointer_motion(x, y);
                 if let Some(action) = self.state.take_drag_change() {
                     self.route(action, &mut out);
@@ -881,8 +922,33 @@ impl AppWindow {
                 true
             }
             Event::PointerLeave => {
+                if self.band_is_inline() {
+                    self.band_event(LayerEvent::Leave, window, &mut out);
+                }
                 self.state.cancel_drag_on_exit();
                 self.paint_dirty |= self.state.pointer_leave();
+                true
+            }
+            Event::Button {
+                button,
+                pressed,
+                serial,
+                time,
+                ..
+            } if self.band_is_inline() && self.band_pointer.is_some() => {
+                let (x, y) = self.band_pointer.unwrap_or_default();
+                self.band_event(
+                    LayerEvent::Button {
+                        button,
+                        pressed,
+                        serial,
+                        time,
+                        x,
+                        y,
+                    },
+                    window,
+                    &mut out,
+                );
                 true
             }
             Event::Button {
@@ -897,6 +963,10 @@ impl AppWindow {
                     self.route(a, &mut out);
                 }
                 self.paint_dirty = true;
+                true
+            }
+            Event::Scroll(amount) if self.band_is_inline() && self.band_pointer.is_some() => {
+                self.band_event(LayerEvent::Scroll(amount), window, &mut out);
                 true
             }
             Event::Scroll(amount) => {
@@ -930,12 +1000,13 @@ impl AppWindow {
             Event::PasteReply { request, text } => {
                 if let Some(target) = self.paste_targets.remove(&request)
                     && let Some(text) = text
-                    && let Some(a) = self.state.reply(&target, ComponentRequest::Paste(text))
                 {
-                    self.route(a, &mut out);
+                    if let Some(a) = self.state.reply(&target, ComponentRequest::Paste(text)) {
+                        self.route(a, &mut out);
+                    }
+                    self.changed = true;
+                    self.paint_dirty = true;
                 }
-                self.changed = true;
-                self.paint_dirty = true;
                 true
             }
             Event::Focus(false) => {
@@ -990,9 +1061,6 @@ impl AppWindow {
         for request in self.state.take_host_requests() {
             Host::request(self, request);
         }
-        if let Some((key, error)) = self.state.component_errors().into_iter().next() {
-            return Err(format!("component {}: {error}", key.0));
-        }
         for request in std::mem::take(&mut self.host) {
             match request {
                 HostRequest::Copy { text } => window.copy(text),
@@ -1005,6 +1073,21 @@ impl AppWindow {
                 HostRequest::TextInput { input } => window.set_text_input(input),
                 _ => unreachable!("host request already routed"),
             }
+        }
+        match self.menu_request.take() {
+            Some(MenuRequest::Open { owner, list, keys }) => {
+                if let Err(error) = self.open_menu(owner.clone(), *list, keys, window) {
+                    crate::diagnostics::warning(format!("open menu {}: {error}", owner.0));
+                }
+            }
+            Some(MenuRequest::Close) => self.close_menu(window),
+            None => {}
+        }
+        if let Err(error) = self.sync_menu(window) {
+            if let Some(menu) = &self.menu {
+                crate::diagnostics::warning(format!("paint menu {}: {error}", menu.owner.0));
+            }
+            self.close_menu(window);
         }
         let input = if self.menu.is_none() {
             self.state.text_input()
@@ -1033,14 +1116,6 @@ impl AppWindow {
                 window.set_text_input(input);
             }
         }
-        match self.menu_request.take() {
-            Some(MenuRequest::Open { owner, list, keys }) => {
-                self.open_menu(owner, *list, keys, window)?
-            }
-            Some(MenuRequest::Close) => self.close_menu(window),
-            None => {}
-        }
-        self.sync_menu(window)?;
         if self.changed {
             self.changed = false;
             if self.state.animating() {
@@ -1063,13 +1138,17 @@ impl AppWindow {
                 } else {
                     self.look.frame.controls_at(self.size, c)
                 };
-                window.place_window_controls(x, y, !self.look.dark)?;
+                if let Err(error) = window.place_window_controls(x, y, !self.look.dark) {
+                    crate::diagnostics::warning(format!("place window controls: {error}"));
+                }
             }
             for request in self.state.take_host_requests() {
                 Host::request(self, request);
             }
-            self.publish(window)?;
+            self.publish(window);
             self.paint_dirty = true;
+        } else if self.reader.retry_at.is_some_and(|at| Instant::now() >= at) {
+            self.publish(window);
         }
         if self.paint_dirty || self.band_dirty {
             window.request_paint_preparation();
@@ -1077,21 +1156,64 @@ impl AppWindow {
         Ok(())
     }
 
-    fn prepare_paint(&mut self, window: &mut Window) -> Result<()> {
+    fn band_is_inline(&self) -> bool {
+        self.has_band() && self.band_layer.is_none()
+    }
+
+    fn create_chrome(&mut self, window: &mut Window) -> Result<()> {
+        // Keep the IDs as they are created so the fallback can undo a partial setup.
+        let blur = window.create_layer((1, 1))?;
+        self.blur_layer = Some(blur);
+        window.set_layer_input_region(blur, Some(&[]))?;
+        self.band_layer = Some(window.create_layer((1, 1))?);
+        self.side_layer = Some(window.create_layer((1, 1))?);
+        self.state.lift(Some(SIDE.into()));
+        Ok(())
+    }
+
+    fn use_inline_chrome(&mut self, window: &mut Window, error: String) {
+        crate::diagnostics::warning(format!("window chrome moved to the root surface: {error}"));
+        for id in [
+            self.side_layer.take(),
+            self.band_layer.take(),
+            self.blur_layer.take(),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            if let Err(error) = window.destroy_layer(id) {
+                crate::diagnostics::warning(format!("retire chrome layer: {error}"));
+            }
+        }
+        self.chrome_layers_failed = true;
+        self.state.lift(None);
+        self.state.cancel_reported_drag();
+        self.state.pointer_leave();
+        self.band_pointer = None;
+        self.band.pointer_leave();
+        self.last_press = None;
+        self.band_dirty = false;
+        window.redraw();
+    }
+
+    fn prepare_paint(&mut self, window: &mut Window) {
         if self.paint_dirty {
             self.paint_dirty = false;
-            self.take_frame(window)?;
+            if let Err(error) = self.take_frame(window) {
+                self.use_inline_chrome(window, error);
+            }
             window.redraw();
         }
         if self.band_dirty {
             if self.band_layer.is_some() {
-                self.sync_band(window)?;
+                if let Err(error) = self.sync_band(window) {
+                    self.use_inline_chrome(window, error);
+                }
             } else {
                 window.redraw();
                 self.band_dirty = false;
             }
         }
-        Ok(())
     }
 
     fn semantic_tree(&mut self, window: &Window) -> nk_a11y::Tree {
@@ -1121,20 +1243,39 @@ impl AppWindow {
         self.place_options(&mut tree, window);
         tree
     }
-    fn publish(&mut self, window: &Window) -> Result<()> {
-        if self.suspended {
-            return Ok(());
+    fn publish(&mut self, window: &Window) {
+        let now = Instant::now();
+        if self.suspended || self.reader.retry_at.is_some_and(|at| now < at) {
+            return;
         }
+        self.reader.retry_at = None;
+        self.reader.revision += 1;
         let mut tree = self.semantic_tree(window);
         if let Some(modal) = &self.modal_frame {
-            tree = modal.publish(tree, self.active)?;
+            match modal.publish(tree, self.active) {
+                Ok(snapshot) => tree = snapshot,
+                Err(error) => {
+                    crate::diagnostics::warning(format!(
+                        "AT-SPI modal snapshot discarded: {error}"
+                    ));
+                    if self.reader.bridge.is_none() {
+                        self.reader.retry_at = Some(now + READER_RETRY_DELAY);
+                    }
+                    return;
+                }
+            }
         }
-        self.revision += 1;
-        match &self.a11y {
-            Some(a) => a.update(self.revision, tree)?,
-            None => self.a11y = Some(Bridge::new(self.revision, tree)),
+        match &self.reader.bridge {
+            Some(bridge) => {
+                if let Err(error) = bridge.update(self.reader.revision, tree) {
+                    self.reader.failed(now, error);
+                }
+            }
+            None => {
+                self.reader.bridge =
+                    Some(Bridge::new_with_registry_watch(self.reader.revision, tree));
+            }
         }
-        Ok(())
     }
 
     /// The view's frame for this turn: the window's glass and washes, and the sidebar's,
@@ -1150,12 +1291,13 @@ impl AppWindow {
             window.set_layer_material(side, None)?;
             window.set_layer_input_region(side, Some(&[]))?;
             window.set_layer_size(side, (1, 1))?;
-            window.paint_layer(side, |frame| {
+            let painted = window.paint_layer(side, |frame| {
                 Ok(
                     nk_render::Canvas::new(frame.pixel_width, frame.pixel_height, frame.scale)
                         .finish(),
                 )
             })?;
+            self.paint_dirty |= !painted;
             return Ok(());
         };
         let size = (r[2].max(1.) as u32, r[3].max(1.) as u32);
@@ -1248,15 +1390,19 @@ impl AppWindow {
         let Some(list) = self.state.resolve_list(&owner, &list) else {
             return Ok(());
         };
-        if let Some(m) = self.menu.take() {
-            window.close_menu_popup(m.id);
-        }
         let Some(r) = self.state.rect(&owner) else {
             return Ok(());
         };
         if list.items.is_empty() {
             return Ok(());
         }
+        let row = list
+            .items
+            .get(list.selected)
+            .ok_or("selected row is missing")?
+            .key
+            .clone();
+        self.close_menu(window);
         let mut view = ViewState::new(MENU_ROOT);
         view.set_reduced_motion(self.reduced);
         // As wide as the owner and its widest row (a menu button is narrower than its
@@ -1285,7 +1431,6 @@ impl AppWindow {
             parent: None,
             grab_serial: self.grab,
         })?;
-        let row = list.items[list.selected].key.clone();
         view.request(&row, false);
         if !keys {
             view.hide_ring();
@@ -1344,7 +1489,6 @@ impl AppWindow {
         };
         match event {
             PopupEvent::Configure => m.dirty = true,
-            PopupEvent::Done => self.menu_request = Some(MenuRequest::Close),
             PopupEvent::Key(key) => {
                 self.keys = true;
                 self.menu_key(key.sym, out);
@@ -1488,7 +1632,7 @@ impl AppWindow {
         )?;
         c.rounded_ring(whole, style.radius, style.border, style.border_color);
         let bytes = c.finish();
-        if window.paint_popup_overlay(m.id, frame, &bytes, m.material.as_ref())? {
+        if window.stage_popup_overlay(m.id, frame, &bytes, m.material.as_ref())? {
             m.dirty = false;
         }
         Ok(())
@@ -1543,7 +1687,7 @@ impl AppWindow {
 
     /// A press on the band where nothing else is: the window moves, or a second press
     /// within the double-click time toggles it maximised.
-    fn band_press(&mut self, serial: u32, time: u32, window: &mut Window) -> Result<()> {
+    fn band_press(&mut self, serial: u32, time: u32, window: &mut Window) {
         let double = self.look.frame.double_click_ms;
         if self
             .last_press
@@ -1551,19 +1695,14 @@ impl AppWindow {
         {
             self.last_press = None;
             window.window_action(WindowAction::ToggleMaximize);
-            Ok(())
+        } else if let Err(error) = window.move_from_pointer_press(serial) {
+            crate::diagnostics::warning(format!("move window from its band: {error}"));
         } else {
             self.last_press = Some(time);
-            window.move_from_pointer_press(serial)
         }
     }
 
-    fn band_event(
-        &mut self,
-        event: LayerEvent,
-        window: &mut Window,
-        out: &mut Vec<Activated>,
-    ) -> Result<()> {
+    fn band_event(&mut self, event: LayerEvent, window: &mut Window, out: &mut Vec<Activated>) {
         let now = Instant::now();
         match event {
             LayerEvent::Motion(x, y) => {
@@ -1580,7 +1719,7 @@ impl AppWindow {
                 serial,
                 time,
                 ..
-            } if self.band.hover().is_none() => self.band_press(serial, time, window)?,
+            } if self.band.hover().is_none() => self.band_press(serial, time, window),
             LayerEvent::Button { pressed, .. } => {
                 if let Some(a) = self.band.button(pressed, now) {
                     self.route(a, out);
@@ -1598,7 +1737,6 @@ impl AppWindow {
             }
             _ => {}
         }
-        Ok(())
     }
 
     /// The pointer over the sidebar's layer, passed on to the view in window coordinates.

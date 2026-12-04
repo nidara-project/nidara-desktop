@@ -8,8 +8,8 @@
 //! Hyalo raises an instance already open from the shortcut; this client never forges an
 //! activation of its own window. The one token it asks for is the alert's.
 use super::view::{Display, PROJECTION, diagram_metrics};
-use crate::{exports::Exports, portal::Portal};
-use nk::{Activated, AppWindow, Glyphs, Labels, Padding, Page, Space, WindowLook};
+use crate::exports::Exports;
+use nk::{Activated, AppWindow, Glyphs, Labels, Padding, Page, Space, WindowAppearance};
 use nk_text::{FontSet, ParleyBackend};
 use nk_wayland::{
     Application, Event, Frame, Material, Options, Result, TokenRequest, Window, WindowBackground,
@@ -21,7 +21,8 @@ const CHOOSE: &str = "display:projection";
 
 struct Selector {
     exports: Exports,
-    portal: Portal,
+    appearance: WindowAppearance,
+    title: &'static str,
     host: AppWindow,
     display: Display,
     /// Choices waiting for the token that lets the alert take the focus.
@@ -32,24 +33,24 @@ struct Selector {
     focused: bool,
 }
 
-fn page(display: &Display, host: &AppWindow, e: &Exports) -> std::result::Result<Page, String> {
-    Ok(Page {
+fn page(display: &Display, host: &AppWindow, e: &Exports, title: &str) -> Page {
+    Page {
         sidebar: nk::Spacer::new("selector/no-sidebar").into(),
-        content: nk::Column::new("selector-content", display.selector_rows(host, e)?)
+        content: nk::Column::new("selector-content", display.selector_rows(host, e))
             .gap(Space::S3)
             .padding(Padding::all(Space::S3))
             .into(),
-        title: e.text("settings.display.title")?.to_owned(),
+        title: title.to_owned(),
         can_back: false,
         can_forward: false,
-    })
+    }
 }
 
 impl Selector {
     fn commit(&mut self, window: &mut Window) -> Result<()> {
         if self.dirty {
             self.host
-                .show(page(&self.display, &self.host, &self.exports)?);
+                .show(page(&self.display, &self.host, &self.exports, self.title));
             self.dirty = false;
             if self.configured
                 && !self.focused
@@ -58,18 +59,12 @@ impl Selector {
                 self.focused = self.host.focus_first_under(format!("{PROJECTION}/{i}"));
             }
         }
-        let (display, e) = (&self.display, &self.exports);
-        self.host.commit(window, |host| {
-            page(display, host, e).expect("validated selector page")
-        })
+        let (display, e, title) = (&self.display, &self.exports, self.title);
+        self.host
+            .commit(window, |host| page(display, host, e, title))
     }
 
-    fn actions(
-        &mut self,
-        actions: Vec<Activated>,
-        window: &mut Window,
-        serial: Option<u32>,
-    ) -> Result<()> {
+    fn actions(&mut self, actions: Vec<Activated>, window: &mut Window, serial: Option<u32>) {
         self.dirty |= !actions.is_empty();
         for a in actions {
             if a.action == CHOOSE {
@@ -85,7 +80,6 @@ impl Selector {
             }
             self.choose(&a, None);
         }
-        Ok(())
     }
 
     fn choose(&mut self, a: &Activated, token: Option<String>) {
@@ -104,12 +98,8 @@ impl Application for Selector {
         self.host.poll_interval_ms().min(100)
     }
     fn idle(&mut self, window: &mut Window) -> Result<()> {
-        if self.portal.changed() {
-            let appearance = self.portal.read()?;
-            self.host.set_look(
-                WindowLook::load(&self.exports, &appearance)?,
-                appearance.reduced_motion,
-            );
+        if let Some((look, reduced_motion)) = self.appearance.poll(&self.exports) {
+            self.host.set_look(look, reduced_motion);
             self.dirty = true;
         }
         if self.display.poll() {
@@ -117,7 +107,7 @@ impl Application for Selector {
             self.dirty = true;
         }
         let actions = self.host.idle()?;
-        self.actions(actions, window, None)?;
+        self.actions(actions, window, None);
         self.commit(window)
     }
     fn event(&mut self, event: Event, window: &mut Window) -> Result<()> {
@@ -149,7 +139,7 @@ impl Application for Selector {
             window.close();
             return Ok(());
         }
-        self.actions(actions, window, serial)?;
+        self.actions(actions, window, serial);
         self.commit(window)
     }
     fn paint(&mut self, frame: Frame) -> Result<Vec<u8>> {
@@ -178,9 +168,13 @@ pub fn run() -> Result<()> {
         return Ok(());
     }
     let exports = Exports::load(&Exports::root())?;
-    let portal = Portal::watch(&bus)?;
-    let appearance = portal.read()?;
-    let title = exports.text("settings.display.title")?.to_owned();
+    let (appearance, look, reduced_motion) = WindowAppearance::start(&bus, &exports)?;
+    let title: &'static str = Box::leak(
+        exports
+            .text("settings.display.title")?
+            .to_owned()
+            .into_boxed_str(),
+    );
     // One page: the band has no sidebar to show, nor back and forward, to name.
     let labels = Labels {
         show_sidebar: String::new(),
@@ -189,9 +183,9 @@ pub fn run() -> Result<()> {
         forward: String::new(),
     };
     let host = AppWindow::new(
-        WindowLook::load(&exports, &appearance)?,
+        look,
         labels,
-        title.as_str(),
+        title,
         Box::new(ParleyBackend::with_system_fonts(Arc::new(
             FontSet::discover_required()?,
         ))?),
@@ -200,7 +194,7 @@ pub fn run() -> Result<()> {
             &[],
             &crate::exports::icon_reference(),
         )?),
-        appearance.reduced_motion,
+        reduced_motion,
     )
     .single_page();
     let size = crate::exports::selector_size(&exports)?;
@@ -208,7 +202,8 @@ pub fn run() -> Result<()> {
     display.visit();
     let mut selector = Selector {
         exports,
-        portal,
+        appearance,
+        title,
         host,
         display,
         tokens: HashMap::new(),
@@ -216,14 +211,17 @@ pub fn run() -> Result<()> {
         configured: false,
         focused: false,
     };
-    selector
-        .host
-        .show(page(&selector.display, &selector.host, &selector.exports)?);
+    selector.host.show(page(
+        &selector.display,
+        &selector.host,
+        &selector.exports,
+        title,
+    ));
     nk_wayland::run(
         selector,
         Options {
             app_id: "nidara-display-selector",
-            title: Box::leak(title.into_boxed_str()),
+            title,
             size,
             map: true,
             material: true,

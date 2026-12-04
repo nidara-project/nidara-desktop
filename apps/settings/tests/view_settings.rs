@@ -146,7 +146,7 @@ fn release_slider_never_writes_a_drag_and_commits_the_final_scaled_value() {
         now + Duration::from_millis(20),
     )
     .unwrap();
-    m.flush(&mut f, &e, now + Duration::from_secs(10)).unwrap();
+    m.flush(&mut f, &e, now + Duration::from_secs(10));
     assert!(f.sent.is_empty());
     m.activate(
         action("set:slider", Some(nk::Value::Number(70.))),
@@ -172,11 +172,9 @@ fn debounce_sends_only_the_latest_value_and_navigation_cancels_held_work() {
         )
         .unwrap();
     }
-    m.flush(&mut f, &e, now + Duration::from_millis(50))
-        .unwrap();
+    m.flush(&mut f, &e, now + Duration::from_millis(50));
     assert!(f.sent.is_empty());
-    m.flush(&mut f, &e, now + Duration::from_millis(53))
-        .unwrap();
+    m.flush(&mut f, &e, now + Duration::from_millis(53));
     assert_eq!(f.sent, vec![("slider".into(), Value::Number(0.7))]);
     let (mut f, e, mut m) = fixture(false);
     m.activate(
@@ -191,7 +189,7 @@ fn debounce_sends_only_the_latest_value_and_navigation_cancels_held_work() {
         m.activate(action("page:two", None), false, &mut f, &e, now)
             .unwrap()
     );
-    m.flush(&mut f, &e, now + Duration::from_secs(1)).unwrap();
+    m.flush(&mut f, &e, now + Duration::from_secs(1));
     assert!(f.sent.is_empty());
     assert!(
         m.activate(action(nk::BACK, None), false, &mut f, &e, now)
@@ -223,7 +221,7 @@ fn owner_loss_and_hidden_or_insensitive_rows_never_send_pending_values() {
         now,
     )
     .unwrap();
-    m.flush(&mut f, &e, now + Duration::from_secs(1)).unwrap();
+    m.flush(&mut f, &e, now + Duration::from_secs(1));
     assert!(f.sent.is_empty());
     let (mut f, e, mut m) = fixture(false);
     m.activate(
@@ -235,8 +233,8 @@ fn owner_loss_and_hidden_or_insensitive_rows_never_send_pending_values() {
     )
     .unwrap();
     let (notices, _) = f.session.handle(Raw::Owner(false));
-    m.notices(&notices, &e).unwrap();
-    m.flush(&mut f, &e, now + Duration::from_secs(1)).unwrap();
+    m.notices(&notices, &e);
+    m.flush(&mut f, &e, now + Duration::from_secs(1));
     assert!(f.sent.is_empty());
 }
 /// #1103 8b: the Region page writes its two keys, and only from that page. A city chosen
@@ -381,6 +379,39 @@ fn the_region_page_writes_the_zone_of_the_city_chosen_and_its_format() {
         "the ordinary language row"
     );
     assert!(!text.contains("region:lang-apply"));
+
+    let (notices, _) = f.session.handle(Raw::Reply {
+        key: "region.timezone".into(),
+        epoch: 7,
+        result: Err(ApplyError::Denied("private service reason".into())),
+    });
+    m.notices(&notices, &e);
+    let text = format!("{:?}", m.page(&host, &f.session, &e).unwrap().content);
+    assert!(text.contains("Managua — "));
+    assert!(text.contains(e.text("settings.native.denied").unwrap()));
+    assert!(!text.contains("private service reason"));
+
+    act(
+        &mut m,
+        &mut f,
+        "region:tz-edit",
+        Some(nk::Value::Text("madr".into())),
+    );
+    act(
+        &mut m,
+        &mut f,
+        "region:tz-choose",
+        Some(nk::Value::Index(0)),
+    );
+    let (notices, _) = f.session.handle(Raw::Reply {
+        key: "region.timezone".into(),
+        epoch: 7,
+        result: Ok((2, Value::Text("Europe/Madrid".into()))),
+    });
+    m.notices(&notices, &e);
+    let text = format!("{:?}", m.page(&host, &f.session, &e).unwrap().content);
+    assert!(text.contains("Madrid — "));
+    assert!(!text.contains(e.text("settings.native.denied").unwrap()));
 }
 
 /// #1103 8c: Appearance draws its rows from the kit (swatches, time fields, font buttons)
@@ -582,8 +613,7 @@ fn the_top_bar_page_writes_its_items_tray_and_clock() {
         std::path::Path::new("/home/a/new.svg"),
         &mut f,
         &e,
-    )
-    .unwrap();
+    );
     act(&mut m, &mut f, "page:bar/clock", None);
     assert_eq!(m.selected(), Some("bar/clock"));
     act(&mut m, &mut f, "set:region.showSeconds", None);
@@ -880,7 +910,7 @@ fn the_ai_page_writes_the_gates_and_leaves_the_assistant_s_settings_to_it() {
                 .into(),
         )),
     });
-    m.notices(&notices, &e).unwrap();
+    m.notices(&notices, &e);
     assert_eq!(
         f.session.shown("ai.allowComputerControl"),
         Some(&Value::Bool(false))
@@ -1023,8 +1053,7 @@ fn the_wallpaper_page_writes_its_keys_and_asks_for_a_picture_and_a_folder() {
     act(&mut m, &mut f, "wallpaper:browse", None);
     let whose = m.take_icon_request().expect("Browse opens the chooser");
     assert_eq!(whose, IconFor::Wallpaper);
-    m.icon_chosen(&whose, std::path::Path::new("/home/me/own.png"), &mut f, &e)
-        .unwrap();
+    m.icon_chosen(&whose, std::path::Path::new("/home/me/own.png"), &mut f, &e);
     act(&mut m, &mut f, "wallpaper:folder", None);
     let whose = m.take_icon_request().expect("Choose… opens the chooser");
     assert_eq!(whose, IconFor::WallpaperFolder);
@@ -1033,8 +1062,7 @@ fn the_wallpaper_page_writes_its_keys_and_asks_for_a_picture_and_a_folder() {
         std::path::Path::new("/home/me/Pictures"),
         &mut f,
         &e,
-    )
-    .unwrap();
+    );
     assert_eq!(
         f.sent,
         vec![
@@ -1114,6 +1142,68 @@ fn gaming_is_one_switch_that_works_and_is_drawn_only_while_config1_serves_it() {
     );
 }
 
+fn settings_host(e: &Exports) -> nk::AppWindow {
+    let appearance = nk_platform::portal::Appearance {
+        accent: [0., 136. / 255., 1.],
+        dark: true,
+        reduce_transparency: false,
+        window_background: "tinted".into(),
+        reduced_motion: false,
+        font: "Inter 11".into(),
+        text_scale: 1.,
+    };
+    let reference = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara");
+    nk::AppWindow::new(
+        nk::WindowLook::load(e, &appearance).unwrap(),
+        nk::Labels {
+            show_sidebar: "s".into(),
+            hide_sidebar: "h".into(),
+            back: "b".into(),
+            forward: "f".into(),
+        },
+        "Settings",
+        Box::new(
+            nk_text::ParleyBackend::with_system_fonts(std::sync::Arc::new(
+                nk_text::FontSet::discover_required().unwrap(),
+            ))
+            .unwrap(),
+        ),
+        nk::Glyphs::new(nk_icons::Icons::new("", &[], &reference).unwrap()),
+        false,
+    )
+}
+
+#[test]
+fn a_failed_page_build_leaves_sidebar_and_history_available() {
+    let (mut f, mut e, mut m) = fixture(false);
+    e.pages[1].groups[0].i18n = Some("test.missing-group-label".into());
+    let host = settings_host(&e);
+    let now = Instant::now();
+    assert!(m.page(&host, &f.session, &e).is_ok());
+    m.activate(action("page:two", None), false, &mut f, &e, now)
+        .unwrap();
+    assert!(m.page(&host, &f.session, &e).is_err());
+    let fallback = m.page_or_unavailable(&host, &f.session, &e);
+    let content = format!("{:?}", fallback.content);
+    assert!(content.contains("settings-page-unavailable"));
+    assert!(!content.contains("set:switch"));
+    let sidebar = format!("{:?}", fallback.sidebar);
+    assert!(sidebar.contains("page:one") && sidebar.contains("page:two"));
+    assert!(fallback.can_back);
+    m.activate(action(nk::BACK, None), false, &mut f, &e, now)
+        .unwrap();
+    assert_eq!(m.selected(), Some("one"));
+    let recovered = m.page_or_unavailable(&host, &f.session, &e);
+    assert!(format!("{:?}", recovered.content).contains("set:switch"));
+    assert!(recovered.can_forward);
+    e.pages[1].groups[0].i18n = None;
+    m.activate(action(nk::FORWARD, None), false, &mut f, &e, now)
+        .unwrap();
+    assert_eq!(m.selected(), Some("two"));
+    let recovered = m.page_or_unavailable(&host, &f.session, &e);
+    assert!(format!("{:?}", recovered.content).contains("set:switch"));
+}
+
 /// The search over the sidebar (#1103 8z): its words replace the page with what they match
 /// among the pages drawn here, unselect the sidebar, and a result chosen opens its page and
 /// empties the field.
@@ -1138,34 +1228,7 @@ fn the_search_shows_what_matches_here_and_a_result_opens_its_page() {
     let mut m = Model::default();
     m.reconcile(&e, &f.session);
     let now = Instant::now();
-    let appearance = nk_platform::portal::Appearance {
-        accent: [0., 136. / 255., 1.],
-        dark: true,
-        reduce_transparency: false,
-        window_background: "tinted".into(),
-        reduced_motion: false,
-        font: "Inter 11".into(),
-        text_scale: 1.,
-    };
-    let reference = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara");
-    let host = nk::AppWindow::new(
-        nk::WindowLook::load(&e, &appearance).unwrap(),
-        nk::Labels {
-            show_sidebar: "s".into(),
-            hide_sidebar: "h".into(),
-            back: "b".into(),
-            forward: "f".into(),
-        },
-        "Settings",
-        Box::new(
-            nk_text::ParleyBackend::with_system_fonts(std::sync::Arc::new(
-                nk_text::FontSet::discover_required().unwrap(),
-            ))
-            .unwrap(),
-        ),
-        nk::Glyphs::new(nk_icons::Icons::new("", &[], &reference).unwrap()),
-        false,
-    );
+    let host = settings_host(&e);
     let search = |m: &mut Model, f: &mut Fake, text: &str| {
         m.activate(
             action(SEARCH, Some(nk::Value::Text(text.into()))),

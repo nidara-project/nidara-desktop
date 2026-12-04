@@ -9,11 +9,13 @@ pub use control_material::{ControlMaterial, InkCoverage, MaterialRect, Response,
 mod controls;
 mod modal;
 pub use controls::{ControlsButtons, ControlsLayout, ControlsSide, WindowAction};
+pub use modal::ModalRunError;
 mod foreign;
 mod ime;
 mod keyboard;
 pub use foreign::ForeignParent;
 mod bounded_popup;
+mod clipboard;
 mod popup;
 mod popup_overlay;
 pub use bounded_popup::{MenuPopupPlacement, PopupSide};
@@ -54,7 +56,7 @@ use protocol::material::{nidara_material_manager_v1, nidara_material_v1};
 use std::{
     fs::File,
     io::{Read, Write},
-    os::{fd::AsFd, unix::fs::FileExt},
+    os::fd::AsFd,
     time::{Duration, Instant},
 };
 use wayland_client::{
@@ -76,6 +78,7 @@ use wayland_protocols::{
     xdg::shell::client::{xdg_popup, xdg_positioner, xdg_surface, xdg_toplevel, xdg_wm_base},
 };
 pub type Result<T> = std::result::Result<T, String>;
+type RunResult<T> = std::result::Result<T, ModalRunError>;
 const MIME: &str = "text/plain;charset=utf-8";
 #[derive(Clone, Copy, Debug)]
 pub struct Frame {
@@ -168,7 +171,7 @@ pub enum Event {
     HorizontalScroll(ScrollAmount),
     Ime(ImeBatch),
     Paste(String),
-    /// An identified clipboard read; None is cancellation, invalid data or timeout.
+    /// An identified clipboard read. None means the request ended without text.
     PasteReply {
         request: u64,
         text: Option<String>,
@@ -258,6 +261,11 @@ pub trait Application {
     fn initial_size_limits(&self) -> Option<((u32, u32), (u32, u32))> {
         None
     }
+    /// Hand off a caller's launch token when creating the window. The host sends it once
+    /// after flushing the first painted root commit and keeps the window open on rejection.
+    fn take_startup_activation(&mut self) -> Option<String> {
+        None
+    }
     fn idle(&mut self, _window: &mut Window) -> Result<()> {
         Ok(())
     }
@@ -274,6 +282,39 @@ pub trait Application {
     /// After a painted frame's root commit has been flushed to the compositor.
     fn committed(&mut self, _commit: u64) {}
 }
+const ROOT_PAINT_RETRY_DELAY: Duration = Duration::from_millis(250);
+
+#[derive(Default)]
+struct RootPaintRecovery {
+    enabled: bool,
+    has_frame: bool,
+    retry_at: Option<Instant>,
+    last_error: Option<String>,
+}
+impl RootPaintRecovery {
+    fn ready(&self, now: Instant) -> bool {
+        self.retry_at.is_none_or(|retry| now >= retry)
+    }
+
+    fn failed(&mut self, now: Instant, error: String) -> Result<()> {
+        if !self.enabled || !self.has_frame {
+            return Err(error);
+        }
+        if self.last_error.as_ref() != Some(&error) {
+            eprintln!("nk-wayland: keeping the last frame: {error}");
+            self.last_error = Some(error);
+        }
+        self.retry_at = Some(now + ROOT_PAINT_RETRY_DELAY);
+        Ok(())
+    }
+
+    fn committed(&mut self) {
+        self.has_frame = true;
+        self.retry_at = None;
+        self.last_error = None;
+    }
+}
+
 struct Buffer {
     proxy: wl_buffer::WlBuffer,
     map: MmapMut,
@@ -355,6 +396,7 @@ pub struct Window {
     connection: Connection,
     foreign: foreign::Foreign,
     activation: Option<activation::xdg_activation_v1::XdgActivationV1>,
+    startup_activation: Option<String>,
     tokens: token::Tokens,
     toplevels: capture::Toplevels,
     captures: capture::Captures,
@@ -416,8 +458,7 @@ pub struct Window {
     selection: Option<wl_data_offer::WlDataOffer>,
     sources: Vec<(wl_data_source::WlDataSource, String)>,
     drag_out: Option<DragOut>,
-    receive: Option<Transfer>,
-    paste_request: Option<(u64, Instant)>,
+    receive: Option<clipboard::PasteRead>,
     next_paste_request: u64,
     sends: Vec<Send>,
     drag: Option<Drag>,
@@ -436,6 +477,7 @@ pub struct Window {
     dirty: bool,
     frame_pending: bool,
     prepare_paint: bool,
+    root_paint: RootPaintRecovery,
     closed: bool,
     serial: u32,
     ime_serial: u32,
@@ -466,16 +508,16 @@ impl Window {
     pub fn capabilities(&self) -> Capabilities {
         self.capabilities
     }
-    /// End the run loop. Pending activation tokens and captures still get their one
-    /// terminal event (`Closed`) before it ends, and none of them succeeds after this.
+    /// End the run loop. Pending paste, activation and capture requests receive
+    /// their terminal event before it ends.
     pub fn close(&mut self) {
         self.closed = true;
     }
-    /// After the loop: every request still open, or answered in a batch the app did not
-    /// read, ends `Closed` exactly once (a success the app never saw becomes `Closed` too).
+    /// Turn outstanding or undelivered results into one terminal event per request.
     fn end_requests(&mut self, rest: Vec<Event>, app: &mut impl Application) -> Result<()> {
         // A drag still under way ends with the window, not dropped.
         self.end_drag_out(false);
+        self.cancel_paste();
         let mut tail = terminals_on_close(rest.into_iter().chain(std::mem::take(&mut self.events)));
         self.tokens.close_all(&mut tail);
         self.captures.close_all(&mut tail);
@@ -505,6 +547,10 @@ impl Window {
     }
     pub fn is_closed(&self) -> bool {
         self.closed
+    }
+    /// Whether the seat's keyboard currently targets the root surface.
+    pub fn has_keyboard_focus(&self) -> bool {
+        self.keyboard.root_enter.is_some()
     }
     pub fn size(&self) -> (u32, u32) {
         (self.width, self.height)
@@ -547,9 +593,21 @@ impl Window {
     pub fn commits(&self) -> u64 {
         self.commits
     }
+    /// A painted root buffer has been committed and flushed to the compositor.
+    pub fn has_painted_frame(&self) -> bool {
+        self.root_paint.has_frame
+    }
     pub fn redraw(&mut self) {
         self.dirty = true;
     }
+    /// Let a toplevel or layer-shell root recover from local frame preparation
+    /// errors after its first valid frame. Its last pixels stay attached.
+    pub fn keep_last_frame_on_paint_error(&mut self) {
+        if self.modal_hint.is_none() && (self.toplevel.is_some() || self.layer_surface.is_some()) {
+            self.root_paint.enabled = true;
+        }
+    }
+
     /// Coalesce prepare requests until the end of a dispatch turn whose frame is ready.
     pub fn request_paint_preparation(&mut self) {
         self.prepare_paint = true;
@@ -837,64 +895,7 @@ impl Window {
             self.events.push(Event::DragLeave);
         }
     }
-    pub fn paste(&mut self) -> Result<()> {
-        self.cancel_paste_request();
-        self.receive = None;
-        self.paste_inner()
-    }
-    fn cancel_paste_request(&mut self) {
-        if let Some((request, _)) = self.paste_request.take() {
-            self.events.push(Event::PasteReply {
-                request,
-                text: None,
-            });
-        }
-    }
-    /// Starts a bounded read whose answer retains this exact request identity.
-    pub fn request_paste(&mut self) -> Result<u64> {
-        let request = self
-            .next_paste_request
-            .checked_add(1)
-            .ok_or("clipboard request exhausted")?;
-        self.next_paste_request = request;
-        self.cancel_paste_request();
-        self.receive = None;
-        let result = self.paste_inner();
-        if self.receive.is_some() && result.is_ok() {
-            self.paste_request = Some((request, Instant::now()));
-        } else {
-            self.events.push(Event::PasteReply {
-                request,
-                text: None,
-            });
-        }
-        result.map(|_| request)
-    }
-    fn paste_inner(&mut self) -> Result<()> {
-        let Some(selection) = self.selection.as_ref() else {
-            return Ok(());
-        };
-        let Some(offer) = self.offers.iter().find(|o| o.proxy == *selection) else {
-            return Ok(());
-        };
-        let mime = if offer.utf8 {
-            MIME
-        } else if offer.plain {
-            "text/plain"
-        } else {
-            return Ok(());
-        };
-        let (read, write) = rustix::pipe::pipe().map_err(err)?;
-        rustix::fs::fcntl_setfl(&read, rustix::fs::OFlags::NONBLOCK).map_err(err)?;
-        selection.receive(mime.into(), write.as_fd());
-        drop(write);
-        self.receive = Some(Transfer {
-            file: read.into(),
-            bytes: Vec::new(),
-        });
-        Ok(())
-    }
-    fn transfers(&mut self) -> Result<()> {
+    fn transfers(&mut self) {
         if let Some(d) = &mut self.drag
             && let Some((mime, preview)) = &mut d.preview
             && let Some(result) = preview.poll(Instant::now())
@@ -943,53 +944,7 @@ impl Window {
                 }
             }
         }
-        if self
-            .paste_request
-            .is_some_and(|(_, start)| start.elapsed() >= Duration::from_secs(5))
-        {
-            self.receive = None;
-            self.cancel_paste_request();
-        }
-        if let Some(t) = &mut self.receive {
-            let mut buf = [0; 8192];
-            loop {
-                match t.file.read(&mut buf) {
-                    Ok(0) => {
-                        let t = self.receive.take().unwrap();
-                        let text = String::from_utf8(t.bytes);
-                        if let Some((request, _)) = self.paste_request.take() {
-                            self.events.push(Event::PasteReply {
-                                request,
-                                text: text.ok(),
-                            });
-                        } else {
-                            self.events.push(Event::Paste(text.map_err(err)?));
-                        }
-                        break;
-                    }
-                    Ok(n) => {
-                        t.bytes.extend_from_slice(&buf[..n]);
-                        if t.bytes.len() > 16 * 1024 * 1024 {
-                            self.receive = None;
-                            if self.paste_request.is_some() {
-                                self.cancel_paste_request();
-                                break;
-                            }
-                            return Err("clipboard exceeds 16 MiB".into());
-                        }
-                    }
-                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => break,
-                    Err(e) => {
-                        if self.paste_request.is_some() {
-                            self.receive = None;
-                            self.cancel_paste_request();
-                            break;
-                        }
-                        return Err(err(e));
-                    }
-                }
-            }
-        }
+        self.poll_paste();
         self.sends.retain_mut(|s| {
             loop {
                 match s.file.write(&s.bytes[s.written..]) {
@@ -1005,14 +960,14 @@ impl Window {
                 }
             }
         });
-        Ok(())
     }
     fn frame(&self) -> Result<Frame> {
         let scale = self.scale as f64 / 120.;
         let pw = (self.width as f64 * scale).ceil();
         let ph = (self.height as f64 * scale).ceil();
-        if pw > 8192. || ph > 8192. || pw * ph > 32_000_000. {
-            return Err("configured buffer exceeds phase-0 limit".into());
+        if self.width == 0 || self.height == 0 || pw > 8192. || ph > 8192. || pw * ph > 32_000_000.
+        {
+            return Err("root buffer exceeds size limits (or is empty)".into());
         }
         Ok(Frame {
             width: self.width,
@@ -1024,6 +979,10 @@ impl Window {
         })
     }
     fn preferred_scale(&mut self, scale: u32) {
+        if self.popup.is_some() && !self.popup_geometry.allows_scale(scale) {
+            eprintln!("nk-wayland: discarded scale {scale} of nested popup");
+            return;
+        }
         let scale = scale.max(1);
         self.events
             .push(Event::PreferredScale(f64::from(scale) / 120.));
@@ -1044,32 +1003,35 @@ impl Window {
             .copied()
             .max()
             .unwrap_or(1);
-        self.preferred_scale(scale as u32 * 120);
+        self.preferred_scale((scale as u32).saturating_mul(120));
     }
 
-    fn finish_turn(&mut self, app: &mut (impl Application + ?Sized)) -> Result<()> {
+    fn finish_turn(&mut self, app: &mut (impl Application + ?Sized)) -> RunResult<()> {
         app.idle(self)?;
         if self.closed {
             return Ok(());
         }
-        let prepare = self.configured
+        let ready = self.configured
             && !self.frame_pending
-            && self.buffers.iter().filter(|b| b.busy).count() < 2
-            && std::mem::take(&mut self.prepare_paint);
+            && self.root_paint.ready(Instant::now())
+            && self.buffers.iter().filter(|b| b.busy).count() < 2;
+        let prepare = ready && std::mem::take(&mut self.prepare_paint);
         if prepare {
             app.event(Event::PreparePaint, self)?;
             if self.closed {
                 return Ok(());
             }
         }
-        self.paint(app)?;
+        if ready && self.dirty {
+            self.paint(app)?;
+        }
         let has_layers = self.layers.iter().any(|l| l.pending);
         if !self.dirty && (self.cursor_pending || has_layers) {
             if prepare && has_layers {
                 // Layer-only paints share the same cadence without repainting the root.
                 self.request_frame_callback();
             }
-            self.commit()?;
+            self.commit_layers()?;
         }
         Ok(())
     }
@@ -1081,35 +1043,53 @@ impl Window {
         }
     }
 
-    fn paint<A: Application + ?Sized>(&mut self, app: &mut A) -> Result<()> {
-        if !self.configured || !self.dirty || self.frame_pending {
-            return Ok(());
-        }
+    fn prepare_root_buffer(
+        &mut self,
+        app: &mut (impl Application + ?Sized),
+    ) -> Result<(Frame, usize)> {
         let frame = self.frame()?;
-        // Old busy buffers survive a resize until release. Never write into a
-        // buffer the compositor still owns, including during configure storms.
+        let bytes = app.paint(frame)?;
+        if bytes.len() != usize::from(frame.pixel_width) * usize::from(frame.pixel_height) * 4 {
+            return Err("renderer returned a buffer of the wrong length".into());
+        }
+
+        // Do not discard an old buffer until the replacement pixels and storage
+        // are ready. A busy buffer survives a size change until its release.
+        let matching = |b: &Buffer| b.width == frame.pixel_width && b.height == frame.pixel_height;
+        let replacement = (!self.buffers.iter().any(|b| !b.busy && matching(b)))
+            .then(|| self.new_buffer(frame))
+            .transpose()?;
         self.buffers.retain(|b| {
-            let keep = b.busy || (b.width == frame.pixel_width && b.height == frame.pixel_height);
+            let keep = b.busy || matching(b);
             if !keep {
                 b.proxy.destroy();
             }
             keep
         });
-        let slot = self.buffers.iter().position(|b| !b.busy);
-        let slot = if let Some(i) = slot {
-            i
-        } else if self.buffers.len() < 2 {
-            self.buffers.push(self.new_buffer(frame)?);
-            self.buffers.len() - 1
-        } else {
-            return Ok(());
-        };
-        let bytes = app.paint(frame)?;
-        let b = &mut self.buffers[slot];
-        if b.map.len() != bytes.len() {
-            return Err("renderer returned a buffer of the wrong length".into());
+        if let Some(buffer) = replacement {
+            self.buffers.push(buffer);
         }
-        b.map.copy_from_slice(&bytes);
+        // finish_turn already waited for a spare slot in the two-buffer pool.
+        let slot = self
+            .buffers
+            .iter()
+            .position(|b| !b.busy)
+            .expect("root buffer slot");
+        self.buffers[slot].map.copy_from_slice(&bytes);
+        Ok((frame, slot))
+    }
+
+    fn paint<A: Application + ?Sized>(&mut self, app: &mut A) -> RunResult<()> {
+        let (frame, slot) = match self.prepare_root_buffer(app) {
+            Ok(prepared) => prepared,
+            Err(error) => {
+                return self
+                    .root_paint
+                    .failed(Instant::now(), error)
+                    .map_err(Into::into);
+            }
+        };
+        let b = &mut self.buffers[slot];
         b.busy = true;
         let surface = self.surface.as_ref().unwrap().clone();
         if let Some(v) = &self.viewport {
@@ -1139,7 +1119,11 @@ impl Window {
         self.stage_layers();
         surface.commit();
         self.dirty = false;
-        crate::flush::connection(&self.connection).map_err(err)?;
+        crate::flush::connection(&self.connection).map_err(|e| ModalRunError::Fatal(err(e)))?;
+        self.root_paint.committed();
+        if let Some(token) = self.startup_activation.take() {
+            self.activate_at_startup(token);
+        }
         app.committed(self.commits);
         Ok(())
     }
@@ -1190,6 +1174,10 @@ fn terminals_on_close(events: impl IntoIterator<Item = Event>) -> Vec<Event> {
                 id,
                 result: Err(CaptureFailure::Closed),
             }),
+            Event::PasteReply { request, .. } => Some(Event::PasteReply {
+                request,
+                text: None,
+            }),
             e @ (Event::ActivationTokenFailed { .. }
             | Event::Capture { .. }
             | Event::DragEnded { .. }) => Some(e),
@@ -1221,6 +1209,14 @@ mod close_tests {
                 id: CaptureId(2),
                 result: Err(CaptureFailure::Stopped),
             },
+            Event::PasteReply {
+                request: 3,
+                text: Some("undelivered clipboard text".into()),
+            },
+            Event::PasteReply {
+                request: 4,
+                text: None,
+            },
             Event::FrameDone,
         ]);
         assert!(matches!(
@@ -1233,6 +1229,14 @@ mod close_tests {
                 Event::Capture {
                     id: CaptureId(2),
                     result: Err(CaptureFailure::Stopped)
+                },
+                Event::PasteReply {
+                    request: 3,
+                    text: None
+                },
+                Event::PasteReply {
+                    request: 4,
+                    text: None
                 }
             ]
         ));
@@ -1297,7 +1301,9 @@ pub fn capabilities<'a>(globals: impl IntoIterator<Item = &'a str>) -> Result<Ca
     })
 }
 pub fn run(app: impl Application, options: Options<'_>, start: Instant) -> Result<()> {
-    run_inner(app, options, start, None, None, None, None).map(|_| ())
+    run_inner(app, options, start, None, None, None, None)
+        .map(|_| ())
+        .map_err(String::from)
 }
 /// `run`, with another thread able to reach the app (`Event::Wake`) instead of waiting for
 /// its next poll: Settings answers a request to show a page as it arrives.
@@ -1308,7 +1314,9 @@ pub fn run_woken(
     start: Instant,
 ) -> Result<()> {
     let root = Some(Root::Toplevel(Some(wake)));
-    run_inner(app, options, start, None, None, root, None).map(|_| ())
+    run_inner(app, options, start, None, None, root, None)
+        .map(|_| ())
+        .map_err(String::from)
 }
 /// A layer-shell root (SHELL-SURFACES.md §1) on its own connection: the one
 /// `OutputWatch::bind_output` made when `layer.output` is set, else a new one. `options.size`
@@ -1336,6 +1344,7 @@ pub fn run_layer(
         None,
     )
     .map(|_| ())
+    .map_err(String::from)
 }
 /// A modal xdg toplevel on the SAME connection; set_parent cannot name a
 /// surface from another connection. The parent event queue resumes on close.
@@ -1357,16 +1366,29 @@ pub fn run_dialog(app: impl Application, parent: &mut Window) -> Result<()> {
 pub fn run_dialog_with_options(
     app: impl Application,
     parent: &mut Window,
-    mut options: Options<'_>,
+    options: Options<'_>,
 ) -> Result<()> {
+    run_dialog_checked(app, parent, options).map_err(String::from)
+}
+
+/// Run a same-connection dialog and distinguish a local child failure from
+/// failure of the parent or shared transport. Child teardown precedes return.
+pub fn run_dialog_checked(
+    app: impl Application,
+    parent: &mut Window,
+    mut options: Options<'_>,
+) -> std::result::Result<(), ModalRunError> {
     if options.size.0 == 0 || options.size.1 == 0 {
-        return Err("dialog needs a nonempty size".into());
+        return Err(ModalRunError::Child("dialog needs a nonempty size".into()));
     }
     options.app_id = parent.app_id;
-    let last_serial = run_inner(app, options, Instant::now(), Some(parent), None, None, None)?;
-    parent.ignore_input_before = Some(last_serial);
-    parent.keyboard.reset();
-    Ok(())
+    let result = run_inner(app, options, Instant::now(), Some(parent), None, None, None);
+    if matches!(result, Err(ModalRunError::Child(_))) {
+        // A failed child was cleaned up by Window::drop. Surface teardown must
+        // reach the compositor before the parent resumes on a live connection.
+        flush_loop(&parent.connection)?;
+    }
+    result.map(|_| ())
 }
 
 /// Open a portal dialog on its own connection. An unavailable parent falls back
@@ -1393,6 +1415,7 @@ pub fn run_foreign_dialog(
         Some((handle, modal)),
     )
     .map(|_| ())
+    .map_err(String::from)
 }
 
 /// The roots that are neither xdg toplevels nor popups.
@@ -1424,6 +1447,7 @@ pub fn run_lock_surface(
         None,
     )
     .map(|_| ())
+    .map_err(String::from)
 }
 
 fn run_inner(
@@ -1434,7 +1458,7 @@ fn run_inner(
     popup_options: Option<(PopupPlacement, Option<u32>)>,
     mut root: Option<Root>,
     foreign_dialog: Option<(Option<&str>, bool)>,
-) -> Result<u32> {
+) -> RunResult<u32> {
     let own = match &root {
         Some(Root::Layer(spec, _)) => spec.output.as_ref().map(|o| o.connection.clone()),
         Some(Root::Lock(output, _)) => Some(output.output.connection.clone()),
@@ -1449,7 +1473,7 @@ fn run_inner(
         // The dock's own connection, where `OutputWatch::bind_output` bound its output.
         own
     } else {
-        Connection::connect_to_env().map_err(err)?
+        Connection::connect_to_env().map_err(|e| ModalRunError::Fatal(err(e)))?
     };
     let queue = std::rc::Rc::new(std::cell::RefCell::new(conn.new_event_queue::<Window>()));
     let qh = queue.borrow().handle();
@@ -1460,6 +1484,7 @@ fn run_inner(
         connection: conn.clone(),
         foreign: foreign::Foreign::default(),
         activation: None,
+        startup_activation: app.take_startup_activation(),
         tokens: Default::default(),
         toplevels: Default::default(),
         captures: Default::default(),
@@ -1515,7 +1540,6 @@ fn run_inner(
         selection: None,
         sources: Vec::new(),
         receive: None,
-        paste_request: None,
         next_paste_request: 0,
         sends: Vec::new(),
         drag_out: None,
@@ -1535,6 +1559,7 @@ fn run_inner(
         dirty: true,
         frame_pending: false,
         prepare_paint: false,
+        root_paint: RootPaintRecovery::default(),
         closed: false,
         serial: 0,
         ime_serial: 0,
@@ -1550,7 +1575,10 @@ fn run_inner(
         skip_material: !options.material,
         capabilities: Capabilities::default(),
     };
-    queue.borrow_mut().roundtrip(&mut w).map_err(err)?;
+    queue
+        .borrow_mut()
+        .roundtrip(&mut w)
+        .map_err(|e| ModalRunError::Fatal(err(e)))?;
     macro_rules! bind {
         ($ty:ty,$version:expr) => {{
             w.globals
@@ -1564,7 +1592,7 @@ fn run_inner(
     w.capabilities.material &= options.material;
     w.capabilities.layers &= w.capabilities.material;
     if let (Some(message), false) = (options.require_material, caps.material) {
-        return Err(message.into());
+        return Err(ModalRunError::Child(message.into()));
     }
     // v6: preferred_buffer_scale, the integer fallback's source.
     let compositor = bind!(wl_compositor::WlCompositor, 6).unwrap();
@@ -1608,7 +1636,9 @@ fn run_inner(
         }
         w.layer_shell = bind!(layer_shell::zwlr_layer_shell_v1::ZwlrLayerShellV1, 4);
         if w.layer_shell.is_none() {
-            return Err("required Wayland protocol missing: zwlr_layer_shell_v1".into());
+            return Err(ModalRunError::Child(
+                "required Wayland protocol missing: zwlr_layer_shell_v1".into(),
+            ));
         }
     }
     w.text_manager = bind!(zwp_text_input_manager_v3::ZwpTextInputManagerV3, 1);
@@ -1620,8 +1650,15 @@ fn run_inner(
         wayland_protocols::xdg::foreign::zv2::client::zxdg_exporter_v2::ZxdgExporterV2,
         1
     );
+    let modal_manager = if popup_options.is_none()
+        && (parent.is_some() || foreign_dialog.is_some_and(|(_, modal)| modal))
+    {
+        Some(bind!(modal::XdgWmDialogV1, 1).ok_or("modal dialog requires xdg_wm_dialog_v1")?)
+    } else {
+        None
+    };
     let surface = compositor.create_surface(&qh, ());
-    let mut xdg = None;
+    w.surface = Some(surface.clone());
     if let Some(Root::Toplevel(wake)) = &mut root {
         w.wake = wake.take();
     }
@@ -1650,7 +1687,7 @@ fn run_inner(
             o.release();
         }
     } else if let Some((placement, grab_serial)) = popup_options {
-        let xdg = xdg.insert(base.get_xdg_surface(&surface, &qh, ()));
+        let xdg = w.xdg.insert(base.get_xdg_surface(&surface, &qh, ()));
         let parent = parent.as_deref().ok_or("popup requires a parent")?;
         let parent_xdg = parent
             .xdg
@@ -1668,8 +1705,9 @@ fn run_inner(
         w.popup = Some(popup);
         w.positioner = Some(positioner);
     } else {
-        let xdg = xdg.insert(base.get_xdg_surface(&surface, &qh, ()));
+        let xdg = w.xdg.insert(base.get_xdg_surface(&surface, &qh, ()));
         let top = xdg.get_toplevel(&qh, ());
+        w.toplevel = Some(top.clone());
         top.set_app_id(options.app_id.into());
         top.set_title(options.title.into());
         if let Some(parent) = parent.as_deref() {
@@ -1686,7 +1724,10 @@ fn run_inner(
                 let imported = importer.import_toplevel(handle.to_owned(), &qh, ());
                 w.foreign.imported = Some(imported);
                 importer.destroy();
-                queue.borrow_mut().roundtrip(&mut w).map_err(err)?;
+                queue
+                    .borrow_mut()
+                    .roundtrip(&mut w)
+                    .map_err(|e| ModalRunError::Fatal(err(e)))?;
                 if w.foreign.import_revoked {
                     if let Some(imported) = w.foreign.imported.take() {
                         imported.destroy();
@@ -1704,9 +1745,7 @@ fn run_inner(
             }
         }
         let limits = app.initial_size_limits();
-        if parent.is_some() || foreign_dialog.is_some_and(|(_, modal)| modal) {
-            let manager =
-                bind!(modal::XdgWmDialogV1, 1).ok_or("modal dialog requires xdg_wm_dialog_v1")?;
+        if let Some(manager) = modal_manager {
             let hint = manager.get_xdg_dialog(&top, &qh, ());
             hint.set_modal();
             w.modal_hint = Some(hint);
@@ -1714,7 +1753,6 @@ fn run_inner(
         } else if limits.is_none() {
             top.set_min_size(400, 300);
         }
-        w.toplevel = Some(top);
         if let Some((minimum, maximum)) = limits {
             w.set_size_limits(minimum, maximum)?;
         }
@@ -1728,8 +1766,6 @@ fn run_inner(
         w.viewport = Some(viewporter.get_viewport(&surface, &qh, ()));
         w.fractional = Some(fraction.get_fractional_scale(&surface, &qh, ()));
     }
-    w.surface = Some(surface);
-    w.xdg = xdg;
     if w.toplevel.is_some() && app.window_controls() {
         w.request_window_controls();
         w.set_window_control_buttons(app.window_control_buttons());
@@ -1745,21 +1781,52 @@ fn run_inner(
         w.surface.as_ref().unwrap().commit();
         w.commits = 1;
     }
+    let result = run_loop(&mut w, &mut app, &queue, start, parent.as_deref_mut());
+    if let Some(parent) = parent
+        && popup_options.is_none()
+        && !matches!(result, Err(ModalRunError::Fatal(_)))
+    {
+        let serial = if w.serial == 0 {
+            parent.serial
+        } else {
+            w.serial
+        };
+        parent.ignore_input_before = Some(serial);
+        parent.keyboard.reset();
+    }
+    result.map(|_| w.serial)
+}
+
+fn flush_loop(connection: &Connection) -> RunResult<()> {
+    crate::flush::connection(connection)
+        .map_err(|e| ModalRunError::Fatal(format!("Wayland flush: {e}")))
+}
+
+fn run_loop(
+    w: &mut Window,
+    app: &mut impl Application,
+    queue: &std::cell::RefCell<wayland_client::EventQueue<Window>>,
+    start: Instant,
+    mut parent: Option<&mut Window>,
+) -> RunResult<()> {
     let mut first = true;
     let mut first_callback = true;
     // What a batch still held when the app closed: its requests' terminals still count.
     let mut rest = Vec::new();
     while !w.closed {
-        queue.borrow_mut().dispatch_pending(&mut w).map_err(err)?;
+        queue
+            .borrow_mut()
+            .dispatch_pending(w)
+            .map_err(|e| ModalRunError::Fatal(err(e)))?;
         if let Some(parent) = parent.as_deref_mut()
             && let Some(adapter) = app.modal_parent()
         {
-            modal::pump_parent(parent, adapter)?;
+            modal::pump_parent(parent, adapter).map_err(ModalRunError::Fatal)?;
             if parent.closed {
                 w.close();
             }
         }
-        w.transfers()?;
+        w.transfers();
         if let Some(k) = w.keyboard.tick() {
             w.push_key(k);
         }
@@ -1818,7 +1885,7 @@ fn run_inner(
                 continue;
             }
             if let Event::Error(e) = event {
-                return Err(e);
+                return Err(e.into());
             }
             if first && let Event::Presented { .. } = event {
                 let rss = std::fs::read_to_string("/proc/self/status")
@@ -1850,7 +1917,7 @@ fn run_inner(
             // change: fcitx5 uses this cause to decide whether to reset preedit.
             w.input_from_ime = matches!(&event, Event::Ime(_));
             let closed = matches!(event, Event::Closed | Event::CloseRequested);
-            app.event(event, &mut w)?;
+            app.event(event, w)?;
             w.input_from_ime = false;
             if closed {
                 w.closed = true;
@@ -1863,11 +1930,11 @@ fn run_inner(
         if w.closed {
             break;
         }
-        w.finish_turn(&mut app)?;
+        w.finish_turn(app)?;
         if w.closed {
             break;
         }
-        crate::flush::connection(&conn).map_err(|e| format!("Wayland flush: {e}"))?;
+        flush_loop(&w.connection)?;
         if let Some(guard) = queue.borrow().prepare_read() {
             use rustix::event::{PollFd, PollFlags, Timespec, poll};
             let fd = guard.connection_fd();
@@ -1886,11 +1953,17 @@ fn run_inner(
             } else {
                 i64::from(app.poll_interval_ms().clamp(1, 1000))
             };
+            let now = Instant::now();
+            if let Some(retry) = w.root_paint.retry_at
+                && retry > now
+            {
+                ms = ms.min((retry - now).as_millis() as i64 + 1);
+            }
             // A pending token's deadline is an active timer only while it waits.
-            if let Some(wait) = w.captures.wait(Instant::now()) {
+            if let Some(wait) = w.captures.wait(now) {
                 ms = ms.min(wait.as_millis() as i64 + 1);
             }
-            if let Some(wait) = w.tokens.wait(Instant::now()) {
+            if let Some(wait) = w.tokens.wait(now) {
                 ms = ms.min(wait.as_millis() as i64 + 1);
             }
             let timeout = Timespec {
@@ -1909,7 +1982,7 @@ fn run_inner(
                     Ok(_) => {}
                     Err(wayland_client::backend::WaylandError::Io(e))
                         if e.kind() == std::io::ErrorKind::WouldBlock => {}
-                    Err(e) => return Err(format!("Wayland read: {e}")),
+                    Err(e) => return Err(ModalRunError::Fatal(format!("Wayland read: {e}"))),
                 },
                 Ok(_) => {
                     drop(guard);
@@ -1917,14 +1990,14 @@ fn run_inner(
                 Err(e) if e == rustix::io::Errno::INTR => {
                     drop(guard);
                 }
-                Err(e) => return Err(err(e)),
+                Err(e) => return Err(ModalRunError::Fatal(err(e))),
             }
         }
     }
-    w.end_requests(rest, &mut app)?;
+    w.end_requests(rest, app)?;
     w.destroy_surfaces();
-    crate::flush::connection(&conn).map_err(|e| format!("Wayland flush: {e}"))?;
-    Ok(w.serial)
+    flush_loop(&w.connection)?;
+    Ok(())
 }
 
 impl Window {
@@ -1992,6 +2065,9 @@ impl Window {
         }
         if let Some(s) = self.surface.take() {
             s.destroy();
+        }
+        for buffer in self.buffers.drain(..) {
+            buffer.proxy.destroy();
         }
     }
 }
@@ -2187,8 +2263,7 @@ impl Dispatch<wl_seat::WlSeat, ()> for Window {
                 }
             } else if let Some(k) = w.keyboard_proxy.take() {
                 k.release();
-                w.keyboard.root_enter = None;
-                w.keyboard.reset();
+                w.keyboard.remove_device();
                 w.events.push(Event::Focus(false));
             }
             if c.contains(wl_seat::Capability::Pointer) {
@@ -2219,28 +2294,7 @@ impl Dispatch<wl_keyboard::WlKeyboard, ()> for Window {
                 fd,
                 size,
             } => {
-                // A compositor may send dup()s of the same keymap fd to many
-                // clients. Positioned reads MUST leave its shared offset alone.
-                let file = File::from(fd);
-                let mut bytes = vec![0; size.min(16 * 1024 * 1024) as usize];
-                let read = file.read_exact_at(&mut bytes, 0);
-                let map = read
-                    .ok()
-                    .and_then(|_| String::from_utf8(bytes).ok())
-                    .and_then(|s| {
-                        xkbcommon::xkb::Keymap::new_from_string(
-                            &w.keyboard.context,
-                            s,
-                            xkbcommon::xkb::KEYMAP_FORMAT_TEXT_V1,
-                            xkbcommon::xkb::KEYMAP_COMPILE_NO_FLAGS,
-                        )
-                    });
-                if let Some(m) = map {
-                    w.keyboard.state = Some(xkbcommon::xkb::State::new(&m));
-                    w.keyboard.reset();
-                } else {
-                    w.events.push(Event::Error("invalid XKB keymap".into()));
-                }
+                w.keyboard.set_keymap(File::from(fd), size);
             }
             wl_keyboard::Event::Enter {
                 serial, surface, ..
@@ -2804,7 +2858,15 @@ impl Dispatch<wl_surface::WlSurface, ()> for Window {
         }
         match e {
             wl_surface::Event::PreferredBufferScale { factor } => {
-                w.preferred_scale(factor.max(1) as u32 * 120)
+                let scale = if w.popup.is_some() {
+                    u32::try_from(factor)
+                        .ok()
+                        .and_then(|f| f.checked_mul(120))
+                        .unwrap_or(0)
+                } else {
+                    (factor.max(1) as u32).saturating_mul(120)
+                };
+                w.preferred_scale(scale);
             }
             wl_surface::Event::Enter { output } => {
                 w.entered.insert(output.id());
@@ -2850,6 +2912,38 @@ delegate_noop!(Window: ignore wl_data_device_manager::WlDataDeviceManager);
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn root_paint_recovery_requires_a_committed_frame_and_waits_before_retrying() {
+        let now = Instant::now();
+        let bad_frame = "unusable frame";
+        let mut strict = RootPaintRecovery::default();
+        strict.committed();
+        assert_eq!(strict.failed(now, bad_frame.into()), Err(bad_frame.into()));
+
+        let mut recovery = RootPaintRecovery {
+            enabled: true,
+            ..Default::default()
+        };
+        assert_eq!(
+            recovery.failed(now, bad_frame.into()),
+            Err(bad_frame.into())
+        );
+        assert!(recovery.ready(now));
+
+        recovery.committed();
+        recovery.failed(now, bad_frame.into()).unwrap();
+        assert!(!recovery.ready(now));
+        let retry = now + ROOT_PAINT_RETRY_DELAY;
+        assert!(recovery.ready(retry));
+
+        recovery.failed(retry, bad_frame.into()).unwrap();
+        assert!(!recovery.ready(retry));
+        recovery.committed();
+        assert!(recovery.ready(retry));
+        assert!(recovery.last_error.is_none());
+    }
+
     const ALL: [&str; 12] = [
         "wl_compositor",
         "wl_shm",

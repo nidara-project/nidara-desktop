@@ -258,7 +258,9 @@ fn long_list_rejects_interactive_rows_and_invalid_extent() {
         }
     }
     for height in [32., 0., f64::INFINITY] {
-        let n = LongList::new(100, 0, height).node("list", "Records", "select", None, &Bad);
+        let list = LongList::new(100, 0, height).node("list", "Records", "select", None, &Bad);
+        let next = Node::control("next", "Next", "next", Node::spacer("next/body"));
+        let n = Node::column("root", vec![list, next]);
         let mut s = ViewState::new(0);
         s.layout(
             &n,
@@ -268,7 +270,15 @@ fn long_list_rejects_interactive_rows_and_invalid_extent() {
             &mut crate::tests::backend(),
             Instant::now(),
         );
-        assert!(!s.component_errors().is_empty());
+        assert_eq!(s.component_errors()[0].0, Key::from("list"));
+        assert!(s.request(&"list".into(), true).is_none());
+        assert_eq!(s.request(&"next".into(), true).unwrap().action, "next");
+        assert!(
+            tree(&mut s)
+                .nodes
+                .values()
+                .all(|node| node.name != "Records" && node.name != "Bad")
+        );
     }
 }
 #[test]

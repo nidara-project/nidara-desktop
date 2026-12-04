@@ -233,6 +233,7 @@ pub struct Bar {
     nc_moved: bool,
     cc_layers: std::collections::HashMap<&'static str, CcLayer>,
     cc_menu_layer: Option<(nk_wayland::LayerId, [f64; 4])>,
+    cc_layers_failed: bool,
     cc_motion_serial: u32,
     cc_resources_visible: bool,
     /// The notification centre (#1048): its month, and its view on nk-view.
@@ -332,6 +333,7 @@ impl Bar {
             nc_moved: false,
             cc_layers: Default::default(),
             cc_menu_layer: None,
+            cc_layers_failed: false,
             cc_motion_serial: 10,
             cc_resources_visible: false,
             nc: Default::default(),
@@ -739,6 +741,9 @@ impl Bar {
         under: Item,
     ) {
         self.close_popup(w);
+        if self.look.as_mut().is_some_and(Look::refresh) {
+            self.refresh(w);
+        }
         // No pointer: a menu hangs flush with its capsule's outer edge, the system menu
         // from the left one's left, the tray's from the right one's right (the TS bar's).
         let end = under != Item::Logo;
@@ -753,7 +758,6 @@ impl Bar {
         let Some(look) = self.look.as_mut() else {
             return;
         };
-        look.refresh();
         self.popups += 1;
         let opened = Popup::open(
             w,
@@ -1380,10 +1384,13 @@ impl Bar {
         }
         self.cc.editor.layered = false;
         self.cc.editor.menu_layered = false;
+        self.cc.editor.settling = None;
     }
     fn sync_cc_layers(&mut self, w: &mut Window) -> nk_wayland::Result<()> {
-        if !self.cc_open
-            || !self.cc.editor.active
+        let editing = self.cc_open && self.cc.editor.active;
+        self.cc_layers_failed &= editing;
+        if !editing
+            || self.cc_layers_failed
             || !w.supports_layers()
             || self.look.is_none()
             || self.frame.tokens.is_none()
@@ -1411,13 +1418,15 @@ impl Bar {
                 w.destroy_layer(old)?;
             }
             let existing = self.cc_layers.get(id).copied();
-            let layer = if let Some((layer, _, _)) = existing {
-                layer
-            } else {
-                let layer = w.create_layer(pixels)?;
-                w.set_layer_input_region(layer, Some(&[]))?;
-                layer
+            let layer = match existing {
+                Some((layer, _, _)) => layer,
+                None => w.create_layer(pixels)?,
             };
+            // Track the surface before any setup or paint that may fail.
+            self.cc_layers.insert(id, (layer, pixels, r));
+            if existing.is_none() {
+                w.set_layer_input_region(layer, Some(&[]))?;
+            }
             let changed = existing.is_some_and(|old| old.2 != r);
             if changed || existing.is_none() {
                 self.cc_motion_serial = self.cc_motion_serial.wrapping_add(1).max(10);
@@ -1512,7 +1521,6 @@ impl Bar {
                     .paint_edit_layer(id, &mut c, look, &self.frame.status)?;
                 Ok(c.finish())
             })?;
-            self.cc_layers.insert(id, (layer, pixels, r));
         }
         self.cc.editor.layered = true;
         if let Some(r) = self.cc.editor.menu_rect() {
@@ -1524,9 +1532,9 @@ impl Bar {
                 id
             } else {
                 let id = w.create_layer((r[2].ceil() as u32, r[3].ceil() as u32))?;
+                self.cc_menu_layer = Some((id, r));
                 w.set_layer_input_region(id, Some(&[]))?;
                 w.set_position(id, r[0], r[1])?;
-                self.cc_menu_layer = Some((id, r));
                 id
             };
             let pane = Pane {
@@ -1585,7 +1593,8 @@ impl Bar {
             crate::ccaux::mapped(&self.name, resources);
         }
         if let Err(error) = self.sync_cc_layers(w) {
-            eprintln!("nidara-shell: CC layers: {error}");
+            eprintln!("nidara-shell: CC layers: {error}. Painting the editor on the bar.");
+            self.cc_layers_failed = true;
             self.clear_cc_layers(w);
         }
         self.sync_surface(w);
@@ -2126,6 +2135,7 @@ impl Application for Bar {
     fn event(&mut self, event: Event, w: &mut Window) -> nk_wayland::Result<()> {
         match event {
             Event::Configure => {
+                w.keep_last_frame_on_paint_error();
                 self.width = f64::from(w.size().0);
                 if !self.tried_look {
                     self.tried_look = true;
@@ -2541,6 +2551,9 @@ impl Application for Bar {
     }
 
     fn idle(&mut self, w: &mut Window) -> nk_wayland::Result<()> {
+        if self.popup.is_none() && self.look.as_mut().is_some_and(Look::refresh) {
+            self.refresh(w);
+        }
         if self.popup.as_ref().is_some_and(|p| p.animating()) {
             self.sync_popup(w);
         }
@@ -2692,13 +2705,19 @@ impl Application for Bar {
                         };
                         let style = self.style().unwrap();
                         let look = self.look.as_mut().unwrap();
-                        if let Ok(layout) = look.text.layout(&text, &style, f32::MAX) {
-                            let h = f64::from(layout.measured_size().height);
-                            let at = (
-                                (b[0] + m::TEXT_PAD) as f32,
-                                (b[1] + (b[3] - h) / 2.).round() as f32,
-                            );
-                            c.layout(&layout, at, ink(1.))?;
+                        let painted =
+                            look.text
+                                .layout(&text, &style, f32::MAX)
+                                .and_then(|layout| {
+                                    let h = f64::from(layout.measured_size().height);
+                                    let at = (
+                                        (b[0] + m::TEXT_PAD) as f32,
+                                        (b[1] + (b[3] - h) / 2.).round() as f32,
+                                    );
+                                    c.layout(&layout, at, ink(1.))
+                                });
+                        if let Err(error) = painted {
+                            nk::diagnostics::warning(format!("paint bar {item:?}: {error}"));
                         }
                     }
                     Item::Island => {}
@@ -2732,7 +2751,7 @@ impl Application for Bar {
             let look = self.look.as_mut().unwrap();
             c.push_zoom(pivot, now.scale);
             c.push_opacity(now.content);
-            self.cc.paint(&mut c, look, &self.frame.status, fallback)?;
+            self.cc.paint(&mut c, look, &self.frame.status, fallback);
             c.pop_opacity();
             c.pop_zoom();
         }
@@ -2786,7 +2805,7 @@ impl Application for Bar {
                     namespace: &self.name,
                     scale: f.scale,
                 },
-            )?;
+            );
         }
         Ok(c.finish())
     }

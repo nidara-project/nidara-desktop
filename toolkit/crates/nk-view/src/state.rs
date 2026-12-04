@@ -325,6 +325,13 @@ impl ViewState {
             .position(|p| &p.key == key)
             .is_some_and(|i| self.under(i, root))
     }
+    pub(crate) fn is_in_subtree(&self, key: &Key, root: &Key) -> bool {
+        let Some(root) = self.index(root) else {
+            return false;
+        };
+        self.index(key).is_some_and(|index| self.under(index, root))
+    }
+
     /// The lifted pane's rectangle in the surface, whole pixels: its layer's place and size.
     /// None when it is not laid out (a closed sidebar).
     pub fn lifted_rect(&self) -> Option<Rect> {
@@ -396,7 +403,8 @@ impl ViewState {
     }
     pub(crate) fn focus_lease(&self, key: &Key) -> Option<FocusLease> {
         let i = self.index(key)?;
-        if !self.enabled(i) || !self.on_page(i) {
+        if !matches!(self.placed[i].what, What::Control(_)) || !self.enabled(i) || !self.on_page(i)
+        {
             return None;
         }
         Some(FocusLease {
@@ -410,7 +418,8 @@ impl ViewState {
         let Some(i) = self.index(&lease.key) else {
             return false;
         };
-        if !self.enabled(i)
+        if !matches!(self.placed[i].what, What::Control(_))
+            || !self.enabled(i)
             || !self.on_page(i)
             || self.components.instance(&lease.key) != lease.instance
             || self.placed[i]
@@ -2645,7 +2654,9 @@ impl ViewState {
                             content(base),
                         );
                         canvas.pop_clip();
-                        r?;
+                        if let Err(error) = r {
+                            crate::diagnostics::warning(format!("paint text {}: {error}", p.key.0));
+                        }
                     }
                 }
                 What::Icon(icon) => {

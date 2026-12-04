@@ -135,13 +135,6 @@ struct Kit {
     icons: Option<nk_icons::Icons>,
 }
 
-/// The layers over the panel: the graded blur, then the search's glass over it.
-#[derive(Clone, Copy)]
-struct Layers {
-    blur: LayerId,
-    search: LayerId,
-}
-
 /// One Apps layer: opened by the hub, closed by itself or by the hub.
 pub struct Launcher {
     locale_generation: u64,
@@ -157,8 +150,10 @@ pub struct Launcher {
     state: ViewState,
     kit: Option<Kit>,
     layout: Option<PanelLayout>,
-    layers: Option<Layers>,
-    /// The frame painted last, its search taken out onto its layer: the panel's glass.
+    blur_layer: Option<LayerId>,
+    search_layer: Option<LayerId>,
+    layers_failed: bool,
+    /// The panel's glass, with the search taken out while it has its own layer.
     last: nk::Frame,
     /// A press on a tile: which (its place in `all`), where, its serial; a drag once it
     /// moves far enough.
@@ -224,7 +219,9 @@ impl Launcher {
             state: ViewState::new(REGIONS),
             kit: None,
             layout: None,
-            layers: None,
+            blur_layer: None,
+            search_layer: None,
+            layers_failed: false,
             last: nk::Frame::default(),
             pressed: None,
             serial: None,
@@ -777,24 +774,66 @@ impl Launcher {
         self.refresh(w);
     }
 
-    /// The frame for this turn, its search taken out onto its layer and the blur placed
-    /// under it; then a paint.
+    fn create_layers(&mut self, w: &mut Window) -> nk_wayland::Result<()> {
+        // Keep both IDs as soon as they exist so partial setup can be undone.
+        let blur = w.create_layer((1, 1))?;
+        self.blur_layer = Some(blur);
+        w.set_layer_input_region(blur, Some(&[]))?;
+        let search = w.create_layer((1, 1))?;
+        self.search_layer = Some(search);
+        w.set_layer_input_region(search, Some(&[]))?;
+        self.state.lift(Some(SEARCH_PANE.into()));
+        Ok(())
+    }
+
+    fn use_inline_search(&mut self, w: &mut Window, error: String) {
+        nk::diagnostics::warning(format!("Apps search moved to the root surface: {error}"));
+        self.layers_failed = true;
+        for id in [self.search_layer.take(), self.blur_layer.take()]
+            .into_iter()
+            .flatten()
+        {
+            if let Err(error) = w.destroy_layer(id) {
+                nk::diagnostics::warning(format!("retire Apps layer: {error}"));
+            }
+        }
+        self.state.lift(None);
+        if w.root_pointer_position().is_none() {
+            self.state.pointer_leave();
+            self.pointer = (-1., -1.);
+            self.pressed = None;
+            self.outside_press = false;
+        }
+        w.set_text_input(self.state.text_input());
+    }
+
+    fn collect_frame(&mut self) {
+        if let Some(kit) = &self.kit {
+            self.last = self.state.frame(&kit.tokens, Instant::now());
+        }
+    }
+
+    /// Paint the frame for this turn, with the search and blur lifted when available.
     fn refresh(&mut self, w: &mut Window) {
         if self.closing {
             return;
         }
-        if let Some(kit) = &self.kit {
-            self.last = self.state.frame(&kit.tokens, Instant::now());
-        }
-        if let Err(e) = self.sync_layers(w) {
-            eprintln!("nidara-shell: Apps cannot place its search: {e}");
+        self.collect_frame();
+        if let Err(error) = self.sync_layers(w) {
+            self.use_inline_search(w, error);
+            // Layer preparation may already have removed the search from the frame.
+            self.collect_frame();
         }
         w.redraw();
     }
 
     fn sync_layers(&mut self, w: &mut Window) -> nk_wayland::Result<()> {
-        let (Some(layers), Some(l), Some(kit)) = (self.layers, self.layout, self.kit.as_mut())
-        else {
+        let (Some(blur_layer), Some(search_layer), Some(l), Some(kit)) = (
+            self.blur_layer,
+            self.search_layer,
+            self.layout,
+            self.kit.as_mut(),
+        ) else {
             return Ok(());
         };
         let s = &kit.tokens.icon_grid;
@@ -812,10 +851,10 @@ impl Launcher {
         } else {
             (blur[2].ceil() as u32, blur[3].ceil() as u32)
         };
-        w.set_position(layers.blur, blur[0], blur[1])?;
-        w.set_layer_size(layers.blur, size)?;
+        w.set_position(blur_layer, blur[0], blur[1])?;
+        w.set_layer_size(blur_layer, size)?;
         w.set_layer_blur(
-            layers.blur,
+            blur_layer,
             kit.blur,
             &nk::graded_panes(
                 &s.blur_curve,
@@ -824,29 +863,29 @@ impl Launcher {
                 self.scale,
             ),
         )?;
-        w.paint_layer(layers.blur, |frame| {
+        w.paint_layer(blur_layer, |frame| {
             Ok(Canvas::new(frame.pixel_width, frame.pixel_height, frame.scale).finish())
         })?;
         let lifted = self.state.lift_out(&mut self.last);
         let (Some(r), Some(f), false) = (self.state.lifted_rect(), lifted, hidden) else {
-            w.set_layer_material(layers.search, None)?;
-            w.set_layer_input_region(layers.search, Some(&[]))?;
-            w.set_layer_size(layers.search, (1, 1))?;
-            w.paint_layer(layers.search, |frame| {
+            w.set_layer_material(search_layer, None)?;
+            w.set_layer_input_region(search_layer, Some(&[]))?;
+            w.set_layer_size(search_layer, (1, 1))?;
+            w.paint_layer(search_layer, |frame| {
                 Ok(Canvas::new(frame.pixel_width, frame.pixel_height, frame.scale).finish())
             })?;
             return Ok(());
         };
-        w.set_position(layers.search, r[0], r[1])?;
-        w.set_layer_size(layers.search, (r[2].max(1.) as u32, r[3].max(1.) as u32))?;
-        w.set_layer_input_region(layers.search, None)?;
-        w.set_layer_material(layers.search, glass(self.look.as_ref(), &f).as_ref())?;
+        w.set_position(search_layer, r[0], r[1])?;
+        w.set_layer_size(search_layer, (r[2].max(1.) as u32, r[3].max(1.) as u32))?;
+        w.set_layer_input_region(search_layer, None)?;
+        w.set_layer_material(search_layer, glass(self.look.as_ref(), &f).as_ref())?;
         let (state, look, icons) = (
             &self.state,
             kit.tokens.with_types(&kit.types),
             &mut kit.icons,
         );
-        w.paint_layer(layers.search, |frame| {
+        w.paint_layer(search_layer, |frame| {
             let mut c = Canvas::at(
                 frame.pixel_width,
                 frame.pixel_height,
@@ -1100,6 +1139,7 @@ impl Application for Launcher {
         );
         match event {
             Event::Configure => {
+                w.keep_last_frame_on_paint_error();
                 let _span = crate::icon_metrics::span(
                     "apps-stage",
                     serde_json::json!({"instance":self.metrics_id,"stage":"configure"}),
@@ -1107,15 +1147,12 @@ impl Application for Launcher {
                 self.size = w.size();
                 self.scale = w.scale();
                 self.load_look();
-                if self.layers.is_none() && w.supports_layers() {
-                    // The blur first, so the search's glass lies over it. It takes no pointer.
-                    let blur = w.create_layer((1, 1))?;
-                    w.set_layer_input_region(blur, Some(&[]))?;
-                    let search = w.create_layer((1, 1))?;
-                    w.set_layer_input_region(search, Some(&[]))?;
-                    self.layers = Some(Layers { blur, search });
-                    // Only with a layer to draw it on: without (D5) the panel paints it.
-                    self.state.lift(Some(SEARCH_PANE.into()));
+                if self.search_layer.is_none()
+                    && !self.layers_failed
+                    && w.supports_layers()
+                    && let Err(error) = self.create_layers(w)
+                {
+                    self.use_inline_search(w, error);
                 }
                 let first = self.layout.is_none();
                 self.relayout();
@@ -1142,7 +1179,7 @@ impl Application for Launcher {
                 self.refresh(w);
             }
             Event::Closed => self.finish(w),
-            Event::Layer { id, event } if self.layers.is_some_and(|l| l.search == id) => {
+            Event::Layer { id, event } if self.search_layer == Some(id) => {
                 if !self.dragging {
                     self.search_event(event, w);
                 }

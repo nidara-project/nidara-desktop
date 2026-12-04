@@ -6302,6 +6302,9 @@ fn modal_focus_lease_requires_the_same_shown_enabled_component_instance() {
     assert!(state.restore_focus(&lease));
     update(&mut state, control().enabled(false));
     assert!(!state.restore_focus(&lease));
+    update(&mut state, Node::spacer("launch"));
+    assert!(!state.restore_focus(&lease));
+    assert!(state.focus_lease(&"launch".into()).is_none());
     update(&mut state, Node::spacer("gone"));
     assert!(!state.restore_focus(&lease));
     update(&mut state, control());

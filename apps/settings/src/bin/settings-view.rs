@@ -2,20 +2,31 @@
 //! Settings, the application (#1103 8z): installed as `/usr/bin/nidara-settings`, the one
 //! path Config1 trusts as Settings, and started as that command or by D-Bus activation of
 //! `org.nidara.Settings` (`entry`).
-use nk::{AppWindow, Glyphs, Labels, WindowLook};
+use nk::{AppWindow, Glyphs, Labels, WindowAppearance};
 use nk_settings::{
     client::Client,
     entry::{self, Asked},
     exports::Exports,
-    portal::Portal,
-    view_settings::{Model, listed},
+    file_chooser::{Open, Operation, StartError, WALLPAPER_IMAGES},
+    view_settings::{IconFor, Model, listed},
 };
 use nk_text::{FontSet, ParleyBackend};
-use nk_wayland::{Application, Event, Frame, Material, Options, Result, Window, WindowBackground};
+use nk_wayland::{
+    Activation, Application, Event, Frame, Material, Options, Result, Window, WindowBackground,
+};
 use std::{collections::HashMap, path::PathBuf, sync::Arc, time::Instant};
+
+/// Preparation is local to the requested dialog. The modal runner still owns
+/// errors from the parent and its Wayland connection once invoked.
+fn dialog_options<T>(name: &str, options: Result<T>) -> Option<T> {
+    options
+        .map_err(|error| eprintln!("nidara-settings-view: could not prepare {name}: {error}"))
+        .ok()
+}
+
 struct Settings {
     exports: Exports,
-    portal: Portal,
+    appearance: WindowAppearance,
     client: Client,
     model: Model,
     host: AppWindow,
@@ -32,11 +43,10 @@ struct Settings {
     chooser: nk_settings::file_chooser::Chooser,
     choosing: u64,
     /// Whose icon the chooser is open for.
-    icon_for: Option<nk_settings::view_settings::IconFor>,
+    icon_for: Option<IconFor>,
     /// What `org.nidara.Settings` is asked: by the shell, or by a second start.
     requests: async_channel::Receiver<entry::Request>,
-    /// Requests that came with a token, and their answers: answered once the window is
-    /// raised, which it can be only after its first painted frame.
+    /// Replies to requests with a token wait for the attempt to raise the painted window.
     raising: Vec<(entry::Request, String)>,
     /// The token this process was started with.
     startup_activation: Option<String>,
@@ -56,10 +66,14 @@ impl Settings {
             self.model
                 .activate(page, false, &mut self.client, &self.exports, Instant::now())?;
         self.dirty |= changed;
-        if changed || self.model.selected() == Some(id) {
-            return Ok(None);
-        }
         let s = self.client.session();
+        if changed || self.model.selected() == Some(id) {
+            return Ok(self
+                .model
+                .page(&self.host, s, &self.exports)
+                .err()
+                .map(|_| format!("page unavailable: {id}")));
+        }
         let valid: Vec<&str> = (self.exports.pages.iter())
             .filter(|p| p.parent.is_none() && listed(p, s))
             .map(|p| p.id.as_str())
@@ -109,27 +123,23 @@ impl Settings {
         }
         Ok(())
     }
-    /// Raises the window for the tokens waiting, once it has painted.
-    fn raise(&mut self, window: &mut Window) -> Result<()> {
-        // The first commit is the empty one that configures the window.
-        if window.commits() < 2 {
-            return Ok(());
-        }
-        if let Some(token) = self.startup_activation.take()
-            && window.activate(token)? == nk_wayland::Activation::Unsupported
-        {
-            eprintln!("nidara-settings: the compositor has no xdg-activation");
+    /// Sends the waiting instance tokens once the window has painted and replies to each request.
+    fn raise(&mut self, window: &mut Window) {
+        if !window.has_painted_frame() {
+            return;
         }
         for (mut request, answer) in std::mem::take(&mut self.raising) {
             let Some(token) = request.activation.take() else {
                 continue;
             };
             request.respond(match window.activate(token) {
-                Ok(_) => answer,
+                Ok(Activation::Requested) => answer,
+                Ok(Activation::Unsupported) => {
+                    format!("{answer}; not raised: the compositor has no xdg-activation")
+                }
                 Err(error) => format!("{answer}; not raised: {error}"),
             });
         }
-        Ok(())
     }
     fn commit(&mut self, window: &mut Window) -> Result<()> {
         self.model.reconcile(&self.exports, self.client.session());
@@ -216,13 +226,11 @@ impl Settings {
         }
         let (m, e, s) = (&self.model, &self.exports, self.client.session());
         if self.dirty {
-            self.host.show(m.page(&self.host, s, e)?);
+            self.host.show(m.page_or_unavailable(&self.host, s, e));
             self.dirty = false;
         }
-        // Build errors are checked above; the same immutable input is used for host retries.
-        self.host.commit(window, |host| {
-            m.page(host, s, e).expect("validated manifest page")
-        })?;
+        self.host
+            .commit(window, |host| m.page_or_unavailable(host, s, e))?;
         Ok(())
     }
     fn actions(
@@ -278,17 +286,22 @@ impl Settings {
                     continue;
                 }
             }
-            if self
+            match self
                 .model
-                .activate(a, dragging, &mut self.client, &self.exports, Instant::now())?
+                .activate(a, dragging, &mut self.client, &self.exports, Instant::now())
             {
-                self.host.to_top();
+                Ok(true) => self.host.to_top(),
+                Ok(false) => {}
+                Err(error) => {
+                    nk::diagnostics::warning(format!("Settings action {}: {error}", launcher.0));
+                    continue;
+                }
             }
             if let Some((key, initial)) = self.model.take_font_request() {
                 self.choose_font(window, &launcher, &key, initial)?;
             }
             if let Some(whose) = self.model.take_icon_request() {
-                self.choose_icon(whose)?;
+                self.choose_icon(whose);
             }
             if let Some(request) = self.model.users.take_request() {
                 self.users_dialog(window, &launcher, request)?;
@@ -304,40 +317,31 @@ impl Settings {
         launcher: &nk::Key,
         request: nk_settings::users::Request,
     ) -> Result<()> {
-        use nk::{DialogAnswer, DialogButton};
+        use nk::DialogAnswer;
         use nk_settings::users::{Request, dialogs};
         if let Request::Photo = request {
-            return self.choose_icon(nk_settings::view_settings::IconFor::Photo);
+            self.choose_icon(IconFor::Photo);
+            return Ok(());
         }
-        let (portal, e) = (&self.portal, &self.exports);
-        let mut appearance = || -> Result<Option<(WindowLook, bool)>> {
-            Ok(if portal.changed() {
-                let a = portal.read()?;
-                Some((WindowLook::load(e, &a)?, a.reduced_motion))
-            } else {
-                None
-            })
-        };
+        let e = &self.exports;
+        let appearance = &mut self.appearance;
+        let mut appearance = || Ok(appearance.poll(e));
         let (model, client) = (&self.model, &self.client);
-        let parent = |host: &AppWindow| {
-            model
-                .page(host, client.session(), e)
-                .expect("validated manifest page")
-        };
+        let parent = |host: &AppWindow| model.page_or_unavailable(host, client.session(), e);
         match request {
             Request::Photo => {}
             Request::Frame(photo) => {
+                let Some(spec) = dialog_options("photo crop dialog", dialogs::Frame::spec(e))
+                else {
+                    return Ok(());
+                };
                 let mut pictures = model.users.pictures();
                 pictures.insert(dialogs::CROP_PICTURE.into(), photo.preview.clone());
                 self.host.set_pictures(pictures);
                 let mut frame = dialogs::Frame::new(e, &mut appearance, photo.size());
-                let answer = self.host.run_dialog(
-                    window,
-                    launcher,
-                    dialogs::Frame::spec(e)?,
-                    &mut frame,
-                    parent,
-                );
+                let answer = self
+                    .host
+                    .run_dialog(window, launcher, spec, &mut frame, parent);
                 let crop = frame.crop;
                 self.host.set_pictures(self.model.users.pictures());
                 if answer? == DialogAnswer::Button("use".into()) {
@@ -345,20 +349,23 @@ impl Settings {
                 }
             }
             Request::OwnPassword => {
+                let Some(spec) = dialog_options("password dialog", dialogs::OwnPassword::spec(e))
+                else {
+                    return Ok(());
+                };
                 let mut own = dialogs::OwnPassword::new(e, &mut appearance);
-                self.host.run_dialog(
-                    window,
-                    launcher,
-                    dialogs::OwnPassword::spec(e)?,
-                    &mut own,
-                    parent,
-                )?;
+                self.host
+                    .run_dialog(window, launcher, spec, &mut own, parent)?;
             }
             Request::Password(uid) => {
                 let Some(name) = model.users.person(uid).map(|p| p.name.clone()) else {
                     return Ok(());
                 };
-                let spec = dialogs::SetPassword::spec(e, &name)?;
+                let Some(spec) =
+                    dialog_options("password dialog", dialogs::SetPassword::spec(e, &name))
+                else {
+                    return Ok(());
+                };
                 let Some(mut lent) = self.model.users.lend() else {
                     return Ok(());
                 };
@@ -367,16 +374,17 @@ impl Settings {
                     let mut set = dialogs::SetPassword::new(&mut lent, e, &mut appearance, uid);
                     self.host
                         .run_dialog(window, launcher, spec, &mut set, |host| {
-                            model
-                                .page(host, client.session(), e)
-                                .expect("validated manifest page")
+                            model.page_or_unavailable(host, client.session(), e)
                         })
                 };
                 self.model.users.restore(lent);
                 answer?;
             }
             Request::Add => {
-                let spec = dialogs::AddUser::spec(e)?;
+                let Some(spec) = dialog_options("add user dialog", dialogs::AddUser::spec(e))
+                else {
+                    return Ok(());
+                };
                 let Some(mut lent) = self.model.users.lend() else {
                     return Ok(());
                 };
@@ -385,9 +393,7 @@ impl Settings {
                     let mut add = dialogs::AddUser::new(&mut lent, e, &mut appearance);
                     self.host
                         .run_dialog(window, launcher, spec, &mut add, |host| {
-                            model
-                                .page(host, client.session(), e)
-                                .expect("validated manifest page")
+                            model.page_or_unavailable(host, client.session(), e)
                         })
                 };
                 self.model.users.restore(lent);
@@ -397,31 +403,11 @@ impl Settings {
                 let Some(p) = model.users.person(uid).cloned() else {
                     return Ok(());
                 };
-                let alert = nk::Alert {
-                    title: e
-                        .text("settings.users.other.delete.confirm.title")?
-                        .to_owned(),
-                    message: e
-                        .text("settings.users.other.delete.confirm.message")?
-                        .replace("{0}", &p.name),
-                    detail: Some(
-                        e.text("settings.users.other.delete.confirm.detail")?
-                            .replace("{0}", &p.user),
-                    ),
-                    countdown: None,
-                    buttons: vec![
-                        dialogs::button(e, "cancel", "settings.users.other.cancel", false, true)?,
-                        DialogButton {
-                            destructive: true,
-                            ..dialogs::button(
-                                e,
-                                "delete",
-                                "settings.users.other.delete",
-                                false,
-                                true,
-                            )?
-                        },
-                    ],
+                let Some(alert) = dialog_options(
+                    "delete user alert",
+                    dialogs::delete_alert(e, &p.name, &p.user),
+                ) else {
+                    return Ok(());
                 };
                 let answer = self.host.run_alert(
                     window,
@@ -443,64 +429,62 @@ impl Settings {
         self.dirty = true;
         Ok(())
     }
-    /// The system menu's icon or an app's, from the portal's file chooser; the model writes
-    /// the answer.
-    fn choose_icon(&mut self, whose: nk_settings::view_settings::IconFor) -> Result<()> {
-        use nk_settings::file_chooser::{Open, Operation, StartError};
-        use nk_settings::view_settings::IconFor;
-        // One chooser at a time: a second press while it is open does nothing.
-        if self.chooser.pending() {
-            return Ok(());
-        }
-        let e = &self.exports;
-        let open = match &whose {
-            IconFor::Bar => Open {
-                parent: String::new(),
-                title: e.text("settings.bar.change-icon")?.to_owned(),
-                images_label: e.text("settings.bar.icon-custom")?.to_owned(),
-                mimes: nk_settings::bar::ICON_IMAGES,
-                current_folder: None,
-                directory: false,
-            },
-            IconFor::Photo => Open {
-                parent: String::new(),
-                title: e.text("settings.users.avatar.pick")?.to_owned(),
-                images_label: e.text("settings.users.avatar.filter")?.to_owned(),
-                mimes: nk_settings::users::PHOTO_IMAGES,
-                current_folder: None,
-                directory: false,
-            },
-            IconFor::App(_) => Open {
-                parent: String::new(),
-                title: e.text("settings.apps.dialog.select-icon")?.to_owned(),
-                images_label: e.text("settings.apps.filter.images")?.to_owned(),
-                mimes: nk_settings::applications::ICON_IMAGES,
-                current_folder: None,
-                directory: false,
-            },
-            IconFor::Wallpaper => Open {
-                parent: String::new(),
-                title: e.text("settings.appearance.dialog.wallpaper")?.to_owned(),
-                images_label: e.text("settings.appearance.filter.images")?.to_owned(),
-                mimes: nk_settings::file_chooser::WALLPAPER_IMAGES,
-                current_folder: None,
-                directory: false,
-            },
-            IconFor::WallpaperFolder => Open {
-                parent: String::new(),
-                title: e.text("settings.wallpaper.folder.dialog")?.to_owned(),
-                images_label: e.text("settings.appearance.filter.images")?.to_owned(),
-                mimes: nk_settings::file_chooser::WALLPAPER_IMAGES,
-                // Where it changes through now, when that is still a folder.
-                current_folder: self
-                    .client
+    fn file_chooser_options(&self, whose: &IconFor) -> Result<Open> {
+        let (title, images, mimes) = match whose {
+            IconFor::Bar => (
+                "settings.bar.change-icon",
+                "settings.bar.icon-custom",
+                nk_settings::bar::ICON_IMAGES,
+            ),
+            IconFor::Photo => (
+                "settings.users.avatar.pick",
+                "settings.users.avatar.filter",
+                nk_settings::users::PHOTO_IMAGES,
+            ),
+            IconFor::App(_) => (
+                "settings.apps.dialog.select-icon",
+                "settings.apps.filter.images",
+                nk_settings::applications::ICON_IMAGES,
+            ),
+            IconFor::Wallpaper => (
+                "settings.appearance.dialog.wallpaper",
+                "settings.appearance.filter.images",
+                WALLPAPER_IMAGES,
+            ),
+            IconFor::WallpaperFolder => (
+                "settings.wallpaper.folder.dialog",
+                "settings.appearance.filter.images",
+                WALLPAPER_IMAGES,
+            ),
+        };
+        let directory = matches!(whose, IconFor::WallpaperFolder);
+        Ok(Open {
+            parent: String::new(),
+            title: self.exports.text(title)?.to_owned(),
+            images_label: self.exports.text(images)?.to_owned(),
+            mimes,
+            // Start the folder choice in the configured folder while it still exists.
+            current_folder: if directory {
+                self.client
                     .session()
                     .shown("wallpaper.rotateFolder")
                     .and_then(|v| v.as_text())
                     .map(PathBuf::from)
-                    .filter(|p| p.is_absolute() && p.is_dir()),
-                directory: true,
+                    .filter(|p| p.is_absolute() && p.is_dir())
+            } else {
+                None
             },
+            directory,
+        })
+    }
+
+    /// Ask the portal for an icon, a photo, or a wallpaper file or folder.
+    fn choose_icon(&mut self, whose: IconFor) {
+        if self.chooser.pending() {
+            return;
+        }
+        let Some(open) = dialog_options("file chooser", self.file_chooser_options(&whose)) else {
+            return;
         };
         self.choosing += 1;
         match self.chooser.start(
@@ -511,16 +495,15 @@ impl Settings {
             },
             open,
         ) {
-            Ok(()) => {
-                self.icon_for = Some(whose);
-                Ok(())
+            Ok(()) => self.icon_for = Some(whose),
+            Err(StartError::Busy) => {}
+            Err(StartError::Failed(e)) => {
+                eprintln!("nidara-settings-view: could not start file chooser: {e}");
             }
-            Err(StartError::Busy) => Ok(()),
-            Err(StartError::Failed(e)) => Err(e),
         }
     }
-    fn chosen_icon(&mut self) -> Result<()> {
-        let current = nk_settings::file_chooser::Operation {
+    fn chosen_icon(&mut self) {
+        let current = Operation {
             mount: 1,
             request: self.choosing,
         };
@@ -528,7 +511,7 @@ impl Settings {
             Some(Ok(Some(path))) => {
                 if let Some(whose) = self.icon_for.take() {
                     self.model
-                        .icon_chosen(&whose, &path, &mut self.client, &self.exports)?;
+                        .icon_chosen(&whose, &path, &mut self.client, &self.exports);
                     self.dirty = true;
                 }
             }
@@ -539,7 +522,6 @@ impl Settings {
                 eprintln!("nidara-settings-view: the icon chooser failed: {e}")
             }
         }
-        Ok(())
     }
     /// A font row's dialog, modal over the window; its answer is written by the model.
     fn choose_font(
@@ -556,20 +538,25 @@ impl Settings {
         } else {
             "settings.appearance.interface-font"
         };
-        let labels = nk::FontDialogLabels {
-            title: t(title)?,
-            close: t("settings.window.close")?,
-            cancel: t("settings.native.cancel")?,
-            choose: t("settings.native.select")?,
-            search: t("settings.native.font.search")?,
-            clear_search: t("settings.native.font.clear")?,
-            family: t("settings.native.font.families")?,
-            style: t("settings.native.font.styles")?,
-            size: t("settings.native.font.points")?,
-            no_matches: t("settings.native.font.none")?,
-            sample: t("settings.native.font.preview")?,
+        let labels = (|| {
+            Ok(nk::FontDialogLabels {
+                title: t(title)?,
+                close: t("settings.window.close")?,
+                cancel: t("settings.native.cancel")?,
+                choose: t("settings.native.select")?,
+                search: t("settings.native.font.search")?,
+                clear_search: t("settings.native.font.clear")?,
+                family: t("settings.native.font.families")?,
+                style: t("settings.native.font.styles")?,
+                size: t("settings.native.font.points")?,
+                no_matches: t("settings.native.font.none")?,
+                sample: t("settings.native.font.preview")?,
+            })
+        })();
+        let Some(labels) = dialog_options("font chooser", labels) else {
+            return Ok(());
         };
-        let (portal, model, client) = (&self.portal, &self.model, &self.client);
+        let (appearance, model, client) = (&mut self.appearance, &self.model, &self.client);
         let chosen = nk::FontDialog::new(initial)
             .labels(labels)
             .monospace_only(key == "appearance.monoFont")
@@ -578,31 +565,29 @@ impl Settings {
                 window,
                 launcher,
                 || {
-                    Ok(if portal.changed() {
-                        let a = portal.read()?;
-                        nk::DialogUpdate {
-                            appearance: Some((WindowLook::load(e, &a)?, a.reduced_motion)),
-                            ..Default::default()
-                        }
-                    } else {
-                        nk::DialogUpdate::default()
+                    Ok(nk::DialogUpdate {
+                        appearance: appearance.poll(e),
+                        ..Default::default()
                     })
                 },
-                |host| {
-                    model
-                        .page(host, client.session(), e)
-                        .expect("validated manifest page")
-                },
+                |host| model.page_or_unavailable(host, client.session(), e),
             )?;
-        if let Some(choice) = chosen {
-            self.model
-                .font_chosen(key, &choice, &mut self.client, &self.exports)?;
+        if let Some(choice) = chosen
+            && let Err(error) =
+                self.model
+                    .font_chosen(key, &choice, &mut self.client, &self.exports)
+        {
+            eprintln!("nidara-settings-view: could not apply font choice for {key}: {error}");
         }
         self.dirty = true;
         Ok(())
     }
 }
 impl Application for Settings {
+    fn take_startup_activation(&mut self) -> Option<String> {
+        self.startup_activation.take()
+    }
+
     fn window_controls(&self) -> bool {
         true
     }
@@ -633,22 +618,18 @@ impl Application for Settings {
     fn idle(&mut self, window: &mut Window) -> Result<()> {
         self.requests()?;
         let notices = self.client.poll();
-        self.model.notices(&notices, &self.exports)?;
+        self.model.notices(&notices, &self.exports);
         if !notices.is_empty() {
             self.dirty = true;
             self.host.cancel_menu();
             self.commit(window)?;
         }
-        if self.portal.changed() {
+        if let Some((look, reduced_motion)) = self.appearance.poll(&self.exports) {
+            self.host.set_look(look, reduced_motion);
             self.dirty = true;
-            let appearance = self.portal.read()?;
-            self.host.set_look(
-                WindowLook::load(&self.exports, &appearance)?,
-                appearance.reduced_motion,
-            );
         }
         self.dirty |= self.model.about.poll();
-        self.dirty |= self.model.poll_region(&mut self.client, &self.exports)?;
+        self.dirty |= self.model.poll_region(&mut self.client, &self.exports);
         self.dirty |= self.model.audio.poll();
         self.dirty |= self.model.network.poll();
         self.dirty |= self.model.bluetooth.poll();
@@ -660,20 +641,22 @@ impl Application for Settings {
             self.dirty = true;
         }
         self.dirty |= self.model.tick(self.client.session());
-        self.chosen_icon()?;
+        self.chosen_icon();
         let actions = self.host.idle()?;
         self.actions(actions, window, None)?;
         self.dirty |= self
             .model
-            .flush(&mut self.client, &self.exports, Instant::now())?;
+            .flush(&mut self.client, &self.exports, Instant::now());
         self.commit(window)?;
-        self.raise(window)
+        self.raise(window);
+        Ok(())
     }
     fn event(&mut self, event: Event, window: &mut Window) -> Result<()> {
         if matches!(event, Event::Wake) {
             self.requests()?;
             self.commit(window)?;
-            return self.raise(window);
+            self.raise(window);
+            return Ok(());
         }
         if matches!(event, Event::PointerLeave | Event::Focus(false)) {
             self.dirty |= self.model.display.cancel_drag();
@@ -687,7 +670,7 @@ impl Application for Settings {
             self.pointer_down = *pressed;
         }
         let notices = self.client.poll();
-        self.model.notices(&notices, &self.exports)?;
+        self.model.notices(&notices, &self.exports);
         if !notices.is_empty() {
             self.dirty = true;
             self.host.cancel_menu();
@@ -741,7 +724,8 @@ impl Application for Settings {
         let (_, actions) = self.host.event(event, window)?;
         self.actions(actions, window, serial)?;
         self.commit(window)?;
-        self.raise(window)
+        self.raise(window);
+        Ok(())
     }
     fn paint(&mut self, frame: Frame) -> Result<Vec<u8>> {
         self.host.paint(frame)
@@ -787,10 +771,8 @@ fn run(activation: Option<String>) -> Result<()> {
     nk_settings::session::set_translator(Box::new(move |key| {
         catalogue.text(key).ok().map(str::to_owned)
     }));
-    let portal = Portal::watch(&bus)?;
-    let appearance = portal.read()?;
+    let (appearance, look, reduced_motion) = WindowAppearance::start(&bus, &exports)?;
     let client = Client::start(bus.clone())?;
-    let look = WindowLook::load(&exports, &appearance)?;
     let reference = nk_settings::exports::icon_reference();
     let title = exports.text("settings.native.application")?.to_owned();
     let labels = Labels {
@@ -818,12 +800,12 @@ fn run(activation: Option<String>) -> Result<()> {
             }
             glyphs
         },
-        appearance.reduced_motion,
+        reduced_motion,
     );
     let size = nk_settings::exports::open_size(&exports)?;
     let mut settings = Settings {
         exports,
-        portal,
+        appearance,
         client,
         model: Model::default(),
         host,

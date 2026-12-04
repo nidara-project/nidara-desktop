@@ -8,10 +8,10 @@
 //! and the text scale follow the appearance portal, and no portal is an error said once, never
 //! a guessed palette (PHASE1.md D4).
 use crate::menu::{Command, Label, Mark, Row};
-use nk::{MenuOutcome, MenuPlacement, PopupMenu, WindowLook};
+use nk::{AppearanceRefresh, MenuOutcome, MenuPlacement, PopupMenu, WindowLook};
 use nk_a11y::NodeId;
 use nk_platform::exports::Exports;
-use nk_platform::portal::{Appearance, Portal};
+use nk_platform::portal::Appearance;
 use nk_text::{FontSet, ParleyBackend, TextStyle};
 use nk_wayland::{PopupEvent, PopupId, PopupSide, Window};
 use std::sync::Arc;
@@ -40,14 +40,13 @@ pub struct Look {
     /// type scale and its panel glass.
     pub window: WindowLook,
     pub appearance: Appearance,
-    portal: Portal,
+    refresh: AppearanceRefresh,
 }
 
 impl Look {
     pub fn load(bus: &zbus::blocking::Connection) -> Result<Self, String> {
         let exports = Exports::load(&Exports::root())?;
-        let portal = Portal::watch(bus)?;
-        let appearance = portal.read()?;
+        let (refresh, appearance) = AppearanceRefresh::start(bus)?;
         let (base, window) = Self::styles(&exports, &appearance)?;
         Ok(Self {
             text: ParleyBackend::new(Arc::new(FontSet::discover_required()?))?,
@@ -55,7 +54,7 @@ impl Look {
             base,
             window,
             appearance,
-            portal,
+            refresh,
         })
     }
 
@@ -80,24 +79,16 @@ impl Look {
         Ok((base, window))
     }
 
-    /// Re-read the portal if it said something changed; true when the look did.
+    /// Take a validated look when it is ready; true when the look changed.
     pub fn refresh(&mut self) -> bool {
-        if !self.portal.changed() {
+        let Some((appearance, base, window)) = self.refresh.poll(|appearance| {
+            let (base, window) = Self::styles(&self.exports, &appearance)?;
+            Ok((appearance, base, window))
+        }) else {
             return false;
-        }
-        match self.portal.read().and_then(|a| {
-            let (base, window) = Self::styles(&self.exports, &a)?;
-            Ok((a, base, window))
-        }) {
-            Ok((a, base, window)) => {
-                (self.appearance, self.base, self.window) = (a, base, window);
-                true
-            }
-            Err(e) => {
-                eprintln!("nidara-shell: the appearance portal: {e}");
-                false
-            }
-        }
+        };
+        (self.appearance, self.base, self.window) = (appearance, base, window);
+        true
     }
 
     pub fn text_of(&self, label: &Label) -> String {

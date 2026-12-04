@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 use std::{
     env,
+    fs::File,
+    os::unix::fs::FileExt,
     time::{Duration, Instant},
 };
 use xkbcommon::xkb::{self, compose};
+
+const MAX_KEYMAP_BYTES: u32 = 16 * 1024 * 1024;
 
 #[derive(Clone, Debug)]
 pub struct Key {
@@ -23,9 +27,10 @@ pub struct PointerModifiers {
 
 pub struct Keyboard {
     pub root_enter: Option<u32>,
-    pub context: xkb::Context,
+    context: xkb::Context,
     pub state: Option<xkb::State>,
-    pub compose: Option<compose::State>,
+    compose: Option<compose::State>,
+    last_bad_keymap: Option<&'static str>,
     pub rate: i32,
     pub delay: i32,
     pub repeat: Option<(u32, Key, Instant)>,
@@ -64,11 +69,53 @@ impl Keyboard {
             context,
             state: None,
             compose,
+            last_bad_keymap: None,
             rate: 0,
             delay: 0,
             repeat: None,
         }
     }
+    pub(super) fn set_keymap(&mut self, file: File, size: u32) {
+        match self.read_keymap(file, size) {
+            Ok(map) => {
+                self.state = Some(xkb::State::new(&map));
+                self.last_bad_keymap = None;
+                self.reset();
+            }
+            Err(reason) => {
+                if self.last_bad_keymap != Some(reason) {
+                    eprintln!("nk-wayland: discarded XKB keymap: {reason}");
+                    self.last_bad_keymap = Some(reason);
+                }
+            }
+        }
+    }
+
+    fn read_keymap(&self, file: File, size: u32) -> Result<xkb::Keymap, &'static str> {
+        if size == 0 || size > MAX_KEYMAP_BYTES {
+            return Err("invalid size");
+        }
+        let mut bytes = vec![0; size as usize];
+        // Several clients may hold duplicates of this fd. Leave its shared offset alone.
+        file.read_exact_at(&mut bytes, 0)
+            .map_err(|_| "could not read map")?;
+        let text = String::from_utf8(bytes).map_err(|_| "map is not UTF-8")?;
+        xkb::Keymap::new_from_string(
+            &self.context,
+            text,
+            xkb::KEYMAP_FORMAT_TEXT_V1,
+            xkb::KEYMAP_COMPILE_NO_FLAGS,
+        )
+        .ok_or("map syntax was rejected")
+    }
+
+    pub(super) fn remove_device(&mut self) {
+        self.root_enter = None;
+        self.state = None;
+        self.last_bad_keymap = None;
+        self.reset();
+    }
+
     pub fn reset(&mut self) {
         self.repeat = None;
         if let Some(c) = &mut self.compose {
@@ -135,5 +182,67 @@ impl Keyboard {
         }
         *when = now + Duration::from_secs_f64(1. / self.rate.max(1) as f64);
         Some(key.clone())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::{Seek, Write};
+
+    fn keymap_file(data: &[u8]) -> File {
+        let fd =
+            rustix::fs::memfd_create("nk-keymap-test", rustix::fs::MemfdFlags::CLOEXEC).unwrap();
+        let mut file = File::from(fd);
+        file.write_all(data).unwrap();
+        file
+    }
+
+    fn send_map(keyboard: &mut Keyboard, layout: &str) {
+        let map = xkb::Keymap::new_from_names(
+            &keyboard.context,
+            "evdev",
+            "pc105",
+            layout,
+            "",
+            None,
+            xkb::KEYMAP_COMPILE_NO_FLAGS,
+        )
+        .unwrap();
+        let mut bytes = map.get_as_string(xkb::KEYMAP_FORMAT_TEXT_V1).into_bytes();
+        bytes.push(0);
+        let mut file = keymap_file(&bytes);
+        keyboard.set_keymap(file.try_clone().unwrap(), bytes.len() as u32);
+        assert_eq!(file.stream_position().unwrap(), bytes.len() as u64);
+    }
+
+    #[test]
+    fn rejects_bad_keymap_without_replacing_state_and_accepts_a_later_map() {
+        let mut keyboard = Keyboard::new();
+        keyboard.set_keymap(keymap_file(b""), MAX_KEYMAP_BYTES + 1);
+        assert!(keyboard.press(21).is_none());
+        assert_eq!(keyboard.last_bad_keymap, Some("invalid size"));
+
+        keyboard.rate = 25;
+        send_map(&mut keyboard, "us");
+        assert_eq!(keyboard.press(21).unwrap().text, "y");
+        assert!(keyboard.repeat.is_some());
+
+        keyboard.set_keymap(keymap_file(b"x"), 2);
+        assert_eq!(keyboard.last_bad_keymap, Some("could not read map"));
+        assert!(keyboard.repeat.is_some());
+        assert_eq!(keyboard.press(21).unwrap().text, "y");
+
+        keyboard.set_keymap(keymap_file(&[0xff]), 1);
+        assert_eq!(keyboard.last_bad_keymap, Some("map is not UTF-8"));
+        assert_eq!(keyboard.press(21).unwrap().text, "y");
+
+        send_map(&mut keyboard, "de");
+        assert!(keyboard.last_bad_keymap.is_none());
+        assert!(keyboard.repeat.is_none());
+        assert_eq!(keyboard.press(21).unwrap().text, "z");
+
+        keyboard.remove_device();
+        assert!(keyboard.press(21).is_none());
     }
 }

@@ -186,6 +186,10 @@ the appropriate service cancellation. Reject sends a negative Bluetooth consent
 reply for confirmation, authorization or incoming files. Leaving the Control Center does not affect
 registration or a pending request.
 
+Wi-Fi, Bluetooth and polkit prompts use the kit's dark appearance reader.
+When the portal refresh fails, the open prompt keeps its appearance and input
+while the reader retries.
+
 Run `NK_SESSION_PROMPTS_ONLY=1 apps/shell/check-cc-headless.sh` for the
 private-bus prompt check, including Wi-Fi owner replacement and Bluetooth progress.
 With an authenticated shell and matching Hyalo, `NK_SESSION_PROMPT_TRUSTED=1`
@@ -297,6 +301,11 @@ the viewport edge during a return. Layer identity survives preview retargeting;
 no client timer paints glass or drives motion. Both interfaces stay at v1 with no
 capability/version gate; Hyalo and the toolkit must be updated together. See
 toolkit/CONTRACT.md.
+
+The bar tracks each tile or size-menu layer from the moment it is created. If
+setup or layer painting fails, it retires the editor's layers, ends their
+settling interval, and draws the editor on the bar for the rest of that edit.
+The next edit starts with fresh layers.
 
 ### Additional sources
 

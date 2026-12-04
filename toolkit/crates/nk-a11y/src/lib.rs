@@ -321,8 +321,9 @@ impl Snapshot {
             if self.retired.get(&n.id).is_some_and(|role| *role != n.role) {
                 return Err("semantic id reused for another role".into());
             }
-            self.retired.insert(n.id, n.role);
         }
+        self.retired
+            .extend(tree.nodes.values().map(|n| (n.id, n.role)));
         Ok(tree)
     }
 }
@@ -495,6 +496,29 @@ pub fn diff(old: Option<&Tree>, new: &Tree) -> Result<Vec<Event>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn rejected_snapshot_does_not_reserve_unpublished_ids() {
+        let mut root = Node::new(1, Role::Window, "Settings");
+        root.children = vec![3];
+        let first = Tree {
+            root: 1,
+            nodes: BTreeMap::from([(1, root), (3, Node::new(3, Role::Button, "Done"))]),
+        };
+        let mut snapshot = Snapshot::default();
+        snapshot.tree = Some(snapshot.accept(first.clone()).unwrap());
+
+        let mut next = first.clone();
+        next.nodes.get_mut(&1).unwrap().children.push(2);
+        next.nodes.insert(2, Node::new(2, Role::Button, "New"));
+        next.nodes.get_mut(&3).unwrap().role = Role::Panel;
+        assert!(snapshot.accept(next.clone()).is_err());
+        assert_eq!(snapshot.tree, Some(first));
+
+        next.nodes.get_mut(&3).unwrap().role = Role::Button;
+        next.nodes.get_mut(&2).unwrap().role = Role::Panel;
+        assert_eq!(snapshot.accept(next.clone()).unwrap(), next);
+    }
+
     #[test]
     fn description_changes_are_observable_once_without_renaming_the_button() {
         let mut node = Node::new(1, Role::Button, "Interface font");

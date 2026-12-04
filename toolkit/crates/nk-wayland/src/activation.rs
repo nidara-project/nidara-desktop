@@ -34,13 +34,22 @@ fn dispatch(
     Ok(Activation::Requested)
 }
 impl Window {
+    pub(crate) fn activate_at_startup(&mut self, token: String) {
+        let reason = match self.activate(token) {
+            Ok(Activation::Requested) => return,
+            Ok(Activation::Unsupported) => "the compositor has no xdg-activation".into(),
+            Err(error) => error,
+        };
+        eprintln!("{}: startup activation: {reason}", self.app_id);
+    }
+
     /// Consume one opaque caller token. Requested is not a focus/raise acknowledgement.
     pub fn activate(&mut self, token: String) -> Result<Activation> {
         dispatch(
             &token,
             self.toplevel.is_some() && self.surface.is_some() && self.popup.is_none(),
             self.activation.is_some(),
-            self.configured && !self.buffers.is_empty(),
+            self.configured && self.has_painted_frame(),
             || {
                 // dispatch calls this only after the corresponding live-proxy checks.
                 self.activation

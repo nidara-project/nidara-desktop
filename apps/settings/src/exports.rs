@@ -6,8 +6,12 @@
 
 use crate::manifest::{self, Page};
 pub use nk_platform::exports::{INSTALLED, Tokens, VERSION, locale, read};
-use std::ops::{Deref, DerefMut};
-use std::path::{Path, PathBuf};
+use std::{
+    collections::BTreeSet,
+    ops::{Deref, DerefMut},
+    path::{Path, PathBuf},
+    sync::Mutex,
+};
 
 pub struct Exports {
     pub pages: Vec<Page>,
@@ -30,6 +34,19 @@ impl Exports {
 
     pub fn page(&self, id: &str) -> Option<&Page> {
         self.pages.iter().find(|p| p.id == id)
+    }
+
+    /// Supplemental status or context must remain readable with incomplete exports.
+    pub(crate) fn optional_text<'a>(&'a self, key: &str, fallback: &'a str) -> &'a str {
+        static WARNED: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
+        self.text(key).unwrap_or_else(|error| {
+            if let Ok(mut warned) = WARNED.lock()
+                && warned.insert(key.to_owned())
+            {
+                eprintln!("nk-settings: {error}");
+            }
+            fallback
+        })
     }
 }
 

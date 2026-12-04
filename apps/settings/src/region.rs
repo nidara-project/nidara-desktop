@@ -39,8 +39,19 @@ const AREAS: &[&str] = &[
 pub struct Place {
     pub zone: String,
     pub city: String,
-    /// The area's i18n key; None for UTC.
+    /// The area's tzdata name; None for UTC.
     pub area: Option<String>,
+}
+
+impl Place {
+    fn area_label<'a>(&'a self, e: &'a Exports) -> Option<&'a str> {
+        self.area.as_deref().map(|area| {
+            e.optional_text(
+                &format!("settings.region.tz.area.{}", area.to_lowercase()),
+                area,
+            )
+        })
+    }
 }
 
 /// "Europe/Madrid" → Madrid under Europe; "America/Argentina/Salta" → Salta under America;
@@ -61,7 +72,7 @@ pub fn place(zone: &str) -> Option<Place> {
     Some(Place {
         zone: zone.into(),
         city,
-        area: Some(format!("settings.region.tz.area.{}", area.to_lowercase())),
+        area: Some(area.into()),
     })
 }
 
@@ -120,6 +131,12 @@ enum Outcome {
     Failed,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum LanguageStatus {
+    Installing,
+    Failed,
+}
+
 struct LanguageRequest {
     epoch: u64,
     previous: Value,
@@ -131,8 +148,7 @@ struct LanguageRequest {
 pub struct Region {
     query: String,
     pending: Option<LanguageRequest>,
-    /// The language row's status, an i18n key.
-    status: Option<&'static str>,
+    status: Option<LanguageStatus>,
 }
 
 /// What the page asks the window to do.
@@ -177,7 +193,7 @@ impl Region {
             }
             Err(error) => {
                 eprintln!("[region] could not start language change: {error}");
-                self.status = Some("settings.region.locale.lang.failed");
+                self.status = Some(LanguageStatus::Failed);
             }
         }
     }
@@ -188,7 +204,7 @@ impl Region {
         while let Some(request) = &self.pending {
             let outcome = match request.answers.try_recv() {
                 Ok(Answer::Installing) => {
-                    self.status = Some("settings.region.locale.lang.installing");
+                    self.status = Some(LanguageStatus::Installing);
                     changed = true;
                     continue;
                 }
@@ -197,8 +213,7 @@ impl Region {
                 Err(TryRecvError::Disconnected) => Outcome::Failed,
             };
             let request = self.pending.take().expect("pending language request");
-            self.status =
-                (outcome == Outcome::Failed).then_some("settings.region.locale.lang.failed");
+            self.status = (outcome == Outcome::Failed).then_some(LanguageStatus::Failed);
             let apply = outcome == Outcome::Done
                 && session.available()
                 && session
@@ -214,8 +229,16 @@ impl Region {
         self.pending.is_some()
     }
 
-    pub fn language_status(&self) -> Option<&'static str> {
-        self.status
+    pub fn language_status<'a>(&self, e: &'a Exports) -> Option<&'a str> {
+        self.status.map(|status| match status {
+            LanguageStatus::Installing => e.optional_text(
+                "settings.region.locale.lang.installing",
+                "Installing Chinese input…",
+            ),
+            LanguageStatus::Failed => {
+                e.optional_text("settings.region.locale.lang.failed", "Couldn't apply")
+            }
+        })
     }
 
     /// An action of this page (`region:…`).
@@ -242,6 +265,7 @@ impl Region {
         e: &Exports,
         types: &TypeScale,
         session: &Session,
+        error: Option<&str>,
     ) -> Result<Vec<Node>, String> {
         let body = || types.style(Type::Body, Weight::Regular);
         let small = || types.style(Type::Small, Weight::Regular);
@@ -250,8 +274,15 @@ impl Region {
             .and_then(Value::as_text)
             .unwrap_or_default();
         let active = match place(shown) {
-            Some(p) => self.label(e, &p)?,
+            Some(p) => match p.area_label(e) {
+                Some(area) => format!("{} — {area}", p.city),
+                None => p.city,
+            },
             None => shown.to_owned(),
+        };
+        let subtitle = match error {
+            Some(error) => error,
+            None => e.text("settings.region.tz.active.desc")?,
         };
         let mut nodes = vec![
             nk::Label::new(
@@ -270,7 +301,7 @@ impl Region {
                             e.text("settings.region.tz.active")?,
                             body(),
                         )
-                        .subtitle(e.text("settings.region.tz.active.desc")?, small())
+                        .subtitle(subtitle, small())
                         .trailing(
                             nk::Label::new("region/tz/active/value", active, body())
                                 .ink(Ink::Secondary),
@@ -305,12 +336,12 @@ impl Region {
                 .iter()
                 .map(|p| {
                     let option = nk::ListBoxOption::new(p.city.clone());
-                    Ok(match &p.area {
-                        Some(area) => option.subtitle(e.text(area)?),
+                    match p.area_label(e) {
+                        Some(area) => option.subtitle(area),
                         None => option,
-                    })
+                    }
                 })
-                .collect::<Result<Vec<_>, String>>()?;
+                .collect();
             nodes.push(
                 nk::Group::new(
                     "region/tz/matches/group",
@@ -347,14 +378,6 @@ impl Region {
             .into(),
         );
         Ok(nodes)
-    }
-
-    /// "Madrid — Europe", the area in the session's language.
-    fn label(&self, e: &Exports, p: &Place) -> Result<String, String> {
-        Ok(match &p.area {
-            Some(area) => format!("{} — {}", p.city, e.text(area)?),
-            None => p.city.clone(),
-        })
     }
 }
 
@@ -415,7 +438,7 @@ mod tests {
             Place {
                 zone: "America/Argentina/Salta".into(),
                 city: "Salta".into(),
-                area: Some("settings.region.tz.area.america".into()),
+                area: Some("America".into()),
             }
         );
         assert_eq!(place("America/Mexico_City").unwrap().city, "Mexico City");
@@ -490,16 +513,13 @@ mod tests {
 
         send.send(Answer::Prepared(Outcome::Cancelled)).unwrap();
         assert_eq!(region.poll(&session_a), (true, None));
-        assert!(region.language_status().is_none());
+        assert!(region.status.is_none());
 
         pick(&mut region)
             .send(Answer::Prepared(Outcome::Failed))
             .unwrap();
         assert_eq!(region.poll(&session_a), (true, None));
-        assert_eq!(
-            region.language_status(),
-            Some("settings.region.locale.lang.failed")
-        );
+        assert_eq!(region.status, Some(LanguageStatus::Failed));
 
         pick(&mut region)
             .send(Answer::Prepared(Outcome::Done))

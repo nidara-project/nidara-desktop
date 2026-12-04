@@ -11,9 +11,9 @@ use crate::{
 use nk::{
     Activated, AppWindow, Column, Dialog, DialogAnswer, DialogButton, DialogContent, DialogUpdate,
     DropDown, Expander, Image, Label, Node, PasswordEntry, Row, Space, Type, Value, Weight,
-    WindowLook,
+    WindowAppearance,
 };
-use nk_platform::{POLKIT_PROMPT_APP_ID, exports::Exports, portal::Portal};
+use nk_platform::{POLKIT_PROMPT_APP_ID, exports::Exports};
 use nk_wayland::Result;
 use zbus::blocking::Connection;
 
@@ -82,7 +82,7 @@ struct View<'a> {
     session: Option<conversation::Session<'a>>,
     exports: Exports,
     locale_generation: u64,
-    portal: Portal,
+    appearance: WindowAppearance,
     names: Vec<String>,
     user: usize,
     answered: bool,
@@ -346,13 +346,8 @@ impl DialogContent for View<'_> {
         if !announcements.is_empty() {
             update.announcement = Some(announcements.join("\n"));
         }
-        if !self.withdrawn && self.portal.changed() {
-            let mut appearance = self.portal.read()?;
-            appearance.dark = true;
-            update.appearance = Some((
-                WindowLook::load(&self.exports, &appearance)?,
-                appearance.reduced_motion,
-            ));
+        if !self.withdrawn {
+            update.appearance = self.appearance.poll(&self.exports);
         }
         Ok(update)
     }
@@ -393,13 +388,10 @@ pub(super) fn run(
         .position(|uid| *uid == current)
         .unwrap_or(0);
     let exports = Exports::load(&Exports::root())?;
-    let portal = Portal::watch(bus)?;
-    let mut appearance = portal.read()?;
-    appearance.dark = true;
+    let (appearance, look, reduced_motion) = WindowAppearance::start_dark(bus, &exports)?;
     let title = crate::i18n::text_for(&exports, "shell.prompt.polkit.title");
     let close_label = crate::i18n::text_for(&exports, "settings.window.close");
-    let look = WindowLook::load(&exports, &appearance)?;
-    let host = dialog_host(look, &title, appearance.reduced_motion)?;
+    let host = dialog_host(look, &title, reduced_motion)?;
     let mut view = View {
         request,
         status,
@@ -408,7 +400,7 @@ pub(super) fn run(
         session: None,
         exports,
         locale_generation: crate::i18n::generation(),
-        portal,
+        appearance,
         names,
         user,
         answered: false,

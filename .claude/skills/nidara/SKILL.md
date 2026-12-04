@@ -487,6 +487,10 @@ SaveFile shows a Name field (focused; a file picked in the list lends its name; 
 typed enters it) and asks with an `Alert` whose Replace is destructive before writing over a file;
 SaveFiles chooses a folder and numbers a name that is taken (`a (2).txt`), never asking. New
 Folder (saving or choosing folders) makes the folder and enters it.
+If a new listing worker cannot start, the chooser reports the failure and keeps
+its current directory, selection, history and view options. Both save methods
+leave the dialog open when a destination lookup fails. A dangling symlink
+occupies a name for SaveFiles and requires confirmation for SaveFile.
 `nk::FontButton` previews the current face with its explicit pt/px unit. `nk::FontDialog`
 uses the parent text backend's own catalogue and loads faces only for the selected family.
 Monospace filtering checks one default face per family. Choose returns the draft; the size field
@@ -583,6 +587,8 @@ Raw key/IME/arrange/blur questions stay generic; blur must not cancel another co
 input. Changes carry Text, Enter has an optional distinct action, and no-op requests do not activate.
 The clipboard host uses key/type/process-unique instance/revision plus Window request IDs;
 a newer paste intent invalidates an older reply. Never reuse a wire ID after replacing a host.
+Both Wayland paste paths discard invalid UTF-8, text over 16 MiB and stalled reads after five
+seconds. An identified request that ends without text releases its host target.
 Search composes the same editor, glyph and clear control with one chrome, returning focus;
 Escape finishes composition, then clears, then leaves. Use freshly exported search.clearIcon.
 Display/secret fields keep their owner's editing, never this editor or its IME context.
@@ -612,15 +618,30 @@ binary from the same crate. About uses a one-page AppWindow. Its specification
 values use `Label::wrap` to fit complete text, including long words. It measures again
 when the graphics result or appearance changes and fits the new height to the
 compositor's suggested bounds, leaving overflow in the page's scroll region. More
-information opens the native Settings About page. A count in words is `Exports::count(key, n)`:
+information opens the native Settings About page. Settings, About and parentless
+system dialogs hand their launch token to `Application::take_startup_activation`.
+nk-wayland tries it once after flushing the first painted root commit. A rejected
+token or missing activation protocol is logged while the window stays open.
+Settings reports unsupported or rejected activation in its later instance replies.
+A count in words is `Exports::count(key, n)`:
 `{key}.one|few|many|other` by the locale's CLDR category (`nk_platform::exports::plural`),
 falling back to `.other` and then English; add only the categories a language has.
 A page module writes only the Config1 keys it names (Region: `region::KEYS`, checked in
 `Model::editable`); its own actions are `region:…`, and an ordinary key on it is drawn by
-`Model::items` like any other row. Region (8b) picks the zone by city: a `SearchEntry` with
+`Model::items` like any other row. Invalid metadata that prevents an ordinary row from
+being built leaves a disabled row with the unavailable label and logs the key and error.
+Settings drops actions rejected while decoding that metadata. When a running Settings
+window cannot build the current page or search results, it logs the failure and shows
+the unavailable label with the sidebar and history navigation still usable. The same
+fallback applies when a modal rebuilds its parent. Instance navigation can reply that
+a known page is unavailable. Region (8b) picks the zone by city: a `SearchEntry` with
 its suggestions `ListBox` (cities under their area, tzdata aliases left out), and choosing one
 applies it. Language is a per-user Config1 dropdown (#1193). Settings waits for a
 missing input engine to install before applying the language.
+The timezone row shows Config1 rejections alongside the restored value. Area
+names fall back to tzdata. Missing translations for Config1 diagnostics and the
+language worker's status are logged once and use English text so Settings can
+show the failure.
 Appearance (8c) is a page module too (`appearance.rs`): its schema-control keys are ordinary
 rows; the accent is `nk::Swatches` in Config1's value order with the exported colours. Each swatch
 emits its action with `:index` and an index value, which Settings resolves against the current
@@ -663,6 +684,10 @@ Displays (8f) is a page module under `display/view.rs`. The same model draws the
 Super+P projection selector (`selector_rows`), a one-page `AppWindow`
 (`single_page`, VIEW.md §13.2): a projection chosen there is previewed at once, with
 the same alert as Apply.
+The selector can rebuild after a Display1 failure or a preview state change
+even with incomplete translations. Its controls and statuses fall back to
+English and report each missing label once. The Displays page shares the
+fallback for failure and pending-preview notices.
 The kit's `nk::Arrangement` reports displacements in the diagram's logical
 coordinates. The Settings page owns the draft and applies snapping on release.
 Keep the Display1 client dedicated to the visit so leaving the page releases
@@ -798,6 +823,39 @@ fractional-scale pixels against the full raster when changing that paint path.
 AppWindow commits input and reader updates promptly and prepares its layers
 after the input batch, when nk-wayland can submit another frame (#1262).
 The layer-only path also waits for a root frame callback.
+A component that fails preparation logs once and leaves an empty layout slot. Its controls
+and reader nodes stay absent until a later build succeeds. AppWindow retries AT-SPI
+publication after two seconds when the bus or registry is lost, including while idle.
+A rejected snapshot leaves the last valid tree available to the reader.
+A local chrome layer failure retires the three layers together and moves painting and
+pointer input to the root. A local popup failure dismisses the menu and restores eligible
+owner focus. A malformed scale update leaves the popup at its last usable scale.
+An unusable configure dismisses its own popup in either transport. A text rasterization
+error reports the affected node while the view draws the
+rest. A local failure in an AppWindow dialog cancels the draft and restores the parent's
+reader publication and eligible launcher focus. Parent-loop and connection failures
+propagate. Settings prepares each dialog before lending account state or changing
+the parent's pictures. Invalid dialog options, a failed file chooser start, and an
+invalid returned font choice log the failed action while the parent remains usable.
+After the first valid frame of an ordinary AppWindow, the bar, the dock or Apps,
+nk-wayland keeps the committed pixels through a local repaint failure and retries
+the latest state after 250 ms.
+A malformed keymap or server control layout leaves the last valid map or layout in use.
+Settings, About, the display selector and the file chooser use
+`nk::WindowAppearance` to keep the applied look through a failed portal update.
+Their app-modal dialogs poll the same reader and update with their parent. A signal
+starts one background read with a two-second deadline. A failed read or token
+selection retries after one second, even without another signal. The first look
+requires valid portal data and tokens.
+Wi-Fi, Bluetooth and polkit prompts and system alerts use
+`WindowAppearance::start_dark`.
+The fixed skin applies at launch and on refresh, while other appearance
+settings follow the portal. A failed refresh leaves an open prompt usable.
+System alert countdowns continue through appearance failures.
+Bar and dock menus use the same reader through `nk::AppearanceRefresh` with
+their shell-specific font and tokens. They keep the current look while a
+refresh runs and apply the replacement between popups.
+See the native window exit paths in `toolkit/WINDOW-ERRORS.md`.
 The shared view layout retains measured subtrees while their expanded content, width and
 layout inputs hold. It places the current tree against the current scroll offsets and clips
 (`VIEW.md` §3).
@@ -909,12 +967,21 @@ The native tray uses the SNI Title first, then the title in Tray1's
 
 The Rust dock is `apps/shell` (binary `nidara-shell`, D1–D2 of #959). Read
 `apps/shell/DOCK.md` first: what each step of the series owns, and what is not there yet.
+Apps draws its search on the root for the rest of that opening if either
+search or blur layer fails. Retire both layers and restore the whole frame and
+text input to the root.
 The Rust bar (B1) is the same process, started with `--bar`: `apps/shell/BAR.md`. Its
 check is `apps/shell/check-bar-headless.sh` (the dock's check plus the bar).
 The System menu keeps the bar's AT-SPI actions available so its opener can
 close it and other bar controls can dismiss it before acting.
+Manually drawn bar, notification and Control Center labels report render
+errors through `nk::diagnostics::warning`. Restore any clip and opacity for the
+affected text before drawing further content.
 Its Control Center (B2) is `apps/shell/CC.md`. The bar volume button opens its
 existing volume detail through the shared pointer and reader action.
+The Control Center editor registers every layer before preparing it. If a
+layer fails, the bar retires the editor's layers and draws it on the root until
+the current edit ends.
 B2.2 details replace the grid on this same surface. Read CC.md before editing:
 row identities pin service owners/epochs (seek also pins its track); stale replies
 belong only to their issuing view; slider writes coalesce per destination.
@@ -1019,6 +1086,8 @@ remove slots. `present` + `reshape` leaves the resting layout stale and can pani
 when painting the restored last pin. Keep frame and geometry together through
 `present_layout`; missing drawing geometry is skipped defensively. See
 `apps/shell/DOCK.md`, Reorder, and `hold_expiry_tests` for the regression.
+Only start a reorder once the floating icon's non-interactive layer can paint.
+If the layer fails, retire it and restore the order without submitting an edit.
 
 ### Native dock sections (#1026)
 

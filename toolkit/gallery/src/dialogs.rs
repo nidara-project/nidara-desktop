@@ -187,26 +187,13 @@ impl Gallery {
                 || appearance(&self.portal, &self.exports),
                 parent,
             ),
-            "dialog-invalid" => {
-                let mut draft = Draft {
-                    portal: &self.portal,
-                    exports: &self.exports,
-                    text: "Invalid".into(),
-                    selected: 0,
-                    opened: 0,
-                };
-                self.window.run_dialog(
-                    window,
-                    &launcher,
-                    Dialog {
-                        title: "Invalid response".into(),
-                        close_label: "Close".into(),
-                        buttons: vec![button("delete", "Delete", true, false, true), cancel],
-                    },
-                    &mut draft,
-                    parent,
-                )
+            "dialog-invalid" => Dialog {
+                title: "Invalid response".into(),
+                close_label: "Close".into(),
+                buttons: vec![button("delete", "Delete", true, false, true), cancel],
             }
+            .validate()
+            .map(|()| DialogAnswer::Cancel),
             _ => return Err("unknown dialog sample".into()),
         };
         self.model.modal_result = match result {

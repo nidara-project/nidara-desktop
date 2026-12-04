@@ -8,8 +8,9 @@ publish.workspace = true
 
 [features]
 default = ["atspi"]
-atspi = ["dep:zbus", "dep:atspi-common"]
+atspi = ["dep:zbus", "dep:atspi-common", "dep:futures-lite"]
 
 [dependencies]
+futures-lite = { version = "2.6", optional = true }
 zbus = { version = "5.19", optional = true }
 atspi-common = { version = "0.14", optional = true }

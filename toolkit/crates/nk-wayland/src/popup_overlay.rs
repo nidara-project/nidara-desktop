@@ -31,6 +31,18 @@ pub(super) struct Overlay {
     pending: bool,
 }
 impl Overlay {
+    fn set_scale(&mut self, scale: u32) -> Option<Event> {
+        if !self.geometry.allows_scale(scale) {
+            eprintln!("nk-wayland: discarded scale {scale} of popup {:?}", self.id);
+            return None;
+        }
+        self.scale = scale;
+        Some(Event::PopupOverlay {
+            id: self.id,
+            event: PopupEvent::Configure,
+        })
+    }
+
     fn destroy(self) {
         if let Some(m) = self.material {
             m.destroy();
@@ -115,6 +127,14 @@ impl Window {
         };
         let shell = self.wm.as_ref().ok_or("xdg shell missing")?;
         let compositor = self.compositor.as_ref().ok_or("compositor missing")?;
+        let grab = grab
+            .map(|serial| {
+                self.seat
+                    .as_ref()
+                    .map(|seat| (seat, serial))
+                    .ok_or("popup grab requires a seat")
+            })
+            .transpose()?;
 
         let id = PopupId(NEXT.fetch_add(1, Ordering::Relaxed));
         let surface = compositor.create_surface(&self.qh, id);
@@ -128,11 +148,8 @@ impl Window {
             layer.get_popup(&popup);
         }
         positioner.destroy();
-        if let Some(serial) = grab {
-            popup.grab(
-                self.seat.as_ref().ok_or("popup grab requires a seat")?,
-                serial,
-            );
+        if let Some((seat, serial)) = grab {
+            popup.grab(seat, serial);
         }
         let viewport = self
             .viewporter
@@ -260,6 +277,22 @@ impl Window {
         bytes: &[u8],
         material: Option<&Material>,
     ) -> Result<bool> {
+        let painted = self.stage_popup_overlay(id, frame, bytes, material)?;
+        if painted {
+            crate::flush::connection(&self.connection).map_err(err)?;
+        }
+        Ok(painted)
+    }
+
+    /// Queue the popup buffer for the window loop's flush. Errors here are local to
+    /// preparation of this popup. The loop still reports connection failures.
+    pub fn stage_popup_overlay(
+        &mut self,
+        id: PopupId,
+        frame: Frame,
+        bytes: &[u8],
+        material: Option<&Material>,
+    ) -> Result<bool> {
         let actual = self
             .popup_overlay_frame(id)?
             .ok_or("popup frame unavailable")?;
@@ -312,7 +345,6 @@ impl Window {
         p.surface.frame(&self.qh, id);
         p.pending = true;
         p.surface.commit();
-        crate::flush::connection(&self.connection).map_err(err)?;
         Ok(true)
     }
 }
@@ -354,8 +386,12 @@ impl Dispatch<xdg_popup::XdgPopup, PopupId> for Window {
                     width,
                     height,
                 } => {
-                    if let Err(error) = o.geometry.stage(x, y, width, height) {
-                        w.events.push(Event::Error(error));
+                    if let Err(error) = o.geometry.stage([x, y, width, height], o.scale) {
+                        eprintln!("nk-wayland: dismissing popup {id:?}: {error}");
+                        w.events.push(Event::PopupOverlay {
+                            id: *id,
+                            event: PopupEvent::Done,
+                        });
                     }
                 }
                 xdg_popup::Event::Repositioned { token } => w.events.push(Event::PopupOverlay {
@@ -386,15 +422,14 @@ impl Dispatch<wl_surface::WlSurface, PopupId> for Window {
                 .iter_mut()
                 .find(|p| p.id == *id && p.fractional.is_none())
         {
-            if factor <= 0 || factor > 8 {
-                w.events.push(Event::Error("invalid popup scale".into()));
-                return;
+            let scale = if (1..=8).contains(&factor) {
+                factor as u32 * 120
+            } else {
+                0
+            };
+            if let Some(event) = p.set_scale(scale) {
+                w.events.push(event);
             }
-            p.scale = factor as u32 * 120;
-            w.events.push(Event::PopupOverlay {
-                id: *id,
-                event: PopupEvent::Configure,
-            });
         }
     }
 }
@@ -409,16 +444,9 @@ impl Dispatch<wp_fractional_scale_v1::WpFractionalScaleV1, PopupId> for Window {
     ) {
         if let wp_fractional_scale_v1::Event::PreferredScale { scale } = e
             && let Some(o) = w.overlay.iter_mut().find(|o| o.id == *id)
+            && let Some(event) = o.set_scale(scale)
         {
-            if scale == 0 {
-                w.events.push(Event::Error("zero popup scale".into()));
-                return;
-            }
-            o.scale = scale;
-            w.events.push(Event::PopupOverlay {
-                id: *id,
-                event: PopupEvent::Configure,
-            });
+            w.events.push(event);
         }
     }
 }

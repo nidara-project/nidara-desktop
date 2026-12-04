@@ -131,7 +131,10 @@ No new Bridge: publish parent and dialog through the parent's one bridge. Parent
 are unavailable and expose no actions while modal. Queued actions require the current
 publication and the live modal namespace. An old object cannot target a later modal.
 Map all semantic relations/selection targets consistently, retire them on every exit,
-and restore parent publication/focus even after a transport or content error.
+and restore parent publication and eligible launcher focus after a child error.
+AppWindow reports the failure and returns Cancel so callers leave the draft unapplied.
+Parent-loop and Wayland connection errors propagate. Independent dialogs return errors to
+their own caller.
 
 Dialog/alert root roles differ, but both are modal and active only on actual focus.
 Alert message is its description. Buttons keep complete localized names. The original

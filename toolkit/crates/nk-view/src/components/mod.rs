@@ -586,20 +586,14 @@ impl StateStore {
             if let Some(part) = part {
                 let component = part.component();
                 store.see(&n.key, component);
-                store.entries.get_mut(&n.key).unwrap().part = Some(part.clone());
                 live.insert(n.key.clone());
                 let child = match &n.kind {
                     Kind::Control(c) => &*c.child,
                     Kind::Drawing(d) => &*d.child,
                     _ => unreachable!(),
                 };
-                component.reconcile(
-                    store
-                        .entries
-                        .get_mut(&n.key)
-                        .and_then(|e| e.value.as_deref_mut()),
-                );
                 let entry = store.entries.get_mut(&n.key).unwrap();
+                entry.part = Some(part.clone());
                 entry.error = component
                     .prepare(&mut Prepare {
                         look,
@@ -607,6 +601,17 @@ impl StateStore {
                         text,
                     })
                     .err();
+                if let Some(error) = &entry.error {
+                    crate::diagnostics::warning(format!("component {}: {error}", n.key.0));
+                    // Keep the slot and diagnostic available for the next build.
+                    // An unprepared component cannot lay out children or act.
+                    n.kind = Kind::Placeholder(0.);
+                    n.presentation = true;
+                    n.list_row = false;
+                    n.rule = false;
+                    return;
+                }
+                component.reconcile(entry.value.as_deref_mut());
                 let body = component.body(&Build {
                     key: &n.key,
                     look,

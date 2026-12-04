@@ -5,9 +5,9 @@ use crate::ccauth;
 use nk::{
     Activated, Alert, AppWindow, Column, Dialog, DialogAnswer, DialogButton, DialogContent,
     DialogUpdate, Glyphs, Label, Labels, Node, PasswordEntry, Space, Type, Value, Weight,
-    WindowLook,
+    WindowAppearance, WindowLook,
 };
-use nk_platform::{exports::Exports, portal::Portal};
+use nk_platform::exports::Exports;
 use nk_text::{FontSet, ParleyBackend};
 use nk_wayland::{Options, Result};
 use serde_json::Value as Json;
@@ -354,7 +354,7 @@ struct Prompt {
     events: mpsc::Sender<Event>,
     exports: Exports,
     locale_generation: u64,
-    portal: Portal,
+    appearance: WindowAppearance,
     body: Body,
     busy: bool,
     failed: bool,
@@ -460,14 +460,7 @@ impl DialogContent for Prompt {
                 }
             }
         }
-        if self.portal.changed() {
-            let mut appearance = self.portal.read()?;
-            appearance.dark = true;
-            update.appearance = Some((
-                WindowLook::load(&self.exports, &appearance)?,
-                appearance.reduced_motion,
-            ));
-        }
+        update.appearance = self.appearance.poll(&self.exports);
         Ok(update)
     }
 }
@@ -482,15 +475,12 @@ fn run(
 ) -> Result<()> {
     let body = Body::new(ticket.service, meta).ok_or("unsupported session prompt")?;
     let exports = Exports::load(&Exports::root())?;
-    let portal = Portal::watch(&bus)?;
-    let mut appearance = portal.read()?;
-    appearance.dark = true;
-    let look = WindowLook::load(&exports, &appearance)?;
+    let (appearance, look, reduced_motion) = WindowAppearance::start_dark(&bus, &exports)?;
     let text = |key| crate::i18n::text_for(&exports, key);
     let title = text(body.title());
     let alert_message = body.alert_message().map(text);
     let close_label = text("settings.window.close");
-    let host = dialog_host(look, &title, appearance.reduced_motion)?;
+    let host = dialog_host(look, &title, reduced_motion)?;
     let mut app = Prompt {
         serial,
         ticket,
@@ -498,7 +488,7 @@ fn run(
         events,
         exports,
         locale_generation: crate::i18n::generation(),
-        portal,
+        appearance,
         body,
         busy: false,
         failed: false,

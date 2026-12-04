@@ -69,6 +69,10 @@ pub struct LayerPlacement {
   glass exactly as it does for toplevels (the app never imitates it).
 - Scale, fractional scale, presentation feedback, nidara-layers content layers and
   pointer/keyboard handling are the existing root code, unchanged.
+- The bar, dock and Apps opt into `keep_last_frame_on_paint_error`. After the
+  first valid frame, a local buffer preparation failure leaves the current
+  pixels attached and retries the latest state after 250 ms. Connection and
+  first-frame failures still reach the surface's caller.
 
 ## 2. Several outputs: one connection per surface
 

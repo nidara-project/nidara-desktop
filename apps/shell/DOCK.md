@@ -33,6 +33,9 @@ locking closes it. A tile held and moved becomes a drag of that app: the panel s
 (no input, nothing drawn) so the dock can take it, and closes when the drag ends. Its own
 AT-SPI tree: a window "Apps", the search field, a list of the apps shown. The nested check
 (§8) opens it, finds the apps, types, clears and closes it.
+If the search or graded blur layer fails to initialise or paint, Apps retires
+both and draws the search on its root until it closes. The search keeps its
+query and keyboard focus.
 
 **The bar (B1) is in the same process**, started with `--bar`: [`BAR.md`](BAR.md).
 
@@ -353,6 +356,9 @@ last pin (owner). Dropped:
   it only leaves the dock, the app is not uninstalled;
 - **anywhere else**, or with Escape or another button, it goes back with no edit.
 
+If the floating icon's layer cannot be prepared or moved, the dock cancels the
+gesture, retires the layer and restores the original order.
+
 When a local `held`/`gone`/`dropped` hold expires without a service update, use
 `reslot` too: presentation, resting layout, magnification and slides must agree on
 one slot list. Restoring a suppressed pin adds a slot; closing a drop preview removes
@@ -481,6 +487,8 @@ As built:
   older tree are dropped. The dock uses the shared settings-data translation catalogue.
 - The skin stays dark whatever the system mode (owner's decision). Reduce transparency
   (`org.nidara.appearance`) picks the tokens' solid variant.
+- Once the dock has a valid look, menu opening can use it while the kit's reader
+  refreshes the portal. The dock applies the new look between popups.
 
 ### Popup regression probe (#1040)
 
