@@ -903,7 +903,7 @@ impl Model {
                 ),
             ] {
                 let items: Vec<Item> = keys.iter().map(|k| key(k)).collect();
-                let rows = self.items(&items, id, host, session, e)?;
+                let rows = self.items(&items, id, types, session, e)?;
                 if !rows.is_empty() {
                     group(&mut content, id, e.text(title)?, rows);
                 }
@@ -950,7 +950,7 @@ impl Model {
                 visible_when: None,
                 sensitive_when: None,
             });
-            let rows = self.items(&items, &format!("{}/locale", p.id), host, session, e)?;
+            let rows = self.items(&items, &format!("{}/locale", p.id), types, session, e)?;
             content.push(
                 nk::Label::new(
                     "region/locale/title",
@@ -1007,7 +1007,7 @@ impl Model {
                         _ => rows.extend(self.items(
                             std::slice::from_ref(item),
                             &format!("{id}/{n}"),
-                            host,
+                            types,
                             session,
                             e,
                         )?),
@@ -1052,7 +1052,7 @@ impl Model {
             picture.extend(self.items(
                 &[key("wallpaper.transition")],
                 "wallpaper/transition",
-                host,
+                types,
                 session,
                 e,
             )?);
@@ -1068,7 +1068,7 @@ impl Model {
                 let screens = self.items(
                     &[key("wallpaper.perMonitor")],
                     "wallpaper/screens",
-                    host,
+                    types,
                     session,
                     e,
                 )?;
@@ -1084,7 +1084,7 @@ impl Model {
             let mut rotation = self.items(
                 &[key("wallpaper.rotate")],
                 "wallpaper/rotation",
-                host,
+                types,
                 session,
                 e,
             )?;
@@ -1123,7 +1123,7 @@ impl Model {
                         _ => rows.extend(self.items(
                             std::slice::from_ref(item),
                             &at,
-                            host,
+                            types,
                             session,
                             e,
                         )?),
@@ -1175,7 +1175,7 @@ impl Model {
                         format!("{id}/group"),
                         nk::Column::new(
                             format!("{id}/rows"),
-                            self.items(&g.items, &id, host, session, e)?,
+                            self.items(&g.items, &id, types, session, e)?,
                         ),
                     )
                     .into(),
@@ -1233,12 +1233,11 @@ impl Model {
         &self,
         items: &[Item],
         prefix: &str,
-        host: &AppWindow,
+        types: &nk::TypeScale,
         s: &Session,
         e: &Exports,
     ) -> Result<Vec<Node>, String> {
         let mut nodes = Vec::new();
-        let types = &host.look().types;
         for (i, item) in items.iter().enumerate() {
             let id = format!("{prefix}/{i}");
             match item {
@@ -1251,7 +1250,7 @@ impl Model {
                     )
                     .child(nk::Column::new(
                         format!("{id}/items"),
-                        self.items(items, &id, host, s, e)?,
+                        self.items(items, &id, types, s, e)?,
                     ))
                     .into(),
                 ),
@@ -1272,142 +1271,166 @@ impl Model {
                         || language && (self.region.waiting() || s.pending(key))
                         || sensitive_when.as_ref().is_some_and(|p| !p.holds(s));
                     let ui = &entry.entry["ui"];
-                    let title = ui["title"]
-                        .as_str()
-                        .ok_or_else(|| format!("{key}: no title"))?;
-                    let language_status =
-                        language.then(|| self.region.language_status(e)).flatten();
-                    let subtitle = language_status
-                        .or_else(|| self.errors.get(key).map(String::as_str))
-                        .or(ui["subtitle"].as_str());
-                    let shown = self
-                        .held
-                        .get(key)
-                        .map(|h| &h.value)
-                        .or_else(|| s.shown(key));
-                    let name = format!("key/{key}");
-                    let action = format!("set:{key}");
-                    let kind = ui["control"].as_str().unwrap_or_default();
-                    if kind == "listbox" {
-                        let choices = choices(key, &entry.entry, kind, shown)?;
-                        let selected = choices.iter().position(|(_, v)| Some(v) == shown);
-                        let options = choices
-                            .into_iter()
-                            .enumerate()
-                            .map(|(i, (label, _))| {
-                                let option = nk::ListBoxOption::new(label);
-                                match ui["options"][i]["icon"].as_str() {
-                                    Some(icon) => option.icon(icon),
-                                    None => option,
-                                }
-                            })
-                            .collect();
-                        nodes.push(
-                            nk::ListBox::new(
-                                name,
-                                title,
-                                action,
-                                options,
-                                types.style(Type::Body, Weight::Regular),
-                            )
-                            .selected(selected)
-                            .enabled(!disabled)
-                            .into(),
-                        );
-                        if let Some(subtitle) = subtitle {
+                    let result = (|| -> Result<(), String> {
+                        let title = ui["title"]
+                            .as_str()
+                            .ok_or_else(|| format!("{key}: no title"))?;
+                        let language_status =
+                            language.then(|| self.region.language_status(e)).flatten();
+                        let subtitle = language_status
+                            .or_else(|| self.errors.get(key).map(String::as_str))
+                            .or(ui["subtitle"].as_str());
+                        let shown = self
+                            .held
+                            .get(key)
+                            .map(|h| &h.value)
+                            .or_else(|| s.shown(key));
+                        let name = format!("key/{key}");
+                        let action = format!("set:{key}");
+                        let kind = ui["control"].as_str().unwrap_or_default();
+                        if kind == "listbox" {
+                            let choices = choices(key, &entry.entry, kind, shown)?;
+                            let selected = choices.iter().position(|(_, v)| Some(v) == shown);
+                            let options = choices
+                                .into_iter()
+                                .enumerate()
+                                .map(|(i, (label, _))| {
+                                    let option = nk::ListBoxOption::new(label);
+                                    match ui["options"][i]["icon"].as_str() {
+                                        Some(icon) => option.icon(icon),
+                                        None => option,
+                                    }
+                                })
+                                .collect();
                             nodes.push(
-                                nk::Label::new(
-                                    format!("{id}/subtitle"),
-                                    subtitle,
-                                    types.style(Type::Small, Weight::Regular),
+                                nk::ListBox::new(
+                                    name,
+                                    title,
+                                    action,
+                                    options,
+                                    types.style(Type::Body, Weight::Regular),
                                 )
-                                .ink(Ink::Dim)
+                                .selected(selected)
+                                .enabled(!disabled)
                                 .into(),
                             );
-                        }
-                        continue;
-                    }
-                    // What a reader says after the control's name: its row's second line.
-                    let said = subtitle.unwrap_or_default();
-                    let control: Node = match kind {
-                        "toggle" => nk::Switch::new(
-                            name,
-                            title,
-                            action,
-                            shown.and_then(Value::as_bool).unwrap_or(false),
-                        )
-                        .enabled(!disabled)
-                        .description(said)
-                        .into(),
-                        "segmented" | "preset" | "dropdown" => {
-                            let choices = choices(key, &entry.entry, kind, shown)?;
-                            let chosen = choices
-                                .iter()
-                                .position(|(_, v)| Some(v) == shown)
-                                .unwrap_or(0);
-                            let options = choices.into_iter().map(|(label, _)| label).collect();
-                            if kind == "dropdown" {
-                                nk::DropDown::new(name, title, action, options, chosen)
-                                    .enabled(!disabled)
-                                    .description(said)
-                                    .into()
-                            } else {
-                                nk::Segmented::new(name, title, action, options, chosen)
-                                    .enabled(!disabled)
-                                    .into()
+                            if let Some(subtitle) = subtitle {
+                                nodes.push(
+                                    nk::Label::new(
+                                        format!("{id}/subtitle"),
+                                        subtitle,
+                                        types.style(Type::Small, Weight::Regular),
+                                    )
+                                    .ink(Ink::Dim)
+                                    .into(),
+                                );
                             }
+                            return Ok(());
                         }
-                        "slider" => {
-                            let spec = row_values::slider(key, &entry.entry)?;
-                            let mut slider = nk::SliderRange::new(
-                                spec.min.into(),
-                                spec.max.into(),
-                                spec.step.into(),
-                                shown.and_then(Value::as_number).unwrap_or(0.)
-                                    * f64::from(spec.factor),
-                            );
-                            slider.decimals = spec.decimals;
-                            slider.unit = spec.unit;
-                            let icons = ui["slider"]["icons"]
-                                .as_array()
-                                .map(|a| {
-                                    a.iter()
-                                        .map(|i| {
-                                            i.as_str()
-                                                .map(|i| i.trim_end_matches("-symbolic").to_owned())
-                                                .ok_or_else(|| format!("{key}: invalid icon"))
-                                        })
-                                        .collect::<Result<Vec<_>, _>>()
-                                })
-                                .transpose()?
-                                .map(|a| {
-                                    a.try_into()
-                                        .map_err(|_| format!("{key}: expected two icons"))
-                                })
-                                .transpose()?;
-                            let end = nk::SliderEnd::new(
+                        // What a reader says after the control's name: its row's second line.
+                        let said = subtitle.unwrap_or_default();
+                        let control: Node = match kind {
+                            "toggle" => nk::Switch::new(
                                 name,
                                 title,
                                 action,
-                                slider,
+                                shown.and_then(Value::as_bool).unwrap_or(false),
+                            )
+                            .enabled(!disabled)
+                            .description(said)
+                            .into(),
+                            "segmented" | "preset" | "dropdown" => {
+                                let choices = choices(key, &entry.entry, kind, shown)?;
+                                let chosen = choices
+                                    .iter()
+                                    .position(|(_, v)| Some(v) == shown)
+                                    .unwrap_or(0);
+                                let options = choices.into_iter().map(|(label, _)| label).collect();
+                                if kind == "dropdown" {
+                                    nk::DropDown::new(name, title, action, options, chosen)
+                                        .enabled(!disabled)
+                                        .description(said)
+                                        .into()
+                                } else {
+                                    nk::Segmented::new(name, title, action, options, chosen)
+                                        .enabled(!disabled)
+                                        .into()
+                                }
+                            }
+                            "slider" => {
+                                let spec = row_values::slider(key, &entry.entry)?;
+                                let mut slider = nk::SliderRange::new(
+                                    spec.min.into(),
+                                    spec.max.into(),
+                                    spec.step.into(),
+                                    shown.and_then(Value::as_number).unwrap_or(0.)
+                                        * f64::from(spec.factor),
+                                );
+                                slider.decimals = spec.decimals;
+                                slider.unit = spec.unit;
+                                let icons = ui["slider"]["icons"]
+                                    .as_array()
+                                    .map(|a| {
+                                        a.iter()
+                                            .map(|i| {
+                                                i.as_str()
+                                                    .map(|i| {
+                                                        i.trim_end_matches("-symbolic").to_owned()
+                                                    })
+                                                    .ok_or_else(|| format!("{key}: invalid icon"))
+                                            })
+                                            .collect::<Result<Vec<_>, _>>()
+                                    })
+                                    .transpose()?
+                                    .map(|a| {
+                                        a.try_into()
+                                            .map_err(|_| format!("{key}: expected two icons"))
+                                    })
+                                    .transpose()?;
+                                let end = nk::SliderEnd::new(
+                                    name,
+                                    title,
+                                    action,
+                                    slider,
+                                    types.style(Type::Small, Weight::Regular),
+                                )
+                                .enabled(!disabled);
+                                match icons {
+                                    Some(icons) => end.icons(icons).into(),
+                                    None => end.into(),
+                                }
+                            }
+                            _ => return Err(format!("{key}: unsupported ordinary row")),
+                        };
+                        let mut row = nk::ListRow::new(
+                            id.as_str(),
+                            title,
+                            types.style(Type::Body, Weight::Regular),
+                        )
+                        .trailing(control)
+                        .enabled(!disabled);
+                        if let Some(subtitle) = subtitle {
+                            row = row.subtitle(subtitle, types.style(Type::Small, Weight::Regular));
+                        }
+                        nodes.push(row.into());
+                        Ok(())
+                    })();
+                    if let Err(error) = result {
+                        nk::diagnostics::warning(format!("Settings row {key}: {error}"));
+                        nodes.push(
+                            nk::ListRow::new(
+                                id,
+                                ui["title"].as_str().unwrap_or(key),
+                                types.style(Type::Body, Weight::Regular),
+                            )
+                            .subtitle(
+                                e.optional_text("settings.about.unavailable", "Unavailable"),
                                 types.style(Type::Small, Weight::Regular),
                             )
-                            .enabled(!disabled);
-                            match icons {
-                                Some(icons) => end.icons(icons).into(),
-                                None => end.into(),
-                            }
-                        }
-                        _ => return Err(format!("{key}: unsupported ordinary row")),
-                    };
-                    let mut row =
-                        nk::ListRow::new(id, title, types.style(Type::Body, Weight::Regular))
-                            .trailing(control)
-                            .enabled(!disabled);
-                    if let Some(subtitle) = subtitle {
-                        row = row.subtitle(subtitle, types.style(Type::Small, Weight::Regular));
+                            .enabled(false)
+                            .into(),
+                        );
                     }
-                    nodes.push(row.into());
                 }
                 _ => return Err("custom item reached ordinary page".into()),
             }
@@ -1471,6 +1494,76 @@ fn failure(error: &ApplyError, e: &Exports) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn invalid_config_metadata_disables_only_its_row() {
+        let exports = Exports::load(&Exports::root()).unwrap();
+        let types = nk::TypeScale::load(
+            &exports,
+            &nk_platform::portal::Appearance {
+                accent: [0., 136. / 255., 1.],
+                dark: true,
+                reduce_transparency: false,
+                window_background: "tinted".into(),
+                reduced_motion: true,
+                font: "Inter 11".into(),
+                text_scale: 1.,
+            },
+        )
+        .unwrap();
+        let (mut session, _) = Session::start();
+        let snapshot = serde_json::json!({
+            "schemaVersion": 1,
+            "keys": {
+                "slider": {
+                    "type": "number", "value": 35, "min": 0,
+                    "available": true, "writable": true,
+                    "ui": {"title": "Test slider", "control": "slider"}
+                },
+                "switch": {
+                    "type": "boolean", "value": false,
+                    "available": true, "writable": true,
+                    "ui": {"title": "Test switch", "control": "toggle"}
+                }
+            }
+        });
+        session.handle(crate::session::Raw::Snapshot(Ok((
+            7,
+            1,
+            snapshot.to_string(),
+        ))));
+        let items = ["slider", "switch"].map(|key| Item::Key {
+            key: key.into(),
+            visible_when: None,
+            sensitive_when: None,
+        });
+        let rows = Model::default()
+            .items(&items, "test", &types, &session, &exports)
+            .unwrap();
+        let disabled = nk::ListRow::new(
+            "test/0",
+            "Test slider",
+            types.style(Type::Body, Weight::Regular),
+        )
+        .subtitle(
+            exports.optional_text("settings.about.unavailable", "Unavailable"),
+            types.style(Type::Small, Weight::Regular),
+        )
+        .enabled(false);
+        let healthy = nk::ListRow::new(
+            "test/1",
+            "Test switch",
+            types.style(Type::Body, Weight::Regular),
+        )
+        .trailing(nk::Switch::new(
+            "key/switch",
+            "Test switch",
+            "set:switch",
+            false,
+        ));
+        assert_eq!(rows, [Node::from(disabled), Node::from(healthy)]);
+    }
+
     #[test]
     fn a_failed_reply_keeps_its_error_while_restoring_the_canonical_value() {
         let root = std::env::var_os("NK_SETTINGS_DATA")

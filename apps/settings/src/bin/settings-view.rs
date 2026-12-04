@@ -295,11 +295,16 @@ impl Settings {
                     continue;
                 }
             }
-            if self
+            match self
                 .model
-                .activate(a, dragging, &mut self.client, &self.exports, Instant::now())?
+                .activate(a, dragging, &mut self.client, &self.exports, Instant::now())
             {
-                self.host.to_top();
+                Ok(true) => self.host.to_top(),
+                Ok(false) => {}
+                Err(error) => {
+                    nk::diagnostics::warning(format!("Settings action {}: {error}", launcher.0));
+                    continue;
+                }
             }
             if let Some((key, initial)) = self.model.take_font_request() {
                 self.choose_font(window, &launcher, &key, initial)?;
