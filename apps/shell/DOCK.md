@@ -487,6 +487,8 @@ As built:
   older tree are dropped. The dock uses the shared settings-data translation catalogue.
 - The skin stays dark whatever the system mode (owner's decision). Reduce transparency
   (`org.nidara.appearance`) picks the tokens' solid variant.
+- Once the dock has a valid look, menu opening can use it while the kit's reader
+  refreshes the portal. The dock applies the new look between popups.
 
 ### Popup regression probe (#1040)
 

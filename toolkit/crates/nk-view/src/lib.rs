@@ -76,7 +76,7 @@ pub use window::{
     DialogUpdate, Labels, Page, WindowLook,
 };
 mod window_appearance;
-pub use window_appearance::WindowAppearance;
+pub use window_appearance::{AppearanceRefresh, WindowAppearance};
 
 #[cfg(test)]
 mod tests;

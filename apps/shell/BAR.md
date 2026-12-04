@@ -120,6 +120,9 @@ Log out…, Restart…, Shut down…. The last three ask first, in a second popu
 place (the question, the verb, Cancel). The hub runs them: `nidara-lock`, `systemctl
 suspend`, `uwsm stop`, `systemctl reboot`, `systemctl poweroff`.
 
+The bar opens menus with its last usable dark look while a portal refresh runs
+on the kit's reader. It applies the refreshed look between menus.
+
 ## Accessibility
 
 A window "Bar" with its items in the order drawn: the mark ("System menu"), the title (a

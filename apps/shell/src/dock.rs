@@ -2541,6 +2541,13 @@ impl Application for Dock {
         }
     }
     fn idle(&mut self, w: &mut Window) -> nk_wayland::Result<()> {
+        if self.popup.is_none()
+            && self.tooltip.is_none()
+            && self.remove_tip.is_none()
+            && self.look.as_mut().is_some_and(Look::refresh)
+        {
+            w.redraw();
+        }
         if !self.icons_presented && !self.waiting_for_icons() {
             w.redraw();
         }

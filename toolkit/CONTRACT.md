@@ -865,6 +865,10 @@ deadline. A failure keeps the applied look and retries after one second.
 system prompts. Accent, font, motion and the other appearance settings still
 follow the portal.
 
+`nk::AppearanceRefresh` shares that reader with surfaces that derive their
+own additional styles. Its `poll` takes their validation function and yields
+a replacement when the full appearance is usable.
+
 Settings keeps what only it has on top: its pages (`nk_settings::exports::Exports` = the
 platform's plus `pages`/`page(id)`), which dereferences to the platform's type.
 

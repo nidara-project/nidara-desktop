@@ -16,10 +16,8 @@ const READ_TIMEOUT: Duration = Duration::from_secs(2);
 const RETRY_DELAY: Duration = Duration::from_secs(1);
 
 pub struct WindowAppearance {
-    portal: Portal,
+    refresh: AppearanceRefresh,
     force_dark: bool,
-    pending: Option<Receiver<Result<Appearance, String>>>,
-    retry_at: Option<Instant>,
 }
 
 impl WindowAppearance {
@@ -41,14 +39,12 @@ impl WindowAppearance {
         exports: &Exports,
         force_dark: bool,
     ) -> Result<(Self, WindowLook, bool), String> {
-        let portal = Portal::watch(bus)?;
-        let (look, reduced_motion) = load_look(exports, portal.read()?, force_dark)?;
+        let (refresh, appearance) = AppearanceRefresh::start(bus)?;
+        let (look, reduced_motion) = load_look(exports, appearance, force_dark)?;
         Ok((
             Self {
-                portal,
+                refresh,
                 force_dark,
-                pending: None,
-                retry_at: None,
             },
             look,
             reduced_motion,
@@ -58,6 +54,37 @@ impl WindowAppearance {
     /// Return a complete replacement. Keep signals arriving during a read pending for the
     /// next read, and retry a failed refresh even if the portal sends no further signal.
     pub fn poll(&mut self, exports: &Exports) -> Option<(WindowLook, bool)> {
+        let force_dark = self.force_dark;
+        self.refresh
+            .poll(|appearance| load_look(exports, appearance, force_dark))
+    }
+}
+
+/// Read appearance changes without blocking the window that uses them.
+pub struct AppearanceRefresh {
+    portal: Portal,
+    pending: Option<Receiver<Result<Appearance, String>>>,
+    retry_at: Option<Instant>,
+}
+
+impl AppearanceRefresh {
+    /// Subscribe before reading the initial appearance.
+    pub fn start(bus: &Connection) -> Result<(Self, Appearance), String> {
+        let portal = Portal::watch(bus)?;
+        let appearance = portal.read()?;
+        Ok((
+            Self {
+                portal,
+                pending: None,
+                retry_at: None,
+            },
+            appearance,
+        ))
+    }
+
+    /// Start a pending read or validate its result. A failed read or validation
+    /// keeps the caller's current appearance and retries without another signal.
+    pub fn poll<T>(&mut self, validate: impl FnOnce(Appearance) -> Result<T, String>) -> Option<T> {
         if let Some(pending) = &self.pending {
             let result = match pending.try_recv() {
                 Ok(result) => result,
@@ -65,7 +92,7 @@ impl WindowAppearance {
                 Err(TryRecvError::Disconnected) => Err("appearance reader stopped".into()),
             };
             self.pending = None;
-            match result.and_then(|appearance| load_look(exports, appearance, self.force_dark)) {
+            match result.and_then(validate) {
                 Ok(update) => {
                     self.retry_at = None;
                     return Some(update);

@@ -741,6 +741,9 @@ impl Bar {
         under: Item,
     ) {
         self.close_popup(w);
+        if self.look.as_mut().is_some_and(Look::refresh) {
+            self.refresh(w);
+        }
         // No pointer: a menu hangs flush with its capsule's outer edge, the system menu
         // from the left one's left, the tray's from the right one's right (the TS bar's).
         let end = under != Item::Logo;
@@ -755,7 +758,6 @@ impl Bar {
         let Some(look) = self.look.as_mut() else {
             return;
         };
-        look.refresh();
         self.popups += 1;
         let opened = Popup::open(
             w,
@@ -2549,6 +2551,9 @@ impl Application for Bar {
     }
 
     fn idle(&mut self, w: &mut Window) -> nk_wayland::Result<()> {
+        if self.popup.is_none() && self.look.as_mut().is_some_and(Look::refresh) {
+            self.refresh(w);
+        }
         if self.popup.as_ref().is_some_and(|p| p.animating()) {
             self.sync_popup(w);
         }

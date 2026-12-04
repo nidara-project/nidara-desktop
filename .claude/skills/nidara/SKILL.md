@@ -841,6 +841,9 @@ Wi-Fi, Bluetooth and polkit prompts and system alerts use
 The fixed skin applies at launch and on refresh, while other appearance
 settings follow the portal. A failed refresh leaves an open prompt usable.
 System alert countdowns continue through appearance failures.
+Bar and dock menus use the same reader through `nk::AppearanceRefresh` with
+their shell-specific font and tokens. They keep the current look while a
+refresh runs and apply the replacement between popups.
 See the native window exit paths in `toolkit/WINDOW-ERRORS.md`.
 The shared view layout retains measured subtrees while their expanded content, width and
 layout inputs hold. It places the current tree against the current scroll offsets and clips
