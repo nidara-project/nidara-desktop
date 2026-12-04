@@ -826,8 +826,9 @@ reader publication and eligible launcher focus. Parent-loop and connection failu
 propagate. Settings prepares each dialog before lending account state or changing
 the parent's pictures. Invalid dialog options, a failed file chooser start, and an
 invalid returned font choice log the failed action while the parent remains usable.
-When a local repaint fails after an ordinary AppWindow's first valid frame,
-nk-wayland keeps the committed pixels and retries the latest state after 250 ms.
+After the first valid frame of an ordinary AppWindow, the bar, the dock or Apps,
+nk-wayland keeps the committed pixels through a local repaint failure and retries
+the latest state after 250 ms.
 A malformed keymap or server control layout leaves the last valid map or layout in use.
 Settings, About, the display selector and the file chooser use
 `nk::WindowAppearance` to keep the applied look through a failed portal update.

@@ -590,10 +590,10 @@ impl Window {
     pub fn redraw(&mut self) {
         self.dirty = true;
     }
-    /// Let an ordinary toplevel recover from local frame preparation errors after
-    /// its first valid frame has been sent to Wayland. Its last pixels stay attached.
+    /// Let a toplevel or layer-shell root recover from local frame preparation
+    /// errors after its first valid frame. Its last pixels stay attached.
     pub fn keep_last_frame_on_paint_error(&mut self) {
-        if self.toplevel.is_some() && self.modal_hint.is_none() {
+        if self.modal_hint.is_none() && (self.toplevel.is_some() || self.layer_surface.is_some()) {
             self.root_paint.enabled = true;
         }
     }

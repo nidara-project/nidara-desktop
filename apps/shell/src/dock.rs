@@ -2628,7 +2628,10 @@ impl Application for Dock {
                 }
                 self.a11y(w)?;
             }
-            Event::Configure => self.apply(w)?,
+            Event::Configure => {
+                w.keep_last_frame_on_paint_error();
+                self.apply(w)?;
+            }
             Event::Motion(x, y) if self.reorder.is_some() => {
                 self.pointer = (x, y);
                 self.carry(w);

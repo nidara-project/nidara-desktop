@@ -2133,6 +2133,7 @@ impl Application for Bar {
     fn event(&mut self, event: Event, w: &mut Window) -> nk_wayland::Result<()> {
         match event {
             Event::Configure => {
+                w.keep_last_frame_on_paint_error();
                 self.width = f64::from(w.size().0);
                 if !self.tried_look {
                     self.tried_look = true;

@@ -1139,6 +1139,7 @@ impl Application for Launcher {
         );
         match event {
             Event::Configure => {
+                w.keep_last_frame_on_paint_error();
                 let _span = crate::icon_metrics::span(
                     "apps-stage",
                     serde_json::json!({"instance":self.metrics_id,"stage":"configure"}),
