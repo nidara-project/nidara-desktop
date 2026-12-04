@@ -11,7 +11,9 @@ use nk_settings::{
     view_settings::{IconFor, Model, listed},
 };
 use nk_text::{FontSet, ParleyBackend};
-use nk_wayland::{Application, Event, Frame, Material, Options, Result, Window, WindowBackground};
+use nk_wayland::{
+    Activation, Application, Event, Frame, Material, Options, Result, Window, WindowBackground,
+};
 use std::{collections::HashMap, path::PathBuf, sync::Arc, time::Instant};
 
 /// Preparation is local to the requested dialog. The modal runner still owns
@@ -119,26 +121,32 @@ impl Settings {
         Ok(())
     }
     /// Raises the window for the tokens waiting, once it has painted.
-    fn raise(&mut self, window: &mut Window) -> Result<()> {
+    fn raise(&mut self, window: &mut Window) {
         // The first commit is the empty one that configures the window.
         if window.commits() < 2 {
-            return Ok(());
+            return;
         }
-        if let Some(token) = self.startup_activation.take()
-            && window.activate(token)? == nk_wayland::Activation::Unsupported
-        {
-            eprintln!("nidara-settings: the compositor has no xdg-activation");
+        if let Some(token) = self.startup_activation.take() {
+            match window.activate(token) {
+                Ok(Activation::Requested) => {}
+                Ok(Activation::Unsupported) => {
+                    eprintln!("nidara-settings: the compositor has no xdg-activation");
+                }
+                Err(error) => eprintln!("nidara-settings: startup activation: {error}"),
+            }
         }
         for (mut request, answer) in std::mem::take(&mut self.raising) {
             let Some(token) = request.activation.take() else {
                 continue;
             };
             request.respond(match window.activate(token) {
-                Ok(_) => answer,
+                Ok(Activation::Requested) => answer,
+                Ok(Activation::Unsupported) => {
+                    format!("{answer}; not raised: the compositor has no xdg-activation")
+                }
                 Err(error) => format!("{answer}; not raised: {error}"),
             });
         }
-        Ok(())
     }
     fn commit(&mut self, window: &mut Window) -> Result<()> {
         self.model.reconcile(&self.exports, self.client.session());
@@ -652,13 +660,15 @@ impl Application for Settings {
             .model
             .flush(&mut self.client, &self.exports, Instant::now());
         self.commit(window)?;
-        self.raise(window)
+        self.raise(window);
+        Ok(())
     }
     fn event(&mut self, event: Event, window: &mut Window) -> Result<()> {
         if matches!(event, Event::Wake) {
             self.requests()?;
             self.commit(window)?;
-            return self.raise(window);
+            self.raise(window);
+            return Ok(());
         }
         if matches!(event, Event::PointerLeave | Event::Focus(false)) {
             self.dirty |= self.model.display.cancel_drag();
@@ -726,7 +736,8 @@ impl Application for Settings {
         let (_, actions) = self.host.event(event, window)?;
         self.actions(actions, window, serial)?;
         self.commit(window)?;
-        self.raise(window)
+        self.raise(window);
+        Ok(())
     }
     fn paint(&mut self, frame: Frame) -> Result<Vec<u8>> {
         self.host.paint(frame)
