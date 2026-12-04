@@ -33,6 +33,9 @@ locking closes it. A tile held and moved becomes a drag of that app: the panel s
 (no input, nothing drawn) so the dock can take it, and closes when the drag ends. Its own
 AT-SPI tree: a window "Apps", the search field, a list of the apps shown. The nested check
 (§8) opens it, finds the apps, types, clears and closes it.
+If the search or graded blur layer fails to initialise or paint, Apps retires
+both and draws the search on its root until it closes. The search keeps its
+query and keyboard focus.
 
 **The bar (B1) is in the same process**, started with `--bar`: [`BAR.md`](BAR.md).
 

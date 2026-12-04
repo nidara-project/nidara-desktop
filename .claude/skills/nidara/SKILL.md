@@ -947,6 +947,9 @@ The native tray uses the SNI Title first, then the title in Tray1's
 
 The Rust dock is `apps/shell` (binary `nidara-shell`, D1–D2 of #959). Read
 `apps/shell/DOCK.md` first: what each step of the series owns, and what is not there yet.
+Apps draws its search on the root for the rest of that opening if either
+search or blur layer fails. Retire both layers and restore the whole frame and
+text input to the root.
 The Rust bar (B1) is the same process, started with `--bar`: `apps/shell/BAR.md`. Its
 check is `apps/shell/check-bar-headless.sh` (the dock's check plus the bar).
 The System menu keeps the bar's AT-SPI actions available so its opener can
