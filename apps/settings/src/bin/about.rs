@@ -197,12 +197,6 @@ impl About {
     }
 
     fn commit(&mut self, window: &mut Window) -> Result<()> {
-        if window.commits() >= 2
-            && let Some(token) = self.startup_token.take()
-            && let Err(error) = window.activate(token)
-        {
-            eprintln!("nidara-about: startup activation: {error}");
-        }
         let (labels, values) = (&self.labels, &self.values);
         let (more, unknown) = (&self.more_label, &self.unknown_label);
         self.host
@@ -211,6 +205,10 @@ impl About {
 }
 
 impl Application for About {
+    fn take_startup_activation(&mut self) -> Option<String> {
+        self.startup_token.take()
+    }
+
     fn initial_size_limits(&self) -> Option<((u32, u32), (u32, u32))> {
         Some((self.size, self.size))
     }

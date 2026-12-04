@@ -708,6 +708,9 @@ impl nk_wayland::Application for Runner<'_> {
     fn initial_size_limits(&self) -> Option<((u32, u32), (u32, u32))> {
         self.parent.is_none().then_some(self.limits)
     }
+    fn take_startup_activation(&mut self) -> Option<String> {
+        self.activation.take()
+    }
     fn window_control_buttons(&self) -> nk_wayland::ControlsButtons {
         nk_wayland::ControlsButtons::Close
     }
@@ -719,16 +722,11 @@ impl nk_wayland::Application for Runner<'_> {
         if window.is_closed() {
             return Ok(());
         }
-        if window.commits() > 1
-            && let Some(token) = self.activation.take()
-        {
-            let _ = window.activate(token);
-        }
         for action in self.child.idle()? {
             self.activated(action, window)?;
         }
         if !window.is_closed() {
-            if window.commits() > 1 && !self.opened {
+            if window.has_painted_frame() && !self.opened {
                 self.opened = true;
                 self.model.opened()?;
             }

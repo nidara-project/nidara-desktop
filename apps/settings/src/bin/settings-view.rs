@@ -46,8 +46,7 @@ struct Settings {
     icon_for: Option<IconFor>,
     /// What `org.nidara.Settings` is asked: by the shell, or by a second start.
     requests: async_channel::Receiver<entry::Request>,
-    /// Requests that came with a token, and their answers: answered once the window is
-    /// raised, which it can be only after its first painted frame.
+    /// Replies to requests with a token wait for the attempt to raise the painted window.
     raising: Vec<(entry::Request, String)>,
     /// The token this process was started with.
     startup_activation: Option<String>,
@@ -124,20 +123,10 @@ impl Settings {
         }
         Ok(())
     }
-    /// Raises the window for the tokens waiting, once it has painted.
+    /// Sends the waiting instance tokens once the window has painted and replies to each request.
     fn raise(&mut self, window: &mut Window) {
-        // The first commit is the empty one that configures the window.
-        if window.commits() < 2 {
+        if !window.has_painted_frame() {
             return;
-        }
-        if let Some(token) = self.startup_activation.take() {
-            match window.activate(token) {
-                Ok(Activation::Requested) => {}
-                Ok(Activation::Unsupported) => {
-                    eprintln!("nidara-settings: the compositor has no xdg-activation");
-                }
-                Err(error) => eprintln!("nidara-settings: startup activation: {error}"),
-            }
         }
         for (mut request, answer) in std::mem::take(&mut self.raising) {
             let Some(token) = request.activation.take() else {
@@ -595,6 +584,10 @@ impl Settings {
     }
 }
 impl Application for Settings {
+    fn take_startup_activation(&mut self) -> Option<String> {
+        self.startup_activation.take()
+    }
+
     fn window_controls(&self) -> bool {
         true
     }

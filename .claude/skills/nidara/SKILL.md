@@ -618,9 +618,11 @@ binary from the same crate. About uses a one-page AppWindow. Its specification
 values use `Label::wrap` to fit complete text, including long words. It measures again
 when the graphics result or appearance changes and fits the new height to the
 compositor's suggested bounds, leaving overflow in the page's scroll region. More
-information opens the native Settings About page. Settings and About keep the
-mapped window when a startup activation token is rejected. Settings reports
-unsupported or rejected activation in the reply to its instance requests.
+information opens the native Settings About page. Settings, About and parentless
+system dialogs hand their launch token to `Application::take_startup_activation`.
+nk-wayland tries it once after flushing the first painted root commit. A rejected
+token or missing activation protocol is logged while the window stays open.
+Settings reports unsupported or rejected activation in its later instance replies.
 A count in words is `Exports::count(key, n)`:
 `{key}.one|few|many|other` by the locale's CLDR category (`nk_platform::exports::plural`),
 falling back to `.other` and then English; add only the categories a language has.

@@ -261,6 +261,11 @@ pub trait Application {
     fn initial_size_limits(&self) -> Option<((u32, u32), (u32, u32))> {
         None
     }
+    /// Hand off a caller's launch token when creating the window. The host sends it once
+    /// after flushing the first painted root commit and keeps the window open on rejection.
+    fn take_startup_activation(&mut self) -> Option<String> {
+        None
+    }
     fn idle(&mut self, _window: &mut Window) -> Result<()> {
         Ok(())
     }
@@ -391,6 +396,7 @@ pub struct Window {
     connection: Connection,
     foreign: foreign::Foreign,
     activation: Option<activation::xdg_activation_v1::XdgActivationV1>,
+    startup_activation: Option<String>,
     tokens: token::Tokens,
     toplevels: capture::Toplevels,
     captures: capture::Captures,
@@ -586,6 +592,10 @@ impl Window {
     /// Root surface commits so far, the initial empty one included.
     pub fn commits(&self) -> u64 {
         self.commits
+    }
+    /// A painted root buffer has been committed and flushed to the compositor.
+    pub fn has_painted_frame(&self) -> bool {
+        self.root_paint.has_frame
     }
     pub fn redraw(&mut self) {
         self.dirty = true;
@@ -1111,6 +1121,9 @@ impl Window {
         self.dirty = false;
         crate::flush::connection(&self.connection).map_err(|e| ModalRunError::Fatal(err(e)))?;
         self.root_paint.committed();
+        if let Some(token) = self.startup_activation.take() {
+            self.activate_at_startup(token);
+        }
         app.committed(self.commits);
         Ok(())
     }
@@ -1471,6 +1484,7 @@ fn run_inner(
         connection: conn.clone(),
         foreign: foreign::Foreign::default(),
         activation: None,
+        startup_activation: app.take_startup_activation(),
         tokens: Default::default(),
         toplevels: Default::default(),
         captures: Default::default(),

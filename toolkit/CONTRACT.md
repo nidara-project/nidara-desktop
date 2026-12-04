@@ -1468,8 +1468,10 @@ Activation::Unsupported means the optional global is absent. Empty/NUL tokens,
 non-toplevel/destroyed surfaces and activation before the first painted buffer
 are errors. Unsupported does not require a mapped buffer. The optional proxy is
 released with the Window. Capabilities.activation reflects the exact global.
-Caller owns token acquisition/handoff, one-use policy and environment retirement.
-This transport cut does not wire Settings routing or claim native activation.
+The caller owns token acquisition, handoff and environment retirement. To activate a
+new window, give the token to `Application::take_startup_activation`. The Wayland
+host sends it once after flushing the first painted root commit. An invalid token or
+an unavailable activation protocol leaves the window open and logs the reason.
 
 ### Native activation handoff (#915)
 
@@ -1480,10 +1482,10 @@ without echoing the token. The verbs and their arguments are those of the GJS Se
 `settings-view` reads/removes XDG_ACTIVATION_TOKEN in `main` BEFORE any bus/worker/library
 initialization (the only single-threaded process-environment mutation). It is not
 inherited by child jobs. Startup hands the same token, with its request, to the Settings
-already open, or holds it for the first painted root buffer. Each received token is taken
-once and sent through Window::activate after that buffer; tokens are never logged or
-synthesized. Replies distinguish request sent and transport errors, never confirmed
-raise/focus; a request without a token is answered without raising. Actual compositor
+already open, or gives it to the shared launch path. Instance requests hold their own
+tokens until there is a painted root buffer and send each through `Window::activate`
+once. Replies distinguish a sent request from an unsupported protocol or invalid
+token. A request without a token is answered without raising. Actual compositor
 focus/activation requires native validation; CPU/private-bus tests do not establish it.
 
 ### Explicit opaque preview and real IME (#915)
