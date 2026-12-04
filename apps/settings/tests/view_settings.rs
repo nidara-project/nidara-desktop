@@ -1142,6 +1142,68 @@ fn gaming_is_one_switch_that_works_and_is_drawn_only_while_config1_serves_it() {
     );
 }
 
+fn settings_host(e: &Exports) -> nk::AppWindow {
+    let appearance = nk_platform::portal::Appearance {
+        accent: [0., 136. / 255., 1.],
+        dark: true,
+        reduce_transparency: false,
+        window_background: "tinted".into(),
+        reduced_motion: false,
+        font: "Inter 11".into(),
+        text_scale: 1.,
+    };
+    let reference = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara");
+    nk::AppWindow::new(
+        nk::WindowLook::load(e, &appearance).unwrap(),
+        nk::Labels {
+            show_sidebar: "s".into(),
+            hide_sidebar: "h".into(),
+            back: "b".into(),
+            forward: "f".into(),
+        },
+        "Settings",
+        Box::new(
+            nk_text::ParleyBackend::with_system_fonts(std::sync::Arc::new(
+                nk_text::FontSet::discover_required().unwrap(),
+            ))
+            .unwrap(),
+        ),
+        nk::Glyphs::new(nk_icons::Icons::new("", &[], &reference).unwrap()),
+        false,
+    )
+}
+
+#[test]
+fn a_failed_page_build_leaves_sidebar_and_history_available() {
+    let (mut f, mut e, mut m) = fixture(false);
+    e.pages[1].groups[0].i18n = Some("test.missing-group-label".into());
+    let host = settings_host(&e);
+    let now = Instant::now();
+    assert!(m.page(&host, &f.session, &e).is_ok());
+    m.activate(action("page:two", None), false, &mut f, &e, now)
+        .unwrap();
+    assert!(m.page(&host, &f.session, &e).is_err());
+    let fallback = m.page_or_unavailable(&host, &f.session, &e);
+    let content = format!("{:?}", fallback.content);
+    assert!(content.contains("settings-page-unavailable"));
+    assert!(!content.contains("set:switch"));
+    let sidebar = format!("{:?}", fallback.sidebar);
+    assert!(sidebar.contains("page:one") && sidebar.contains("page:two"));
+    assert!(fallback.can_back);
+    m.activate(action(nk::BACK, None), false, &mut f, &e, now)
+        .unwrap();
+    assert_eq!(m.selected(), Some("one"));
+    let recovered = m.page_or_unavailable(&host, &f.session, &e);
+    assert!(format!("{:?}", recovered.content).contains("set:switch"));
+    assert!(recovered.can_forward);
+    e.pages[1].groups[0].i18n = None;
+    m.activate(action(nk::FORWARD, None), false, &mut f, &e, now)
+        .unwrap();
+    assert_eq!(m.selected(), Some("two"));
+    let recovered = m.page_or_unavailable(&host, &f.session, &e);
+    assert!(format!("{:?}", recovered.content).contains("set:switch"));
+}
+
 /// The search over the sidebar (#1103 8z): its words replace the page with what they match
 /// among the pages drawn here, unselect the sidebar, and a result chosen opens its page and
 /// empties the field.
@@ -1166,34 +1228,7 @@ fn the_search_shows_what_matches_here_and_a_result_opens_its_page() {
     let mut m = Model::default();
     m.reconcile(&e, &f.session);
     let now = Instant::now();
-    let appearance = nk_platform::portal::Appearance {
-        accent: [0., 136. / 255., 1.],
-        dark: true,
-        reduce_transparency: false,
-        window_background: "tinted".into(),
-        reduced_motion: false,
-        font: "Inter 11".into(),
-        text_scale: 1.,
-    };
-    let reference = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara");
-    let host = nk::AppWindow::new(
-        nk::WindowLook::load(&e, &appearance).unwrap(),
-        nk::Labels {
-            show_sidebar: "s".into(),
-            hide_sidebar: "h".into(),
-            back: "b".into(),
-            forward: "f".into(),
-        },
-        "Settings",
-        Box::new(
-            nk_text::ParleyBackend::with_system_fonts(std::sync::Arc::new(
-                nk_text::FontSet::discover_required().unwrap(),
-            ))
-            .unwrap(),
-        ),
-        nk::Glyphs::new(nk_icons::Icons::new("", &[], &reference).unwrap()),
-        false,
-    );
+    let host = settings_host(&e);
     let search = |m: &mut Model, f: &mut Fake, text: &str| {
         m.activate(
             action(SEARCH, Some(nk::Value::Text(text.into()))),

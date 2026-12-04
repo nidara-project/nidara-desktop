@@ -67,10 +67,14 @@ impl Settings {
             self.model
                 .activate(page, false, &mut self.client, &self.exports, Instant::now())?;
         self.dirty |= changed;
-        if changed || self.model.selected() == Some(id) {
-            return Ok(None);
-        }
         let s = self.client.session();
+        if changed || self.model.selected() == Some(id) {
+            return Ok(self
+                .model
+                .page(&self.host, s, &self.exports)
+                .err()
+                .map(|_| format!("page unavailable: {id}")));
+        }
         let valid: Vec<&str> = (self.exports.pages.iter())
             .filter(|p| p.parent.is_none() && listed(p, s))
             .map(|p| p.id.as_str())
@@ -233,13 +237,11 @@ impl Settings {
         }
         let (m, e, s) = (&self.model, &self.exports, self.client.session());
         if self.dirty {
-            self.host.show(m.page(&self.host, s, e)?);
+            self.host.show(m.page_or_unavailable(&self.host, s, e));
             self.dirty = false;
         }
-        // Build errors are checked above; the same immutable input is used for host retries.
-        self.host.commit(window, |host| {
-            m.page(host, s, e).expect("validated manifest page")
-        })?;
+        self.host
+            .commit(window, |host| m.page_or_unavailable(host, s, e))?;
         Ok(())
     }
     fn actions(
@@ -336,11 +338,7 @@ impl Settings {
         let appearance = &mut self.appearance;
         let mut appearance = || Ok(appearance.poll(e));
         let (model, client) = (&self.model, &self.client);
-        let parent = |host: &AppWindow| {
-            model
-                .page(host, client.session(), e)
-                .expect("validated manifest page")
-        };
+        let parent = |host: &AppWindow| model.page_or_unavailable(host, client.session(), e);
         match request {
             Request::Photo => {}
             Request::Frame(photo) => {
@@ -387,9 +385,7 @@ impl Settings {
                     let mut set = dialogs::SetPassword::new(&mut lent, e, &mut appearance, uid);
                     self.host
                         .run_dialog(window, launcher, spec, &mut set, |host| {
-                            model
-                                .page(host, client.session(), e)
-                                .expect("validated manifest page")
+                            model.page_or_unavailable(host, client.session(), e)
                         })
                 };
                 self.model.users.restore(lent);
@@ -408,9 +404,7 @@ impl Settings {
                     let mut add = dialogs::AddUser::new(&mut lent, e, &mut appearance);
                     self.host
                         .run_dialog(window, launcher, spec, &mut add, |host| {
-                            model
-                                .page(host, client.session(), e)
-                                .expect("validated manifest page")
+                            model.page_or_unavailable(host, client.session(), e)
                         })
                 };
                 self.model.users.restore(lent);
@@ -587,11 +581,7 @@ impl Settings {
                         ..Default::default()
                     })
                 },
-                |host| {
-                    model
-                        .page(host, client.session(), e)
-                        .expect("validated manifest page")
-                },
+                |host| model.page_or_unavailable(host, client.session(), e),
             )?;
         if let Some(choice) = chosen
             && let Err(error) =

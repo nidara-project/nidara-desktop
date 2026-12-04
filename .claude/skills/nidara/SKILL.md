@@ -628,8 +628,11 @@ A page module writes only the Config1 keys it names (Region: `region::KEYS`, che
 `Model::editable`); its own actions are `region:…`, and an ordinary key on it is drawn by
 `Model::items` like any other row. Invalid metadata that prevents an ordinary row from
 being built leaves a disabled row with the unavailable label and logs the key and error.
-Settings drops actions rejected while decoding that metadata. Region (8b) picks the zone
-by city: a `SearchEntry` with
+Settings drops actions rejected while decoding that metadata. When a running Settings
+window cannot build the current page or search results, it logs the failure and shows
+the unavailable label with the sidebar and history navigation still usable. The same
+fallback applies when a modal rebuilds its parent. Instance navigation can reply that
+a known page is unavailable. Region (8b) picks the zone by city: a `SearchEntry` with
 its suggestions `ListBox` (cities under their area, tzdata aliases left out), and choosing one
 applies it. Language is a per-user Config1 dropdown (#1193). Settings waits for a
 missing input engine to install before applying the language.

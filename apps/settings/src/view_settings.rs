@@ -766,60 +766,110 @@ impl Model {
         session: &Session,
         e: &Exports,
     ) -> Result<nk::Page, String> {
+        let (content, title) = self.page_content(host, session, e)?;
+        Ok(self.page_frame(host, session, e, content, title))
+    }
+
+    /// The window can still navigate while a selected page or the search results fail to build.
+    pub fn page_or_unavailable(
+        &self,
+        host: &AppWindow,
+        session: &Session,
+        e: &Exports,
+    ) -> nk::Page {
+        self.page(host, session, e).unwrap_or_else(|error| {
+            let context = if self.query.trim().is_empty() {
+                self.selected().unwrap_or("initial page")
+            } else {
+                "search"
+            };
+            nk::diagnostics::warning(format!("Settings page {context}: {error}"));
+            let notice = nk::Label::new(
+                "settings-page-unavailable",
+                e.optional_text("settings.about.unavailable", "Unavailable"),
+                host.look().types.style(Type::Body, Weight::Regular),
+            );
+            self.page_frame(
+                host,
+                session,
+                e,
+                vec![notice.into()],
+                e.optional_text("settings.native.application", "Settings")
+                    .to_owned(),
+            )
+        })
+    }
+
+    fn page_frame(
+        &self,
+        host: &AppWindow,
+        session: &Session,
+        e: &Exports,
+        content: Vec<Node>,
+        title: String,
+    ) -> nk::Page {
         let types = &host.look().types;
-        let body = || types.style(Type::Body, Weight::Regular);
-        let small = || types.style(Type::Small, Weight::Regular);
         let searching = !self.query.trim().is_empty();
         let sidebar = e
             .pages
             .iter()
             .filter(|p| listed(p, session) && p.parent.is_none())
             .map(|p| {
-                Ok::<_, String>(
-                    nk::SidebarEntry::new(
-                        format!("page/{}", p.id),
-                        e.text(&p.label)?.to_owned(),
-                        p.icon
-                            .as_deref()
-                            .unwrap_or("nd-settings")
-                            .trim_end_matches("-symbolic"),
-                        format!("page:{}", p.id),
-                        body(),
-                        host.look().frame.icon,
-                    )
-                    .selected(
-                        !searching
-                            && self.selected().map(|id| top_of(id, e)) == Some(p.id.as_str()),
-                    ),
+                nk::SidebarEntry::new(
+                    format!("page/{}", p.id),
+                    e.optional_text(&p.label, &p.id),
+                    p.icon
+                        .as_deref()
+                        .unwrap_or("nd-settings")
+                        .trim_end_matches("-symbolic"),
+                    format!("page:{}", p.id),
+                    types.style(Type::Body, Weight::Regular),
+                    host.look().frame.icon,
+                )
+                .selected(
+                    !searching && self.selected().map(|id| top_of(id, e)) == Some(p.id.as_str()),
                 )
             })
-            .collect::<Result<Vec<_>, String>>()?;
+            .collect();
+        let prompt = e.optional_text("settings.search.placeholder", "Search");
         let search = nk::SearchEntry::new(
             "settings-search",
-            e.text("settings.search.placeholder")?,
+            prompt,
             SEARCH,
             self.query.clone(),
-            e.text("settings.native.font.clear")?,
+            e.optional_text("settings.native.font.clear", "Clear search"),
         )
-        .placeholder(e.text("settings.search.placeholder")?);
+        .placeholder(prompt);
+        nk::Page {
+            sidebar: sidebar_list(search, sidebar),
+            content: nk::Column::new("settings-content", content)
+                .gap(Space::S3)
+                .padding(Padding::all(Space::S3))
+                .into(),
+            title,
+            can_back: self.at > 0,
+            can_forward: self.at + 1 < self.history.len(),
+        }
+    }
+
+    fn page_content(
+        &self,
+        host: &AppWindow,
+        session: &Session,
+        e: &Exports,
+    ) -> Result<(Vec<Node>, String), String> {
+        let types = &host.look().types;
+        let body = || types.style(Type::Body, Weight::Regular);
+        let small = || types.style(Type::Small, Weight::Regular);
         let page = self.selected().and_then(|id| e.page(id));
         let sub = self.selected().filter(|id| undeclared_parent(id).is_some());
         let mut content: Vec<Node> = Vec::new();
         if let Some(status) = &self.status {
             content.push(nk::Label::new("settings-status", status, body()).into());
         }
-        if searching {
+        if !self.query.trim().is_empty() {
             content.extend(self.results(host, session, e)?);
-            return Ok(nk::Page {
-                sidebar: sidebar_list(search, sidebar),
-                content: nk::Column::new("settings-content", content)
-                    .gap(Space::S3)
-                    .padding(Padding::all(Space::S3))
-                    .into(),
-                title: e.text("settings.search.results")?.to_owned(),
-                can_back: self.at > 0,
-                can_forward: self.at + 1 < self.history.len(),
-            });
+            return Ok((content, e.text("settings.search.results")?.to_owned()));
         }
         let group = |content: &mut Vec<Node>, id: &str, title: &str, rows: Vec<Node>| {
             content.push(
@@ -1206,28 +1256,20 @@ impl Model {
                 .into(),
             );
         }
-        Ok(nk::Page {
-            sidebar: sidebar_list(search, sidebar),
-            content: nk::Column::new("settings-content", content)
-                .gap(Space::S3)
-                .padding(Padding::all(Space::S3))
-                .into(),
-            title: if sub == Some(crate::bar::CLOCK_PAGE) {
-                Some(e.text("settings.bar.item.clock")?)
-            } else if sub == Some(crate::applications::ADD) {
-                Some(e.text("settings.autostart.add.title")?)
-            } else if let Some(name) = sub.and_then(|id| self.applications.app_title(id)) {
-                Some(name)
-            } else if let Some(name) = sub.and_then(|id| self.users.title(id)) {
-                Some(name)
-            } else {
-                page.map(|p| e.text(&p.label)).transpose()?
-            }
-            .unwrap_or(e.text("settings.native.application")?)
-            .to_owned(),
-            can_back: self.at > 0,
-            can_forward: self.at + 1 < self.history.len(),
-        })
+        let title = if sub == Some(crate::bar::CLOCK_PAGE) {
+            Some(e.text("settings.bar.item.clock")?)
+        } else if sub == Some(crate::applications::ADD) {
+            Some(e.text("settings.autostart.add.title")?)
+        } else if let Some(name) = sub.and_then(|id| self.applications.app_title(id)) {
+            Some(name)
+        } else if let Some(name) = sub.and_then(|id| self.users.title(id)) {
+            Some(name)
+        } else {
+            page.map(|p| e.text(&p.label)).transpose()?
+        }
+        .unwrap_or(e.text("settings.native.application")?)
+        .to_owned();
+        Ok((content, title))
     }
     fn items(
         &self,
