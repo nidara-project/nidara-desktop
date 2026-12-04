@@ -861,6 +861,9 @@ valid first `WindowLook`. Poll it from the window and any open app-modal dialog.
 `poll(exports)` yields a complete look and motion preference for `set_look` or
 `DialogUpdate::appearance`. Refresh reads run on a worker with a two-second
 deadline. A failure keeps the applied look and retries after one second.
+`start_dark(bus, exports)` uses that recovery with the dark skin fixed for
+system prompts. Accent, font, motion and the other appearance settings still
+follow the portal.
 
 Settings keeps what only it has on top: its pages (`nk_settings::exports::Exports` = the
 platform's plus `pages`/`page(id)`), which dereferences to the platform's type.

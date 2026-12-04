@@ -186,6 +186,10 @@ the appropriate service cancellation. Reject sends a negative Bluetooth consent
 reply for confirmation, authorization or incoming files. Leaving the Control Center does not affect
 registration or a pending request.
 
+Wi-Fi, Bluetooth and polkit prompts use the kit's dark appearance reader.
+When the portal refresh fails, the open prompt keeps its appearance and input
+while the reader retries.
+
 Run `NK_SESSION_PROMPTS_ONLY=1 apps/shell/check-cc-headless.sh` for the
 private-bus prompt check, including Wi-Fi owner replacement and Bluetooth progress.
 With an authenticated shell and matching Hyalo, `NK_SESSION_PROMPT_TRUSTED=1`

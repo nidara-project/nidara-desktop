@@ -835,6 +835,9 @@ Their app-modal dialogs poll the same reader and update with their parent. A sig
 starts one background read with a two-second deadline. A failed read or token
 selection retries after one second, even without another signal. The first look
 requires valid portal data and tokens.
+Wi-Fi, Bluetooth and polkit prompts use `WindowAppearance::start_dark`.
+The fixed skin applies at launch and on refresh, while other appearance
+settings follow the portal. A failed refresh leaves an open prompt usable.
 See the native window exit paths in `toolkit/WINDOW-ERRORS.md`.
 The shared view layout retains measured subtrees while their expanded content, width and
 layout inputs hold. It places the current tree against the current scroll offsets and clips

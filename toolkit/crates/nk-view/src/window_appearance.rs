@@ -17,6 +17,7 @@ const RETRY_DELAY: Duration = Duration::from_secs(1);
 
 pub struct WindowAppearance {
     portal: Portal,
+    force_dark: bool,
     pending: Option<Receiver<Result<Appearance, String>>>,
     retry_at: Option<Instant>,
 }
@@ -24,17 +25,33 @@ pub struct WindowAppearance {
 impl WindowAppearance {
     /// The first frame needs a complete, valid appearance.
     pub fn start(bus: &Connection, exports: &Exports) -> Result<(Self, WindowLook, bool), String> {
+        Self::start_with_scheme(bus, exports, false)
+    }
+
+    /// Keep a system surface dark while following the portal's other appearance settings.
+    pub fn start_dark(
+        bus: &Connection,
+        exports: &Exports,
+    ) -> Result<(Self, WindowLook, bool), String> {
+        Self::start_with_scheme(bus, exports, true)
+    }
+
+    fn start_with_scheme(
+        bus: &Connection,
+        exports: &Exports,
+        force_dark: bool,
+    ) -> Result<(Self, WindowLook, bool), String> {
         let portal = Portal::watch(bus)?;
-        let appearance = portal.read()?;
-        let look = WindowLook::load(exports, &appearance)?;
+        let (look, reduced_motion) = load_look(exports, portal.read()?, force_dark)?;
         Ok((
             Self {
                 portal,
+                force_dark,
                 pending: None,
                 retry_at: None,
             },
             look,
-            appearance.reduced_motion,
+            reduced_motion,
         ))
     }
 
@@ -48,7 +65,7 @@ impl WindowAppearance {
                 Err(TryRecvError::Disconnected) => Err("appearance reader stopped".into()),
             };
             self.pending = None;
-            match result.and_then(|a| Ok((WindowLook::load(exports, &a)?, a.reduced_motion))) {
+            match result.and_then(|appearance| load_look(exports, appearance, self.force_dark)) {
                 Ok(update) => {
                     self.retry_at = None;
                     return Some(update);
@@ -82,4 +99,16 @@ impl WindowAppearance {
         }
         self.retry_at = Some(Instant::now() + RETRY_DELAY);
     }
+}
+
+fn load_look(
+    exports: &Exports,
+    mut appearance: Appearance,
+    force_dark: bool,
+) -> Result<(WindowLook, bool), String> {
+    appearance.dark |= force_dark;
+    Ok((
+        WindowLook::load(exports, &appearance)?,
+        appearance.reduced_motion,
+    ))
 }
