@@ -805,8 +805,12 @@ scripts/export-tokens.mjs <dir>` over a copy of the installed data, then `NK_SET
 Both exporters take one folder or none (`build/settings-data`) and refuse an option; `--help`
 prints the usage. An option used to be taken for the folder: a stray `--help/` export was committed.
 
-**nk-view is the kit's one way to build, for apps too (#1079, `VIEW.md` §13).** An application
-window IS the kit's: `nk_view::AppWindow` (§13.2), as `toolkit/gallery` uses it. The app keeps
+**nk-view is the kit's one way to build, for apps too (#1079, `VIEW.md` §13).**
+For a resizable single-page window, `nk::run_single_page` (#1265) takes window
+options, a model, a content builder and an action handler. The kit supplies its
+window loop, standard glyphs and fonts, appearance refresh and recovery.
+The Gallery's one-page example shows this entry point.
+An application window belongs to the kit's `nk_view::AppWindow` (§13.2). At the lower level, the app keeps
 its model, gives the window a `Page` (sidebar, content, title, back/forward) on each change,
 acts on the activations `event`/`idle` give back, and calls `commit` with its Page builder
 at the end of the turn; AppWindow owns retained rebuild scheduling and convergence.

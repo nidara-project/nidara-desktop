@@ -273,7 +273,7 @@ fn system_sample(alert: bool, timed: bool) -> Result<DialogAnswer> {
         Box::new(ParleyBackend::with_system_fonts(Arc::new(
             FontSet::discover_required()?,
         ))?),
-        Glyphs::new(icons()?),
+        Glyphs::new(nk_icons::Icons::nidara()?),
         a.reduced_motion,
     );
     let options = Options {

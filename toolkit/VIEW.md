@@ -718,8 +718,16 @@ same retained input, IME and clipboard routing as an application page.
 
 ### 13.2 An application window
 
-An app is an `nk_wayland::Application` whose content is one view, as a shell surface is. **The
-window is the kit's, `nk_view::AppWindow`** (owner, 2026-11-13: never built again per app): the
+For a resizable single-page window, use `nk::run_single_page` (#1265). Supply
+`SinglePageOptions`, a model, a function that builds a `Node` from the model and
+the current `WindowLook`, and an action handler that reports model changes. The
+kit starts the window, loads the interface fonts and glyphs, runs the event loop
+and updates the page and theme. It keeps the last usable look through a failed
+portal refresh. Escape closes the window if its controls leave the key
+unhandled. See `toolkit/gallery/src/one_page.rs` for the working example.
+
+At the Wayland boundary the host implements `nk_wayland::Application` and uses one view, as a
+shell surface does. **The window is the kit's, `nk_view::AppWindow`**. With the lower-level API, the
 app keeps its model and gives the window a `Page` (its sidebar, its content, its title, whether
 back and forward lead anywhere) each time the model changes; the window lays it out in the frame,
 holds the layers, the sidebar's slide, the band, the pointer on every layer, Escape and Alt+Left
