@@ -1066,6 +1066,8 @@ remove slots. `present` + `reshape` leaves the resting layout stale and can pani
 when painting the restored last pin. Keep frame and geometry together through
 `present_layout`; missing drawing geometry is skipped defensively. See
 `apps/shell/DOCK.md`, Reorder, and `hold_expiry_tests` for the regression.
+Only start a reorder once the floating icon's non-interactive layer can paint.
+If the layer fails, retire it and restore the order without submitting an edit.
 
 ### Native dock sections (#1026)
 

@@ -1798,22 +1798,14 @@ impl Dock {
         self.pressed = None;
         self.hover.press();
         self.close_tooltip(w);
-        self.reorder = Some(r);
-        self.reslot(w, None);
         let side = size.ceil().max(1.) as u32;
         let id = match w.create_layer((side, side)) {
             Ok(id) => id,
-            Err(e) => {
-                eprintln!("nidara-shell: no layer for the pin in the air: {e}");
-                self.reorder = None;
-                self.reslot(w, None);
+            Err(error) => {
+                nk::diagnostics::warning(format!("start dock reorder: {error}"));
                 return;
             }
         };
-        // A picture under the pointer must not catch it: the strip keeps the drag.
-        if let Err(e) = w.set_layer_input_region(id, Some(&[])) {
-            eprintln!("nidara-shell: the pin in the air's input region: {e}");
-        }
         // A pinned folder or file's art is fetched by its layout key, as on the strip:
         // without it the pin in the air was an empty, see-through tile.
         let art = match &item.kind {
@@ -1826,24 +1818,35 @@ impl Dock {
         } else {
             rgba(0, 0, 0, 56)
         };
-        let painted = w.paint_layer(id, |f| {
-            let mut c = Canvas::new(f.pixel_width, f.pixel_height, f.scale);
-            let r = Rect {
-                x: 0.,
-                y: 0.,
-                width: size as f32,
-                height: size as f32,
-            };
-            match &art {
-                Some(art) => c.image(art, r, ImageFit::Contain),
-                None => c.rounded_rect(r, size * 0.22, faint),
-            }
-            Ok(c.finish())
+        // The picture must leave input on the strip. Only open a slot once
+        // the non-interactive picture has a buffer ready to commit.
+        let prepared = w.set_layer_input_region(id, Some(&[])).and_then(|()| {
+            let painted = w.paint_layer(id, |f| {
+                let mut c = Canvas::new(f.pixel_width, f.pixel_height, f.scale);
+                let r = Rect {
+                    x: 0.,
+                    y: 0.,
+                    width: size as f32,
+                    height: size as f32,
+                };
+                match &art {
+                    Some(art) => c.image(art, r, ImageFit::Contain),
+                    None => c.rounded_rect(r, size * 0.22, faint),
+                }
+                Ok(c.finish())
+            })?;
+            painted
+                .then_some(())
+                .ok_or_else(|| "no buffer for the dragged icon".into())
         });
-        if let Err(e) = painted {
-            eprintln!("nidara-shell: the pin in the air: {e}");
+        if let Err(error) = prepared {
+            let _ = w.destroy_layer(id);
+            nk::diagnostics::warning(format!("start dock reorder: {error}"));
+            return;
         }
         self.float = Some(id);
+        self.reorder = Some(r);
+        self.reslot(w, None);
         self.move_float(w);
     }
 
@@ -1854,8 +1857,14 @@ impl Dock {
         };
         let at = (self.pointer.0 - r.grab.0, self.pointer.1 - r.grab.1);
         let (out, trash, size) = (r.unpins() && !r.trash, r.trash, r.size);
-        if let Err(e) = w.set_position(id, at.0, at.1) {
-            eprintln!("nidara-shell: moving the pin in the air: {e}");
+        if let Err(error) = w.set_position(id, at.0, at.1) {
+            nk::diagnostics::warning(format!("move dock reorder icon: {error}"));
+            self.float = None;
+            let _ = w.destroy_layer(id);
+            self.reorder = None;
+            self.remove_label(w, None);
+            self.reslot(w, None);
+            return;
         }
         let label = if trash {
             self.frame

@@ -356,6 +356,9 @@ last pin (owner). Dropped:
   it only leaves the dock, the app is not uninstalled;
 - **anywhere else**, or with Escape or another button, it goes back with no edit.
 
+If the floating icon's layer cannot be prepared or moved, the dock cancels the
+gesture, retires the layer and restores the original order.
+
 When a local `held`/`gone`/`dropped` hold expires without a service update, use
 `reslot` too: presentation, resting layout, magnification and slides must agree on
 one slot list. Restoring a suppressed pin adds a slot; closing a drop preview removes
