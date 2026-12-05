@@ -27,6 +27,7 @@ pub struct PointerModifiers {
 
 pub struct Keyboard {
     pub root_enter: Option<u32>,
+    pub(super) menu_focus: Option<crate::PopupId>,
     context: xkb::Context,
     pub state: Option<xkb::State>,
     compose: Option<compose::State>,
@@ -66,6 +67,7 @@ impl Keyboard {
         .map(|t| compose::State::new(&t, compose::STATE_NO_FLAGS));
         Self {
             root_enter: None,
+            menu_focus: None,
             context,
             state: None,
             compose,
@@ -111,6 +113,7 @@ impl Keyboard {
 
     pub(super) fn remove_device(&mut self) {
         self.root_enter = None;
+        self.menu_focus = None;
         self.state = None;
         self.last_bad_keymap = None;
         self.reset();

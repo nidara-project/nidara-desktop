@@ -735,6 +735,13 @@ activation requests from pointer, keyboard and assistive actions. See
 `apps/settings/src/bin/about.rs` for content fitting, a background result
 and a launch action using `AppActivation`.
 
+For sibling transient panels on one host, `TransientGroup` holds the active
+member. Switching members retires the previous panel before its controls can
+receive input again. A deferred open can use a `TransientRequest` so a late reply
+cannot interrupt a newer interaction. AppWindow uses the group for its menus
+and handles the popup's input and focus restoration. The bar uses it to give
+its inline panels and popup menus the same exclusive interaction.
+
 At the Wayland boundary the host implements `nk_wayland::Application` and uses one view, as a
 shell surface does. **The window is the kit's, `nk_view::AppWindow`**. With the lower-level API, the
 app keeps its model and gives the window a `Page` (its sidebar, its content, its title, whether

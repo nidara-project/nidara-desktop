@@ -17,6 +17,7 @@ pub enum PopupEvent {
 pub(super) struct Overlay {
     pub id: PopupId,
     pub modal: bool,
+    keyboard_from_parent: bool,
     pub parent: Option<PopupId>,
     pub side: PopupSide,
     pub surface: wl_surface::WlSurface,
@@ -108,6 +109,10 @@ impl Window {
         modal: bool,
     ) -> Result<PopupId> {
         placement.validate()?;
+        // An assistive open carries no physical serial for a popup grab. The
+        // layer root lends its keyboard so the menu still gets arrows and Escape.
+        let keyboard_from_parent =
+            self.is_layer() && modal && parent_id.is_none() && grab.is_none();
         // A layer root has no xdg_surface: its first-level popup is created without
         // a parent and attached with zwlr_layer_surface_v1.get_popup before its
         // initial commit (SHELL-SURFACES.md §3). Deeper levels keep the xdg chain.
@@ -169,6 +174,7 @@ impl Window {
         self.overlay.push(Overlay {
             id,
             modal,
+            keyboard_from_parent,
             parent: parent_id,
             side,
             surface,
@@ -182,6 +188,9 @@ impl Window {
             scale: self.scale,
             pending: false,
         });
+        if keyboard_from_parent {
+            self.sync_layer_menu_keyboard();
+        }
         Ok(id)
     }
     pub fn reposition_popup_overlay(
@@ -221,12 +230,20 @@ impl Window {
             return;
         };
         let modal = self.overlay[at].modal;
+        let borrowed_keyboard = self.overlay[at].keyboard_from_parent;
         for p in self.overlay.drain(at..).rev() {
             p.destroy();
         }
         self.pointer_popup = self
             .pointer_popup
             .filter(|id| self.overlay.iter().any(|p| p.id == *id));
+        self.keyboard.menu_focus = self
+            .keyboard
+            .menu_focus
+            .filter(|id| self.overlay.iter().any(|popup| popup.id == *id));
+        if borrowed_keyboard {
+            self.sync_layer_menu_keyboard();
+        }
         if modal {
             self.keyboard.reset();
             self.ignore_input_before = Some(self.serial);
@@ -234,6 +251,12 @@ impl Window {
             self.block_popup_repeat = true;
         }
     }
+    pub(super) fn menu_uses_layer_keyboard(&self) -> bool {
+        self.overlay
+            .first()
+            .is_some_and(|root| root.keyboard_from_parent)
+    }
+
     pub fn active_menu_popup(&self) -> Option<PopupId> {
         self.overlay.last().filter(|p| p.modal).map(|p| p.id)
     }

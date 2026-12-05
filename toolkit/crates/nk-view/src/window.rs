@@ -262,7 +262,7 @@ pub struct AppWindow {
     pending: Vec<Activated>,
     rebuilds: Vec<ReplyTarget>,
     convergence: Convergence,
-    menu: Option<Menu>,
+    menu: crate::TransientGroup<Menu>,
     /// What the turn asked of the list, done in `commit`.
     menu_request: Option<MenuRequest>,
     /// The serial of the last press or key, which a list opened by it grabs with; None when
@@ -365,7 +365,7 @@ impl AppWindow {
             pending: vec![],
             rebuilds: vec![],
             convergence: Convergence::default(),
-            menu: None,
+            menu: crate::TransientGroup::default(),
             menu_request: None,
             grab: None,
             keys: false,
@@ -444,7 +444,7 @@ impl AppWindow {
         self.state.set_reduced_motion(reduced);
         self.band.set_reduced_motion(reduced);
         self.lay(Instant::now());
-        if let Some(m) = &mut self.menu {
+        if let Some(m) = self.menu.as_mut() {
             m.view.set_reduced_motion(reduced);
             m.size = (0., 0.);
             m.dirty = true;
@@ -593,7 +593,7 @@ impl AppWindow {
         self.band_dirty = true;
         self.changed = true;
         // A list whose owner is gone, or holds other options now, is closed.
-        if let Some(m) = &self.menu
+        if let Some(m) = self.menu.as_ref()
             && self
                 .state
                 .list(&m.owner)
@@ -709,7 +709,7 @@ impl AppWindow {
             self.keys = true;
             if let Some((owner, n)) = self.state.option(id) {
                 // An option: chosen when activated, closed or open; focused in the open list.
-                match (activate, &mut self.menu) {
+                match (activate, self.menu.as_mut()) {
                     (true, _) => self.select(&owner, n, &mut out),
                     (false, Some(m)) if m.owner == owner => {
                         m.view.request(&m.list.items[n].key, false);
@@ -760,7 +760,7 @@ impl AppWindow {
             }
             self.band_dirty = true;
         }
-        if let Some(m) = &mut self.menu
+        if let Some(m) = self.menu.as_mut()
             && m.view.animating()
         {
             // The list's scroll bar fading.
@@ -791,7 +791,7 @@ impl AppWindow {
     /// Offer Enter to the focused control before trying a dialog's default response.
     /// An open popup still owns its keyboard input through `event`.
     pub fn dialog_enter(&mut self, key: &nk_wayland::Key) -> Option<(bool, Vec<Activated>)> {
-        if self.menu.is_some() {
+        if self.menu.as_ref().is_some() {
             return None;
         }
         self.grab = key.serial;
@@ -850,7 +850,7 @@ impl AppWindow {
             }
             _ => {}
         }
-        if let Some(m) = &self.menu {
+        if let Some(m) = self.menu.as_ref() {
             match event {
                 Event::PopupOverlay { id, event } if id == m.id => {
                     if matches!(event, PopupEvent::Done) {
@@ -1106,12 +1106,12 @@ impl AppWindow {
             None => {}
         }
         if let Err(error) = self.sync_menu(window) {
-            if let Some(menu) = &self.menu {
+            if let Some(menu) = self.menu.as_ref() {
                 crate::diagnostics::warning(format!("paint menu {}: {error}", menu.owner.0));
             }
             self.close_menu(window);
         }
-        let input = if self.menu.is_none() {
+        let input = if self.menu.as_ref().is_none() {
             self.state.text_input()
         } else {
             Default::default()
@@ -1458,7 +1458,7 @@ impl AppWindow {
             view.hide_ring();
         }
         self.state.set_expanded(Some(owner.clone()));
-        self.menu = Some(Menu {
+        self.menu.replace(Menu {
             id,
             owner,
             list,
@@ -1506,7 +1506,7 @@ impl AppWindow {
 
     /// The list's popup: configured, done, a key or the pointer.
     fn menu_event(&mut self, event: PopupEvent, out: &mut Vec<Activated>) {
-        let Some(m) = &mut self.menu else {
+        let Some(m) = self.menu.as_mut() else {
             return;
         };
         match event {
@@ -1538,7 +1538,7 @@ impl AppWindow {
     /// A key while the list is open: the arrows, Home and End move along it, Enter and Space
     /// choose, Escape closes; Tab closes it and moves on.
     fn menu_key(&mut self, sym: u32, out: &mut Vec<Activated>) {
-        let Some(m) = &mut self.menu else {
+        let Some(m) = self.menu.as_mut() else {
             return;
         };
         let n = m.list.items.len();
@@ -1580,7 +1580,7 @@ impl AppWindow {
     /// on Settings' panel glass by its short side, its border drawn, and without the
     /// compositor's glass (D5) its own opaque ground.
     fn sync_menu(&mut self, window: &mut Window) -> Result<()> {
-        let Some(m) = &mut self.menu else {
+        let Some(m) = self.menu.as_mut() else {
             return Ok(());
         };
         let Some([_, _, w, h]) = window.popup_overlay_geometry(m.id) else {
@@ -1663,7 +1663,7 @@ impl AppWindow {
     /// The open list's options where a reader finds them: at their rows in the popup, in
     /// window coordinates, the row the keyboard is on focused in place of the owner.
     fn place_options(&self, tree: &mut nk_a11y::Tree, window: &Window) {
-        let Some(m) = &self.menu else {
+        let Some(m) = self.menu.as_ref() else {
             return;
         };
         let Some((ox, oy)) = window.menu_popup_origin(m.id) else {

@@ -29,6 +29,16 @@ pub enum KeyboardMode {
     OnDemand,
     Exclusive,
 }
+impl KeyboardMode {
+    fn send(self, surface: &zwlr_layer_surface_v1::ZwlrLayerSurfaceV1) {
+        use zwlr_layer_surface_v1::KeyboardInteractivity;
+        surface.set_keyboard_interactivity(match self {
+            Self::None => KeyboardInteractivity::None,
+            Self::OnDemand => KeyboardInteractivity::OnDemand,
+            Self::Exclusive => KeyboardInteractivity::Exclusive,
+        });
+    }
+}
 /// Everything here may change on the same surface with `set_layer_placement`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LayerPlacement {
@@ -96,17 +106,13 @@ impl LayerPlacement {
         Ok(())
     }
     pub(crate) fn send(&self, s: &zwlr_layer_surface_v1::ZwlrLayerSurfaceV1) {
-        use zwlr_layer_surface_v1::{Anchor, KeyboardInteractivity};
+        use zwlr_layer_surface_v1::Anchor;
         s.set_anchor(Anchor::from_bits_truncate(self.anchor.bits()));
         s.set_size(self.size.0, self.size.1);
         s.set_exclusive_zone(self.exclusive_zone);
         let [top, right, bottom, left] = self.margin;
         s.set_margin(top, right, bottom, left);
-        s.set_keyboard_interactivity(match self.keyboard {
-            KeyboardMode::None => KeyboardInteractivity::None,
-            KeyboardMode::OnDemand => KeyboardInteractivity::OnDemand,
-            KeyboardMode::Exclusive => KeyboardInteractivity::Exclusive,
-        });
+        self.keyboard.send(s);
     }
 }
 pub(crate) fn level(l: LayerLevel) -> zwlr_layer_shell_v1::Layer {
@@ -120,15 +126,32 @@ pub(crate) fn level(l: LayerLevel) -> zwlr_layer_shell_v1::Layer {
 }
 
 impl Window {
+    /// Apply a modal menu's keyboard policy with the next root commit.
+    pub(super) fn sync_layer_menu_keyboard(&mut self) {
+        if let Some(surface) = &self.layer_surface {
+            let mode = if self.menu_uses_layer_keyboard() {
+                KeyboardMode::Exclusive
+            } else {
+                self.layer_keyboard
+            };
+            mode.send(surface);
+            self.redraw();
+        }
+    }
+
     /// Move/resize this layer root in place: anchor, size, exclusive zone, margin and
     /// keyboard mode change on the same wl_surface. The new size arrives with the
     /// compositor's configure (`Event::Configure`); until then the old frame stays.
-    pub fn set_layer_placement(&mut self, placement: LayerPlacement) -> Result<()> {
+    pub fn set_layer_placement(&mut self, mut placement: LayerPlacement) -> Result<()> {
         placement.validate()?;
         let s = self
             .layer_surface
             .as_ref()
             .ok_or("layer placement requires a layer root")?;
+        self.layer_keyboard = placement.keyboard;
+        if self.menu_uses_layer_keyboard() {
+            placement.keyboard = KeyboardMode::Exclusive;
+        }
         placement.send(s);
         self.surface.as_ref().ok_or("no root surface")?.commit();
         crate::flush::connection(&self.connection).map_err(err)?;

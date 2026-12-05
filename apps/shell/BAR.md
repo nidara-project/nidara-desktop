@@ -120,6 +120,11 @@ Log out…, Restart…, Shut down…. The last three ask first, in a second popu
 place (the question, the verb, Cancel). The hub runs them: `nidara-lock`, `systemctl
 suspend`, `uwsm stop`, `systemctl reboot`, `systemctl poweroff`.
 
+The bar's CC, NC and menus share the Kit's `TransientGroup`. When a menu is
+ready to open, it replaces the previous panel regardless of input source.
+A delayed Tray1 response can open a menu only while its request still belongs
+to the current interaction. Opening a submenu keeps the same tray session.
+
 The bar opens menus with its last usable dark look while a portal refresh runs
 on the kit's reader. It applies the refreshed look between menus.
 
@@ -130,12 +135,9 @@ label), the island ("Desktops", "desktop N of 5"), each tray item by its title
 (with the Tray1 tooltip title, then SNI Id as fallbacks), each
 widget with its state ("Wi-Fi", "connected, signal 3 of 3"), the Control Center (its
 panel and tiles, `CC.md`) and the clock (Notification Center/calendar). An open menu's rows join under the root, as on the
-dock (#971). The System menu leaves the bar's actions available to the reader.
-Activating the System menu button again closes it. Activating another bar control
-dismisses the menu before running that control's action. Tray menus keep their
-own action scope while they hold the Tray1 menu session. Their rows are the
-reader's action targets until the menu closes and the bar releases its token.
-Activate does what a click does, without a token.
+dock (#971). An open menu keeps the bar's launch actions available so another
+control can replace it. The tray retains its Tray1 session while its menu is
+open. Activate does what a click does, without a token.
 
 ## Evidence
 
