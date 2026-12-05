@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! CPU painting only. Layout, glyph IDs, face index and normalized coordinates
 //! come unchanged from nk-text; this crate never shapes or discovers fonts.
+mod retained;
+pub use retained::RetainedFrame;
+use retained::{Command, Recording};
+
 use nk_text::{GlyphRun, Layout, Rect};
 use std::{cell::RefCell, sync::Arc};
 use vello_cpu::{
@@ -21,11 +25,16 @@ pub enum ImageFit {
     Contain,
     Cover,
 }
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Raster {
     pixels: Arc<Pixmap>,
     width: u16,
     height: u16,
+}
+impl PartialEq for Raster {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.pixels, &other.pixels)
+    }
 }
 impl Raster {
     pub fn from_rgba(width: u16, height: u16, pixels: Vec<u8>) -> Result<Self, String> {
@@ -91,6 +100,7 @@ pub struct Canvas {
     origin: (f64, f64),
     /// What is painted now is scaled about a point (`push_zoom`): the stack's product.
     zoom: Vec<Affine>,
+    recording: Option<Recording>,
 }
 impl Canvas {
     pub fn new(width: u16, height: u16, scale: f64) -> Self {
@@ -106,6 +116,7 @@ impl Canvas {
             scale,
             origin,
             zoom: Vec::new(),
+            recording: None,
         }
     }
     fn base(&self) -> Affine {
@@ -113,6 +124,24 @@ impl Canvas {
             * Affine::translate((-self.origin.0, -self.origin.1))
             * self.zoom.last().copied().unwrap_or(Affine::IDENTITY)
     }
+    fn record(&mut self, bounds: Option<Rect>, command: impl FnOnce() -> Command) -> bool {
+        let transform = self.base();
+        let Some(recording) = &mut self.recording else {
+            return false;
+        };
+        recording.paint(command(), bounds, transform);
+        true
+    }
+
+    fn scope(&mut self, command: Command) -> bool {
+        let transform = self.base();
+        let Some(recording) = &mut self.recording else {
+            return false;
+        };
+        recording.scope(command, transform);
+        true
+    }
+
     /// Everything painted until `pop_zoom` is scaled by `k` about `pivot` (logical px): a panel
     /// appearing (`nk::Appear`) grows about the point it hangs from. Paint only: what is hit
     /// and laid out stays where it is.
@@ -122,13 +151,20 @@ impl Canvas {
             * Affine::scale(k)
             * Affine::translate((-pivot.0, -pivot.1));
         self.zoom.push(z);
-        self.context.set_transform(self.base());
+        if !self.scope(Command::Zoom(pivot, k)) {
+            self.context.set_transform(self.base());
+        }
     }
     pub fn pop_zoom(&mut self) {
         self.zoom.pop();
-        self.context.set_transform(self.base());
+        if !self.scope(Command::EndZoom) {
+            self.context.set_transform(self.base());
+        }
     }
     pub fn image(&mut self, image: &Raster, bounds: Rect, fit: ImageFit) {
+        if self.record(Some(bounds), || Command::Image(image.clone(), bounds, fit)) {
+            return;
+        }
         if bounds.width <= 0. || bounds.height <= 0. {
             return;
         }
@@ -157,10 +193,16 @@ impl Canvas {
         self.pop_clip();
     }
     pub fn rect(&mut self, r: Rect, color: Color) {
+        if self.record(Some(r), || Command::Rect(r, color)) {
+            return;
+        }
         self.context.set_paint(color);
         self.context.fill_rect(&rect(r));
     }
     pub fn rounded_rect(&mut self, r: Rect, radius: f64, color: Color) {
+        if self.record(Some(r), || Command::Round(r, radius, color)) {
+            return;
+        }
         self.context.set_paint(color);
         self.context
             .fill_path(&corner_path(rect(r), radius, self.scale));
@@ -168,6 +210,9 @@ impl Canvas {
     /// `r` filled all round a hole, `hole` rounded by `radius` with the same continuous
     /// corners as `rounded_rect`: what lies outside a frame, veiled (an image cropper's).
     pub fn rect_around(&mut self, r: Rect, hole: Rect, radius: f64, color: Color) {
+        if self.record(None, || Command::Around(r, hole, radius, color)) {
+            return;
+        }
         let b = rect(r);
         let mut path = BezPath::new();
         path.move_to((b.x0, b.y0));
@@ -183,6 +228,9 @@ impl Canvas {
     }
     /// An inward stroke follows the element silhouette without changing hit geometry.
     pub fn rounded_ring(&mut self, r: Rect, radius: f64, width: f64, color: Color) {
+        if self.record(None, || Command::Ring(r, radius, width, color)) {
+            return;
+        }
         if width <= 0. {
             return;
         }
@@ -196,6 +244,9 @@ impl Canvas {
     /// An inward ring with independent top-left, top-right, bottom-right and
     /// bottom-left radii. Uses the same continuous corners as rounded_rect.
     pub fn rounded_ring_corners(&mut self, r: Rect, corners: [f64; 4], width: f64, color: Color) {
+        if self.record(Some(r), || Command::RingCorners(r, corners, width, color)) {
+            return;
+        }
         if width <= 0. || r.width <= 0. || r.height <= 0. {
             return;
         }
@@ -237,12 +288,21 @@ impl Canvas {
     /// Everything painted until `pop_opacity` is composited as one layer at `alpha`, so a
     /// picture fades with what it belongs to.
     pub fn push_opacity(&mut self, alpha: f64) {
+        if self.scope(Command::Opacity(alpha)) {
+            return;
+        }
         self.context.push_opacity_layer(alpha.clamp(0., 1.) as f32);
     }
     pub fn pop_opacity(&mut self) {
+        if self.scope(Command::EndOpacity) {
+            return;
+        }
         self.context.pop_layer();
     }
     pub fn clip(&mut self, r: Rect) {
+        if self.scope(Command::Clip(r)) {
+            return;
+        }
         self.context.push_clip_rect(&rect(r));
     }
     /// Content, not material: a clockwise meter arc with round stroke ends.
@@ -254,6 +314,11 @@ impl Canvas {
         fraction: f64,
         color: Color,
     ) {
+        if self.record(None, || {
+            Command::Arc(center, radius, width, fraction, color)
+        }) {
+            return;
+        }
         if ![center.0, center.1, radius, width, fraction]
             .iter()
             .all(|n| n.is_finite())
@@ -287,10 +352,16 @@ impl Canvas {
         self.context.stroke_path(&path);
     }
     pub fn clip_rounded_rect(&mut self, r: Rect, radius: f64) {
+        if self.scope(Command::RoundClip(r, radius)) {
+            return;
+        }
         self.context
             .push_clip_path(&corner_path(rect(r), radius, self.scale));
     }
     pub fn pop_clip(&mut self) {
+        if self.scope(Command::EndClip) {
+            return;
+        }
         self.context.pop_clip();
     }
     /// Horizontal separator thickness is specified in physical pixels.
@@ -319,6 +390,9 @@ impl Canvas {
     /// An open line through `points`, `width` wide, its ends and joints round: a drawn mark
     /// (a checkbox's tick) rather than a glyph from a theme.
     pub fn polyline(&mut self, points: &[(f64, f64)], width: f64, color: Color) {
+        if self.record(None, || Command::Line(points.to_vec(), width, color)) {
+            return;
+        }
         let Some((first, rest)) = points.split_first() else {
             return;
         };
@@ -366,6 +440,9 @@ impl Canvas {
         origin: (f32, f32),
         color: Color,
     ) -> Result<(), String> {
+        if self.record(None, || Command::Glyphs(run.clone(), origin, color)) {
+            return Ok(());
+        }
         let font = renderer_font(run);
         let coords = renderer_coords(run);
         self.context.set_paint(color);
@@ -388,6 +465,9 @@ impl Canvas {
     /// composites a symbolic icon: where two strokes cross, a half-transparent ink is not laid
     /// twice. Each shape's own opacity still multiplies inside the layer.
     pub fn icon(&mut self, icon: &nk_icons::Icon, r: Rect, color: Color) {
+        if self.record(None, || Command::Icon(icon.clone(), r, color)) {
+            return;
+        }
         let (w, h) = icon.size;
         if w <= 0. || h <= 0. {
             return;
@@ -449,43 +529,58 @@ impl Canvas {
 
     /// Omit a known-transparent left margin while rasterizing in scene coordinates.
     /// The omitted columns are transparent in the full-size output buffer.
-    pub fn finish_with_left_crop(mut self, left: u16) -> Vec<u8> {
-        let output_width = self.context.width();
-        let left = left.min(output_width.saturating_sub(1));
-        let mut target = Pixmap::new(output_width - left, self.context.height());
+    pub fn finish_with_left_crop(self, left: u16) -> Vec<u8> {
+        let width = self.context.width();
+        let height = self.context.height();
+        let left = left.min(width.saturating_sub(1));
+        let stride = usize::from(width) * 4;
+        let mut bytes = vec![0; stride * usize::from(height)];
+        if height > 0 {
+            self.raster_region(
+                [left, 0, width - left, height],
+                &mut bytes[usize::from(left) * 4..],
+                stride,
+            );
+        }
+        bytes
+    }
+
+    /// Rasterize a device-pixel rectangle without translating the scene's
+    /// drawing coordinates. The destination starts at the rectangle's origin.
+    fn raster_region(mut self, [x, y, width, height]: [u16; 4], bytes: &mut [u8], stride: usize) {
+        if width == 0 || height == 0 {
+            return;
+        }
+        let mut target = Pixmap::new(width, height);
         self.context.flush();
         RESOURCES.with(|resources| {
             self.context.render_with(
                 &mut target,
                 &mut resources.borrow_mut(),
                 RasterizerSettings {
-                    offset: (-i32::from(left), 0),
+                    offset: (-i32::from(x), -i32::from(y)),
                     ..RasterizerSettings::default()
                 },
             )
         });
-        let width = usize::from(target.width());
-        let left = usize::from(left);
-        let stride = usize::from(output_width) * 4;
-        let mut bytes = vec![0; stride * usize::from(target.height())];
+        let width = usize::from(width);
         let write_pixels = |pixels: &[vello_cpu::color::PremulRgba8], bytes: &mut [u8]| {
             let (words, _) = bytes.as_chunks_mut::<4>();
             for (pixel, word) in pixels.iter().zip(words) {
                 *word = u32::from_be_bytes([pixel.a, pixel.r, pixel.g, pixel.b]).to_ne_bytes();
             }
         };
-        if left == 0 {
-            write_pixels(target.data(), &mut bytes);
+        if stride == width * 4 {
+            write_pixels(target.data(), bytes);
         } else {
             for (row, dst) in target
                 .data()
                 .chunks_exact(width)
-                .zip(bytes.chunks_exact_mut(stride))
+                .zip(bytes.chunks_mut(stride))
             {
-                write_pixels(row, &mut dst[left * 4..]);
+                write_pixels(row, dst);
             }
         }
-        bytes
     }
 }
 fn bez(segments: &[nk_icons::Segment]) -> BezPath {
@@ -578,6 +673,51 @@ mod tests {
                     full,
                     "scale {scale}, left margin {left}"
                 );
+            }
+        }
+    }
+
+    #[test]
+    fn rasterizing_a_region_replaces_moved_content_at_both_scales() {
+        for scale in [1., 1.25] {
+            let size = (172, 92);
+            let scene = |knob_x| {
+                let mut c = Canvas::new(size.0, size.1, scale);
+                c.rounded_rect(
+                    Rect {
+                        x: 7.3,
+                        y: 7.3,
+                        width: 120.7,
+                        height: 53.9,
+                    },
+                    9.35,
+                    rgba(20, 96, 238, 191),
+                );
+                c.push_opacity(0.65);
+                c.rounded_rect(
+                    Rect {
+                        x: knob_x,
+                        y: 19.3,
+                        width: 17.7,
+                        height: 17.7,
+                    },
+                    8.,
+                    rgba(227, 33, 72, 200),
+                );
+                c.pop_opacity();
+                c
+            };
+            // Both marks fit inside this rectangle, whose origin lies inside
+            // a tile in each direction.
+            let region = [33, 13, 80, 40];
+            let stride = usize::from(size.0) * 4;
+            let start = usize::from(region[1]) * stride + usize::from(region[0]) * 4;
+            let mut retained = scene(43.1).finish();
+            for x in [61.6, 43.1, 50.2] {
+                let full = scene(x).finish();
+                assert!(retained != full, "the mark must actually move");
+                scene(x).raster_region(region, &mut retained[start..], stride);
+                assert!(retained == full, "device pixels differ at {scale}×");
             }
         }
     }

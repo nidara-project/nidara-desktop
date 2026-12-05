@@ -228,6 +228,7 @@ pub struct AppWindow {
     /// The header band (the sidebar's toggle, back and forward, the title), laid out on its
     /// own: it is drawn in a layer over the content and the band's blur.
     band: ViewState,
+    raster: nk_render::RetainedFrame,
     sidebar: Sidebar,
     /// Whether the last turn laid the sidebar out mid-slide: the turn after its end lays it
     /// out once more, at rest.
@@ -341,6 +342,7 @@ impl AppWindow {
             page: None,
             state,
             band,
+            raster: nk_render::RetainedFrame::default(),
             sidebar: Sidebar::default(),
             sliding: false,
             laid_size: (0., 0.),
@@ -1799,50 +1801,56 @@ impl AppWindow {
         } else {
             0
         };
-        let mut c = nk_render::Canvas::new(frame.pixel_width, frame.pixel_height, frame.scale);
-        if !frame.material {
-            let [r, g, b] = self.look.background;
-            c.rect(
-                nk_text::Rect {
-                    x: 0.,
-                    y: 0.,
-                    width: frame.width as f32,
-                    height: frame.height as f32,
-                },
-                nk_render::Color::new([r as f32, g as f32, b as f32, 1.]),
-            );
-        }
-        let now = Instant::now();
-        if self.side_layer.is_none() {
-            // No layers (D5): the sidebar is painted with the rest, its washes ours.
-            self.last = self.state.frame(&self.look.tokens, now);
-        }
         let has_band = self.has_band();
-        let glyphs = &mut self.glyphs;
-        self.state.paint_with_glyphs(
-            &mut c,
-            self.look.tokens.with_types(&self.look.types),
-            glyphs,
-            (!frame.material).then_some(&self.last),
-            false,
-        )?;
-        if has_band && self.band_layer.is_none() {
-            // No layers (D5): the band in the window itself, opaque, over the content.
-            let f = &self.look.frame;
-            let opaque = FrameStyle {
-                opaque: true,
-                ..f.clone()
-            };
-            opaque.paint_fade(&mut c, [0., 0., self.size.0, f.band], self.look.background);
-            self.band_last = self.band.frame(&self.look.tokens, now);
-            self.band.paint(
-                &mut c,
-                self.look.tokens.with_types(&self.look.types),
-                &mut |name, size| glyphs.get(name, size),
-                Some(&self.band_last),
-            )?;
-        }
-        Ok(c.finish_with_left_crop(left))
+        self.raster.paint(
+            (frame.pixel_width, frame.pixel_height),
+            frame.scale,
+            left,
+            |c| {
+                if !frame.material {
+                    let [r, g, b] = self.look.background;
+                    c.rect(
+                        nk_text::Rect {
+                            x: 0.,
+                            y: 0.,
+                            width: frame.width as f32,
+                            height: frame.height as f32,
+                        },
+                        nk_render::Color::new([r as f32, g as f32, b as f32, 1.]),
+                    );
+                }
+                let now = Instant::now();
+                if self.side_layer.is_none() {
+                    // No layers (D5): the sidebar is painted with the rest, its washes ours.
+                    self.last = self.state.frame(&self.look.tokens, now);
+                }
+                let glyphs = &mut self.glyphs;
+                self.state.paint_with_glyphs(
+                    c,
+                    self.look.tokens.with_types(&self.look.types),
+                    glyphs,
+                    (!frame.material).then_some(&self.last),
+                    false,
+                )?;
+                if has_band && self.band_layer.is_none() {
+                    // No layers (D5): the band in the window itself, opaque, over the content.
+                    let f = &self.look.frame;
+                    let opaque = FrameStyle {
+                        opaque: true,
+                        ..f.clone()
+                    };
+                    opaque.paint_fade(c, [0., 0., self.size.0, f.band], self.look.background);
+                    self.band_last = self.band.frame(&self.look.tokens, now);
+                    self.band.paint(
+                        c,
+                        self.look.tokens.with_types(&self.look.types),
+                        &mut |name, size| glyphs.get(name, size),
+                        Some(&self.band_last),
+                    )?;
+                }
+                Ok(())
+            },
+        )
     }
     pub fn material(&self) -> Option<Material> {
         self.look.glass(&self.last)

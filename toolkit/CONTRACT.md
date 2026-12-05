@@ -195,6 +195,14 @@ geometry. A group with no clip and opacity 1 retains the original transport.
   device pixels. Vello CPU 0.4 crops at raster output while keeping the scene's
   origin and scale. The full-width ARGB8888 buffer includes zeroed margin pixels,
   so each Wayland buffer is complete even when buffers alternate.
+  The raster step accepts a device-pixel rectangle and a destination stride,
+  so an interior rectangle can be drawn into the same scene coordinates.
+- AppWindow records the kit's paint commands and retains the previous frame's
+  pixels. When the scope commands and raster geometry match, it unions the old
+  and new bounds of changed draws, replays all draws intersecting that rectangle
+  in their original order, and rasterizes only that rectangle. Scope changes
+  such as moved clips or a changed opacity stack use a complete replay. These
+  paths use the same scene coordinates and leave a complete buffer for Wayland.
 
 ## nk-wayland
 
@@ -235,6 +243,10 @@ errors leave the native window loop and which failures are handled locally.
   local paint, size or allocation error. It retries the newest state after 250 ms,
   including while idle. The failed frame submits neither its root buffer nor its
   synchronized layers. First-frame and shared Wayland errors propagate.
+- Root damage is the device-pixel rectangle covering the changes from the last
+  submitted content. The first frame and a changed size, scale or material mode
+  damage the full buffer. Each attached buffer still receives complete pixels,
+  including when the pool alternates buffers.
 - A content-sized toplevel can measure within `Window::configure_bounds()` when the
   compositor provides them and use `Window::set_fixed_size()` to update its logical size
   and min/max limits together. The app updates its layout before the next paint.

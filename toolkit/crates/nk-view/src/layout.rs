@@ -24,10 +24,57 @@ pub struct Fitted {
     pub shown: String,
     pub layout: Layout,
 }
+struct CachedFit {
+    text: String,
+    style: TextStyle,
+    lines: Option<usize>,
+    width: f32,
+    /// Available width before a centred or end-aligned box was narrowed.
+    narrowed_from: Option<f32>,
+    fitted: Fitted,
+}
+impl CachedFit {
+    fn matches(&self, text: &crate::view::Text) -> bool {
+        self.text == text.text && self.style == text.style && self.lines == text.lines
+    }
+}
+struct CachedRoom {
+    samples: Vec<String>,
+    style: TextStyle,
+    width: f64,
+}
 #[derive(Default)]
 struct CachedText {
     natural: Option<(String, TextStyle, f64)>,
-    fitted: Option<(String, TextStyle, Option<usize>, f32, Fitted)>,
+    fitted: Option<CachedFit>,
+    room: Option<CachedRoom>,
+}
+impl CachedText {
+    fn fit_at(
+        &mut self,
+        backend: &mut dyn TextBackend,
+        text: &crate::view::Text,
+        width: f32,
+        shaped: &mut usize,
+    ) -> Option<&mut CachedFit> {
+        let fresh = self
+            .fitted
+            .as_ref()
+            .is_some_and(|entry| entry.matches(text) && entry.width == width);
+        if !fresh {
+            let (fitted, layouts) = fit(backend, &text.text, &text.style, text.lines, width)?;
+            *shaped += layouts;
+            self.fitted = Some(CachedFit {
+                text: text.text.clone(),
+                style: text.style.clone(),
+                lines: text.lines,
+                width,
+                narrowed_from: None,
+                fitted,
+            });
+        }
+        self.fitted.as_mut()
+    }
 }
 /// Text layouts by key. A text keeps its layout while its string, style, line limit and width
 /// are unchanged, and is dropped when its key leaves the view.
@@ -69,29 +116,94 @@ impl TextCache {
         e.natural = Some((text.into(), style.clone(), w));
         w
     }
-    fn fit(
+    fn fit_text(
         &mut self,
         backend: &mut dyn TextBackend,
         key: &Key,
-        text: &str,
-        style: &TextStyle,
-        lines: Option<usize>,
+        text: &crate::view::Text,
         width: f32,
-    ) -> Option<&Fitted> {
+    ) -> (Option<&Fitted>, bool) {
         let e = self.entries.entry(key.clone()).or_default();
-        let fresh = matches!(&e.fitted, Some((t, s, n, w, _)) if t == text && s == style && *n == lines && *w == width);
-        if !fresh {
-            let (fitted, shaped) = fit(backend, text, style, lines, width)?;
-            self.shaped += shaped;
-            e.fitted = Some((text.into(), style.clone(), lines, width, fitted));
+        if e.fitted
+            .as_ref()
+            .is_some_and(|entry| entry.matches(text) && entry.narrowed_from == Some(width))
+        {
+            return (e.fitted.as_ref().map(|entry| &entry.fitted), false);
         }
-        e.fitted.as_ref().map(|f| &f.4)
+
+        // Aligned text is fitted a second time in its own narrower box.
+        // Remember the original constraint so a remeasurement can reuse that fit.
+        let aligned = matches!(
+            text.style.alignment,
+            nk_text::Alignment::Center | nk_text::Alignment::End
+        );
+        let mut failed = false;
+        let mut fit_width = width;
+        if aligned {
+            if let Some(entry) = e.fit_at(backend, text, width, &mut self.shaped) {
+                let widest = entry
+                    .fitted
+                    .layout
+                    .lines()
+                    .iter()
+                    .map(|line| line.bounds.width)
+                    .fold(0., f32::max);
+                fit_width = width.min(widest.ceil() + 1.);
+            } else {
+                failed = true;
+            }
+        }
+        let fitted = e
+            .fit_at(backend, text, fit_width, &mut self.shaped)
+            .map(|entry| {
+                entry.narrowed_from = (aligned && !failed).then_some(width);
+                &entry.fitted
+            });
+        (fitted, failed)
+    }
+
+    /// The widest reservation sample in the label's style.
+    fn room(
+        &mut self,
+        backend: &mut dyn TextBackend,
+        key: &Key,
+        text: &crate::view::Text,
+    ) -> (f64, bool) {
+        if text.room.is_empty() {
+            return (0., false);
+        }
+        let entry = self.entries.entry(key.clone()).or_default();
+        if let Some(room) = &entry.room
+            && room.samples == text.room
+            && room.style == text.style
+        {
+            return (room.width, false);
+        }
+        let mut width: f64 = 0.;
+        let mut failed = false;
+        for sample in &text.room {
+            match backend.layout(sample, &text.style, UNBOUNDED) {
+                Ok(layout) => {
+                    width = width.max(natural_width(&layout));
+                    self.shaped += 1;
+                }
+                Err(_) => failed = true,
+            }
+        }
+        if !failed {
+            entry.room = Some(CachedRoom {
+                samples: text.room.clone(),
+                style: text.style.clone(),
+                width,
+            });
+        }
+        (width, failed)
     }
     pub fn get(&self, key: &Key) -> Option<&Fitted> {
         self.entries
             .get(key)
             .and_then(|e| e.fitted.as_ref())
-            .map(|f| &f.4)
+            .map(|cached| &cached.fitted)
     }
     fn retain(&mut self, live: &std::collections::HashSet<Key>) {
         self.entries.retain(|k, _| live.contains(k));
@@ -445,7 +557,7 @@ impl Layouter<'_> {
             Kind::Group(g) => self.natural(&g.child),
             Kind::Text(t) => {
                 let own = self.cache.natural(self.text, &n.key, &t.text, &t.style);
-                own.max(self.room(t))
+                own.max(self.room(&n.key, t))
             }
             Kind::Icon(i) => i.size,
             Kind::Spacer => 0.,
@@ -468,18 +580,10 @@ impl Layouter<'_> {
             }
         }
     }
-    /// The widest of a text's `room` texts, each one line in its style.
-    fn room(&mut self, t: &crate::view::Text) -> f64 {
-        t.room
-            .iter()
-            .map(|r| match self.text.layout(r, &t.style, UNBOUNDED) {
-                Ok(layout) => natural_width(&layout),
-                Err(_) => {
-                    self.text_failed = true;
-                    0.
-                }
-            })
-            .fold(0., f64::max)
+    fn room(&mut self, key: &Key, text: &crate::view::Text) -> f64 {
+        let (width, failed) = self.cache.room(self.text, key, text);
+        self.text_failed |= failed;
+        width
     }
     fn min(&mut self, n: &Node) -> f64 {
         if let Some(w) = n.width {
@@ -573,34 +677,9 @@ impl Layouter<'_> {
                 prior(0),
             ),
             Kind::Text(t) => {
-                // A centred or end-aligned text laid out across more room than its lines
-                // take is aligned within that room, while its box is narrower: placed, it
-                // was drawn off its box's centre (#1195, the lock's message). So it is laid
-                // out again across its widest line, which breaks it the same way.
-                let mut fit_width = width as f32;
-                if matches!(
-                    t.style.alignment,
-                    nk_text::Alignment::Center | nk_text::Alignment::End
-                ) {
-                    if let Some(f) = self
-                        .cache
-                        .fit(self.text, &n.key, &t.text, &t.style, t.lines, fit_width)
-                    {
-                        let widest = f
-                            .layout
-                            .lines()
-                            .iter()
-                            .map(|l| l.bounds.width)
-                            .fold(0., f32::max);
-                        fit_width = fit_width.min(widest.ceil() + 1.);
-                    } else {
-                        self.text_failed = true;
-                    }
-                }
-                let (w, h, first) = match self
-                    .cache
-                    .fit(self.text, &n.key, &t.text, &t.style, t.lines, fit_width)
-                {
+                let (fitted, failed) = self.cache.fit_text(self.text, &n.key, t, width as f32);
+                self.text_failed |= failed;
+                let (w, h, first) = match fitted {
                     Some(f) => {
                         let size = f.layout.measured_size();
                         let line = f.layout.lines().first().map(|l| l.bounds);
@@ -622,9 +701,9 @@ impl Layouter<'_> {
                 // A reserved label still keeps its stable width when it fits;
                 // line-limited text may give up that room under constraint.
                 let w = if t.lines.is_some() {
-                    w.max(self.room(t)).min(width)
+                    w.max(self.room(&n.key, t)).min(width)
                 } else {
-                    w.max(self.room(t))
+                    w.max(self.room(&n.key, t))
                 };
                 leaf(self.up(w), self.up(h), first)
             }

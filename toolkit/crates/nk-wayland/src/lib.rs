@@ -2,6 +2,7 @@
 //! One thread owns the connection, input and buffers. All sizes and input are
 //! logical pixels; only Frame's buffer dimensions are physical pixels.
 mod activation;
+mod damage;
 mod drop_preview;
 pub use activation::Activation;
 mod control_material;
@@ -80,7 +81,7 @@ use wayland_protocols::{
 pub type Result<T> = std::result::Result<T, String>;
 type RunResult<T> = std::result::Result<T, ModalRunError>;
 const MIME: &str = "text/plain;charset=utf-8";
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Frame {
     pub width: u32,
     pub height: u32,
@@ -322,6 +323,12 @@ struct Buffer {
     height: u16,
     busy: bool,
 }
+
+struct PreparedRootBuffer {
+    frame: Frame,
+    slot: usize,
+    damage: Option<[u16; 4]>,
+}
 struct Offer {
     proxy: wl_data_offer::WlDataOffer,
     utf8: bool,
@@ -464,6 +471,8 @@ pub struct Window {
     drag: Option<Drag>,
     dropped: Option<Dropped>,
     buffers: Vec<Buffer>,
+    /// The submitted content can be newer than the contents of the next free slot.
+    submitted: Option<(Frame, wayland_client::backend::ObjectId)>,
     events: Vec<Event>,
     keyboard: Keyboard,
     qh: QueueHandle<Self>,
@@ -1046,7 +1055,7 @@ impl Window {
     fn prepare_root_buffer(
         &mut self,
         app: &mut (impl Application + ?Sized),
-    ) -> Result<(Frame, usize)> {
+    ) -> Result<PreparedRootBuffer> {
         let frame = self.frame()?;
         let bytes = app.paint(frame)?;
         if bytes.len() != usize::from(frame.pixel_width) * usize::from(frame.pixel_height) * 4 {
@@ -1075,12 +1084,31 @@ impl Window {
             .iter()
             .position(|b| !b.busy)
             .expect("root buffer slot");
+        let previous = self.submitted.as_ref().and_then(|(old_frame, id)| {
+            (*old_frame == frame)
+                .then(|| self.buffers.iter().find(|b| b.proxy.id() == *id))
+                .flatten()
+        });
+        // The compositor and client both read the submitted buffer here. Writes
+        // only target the released slot, after comparing it with the new contents.
+        let damage = match previous {
+            Some(buffer) => damage::changed(&buffer.map, &bytes, frame.pixel_width),
+            None => Some([0, 0, frame.pixel_width, frame.pixel_height]),
+        };
         self.buffers[slot].map.copy_from_slice(&bytes);
-        Ok((frame, slot))
+        Ok(PreparedRootBuffer {
+            frame,
+            slot,
+            damage,
+        })
     }
 
     fn paint<A: Application + ?Sized>(&mut self, app: &mut A) -> RunResult<()> {
-        let (frame, slot) = match self.prepare_root_buffer(app) {
+        let PreparedRootBuffer {
+            frame,
+            slot,
+            damage,
+        } = match self.prepare_root_buffer(app) {
             Ok(prepared) => prepared,
             Err(error) => {
                 return self
@@ -1110,7 +1138,10 @@ impl Window {
             }
         }
         surface.attach(Some(&b.proxy), 0, 0);
-        surface.damage_buffer(0, 0, frame.pixel_width as i32, frame.pixel_height as i32);
+        if let Some([x, y, width, height]) = damage {
+            surface.damage_buffer(x.into(), y.into(), width.into(), height.into());
+        }
+        self.submitted = Some((frame, b.proxy.id()));
         self.request_frame_callback();
         self.commits += 1;
         if let Some(p) = &self.presentation {
@@ -1546,6 +1577,7 @@ fn run_inner(
         drag: None,
         dropped: None,
         buffers: Vec::new(),
+        submitted: None,
         events: Vec::new(),
         keyboard: Keyboard::new(),
         qh: qh.clone(),
