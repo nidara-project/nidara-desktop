@@ -6,8 +6,10 @@
 //! the window gives back.
 mod dialogs;
 mod files;
+mod hipstapaper;
 mod one_page;
 mod pages;
+mod plain_notes;
 
 use nk::{Activated, AppWindow, BACK, FORWARD, Glyphs, Labels, Page, WindowLook};
 use nk_platform::{exports::Exports, portal::Portal};
@@ -188,7 +190,15 @@ impl Gallery {
                 }
             }
             "one-page-open" => {
-                self.open_one_page();
+                self.open_one_page(one_page::run);
+                return;
+            }
+            "plain-notes-open" => {
+                self.open_one_page(plain_notes::run);
+                return;
+            }
+            "hipstapaper-open" => {
+                self.open_one_page(hipstapaper::run);
                 return;
             }
             "system-dialog-open" | "system-alert-open" | "system-alert-timed" => {

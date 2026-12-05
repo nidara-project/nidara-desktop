@@ -1170,6 +1170,25 @@ impl<'a, S: ListSource + ?Sized> ListView<'a, S> {
             shown: None,
         }
     }
+    /// Single selection by model key. Supply one unique key per row in source order,
+    /// matching [RowInfo](crate::RowInfo)`::key`. These keys are metadata only.
+    /// An absent selected key leaves the visible list unselected. Selection and activation
+    /// report the row's key string in [Value::Text].
+    pub fn with_keys(
+        key: impl Into<Key>,
+        name: impl Into<String>,
+        changed: impl Into<String>,
+        source: &'a S,
+        keys: Vec<Key>,
+        row_height: f64,
+        selected: Option<&Key>,
+    ) -> Self {
+        let index = selected.and_then(|selected| keys.iter().position(|key| key == selected));
+        let mut view =
+            Self::new(key, name, changed, source, keys.len(), 0, row_height).selected(index);
+        view.list.selection_keys = Some(keys);
+        view
+    }
     pub fn width(mut self, px: f64) -> Self {
         self.width = Some(px);
         self
@@ -1382,6 +1401,7 @@ pub struct ListBox {
     name: String,
     action: String,
     options: Vec<ListBoxOption>,
+    option_keys: Option<Vec<Key>>,
     style: TextStyle,
     subtitle_style: Option<TextStyle>,
     selected: Option<usize>,
@@ -1400,11 +1420,32 @@ impl ListBox {
             name: name.into(),
             action: action.into(),
             options,
+            option_keys: None,
             style,
             subtitle_style: None,
             selected: None,
             enabled: true,
         }
+    }
+    /// Single selection by model key. Each option has a unique key, which it reports
+    /// in [Value::Text] on activation. An absent key leaves the list unselected.
+    pub fn with_keys(
+        key: impl Into<Key>,
+        name: impl Into<String>,
+        action: impl Into<String>,
+        options: Vec<(Key, ListBoxOption)>,
+        style: TextStyle,
+        selected: Option<&Key>,
+    ) -> Self {
+        let (keys, options): (Vec<_>, Vec<_>) = options.into_iter().unzip();
+        if keys.iter().collect::<std::collections::HashSet<_>>().len() != keys.len() {
+            crate::diagnostics::critical("keyed list box requires unique option keys".into());
+            return Self::new(key, name, action, Vec::new(), style);
+        }
+        let index = selected.and_then(|selected| keys.iter().position(|key| key == selected));
+        let mut list = Self::new(key, name, action, options, style).selected(index);
+        list.option_keys = Some(keys);
+        list
     }
     /// The style of the options' subtitles (the title's when not given).
     pub fn subtitle_style(mut self, style: TextStyle) -> Self {
@@ -1427,7 +1468,13 @@ impl From<ListBox> for Node {
             .into_iter()
             .enumerate()
             .map(|(index, option)| {
-                let key = format!("{}/{index}", list.key.0);
+                let (key, value) = match &list.option_keys {
+                    Some(keys) => (
+                        crate::components::list_item_key(&list.key, &keys[index]).0,
+                        Value::Text(keys[index].0.clone()),
+                    ),
+                    None => (format!("{}/{index}", list.key.0), Value::Index(index)),
+                };
                 let selected = list.selected == Some(index);
                 let enabled = list.enabled && option.enabled;
                 let mut row = ListRow::new(key.clone(), option.title, list.style.clone())
@@ -1448,7 +1495,7 @@ impl From<ListBox> for Node {
                         Node::icon(format!("{key}/check"), "nd-emblem-default", 16.).ink(ink),
                     );
                 }
-                let mut node = Node::from(row).value(Value::Index(index));
+                let mut node = Node::from(row).value(value);
                 if let Kind::Control(c) = &mut node.kind
                     && let Some(Part::Surface(surface)) = c.part.as_deref_mut()
                 {
