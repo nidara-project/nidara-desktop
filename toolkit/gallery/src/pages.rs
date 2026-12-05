@@ -23,6 +23,8 @@ pub struct Item {
     pub name: String,
     pub gtk: String,
     pub appkit: String,
+    /// What SwiftUI calls it; required, so the map cannot fall behind the catalogue.
+    pub swiftui: String,
     pub status: String,
     #[serde(default)]
     pub users: String,
@@ -265,6 +267,7 @@ fn header(id: &str, cat: &Catalogue, t: &TypeScale) -> Node {
         types.dedup();
         let gtk = items.iter().map(|i| i.gtk.as_str()).collect::<Vec<_>>();
         let appkit = items.iter().map(|i| i.appkit.as_str()).collect::<Vec<_>>();
+        let swiftui = items.iter().map(|i| i.swiftui.as_str()).collect::<Vec<_>>();
         let statuses = items
             .iter()
             .map(|i| format!("{}: {}", i.name, status_text(&i.status)))
@@ -284,6 +287,7 @@ fn header(id: &str, cat: &Catalogue, t: &TypeScale) -> Node {
             ("names", format!("Catalogue: {}", names.join(", "))),
             ("gtk", format!("GTK: {}", gtk.join(", "))),
             ("appkit", format!("AppKit: {}", appkit.join(", "))),
+            ("swiftui", format!("SwiftUI: {}", swiftui.join(", "))),
             ("status", statuses.join(" · ")),
         ] {
             lines.push(
@@ -565,7 +569,7 @@ fn status(cat: &Catalogue, t: &TypeScale) -> Vec<Node> {
             .map(|(ii, i)| {
                 let k = format!("st/{gi}/{ii}");
                 let mut about = i.nk.join(", ");
-                for part in [&i.gtk, &i.appkit] {
+                for part in [&i.gtk, &i.appkit, &i.swiftui] {
                     if !about.is_empty() {
                         about.push_str(" · ");
                     }

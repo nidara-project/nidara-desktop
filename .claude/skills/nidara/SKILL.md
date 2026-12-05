@@ -352,7 +352,7 @@ apt.sh used to report as "the mirror is not answering" while every retry was doo
 
 The Rust structural layer is `nk-view`, which apps reach as `nk::` (`crates/nidara-kit`): start at
 `toolkit/VIEW.md` §13 and the gallery (`toolkit/gallery`, its `catalogue.json` says where each
-component stands). The old retained layer `nk-widgets` (#873) and its demo were deleted in #1103
+component stands and what GTK4, AppKit and SwiftUI call it: start there when porting an app). The old retained layer `nk-widgets` (#873) and its demo were deleted in #1103
 8z (d6); sections of `references/architecture.md` that describe its Tree are its record, not
 code. The checks' headless harness is `toolkit/harness/check-headless.sh`: a private cage →
 nested Hyalo running the check named by `NK_HARNESS_CHECK` against `NK_HARNESS_BIN`, evidence in
