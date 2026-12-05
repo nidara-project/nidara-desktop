@@ -1,0 +1,125 @@
+# Porting a GTK or SwiftUI app to the Kit
+
+How to translate an existing app's interface into `nk::` code, by hand, with an agent, or with
+the `.ui`/Blueprint translator (#1275). The map of components is
+`toolkit/gallery/catalogue.json`: each entry names its `nk::` types and what GTK4, AppKit and
+SwiftUI call the same piece. This file holds the RULES that the map cannot: how properties,
+signals, bindings and layout carry over.
+
+Read `toolkit/VIEW.md` §13 first. The rules below assume its model.
+
+## The one change of model
+
+GTK builds widgets once and mutates them. The Kit, like SwiftUI, derives the whole tree from the
+app's model on every change:
+
+| GTK | Kit |
+|---|---|
+| A widget object holds its own state | The app's struct holds it; the tree is a pure function of it |
+| `gtk_widget_set_visible (w, FALSE)` | The node is not in the tree (`if` around it) |
+| A signal handler mutates other widgets | `act()` changes the model; the next frame rebuilds the tree |
+| `g_object_bind_property` | Read the same model field in both places |
+| A `GtkListItemFactory` `setup`/`bind` | `ListSource` returns the row for an index; the Kit builds only the visible range |
+
+So a port never translates handler BODIES line by line. It lifts the state they mutate into the
+model, and the handlers become `match` arms on the action name.
+
+## Identity: keys
+
+Every node takes a `Key`, unique in the window. Derive it from the GTK `id` when there is one
+(`id: "rename_entry"` → `"rename/entry"`), else from the path of parents. Rows of a list use the
+model's id, not the index: `ListBox::with_keys` and `ListView::with_keys` (#1269) keep the
+selection on the item while the list is filtered or sorted. A key that changes between frames
+loses focus, the text editor and the scroll position, so never put a counter or a translated
+string in one.
+
+## Components
+
+Look the class up in `catalogue.json` by its `gtk` field. libadwaita rows map by meaning:
+
+| libadwaita | Kit |
+|---|---|
+| `Adw.ApplicationWindow`, `Adw.Window` | `nk::AppWindow`; a one-page app: `nk::run_single_page` |
+| `Adw.ToolbarView` + `Adw.HeaderBar`, `Adw.WindowTitle` | The Kit's frame: `Page { title, can_back, can_forward }`. Never build a title bar |
+| `Adw.Dialog`, `Adw.PreferencesDialog` | `nk::Dialog` |
+| `Adw.AlertDialog`, `Adw.MessageDialog` | `nk::Alert` |
+| `Adw.PreferencesPage` | `nk::Scroll` around a `nk::Column` |
+| `Adw.PreferencesGroup`, `Gtk.ListBox` (boxed) | `nk::Group` |
+| `Adw.ActionRow`, `Adw.PreferencesRow` | `nk::ListRow` (`subtitle`, `leading`, `trailing`) |
+| `Adw.SwitchRow` | `nk::ListRow` with a trailing `nk::Switch` |
+| `Adw.ComboRow` | `nk::ListRow` with a trailing `nk::DropDown` |
+| `Adw.EntryRow`, `Adw.PasswordEntryRow` | `nk::Entry`, `nk::PasswordEntry` |
+| `Adw.ExpanderRow` | `nk::Expander` |
+| `Adw.ViewSwitcher`, `Adw.ToggleGroup` | `nk::Segmented` |
+| `Adw.ButtonContent`, `Adw.ButtonRow` | `nk::Button` (`with_child` for icon and label) |
+| `Adw.SplitButton` | `nk::MenuButton` |
+| `Adw.Bin`, `Adw.Clamp`, `Adw.BreakpointBin` | Drop the wrapper; keep its child |
+
+What has no Kit piece yet stops the port at that node. Mark it, do not imitate it with another
+component (the owner's rule: a missing piece is created in the Kit, never covered by an adapted
+one). The ones real apps hit most (#1275's inventory of Nautilus, Baobab and Clocks): Page deck
+(`Gtk.Stack`, `Adw.ViewStack`), Navigation stack, adaptive layout (`Adw.Breakpoint`,
+`Adw.MultiLayoutView`), Empty state, Spinner, Toast, Table and Tree (#1271), Tabs, drawing area in
+an app (#1273), Tooltip, Popover, the shortcuts dialog.
+
+An app's own widget (`$NautilusPathBar`, `BaobabRingschart`) is not translated: find the Kit
+piece that does the same job (`nk::PathBar`) or, failing that, it is a missing piece too.
+
+## Properties
+
+| GTK property | Kit |
+|---|---|
+| `label`, `title`, `subtitle` | The constructor's text argument; `ListRow::subtitle` |
+| `icon-name` | `nk::Image` with the matching `nd-*` interface name (`assets/icons/nidara/SPEC.md`), never a freedesktop name |
+| `orientation` | `nk::Row` (horizontal) or `nk::Column` (vertical) |
+| `spacing` | `.gap(Space)`: the nearest token (4 px steps: `S1` = 4 … `S10` = 40) |
+| `margin-*` | No per-widget margin: `.padding(Padding)` on the parent stack, or wrap in a `Column` |
+| `hexpand`, `vexpand` | `.grow()` |
+| `halign`, `valign` | The parent's `.justify()` (main axis) and `.align()` (cross axis), or a `nk::Spacer` |
+| `width-request`, `height-request` | Usually drop: the Kit sizes from content and tokens. `.width(px)` only for a measured reason |
+| `visible` | Leave the node out of the tree |
+| `sensitive` | `.enabled(false)` |
+| `tooltip-text` | Missing piece (Tooltip is drawn by hand) |
+| `ellipsize`, `wrap`, `max-width-chars` | `Label::lines(n)`, `Label::wrap()` |
+| `use-markup` | Split into labels with their own `TextStyle`; the Kit has no markup |
+| `use-underline` (mnemonics) | Drop the underscore. The Kit has no mnemonics yet |
+| `css-classes`, `name` used for CSS | Drop. The look comes from the Kit's tokens, never from the app |
+| `accessible-role`, `labelled-by` | The Kit derives roles and names; `.description()` for what a reader says after the name |
+
+**Pixels become tokens, never literals.** Round every pixel value to the nearest `Space`, and say
+so in the port's notes when the rounding moves something by more than 2 px. A colour, a radius or
+a font size in the source is dropped: the Kit's tokens decide them, and the user's appearance
+changes them.
+
+**Text style is chosen, not inherited.** Each `nk::Label` takes a `TextStyle`
+(`look().types.style(Type::Body, Weight::Regular)`). Map GTK's title classes and libadwaita's
+`title-*`/`heading`/`caption` to the matching `Type`. #1274 proposes inheriting it.
+
+## Signals and actions
+
+| GTK | Kit |
+|---|---|
+| `clicked`, `activate`, `toggled` | The constructor's action name; `act()` matches `a.action` |
+| `action-name: "win.rename"` | The action string `"rename"`. The `app.`/`win.` scope has no Kit equivalent yet |
+| `changed` on an entry | The entry's `changed` action; the text arrives in `a.value` |
+| `notify::selected` on a dropdown | The dropdown's action; the choice arrives in `a.value` |
+| `entry-activated` | `Entry::submit(action)` |
+| Accelerators (`accelerator`, `Gtk.Shortcut`) | No app shortcut table yet: list them in the port's notes |
+
+The value comes back typed (`nk::Value::Bool`, `Number`, `Index`, `Text`…). Keyed lists send the item's key
+as `Text`.
+
+## Strings
+
+Keep every translatable string (`translatable="yes"`, `_("…")`) in one place per app, with its
+source msgid, so translation can be wired once the Rust apps have it (#1193). Never translate
+into a key.
+
+## What a port delivers
+
+1. The `nk::` code, and a model struct that holds what the GTK widgets held.
+2. A notes table like `toolkit/gallery/HIPSTAPAPER.md`: each behaviour of the original, how the
+   Kit does it, and whether that is direct, adapted or missing.
+3. Each missing piece as an issue against the Kit, or a link to the existing one.
+4. Original sources are read, never copied. Name their licence and revision; use original code
+   and fictional data.
