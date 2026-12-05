@@ -775,7 +775,7 @@ impl nk_wayland::Application for Runner<'_> {
             return Ok(());
         }
         if let Event::Key(key) = &event
-            && self.child.menu.is_none()
+            && self.child.menu.as_ref().is_none()
             && matches!(key.sym, 0xff0d | 0xff8d)
             && !key.ctrl
             && !key.alt

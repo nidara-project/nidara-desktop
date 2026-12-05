@@ -163,6 +163,12 @@ the #971 bounding to usable output area, grabs, dismissal order and input consum
 unchanged code. No nested event loop is added for the dock (contract §8): `run_popup`
 stays toplevel-only and refuses a layer parent explicitly.
 
+Keyboard events on the layer root or one of its modal popups go to the
+active menu. For an assistive open without a physical serial, the Kit
+temporarily gives the layer root exclusive keyboard input. Dismissing the
+menu restores the host's latest requested keyboard mode. Submenus share
+the root menu's keyboard ownership.
+
 ## 4. Activation token producer
 
 ```rust

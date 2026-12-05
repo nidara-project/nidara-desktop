@@ -185,7 +185,7 @@ pub struct Bar {
     card_press: Option<CardPress>,
     card_pending: Option<(nk_wayland::TokenRequest, u64, u64, String)>,
     card_focus: Option<(u64, u64, String, Instant)>,
-    surface_mode: Option<(u32, bool, bool, bool, bool)>,
+    surface_mode: Option<(LayerPlacement, LayerLevel)>,
     name: String,
     frames: Receiver<Arc<BarFrame>>,
     frame: Arc<BarFrame>,
@@ -204,7 +204,8 @@ pub struct Bar {
     clock: String,
     order: m::Order,
     input: Vec<[i32; 4]>,
-    /// The system menu, or its confirmation, while open.
+    transients: nk::TransientGroup<BarPanel>,
+    /// A menu of the bar or the tray, while open.
     popup: Option<Popup>,
     popups: u64,
     /// A chosen row waiting for its activation token.
@@ -221,9 +222,7 @@ pub struct Bar {
     /// The open tray menu's session and its item.
     tray_menu: Option<(String, usize)>,
     tray_replies: (Sender<TrayReply>, Receiver<TrayReply>),
-    /// The Control Center, drawn while `cc_open`.
     cc: crate::cc::Cc,
-    cc_open: bool,
     /// The Control Center appearing and going: its glass forms, its content comes after
     /// (the kit's `Appear`, #764).
     cc_appear: nk::Appear,
@@ -238,7 +237,6 @@ pub struct Bar {
     cc_resources_visible: bool,
     /// The notification centre (#1048): its month, and its view on nk-view.
     nc: crate::nc::Month,
-    nc_open: bool,
     nc_view: crate::nc_view::View,
     nc_generation: u64,
     cc_writer: Option<crate::cc::Writer>,
@@ -248,13 +246,22 @@ pub struct Bar {
     output_height: u32,
 }
 
+/// The bar's sibling transient panels.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum BarPanel {
+    ControlCenter,
+    Notifications,
+    Menu,
+}
+
 /// A tray menu level, read off the bar's thread.
 struct TrayReply {
+    request: nk::TransientRequest,
     item: usize,
-    token: String,
-    revision: u32,
-    rows: Vec<crate::tray::Props>,
     serial: Option<u32>,
+    // Only an OpenMenu reply owns a new session. ReadMenu borrows the active one.
+    owns_session: bool,
+    menu: Result<(String, u32, Vec<crate::tray::Props>), String>,
 }
 
 impl Bar {
@@ -313,6 +320,7 @@ impl Bar {
             clock: String::new(),
             order,
             input: vec![],
+            transients: nk::TransientGroup::default(),
             popup: None,
             popups: 0,
             pending: None,
@@ -326,7 +334,6 @@ impl Bar {
             tray_menu: None,
             tray_replies: std::sync::mpsc::channel(),
             cc: crate::cc::Cc::new(),
-            cc_open: false,
             cc_appear: nk::Appear::new(nk::AppearStyle::POP, false),
             cc_moved: false,
             nc_appear: nk::Appear::new(nk::AppearStyle::POP, false),
@@ -337,7 +344,6 @@ impl Bar {
             cc_motion_serial: 10,
             cc_resources_visible: false,
             nc: Default::default(),
-            nc_open: false,
             nc_view: Default::default(),
             nc_generation: 0,
             cc_writer: None,
@@ -469,7 +475,7 @@ impl Bar {
             clock,
             dots,
         };
-        if self.cc_open {
+        if self.cc_open() {
             self.cc.detail_height = self.output_height as f64;
             self.cc.place(
                 self.panel_right(),
@@ -494,7 +500,7 @@ impl Bar {
         });
         self.cards = crate::notification_card::layout(
             &self.frame.banners,
-            if self.nc_open {
+            if self.nc_open() {
                 (self.panel_right() - crate::notification_card::WIDTH - 16.)
                     .max(crate::notification_card::WIDTH + 4.)
             } else {
@@ -536,7 +542,7 @@ impl Bar {
                 .banners
                 .iter()
                 .any(|b| b.instance == instance && b.content == content)
-                || self.nc_open
+                || self.nc_open()
                     && self
                         .frame
                         .history
@@ -642,26 +648,21 @@ impl Bar {
         } else {
             HEIGHT
         };
-        let mode = (
-            height,
-            self.cc_visible() || self.nc_visible(),
-            banners,
-            focus,
-            self.cc.editor.active,
-        );
+        let mut placement = placement(height, self.cc_visible() || self.nc_visible());
+        if focus || self.nc_open() || self.cc.editor.active {
+            placement.keyboard = KeyboardMode::Exclusive;
+        }
+        let level = if banners || self.nc_open() {
+            LayerLevel::Overlay
+        } else {
+            LayerLevel::Top
+        };
+        let mode = (placement, level);
         if self.surface_mode != Some(mode) {
-            let mut p = placement(height, self.cc_visible() || self.nc_visible());
-            if focus || self.nc_open || self.cc.editor.active {
-                p.keyboard = KeyboardMode::Exclusive;
-            }
-            if let Err(e) = w.set_layer_placement(p) {
+            if let Err(e) = w.set_layer_placement(placement) {
                 eprintln!("nidara-shell: banner surface: {e}");
             }
-            if let Err(e) = w.set_layer_level(if banners || self.nc_open {
-                LayerLevel::Overlay
-            } else {
-                LayerLevel::Top
-            }) {
+            if let Err(e) = w.set_layer_level(level) {
                 eprintln!("nidara-shell: banner stacking: {e}");
             }
             self.surface_mode = Some(mode);
@@ -681,7 +682,7 @@ impl Bar {
         const WHOLE: [i32; 4] = [-1; 4];
         let input: Vec<[i32; 4]> = if self.frame.locked {
             vec![]
-        } else if self.cc_open || self.nc_open {
+        } else if self.cc_open() || self.nc_open() {
             vec![WHOLE]
         } else {
             self.layout
@@ -717,8 +718,8 @@ impl Bar {
             Ok(true) => self.publish_semantics(w),
             Ok(false) => {}
             Err(e) => {
-                eprintln!("nidara-shell: the system menu cannot be drawn: {e}");
-                self.close_popup(w);
+                eprintln!("nidara-shell: the bar's menu cannot be drawn: {e}");
+                self.dismiss_panel(BarPanel::Menu, w);
             }
         }
     }
@@ -727,7 +728,48 @@ impl Bar {
         if let Some(p) = self.popup.take() {
             p.close(w);
             w.redraw();
-            self.publish_semantics(w);
+        }
+    }
+
+    fn cc_open(&self) -> bool {
+        self.transients.as_ref() == Some(&BarPanel::ControlCenter)
+    }
+
+    fn nc_open(&self) -> bool {
+        self.transients.as_ref() == Some(&BarPanel::Notifications)
+    }
+
+    fn activate_panel(&mut self, next: BarPanel, w: &mut Window) {
+        let previous = self.transients.replace(next);
+        if let Some(previous) = previous.filter(|previous| *previous != next) {
+            self.retire_panel(previous, w);
+        }
+    }
+
+    fn dismiss_panel(&mut self, panel: BarPanel, w: &mut Window) {
+        if self.transients.as_ref() == Some(&panel) {
+            self.dismiss_active_panel(w);
+        }
+    }
+
+    fn dismiss_active_panel(&mut self, w: &mut Window) {
+        if let Some(panel) = self.transients.take() {
+            self.retire_panel(panel, w);
+            self.refresh(w);
+        }
+    }
+
+    fn retire_panel(&mut self, panel: BarPanel, w: &mut Window) {
+        match panel {
+            BarPanel::ControlCenter => self.set_cc_open(false),
+            BarPanel::Notifications => {
+                self.nc_closed(w);
+                let _ = self.requests.send(crate::hub::Request::CloseNc);
+            }
+            BarPanel::Menu => {
+                self.close_popup(w);
+                self.end_tray_menu();
+            }
         }
     }
 
@@ -739,8 +781,7 @@ impl Bar {
         rows: Vec<crate::menu::Row>,
         serial: Option<u32>,
         under: Item,
-    ) {
-        self.close_popup(w);
+    ) -> bool {
         if self.look.as_mut().is_some_and(Look::refresh) {
             self.refresh(w);
         }
@@ -752,11 +793,12 @@ impl Bar {
         } else {
             self.layout.glass.first()
         }) else {
-            return;
+            return false;
         };
         let x = if end { g[0] + g[2] } else { g[0] };
+        self.close_popup(w);
         let Some(look) = self.look.as_mut() else {
-            return;
+            return false;
         };
         self.popups += 1;
         let opened = Popup::open(
@@ -780,27 +822,36 @@ impl Bar {
             },
         );
         match opened {
-            Ok(p) => self.popup = Some(p),
-            Err(e) => eprintln!("nidara-shell: the bar's menu did not open: {e}"),
+            Ok(p) => {
+                self.popup = Some(p);
+                self.activate_panel(BarPanel::Menu, w);
+                self.refresh(w);
+                true
+            }
+            Err(e) => {
+                eprintln!("nidara-shell: the bar's menu did not open: {e}");
+                self.dismiss_panel(BarPanel::Menu, w);
+                false
+            }
         }
-        w.redraw();
     }
 
     fn popup_outcome(&mut self, w: &mut Window, outcome: Result<Outcome, String>) {
         match outcome {
             Ok(Outcome::None) => {}
-            Ok(Outcome::Closed) => {
-                self.close_popup(w);
-                self.end_tray_menu();
-            }
+            Ok(Outcome::Closed) => self.dismiss_panel(BarPanel::Menu, w),
             Ok(Outcome::Chosen(command, serial)) => {
-                self.close_popup(w);
+                // A submenu uses this menu's session and interaction until its rows are ready.
+                if !matches!(&command, Command::Tray { submenu: true, .. }) {
+                    self.transients.take();
+                    self.close_popup(w);
+                }
                 self.choose(command, serial, w);
+                self.publish_semantics(w);
             }
             Err(e) => {
                 eprintln!("nidara-shell: the bar's menu failed: {e}");
-                self.close_popup(w);
-                self.end_tray_menu();
+                self.dismiss_panel(BarPanel::Menu, w);
             }
         }
     }
@@ -865,17 +916,17 @@ impl Bar {
         };
         if menu {
             let open = self.tray_menu.as_ref().is_some_and(|(_, i)| *i == index);
-            self.close_popup(w);
-            self.end_tray_menu();
-            if !open {
+            if open {
+                self.dismiss_panel(BarPanel::Menu, w);
+            } else {
+                let request = self.transients.request_open();
                 self.tray_job(move |c| {
-                    let (token, revision, rows) = crate::tray::open_menu(c, &item)?;
                     Ok(Some(TrayReply {
+                        request,
                         item: index,
-                        token,
-                        revision,
-                        rows,
                         serial,
+                        owns_session: true,
+                        menu: crate::tray::open_menu(c, &item),
                     }))
                 });
             }
@@ -913,23 +964,32 @@ impl Bar {
     fn tray_replies(&mut self, w: &mut Window) {
         let replies: Vec<TrayReply> = self.tray_replies.1.try_iter().collect();
         for reply in replies {
-            if !self.frame.tray_visible(reply.item) {
-                let token = reply.token;
-                self.tray_job(move |c| crate::tray::close_menu(c, &token).map(|_| None));
+            let current = self.transients.accepts(reply.request);
+            let (token, revision, entries) = match reply.menu {
+                Ok(menu) => menu,
+                Err(error) => {
+                    if current {
+                        self.transients.cancel_open();
+                        eprintln!("nidara-shell: tray: {error}");
+                    }
+                    continue;
+                }
+            };
+            let same_session = self.tray_menu.as_ref().is_some_and(|(t, _)| *t == token);
+            if !current || !self.frame.tray_visible(reply.item) || self.frame.hidden {
+                if reply.owns_session {
+                    self.tray_job(move |c| crate::tray::close_menu(c, &token).map(|_| None));
+                }
                 continue;
             }
-            // A session the bar no longer shows (another menu since): end it.
-            if self
-                .tray_menu
-                .as_ref()
-                .is_some_and(|(t, _)| *t != reply.token)
-            {
-                self.close_popup(w);
+            if !same_session {
                 self.end_tray_menu();
             }
-            let rows = crate::tray::rows_of(&reply.rows, &reply.token, reply.revision);
-            self.tray_menu = Some((reply.token, reply.item));
-            self.open_menu(w, rows, reply.serial, Item::Tray(reply.item));
+            let rows = crate::tray::rows_of(&entries, &token, revision);
+            self.tray_menu = Some((token, reply.item));
+            if !self.open_menu(w, rows, reply.serial, Item::Tray(reply.item)) {
+                self.end_tray_menu();
+            }
         }
     }
 
@@ -977,14 +1037,16 @@ impl Bar {
                 };
                 if submenu {
                     // The submenu opens in its parent's place, in the same session.
+                    let request = self.transients.request_open();
                     self.tray_job(move |c| {
-                        let (revision, rows) = crate::tray::read_menu(c, &token, id)?;
+                        let menu = crate::tray::read_menu(c, &token, id)
+                            .map(|(revision, rows)| (token, revision, rows));
                         Ok(Some(TrayReply {
+                            request,
                             item,
-                            token,
-                            revision,
-                            rows,
                             serial,
+                            owns_session: false,
+                            menu,
                         }))
                     });
                 } else {
@@ -1007,15 +1069,26 @@ impl Bar {
     }
 
     fn click(&mut self, item: Item, serial: Option<u32>, w: &mut Window) {
+        let opens_panel = match item {
+            Item::Logo | Item::ControlCenter | Item::Clock => true,
+            Item::Widget(Widget::Volume) => self.frame.status.volume.is_some(),
+            Item::Tray(i) => self
+                .frame
+                .tray
+                .get(i)
+                .is_some_and(|item| item.item_is_menu && item.menu),
+            _ => false,
+        };
+        if !opens_panel {
+            self.dismiss_active_panel(w);
+        }
         match item {
             Item::Logo => {
-                if self.cc_open {
-                    self.toggle_cc(w);
-                }
                 let system = self.popup.is_some() && self.tray_menu.is_none();
-                self.close_popup(w);
-                self.end_tray_menu();
-                if !system {
+                if system {
+                    self.dismiss_panel(BarPanel::Menu, w);
+                } else {
+                    self.end_tray_menu();
                     let rows = crate::menu::system_menu(self.frame.can_settings);
                     self.open_menu(w, rows, serial, Item::Logo);
                 }
@@ -1034,14 +1107,14 @@ impl Bar {
                     });
             }
             Item::Widget(Widget::Volume) if self.frame.status.volume.is_some() => {
-                if self.cc_open && self.cc.detail.as_ref().is_some_and(|d| d.page == "volume") {
+                if self.cc_open() && self.cc.detail.as_ref().is_some_and(|d| d.page == "volume") {
                     self.toggle_cc(w);
                     return;
                 }
-                if !self.cc_open {
+                if !self.cc_open() {
                     self.toggle_cc(w);
                 }
-                if self.cc_open {
+                if self.cc_open() {
                     self.act(crate::cc::Act::OpenDetail("volume"), w);
                     self.refresh(w);
                 }
@@ -1054,21 +1127,20 @@ impl Bar {
 
     /// The Control Center opens over the output and closes back to the strip.
     fn toggle_cc(&mut self, w: &mut Window) {
-        let open = !self.cc_open && !self.frame.hidden;
-        if open == self.cc_open {
-            return;
-        }
-        if open {
-            self.close_popup(w);
-            self.end_tray_menu();
-            if self.frame.nc_active {
-                if std::mem::take(&mut self.nc_open) {
-                    self.nc_closed(w);
-                }
+        if self.cc_open() {
+            self.dismiss_panel(BarPanel::ControlCenter, w);
+        } else if !self.frame.hidden {
+            let remote_nc = self.frame.nc_active && !self.nc_open();
+            self.activate_panel(BarPanel::ControlCenter, w);
+            if remote_nc {
                 let _ = self.requests.send(crate::hub::Request::CloseNc);
             }
+            self.set_cc_open(true);
+            self.refresh(w);
         }
-        self.cc_open = open;
+    }
+
+    fn set_cc_open(&mut self, open: bool) {
         let reduced = self
             .look
             .as_ref()
@@ -1083,7 +1155,6 @@ impl Bar {
             output: self.name.clone(),
             open,
         });
-        self.refresh(w);
     }
 
     /// The centre's rect: its cards' right edge where the panels end, its scroll bar's lane
@@ -1131,7 +1202,7 @@ impl Bar {
     }
     /// Drawn: open, or still going.
     fn cc_visible(&self) -> bool {
-        self.cc_open || self.cc_appear.visible(std::time::Instant::now())
+        self.cc_open() || self.cc_appear.visible(std::time::Instant::now())
     }
     /// Where the Control Center is in its appearing.
     fn cc_look(&self) -> nk::AppearLook {
@@ -1144,7 +1215,7 @@ impl Bar {
     }
     /// The centre drawn: open, or still going.
     fn nc_visible(&self) -> bool {
-        self.nc_open || self.nc_appear.visible(std::time::Instant::now())
+        self.nc_open() || self.nc_appear.visible(std::time::Instant::now())
     }
     /// The centre follows `nc_open`, wherever it was changed (the hub, the lock, its button).
     fn nc_sync_appear(&mut self) {
@@ -1153,11 +1224,11 @@ impl Bar {
             .as_ref()
             .is_some_and(|l| l.appearance.reduced_motion);
         self.nc_appear
-            .set(self.nc_open, std::time::Instant::now(), reduced);
+            .set(self.nc_open(), std::time::Instant::now(), reduced);
     }
     /// Whether the CC's open detail page still moves: a switch sliding (VIEW.md §12.6).
     fn cc_detail_animating(&self) -> bool {
-        self.cc_open && self.cc.detail.as_ref().is_some_and(|d| d.animating())
+        self.cc_open() && self.cc.detail.as_ref().is_some_and(|d| d.animating())
     }
     /// Advances the centre's motion; what a finished swipe or cascade asks for is acted on.
     fn nc_view_tick(&mut self, w: &mut Window) {
@@ -1202,27 +1273,28 @@ impl Bar {
         if self.frame.locked {
             return;
         }
-        // Close locally at once; opening waits for the hub's chosen output/generation.
-        if self.nc_open {
-            self.nc_open = false;
-            self.card_keyboard = None;
-            self.nc_closed(w);
-            if self.card_pending.as_ref().is_some_and(|p| p.1 >= 1 << 32)
-                && let Some((request, _, _, _)) = self.card_pending.take()
-            {
-                w.cancel_activation_token(request);
-            }
-            if self.card_focus.as_ref().is_some_and(|p| p.0 >= 1 << 32) {
-                self.card_focus = None;
-            }
+        if self.nc_open() {
+            self.dismiss_panel(BarPanel::Notifications, w);
+        } else {
+            // The hub confirms the chosen output before the panel takes interaction.
+            self.transients.cancel_open();
+            let _ = self.requests.send(crate::hub::Request::ToggleNc {
+                output: Some(self.name.clone()),
+            });
         }
-        let _ = self.requests.send(crate::hub::Request::ToggleNc {
-            output: Some(self.name.clone()),
-        });
-        self.refresh(w);
     }
-    /// The centre closed: a clear still flinging its cards is carried out at once, as TS did.
+
     fn nc_closed(&mut self, w: &mut Window) {
+        self.card_keyboard = None;
+        if self.card_pending.as_ref().is_some_and(|p| p.1 >= 1 << 32)
+            && let Some((request, _, _, _)) = self.card_pending.take()
+        {
+            w.cancel_activation_token(request);
+        }
+        if self.card_focus.as_ref().is_some_and(|p| p.0 >= 1 << 32) {
+            self.card_focus = None;
+        }
+        // Carry out a clear that was still flinging its cards.
         if let Some(target) = self.nc_view.close() {
             self.nc_act(target, w);
         }
@@ -1270,7 +1342,7 @@ impl Bar {
         let Some((view, action)) = self.cc_tokens.remove(&request) else {
             return false;
         };
-        if self.cc_open && view == self.cc.view_id() && !self.frame.locked {
+        if self.cc_open() && view == self.cc.view_id() && !self.frame.locked {
             let action = match token {
                 Some(token) => crate::cc::detail::Action::WithActivation {
                     action: Box::new(action),
@@ -1323,7 +1395,7 @@ impl Bar {
                     if let Some(d) = &mut self.cc.detail {
                         d.error = e;
                     }
-                } else if self.cc_open {
+                } else if self.cc_open() {
                     self.toggle_cc(w);
                 }
                 return;
@@ -1339,7 +1411,7 @@ impl Bar {
                     if let Some(d) = &mut self.cc.detail {
                         d.error = e;
                     }
-                } else if self.cc_open {
+                } else if self.cc_open() {
                     self.toggle_cc(w);
                 }
                 return;
@@ -1387,7 +1459,7 @@ impl Bar {
         self.cc.editor.settling = None;
     }
     fn sync_cc_layers(&mut self, w: &mut Window) -> nk_wayland::Result<()> {
-        let editing = self.cc_open && self.cc.editor.active;
+        let editing = self.cc_open() && self.cc.editor.active;
         self.cc_layers_failed &= editing;
         if !editing
             || self.cc_layers_failed
@@ -1578,7 +1650,7 @@ impl Bar {
         self.relayout();
         self.relayout_nc_view(w.scale());
         let viewport = self.cc.editor.viewport;
-        let resources = self.cc_open
+        let resources = self.cc_open()
             && self.cc.detail.is_none()
             && self.cc.edit_tiles().iter().any(|t| {
                 let r = t.1;
@@ -1617,14 +1689,14 @@ impl Bar {
             self.frame.hidden,
             &self.frame.status,
             &self.frame.tray,
-            self.cc_open,
+            self.cc_open(),
         );
         if let Some(id) = id_of(Item::Clock)
             && let Some(n) = tree.nodes.get_mut(&id)
         {
-            n.states.expanded = self.nc_open;
+            n.states.expanded = self.nc_open();
         }
-        if self.nc_open {
+        if self.nc_open() {
             let centre = self.nc_view.semantics(crate::nc::PANEL + 1);
             if let Some(root) = tree.nodes.get_mut(&tree.root) {
                 root.children.push(centre.root);
@@ -1632,7 +1704,7 @@ impl Bar {
             }
             tree.nodes.extend(centre.nodes);
         }
-        if self.cc_open {
+        if self.cc_open() {
             let panel = self.cc.panel();
             let mut group = Node::new(
                 CC_PANEL,
@@ -1683,7 +1755,7 @@ impl Bar {
             }
         }
         if let Some(menu) = self.popup.as_mut().and_then(|p| p.semantics(w)) {
-            append_menu_semantics(&mut tree, menu, self.tray_menu.is_none());
+            append_menu_semantics(&mut tree, menu);
         }
         let shape: Vec<_> = tree
             .nodes
@@ -1749,7 +1821,7 @@ impl Bar {
 
     /// The Control Center's target a semantic node stands for.
     fn cc_target(&self, id: NodeId) -> Option<crate::cc::Target> {
-        if !self.cc_open || id < CC_TILES {
+        if !self.cc_open() || id < CC_TILES {
             return None;
         }
         self.cc
@@ -1771,7 +1843,7 @@ impl Bar {
                 // keys), so a request made against an older tree still names it.
                 let current_nc = match &request {
                     nk_a11y::Request::Activate(id) | nk_a11y::Request::Focus(id) => {
-                        self.nc_open && self.nc_view.knows(*id)
+                        self.nc_open() && self.nc_view.knows(*id)
                     }
                     _ => false,
                 };
@@ -1812,7 +1884,7 @@ impl Bar {
                 continue;
             };
             let activate = matches!(request, nk_a11y::Request::Activate(_));
-            if self.nc_open
+            if self.nc_open()
                 && let Some(answer) = self.nc_view.request(id, activate)
             {
                 match answer {
@@ -1856,11 +1928,6 @@ impl Bar {
             if let Some(item) = item_of(id)
                 && activate
             {
-                // Moving from the System menu to another bar control dismisses it.
-                // The logo handles its own toggle in click.
-                if item != Item::Logo && self.tray_menu.is_none() {
-                    self.close_popup(w);
-                }
                 // No input event behind it, so no activation token.
                 self.click(item, None, w);
             }
@@ -1905,9 +1972,9 @@ fn id_of(item: Item) -> Option<NodeId> {
     }
 }
 
-fn append_menu_semantics(tree: &mut Tree, menu: Tree, system: bool) {
+fn append_menu_semantics(tree: &mut Tree, menu: Tree) {
     for node in tree.nodes.values_mut() {
-        if !system || item_of(node.id).is_none() {
+        if item_of(node.id).is_none() {
             node.actions.clear();
         }
     }
@@ -2121,7 +2188,7 @@ fn rect(r: [f64; 4]) -> Rect {
 
 impl Application for Bar {
     fn poll_interval_ms(&self) -> u32 {
-        if (self.nc_open && self.nc_view.animating())
+        if (self.nc_open() && self.nc_view.animating())
             || self.cc_detail_animating()
             || self.popup.as_ref().is_some_and(|p| p.animating())
             || self.cc_appear.moving(std::time::Instant::now())
@@ -2165,27 +2232,25 @@ impl Application for Bar {
                     let generation = crate::i18n::generation();
                     if self.locale_generation != generation {
                         self.locale_generation = generation;
-                        self.close_popup(w);
-                        self.end_tray_menu();
+                        self.dismiss_panel(BarPanel::Menu, w);
                         self.card_shape.clear();
                     }
                     if f.nc_generation != self.nc_generation {
                         self.nc_generation = f.nc_generation;
-                        let was_open = self.nc_open;
-                        self.nc_open = f.nc_open && !f.locked;
-                        if was_open && !self.nc_open {
-                            self.nc_closed(w);
-                        }
-                        if f.nc_active && self.cc_open {
-                            self.toggle_cc(w);
-                        }
-                        if self.nc_open {
-                            self.close_popup(w);
-                            self.end_tray_menu();
+                        if f.nc_open && !f.locked {
+                            self.activate_panel(BarPanel::Notifications, w);
+                        } else {
+                            if self.nc_open() {
+                                self.transients.take();
+                                self.nc_closed(w);
+                            }
+                            if f.nc_active && self.cc_open() {
+                                self.dismiss_panel(BarPanel::ControlCenter, w);
+                            }
                         }
                     }
-                    if f.locked && self.nc_open {
-                        self.nc_open = false;
+                    if f.locked && self.nc_open() {
+                        self.transients.take();
                         self.nc_closed(w);
                     }
                     if self
@@ -2193,8 +2258,7 @@ impl Application for Bar {
                         .as_ref()
                         .is_some_and(|(_, index)| !f.tray_visible(*index))
                     {
-                        self.close_popup(w);
-                        self.end_tray_menu();
+                        self.dismiss_panel(BarPanel::Menu, w);
                     }
                     self.frame = f;
                     if self.frame.output_size.1 > 0 {
@@ -2221,8 +2285,9 @@ impl Application for Bar {
                     }
                     Arc::make_mut(&mut self.frame).status.capture = crate::capture::state();
                     // Locked, or a fullscreen window: the Control Center goes with the bar.
-                    if self.frame.hidden && self.cc_open {
-                        self.toggle_cc(w);
+                    if self.frame.hidden {
+                        self.transients.cancel_open();
+                        self.dismiss_panel(BarPanel::ControlCenter, w);
                     }
                     self.clock = self.now();
                     self.refresh(w);
@@ -2233,11 +2298,11 @@ impl Application for Bar {
             Event::Motion(x, y) => {
                 self.pointer = (x, y);
                 self.pointer_inside = true;
-                if self.nc_open && self.nc_view.state.pointer_motion(x, y) {
+                if self.nc_open() && self.nc_view.state.pointer_motion(x, y) {
                     w.redraw();
                 }
                 self.card_hover(self.card_at((x, y)).map(|(id, _, _)| id));
-                if self.cc_open {
+                if self.cc_open() {
                     let (changed, act) = self.cc.motion((x, y), &self.frame.status);
                     if let Some(act) = act {
                         self.act(act, w);
@@ -2278,7 +2343,7 @@ impl Application for Bar {
                 let p = self.pointer;
                 crate::icon_metrics::emit(
                     "nc-pointer-press",
-                    serde_json::json!({"point":[p.0,p.1],"nc":self.nc_open,"whole":self.input==[[-1;4]]}),
+                    serde_json::json!({"point":[p.0,p.1],"nc":self.nc_open(),"whole":self.input==[[-1;4]]}),
                 );
                 if let Some((id, content, target)) = self.card_at(p) {
                     self.card_press = Some(CardPress {
@@ -2288,29 +2353,18 @@ impl Application for Bar {
                         start: p,
                         serial,
                     });
-                } else if self.nc_open && self.nc_view.contains(p) {
+                } else if self.nc_open() && self.nc_view.contains(p) {
                     self.nc_view.state.button(true, Instant::now());
                     w.redraw();
-                } else if self.cc_open && self.cc.contains(p) {
+                } else if self.cc_open() && self.cc.contains(p) {
                     if let Some(act) = self.cc.press(p, &self.frame.status) {
                         self.cc_act_from_input(act, Some(serial), w);
                     }
                     self.refresh(w);
                 } else if let Some(item) = self.item_at(p) {
-                    if self.nc_open && item != Item::Clock {
-                        self.toggle_nc(w);
-                    }
-                    if self.cc_open
-                        && !matches!(item, Item::ControlCenter | Item::Widget(Widget::Volume))
-                    {
-                        self.toggle_cc(w);
-                    }
                     self.click(item, Some(serial), w);
-                } else if self.nc_open {
-                    self.toggle_nc(w);
-                } else if self.cc_open {
-                    // Outside the panel and the bar's glass: the Control Center closes.
-                    self.toggle_cc(w);
+                } else {
+                    self.dismiss_active_panel(w);
                 }
             }
             Event::Button {
@@ -2319,7 +2373,7 @@ impl Application for Bar {
                 serial,
                 ..
             } => {
-                if self.nc_open {
+                if self.nc_open() {
                     let activated = self.nc_view.state.button(false, Instant::now());
                     w.redraw();
                     if let Some(a) = activated {
@@ -2357,7 +2411,7 @@ impl Application for Bar {
                     self.refresh(w);
                 }
             }
-            Event::Key(key) if self.nc_open => self.nc_key(&key, w),
+            Event::Key(key) if self.nc_open() => self.nc_key(&key, w),
             Event::Key(key) if self.card_keyboard.is_some() => {
                 if key.sym == ESCAPE {
                     self.card_keyboard = None;
@@ -2391,7 +2445,7 @@ impl Application for Bar {
                     self.card_activate(instance, content, target, key.serial, w);
                 }
             }
-            Event::Key(key) if self.cc_open && key.sym == ESCAPE => {
+            Event::Key(key) if self.cc_open() && key.sym == ESCAPE => {
                 if self.cc.editor.active {
                     self.cc.key(&key, &self.frame.status);
                     self.refresh(w);
@@ -2401,7 +2455,7 @@ impl Application for Bar {
                     self.toggle_cc(w);
                 }
             }
-            Event::Key(key) if self.cc_open => {
+            Event::Key(key) if self.cc_open() => {
                 if let Some(act) = self.cc.key(&key, &self.frame.status) {
                     self.cc_act_from_input(act, key.serial, w);
                 }
@@ -2413,7 +2467,7 @@ impl Application for Bar {
                 serial,
                 ..
             } => {
-                if self.cc_open && button == RIGHT_BUTTON && self.cc.contains(self.pointer) {
+                if self.cc_open() && button == RIGHT_BUTTON && self.cc.contains(self.pointer) {
                     if let Some(act) = self.cc.context(self.pointer, &self.frame.status) {
                         self.act(act, w);
                     }
@@ -2424,12 +2478,12 @@ impl Application for Bar {
             }
             Event::Scroll(amount) => {
                 let delta = amount.pixels;
-                if self.nc_open {
+                if self.nc_open() {
                     if self.nc_view.scroll(amount.into()) {
                         self.nc_view_tick(w);
                         self.publish_semantics(w);
                     }
-                } else if self.cc_open && self.cc.scroll_detail(amount, &self.frame.status) {
+                } else if self.cc_open() && self.cc.scroll_detail(amount, &self.frame.status) {
                     self.refresh(w);
                 } else {
                     self.tray_scroll(delta, false);
@@ -2571,7 +2625,7 @@ impl Application for Bar {
         } else if std::mem::take(&mut self.nc_moved) {
             self.refresh(w);
         }
-        if self.nc_open {
+        if self.nc_open() {
             self.nc_view_tick(w);
         }
         if self.cc_detail_animating()
@@ -2580,7 +2634,7 @@ impl Application for Bar {
         {
             w.redraw();
         }
-        if self.cc_open
+        if self.cc_open()
             && (self.cc.detail.as_ref().is_some_and(|d| d.pending_due()) || self.cc.pending_due())
         {
             // A switch or tile the service never confirmed goes back to what it says.
@@ -2591,7 +2645,7 @@ impl Application for Bar {
             .unwrap_or_default()
             .as_secs()
             / 60;
-        if self.nc_open && minute != self.nc_view.minute {
+        if self.nc_open() && minute != self.nc_view.minute {
             self.refresh(w);
         }
         if self
@@ -2604,7 +2658,7 @@ impl Application for Bar {
             self.refresh(w);
             eprintln!("nidara-shell: notification keyboard focus timed out");
         }
-        if self.cc_open
+        if self.cc_open()
             && self.cc.detail.as_ref().is_some_and(|d| d.page == "media")
             && self.frame.status.media.as_ref().is_some_and(|m| m.playing)
         {
@@ -2956,7 +3010,7 @@ mod preference_tests {
     use super::*;
 
     #[test]
-    fn system_menu_keeps_the_bar_controls_available_to_a_reader() {
+    fn menus_keep_the_bar_controls_available_to_a_reader() {
         let activate = vec![Action::Activate];
         let menu = Tree {
             root: 1000,
@@ -2973,7 +3027,7 @@ mod preference_tests {
             bar.nodes.insert(id, node);
         }
 
-        append_menu_semantics(&mut bar, menu, true);
+        append_menu_semantics(&mut bar, menu);
 
         for id in controls.into_iter().map(|item| id_of(item).unwrap()) {
             assert_eq!(bar.nodes[&id].actions, activate);

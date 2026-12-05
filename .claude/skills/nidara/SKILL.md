@@ -985,8 +985,14 @@ search or blur layer fails. Retire both layers and restore the whole frame and
 text input to the root.
 The Rust bar (B1) is the same process, started with `--bar`: `apps/shell/BAR.md`. Its
 check is `apps/shell/check-bar-headless.sh` (the dock's check plus the bar).
-The System menu keeps the bar's AT-SPI actions available so its opener can
-close it and other bar controls can dismiss it before acting.
+The bar uses nk-view's `TransientGroup` for the CC, NC and its menus. A menu
+replaces an open panel when it is ready, including menus opened through
+AT-SPI. Delayed Tray1 replies use the group's current open request; a
+superseded reply releases any session it opened. The parent menu keeps its
+session while a submenu loads. Bar actions stay available to the reader
+while either kind of menu is open. nk-wayland accepts keyboard focus on
+its own modal popups. A layer menu opened through AT-SPI borrows its
+root's keyboard and releases it on dismissal.
 Manually drawn bar, notification and Control Center labels report render
 errors through `nk::diagnostics::warning`. Restore any clip and opacity for the
 affected text before drawing further content.

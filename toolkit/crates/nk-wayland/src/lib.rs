@@ -435,6 +435,8 @@ pub struct Window {
     toplevel: Option<xdg_toplevel::XdgToplevel>,
     layer_shell: Option<layer_shell::zwlr_layer_shell_v1::ZwlrLayerShellV1>,
     layer_surface: Option<layer_shell::zwlr_layer_surface_v1::ZwlrLayerSurfaceV1>,
+    /// The host's placement policy to restore after a menu borrows its keyboard.
+    layer_keyboard: layer_shell::KeyboardMode,
     lock_surface: Option<session_lock::ext_session_lock_surface_v1::ExtSessionLockSurfaceV1>,
     popup: Option<xdg_popup::XdgPopup>,
     positioner: Option<xdg_positioner::XdgPositioner>,
@@ -1546,6 +1548,7 @@ fn run_inner(
         toplevel: None,
         layer_shell: None,
         layer_surface: None,
+        layer_keyboard: layer_shell::KeyboardMode::None,
         lock_surface: None,
         popup: None,
         positioner: None,
@@ -1711,6 +1714,7 @@ fn run_inner(
             (),
         );
         spec.placement.send(&s);
+        w.layer_keyboard = spec.placement.keyboard;
         w.layer_surface = Some(s);
         // The surface holds its output now; the dock has no other use for the object.
         if let Some(o) = &output
@@ -2336,14 +2340,20 @@ impl Dispatch<wl_keyboard::WlKeyboard, ()> for Window {
                     .as_ref()
                     .filter(|s| **s == surface)
                     .map(|_| serial);
+                w.keyboard.menu_focus = w
+                    .overlay
+                    .iter()
+                    .find(|popup| popup.modal && popup.surface == surface)
+                    .map(|popup| popup.id);
                 w.serial = serial;
-                if w.keyboard.root_enter.is_none() {
+                if w.keyboard.root_enter.is_none() && w.keyboard.menu_focus.is_none() {
                     w.keyboard.reset();
                 }
                 w.events.push(Event::Focus(w.keyboard.root_enter.is_some()));
             }
             wl_keyboard::Event::Leave { .. } => {
                 w.keyboard.root_enter = None;
+                w.keyboard.menu_focus = None;
                 w.keyboard.reset();
                 w.events.push(Event::Focus(false));
             }
@@ -2365,9 +2375,9 @@ impl Dispatch<wl_keyboard::WlKeyboard, ()> for Window {
             wl_keyboard::Event::Key {
                 serial, key, state, ..
             } => {
-                // Several modal windows share this client/seat. A keyboard
-                // resource also sees focus on the client's other surfaces.
-                if w.keyboard.root_enter.is_none() {
+                // Several modal windows share this client/seat. Accept only the
+                // root and its menus; an owned popup routes keys to its active level.
+                if w.keyboard.root_enter.is_none() && w.keyboard.menu_focus.is_none() {
                     return;
                 }
                 if w.ignore_input_before
