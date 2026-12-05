@@ -258,10 +258,10 @@ enum BarPanel {
 struct TrayReply {
     request: nk::TransientRequest,
     item: usize,
-    token: String,
-    revision: u32,
-    rows: Vec<crate::tray::Props>,
     serial: Option<u32>,
+    // Only an OpenMenu reply owns a new session. ReadMenu borrows the active one.
+    owns_session: bool,
+    menu: Result<(String, u32, Vec<crate::tray::Props>), String>,
 }
 
 impl Bar {
@@ -841,8 +841,11 @@ impl Bar {
             Ok(Outcome::None) => {}
             Ok(Outcome::Closed) => self.dismiss_panel(BarPanel::Menu, w),
             Ok(Outcome::Chosen(command, serial)) => {
-                self.transients.take();
-                self.close_popup(w);
+                // A submenu uses this menu's session and interaction until its rows are ready.
+                if !matches!(&command, Command::Tray { submenu: true, .. }) {
+                    self.transients.take();
+                    self.close_popup(w);
+                }
                 self.choose(command, serial, w);
                 self.publish_semantics(w);
             }
@@ -918,14 +921,12 @@ impl Bar {
             } else {
                 let request = self.transients.request_open();
                 self.tray_job(move |c| {
-                    let (token, revision, rows) = crate::tray::open_menu(c, &item)?;
                     Ok(Some(TrayReply {
                         request,
                         item: index,
-                        token,
-                        revision,
-                        rows,
                         serial,
+                        owns_session: true,
+                        menu: crate::tray::open_menu(c, &item),
                     }))
                 });
             }
@@ -963,16 +964,20 @@ impl Bar {
     fn tray_replies(&mut self, w: &mut Window) {
         let replies: Vec<TrayReply> = self.tray_replies.1.try_iter().collect();
         for reply in replies {
-            let same_session = self
-                .tray_menu
-                .as_ref()
-                .is_some_and(|(t, _)| *t == reply.token);
-            if !self.transients.accepts(reply.request)
-                || !self.frame.tray_visible(reply.item)
-                || self.frame.hidden
-            {
-                if !same_session {
-                    let token = reply.token;
+            let current = self.transients.accepts(reply.request);
+            let (token, revision, entries) = match reply.menu {
+                Ok(menu) => menu,
+                Err(error) => {
+                    if current {
+                        self.transients.cancel_open();
+                        eprintln!("nidara-shell: tray: {error}");
+                    }
+                    continue;
+                }
+            };
+            let same_session = self.tray_menu.as_ref().is_some_and(|(t, _)| *t == token);
+            if !current || !self.frame.tray_visible(reply.item) || self.frame.hidden {
+                if reply.owns_session {
                     self.tray_job(move |c| crate::tray::close_menu(c, &token).map(|_| None));
                 }
                 continue;
@@ -980,8 +985,8 @@ impl Bar {
             if !same_session {
                 self.end_tray_menu();
             }
-            let rows = crate::tray::rows_of(&reply.rows, &reply.token, reply.revision);
-            self.tray_menu = Some((reply.token, reply.item));
+            let rows = crate::tray::rows_of(&entries, &token, revision);
+            self.tray_menu = Some((token, reply.item));
             if !self.open_menu(w, rows, reply.serial, Item::Tray(reply.item)) {
                 self.end_tray_menu();
             }
@@ -1034,14 +1039,14 @@ impl Bar {
                     // The submenu opens in its parent's place, in the same session.
                     let request = self.transients.request_open();
                     self.tray_job(move |c| {
-                        let (revision, rows) = crate::tray::read_menu(c, &token, id)?;
+                        let menu = crate::tray::read_menu(c, &token, id)
+                            .map(|(revision, rows)| (token, revision, rows));
                         Ok(Some(TrayReply {
                             request,
                             item,
-                            token,
-                            revision,
-                            rows,
                             serial,
+                            owns_session: false,
+                            menu,
                         }))
                     });
                 } else {

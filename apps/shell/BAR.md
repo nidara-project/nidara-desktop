@@ -123,7 +123,8 @@ suspend`, `uwsm stop`, `systemctl reboot`, `systemctl poweroff`.
 The bar's CC, NC and menus share the Kit's `TransientGroup`. When a menu is
 ready to open, it replaces the previous panel regardless of input source.
 A delayed Tray1 response can open a menu only while its request still belongs
-to the current interaction. Opening a submenu keeps the same tray session.
+to the current interaction. The active menu keeps its tray session while a
+submenu loads. A later interaction can close that session and discard the reply.
 
 The bar opens menus with its last usable dark look while a portal refresh runs
 on the kit's reader. It applies the refreshed look between menus.

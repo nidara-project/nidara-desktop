@@ -988,8 +988,9 @@ check is `apps/shell/check-bar-headless.sh` (the dock's check plus the bar).
 The bar uses nk-view's `TransientGroup` for the CC, NC and its menus. A menu
 replaces an open panel when it is ready, including menus opened through
 AT-SPI. Delayed Tray1 replies use the group's current open request; a
-superseded reply releases its session. Bar actions stay available to the
-reader while either kind of menu is open. nk-wayland accepts keyboard focus on
+superseded reply releases any session it opened. The parent menu keeps its
+session while a submenu loads. Bar actions stay available to the reader
+while either kind of menu is open. nk-wayland accepts keyboard focus on
 its own modal popups. A layer menu opened through AT-SPI borrows its
 root's keyboard and releases it on dismissal.
 Manually drawn bar, notification and Control Center labels report render
