@@ -14,7 +14,7 @@ use nk_platform::{exports::Exports, portal::Portal};
 use nk_text::{FontSet, ParleyBackend};
 use nk_wayland::{Application, Event, Frame, Material, Options, Result, Window, WindowBackground};
 use pages::{Catalogue, Model, PAGES};
-use std::{path::PathBuf, sync::Arc, time::Instant};
+use std::{sync::Arc, time::Instant};
 
 struct Gallery {
     exports: Exports,
@@ -433,20 +433,6 @@ impl Application for Gallery {
     }
 }
 
-fn icons() -> std::result::Result<nk_icons::Icons, String> {
-    let reference = std::env::var_os("NK_ICON_REFERENCE")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| {
-            let installed = PathBuf::from("/usr/share/icons/nidara");
-            if installed.is_dir() {
-                installed
-            } else {
-                PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara")
-            }
-        });
-    nk_icons::Icons::new("", &[], &reference)
-}
-
 fn app_icon_theme() -> String {
     use gio::prelude::*;
     gio::SettingsSchemaSource::default()
@@ -490,7 +476,7 @@ fn run() -> Result<()> {
         },
         "Nidara Kit Gallery",
         Box::new(ParleyBackend::with_system_fonts(fonts)?),
-        Glyphs::new(icons()?),
+        Glyphs::new(nk_icons::Icons::nidara()?),
         appearance.reduced_motion,
     );
     let colors = pages::colors_from(&exports.colors)?;

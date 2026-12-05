@@ -423,6 +423,21 @@ pub struct Icons {
 }
 
 impl Icons {
+    /// The standard Nidara interface glyphs for a window.
+    pub fn nidara() -> Result<Self, String> {
+        let reference = std::env::var_os("NK_ICON_REFERENCE")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| {
+                let installed = PathBuf::from("/usr/share/icons/nidara");
+                if installed.is_dir() {
+                    installed
+                } else {
+                    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../assets/icons/nidara")
+                }
+            });
+        Self::new("", &[], &reference)
+    }
+
     /// `theme`: the interface icon theme's name (empty: none, the reference alone);
     /// `reference`: the reference theme's directory (Nidara's own, every name of the spec).
     /// A theme not installed, or not declaring the spec, is not used — the reference is.

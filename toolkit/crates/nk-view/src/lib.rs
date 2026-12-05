@@ -20,6 +20,8 @@ pub use popup_menu::{MenuOutcome, MenuPlacement, PopupMenu};
 mod range;
 mod scrollbar;
 pub use scrollbar::ScrollbarStyle;
+mod single_page;
+pub use single_page::{AppActivation, SinglePageModel, SinglePageOptions, run_single_page};
 mod state;
 mod tokens;
 mod view;
