@@ -707,13 +707,15 @@ impl AppWindow {
             };
             self.grab = None;
             self.keys = true;
-            if let Some((owner, n)) = self.state.option(id) {
-                // An option: chosen when activated, closed or open; focused in the open list.
+            if let Some((owner, choice)) = self.state.option_value(id) {
+                // The component owns the option's value and decides whether it can be set.
                 match (activate, self.menu.as_mut()) {
-                    (true, _) => self.select(&owner, n, &mut out),
+                    (true, _) => self.select_value(&owner, Some(choice), &mut out),
                     (false, Some(m)) if m.owner == owner => {
-                        m.view.request(&m.list.items[n].key, false);
-                        m.dirty = true;
+                        if let Some(item) = m.list.items.iter().find(|item| item.value == choice) {
+                            m.view.request(&item.key, false);
+                            m.dirty = true;
+                        }
                     }
                     _ => {}
                 }
@@ -1490,10 +1492,15 @@ impl AppWindow {
     /// Option `n` of the owner `owner` was chosen: the app hears it when it is another
     /// option, and the list closes.
     fn select(&mut self, owner: &Key, n: usize, out: &mut Vec<Activated>) {
-        if let Some(value) = self
+        let value = self
             .state
             .list(owner)
-            .and_then(|list| list.items.get(n).map(|item| item.value.clone()))
+            .and_then(|list| list.items.get(n).map(|item| item.value.clone()));
+        self.select_value(owner, value, out);
+    }
+
+    fn select_value(&mut self, owner: &Key, value: Option<crate::Value>, out: &mut Vec<Activated>) {
+        if let Some(value) = value
             && let Some(a) = self.state.respond(owner, ComponentRequest::Set(value))
         {
             out.push(a);

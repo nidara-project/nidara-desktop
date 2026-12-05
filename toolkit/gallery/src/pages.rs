@@ -56,7 +56,7 @@ fn status_text(s: &str) -> &'static str {
 }
 
 /// Each page: its id (what the check and `--page` name), its title and its glyph.
-pub const PAGES: [(&str, &str, &str); 33] = [
+pub const PAGES: [(&str, &str, &str); 35] = [
     ("status", "Status", "nd-emblem-default"),
     ("window", "Window", "nd-sidebar-show"),
     ("button", "Button", "nd-hand"),
@@ -94,6 +94,8 @@ pub const PAGES: [(&str, &str, &str); 33] = [
     ("dialog", "Dialog and alert", "nd-dialog-information"),
     ("system-dialog", "System dialogs", "nd-dialog-information"),
     ("files", "Files", "nd-folder"),
+    ("plain-notes", "Plain notes", "nd-clipboard-list"),
+    ("hipstapaper", "Hipstapaper", "nd-clipboard-list"),
 ];
 
 /// What the view is built from: the page, and what the live samples hold.
@@ -435,6 +437,8 @@ fn page(id: &str, m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> Ve
         "dialog" => dialogs(m, t),
         "system-dialog" => system_dialogs(m, t),
         "files" => m.files.view(t, k.row_height, k.files_window, k.glyph),
+        "plain-notes" => crate::plain_notes::gallery(t),
+        "hipstapaper" => crate::hipstapaper::gallery(t),
         _ => vec![],
     }
 }

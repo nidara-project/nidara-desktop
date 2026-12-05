@@ -131,6 +131,119 @@ fn long_list_builds_only_viewport_and_overscan_for_five_thousand_rows() {
     assert!(options.iter().all(|n| n.attributes["setsize"] == "5000"));
 }
 #[test]
+fn keyed_long_list_reports_offscreen_navigation_without_building_the_row() {
+    let rows = Source::default();
+    let list = ListView::with_keys(
+        "list",
+        "Records",
+        "select",
+        &rows,
+        (0..5000).map(|i| format!("record-{i}").into()).collect(),
+        32.,
+        Some(&"record-0".into()),
+    )
+    .window(Some((0., 96.)))
+    .height(96.)
+    .activate("open")
+    .into();
+    assert_eq!(*rows.built.borrow(), [0, 1, 2, 3]);
+    assert_eq!(*rows.metadata.borrow(), [0, 1, 2, 3]);
+
+    let mut view = ViewState::new(0);
+    view.layout(
+        &list,
+        (320., 256.),
+        1.,
+        crate::tests::tokens().with_types(&crate::tests::types()),
+        &mut crate::tests::backend(),
+        Instant::now(),
+    );
+    assert!(view.component_errors().is_empty());
+    view.request(&"list".into(), false);
+    let action = view.key(KeyInput::End).unwrap();
+    assert_eq!(action.action, "select");
+    assert_eq!(action.value, Some(Value::Text("record-4999".into())));
+    let action = view.key(KeyInput::Activate).unwrap();
+    assert_eq!(action.action, "open");
+    assert_eq!(action.value, Some(Value::Text("record-4999".into())));
+    assert_eq!(*rows.built.borrow(), [0, 1, 2, 3]);
+    assert_eq!(*rows.metadata.borrow(), [0, 1, 2, 3]);
+}
+
+#[test]
+fn published_keyed_option_selects_the_same_row_after_reordering() {
+    struct Projection<'a>(&'a [&'a str]);
+
+    impl ListSource for Projection<'_> {
+        fn item(&self, index: usize) -> RowInfo {
+            RowInfo {
+                key: self.0[index].into(),
+                name: self.0[index].into(),
+            }
+        }
+
+        fn build(&self, index: usize, key: &Key) -> Node {
+            Node::text(
+                format!("{}/title", key.0),
+                self.0[index],
+                Default::default(),
+            )
+        }
+    }
+
+    let node = |keys: &[&str]| {
+        ListView::with_keys(
+            "list",
+            "Bookmarks",
+            "select",
+            &Projection(keys),
+            keys.iter().map(|&key| key.into()).collect(),
+            32.,
+            None,
+        )
+        .window(Some((0., 128.)))
+        .height(128.)
+        .into()
+    };
+    let mut view = ViewState::new(0);
+    let layout = |view: &mut ViewState, keys| {
+        view.layout(
+            &node(keys),
+            (320., 256.),
+            1.,
+            crate::tests::tokens().with_types(&crate::tests::types()),
+            &mut crate::tests::backend(),
+            Instant::now(),
+        );
+    };
+    layout(&mut view, &["notes", "manual"]);
+    tree(&mut view);
+    let key_value = Value::Text("manual".into());
+    let id = view.semantic_value_id(&"list".into(), &key_value).unwrap();
+    let (owner, value) = view.option_value(id).unwrap();
+    assert_eq!(value, key_value);
+
+    layout(&mut view, &["manual", "notes"]);
+    assert_eq!(
+        view.respond(&owner, Request::Set(value.clone()))
+            .unwrap()
+            .value,
+        Some(key_value)
+    );
+
+    layout(&mut view, &["notes"]);
+    assert!(view.respond(&owner, Request::Set(value)).is_none());
+    assert_eq!(
+        tree(&mut view)
+            .nodes
+            .values()
+            .filter(|node| node.states.selected)
+            .count(),
+        0
+    );
+}
+
+#[test]
 fn long_list_end_home_and_pages_select_and_reveal_before_rebuild() {
     let (mut s, source) = fixture(5000, 0);
     let a = s.key(KeyInput::End).unwrap();

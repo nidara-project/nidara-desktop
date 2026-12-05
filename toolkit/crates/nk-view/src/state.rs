@@ -1197,17 +1197,21 @@ impl ViewState {
             self.component_input(i, |c, cx| c.request(cx, Request::Expanded(expanded)));
         }
     }
-    /// Which dropdown, and which of its options, a semantic id is.
+    /// Which component, and which of its indexed options, a semantic id is.
     pub fn option(&self, id: NodeId) -> Option<(Key, usize)> {
+        let (key, value) = self.option_value(id)?;
+        match value {
+            Value::Index(index) => Some((key, index)),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn option_value(&self, id: NodeId) -> Option<(Key, Value)> {
         let (key, kind, value) = self.options.get(&id)?;
         if self.placed[self.index(key)?].part()?.component().type_id() != *kind {
             return None;
         }
-        if let Value::Index(n) = value {
-            Some((key.clone(), *n))
-        } else {
-            None
-        }
+        Some((key.clone(), value.clone()))
     }
     pub fn option_id(&self, key: &Key, n: usize) -> Option<NodeId> {
         self.semantic_value_id(key, &Value::Index(n))

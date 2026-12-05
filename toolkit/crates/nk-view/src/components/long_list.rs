@@ -39,6 +39,10 @@ pub struct LongList {
     pub activate: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub multiple: Option<MultipleSelection>,
+    /// Ordered model keys for single selection by identity. No offscreen row is needed
+    /// to report a keyboard jump to its key.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) selection_keys: Option<Vec<Key>>,
     first: usize,
     rows: Vec<Row>,
     selected_item: Option<RowInfo>,
@@ -83,7 +87,7 @@ impl State {
 fn item_suffix(item: &Key) -> String {
     format!("item/{}", item.0.replace('%', "%25").replace('/', "%2F"))
 }
-fn item_key(owner: &Key, item: &Key) -> Key {
+pub(crate) fn item_key(owner: &Key, item: &Key) -> Key {
     format!("{}/{}", owner.0, item_suffix(item)).into()
 }
 fn inside(r: Rect, at: (f64, f64)) -> bool {
@@ -137,6 +141,7 @@ impl LongList {
             header: None,
             activate: None,
             multiple: None,
+            selection_keys: None,
             first: 0,
             rows: vec![],
             selected_item: None,
@@ -223,6 +228,12 @@ impl LongList {
             .or(self.selected)
             .map(|index| index.min(last))
     }
+    fn selection_value(&self, index: usize) -> Value {
+        match &self.selection_keys {
+            Some(keys) => Value::Text(keys[index].0.clone()),
+            None => Value::Index(index),
+        }
+    }
     fn row_rect(&self, read: &Read<'_>, item: &RowInfo) -> Option<Rect> {
         read.part(&item_suffix(&item.key)).map(|p| p.rect)
     }
@@ -277,7 +288,7 @@ impl LongList {
         if before != Some(index) {
             cx.effects.redraw = true;
             cx.effects.activate = true;
-            cx.effects.value = Some(Value::Index(index));
+            cx.effects.value = Some(self.selection_value(index));
         }
     }
     fn is_selected(&self, index: usize, state: Option<&dyn Any>) -> bool {
@@ -385,6 +396,14 @@ impl Component for LongList {
         if self.first > self.count || self.rows.len() > self.count - self.first {
             return Err("list range exceeds model".into());
         }
+        if let Some(keys) = &self.selection_keys {
+            if self.multiple.is_some() {
+                return Err("keyed list selection requires single selection".into());
+            }
+            if keys.len() != self.count || keys.iter().collect::<HashSet<_>>().len() != self.count {
+                return Err("keyed list selection requires one unique key per model row".into());
+            }
+        }
         let mut keys = HashSet::new();
         for (at, row) in self.rows.iter().enumerate() {
             if row.index != self.first + at || !keys.insert(&row.item.key) {
@@ -396,12 +415,22 @@ impl Component for LongList {
                         .into(),
                 );
             }
+            if let Some(keys) = &self.selection_keys
+                && keys[row.index] != row.item.key
+            {
+                return Err("keyed list selection disagrees with visible row identity".into());
+            }
         }
         if let Some(index) = self.current(None) {
             let item = self
                 .selected_item
                 .as_ref()
                 .ok_or("list selection has no metadata")?;
+            if let Some(keys) = &self.selection_keys
+                && keys[index] != item.key
+            {
+                return Err("keyed list selection disagrees with selected row identity".into());
+            }
             if let Some(row) = self.rows.iter().find(|r| r.index == index) {
                 if row.item != *item {
                     return Err("list selection identity disagrees with row".into());
@@ -573,7 +602,7 @@ impl Component for LongList {
         }
     }
     fn value(&self, state: Option<&dyn Any>) -> Option<Value> {
-        self.current(state).map(Value::Index)
+        self.current(state).map(|index| self.selection_value(index))
     }
     fn pointer_motion(&self, cx: &mut Input<'_>, at: (f64, f64)) {
         let hover = cx.context.as_ref().and_then(|r| self.hit(r, at));
@@ -645,7 +674,7 @@ impl Component for LongList {
         if double && let Some(action) = &self.activate {
             cx.effects.activate = true;
             cx.effects.action = Some(action.clone());
-            cx.effects.value = Some(Value::Index(index));
+            cx.effects.value = Some(self.selection_value(index));
         }
     }
     fn release(&self, cx: &mut Input<'_>, _at: (f64, f64)) {
@@ -704,7 +733,7 @@ impl Component for LongList {
                 if let (Some(action), Some(current)) = (&self.activate, current) {
                     cx.effects.activate = true;
                     cx.effects.action = Some(action.clone());
-                    cx.effects.value = Some(Value::Index(current));
+                    cx.effects.value = Some(self.selection_value(current));
                 }
                 return;
             }
@@ -714,18 +743,23 @@ impl Component for LongList {
         cx.effects.keyboard_focus = true;
     }
     fn request(&self, cx: &mut Input<'_>, request: Request) {
-        match request {
-            Request::Set(Value::Index(index)) => {
-                if index < self.count {
-                    self.select(cx, index, Select::Add);
-                    cx.effects.focus = true;
-                    cx.effects.keyboard_focus = true;
-                } else {
-                    cx.effects.handled = true;
-                }
+        let index = match (&self.selection_keys, request) {
+            (_, Request::Set(Value::Index(index))) => Some(index),
+            (Some(keys), Request::Set(Value::Text(key))) => {
+                keys.iter().position(|entry| entry.0 == key)
             }
-            Request::Activate => self.key(cx, crate::KeyInput::Activate),
-            _ => {}
+            (_, Request::Activate) => {
+                self.key(cx, crate::KeyInput::Activate);
+                return;
+            }
+            _ => return,
+        };
+        if let Some(index) = index.filter(|&index| index < self.count) {
+            self.select(cx, index, Select::Add);
+            cx.effects.focus = true;
+            cx.effects.keyboard_focus = true;
+        } else {
+            cx.effects.handled = true;
         }
     }
     fn content_ink(&self, cx: &Read<'_>, at: Rect, ink: Color) -> Color {
@@ -832,7 +866,7 @@ impl Component for LongList {
             children.push(SemanticChild {
                 key: item_key(cx.key, &item.key),
                 node: n,
-                value: Some(Value::Index(index)),
+                value: Some(self.selection_value(index)),
             });
         }
     }

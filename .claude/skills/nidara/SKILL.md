@@ -458,6 +458,15 @@ control whose part drops it) prints `nk-CRITICAL: …` once. It panics under the
 control "does nothing when clicked", run the app with that variable before writing a test.
 `nk::ListBox` is the short single-selection list inside a `Group`: Up/Down move focus,
 Enter/Space choose a row and report its index, and the caller supplies the selected index.
+For single selection that survives filtering or sorting, `ListBox::with_keys` and
+`ListView::with_keys` accept the app's active key and report `Value::Text` with the chosen
+key. Keep the active key in the model while it is hidden. For a `ListBox`, a
+nonfatal duplicate-key critical retains the options with index actions and no mark.
+In a virtual list pass the ordered keys of the current projection, matching its
+`RowInfo`. The Kit still builds only the viewport range (`VIEW.md` §18, Plain notes
+and Hipstapaper in the Gallery).
+Reader activation of a list option sends the component its published value. A keyed
+`ListView` resolves that key in the current projection before choosing the row.
 Settings' Power profiles use this control and the exported selected-row tint. Its options
 may carry a subtitle (city over region). A search with suggestions is a `SearchEntry` that
 names its list (`.suggestions(key)`) and a `ListBox` under it in the flow, never the dropdown

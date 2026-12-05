@@ -56,7 +56,7 @@ impl SinglePageModel for OnePage {
     }
 }
 
-fn one_page() -> Result<(), String> {
+pub(super) fn run() -> Result<(), String> {
     nk::run_single_page(
         SinglePageOptions::new("nidara-kit-gallery", "One page", (440, 320)),
         |_| Ok(OnePage { chosen: 1 }),
@@ -65,12 +65,12 @@ fn one_page() -> Result<(), String> {
 
 impl Gallery {
     /// Opens the sample, unless one is open already.
-    pub(super) fn open_one_page(&mut self) {
+    pub(super) fn open_one_page(&mut self, run: fn() -> Result<(), String>) {
         if self.one_page.as_ref().is_some_and(|t| !t.is_finished()) {
             return;
         }
-        self.one_page = Some(std::thread::spawn(|| {
-            if let Err(e) = one_page() {
+        self.one_page = Some(std::thread::spawn(move || {
+            if let Err(e) = run() {
                 eprintln!("nk-gallery: the one-page window: {e}");
             }
         }));

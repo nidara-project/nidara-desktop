@@ -11,6 +11,7 @@ mod arrangement;
 use arrangement::ArrangementRect;
 pub use arrangement::{Arrangement, ArrangementItem, ArrangementProjection};
 mod long_list;
+pub(crate) use long_list::item_key as list_item_key;
 pub use long_list::{ListSource, LongList, MultipleSelection, RowInfo};
 mod editable;
 pub use editable::EditableField;

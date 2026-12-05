@@ -1446,6 +1446,27 @@ one-based posinset/setsize attributes. Materialized items use their actual layou
 the selected item remains present with offscreen state if its content is unbuilt. No
 accessible node, text layout or placeholder is allocated for every unbuilt row.
 
+For selection by identity in a changing projection, use the optional single-selection
+constructors `ListBox::with_keys` and `ListView::with_keys`. The app passes its active
+`Option<&Key>` on every rebuild and receives the chosen key string in `Value::Text`.
+The app remains responsible for accepting that action and retaining the active key.
+A key missing from the projection leaves every visible row unmarked. Returning the
+key to the projection restores its mark at its new position. The index constructors
+still report `Value::Index` and keep their selection and keyboard rules.
+
+`ListBox::with_keys` takes options paired with their unique keys. If a duplicate
+key triggers a nonfatal critical, the options remain visible and unmarked, and
+actions report their indices. `ListView::with_keys`
+takes the current ordered sequence of unique keys, matching `ListSource::item` for the
+same projection. Its key sequence is owned and serializable, with linear key storage
+and validation in keyed mode. An offscreen keyboard jump can report its destination
+key from that sequence without reading or building the destination row. Rows and their
+reader metadata still follow the viewport and selected-item rules above. Keyed
+multiple selection is outside this pilot. See the Plain and Hipstapaper Gallery pages.
+An AT-SPI option activation sends its published value to the component. A keyed
+`ListView` resolves that key against its current projection, so an activation after
+a reorder still selects the same item. A key that has been filtered out is ignored.
+
 Measures and tones reuse the exported list/common tokens and the standard accent/foreground
 selection. Row extent belongs to the supplied uniform-height model, and must accommodate
 its single-line content. Selection and hover do not reshape unchanged text.

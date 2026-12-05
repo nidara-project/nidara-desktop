@@ -11,6 +11,7 @@ Hyalo nightly and explicit workflow_dispatch runs also execute it in their dispo
 vkms container; PR jobs do not add this matrix. duration.json records measured check time.
 """
 import hashlib
+from contextlib import contextmanager
 import json
 import os
 import struct
@@ -89,7 +90,7 @@ def walk(node):
     return out
 
 
-def app_tree(pid):
+def app_tree(pid, title=TITLE):
     for app in children(Atspi.get_desktop(0)):
         try:
             app.set_cache_mask(Atspi.Cache.NONE)
@@ -98,7 +99,7 @@ def app_tree(pid):
             if app.get_process_id() != pid:
                 continue
             for node in children(app):
-                if node and node.get_name() == TITLE:
+                if node and node.get_name() == title:
                     return node
         except GLib.Error:
             continue
@@ -610,14 +611,241 @@ def run(directory, fault=None, shots=True, editor_only=False, list_only=False):
             pump(.1)
 
 
+@contextmanager
+def gallery_pilot(directory, page, opener_name, title):
+    """Open the pilot from the Gallery over the private accessibility bus."""
+    directory.mkdir(parents=True, exist_ok=True)
+    log = directory / 'client.log'
+    with log.open('w') as stream, subprocess.Popen(
+            [BIN, f'--page={page}'], stdout=stream, stderr=stream) as process:
+        try:
+            barrier(lambda: 'CONTENT_READY' in log.read_text(), 'Gallery content ready')
+            root = barrier(lambda: app_tree(process.pid), 'gallery window')
+            sidebar = find(root, 'Hide sidebar', Atspi.Role.PUSH_BUTTON)
+            if sidebar:
+                if not sidebar.get_action_iface().do_action(0):
+                    raise OracleFailure(f'{title}: reader could not hide the Gallery sidebar')
+                barrier(lambda: find(root, 'Show sidebar', Atspi.Role.PUSH_BUTTON)
+                        and not find(root, 'Status', Atspi.Role.TOGGLE_BUTTON),
+                        'Gallery sidebar no longer covers the pilot opener')
+            opener = barrier(lambda: find(root, opener_name, Atspi.Role.PUSH_BUTTON),
+                             f'{title} opener')
+            if not opener.get_action_iface().do_action(0):
+                raise OracleFailure(f'{title}: reader could not open the pilot')
+            yield barrier(lambda: app_tree(process.pid, title), f'{title} window')
+        finally:
+            if process.poll() is None:
+                process.terminate()
+                try:
+                    process.wait(timeout=3)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait()
+
+
+def pilot_key(code):
+    PIPE.write(f'key {code}\n')
+    PIPE.flush()
+
+
+def type_pilot_query(query, codes, query_is):
+    for i, code in enumerate(codes, 1):
+        pilot_key(code)
+        barrier(lambda: query_is(query[:i]), 'typed query, search focus retained')
+
+
+def click_pilot_row(row, title):
+    box = row.get_component_iface().get_extents(Atspi.CoordType.WINDOW)
+    window = barrier(lambda: next((w for w in ipc('windows')['windows']
+                                  if w['title'] == title and w['focused']), None),
+                     'pilot window focused')
+    if box.width <= 0 or box.height <= 0:
+        raise OracleFailure(f'{title}: selection row is not visible')
+    PIPE.write(f"click {window['x'] + box.x + box.width / 2} "
+               f"{window['y'] + box.y + box.height / 2}\n")
+    PIPE.flush()
+
+
+def run_plain_notes(directory):
+    with gallery_pilot(directory, 'plain-notes', 'Open notes list', 'Plain notes list') as pilot:
+
+        def search():
+            return find(pilot, 'Buscar notas', Atspi.Role.ENTRY)
+
+        def rows():
+            return find(pilot, 'Notas', Atspi.Role.LIST_BOX)
+
+        def note_names():
+            listing = rows()
+            return [node.get_name() for node in children(listing)] if listing else []
+
+        def note_selected(name='Ideas'):
+            listing = rows()
+            if not listing:
+                return False
+            selected = listing.get_selection_iface()
+            item = selected.get_selected_child(0) if selected.get_n_selected_children() == 1 else None
+            return item and item.get_name() == name and find(pilot, f'Nota activa · {name}')
+
+        def query_is(text):
+            field = search()
+            return (field and has_state(field, Atspi.StateType.FOCUSED)
+                    and Atspi.Text.get_text(field.get_text_iface(), 0, -1) == text)
+
+        unfiltered = ['Paseo', 'Ideas', 'Tareas']
+        barrier(lambda: note_names() == unfiltered, 'initial note order')
+        ideas = find(rows(), 'Ideas', Atspi.Role.LIST_ITEM)
+        click_pilot_row(ideas, 'Plain notes list')
+        barrier(note_selected, 'Ideas selected at row 2')
+        pump(.5)  # Let the opening animation settle for the evidence image.
+        ipc('screenshot', directory / 'before-filter.png')
+
+        if not search().get_component_iface().grab_focus():
+            raise OracleFailure('plain-notes: reader could not focus the search')
+        barrier(lambda: query_is(''), 'search focused')
+        type_pilot_query('plan', (25, 38, 30, 49), query_is)
+        barrier(lambda: note_names() == ['Ideas', 'Tareas'] and note_selected(),
+                'Ideas still active and selected at row 1')
+        ipc('screenshot', directory / 'after-filter.png')
+        print('  plain-notes/filter: Ideas moved 2 → 1, active and selected, search focused', flush=True)
+
+        pilot_key(1)  # Escape clears the focused search.
+        barrier(lambda: query_is('') and note_names() == unfiltered and note_selected(),
+                'clearing restored Ideas to row 2 and kept search focus')
+        print('  plain-notes/clear: Ideas moved 1 → 2, active and selected, search focused', flush=True)
+
+        type_pilot_query('camino', (46, 30, 50, 23, 49, 24), query_is)
+        barrier(lambda: note_names() == ['Paseo']
+                and rows().get_selection_iface().get_n_selected_children() == 0
+                and find(pilot, 'Nota activa · Ideas'), 'Ideas hidden, no row marked')
+        ipc('screenshot', directory / 'hidden-selection.png')
+        pilot_key(1)
+        barrier(lambda: query_is('') and note_names() == unfiltered and note_selected(),
+                'Ideas reappeared selected, search focused')
+        print('  plain-notes/hidden: active ID retained, no visible mark, mark restored', flush=True)
+
+        pilot_key(15)
+        barrier(lambda: has_state(find(rows(), 'Ideas', Atspi.Role.LIST_ITEM), Atspi.StateType.FOCUSED),
+                'Tab reached the selected note')
+        pilot_key(108)
+        pilot_key(28)
+        barrier(lambda: note_selected('Tareas'), 'keyboard selected Tareas')
+        ideas = find(rows(), 'Ideas', Atspi.Role.LIST_ITEM)
+        if not ideas.get_action_iface().do_action(0):
+            raise OracleFailure('plain-notes: reader could not select Ideas by key')
+        barrier(note_selected, 'reader reselected Ideas')
+        print('  plain-notes/input: pointer, keyboard and AT-SPI selection passed', flush=True)
+        return 'PASS'
+
+
+def run_hipstapaper(directory):
+    with gallery_pilot(directory, 'hipstapaper', 'Open bookmarks', 'Hipstapaper bookmarks') as pilot:
+        title = 'Manual de Hyalo'
+        original = ['Zonas de render', title, 'Rutas de Wayland']
+
+        def bookmarks():
+            return find(pilot, 'Marcadores', Atspi.Role.LIST_BOX)
+
+        def row_title(node):
+            return node.get_name().partition(' · ')[0]
+
+        def row_order():
+            listing = bookmarks()
+            return [row_title(node) for node in children(listing)] if listing else []
+
+        def selected_at(position, name=title):
+            listing = bookmarks()
+            if not listing:
+                return False
+            selected = listing.get_selection_iface()
+            if selected.get_n_selected_children() != 1:
+                return False
+            item = selected.get_selected_child(0)
+            return (item and row_title(item) == name
+                    and item.get_attributes().get('posinset') == str(position)
+                    and has_state(item, Atspi.StateType.SHOWING)
+                    and find(pilot, f'Marcador activo · {name}'))
+
+        def search():
+            return find(pilot, 'Buscar marcadores', Atspi.Role.ENTRY)
+
+        def query_is(text):
+            field = search()
+            return (field and has_state(field, Atspi.StateType.FOCUSED)
+                    and Atspi.Text.get_text(field.get_text_iface(), 0, -1) == text)
+
+        barrier(lambda: row_order() == original, 'bookmarks initial order')
+        manual = children(bookmarks())[1]
+        if not manual.get_action_iface().do_action(0):
+            raise OracleFailure('hipstapaper/reader: AT-SPI rejected Manual de Hyalo activation')
+        barrier(lambda: selected_at(2), 'AT-SPI selected Manual de Hyalo and the model accepted hyalo-manual')
+        print('  hipstapaper/reader: hyalo-manual active and marked after direct AT-SPI activation', flush=True)
+        pump(.5)  # The first capture shows the settled window.
+        ipc('screenshot', directory / 'recent.png')
+
+        click_pilot_row(children(bookmarks())[2], 'Hipstapaper bookmarks')
+        barrier(lambda: selected_at(3, 'Rutas de Wayland'), 'pointer selected Rutas')
+        barrier(lambda: has_state(bookmarks(), Atspi.StateType.FOCUSED), 'bookmark list focused')
+        pilot_key(103)
+        barrier(lambda: selected_at(2), 'keyboard reselected Manual')
+        print('  hipstapaper/input: pointer and keyboard selection passed', flush=True)
+
+        if not search().get_component_iface().grab_focus():
+            raise OracleFailure('hipstapaper/filter: reader could not focus the search')
+        barrier(lambda: query_is(''), 'bookmark search focused')
+        type_pilot_query('hyalo', (35, 21, 30, 38, 24), query_is)
+        barrier(lambda: row_order() == original[1:] and selected_at(1),
+                'same bookmark at row 1 after filtering')
+        ipc('screenshot', directory / 'filtered.png')
+        print('  hipstapaper/filter: Manual de Hyalo 2 → 1, active and selected, search focused', flush=True)
+
+        pilot_key(1)
+        barrier(lambda: query_is('') and row_order() == original and selected_at(2),
+                'same bookmark at row 2 after clearing, search focused')
+        print('  hipstapaper/clear: Manual de Hyalo 1 → 2, active and selected, search focused', flush=True)
+
+        type_pilot_query('zonas', (44, 24, 49, 30, 31), query_is)
+        barrier(lambda: row_order() == ['Zonas de render']
+                and bookmarks().get_selection_iface().get_n_selected_children() == 0
+                and find(pilot, f'Marcador activo · {title}'), 'Manual hidden, no row marked')
+        ipc('screenshot', directory / 'hidden-selection.png')
+        pilot_key(1)
+        barrier(lambda: query_is('') and row_order() == original and selected_at(2),
+                'Manual reappeared selected, search focused')
+        print('  hipstapaper/hidden: active ID retained, no visible mark, mark restored', flush=True)
+
+        def sort_picker():
+            return find(pilot, 'Orden de marcadores', Atspi.Role.COMBO_BOX)
+
+        pilot_key(15)  # Tab from search to the sort picker.
+        barrier(lambda: has_state(sort_picker(), Atspi.StateType.FOCUSED), 'sort picker focused')
+        pilot_key(28)
+        barrier(lambda: has_state(sort_picker(), Atspi.StateType.EXPANDED), 'bookmark sort choices open')
+        pilot_key(108)  # Down to the title order.
+        pilot_key(28)
+        barrier(lambda: row_order() == [title, 'Rutas de Wayland', 'Zonas de render'] and selected_at(1),
+                'same bookmark at row 1 after sorting by title')
+        ipc('screenshot', directory / 'sorted.png')
+        print('  hipstapaper/sort: Manual de Hyalo 2 → 1, active and selected', flush=True)
+        return 'PASS'
+
+
 output = ipc('outputs')['outputs'][0]
 results = {}
 started = time.monotonic()
+pilot_check = next((check for flag, check in (
+    ('NK_GALLERY_PLAIN_NOTES', run_plain_notes),
+    ('NK_GALLERY_HIPSTAPAPER', run_hipstapaper),
+) if os.environ.get(flag) == '1'), None)
 try:
     for scale in (1, 1.25):
         ipc('output', output['name'], f'scale={scale}')
         print(f'scale {scale}', flush=True)
-        results[f'scale{scale}'] = run(LOG / f'scale{scale}')
+        directory = LOG / f'scale{scale}'
+        results[f'scale{scale}'] = (pilot_check or run)(directory)
+    if pilot_check:
+        (LOG / 'result.json').write_text(json.dumps(results, indent=2))
+        raise SystemExit(0)
     print('controls: editor paths independently disabled', flush=True)
     # Each control must fail an oracle in its own input phase, never an infrastructure wait.
     for fault, stage in [('editor-no-keyboard','first-key'), ('editor-no-ime','preedit'),

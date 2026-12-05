@@ -6462,6 +6462,46 @@ fn an_entry_at_the_end_of_a_row_keeps_a_field_s_width() {
 }
 
 #[test]
+fn keyed_list_box_marks_the_model_key_and_reports_it_even_with_duplicate_labels() {
+    let active = Key::from("a/b");
+    let list = |keys: &[&str]| {
+        crate::ListBox::with_keys(
+            "notes",
+            "Notes",
+            "choose",
+            keys.iter()
+                .map(|&key| (key.into(), crate::ListBoxOption::new("Ideas")))
+                .collect(),
+            style(14.),
+            Some(&active),
+        )
+        .into()
+    };
+    let marked = |view: &mut ViewState| {
+        let tree = view.semantics(nk_a11y::Node::new(1, nk_a11y::Role::Window, "Pilot"), 2);
+        let list = tree
+            .nodes
+            .values()
+            .find(|node| node.role == nk_a11y::Role::ListBox)
+            .unwrap();
+        list.children
+            .iter()
+            .map(|id| tree.nodes[id].states.selected)
+            .collect::<Vec<_>>()
+    };
+    let mut view = laid(&list(&["a%2Fb", "a/b"]), (400., 200.), 1.);
+    assert_eq!(marked(&mut view), [false, true]);
+    view.key(KeyInput::Tab);
+    let action = view.key(KeyInput::Activate).unwrap();
+    assert_eq!(action.value, Some(Value::Text("a/b".into())));
+
+    let mut hidden = laid(&list(&["a%2Fb"]), (400., 200.), 1.);
+    assert_eq!(marked(&mut hidden), [false]);
+    let mut reordered = laid(&list(&["a/b", "a%2Fb"]), (400., 200.), 1.);
+    assert_eq!(marked(&mut reordered), [true, false]);
+}
+
+#[test]
 fn list_box_moves_focus_before_activating_and_publishes_one_selected_row() {
     let list = |selected| {
         crate::ListBox::new(
