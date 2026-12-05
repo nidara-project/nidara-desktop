@@ -17,7 +17,7 @@ use crate::components::{Host, HostRequest, ListSpec, ReplyTarget, Request as Com
 use crate::frame::{BACK, Band, FORWARD, FrameStyle, SIDEBAR, Sidebar};
 use crate::host::{Glyphs, Type, TypeScale, Weight};
 use crate::state::{Activated, Frame as ViewFrame, KeyInput, ScrollBy, ViewState};
-use crate::tokens::Tokens;
+use crate::tokens::{Space, Tokens};
 use crate::view::{Key, Node};
 use nk_a11y::{Request, bridge::Bridge};
 use nk_platform::{exports::Exports, material::panel::PanelMaterial, portal::Appearance};
@@ -380,6 +380,26 @@ impl AppWindow {
     pub fn single_page(mut self) -> Self {
         self.single = true;
         self
+    }
+
+    /// Fit a one-page window to its content at the preferred width within the compositor's
+    /// logical bounds. A zero bound leaves that axis unconstrained.
+    pub fn single_page_size(
+        &mut self,
+        content: &Node,
+        width: u32,
+        padding: Space,
+        bounds: (u32, u32),
+        scale: f64,
+    ) -> (u32, u32) {
+        let fit = |size, bound| match bound {
+            0 => size,
+            bound => u32::min(size, bound),
+        };
+        let width = width.saturating_add((2. * self.look.tokens.spacing.px(padding)) as u32);
+        let width = fit(width, bounds.0);
+        let height = self.single_page_height(width, scale, content);
+        (width, fit(height, bounds.1))
     }
 
     /// Natural logical height of a one-page window at a given width and scale.

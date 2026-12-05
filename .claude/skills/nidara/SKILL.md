@@ -806,10 +806,11 @@ Both exporters take one folder or none (`build/settings-data`) and refuse an opt
 prints the usage. An option used to be taken for the folder: a stray `--help/` export was committed.
 
 **nk-view is the kit's one way to build, for apps too (#1079, `VIEW.md` §13).**
-For a resizable single-page window, `nk::run_single_page` (#1265) takes window
-options, a model, a content builder and an action handler. The kit supplies its
-window loop, standard glyphs and fonts, appearance refresh and recovery.
-The Gallery's one-page example shows this entry point.
+For a single-page window, use `nk::run_single_page` (#1265) with
+`SinglePageOptions` and a `SinglePageModel`. The Kit supplies the window loop,
+standard glyphs and fonts, appearance refresh and recovery, sizing and focus
+handoff. The Gallery shows a resizable page. About uses `fit_content` to size the
+same window from its content and `AppActivation` to launch Settings from an action.
 An application window belongs to the kit's `nk_view::AppWindow` (§13.2). At the lower level, the app keeps
 its model, gives the window a `Page` (sidebar, content, title, back/forward) on each change,
 acts on the activations `event`/`idle` give back, and calls `commit` with its Page builder

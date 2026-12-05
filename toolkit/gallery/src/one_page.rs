@@ -3,60 +3,63 @@
 //! page: no sidebar and no back and forward, the title alone in its band, as the display
 //! selector is. On a thread and a connection of its own, as the system dialog samples are.
 use crate::Gallery;
-use nk::{Activated, Node, Padding, SinglePageOptions, Space, Type, Weight, WindowLook};
+use nk::{
+    Activated, AppActivation, Node, Padding, SinglePageModel, SinglePageOptions, Space, Type,
+    Weight, WindowLook,
+};
 
 const SIZES: [&str; 3] = ["Small", "Medium", "Large"];
 
-fn content(chosen: &usize, look: &WindowLook) -> Node {
-    let body = look.types.style(Type::Body, Weight::Regular);
-    nk::Column::new(
-        "one-page",
-        vec![
-            nk::Label::new(
-                "one-page/about",
-                "A window of one page: no sidebar, nowhere to go back to, so its band holds \
-                     the title alone. Escape closes it.",
-                body.clone(),
-            )
-            .lines(3)
-            .into(),
-            nk::ListBox::new(
-                "one-page/size",
-                "Size",
-                "one-page-size",
-                SIZES.iter().map(|s| nk::ListBoxOption::new(*s)).collect(),
-                body,
-            )
-            .selected(Some(*chosen))
-            .into(),
-        ],
-    )
-    .gap(Space::S3)
-    .padding(Padding::all(Space::S3))
-    .into()
+struct OnePage {
+    chosen: usize,
 }
 
-fn update(chosen: &mut usize, action: Activated) -> bool {
-    if action.action == "one-page-size"
-        && let Some(nk::Value::Index(index)) = action.value
-        && index != *chosen
-    {
-        *chosen = index;
-        return true;
+impl SinglePageModel for OnePage {
+    fn content(&self, look: &WindowLook) -> Node {
+        let body = look.types.style(Type::Body, Weight::Regular);
+        nk::Column::new(
+            "one-page",
+            vec![
+                nk::Label::new(
+                    "one-page/about",
+                    "A window of one page: no sidebar, nowhere to go back to, so its band holds \
+                     the title alone. Escape closes it.",
+                    body.clone(),
+                )
+                .lines(3)
+                .into(),
+                nk::ListBox::new(
+                    "one-page/size",
+                    "Size",
+                    "one-page-size",
+                    SIZES.iter().map(|s| nk::ListBoxOption::new(*s)).collect(),
+                    body,
+                )
+                .selected(Some(self.chosen))
+                .into(),
+            ],
+        )
+        .gap(Space::S3)
+        .padding(Padding::all(Space::S3))
+        .into()
     }
-    false
+
+    fn activate(&mut self, action: Activated, _: &mut AppActivation<'_>) -> bool {
+        if action.action == "one-page-size"
+            && let Some(nk::Value::Index(index)) = action.value
+            && index != self.chosen
+        {
+            self.chosen = index;
+            return true;
+        }
+        false
+    }
 }
 
 fn one_page() -> Result<(), String> {
     nk::run_single_page(
-        SinglePageOptions {
-            app_id: "nidara-kit-gallery",
-            title: "One page",
-            size: (440, 320),
-        },
-        1,
-        content,
-        update,
+        SinglePageOptions::new("nidara-kit-gallery", "One page", (440, 320)),
+        |_| Ok(OnePage { chosen: 1 }),
     )
 }
 

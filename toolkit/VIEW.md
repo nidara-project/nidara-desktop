@@ -718,13 +718,19 @@ same retained input, IME and clipboard routing as an application page.
 
 ### 13.2 An application window
 
-For a resizable single-page window, use `nk::run_single_page` (#1265). Supply
-`SinglePageOptions`, a model, a function that builds a `Node` from the model and
-the current `WindowLook`, and an action handler that reports model changes. The
-kit starts the window, loads the interface fonts and glyphs, runs the event loop
-and updates the page and theme. It keeps the last usable look through a failed
-portal refresh. Escape closes the window if its controls leave the key
-unhandled. See `toolkit/gallery/src/one_page.rs` for the working example.
+Use `nk::run_single_page` (#1265) with `SinglePageOptions` and an initializer
+for a `SinglePageModel`. The app builds its content from the current
+`WindowLook`, handles activations, and can poll for ready background results.
+The Kit supplies the window loop, fonts, glyphs, appearance refresh and recovery.
+Escape closes the window if its controls leave the key unhandled.
+
+`SinglePageOptions::new` starts a resizable window, as in
+`toolkit/gallery/src/one_page.rs`. `fit_content` gives a close-only window
+that recomputes its logical size from its content, tokens and output scale,
+within the compositor's bounds. The Kit routes both startup activation and
+activation requests from pointer, keyboard and assistive actions. See
+`apps/settings/src/bin/about.rs` for content fitting, a background result
+and a launch action using `AppActivation`.
 
 At the Wayland boundary the host implements `nk_wayland::Application` and uses one view, as a
 shell surface does. **The window is the kit's, `nk_view::AppWindow`**. With the lower-level API, the
