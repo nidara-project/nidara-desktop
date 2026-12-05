@@ -4,6 +4,8 @@ The Gallery's **Plain notes** page opens a pilot with three fictional notes.
 Plain's [`SidebarView`](https://github.com/suroorwijdan/plain/blob/d74f7250e54b8c320e89a6b7d103ba83ab5ffc63/Plain/Views/SidebarView.swift)
 marks rows by note identity, and [`NotesStore`](https://github.com/suroorwijdan/plain/blob/d74f7250e54b8c320e89a6b7d103ba83ab5ffc63/Plain/Stores/NotesStore.swift)
 filters the visible projection by title or content while retaining the active note ID.
+The reference revision `d74f7250` is [MIT-licensed](https://github.com/suroorwijdan/plain/blob/d74f7250e54b8c320e89a6b7d103ba83ab5ffc63/LICENSE).
+The pilot uses original Rust code and fictional notes.
 
 | Behaviour | Nidara Kit | Result |
 | --- | --- | --- |

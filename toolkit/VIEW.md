@@ -1454,7 +1454,9 @@ A key missing from the projection leaves every visible row unmarked. Returning t
 key to the projection restores its mark at its new position. The index constructors
 still report `Value::Index` and keep their selection and keyboard rules.
 
-`ListBox::with_keys` takes options paired with their unique keys. `ListView::with_keys`
+`ListBox::with_keys` takes options paired with their unique keys. If a duplicate
+key triggers a nonfatal critical, the options remain visible and unmarked, and
+actions report their indices. `ListView::with_keys`
 takes the current ordered sequence of unique keys, matching `ListSource::item` for the
 same projection. Its key sequence is owned and serializable, with linear key storage
 and validation in keyed mode. An offscreen keyboard jump can report its destination

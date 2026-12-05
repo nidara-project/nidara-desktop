@@ -1429,6 +1429,8 @@ impl ListBox {
     }
     /// Single selection by model key. Each option has a unique key, which it reports
     /// in [Value::Text] on activation. An absent key leaves the list unselected.
+    /// Duplicate keys report a critical. If criticals are nonfatal, the options
+    /// remain visible, with index actions and no selection.
     pub fn with_keys(
         key: impl Into<Key>,
         name: impl Into<String>,
@@ -1439,8 +1441,10 @@ impl ListBox {
     ) -> Self {
         let (keys, options): (Vec<_>, Vec<_>) = options.into_iter().unzip();
         if keys.iter().collect::<std::collections::HashSet<_>>().len() != keys.len() {
-            crate::diagnostics::critical("keyed list box requires unique option keys".into());
-            return Self::new(key, name, action, Vec::new(), style);
+            crate::diagnostics::critical(
+                "keyed list box requires unique option keys. Using index selection.".into(),
+            );
+            return Self::new(key, name, action, options, style);
         }
         let index = selected.and_then(|selected| keys.iter().position(|key| key == selected));
         let mut list = Self::new(key, name, action, options, style).selected(index);
