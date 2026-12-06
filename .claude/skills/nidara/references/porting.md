@@ -141,5 +141,6 @@ model you write, handlers become action names, and each missing piece is a `// M
 node it translates with a property it does not know carries a `/* TODO … */`. The report also
 counts objects inside a translated piece that it does not descend into yet (a button's own child,
 a row's prefix), so a high share cannot hide them. First measurements, on the sources read for
-#1275: about 70 % of the nodes the Kit must express came across untouched in Nautilus's
-interface files, and about 40 % in Baobab (its table and navigation pieces are missing in the Kit).
+#1275, after the Page deck and the Navigation stack: 78 % of the nodes the Kit must express come
+across untouched in Nautilus's interface files other than its shortcuts dialog (72 % before those
+two), and 46 % in Baobab (38 % before; its table and tree are still missing in the Kit).
