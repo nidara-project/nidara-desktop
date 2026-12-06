@@ -1197,7 +1197,9 @@ impl Layouter<'_> {
                             Some(c) => intersect(c, rect).unwrap_or([rect[0], rect[1], 0., 0.]),
                             None => rect,
                         });
-                        r[0] = self.round(r[0] + side * (1. - p) * self.spacing.px(Space::S10));
+                        r[0] = self.round(
+                            r[0] + side * (1. - p) * self.spacing.px(crate::tokens::Space::S10),
+                        );
                     }
                 }
                 self.place_stack(s, m, r, inner, out)
