@@ -5,6 +5,7 @@ pub mod actions;
 pub mod apps;
 pub mod attention;
 pub mod autohide;
+pub mod banner_view;
 pub mod bar;
 pub mod barmodel;
 mod capture;

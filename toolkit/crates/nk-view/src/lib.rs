@@ -71,7 +71,8 @@ pub use tokens::{
     tile_from, tooltip_from,
 };
 pub use view::{
-    Align, Axis, Cell, Corner, Ink, Justify, Key, Kind, Layer, Node, Padding, Role, Shown, Wash,
+    Align, Axis, Cell, Corner, Ink, Justify, Key, Kind, Layer, Node, Notice, Padding, Role, Shown,
+    Wash,
 };
 /// What a node holds, by kind: for code that reads a built tree (tests, semantics), never for
 /// building one.

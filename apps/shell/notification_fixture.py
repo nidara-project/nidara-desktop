@@ -99,6 +99,10 @@ def notices():
 def node(summary):
     return next(n for n in notices() if summary in n.get_name())
 
+def body(n):
+    """The card's own button inside a notice: what activates its body."""
+    return next(c for c in children(n) if c.get_name()==n.get_name())
+
 def box(n):
     r=n.get_component_iface().get_extents(Atspi.CoordType.WINDOW)
     return [r.x,r.y,r.width,r.height]

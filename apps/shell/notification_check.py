@@ -211,10 +211,9 @@ try:
     next(x for x in children(n) if x.get_name()=='Accept').get_action_iface().do_action(0)
     until('assistive ActionInvoked',lambda:any(m=='ActionInvoked' and a==(actionable,'accept') for m,a in EVENTS))
     oracle('assistive action has real token',lambda v:any(m=='ActivationToken' and a[0]==actionable and bool(a[1]) for m,a in v),EVENTS,[])
-    # The second action page exposes all declared keys without expanding the card.
-    more=next(x for x in children(node('Actions and image')) if x.get_name()=='More actions…')
-    more.get_action_iface().do_action(0)
-    until('more actions page',lambda:any(x.get_name()=='Third' for x in children(node('Actions and image'))))
+    # Every declared action is a button of its own, with no page to turn (the kit's card).
+    names=[x.get_name() for x in children(node('Actions and image'))]
+    oracle('every declared action is a button',lambda v:all(a in v for a in ('Accept','Other','Third','Fourth')),names,[])
     shot=LOG/'banners.png'
     msg('screenshot',shot)
     assert shot.read_bytes().startswith(b'\x89PNG')
@@ -250,7 +249,7 @@ try:
     oracle('replacement image path does not reuse old pixels',lambda v:v>2000,new_pixels,empty_pixels)
     EVENTS.clear()
     until('replacement on screen',lambda:any(n['id']==actionable and n['content']>1 for n in banners()))
-    node('Actions and image').get_action_iface().do_action(0)
+    body(node('Actions and image')).get_action_iface().do_action(0)
     until('body default action',lambda:any(m=='ActionInvoked' and a==(actionable,'default') for m,a in EVENTS))
     oracle('body invokes declared default',lambda v:any(m=='ActionInvoked' and a==(actionable,'default') for m,a in v),EVENTS,[])
     before_close=history()

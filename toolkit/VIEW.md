@@ -2051,3 +2051,21 @@ gallery's does).
 
 Not carried yet: closing a window from its tile, a live picture (Hyalo drawing the real
 windows, not captures), and the chooser growing out of the app's icon.
+
+## 32. The notification card as a banner (#1186)
+
+The banners are the notification centre's card, `nk::NotificationCard`, with two setters for
+what a banner is that a listed card is not:
+
+- **`.actions_shown()`** shows the card's actions without opening it: a banner is the one place
+  they can be pressed before it goes, so every action is a button of its own (no paging).
+- **`.announced(alert)`** makes the card a notice a reader is told of when it appears: its pane
+  carries an `nk::Notice` (`Pane::notice(name, description, alert)`), and the pane becomes a
+  `Notification` node — an `Alert` when `alert`, for a critical one — named by the app and the
+  title, described by the age and the body. A card in the centre's list is not announced: it
+  stays a panel, or a reader would hear the whole history read out again.
+
+`apps/shell/src/banner_view.rs` holds the stack: one pane per card, down the right under the
+bar (left of the centre when it is open), only the cards taking the pointer. It draws nothing
+of its own: the app icon and thumbnail are the slots the centre paints the same way
+(`nc_view::paint_artwork`).

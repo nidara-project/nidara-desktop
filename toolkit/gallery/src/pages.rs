@@ -2882,11 +2882,28 @@ fn notifications(m: &Model, t: &TypeScale, k: &Measures) -> Vec<Node> {
             .body("Nightly backup to the external disk.")
             .error("The disk could not be found.")
             .into(),
+        card("banner", "Incoming call", "now")
+            .body("Ana is calling.")
+            .actions(vec![
+                nk::NotificationAction {
+                    key: "no-banner/act/answer".into(),
+                    label: "Answer".into(),
+                    action: "press".into(),
+                },
+                nk::NotificationAction {
+                    key: "no-banner/act/decline".into(),
+                    label: "Decline".into(),
+                    action: "press".into(),
+                },
+            ])
+            .actions_shown()
+            .announced(false)
+            .into(),
     ];
     vec![
         section(
             "no-cards",
-            "Folded, open with its actions, fronting a group, with an error",
+            "Folded, open with its actions, fronting a group, with an error, as a banner",
             t,
             nk::Column::new("no/list", cards)
                 .gap(Space::S4)
@@ -2896,7 +2913,7 @@ fn notifications(m: &Model, t: &TypeScale, k: &Measures) -> Vec<Node> {
         nk::Label::new(
             "no/note",
             format!(
-                "nk::NotificationCard: the app's icon, the title with its age (a chevron in its place on hover when it opens), the body, a thumbnail or a picture across the open card, its actions and its close on hover; the whole card one control, a swipe its close. Icons and pictures are slots the surface paints. Presses: {}.",
+                "nk::NotificationCard: the app's icon, the title with its age (a chevron in its place on hover when it opens), the body, a thumbnail or a picture across the open card, its actions and its close on hover; the whole card one control, a swipe its close. As a banner its actions show unopened and a reader is told of it. Icons and pictures are slots the surface paints. Presses: {}.",
                 m.presses
             ),
             t.style(Type::Small, Weight::Regular),
