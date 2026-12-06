@@ -5,7 +5,7 @@ use crate::{Result, material, palette};
 use nk_render::{Canvas, rgba};
 use nk_text::{FontSet, Layout, ParleyBackend, Rect, TextBackend, TextStyle};
 use nk_wayland::{
-    Application, Curve, Event, Frame, LayerEvent, LayerId, Material, Property, TextInput, Toplevel,
+    Application, Curve, Event, Frame, LayerEvent, LayerId, Material, Property, Surface, TextInput,
 };
 use std::{
     sync::Arc,
@@ -84,7 +84,7 @@ impl MotionApp {
             repaint_layers: true,
         })
     }
-    fn configure(&mut self, w: &mut Toplevel) -> Result<()> {
+    fn configure(&mut self, w: &mut Surface) -> Result<()> {
         (self.width, self.height) = w.size();
         if self.client_motion {
             return Ok(());
@@ -117,7 +117,7 @@ impl MotionApp {
         self.scale = w.scale();
         Ok(())
     }
-    fn begin(&mut self, w: &mut Toplevel, retarget: bool) -> Result<()> {
+    fn begin(&mut self, w: &mut Surface, retarget: bool) -> Result<()> {
         if self.started {
             return Ok(());
         }
@@ -160,7 +160,7 @@ impl MotionApp {
         }
         Ok(())
     }
-    fn retarget(&mut self, w: &mut Toplevel) -> Result<()> {
+    fn retarget(&mut self, w: &mut Surface) -> Result<()> {
         if !self.retarget || self.ids != 2 {
             return Ok(());
         }
@@ -200,7 +200,7 @@ impl Application for MotionApp {
             1000
         }
     }
-    fn idle(&mut self, w: &mut Toplevel) -> Result<()> {
+    fn idle(&mut self, w: &mut Surface) -> Result<()> {
         if self.repaint_layers
             && let Some([a, b]) = self.layers
         {
@@ -213,7 +213,7 @@ impl Application for MotionApp {
         }
         Ok(())
     }
-    fn event(&mut self, e: Event, w: &mut Toplevel) -> Result<()> {
+    fn event(&mut self, e: Event, w: &mut Surface) -> Result<()> {
         match e {
             Event::Configure => self.configure(w)?,
             Event::FrameDone if !self.ready => {

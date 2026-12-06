@@ -6,7 +6,7 @@ use crate::{
     Type, Value, Weight, Window, WindowContent,
 };
 use nk_text::{FontCatalogue, TextStyle};
-use nk_wayland::Toplevel;
+use nk_wayland::Surface;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum FontSize {
@@ -141,7 +141,7 @@ impl FontDialog {
     pub fn choose(
         self,
         host: &mut Window,
-        window: &mut Toplevel,
+        window: &mut Surface,
         launcher: &Key,
         updates: impl FnMut() -> Result<DialogUpdate, String>,
         parent_page: impl FnMut(&Window) -> WindowContent,

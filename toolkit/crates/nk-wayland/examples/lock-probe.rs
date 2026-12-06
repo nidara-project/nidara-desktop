@@ -2,7 +2,7 @@
 //! Diagnostic only: the ext-session-lock-v1 role (#1195). Locks the session with one lock
 //! surface per output, each on its own thread and queue on the lock's connection, prints
 //! LOCKED when the compositor says so, and unlocks on the first key press (UNLOCKED).
-use nk_wayland::{Application, Event, Frame, LockStatus, Material, Options, Toplevel, Waker};
+use nk_wayland::{Application, Event, Frame, LockStatus, Material, Options, Surface, Waker};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 type Result<T> = std::result::Result<T, String>;
@@ -11,7 +11,7 @@ struct Probe {
     keys: mpsc::Sender<()>,
 }
 impl Application for Probe {
-    fn event(&mut self, event: Event, w: &mut Toplevel) -> Result<()> {
+    fn event(&mut self, event: Event, w: &mut Surface) -> Result<()> {
         match event {
             Event::Configure => {
                 let (width, height) = w.size();

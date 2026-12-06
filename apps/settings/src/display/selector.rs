@@ -12,7 +12,7 @@ use crate::exports::Exports;
 use nk::{Activated, Glyphs, Padding, Space, Window, WindowAppearance, WindowContent};
 use nk_text::{FontSet, ParleyBackend};
 use nk_wayland::{
-    Application, Event, Frame, Material, Options, Result, TokenRequest, Toplevel, WindowBackground,
+    Application, Event, Frame, Material, Options, Result, Surface, TokenRequest, WindowBackground,
 };
 use std::{collections::HashMap, sync::Arc, time::Instant};
 
@@ -47,7 +47,7 @@ fn page(display: &Display, host: &Window, e: &Exports, title: &str) -> WindowCon
 }
 
 impl Selector {
-    fn commit(&mut self, window: &mut Toplevel) -> Result<()> {
+    fn commit(&mut self, window: &mut Surface) -> Result<()> {
         if self.dirty {
             self.host
                 .show(page(&self.display, &self.host, &self.exports, self.title));
@@ -64,7 +64,7 @@ impl Selector {
             .commit(window, |host| page(display, host, e, title))
     }
 
-    fn actions(&mut self, actions: Vec<Activated>, window: &mut Toplevel, serial: Option<u32>) {
+    fn actions(&mut self, actions: Vec<Activated>, window: &mut Surface, serial: Option<u32>) {
         self.dirty |= !actions.is_empty();
         for a in actions {
             if a.action == CHOOSE {
@@ -97,7 +97,7 @@ impl Application for Selector {
         // Display1's answers are polled: a preview's state reaches the list within this.
         self.host.poll_interval_ms().min(100)
     }
-    fn idle(&mut self, window: &mut Toplevel) -> Result<()> {
+    fn idle(&mut self, window: &mut Surface) -> Result<()> {
         if let Some((look, reduced_motion)) = self.appearance.poll(&self.exports) {
             self.host.set_look(look, reduced_motion);
             self.dirty = true;
@@ -110,7 +110,7 @@ impl Application for Selector {
         self.actions(actions, window, None);
         self.commit(window)
     }
-    fn event(&mut self, event: Event, window: &mut Toplevel) -> Result<()> {
+    fn event(&mut self, event: Event, window: &mut Surface) -> Result<()> {
         if matches!(event, Event::Configure) {
             self.configured = true;
             self.dirty = true;

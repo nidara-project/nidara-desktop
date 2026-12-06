@@ -7,7 +7,7 @@
 //! like and when it shows are the Kit's tokens (`toolkit/tokens/tooltip.json`); this file only
 //! remembers which item it names.
 use crate::popup::Look;
-use nk_wayland::{PopupEvent, PopupId, PopupSide, Toplevel};
+use nk_wayland::{PopupEvent, PopupId, PopupSide, Surface};
 use std::time::{Duration, Instant};
 
 pub struct Tooltip {
@@ -19,7 +19,7 @@ pub struct Tooltip {
 
 impl Tooltip {
     pub fn open(
-        w: &mut Toplevel,
+        w: &mut Surface,
         look: &mut Look,
         text: &str,
         anchor: String,
@@ -37,14 +37,14 @@ impl Tooltip {
 
     pub fn follow(
         &mut self,
-        w: &mut Toplevel,
+        w: &mut Surface,
         rect: [i32; 4],
         side: PopupSide,
     ) -> Result<(), String> {
         self.tip.follow(w, rect, side).map_err(|e| e.to_string())
     }
 
-    pub fn close(self, w: &mut Toplevel) {
+    pub fn close(self, w: &mut Surface) {
         self.tip.close(w);
     }
 
@@ -53,7 +53,7 @@ impl Tooltip {
         self.tip.event(event)
     }
 
-    pub fn sync(&mut self, w: &mut Toplevel, look: &Look) -> Result<(), String> {
+    pub fn sync(&mut self, w: &mut Surface, look: &Look) -> Result<(), String> {
         self.tip.sync(w, &look.window).map_err(|e| e.to_string())
     }
 }

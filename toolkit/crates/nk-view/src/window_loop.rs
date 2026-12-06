@@ -7,7 +7,7 @@ use crate::{
 use nk_platform::exports::Exports;
 use nk_text::{FontSet, ParleyBackend};
 use nk_wayland::{
-    Application, ControlsButtons, Event, Frame, Material, Options, Result, TokenRequest, Toplevel,
+    Application, ControlsButtons, Event, Frame, Material, Options, Result, Surface, TokenRequest,
     WindowBackground,
 };
 use std::{sync::Arc, time::Instant};
@@ -91,7 +91,7 @@ pub trait WindowModel {
 
 /// A request to transfer focus from a user action to another app.
 pub struct ActivationRequest<'a> {
-    window: &'a mut Toplevel,
+    window: &'a mut Surface,
     serial: Option<u32>,
     pending: &'a mut Option<PendingActivation>,
 }
@@ -210,7 +210,7 @@ struct WindowLoop<'a, Model> {
 }
 
 impl<Model: WindowModel> WindowLoop<'_, Model> {
-    fn actions(&mut self, actions: Vec<Activated>, serial: Option<u32>, window: &mut Toplevel) {
+    fn actions(&mut self, actions: Vec<Activated>, serial: Option<u32>, window: &mut Surface) {
         let mut activation = ActivationRequest {
             window,
             serial,
@@ -221,7 +221,7 @@ impl<Model: WindowModel> WindowLoop<'_, Model> {
         }
     }
 
-    fn refresh_page(&mut self, window: &mut Toplevel) -> bool {
+    fn refresh_page(&mut self, window: &mut Surface) -> bool {
         self.dirty = false;
         let page = page(self.band_title, self.model.content(self.host.look()));
         let mut resized = false;
@@ -249,7 +249,7 @@ impl<Model: WindowModel> WindowLoop<'_, Model> {
         resized
     }
 
-    fn refresh_if_dirty(&mut self, window: &mut Toplevel) -> Result<()> {
+    fn refresh_if_dirty(&mut self, window: &mut Surface) -> Result<()> {
         if self.dirty && self.refresh_page(window) {
             let (_, actions) = self.host.event(Event::Configure, window)?;
             self.actions(actions, None, window);
@@ -257,7 +257,7 @@ impl<Model: WindowModel> WindowLoop<'_, Model> {
         Ok(())
     }
 
-    fn commit(&mut self, window: &mut Toplevel) -> Result<()> {
+    fn commit(&mut self, window: &mut Surface) -> Result<()> {
         self.refresh_if_dirty(window)?;
         let (title, model) = (self.band_title, &self.model);
         self.host
@@ -290,7 +290,7 @@ impl<Model: WindowModel> Application for WindowLoop<'_, Model> {
         self.host.poll_interval_ms()
     }
 
-    fn idle(&mut self, window: &mut Toplevel) -> Result<()> {
+    fn idle(&mut self, window: &mut Surface) -> Result<()> {
         if let Some((look, reduced_motion)) = self.appearance.poll(&self.exports) {
             self.host.set_look(look, reduced_motion);
             self.dirty = true;
@@ -302,7 +302,7 @@ impl<Model: WindowModel> Application for WindowLoop<'_, Model> {
         self.commit(window)
     }
 
-    fn event(&mut self, event: Event, window: &mut Toplevel) -> Result<()> {
+    fn event(&mut self, event: Event, window: &mut Surface) -> Result<()> {
         if window.is_closed() {
             return Ok(());
         }

@@ -19,7 +19,7 @@ use nk_a11y::{Bounds, NodeId, Role, Tree};
 use nk_text::TextBackend;
 use nk_wayland::{
     LayerEvent, Material, MenuPopupPlacement, Pane, PopupEvent, PopupId, PopupPlacement, PopupSide,
-    Result, Toplevel,
+    Result, Surface,
 };
 use std::time::Instant;
 
@@ -66,7 +66,7 @@ pub(crate) struct Shell {
 impl Shell {
     /// Opens a popup of `window` for content `natural` big.
     pub(crate) fn open(
-        window: &mut Toplevel,
+        window: &mut Surface,
         natural: (u32, u32),
         at: PopoverPlacement,
     ) -> Result<Self> {
@@ -116,7 +116,7 @@ impl Shell {
     /// Follows what opened it to a new place, at the same size.
     pub(crate) fn follow(
         &mut self,
-        window: &mut Toplevel,
+        window: &mut Surface,
         anchor: [i32; 4],
         side: PopupSide,
     ) -> Result<()> {
@@ -128,7 +128,7 @@ impl Shell {
     }
 
     /// Its content is `natural` big now: the popup grows or shrinks to it.
-    pub(crate) fn resize(&mut self, window: &mut Toplevel, natural: (u32, u32)) -> Result<()> {
+    pub(crate) fn resize(&mut self, window: &mut Surface, natural: (u32, u32)) -> Result<()> {
         if natural == self.natural {
             return Ok(());
         }
@@ -136,7 +136,7 @@ impl Shell {
         self.reposition(window)
     }
 
-    fn reposition(&mut self, window: &mut Toplevel) -> Result<()> {
+    fn reposition(&mut self, window: &mut Surface) -> Result<()> {
         self.size = sized(self.natural, self.side, self.pointer);
         self.placed = None;
         window.reposition_popup_overlay(
@@ -149,7 +149,7 @@ impl Shell {
         )
     }
 
-    pub(crate) fn close(self, window: &mut Toplevel) {
+    pub(crate) fn close(self, window: &mut Surface) {
         window.close_menu_popup(self.id);
     }
 
@@ -163,7 +163,7 @@ impl Shell {
     /// configured it.
     pub(crate) fn place(
         &mut self,
-        window: &Toplevel,
+        window: &Surface,
         look: &WindowLook,
         radius: f64,
     ) -> Option<bool> {
@@ -207,7 +207,7 @@ impl Shell {
     /// frame went out.
     pub(crate) fn present(
         &mut self,
-        window: &mut Toplevel,
+        window: &mut Surface,
         radius: f64,
         ground: nk_render::Color,
         paint: impl FnOnce(&mut nk_render::Canvas) -> std::result::Result<(), String>,
@@ -238,7 +238,7 @@ impl Shell {
     }
 
     /// Its origin in the host surface's coordinates, for its reader nodes.
-    pub(crate) fn origin(&self, window: &Toplevel) -> Option<(i32, i32)> {
+    pub(crate) fn origin(&self, window: &Surface) -> Option<(i32, i32)> {
         window.menu_popup_origin(self.id)
     }
 }
@@ -286,7 +286,7 @@ impl Popover {
     /// Opened from the keyboard (`keys`), its first control has the focus, ring shown.
     #[allow(clippy::too_many_arguments)]
     pub fn open(
-        window: &mut Toplevel,
+        window: &mut Surface,
         name: impl Into<String>,
         content: Node,
         at: PopoverPlacement,
@@ -327,7 +327,7 @@ impl Popover {
     /// Follows what opened it to a new place, at the same size.
     pub fn follow(
         &mut self,
-        window: &mut Toplevel,
+        window: &mut Surface,
         anchor: [i32; 4],
         side: PopupSide,
     ) -> Result<()> {
@@ -338,7 +338,7 @@ impl Popover {
     /// grown or shrunk to it. The same content changes nothing.
     pub fn set_content(
         &mut self,
-        window: &mut Toplevel,
+        window: &mut Surface,
         content: Node,
         look: &WindowLook,
         text: &mut dyn TextBackend,
@@ -360,7 +360,7 @@ impl Popover {
         self.shell.resize(window, natural)
     }
 
-    pub fn close(self, window: &mut Toplevel) {
+    pub fn close(self, window: &mut Surface) {
         self.shell.close(window);
     }
 
@@ -488,7 +488,7 @@ impl Popover {
     /// new frame went out (the semantics follow it).
     pub fn sync(
         &mut self,
-        window: &mut Toplevel,
+        window: &mut Surface,
         look: &WindowLook,
         text: &mut dyn TextBackend,
         glyphs: &mut crate::Glyphs,
@@ -522,7 +522,7 @@ impl Popover {
     /// Its nodes for the host's reader tree, at the popup's place in the host surface's
     /// coordinates: a panel named by its name, holding its content. One provider, no second
     /// window.
-    pub fn semantics(&mut self, window: &Toplevel) -> Option<Tree> {
+    pub fn semantics(&mut self, window: &Surface) -> Option<Tree> {
         let origin = self.shell.origin(window)?;
         let size = self.shell.size();
         let mut root = nk_a11y::Node::new(self.first_id, Role::Panel, self.name.clone());

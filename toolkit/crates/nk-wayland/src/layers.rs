@@ -116,7 +116,7 @@ pub(super) fn fixed(values: &[f64]) -> Result<()> {
         Err("value is not representable as Wayland fixed".into())
     }
 }
-impl Toplevel {
+impl Surface {
     /// Clip ink, material, shadows and input in the parent's logical space.
     /// None clears the clip. Staged with the synchronized parent commit.
     /// Unpublished v1 request: the host and Hyalo must be updated together.
@@ -527,7 +527,7 @@ impl Toplevel {
         crate::flush::connection(&self.connection).map_err(err)
     }
 }
-impl Dispatch<nidara_layer_v1::NidaraLayerV1, LayerId> for Toplevel {
+impl Dispatch<nidara_layer_v1::NidaraLayerV1, LayerId> for Surface {
     fn event(
         w: &mut Self,
         _: &nidara_layer_v1::NidaraLayerV1,
@@ -556,9 +556,9 @@ impl Dispatch<nidara_layer_v1::NidaraLayerV1, LayerId> for Toplevel {
         w.events.push(Event::Layer { id: *id, event });
     }
 }
-delegate_noop!(Toplevel: ignore wl_subcompositor::WlSubcompositor);
-delegate_noop!(Toplevel: ignore wl_subsurface::WlSubsurface);
-delegate_noop!(Toplevel: ignore nidara_layers_manager_v1::NidaraLayersManagerV1);
+delegate_noop!(Surface: ignore wl_subcompositor::WlSubcompositor);
+delegate_noop!(Surface: ignore wl_subsurface::WlSubsurface);
+delegate_noop!(Surface: ignore nidara_layers_manager_v1::NidaraLayersManagerV1);
 #[cfg(test)]
 mod tests {
     use super::*;

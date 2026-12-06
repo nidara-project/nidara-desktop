@@ -88,7 +88,7 @@ impl PopupPlacement {
 /// The optional serial must come from the initiating physical input event.
 pub fn run_popup(
     app: impl Application,
-    parent: &mut Toplevel,
+    parent: &mut Surface,
     placement: PopupPlacement,
     grab_serial: Option<u32>,
 ) -> Result<()> {
@@ -161,7 +161,7 @@ impl Geometry {
     }
 }
 
-impl Toplevel {
+impl Surface {
     fn dismiss_nested_popup(&mut self) {
         self.closed = true;
         // Deliver dismissal before any configure or input already queued for the child.
@@ -189,7 +189,7 @@ impl Toplevel {
     }
 }
 
-impl Dispatch<xdg_popup::XdgPopup, ()> for Toplevel {
+impl Dispatch<xdg_popup::XdgPopup, ()> for Surface {
     fn event(
         w: &mut Self,
         _: &xdg_popup::XdgPopup,
@@ -223,7 +223,7 @@ impl Dispatch<xdg_popup::XdgPopup, ()> for Toplevel {
     }
 }
 
-delegate_noop!(Toplevel: ignore xdg_positioner::XdgPositioner);
+delegate_noop!(Surface: ignore xdg_positioner::XdgPositioner);
 
 #[cfg(test)]
 mod tests {

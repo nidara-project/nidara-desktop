@@ -24,7 +24,7 @@ use nk_platform::{exports::Exports, material::panel::PanelMaterial, portal::Appe
 use nk_text::TextBackend;
 use nk_wayland::{
     ControlsLayout, Event, Frame, LayerEvent, LayerId, Material, MenuPopupPlacement, Pane,
-    PopupEvent, PopupId, PopupPlacement, PopupSide, Result, Toplevel, WindowAction,
+    PopupEvent, PopupId, PopupPlacement, PopupSide, Result, Surface, WindowAction,
     WindowBackground,
 };
 use std::time::{Duration, Instant};
@@ -1041,7 +1041,7 @@ impl Window {
     }
     /// An event for the window. What it does not take (a key no control wants) comes back as
     /// `false`, for the app's own shortcuts; activations come back for the app to act on.
-    pub fn event(&mut self, event: Event, window: &mut Toplevel) -> Result<(bool, Vec<Activated>)> {
+    pub fn event(&mut self, event: Event, window: &mut Surface) -> Result<(bool, Vec<Activated>)> {
         if matches!(event, Event::PreparePaint) {
             self.prepare_paint(window);
             return Ok((true, vec![]));
@@ -1127,7 +1127,7 @@ impl Window {
     fn event_past_popups(
         &mut self,
         event: Event,
-        window: &mut Toplevel,
+        window: &mut Surface,
         now: Instant,
         mut out: Vec<Activated>,
     ) -> Result<(bool, Vec<Activated>)> {
@@ -1330,7 +1330,7 @@ impl Window {
     /// errors still propagate. Ordinary pending activations remain for the next idle turn.
     pub fn commit(
         &mut self,
-        window: &mut Toplevel,
+        window: &mut Surface,
         mut rebuild: impl FnMut(&Self) -> WindowContent,
     ) -> Result<()> {
         let mut convergence = std::mem::take(&mut self.convergence);
@@ -1353,7 +1353,7 @@ impl Window {
         result
     }
 
-    fn commit_once(&mut self, window: &mut Toplevel) -> Result<()> {
+    fn commit_once(&mut self, window: &mut Surface) -> Result<()> {
         if self.active
             && let Some(lease) = self.focus_restore.take()
         {
@@ -1481,7 +1481,7 @@ impl Window {
         self.has_band() && self.band_layer.is_none()
     }
 
-    fn create_chrome(&mut self, window: &mut Toplevel) -> Result<()> {
+    fn create_chrome(&mut self, window: &mut Surface) -> Result<()> {
         // Keep the IDs as they are created so the fallback can undo a partial setup.
         let blur = window.create_layer((1, 1))?;
         self.blur_layer = Some(blur);
@@ -1492,7 +1492,7 @@ impl Window {
         Ok(())
     }
 
-    fn use_inline_chrome(&mut self, window: &mut Toplevel, error: String) {
+    fn use_inline_chrome(&mut self, window: &mut Surface, error: String) {
         crate::diagnostics::warning(format!("window chrome moved to the root surface: {error}"));
         for id in [
             self.side_layer.take(),
@@ -1517,7 +1517,7 @@ impl Window {
         window.redraw();
     }
 
-    fn prepare_paint(&mut self, window: &mut Toplevel) {
+    fn prepare_paint(&mut self, window: &mut Surface) {
         if self.paint_dirty {
             self.paint_dirty = false;
             if let Err(error) = self.take_frame(window) {
@@ -1537,7 +1537,7 @@ impl Window {
         }
     }
 
-    fn semantic_tree(&mut self, window: &Toplevel) -> nk_a11y::Tree {
+    fn semantic_tree(&mut self, window: &Surface) -> nk_a11y::Tree {
         let mut root = nk_a11y::Node::new(ROOT, nk_a11y::Role::Window, self.name.clone());
         // A toast on show is told politely (§23).
         root.announcement = self.state.announcement();
@@ -1574,7 +1574,7 @@ impl Window {
         }
         tree
     }
-    fn publish(&mut self, window: &Toplevel) {
+    fn publish(&mut self, window: &Surface) {
         let now = Instant::now();
         if self.suspended || self.reader.retry_at.is_some_and(|at| now < at) {
             return;
@@ -1612,7 +1612,7 @@ impl Window {
     /// The view's frame for this turn: the window's glass and washes, and the sidebar's,
     /// taken out of them onto its layer, which is placed, given Settings' panel glass and
     /// painted. A closed sidebar leaves its layer empty and out of the pointer's way.
-    fn take_frame(&mut self, window: &mut Toplevel) -> Result<()> {
+    fn take_frame(&mut self, window: &mut Surface) -> Result<()> {
         let Some(side) = self.side_layer else {
             return Ok(());
         };
@@ -1662,7 +1662,7 @@ impl Window {
     /// (both Hyalo's: the kit only says how, #1148 point 11), and the band's buttons on their
     /// glass with the title. Painted again after a layout
     /// or a change of the band's hover and press.
-    fn sync_band(&mut self, window: &mut Toplevel) -> Result<()> {
+    fn sync_band(&mut self, window: &mut Surface) -> Result<()> {
         let (Some(blur), Some(band)) = (self.blur_layer, self.band_layer) else {
             return Ok(());
         };
@@ -1716,7 +1716,7 @@ impl Window {
         owner: Key,
         list: ListSpec,
         keys: bool,
-        window: &mut Toplevel,
+        window: &mut Surface,
     ) -> Result<()> {
         let Some(list) = self.state.resolve_list(&owner, &list) else {
             return Ok(());
@@ -1786,7 +1786,7 @@ impl Window {
     /// Opens, moves, paints or closes the tooltip for what the pointer rests on now
     /// (VIEW.md §27). None while a list is open, the window is not active, or a press, a key
     /// or a scroll quieted it.
-    fn sync_tooltip(&mut self, window: &mut Toplevel) {
+    fn sync_tooltip(&mut self, window: &mut Surface) {
         let now = Instant::now();
         let style = self.look.tokens.tooltip;
         let target = self.state.tooltip().filter(|_| {
@@ -1862,7 +1862,7 @@ impl Window {
 
     /// The popover of the button `owner`, opened pointing at it, its content the button's
     /// now; any list or popover open closes first.
-    fn open_popover(&mut self, owner: Key, keys: bool, window: &mut Toplevel) -> Result<()> {
+    fn open_popover(&mut self, owner: Key, keys: bool, window: &mut Surface) -> Result<()> {
         let (Some((name, content)), Some(r)) =
             (self.state.popover(&owner), self.state.rect(&owner))
         else {
@@ -1895,7 +1895,7 @@ impl Window {
 
     /// Closes the popover, the focus back on its button, its ring shown when the popover was
     /// worked from the keyboard.
-    fn close_popover(&mut self, window: &mut Toplevel) {
+    fn close_popover(&mut self, window: &mut Surface) {
         let Some((popover, owner)) = self.popover.take() else {
             return;
         };
@@ -1911,7 +1911,7 @@ impl Window {
 
     /// The popover given what its button holds now, kept pointing at it, and painted when
     /// anything of it changed. Its button gone or disabled, it closes.
-    fn sync_popover(&mut self, window: &mut Toplevel) -> Result<()> {
+    fn sync_popover(&mut self, window: &mut Surface) -> Result<()> {
         let Some(owner) = self.popover.as_ref().map(|(_, o)| o.clone()) else {
             return Ok(());
         };
@@ -1931,7 +1931,7 @@ impl Window {
         Ok(())
     }
 
-    fn close_menu(&mut self, window: &mut Toplevel) {
+    fn close_menu(&mut self, window: &mut Surface) {
         let Some(m) = self.menu.take() else {
             return;
         };
@@ -2041,7 +2041,7 @@ impl Window {
     /// The list's popup painted when anything of it changed: its rows laid out in its size,
     /// on Settings' panel glass by its short side, its border drawn, and without the
     /// compositor's glass (D5) its own opaque ground.
-    fn sync_menu(&mut self, window: &mut Toplevel) -> Result<()> {
+    fn sync_menu(&mut self, window: &mut Surface) -> Result<()> {
         let Some(m) = self.menu.as_mut() else {
             return Ok(());
         };
@@ -2124,7 +2124,7 @@ impl Window {
 
     /// The open list's options where a reader finds them: at their rows in the popup, in
     /// window coordinates, the row the keyboard is on focused in place of the owner.
-    fn place_options(&self, tree: &mut nk_a11y::Tree, window: &Toplevel) {
+    fn place_options(&self, tree: &mut nk_a11y::Tree, window: &Surface) {
         let Some(m) = self.menu.as_ref() else {
             return;
         };
@@ -2171,7 +2171,7 @@ impl Window {
 
     /// A press on the band where nothing else is: the window moves, or a second press
     /// within the double-click time toggles it maximised.
-    fn band_press(&mut self, serial: u32, time: u32, window: &mut Toplevel) {
+    fn band_press(&mut self, serial: u32, time: u32, window: &mut Surface) {
         let double = self.look.frame.double_click_ms;
         if self
             .last_press
@@ -2186,7 +2186,7 @@ impl Window {
         }
     }
 
-    fn band_event(&mut self, event: LayerEvent, window: &mut Toplevel, out: &mut Vec<Activated>) {
+    fn band_event(&mut self, event: LayerEvent, window: &mut Surface, out: &mut Vec<Activated>) {
         let now = Instant::now();
         match event {
             LayerEvent::Motion(x, y) => {

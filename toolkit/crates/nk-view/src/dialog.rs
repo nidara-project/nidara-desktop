@@ -439,11 +439,11 @@ struct SuspendedParent<'a> {
     published: Rc<Cell<bool>>,
 }
 impl nk_wayland::Application for SuspendedParent<'_> {
-    fn event(&mut self, event: Event, window: &mut Toplevel) -> Result<()> {
+    fn event(&mut self, event: Event, window: &mut Surface) -> Result<()> {
         self.host.event(event, window)?;
         Ok(())
     }
-    fn idle(&mut self, window: &mut Toplevel) -> Result<()> {
+    fn idle(&mut self, window: &mut Surface) -> Result<()> {
         let changed = self.dirty || self.host.changed || self.host.paint_dirty;
         if self.dirty {
             let page = (self.rebuild)(self.host);
@@ -508,7 +508,7 @@ impl Runner<'_> {
         self.child.show(page);
         Ok(())
     }
-    fn activated(&mut self, action: Activated, window: &mut Toplevel) -> Result<()> {
+    fn activated(&mut self, action: Activated, window: &mut Surface) -> Result<()> {
         // A batch can contain more than one already-accepted reader response.
         // The first completion owns the answer; later actions cannot replace it.
         if self.answer.is_some() || window.is_closed() {
@@ -541,7 +541,7 @@ impl Runner<'_> {
         &mut self,
         answer: DialogAnswer,
         button: Option<&str>,
-        window: &mut Toplevel,
+        window: &mut Surface,
     ) -> Result<()> {
         if self.answer.is_none() && !window.is_closed() {
             if self.model.respond(&answer, button)? {
@@ -561,7 +561,7 @@ impl Runner<'_> {
         let modal = self.child.modal_frame.as_mut().expect("modal host");
         self.dirty |= modal.countdown.as_mut().is_some_and(Countdown::interrupt);
     }
-    fn tick_countdown(&mut self, window: &mut Toplevel) -> Result<()> {
+    fn tick_countdown(&mut self, window: &mut Surface) -> Result<()> {
         let modal = self.child.modal_frame.as_mut().expect("modal host");
         let Some(timer) = &mut modal.countdown else {
             return Ok(());
@@ -581,7 +581,7 @@ impl Runner<'_> {
         }
         Ok(())
     }
-    fn refresh(&mut self, window: &mut Toplevel) -> Result<()> {
+    fn refresh(&mut self, window: &mut Surface) -> Result<()> {
         let update = self.model.poll()?;
         if self.model.withdrawn() {
             window.close();
@@ -665,7 +665,7 @@ impl Runner<'_> {
             self.child.state.blur();
         }
     }
-    fn commit(&mut self, window: &mut Toplevel) -> Result<()> {
+    fn commit(&mut self, window: &mut Surface) -> Result<()> {
         if window.is_closed() {
             return Ok(());
         }
@@ -717,7 +717,7 @@ impl nk_wayland::Application for Runner<'_> {
     fn poll_interval_ms(&self) -> u32 {
         self.child.poll_interval_ms()
     }
-    fn idle(&mut self, window: &mut Toplevel) -> Result<()> {
+    fn idle(&mut self, window: &mut Surface) -> Result<()> {
         self.refresh(window)?;
         if window.is_closed() {
             return Ok(());
@@ -734,7 +734,7 @@ impl nk_wayland::Application for Runner<'_> {
         }
         self.commit(window)
     }
-    fn event(&mut self, event: Event, window: &mut Toplevel) -> Result<()> {
+    fn event(&mut self, event: Event, window: &mut Surface) -> Result<()> {
         if matches!(event, Event::Key(_) | Event::Button { pressed: true, .. })
             || (self.child.active && matches!(event, Event::Focus(false)))
         {
@@ -853,7 +853,7 @@ impl Window {
     /// A local dialog failure cancels the draft. Parent and connection failures propagate.
     pub fn run_dialog(
         &mut self,
-        window: &mut Toplevel,
+        window: &mut Surface,
         launcher: &Key,
         spec: Dialog,
         model: &mut dyn DialogContent,
@@ -870,7 +870,7 @@ impl Window {
     }
     pub fn run_alert(
         &mut self,
-        window: &mut Toplevel,
+        window: &mut Surface,
         launcher: &Key,
         alert: Alert,
         mut updates: impl FnMut() -> Result<DialogUpdate>,
@@ -898,7 +898,7 @@ impl Window {
     }
     fn run_modal(
         &mut self,
-        window: &mut Toplevel,
+        window: &mut Surface,
         launcher: &Key,
         spec: Dialog,
         kind: ModalKind,

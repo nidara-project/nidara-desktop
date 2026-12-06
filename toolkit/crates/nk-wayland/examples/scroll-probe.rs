@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! Diagnostic only: a window that prints every scroll it receives, its pixels and its wheel
 //! detents, so a wheel can be seen to arrive as detents and a touchpad as pixels (VIEW.md §8).
-use nk_wayland::{Application, Event, Frame, Material, Options, Toplevel};
+use nk_wayland::{Application, Event, Frame, Material, Options, Surface};
 use std::time::Instant;
 type Result<T> = std::result::Result<T, String>;
 struct Probe;
 impl Application for Probe {
-    fn event(&mut self, event: Event, _: &mut Toplevel) -> Result<()> {
+    fn event(&mut self, event: Event, _: &mut Surface) -> Result<()> {
         match event {
             Event::Error(e) => Err(e),
             Event::Scroll(a) => {

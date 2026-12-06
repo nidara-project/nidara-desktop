@@ -11,11 +11,11 @@ use crate::{
     notifications::Banner,
     popup::Look,
 };
-use nk::{Activated, Frame, Key, KeyInput, Node, Space, Ticked, Tokens, ViewState};
+use nk::{Activated, HostView, Key, KeyInput, Node, Space, Ticked, Tokens};
 use nk_render::Canvas;
 use nk_text::TextStyle;
 use nk_wayland::{Group, Pane, Shadow, Tone};
-use std::{collections::HashMap, sync::Arc, time::Instant};
+use std::sync::Arc;
 
 /// Region ids of the banners' controls start here, clear of the centre's and the CC's.
 const REGIONS: u32 = 90_000;
@@ -23,38 +23,27 @@ const REGIONS: u32 = 90_000;
 /// the bar.
 pub const FIRST_ID: u64 = 1 << 60;
 
+/// The banners' view on the bar's surface: the kit's `HostView` does the layout, motion,
+/// input, reader nodes, glass and paint; this only builds its tree.
 pub struct View {
-    pub state: ViewState,
-    tokens: Option<Tokens>,
-    types: Option<nk::TypeScale>,
+    pub view: HostView,
     appearance: Option<nk_platform::portal::Appearance>,
     banners: Arc<Vec<Banner>>,
-    /// The room the banners stack in, on the bar's surface.
-    bounds: [f64; 4],
-    /// What the last painted frame declared: `glass` reads it after `paint`.
-    last: Frame,
-    /// Which control each semantic id published is.
-    ids: HashMap<u64, Key>,
 }
 
 impl Default for View {
     fn default() -> Self {
         Self {
-            state: ViewState::new(REGIONS),
-            tokens: None,
-            types: None,
+            view: HostView::new(REGIONS),
             appearance: None,
             banners: Arc::default(),
-            bounds: [0.; 4],
-            last: Frame::default(),
-            ids: HashMap::new(),
         }
     }
 }
 
 impl View {
     /// The banners, newest last as the hub orders them, one card each.
-    fn view(&self, tokens: &Tokens, text: &TextStyle, now: u64) -> Node {
+    fn tree(&self, tokens: &Tokens, text: &TextStyle, now: u64) -> Node {
         nk::Column::new(
             "banners",
             self.banners
@@ -76,15 +65,14 @@ impl View {
     ) {
         if self.appearance.as_ref() != Some(&look.appearance) {
             self.appearance = Some(look.appearance.clone());
-            self.types = nk::TypeScale::load(&look.exports, &look.appearance)
-                .map_err(|e| eprintln!("nidara-shell: the banners have no type scale: {e}"))
-                .ok();
-            self.tokens = nc_view::tokens(&look.exports, &look.appearance)
-                .map_err(|e| eprintln!("nidara-shell: the banners have no tokens: {e}"))
-                .ok()
-                .filter(|_| self.types.is_some());
-            self.state
-                .set_reduced_motion(look.appearance.reduced_motion);
+            let types = nk::TypeScale::load(&look.exports, &look.appearance)
+                .map_err(|e| eprintln!("nidara-shell: the banners have no type scale: {e}"));
+            let tokens = nc_view::tokens(&look.exports, &look.appearance)
+                .map_err(|e| eprintln!("nidara-shell: the banners have no tokens: {e}"));
+            match (tokens, types) {
+                (Ok(t), Ok(ty)) => self.view.set_style(t, ty, look.appearance.reduced_motion),
+                _ => self.view.clear_style(),
+            }
         }
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -104,43 +92,30 @@ impl View {
         now: u64,
     ) {
         self.banners = banners;
-        self.bounds = bounds;
-        let (Some(tokens), Some(types)) = (self.tokens.as_ref(), self.types.as_ref()) else {
+        let Some(tokens) = self.view.tokens() else {
             return;
         };
-        let view = self.view(tokens, style, now);
-        self.state.layout_in(
-            &view,
-            bounds,
-            scale,
-            tokens.with_types(types),
-            text,
-            Instant::now(),
-        );
+        let tree = self.tree(tokens, style, now);
+        self.view.show(&tree, bounds, scale, text);
     }
 
     /// A frame of motion (a swipe, a hover's wash); Some when anything changed.
     pub fn tick(&mut self, text: &mut dyn nk_text::TextBackend) -> Option<Ticked> {
-        let (tokens, types) = (self.tokens.as_ref()?, self.types.as_ref()?);
-        self.state.animating().then(|| {
-            self.state
-                .tick(tokens.with_types(types), text, Instant::now())
-        })
+        self.view.tick(text)
     }
 
     pub fn animating(&self) -> bool {
-        !self.banners.is_empty() && self.state.animating()
+        !self.banners.is_empty() && self.view.animating()
     }
 
     /// Each banner's card on the surface, by its notice: the input region, and what the
     /// pointer is over.
     pub fn cards(&self) -> Vec<(u64, [f64; 4])> {
-        self.state
-            .placed()
-            .iter()
-            .filter_map(|p| {
-                let i = p.key.0.strip_prefix('b')?.strip_suffix("/pane")?;
-                Some((i.parse().ok()?, p.rect))
+        self.view
+            .panes()
+            .filter_map(|(key, rect)| {
+                let i = key.0.strip_prefix('b')?.strip_suffix("/pane")?;
+                Some((i.parse().ok()?, rect))
             })
             .filter(|(i, _)| self.banners.iter().any(|b| b.instance == *i))
             .collect()
@@ -157,34 +132,32 @@ impl View {
 
     /// The banner holding the focus, when one does.
     pub fn focused(&self) -> Option<u64> {
-        let key = self.state.focus()?;
+        let key: &Key = self.view.state().focus()?;
         let i = key.0.strip_prefix('b')?.split('/').next()?;
         i.parse().ok()
     }
 
     pub fn key(&mut self, k: KeyInput) -> Option<Activated> {
-        self.state.key(k)
+        self.view.key(k)
     }
 
     /// The focus leaves the banners.
     pub fn blur(&mut self) {
-        self.state.blur();
+        self.view.blur();
     }
 
     /// The panes and regions for Hyalo, from the frame `paint` declared.
     pub fn glass(&self, tone: Tone, shadow: Shadow) -> (Vec<Group>, Vec<nk_wayland::StateRegion>) {
-        (self.last.groups(tone, shadow), self.last.states.clone())
+        self.view.glass(tone, shadow)
     }
 
     /// The first pane the last frame declared: the material's base when the bar's own
     /// capsules are hidden.
     pub fn first_pane(&self) -> Option<Pane> {
-        self.last.panes.first().map(|p| p.pane)
+        self.view.first_pane()
     }
 
-    /// The kit's paint, then each card's artwork in its slot. Declares this frame's panes and
-    /// regions (`glass` reads them), and paints without the material protocol the washes too
-    /// (D5).
+    /// The kit's paint, then each card's artwork in its slot.
     pub fn paint(
         &mut self,
         c: &mut Canvas,
@@ -192,17 +165,10 @@ impl View {
         art: &Artwork<'_>,
         material: bool,
     ) -> Result<(), String> {
-        let (Some(tokens), Some(types)) = (self.tokens.as_ref(), self.types.as_ref()) else {
-            return Ok(());
-        };
-        self.last = self.state.frame(tokens, Instant::now());
-        self.state.paint(
-            c,
-            tokens.with_types(types),
-            icons,
-            (!material).then_some(&self.last),
-        )?;
-        nc_view::paint_artwork(&self.state, &self.banners, c, art, tokens);
+        self.view.paint(c, icons, material)?;
+        if let Some(tokens) = self.view.tokens() {
+            nc_view::paint_artwork(self.view.state(), &self.banners, c, art, tokens);
+        }
         Ok(())
     }
 
@@ -210,16 +176,13 @@ impl View {
     /// of as it appears, to go straight under the bar's root.
     pub fn semantics(&mut self) -> nk_a11y::Tree {
         let root = nk_a11y::Node::new(FIRST_ID - 1, nk_a11y::Role::Panel, "");
-        let tree = self.state.semantics(root, FIRST_ID);
-        self.ids = self.state.semantic_keys();
-        tree
+        self.view.semantics(root, FIRST_ID)
     }
 
     /// A reader's request on one of the banners' controls: None when the id is not theirs;
     /// else what an activation asks for, if anything.
     pub fn request(&mut self, id: u64, activate: bool) -> Option<Option<Activated>> {
-        let key = self.ids.get(&id)?.clone();
-        Some(self.state.request(&key, activate))
+        self.view.request(id, activate)
     }
 }
 
@@ -326,11 +289,8 @@ mod tests {
     fn laid(banners: Vec<Banner>) -> Option<View> {
         let tokens = nc_view::exported_tokens()?;
         let types = nc_view::exported_types()?;
-        let mut v = View {
-            tokens: Some(tokens),
-            types: Some(types),
-            ..View::default()
-        };
+        let mut v = View::default();
+        v.view.set_style(tokens, types, false);
         let mut text =
             nk_text::ParleyBackend::new(Arc::new(nk_text::FontSet::discover_required().unwrap()))
                 .unwrap();
@@ -371,7 +331,8 @@ mod tests {
             .count();
         assert_eq!(actions, 8, "every declared action is reachable");
         // Each card's action reaches the bar as its notice and key.
-        let id = *v.ids.iter().find(|(_, k)| k.0 == "b1/act/key3").unwrap().0;
+        let ids = v.view.state().semantic_keys();
+        let id = *ids.iter().find(|(_, k)| k.0 == "b1/act/key3").unwrap().0;
         let a = v.request(id, true).unwrap().unwrap();
         assert_eq!(act(&a), Some((1, 1, Target::Action("key3".into()))));
     }

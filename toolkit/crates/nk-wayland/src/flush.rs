@@ -64,7 +64,7 @@ mod tests {
         let (sender, receiver) = UnixStream::pair().unwrap();
         sender.set_nonblocking(true).unwrap();
         let connection = Connection::from_socket(sender.try_clone().unwrap()).unwrap();
-        let queue = connection.new_event_queue::<crate::Toplevel>();
+        let queue = connection.new_event_queue::<crate::Surface>();
         let _callback = connection.display().sync(&queue.handle(), ());
         let mut sender = sender;
         let mut written = 0;

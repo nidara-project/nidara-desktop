@@ -35,7 +35,7 @@ use nk_render::{Canvas, ImageFit};
 use nk_text::{Rect, TextStyle};
 use nk_wayland::{
     Application, DragIcon, Edges, Event, KeyboardMode, LayerEvent, LayerId, LayerLevel,
-    LayerPlacement, LayerSpec, Material, Options, TokenRequest, Toplevel, WakeSource, Waker,
+    LayerPlacement, LayerSpec, Material, Options, Surface, TokenRequest, WakeSource, Waker,
 };
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -586,7 +586,7 @@ impl Launcher {
         !memory.readiness(&keys).complete()
     }
 
-    fn finish(&mut self, w: &mut Toplevel) {
+    fn finish(&mut self, w: &mut Surface) {
         if !self.closing {
             self.closing = true;
             self.close.store(true, Ordering::SeqCst);
@@ -596,7 +596,7 @@ impl Launcher {
 
     /// Launch app `i` (its place in the whole list) with a token from `serial`'s input,
     /// then close.
-    fn launch(&mut self, i: usize, serial: Option<u32>, w: &mut Toplevel) {
+    fn launch(&mut self, i: usize, serial: Option<u32>, w: &mut Surface) {
         let Some(e) = self.all.get(i).cloned() else {
             return;
         };
@@ -633,7 +633,7 @@ impl Launcher {
 
     /// A held tile moved far enough: it becomes a drag of that app, its icon under the
     /// pointer, and the panel steps aside.
-    fn start_drag(&mut self, i: usize, serial: u32, w: &mut Toplevel) {
+    fn start_drag(&mut self, i: usize, serial: u32, w: &mut Surface) {
         let Some(e) = self.all.get(i).cloned() else {
             return;
         };
@@ -657,7 +657,7 @@ impl Launcher {
     }
 
     /// What an activation of the view asks for.
-    fn route(&mut self, a: Activated, w: &mut Toplevel) {
+    fn route(&mut self, a: Activated, w: &mut Surface) {
         match a.action.as_str() {
             QUERY => {
                 if let Some(nk::Value::Text(t)) = a.value {
@@ -693,7 +693,7 @@ impl Launcher {
         }
     }
 
-    fn key(&mut self, key: nk_wayland::Key, w: &mut Toplevel) {
+    fn key(&mut self, key: nk_wayland::Key, w: &mut Surface) {
         if key.serial.is_some() {
             self.serial = key.serial;
         }
@@ -737,7 +737,7 @@ impl Launcher {
     }
 
     /// A pointer event on the search's layer, in the panel's coordinates.
-    fn search_event(&mut self, event: LayerEvent, w: &mut Toplevel) {
+    fn search_event(&mut self, event: LayerEvent, w: &mut Surface) {
         let Some(r) = self.state.lifted_rect() else {
             return;
         };
@@ -774,7 +774,7 @@ impl Launcher {
         self.refresh(w);
     }
 
-    fn create_layers(&mut self, w: &mut Toplevel) -> nk_wayland::Result<()> {
+    fn create_layers(&mut self, w: &mut Surface) -> nk_wayland::Result<()> {
         // Keep both IDs as soon as they exist so partial setup can be undone.
         let blur = w.create_layer((1, 1))?;
         self.blur_layer = Some(blur);
@@ -786,7 +786,7 @@ impl Launcher {
         Ok(())
     }
 
-    fn use_inline_search(&mut self, w: &mut Toplevel, error: String) {
+    fn use_inline_search(&mut self, w: &mut Surface, error: String) {
         nk::diagnostics::warning(format!("Apps search moved to the root surface: {error}"));
         self.layers_failed = true;
         for id in [self.search_layer.take(), self.blur_layer.take()]
@@ -814,7 +814,7 @@ impl Launcher {
     }
 
     /// Paint the frame for this turn, with the search and blur lifted when available.
-    fn refresh(&mut self, w: &mut Toplevel) {
+    fn refresh(&mut self, w: &mut Surface) {
         if self.closing {
             return;
         }
@@ -827,7 +827,7 @@ impl Launcher {
         w.redraw();
     }
 
-    fn sync_layers(&mut self, w: &mut Toplevel) -> nk_wayland::Result<()> {
+    fn sync_layers(&mut self, w: &mut Surface) -> nk_wayland::Result<()> {
         let (Some(blur_layer), Some(search_layer), Some(l), Some(kit)) = (
             self.blur_layer,
             self.search_layer,
@@ -899,7 +899,7 @@ impl Launcher {
     }
 
     /// Advances the kit's motion (scrolling, the bar's fade): another frame while it moves.
-    fn tick(&mut self, w: &mut Toplevel) {
+    fn tick(&mut self, w: &mut Surface) {
         if !self.state.animating() {
             return;
         }
@@ -968,7 +968,7 @@ impl Launcher {
     }
 
     /// A screen reader's requests; ones made against an older tree are dropped.
-    fn a11y(&mut self, w: &mut Toplevel) {
+    fn a11y(&mut self, w: &mut Surface) {
         let Some(rx) = &self.a11y_requests else {
             return;
         };
@@ -1104,7 +1104,7 @@ impl Application for Launcher {
         }
         1000
     }
-    fn idle(&mut self, w: &mut Toplevel) -> nk_wayland::Result<()> {
+    fn idle(&mut self, w: &mut Surface) -> nk_wayland::Result<()> {
         if !self.icons_presented && !self.waiting_for_icons() {
             w.redraw();
         }
@@ -1116,7 +1116,7 @@ impl Application for Launcher {
         self.tick(w);
         Ok(())
     }
-    fn event(&mut self, event: Event, w: &mut Toplevel) -> nk_wayland::Result<()> {
+    fn event(&mut self, event: Event, w: &mut Surface) -> nk_wayland::Result<()> {
         if matches!(event, Event::FrameDone) {
             let commit = self.metrics_commit;
             crate::icon_metrics::emit(

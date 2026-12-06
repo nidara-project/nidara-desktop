@@ -21,9 +21,7 @@ mod tooltip_page;
 use nk::{Activated, BACK, FORWARD, Glyphs, SidebarLabels, Window, WindowContent, WindowLook};
 use nk_platform::{exports::Exports, portal::Portal};
 use nk_text::{FontSet, ParleyBackend};
-use nk_wayland::{
-    Application, Event, Frame, Material, Options, Result, Toplevel, WindowBackground,
-};
+use nk_wayland::{Application, Event, Frame, Material, Options, Result, Surface, WindowBackground};
 use pages::{Catalogue, Model, PAGES};
 use std::{sync::Arc, time::Instant};
 
@@ -102,7 +100,7 @@ impl Gallery {
         );
         self.window.show(page);
     }
-    fn commit(&mut self, window: &mut Toplevel) -> Result<()> {
+    fn commit(&mut self, window: &mut Surface) -> Result<()> {
         let (model, catalogue, colors, at, history_len) = (
             &self.model,
             &self.catalogue,
@@ -432,7 +430,7 @@ impl Application for Gallery {
             interval
         }
     }
-    fn idle(&mut self, window: &mut Toplevel) -> Result<()> {
+    fn idle(&mut self, window: &mut Surface) -> Result<()> {
         self.poll_system_dialog();
         if self.portal.changed() {
             let a = self.portal.read()?;
@@ -448,7 +446,7 @@ impl Application for Gallery {
         }
         self.commit(window)
     }
-    fn event(&mut self, event: Event, window: &mut Toplevel) -> Result<()> {
+    fn event(&mut self, event: Event, window: &mut Surface) -> Result<()> {
         if matches!(event, Event::PointerLeave | Event::Focus(false))
             && self.model.arrangement_preview != (0., 0.)
         {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! Standard xdg-foreign-v2 identifier for an out-of-process portal dialog.
-use crate::{Result, Toplevel};
+use crate::{Result, Surface};
 use wayland_client::{Dispatch, Proxy, delegate_noop};
 use wayland_protocols::xdg::foreign::zv2::client::{
     zxdg_exported_v2, zxdg_exporter_v2, zxdg_imported_v2, zxdg_importer_v2,
@@ -60,7 +60,7 @@ impl Foreign {
         self.import_revoked = false;
     }
 }
-impl Toplevel {
+impl Surface {
     /// Poll the portal parent identifier; never roundtrips or blocks the UI.
     pub fn portal_parent(&mut self) -> Result<ForeignParent<'_>> {
         if self.toplevel.is_none() {
@@ -82,7 +82,7 @@ impl Toplevel {
         self.foreign.handle.parent()
     }
 }
-impl Dispatch<zxdg_exported_v2::ZxdgExportedV2, ()> for Toplevel {
+impl Dispatch<zxdg_exported_v2::ZxdgExportedV2, ()> for Surface {
     fn event(
         state: &mut Self,
         proxy: &zxdg_exported_v2::ZxdgExportedV2,
@@ -104,9 +104,9 @@ impl Dispatch<zxdg_exported_v2::ZxdgExportedV2, ()> for Toplevel {
         }
     }
 }
-delegate_noop!(Toplevel: ignore zxdg_exporter_v2::ZxdgExporterV2);
-delegate_noop!(Toplevel: ignore zxdg_importer_v2::ZxdgImporterV2);
-impl Dispatch<zxdg_imported_v2::ZxdgImportedV2, ()> for Toplevel {
+delegate_noop!(Surface: ignore zxdg_exporter_v2::ZxdgExporterV2);
+delegate_noop!(Surface: ignore zxdg_importer_v2::ZxdgImporterV2);
+impl Dispatch<zxdg_imported_v2::ZxdgImportedV2, ()> for Surface {
     fn event(
         state: &mut Self,
         proxy: &zxdg_imported_v2::ZxdgImportedV2,

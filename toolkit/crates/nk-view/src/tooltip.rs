@@ -19,9 +19,7 @@ use crate::tokens::TooltipStyle;
 use crate::window::WindowLook;
 use crate::{Type, Weight};
 use nk_text::{Layout, TextBackend};
-use nk_wayland::{
-    Material, Pane, PopupEvent, PopupId, PopupPlacement, PopupSide, Result, Toplevel,
-};
+use nk_wayland::{Material, Pane, PopupEvent, PopupId, PopupPlacement, PopupSide, Result, Surface};
 use std::time::{Duration, Instant};
 
 /// When a tooltip may show, for things named by a key `K` (a node's key, a dock item's).
@@ -120,7 +118,7 @@ impl Tooltip {
     /// Opens `text` beside `anchor` (the host surface's coordinates), on its `side`;
     /// `pointing`, with a pointer toward it.
     pub fn open(
-        window: &mut Toplevel,
+        window: &mut Surface,
         look: &WindowLook,
         backend: &mut dyn TextBackend,
         text: &str,
@@ -183,7 +181,7 @@ impl Tooltip {
     /// Follows what it names to a new place, at the same size.
     pub fn follow(
         &mut self,
-        window: &mut Toplevel,
+        window: &mut Surface,
         anchor: [i32; 4],
         side: PopupSide,
     ) -> Result<()> {
@@ -202,7 +200,7 @@ impl Tooltip {
         )
     }
 
-    pub fn close(self, window: &mut Toplevel) {
+    pub fn close(self, window: &mut Surface) {
         window.close_menu_popup(self.id);
     }
 
@@ -219,7 +217,7 @@ impl Tooltip {
     }
 
     /// Paints it for the place Hyalo gave it, when anything changed.
-    pub fn sync(&mut self, window: &mut Toplevel, look: &WindowLook) -> Result<()> {
+    pub fn sync(&mut self, window: &mut Surface, look: &WindowLook) -> Result<()> {
         let Some(geometry) = window.popup_overlay_geometry(self.id) else {
             return Ok(());
         };

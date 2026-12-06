@@ -10,7 +10,7 @@ use nk_text::{
     Affinity, Caret, Editor, FontSet, Layout, Movement, ParleyBackend, Point, Rect, TextBackend,
     TextStyle, grapheme_boundaries,
 };
-use nk_wayland::{Application, Event, Frame, ImeBatch, Key, Material, TextInput, Toplevel};
+use nk_wayland::{Application, Event, Frame, ImeBatch, Key, Material, Surface, TextInput};
 use std::{
     collections::BTreeMap,
     sync::{Arc, mpsc},
@@ -521,7 +521,7 @@ impl Form {
         nodes.insert(ROOT, root);
         Tree { root: ROOT, nodes }
     }
-    fn sync(&mut self, w: &mut Toplevel) -> Result<()> {
+    fn sync(&mut self, w: &mut Surface) -> Result<()> {
         self.layout()?;
         if let Some(f) = self.fields.get(&self.focused) {
             let r = f.editor.caret_rect()?;
@@ -586,7 +586,7 @@ impl Form {
         self.invalid.paint = true;
         self.invalid.semantics = true;
     }
-    fn activate(&mut self, id: NodeId, w: &mut Toplevel) -> Result<()> {
+    fn activate(&mut self, id: NodeId, w: &mut Surface) -> Result<()> {
         if self.dialog {
             if id == CLOSE
                 && (self.fields[&ERROR].editor.text() == "correct"
@@ -636,7 +636,7 @@ impl Form {
         }
         Ok(())
     }
-    fn request(&mut self, r: Request, w: &mut Toplevel) -> Result<()> {
+    fn request(&mut self, r: Request, w: &mut Surface) -> Result<()> {
         if self.control.as_deref() == Some("action") {
             return Ok(());
         }
@@ -672,7 +672,7 @@ impl Form {
         self.changed();
         self.sync(w)
     }
-    fn key(&mut self, k: Key, w: &mut Toplevel) -> Result<()> {
+    fn key(&mut self, k: Key, w: &mut Surface) -> Result<()> {
         if self.control.as_deref() == Some("ignore-edit") {
             eprintln!("A11Y_FAULT_APPLIED ignore-edit");
             return Ok(());
@@ -813,7 +813,7 @@ impl Form {
         }
         Ok(())
     }
-    fn event_inner(&mut self, event: Event, w: &mut Toplevel) -> Result<()> {
+    fn event_inner(&mut self, event: Event, w: &mut Surface) -> Result<()> {
         self.refresh_fault();
         if self.control.as_deref() == Some("ignore-paste") && matches!(event, Event::Paste(_)) {
             eprintln!("A11Y_FAULT_APPLIED ignore-paste");
@@ -1060,10 +1060,10 @@ impl Form {
     }
 }
 impl Application for Form {
-    fn event(&mut self, e: Event, w: &mut Toplevel) -> Result<()> {
+    fn event(&mut self, e: Event, w: &mut Surface) -> Result<()> {
         self.event_inner(e, w)
     }
-    fn idle(&mut self, w: &mut Toplevel) -> Result<()> {
+    fn idle(&mut self, w: &mut Surface) -> Result<()> {
         self.refresh_fault();
         while let Ok(r) = self.requests.try_recv() {
             self.request(r, w)?;
@@ -1082,10 +1082,10 @@ impl Application for Form {
 }
 struct Dialog<'a>(&'a mut Form);
 impl Application for Dialog<'_> {
-    fn event(&mut self, e: Event, w: &mut Toplevel) -> Result<()> {
+    fn event(&mut self, e: Event, w: &mut Surface) -> Result<()> {
         self.0.event_inner(e, w)
     }
-    fn idle(&mut self, w: &mut Toplevel) -> Result<()> {
+    fn idle(&mut self, w: &mut Surface) -> Result<()> {
         self.0.idle(w)
     }
     fn poll_interval_ms(&self) -> u32 {

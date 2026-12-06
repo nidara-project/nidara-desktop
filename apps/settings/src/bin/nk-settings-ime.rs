@@ -4,9 +4,7 @@ use nk::ime_gate::{Observer, Snapshot};
 use nk::{Glyphs, Labels, Page, Window, WindowLook};
 use nk_settings::{exports::Exports, portal::Portal};
 use nk_text::{FontSet, ParleyBackend};
-use nk_wayland::{
-    Application, Event, Frame, Material, Options, Result, Toplevel, WindowBackground,
-};
+use nk_wayland::{Application, Event, Frame, Material, Options, Result, Surface, WindowBackground};
 use std::collections::BTreeSet;
 use std::fs::{File, read_to_string};
 use std::io::Write;
@@ -110,7 +108,7 @@ impl SearchProbe {
         }
     }
 
-    fn update(&mut self, actions: Vec<nk::Activated>, window: &mut Toplevel) -> Result<()> {
+    fn update(&mut self, actions: Vec<nk::Activated>, window: &mut Surface) -> Result<()> {
         for action in actions {
             if action.action == "search"
                 && let Some(nk::Value::Text(query)) = action.value
@@ -130,7 +128,7 @@ impl Application for SearchProbe {
     fn poll_interval_ms(&self) -> u32 {
         self.host.poll_interval_ms()
     }
-    fn event(&mut self, event: Event, window: &mut Toplevel) -> Result<()> {
+    fn event(&mut self, event: Event, window: &mut Surface) -> Result<()> {
         let configure = matches!(&event, Event::Configure);
         let (_, actions) = self.host.event(event, window)?;
         if configure {
@@ -138,7 +136,7 @@ impl Application for SearchProbe {
         }
         self.update(actions, window)
     }
-    fn idle(&mut self, window: &mut Toplevel) -> Result<()> {
+    fn idle(&mut self, window: &mut Surface) -> Result<()> {
         let actions = self.host.idle()?;
         self.update(actions, window)
     }
