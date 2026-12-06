@@ -7691,8 +7691,7 @@ fn toasted(toast: Option<crate::Toast>) -> Node {
     .into()
 }
 fn saved() -> crate::Toast {
-    crate::Toast::new("saved", "File saved", style(14.), "dismiss", "Close")
-        .button("Undo", "undo")
+    crate::Toast::new("saved", "File saved", style(14.), "dismiss", "Close").button("Undo", "undo")
 }
 
 #[test]
@@ -7714,7 +7713,10 @@ fn a_toast_reports_its_dismiss_action_with_its_id_when_its_time_is_up() {
     let next = crate::Toast::new("moved", "File moved", style(14.), "dismiss", "Close")
         .timeout(Duration::from_secs(1));
     relaid(&mut s, &toasted(Some(next)), t0 + after * 2);
-    assert!(s.due(t0 + after * 2 + Duration::from_millis(900)).is_empty());
+    assert!(
+        s.due(t0 + after * 2 + Duration::from_millis(900))
+            .is_empty()
+    );
     assert_eq!(s.due(t0 + after * 2 + Duration::from_secs(1)).len(), 1);
 }
 
@@ -7729,7 +7731,10 @@ fn a_toast_waits_while_the_pointer_is_on_it_and_one_that_stays_never_goes() {
     s.pointer_motion(pane[0] + 4., pane[1] + pane[3] / 2.);
     assert!(s.due(t0 + after * 3).is_empty(), "held while pointed at");
     s.pointer_leave();
-    assert!(s.due(t0 + after * 3 + after / 2).is_empty(), "its time starts again");
+    assert!(
+        s.due(t0 + after * 3 + after / 2).is_empty(),
+        "its time starts again"
+    );
     assert_eq!(s.due(t0 + after * 4 + Duration::from_millis(1)).len(), 1);
     let mut s = laid(&toasted(None), (400., 300.), 1.);
     relaid(&mut s, &toasted(Some(saved().stays())), t0);
@@ -7744,10 +7749,16 @@ fn a_toast_sits_at_the_bottom_centre_over_the_content_with_live_buttons() {
     relaid(&mut s, &toasted(Some(saved())), t0);
     settle(&mut s, &tokens(), &mut backend(), t0);
     let pane = rect(&s, "page/pane");
-    assert!((pane[0] + pane[2] / 2. - 180.).abs() < 1., "centred: {pane:?}");
+    assert!(
+        (pane[0] + pane[2] / 2. - 180.).abs() < 1.,
+        "centred: {pane:?}"
+    );
     let inset = tokens().spacing.px(tokens().status.toast_inset);
     assert_eq!(pane[1] + pane[3], 300. - inset, "at the bottom: {pane:?}");
-    assert!(rect(&s, "content/go")[1] < pane[1], "over the content, which stays");
+    assert!(
+        rect(&s, "content/go")[1] < pane[1],
+        "over the content, which stays"
+    );
     assert_eq!(s.announcement().as_deref(), Some("File saved"));
     let close = s
         .placed()

@@ -62,7 +62,8 @@ impl Component for ToastOverlay {
         Some(Box::new(Memory::default()))
     }
     fn reconcile(&self, state: Option<&mut dyn Any>) {
-        if let (Some(toast), Some(m)) = (&self.toast, state.and_then(|s| s.downcast_mut::<Memory>()))
+        if let (Some(toast), Some(m)) =
+            (&self.toast, state.and_then(|s| s.downcast_mut::<Memory>()))
         {
             m.last = Some(toast.clone());
         }

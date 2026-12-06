@@ -136,6 +136,11 @@ pub struct Model {
     pub nav_path: Vec<String>,
     /// The status page's empty state is loading.
     pub status_loading: bool,
+    /// The toast on show on the status page, by its number, and how many were shown.
+    pub toast: Option<usize>,
+    pub toasts: usize,
+    /// What the last toast's Undo did.
+    pub toast_note: String,
     pub accent: usize,
     pub toggle: bool,
     pub presses: u32,
@@ -188,6 +193,9 @@ impl Default for Model {
             deck_note: String::new(),
             nav_path: vec!["home".into()],
             status_loading: false,
+            toast: None,
+            toasts: 0,
+            toast_note: String::new(),
             accent: 0,
             toggle: false,
             presses: 0,
@@ -1505,6 +1513,36 @@ fn status_page(m: &Model, t: &TypeScale) -> Vec<Node> {
             body.clone(),
         ))
     };
+    let demo = nk::Column::new(
+        "st/toast/demo",
+        vec![
+            nk::Button::new("st/toast/save", "Save", "toast-show", body.clone()).into(),
+            nk::Label::new(
+                "st/toast/note",
+                if m.toast_note.is_empty() {
+                    "Save shows a toast; it goes by itself, or with its close button. Point at it and it waits."
+                } else {
+                    m.toast_note.as_str()
+                },
+                body.clone(),
+            )
+            .wrap()
+            .ink(Ink::Dim)
+            .into(),
+        ],
+    )
+    .gap(Space::S3)
+    .height(200.);
+    let toast = m.toast.map(|n| {
+        nk::Toast::new(
+            format!("saved-{n}"),
+            format!("Document {n} saved"),
+            body.clone(),
+            "toast-dismiss",
+            "Close",
+        )
+        .button("Undo", "toast-undo")
+    });
     vec![
         section(
             "st-spinners",
@@ -1513,6 +1551,12 @@ fn status_page(m: &Model, t: &TypeScale) -> Vec<Node> {
             spinners.into(),
         ),
         section("st-empty", "Empty state", t, empty.into()),
+        section(
+            "st-toast",
+            "Toast",
+            t,
+            nk::ToastOverlay::new("st/toast", demo, toast).into(),
+        ),
     ]
 }
 
