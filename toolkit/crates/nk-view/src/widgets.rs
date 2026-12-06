@@ -144,7 +144,7 @@ impl DeckPage {
     }
 }
 widget!(
-    /// Pages of which one shows at a time (`Gtk.Stack`, `Adw.ViewStack`; VIEW.md §21). A hidden
+    /// Pages of which one shows at a time (`Gtk.Stack`, `Adw.ViewStack`; VIEW.md §20). A hidden
     /// page keeps its scroll positions and field state until the app removes it from the deck,
     /// and a page coming on show fades in with the kit's motion tokens.
     PageDeck

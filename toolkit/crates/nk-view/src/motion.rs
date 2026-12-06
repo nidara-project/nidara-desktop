@@ -78,7 +78,7 @@ struct Slide {
     start: Instant,
 }
 
-/// A page deck's page on show, and its fade in when it came on show after another (§21).
+/// A page deck's page on show, and its fade in when it came on show after another (§20).
 struct DeckFade {
     visible: Key,
     ease: Option<Ease>,

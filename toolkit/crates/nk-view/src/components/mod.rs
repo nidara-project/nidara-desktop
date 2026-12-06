@@ -443,14 +443,14 @@ struct Entry {
     value: Option<Box<dyn Any>>,
     instance: u64,
     error: Option<String>,
-    /// The deck pages it was last built inside, outermost first (§21).
+    /// The deck pages it was last built inside, outermost first (§20).
     home: Vec<(Key, Key)>,
 }
 #[derive(Default)]
 pub(crate) struct StateStore {
     entries: HashMap<Key, Entry>,
     /// State of components on a deck's hidden page, by (deck, page), kept until the page shows
-    /// again or leaves the deck (§21).
+    /// again or leaves the deck (§20).
     parked: HashMap<(Key, Key), Vec<(Key, Entry)>>,
 }
 /// What one `expand` walk learns: the live keys, the deck pages it is inside, the decks it met.
@@ -682,7 +682,7 @@ impl StateStore {
         }
         walk(&mut tree, look, self, &mut live, text);
         // Gone state is dropped, unless it lies on a page a deck still holds but hides: that
-        // waits, parked, with its interaction cancelled (§21). A page of a deck that is itself
+        // waits, parked, with its interaction cancelled (§20). A page of a deck that is itself
         // out of the tree goes back through the same test, so a deck on a hidden page of
         // another keeps its pages too.
         let mut gone = Vec::new();

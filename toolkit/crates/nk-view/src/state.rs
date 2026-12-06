@@ -176,7 +176,7 @@ pub struct ViewState {
     components: StateStore,
     /// Each scroll region's offset by key, as last clamped, or as input asked since.
     offsets: HashMap<Key, f64>,
-    /// The deck pages each scroll region of the last view lay in (§21).
+    /// The deck pages each scroll region of the last view lay in (§20).
     scroll_homes: HashMap<Key, Vec<(Key, Key)>>,
     /// Offsets of scroll regions on a deck's hidden pages, by (deck, page), with their homes.
     parked_offsets: HashMap<(Key, Key), Vec<(Key, f64, Vec<(Key, Key)>)>>,
@@ -510,7 +510,7 @@ impl ViewState {
     /// `layout` for a view that takes only `bounds` of its surface (a panel along one edge):
     /// everything it gives back, from hit-testing to the regions, is in surface coordinates.
     /// A scroll region on a page its deck now hides keeps its offset until the page shows
-    /// again; the page on show gets back what it had (§21). Same rule as the component state.
+    /// again; the page on show gets back what it had (§20). Same rule as the component state.
     fn park_offsets(&mut self, view: &Node) {
         let now = view.decks();
         let mut gone: Vec<(Key, f64, Vec<(Key, Key)>)> = Vec::new();

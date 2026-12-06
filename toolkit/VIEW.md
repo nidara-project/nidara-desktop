@@ -38,6 +38,7 @@ the tree with `.into()`. The setters every piece has (`grow`, `width`, `height`,
 | A value in a range; one at a list row's end | `nk::Slider` (`nk::SliderRange`), `nk::SliderEnd` |
 | Text the kit edits; text the app edits; search | `nk::Entry`, `nk::Field`, `nk::SearchEntry` |
 | A header that shows what follows; a long list | `nk::Expander`, `nk::ListView` |
+| Pages of which one shows at a time (§20) | `nk::PageDeck` of `nk::DeckPage`s |
 | File browser views | `nk::PlacesSidebar`, `nk::FileList`, `nk::PathBar` over `nk::files` |
 | Font preview and modal chooser | `nk::FontButton`, `nk::FontDialog` with `nk::FontChoice` |
 | Single-selection list inside a group | `nk::ListBox`, `nk::ListBoxOption` |
@@ -1598,3 +1599,30 @@ commands and the host owns it.
 
 Not carried yet: submenus, rows with icons or accelerators, and typing to find a row; no menu
 in the shell asks for them.
+
+## 20. Page deck (#1278)
+
+`nk::PageDeck::new(key, visible, pages)` shows one page of several (`Gtk.Stack`,
+`Adw.ViewStack`, `NSTabView` without tabs, a `switch` in a SwiftUI `body`). Each page is an
+`nk::DeckPage`: `new(key, content)` for the page on show, `lazy(key)` for the others, so a deck
+of ten pages builds one. What switches it is the app's: a `Segmented` (#1275's
+`Adw.ViewSwitcher`), a sidebar, an action; the deck only holds the pages.
+
+- **In the tree it is a vertical stack** (`Kind::Stack` with `deck: Some(Deck)`) holding the page
+  on show, so every walk of the tree (layout, hits, focus, readers, painting) sees only that
+  page. A hidden page has no hits, no focus and no reader nodes because it is not there.
+- **A hidden page keeps what the kit retains for it**, keyed by (deck, page): the component
+  state (`StateStore`: an entry's text and selection, a slider's drag cancelled) and each scroll
+  region's offset. Interaction in flight is cancelled when it hides, as for any component that
+  leaves the tree. Coming back on show, the page gets them back. Taking a page out of `pages`
+  drops what it kept. A deck on a hidden page of another deck keeps its own pages too.
+- **Focus is not kept**: a focused control on a page that hides loses focus, as one that leaves
+  the tree does.
+- **A page coming on show fades in** with `motion.base` and `motion.ease`, its content forming
+  as a reveal's does (`appear::formation`). The first page a deck shows is just there; with
+  reduced motion, or `.fade(false)`, every page is. There is no slide yet.
+- **Mistakes are criticals**: a page key used twice, or a `visible` page with no content. The
+  deck then shows an empty spacer.
+
+Not carried yet: a slide between pages, restoring the focus a page had, and pages with titles
+or icons for a switcher to read (the app gives the switcher its labels).

@@ -1178,7 +1178,7 @@ impl Layouter<'_> {
             }
             Kind::Stack(s) => {
                 if s.deck.is_some() {
-                    // A page coming on show forms as a reveal's content does (§21).
+                    // A page coming on show forms as a reveal's content does (§20).
                     let (formed, content) = crate::appear::formation(self.progress(&n.key, true));
                     inner.alpha *= content;
                     inner.formed *= formed;

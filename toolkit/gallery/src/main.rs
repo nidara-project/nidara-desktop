@@ -141,6 +141,10 @@ impl Gallery {
                 self.model.size = *i;
                 return self.rebuild();
             }
+            if a.key.0 == format!("dk/switch/{i}") {
+                self.model.deck = *i;
+                return self.rebuild();
+            }
             if a.key.0 == format!("ck/live/r{i}/mark") {
                 self.model.choice = *i;
                 return self.rebuild();
@@ -220,6 +224,11 @@ impl Gallery {
             }
             "list-open" => {
                 self.model.list_opened += 1;
+            }
+            "deck-note" => {
+                if let Some(nk::Value::Text(text)) = a.value {
+                    self.model.deck_note = text;
+                }
             }
             "entry-edit" => {
                 if let Some(nk::Value::Text(text)) = a.value {

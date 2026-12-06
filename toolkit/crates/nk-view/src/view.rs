@@ -269,7 +269,7 @@ impl Decks {
             .cloned()
     }
 }
-/// What makes a stack a page deck (VIEW.md §21, `Gtk.Stack`): it holds only its visible page,
+/// What makes a stack a page deck (VIEW.md §20, `Gtk.Stack`): it holds only its visible page,
 /// and the kit keeps the retained state of the deck's hidden pages until the app removes them.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Deck {
@@ -633,7 +633,7 @@ impl Node {
     pub(crate) fn column(key: impl Into<Key>, children: Vec<Node>) -> Self {
         Self::stack(key, Axis::Vertical, children)
     }
-    /// A page deck showing `page`, the node of its page `visible` among `pages` (§21).
+    /// A page deck showing `page`, the node of its page `visible` among `pages` (§20).
     pub(crate) fn deck(key: impl Into<Key>, visible: Key, pages: Vec<Key>, page: Node) -> Self {
         let mut deck = Self::stack(key, Axis::Vertical, vec![page]);
         if let Kind::Stack(stack) = &mut deck.kind {
