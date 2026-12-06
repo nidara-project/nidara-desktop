@@ -101,7 +101,7 @@
         {"name": "Badge", "nk": [], "gtk": "no equivalent", "appkit": "badge", "swiftui": ".badge(_:)", "status": "hand", "users": "dock, CC"},
         {"name": "Status badge", "nk": ["nk::Badge"], "gtk": "Gtk.Label (composed)", "appkit": "NSTextField (composed)", "swiftui": "Text in a capsule", "status": "view", "users": "Settings → Apps (#1103 8h)", "page": "text"},
         {"name": "Inline feedback", "nk": [], "gtk": "Adw.Banner (not used)", "appkit": "inline alert", "swiftui": "no equivalent", "status": "missing", "users": ""},
-        {"name": "Toast", "nk": [], "gtk": "Adw.Toast", "appkit": "no equivalent", "swiftui": "no equivalent", "status": "missing", "users": ""},
+        {"name": "Toast", "nk": ["nk::ToastOverlay", "nk::Toast"], "gtk": "Adw.Toast / Adw.ToastOverlay", "appkit": "no equivalent", "swiftui": "no equivalent", "status": "view", "users": "this gallery", "page": "waiting"},
         {"name": "Empty state", "nk": ["nk::EmptyState"], "gtk": "Adw.StatusPage", "appkit": "no equivalent", "swiftui": "ContentUnavailableView", "status": "view", "users": "this gallery", "page": "waiting"},
         {"name": "Alert", "nk": ["nk::Alert"], "gtk": "Gtk.AlertDialog", "appkit": "NSAlert", "swiftui": ".alert / .confirmationDialog", "status": "view", "users": "Settings, this gallery", "page": "dialog"},
         {"name": "File open and save", "nk": [], "gtk": "Gtk.FileDialog", "appkit": "NSOpenPanel / NSSavePanel", "swiftui": ".fileImporter / .fileExporter", "status": "view", "users": "The portal chooser (nidara-file-chooser), built from nk::FileList, nk::PathBar and nk::PlacesSidebar", "page": "files"},

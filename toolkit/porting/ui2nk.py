@@ -606,6 +606,12 @@ class Port:
             return self.deck(o, key, kids, depth)
         if cls in ("Adw.NavigationView",):
             return self.navigation(o, key, kids, depth)
+        if cls in ("Adw.ToastOverlay",):
+            child = kids[0] if kids else None
+            inner = [x for x in self.emit(child, key, depth + 1) if not x.lstrip().startswith("//")] if child else []
+            base = inner[0].strip() if inner else f"nk::Spacer::new({json.dumps(key + '/content')})"
+            return (f"nk::ToastOverlay::new({k}, {base}, m.{field(key.split('/')[-1])}_toast.clone())"
+                    f"  // the toast on show: nk::Toast::new(id, title, style, dismiss, close)")
         if cls in ("Gtk.Spinner", "Adw.Spinner"):
             # Gtk.Spinner is 16 px unless sized; Adw.Spinner fills what it is given, 32 is its usual.
             size = "16.0" if cls == "Gtk.Spinner" else "32.0"

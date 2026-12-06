@@ -40,6 +40,7 @@ the tree with `.into()`. The setters every piece has (`grow`, `width`, `height`,
 | A header that shows what follows; a long list | `nk::Expander`, `nk::ListView` |
 | Pages of which one shows at a time (§20); pages pushed over one another (§21) | `nk::PageDeck` of `nk::DeckPage`s; `nk::NavigationStack` of `nk::NavPage`s |
 | Work of unknown length; a view with nothing to show yet (§22) | `nk::Spinner`, `nk::EmptyState` |
+| A short message that goes by itself (§23) | `nk::ToastOverlay` with an `nk::Toast` |
 | File browser views | `nk::PlacesSidebar`, `nk::FileList`, `nk::PathBar` over `nk::files` |
 | Font preview and modal chooser | `nk::FontButton`, `nk::FontDialog` with `nk::FontChoice` |
 | Single-selection list inside a group | `nk::ListBox`, `nk::ListBoxOption` |
@@ -1690,3 +1691,34 @@ or a popup.
 
 Not carried yet: a spinner's busy state to a reader (`Adw.Spinner` is not announced either; an
 app says it in its label), and an empty state's own scroll when its texts outgrow a short pane.
+
+## 23. Toast (#1275)
+
+`nk::ToastOverlay::new(key, content, toast)` is a view with room for a toast at its bottom
+(`Adw.ToastOverlay`): `content` as it is, and over it the `nk::Toast` the app has on show, if
+any. `nk::Toast::new(id, title, style, dismiss, close)` is the message; `.button(label, action)`
+adds one to act on it (Undo), `.timeout(d)` changes how long it stays, `.stays()` keeps it until
+the app takes it away.
+
+- **The app holds which toast is on show**, as it holds everything; one at a time. An app with
+  several queues them in its model and shows the next when one is dismissed.
+- **The kit draws it** on glass (a pill `Pane`), centred at the bottom, `inset` spacing steps
+  from the edge, its text wrapping at the tokens' width, with the app's button and a close
+  button (`nd-window-close`, named `close` to a reader). It comes in and goes out as a reveal
+  does (§7), its glass forming; while it goes, the overlay draws the last toast it showed from
+  its own state, so it does not vanish at once.
+- **It goes by itself.** `Component::timer` lets a placed component ask the view for a
+  countdown; `ViewState` keeps one per toast, started when that toast (by `id`) is first placed
+  and started again for a new `id`. `ViewState::due(now)` returns the countdowns that ended, as
+  the toast's `dismiss` action with `Value::Text(id)`; `AppWindow` calls it on each turn. The
+  close button reports the same action and value. The app then takes the toast out of its
+  model; one it keeps is not reported again.
+- **It waits for the person.** While the pointer is over its glass or the focus is inside it, its
+  time starts again, so a toast never goes from under someone reading or reaching for it.
+- **A reader is told.** `Component::announcement` gives the toast's message, and the window sets
+  it as its root node's polite announcement.
+- **Its measures are tokens** (`status.json` `toast`): inset, padding and gap as spacing steps,
+  the text width, the time, the close glyph's size.
+
+Not carried yet: a toast's priority over the one on show (`Adw.Toast`'s `priority`), and
+custom content in place of its title.

@@ -619,7 +619,8 @@ pub fn switch_from(component: &Value, set: &Value) -> Result<SwitchStyle, String
 }
 
 /// The status pieces' measures and colours (`components.json` `status`, from
-/// `toolkit/tokens/status.json`): `nk::Spinner` and `nk::EmptyState` (VIEW.md §22).
+/// `toolkit/tokens/status.json`): `nk::Spinner` and `nk::EmptyState` (VIEW.md §22), and
+/// `nk::Toast` (§23).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct StatusStyle {
     /// The spinner's stroke, as a share of its size, and its least width in px.
@@ -638,6 +639,14 @@ pub struct StatusStyle {
     pub icon_gap: Space,
     pub text_gap: Space,
     pub child_gap: Space,
+    /// A toast's room from its view's edge, its padding, the gap between its parts, the width
+    /// its text wraps at, how long it stays, and its close glyph.
+    pub toast_inset: Space,
+    pub toast_padding: (Space, Space),
+    pub toast_gap: Space,
+    pub toast_width: f64,
+    pub toast_timeout: std::time::Duration,
+    pub toast_close: f64,
 }
 pub fn status_from(component: &Value, set: &Value) -> Result<StatusStyle, String> {
     let n = |part: &str, k: &str| {
@@ -655,13 +664,14 @@ pub fn status_from(component: &Value, set: &Value) -> Result<StatusStyle, String
             .ok_or_else(|| format!("colors.json: no {name}"))
             .and_then(parse_color)
     };
-    let space = |k: &str| -> Result<Space, String> {
-        let step = n("empty", k)?;
+    let step = |part: &str, k: &str| -> Result<Space, String> {
+        let step = n(part, k)?;
         Space::ALL
             .into_iter()
             .find(|s| format!("{s:?}") == format!("S{step}"))
-            .ok_or_else(|| format!("status: empty.{k} is not a spacing step: {step}"))
+            .ok_or_else(|| format!("status: {part}.{k} is not a spacing step: {step}"))
     };
+    let space = |k: &str| step("empty", k);
     let period = n("spinner", "periodMs")?;
     if period <= 0. {
         return Err("status: spinner.periodMs must be over 0".into());
@@ -679,6 +689,12 @@ pub fn status_from(component: &Value, set: &Value) -> Result<StatusStyle, String
         icon_gap: space("iconGap")?,
         text_gap: space("textGap")?,
         child_gap: space("childGap")?,
+        toast_inset: step("toast", "inset")?,
+        toast_padding: (step("toast", "paddingY")?, step("toast", "paddingX")?),
+        toast_gap: step("toast", "gap")?,
+        toast_width: n("toast", "maxWidth")?,
+        toast_timeout: std::time::Duration::from_secs_f64(n("toast", "timeoutMs")? / 1000.),
+        toast_close: n("toast", "closeIconSize")?,
     })
 }
 /// The status badge's measures and colours (`components.json` `badge`, from

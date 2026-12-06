@@ -44,6 +44,8 @@ mod context;
 pub use context::*;
 mod badge;
 mod empty_state;
+mod toast;
+pub use toast::{Timer, ToastOverlay, ToastSpec, ToastTimeout};
 mod spinner;
 pub use empty_state::{EmptyArt, EmptyState};
 #[cfg(test)]
@@ -356,6 +358,15 @@ pub trait Component: Any {
     fn state(&self) -> Option<Box<dyn Any>> {
         None
     }
+    /// A countdown the view keeps for it while it is placed (a toast's): the view reports its
+    /// action when it ends (`ViewState::due`).
+    fn timer(&self) -> Option<Timer> {
+        None
+    }
+    /// What a reader is told, politely, when it changes (a toast's message).
+    fn announcement(&self) -> Option<String> {
+        None
+    }
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Part {
@@ -386,6 +397,7 @@ pub enum Part {
     Badge(Badge),
     Spinner(Spinner),
     EmptyState(EmptyState),
+    ToastOverlay(ToastOverlay),
     CropArea(CropArea),
     Cropper(Cropper),
     Picture(Picture),
@@ -434,6 +446,7 @@ impl Part {
             Self::Badge(c) => c,
             Self::Spinner(c) => c,
             Self::EmptyState(c) => c,
+            Self::ToastOverlay(c) => c,
             Self::CropArea(c) => c,
             Self::Cropper(c) => c,
             Self::Picture(c) => c,

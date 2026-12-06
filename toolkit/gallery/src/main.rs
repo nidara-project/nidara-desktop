@@ -225,6 +225,24 @@ impl Gallery {
             "list-open" => {
                 self.model.list_opened += 1;
             }
+            "toast-show" => {
+                self.model.toasts += 1;
+                self.model.toast = Some(self.model.toasts);
+                self.model.toast_note.clear();
+            }
+            "toast-dismiss" => {
+                // Only the toast on show: one dismissed after another took its place stays.
+                if let (Some(nk::Value::Text(id)), Some(n)) = (&a.value, self.model.toast)
+                    && *id == format!("saved-{n}")
+                {
+                    self.model.toast = None;
+                }
+            }
+            "toast-undo" => {
+                if let Some(n) = self.model.toast.take() {
+                    self.model.toast_note = format!("Undone: document {n} is as it was.");
+                }
+            }
             "status-toggle" => {
                 self.model.status_loading = !self.model.status_loading;
             }

@@ -3,6 +3,7 @@
     "The Kit's status pieces (#1275): nk::Spinner, work going on of unknown length, and nk::EmptyState, a view with nothing to show yet. Proposed values, not taken from a TS original (the TS desktop had neither); final values require owner live review.",
     "Default applies to every dark/reduceTransparency variant; variants override whole fields like list.json. Exported once as status in each components.json mode variant.",
     "spinner: an arc of arcFraction of the circle turning once every periodMs over a full ring (track); its stroke is strokeRatio of the spinner's size, never under minStroke px. Content, not material: text colour, never the accent, which marks selection. It keeps turning with reduced motion, as GTK's and AppKit's do: it is the only sign the work goes on.",
+    "toast: a short message on glass at the bottom of a view, inset space steps from its edge, padding steps inside, gap steps between its text, its button and its close button; its text wraps at maxWidth; it goes by itself after timeoutMs unless the app says otherwise, and the wait starts again while the pointer or the focus is on it. closeIconSize is the close glyph.",
     "empty: the icon above the title, iconSize across (compactIconSize in an empty state made compact), in --nidara-text-dim; the texts at most maxWidth wide, centred. Gaps are Space steps (4 px each): iconGap under the icon, textGap between title and description, childGap above what it offers (a button)."
   ],
   "default": {
@@ -13,6 +14,15 @@
       "periodMs": 1000,
       "color": "--nidara-text",
       "track": "--nidara-border"
+    },
+    "toast": {
+      "inset": 6,
+      "paddingY": 2,
+      "paddingX": 4,
+      "gap": 3,
+      "maxWidth": 480,
+      "timeoutMs": 5000,
+      "closeIconSize": 16
     },
     "empty": {
       "iconSize": 96,

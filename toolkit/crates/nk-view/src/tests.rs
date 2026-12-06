@@ -7678,3 +7678,110 @@ fn a_loading_empty_state_shows_a_spinner_instead_of_its_glyph() {
     assert!(s.rect(&Key::from("empty/spinner")).is_some());
     assert!(s.animating());
 }
+
+fn toasted(toast: Option<crate::Toast>) -> Node {
+    crate::ToastOverlay::new(
+        "page",
+        Node::column(
+            "content",
+            vec![crate::Button::new("content/go", "Go", "go", style(14.)).into()],
+        ),
+        toast,
+    )
+    .into()
+}
+fn saved() -> crate::Toast {
+    crate::Toast::new("saved", "File saved", style(14.), "dismiss", "Close").button("Undo", "undo")
+}
+
+#[test]
+fn a_toast_reports_its_dismiss_action_with_its_id_when_its_time_is_up() {
+    let t0 = Instant::now();
+    let mut s = laid(&toasted(None), (400., 300.), 1.);
+    relaid(&mut s, &toasted(Some(saved())), t0);
+    let after = tokens().status.toast_timeout;
+    assert!(s.due(t0 + after / 2).is_empty(), "not yet");
+    let due = s.due(t0 + after + Duration::from_millis(1));
+    assert_eq!(due.len(), 1);
+    assert_eq!(due[0].action, "dismiss");
+    assert_eq!(due[0].value, Some(Value::Text("saved".into())));
+    assert!(
+        s.due(t0 + after * 2).is_empty(),
+        "reported once, until the app takes it away"
+    );
+    // A new toast in its place starts its own time.
+    let next = crate::Toast::new("moved", "File moved", style(14.), "dismiss", "Close")
+        .timeout(Duration::from_secs(1));
+    relaid(&mut s, &toasted(Some(next)), t0 + after * 2);
+    assert!(
+        s.due(t0 + after * 2 + Duration::from_millis(900))
+            .is_empty()
+    );
+    assert_eq!(s.due(t0 + after * 2 + Duration::from_secs(1)).len(), 1);
+}
+
+#[test]
+fn a_toast_waits_while_the_pointer_is_on_it_and_one_that_stays_never_goes() {
+    let t0 = Instant::now();
+    let mut s = laid(&toasted(None), (400., 300.), 1.);
+    relaid(&mut s, &toasted(Some(saved())), t0);
+    let after = tokens().status.toast_timeout;
+    relaid(&mut s, &toasted(Some(saved())), t0 + Duration::from_secs(1));
+    let pane = rect(&s, "page/pane");
+    s.pointer_motion(pane[0] + 4., pane[1] + pane[3] / 2.);
+    assert!(s.due(t0 + after * 3).is_empty(), "held while pointed at");
+    s.pointer_leave();
+    assert!(
+        s.due(t0 + after * 3 + after / 2).is_empty(),
+        "its time starts again"
+    );
+    assert_eq!(s.due(t0 + after * 4 + Duration::from_millis(1)).len(), 1);
+    let mut s = laid(&toasted(None), (400., 300.), 1.);
+    relaid(&mut s, &toasted(Some(saved().stays())), t0);
+    assert!(s.due(t0 + after * 10).is_empty());
+}
+
+#[test]
+fn a_toast_sits_at_the_bottom_centre_over_the_content_with_live_buttons() {
+    let t0 = Instant::now();
+    let mut s = laid(&toasted(None), (360., 300.), 1.);
+    assert!(s.announcement().is_none());
+    relaid(&mut s, &toasted(Some(saved())), t0);
+    settle(&mut s, &tokens(), &mut backend(), t0);
+    let pane = rect(&s, "page/pane");
+    assert!(
+        (pane[0] + pane[2] / 2. - 180.).abs() < 1.,
+        "centred: {pane:?}"
+    );
+    let inset = tokens().spacing.px(tokens().status.toast_inset);
+    assert_eq!(pane[1] + pane[3], 300. - inset, "at the bottom: {pane:?}");
+    assert!(
+        rect(&s, "content/go")[1] < pane[1],
+        "over the content, which stays"
+    );
+    assert_eq!(s.announcement().as_deref(), Some("File saved"));
+    let close = s
+        .placed()
+        .iter()
+        .find(|p| p.key == Key::from("page/close"))
+        .unwrap();
+    let What::Control(c) = &close.what else {
+        panic!("not a control")
+    };
+    assert_eq!(c.name, "Close");
+    assert!(s.rect(&Key::from("page/button")).is_some(), "its Undo");
+}
+
+#[test]
+fn a_toast_going_away_is_drawn_from_memory_while_it_closes() {
+    let t0 = Instant::now();
+    let mut s = laid(&toasted(None), (400., 300.), 1.);
+    relaid(&mut s, &toasted(Some(saved())), t0);
+    relaid(&mut s, &toasted(Some(saved())), t0 + Duration::from_secs(2));
+    relaid(&mut s, &toasted(None), t0 + Duration::from_secs(3));
+    assert!(
+        s.rect(&Key::from("page/title")).is_some(),
+        "still there while it closes"
+    );
+    assert!(s.announcement().is_none(), "nothing more to say");
+}
