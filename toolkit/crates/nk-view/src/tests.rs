@@ -7858,6 +7858,8 @@ fn what_two_forms_share_keeps_its_state_and_focus_across_a_width() {
     assert_eq!(s.focus(), Some(&field));
     let narrow = rect(&s, "shared/field");
     laid_at(&mut s, &adaptive(true), t.expanded_from + 100.);
+    assert!(s.rect(&Key::from("expanded")).is_some(), "the wide form now");
+    assert!(s.rect(&Key::from("compact")).is_none());
     assert_ne!(rect(&s, "shared/field"), narrow, "moved into the wide form");
     assert_eq!(s.component_instance(&field), instance, "the same field");
     assert_eq!(s.focus(), Some(&field), "still focused");
