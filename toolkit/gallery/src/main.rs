@@ -225,6 +225,9 @@ impl Gallery {
             "list-open" => {
                 self.model.list_opened += 1;
             }
+            "status-toggle" => {
+                self.model.status_loading = !self.model.status_loading;
+            }
             "nav-push" => {
                 let n = self.model.nav_path.len();
                 self.model.nav_path.push(format!("folder-{n}"));

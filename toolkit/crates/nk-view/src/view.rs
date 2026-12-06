@@ -790,7 +790,10 @@ impl Node {
     }
     /// A spinner (`nk::Spinner`), `size` across: drawn, never a control (VIEW.md §22).
     pub(crate) fn spinner(key: impl Into<Key>, size: f64) -> Self {
-        Self::drawing(key, crate::Part::Spinner(crate::components::Spinner { size }))
+        Self::drawing(
+            key,
+            crate::Part::Spinner(crate::components::Spinner { size }),
+        )
     }
     /// An on/off switch (VIEW.md §12.6), at the tokens' size. It is drawn only: put it in a
     /// control with `Role::Toggle` and `marked(on)`, which is what is pressed and said.

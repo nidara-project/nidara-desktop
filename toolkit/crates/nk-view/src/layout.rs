@@ -632,7 +632,10 @@ impl Layouter<'_> {
     }
 
     fn measure(&mut self, n: &Node, width: f64, previous: Option<Previous<'_>>) -> Measured {
-        let available = n.width.unwrap_or(width).min(n.max_width.unwrap_or(f64::INFINITY));
+        let available = n
+            .width
+            .unwrap_or(width)
+            .min(n.max_width.unwrap_or(f64::INFINITY));
         let previous = previous.filter(|p| {
             p.node.key == n.key
                 && std::mem::discriminant(&p.node.kind) == std::mem::discriminant(&n.kind)

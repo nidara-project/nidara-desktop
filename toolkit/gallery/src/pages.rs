@@ -58,7 +58,7 @@ fn status_text(s: &str) -> &'static str {
 }
 
 /// Each page: its id (what the check and `--page` name), its title and its glyph.
-pub const PAGES: [(&str, &str, &str); 37] = [
+pub const PAGES: [(&str, &str, &str); 38] = [
     ("status", "Status", "nd-emblem-default"),
     ("window", "Window", "nd-sidebar-show"),
     ("button", "Button", "nd-hand"),
@@ -85,6 +85,11 @@ pub const PAGES: [(&str, &str, &str); 37] = [
     ("disclosure", "Disclosure", "nd-pan-end"),
     ("deck", "Page deck", "nd-view-grid"),
     ("navigation", "Navigation stack", "nd-pan-end"),
+    (
+        "waiting",
+        "Spinner and empty state",
+        "nd-preferences-system-time",
+    ),
     ("entry", "Text field", "nd-input-keyboard"),
     ("search", "Search", "nd-system-search"),
     ("time", "Time field", "nd-preferences-system-time"),
@@ -129,6 +134,8 @@ pub struct Model {
     pub deck_note: String,
     /// The navigation stack sample's path, bottom first: "home", then folders pushed over it.
     pub nav_path: Vec<String>,
+    /// The status page's empty state is loading.
+    pub status_loading: bool,
     pub accent: usize,
     pub toggle: bool,
     pub presses: u32,
@@ -180,6 +187,7 @@ impl Default for Model {
             deck: 0,
             deck_note: String::new(),
             nav_path: vec!["home".into()],
+            status_loading: false,
             accent: 0,
             toggle: false,
             presses: 0,
@@ -423,6 +431,7 @@ fn page(id: &str, m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> Ve
         "disclosure" => disclosures(m, t),
         "deck" => deck(m, t),
         "navigation" => navigation(m, t),
+        "waiting" => status_page(m, t),
         // One text field page (owner, #1156): the kit's field, then the CC's password field
         // that still uses the old one.
         "entry" => {
@@ -1450,6 +1459,61 @@ fn navigation(m: &Model, t: &TypeScale) -> Vec<Node> {
         t,
         stack.into(),
     )]
+}
+
+fn status_page(m: &Model, t: &TypeScale) -> Vec<Node> {
+    let body = t.style(Type::Body, Weight::Regular);
+    let spinners = nk::Row::new(
+        "st/spinners",
+        [16., 24., 32., 48.]
+            .iter()
+            .map(|&size| nk::Spinner::new(format!("st/spinner/{size}"), size).into())
+            .collect(),
+    )
+    .gap(Space::S6)
+    .align(Align::Center);
+    let empty = if m.status_loading {
+        nk::EmptyState::new(
+            "st/empty",
+            "nd-folder",
+            "Looking for Files",
+            t.style(Type::Title2, Weight::Bold),
+        )
+        .loading()
+        .description("This takes a moment on a slow disk.", body.clone())
+        .child(nk::Button::new(
+            "st/empty/stop",
+            "Stop",
+            "status-toggle",
+            body.clone(),
+        ))
+    } else {
+        nk::EmptyState::new(
+            "st/empty",
+            "nd-folder",
+            "No Files Here",
+            t.style(Type::Title2, Weight::Bold),
+        )
+        .description(
+            "Files you put in this folder show up here. Look again to show the loading state.",
+            body.clone(),
+        )
+        .child(nk::Button::new(
+            "st/empty/look",
+            "Look Again",
+            "status-toggle",
+            body.clone(),
+        ))
+    };
+    vec![
+        section(
+            "st-spinners",
+            "Spinners: 16, 24, 32 and 48 px",
+            t,
+            spinners.into(),
+        ),
+        section("st-empty", "Empty state", t, empty.into()),
+    ]
 }
 
 fn segmenteds(m: &Model, t: &TypeScale) -> Vec<Node> {

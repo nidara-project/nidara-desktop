@@ -7627,7 +7627,12 @@ fn empty(width: f64, offer: bool) -> ViewState {
             style(14.),
         );
     if offer {
-        e = e.child(crate::Button::new("empty/new", "New Folder", "new-folder", style(14.)));
+        e = e.child(crate::Button::new(
+            "empty/new",
+            "New Folder",
+            "new-folder",
+            style(14.),
+        ));
     }
     laid(&e.into(), (width, 600.), 1.)
 }
@@ -7638,7 +7643,11 @@ fn an_empty_state_centres_its_texts_at_most_the_tokens_width() {
     let s = empty(900., false);
     let d = rect(&s, "empty/description");
     assert!(d[2] <= max + 0.5, "at most {max} wide, got {}", d[2]);
-    assert!(d[2] > max / 2., "and it uses that room to wrap, got {}", d[2]);
+    assert!(
+        d[2] > max / 2.,
+        "and it uses that room to wrap, got {}",
+        d[2]
+    );
     let centre = |r: Rect| r[0] + r[2] / 2.;
     assert!((centre(d) - 450.).abs() < 1., "centred: {d:?}");
     assert!((centre(rect(&s, "empty/title")) - 450.).abs() < 1.);

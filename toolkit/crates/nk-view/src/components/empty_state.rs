@@ -58,8 +58,12 @@ impl Component for EmptyState {
             EmptyArt::None => {}
         }
         body.push(
-            Node::text(cx.key("title"), self.title.clone(), centred(&self.title_style))
-                .lines(usize::MAX),
+            Node::text(
+                cx.key("title"),
+                self.title.clone(),
+                centred(&self.title_style),
+            )
+            .lines(usize::MAX),
         );
         if let Some((text, style)) = &self.description {
             body.push(gap("text-gap", t.text_gap));

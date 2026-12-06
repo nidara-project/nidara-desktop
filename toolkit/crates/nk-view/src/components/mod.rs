@@ -43,8 +43,8 @@ pub use surface::Surface;
 mod context;
 pub use context::*;
 mod badge;
-mod spinner;
 mod empty_state;
+mod spinner;
 pub use empty_state::{EmptyArt, EmptyState};
 #[cfg(test)]
 pub(crate) use spinner::phase as spinner_phase;
@@ -61,13 +61,13 @@ mod segment;
 mod swatch;
 mod switch;
 pub use badge::Badge;
-pub use spinner::Spinner;
 pub use button::{Button, ButtonAppearance};
 pub use check::Check;
 pub use cropper::{Crop, CropArea, Cropper};
 pub use picture::Picture;
 pub use picture_grid::{PictureGrid, PictureTile};
 pub use segment::Segment;
+pub use spinner::Spinner;
 pub use swatch::Swatch;
 pub use switch::Switch;
 
