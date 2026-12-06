@@ -691,8 +691,8 @@ window title; the system menu's icon, changed through the portal's file chooser
   and a tray icon given as a file are pictures (`bar::Pictures`, through `nk_icons::read_app_icon`).
 - The Rust bar follows these homes in #1177.
 Displays (8f) is a page module under `display/view.rs`. The same model draws the
-Super+P projection selector (`selector_rows`), a one-page `Window`
-(`simple`, VIEW.md §13.2): a projection chosen there is previewed at once, with
+Super+P projection selector (`selector_rows`), an `nk::Window` without a
+sidebar (VIEW.md §13.2): a projection chosen there is previewed at once, with
 the same alert as Apply.
 The selector can rebuild after a Display1 failure or a preview state change
 even with incomplete translations. Its controls and statuses fall back to
@@ -816,8 +816,8 @@ Both exporters take one folder or none (`build/settings-data`) and refuse an opt
 prints the usage. An option used to be taken for the folder: a stray `--help/` export was committed.
 
 **nk-view is the kit's one way to build, for apps too (#1079, `VIEW.md` §13).**
-For a single-page window, use `nk::run_simple_window` (#1265) with
-`SimpleWindowOptions` and a `SimpleWindowModel`. The Kit supplies the window loop,
+For a single-page window, use `nk::run_window` (#1265) with
+`WindowOptions` and a `WindowModel`. The Kit supplies the window loop,
 standard glyphs and fonts, appearance refresh and recovery, sizing and focus
 handoff. The Gallery shows a resizable page. About uses `fit_content` to size the
 same window from its content and `ActivationRequest` to launch Settings from an action.

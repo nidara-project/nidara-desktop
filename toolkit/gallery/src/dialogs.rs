@@ -274,12 +274,6 @@ fn system_sample(alert: bool, timed: bool) -> Result<DialogAnswer> {
     };
     let host = Window::new(
         WindowLook::load(&exports, &a)?,
-        WindowLabels {
-            show_sidebar: String::new(),
-            hide_sidebar: String::new(),
-            back: String::new(),
-            forward: String::new(),
-        },
         title,
         Box::new(ParleyBackend::with_system_fonts(Arc::new(
             FontSet::discover_required()?,

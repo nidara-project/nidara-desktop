@@ -1554,8 +1554,8 @@ compositor cancels even when a reply is late. Ordinary value edits keep semantic
 control IDs; topology/selection/confirmation replace the corresponding content
 with a fresh publication namespace. The native app still owns one Bridge.
 
-The separate `nidara-display-selector` binary is a one-page `nk::Window`
-(`simple`, #1103 8z d4), with its own app-id. Hyalo's locked-state-guarded `display-selector` action
+The separate `nidara-display-selector` binary is an `nk::Window` without a
+sidebar (#1103 8z d4), with its own app-id. Hyalo's locked-state-guarded `display-selector` action
 raises a mapped instance instead of inventing a client activation token. Super+P
 launches the packaged selector; Super+Shift+P retains pseudo. An app-id rule makes
 it floating and centered even in tiling. PKGBUILD and install.sh build/install

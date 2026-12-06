@@ -27,10 +27,8 @@ pub use tooltip::{Tooltip, TooltipTiming};
 mod range;
 mod scrollbar;
 pub use scrollbar::ScrollbarStyle;
-mod simple_window;
-pub use simple_window::{
-    ActivationRequest, SimpleWindowModel, SimpleWindowOptions, run_simple_window,
-};
+mod window_loop;
+pub use window_loop::{ActivationRequest, WindowModel, WindowOptions, run_window};
 mod transient;
 pub use transient::{TransientGroup, TransientRequest};
 mod state;
@@ -96,7 +94,7 @@ pub use widgets::{
 };
 pub use window::{
     Alert, AlertCountdown, CONTENT, Dialog, DialogAnswer, DialogButton, DialogContent,
-    DialogUpdate, Window, WindowContent, WindowLabels, WindowLook,
+    DialogUpdate, SidebarLabels, Window, WindowContent, WindowLook,
 };
 mod window_appearance;
 pub use window_appearance::{AppearanceRefresh, WindowAppearance};

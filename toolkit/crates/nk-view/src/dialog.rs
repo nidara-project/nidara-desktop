@@ -919,12 +919,6 @@ impl Window {
         let prepared = (|| -> Result<_> {
             let mut child = Window::new(
                 self.look.clone(),
-                WindowLabels {
-                    show_sidebar: String::new(),
-                    hide_sidebar: String::new(),
-                    back: String::new(),
-                    forward: String::new(),
-                },
                 spec.title.clone(),
                 self.text.fork()?,
                 self.glyphs.clone(),

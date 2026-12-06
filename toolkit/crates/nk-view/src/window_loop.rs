@@ -2,8 +2,7 @@
 //! The window loop for a single page built from an application's model.
 
 use crate::{
-    Activated, Glyphs, Node, Space, Spacer, Window, WindowAppearance, WindowContent, WindowLabels,
-    WindowLook,
+    Activated, Glyphs, Node, Space, Spacer, Window, WindowAppearance, WindowContent, WindowLook,
 };
 use nk_platform::exports::Exports;
 use nk_text::{FontSet, ParleyBackend};
@@ -21,7 +20,7 @@ enum PageSize {
 }
 
 /// Window identity, sizing policy and optional launch data for a single page.
-pub struct SimpleWindowOptions<'a> {
+pub struct WindowOptions<'a> {
     app_id: &'static str,
     title: &'a str,
     band_title: &'a str,
@@ -31,7 +30,7 @@ pub struct SimpleWindowOptions<'a> {
     startup_token: Option<String>,
 }
 
-impl<'a> SimpleWindowOptions<'a> {
+impl<'a> WindowOptions<'a> {
     /// A resizable window with the given initial logical size.
     pub fn new(app_id: &'static str, title: &'a str, size: (u32, u32)) -> Self {
         Self {
@@ -80,7 +79,7 @@ impl<'a> SimpleWindowOptions<'a> {
 }
 
 /// Content and actions for a single-page app. Return true from an update to rebuild the page.
-pub trait SimpleWindowModel {
+pub trait WindowModel {
     fn content(&self, look: &WindowLook) -> Node;
     fn activate(&mut self, action: Activated, activation: &mut ActivationRequest<'_>) -> bool;
 
@@ -128,8 +127,8 @@ impl ActivationRequest<'_> {
 
 /// Run a single-page window with the Kit's appearance and window lifecycle. Escape
 /// closes the window if its controls leave the key unhandled.
-pub fn run_simple_window<Model: SimpleWindowModel>(
-    options: SimpleWindowOptions<'_>,
+pub fn run_window<Model: WindowModel>(
+    options: WindowOptions<'_>,
     init: impl FnOnce(&Exports) -> Result<Model>,
 ) -> Result<()> {
     let start = Instant::now();
@@ -145,32 +144,25 @@ pub fn run_simple_window<Model: SimpleWindowModel>(
     }
     let mut host = Window::new(
         look,
-        WindowLabels {
-            show_sidebar: String::new(),
-            hide_sidebar: String::new(),
-            back: String::new(),
-            forward: String::new(),
-        },
         options.title,
         Box::new(ParleyBackend::with_system_fonts(Arc::new(
             FontSet::discover_required()?,
         ))?),
         glyphs,
         reduced_motion,
-    )
-    .simple();
+    );
     let model = init(&exports)?;
     let page = page(options.band_title, model.content(host.look()));
     let initial_size = match options.size {
         PageSize::Resizable(size) => size,
         PageSize::FitContent { width, padding } => {
-            host.simple_size(&page.content, width, padding, (0, 0), 1.)
+            host.fit_size(&page.content, width, padding, (0, 0), 1.)
         }
     };
     host.show(page);
 
     nk_wayland::run(
-        SimpleWindow {
+        WindowLoop {
             host,
             exports,
             appearance,
@@ -204,7 +196,7 @@ fn page(title: &str, content: Node) -> WindowContent {
     }
 }
 
-struct SimpleWindow<'a, Model> {
+struct WindowLoop<'a, Model> {
     host: Window,
     exports: Exports,
     appearance: WindowAppearance,
@@ -217,7 +209,7 @@ struct SimpleWindow<'a, Model> {
     dirty: bool,
 }
 
-impl<Model: SimpleWindowModel> SimpleWindow<'_, Model> {
+impl<Model: WindowModel> WindowLoop<'_, Model> {
     fn actions(&mut self, actions: Vec<Activated>, serial: Option<u32>, window: &mut Toplevel) {
         let mut activation = ActivationRequest {
             window,
@@ -234,7 +226,7 @@ impl<Model: SimpleWindowModel> SimpleWindow<'_, Model> {
         let page = page(self.band_title, self.model.content(self.host.look()));
         let mut resized = false;
         if let PageSize::FitContent { width, padding } = self.size {
-            let size = self.host.simple_size(
+            let size = self.host.fit_size(
                 &page.content,
                 width,
                 padding,
@@ -273,7 +265,7 @@ impl<Model: SimpleWindowModel> SimpleWindow<'_, Model> {
     }
 }
 
-impl<Model: SimpleWindowModel> Application for SimpleWindow<'_, Model> {
+impl<Model: WindowModel> Application for WindowLoop<'_, Model> {
     fn window_controls(&self) -> bool {
         true
     }

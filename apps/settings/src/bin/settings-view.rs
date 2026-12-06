@@ -2,7 +2,7 @@
 //! Settings, the application (#1103 8z): installed as `/usr/bin/nidara-settings`, the one
 //! path Config1 trusts as Settings, and started as that command or by D-Bus activation of
 //! `org.nidara.Settings` (`entry`).
-use nk::{Glyphs, Window, WindowAppearance, WindowLabels};
+use nk::{Glyphs, SidebarLabels, Window, WindowAppearance};
 use nk_settings::{
     client::Client,
     entry::{self, Asked},
@@ -775,7 +775,7 @@ fn run(activation: Option<String>) -> Result<()> {
     let client = Client::start(bus.clone())?;
     let reference = nk_settings::exports::icon_reference();
     let title = exports.text("settings.native.application")?.to_owned();
-    let labels = WindowLabels {
+    let labels = SidebarLabels {
         show_sidebar: exports.text("settings.window.sidebar-toggle")?.to_owned(),
         hide_sidebar: exports.text("settings.window.sidebar-toggle")?.to_owned(),
         back: exports.text("settings.nav.back")?.to_owned(),
@@ -783,7 +783,6 @@ fn run(activation: Option<String>) -> Result<()> {
     };
     let host = Window::new(
         look,
-        labels,
         title.as_str(),
         Box::new(ParleyBackend::with_system_fonts(Arc::new(
             FontSet::discover_required()?,
@@ -801,7 +800,8 @@ fn run(activation: Option<String>) -> Result<()> {
             glyphs
         },
         reduced_motion,
-    );
+    )
+    .with_sidebar(labels);
     let size = nk_settings::exports::open_size(&exports)?;
     let mut settings = Settings {
         exports,

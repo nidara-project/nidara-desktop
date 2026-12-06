@@ -6,8 +6,8 @@ mod strings;
 
 use browser::{Browser, Outcome};
 use nk::{
-    Activated, Alert, DialogAnswer, DialogButton, DialogUpdate, Glyphs, Host, HostRequest, Window,
-    WindowAppearance, WindowLabels,
+    Activated, Alert, DialogAnswer, DialogButton, DialogUpdate, Glyphs, Host, HostRequest,
+    SidebarLabels, Window, WindowAppearance,
 };
 use nk_platform::exports::Exports;
 use nk_text::{FontSet, ParleyBackend};
@@ -267,19 +267,19 @@ fn run() -> Result<()> {
     glyphs.set_app_icon_theme(&apps);
     let mut host = Window::new(
         look,
-        WindowLabels {
-            show_sidebar: browser.strings.show_places.clone(),
-            hide_sidebar: browser.strings.hide_places.clone(),
-            back: exports.text("settings.nav.back")?.into(),
-            forward: exports.text("settings.nav.forward")?.into(),
-        },
         &browser.title,
         Box::new(ParleyBackend::with_system_fonts(Arc::new(
             FontSet::discover_required()?,
         ))?),
         glyphs,
         reduced_motion,
-    );
+    )
+    .with_sidebar(SidebarLabels {
+        show_sidebar: browser.strings.show_places.clone(),
+        hide_sidebar: browser.strings.hide_places.clone(),
+        back: exports.text("settings.nav.back")?.into(),
+        forward: exports.text("settings.nav.forward")?.into(),
+    });
     host.set_page_fills_window(true);
     host.show(browser.page(&host));
     let answer = Rc::new(RefCell::new(None));

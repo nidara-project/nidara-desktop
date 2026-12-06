@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 use nk::{
     Activated, ActivationRequest, Align, Button, Column, Image, Label, MenuSeparator, Node,
-    Padding, Row, SimpleWindowModel, SimpleWindowOptions, Space, Type, Weight, WindowLook,
+    Padding, Row, Space, Type, Weight, WindowLook, WindowModel, WindowOptions,
 };
 use nk_platform::exports::Exports;
 use nk_settings::{bar, routing::ACTIVATION_ARG, system_info};
@@ -146,7 +146,7 @@ impl About {
     }
 }
 
-impl SimpleWindowModel for About {
+impl WindowModel for About {
     fn content(&self, look: &WindowLook) -> Node {
         content(
             look,
@@ -209,8 +209,8 @@ fn run(startup_token: Option<String>) -> Result<(), String> {
     }
     let mark_path = bar::mark_path();
     let mark = std::fs::read(&mark_path).map_err(|e| format!("{}: {e}", mark_path.display()))?;
-    nk::run_simple_window(
-        SimpleWindowOptions::fit_content(APP_ID, TITLE, CARD_WIDTH, Space::S6)
+    nk::run_window(
+        WindowOptions::fit_content(APP_ID, TITLE, CARD_WIDTH, Space::S6)
             .band_title("")
             .glyph(bar::MARK, &mark)
             .session_bus(&bus)
@@ -234,7 +234,7 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use nk::{Glyphs, ViewState, Window, WindowLabels};
+    use nk::{Glyphs, ViewState, Window};
     use nk_platform::portal::Appearance;
     use nk_text::{FontSet, ParleyBackend};
     use std::{sync::Arc, time::Instant};
@@ -280,20 +280,13 @@ mod tests {
         .map(str::to_owned);
         let mut host = Window::new(
             look,
-            WindowLabels {
-                show_sidebar: String::new(),
-                hide_sidebar: String::new(),
-                back: String::new(),
-                forward: String::new(),
-            },
             TITLE,
             Box::new(ParleyBackend::with_system_fonts(fonts).unwrap()),
             Glyphs::new(
                 nk_icons::Icons::new("", &[], &nk_settings::exports::icon_reference()).unwrap(),
             ),
             true,
-        )
-        .simple();
+        );
         let p = content(
             host.look(),
             &labels,
@@ -310,12 +303,12 @@ mod tests {
             "Plus d’informations…",
             "Indisponible",
         );
-        let (width, height) = host.simple_size(&p, CARD_WIDTH, Space::S6, (0, 0), 1.25);
-        let (_, pending_height) = host.simple_size(&pending, CARD_WIDTH, Space::S6, (0, 0), 1.25);
+        let (width, height) = host.fit_size(&p, CARD_WIDTH, Space::S6, (0, 0), 1.25);
+        let (_, pending_height) = host.fit_size(&pending, CARD_WIDTH, Space::S6, (0, 0), 1.25);
         assert_eq!(width, 508);
         assert!(height > pending_height);
         assert_eq!(
-            host.simple_size(&p, CARD_WIDTH, Space::S6, (0, pending_height), 1.25),
+            host.fit_size(&p, CARD_WIDTH, Space::S6, (0, pending_height), 1.25),
             (width, pending_height)
         );
         let look = host.look();

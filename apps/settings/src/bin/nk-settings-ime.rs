@@ -172,12 +172,6 @@ fn run() -> Result<()> {
     appearance.accent = [red.into(), green.into(), blue.into()];
     let mut host = Window::new(
         WindowLook::load(&exports, &appearance)?,
-        Labels {
-            show_sidebar: String::new(),
-            hide_sidebar: String::new(),
-            back: String::new(),
-            forward: String::new(),
-        },
         TITLE,
         Box::new(ParleyBackend::with_system_fonts(Arc::new(
             FontSet::discover_required()?,
@@ -188,8 +182,7 @@ fn run() -> Result<()> {
             &nk_settings::exports::icon_reference(),
         )?),
         appearance.reduced_motion,
-    )
-    .simple();
+    );
     host.observe_ime(Gate::new()?);
     let options = Options {
         app_id: "nidara-settings-ime",

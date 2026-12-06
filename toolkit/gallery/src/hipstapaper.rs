@@ -2,8 +2,8 @@
 //! Source-port pilot for Hipstapaper's bookmark table. See ../HIPSTAPAPER.md.
 use nk::prelude::*;
 use nk::{
-    Activated, ActivationRequest, Align, Ink, Key, ListSource, Node, Padding, RowInfo,
-    SimpleWindowModel, SimpleWindowOptions, Space, Type, TypeScale, Value, Weight, WindowLook,
+    Activated, ActivationRequest, Align, Ink, Key, ListSource, Node, Padding, RowInfo, Space, Type,
+    TypeScale, Value, Weight, WindowLook, WindowModel, WindowOptions,
 };
 
 pub(crate) struct Bookmark {
@@ -155,7 +155,7 @@ fn cells(key: &str, labels: [&str; 3], types: &TypeScale, header: bool) -> Node 
     .into()
 }
 
-impl SimpleWindowModel for Bookmarks {
+impl WindowModel for Bookmarks {
     fn content(&self, look: &WindowLook) -> Node {
         let types = &look.types;
         let body = types.style(Type::Body, Weight::Regular);
@@ -235,8 +235,8 @@ impl SimpleWindowModel for Bookmarks {
 }
 
 pub(super) fn run() -> Result<(), String> {
-    nk::run_simple_window(
-        SimpleWindowOptions::new("nidara-kit-gallery", "Hipstapaper bookmarks", (760, 420)),
+    nk::run_window(
+        WindowOptions::new("nidara-kit-gallery", "Hipstapaper bookmarks", (760, 420)),
         |_| Ok(Bookmarks::default()),
     )
 }

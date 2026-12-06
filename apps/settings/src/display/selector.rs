@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The Super+P projection selector (`nidara-display-selector`): a window of one page of the
-//! kit's (`nk::Window::simple`), drawn from the Display page's model
+//! The Super+P projection selector (`nidara-display-selector`): a window of the kit's
+//! without a sidebar (`nk::Window`), drawn from the Display page's model
 //! (`view::Display::selector_rows`). A projection chosen is previewed at once, and the
 //! session's alert asks to keep it, as Settings' Apply does (#1185); Escape closes the window
 //! and its Display1 connection with it, which ends a preview still waiting.
@@ -9,9 +9,7 @@
 //! activation of its own window. The one token it asks for is the alert's.
 use super::view::{Display, PROJECTION, diagram_metrics};
 use crate::exports::Exports;
-use nk::{
-    Activated, Glyphs, Padding, Space, Window, WindowAppearance, WindowContent, WindowLabels,
-};
+use nk::{Activated, Glyphs, Padding, Space, Window, WindowAppearance, WindowContent};
 use nk_text::{FontSet, ParleyBackend};
 use nk_wayland::{
     Application, Event, Frame, Material, Options, Result, TokenRequest, Toplevel, WindowBackground,
@@ -177,16 +175,8 @@ pub fn run() -> Result<()> {
             .to_owned()
             .into_boxed_str(),
     );
-    // One page: the band has no sidebar to show, nor back and forward, to name.
-    let labels = WindowLabels {
-        show_sidebar: String::new(),
-        hide_sidebar: String::new(),
-        back: String::new(),
-        forward: String::new(),
-    };
     let host = Window::new(
         look,
-        labels,
         title,
         Box::new(ParleyBackend::with_system_fonts(Arc::new(
             FontSet::discover_required()?,
@@ -197,8 +187,7 @@ pub fn run() -> Result<()> {
             &crate::exports::icon_reference(),
         )?),
         reduced_motion,
-    )
-    .simple();
+    );
     let size = crate::exports::selector_size(&exports)?;
     let mut display = Display::default();
     display.visit();

@@ -5,7 +5,7 @@ use crate::ccauth;
 use nk::{
     Activated, Alert, Column, Dialog, DialogAnswer, DialogButton, DialogContent, DialogUpdate,
     Glyphs, Label, Node, PasswordEntry, Space, Type, Value, Weight, Window, WindowAppearance,
-    WindowLabels, WindowLook,
+    WindowLook,
 };
 use nk_platform::exports::Exports;
 use nk_text::{FontSet, ParleyBackend};
@@ -521,15 +521,8 @@ fn run(
 
 /// Shared rendering host for shell-owned system toplevels.
 pub(crate) fn dialog_host(look: WindowLook, title: &str, reduced_motion: bool) -> Result<Window> {
-    let labels = WindowLabels {
-        show_sidebar: String::new(),
-        hide_sidebar: String::new(),
-        back: String::new(),
-        forward: String::new(),
-    };
     Ok(Window::new(
         look,
-        labels,
         title,
         Box::new(ParleyBackend::new(Arc::new(FontSet::discover_required()?))?),
         Glyphs::new(nk_icons::Icons::new(

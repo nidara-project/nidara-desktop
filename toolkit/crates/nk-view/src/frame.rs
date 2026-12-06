@@ -278,7 +278,7 @@ impl FrameStyle {
         };
         let base = empty("band/base").width(size.0).height(self.band);
         if !band.navigation {
-            // One page (`Window::simple`): no sidebar to show, nowhere to go back
+            // A window without a sidebar (`Window::with_sidebar` not asked): no sidebar to show, nowhere to go back
             // to. The title alone, from the inset, or past the window controls on the left.
             return Node::overlay("band", base).layer_at(
                 after_controls,

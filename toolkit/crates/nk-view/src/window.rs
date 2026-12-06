@@ -7,7 +7,7 @@
 //!
 //! An app gives it a `WindowContent` (its sidebar, its content, its title, whether back and forward
 //! lead anywhere) each time its model changes, and acts on the activations it gives back. A
-//! window of one page (`simple`) has no sidebar and no back and forward. It
+//! window has a sidebar, and back and forward, only when asked (`with_sidebar`). It
 //! calls `commit` with its page builder at the end of each turn, after acting on them.
 //! The kit settles retained rebuild requests before returning; apps never route them as actions.
 //!
@@ -167,8 +167,10 @@ pub struct WindowContent {
     pub can_forward: bool,
 }
 
-/// The band's buttons' names for readers, in the app's language.
-pub struct WindowLabels {
+/// The names, for readers and in the app's language, of the sidebar's toggle and of back
+/// and forward: what a window with a sidebar (`Window::with_sidebar`) adds to its band.
+#[derive(Default)]
+pub struct SidebarLabels {
     pub show_sidebar: String,
     pub hide_sidebar: String,
     pub back: String,
@@ -248,14 +250,15 @@ pub struct Window {
     /// Each tab view's page on show at the last layout, by the view's key: a page about to be
     /// hidden has its picture taken for the overview (VIEW.md §30).
     tab_shown: std::collections::HashMap<Key, Key>,
-    /// One page: no sidebar, no back and forward; the band holds the title alone.
-    single: bool,
+    /// A sidebar, and back and forward (`with_sidebar`); without, the band holds the title
+    /// alone.
+    navigation: bool,
     page_fills_window: bool,
     suspended: bool,
     active: bool,
     focus_restore: Option<crate::state::FocusLease>,
     look: WindowLook,
-    labels: WindowLabels,
+    labels: SidebarLabels,
     name: String,
     text: Box<dyn TextBackend>,
     glyphs: Glyphs,
@@ -372,7 +375,6 @@ impl Window {
     /// `name` is the window's for readers.
     pub fn new(
         look: WindowLook,
-        labels: WindowLabels,
         name: impl Into<String>,
         text: Box<dyn TextBackend>,
         glyphs: Glyphs,
@@ -388,13 +390,13 @@ impl Window {
         Self {
             modal_frame: None,
             tab_shown: std::collections::HashMap::new(),
-            single: false,
+            navigation: false,
             page_fills_window: false,
             suspended: false,
             active: false,
             focus_restore: None,
             look,
-            labels,
+            labels: SidebarLabels::default(),
             name: name.into(),
             text,
             glyphs,
@@ -440,17 +442,20 @@ impl Window {
         }
     }
 
-    /// A window of one page (VIEW.md §13.2): no sidebar, and no back and forward, so its
-    /// band holds the page's title alone, past the window controls. A page's sidebar is not
-    /// drawn, and Alt+Left and Right are not taken. Before the window is configured.
-    pub fn simple(mut self) -> Self {
-        self.single = true;
+    /// Give the window a sidebar, and back and forward, as Settings has (VIEW.md §13.2): the
+    /// page's sidebar is drawn, the band holds its toggle and back and forward before the
+    /// title, and Alt+Left and Right go back and forward. Without it a window has none of
+    /// them: its band holds the page's title alone, past the window controls. Before the
+    /// window is configured.
+    pub fn with_sidebar(mut self, labels: SidebarLabels) -> Self {
+        self.navigation = true;
+        self.labels = labels;
         self
     }
 
-    /// Fit a one-page window to its content at the preferred width within the compositor's
+    /// Fit a window without a sidebar to its content at the preferred width within the compositor's
     /// logical bounds. A zero bound leaves that axis unconstrained.
-    pub fn simple_size(
+    pub fn fit_size(
         &mut self,
         content: &Node,
         width: u32,
@@ -464,12 +469,12 @@ impl Window {
         };
         let width = width.saturating_add((2. * self.look.tokens.spacing.px(padding)) as u32);
         let width = fit(width, bounds.0);
-        let height = self.simple_height(width, scale, content);
+        let height = self.fit_height(width, scale, content);
         (width, fit(height, bounds.1))
     }
 
-    /// Natural logical height of a one-page window at a given width and scale.
-    pub fn simple_height(&mut self, width: u32, scale: f64, content: &Node) -> u32 {
+    /// Natural logical height of a window without a sidebar at a given width and scale.
+    pub fn fit_height(&mut self, width: u32, scale: f64, content: &Node) -> u32 {
         let mut measured = ViewState::new(0);
         measured.layout(
             content,
@@ -636,7 +641,7 @@ impl Window {
                     self.look.types.style(Type::Subtitle, Weight::Semibold),
                 )
                 .lines(1),
-                navigation: !self.single,
+                navigation: self.navigation,
                 sidebar: if self.sidebar.open() {
                     &self.labels.hide_sidebar
                 } else {
@@ -1150,7 +1155,7 @@ impl Window {
                 _ => {}
             }
         }
-        let history = !self.single;
+        let history = self.navigation;
         if let Event::Key(key) = &event
             && !(history && key.alt && matches!(key.sym, 0xff51 | 0xff53))
         {
@@ -1181,8 +1186,8 @@ impl Window {
                 {
                     self.use_inline_chrome(window, error);
                 }
-                // One page never opens a sidebar: it stays closed at every width.
-                if self.has_band() && !self.single {
+                // A window without a sidebar never opens one: it stays closed at every width.
+                if self.has_band() && self.navigation {
                     self.sidebar.adapt(self.size.0, &self.look.frame);
                 }
                 self.lay(now);

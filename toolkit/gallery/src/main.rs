@@ -18,7 +18,7 @@ mod table_page;
 mod tabs_page;
 mod tooltip_page;
 
-use nk::{Activated, BACK, FORWARD, Glyphs, Window, WindowContent, WindowLabels, WindowLook};
+use nk::{Activated, BACK, FORWARD, Glyphs, SidebarLabels, Window, WindowContent, WindowLook};
 use nk_platform::{exports::Exports, portal::Portal};
 use nk_text::{FontSet, ParleyBackend};
 use nk_wayland::{
@@ -559,17 +559,17 @@ fn run() -> Result<()> {
     let fonts = Arc::new(FontSet::discover_required()?);
     let window = Window::new(
         look,
-        WindowLabels {
-            show_sidebar: "Show sidebar".into(),
-            hide_sidebar: "Hide sidebar".into(),
-            back: "Back".into(),
-            forward: "Forward".into(),
-        },
         "Nidara Kit Gallery",
         Box::new(ParleyBackend::with_system_fonts(fonts)?),
         Glyphs::new(nk_icons::Icons::nidara()?),
         appearance.reduced_motion,
-    );
+    )
+    .with_sidebar(SidebarLabels {
+        show_sidebar: "Show sidebar".into(),
+        hide_sidebar: "Hide sidebar".into(),
+        back: "Back".into(),
+        forward: "Forward".into(),
+    });
     let colors = pages::colors_from(&exports.colors)?;
     let mut gallery = Gallery {
         colors,

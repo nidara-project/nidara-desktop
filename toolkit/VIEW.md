@@ -611,7 +611,7 @@ clips it and gives its opacity (§6, §7); the surface paints it after the view,
 **An app paints one itself (#1273).** `nk::Slot::painted(key, name, (width, height), paint)` is
 room an app draws in (`Gtk.DrawingArea`, SwiftUI's `Canvas`, AppKit's `draw(_:)`): a chart, a
 waveform, a canvas, a game. The painter is part of the view the app builds, so it works the same
-in an `Window`, in `nk::run_simple_window` and on a shell surface, with no identifier to supply.
+in an `Window`, in `nk::run_window` and on a shell surface, with no identifier to supply.
 
 - **What the painter is given.** `paint(canvas, frame)` draws with `nk-render` in surface
   coordinates, from `SlotFrame::origin`, at `SlotFrame::size` as laid out (a slot that
@@ -758,13 +758,13 @@ same retained input, IME and clipboard routing as an application page.
 (the polkit prompt, a session alert): its name says what it is, not who uses it (#1294).
 The Wayland toplevel under it is `nk_wayland::Toplevel`, which apps do not use.
 
-Use `nk::run_simple_window` (#1265) with `SimpleWindowOptions` and an initializer
-for a `SimpleWindowModel`. The app builds its content from the current
+Use `nk::run_window` (#1265) with `WindowOptions` and an initializer
+for a `WindowModel`. The app builds its content from the current
 `WindowLook`, handles activations, and can poll for ready background results.
 The Kit supplies the window loop, fonts, glyphs, appearance refresh and recovery.
 Escape closes the window if its controls leave the key unhandled.
 
-`SimpleWindowOptions::new` starts a resizable window, as in
+`WindowOptions::new` starts a resizable window, as in
 `toolkit/gallery/src/one_page.rs`. `fit_content` gives a close-only window
 that recomputes its logical size from its content, tokens and output scale,
 within the compositor's bounds. The Kit routes both startup activation and
@@ -837,8 +837,8 @@ reference. What it does:
   their actions). `Sidebar` slides it with the kit's motion and, below `WINDOW_LAYOUT`'s
   sidebar plus content, closes it and opens it over the page instead, where Escape or a
   choice closes it again.
-- **A window of one page** (`Window::simple`, #1103 8z): no sidebar and nowhere to go
-  back to, so the band holds the page's title alone (`Band::navigation` false), from the inset
+- **A window without a sidebar** (the default; `Window::with_sidebar` adds one, #1294):
+  nowhere to go back to, so the band holds the page's title alone (`Band::navigation` false), from the inset
   or past the window controls on the left. The sidebar never opens at any width, a page's
   sidebar is not drawn, and Alt+Left and Right are not taken. Everything else is the same
   window: the content under the band's blur, the controls, the reader. The display selector
@@ -2082,9 +2082,10 @@ The kit's window names say what each piece is, not who used it first (owner, 202
 |---|---|---|
 | `nk::Window` | The kit's ordinary window, for an app or a system dialog | `AppWindow` |
 | `nk::WindowContent` | What a window shows: sidebar, content, title, back and forward | `Page` |
-| `nk::WindowLabels` | The title band's button names for readers | `Labels` |
-| `Window::simple`, `simple_size`, `simple_height` | A window of one page: no sidebar, no back and forward | `single_page…` |
-| `nk::run_simple_window`, `SimpleWindowModel`, `SimpleWindowOptions` | The loop that runs a simple window from an app's model | `run_single_page`, `SinglePage…` |
+| `Window::with_sidebar(SidebarLabels)` | A sidebar, back and forward, asked for; without it a window has none (GTK, AppKit and SwiftUI put a split view inside the window the same way) | `.single_page()` turned them off |
+| `nk::SidebarLabels` | The names of the sidebar's toggle and back and forward, for readers | `Labels` |
+| `Window::fit_size`, `fit_height` | A window fitted to its content | `single_page_size`, `single_page_height` |
+| `nk::run_window`, `WindowModel`, `WindowOptions` | The loop that runs a window from an app's model | `run_single_page`, `SinglePage…` |
 | `nk::ActivationRequest` | A request to hand focus to another app (an xdg-activation token) | `AppActivation` |
 | `nk::WindowEntry` | Someone else's window as the dock's chooser shows it | `ChooserWindow` |
 | `nk_wayland::Toplevel` | The Wayland toplevel under a window; not for apps | `nk_wayland::Window` |
