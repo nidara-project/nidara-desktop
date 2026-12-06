@@ -13,7 +13,7 @@ use nk_a11y::NodeId;
 use nk_platform::exports::Exports;
 use nk_platform::portal::Appearance;
 use nk_text::{FontSet, ParleyBackend, TextStyle};
-use nk_wayland::{PopupEvent, PopupId, PopupSide, Toplevel};
+use nk_wayland::{PopupEvent, PopupId, PopupSide, Surface};
 use std::sync::Arc;
 
 /// A popup's semantic IDs start here, far above the dock's own (one per item key), and
@@ -151,7 +151,7 @@ pub struct Request<'a> {
 }
 
 impl Popup {
-    pub fn open(w: &mut Toplevel, look: &mut Look, r: Request) -> Result<Self, String> {
+    pub fn open(w: &mut Surface, look: &mut Look, r: Request) -> Result<Self, String> {
         let rows = r
             .rows
             .iter()
@@ -204,14 +204,14 @@ impl Popup {
     /// Follow its item to a new place (a layout change), at the same size.
     pub fn follow(
         &mut self,
-        w: &mut Toplevel,
+        w: &mut Surface,
         rect: [i32; 4],
         side: PopupSide,
     ) -> Result<(), String> {
         self.menu.follow(w, rect, side)
     }
 
-    pub fn close(self, w: &mut Toplevel) {
+    pub fn close(self, w: &mut Surface) {
         self.menu.close(w);
     }
 
@@ -252,13 +252,13 @@ impl Popup {
 
     /// Lay out and draw for the size Hyalo configured, when anything changed. True when a
     /// new frame went out (the semantics follow it).
-    pub fn sync(&mut self, w: &mut Toplevel, look: &mut Look) -> Result<bool, String> {
+    pub fn sync(&mut self, w: &mut Surface, look: &mut Look) -> Result<bool, String> {
         self.menu.sync(w, &look.window, &mut look.text)
     }
 
     /// Its nodes for the dock's tree, at the popup's configured place in dock coordinates:
     /// one provider, no second window (#971).
-    pub fn semantics(&mut self, w: &Toplevel) -> Option<nk_a11y::Tree> {
+    pub fn semantics(&mut self, w: &Surface) -> Option<nk_a11y::Tree> {
         self.menu.semantics(w)
     }
 }
@@ -290,13 +290,13 @@ impl Overlay {
     }
     pub fn follow(
         &mut self,
-        w: &mut Toplevel,
+        w: &mut Surface,
         rect: [i32; 4],
         side: PopupSide,
     ) -> Result<(), String> {
         each!(self, p => p.follow(w, rect, side))
     }
-    pub fn close(self, w: &mut Toplevel) {
+    pub fn close(self, w: &mut Surface) {
         each!(self, p => p.close(w))
     }
     pub fn event(&mut self, event: PopupEvent) -> Result<Outcome, String> {
@@ -318,10 +318,10 @@ impl Overlay {
             Overlay::Chooser(p) => p.animating(),
         }
     }
-    pub fn sync(&mut self, w: &mut Toplevel, look: &mut Look) -> Result<bool, String> {
+    pub fn sync(&mut self, w: &mut Surface, look: &mut Look) -> Result<bool, String> {
         each!(self, p => p.sync(w, look))
     }
-    pub fn semantics(&mut self, w: &Toplevel) -> Option<nk_a11y::Tree> {
+    pub fn semantics(&mut self, w: &Surface) -> Option<nk_a11y::Tree> {
         each!(self, p => p.semantics(w))
     }
 }

@@ -16,7 +16,7 @@ use nk_render::{Canvas, ImageFit, Raster, rgba};
 use nk_text::{Rect, TextBackend};
 use nk_wayland::{
     Application, Edges, Event, KeyboardMode, LayerLevel, LayerOutput, LayerPlacement, LayerSpec,
-    Material, Options, Pane, PopupSide, TokenRequest, Toplevel, WakeSource, Waker,
+    Material, Options, Pane, PopupSide, Surface, TokenRequest, WakeSource, Waker,
 };
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
@@ -280,7 +280,7 @@ impl Dock {
     }
 
     /// The pointer's distance from the dock's screen edge (resize.rs `depth`).
-    fn depth(&self, w: &Toplevel) -> f64 {
+    fn depth(&self, w: &Surface) -> f64 {
         crate::resize::depth(self.layout.position, w.size(), self.pointer)
     }
 
@@ -303,7 +303,7 @@ impl Dock {
     }
 
     /// Send the placement when it changed: the layout, the keyboard, or the slide.
-    fn place(&mut self, w: &mut Toplevel) -> nk_wayland::Result<()> {
+    fn place(&mut self, w: &mut Surface) -> nk_wayland::Result<()> {
         let p = placement(
             &self.layout,
             self.focus.is_some(),
@@ -318,7 +318,7 @@ impl Dock {
 
     /// Auto-hide's clock: hide when due unless a popup or the keyboard holds the dock,
     /// and slide toward where it is wanted.
-    fn slide(&mut self, w: &mut Toplevel) -> nk_wayland::Result<()> {
+    fn slide(&mut self, w: &mut Surface) -> nk_wayland::Result<()> {
         let held = self.popup.is_some() || self.focus.is_some();
         if self
             .hide
@@ -363,7 +363,7 @@ impl Dock {
             && self.icon_start.elapsed() < crate::icon_memory::STARTUP_WAIT
     }
     /// Magnify around the pointer as things stand, and send the input region it covers.
-    fn reshape(&mut self, w: &mut Toplevel) {
+    fn reshape(&mut self, w: &mut Surface) {
         let slots = slots(&self.frame.view);
         let shown = self
             .layout
@@ -414,7 +414,7 @@ impl Dock {
 
     /// Magnification eases in under the pointer and out when it leaves, on the TS dock's
     /// spring (spring.rs); reduced motion keeps the enlargement as a state change.
-    fn ease(&mut self, w: &mut Toplevel) {
+    fn ease(&mut self, w: &mut Surface) {
         let now = Instant::now();
         let dt = now
             .saturating_duration_since(self.presence_at)
@@ -432,7 +432,7 @@ impl Dock {
     }
 
     /// The latest frame wins; a closed channel ends the dock.
-    fn drain(&mut self, w: &mut Toplevel) -> nk_wayland::Result<()> {
+    fn drain(&mut self, w: &mut Surface) -> nk_wayland::Result<()> {
         let mut latest = None;
         loop {
             match self.frames.try_recv() {
@@ -571,7 +571,7 @@ impl Dock {
     }
 
     /// The popup follows its item to wherever it is now, or closes with it (gone, hidden).
-    fn follow_popup(&mut self, w: &mut Toplevel) {
+    fn follow_popup(&mut self, w: &mut Surface) {
         let Some(popup) = &self.popup else { return };
         let at = match popup.anchor() {
             Some(key) => self.frame.view.items.iter().position(|i| &i.key == key),
@@ -653,7 +653,7 @@ impl Dock {
 
     /// The pointer moved: which item it rests on now (none over a separator, a hidden
     /// dock, or while a menu is open); a tooltip of another item goes.
-    fn hover(&mut self, w: &mut Toplevel) {
+    fn hover(&mut self, w: &mut Surface) {
         let key = (!self.frame.hidden && self.popup.is_none())
             .then(|| self.shown.hit(self.pointer.0, self.pointer.1))
             .flatten()
@@ -675,7 +675,7 @@ impl Dock {
         }
     }
 
-    fn close_tooltip(&mut self, w: &mut Toplevel) {
+    fn close_tooltip(&mut self, w: &mut Surface) {
         if let Some(t) = self.tooltip.take() {
             t.close(w);
             self.hover.hidden(Instant::now());
@@ -683,7 +683,7 @@ impl Dock {
     }
 
     /// The tooltip that is due, if none shows and no other popup is open.
-    fn show_tooltip(&mut self, w: &mut Toplevel) {
+    fn show_tooltip(&mut self, w: &mut Surface) {
         if self.tooltip.is_some() || self.popup.is_some() || self.frame.hidden {
             return;
         }
@@ -721,7 +721,7 @@ impl Dock {
     }
 
     /// The tooltip follows its item, or goes with it.
-    fn follow_tooltip(&mut self, w: &mut Toplevel) {
+    fn follow_tooltip(&mut self, w: &mut Surface) {
         let Some(t) = &self.tooltip else { return };
         let at = self.frame.view.items.iter().position(|i| i.key == t.anchor);
         match at.filter(|_| !self.frame.hidden) {
@@ -736,7 +736,7 @@ impl Dock {
         }
     }
 
-    fn sync_tooltip(&mut self, w: &mut Toplevel) {
+    fn sync_tooltip(&mut self, w: &mut Surface) {
         if let (Some(t), Some(look)) = (self.tooltip.as_mut(), self.look.as_ref())
             && let Err(e) = t.sync(w, look)
         {
@@ -745,7 +745,7 @@ impl Dock {
         }
     }
 
-    fn close_popup(&mut self, w: &mut Toplevel) {
+    fn close_popup(&mut self, w: &mut Surface) {
         // One popup at a time: a menu or the chooser takes the tooltip's place.
         self.close_tooltip(w);
         if let Some(p) = self.popup.take() {
@@ -792,7 +792,7 @@ impl Dock {
     /// The menu of slot `n`, or the dock's own (None: the separator or empty space).
     fn open_menu(
         &mut self,
-        w: &mut Toplevel,
+        w: &mut Surface,
         slot: Option<usize>,
         serial: Option<u32>,
         keyboard: bool,
@@ -895,7 +895,7 @@ impl Dock {
     /// The window chooser over slot `n`: its visible windows, each by its picture and title.
     fn open_chooser(
         &mut self,
-        w: &mut Toplevel,
+        w: &mut Surface,
         slot: usize,
         windows: Vec<u64>,
         serial: Option<u32>,
@@ -950,7 +950,7 @@ impl Dock {
 
     fn popup_event(
         &mut self,
-        w: &mut Toplevel,
+        w: &mut Surface,
         outcome: Result<Outcome, String>,
     ) -> nk_wayland::Result<()> {
         match outcome {
@@ -974,7 +974,7 @@ impl Dock {
         &mut self,
         command: Command,
         serial: Option<u32>,
-        w: &mut Toplevel,
+        w: &mut Surface,
     ) -> nk_wayland::Result<()> {
         let starts = matches!(
             command,
@@ -1015,7 +1015,7 @@ impl Dock {
 
     /// Pictures for the minimized slots shown; each answer is one `Event::Capture`. Hyalo
     /// lists a window under its id in hex, and a minimized window still has its last frame.
-    fn capture(&mut self, w: &mut Toplevel) {
+    fn capture(&mut self, w: &mut Surface) {
         let shown: Vec<u64> = self
             .frame
             .view
@@ -1047,7 +1047,7 @@ impl Dock {
         self.frame.view.items.iter().position(|i| &i.key == key)
     }
 
-    fn leave_keyboard(&mut self, w: &mut Toplevel) -> nk_wayland::Result<()> {
+    fn leave_keyboard(&mut self, w: &mut Surface) -> nk_wayland::Result<()> {
         if self.focus.take().is_some() {
             eprintln!(
                 "nidara-shell: the dock on {} lets the keyboard go",
@@ -1061,7 +1061,7 @@ impl Dock {
         Ok(())
     }
 
-    fn key(&mut self, key: nk_wayland::Key, w: &mut Toplevel) -> nk_wayland::Result<()> {
+    fn key(&mut self, key: nk_wayland::Key, w: &mut Surface) -> nk_wayland::Result<()> {
         let nav = crate::keys::nav(key.sym, key.shift, self.layout.position);
         if self.drag.is_some() {
             if nav == Some(crate::keys::Nav::Leave) {
@@ -1117,7 +1117,7 @@ impl Dock {
 
     /// Input region, targets and a repaint for the current layout, once the surface has
     /// the size the layout asked for (a new size arrives with the configure).
-    fn apply(&mut self, w: &mut Toplevel) -> nk_wayland::Result<()> {
+    fn apply(&mut self, w: &mut Surface) -> nk_wayland::Result<()> {
         if w.size() != self.layout.size {
             return Ok(());
         }
@@ -1129,7 +1129,7 @@ impl Dock {
         Ok(())
     }
 
-    fn publish_semantics(&mut self, w: &Toplevel) {
+    fn publish_semantics(&mut self, w: &Surface) {
         let focus = self.focused_slot();
         let mut tree = crate::semantics::tree(
             &mut self.ids,
@@ -1205,7 +1205,7 @@ impl Dock {
     }
 
     /// Requests made against an older tree are dropped: the item may be another by now.
-    fn a11y(&mut self, w: &mut Toplevel) -> nk_wayland::Result<()> {
+    fn a11y(&mut self, w: &mut Surface) -> nk_wayland::Result<()> {
         let Some(rx) = &self.a11y_requests else {
             return Ok(());
         };
@@ -1256,7 +1256,7 @@ impl Dock {
         Ok(())
     }
 
-    fn sync_popup(&mut self, w: &mut Toplevel) {
+    fn sync_popup(&mut self, w: &mut Surface) {
         let (Some(popup), Some(look)) = (self.popup.as_mut(), self.look.as_mut()) else {
             return;
         };
@@ -1293,7 +1293,7 @@ impl Dock {
         }
     }
 
-    fn click(&mut self, slot: usize, serial: Option<u32>, w: &mut Toplevel) {
+    fn click(&mut self, slot: usize, serial: Option<u32>, w: &mut Surface) {
         let item = &self.frame.view.items[slot];
         let Some(action) = primary(item, self.frame.focused, self.frame.can_launch) else {
             return;
@@ -1367,7 +1367,7 @@ impl Dock {
         &mut self,
         slot: usize,
         serial: u32,
-        w: &mut Toplevel,
+        w: &mut Surface,
     ) -> nk_wayland::Result<()> {
         let item = &self.frame.view.items[slot];
         if let Kind::App {
@@ -1536,7 +1536,7 @@ impl Dock {
     /// would be taken whenever that changes.
     fn drop_over(
         &mut self,
-        w: &mut Toplevel,
+        w: &mut Surface,
         at: (f64, f64),
         first: bool,
     ) -> nk_wayland::Result<()> {
@@ -1602,7 +1602,7 @@ impl Dock {
     /// The drop: pinned where the slot opened, or opened by the app under it. What it
     /// asks of Applications1 is checked there again (a folder that is not one, an app that
     /// does not open these files is refused).
-    fn drop_in(&mut self, w: &mut Toplevel, data: &[u8], serial: u32) -> nk_wayland::Result<()> {
+    fn drop_in(&mut self, w: &mut Surface, data: &[u8], serial: u32) -> nk_wayland::Result<()> {
         let Some(target) = self.dropping.take() else {
             return Ok(());
         };
@@ -1709,7 +1709,7 @@ impl Dock {
     /// Present the frame again, each item sliding from where it was drawn to its slot
     /// rather than jumping there. `from` names one that was drawn elsewhere (the pin
     /// coming down from the air).
-    fn reslot(&mut self, w: &mut Toplevel, from: Option<(&str, (f64, f64))>) {
+    fn reslot(&mut self, w: &mut Surface, from: Option<(&str, (f64, f64))>) {
         let before = self.positions();
         self.reslot_from(w, before, from);
     }
@@ -1717,7 +1717,7 @@ impl Dock {
     /// `reslot`, from positions taken before the frame changed under them.
     fn reslot_from(
         &mut self,
-        w: &mut Toplevel,
+        w: &mut Surface,
         mut before: HashMap<String, (f64, f64)>,
         from: Option<(&str, (f64, f64))>,
     ) {
@@ -1755,7 +1755,7 @@ impl Dock {
     /// The strip laid out again for the frame's slots; returns how far the surface's
     /// origin moved, as a shift of everything in it, and moves the layers in the air
     /// with it so they stay where they are on the screen.
-    fn relayout(&mut self, w: &mut Toplevel, was: (u32, u32)) -> (f64, f64) {
+    fn relayout(&mut self, w: &mut Surface, was: (u32, u32)) -> (f64, f64) {
         let shift = self.present_layout(was);
         if let Err(e) = self.place(w) {
             eprintln!("nidara-shell: placing the dock: {e}");
@@ -1800,7 +1800,7 @@ impl Dock {
 
     /// The pin at `slot` is picked up: it leaves the strip for a layer of its own that
     /// follows the pointer, and its slot stays open where it would land.
-    fn pick_up(&mut self, w: &mut Toplevel, slot: usize) {
+    fn pick_up(&mut self, w: &mut Surface, slot: usize) {
         if self.popup.is_some() || self.frame.hidden || slot >= self.frame.view.items.len() {
             return;
         }
@@ -1868,7 +1868,7 @@ impl Dock {
     }
 
     /// The pin in the air follows the pointer; half there once a drop would unpin it.
-    fn move_float(&mut self, w: &mut Toplevel) {
+    fn move_float(&mut self, w: &mut Surface) {
         let (Some(id), Some(r)) = (self.float, &self.reorder) else {
             return;
         };
@@ -1914,7 +1914,7 @@ impl Dock {
     /// What a drop would do to the pin in the air, said over where it would happen:
     /// "Remove" over the icon off the strip, "Remove from Dock" over the Trash (it is not
     /// put in the Trash: only the pin goes). `(rect, key)`, or none.
-    fn remove_label(&mut self, w: &mut Toplevel, label: Option<([i32; 4], &'static str)>) {
+    fn remove_label(&mut self, w: &mut Surface, label: Option<([i32; 4], &'static str)>) {
         let Some((rect, key)) = label else {
             if let Some(t) = self.remove_tip.take() {
                 t.close(w);
@@ -1949,7 +1949,7 @@ impl Dock {
     }
 
     /// Paints "Remove" once the compositor has placed it, as `sync_tooltip` does.
-    fn sync_remove_label(&mut self, w: &mut Toplevel) {
+    fn sync_remove_label(&mut self, w: &mut Surface) {
         if let (Some(t), Some(look)) = (self.remove_tip.as_mut(), self.look.as_ref())
             && let Err(e) = t.sync(w, look)
         {
@@ -1964,7 +1964,7 @@ impl Dock {
     /// any other pin goes up in a puff (or just goes, with reduced motion).
     fn let_go(
         &mut self,
-        w: &mut Toplevel,
+        w: &mut Surface,
         key: &str,
         layer: nk_wayland::LayerId,
         at: (f64, f64),
@@ -2036,7 +2036,7 @@ impl Dock {
     }
 
     /// The puff, a frame further on; gone when it is over.
-    fn puff(&mut self, w: &mut Toplevel) {
+    fn puff(&mut self, w: &mut Surface) {
         let Some(poof) = &self.poof else { return };
         let p = poof.since.elapsed().as_secs_f64() / POOF.as_secs_f64();
         if p >= 1. {
@@ -2057,7 +2057,7 @@ impl Dock {
 
     /// A running app's picture lands: in its new slot once the service's view has it
     /// there (or back where it was if the unpin never came), sliding from the air.
-    fn land(&mut self, w: &mut Toplevel, before: HashMap<String, (f64, f64)>) {
+    fn land(&mut self, w: &mut Surface, before: HashMap<String, (f64, f64)>) {
         let Some(l) = &self.landing else { return };
         let arrived = self.gone.is_none();
         if !arrived && l.since.elapsed() < crate::reorder::HOLD {
@@ -2072,7 +2072,7 @@ impl Dock {
     /// The pointer moved with a pin in the air: the strip magnifies around it as ever,
     /// the open slot moves to where it would land, and far enough off the strip a drop
     /// would unpin it.
-    fn carry(&mut self, w: &mut Toplevel) {
+    fn carry(&mut self, w: &mut Surface) {
         if self.layout.mag.is_some() {
             if self.presence_target != 1. {
                 self.presence_target = 1.;
@@ -2131,7 +2131,7 @@ impl Dock {
 
     /// The pin comes down: on the strip it moves there, off it it is unpinned, and
     /// cancelled it goes back. It slides from where it was in the air to its slot.
-    fn drop_pin(&mut self, w: &mut Toplevel, commit: bool) {
+    fn drop_pin(&mut self, w: &mut Surface, commit: bool) {
         let Some(r) = self.reorder.take() else {
             return;
         };
@@ -2557,7 +2557,7 @@ impl Application for Dock {
             None => base,
         }
     }
-    fn idle(&mut self, w: &mut Toplevel) -> nk_wayland::Result<()> {
+    fn idle(&mut self, w: &mut Surface) -> nk_wayland::Result<()> {
         if self.popup.is_none()
             && self.tooltip.is_none()
             && self.remove_tip.is_none()
@@ -2630,7 +2630,7 @@ impl Application for Dock {
         self.sync_remove_label(w);
         Ok(())
     }
-    fn event(&mut self, event: Event, w: &mut Toplevel) -> nk_wayland::Result<()> {
+    fn event(&mut self, event: Event, w: &mut Surface) -> nk_wayland::Result<()> {
         if matches!(event, Event::FrameDone) {
             let commit = self.metrics_commit;
             crate::icon_metrics::emit(

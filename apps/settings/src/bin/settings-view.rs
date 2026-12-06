@@ -12,7 +12,7 @@ use nk_settings::{
 };
 use nk_text::{FontSet, ParleyBackend};
 use nk_wayland::{
-    Activation, Application, Event, Frame, Material, Options, Result, Toplevel, WindowBackground,
+    Activation, Application, Event, Frame, Material, Options, Result, Surface, WindowBackground,
 };
 use std::{collections::HashMap, path::PathBuf, sync::Arc, time::Instant};
 
@@ -124,7 +124,7 @@ impl Settings {
         Ok(())
     }
     /// Sends the waiting instance tokens once the window has painted and replies to each request.
-    fn raise(&mut self, window: &mut Toplevel) {
+    fn raise(&mut self, window: &mut Surface) {
         if !window.has_painted_frame() {
             return;
         }
@@ -141,7 +141,7 @@ impl Settings {
             });
         }
     }
-    fn commit(&mut self, window: &mut Toplevel) -> Result<()> {
+    fn commit(&mut self, window: &mut Surface) -> Result<()> {
         self.model.reconcile(&self.exports, self.client.session());
         let selected = self.model.selected().map(str::to_owned);
         if selected != self.shown {
@@ -236,7 +236,7 @@ impl Settings {
     fn actions(
         &mut self,
         actions: Vec<nk::Activated>,
-        window: &mut Toplevel,
+        window: &mut Surface,
         serial: Option<u32>,
     ) -> Result<()> {
         self.dirty |= !actions.is_empty();
@@ -313,7 +313,7 @@ impl Settings {
     /// the window. What a dialog decides is the page's to ask of the accounts.
     fn users_dialog(
         &mut self,
-        window: &mut Toplevel,
+        window: &mut Surface,
         launcher: &nk::Key,
         request: nk_settings::users::Request,
     ) -> Result<()> {
@@ -526,7 +526,7 @@ impl Settings {
     /// A font row's dialog, modal over the window; its answer is written by the model.
     fn choose_font(
         &mut self,
-        window: &mut Toplevel,
+        window: &mut Surface,
         launcher: &nk::Key,
         key: &str,
         initial: nk::FontChoice,
@@ -615,7 +615,7 @@ impl Application for Settings {
             ms
         }
     }
-    fn idle(&mut self, window: &mut Toplevel) -> Result<()> {
+    fn idle(&mut self, window: &mut Surface) -> Result<()> {
         self.requests()?;
         let notices = self.client.poll();
         self.model.notices(&notices, &self.exports);
@@ -651,7 +651,7 @@ impl Application for Settings {
         self.raise(window);
         Ok(())
     }
-    fn event(&mut self, event: Event, window: &mut Toplevel) -> Result<()> {
+    fn event(&mut self, event: Event, window: &mut Surface) -> Result<()> {
         if matches!(event, Event::Wake) {
             self.requests()?;
             self.commit(window)?;

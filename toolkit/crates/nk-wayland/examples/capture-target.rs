@@ -2,12 +2,12 @@
 //! Diagnostic only: a toplevel with a known pattern for window capture (SHELL-SURFACES.md
 //! §5). Left half translucent orange (straight 200, 100, 50 at alpha 128), right half
 //! opaque green (10, 200, 30): coloured, non-gray, one of them translucent.
-use nk_wayland::{Application, Event, Frame, Material, Options, Toplevel};
+use nk_wayland::{Application, Event, Frame, Material, Options, Surface};
 use std::time::Instant;
 type Result<T> = std::result::Result<T, String>;
 struct Target(bool);
 impl Application for Target {
-    fn event(&mut self, event: Event, _: &mut Toplevel) -> Result<()> {
+    fn event(&mut self, event: Event, _: &mut Surface) -> Result<()> {
         match event {
             Event::Error(e) => return Err(e),
             Event::FrameDone if !self.0 => {

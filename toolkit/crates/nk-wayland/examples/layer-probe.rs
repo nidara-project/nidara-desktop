@@ -4,8 +4,7 @@
 //! driver also clicks inside the surface but outside the region, which must not arrive.
 use nk_wayland::{
     Application, Edges, Event, Frame, KeyboardMode, LayerLevel, LayerPlacement, LayerSpec,
-    Material, MenuPopupPlacement, Options, PopupEvent, PopupId, PopupPlacement, PopupSide,
-    Toplevel,
+    Material, MenuPopupPlacement, Options, PopupEvent, PopupId, PopupPlacement, PopupSide, Surface,
 };
 use std::time::Instant;
 type Result<T> = std::result::Result<T, String>;
@@ -73,7 +72,7 @@ struct Probe {
     menu: Option<PopupId>,
 }
 impl Application for Probe {
-    fn event(&mut self, event: Event, w: &mut Toplevel) -> Result<()> {
+    fn event(&mut self, event: Event, w: &mut Surface) -> Result<()> {
         match event {
             Event::Error(e) => return Err(e),
             Event::Configure => {

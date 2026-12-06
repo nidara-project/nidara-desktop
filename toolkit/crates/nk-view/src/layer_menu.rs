@@ -21,7 +21,7 @@ use crate::state::{Activated, ViewState};
 use crate::view::Key;
 use crate::window::WindowLook;
 use nk_text::TextBackend;
-use nk_wayland::{LayerEvent, LayerId, Material, Pane, Result, Toplevel};
+use nk_wayland::{LayerEvent, LayerId, Material, Pane, Result, Surface};
 use std::time::Instant;
 
 /// Where the list's region ids start, clear of the surface's own view.
@@ -119,7 +119,7 @@ impl LayerMenu {
     /// laid out, its list is empty or the compositor has no layers.
     #[allow(clippy::too_many_arguments)]
     pub fn open(
-        window: &mut Toplevel,
+        window: &mut Surface,
         state: &mut ViewState,
         owner: Key,
         list: &ListSpec,
@@ -261,7 +261,7 @@ impl LayerMenu {
     /// surface's redraw, which stages the layer with it.
     pub fn paint(
         &mut self,
-        window: &mut Toplevel,
+        window: &mut Surface,
         look: &WindowLook,
         text: &mut dyn TextBackend,
         glyphs: Option<&mut Glyphs>,
@@ -305,7 +305,7 @@ impl LayerMenu {
 
     /// Closes it: the layer gone, the owner no longer expanded and the focus back on it,
     /// its ring shown only when the list was worked from the keyboard (`keys`).
-    pub fn close(self, window: &mut Toplevel, state: &mut ViewState, keys: bool) {
+    pub fn close(self, window: &mut Surface, state: &mut ViewState, keys: bool) {
         let _ = window.destroy_layer(self.id);
         state.set_expanded(None);
         state.request(&self.owner, false);

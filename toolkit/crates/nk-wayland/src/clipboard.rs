@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! Text paste on the window's queue. The offer owns the write end of the pipe.
-use super::{Event, MIME, Result, Toplevel};
+use super::{Event, MIME, Result, Surface};
 use std::fs::File;
 use std::io::{self, Read};
 use std::os::fd::AsFd;
@@ -56,7 +56,7 @@ impl PasteRead {
     }
 }
 
-impl Toplevel {
+impl Surface {
     /// Legacy text paste. Only a complete, valid read emits Event::Paste.
     pub fn paste(&mut self) -> Result<()> {
         if !self.closed {

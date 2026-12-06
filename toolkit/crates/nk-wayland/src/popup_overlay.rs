@@ -62,7 +62,7 @@ impl Overlay {
         }
     }
 }
-impl Toplevel {
+impl Surface {
     pub fn open_popup_overlay(&mut self, placement: PopupPlacement) -> Result<PopupId> {
         if !self.overlay.is_empty() {
             return Err("a popup is already open".into());
@@ -371,7 +371,7 @@ impl Toplevel {
         Ok(true)
     }
 }
-impl Dispatch<xdg_surface::XdgSurface, PopupId> for Toplevel {
+impl Dispatch<xdg_surface::XdgSurface, PopupId> for Surface {
     fn event(
         w: &mut Self,
         p: &xdg_surface::XdgSurface,
@@ -392,7 +392,7 @@ impl Dispatch<xdg_surface::XdgSurface, PopupId> for Toplevel {
         }
     }
 }
-impl Dispatch<xdg_popup::XdgPopup, PopupId> for Toplevel {
+impl Dispatch<xdg_popup::XdgPopup, PopupId> for Surface {
     fn event(
         w: &mut Self,
         _: &xdg_popup::XdgPopup,
@@ -430,7 +430,7 @@ impl Dispatch<xdg_popup::XdgPopup, PopupId> for Toplevel {
         }
     }
 }
-impl Dispatch<wl_surface::WlSurface, PopupId> for Toplevel {
+impl Dispatch<wl_surface::WlSurface, PopupId> for Surface {
     fn event(
         w: &mut Self,
         _: &wl_surface::WlSurface,
@@ -456,7 +456,7 @@ impl Dispatch<wl_surface::WlSurface, PopupId> for Toplevel {
         }
     }
 }
-impl Dispatch<wp_fractional_scale_v1::WpFractionalScaleV1, PopupId> for Toplevel {
+impl Dispatch<wp_fractional_scale_v1::WpFractionalScaleV1, PopupId> for Surface {
     fn event(
         w: &mut Self,
         _: &wp_fractional_scale_v1::WpFractionalScaleV1,
@@ -473,7 +473,7 @@ impl Dispatch<wp_fractional_scale_v1::WpFractionalScaleV1, PopupId> for Toplevel
         }
     }
 }
-impl Dispatch<wl_callback::WlCallback, PopupId> for Toplevel {
+impl Dispatch<wl_callback::WlCallback, PopupId> for Surface {
     fn event(
         w: &mut Self,
         _: &wl_callback::WlCallback,

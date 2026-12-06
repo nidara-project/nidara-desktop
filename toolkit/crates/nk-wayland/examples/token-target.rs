@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! Diagnostic only: a toplevel that consumes the activation token another client made
 //! (layer-probe --token), so Hyalo can be seen honouring it (SHELL-SURFACES.md §4).
-use nk_wayland::{Application, Event, Frame, Material, Options, Toplevel};
+use nk_wayland::{Application, Event, Frame, Material, Options, Surface};
 use std::time::Instant;
 type Result<T> = std::result::Result<T, String>;
 struct Target {
@@ -12,7 +12,7 @@ impl Application for Target {
     fn poll_interval_ms(&self) -> u32 {
         20
     }
-    fn idle(&mut self, w: &mut Toplevel) -> Result<()> {
+    fn idle(&mut self, w: &mut Surface) -> Result<()> {
         if !self.painted {
             return Ok(());
         }
@@ -24,7 +24,7 @@ impl Application for Target {
         }
         Ok(())
     }
-    fn event(&mut self, event: Event, _: &mut Toplevel) -> Result<()> {
+    fn event(&mut self, event: Event, _: &mut Surface) -> Result<()> {
         match event {
             Event::Error(e) => Err(e),
             Event::FrameDone => {

@@ -107,6 +107,89 @@ The public API follows the levels:
 - **A module of its own**: level 3.
 - **Level 0** is not re-exported.
 
+## The host (#1296 step 2)
+
+### What there is today
+Level 0 already has **one surface type for every role**. `nk_wayland::Surface` (named
+`Toplevel` by #1295, which was wrong: it is not only a toplevel) runs:
+- an app window (`run`);
+- a layer surface (`run_layer`);
+- a lock surface (`run_lock_surface`);
+- a modal dialog (`run_dialog`);
+- popups and sublayers on any of the above.
+
+Each surface drives one `Application` through events, `paint`, `material` and `idle`.
+
+What is missing is in the kit. Only the window has a host (`nk::Window`). On every other surface
+the app writes the glue between `Application` and its views by hand. The glue that is copied is:
+- a `ViewState` per view, with its region range;
+- layout at the surface's size and scale;
+- routing pointer and keys to the right view;
+- keyboard focus moving between views;
+- one reader tree with every view spliced in;
+- one glass declaration merging every view's panes;
+- the input region, derived from where the views take the pointer;
+- painting the views over one another, including the icon and picture slots;
+- the motion clock and the poll interval;
+- rebuilding a view only when its own model changes.
+
+The bar's surface carries several of these views at once: the bar row, the control centre and
+its edit and detail pages, the notification centre, the banners and the launcher. Commandment 5
+puts every panel on that surface.
+
+### What the host is
+`nk::Host` runs **one or more views on one surface, whatever the surface's role**. A view is
+a tree with its own model and rebuilds:
+- the bar row;
+- a panel;
+- the stack of banners;
+- the content of a window;
+- a window's title band.
+
+The host owns everything in the list above, once. An app gives it trees and acts on the
+activations it gives back, each tagged with the view it came from.
+
+| Role | What it adds to the host | Replaces |
+|---|---|---|
+| Window (`nk::Window`) | Window controls, the title band as a view, modal dialogs, maximise and move | The host half of today's `nk::Window` |
+| Layer surface | Placement, level and keyboard mode; the input region taken from the views | The glue in `bar.rs`, `launcher.rs`, `dock.rs` and the panels' views |
+| Lock surface | Nothing beyond the surface; popups are not available, so menus open in a sublayer | The glue in `apps/lockscreen/src/surface.rs` and `LayerMenu` |
+| Popup | One view, placed against its owner | The surfaces of `popup_menu.rs`, `popover.rs` and `tooltip.rs` |
+
+**A menu, a popover or a tooltip is a widget** (level 2). It asks its host for room over the
+rest. The host gives it a popup where the role has popups and a sublayer where it has none.
+`LayerMenu` disappears into `PopupMenu`.
+
+**The sidebar is not the host's.** The window's sidebar, back and forward and narrow mode are
+`frame.rs`. They leave the host as a level 3 assembly placed inside a window's content
+(`NavigationSplitView`'s role).
+
+### API, in outline
+```rust
+let mut host = nk::Host::new(look, text, glyphs, reduced_motion);
+let cards = host.add_view("banners");            // a view and its region range
+host.show(cards, tree, rect);                    // a new tree for that view, where it goes
+// in Application:
+let activated = host.event(event, surface)?;     // routed; each Activated names its view
+let bytes = host.paint(frame)?;                  // every view, in order
+let glass = host.material();                     // every view's panes, merged
+host.sync(surface)?;                             // input region and reader tree, when they changed
+```
+`nk::run_window` stays the way an app runs a window from a model. A layer surface gets the
+same helper, `nk::run_layer_surface`, so a panel or a widget board is written like an app.
+
+### Order
+| Step | What | Shows in the desktop |
+|---|---|---|
+| 2a | `nk_wayland::Toplevel` → `Surface` (done). Build `nk::Host` from the parts of `window.rs` that are not the window's, and `nk::Window` uses it | Nothing changes. Settings, the gallery and the file chooser keep their tests and their look |
+| 2b | The bar's surface runs on `Host`: the banners first (the smallest view), then the notification centre, the control centre and its pages, the launcher and the bar row. Each drops its glue | Nothing should change; each view is checked in the harness |
+| 2c | Menus, popovers and tooltips as widgets that ask their host for room; `LayerMenu` removed | Nothing changes |
+| 2d | The lock screen on `Host` | Nothing changes |
+| 2e | The sidebar leaves `nk::Window` as a level 3 assembly | Nothing changes |
+
+The dock keeps its own measure rule (owner, 2026-11-12). Whether it runs on `Host` is decided
+when 2b reaches it.
+
 ## Why
 
 > **Superseded in part by #1079 (owner, 2026-11-12).** There is one kit, for apps and shell, with
@@ -806,7 +889,7 @@ same retained input, IME and clipboard routing as an application page.
 
 `nk::Window` is the kit's ordinary window, for an app **or** a system dialog with no app
 (the polkit prompt, a session alert): its name says what it is, not who uses it (#1294).
-The Wayland toplevel under it is `nk_wayland::Toplevel`, which apps do not use.
+The Wayland surface under it is `nk_wayland::Surface`, which apps do not use.
 
 Use `nk::run_window` (#1265) with `WindowOptions` and an initializer
 for a `WindowModel`. The app builds its content from the current
@@ -2138,4 +2221,4 @@ The kit's window names say what each piece is, not who used it first (owner, 202
 | `nk::run_window`, `WindowModel`, `WindowOptions` | The loop that runs a window from an app's model | `run_single_page`, `SinglePage…` |
 | `nk::ActivationRequest` | A request to hand focus to another app (an xdg-activation token) | `AppActivation` |
 | `nk::WindowEntry` | Someone else's window as the dock's chooser shows it | `ChooserWindow` |
-| `nk_wayland::Toplevel` | The Wayland toplevel under a window; not for apps | `nk_wayland::Window` |
+| `nk_wayland::Surface` | The Wayland surface under a window, a layer surface or a lock surface; not for apps | `nk_wayland::Window`, then `Toplevel` (#1295) |

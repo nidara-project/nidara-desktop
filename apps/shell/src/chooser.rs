@@ -14,7 +14,7 @@ use crate::popup::{Look, Outcome};
 use nk::{Popover, PopoverOutcome, PopoverPlacement, Value};
 use nk_a11y::{NodeId, Tree};
 use nk_render::Raster;
-use nk_wayland::{PopupEvent, PopupId, PopupSide, Toplevel};
+use nk_wayland::{PopupEvent, PopupId, PopupSide, Surface};
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -88,7 +88,7 @@ fn content(
 }
 
 impl Chooser {
-    pub fn open(w: &mut Toplevel, look: &mut Look, r: Request) -> Result<Self, String> {
+    pub fn open(w: &mut Surface, look: &mut Look, r: Request) -> Result<Self, String> {
         let content = content(&r.app, &r.candidates, &HashMap::new(), r.icon.is_some());
         let popover = Popover::open(
             w,
@@ -158,7 +158,7 @@ impl Chooser {
     }
 
     /// Ask for every candidate's picture that is not already on its way.
-    pub fn capture(&mut self, w: &mut Toplevel) {
+    pub fn capture(&mut self, w: &mut Surface) {
         for c in &self.candidates {
             if self.captures.values().any(|w| *w == c.window) {
                 continue;
@@ -204,7 +204,7 @@ impl Chooser {
 
     pub fn follow(
         &mut self,
-        w: &mut Toplevel,
+        w: &mut Surface,
         rect: [i32; 4],
         side: PopupSide,
     ) -> Result<(), String> {
@@ -217,7 +217,7 @@ impl Chooser {
             .map_err(|e| e.to_string())
     }
 
-    pub fn close(self, w: &mut Toplevel) {
+    pub fn close(self, w: &mut Surface) {
         self.popover.close(w);
     }
 
@@ -264,7 +264,7 @@ impl Chooser {
         })
     }
 
-    pub fn sync(&mut self, w: &mut Toplevel, look: &mut Look) -> Result<bool, String> {
+    pub fn sync(&mut self, w: &mut Surface, look: &mut Look) -> Result<bool, String> {
         look.glyphs.set_pictures(self.pictures());
         self.popover
             .set_content(w, self.content(), &look.window, &mut look.text)
@@ -274,7 +274,7 @@ impl Chooser {
             .map_err(|e| e.to_string())
     }
 
-    pub fn semantics(&mut self, w: &Toplevel) -> Option<Tree> {
+    pub fn semantics(&mut self, w: &Surface) -> Option<Tree> {
         self.popover.semantics(w)
     }
 }

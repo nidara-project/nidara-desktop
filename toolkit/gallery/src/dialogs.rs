@@ -110,7 +110,7 @@ impl DialogContent for Draft<'_> {
 impl Gallery {
     pub(super) fn open_modal(
         &mut self,
-        window: &mut Toplevel,
+        window: &mut Surface,
         launcher: Key,
         kind: &str,
     ) -> Result<()> {

@@ -267,13 +267,13 @@ pub trait Application {
     fn take_startup_activation(&mut self) -> Option<String> {
         None
     }
-    fn idle(&mut self, _window: &mut Toplevel) -> Result<()> {
+    fn idle(&mut self, _window: &mut Surface) -> Result<()> {
         Ok(())
     }
     fn poll_interval_ms(&self) -> u32 {
         1000
     }
-    fn event(&mut self, event: Event, window: &mut Toplevel) -> Result<()>;
+    fn event(&mut self, event: Event, window: &mut Surface) -> Result<()>;
     fn paint(&mut self, frame: Frame) -> Result<Vec<u8>>;
     fn material(&self) -> Option<Material>;
     /// The window's own background (D6), sent with every frame. Hyalo paints it.
@@ -397,8 +397,8 @@ struct DragOut {
     dropped: bool,
 }
 /// Small phase-0 window host, not a general widget library.
-pub struct Toplevel {
-    protocol_queue: std::rc::Weak<std::cell::RefCell<wayland_client::EventQueue<Toplevel>>>,
+pub struct Surface {
+    protocol_queue: std::rc::Weak<std::cell::RefCell<wayland_client::EventQueue<Surface>>>,
     modal_hint: Option<modal::XdgDialogV1>,
     connection: Connection,
     foreign: foreign::Foreign,
@@ -504,7 +504,7 @@ pub struct Toplevel {
     skip_material: bool,
     capabilities: Capabilities,
 }
-impl Toplevel {
+impl Surface {
     /// Update the caller's translated title on an existing xdg toplevel.
     pub fn set_title(&mut self, title: &str) -> Result<()> {
         if title.contains('\0') {
@@ -1381,7 +1381,7 @@ pub fn run_layer(
 }
 /// A modal xdg toplevel on the SAME connection; set_parent cannot name a
 /// surface from another connection. The parent event queue resumes on close.
-pub fn run_dialog(app: impl Application, parent: &mut Toplevel) -> Result<()> {
+pub fn run_dialog(app: impl Application, parent: &mut Surface) -> Result<()> {
     run_dialog_with_options(
         app,
         parent,
@@ -1398,7 +1398,7 @@ pub fn run_dialog(app: impl Application, parent: &mut Toplevel) -> Result<()> {
 /// Caller-sized modal dialog on the parent's connection and application identity.
 pub fn run_dialog_with_options(
     app: impl Application,
-    parent: &mut Toplevel,
+    parent: &mut Surface,
     options: Options<'_>,
 ) -> Result<()> {
     run_dialog_checked(app, parent, options).map_err(String::from)
@@ -1408,7 +1408,7 @@ pub fn run_dialog_with_options(
 /// failure of the parent or shared transport. Child teardown precedes return.
 pub fn run_dialog_checked(
     app: impl Application,
-    parent: &mut Toplevel,
+    parent: &mut Surface,
     mut options: Options<'_>,
 ) -> std::result::Result<(), ModalRunError> {
     if options.size.0 == 0 || options.size.1 == 0 {
@@ -1487,7 +1487,7 @@ fn run_inner(
     mut app: impl Application,
     mut options: Options<'_>,
     start: Instant,
-    mut parent: Option<&mut Toplevel>,
+    mut parent: Option<&mut Surface>,
     popup_options: Option<(PopupPlacement, Option<u32>)>,
     mut root: Option<Root>,
     foreign_dialog: Option<(Option<&str>, bool)>,
@@ -1508,10 +1508,10 @@ fn run_inner(
     } else {
         Connection::connect_to_env().map_err(|e| ModalRunError::Fatal(err(e)))?
     };
-    let queue = std::rc::Rc::new(std::cell::RefCell::new(conn.new_event_queue::<Toplevel>()));
+    let queue = std::rc::Rc::new(std::cell::RefCell::new(conn.new_event_queue::<Surface>()));
     let qh = queue.borrow().handle();
     let registry = conn.display().get_registry(&qh, ());
-    let mut w = Toplevel {
+    let mut w = Surface {
         protocol_queue: std::rc::Rc::downgrade(&queue),
         modal_hint: None,
         connection: conn.clone(),
@@ -1839,11 +1839,11 @@ fn flush_loop(connection: &Connection) -> RunResult<()> {
 }
 
 fn run_loop(
-    w: &mut Toplevel,
+    w: &mut Surface,
     app: &mut impl Application,
-    queue: &std::cell::RefCell<wayland_client::EventQueue<Toplevel>>,
+    queue: &std::cell::RefCell<wayland_client::EventQueue<Surface>>,
     start: Instant,
-    mut parent: Option<&mut Toplevel>,
+    mut parent: Option<&mut Surface>,
 ) -> RunResult<()> {
     let mut first = true;
     let mut first_callback = true;
@@ -2036,7 +2036,7 @@ fn run_loop(
     Ok(())
 }
 
-impl Toplevel {
+impl Surface {
     // Child windows share the parent's connection. Rust proxies alone do not send
     // destructors; close roles even when a callback or transport operation fails.
     fn destroy_surfaces(&mut self) {
@@ -2107,14 +2107,14 @@ impl Toplevel {
         }
     }
 }
-impl Drop for Toplevel {
+impl Drop for Surface {
     fn drop(&mut self) {
         self.destroy_surfaces();
         let _ = crate::flush::connection(&self.connection);
     }
 }
 
-impl Dispatch<wl_registry::WlRegistry, ()> for Toplevel {
+impl Dispatch<wl_registry::WlRegistry, ()> for Surface {
     fn event(
         w: &mut Self,
         r: &wl_registry::WlRegistry,
@@ -2138,7 +2138,7 @@ impl Dispatch<wl_registry::WlRegistry, ()> for Toplevel {
         }
     }
 }
-impl Dispatch<xdg_wm_base::XdgWmBase, ()> for Toplevel {
+impl Dispatch<xdg_wm_base::XdgWmBase, ()> for Surface {
     fn event(
         _: &mut Self,
         p: &xdg_wm_base::XdgWmBase,
@@ -2152,7 +2152,7 @@ impl Dispatch<xdg_wm_base::XdgWmBase, ()> for Toplevel {
         }
     }
 }
-impl Dispatch<xdg_surface::XdgSurface, ()> for Toplevel {
+impl Dispatch<xdg_surface::XdgSurface, ()> for Surface {
     fn event(
         w: &mut Self,
         p: &xdg_surface::XdgSurface,
@@ -2174,7 +2174,7 @@ impl Dispatch<xdg_surface::XdgSurface, ()> for Toplevel {
         }
     }
 }
-impl Dispatch<xdg_toplevel::XdgToplevel, ()> for Toplevel {
+impl Dispatch<xdg_toplevel::XdgToplevel, ()> for Surface {
     fn event(
         w: &mut Self,
         _: &xdg_toplevel::XdgToplevel,
@@ -2205,7 +2205,7 @@ impl Dispatch<xdg_toplevel::XdgToplevel, ()> for Toplevel {
         }
     }
 }
-impl Dispatch<wl_buffer::WlBuffer, ()> for Toplevel {
+impl Dispatch<wl_buffer::WlBuffer, ()> for Surface {
     fn event(
         w: &mut Self,
         p: &wl_buffer::WlBuffer,
@@ -2228,7 +2228,7 @@ impl Dispatch<wl_buffer::WlBuffer, ()> for Toplevel {
         }
     }
 }
-impl Dispatch<wl_callback::WlCallback, ()> for Toplevel {
+impl Dispatch<wl_callback::WlCallback, ()> for Surface {
     fn event(
         w: &mut Self,
         _: &wl_callback::WlCallback,
@@ -2241,7 +2241,7 @@ impl Dispatch<wl_callback::WlCallback, ()> for Toplevel {
         w.events.push(Event::FrameDone);
     }
 }
-impl Dispatch<wp_fractional_scale_v1::WpFractionalScaleV1, ()> for Toplevel {
+impl Dispatch<wp_fractional_scale_v1::WpFractionalScaleV1, ()> for Surface {
     fn event(
         w: &mut Self,
         _: &wp_fractional_scale_v1::WpFractionalScaleV1,
@@ -2256,7 +2256,7 @@ impl Dispatch<wp_fractional_scale_v1::WpFractionalScaleV1, ()> for Toplevel {
         }
     }
 }
-impl Dispatch<wp_presentation_feedback::WpPresentationFeedback, u64> for Toplevel {
+impl Dispatch<wp_presentation_feedback::WpPresentationFeedback, u64> for Surface {
     fn event(
         w: &mut Self,
         _: &wp_presentation_feedback::WpPresentationFeedback,
@@ -2280,7 +2280,7 @@ impl Dispatch<wp_presentation_feedback::WpPresentationFeedback, u64> for Topleve
         }
     }
 }
-impl Dispatch<wl_seat::WlSeat, ()> for Toplevel {
+impl Dispatch<wl_seat::WlSeat, ()> for Surface {
     fn event(
         w: &mut Self,
         p: &wl_seat::WlSeat,
@@ -2315,7 +2315,7 @@ impl Dispatch<wl_seat::WlSeat, ()> for Toplevel {
         }
     }
 }
-impl Dispatch<wl_keyboard::WlKeyboard, ()> for Toplevel {
+impl Dispatch<wl_keyboard::WlKeyboard, ()> for Surface {
     fn event(
         w: &mut Self,
         _: &wl_keyboard::WlKeyboard,
@@ -2412,7 +2412,7 @@ impl Dispatch<wl_keyboard::WlKeyboard, ()> for Toplevel {
         }
     }
 }
-impl Toplevel {
+impl Surface {
     fn push_key(&mut self, key: Key) {
         if let Some(id) = self.active_menu_popup() {
             self.events.push(Event::PopupOverlay {
@@ -2443,7 +2443,7 @@ impl Toplevel {
         }
     }
 }
-impl Dispatch<wl_pointer::WlPointer, ()> for Toplevel {
+impl Dispatch<wl_pointer::WlPointer, ()> for Surface {
     fn event(
         w: &mut Self,
         _: &wl_pointer::WlPointer,
@@ -2630,7 +2630,7 @@ impl Dispatch<wl_pointer::WlPointer, ()> for Toplevel {
         }
     }
 }
-impl Dispatch<zwp_text_input_v3::ZwpTextInputV3, ()> for Toplevel {
+impl Dispatch<zwp_text_input_v3::ZwpTextInputV3, ()> for Surface {
     fn event(
         w: &mut Self,
         _: &zwp_text_input_v3::ZwpTextInputV3,
@@ -2674,7 +2674,7 @@ impl Dispatch<zwp_text_input_v3::ZwpTextInputV3, ()> for Toplevel {
         }
     }
 }
-impl Dispatch<wl_data_device::WlDataDevice, ()> for Toplevel {
+impl Dispatch<wl_data_device::WlDataDevice, ()> for Surface {
     fn event(
         w: &mut Self,
         _: &wl_data_device::WlDataDevice,
@@ -2797,9 +2797,9 @@ impl Dispatch<wl_data_device::WlDataDevice, ()> for Toplevel {
             _ => {}
         }
     }
-    wayland_client::event_created_child!(Toplevel,wl_data_device::WlDataDevice,[0=>(wl_data_offer::WlDataOffer,())]);
+    wayland_client::event_created_child!(Surface,wl_data_device::WlDataDevice,[0=>(wl_data_offer::WlDataOffer,())]);
 }
-impl Dispatch<wl_data_offer::WlDataOffer, ()> for Toplevel {
+impl Dispatch<wl_data_offer::WlDataOffer, ()> for Surface {
     fn event(
         w: &mut Self,
         p: &wl_data_offer::WlDataOffer,
@@ -2823,7 +2823,7 @@ impl Dispatch<wl_data_offer::WlDataOffer, ()> for Toplevel {
         }
     }
 }
-impl Dispatch<wl_data_source::WlDataSource, ()> for Toplevel {
+impl Dispatch<wl_data_source::WlDataSource, ()> for Surface {
     fn event(
         w: &mut Self,
         p: &wl_data_source::WlDataSource,
@@ -2884,8 +2884,8 @@ impl Dispatch<wl_data_source::WlDataSource, ()> for Toplevel {
         }
     }
 }
-delegate_noop!(Toplevel: ignore wl_compositor::WlCompositor);
-impl Dispatch<wl_surface::WlSurface, ()> for Toplevel {
+delegate_noop!(Surface: ignore wl_compositor::WlCompositor);
+impl Dispatch<wl_surface::WlSurface, ()> for Surface {
     fn event(
         w: &mut Self,
         s: &wl_surface::WlSurface,
@@ -2922,7 +2922,7 @@ impl Dispatch<wl_surface::WlSurface, ()> for Toplevel {
         }
     }
 }
-impl Dispatch<wl_output::WlOutput, ()> for Toplevel {
+impl Dispatch<wl_output::WlOutput, ()> for Surface {
     fn event(
         w: &mut Self,
         output: &wl_output::WlOutput,
@@ -2937,19 +2937,19 @@ impl Dispatch<wl_output::WlOutput, ()> for Toplevel {
         }
     }
 }
-delegate_noop!(Toplevel: ignore wl_shm::WlShm);
-delegate_noop!(Toplevel: ignore wayland_client::protocol::wl_shm_pool::WlShmPool);
-delegate_noop!(Toplevel: ignore wp_viewporter::WpViewporter);
-delegate_noop!(Toplevel: ignore wp_viewport::WpViewport);
-delegate_noop!(Toplevel: ignore wp_fractional_scale_manager_v1::WpFractionalScaleManagerV1);
-delegate_noop!(Toplevel: ignore wp_presentation::WpPresentation);
-delegate_noop!(Toplevel: ignore wp_cursor_shape_manager_v1::WpCursorShapeManagerV1);
-delegate_noop!(Toplevel: ignore wp_cursor_shape_device_v1::WpCursorShapeDeviceV1);
-delegate_noop!(Toplevel: ignore zwp_text_input_manager_v3::ZwpTextInputManagerV3);
-delegate_noop!(Toplevel: ignore nidara_material_manager_v1::NidaraMaterialManagerV1);
-delegate_noop!(Toplevel: ignore nidara_drag_feedback_v1::NidaraDragFeedbackV1);
-delegate_noop!(Toplevel: ignore nidara_material_v1::NidaraMaterialV1);
-delegate_noop!(Toplevel: ignore wl_data_device_manager::WlDataDeviceManager);
+delegate_noop!(Surface: ignore wl_shm::WlShm);
+delegate_noop!(Surface: ignore wayland_client::protocol::wl_shm_pool::WlShmPool);
+delegate_noop!(Surface: ignore wp_viewporter::WpViewporter);
+delegate_noop!(Surface: ignore wp_viewport::WpViewport);
+delegate_noop!(Surface: ignore wp_fractional_scale_manager_v1::WpFractionalScaleManagerV1);
+delegate_noop!(Surface: ignore wp_presentation::WpPresentation);
+delegate_noop!(Surface: ignore wp_cursor_shape_manager_v1::WpCursorShapeManagerV1);
+delegate_noop!(Surface: ignore wp_cursor_shape_device_v1::WpCursorShapeDeviceV1);
+delegate_noop!(Surface: ignore zwp_text_input_manager_v3::ZwpTextInputManagerV3);
+delegate_noop!(Surface: ignore nidara_material_manager_v1::NidaraMaterialManagerV1);
+delegate_noop!(Surface: ignore nidara_drag_feedback_v1::NidaraDragFeedbackV1);
+delegate_noop!(Surface: ignore nidara_material_v1::NidaraMaterialV1);
+delegate_noop!(Surface: ignore wl_data_device_manager::WlDataDeviceManager);
 
 #[cfg(test)]
 mod tests {

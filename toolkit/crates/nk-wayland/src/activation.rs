@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! Consume a real initiator's token; only the compositor decides whether focus changes.
-use crate::{Result, Toplevel};
+use crate::{Result, Surface};
 use wayland_client::delegate_noop;
 pub(crate) use wayland_protocols::xdg::activation::v1::client::xdg_activation_v1;
 
@@ -33,7 +33,7 @@ fn dispatch(
     send();
     Ok(Activation::Requested)
 }
-impl Toplevel {
+impl Surface {
     pub(crate) fn activate_at_startup(&mut self, token: String) {
         let reason = match self.activate(token) {
             Ok(Activation::Requested) => return,
@@ -60,7 +60,7 @@ impl Toplevel {
         )
     }
 }
-delegate_noop!(Toplevel: ignore xdg_activation_v1::XdgActivationV1);
+delegate_noop!(Surface: ignore xdg_activation_v1::XdgActivationV1);
 
 #[cfg(test)]
 mod tests {

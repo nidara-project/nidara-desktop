@@ -11,9 +11,7 @@ use nk::{
 };
 use nk_platform::exports::Exports;
 use nk_text::{FontSet, ParleyBackend};
-use nk_wayland::{
-    Application, Event, Frame, Material, Options, Result, Toplevel, WindowBackground,
-};
+use nk_wayland::{Application, Event, Frame, Material, Options, Result, Surface, WindowBackground};
 use request::{Request, Response};
 use std::{
     cell::RefCell,
@@ -33,7 +31,7 @@ struct Dialog {
 }
 
 impl Dialog {
-    fn commit(&mut self, window: &mut Toplevel) -> Result<()> {
+    fn commit(&mut self, window: &mut Surface) -> Result<()> {
         if window.is_closed() {
             return Ok(());
         }
@@ -52,7 +50,7 @@ impl Dialog {
         }
         Ok(())
     }
-    fn activate(&mut self, action: Activated, window: &mut Toplevel) -> Result<()> {
+    fn activate(&mut self, action: Activated, window: &mut Surface) -> Result<()> {
         if action.action == "cancel" {
             window.close();
             return Ok(());
@@ -62,7 +60,7 @@ impl Dialog {
     }
     /// What accepting led to: the answer, or first the question whether to replace the
     /// file that is there.
-    fn finish(&mut self, outcome: Option<Outcome>, window: &mut Toplevel) -> Result<()> {
+    fn finish(&mut self, outcome: Option<Outcome>, window: &mut Surface) -> Result<()> {
         let response = match outcome {
             None => {
                 self.dirty = true;
@@ -138,7 +136,7 @@ impl Application for Dialog {
             interval
         }
     }
-    fn idle(&mut self, window: &mut Toplevel) -> Result<()> {
+    fn idle(&mut self, window: &mut Surface) -> Result<()> {
         if let Some((look, reduced_motion)) = self.appearance.poll(&self.exports) {
             self.host.set_look(look, reduced_motion);
             self.dirty = true;
@@ -152,7 +150,7 @@ impl Application for Dialog {
         self.dirty |= self.browser.poll();
         self.commit(window)
     }
-    fn event(&mut self, event: Event, window: &mut Toplevel) -> Result<()> {
+    fn event(&mut self, event: Event, window: &mut Surface) -> Result<()> {
         if matches!(event, Event::Configure) {
             self.browser.resize(window.size().0);
             self.dirty = true;

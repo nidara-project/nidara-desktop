@@ -8,7 +8,7 @@ use crate::{
     Key, Label, ListRow, Node, Scroll, SearchEntry, ShortcutHint, Space, Type, Value, Weight,
     Window, WindowContent,
 };
-use nk_wayland::Toplevel;
+use nk_wayland::Surface;
 
 /// One shortcut: what it does, an optional word more, and its keys in GTK's accelerator
 /// syntax (`<Control>n`; shortcuts that do the same separated by spaces).
@@ -89,7 +89,7 @@ impl ShortcutsDialog {
     pub fn show(
         self,
         host: &mut Window,
-        window: &mut Toplevel,
+        window: &mut Surface,
         launcher: &Key,
         updates: impl FnMut() -> Result<DialogUpdate, String>,
         parent_page: impl FnMut(&Window) -> WindowContent,

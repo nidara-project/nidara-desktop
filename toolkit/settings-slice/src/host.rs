@@ -7,7 +7,7 @@ use crate::{
     view::{Fonts, Row, View},
 };
 use nk_wayland::{
-    Application, Event, Frame, Material, Options, Toplevel, WindowBackground, WindowLevel,
+    Application, Event, Frame, Material, Options, Surface, WindowBackground, WindowLevel,
 };
 use serde_json::Value;
 use std::time::Instant;
@@ -102,7 +102,7 @@ impl Application for Slice {
         // Config1 updates arrive on a channel, not on the Wayland socket.
         16
     }
-    fn idle(&mut self, w: &mut Toplevel) -> Result<()> {
+    fn idle(&mut self, w: &mut Surface) -> Result<()> {
         if let Some(e) = self.error.take() {
             return Err(e);
         }
@@ -122,7 +122,7 @@ impl Application for Slice {
         }
         Ok(())
     }
-    fn event(&mut self, event: Event, w: &mut Toplevel) -> Result<()> {
+    fn event(&mut self, event: Event, w: &mut Surface) -> Result<()> {
         match event {
             Event::Focus(active) => {
                 if let Some(s) = &self.semantics {
