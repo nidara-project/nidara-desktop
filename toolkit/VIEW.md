@@ -46,6 +46,7 @@ the tree with `.into()`. The setters every piece has (`grow`, `width`, `height`,
 | Pages chosen from a strip of tabs that the app opens and closes (§26) | `nk::TabView` of `nk::Tab`s |
 | What a node says of itself when the pointer rests on it (§27) | `.tooltip(text)` on any node, `.pointing_tooltip(text)` with a pointer; `nk::Tooltip` and `nk::TooltipTiming` on a surface of its own |
 | A popup of controls the user acts on, opened by a button and pointing at it (§28) | `nk::PopoverButton`; `nk::Popover` on a surface of its own |
+| The keys of a shortcut on keycaps; an app's shortcuts in a dialog with a search (§29) | `nk::ShortcutHint`; `nk::ShortcutsDialog` of `nk::ShortcutsSection`s of `nk::Shortcut`s |
 | File browser views | `nk::PlacesSidebar`, `nk::FileList`, `nk::PathBar` over `nk::files` |
 | Font preview and modal chooser | `nk::FontButton`, `nk::FontDialog` with `nk::FontChoice` |
 | Single-selection list inside a group | `nk::ListBox`, `nk::ListBoxOption` |
@@ -1931,3 +1932,38 @@ something and takes nothing (§27); a menu is a popover whose content is a list 
 Not carried yet: a popover opened by anything but its button (a press on a row, a point in a
 drawing); one on a side other than below in an app window; and the dock's window chooser,
 which still draws its own popup.
+
+## 29. Shortcut hint and shortcuts dialog (#1275)
+
+**The hint.** `nk::ShortcutHint::new(key, accelerator, style)` draws the keys of a keyboard
+shortcut, each on a keycap: `Gtk.ShortcutLabel`, a menu's key equivalent in AppKit. It is never
+a control (no pointer, no Tab stop, no hover).
+
+- **What it takes.** GTK's accelerator syntax, which an app ported from GTK already has:
+  `<Control><Shift>n`, `<Primary>q`, `F1`, `<Alt>Left`. Shortcuts that do the same are
+  separated by spaces and shown with a mark between them. Something that is not that syntax
+  is shown as written, on one keycap, never dropped.
+- **What it shows.** The modifiers first, always in one order (Super, Ctrl, Alt, Shift)
+  whatever order they were written in, then the key: a letter as printed on the key, the
+  arrows as arrows, `Page_Down` as "Page Down". A keycap is never narrower than it is tall.
+  Measures and colours are `toolkit/tokens/shortcut.json`'s; the text style is the caller's
+  (Caption, as the dialog's).
+- **What a reader hears.** One label for the whole hint, "Ctrl+Shift+N" (the arrows by their
+  names), not one word per keycap. This is the drawings' `Component::label`, beside
+  `Component::image`: a drawing in no control that says something is a label or an image, and
+  its own texts are presentational.
+
+**The dialog.** `nk::ShortcutsDialog::new(sections).show(host, window, launcher, updates,
+page)` shows an app's shortcuts over its window (`Adw.ShortcutsDialog`): a search, then each
+`nk::ShortcutsSection` (a title, then a group of rows), each `nk::Shortcut` a row with what it
+does, an optional subtitle and its hint. It is the kit's dialog (§13), a window of its own.
+
+- **The search** keeps the rows whose title or subtitle has every word typed, in any order and
+  any case, and the sections that still have one; with none, it says so. The dialog keeps its
+  height while it filters. Escape in the search clears it first, as GTK's.
+- **Closing.** There is nothing to answer: Close, Escape or the window's close button end it.
+- **Labels.** `ShortcutsDialogLabels` carries its strings, for the app to translate.
+
+Not carried yet: the key names on the caps are English (an app cannot translate "Ctrl" or
+"Page Down" yet); a shortcut that is a gesture rather than keys; and opening the dialog from the
+app's own shortcut (the app binds Ctrl+? itself).

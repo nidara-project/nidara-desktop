@@ -867,6 +867,49 @@ pub fn status_from(component: &Value, set: &Value) -> Result<StatusStyle, String
         toast_close: n("toast", "closeIconSize")?,
     })
 }
+/// The shortcut hint's keycaps (`components.json` `shortcut`, from
+/// `toolkit/tokens/shortcut.json`): `nk::ShortcutHint`, one keycap per key.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ShortcutStyle {
+    /// Round a key's name, across and down.
+    pub padding_x: f64,
+    pub padding_y: f64,
+    /// Between the keycaps of one shortcut.
+    pub gap: f64,
+    /// Either side of the mark between two shortcuts that do the same.
+    pub alternative_gap: f64,
+    pub radius: f64,
+    pub border: f64,
+    pub background: Color,
+    pub border_color: Color,
+}
+pub fn shortcut_from(component: &Value, set: &Value) -> Result<ShortcutStyle, String> {
+    let n = |k: &str| {
+        component[k]
+            .as_f64()
+            .filter(|v| v.is_finite() && *v >= 0.)
+            .ok_or_else(|| format!("shortcut: no {k}"))
+    };
+    let colour = |k: &str| -> Result<Color, String> {
+        let name = component[k]
+            .as_str()
+            .ok_or_else(|| format!("shortcut: no {k}"))?;
+        set["tokens"][name]
+            .as_str()
+            .ok_or_else(|| format!("colors.json: no {name}"))
+            .and_then(parse_color)
+    };
+    Ok(ShortcutStyle {
+        padding_x: n("paddingX")?,
+        padding_y: n("paddingY")?,
+        gap: n("gap")?,
+        alternative_gap: n("alternativeGap")?,
+        radius: n("radius")?,
+        border: n("border")?,
+        background: colour("background")?,
+        border_color: colour("borderColor")?,
+    })
+}
 /// The status badge's measures and colours (`components.json` `badge`, from
 /// `toolkit/tokens/badge.json`): `nk::Badge`, a pill as tall as its text and its padding.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -1524,6 +1567,8 @@ pub struct Tokens {
     pub switch: SwitchStyle,
     /// The status badge's (`toolkit/tokens/badge.json`).
     pub badge: BadgeStyle,
+    /// The shortcut hint's keycaps (`toolkit/tokens/shortcut.json`).
+    pub shortcut: ShortcutStyle,
     /// The status pieces' (`toolkit/tokens/status.json`).
     pub status: StatusStyle,
     /// The width classes' (`toolkit/tokens/adaptive.json`).

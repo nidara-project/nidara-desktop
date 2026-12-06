@@ -46,8 +46,10 @@ pub use notification_card::{NotificationAction, NotificationCard};
 mod font_dialog;
 #[cfg(feature = "ime-gates")]
 pub mod ime_gate;
+mod shortcuts_dialog;
 pub use font_dialog::{FontChoice, FontDialog, FontDialogLabels, FontSize};
 pub use nk_text::FontFace;
+pub use shortcuts_dialog::{Shortcut, ShortcutsDialog, ShortcutsDialogLabels, ShortcutsSection};
 mod frame;
 mod layer_menu;
 mod window;
@@ -61,11 +63,12 @@ pub use state::{
 pub use tokens::{
     BadgeStyle, Bezier, ButtonStyle, CheckStyle, DisclosureStyle, DropdownStyle, EntryStyle,
     IconGridStyle, ListStyle, Look, MenuStyle, Motion, NotificationStyle, PictureGridStyle,
-    PictureStyle, PopoverStyle, Radii, Radius, SegmentStyle, SliderStyle, Space, Spacing,
-    SwatchStyle, SwitchStyle, TileStyle, Tokens, TooltipStyle, TriggerStyle, Washes, badge_from,
-    button_from, check_from, disclosure_from, dropdown_from, entry_from, icon_grid_from, list_from,
-    notification_from, parse_color, picture_from, popover_from, scrollbar_from, segmented_from,
-    slider_from, swatch_from, switch_from, tile_from, tooltip_from,
+    PictureStyle, PopoverStyle, Radii, Radius, SegmentStyle, ShortcutStyle, SliderStyle, Space,
+    Spacing, SwatchStyle, SwitchStyle, TileStyle, Tokens, TooltipStyle, TriggerStyle, Washes,
+    badge_from, button_from, check_from, disclosure_from, dropdown_from, entry_from,
+    icon_grid_from, list_from, notification_from, parse_color, picture_from, popover_from,
+    scrollbar_from, segmented_from, shortcut_from, slider_from, swatch_from, switch_from,
+    tile_from, tooltip_from,
 };
 pub use view::{
     Align, Axis, Cell, Corner, Ink, Justify, Key, Kind, Layer, Node, Padding, Role, Shown, Wash,
@@ -83,9 +86,9 @@ pub use widgets::{
     EmptyState, Entry, Expander, Field, FieldState, FontButton, Grid, Group, Image, ImageCropper,
     Label, ListBox, ListBoxOption, ListRow, ListView, MenuButton, MenuItem, MenuSeparator, NavPage,
     NavigationStack, Overlay, PageDeck, Pane, PasswordEntry, Picture, PictureGrid, Placeholder,
-    PopoverButton, Revealer, Row, Scroll, SearchEntry, Segmented, SidebarEntry, SidebarList,
-    Slider, SliderEnd, SliderRange, Slot, Spacer, Spinner, Swatches, Switch, Tab, TabView, Table,
-    TimeField, Toast, ToastOverlay, Widget, prelude,
+    PopoverButton, Revealer, Row, Scroll, SearchEntry, Segmented, ShortcutHint, SidebarEntry,
+    SidebarList, Slider, SliderEnd, SliderRange, Slot, Spacer, Spinner, Swatches, Switch, Tab,
+    TabView, Table, TimeField, Toast, ToastOverlay, Widget, prelude,
 };
 pub use window::{
     Alert, AlertCountdown, AppWindow, CONTENT, Dialog, DialogAnswer, DialogButton, DialogContent,

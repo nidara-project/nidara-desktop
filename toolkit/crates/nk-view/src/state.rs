@@ -2368,15 +2368,16 @@ impl ViewState {
                 What::Text { full, .. } if p.control.is_none() => {
                     nk_a11y::Node::new(0, nk_a11y::Role::Label, full.clone())
                 }
-                What::Drawing(part) if p.control.is_none() => match part.component().image() {
-                    Some(said) => {
-                        let mut n = nk_a11y::Node::new(0, nk_a11y::Role::Image, said);
-                        part.component()
-                            .semantics(&self.context(i), &mut n, &mut children);
-                        n
-                    }
-                    None => continue,
-                },
+                What::Drawing(part) if p.control.is_none() => {
+                    let c = part.component();
+                    let mut n = match (c.image(), c.label()) {
+                        (Some(said), _) => nk_a11y::Node::new(0, nk_a11y::Role::Image, said),
+                        (None, Some(said)) => nk_a11y::Node::new(0, nk_a11y::Role::Label, said),
+                        (None, None) => continue,
+                    };
+                    c.semantics(&self.context(i), &mut n, &mut children);
+                    n
+                }
                 _ => continue,
             };
             // A tooltip is what describes it to a reader too, as GTK's, unless it has a
@@ -2513,7 +2514,10 @@ impl ViewState {
             && match &p.what {
                 What::Pane(_) | What::Scroll { .. } | What::Control(_) | What::ListBox(_) => true,
                 What::Text { .. } => p.control.is_none(),
-                What::Drawing(part) => p.control.is_none() && part.component().image().is_some(),
+                What::Drawing(part) => {
+                    let c = part.component();
+                    p.control.is_none() && (c.image().is_some() || c.label().is_some())
+                }
                 _ => false,
             }
     }

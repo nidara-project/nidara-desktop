@@ -814,6 +814,14 @@ impl Node {
             }),
         )
     }
+    /// A shortcut hint (`nk::ShortcutHint`): the keys of `accelerator`, in GTK's syntax, each
+    /// on a keycap; drawn, never a control (VIEW.md §29).
+    pub(crate) fn shortcut_hint(key: impl Into<Key>, accelerator: &str, style: TextStyle) -> Self {
+        Self::drawing(
+            key,
+            crate::Part::ShortcutHint(crate::components::ShortcutHint::new(accelerator, style)),
+        )
+    }
     /// A spinner (`nk::Spinner`), `size` across: drawn, never a control (VIEW.md §22).
     pub(crate) fn spinner(key: impl Into<Key>, size: f64) -> Self {
         Self::drawing(

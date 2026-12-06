@@ -297,7 +297,7 @@ def non_visual(o):
 
 SPACE = [(4, "S1"), (8, "S2"), (12, "S3"), (16, "S4"), (20, "S5"), (24, "S6"), (32, "S8"), (40, "S10")]
 # Properties a translation consumes or deliberately drops (porting.md → Properties).
-HANDLED = {"tag", "content", "name", "id", "description", "spinning", "pop-on-escape", "can-pop", "animate-transitions", "visible-child-name", "visible-child", "transition-duration", "hhomogeneous",
+HANDLED = {"tag", "accelerator", "content", "name", "id", "description", "spinning", "pop-on-escape", "can-pop", "animate-transitions", "visible-child-name", "visible-child", "transition-duration", "hhomogeneous",
            "vhomogeneous", "interpolate-size", "enable-transitions", "label", "title", "subtitle", "icon-name", "orientation", "spacing", "hexpand", "vexpand",
            "halign", "valign", "visible", "sensitive", "ellipsize", "wrap", "max-width-chars", "lines",
            "use-underline", "use-markup", "css-classes", "name", "child", "content", "active",
@@ -364,11 +364,13 @@ class Port:
         "Adw.TabOverview": "Tabs", "Adw.TabButton": "Tabs", "Gtk.Notebook": "Tabs",
         "Gtk.StackSwitcher": "Segmented choice", "Adw.OverlaySplitView": "Split view",
         "Adw.NavigationSplitView": "Split view", "Adw.WrapBox": "Wrapping group",
-        "Adw.ShortcutsDialog": "Shortcut hint", "Adw.AboutDialog": "About", "Adw.Avatar": "Avatar",
+        "Adw.ShortcutsDialog": "Shortcuts", "Adw.AboutDialog": "About", "Adw.Avatar": "Avatar",
         "Gtk.Inscription": "Label", "Gtk.ListBoxRow": "List row", "Gtk.SearchBar": "Search field",
         "Gtk.ColumnViewColumn": "Table", "Gtk.TreeExpander": "Tree", "Gtk.PopoverMenu": "Menu and item",
         "Adw.MultiLayoutView": "Adaptive layout", "Adw.LayoutSlot": "Adaptive layout",
-        "Adw.ShortcutsSection": "Shortcut hint", "Adw.ShortcutsItem": "Shortcut hint",
+        "Adw.ShortcutsSection": "Shortcuts", "Adw.ShortcutsItem": "Shortcuts",
+        "Gtk.ShortcutsWindow": "Shortcuts", "Gtk.ShortcutsSection": "Shortcuts",
+        "Gtk.ShortcutsGroup": "Shortcuts", "Gtk.ShortcutsShortcut": "Shortcuts",
     }
 
     def piece(self, cls):
@@ -574,6 +576,38 @@ class Port:
         return (f"nk::TabView::new({json.dumps(key)}, String::new() /* what a reader calls the strip */, vec![\n{body}\n"
                 + "    " * depth + f"], {shown}.clone(), {json.dumps(key.split('/')[-1] + '-choose')})")
 
+    def shortcuts(self, o, depth):
+        """`Adw.ShortcutsDialog` (and GTK's older `Gtk.ShortcutsWindow`, whose groups are
+        sections here) → the sections an app hands `nk::ShortcutsDialog` (VIEW.md §29). An item
+        named by its action rather than its keys takes the app's accelerator for that action.
+        Each section and item is counted as translated."""
+        pad = "    " * (depth + 1)
+        def sections(x):
+            for _, c in x.children:
+                if c.cls in ("Adw.ShortcutsSection", "Gtk.ShortcutsGroup"):
+                    yield c
+                elif c.cls == "Gtk.ShortcutsSection":
+                    yield from sections(c)
+        out = []
+        for sec in sections(o):
+            self.count["direct"] += 1
+            items = []
+            for _, it in sec.children:
+                if it.cls not in ("Adw.ShortcutsItem", "Gtk.ShortcutsShortcut"):
+                    continue
+                self.count["direct"] += 1
+                accel = it.props.get("accelerator")
+                act = it.props.get("action-name")
+                keys = json.dumps(accel.text) if accel else \
+                    f"m.accelerator({json.dumps(act.text if act else '')})"
+                sub = self.text(it, "subtitle")
+                items.append(f"{pad}    nk::Shortcut::new({self.text(it, 'title') or json.dumps('')}, {keys})"
+                             + (f".subtitle({sub})" if sub else "") + ",")
+            out.append(f"{pad}nk::ShortcutsSection::new({self.text(sec, 'title') or json.dumps('')}, vec![\n"
+                       + "\n".join(items) + f"\n{pad}]),")
+        return ("/* shown with .show(host, window, launcher, updates, page) when asked: VIEW.md §29 */ "
+                "nk::ShortcutsDialog::new(vec![\n" + "\n".join(out) + "\n" + "    " * depth + "])")
+
     def navigation(self, o, key, kids, depth):
         """A navigation view becomes a stack over a path the app holds: each page it declares
         is a match arm, built when on top and lazy under it."""
@@ -734,6 +768,12 @@ class Port:
             return f"nk::PasswordEntry::new({k}, {title or json.dumps('')}, {json.dumps(field(key.split('/')[-1]))})"
         if cls in ("Gtk.Stack", "Adw.ViewStack"):
             return self.deck(o, key, kids, depth)
+        if cls in ("Gtk.ShortcutLabel",):
+            accel = o.props.get("accelerator")
+            return (f"nk::ShortcutHint::new({k}, {json.dumps(accel.text) if accel else 'm.accelerator'}, "
+                    f"small.clone())")
+        if cls in ("Adw.ShortcutsDialog", "Gtk.ShortcutsWindow"):
+            return self.shortcuts(o, depth)
         if cls in ("Gtk.Notebook",):
             return self.tabs(o, key, depth)
         if cls in ("Adw.TabView",):

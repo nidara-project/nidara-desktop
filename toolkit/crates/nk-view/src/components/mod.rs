@@ -50,6 +50,7 @@ pub use context::*;
 mod adaptive;
 mod badge;
 mod empty_state;
+mod shortcut_hint;
 mod toast;
 pub use adaptive::{Adaptive, WidthClass};
 pub use toast::{Timer, ToastOverlay, ToastSpec, ToastTimeout};
@@ -79,6 +80,7 @@ pub use painted::{Painted, Painter, SlotFrame};
 pub use picture::Picture;
 pub use picture_grid::{PictureGrid, PictureTile};
 pub use segment::Segment;
+pub use shortcut_hint::ShortcutHint;
 pub use spinner::Spinner;
 pub use swatch::Swatch;
 pub use switch::Switch;
@@ -252,6 +254,12 @@ pub trait Component: Any {
     fn image(&self) -> Option<&str> {
         None
     }
+    /// What a reader hears it as when it lies in no control: a label, by this text, said once
+    /// for the whole drawing (`nk::ShortcutHint`: "Ctrl+Shift+N", not three words). Its own
+    /// texts are then presentational.
+    fn label(&self) -> Option<&str> {
+        None
+    }
     fn ink(
         &self,
         _look: ComponentLook<'_>,
@@ -413,6 +421,7 @@ pub enum Part {
     Search(Search),
     SearchClear(Clear),
     Badge(Badge),
+    ShortcutHint(ShortcutHint),
     Spinner(Spinner),
     Painted(Painted),
     TabStrip(TabStrip),
@@ -466,6 +475,7 @@ impl Part {
             Self::Search(c) => c,
             Self::SearchClear(c) => c,
             Self::Badge(c) => c,
+            Self::ShortcutHint(c) => c,
             Self::Spinner(c) => c,
             Self::Painted(c) => c,
             Self::TabStrip(c) => c,
