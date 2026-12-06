@@ -71,6 +71,7 @@ pub use swatches::SwatchRow;
 mod segment;
 mod swatch;
 mod switch;
+mod tab_overview;
 mod tabs;
 pub use badge::Badge;
 pub use button::{Button, ButtonAppearance};
@@ -84,6 +85,7 @@ pub use shortcut_hint::ShortcutHint;
 pub use spinner::Spinner;
 pub use swatch::Swatch;
 pub use switch::Switch;
+pub use tab_overview::{TabButton, TabCard, TabCardSpec, TabGrid, thumbnail_id};
 pub use tabs::{TabSpec, TabStrip};
 
 /// Tokens and type scale belong to the same window appearance. Never infer a font scale
@@ -425,6 +427,9 @@ pub enum Part {
     Spinner(Spinner),
     Painted(Painted),
     TabStrip(TabStrip),
+    TabGrid(TabGrid),
+    TabCard(TabCard),
+    TabButton(TabButton),
     EmptyState(EmptyState),
     ToastOverlay(ToastOverlay),
     Adaptive(Adaptive),
@@ -479,6 +484,9 @@ impl Part {
             Self::Spinner(c) => c,
             Self::Painted(c) => c,
             Self::TabStrip(c) => c,
+            Self::TabGrid(c) => c,
+            Self::TabCard(c) => c,
+            Self::TabButton(c) => c,
             Self::EmptyState(c) => c,
             Self::ToastOverlay(c) => c,
             Self::Adaptive(c) => c,

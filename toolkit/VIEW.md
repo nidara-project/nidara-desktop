@@ -44,6 +44,7 @@ the tree with `.into()`. The setters every piece has (`grow`, `width`, `height`,
 | A part of a view in other forms at other widths (§24) | `nk::Adaptive` |
 | Rows of cells under columns, sorted from the headers; a tree of them (§25) | `nk::Table` (`nk::TableColumn`, `nk::TableRow`, `nk::TableSource`, `nk::TableSort`) |
 | Pages chosen from a strip of tabs that the app opens and closes (§26) | `nk::TabView` of `nk::Tab`s |
+| Every tab as a card with its page's picture, and the button that opens it (§30) | `TabView::overview(nk::TabOverview)`, `nk::TabButton` |
 | What a node says of itself when the pointer rests on it (§27) | `.tooltip(text)` on any node, `.pointing_tooltip(text)` with a pointer; `nk::Tooltip` and `nk::TooltipTiming` on a surface of its own |
 | A popup of controls the user acts on, opened by a button and pointing at it (§28) | `nk::PopoverButton`; `nk::Popover` on a surface of its own |
 | The keys of a shortcut on keycaps; an app's shortcuts in a dialog with a search (§29) | `nk::ShortcutHint`; `nk::ShortcutsDialog` of `nk::ShortcutsSection`s of `nk::Shortcut`s |
@@ -1847,9 +1848,9 @@ What a field says is the app's, as everywhere (§17): the app keeps each page's 
   strip). Each closable tab holds a `Button` ("Close Music"), activated through
   `Value::CloseTab(i)`. The page on show follows the strip.
 
-Not carried yet: dragging a tab to reorder it or into another window, the overview of every tab
-(`Adw.TabOverview`, `Adw.TabButton`), a tab's menu, pinned tabs drawn narrow, a strip that
-scrolls when the tabs no longer fit, and an indicator (audio playing, loading) on a tab.
+Not carried yet: dragging a tab to reorder it or into another window, a tab's menu, pinned
+tabs drawn narrow, a strip that scrolls when the tabs no longer fit, and an indicator (audio
+playing, loading) on a tab. The overview of every tab is §30.
 
 ## 27. Tooltip (#1275)
 
@@ -1967,3 +1968,47 @@ does, an optional subtitle and its hint. It is the kit's dialog (§13), a window
 Not carried yet: the key names on the caps are English (an app cannot translate "Ctrl" or
 "Page Down" yet); a shortcut that is a gesture rather than keys; and opening the dialog from the
 app's own shortcut (the app binds Ctrl+? itself).
+
+## 30. Tab overview and tab button (#1275)
+
+`TabView::overview(nk::TabOverview::new(open, toggle, name))` shows every tab of the view as a
+card in a grid, in the view's place while `open` (`Adw.TabOverview`; Safari's and Firefox's tab
+overview). Each card holds the tab's page as it was last seen, above its glyph and title, and a
+close button when the tab closes. `nk::TabButton::new(key, name, count, action)` is the button
+that opens it (`Adw.TabButton`): the number of tabs in a rounded square, `∞` past 99.
+
+- **The app holds whether it is open.** The button reports `action`; the app opens the
+  overview. A card chosen reports the view's `choose` with the tab's key, as the strip does,
+  and the app shows the tab and closes the overview; Escape on a card reports `toggle` with
+  `Value::Bool(false)`. `.new_tab(action, label)` puts a button over the grid; a new tab is the
+  app's, as everywhere, and the app closes the overview when it opens one.
+- **The picture is the Kit's.** Before each layout the window looks at every tab view in the
+  page: a page about to be hidden (another tab chosen, or the overview opening) has the top of
+  it, a card's shape, painted once into a picture of the card's size at the window's scale,
+  kept under `components::thumbnail_id(view, tab)` apart from the app's pictures (`set_pictures`
+  never drops it). A page shorter than the card goes on in its last row. A tab never shown, or
+  shown only before the window started, has its glyph instead (`nd-file` without one). A closed
+  tab's picture is dropped at the next layout. The picture is the page as it was, not live: a
+  page that changed while hidden shows how it was when it was left.
+- **The grid.** As many cards across as the view's width takes at the tokens' card width,
+  each row sharing the room evenly so the cards line up in columns; the picture as wide as its
+  card, from the page's top. The tab on show is ringed in the accent; the pointer tints a card
+  and its close button. Measures are `toolkit/tokens/tabs.json`'s (`cardWidth`,
+  `thumbnailRatio`, `cardGap`, `cardPadding`, `cardGlyph`, and the counter's `counterSize`,
+  `counterBorder`, `counterRadius`); the card's fill and ring are the picture grid's (§12.3).
+- **The strip is out of the way.** While the overview is open the strip closes in a reveal and
+  the overview takes the page's place at once, with no fade, so the focus can go straight to
+  the card of the tab that was on show.
+- **Search.** `.search(action, query, label, clear_label)` puts a search over the grid; the app
+  hands back what is typed as `query`, and the grid keeps the tabs whose title has every word,
+  in any order and case. With none, `.no_matches(text)` says so.
+- **Keys.** Each card is a focus stop of one grid: the arrows walk across the rows and down the
+  columns, Enter or Space chooses, Delete closes, Escape leaves.
+- **What a reader sees.** A list named `name` of options, the tab on show `selected`; each
+  closable card holds a `Button` ("Close Music"), activated through `Value::CloseTab`. The tab
+  button is a button named `name`; its number is drawn, not read.
+
+Not carried yet: the overview growing out of the tab that was on show and back into the chosen
+one (it comes at once), a picture that follows a hidden page that keeps changing, pinned tabs
+in a row of their own, dragging a card to reorder it, and the tab button's mark for a tab that
+needs attention.
