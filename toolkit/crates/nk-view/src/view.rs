@@ -970,7 +970,7 @@ impl Node {
         out
     }
     /// Whether a control lies in this node.
-    pub(crate) fn holds_control(&self) -> bool {
+    pub fn holds_control(&self) -> bool {
         match &self.kind {
             Kind::Control(_) => true,
             Kind::Drawing(d) => d.part.component().contains_controls(),

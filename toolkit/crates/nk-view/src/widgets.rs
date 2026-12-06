@@ -555,6 +555,45 @@ impl EmptyState {
         self.edit(|e| e.compact = true)
     }
 }
+widget!(
+    /// One part of a view in up to three forms, by the width class of the view it is in
+    /// (`Adw.Breakpoint` with `Adw.MultiLayoutView`, SwiftUI's size classes): `compact` for a
+    /// narrow view, `medium` and `expanded` from the tokens' widths; a form not given falls back
+    /// to the next narrower one. Only the form for the width is in the tree, so a node with the
+    /// same key in two forms keeps its state, its focus and its scroll when the window crosses
+    /// a width (VIEW.md §24).
+    Adaptive
+);
+impl Adaptive {
+    pub fn new(key: impl Into<Key>, compact: impl Into<Node>) -> Self {
+        Self(Node::drawing(
+            key,
+            Part::Adaptive(crate::components::Adaptive {
+                compact: Box::new(compact.into()),
+                medium: None,
+                expanded: None,
+            }),
+        ))
+    }
+    fn edit(mut self, f: impl FnOnce(&mut crate::components::Adaptive)) -> Self {
+        if let Kind::Drawing(d) = &mut self.0.kind
+            && let Part::Adaptive(a) = d.part.as_mut()
+        {
+            f(a);
+        }
+        self
+    }
+    /// The form from the tokens' medium width.
+    pub fn medium(self, node: impl Into<Node>) -> Self {
+        let node = Box::new(node.into());
+        self.edit(|a| a.medium = Some(node))
+    }
+    /// The form from the tokens' expanded width.
+    pub fn expanded(self, node: impl Into<Node>) -> Self {
+        let node = Box::new(node.into());
+        self.edit(|a| a.expanded = Some(node))
+    }
+}
 /// A short message for `nk::ToastOverlay` (`Adw.Toast`): what happened, optionally a button
 /// to act on it (Undo), and a close button. It goes by itself after the tokens' time, or
 /// `timeout`, or never with `stays` (VIEW.md §23).

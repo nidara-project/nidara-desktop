@@ -53,6 +53,7 @@ Look the class up in `catalogue.json` by its `gtk` field. libadwaita rows map by
 | `Adw.ViewSwitcher`, `Adw.ToggleGroup` | `nk::Segmented` |
 | `Adw.NavigationView` (and its `NavigationPage`s) | `nk::NavigationStack` over a path the app holds: `nk::NavPage::new` for the top, `lazy` under it; `tag` becomes the page key (VIEW.md §21) |
 | `Gtk.Spinner`, `Adw.Spinner` | `nk::Spinner` at a size; show it while the work runs, leave it out after (VIEW.md §22) |
+| `Adw.Breakpoint`, `Adw.MultiLayoutView` (its `Layout`s and `LayoutSlot`s) | `nk::Adaptive`: one form per layout or per breakpoint's setters, at the width class the condition meant (never its pixels); a slotted child keeps one key in every form (VIEW.md §24). The translator does `MultiLayoutView`; a `Breakpoint`'s setters are ported by hand |
 | `Adw.ToastOverlay`, `Adw.Toast` | `nk::ToastOverlay` around the content, with the `nk::Toast` the app's model has on show; dismiss it on its `dismiss` action (VIEW.md §23) |
 | `Adw.StatusPage` | `nk::EmptyState`: `description`, `child`, `.loading()` for a page still loading |
 | `Gtk.Stack`, `Adw.ViewStack` (and their `StackPage`s) | `nk::PageDeck` of `nk::DeckPage`s: the page on show with its content, the rest `lazy`; `visible-child-name` becomes a model field (VIEW.md §20) |
@@ -62,9 +63,8 @@ Look the class up in `catalogue.json` by its `gtk` field. libadwaita rows map by
 
 What has no Kit piece yet stops the port at that node. Mark it, do not imitate it with another
 component (the owner's rule: a missing piece is created in the Kit, never covered by an adapted
-one). The ones real apps hit most (#1275's inventory of Nautilus, Baobab and Clocks): adaptive
-layout (`Adw.Breakpoint`, `Adw.MultiLayoutView`), Table and Tree (#1271), Tabs, drawing area in an
-app (#1273), Tooltip, Popover, the shortcuts dialog.
+one). The ones real apps hit most (#1275's inventory of Nautilus, Baobab and Clocks): Table and
+Tree (#1271), Tabs, drawing area in an app (#1273), Tooltip, Popover, the shortcuts dialog.
 
 An app's own widget (`$NautilusPathBar`, `BaobabRingschart`) is not translated: find the Kit
 piece that does the same job (`nk::PathBar`) or, failing that, it is a missing piece too.

@@ -288,7 +288,7 @@ NON_VISUAL = re.compile(r"Gesture|Controller|SizeGroup|StringList|Adjustment|Mod
                         r"DropTarget|DragSource|^Adw\.Layout$|BindingGroup|Sound|Validator|Manager$")
 SPACE = [(4, "S1"), (8, "S2"), (12, "S3"), (16, "S4"), (20, "S5"), (24, "S6"), (32, "S8"), (40, "S10")]
 # Properties a translation consumes or deliberately drops (porting.md → Properties).
-HANDLED = {"tag", "description", "spinning", "pop-on-escape", "can-pop", "animate-transitions", "visible-child-name", "visible-child", "transition-duration", "hhomogeneous",
+HANDLED = {"tag", "content", "name", "id", "description", "spinning", "pop-on-escape", "can-pop", "animate-transitions", "visible-child-name", "visible-child", "transition-duration", "hhomogeneous",
            "vhomogeneous", "interpolate-size", "enable-transitions", "label", "title", "subtitle", "icon-name", "orientation", "spacing", "hexpand", "vexpand",
            "halign", "valign", "visible", "sensitive", "ellipsize", "wrap", "max-width-chars", "lines",
            "use-underline", "use-markup", "css-classes", "name", "child", "content", "active",
@@ -606,6 +606,40 @@ class Port:
             return self.deck(o, key, kids, depth)
         if cls in ("Adw.NavigationView",):
             return self.navigation(o, key, kids, depth)
+        if cls in ("Adw.MultiLayoutView",):
+            # Each Adw.Layout is a form; a slot is filled with the child of that name, with the
+            # same key in every form, so it keeps its state across a width (VIEW.md §24).
+            layouts = [c for s, c in o.children if c.cls == "Adw.Layout"]
+            saved = getattr(self, "slots", {})
+            saved_base = getattr(self, "slot_base", key)
+            self.slots = {**saved, **{s: c for s, c in o.children if s}}
+            self.slot_base = key
+            forms = []
+            for lay in layouts:
+                v = lay.props.get("content")
+                content = v.obj if v is not None and v.kind == "obj" else \
+                    next((c for s, c in lay.children if not NON_VISUAL.search(c.cls)), None)
+                self.count["wrapper"] += 1
+                code = [x for x in self.emit(content, key, depth + 1) if not x.lstrip().startswith("//")] if content else []
+                name = lay.props.get("name", Value("lit", "")).text
+                forms.append((name, code[0].strip() if code else f"nk::Spacer::new({json.dumps(key + '/' + (name or 'form'))})"))
+            self.slots, self.slot_base = saved, saved_base
+            if not forms:
+                return f"nk::Spacer::new({k})  // Adw.MultiLayoutView with no layout"
+            names = ", ".join(n or "?" for n, _ in forms)
+            code = (f"// layouts {names}: its Adw.Breakpoints pick one by width; nk::Adaptive picks by the\n"
+                    + "    " * depth + "// tokens' width classes: give each form the class its breakpoint meant\n"
+                    + "    " * depth + f"nk::Adaptive::new({k}, {forms[0][1]})")
+            for (_, form), setter in zip(forms[1:], ("expanded", "medium")):
+                code += f"\n{'    ' * (depth + 1)}.{setter}({form})"
+            return code
+        if cls in ("Adw.LayoutSlot",):
+            name = self.text(o, "id") or ""
+            target = getattr(self, "slots", {}).get(name.strip('"'))
+            # Keyed under the view, not the slot, so every form names it the same.
+            base = getattr(self, "slot_base", key)
+            inner = [x for x in self.emit(target, base, depth) if not x.lstrip().startswith("//")] if target else []
+            return inner[0].strip() if inner else f"nk::Spacer::new({k})  // Adw.LayoutSlot {name}: no child of that name"
         if cls in ("Adw.ToastOverlay",):
             child = kids[0] if kids else None
             inner = [x for x in self.emit(child, key, depth + 1) if not x.lstrip().startswith("//")] if child else []

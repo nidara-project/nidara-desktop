@@ -1,0 +1,11 @@
+{
+  "$comment": [
+    "The Kit's width classes for adaptive layout (nk::Adaptive, #1275): a view narrower than mediumFrom px is compact, one from expandedFrom px is expanded, the rest medium. Proposed values, the common ones of other platforms (a phone, a tablet or half a screen, a desktop window); final values require owner live review.",
+    "Default applies to every dark/reduceTransparency variant; variants override whole fields like list.json. Exported once as adaptive in each components.json mode variant."
+  ],
+  "default": {
+    "mediumFrom": 600,
+    "expandedFrom": 840
+  },
+  "variants": []
+}

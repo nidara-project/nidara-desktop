@@ -42,9 +42,11 @@ mod surface;
 pub use surface::Surface;
 mod context;
 pub use context::*;
+mod adaptive;
 mod badge;
 mod empty_state;
 mod toast;
+pub use adaptive::{Adaptive, WidthClass};
 pub use toast::{Timer, ToastOverlay, ToastSpec, ToastTimeout};
 mod spinner;
 pub use empty_state::{EmptyArt, EmptyState};
@@ -116,6 +118,8 @@ pub struct Build<'a> {
     pub look: ComponentLook<'a>,
     pub child: &'a Node,
     pub state: Option<&'a dyn Any>,
+    /// The width of the view being expanded: what an adaptive form is chosen by (§24).
+    pub width: f64,
 }
 impl Build<'_> {
     pub fn key(&self, suffix: &str) -> Key {
@@ -398,6 +402,7 @@ pub enum Part {
     Spinner(Spinner),
     EmptyState(EmptyState),
     ToastOverlay(ToastOverlay),
+    Adaptive(Adaptive),
     CropArea(CropArea),
     Cropper(Cropper),
     Picture(Picture),
@@ -447,6 +452,7 @@ impl Part {
             Self::Spinner(c) => c,
             Self::EmptyState(c) => c,
             Self::ToastOverlay(c) => c,
+            Self::Adaptive(c) => c,
             Self::CropArea(c) => c,
             Self::Cropper(c) => c,
             Self::Picture(c) => c,
@@ -474,6 +480,8 @@ struct Entry {
 #[derive(Default)]
 pub(crate) struct StateStore {
     entries: HashMap<Key, Entry>,
+    /// The width of the view `expand` builds, for adaptive forms (§24).
+    pub(crate) width: f64,
     /// State of components on a deck's hidden page, by (deck, page), kept until the page shows
     /// again or leaves the deck (§20).
     parked: HashMap<(Key, Key), Vec<(Key, Entry)>>,
@@ -657,6 +665,7 @@ impl StateStore {
                     look,
                     child,
                     state: store.get(&n.key),
+                    width: store.width,
                 });
                 match &mut n.kind {
                     Kind::Control(c) => *c.child = body,

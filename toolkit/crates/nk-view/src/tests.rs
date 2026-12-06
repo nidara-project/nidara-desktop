@@ -64,6 +64,13 @@ pub(crate) fn tokens() -> Tokens {
             &set,
         )
         .unwrap(),
+        adaptive: crate::tokens::adaptive_from(
+            &serde_json::from_str::<serde_json::Value>(include_str!(
+                "../../../tokens/adaptive.json"
+            ))
+            .unwrap()["default"],
+        )
+        .unwrap(),
         cropper: crate::tokens::cropper_from(&json!({"size": 320, "veil": "rgba(0, 0, 0, 0.55)",
             "edge": "rgba(255, 255, 255, 0.9)", "edgeWidth": 2, "keyStep": 0.05}))
         .unwrap(),
@@ -7784,4 +7791,82 @@ fn a_toast_going_away_is_drawn_from_memory_while_it_closes() {
         "still there while it closes"
     );
     assert!(s.announcement().is_none(), "nothing more to say");
+}
+
+fn adaptive(with_medium: bool) -> Node {
+    let field = || -> Node { crate::Entry::new("shared/field", "Name", "edit", "").into() };
+    let mut a = crate::Adaptive::new(
+        "forms",
+        Node::column(
+            "compact",
+            vec![field(), Node::text("compact/note", "Narrow", style(14.))],
+        ),
+    )
+    .expanded(Node::row(
+        "expanded",
+        vec![Node::text("expanded/note", "Wide", style(14.)), field()],
+    ));
+    if with_medium {
+        a = a.medium(Node::column(
+            "medium",
+            vec![Node::text("medium/note", "Middle", style(14.)), field()],
+        ));
+    }
+    a.into()
+}
+fn laid_at(s: &mut ViewState, view: &Node, width: f64) {
+    s.layout(
+        view,
+        (width, 300.),
+        1.,
+        tokens().with_types(&types()),
+        &mut backend(),
+        Instant::now(),
+    );
+}
+
+#[test]
+fn an_adaptive_view_shows_the_form_for_its_width_class() {
+    let t = tokens().adaptive;
+    let mut s = ViewState::new(1000);
+    let shown = |s: &ViewState| {
+        ["compact", "medium", "expanded"]
+            .into_iter()
+            .filter(|k| s.rect(&Key::from(*k)).is_some())
+            .collect::<Vec<_>>()
+    };
+    laid_at(&mut s, &adaptive(true), t.medium_from - 1.);
+    assert_eq!(shown(&s), ["compact"]);
+    laid_at(&mut s, &adaptive(true), t.medium_from);
+    assert_eq!(shown(&s), ["medium"]);
+    laid_at(&mut s, &adaptive(true), t.expanded_from);
+    assert_eq!(shown(&s), ["expanded"]);
+    // A form not given falls back to the next narrower one.
+    laid_at(&mut s, &adaptive(false), t.medium_from);
+    assert_eq!(shown(&s), ["compact"]);
+    assert!(
+        s.rect(&Key::from("expanded/note")).is_none(),
+        "only the form on show is in the tree"
+    );
+}
+
+#[test]
+fn what_two_forms_share_keeps_its_state_and_focus_across_a_width() {
+    let t = tokens().adaptive;
+    let mut s = ViewState::new(1000);
+    laid_at(&mut s, &adaptive(true), t.medium_from - 1.);
+    let field = Key::from("shared/field");
+    let instance = s.component_instance(&field);
+    s.key(KeyInput::Tab);
+    assert_eq!(s.focus(), Some(&field));
+    let narrow = rect(&s, "shared/field");
+    laid_at(&mut s, &adaptive(true), t.expanded_from + 100.);
+    assert!(
+        s.rect(&Key::from("expanded")).is_some(),
+        "the wide form now"
+    );
+    assert!(s.rect(&Key::from("compact")).is_none());
+    assert_ne!(rect(&s, "shared/field"), narrow, "moved into the wide form");
+    assert_eq!(s.component_instance(&field), instance, "the same field");
+    assert_eq!(s.focus(), Some(&field), "still focused");
 }
