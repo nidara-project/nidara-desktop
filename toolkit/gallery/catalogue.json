@@ -22,7 +22,7 @@
       "items": [
         {"name": "Page deck", "nk": ["nk::PageDeck", "nk::DeckPage"], "gtk": "Gtk.Stack / Adw.ViewStack", "appkit": "NSTabView (tabless)", "swiftui": "switch in body / TabView (.page style)", "status": "view", "users": "this gallery", "page": "deck"},
         {"name": "Sidebar navigator", "nk": ["nk::SidebarList", "nk::SidebarEntry"], "gtk": "Gtk.StackSidebar", "appkit": "NSOutlineView (source list)", "swiftui": "NavigationSplitView + List(selection:)", "status": "view", "users": "Settings, the file chooser, this gallery", "page": "window"},
-        {"name": "Tabs", "nk": [], "gtk": "Gtk.Notebook / Gtk.StackSwitcher", "appkit": "NSTabView", "swiftui": "TabView", "status": "missing", "users": ""},
+        {"name": "Tabs", "nk": ["nk::TabView", "nk::Tab"], "gtk": "Gtk.Notebook / Adw.TabView + Adw.TabBar", "appkit": "NSTabView", "swiftui": "TabView", "status": "view", "users": "this gallery; a file manager's windows (#1275)", "page": "tabs"},
         {"name": "Segmented choice", "nk": ["nk::Segmented"], "gtk": "Gtk.ToggleButton (grouped)", "appkit": "NSSegmentedControl", "swiftui": "Picker with .pickerStyle(.segmented)", "status": "view", "users": "Settings", "page": "segmented"},
         {"name": "Disclosure", "nk": ["nk::Expander"], "gtk": "Gtk.Expander", "appkit": "NSDisclosureButton", "swiftui": "DisclosureGroup", "status": "view", "users": "Settings, this gallery", "page": "disclosure"},
         {"name": "Back and forward", "nk": [], "gtk": "no equivalent", "appkit": "NSPageController", "swiftui": "NavigationStack (path)", "status": "view", "users": "Settings, this gallery (the frame's band)", "page": "window"},

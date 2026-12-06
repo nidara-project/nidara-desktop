@@ -86,6 +86,16 @@ fn the_strip_lays_one_tab_per_page_and_builds_only_the_page_on_show() {
         s.rect(&format!("{STRIP}/tab/0/close").into()).is_none(),
         "a fixed tab has no close button"
     );
+    // Each title is laid out in the room its tab has, not at the width the tab started from:
+    // "Documents" is whole, not cut to an ellipsis.
+    for (i, (_, title)) in TITLES.iter().enumerate() {
+        let shown = &s
+            .text()
+            .get(&Key::from(format!("{STRIP}/tab/{i}/title")))
+            .unwrap()
+            .shown;
+        assert_eq!(shown, title, "tab {i}'s title is whole");
+    }
     assert!(s.rect(&format!("{STRIP}/tab/1/close").into()).is_some());
     assert!(s.rect(&"field/docs".into()).is_some(), "the page on show");
     assert!(

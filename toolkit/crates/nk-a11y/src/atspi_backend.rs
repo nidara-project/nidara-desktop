@@ -1552,7 +1552,10 @@ mod tests {
     #[test]
     fn a_tab_list_is_a_page_tab_list_whose_tabs_are_chosen_among() {
         assert_eq!(role(&Node::new(1, Role::TabList, "")), AtRole::PageTabList);
-        assert!(Role::TabList.is_selection_container(), "a reader asks it which tab shows");
+        assert!(
+            Role::TabList.is_selection_container(),
+            "a reader asks it which tab shows"
+        );
         let mut tab = Node::new(2, Role::Tab, "Documents");
         assert_eq!(role(&tab), AtRole::PageTab);
         tab.states.selected = true;

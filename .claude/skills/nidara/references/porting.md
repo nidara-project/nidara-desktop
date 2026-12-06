@@ -50,7 +50,7 @@ Look the class up in `catalogue.json` by its `gtk` field. libadwaita rows map by
 | `Adw.ComboRow` | `nk::ListRow` with a trailing `nk::DropDown` |
 | `Adw.EntryRow`, `Adw.PasswordEntryRow` | `nk::Entry`, `nk::PasswordEntry` |
 | `Adw.ExpanderRow` | `nk::Expander` |
-| `Adw.ViewSwitcher`, `Adw.ToggleGroup` | `nk::Segmented` |
+| `Adw.ViewSwitcher`, `Adw.ToggleGroup`, `Gtk.StackSwitcher` | `nk::Segmented` |
 | `Adw.NavigationView` (and its `NavigationPage`s) | `nk::NavigationStack` over a path the app holds: `nk::NavPage::new` for the top, `lazy` under it; `tag` becomes the page key (VIEW.md §21) |
 | `Gtk.Spinner`, `Adw.Spinner` | `nk::Spinner` at a size; show it while the work runs, leave it out after (VIEW.md §22) |
 | `Adw.Breakpoint`, `Adw.MultiLayoutView` (its `Layout`s and `LayoutSlot`s) | `nk::Adaptive`: one form per layout or per breakpoint's setters, at the width class the condition meant (never its pixels); a slotted child keeps one key in every form (VIEW.md §24). The translator does `MultiLayoutView`; a `Breakpoint`'s setters are ported by hand |
@@ -58,6 +58,7 @@ Look the class up in `catalogue.json` by its `gtk` field. libadwaita rows map by
 | `Adw.StatusPage` | `nk::EmptyState`: `description`, `child`, `.loading()` for a page still loading |
 | `Gtk.ColumnView` (its `ColumnViewColumn`s); `Gtk.TreeExpander` over a `Gtk.TreeListModel` | `nk::Table` over the rows the app holds in their current order: a `nk::TableColumn` per column (`.sortable()` where it has a sorter), `.sort(..)` with the app's `nk::TableSort`, `.opens(..)` for a tree whose open rows the app flattens; the expander is drawn by the table and its child becomes `TableSource::cell` (VIEW.md §25) |
 | `Gtk.DrawingArea` (and an app's subclass of it, `BaobabRingschart`) | `nk::Slot::painted` at its `content-width`×`content-height` (`.grow()` where it expands): its draw func becomes the painter, its Cairo calls `nk-render`'s from `SlotFrame::origin`, its colours the frame's `ink`; give it a name and a description for readers (VIEW.md §12.3) |
+| `Adw.TabView` with its `Adw.TabBar`; `Gtk.Notebook` | `nk::TabView` of `nk::Tab`s: the tabs the app holds, the one on show with its page and the rest `lazy`, `.close(..)` when they close (a notebook's do not), the bar dropped because the strip is the view's; a notebook's tab labels become the tabs' titles. `Adw.TabOverview` and `Adw.TabButton` are missing (VIEW.md §26) |
 | `Gtk.Stack`, `Adw.ViewStack` (and their `StackPage`s) | `nk::PageDeck` of `nk::DeckPage`s: the page on show with its content, the rest `lazy`; `visible-child-name` becomes a model field (VIEW.md §20) |
 | `Adw.ButtonContent`, `Adw.ButtonRow` | `nk::Button` (`with_child` for icon and label) |
 | `Adw.SplitButton` | `nk::MenuButton` |
@@ -65,8 +66,8 @@ Look the class up in `catalogue.json` by its `gtk` field. libadwaita rows map by
 
 What has no Kit piece yet stops the port at that node. Mark it, do not imitate it with another
 component (the owner's rule: a missing piece is created in the Kit, never covered by an adapted
-one). The ones real apps hit most (#1275's inventory of Nautilus, Baobab and Clocks): Tabs,
-Tooltip, Popover, the shortcuts dialog.
+one). The ones real apps hit most (#1275's inventory of Nautilus, Baobab and Clocks): Tooltip,
+Popover, the shortcuts dialog, the tab overview.
 
 An app's own widget (`$NautilusPathBar`, `BaobabRingschart`) is not translated: find the Kit
 piece that does the same job (`nk::PathBar`; Baobab's ring chart and treemap, which paint
@@ -151,4 +152,6 @@ a row's prefix), so a high share cannot hide them. First measurements, on the so
 Table: 80 % of the nodes the Kit must express come across untouched in Nautilus's interface files
 other than its shortcuts dialog (72 % before those pieces), and 56 % in Baobab (38 % before, 49 %
 before the Table; what is left there is mostly its shortcuts dialog and split view). The drawing
-area (#1273) moves neither: their drawing areas are built in code, not in interface files.
+area (#1273) moves neither: their drawing areas are built in code, not in interface files. With Tabs (#1275) the translator also goes into what an app's own widget holds (Nautilus's
+window is wrapped in its shortcut manager, and was not counted at all before): Nautilus stays at
+80 %, now over 355 nodes instead of 293, its tab view among them.

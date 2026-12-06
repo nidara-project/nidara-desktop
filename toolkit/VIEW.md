@@ -43,6 +43,7 @@ the tree with `.into()`. The setters every piece has (`grow`, `width`, `height`,
 | A short message that goes by itself (§23) | `nk::ToastOverlay` with an `nk::Toast` |
 | A part of a view in other forms at other widths (§24) | `nk::Adaptive` |
 | Rows of cells under columns, sorted from the headers; a tree of them (§25) | `nk::Table` (`nk::TableColumn`, `nk::TableRow`, `nk::TableSource`, `nk::TableSort`) |
+| Pages chosen from a strip of tabs that the app opens and closes (§26) | `nk::TabView` of `nk::Tab`s |
 | File browser views | `nk::PlacesSidebar`, `nk::FileList`, `nk::PathBar` over `nk::files` |
 | Font preview and modal chooser | `nk::FontButton`, `nk::FontDialog` with `nk::FontChoice` |
 | Single-selection list inside a group | `nk::ListBox`, `nk::ListBoxOption` |
@@ -1811,3 +1812,37 @@ chosen, and the choice comes back with it).
 Not carried yet: multiple selection in a table, columns the user resizes or reorders, a cell
 that is a control (cells are decorative, as a list row's content is), rows of different
 heights, and a header that is a menu.
+
+## 26. Tabs (#1275)
+
+`nk::TabView::new(key, name, tabs, selected, choose)` is a strip of tabs over the page of the
+chosen one (`Adw.TabView` with its `Adw.TabBar`, `Gtk.Notebook`, `NSTabView`, SwiftUI's
+`TabView`). Each `nk::Tab` has a key, a title, an optional `.icon(nd-name)` and a page:
+`Tab::new(key, title, page)` for the one on show, `Tab::lazy(key, title)` for the rest. Below the
+strip it is a `PageDeck` (§20) without the fade, so a hidden page keeps what the Kit holds of
+it (a scroll position, a field's caret and undo) and a page whose tab is closed comes back new.
+What a field says is the app's, as everywhere (§17): the app keeps each page's text.
+
+- **The app holds the tabs.** Which tabs are open, in which order, and which shows are the
+  app's; a press on a tab, or a key, reports `choose` with the tab's key in `Value::Text`, and
+  the app shows it. A view whose `selected` is not one of its tabs is a programming error,
+  reported loudly (it shows the first in a release build).
+- **Closing is the app's too.** `.close(action, label)` gives every tab a close button that
+  reports `action` with the tab's key, on release over it (a press that leaves it does
+  nothing); `Tab::fixed()` is a tab without one. `label` is what a reader calls the button,
+  before the title ("Close Music"): the app's text, so it is translated.
+- **The tabs share the strip.** Every tab is as wide as the others, whatever its title (a long
+  one is cut with an ellipsis), as `Adw.TabBar`'s `expand-tabs`. Heights, gaps, padding and the
+  close button come from `toolkit/tokens/tabs.json`. The chosen tab is filled with the surface;
+  the one under the pointer and its close button are tinted.
+- **Keys.** The strip is one focus stop. Left and Right (Up, Down) choose the tab beside, Home
+  and End the first and the last, Ctrl+Page Up and Ctrl+Page Down the one before and after,
+  Delete closes the chosen one.
+- **What a reader sees.** A `PageTabList` named `name`, whose children are `PageTab`s with
+  `selected` on the chosen one; a reader's selection chooses a tab (`Value::Tab(i)` to the
+  strip). Each closable tab holds a `Button` ("Close Music"), activated through
+  `Value::CloseTab(i)`. The page on show follows the strip.
+
+Not carried yet: dragging a tab to reorder it or into another window, the overview of every tab
+(`Adw.TabOverview`, `Adw.TabButton`), a tab's menu, pinned tabs drawn narrow, a strip that
+scrolls when the tabs no longer fit, and an indicator (audio playing, loading) on a tab.

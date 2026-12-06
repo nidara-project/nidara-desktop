@@ -139,13 +139,12 @@ impl Component for TabStrip {
                     .align(crate::Align::Center)
                     .padding(crate::Padding::all(style.padding))
                     .height(style.height)
-                    // Every tab from nothing, so the strip is shared out evenly whatever
-                    // the titles measure (`Adw.TabBar`'s `expand-tabs`).
-                    .width(0.)
-                    .grow()
             })
             .collect();
-        Node::row(cx.key("tabs"), tabs)
+        // An equal row: every tab gets the same share of the strip whatever its title
+        // measures (`Adw.TabBar`'s `expand-tabs`), and is laid out at that share, so a title
+        // takes the room its tab has and is cut only when that is short.
+        Node::equal_row(cx.key("tabs"), tabs)
             .gap(style.gap)
             .align(crate::Align::Center)
             .height(style.height)
