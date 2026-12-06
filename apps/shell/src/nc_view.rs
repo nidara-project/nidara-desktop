@@ -936,10 +936,6 @@ impl View {
     /// What an activation means. Opening and closing a group or a card is the view's own.
     pub fn activated(&mut self, a: &Activated) -> Option<Act> {
         let s = a.action.as_str();
-        let card = |rest: &str| -> Option<(u64, u64)> {
-            let mut it = rest.splitn(2, ':');
-            Some((it.next()?.parse().ok()?, it.next()?.parse().ok()?))
-        };
         if let Some(key) = s.strip_prefix("group:") {
             if self.groups_open.remove(key) {
                 // Its rows stay built while they roll up.
@@ -995,20 +991,8 @@ impl View {
             }
             return Some(Act::Rebuild);
         }
-        if let Some((i, c)) = s.strip_prefix("open:").and_then(card) {
-            return Some(Act::Card(i, c, notification_card::Target::Body));
-        }
-        if let Some((i, c)) = s.strip_prefix("close:").and_then(card) {
-            return Some(Act::Card(i, c, notification_card::Target::Close));
-        }
-        if let Some(rest) = s.strip_prefix("act:") {
-            let mut it = rest.splitn(3, ':');
-            let (i, c, id) = (it.next()?, it.next()?, it.next()?);
-            return Some(Act::Card(
-                i.parse().ok()?,
-                c.parse().ok()?,
-                notification_card::Target::Action(id.into()),
-            ));
+        if let Some((i, c, target)) = crate::banner_view::act(a) {
+            return Some(Act::Card(i, c, target));
         }
         Some(Act::Nc(match s {
             "previous" => nc::Target::Previous,
@@ -1126,70 +1110,8 @@ impl View {
             icons,
             (!material).then_some(&self.last),
         )?;
-        for (p, slot, b, visible) in self.artwork() {
-            let side = match slot {
-                "hero" => art.pixels(p.rect[2].ceil() as u32),
-                _ => art.pixels(64),
-            };
-            let asset = if slot == "app" {
-                notification_card::app_asset(art, b)
-            } else {
-                thumbnail(b)
-                    .and_then(|path| notification_card::asset_image(art.namespace, b, &path, side))
-            };
-            let Some(asset) = asset else {
-                continue;
-            };
-            // The picture fades and slides with its card, as its text does.
-            let fading = p.alpha < 1.;
-            if fading {
-                c.push_opacity(p.alpha);
-            }
-            c.clip(rect(visible));
-            let (corner, fit) = match slot {
-                "app" => (0., ImageFit::Contain),
-                "thumb" => (
-                    tokens.notification.art * crate::geometry::ICON_CORNER,
-                    ImageFit::Contain,
-                ),
-                _ => (
-                    tokens.radii.px(tokens.notification.hero_corner),
-                    ImageFit::Cover,
-                ),
-            };
-            if corner > 0. {
-                c.clip_rounded_rect(rect(p.rect), corner);
-            }
-            c.image(&asset.raster, rect(p.rect), fit);
-            if corner > 0. {
-                c.pop_clip();
-            }
-            c.pop_clip();
-            if fading {
-                c.pop_opacity();
-            }
-        }
+        paint_artwork(&self.state, &self.history, c, art, tokens);
         Ok(())
-    }
-
-    /// Each card's artwork this frame: its slot (`app`, `thumb` or `hero`), its notice and
-    /// what of it shows. Everything that shows is drawn, at its card's opacity, so a card
-    /// leaving or unrolling takes its pictures with it.
-    fn artwork(&self) -> Vec<(&nk::Placed, &str, &Banner, nk::Rect)> {
-        self.state
-            .placed()
-            .iter()
-            .filter_map(|p| {
-                let (instance, slot) = p.key.0.strip_prefix(['n', 'f'])?.split_once('/')?;
-                if !matches!(slot, "app" | "thumb" | "hero") || p.alpha <= 0. {
-                    return None;
-                }
-                let visible = p.visible()?;
-                let i = instance.parse::<u64>().ok()?;
-                let b = self.history.iter().find(|b| b.instance == i)?;
-                Some((p, slot, b, visible))
-            })
-            .collect()
     }
 
     /// The semantics, under a panel named for the centre; its ids start at `first_id`.
@@ -1230,6 +1152,80 @@ impl View {
     }
 }
 
+/// Each card's artwork this frame: its slot (`app`, `thumb` or `hero`), its notice and what
+/// of it shows, for the centre's cards (`n…`, `f…`) and the banners (`b…`).
+pub(crate) fn artwork<'a>(
+    state: &'a ViewState,
+    notices: &'a [Banner],
+) -> Vec<(&'a nk::Placed, &'a str, &'a Banner, nk::Rect)> {
+    state
+        .placed()
+        .iter()
+        .filter_map(|p| {
+            let (instance, slot) = p.key.0.strip_prefix(['n', 'f', 'b'])?.split_once('/')?;
+            if !matches!(slot, "app" | "thumb" | "hero") || p.alpha <= 0. {
+                return None;
+            }
+            let visible = p.visible()?;
+            let i = instance.parse::<u64>().ok()?;
+            let b = notices.iter().find(|b| b.instance == i)?;
+            Some((p, slot, b, visible))
+        })
+        .collect()
+}
+
+pub(crate) fn paint_artwork(
+    state: &ViewState,
+    notices: &[Banner],
+    c: &mut Canvas,
+    art: &Artwork<'_>,
+    tokens: &Tokens,
+) {
+    for (p, slot, b, visible) in artwork(state, notices) {
+        let side = match slot {
+            "hero" => art.pixels(p.rect[2].ceil() as u32),
+            _ => art.pixels(64),
+        };
+        let asset = if slot == "app" {
+            notification_card::app_asset(art, b)
+        } else {
+            thumbnail(b)
+                .and_then(|path| notification_card::asset_image(art.namespace, b, &path, side))
+        };
+        let Some(asset) = asset else {
+            continue;
+        };
+        // The picture fades and slides with its card, as its text does.
+        let fading = p.alpha < 1.;
+        if fading {
+            c.push_opacity(p.alpha);
+        }
+        c.clip(rect(visible));
+        let (corner, fit) = match slot {
+            "app" => (0., ImageFit::Contain),
+            "thumb" => (
+                tokens.notification.art * crate::geometry::ICON_CORNER,
+                ImageFit::Contain,
+            ),
+            _ => (
+                tokens.radii.px(tokens.notification.hero_corner),
+                ImageFit::Cover,
+            ),
+        };
+        if corner > 0. {
+            c.clip_rounded_rect(rect(p.rect), corner);
+        }
+        c.image(&asset.raster, rect(p.rect), fit);
+        if corner > 0. {
+            c.pop_clip();
+        }
+        c.pop_clip();
+        if fading {
+            c.pop_opacity();
+        }
+    }
+}
+
 fn groups_of(history: &[Banner]) -> Vec<(String, Vec<Banner>)> {
     groups(history)
         .into_iter()
@@ -1241,7 +1237,7 @@ fn groups_of(history: &[Banner]) -> Vec<(String, Vec<Banner>)> {
 /// that exists, as TS's `heroImagePath` had it. An icon name (Pamac sends
 /// `system-software-install-symbolic`) is not a picture, and a sender's temporary file may be
 /// gone (Edge's `/tmp/…scoped_dir…`); either way the card keeps no room for it.
-fn thumbnail(b: &Banner) -> Option<String> {
+pub(crate) fn thumbnail(b: &Banner) -> Option<String> {
     let image = match b.notice.hint("image-path") {
         "" => b.notice.hint("image_path"),
         image => image,
@@ -1944,8 +1940,7 @@ mod tests {
             p.state.pointer_motion(x + dx, y);
             let title = card_alpha(&p, "n1/title");
             assert!(title > 0. && title < 0.5, "{title}");
-            let art: Vec<_> = p
-                .artwork()
+            let art: Vec<_> = artwork(&p.state, &p.history)
                 .iter()
                 .map(|(q, slot, ..)| (slot.to_string(), q.alpha))
                 .collect();

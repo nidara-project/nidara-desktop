@@ -407,6 +407,8 @@ pub struct Placed {
     /// What its tooltip says (`Node::tooltip`).
     pub tooltip: Option<String>,
     pub tooltip_points: bool,
+    /// A pane that is a notice (`Node::notice`).
+    pub notice: Option<crate::Notice>,
 }
 impl Placed {
     /// Its rectangle as far as it shows; None when nothing of it does.
@@ -1013,6 +1015,10 @@ impl Layouter<'_> {
             presentation: n.presentation,
             tooltip: n.tooltip.clone(),
             tooltip_points: n.tooltip_points,
+            notice: match &n.kind {
+                Kind::Pane(p) => p.notice.clone(),
+                _ => None,
+            },
             rect,
             progress: crate::components::part(n)
                 .and_then(|p| p.component().target())

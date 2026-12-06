@@ -41,6 +41,8 @@ pub struct NotificationCard<'a> {
     actions: Vec<NotificationAction>,
     thumbnail: bool,
     hero: Option<f64>,
+    announced: Option<bool>,
+    actions_shown: bool,
 }
 
 impl<'a> NotificationCard<'a> {
@@ -69,6 +71,8 @@ impl<'a> NotificationCard<'a> {
             actions: vec![],
             thumbnail: false,
             hero: None,
+            announced: None,
+            actions_shown: false,
         }
     }
     /// The body under the title: two lines however short folded (every card of its kind one
@@ -124,6 +128,18 @@ impl<'a> NotificationCard<'a> {
     /// actions under it; see `NotificationStyle::hero_height`.
     pub fn hero(mut self, height: f64) -> Self {
         self.hero = Some(height);
+        self
+    }
+
+    /// A reader is told of it as it appears, by its name (a banner): an alert when `alert`
+    /// (an urgent notice), else a notification. A card listed in a history is not.
+    pub fn announced(mut self, alert: bool) -> Self {
+        self.announced = Some(alert);
+        self
+    }
+    /// Its actions show folded too, under its text (a banner, which never opens).
+    pub fn actions_shown(mut self) -> Self {
+        self.actions_shown = true;
         self
     }
 
@@ -200,7 +216,7 @@ impl From<NotificationCard<'_>> for Node {
                     .into(),
             );
         }
-        let mut actions = (expanded && !c.actions.is_empty()).then(|| {
+        let mut actions = ((expanded || c.actions_shown) && !c.actions.is_empty()).then(|| {
             Row::new(
                 k("actions"),
                 c.actions
@@ -262,9 +278,13 @@ impl From<NotificationCard<'_>> for Node {
         body.extend(actions.map(Node::from));
         let corner = Corner::Token(s.corner);
         let (close_action, close_name) = c.close;
+        let name = c.name.unwrap_or(c.title);
+        let announced = c
+            .announced
+            .map(|alert| (name.clone(), c.description.clone(), alert));
         let content = Button::with_child(
             k("card"),
-            c.name.unwrap_or(c.title),
+            name,
             c.open,
             Column::new(k("body-col"), body)
                 .gap(Space::S3)
@@ -286,7 +306,7 @@ impl From<NotificationCard<'_>> for Node {
         )
         .wash(Wash::Destructive)
         .revealed_with(pane.clone());
-        Pane::new(
+        let pane = Pane::new(
             pane,
             corner,
             Overlay::new(k("over"), content).layer(
@@ -299,7 +319,82 @@ impl From<NotificationCard<'_>> for Node {
                 },
                 close,
             ),
-        )
-        .into()
+        );
+        match announced {
+            Some((name, said, alert)) => pane.notice(name, said, alert).into(),
+            None => pane.into(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::*;
+    use std::time::Instant;
+
+    fn tree(card: Node) -> nk_a11y::Tree {
+        let mut s = ViewState::new(100);
+        let tokens = crate::tests::tokens();
+        s.layout(
+            &card,
+            (360., 400.),
+            1.,
+            tokens.with_types(&crate::tests::types()),
+            &mut crate::tests::backend(),
+            Instant::now(),
+        );
+        s.semantics(nk_a11y::Node::new(1, nk_a11y::Role::Window, "Test"), 2)
+    }
+
+    fn card<'a>(tokens: &'a Tokens, base: &'a nk_text::TextStyle) -> NotificationCard<'a> {
+        NotificationCard::new("n1", "Hello", "now", &tokens.notification, base)
+            .body("A body")
+            .description("now, A body")
+            .open("open", "Mail: Hello")
+            .close("close", "Close")
+            .actions(vec![NotificationAction {
+                key: "n1/act/reply".into(),
+                label: "Reply".into(),
+                action: "reply".into(),
+            }])
+    }
+
+    #[test]
+    fn an_announced_card_is_a_notice_a_reader_is_told_of_and_a_listed_one_is_not() {
+        let tokens = crate::tests::tokens();
+        let base = nk_text::TextStyle::default();
+        let role = |t: &nk_a11y::Tree, name: &str| {
+            t.nodes
+                .values()
+                .find(|n| n.name == name && n.role != nk_a11y::Role::Button)
+                .map(|n| n.role)
+        };
+        let listed = tree(card(&tokens, &base).into());
+        assert_eq!(
+            role(&listed, "Mail: Hello"),
+            None,
+            "a history's card is a plain panel"
+        );
+        assert!(
+            !listed.nodes.values().any(|n| n.name == "Reply"),
+            "folded, its actions do not show"
+        );
+        let banner = tree(card(&tokens, &base).announced(false).actions_shown().into());
+        assert_eq!(
+            role(&banner, "Mail: Hello"),
+            Some(nk_a11y::Role::Notification)
+        );
+        let notice = banner
+            .nodes
+            .values()
+            .find(|n| n.role == nk_a11y::Role::Notification)
+            .unwrap();
+        assert_eq!(
+            notice.description, "now, A body",
+            "what the card says, on the notice"
+        );
+        assert!(banner.nodes.values().any(|n| n.name == "Reply"));
+        let urgent = tree(card(&tokens, &base).announced(true).into());
+        assert_eq!(role(&urgent, "Mail: Hello"), Some(nk_a11y::Role::Alert));
     }
 }

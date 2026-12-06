@@ -735,6 +735,8 @@ impl Pane {
         /// Its glass and content formed at `o`.
         opacity(o: f64);
         corner(corner: Corner);
+        /// A notice a reader is told of as it appears (a banner), `alert` when urgent.
+        notice(name: impl Into<String>, description: impl Into<String>, alert: bool);
     }
 }
 widget!(

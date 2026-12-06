@@ -342,7 +342,18 @@ pub struct Pane {
     /// Its glass and content are formed at this, times a reveal's or a swipe's (§12.7).
     #[serde(default = "one")]
     pub opacity: f64,
+    /// A notice a reader is told of as it appears (`Node::notice`). None: a plain panel.
+    #[serde(default)]
+    pub notice: Option<Notice>,
     pub child: Box<Node>,
+}
+/// A pane that is a notice (a banner): what a reader is told of it as it appears, and
+/// whether it is an alert (an urgent one) or a notification.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Notice {
+    pub name: String,
+    pub description: String,
+    pub alert: bool,
 }
 /// A group's card around what it holds.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -710,6 +721,7 @@ impl Node {
             Kind::Pane(Pane {
                 corner,
                 opacity: 1.,
+                notice: None,
                 child: Box::new(child),
             }),
         )
@@ -1430,6 +1442,23 @@ impl Node {
                 inset: Padding::default(),
                 at: Some((x, y)),
                 child,
+            });
+        }
+        self
+    }
+    /// A pane a reader is told of as it appears, named `name` and described by `description`:
+    /// a notification, or an alert when `alert` (an urgent one). Its controls stay inside it.
+    pub(crate) fn notice(
+        mut self,
+        name: impl Into<String>,
+        description: impl Into<String>,
+        alert: bool,
+    ) -> Self {
+        if let Kind::Pane(p) = &mut self.kind {
+            p.notice = Some(Notice {
+                name: name.into(),
+                description: description.into(),
+                alert,
             });
         }
         self

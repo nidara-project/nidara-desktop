@@ -2351,7 +2351,22 @@ impl ViewState {
             let mut children = Vec::<SemanticChild>::new();
             let mut node = match &p.what {
                 What::ListBox(name) => nk_a11y::Node::new(0, nk_a11y::Role::ListBox, name.clone()),
-                What::Pane(_) => nk_a11y::Node::new(0, nk_a11y::Role::Panel, ""),
+                What::Pane(_) => match &p.notice {
+                    Some(notice) => {
+                        let mut n = nk_a11y::Node::new(
+                            0,
+                            if notice.alert {
+                                nk_a11y::Role::Alert
+                            } else {
+                                nk_a11y::Role::Notification
+                            },
+                            notice.name.clone(),
+                        );
+                        n.description = notice.description.clone();
+                        n
+                    }
+                    None => nk_a11y::Node::new(0, nk_a11y::Role::Panel, ""),
+                },
                 What::Scroll { .. } => nk_a11y::Node::new(0, nk_a11y::Role::ScrollPane, ""),
                 What::Control(c) => {
                     let mut n = nk_a11y::Node::new(0, a11y_role(c.role), c.name.clone());
