@@ -406,6 +406,7 @@ pub struct Placed {
     pub rule: bool,
     /// What its tooltip says (`Node::tooltip`).
     pub tooltip: Option<String>,
+    pub tooltip_points: bool,
 }
 impl Placed {
     /// Its rectangle as far as it shows; None when nothing of it does.
@@ -1011,6 +1012,7 @@ impl Layouter<'_> {
             key: n.key.clone(),
             presentation: n.presentation,
             tooltip: n.tooltip.clone(),
+            tooltip_points: n.tooltip_points,
             rect,
             progress: crate::components::part(n)
                 .and_then(|p| p.component().target())

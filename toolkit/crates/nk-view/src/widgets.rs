@@ -54,6 +54,10 @@ pub trait Widget: Into<Node> + Sized {
     fn tooltip(self, text: impl Into<String>) -> Self {
         self.map(|n| n.tooltip(text))
     }
+    /// A tooltip that points at it, on a glass bubble (VIEW.md §27).
+    fn pointing_tooltip(self, text: impl Into<String>) -> Self {
+        self.map(|n| n.pointing_tooltip(text))
+    }
 }
 
 /// A type holding a built node, with the setters that apply to it.

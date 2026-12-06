@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! The tooltips page (#1275, #1186): what a control says of itself when the pointer rests on
-//! it or the keyboard reaches it. A player's buttons that are only icons, a disabled one that
-//! says why, a field, and a long tooltip that wraps. Fictional content.
+//! it or the keyboard reaches it, in its two looks: pointing, for a row of alike icons (a
+//! player's buttons, as the dock's), and plain, the default (a field, a long one that wraps).
+//! Fictional content.
 use nk::{Ink, Node, Padding, Space, Type, TypeScale, Weight, Widget};
 
-/// A button that is only an icon: a reader calls it `name`, the tooltip says more.
+/// A button that is only an icon, in a row of alike ones: a reader calls it `name`, the
+/// tooltip says more and points at the one it names.
 fn icon_button(key: &str, name: &str, glyph: &str, tip: &str) -> nk::Button {
     nk::Button::with_child(
         key,
@@ -17,7 +19,7 @@ fn icon_button(key: &str, name: &str, glyph: &str, tip: &str) -> nk::Button {
         .padding(Padding::all(Space::S2)),
     )
     .glass()
-    .tooltip(tip)
+    .pointing_tooltip(tip)
 }
 
 pub fn page(t: &TypeScale) -> Vec<Node> {
@@ -30,7 +32,7 @@ pub fn page(t: &TypeScale) -> Vec<Node> {
     vec![
         crate::pages::section(
             "tt-player",
-            "Buttons that are only icons",
+            "Pointing: a row of icons",
             t,
             nk::Column::new(
                 "tt/player-col",
@@ -68,9 +70,10 @@ pub fn page(t: &TypeScale) -> Vec<Node> {
                     .into(),
                     note(
                         "tt/player-note",
-                        "Rest the pointer on a button: after a moment it says what it does. Move \
-                         to the next one and it answers at once. A disabled button still says \
-                         why. A press closes it.",
+                        "Rest the pointer on a button: after a moment it says what it does, \
+                         pointing at the one it names among buttons that look alike, as the \
+                         dock's. Move to the next one and it answers at once. A disabled button \
+                         still says why. A press closes it.",
                     ),
                 ],
             )
@@ -79,7 +82,7 @@ pub fn page(t: &TypeScale) -> Vec<Node> {
         ),
         crate::pages::section(
             "tt-field",
-            "A field and a long tooltip",
+            "Plain: a field and a long tooltip",
             t,
             nk::Column::new(
                 "tt/field-col",
@@ -96,8 +99,10 @@ pub fn page(t: &TypeScale) -> Vec<Node> {
                         .into(),
                     note(
                         "tt/field-note",
-                        "Tab to a control and its tooltip shows too. A long one wraps. A reader \
-                         hears a tooltip as the control's description.",
+                        "The usual tooltip has no pointer: it stands a little apart, below what \
+                         it names. Tab to a control and its tooltip shows too. A long one wraps. \
+                         A reader hears a tooltip as the control's description. Neither kind \
+                         takes a click: what does is a popover.",
                     ),
                 ],
             )

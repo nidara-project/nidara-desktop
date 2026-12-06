@@ -44,7 +44,7 @@ the tree with `.into()`. The setters every piece has (`grow`, `width`, `height`,
 | A part of a view in other forms at other widths (§24) | `nk::Adaptive` |
 | Rows of cells under columns, sorted from the headers; a tree of them (§25) | `nk::Table` (`nk::TableColumn`, `nk::TableRow`, `nk::TableSource`, `nk::TableSort`) |
 | Pages chosen from a strip of tabs that the app opens and closes (§26) | `nk::TabView` of `nk::Tab`s |
-| What a node says of itself when the pointer rests on it (§27) | `.tooltip(text)` on any node; `nk::Tooltip` and `nk::TooltipTiming` on a surface of its own |
+| What a node says of itself when the pointer rests on it (§27) | `.tooltip(text)` on any node, `.pointing_tooltip(text)` with a pointer; `nk::Tooltip` and `nk::TooltipTiming` on a surface of its own |
 | File browser views | `nk::PlacesSidebar`, `nk::FileList`, `nk::PathBar` over `nk::files` |
 | Font preview and modal chooser | `nk::FontButton`, `nk::FontDialog` with `nk::FontChoice` |
 | Single-selection list inside a group | `nk::ListBox`, `nk::ListBoxOption` |
@@ -1864,15 +1864,25 @@ a property, not a piece in the tree, and an empty text is none.
   control still says what it is, or why it is off. A control without one under a node that
   has one shows the node's.
 - **What it looks like.** A passive popup (no grab: it never takes the pointer, the keyboard
-  or a press) beside the node, below it unless Hyalo flips it, on the panel's glass with a
-  pointer toward the node (`bubble`), or an opaque bubble of its own without the glass. Its
-  text is the Small type in the window's ink, wrapped past `maxWidth`. Measures and timing
-  are `toolkit/tokens/tooltip.json`'s.
+  or a press) beside the node, below it unless Hyalo flips it, on the panel's glass, or an
+  opaque ground of its own without the glass. Its text is the Small type in the window's ink,
+  wrapped past `maxWidth`. Measures and timing are `toolkit/tokens/tooltip.json`'s. Two looks
+  (owner, 2026-12-06), one behaviour:
+  - **Plain**, `.tooltip(text)`, the default: a rounded pane `gap` apart from the node, no
+    pointer. For a field or a control whose tooltip is plainly its own.
+  - **Pointing**, `.pointing_tooltip(text)`: a bubble with a pointer at the node (`bubble`),
+    touching it. For a row of things that look alike, where the pointer says which one it
+    names: the dock's icons, a toolbar of icon buttons. Without the glass it has no pointer
+    (D5). The last of the two set wins.
+
+  Neither is a popover: a tooltip never takes a click, a key or the focus, and says only
+  text. What the user acts on inside a popup (a slider, a list, buttons) is a popover.
 - **What a reader hears.** The tooltip is the node's description, as GTK's, unless the node
   has a description of its own or the tooltip says no more than its name.
 - **Other surfaces.** A surface that is not an app window opens one itself with the same
   two pieces: `nk::Tooltip` (the popup: `open`, `follow`, `sync`, `close`) and
-  `nk::TooltipTiming` (when). The dock's items use them (`apps/shell/DOCK.md`).
+  `nk::TooltipTiming` (when), choosing the look in `open`. The dock's items use them, pointing
+  (`apps/shell/DOCK.md`).
 
 Not carried yet: tooltips on the buttons of a window's header (the frame's band), and on the
 bar's and the panels' controls; a tooltip with more than text (markup, a picture, a shortcut

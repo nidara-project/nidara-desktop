@@ -166,6 +166,16 @@ pub(crate) struct FocusLease {
 /// A parked scroll region: its key, its offset, and the deck pages it lay in.
 type ParkedOffset = (Key, f64, Vec<(Key, Key)>);
 
+/// The tooltip due (`ViewState::tooltip`): what it names, what it says, the rectangle it
+/// stands by in the surface's coordinates, and whether it points at it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TooltipAt {
+    pub key: Key,
+    pub text: String,
+    pub rect: Rect,
+    pub pointing: bool,
+}
+
 pub struct ViewState {
     /// The text cursor blinks (`set_caret_blink`); off, it is drawn steady.
     caret_blink: bool,
@@ -1459,13 +1469,16 @@ impl ViewState {
 
     /// The tooltip due where the pointer is, or else on what the keyboard focused: the
     /// innermost shown node with one under the pointer (enabled or not, as GTK's), else the
-    /// keyboard's focus or the nearest node holding it that has one. Its key, its text and
-    /// the rectangle it points at, in the surface's coordinates (VIEW.md §27).
-    pub fn tooltip(&self) -> Option<(Key, String, Rect)> {
-        let of = |i: usize| -> Option<(Key, String, Rect)> {
+    /// keyboard's focus or the nearest node holding it that has one (VIEW.md §27).
+    pub fn tooltip(&self) -> Option<TooltipAt> {
+        let of = |i: usize| -> Option<TooltipAt> {
             let p = &self.placed[i];
-            let text = p.tooltip.clone()?;
-            Some((p.key.clone(), text, p.visible()?))
+            Some(TooltipAt {
+                key: p.key.clone(),
+                text: p.tooltip.clone()?,
+                rect: p.visible()?,
+                pointing: p.tooltip_points,
+            })
         };
         if let Some(pt) = self.pointer
             && self.on_bar(pt).is_none()

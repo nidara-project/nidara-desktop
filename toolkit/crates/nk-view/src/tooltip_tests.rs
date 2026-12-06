@@ -49,7 +49,7 @@ fn centre(s: &ViewState, k: &str) -> (f64, f64) {
 }
 
 fn due(s: &ViewState) -> Option<(String, String)> {
-    s.tooltip().map(|(k, text, _)| (k.0, text))
+    s.tooltip().map(|t| (t.key.0, t.text))
 }
 
 #[test]
@@ -58,7 +58,13 @@ fn the_innermost_tooltip_under_the_pointer_is_due_and_it_points_at_its_node() {
     assert_eq!(due(&s), None, "no pointer, no focus");
     let (x, y) = centre(&s, "save");
     s.pointer_motion(x, y);
-    let (key, text, rect) = s.tooltip().unwrap();
+    let TooltipAt {
+        key,
+        text,
+        rect,
+        pointing,
+    } = s.tooltip().unwrap();
+    assert!(!pointing, "plain unless asked");
     assert_eq!(
         (key.0.as_str(), text.as_str()),
         ("save", "Save the document")
@@ -132,4 +138,24 @@ fn a_reader_hears_a_tooltip_as_the_description_unless_it_repeats_the_name() {
 fn an_empty_tooltip_is_none() {
     let n: Node = Button::new("b", "B", "b", style(14.)).tooltip("").into();
     assert_eq!(n.tooltip, None);
+}
+
+#[test]
+fn a_pointing_tooltip_says_so_and_a_later_plain_one_does_not() {
+    let n: Node = Button::new("dock", "Files", "open", style(14.))
+        .pointing_tooltip("Files")
+        .into();
+    assert!(n.tooltip_points);
+    let mut s = lay(&Node::column("page", vec![n.clone()]));
+    let (x, y) = centre(&s, "dock");
+    s.pointer_motion(x, y);
+    assert!(s.tooltip().unwrap().pointing, "it points at the icon");
+    // The last one set wins: a plain tooltip over a pointing one is plain.
+    let n = n.tooltip("Files");
+    assert!(!n.tooltip_points);
+    // An empty one points at nothing.
+    let n: Node = Button::new("b", "B", "b", style(14.))
+        .pointing_tooltip("")
+        .into();
+    assert!(!n.tooltip_points);
 }
