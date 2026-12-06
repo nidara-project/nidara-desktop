@@ -1,0 +1,564 @@
+// SPDX-License-Identifier: LGPL-3.0-or-later
+//! The popover (VIEW.md §28; `Gtk.Popover`, AppKit's `NSPopover`, SwiftUI's `.popover`): a
+//! popup over a surface that holds controls the user acts on (a slider, switches, a list,
+//! buttons), opened by a press on what it belongs to and pointing at it. It takes the
+//! pointer and the keyboard while it is open, and a press outside it, Escape, or the
+//! compositor closes it. What it holds is a view of its own, laid out and painted here; what
+//! its controls do comes back to the host as activations, as the host's own would.
+//!
+//! A menu is a popover whose content is a list of commands (`nk::PopupMenu`, `Gtk.PopoverMenu`):
+//! both stand on `Shell`, the one popup they share (where it goes, its size, its glass with or
+//! without a pointer, its opaque ground without the glass, D5), so the two look and close
+//! alike. A tooltip is not a popover: it takes nothing (§27).
+use crate::bubble;
+use crate::components::ComponentLook;
+use crate::state::{Activated, ViewState};
+use crate::view::{Key, Node};
+use crate::window::WindowLook;
+use nk_a11y::{Bounds, NodeId, Role, Tree};
+use nk_text::TextBackend;
+use nk_wayland::{
+    LayerEvent, Material, MenuPopupPlacement, Pane, PopupEvent, PopupId, PopupPlacement, PopupSide,
+    Result, Window,
+};
+use std::time::Instant;
+
+/// Where its regions' ids start, clear of the host's own view and a menu's.
+const REGIONS: u32 = 3_000_000;
+/// Escape.
+const ESCAPE: u32 = 0xff1b;
+
+/// Where a popover (or a menu) opens, and how.
+#[derive(Clone, Copy, Debug)]
+pub struct PopoverPlacement {
+    /// What opened it, in the host surface's coordinates (a pointer's spot is 1 × 1).
+    pub anchor: [i32; 4],
+    pub side: PopupSide,
+    /// The press or key that opened it: the popup's grab.
+    pub grab: Option<u32>,
+    /// A glass bubble with a pointer toward the anchor; else a pane by its short side.
+    pub pointer: bool,
+    /// The anchor's right edge is its right edge, not its left (a bar's right side).
+    pub align_end: bool,
+}
+
+/// The popup a popover and a menu share: placed against what opened it, sized by what it
+/// holds (with the pointer's room when it points), on the panel's glass Hyalo paints, or on
+/// an opaque ground of its own without it.
+pub(crate) struct Shell {
+    id: PopupId,
+    anchor: [i32; 4],
+    side: PopupSide,
+    pointer: bool,
+    /// What it holds, and the popup's size (with the pointer's room).
+    natural: (u32, u32),
+    size: (u32, u32),
+    /// Where it was placed, and for which anchor: the body and its pointer follow both.
+    placed: Option<([i32; 4], [i32; 4])>,
+    /// Its content's place in the popup, beside the pointer's room.
+    body: [f64; 4],
+    material: Option<Material>,
+}
+
+impl Shell {
+    /// Opens a popup of `window` for content `natural` big.
+    pub(crate) fn open(
+        window: &mut Window,
+        natural: (u32, u32),
+        at: PopoverPlacement,
+    ) -> Result<Self> {
+        let size = sized(natural, at.side, at.pointer);
+        let mut anchor = at.anchor;
+        if at.align_end {
+            anchor = [
+                anchor[0] + anchor[2] - size.0 as i32,
+                anchor[1],
+                size.0 as i32,
+                anchor[3],
+            ];
+        }
+        let id = window.open_menu_popup(MenuPopupPlacement {
+            placement: PopupPlacement { anchor, size },
+            workarea: None,
+            side: at.side,
+            parent: None,
+            grab_serial: at.grab,
+        })?;
+        Ok(Self {
+            id,
+            anchor,
+            side: at.side,
+            pointer: at.pointer,
+            natural,
+            size,
+            placed: None,
+            body: [0., 0., f64::from(natural.0), f64::from(natural.1)],
+            material: None,
+        })
+    }
+
+    pub(crate) fn id(&self) -> PopupId {
+        self.id
+    }
+
+    pub(crate) fn size(&self) -> (u32, u32) {
+        self.size
+    }
+
+    /// Its content's place in the popup.
+    pub(crate) fn body(&self) -> [f64; 4] {
+        self.body
+    }
+
+    /// Follows what opened it to a new place, at the same size.
+    pub(crate) fn follow(
+        &mut self,
+        window: &mut Window,
+        anchor: [i32; 4],
+        side: PopupSide,
+    ) -> Result<()> {
+        if anchor == self.anchor && side == self.side {
+            return Ok(());
+        }
+        (self.anchor, self.side) = (anchor, side);
+        self.reposition(window)
+    }
+
+    /// Its content is `natural` big now: the popup grows or shrinks to it.
+    pub(crate) fn resize(&mut self, window: &mut Window, natural: (u32, u32)) -> Result<()> {
+        if natural == self.natural {
+            return Ok(());
+        }
+        self.natural = natural;
+        self.reposition(window)
+    }
+
+    fn reposition(&mut self, window: &mut Window) -> Result<()> {
+        self.size = sized(self.natural, self.side, self.pointer);
+        self.placed = None;
+        window.reposition_popup_overlay(
+            self.id,
+            PopupPlacement {
+                anchor: self.anchor,
+                size: self.size,
+            },
+            0,
+        )
+    }
+
+    pub(crate) fn close(self, window: &mut Window) {
+        window.close_menu_popup(self.id);
+    }
+
+    /// Placed again at the next `place`: a new appearance changes its glass.
+    pub(crate) fn invalidate(&mut self) {
+        self.placed = None;
+    }
+
+    /// Where its content goes for the place Hyalo gave it: true when that is new (its
+    /// content is laid out again in `body`), false when it is where it was. None before Hyalo
+    /// configured it.
+    pub(crate) fn place(
+        &mut self,
+        window: &Window,
+        look: &WindowLook,
+        radius: f64,
+    ) -> Option<bool> {
+        let geometry = window.popup_overlay_geometry(self.id)?;
+        if self.placed == Some((geometry, self.anchor)) {
+            return Some(false);
+        }
+        self.placed = Some((geometry, self.anchor));
+        let (width, height) = (f64::from(geometry[2].max(1)), f64::from(geometry[3].max(1)));
+        let (body, pane) = self
+            .pointer
+            .then(|| bubble::place(geometry, self.anchor, radius))
+            .flatten()
+            .unwrap_or((
+                [0., 0., width, height],
+                Pane {
+                    x: 0.,
+                    y: 0.,
+                    width,
+                    height,
+                    radius,
+                    exponent: 2.,
+                    pointer: None,
+                },
+            ));
+        self.body = body;
+        self.material = look
+            .panel
+            .at(pane.width.min(pane.height))
+            .ok()
+            .map(|mut m| {
+                m.shapes = vec![pane];
+                m
+            });
+        Some(true)
+    }
+
+    /// A frame of it: `paint` draws its content; without the compositor's glass (D5) it is
+    /// first given an opaque ground of `ground`'s colour, rounded by `radius`, under its
+    /// body. With the glass, Hyalo draws the glass's edge, so it draws no rim. True when the
+    /// frame went out.
+    pub(crate) fn present(
+        &mut self,
+        window: &mut Window,
+        radius: f64,
+        ground: nk_render::Color,
+        paint: impl FnOnce(&mut nk_render::Canvas) -> std::result::Result<(), String>,
+    ) -> Result<bool> {
+        let Some(mut frame) = window.popup_overlay_frame(self.id)? else {
+            return Ok(false);
+        };
+        frame.material &= self.material.is_some();
+        let mut c = nk_render::Canvas::new(frame.pixel_width, frame.pixel_height, frame.scale);
+        if !frame.material {
+            let mut colour = ground;
+            colour.components[3] = 1.;
+            let [x, y, w, h] = self.body;
+            c.rounded_rect(
+                nk_text::Rect {
+                    x: x as f32,
+                    y: y as f32,
+                    width: w as f32,
+                    height: h as f32,
+                },
+                radius,
+                colour,
+            );
+        }
+        paint(&mut c)?;
+        let bytes = c.finish();
+        window.paint_popup_overlay(self.id, frame, &bytes, self.material.as_ref())
+    }
+
+    /// Its origin in the host surface's coordinates, for its reader nodes.
+    pub(crate) fn origin(&self, window: &Window) -> Option<(i32, i32)> {
+        window.menu_popup_origin(self.id)
+    }
+}
+
+/// The popup's size: its content's, with the pointer's room when it has one; even across, so
+/// the compositor's whole-pixel centring does not shift it half a pixel.
+pub(crate) fn sized(natural: (u32, u32), side: PopupSide, pointer: bool) -> (u32, u32) {
+    if pointer {
+        bubble::with_pointer(natural, side)
+    } else {
+        (natural.0 + natural.0 % 2, natural.1)
+    }
+}
+
+/// What an event on the popover came to.
+#[derive(Clone, Debug, PartialEq)]
+pub enum PopoverOutcome {
+    None,
+    /// It closed: Escape, a press elsewhere, the compositor.
+    Closed,
+    /// One of its controls acted: the host's, as its own controls' are.
+    Activated(Activated),
+}
+
+/// A popover: `content` in a popup of a surface (`Shell`), its own view, which takes the
+/// pointer and the keys while it is open. The host routes the popup's events to `event`,
+/// gives it new content when its model changes (`set_content`), and paints it (`sync`).
+pub struct Popover {
+    shell: Shell,
+    name: String,
+    content: Node,
+    view: ViewState,
+    first_id: NodeId,
+    scale: f64,
+    /// Its content is laid out again before the next frame.
+    stale: bool,
+    dirty: bool,
+}
+
+impl Popover {
+    /// Opens `content` in a popup of `window` against `at`, its reader's ids from `first_id`
+    /// on (the host keeps a range of its own for them). `name` is what a reader calls it.
+    /// Opened from the keyboard (`keys`), its first control has the focus, ring shown.
+    #[allow(clippy::too_many_arguments)]
+    pub fn open(
+        window: &mut Window,
+        name: impl Into<String>,
+        content: Node,
+        at: PopoverPlacement,
+        keys: bool,
+        first_id: NodeId,
+        look: &WindowLook,
+        text: &mut dyn TextBackend,
+    ) -> Result<Self> {
+        let scale = window.scale().max(1.);
+        let mut view = ViewState::new(REGIONS);
+        let tokens = look.tokens.with_types(&look.types);
+        let natural = measure(&mut view, &content, scale, tokens, text);
+        let shell = Shell::open(window, natural, at)?;
+        let mut popover = Self {
+            shell,
+            name: name.into(),
+            content,
+            view,
+            first_id,
+            scale,
+            stale: true,
+            dirty: true,
+        };
+        popover.lay_out(tokens, text);
+        let root: Key = popover.content.key.clone();
+        if !popover.view.focus_first_under(&root) || !keys {
+            popover.view.hide_ring();
+        }
+        Ok(popover)
+    }
+
+    /// The popup it is on, to route `Event::PopupOverlay` by.
+    pub fn id(&self) -> PopupId {
+        self.shell.id()
+    }
+
+    /// Follows what opened it to a new place, at the same size.
+    pub fn follow(&mut self, window: &mut Window, anchor: [i32; 4], side: PopupSide) -> Result<()> {
+        self.shell.follow(window, anchor, side)
+    }
+
+    /// What it holds now, after the host's model changed: laid out again, and the popup
+    /// grown or shrunk to it. The same content changes nothing.
+    pub fn set_content(
+        &mut self,
+        window: &mut Window,
+        content: Node,
+        look: &WindowLook,
+        text: &mut dyn TextBackend,
+    ) -> Result<()> {
+        if content == self.content {
+            return Ok(());
+        }
+        self.content = content;
+        let tokens = look.tokens.with_types(&look.types);
+        let natural = measure(&mut self.view, &self.content, self.scale, tokens, text);
+        self.lay_out(tokens, text);
+        self.shell.resize(window, natural)
+    }
+
+    pub fn close(self, window: &mut Window) {
+        self.shell.close(window);
+    }
+
+    /// A new appearance: laid out and painted again, its glass taken anew.
+    pub fn restyle(&mut self, reduced: bool) {
+        self.view.set_reduced_motion(reduced);
+        self.shell.invalidate();
+        self.stale = true;
+        self.dirty = true;
+    }
+
+    /// Whether something in it is still moving, so the host keeps calling `sync`.
+    pub fn animating(&self) -> bool {
+        self.view.animating()
+    }
+
+    /// The popup's events: configured, done, a key or the pointer.
+    pub fn event(&mut self, event: PopupEvent) -> PopoverOutcome {
+        match event {
+            PopupEvent::Done => PopoverOutcome::Closed,
+            PopupEvent::Configure => {
+                self.dirty = true;
+                PopoverOutcome::None
+            }
+            PopupEvent::FrameDone | PopupEvent::Repositioned(_) => PopoverOutcome::None,
+            PopupEvent::Key(key) => self.key(&key),
+            PopupEvent::Input(input) => self.pointer(input),
+        }
+    }
+
+    /// A key while it is open: Escape closes it; the rest are its controls', Tab moving
+    /// among them.
+    pub fn key(&mut self, key: &nk_wayland::Key) -> PopoverOutcome {
+        if key.sym == ESCAPE && !key.ctrl && !key.alt && !key.shift {
+            return PopoverOutcome::Closed;
+        }
+        let (_, activated) = self.view.key_event(key);
+        self.dirty = true;
+        activated.map_or(PopoverOutcome::None, PopoverOutcome::Activated)
+    }
+
+    fn pointer(&mut self, input: LayerEvent) -> PopoverOutcome {
+        match input {
+            LayerEvent::Motion(x, y) => {
+                self.dirty |= self.view.pointer_motion(x, y);
+                if let Some(a) = self.view.take_drag_change() {
+                    return PopoverOutcome::Activated(a);
+                }
+            }
+            LayerEvent::Leave => self.dirty |= self.view.pointer_leave(),
+            LayerEvent::Scroll(amount) => self.dirty |= self.view.scroll(amount.into()),
+            LayerEvent::Button { pressed, x, y, .. } => {
+                self.view.pointer_motion(x, y);
+                let a = self.view.button(pressed, Instant::now());
+                self.dirty = true;
+                if let Some(a) = a {
+                    return PopoverOutcome::Activated(a);
+                }
+            }
+            _ => {}
+        }
+        PopoverOutcome::None
+    }
+
+    /// Whether a reader's node is one of its own.
+    pub fn owns(&self, id: NodeId) -> bool {
+        id == self.first_id || self.view.semantic_keys().contains_key(&id)
+    }
+
+    /// A reader's request on one of its nodes: focus it, activate it, set its value or its
+    /// text.
+    pub fn reader(&mut self, request: nk_a11y::Request) -> Option<Activated> {
+        use crate::components::Request as Ask;
+        use nk_a11y::Request::*;
+        let id = match &request {
+            Focus(id) | Activate(id) | SetText(id, _) | SetSelection(id, _) | SetValue(id, _) => {
+                *id
+            }
+            Named(..) => return None,
+        };
+        let key = self.view.semantic_keys().remove(&id)?;
+        self.dirty = true;
+        match request {
+            Focus(_) => self.view.request(&key, false),
+            Activate(_) => self.view.request(&key, true),
+            SetValue(_, v) => self.view.request_value(&key, v),
+            SetText(_, text) => self.view.respond(&key, Ask::SetText(text)),
+            SetSelection(_, range) => self.view.respond(&key, Ask::SetSelection(range)),
+            Named(..) => None,
+        }
+    }
+
+    /// A step of what moves in it; what that activates comes back.
+    pub fn tick(&mut self, look: &WindowLook, text: &mut dyn TextBackend) -> Vec<Activated> {
+        if !self.view.animating() {
+            return vec![];
+        }
+        self.dirty = true;
+        self.view
+            .tick(look.tokens.with_types(&look.types), text, Instant::now())
+            .activated
+    }
+
+    fn lay_out(&mut self, tokens: ComponentLook<'_>, text: &mut dyn TextBackend) {
+        let pad = tokens.tokens.popover.padding;
+        let body = self.shell.body();
+        self.view.layout_in(
+            &self.content,
+            [
+                body[0] + pad,
+                body[1] + pad,
+                (body[2] - 2. * pad).max(1.),
+                (body[3] - 2. * pad).max(1.),
+            ],
+            self.scale,
+            tokens,
+            text,
+            Instant::now(),
+        );
+        self.stale = false;
+        self.dirty = true;
+    }
+
+    /// Lays out and paints for the place Hyalo configured, when anything changed. True when a
+    /// new frame went out (the semantics follow it).
+    pub fn sync(
+        &mut self,
+        window: &mut Window,
+        look: &WindowLook,
+        text: &mut dyn TextBackend,
+        icons: &mut dyn FnMut(&str, f64) -> Option<std::sync::Arc<nk_icons::Icon>>,
+    ) -> Result<bool> {
+        let menu = &look.tokens.dropdown.menu;
+        let tokens = look.tokens.with_types(&look.types);
+        match self.shell.place(window, look, menu.radius) {
+            None => return Ok(false),
+            Some(true) => self.stale = true,
+            Some(false) => {}
+        }
+        if self.stale {
+            self.lay_out(tokens, text);
+        }
+        if !self.dirty {
+            return Ok(false);
+        }
+        let view = &self.view;
+        if self
+            .shell
+            .present(window, menu.radius, menu.background, |c| {
+                view.paint(c, tokens, icons, None)
+            })?
+        {
+            self.dirty = false;
+            return Ok(true);
+        }
+        Ok(false)
+    }
+
+    /// Its nodes for the host's reader tree, at the popup's place in the host surface's
+    /// coordinates: a panel named by its name, holding its content. One provider, no second
+    /// window.
+    pub fn semantics(&mut self, window: &Window) -> Option<Tree> {
+        let origin = self.shell.origin(window)?;
+        let size = self.shell.size();
+        let mut root = nk_a11y::Node::new(self.first_id, Role::Panel, self.name.clone());
+        root.bounds = Bounds {
+            x: 0.,
+            y: 0.,
+            width: f64::from(size.0),
+            height: f64::from(size.1),
+        };
+        let mut tree = self.view.semantics(root, self.first_id + 1);
+        for node in tree.nodes.values_mut() {
+            node.bounds.x += f64::from(origin.0);
+            node.bounds.y += f64::from(origin.1);
+        }
+        Some(tree)
+    }
+
+    /// The first reader id it has not used: where the next popover's start, since the reader
+    /// never takes an id back for a node of another role.
+    pub(crate) fn next_id(&self) -> NodeId {
+        self.view.next_semantic_id().max(self.first_id + 1)
+    }
+
+    /// Its view, for a host's tests.
+    pub fn view(&self) -> &ViewState {
+        &self.view
+    }
+}
+
+/// How big `content` asks to be, its padding round it: as wide as it is at its natural size,
+/// between the tokens' least and most widths, and as tall as it is at that width.
+pub(crate) fn measure(
+    view: &mut ViewState,
+    content: &Node,
+    scale: f64,
+    tokens: ComponentLook<'_>,
+    text: &mut dyn TextBackend,
+) -> (u32, u32) {
+    let style = tokens.tokens.popover;
+    let pad = style.padding;
+    let inner = |w: f64| (w - 2. * pad).max(1.);
+    let lay = |view: &mut ViewState, text: &mut dyn TextBackend, w: f64| {
+        view.layout_in(
+            content,
+            [pad, pad, inner(w), 1.],
+            scale,
+            tokens,
+            text,
+            Instant::now(),
+        );
+        view.natural_size(text)
+    };
+    let (w, _) = lay(view, text, style.max_width);
+    let width = (w + 2. * pad).clamp(style.min_width, style.max_width);
+    let (_, h) = lay(view, text, width);
+    (width.ceil() as u32, (h + 2. * pad).ceil().max(1.) as u32)
+}
