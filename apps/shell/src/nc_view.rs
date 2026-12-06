@@ -26,7 +26,7 @@ use std::{
 };
 
 /// Region ids of the pilot's controls start here, clear of the bar's and the CC's.
-const REGIONS: u32 = 60_000;
+pub const REGIONS: u32 = 60_000;
 /// The scroll bar's lane, right of the cards.
 const LANE: Space = Space::S3;
 /// A collapsed group's ghost layers under its card (`makeGroupStack`): the card's least
@@ -64,9 +64,6 @@ pub enum Act {
 }
 
 pub struct View {
-    /// The kit's view on the bar's surface: layout, motion, input, reader nodes, glass
-    /// and paint.
-    pub view: HostView,
     groups_open: HashSet<String>,
     items_open: HashSet<u64>,
     history: Arc<Vec<Banner>>,
@@ -99,7 +96,6 @@ pub struct View {
 impl Default for View {
     fn default() -> Self {
         Self {
-            view: HostView::new(REGIONS),
             groups_open: HashSet::new(),
             items_open: HashSet::new(),
             history: Arc::default(),
@@ -238,7 +234,7 @@ fn ghosts(count: usize) -> usize {
 
 impl View {
     /// The centre's view: the calendar card, then the list, which scrolls.
-    pub fn view(&self, m: &Model<'_>) -> Node {
+    pub fn tree(&self, view: &HostView, m: &Model<'_>) -> Node {
         let mut list: Vec<Node> = vec![];
         let groups = groups(m.history);
         if groups.is_empty() {
@@ -272,9 +268,9 @@ impl View {
         }
         // Only the rows near what shows are built (B3.2, VIEW.md §8): a viewport above and
         // below it; every other row is a placeholder at the height it was laid out at.
-        let (offset, viewport) = self.window();
+        let (offset, viewport) = self.window(view);
         let (lo, hi) = (offset - viewport, offset + 2. * viewport);
-        let px = |s: Space| self.view.tokens().map_or(16., |t| t.spacing.px(s));
+        let px = |s: Space| view.tokens().map_or(16., |t| t.spacing.px(s));
         let height = |key: &str, guess: f64| self.heights.get(key).copied().unwrap_or(guess);
         let mut y = 0.;
         // Whether a row at `y`, `h` tall, is near enough to what shows to be built.
@@ -287,7 +283,7 @@ impl View {
                 let pane = format!("n{}/pane", b.instance);
                 let h = height(&pane, self.card_guess);
                 out.push(if near(y, h) {
-                    self.card(b, m, None)
+                    self.card(view, b, m, None)
                 } else {
                     nk::Placeholder::new(pane, h).into()
                 });
@@ -305,7 +301,7 @@ impl View {
                 let pane = format!("n{}/pane", list_of[0].instance);
                 let h = height(&pane, self.card_guess);
                 list.push(if near(y, h) {
-                    self.card(list_of[0], m, None)
+                    self.card(view, list_of[0], m, None)
                 } else {
                     nk::Placeholder::new(pane, h).into()
                 });
@@ -335,7 +331,7 @@ impl View {
                     nk::Column::new(
                         format!("g:{key}/stack"),
                         vec![
-                            self.card(list_of[0], m, Some((key, list_of.len()))),
+                            self.card(view, list_of[0], m, Some((key, list_of.len()))),
                             nk::Placeholder::new(format!("g:{key}/ghosts"), strip).into(),
                         ],
                     )
@@ -635,7 +631,7 @@ impl View {
     /// with `n`, so a folding group's rows and its front are never one node.
     /// How tall a card's picture is across the card when it is open: None when it has none
     /// that is big enough.
-    fn hero(&self, b: &Banner) -> Option<f64> {
+    fn hero(&self, view: &HostView, b: &Banner) -> Option<f64> {
         let path = thumbnail(b)?;
         let size = *self
             .sizes
@@ -643,12 +639,18 @@ impl View {
             .entry(path)
             .or_insert_with_key(|path| image::image_dimensions(path).ok())
             .as_ref()?;
-        let tokens = self.view.tokens()?;
+        let tokens = view.tokens()?;
         let across = self.width - 2. * tokens.spacing.px(Space::S3);
         tokens.notification.hero_height(across, size)
     }
 
-    fn card(&self, b: &Banner, m: &Model<'_>, group: Option<(&String, usize)>) -> Node {
+    fn card(
+        &self,
+        view: &HostView,
+        b: &Banner,
+        m: &Model<'_>,
+        group: Option<(&String, usize)>,
+    ) -> Node {
         let lead = if group.is_some() { 'f' } else { 'n' };
         let (i, c) = (b.instance, b.content);
         let summary = plain(&b.notice.summary);
@@ -676,14 +678,14 @@ impl View {
         .collect::<Vec<_>>()
         .join(", ");
         let expanded = group.is_none() && self.items_open.contains(&i);
-        let hero = group.is_none().then(|| self.hero(b)).flatten();
+        let hero = group.is_none().then(|| self.hero(view, b)).flatten();
         let expandable =
             group.is_none() && (!actions.is_empty() || body.chars().count() > 70 || hero.is_some());
         let close_action = match group {
             Some((key, _)) => format!("clear-group:{key}"),
             None => format!("close:{i}:{c}"),
         };
-        let Some(tokens) = self.view.tokens() else {
+        let Some(tokens) = view.tokens() else {
             return nk::Placeholder::new(format!("{lead}{i}/pane"), self.card_guess).into();
         };
         let mut card = nk::NotificationCard::new(
@@ -748,6 +750,7 @@ impl View {
     #[allow(clippy::too_many_arguments)]
     pub fn refresh(
         &mut self,
+        view: &mut HostView,
         look: &mut Look,
         history: Arc<Vec<Banner>>,
         error: &str,
@@ -763,8 +766,8 @@ impl View {
             let tokens = tokens(&look.exports, &look.appearance)
                 .map_err(|e| eprintln!("nidara-shell: the NC view has no tokens: {e}"));
             match (tokens, types) {
-                (Ok(t), Ok(ty)) => self.view.set_style(t, ty, look.appearance.reduced_motion),
-                _ => self.view.clear_style(),
+                (Ok(t), Ok(ty)) => view.set_style(t, ty, look.appearance.reduced_motion),
+                _ => view.clear_style(),
             }
         }
         let style = look.base.clone();
@@ -775,6 +778,7 @@ impl View {
             .as_secs();
         self.error = error.into();
         self.lay(
+            view,
             &mut look.text,
             &style,
             &strings,
@@ -791,6 +795,7 @@ impl View {
     #[allow(clippy::too_many_arguments)]
     fn lay(
         &mut self,
+        view: &mut HostView,
         text: &mut dyn nk_text::TextBackend,
         style: &TextStyle,
         strings: &Strings,
@@ -801,7 +806,7 @@ impl View {
         scale: f64,
         now: u64,
     ) {
-        let Some(tokens) = self.view.tokens().cloned() else {
+        let Some(tokens) = view.tokens().cloned() else {
             return;
         };
         let live: HashSet<u64> = history.iter().map(|b| b.instance).collect();
@@ -830,26 +835,25 @@ impl View {
         self.width = cards[2];
         let weekdays = nc::weekday_labels();
         let history = self.history.clone();
-        let view = self.view(&Model {
-            history: &history,
-            year,
-            month,
-            today,
-            now,
-            text: style,
-            strings,
-            weekdays: &weekdays,
-            month_name: &month_name,
-            error: &self.error,
-        });
-        self.view.show(&view, bounds, scale, text);
-        self.list = self
-            .view
-            .state_mut()
-            .rect(&Key::from("list"))
-            .unwrap_or([0.; 4]);
-        self.built = self.window();
-        for p in self.view.state_mut().placed() {
+        let tree = self.tree(
+            view,
+            &Model {
+                history: &history,
+                year,
+                month,
+                today,
+                now,
+                text: style,
+                strings,
+                weekdays: &weekdays,
+                month_name: &month_name,
+                error: &self.error,
+            },
+        );
+        view.show(&tree, bounds, scale, text);
+        self.list = view.state_mut().rect(&Key::from("list")).unwrap_or([0.; 4]);
+        self.built = self.window(view);
+        for p in view.state_mut().placed() {
             let k = &p.key.0;
             if matches!(p.what, nk::What::Pane(_))
                 && (k.starts_with('n') || k.starts_with('f') || k.starts_with("g:"))
@@ -872,48 +876,51 @@ impl View {
 
     /// The list's offset and viewport height; before the first layout, its top and the
     /// whole view's height.
-    fn window(&self) -> (f64, f64) {
-        self.view
-            .state()
+    fn window(&self, view: &HostView) -> (f64, f64) {
+        view.state()
             .window(&Key::from("list"))
             .unwrap_or((0., self.bounds[3]))
     }
 
     /// Whether the list scrolled far enough from the window the view was built for that
     /// rows it left as placeholders may show: the surface rebuilds.
-    pub fn stale(&self) -> bool {
-        let (offset, viewport) = self.window();
+    pub fn stale(&self, view: &HostView) -> bool {
+        let (offset, viewport) = self.window(view);
         (offset - self.built.0).abs() > viewport / 2. || viewport != self.built.1
     }
 
     /// A frame of motion; Some when anything changed.
-    pub fn tick(&mut self, text: &mut dyn nk_text::TextBackend) -> Option<Ticked> {
-        self.view.tick(text)
+    pub fn tick(
+        &mut self,
+        view: &mut HostView,
+        text: &mut dyn nk_text::TextBackend,
+    ) -> Option<Ticked> {
+        view.tick(text)
     }
 
-    pub fn animating(&self) -> bool {
-        self.view.animating()
+    pub fn animating(&self, view: &HostView) -> bool {
+        view.animating()
     }
 
     pub fn contains(&self, p: (f64, f64)) -> bool {
         notification_card::inside(self.bounds, p)
     }
 
-    pub fn key(&mut self, k: KeyInput) -> Option<Activated> {
-        self.view.state_mut().key(k)
+    pub fn key(&mut self, view: &mut HostView, k: KeyInput) -> Option<Activated> {
+        view.state_mut().key(k)
     }
 
-    pub fn scroll(&mut self, by: ScrollBy) -> bool {
-        self.view.state_mut().scroll(by)
+    pub fn scroll(&mut self, view: &mut HostView, by: ScrollBy) -> bool {
+        view.state_mut().scroll(by)
     }
 
     /// What an activation means. Opening and closing a group or a card is the view's own.
-    pub fn activated(&mut self, a: &Activated) -> Option<Act> {
+    pub fn activated(&mut self, view: &mut HostView, a: &Activated) -> Option<Act> {
         let s = a.action.as_str();
         if let Some(key) = s.strip_prefix("group:") {
             if self.groups_open.remove(key) {
                 // Its rows stay built while they roll up.
-                let base = self.view.tokens().map_or(Duration::ZERO, |t| t.motion.base);
+                let base = view.tokens().map_or(Duration::ZERO, |t| t.motion.base);
                 self.folding.insert(key.into(), Instant::now() + base);
             } else {
                 self.groups_open.insert(key.into());
@@ -933,11 +940,10 @@ impl View {
                         .collect()
                 })
                 .unwrap_or_default();
-            return self.clear(&cards, nc::Target::ClearGroup(key.into()));
+            return self.clear(view, &cards, nc::Target::ClearGroup(key.into()));
         }
         if s == "clear-all" {
-            let cards: Vec<Key> = self
-                .view
+            let cards: Vec<Key> = view
                 .state_mut()
                 .placed()
                 .iter()
@@ -948,7 +954,7 @@ impl View {
                 })
                 .map(|p| p.key.clone())
                 .collect();
-            return self.clear(&cards, nc::Target::ClearAll);
+            return self.clear(view, &cards, nc::Target::ClearAll);
         }
         if let Some(rest) = s.strip_prefix("cleared:") {
             let target = self.clearing.take()?;
@@ -977,39 +983,43 @@ impl View {
     /// Starts a clear: `cards` leave one after another, and the clear is carried out when
     /// the last is gone (`cleared:now` from the kit), or at once when none shows. A clear
     /// already under way is let finish.
-    fn clear(&mut self, cards: &[Key], target: nc::Target) -> Option<Act> {
+    fn clear(&mut self, view: &mut HostView, cards: &[Key], target: nc::Target) -> Option<Act> {
         if self.clearing.is_some() {
             return None;
         }
         self.clearing = Some(target);
-        match self
-            .view
+        match view
             .state_mut()
             .cascade(cards, CASCADE, "cleared:now", Instant::now())
         {
-            Some(done) => self.activated(&done),
+            Some(done) => self.activated(view, &done),
             None => Some(Act::Motion),
         }
     }
 
     /// Closed: groups and cards fold back, and nothing is held. A clear still under way is
     /// returned, to be carried out now, as TS settled it when the centre closed.
-    pub fn close(&mut self) -> Option<nc::Target> {
+    pub fn close(&mut self, view: &mut HostView) -> Option<nc::Target> {
         self.groups_open.clear();
         self.items_open.clear();
         self.folding.clear();
-        self.view.state_mut().pointer_leave();
+        view.state_mut().pointer_leave();
         self.clearing.take()
     }
 
     /// The panes and regions for Hyalo, from the frame `paint` declared: a collapsed group's
     /// ghost layers first, under its card, then the cards; each ghost cut to its band and to
     /// the list.
-    pub fn glass(&self, tone: Tone, shadow: Shadow) -> (Vec<Group>, Vec<nk_wayland::StateRegion>) {
-        let Some(tokens) = self.view.tokens() else {
+    pub fn glass(
+        &self,
+        view: &HostView,
+        tone: Tone,
+        shadow: Shadow,
+    ) -> (Vec<Group>, Vec<nk_wayland::StateRegion>) {
+        let Some(tokens) = view.tokens() else {
             return (vec![], vec![]);
         };
-        let frame = self.view.frame();
+        let frame = view.frame();
         let radius = tokens.radii.px(tokens.notification.corner);
         let mut groups = vec![];
         for (key, list) in groups_of(&self.history) {
@@ -1064,20 +1074,21 @@ impl View {
     /// material protocol the washes too (D5).
     pub fn paint(
         &mut self,
+        view: &mut HostView,
         c: &mut Canvas,
         icons: &mut dyn FnMut(&str, f64) -> Option<Arc<nk_icons::Icon>>,
         art: &Artwork<'_>,
         material: bool,
     ) -> Result<(), String> {
-        self.view.paint(c, icons, material)?;
-        if let Some(tokens) = self.view.tokens() {
-            paint_artwork(self.view.state(), &self.history, c, art, tokens);
+        view.paint(c, icons, material)?;
+        if let Some(tokens) = view.tokens() {
+            paint_artwork(view.state(), &self.history, c, art, tokens);
         }
         Ok(())
     }
 
     /// The semantics, under a panel named for the centre; its ids start at `first_id`.
-    pub fn semantics(&mut self, first_id: u64) -> nk_a11y::Tree {
+    pub fn semantics(&mut self, view: &mut HostView, first_id: u64) -> nk_a11y::Tree {
         let mut root = nk_a11y::Node::new(
             nc::PANEL,
             nk_a11y::Role::Panel,
@@ -1090,24 +1101,29 @@ impl View {
             width: self.bounds[2],
             height: self.bounds[3],
         };
-        self.view.semantics(root, first_id)
+        view.semantics(root, first_id)
     }
 
     /// Whether a semantic id is one of the centre's controls.
-    pub fn knows(&self, id: u64) -> bool {
-        self.view.knows(id)
+    pub fn knows(&self, view: &HostView, id: u64) -> bool {
+        view.knows(id)
     }
 
     /// A reader's request on one of the centre's controls: None when the id is not the
     /// centre's; else what an activation asks for, if anything.
-    pub fn request(&mut self, id: u64, activate: bool) -> Option<Option<Activated>> {
-        self.view.request(id, activate)
+    pub fn request(
+        &mut self,
+        view: &mut HostView,
+        id: u64,
+        activate: bool,
+    ) -> Option<Option<Activated>> {
+        view.request(id, activate)
     }
 
     /// The first pane the last frame declared: the material's base when the bar's own
     /// capsules are hidden.
-    pub fn first_pane(&self) -> Option<Pane> {
-        self.view.first_pane()
+    pub fn first_pane(&self, view: &HostView) -> Option<Pane> {
+        view.first_pane()
     }
 }
 
@@ -1279,6 +1295,23 @@ fn exported_look() -> Option<(Tokens, nk::TypeScale)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A view and the host view it lays out into, as the bar's host holds them.
+    struct Laid {
+        m: View,
+        view: HostView,
+    }
+    impl std::ops::Deref for Laid {
+        type Target = View;
+        fn deref(&self) -> &View {
+            &self.m
+        }
+    }
+    impl std::ops::DerefMut for Laid {
+        fn deref_mut(&mut self) -> &mut View {
+            &mut self.m
+        }
+    }
     use nk::What;
 
     fn banner(instance: u64, app: &str, time: u64, extra: serde_json::Value) -> Banner {
@@ -1304,14 +1337,14 @@ mod tests {
     fn exported() -> Option<Tokens> {
         exported_tokens()
     }
-    fn laid(history: Vec<Banner>, setup: impl FnOnce(&mut View)) -> Option<View> {
-        let mut p = View {
+    fn laid(history: Vec<Banner>, setup: impl FnOnce(&mut Laid)) -> Option<Laid> {
+        let mut p = Laid {
+            m: View::default(),
             view: {
                 let mut v = HostView::new(REGIONS);
                 v.set_style(exported()?, exported_types()?, false);
                 v
             },
-            ..View::default()
         };
         setup(&mut p);
         let mut text =
@@ -1321,7 +1354,8 @@ mod tests {
             empty: "No notifications".into(),
             clear_all: "Clear notifications".into(),
         };
-        p.lay(
+        p.m.lay(
+            &mut p.view,
             &mut text,
             &TextStyle::default(),
             &strings,
@@ -1335,7 +1369,7 @@ mod tests {
         Some(p)
     }
 
-    fn panes(p: &View) -> Vec<String> {
+    fn panes(p: &Laid) -> Vec<String> {
         p.view
             .state()
             .placed()
@@ -1414,7 +1448,7 @@ mod tests {
             action: "group:mail".into(),
             value: None,
         };
-        assert_eq!(p.activated(&a), Some(Act::Rebuild));
+        assert_eq!(p.m.activated(&mut p.view, &a), Some(Act::Rebuild));
         assert!(!p.groups_open.contains("mail"));
     }
 
@@ -1433,7 +1467,8 @@ mod tests {
             namespace: "test",
             scale: 1.,
         };
-        p.paint(&mut canvas, &mut |_, _| None, &art, true).unwrap();
+        p.m.paint(&mut p.view, &mut canvas, &mut |_, _| None, &art, true)
+            .unwrap();
         let tone = Tone {
             saturation: 1.,
             ceiling: 1.,
@@ -1451,7 +1486,7 @@ mod tests {
             blur_large: 0.,
             offset: 0.,
         };
-        let (groups, _) = p.glass(tone, shadow);
+        let (groups, _) = p.m.glass(&p.view, tone, shadow);
         let card = p.view.state().rect(&Key::from("f3/pane")).unwrap();
         let bottom = card[1] + card[3];
         // Two ghosts (three in the group), deepest first, then the panes in their groups.
@@ -1481,8 +1516,10 @@ mod tests {
         let Some(mut p) = laid(history[..2].to_vec(), |_| {}) else {
             return;
         };
-        p.paint(&mut canvas, &mut |_, _| None, &art, true).unwrap();
-        let n = p.glass(tone, shadow).0.len() - p.view.frame().groups(tone, shadow).len();
+        p.m.paint(&mut p.view, &mut canvas, &mut |_, _| None, &art, true)
+            .unwrap();
+        let n =
+            p.m.glass(&p.view, tone, shadow).0.len() - p.view.frame().groups(tone, shadow).len();
         assert_eq!(n, 1);
     }
 
@@ -1491,13 +1528,13 @@ mod tests {
         let history: Vec<_> = (1..=300)
             .map(|i| banner(i, "mail", i, serde_json::json!({})))
             .collect();
-        let open = |p: &mut View| {
+        let open = |p: &mut Laid| {
             p.groups_open.insert("mail".into());
         };
         let Some(mut p) = laid(history.clone(), open) else {
             return;
         };
-        let built = |p: &View| -> Vec<u64> {
+        let built = |p: &Laid| -> Vec<u64> {
             p.view
                 .state()
                 .placed()
@@ -1517,7 +1554,7 @@ mod tests {
         assert!(first.contains(&300), "the newest is built");
         assert!(first.len() < 40, "{} cards built of 300", first.len());
         // Placeholders keep the list its whole height: it scrolls as far as 300 cards go.
-        let laid_out = |p: &mut View| {
+        let laid_out = |p: &mut Laid| {
             let mut text = nk_text::ParleyBackend::new(Arc::new(
                 nk_text::FontSet::discover_required().unwrap(),
             ))
@@ -1526,7 +1563,8 @@ mod tests {
                 empty: String::new(),
                 clear_all: "Clear notifications".into(),
             };
-            p.lay(
+            p.m.lay(
+                &mut p.view,
                 &mut text,
                 &TextStyle::default(),
                 &strings,
@@ -1541,13 +1579,13 @@ mod tests {
         };
         let mut text = laid_out(&mut p);
         for _ in 0..20 {
-            p.key(KeyInput::PageDown);
+            p.m.key(&mut p.view, KeyInput::PageDown);
         }
-        p.tick(&mut text);
-        assert!(p.stale(), "scrolled past what was built");
-        assert!(p.window().0 > 10_000., "{:?}", p.window());
+        p.m.tick(&mut p.view, &mut text);
+        assert!(p.m.stale(&p.view), "scrolled past what was built");
+        assert!(p.m.window(&p.view).0 > 10_000., "{:?}", p.m.window(&p.view));
         laid_out(&mut p);
-        assert!(!p.stale());
+        assert!(!p.m.stale(&p.view));
         let later = built(&p);
         assert!(!later.contains(&300) && !later.is_empty(), "{later:?}");
         assert!(later.len() < 40);
@@ -1555,33 +1593,39 @@ mod tests {
 
     #[test]
     fn activations_name_the_card_and_the_action_whole() {
-        let mut p = View::default();
+        let mut p = Laid {
+            m: View::default(),
+            view: HostView::new(REGIONS),
+        };
         let a = |action: &str| Activated {
             key: Key::from("k"),
             action: action.into(),
             value: None,
         };
         use notification_card::Target as T;
-        assert_eq!(p.activated(&a("open:7:2")), Some(Act::Card(7, 2, T::Body)));
         assert_eq!(
-            p.activated(&a("close:7:2")),
+            p.m.activated(&mut p.view, &a("open:7:2")),
+            Some(Act::Card(7, 2, T::Body))
+        );
+        assert_eq!(
+            p.m.activated(&mut p.view, &a("close:7:2")),
             Some(Act::Card(7, 2, T::Close))
         );
         assert_eq!(
-            p.activated(&a("act:7:2:reply:now")),
+            p.m.activated(&mut p.view, &a("act:7:2:reply:now")),
             Some(Act::Card(7, 2, T::Action("reply:now".into())))
         );
         assert_eq!(
-            p.activated(&a("clear-group:org.app:x")),
+            p.m.activated(&mut p.view, &a("clear-group:org.app:x")),
             Some(Act::Nc(nc::Target::ClearGroup("org.app:x".into())))
         );
         assert_eq!(
-            p.activated(&a("previous")),
+            p.m.activated(&mut p.view, &a("previous")),
             Some(Act::Nc(nc::Target::Previous))
         );
-        assert_eq!(p.activated(&a("item:7")), Some(Act::Rebuild));
+        assert_eq!(p.m.activated(&mut p.view, &a("item:7")), Some(Act::Rebuild));
         assert!(p.items_open.contains(&7));
-        assert_eq!(p.activated(&a("")), None);
+        assert_eq!(p.m.activated(&mut p.view, &a("")), None);
     }
 
     fn text() -> nk_text::ParleyBackend {
@@ -1589,7 +1633,7 @@ mod tests {
             .unwrap()
     }
     /// What the kit reports by `at`, each acted on as the bar does.
-    fn run_to(p: &mut View, at: Instant) -> Vec<Act> {
+    fn run_to(p: &mut Laid, at: Instant) -> Vec<Act> {
         let tokens = p.view.tokens().cloned().unwrap();
         let types = p.view.types().cloned().unwrap();
         let done = p
@@ -1597,9 +1641,11 @@ mod tests {
             .state_mut()
             .tick(tokens.with_types(&types), &mut text(), at)
             .activated;
-        done.iter().filter_map(|a| p.activated(a)).collect()
+        done.iter()
+            .filter_map(|a| p.m.activated(&mut p.view, a))
+            .collect()
     }
-    fn card_alpha(p: &View, key: &str) -> f64 {
+    fn card_alpha(p: &Laid, key: &str) -> f64 {
         p.view
             .state()
             .placed()
@@ -1624,8 +1670,12 @@ mod tests {
             action: "clear-all".into(),
             value: None,
         };
-        assert_eq!(p.activated(&clear), Some(Act::Motion));
-        assert_eq!(p.activated(&clear), None, "a clear under way is let finish");
+        assert_eq!(p.m.activated(&mut p.view, &clear), Some(Act::Motion));
+        assert_eq!(
+            p.m.activated(&mut p.view, &clear),
+            None,
+            "a clear under way is let finish"
+        );
         let base = p.view.tokens().unwrap().motion.base;
         // The newest (top) leaves first; the clear waits for the last.
         assert!(run_to(&mut p, t0 + base + CASCADE / 2).is_empty());
@@ -1646,9 +1696,9 @@ mod tests {
             action: "clear-all".into(),
             value: None,
         };
-        assert_eq!(p.activated(&clear), Some(Act::Motion));
-        assert_eq!(p.close(), Some(nc::Target::ClearAll));
-        assert_eq!(p.close(), None, "and only once");
+        assert_eq!(p.m.activated(&mut p.view, &clear), Some(Act::Motion));
+        assert_eq!(p.m.close(&mut p.view), Some(nc::Target::ClearAll));
+        assert_eq!(p.m.close(&mut p.view), None, "and only once");
     }
 
     #[test]
@@ -1668,7 +1718,7 @@ mod tests {
             action: "clear-group:mail".into(),
             value: None,
         };
-        assert_eq!(p.activated(&a), Some(Act::Motion));
+        assert_eq!(p.m.activated(&mut p.view, &a), Some(Act::Motion));
         let base = p.view.tokens().unwrap().motion.base;
         let done = run_to(&mut p, t0 + base + CASCADE * 4);
         assert_eq!(done, [Act::Nc(nc::Target::ClearGroup("mail".into()))]);
@@ -1695,7 +1745,7 @@ mod tests {
             value: None,
         };
         let t0 = Instant::now();
-        assert_eq!(p.activated(&fold), Some(Act::Rebuild));
+        assert_eq!(p.m.activated(&mut p.view, &fold), Some(Act::Rebuild));
         // Its rows stay built for the reveal's closing (`dur-base`). The deadline is held off
         // here: laying out below looks fonts up, which under a loaded test run can outlast it.
         let base = p.view.tokens().unwrap().motion.base;
@@ -1703,12 +1753,13 @@ mod tests {
         assert!(until >= t0 + base && until <= Instant::now() + base);
         p.folding
             .insert("mail".into(), Instant::now() + Duration::from_secs(60));
-        let relay = |p: &mut View| {
+        let relay = |p: &mut Laid| {
             let strings = Strings {
                 empty: String::new(),
                 clear_all: "Clear notifications".into(),
             };
-            p.lay(
+            p.m.lay(
+                &mut p.view,
                 &mut text(),
                 &TextStyle::default(),
                 &strings,
@@ -1741,7 +1792,7 @@ mod tests {
             action: "group:mail".into(),
             value: None,
         };
-        assert_eq!(p.activated(&open), Some(Act::Rebuild));
+        assert_eq!(p.m.activated(&mut p.view, &open), Some(Act::Rebuild));
         relay(&mut p);
         assert!(panes(&p).contains(&"g:mail/header".to_string()));
         assert!(p.view.state().animating(), "the reveal opens");
@@ -1758,10 +1809,10 @@ mod tests {
         let Some(mut p) = laid(history, |_| {}) else {
             return;
         };
-        let h = |p: &View, k: &str| p.view.state().rect(&Key::from(k)).unwrap()[3];
+        let h = |p: &Laid, k: &str| p.view.state().rect(&Key::from(k)).unwrap()[3];
         assert_eq!(h(&p, "n1/pane"), h(&p, "n2/pane"), "one height");
         // The long one offers more; at rest its age shows, hovered its chevron instead.
-        let i = |p: &View, k: &str| {
+        let i = |p: &Laid, k: &str| {
             p.view
                 .state()
                 .placed()
@@ -1854,7 +1905,7 @@ mod tests {
         let (Some(shut), Some(open)) = (shut, open) else {
             return;
         };
-        let at = |p: &View, k: &str| p.view.state().rect(&Key::from(k));
+        let at = |p: &Laid, k: &str| p.view.state().rect(&Key::from(k));
         // Shut, every picture is a thumbnail; a big one makes its card one to open.
         for i in 1..=3 {
             assert!(at(&shut, &format!("n{i}/thumb")).is_some());
@@ -1939,7 +1990,7 @@ mod tests {
             .expect("the error shows");
         let pill = p.view.state().rect(&Key::from("clear")).unwrap();
         assert!(at[1] < pill[1], "above the clear pill");
-        let tree = p.semantics(nc::PANEL + 1);
+        let tree = p.m.semantics(&mut p.view, nc::PANEL + 1);
         assert_eq!(
             tree.nodes[&nc::PANEL].description,
             "Could not clear notifications"

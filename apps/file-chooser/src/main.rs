@@ -6,7 +6,7 @@ mod strings;
 
 use browser::{Browser, Outcome};
 use nk::{
-    Activated, Alert, DialogAnswer, DialogButton, DialogUpdate, Glyphs, Host, HostRequest,
+    Activated, Alert, DialogAnswer, DialogButton, DialogUpdate, Glyphs, HostRequest, RequestSink,
     SidebarLabels, Window, WindowAppearance,
 };
 use nk_platform::exports::Exports;

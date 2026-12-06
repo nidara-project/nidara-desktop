@@ -5783,7 +5783,7 @@ fn a_list_request_is_generic_and_revalidated_at_the_host_boundary() {
     struct TestHost {
         requests: Vec<HostRequest>,
     }
-    impl Host for TestHost {
+    impl crate::components::RequestSink for TestHost {
         fn request(&mut self, request: HostRequest) {
             self.requests.push(request);
         }

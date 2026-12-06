@@ -99,14 +99,14 @@ pub use window::{
 mod window_appearance;
 pub use window_appearance::{AppearanceRefresh, WindowAppearance};
 mod host_view;
-pub use host_view::HostView;
+pub use host_view::{Host, HostView, Takes, ViewId, splice};
 
 #[cfg(test)]
 mod tests;
 
 pub use components::{ButtonAppearance, ComponentLook, Drawing, Part};
 
-pub use components::{Host, HostRequest, Secret, Value};
+pub use components::{HostRequest, RequestSink, Secret, Value};
 
 #[cfg(test)]
 mod editable_tests;

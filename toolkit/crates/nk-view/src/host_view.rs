@@ -194,6 +194,221 @@ fn inside(r: Rect, (x, y): (f64, f64)) -> bool {
     x >= r[0] && x < r[0] + r[2] && y >= r[1] && y < r[1] + r[3]
 }
 
+/// A view of a `Host`, in the order it was added: later views are over earlier ones.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct ViewId(usize);
+
+/// How a view takes the pointer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Takes {
+    /// Only on its panes: the gaps between cards let the pointer through.
+    Panes,
+    /// Anywhere in its bounds: a panel that is one piece.
+    Bounds,
+}
+
+struct Slot {
+    view: HostView,
+    shown: bool,
+    takes: Takes,
+}
+
+/// A surface's views together (VIEW.md "The host"): what every surface carrying more than one
+/// view did by hand. It routes the pointer to the view under it (to the one pressed, while a
+/// press lasts), keeps which view has the keyboard, advances their motion, tells which rects
+/// take the pointer, and answers a reader's request with the view whose control it names. A
+/// hidden view takes nothing. The app builds each view's tree and acts on what is routed back,
+/// each activation with the view it came from.
+#[derive(Default)]
+pub struct Host {
+    views: Vec<Slot>,
+    pressed: Option<usize>,
+    hovered: Option<usize>,
+    focused: Option<usize>,
+}
+
+impl Host {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Adds a view over the others, shown, taking the pointer as `takes` says.
+    pub fn add(&mut self, view: HostView, takes: Takes) -> ViewId {
+        self.views.push(Slot {
+            view,
+            shown: true,
+            takes,
+        });
+        ViewId(self.views.len() - 1)
+    }
+
+    pub fn view(&self, id: ViewId) -> &HostView {
+        &self.views[id.0].view
+    }
+
+    pub fn view_mut(&mut self, id: ViewId) -> &mut HostView {
+        &mut self.views[id.0].view
+    }
+
+    pub fn shown(&self, id: ViewId) -> bool {
+        self.views[id.0].shown
+    }
+
+    /// Shows or hides a view. Hiding it lets go of its pointer, press and keyboard.
+    pub fn show(&mut self, id: ViewId, shown: bool) {
+        let slot = &mut self.views[id.0];
+        if slot.shown == shown {
+            return;
+        }
+        slot.shown = shown;
+        if !shown {
+            slot.view.state_mut().pointer_leave();
+            for held in [&mut self.pressed, &mut self.hovered] {
+                if *held == Some(id.0) {
+                    *held = None;
+                }
+            }
+            if self.focused == Some(id.0) {
+                self.focused = None;
+                slot.view.blur();
+            }
+        }
+    }
+
+    fn takes(&self, i: usize, p: (f64, f64)) -> bool {
+        let slot = &self.views[i];
+        slot.shown
+            && match slot.takes {
+                Takes::Panes => slot.view.takes_pointer(p),
+                Takes::Bounds => inside(slot.view.bounds(), p),
+            }
+    }
+
+    /// The topmost shown view that takes the pointer at `p`.
+    pub fn at(&self, p: (f64, f64)) -> Option<ViewId> {
+        (0..self.views.len())
+            .rev()
+            .find(|&i| self.takes(i, p))
+            .map(ViewId)
+    }
+
+    /// The pointer moved to `p`: to the view pressed while a press lasts, else to the view
+    /// under it, the one it left told so. True when what shows changed.
+    pub fn motion(&mut self, p: (f64, f64)) -> bool {
+        let target = self.pressed.or_else(|| self.at(p).map(|v| v.0));
+        let mut changed = false;
+        if let Some(left) = self.hovered.filter(|&h| Some(h) != target) {
+            changed |= self.views[left].view.state_mut().pointer_leave();
+        }
+        self.hovered = target;
+        if let Some(i) = target {
+            changed |= self.views[i].view.state_mut().pointer_motion(p.0, p.1);
+        }
+        changed
+    }
+
+    /// The pointer left the surface. True when what shows changed.
+    pub fn leave(&mut self) -> bool {
+        self.hovered = None;
+        let mut changed = false;
+        for slot in self.views.iter_mut().filter(|s| s.shown) {
+            changed |= slot.view.state_mut().pointer_leave();
+        }
+        changed
+    }
+
+    /// A press at `p`: the view under it takes it, and keeps the pointer until the release.
+    /// None when no view is there.
+    pub fn press(&mut self, p: (f64, f64), now: Instant) -> Option<ViewId> {
+        let id = self.at(p)?;
+        self.views[id.0].view.state_mut().button(true, now);
+        self.pressed = Some(id.0);
+        self.hovered = Some(id.0);
+        Some(id)
+    }
+
+    /// The release: to the view pressed, with what it activated, if anything.
+    pub fn release(&mut self, now: Instant) -> Option<(ViewId, Option<Activated>)> {
+        let i = self.pressed.take()?;
+        let activated = self.views[i].view.state_mut().button(false, now);
+        Some((ViewId(i), activated))
+    }
+
+    /// The view the keyboard goes to; the one that had it before loses its focus.
+    pub fn focus(&mut self, id: Option<ViewId>) {
+        let next = id.map(|v| v.0).filter(|&i| self.views[i].shown);
+        if let Some(before) = self.focused.filter(|&f| Some(f) != next) {
+            self.views[before].view.blur();
+        }
+        self.focused = next;
+    }
+
+    pub fn focused(&self) -> Option<ViewId> {
+        self.focused.map(ViewId)
+    }
+
+    /// A key, to the view with the keyboard.
+    pub fn key(&mut self, k: KeyInput) -> Option<(ViewId, Activated)> {
+        let i = self.focused?;
+        let a = self.views[i].view.key(k)?;
+        Some((ViewId(i), a))
+    }
+
+    /// A frame of motion in every shown view that moves.
+    pub fn tick(&mut self, text: &mut dyn nk_text::TextBackend) -> Vec<(ViewId, Ticked)> {
+        let mut out = vec![];
+        for (i, slot) in self.views.iter_mut().enumerate() {
+            if slot.shown
+                && let Some(t) = slot.view.tick(text)
+            {
+                out.push((ViewId(i), t));
+            }
+        }
+        out
+    }
+
+    /// Whether a shown view still moves.
+    pub fn animating(&self) -> bool {
+        self.views.iter().any(|s| s.shown && s.view.animating())
+    }
+
+    /// Where the shown views take the pointer: the surface's input region, less whatever
+    /// the app draws itself.
+    pub fn pointer_rects(&self) -> Vec<Rect> {
+        self.views
+            .iter()
+            .filter(|s| s.shown)
+            .flat_map(|s| match s.takes {
+                Takes::Panes => s.view.panes().map(|(_, r)| r).collect(),
+                Takes::Bounds => vec![s.view.bounds()],
+            })
+            .collect()
+    }
+
+    /// The shown view whose control a reader's id names.
+    pub fn knows(&self, id: u64) -> Option<ViewId> {
+        (0..self.views.len())
+            .find(|&i| self.views[i].shown && self.views[i].view.knows(id))
+            .map(ViewId)
+    }
+
+    /// A reader's request: the view whose control it names, and what it activated. None when
+    /// no shown view has that id.
+    pub fn request(&mut self, id: u64, activate: bool) -> Option<(ViewId, Option<Activated>)> {
+        let v = self.knows(id)?;
+        let answer = self.views[v.0].view.request(id, activate)?;
+        Some((v, answer))
+    }
+}
+
+/// Puts `child` (a view's nodes) under `parent`'s node `under`, as the last of its children.
+pub fn splice(parent: &mut nk_a11y::Tree, under: u64, child: nk_a11y::Tree) {
+    if let Some(n) = parent.nodes.get_mut(&under) {
+        n.children.push(child.root);
+    }
+    parent.nodes.extend(child.nodes);
+}
+
 #[cfg(test)]
 mod tests {
     use super::HostView;
@@ -265,5 +480,87 @@ mod tests {
             &mut crate::tests::backend()
         ));
         assert_eq!(v.panes().count(), 0);
+    }
+
+    fn laid(tree: Node, bounds: [f64; 4]) -> HostView {
+        let mut v = view();
+        v.show(&tree, bounds, 1., &mut crate::tests::backend());
+        v
+    }
+
+    #[test]
+    fn the_host_routes_the_pointer_to_the_view_under_it_and_keeps_a_press_in_its_view() {
+        use super::{Host, Takes};
+        let mut host = Host::new();
+        // A panel that is one piece on the left, cards with gaps on the right.
+        let whole = host.add(laid(panel("p"), [0., 0., 200., 200.]), Takes::Bounds);
+        let cards = host.add(
+            laid(
+                crate::Column::new("col", vec![panel("a"), panel("b")])
+                    .gap(Space::S6)
+                    .into(),
+                [300., 0., 200., 400.],
+            ),
+            Takes::Panes,
+        );
+        let a = host.view(cards).panes().next().unwrap().1;
+        let on_a = (a[0] + a[2] / 2., a[1] + a[3] / 2.);
+        assert_eq!(
+            host.at((5., 190.)),
+            Some(whole),
+            "a panel takes its whole bounds"
+        );
+        assert_eq!(host.at(on_a), Some(cards));
+        assert_eq!(
+            host.at((310., a[1] + a[3] + 1.)),
+            None,
+            "the gap under a card is not taken"
+        );
+        // A press on a card keeps the pointer in its view, even over the panel.
+        assert_eq!(host.press(on_a, std::time::Instant::now()), Some(cards));
+        host.motion((5., 5.));
+        let (from, _) = host.release(std::time::Instant::now()).unwrap();
+        assert_eq!(from, cards, "the release goes to the view pressed");
+        // A hidden view takes nothing, and its rects leave the input region.
+        let before = host.pointer_rects().len();
+        host.show(whole, false);
+        assert_eq!(host.at((5., 5.)), None);
+        assert_eq!(host.pointer_rects().len(), before - 1);
+    }
+
+    #[test]
+    fn the_host_answers_a_reader_with_the_view_whose_control_it_names() {
+        use super::{Host, Takes};
+        let mut host = Host::new();
+        let first = host.add(laid(panel("p"), [0., 0., 200., 200.]), Takes::Bounds);
+        let second = host.add(laid(panel("q"), [300., 0., 200., 200.]), Takes::Bounds);
+        let t1 = host
+            .view_mut(first)
+            .semantics(nk_a11y::Node::new(10, nk_a11y::Role::Panel, "One"), 100);
+        let t2 = host
+            .view_mut(second)
+            .semantics(nk_a11y::Node::new(20, nk_a11y::Role::Panel, "Two"), 1000);
+        let button = |t: &nk_a11y::Tree| {
+            t.nodes
+                .values()
+                .find(|n| n.role == nk_a11y::Role::Button)
+                .unwrap()
+                .id
+        };
+        let (b1, b2) = (button(&t1), button(&t2));
+        assert_eq!(host.knows(b1), Some(first));
+        assert_eq!(host.knows(b2), Some(second));
+        let (v, a) = host.request(b2, true).unwrap();
+        assert_eq!((v, a.unwrap().action.as_str()), (second, "ok"));
+        // The two trees under one root.
+        let mut tree = nk_a11y::Tree {
+            root: 1,
+            nodes: [(1, nk_a11y::Node::new(1, nk_a11y::Role::Window, "Surface"))].into(),
+        };
+        super::splice(&mut tree, 1, t1);
+        super::splice(&mut tree, 1, t2);
+        assert_eq!(tree.nodes[&1].children, [10, 20]);
+        host.show(second, false);
+        assert_eq!(host.knows(b2), None, "a hidden view answers nothing");
     }
 }
