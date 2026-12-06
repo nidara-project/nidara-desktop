@@ -7487,3 +7487,81 @@ fn a_deck_that_repeats_a_page_reports_it() {
         ],
     );
 }
+
+/// A path of pages: "list" at the bottom, then "item" pushed over it when `pushed`.
+fn nav(pushed: bool) -> Node {
+    let list = || -> Node {
+        crate::Column::new(
+            "list",
+            vec![crate::Entry::new("list/filter", "Filter", "edit", "").into()],
+        )
+        .into()
+    };
+    let mut path = vec![if pushed {
+        crate::NavPage::lazy("list", "Files")
+    } else {
+        crate::NavPage::new("list", "Files", list())
+    }];
+    if pushed {
+        path.push(crate::NavPage::new(
+            "item",
+            "Properties",
+            Node::text("item/line", "Size", style(14.)),
+        ));
+    }
+    crate::NavigationStack::with_header("nav", path, "back", style(16.), style(14.)).into()
+}
+
+#[test]
+fn a_navigation_stack_slides_a_pushed_page_in_from_the_end_and_a_popped_one_from_the_start() {
+    let t0 = Instant::now();
+    let x = |s: &ViewState, k: &str| rect(s, k)[0];
+    let mut s = laid(&nav(false), (360., 300.), 1.);
+    let field = s.component_instance(&Key::from("list/filter"));
+    let home = x(&s, "list/filter");
+    assert!(
+        s.rect(&Key::from("nav/back")).is_none(),
+        "nothing to go back to"
+    );
+    relaid(&mut s, &nav(true), t0);
+    let start = x(&s, "item/line");
+    relaid(&mut s, &nav(true), t0 + Duration::from_secs(1));
+    let end = x(&s, "item/line");
+    assert!(start > end + 30., "pushed: from the end, {start} → {end}");
+    assert!(s.rect(&Key::from("nav/back")).is_some());
+    // Popped: the page under it comes back from the start, with the state it had.
+    relaid(&mut s, &nav(false), t0 + Duration::from_secs(2));
+    let start = x(&s, "list/filter");
+    assert!(
+        start < home - 30.,
+        "popped: from the start, {start} → {home}"
+    );
+    assert_eq!(s.component_instance(&Key::from("list/filter")), field);
+    relaid(&mut s, &nav(false), t0 + Duration::from_secs(3));
+    assert_eq!(x(&s, "list/filter"), home);
+}
+
+#[test]
+fn with_reduced_motion_a_navigation_stack_does_not_slide() {
+    let t0 = Instant::now();
+    let mut s = laid(&nav(false), (360., 300.), 1.);
+    let mut settled = laid(&nav(true), (360., 300.), 1.);
+    settled.set_reduced_motion(true);
+    s.set_reduced_motion(true);
+    relaid(&mut s, &nav(true), t0);
+    assert_eq!(rect(&s, "item/line"), rect(&settled, "item/line"));
+}
+
+#[test]
+fn a_navigation_stacks_back_button_is_named_after_the_page_under_it() {
+    let s = laid(&nav(true), (360., 300.), 1.);
+    let back = s
+        .placed()
+        .iter()
+        .find(|p| p.key == Key::from("nav/back"))
+        .unwrap();
+    let What::Control(c) = &back.what else {
+        panic!("not a control")
+    };
+    assert_eq!(c.name, "Back to Files");
+}

@@ -225,6 +225,15 @@ impl Gallery {
             "list-open" => {
                 self.model.list_opened += 1;
             }
+            "nav-push" => {
+                let n = self.model.nav_path.len();
+                self.model.nav_path.push(format!("folder-{n}"));
+            }
+            "nav-back" => {
+                if self.model.nav_path.len() > 1 {
+                    self.model.nav_path.pop();
+                }
+            }
             "deck-note" => {
                 if let Some(nk::Value::Text(text)) = a.value {
                     self.model.deck_note = text;

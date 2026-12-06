@@ -288,7 +288,7 @@ NON_VISUAL = re.compile(r"Gesture|Controller|SizeGroup|StringList|Adjustment|Mod
                         r"DropTarget|DragSource|^Adw\.Layout$|BindingGroup|Sound|Validator|Manager$")
 SPACE = [(4, "S1"), (8, "S2"), (12, "S3"), (16, "S4"), (20, "S5"), (24, "S6"), (32, "S8"), (40, "S10")]
 # Properties a translation consumes or deliberately drops (porting.md → Properties).
-HANDLED = {"visible-child-name", "visible-child", "transition-duration", "hhomogeneous",
+HANDLED = {"tag", "pop-on-escape", "can-pop", "animate-transitions", "visible-child-name", "visible-child", "transition-duration", "hhomogeneous",
            "vhomogeneous", "interpolate-size", "enable-transitions", "label", "title", "subtitle", "icon-name", "orientation", "spacing", "hexpand", "vexpand",
            "halign", "valign", "visible", "sensitive", "ellipsize", "wrap", "max-width-chars", "lines",
            "use-underline", "use-markup", "css-classes", "name", "child", "content", "active",
@@ -486,6 +486,38 @@ class Port:
         return (f"nk::PageDeck::new({json.dumps(key)}, {shown}.clone(), vec![\n{body}\n"
                 + "    " * depth + "])")
 
+    def navigation(self, o, key, kids, depth):
+        """A navigation view becomes a stack over a path the app holds: each page it declares
+        is a match arm, built when on top and lazy under it."""
+        path = f"m.{field(key.split('/')[-1])}_path"
+        pad = "    " * (depth + 2)
+        arms = []
+        for n, kid in enumerate(kids, 1):
+            child = kid
+            name = kid.id or f"page-{n}"
+            title = None
+            if kid.cls == "Adw.NavigationPage":
+                self.count["wrapper"] += 1
+                v = kid.props.get("tag")
+                name = v.text if v is not None and v.kind == "lit" else name
+                title = self.text(kid, "title")
+                v = kid.props.get("child")
+                child = v.obj if v is not None and v.kind == "obj" else None
+                child = child or next((c for s, c in kid.children if not NON_VISUAL.search(c.cls)), None)
+            body = self.emit(child, key, depth + 3) if child else []
+            code = [x for x in body if not x.lstrip().startswith("//")]
+            arms += [x for x in body if x.lstrip().startswith("//")]
+            n = json.dumps(name)
+            t = title or json.dumps(name)
+            built = f"nk::NavPage::new({n}, {t}, {code[0].strip()})" if code else \
+                f"nk::NavPage::lazy({n}, {t})  // its content is missing above"
+            arms.append(f"{pad}{n} if top => {built},\n{pad}{n} => nk::NavPage::lazy({n}, {t}),")
+        arms.append(f"{pad}_ => unreachable!(\"a key the app never pushes\"),")
+        inner = "    " * (depth + 1)
+        return (f"nk::NavigationStack::new({json.dumps(key)}, {path}.iter().enumerate().map(|(i, k)| {{\n"
+                f"{inner}let top = i + 1 == {path}.len();\n{inner}match k.as_str() {{\n"
+                + "\n".join(arms) + f"\n{inner}}}\n" + "    " * depth + "}).collect())")
+
     def children_vec(self, kids, key, depth):
         below = self.below
         inner = [x for k in kids for x in self.emit(k, below, depth + 1)]
@@ -572,6 +604,8 @@ class Port:
             return f"nk::PasswordEntry::new({k}, {title or json.dumps('')}, {json.dumps(field(key.split('/')[-1]))})"
         if cls in ("Gtk.Stack", "Adw.ViewStack"):
             return self.deck(o, key, kids, depth)
+        if cls in ("Adw.NavigationView",):
+            return self.navigation(o, key, kids, depth)
         if cls in ("Adw.ViewSwitcher", "Adw.ViewSwitcherBar", "Adw.ToggleGroup"):
             return f"nk::Segmented::new({k}, {title or json.dumps('')}, {action}, m.{field(key.split('/')[-1])}_options.clone(), m.{field(key.split('/')[-1])})"
         if cls in ("Adw.ApplicationWindow", "Adw.Window", "Gtk.ApplicationWindow", "Gtk.Window"):

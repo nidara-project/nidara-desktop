@@ -154,6 +154,9 @@ pub(crate) struct FocusLease {
     visible: bool,
 }
 
+/// A parked scroll region: its key, its offset, and the deck pages it lay in.
+type ParkedOffset = (Key, f64, Vec<(Key, Key)>);
+
 pub struct ViewState {
     /// The text cursor blinks (`set_caret_blink`); off, it is drawn steady.
     caret_blink: bool,
@@ -179,7 +182,7 @@ pub struct ViewState {
     /// The deck pages each scroll region of the last view lay in (§20).
     scroll_homes: HashMap<Key, Vec<(Key, Key)>>,
     /// Offsets of scroll regions on a deck's hidden pages, by (deck, page), with their homes.
-    parked_offsets: HashMap<(Key, Key), Vec<(Key, f64, Vec<(Key, Key)>)>>,
+    parked_offsets: HashMap<(Key, Key), Vec<ParkedOffset>>,
     /// An offset changed since the last layout; the next `tick` lays the view out.
     pending: bool,
     bars: HashMap<Key, ScrollBar>,
@@ -513,7 +516,7 @@ impl ViewState {
     /// again; the page on show gets back what it had (§20). Same rule as the component state.
     fn park_offsets(&mut self, view: &Node) {
         let now = view.decks();
-        let mut gone: Vec<(Key, f64, Vec<(Key, Key)>)> = Vec::new();
+        let mut gone: Vec<ParkedOffset> = Vec::new();
         for (key, chain) in std::mem::take(&mut self.scroll_homes) {
             if !now.scrolls.contains_key(&key)
                 && let Some(&offset) = self.offsets.get(&key)

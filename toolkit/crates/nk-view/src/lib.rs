@@ -71,13 +71,11 @@ pub mod node {
 mod widgets;
 pub use widgets::{
     Arrangement, Avatar, Badge, Button, CheckButton, Column, Crop, DeckPage, DropDown, Entry,
-    Expander,
-    Field, FieldState, FontButton, Grid, Group, Image, ImageCropper, Label, ListBox, ListBoxOption,
-    ListRow, ListView, MenuButton, MenuItem, MenuSeparator, Overlay, PageDeck, Pane, PasswordEntry,
-    Picture,
-    PictureGrid, Placeholder, Revealer, Row, Scroll, SearchEntry, Segmented, SidebarEntry,
-    SidebarList, Slider, SliderEnd, SliderRange, Slot, Spacer, Swatches, Switch, TimeField, Widget,
-    prelude,
+    Expander, Field, FieldState, FontButton, Grid, Group, Image, ImageCropper, Label, ListBox,
+    ListBoxOption, ListRow, ListView, MenuButton, MenuItem, MenuSeparator, NavPage,
+    NavigationStack, Overlay, PageDeck, Pane, PasswordEntry, Picture, PictureGrid, Placeholder,
+    Revealer, Row, Scroll, SearchEntry, Segmented, SidebarEntry, SidebarList, Slider, SliderEnd,
+    SliderRange, Slot, Spacer, Swatches, Switch, TimeField, Widget, prelude,
 };
 pub use window::{
     Alert, AlertCountdown, AppWindow, CONTENT, Dialog, DialogAnswer, DialogButton, DialogContent,

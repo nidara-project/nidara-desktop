@@ -58,7 +58,7 @@ fn status_text(s: &str) -> &'static str {
 }
 
 /// Each page: its id (what the check and `--page` name), its title and its glyph.
-pub const PAGES: [(&str, &str, &str); 36] = [
+pub const PAGES: [(&str, &str, &str); 37] = [
     ("status", "Status", "nd-emblem-default"),
     ("window", "Window", "nd-sidebar-show"),
     ("button", "Button", "nd-hand"),
@@ -84,6 +84,7 @@ pub const PAGES: [(&str, &str, &str); 36] = [
     ("reveal", "Reveal", "nd-pan-end"),
     ("disclosure", "Disclosure", "nd-pan-end"),
     ("deck", "Page deck", "nd-view-grid"),
+    ("navigation", "Navigation stack", "nd-pan-end"),
     ("entry", "Text field", "nd-input-keyboard"),
     ("search", "Search", "nd-system-search"),
     ("time", "Time field", "nd-preferences-system-time"),
@@ -126,6 +127,8 @@ pub struct Model {
     pub deck: usize,
     /// The page deck sample's field, on its first page.
     pub deck_note: String,
+    /// The navigation stack sample's path, bottom first: "home", then folders pushed over it.
+    pub nav_path: Vec<String>,
     pub accent: usize,
     pub toggle: bool,
     pub presses: u32,
@@ -176,6 +179,7 @@ impl Default for Model {
             size: 1,
             deck: 0,
             deck_note: String::new(),
+            nav_path: vec!["home".into()],
             accent: 0,
             toggle: false,
             presses: 0,
@@ -418,6 +422,7 @@ fn page(id: &str, m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> Ve
         "reveal" => reveal(m, t),
         "disclosure" => disclosures(m, t),
         "deck" => deck(m, t),
+        "navigation" => navigation(m, t),
         // One text field page (owner, #1156): the kit's field, then the CC's password field
         // that still uses the old one.
         "entry" => {
@@ -1382,6 +1387,69 @@ fn deck(m: &Model, t: &TypeScale) -> Vec<Node> {
     )
     .gap(Space::S4);
     vec![section("dk-live", "Try it: switch pages", t, live.into())]
+}
+
+/// A folder opened inside another, as a file manager's properties dialog does
+/// (`Adw.NavigationView`): each level pushes, the header's back pops.
+fn navigation(m: &Model, t: &TypeScale) -> Vec<Node> {
+    let title = |k: &str| match k {
+        "home" => "Home".to_string(),
+        k => format!("Folder {}", k.trim_start_matches("folder-")),
+    };
+    let depth = m.nav_path.len();
+    let content = |k: &str| -> Node {
+        let mut rows: Vec<Node> = vec![
+            nk::Label::new(
+                format!("nv/{k}/note"),
+                format!(
+                    "{} levels deep. Open one below, then go back: the page under it comes back as you left it.",
+                    depth
+                ),
+                t.style(Type::Body, Weight::Regular),
+            )
+            .lines(2)
+            .into(),
+        ];
+        if depth < 4 {
+            rows.push(
+                nk::Button::new(
+                    format!("nv/{k}/open"),
+                    format!("Open Folder {depth}"),
+                    "nav-push",
+                    t.style(Type::Body, Weight::Regular),
+                )
+                .into(),
+            );
+        }
+        nk::Column::new(format!("nv/{k}"), rows)
+            .gap(Space::S3)
+            .into()
+    };
+    let path = m
+        .nav_path
+        .iter()
+        .enumerate()
+        .map(|(i, k)| {
+            if i + 1 == depth {
+                nk::NavPage::new(k.clone(), title(k), content(k))
+            } else {
+                nk::NavPage::lazy(k.clone(), title(k))
+            }
+        })
+        .collect();
+    let stack = nk::NavigationStack::with_header(
+        "nv/stack",
+        path,
+        "nav-back",
+        t.style(Type::Title3, Weight::Medium),
+        t.style(Type::Body, Weight::Regular),
+    );
+    vec![section(
+        "nv-live",
+        "Try it: open folders, then go back",
+        t,
+        stack.into(),
+    )]
 }
 
 fn segmenteds(m: &Model, t: &TypeScale) -> Vec<Node> {
