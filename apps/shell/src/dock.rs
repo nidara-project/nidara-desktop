@@ -940,8 +940,9 @@ impl Dock {
                 crate::popup::first_id(self.popups)
             },
         };
-        self.look.as_mut().unwrap().refresh();
-        match Chooser::open(w, request) {
+        let look = self.look.as_mut().unwrap();
+        look.refresh();
+        match Chooser::open(w, look, request) {
             Ok(c) => self.popup = Some(Overlay::Chooser(Box::new(c))),
             Err(e) => eprintln!("nidara-shell: the chooser did not open: {e}"),
         }

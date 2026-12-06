@@ -58,7 +58,7 @@ fn status_text(s: &str) -> &'static str {
 }
 
 /// Each page: its id (what the check and `--page` name), its title and its glyph.
-pub const PAGES: [(&str, &str, &str); 45] = [
+pub const PAGES: [(&str, &str, &str); 46] = [
     ("status", "Status", "nd-emblem-default"),
     ("window", "Window", "nd-sidebar-show"),
     ("button", "Button", "nd-hand"),
@@ -109,6 +109,7 @@ pub const PAGES: [(&str, &str, &str); 45] = [
     ("table", "Table and tree", "nd-clipboard-list"),
     ("drawing", "Drawing area", "nd-preferences-desktop-theme"),
     ("tabs", "Tabs", "nd-folder"),
+    ("chooser", "Window chooser", "nd-view-grid"),
     ("tooltips", "Tooltips", "nd-dialog-information"),
     ("popovers", "Popovers", "nd-audio-volume-high"),
     ("shortcuts", "Shortcuts", "nd-input-keyboard"),
@@ -154,6 +155,8 @@ pub struct Model {
     pub drawing_week: usize,
     /// The tabs page's open folders.
     pub tabs: crate::tabs_page::Tabs,
+    /// The window chooser page's last choice.
+    pub chooser: crate::chooser_page::Chooser,
     pub popovers: crate::popover_page::Popovers,
     pub accent: usize,
     pub toggle: bool,
@@ -215,6 +218,7 @@ impl Default for Model {
             tables: Default::default(),
             drawing_week: 0,
             tabs: Default::default(),
+            chooser: Default::default(),
             popovers: Default::default(),
             accent: 0,
             toggle: false,
@@ -505,6 +509,7 @@ fn page(id: &str, m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> Ve
         ),
         "drawing" => crate::drawing_page::page(m.drawing_week, t),
         "tabs" => crate::tabs_page::page(&m.tabs, t),
+        "chooser" => crate::chooser_page::page(&m.chooser, t),
         "tooltips" => crate::tooltip_page::page(t),
         "popovers" => crate::popover_page::page(&m.popovers, t),
         "shortcuts" => crate::shortcut_page::page(t, m.shortcuts_closed),
@@ -2290,6 +2295,8 @@ pub fn photo_pictures(
         });
         all.insert(sample_id(n), sample);
     }
+    // The window chooser page's windows and their app's icon.
+    all.extend(crate::chooser_page::pictures());
     all
 }
 /// The picture grid's samples: a name and the light each channel is scaled by.

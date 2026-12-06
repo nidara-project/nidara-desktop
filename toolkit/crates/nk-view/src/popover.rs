@@ -40,6 +40,9 @@ pub struct PopoverPlacement {
     pub pointer: bool,
     /// The anchor's right edge is its right edge, not its left (a bar's right side).
     pub align_end: bool,
+    /// The most a popover may be wide when what it holds asks for more than the tokens' most
+    /// (a window chooser's row of pictures); None: the tokens'. A menu ignores it.
+    pub widest: Option<f64>,
 }
 
 /// The popup a popover and a menu share: placed against what opened it, sized by what it
@@ -270,6 +273,8 @@ pub struct Popover {
     view: ViewState,
     first_id: NodeId,
     scale: f64,
+    /// The most it may be wide (`PopoverPlacement::widest`, else the tokens').
+    widest: Option<f64>,
     /// Its content is laid out again before the next frame.
     stale: bool,
     dirty: bool,
@@ -293,7 +298,7 @@ impl Popover {
         let scale = window.scale().max(1.);
         let mut view = ViewState::new(REGIONS);
         let tokens = look.tokens.with_types(&look.types);
-        let natural = measure(&mut view, &content, scale, tokens, text);
+        let natural = measure(&mut view, &content, scale, tokens, text, at.widest);
         let shell = Shell::open(window, natural, at)?;
         let mut popover = Self {
             shell,
@@ -302,6 +307,7 @@ impl Popover {
             view,
             first_id,
             scale,
+            widest: at.widest,
             stale: true,
             dirty: true,
         };
@@ -337,7 +343,14 @@ impl Popover {
         }
         self.content = content;
         let tokens = look.tokens.with_types(&look.types);
-        let natural = measure(&mut self.view, &self.content, self.scale, tokens, text);
+        let natural = measure(
+            &mut self.view,
+            &self.content,
+            self.scale,
+            tokens,
+            text,
+            self.widest,
+        );
         self.lay_out(tokens, text);
         self.shell.resize(window, natural)
     }
@@ -473,7 +486,7 @@ impl Popover {
         window: &mut Window,
         look: &WindowLook,
         text: &mut dyn TextBackend,
-        icons: &mut dyn FnMut(&str, f64) -> Option<std::sync::Arc<nk_icons::Icon>>,
+        glyphs: &mut crate::Glyphs,
     ) -> Result<bool> {
         let menu = &look.tokens.dropdown.menu;
         let tokens = look.tokens.with_types(&look.types);
@@ -492,7 +505,7 @@ impl Popover {
         if self
             .shell
             .present(window, menu.radius, menu.background, |c| {
-                view.paint(c, tokens, icons, None)
+                view.paint_with_glyphs(c, tokens, glyphs, None, false)
             })?
         {
             self.dirty = false;
@@ -535,15 +548,20 @@ impl Popover {
 }
 
 /// How big `content` asks to be, its padding round it: as wide as it is at its natural size,
-/// between the tokens' least and most widths, and as tall as it is at that width.
+/// between the tokens' least and most widths (or `widest`, when the host gives more room),
+/// and as tall as it is at that width.
 pub(crate) fn measure(
     view: &mut ViewState,
     content: &Node,
     scale: f64,
     tokens: ComponentLook<'_>,
     text: &mut dyn TextBackend,
+    widest: Option<f64>,
 ) -> (u32, u32) {
-    let style = tokens.tokens.popover;
+    let mut style = tokens.tokens.popover;
+    if let Some(w) = widest {
+        style.max_width = style.max_width.max(w);
+    }
     let pad = style.padding;
     let inner = |w: f64| (w - 2. * pad).max(1.);
     let lay = |view: &mut ViewState, text: &mut dyn TextBackend, w: f64| {

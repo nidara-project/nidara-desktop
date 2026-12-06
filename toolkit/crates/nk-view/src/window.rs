@@ -1874,6 +1874,7 @@ impl AppWindow {
                 grab: self.grab,
                 pointer: true,
                 align_end: false,
+                widest: None,
             },
             keys,
             self.popover_ids,
@@ -1918,10 +1919,7 @@ impl AppWindow {
         };
         popover.set_content(window, content, &self.look, self.text.as_mut())?;
         popover.follow(window, anchor_of(r), PopupSide::Below)?;
-        let glyphs = &mut self.glyphs;
-        if popover.sync(window, &self.look, self.text.as_mut(), &mut |n, s| {
-            glyphs.get(n, s)
-        })? {
+        if popover.sync(window, &self.look, self.text.as_mut(), &mut self.glyphs)? {
             self.changed = true;
         }
         Ok(())

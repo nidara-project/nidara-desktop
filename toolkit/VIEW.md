@@ -45,6 +45,7 @@ the tree with `.into()`. The setters every piece has (`grow`, `width`, `height`,
 | Rows of cells under columns, sorted from the headers; a tree of them (§25) | `nk::Table` (`nk::TableColumn`, `nk::TableRow`, `nk::TableSource`, `nk::TableSort`) |
 | Pages chosen from a strip of tabs that the app opens and closes (§26) | `nk::TabView` of `nk::Tab`s |
 | Every tab as a card with its page's picture, and the button that opens it (§30) | `TabView::overview(nk::TabOverview)`, `nk::TabButton` |
+| An app's windows, each its picture over its title, to choose one (§31) | `nk::WindowChooser` of `nk::ChooserWindow`s |
 | What a node says of itself when the pointer rests on it (§27) | `.tooltip(text)` on any node, `.pointing_tooltip(text)` with a pointer; `nk::Tooltip` and `nk::TooltipTiming` on a surface of its own |
 | A popup of controls the user acts on, opened by a button and pointing at it (§28) | `nk::PopoverButton`; `nk::Popover` on a surface of its own |
 | The keys of a shortcut on keycaps; an app's shortcuts in a dialog with a search (§29) | `nk::ShortcutHint`; `nk::ShortcutsDialog` of `nk::ShortcutsSection`s of `nk::Shortcut`s |
@@ -1928,11 +1929,13 @@ something and takes nothing (§27); a menu is a popover whose content is a list 
 - **Other surfaces.** A surface that is not an app window opens one itself:
   `nk::Popover::open(window, name, content, placement, keys, first_id, look, text)`, then
   `event`, `set_content`, `follow`, `sync`, `semantics`, `reader` and `close`, as
-  `nk::PopupMenu`.
+  `nk::PopupMenu`. `PopoverPlacement::widest` raises `maxWidth` for content that is wide by
+  nature (the dock's window chooser, §31: as wide as its row of windows); `None` keeps it.
+  `sync` takes the surface's `Glyphs`, so pictures set on them (`Glyphs::set_pictures`) paint
+  inside the popover.
 
 Not carried yet: a popover opened by anything but its button (a press on a row, a point in a
-drawing); one on a side other than below in an app window; and the dock's window chooser,
-which still draws its own popup.
+drawing), and one on a side other than below in an app window.
 
 ## 29. Shortcut hint and shortcuts dialog (#1275)
 
@@ -2012,3 +2015,39 @@ Not carried yet: the overview growing out of the tab that was on show and back i
 one (it comes at once), a picture that follows a hidden page that keeps changing, pinned tabs
 in a row of their own, dragging a card to reorder it, and the tab button's mark for a tab that
 needs attention.
+
+## 31. Window chooser (#1186)
+
+`nk::WindowChooser::new(key, name, action, windows, icon)` shows an app's windows, each its
+picture over its title, to choose one: what the dock opens on an app with two or more windows
+(App Exposé, GNOME Shell's window previews, the Windows taskbar's thumbnails), in a popover
+pointing at the app (§28). It is a component like any other: a page can hold it (the
+gallery's does).
+
+- **The windows are the app's.** `nk::ChooserWindow::new(title, picture)` names each window and
+  the identifier of its picture, set on the window (`AppWindow::set_pictures`) or on the
+  surface's glyphs (`Glyphs::set_pictures`). A window whose picture has not come yet has
+  `None`, and shows the app's icon (`icon`, a picture identifier too) in the middle of its box
+  at `iconShare` of its height; with no icon either, a quiet rounded box in the menu's border
+  colour. A window without a title is named and captioned by the app's `name`.
+- **The grid.** As many across as there are windows, up to `columns`, then it grows in rows,
+  and scrolls when given less height than its rows need. Each tile is the picture's box
+  (`pictureWidth` × `pictureHeight`), whole in it (the picture is fitted, never cropped), and
+  the title under it on one line in the menu's font, `padding` round both. Measures are
+  `toolkit/tokens/chooser.json`'s. `widgets::WindowChooser::width(tokens, n)` is the width of
+  its first row, what the dock asks its popover for (`PopoverPlacement::widest`).
+- **It is a menu of windows.** The tile under the pointer or the focus is filled with the
+  menu's accent, darker while pressed, its title in the row's ink; that fill is the focus's
+  mark, as a menu row's, so there is no ring. Choosing window `n` (a click, Enter or Space, or a
+  reader) reports `action` with `Value::Index(n)`.
+- **Keys.** Each tile is a focus stop of one grid: the arrows walk across the rows and down the
+  columns. In the dock, opened from the keyboard its first window has the focus; Escape closes
+  it (§28).
+- **What a reader sees.** A list box named by the app, of buttons named by the windows'
+  titles.
+- **In the dock.** `apps/shell/src/chooser.rs` holds the windows, their pictures (taken once,
+  when it opens: owner, 2026-11-19) and the app's icon, and hands the chooser to an
+  `nk::Popover`; a window chosen focuses it. It draws nothing of its own.
+
+Not carried yet: closing a window from its tile, a live picture (Hyalo drawing the real
+windows, not captures), and the chooser growing out of the app's icon.

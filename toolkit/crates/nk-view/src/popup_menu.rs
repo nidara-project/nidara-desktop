@@ -91,6 +91,7 @@ impl PopupMenu {
                 grab: at.grab,
                 pointer: at.pointer,
                 align_end: at.align_end,
+                widest: None,
             },
         )?;
         Ok(Self { shell, rows })

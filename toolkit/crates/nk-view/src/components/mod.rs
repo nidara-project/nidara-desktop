@@ -73,6 +73,7 @@ mod swatch;
 mod switch;
 mod tab_overview;
 mod tabs;
+mod window_chooser;
 pub use badge::Badge;
 pub use button::{Button, ButtonAppearance};
 pub use check::Check;
@@ -87,6 +88,7 @@ pub use swatch::Swatch;
 pub use switch::Switch;
 pub use tab_overview::{TabButton, TabCard, TabCardSpec, TabGrid, thumbnail_id};
 pub use tabs::{TabSpec, TabStrip};
+pub use window_chooser::{ChooserWindow, WindowChooser, WindowTile};
 
 /// Tokens and type scale belong to the same window appearance. Never infer a font scale
 /// from geometry tokens or keep an expanded body across a look rebuild.
@@ -430,6 +432,8 @@ pub enum Part {
     TabGrid(TabGrid),
     TabCard(TabCard),
     TabButton(TabButton),
+    WindowChooser(WindowChooser),
+    WindowTile(WindowTile),
     EmptyState(EmptyState),
     ToastOverlay(ToastOverlay),
     Adaptive(Adaptive),
@@ -487,6 +491,8 @@ impl Part {
             Self::TabGrid(c) => c,
             Self::TabCard(c) => c,
             Self::TabButton(c) => c,
+            Self::WindowChooser(c) => c,
+            Self::WindowTile(c) => c,
             Self::EmptyState(c) => c,
             Self::ToastOverlay(c) => c,
             Self::Adaptive(c) => c,
