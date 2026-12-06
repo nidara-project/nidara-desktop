@@ -250,8 +250,42 @@ impl Padding {
     }
 }
 
+/// The decks of a tree, and the deck pages each scroll region lies in, outermost first.
+#[derive(Default)]
+pub(crate) struct Decks {
+    pub decks: std::collections::HashMap<Key, Deck>,
+    pub scrolls: std::collections::HashMap<Key, Vec<(Key, Key)>>,
+}
+impl Decks {
+    /// The outermost page in `chain` that a deck here holds but hides.
+    pub fn hidden(&self, chain: &[(Key, Key)]) -> Option<(Key, Key)> {
+        chain
+            .iter()
+            .find(|(deck, page)| {
+                self.decks
+                    .get(deck)
+                    .is_some_and(|d| d.visible != *page && d.pages.contains(page))
+            })
+            .cloned()
+    }
+}
+/// What makes a stack a page deck (VIEW.md §21, `Gtk.Stack`): it holds only its visible page,
+/// and the kit keeps the retained state of the deck's hidden pages until the app removes them.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Deck {
+    /// The page on show: one of `pages`.
+    pub visible: Key,
+    /// Every page the deck holds, shown or not, in order.
+    pub pages: Vec<Key>,
+    /// A newly shown page fades in with the kit's motion tokens.
+    pub fade: bool,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Stack {
+    /// Set when this stack is a page deck; its one child is the visible page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deck: Option<Box<Deck>>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub equal: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -599,6 +633,18 @@ impl Node {
     pub(crate) fn column(key: impl Into<Key>, children: Vec<Node>) -> Self {
         Self::stack(key, Axis::Vertical, children)
     }
+    /// A page deck showing `page`, the node of its page `visible` among `pages` (§21).
+    pub(crate) fn deck(key: impl Into<Key>, visible: Key, pages: Vec<Key>, page: Node) -> Self {
+        let mut deck = Self::stack(key, Axis::Vertical, vec![page]);
+        if let Kind::Stack(stack) = &mut deck.kind {
+            stack.deck = Some(Box::new(Deck {
+                visible,
+                pages,
+                fade: true,
+            }));
+        }
+        deck
+    }
     pub(crate) fn equal_row(key: impl Into<Key>, children: Vec<Node>) -> Self {
         let mut row = Self::row(key, children);
         if let Kind::Stack(stack) = &mut row.kind {
@@ -610,6 +656,7 @@ impl Node {
         Self::new(
             key,
             Kind::Stack(Stack {
+                deck: None,
                 equal: false,
                 list_name: None,
                 axis,
@@ -863,6 +910,47 @@ impl Node {
             c.configure(crate::components::Configure::Accent(true));
         }
         n
+    }
+    /// Each node directly inside this one, in tree order.
+    pub(crate) fn each_child<'a>(&'a self, f: &mut dyn FnMut(&'a Node)) {
+        match &self.kind {
+            Kind::Stack(s) => s.children.iter().for_each(|c| f(c)),
+            Kind::Pane(p) => f(&p.child),
+            Kind::Group(g) => f(&g.child),
+            Kind::Reveal(r) => f(&r.child),
+            Kind::Scroll(sc) => f(&sc.child),
+            Kind::Control(c) => f(&c.child),
+            Kind::Drawing(d) => f(&d.child),
+            Kind::Overlay(o) => {
+                f(&o.base);
+                o.layers.iter().for_each(|l| f(&l.child));
+            }
+            Kind::Grid(g) => g.cells.iter().for_each(|c| f(&c.child)),
+            Kind::Text(_) | Kind::Icon(_) | Kind::Spacer | Kind::Placeholder(_) => {}
+        }
+    }
+    /// Every page deck in this tree, and the deck pages each scroll region lies in.
+    pub(crate) fn decks(&self) -> Decks {
+        fn walk(n: &Node, chain: &mut Vec<(Key, Key)>, out: &mut Decks) {
+            if matches!(n.kind, Kind::Scroll(_)) {
+                out.scrolls.insert(n.key.clone(), chain.clone());
+            }
+            let deck = match &n.kind {
+                Kind::Stack(Stack { deck: Some(d), .. }) => {
+                    out.decks.insert(n.key.clone(), (**d).clone());
+                    chain.push((n.key.clone(), d.visible.clone()));
+                    true
+                }
+                _ => false,
+            };
+            n.each_child(&mut |c| walk(c, chain, out));
+            if deck {
+                chain.pop();
+            }
+        }
+        let mut out = Decks::default();
+        walk(self, &mut vec![], &mut out);
+        out
     }
     /// Whether a control lies in this node.
     fn holds_control(&self) -> bool {

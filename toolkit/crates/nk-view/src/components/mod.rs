@@ -443,10 +443,22 @@ struct Entry {
     value: Option<Box<dyn Any>>,
     instance: u64,
     error: Option<String>,
+    /// The deck pages it was last built inside, outermost first (§21).
+    home: Vec<(Key, Key)>,
 }
 #[derive(Default)]
 pub(crate) struct StateStore {
     entries: HashMap<Key, Entry>,
+    /// State of components on a deck's hidden page, by (deck, page), kept until the page shows
+    /// again or leaves the deck (§21).
+    parked: HashMap<(Key, Key), Vec<(Key, Entry)>>,
+}
+/// What one `expand` walk learns: the live keys, the deck pages it is inside, the decks it met.
+#[derive(Default)]
+struct Live {
+    keys: HashSet<Key>,
+    chain: Vec<(Key, Key)>,
+    decks: HashMap<Key, (Key, Vec<Key>)>,
 }
 impl StateStore {
     fn see(&mut self, key: &Key, c: &dyn Component) {
@@ -475,6 +487,7 @@ impl StateStore {
                 value: c.state(),
                 instance,
                 error: None,
+                home: Vec::new(),
             },
         );
     }
@@ -547,12 +560,12 @@ impl StateStore {
         text: &mut dyn nk_text::TextBackend,
     ) -> Node {
         let mut tree = tree.clone();
-        let mut live = HashSet::new();
+        let mut live = Live::default();
         fn walk(
             n: &mut Node,
             look: ComponentLook<'_>,
             store: &mut StateStore,
-            live: &mut HashSet<Key>,
+            live: &mut Live,
             text: &mut dyn nk_text::TextBackend,
         ) {
             if n.glass {
@@ -587,7 +600,7 @@ impl StateStore {
             if let Some(part) = part {
                 let component = part.component();
                 store.see(&n.key, component);
-                live.insert(n.key.clone());
+                live.keys.insert(n.key.clone());
                 let child = match &n.kind {
                     Kind::Control(c) => &*c.child,
                     Kind::Drawing(d) => &*d.child,
@@ -595,6 +608,7 @@ impl StateStore {
                 };
                 let entry = store.entries.get_mut(&n.key).unwrap();
                 entry.part = Some(part.clone());
+                entry.home.clone_from(&live.chain);
                 entry.error = component
                     .prepare(&mut Prepare {
                         look,
@@ -629,8 +643,23 @@ impl StateStore {
                 Kind::Control(c) => walk(&mut c.child, look, store, live, text),
                 Kind::Drawing(d) => walk(&mut d.child, look, store, live, text),
                 Kind::Stack(s) => {
+                    let page = s.deck.as_ref().map(|d| {
+                        // The page on show takes back what it held when it was hidden.
+                        let page = (n.key.clone(), d.visible.clone());
+                        for (k, e) in store.parked.remove(&page).unwrap_or_default() {
+                            store.entries.entry(k).or_insert(e);
+                        }
+                        live.decks
+                            .insert(n.key.clone(), (d.visible.clone(), d.pages.clone()));
+                        page
+                    });
+                    let deck = page.is_some();
+                    live.chain.extend(page);
                     for c in &mut s.children {
                         walk(c, look, store, live, text);
+                    }
+                    if deck {
+                        live.chain.pop();
                     }
                 }
                 Kind::Pane(p) => walk(&mut p.child, look, store, live, text),
@@ -652,16 +681,46 @@ impl StateStore {
             }
         }
         walk(&mut tree, look, self, &mut live, text);
-        self.entries.retain(|k, e| {
-            if !live.contains(k) {
-                if let Some(part) = &e.part {
-                    part.component().cancel(e.value.as_deref_mut());
-                }
-                false
+        // Gone state is dropped, unless it lies on a page a deck still holds but hides: that
+        // waits, parked, with its interaction cancelled (§21). A page of a deck that is itself
+        // out of the tree goes back through the same test, so a deck on a hidden page of
+        // another keeps its pages too.
+        let mut gone = Vec::new();
+        for (k, e) in std::mem::take(&mut self.entries) {
+            if live.keys.contains(&k) {
+                self.entries.insert(k, e);
             } else {
-                true
+                gone.push((k, e));
             }
-        });
+        }
+        for ((deck, page), group) in std::mem::take(&mut self.parked) {
+            match live.decks.get(&deck) {
+                Some((_, pages)) if pages.contains(&page) => {
+                    self.parked.insert((deck, page), group);
+                }
+                Some(_) => {
+                    for (_, mut e) in group {
+                        if let Some(part) = &e.part {
+                            part.component().cancel(e.value.as_deref_mut());
+                        }
+                    }
+                }
+                None => gone.extend(group),
+            }
+        }
+        for (k, mut e) in gone {
+            if let Some(part) = &e.part {
+                part.component().cancel(e.value.as_deref_mut());
+            }
+            let hidden = e.home.iter().find(|(deck, page)| {
+                live.decks
+                    .get(deck)
+                    .is_some_and(|(visible, pages)| visible != page && pages.contains(page))
+            });
+            if let Some(spot) = hidden.cloned() {
+                self.parked.entry(spot).or_default().push((k, e));
+            }
+        }
         tree
     }
 }

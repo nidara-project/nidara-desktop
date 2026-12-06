@@ -1176,7 +1176,15 @@ impl Layouter<'_> {
                     self.place(&c.child, cm, cell, inner, out);
                 }
             }
-            Kind::Stack(s) => self.place_stack(s, m, r, inner, out),
+            Kind::Stack(s) => {
+                if s.deck.is_some() {
+                    // A page coming on show forms as a reveal's content does (§21).
+                    let (formed, content) = crate::appear::formation(self.progress(&n.key, true));
+                    inner.alpha *= content;
+                    inner.formed *= formed;
+                }
+                self.place_stack(s, m, r, inner, out)
+            }
             _ => {}
         }
     }
