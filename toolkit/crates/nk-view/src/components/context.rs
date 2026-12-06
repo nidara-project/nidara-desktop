@@ -213,13 +213,33 @@ pub struct ReplyTarget {
 }
 #[derive(Clone, Debug, PartialEq)]
 pub enum HostRequest {
-    Rebuild { target: ReplyTarget },
-    OpenList { owner: Key, list: Box<ListSpec> },
-    Copy { text: String },
-    Paste { target: ReplyTarget },
-    TextInput { input: nk_wayland::TextInput },
-    Respond { owner: Key, request: Request },
-    Focus { owner: Key },
+    Rebuild {
+        target: ReplyTarget,
+    },
+    OpenList {
+        owner: Key,
+        list: Box<ListSpec>,
+    },
+    /// Open (or, open, close) the popover of the button `owner` (VIEW.md §28).
+    OpenPopover {
+        owner: Key,
+    },
+    Copy {
+        text: String,
+    },
+    Paste {
+        target: ReplyTarget,
+    },
+    TextInput {
+        input: nk_wayland::TextInput,
+    },
+    Respond {
+        owner: Key,
+        request: Request,
+    },
+    Focus {
+        owner: Key,
+    },
 }
 pub trait Host {
     fn request(&mut self, request: HostRequest);

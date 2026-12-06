@@ -86,7 +86,7 @@
     {
       "name": "Menus and popovers",
       "items": [
-        {"name": "Popover", "nk": [], "gtk": "Gtk.Popover", "appkit": "NSPopover", "swiftui": ".popover(isPresented:)", "status": "hand", "users": "dock window chooser"},
+        {"name": "Popover", "nk": ["nk::Popover", "nk::PopoverButton"], "gtk": "Gtk.Popover", "appkit": "NSPopover", "swiftui": ".popover(isPresented:)", "status": "view", "users": "any app (nk::PopoverButton); the dock's window chooser is still by hand", "page": "popovers"},
         {"name": "Menu and item", "nk": ["nk::PopupMenu", "nk::MenuItem", "nk::MenuSeparator"], "gtk": "Gtk.PopoverMenu", "appkit": "NSMenu", "swiftui": "Menu / .contextMenu", "status": "view", "users": "dropdown lists; dock, bar, tray and Apps menus (nk::PopupMenu)", "page": "menu"},
         {"name": "App menu bar", "nk": [], "gtk": "Gtk.PopoverMenuBar", "appkit": "NSMenu (main)", "swiftui": "Commands / CommandMenu", "status": "missing", "users": ""},
         {"name": "Tooltip", "nk": ["nk::Tooltip"], "gtk": "Gtk.Tooltip", "appkit": "toolTip", "swiftui": ".help(_:)", "status": "view", "users": "any control (Node::tooltip); the dock's items (#1186)", "page": "tooltips"}

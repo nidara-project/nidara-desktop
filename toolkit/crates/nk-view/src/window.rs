@@ -60,6 +60,39 @@ struct Menu {
     keys: bool,
 }
 
+/// Where the popovers' reader ids start, clear of the view's, the band's and a list's. Each
+/// popover opened takes the ids after the last one's: the reader refuses an id given back to
+/// a node of another role, and the next popover's slider may sit where this one's button was.
+const POPOVER_ROOT: u64 = 3_000_000;
+
+/// What `commit` does about the popover, which needs the window: open one, or close it.
+enum PopoverRequest {
+    Open { owner: Key, keys: bool },
+    Close,
+}
+
+/// A rectangle of the view in whole pixels, at least one across, to anchor a popup to.
+fn anchor_of(r: crate::layout::Rect) -> [i32; 4] {
+    [
+        r[0].floor() as i32,
+        r[1].floor() as i32,
+        r[2].ceil().max(1.) as i32,
+        r[3].ceil().max(1.) as i32,
+    ]
+}
+
+/// The node a reader's request is about, if any.
+fn request_id(request: &Request) -> Option<nk_a11y::NodeId> {
+    match request {
+        Request::Focus(id)
+        | Request::Activate(id)
+        | Request::SetText(id, _)
+        | Request::SetSelection(id, _)
+        | Request::SetValue(id, _) => Some(*id),
+        Request::Named(..) => None,
+    }
+}
+
 /// What `commit` does about the list, which needs the window: open one, or close it.
 enum MenuRequest {
     Open {
@@ -269,6 +302,12 @@ pub struct AppWindow {
     tip: Option<(crate::Tooltip, Key)>,
     /// What the turn asked of the list, done in `commit`.
     menu_request: Option<MenuRequest>,
+    /// The popover open (VIEW.md §28), with the key of the button it belongs to, and what the
+    /// turn asked of it.
+    popover: Option<(crate::Popover, Key)>,
+    popover_request: Option<PopoverRequest>,
+    /// The first reader id the next popover takes.
+    popover_ids: nk_a11y::NodeId,
     /// The serial of the last press or key, which a list opened by it grabs with; None when
     /// a reader opened it.
     grab: Option<u32>,
@@ -297,6 +336,17 @@ impl Host for AppWindow {
                         keys: self.keys,
                     }
                 });
+            }
+            HostRequest::OpenPopover { owner } => {
+                self.popover_request =
+                    Some(if self.popover.as_ref().is_some_and(|(_, o)| o == &owner) {
+                        PopoverRequest::Close
+                    } else {
+                        PopoverRequest::Open {
+                            owner,
+                            keys: self.keys,
+                        }
+                    });
             }
             HostRequest::Respond { owner, request } => {
                 if let Some(a) = self.state.respond(&owner, request) {
@@ -373,6 +423,9 @@ impl AppWindow {
             tip_timing: crate::TooltipTiming::default(),
             tip: None,
             menu_request: None,
+            popover: None,
+            popover_request: None,
+            popover_ids: POPOVER_ROOT,
             grab: None,
             keys: false,
             host: vec![],
@@ -455,6 +508,9 @@ impl AppWindow {
             m.size = (0., 0.);
             m.dirty = true;
         }
+        if let Some((p, _)) = self.popover.as_mut() {
+            p.restyle(reduced);
+        }
     }
     fn has_band(&self) -> bool {
         self.modal_frame.is_none()
@@ -470,6 +526,13 @@ impl AppWindow {
     pub fn show(&mut self, page: Page) {
         self.page = Some(page);
         self.lay(Instant::now());
+    }
+    /// Closes the open popover at the next commit (`Gtk.Popover.popdown`): a choice made in
+    /// it that ends its work, as a playlist chosen to add a song to (VIEW.md §28).
+    pub fn dismiss_popover(&mut self) {
+        if self.popover.is_some() {
+            self.popover_request = Some(PopoverRequest::Close);
+        }
     }
     /// External data invalidated a choice context. Close an open or queued list
     /// at the next commit, before accepting input against the replacement data.
@@ -625,7 +688,9 @@ impl AppWindow {
         }
         let requests = self.state.take_host_requests();
         let hosted = requests.iter().any(|r| match r {
-            HostRequest::OpenList { owner, .. } => owner == &a.key,
+            HostRequest::OpenList { owner, .. } | HostRequest::OpenPopover { owner } => {
+                owner == &a.key
+            }
             _ => false,
         });
         for request in requests {
@@ -656,7 +721,8 @@ impl AppWindow {
         let sliding = self
             .sidebar
             .animating(Instant::now(), &self.look.tokens.motion);
-        let menu = self.menu.as_ref().is_some_and(|m| m.view.animating());
+        let menu = self.menu.as_ref().is_some_and(|m| m.view.animating())
+            || self.popover.as_ref().is_some_and(|(p, _)| p.animating());
         if self.state.animating() || self.band.animating() || sliding || menu {
             16
         } else {
@@ -694,6 +760,18 @@ impl AppWindow {
             } else {
                 request
             };
+            // The popover's own nodes are its own.
+            if let Some((p, _)) = self.popover.as_mut()
+                && request_id(&request).is_some_and(|id| p.owns(id))
+            {
+                self.grab = None;
+                self.keys = true;
+                if let Some(a) = p.reader(request) {
+                    self.route(a, &mut out);
+                }
+                self.changed = true;
+                continue;
+            }
             if let Request::SetText(id, _) | Request::SetSelection(id, _) = &request {
                 let keys = self.state.semantic_keys();
                 if let Some(key) = keys.get(id) {
@@ -784,6 +862,12 @@ impl AppWindow {
             );
             m.dirty = true;
         }
+        if let Some((p, _)) = self.popover.as_mut() {
+            // A press fading, a scroll bar, a switch sliding in the popover.
+            for a in p.tick(&self.look, self.text.as_mut()) {
+                self.route(a, &mut out);
+            }
+        }
         // A toast whose time is up reports its dismiss action (§23).
         for a in self.state.due(now) {
             self.route(a, &mut out);
@@ -808,7 +892,7 @@ impl AppWindow {
     /// Offer Enter to the focused control before trying a dialog's default response.
     /// An open popup still owns its keyboard input through `event`.
     pub fn dialog_enter(&mut self, key: &nk_wayland::Key) -> Option<(bool, Vec<Activated>)> {
-        if self.menu.as_ref().is_some() {
+        if self.menu.as_ref().is_some() || self.popover.is_some() {
             return None;
         }
         self.grab = key.serial;
@@ -883,6 +967,37 @@ impl AppWindow {
             }
             return Ok((true, out));
         }
+        if let Some((p, _)) = self.popover.as_mut() {
+            let outcome = match event {
+                Event::PopupOverlay { id, event } if id == p.id() => p.event(event),
+                // Without a grab (a reader opened it) the keys still come here: they are the
+                // popover's while it is open.
+                Event::Key(key) => p.key(&key),
+                // A press anywhere else closes it, and does nothing more.
+                Event::Button { pressed: true, .. } => crate::PopoverOutcome::Closed,
+                event => {
+                    return self.event_past_popups(event, window, now, out);
+                }
+            };
+            match outcome {
+                crate::PopoverOutcome::Closed => self.popover_request = Some(PopoverRequest::Close),
+                crate::PopoverOutcome::Activated(a) => self.route(a, &mut out),
+                crate::PopoverOutcome::None => {}
+            }
+            self.changed = true;
+            return Ok((true, out));
+        }
+        self.event_past_popups(event, window, now, out)
+    }
+
+    /// An event no popover took: the list's, while one is open, else the window's.
+    fn event_past_popups(
+        &mut self,
+        event: Event,
+        window: &mut Window,
+        now: Instant,
+        mut out: Vec<Activated>,
+    ) -> Result<(bool, Vec<Activated>)> {
         if let Some(m) = self.menu.as_ref() {
             match event {
                 Event::PopupOverlay { id, event } if id == m.id => {
@@ -1147,7 +1262,22 @@ impl AppWindow {
             }
             self.close_menu(window);
         }
-        let input = if self.menu.as_ref().is_none() {
+        match self.popover_request.take() {
+            Some(PopoverRequest::Open { owner, keys }) => {
+                if let Err(error) = self.open_popover(owner.clone(), keys, window) {
+                    crate::diagnostics::warning(format!("open popover {}: {error}", owner.0));
+                }
+            }
+            Some(PopoverRequest::Close) => self.close_popover(window),
+            None => {}
+        }
+        if let Err(error) = self.sync_popover(window) {
+            if let Some((_, owner)) = self.popover.as_ref() {
+                crate::diagnostics::warning(format!("paint popover {}: {error}", owner.0));
+            }
+            self.close_popover(window);
+        }
+        let input = if self.menu.as_ref().is_none() && self.popover.is_none() {
             self.state.text_input()
         } else {
             Default::default()
@@ -1301,6 +1431,14 @@ impl AppWindow {
             r.children.extend(children);
         }
         self.place_options(&mut tree, window);
+        // The popover's nodes, a child of the window as its rows are.
+        if let Some(popover) = self.popover.as_mut().and_then(|(p, _)| p.semantics(window)) {
+            let root = popover.root;
+            tree.nodes.extend(popover.nodes);
+            if let Some(r) = tree.nodes.get_mut(&tree.root) {
+                r.children.push(root);
+            }
+        }
         tree
     }
     fn publish(&mut self, window: &Window) {
@@ -1518,10 +1656,9 @@ impl AppWindow {
     fn sync_tooltip(&mut self, window: &mut Window) {
         let now = Instant::now();
         let style = self.look.tokens.tooltip;
-        let target = self
-            .state
-            .tooltip()
-            .filter(|_| self.active && self.menu.as_ref().is_none() && !self.suspended);
+        let target = self.state.tooltip().filter(|_| {
+            self.active && self.menu.as_ref().is_none() && self.popover.is_none() && !self.suspended
+        });
         self.tip_timing.over(target.as_ref().map(|t| &t.key), now);
         let due = self.tip_timing.due(now, &style).cloned();
         let anchor = |r: crate::layout::Rect| {
@@ -1588,6 +1725,79 @@ impl AppWindow {
                 self.tip_timing.press();
             }
         }
+    }
+
+    /// The popover of the button `owner`, opened pointing at it, its content the button's
+    /// now; any list or popover open closes first.
+    fn open_popover(&mut self, owner: Key, keys: bool, window: &mut Window) -> Result<()> {
+        let (Some((name, content)), Some(r)) =
+            (self.state.popover(&owner), self.state.rect(&owner))
+        else {
+            return Ok(());
+        };
+        self.close_menu(window);
+        self.close_popover(window);
+        let popover = crate::Popover::open(
+            window,
+            name,
+            content,
+            crate::PopoverPlacement {
+                anchor: anchor_of(r),
+                side: PopupSide::Below,
+                grab: self.grab,
+                pointer: true,
+                align_end: false,
+            },
+            keys,
+            self.popover_ids,
+            &self.look,
+            self.text.as_mut(),
+        )?;
+        self.state.set_expanded(Some(owner.clone()));
+        self.popover = Some((popover, owner));
+        self.changed = true;
+        Ok(())
+    }
+
+    /// Closes the popover, the focus back on its button, its ring shown when the popover was
+    /// worked from the keyboard.
+    fn close_popover(&mut self, window: &mut Window) {
+        let Some((popover, owner)) = self.popover.take() else {
+            return;
+        };
+        self.popover_ids = popover.next_id();
+        popover.close(window);
+        self.state.set_expanded(None);
+        self.state.request(&owner, false);
+        if !self.keys {
+            self.state.hide_ring();
+        }
+        self.changed = true;
+    }
+
+    /// The popover given what its button holds now, kept pointing at it, and painted when
+    /// anything of it changed. Its button gone or disabled, it closes.
+    fn sync_popover(&mut self, window: &mut Window) -> Result<()> {
+        let Some(owner) = self.popover.as_ref().map(|(_, o)| o.clone()) else {
+            return Ok(());
+        };
+        let (Some((_, content)), Some(r)) = (self.state.popover(&owner), self.state.rect(&owner))
+        else {
+            self.close_popover(window);
+            return Ok(());
+        };
+        let Some((popover, _)) = self.popover.as_mut() else {
+            return Ok(());
+        };
+        popover.set_content(window, content, &self.look, self.text.as_mut())?;
+        popover.follow(window, anchor_of(r), PopupSide::Below)?;
+        let glyphs = &mut self.glyphs;
+        if popover.sync(window, &self.look, self.text.as_mut(), &mut |n, s| {
+            glyphs.get(n, s)
+        })? {
+            self.changed = true;
+        }
+        Ok(())
     }
 
     fn close_menu(&mut self, window: &mut Window) {
