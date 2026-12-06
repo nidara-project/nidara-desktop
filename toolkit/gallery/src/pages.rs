@@ -58,7 +58,7 @@ fn status_text(s: &str) -> &'static str {
 }
 
 /// Each page: its id (what the check and `--page` name), its title and its glyph.
-pub const PAGES: [(&str, &str, &str); 39] = [
+pub const PAGES: [(&str, &str, &str); 40] = [
     ("status", "Status", "nd-emblem-default"),
     ("window", "Window", "nd-sidebar-show"),
     ("button", "Button", "nd-hand"),
@@ -106,6 +106,7 @@ pub const PAGES: [(&str, &str, &str); 39] = [
     ("files", "Files", "nd-folder"),
     ("plain-notes", "Plain notes", "nd-clipboard-list"),
     ("hipstapaper", "Hipstapaper", "nd-clipboard-list"),
+    ("table", "Table and tree", "nd-clipboard-list"),
 ];
 
 /// What the view is built from: the page, and what the live samples hold.
@@ -142,6 +143,8 @@ pub struct Model {
     pub toasts: usize,
     /// What the last toast's Undo did.
     pub toast_note: String,
+    /// The table page's bookmarks and folders.
+    pub tables: crate::table_page::Tables,
     pub accent: usize,
     pub toggle: bool,
     pub presses: u32,
@@ -197,6 +200,7 @@ impl Default for Model {
             toast: None,
             toasts: 0,
             toast_note: String::new(),
+            tables: Default::default(),
             accent: 0,
             toggle: false,
             presses: 0,
@@ -240,6 +244,8 @@ pub struct Measures<'a> {
     pub list_window: Option<(f64, f64)>,
     pub disabled_list_window: Option<(f64, f64)>,
     pub files_window: Option<(f64, f64)>,
+    pub bookmarks_window: Option<(f64, f64)>,
+    pub folders_window: Option<(f64, f64)>,
 }
 
 pub fn view(m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> View {
@@ -335,7 +341,7 @@ fn header(id: &str, cat: &Catalogue, t: &TypeScale) -> Node {
 
 /// One labelled section, as Settings' groups: the caption over a card on the window's
 /// background (not glass: glass is for what lies over content), holding what it shows.
-fn section(key: &str, caption: &str, t: &TypeScale, child: Node) -> Node {
+pub(crate) fn section(key: &str, caption: &str, t: &TypeScale, child: Node) -> Node {
     nk::Column::new(
         format!("s/{key}"),
         vec![
@@ -475,6 +481,12 @@ fn page(id: &str, m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> Ve
         "files" => m.files.view(t, k.row_height, k.files_window, k.glyph),
         "plain-notes" => crate::plain_notes::gallery(t),
         "hipstapaper" => crate::hipstapaper::gallery(t),
+        "table" => crate::table_page::page(
+            &m.tables,
+            t,
+            k.row_height,
+            (k.bookmarks_window, k.folders_window),
+        ),
         _ => vec![],
     }
 }
@@ -3897,6 +3909,8 @@ mod tests {
                     list_window: None,
                     disabled_list_window: None,
                     files_window: None,
+                    bookmarks_window: None,
+                    folders_window: None,
                 },
             );
             let mut all = vec![];

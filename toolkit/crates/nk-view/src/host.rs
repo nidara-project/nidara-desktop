@@ -46,6 +46,7 @@ impl Tokens {
             badge: crate::tokens::badge_from(&set.components["badge"], &colors)?,
             status: crate::tokens::status_from(&set.components["status"], &colors)?,
             adaptive: crate::tokens::adaptive_from(&set.components["adaptive"])?,
+            table: crate::tokens::table_from(&set.components["table"])?,
             cropper: crate::tokens::cropper_from(&set.components["cropper"])?,
             button: button_from(&set.components["button"], &colors)?,
             tile: crate::tokens::tile_from(&set.components["tile"])?,

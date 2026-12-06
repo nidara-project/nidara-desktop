@@ -380,7 +380,7 @@ until #1072. `toolkit/CONTRACT.md` → "The platform".
 `nidara-kit` package (`toolkit/crates/nidara-kit`, lib name `nk`) and build with its types:
 `nk::Row`/`nk::Column` (not `Box`), `nk::Label`, `nk::Image`, `nk::Button` (`with_child` for any
 content), `nk::Switch`, `nk::CheckButton`, `nk::DropDown`, `nk::Segmented`, `nk::Slider`,
-`nk::Scroll`, `nk::Expander`, `nk::PageDeck` (§20), `nk::NavigationStack` (§21), `nk::Spinner` and `nk::EmptyState` (§22), `nk::ToastOverlay` (§23), `nk::Adaptive` (§24), `nk::ListView`, `nk::ListRow`… (table in `VIEW.md`, "How an app
+`nk::Scroll`, `nk::Expander`, `nk::PageDeck` (§20), `nk::NavigationStack` (§21), `nk::Spinner` and `nk::EmptyState` (§22), `nk::ToastOverlay` (§23), `nk::Adaptive` (§24), `nk::Table` (§25), `nk::ListView`, `nk::ListRow`… (table in `VIEW.md`, "How an app
 writes it"). One form: `new` + setters + `.into()` into a `Vec<Node>`; `use nk::prelude::*` for
 `grow`/`width`/`height`. `Node`'s constructors are crate-private. A new component is born as an
 `nk::` type in `crates/nk-view/src/widgets.rs`, never as a `Node::` function.

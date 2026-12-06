@@ -194,6 +194,11 @@ fn role(n: &Node) -> AtRole {
         Role::RadioButton => AtRole::RadioButton,
         Role::Slider => AtRole::Slider,
         Role::SpinButton => AtRole::SpinButton,
+        Role::Table => AtRole::Table,
+        Role::TreeTable => AtRole::TreeTable,
+        Role::TableRow => AtRole::TableRow,
+        Role::TableCell => AtRole::TableCell,
+        Role::ColumnHeader => AtRole::ColumnHeader,
     }
 }
 fn states(n: &Node) -> StateSet {
@@ -225,7 +230,10 @@ fn states(n: &Node) -> StateSet {
             n.attributes.contains_key("multiselectable"),
             State::Multiselectable,
         ),
-        (n.role == Role::Option, State::Selectable),
+        (
+            matches!(n.role, Role::Option | Role::TableRow),
+            State::Selectable,
+        ),
         (n.states.invalid, State::InvalidEntry),
         (n.actions.contains(&Action::SetText), State::Editable),
         (n.role == Role::Dialog || n.states.modal, State::Modal),
@@ -358,6 +366,12 @@ impl Object {
                 }
                 if n.value.is_some() {
                     v.push("org.a11y.atspi.Value".into());
+                }
+                if n.role.is_table() {
+                    v.push("org.a11y.atspi.Table".into());
+                }
+                if n.role == Role::TableCell {
+                    v.push("org.a11y.atspi.TableCell".into());
                 }
             }
         }
@@ -622,6 +636,247 @@ impl ValueIface {
         Ok(self.value()?.text)
     }
 }
+/// A table's shape and its cells, read from the tree: the table's `rowcount`/`colcount`, each
+/// row's `rowindex`, each cell's and header's `colindex` (all 1-based, as ARIA has them). A
+/// row the view has not built (out of view) has no cell to give: null, as GTK's do.
+struct TableIface(Object);
+fn index_attr(n: &Node, name: &str) -> Option<i32> {
+    n.attributes
+        .get(name)
+        .and_then(|v| v.parse::<i32>().ok())
+        .map(|v| v - 1)
+}
+impl TableIface {
+    fn count(&self, name: &str) -> i32 {
+        self.0
+            .node()
+            .ok()
+            .and_then(|n| n.attributes.get(name).and_then(|v| v.parse().ok()))
+            .unwrap_or(0)
+    }
+    /// The table's children of a role, with their 0-based index from `attr`.
+    fn parts(&self, role: Role, attr: &str) -> Vec<(i32, Node)> {
+        let tree = self.0.tree.lock().unwrap();
+        let Some(table) = tree.nodes.get(&self.0.id) else {
+            return vec![];
+        };
+        table
+            .children
+            .iter()
+            .filter_map(|id| tree.nodes.get(id))
+            .filter(|n| n.role == role)
+            .filter_map(|n| Some((index_attr(n, attr)?, n.clone())))
+            .collect()
+    }
+    fn row(&self, row: i32) -> Option<Node> {
+        self.parts(Role::TableRow, "rowindex")
+            .into_iter()
+            .find(|(i, _)| *i == row)
+            .map(|(_, n)| n)
+    }
+    fn cell(&self, row: i32, column: i32) -> Option<NodeId> {
+        let row = self.row(row)?;
+        let tree = self.0.tree.lock().unwrap();
+        row.children.iter().copied().find(|id| {
+            tree.nodes
+                .get(id)
+                .is_some_and(|c| index_attr(c, "colindex") == Some(column))
+        })
+    }
+    fn header(&self, column: i32) -> Option<Node> {
+        self.parts(Role::ColumnHeader, "colindex")
+            .into_iter()
+            .find(|(i, _)| *i == column)
+            .map(|(_, n)| n)
+    }
+    fn selected_rows(&self) -> Vec<i32> {
+        self.parts(Role::TableRow, "rowindex")
+            .into_iter()
+            .filter(|(_, n)| n.states.selected)
+            .map(|(i, _)| i)
+            .collect()
+    }
+    fn columns(&self) -> i32 {
+        self.count("colcount").max(1)
+    }
+}
+#[interface(name = "org.a11y.atspi.Table")]
+impl TableIface {
+    #[zbus(property)]
+    fn n_rows(&self) -> i32 {
+        self.count("rowcount")
+    }
+    #[zbus(property)]
+    fn n_columns(&self) -> i32 {
+        self.count("colcount")
+    }
+    #[zbus(property)]
+    fn caption(&self) -> Address {
+        self.0.null()
+    }
+    #[zbus(property)]
+    fn summary(&self) -> Address {
+        self.0.null()
+    }
+    #[zbus(property)]
+    fn n_selected_rows(&self) -> i32 {
+        self.selected_rows().len() as i32
+    }
+    #[zbus(property)]
+    fn n_selected_columns(&self) -> i32 {
+        0
+    }
+    fn get_accessible_at(&self, row: i32, column: i32) -> (Address,) {
+        (self
+            .cell(row, column)
+            .map_or_else(|| self.0.null(), |id| self.0.address(id)),)
+    }
+    fn get_index_at(&self, row: i32, column: i32) -> i32 {
+        row * self.columns() + column
+    }
+    fn get_row_at_index(&self, index: i32) -> i32 {
+        index / self.columns()
+    }
+    fn get_column_at_index(&self, index: i32) -> i32 {
+        index % self.columns()
+    }
+    fn get_row_description(&self, _row: i32) -> String {
+        String::new()
+    }
+    fn get_column_description(&self, column: i32) -> String {
+        self.header(column).map(|n| n.name).unwrap_or_default()
+    }
+    fn get_row_extent_at(&self, _row: i32, _column: i32) -> i32 {
+        1
+    }
+    fn get_column_extent_at(&self, _row: i32, _column: i32) -> i32 {
+        1
+    }
+    fn get_row_header(&self, _row: i32) -> (Address,) {
+        (self.0.null(),)
+    }
+    fn get_column_header(&self, column: i32) -> (Address,) {
+        (self
+            .header(column)
+            .map_or_else(|| self.0.null(), |n| self.0.address(n.id)),)
+    }
+    fn get_selected_rows(&self) -> Vec<i32> {
+        self.selected_rows()
+    }
+    fn get_selected_columns(&self) -> Vec<i32> {
+        vec![]
+    }
+    fn is_row_selected(&self, row: i32) -> bool {
+        self.row(row).is_some_and(|n| n.states.selected)
+    }
+    fn is_column_selected(&self, _column: i32) -> bool {
+        false
+    }
+    fn is_selected(&self, row: i32, _column: i32) -> bool {
+        self.is_row_selected(row)
+    }
+    /// Choosing a row goes through the app, as activating it does: only a built one.
+    fn add_row_selection(&self, row: i32) -> bool {
+        let Some(n) = self.row(row) else {
+            return false;
+        };
+        if n.states.selected {
+            return true;
+        }
+        Object {
+            id: n.id,
+            ..self.0.clone()
+        }
+        .request(Action::Activate, Request::Activate(n.id))
+    }
+    fn add_column_selection(&self, _column: i32) -> bool {
+        false
+    }
+    fn remove_row_selection(&self, _row: i32) -> bool {
+        false
+    }
+    fn remove_column_selection(&self, _column: i32) -> bool {
+        false
+    }
+    fn get_row_column_extents_at_index(&self, index: i32) -> (bool, i32, i32, i32, i32, bool) {
+        let (row, column) = (index / self.columns(), index % self.columns());
+        let found = self.cell(row, column).is_some();
+        (found, row, column, 1, 1, found && self.is_row_selected(row))
+    }
+}
+/// A cell's place, its table and its column's header, read from the tree (`TableIface`).
+struct TableCellIface(Object);
+impl TableCellIface {
+    /// The cell's row and that row's table.
+    fn row_and_table(&self) -> Option<(Node, Node)> {
+        let tree = self.0.tree.lock().unwrap();
+        let row = tree
+            .nodes
+            .values()
+            .find(|n| n.children.contains(&self.0.id))?
+            .clone();
+        let table = tree
+            .nodes
+            .values()
+            .find(|n| n.children.contains(&row.id))?
+            .clone();
+        Some((row, table))
+    }
+    fn place(&self) -> (i32, i32) {
+        let column = self
+            .0
+            .node()
+            .ok()
+            .and_then(|n| index_attr(&n, "colindex"))
+            .unwrap_or(-1);
+        let row = self
+            .row_and_table()
+            .and_then(|(row, _)| index_attr(&row, "rowindex"))
+            .unwrap_or(-1);
+        (row, column)
+    }
+}
+#[interface(name = "org.a11y.atspi.TableCell")]
+impl TableCellIface {
+    #[zbus(property)]
+    fn column_span(&self) -> i32 {
+        1
+    }
+    #[zbus(property)]
+    fn row_span(&self) -> i32 {
+        1
+    }
+    #[zbus(property)]
+    fn position(&self) -> (i32, i32) {
+        self.place()
+    }
+    #[zbus(property)]
+    fn table(&self) -> Address {
+        self.row_and_table()
+            .map_or_else(|| self.0.null(), |(_, t)| self.0.address(t.id))
+    }
+    fn get_row_column_span(&self) -> (bool, i32, i32, i32, i32) {
+        let (row, column) = self.place();
+        (row >= 0 && column >= 0, row, column, 1, 1)
+    }
+    fn get_column_header_cells(&self) -> Vec<Address> {
+        let (_, column) = self.place();
+        let Some((_, table)) = self.row_and_table() else {
+            return vec![];
+        };
+        let tree = self.0.tree.lock().unwrap();
+        table
+            .children
+            .iter()
+            .filter_map(|id| tree.nodes.get(id))
+            .filter(|n| n.role == Role::ColumnHeader && index_attr(n, "colindex") == Some(column))
+            .map(|n| self.0.address(n.id))
+            .collect()
+    }
+    fn get_row_header_cells(&self) -> Vec<Address> {
+        vec![]
+    }
+}
 struct Text(Object);
 #[interface(name = "org.a11y.atspi.Text")]
 impl Text {
@@ -859,6 +1114,12 @@ impl Backend {
             }
             if n.value.is_some() {
                 s.at(p.clone(), ValueIface(o.clone())).map_err(error)?;
+            }
+            if n.role.is_table() {
+                s.at(p.clone(), TableIface(o.clone())).map_err(error)?;
+            }
+            if n.role == Role::TableCell {
+                s.at(p.clone(), TableCellIface(o.clone())).map_err(error)?;
             }
             if n.actions.contains(&Action::SetText) {
                 s.at(p, Editable(o)).map_err(error)?;
@@ -1212,6 +1473,79 @@ mod tests {
         assert!(!selection.select_child(-1));
         assert!(!selection.select_child(1));
         assert_eq!(seen.lock().unwrap().len(), 1);
+    }
+    #[test]
+    fn a_table_finds_its_cells_and_a_cell_its_column_header_from_the_tree() {
+        let mut table = Node::new(1, Role::Table, "Documentos");
+        table.attributes.insert("rowcount".into(), "5000".into());
+        table.attributes.insert("colcount".into(), "2".into());
+        table.children = vec![2, 3, 4];
+        let mut title = Node::new(2, Role::ColumnHeader, "Título");
+        title.attributes.insert("colindex".into(), "1".into());
+        let mut size = Node::new(3, Role::ColumnHeader, "Tamaño");
+        size.attributes.insert("colindex".into(), "2".into());
+        let mut row = Node::new(4, Role::TableRow, "Documento 7, 7 KB");
+        row.attributes.insert("rowindex".into(), "8".into());
+        row.actions = vec![Action::Activate];
+        row.children = vec![5, 6];
+        let mut name = Node::new(5, Role::TableCell, "Documento 7");
+        name.attributes.insert("colindex".into(), "1".into());
+        let mut kb = Node::new(6, Role::TableCell, "7 KB");
+        kb.attributes.insert("colindex".into(), "2".into());
+        let tree = Arc::new(Mutex::new(Tree {
+            root: 1,
+            nodes: [
+                (1, table),
+                (2, title),
+                (3, size),
+                (4, row),
+                (5, name),
+                (6, kb),
+            ]
+            .into(),
+        }));
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let received = seen.clone();
+        let object = |id| Object {
+            id,
+            tree: tree.clone(),
+            bus: ":1.7".into(),
+            revision: Arc::new(AtomicU64::new(3)),
+            callback: Arc::new({
+                let received = received.clone();
+                move |revision, request| received.lock().unwrap().push((revision, request))
+            }),
+        };
+        let path = |a: Address| a.1.to_string();
+        let t = TableIface(object(1));
+        assert_eq!((t.n_rows(), t.n_columns()), (5000, 2));
+        assert_eq!(
+            path(t.get_accessible_at(7, 1).0),
+            path(object(1).address(6))
+        );
+        assert_eq!(path(t.get_accessible_at(0, 1).0), NULL, "a row out of view");
+        assert_eq!(path(t.get_column_header(1).0), path(object(1).address(3)));
+        assert_eq!(t.get_column_description(0), "Título");
+        assert!(!t.is_row_selected(7));
+        assert!(t.add_row_selection(7));
+        assert_eq!(*seen.lock().unwrap(), vec![(3, Request::Activate(4))]);
+        assert!(!t.add_row_selection(0));
+        let cell = TableCellIface(object(6));
+        assert_eq!(cell.place(), (7, 1));
+        assert_eq!(path(cell.table()), path(object(1).address(1)));
+        assert_eq!(
+            cell.get_column_header_cells()
+                .into_iter()
+                .map(path)
+                .collect::<Vec<_>>(),
+            [path(object(1).address(3))]
+        );
+        assert_eq!(role(&Node::new(1, Role::TreeTable, "")), AtRole::TreeTable);
+        assert_eq!(
+            role(&Node::new(1, Role::ColumnHeader, "")),
+            AtRole::ColumnHeader
+        );
+        assert!(states(&Node::new(4, Role::TableRow, "")).contains(State::Selectable));
     }
     #[test]
     fn request_keeps_authorizing_snapshot_revision_when_callback_is_delayed() {

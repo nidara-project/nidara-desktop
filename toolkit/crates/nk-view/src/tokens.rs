@@ -643,6 +643,45 @@ pub fn adaptive_from(component: &Value) -> Result<AdaptiveStyle, String> {
         expanded_from,
     })
 }
+/// The table's measures (`components.json` `table`, from `toolkit/tokens/table.json`):
+/// `nk::Table` (VIEW.md §25).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TableStyle {
+    /// How far each level of a tree moves its first cell in.
+    pub indent: f64,
+    /// The chevron of a row that opens, and the arrow beside the sorted column's title.
+    pub expander: f64,
+    pub sort_glyph: f64,
+    /// Between columns, and between the header and the rows.
+    pub cell_gap: Space,
+    pub header_gap: Space,
+}
+pub fn table_from(component: &Value) -> Result<TableStyle, String> {
+    let n = |k: &str| {
+        component[k]
+            .as_f64()
+            .filter(|v| v.is_finite() && *v >= 0.)
+            .ok_or_else(|| format!("table: no {k}"))
+    };
+    let step = |k: &str| -> Result<Space, String> {
+        let step = n(k)?;
+        Space::ALL
+            .into_iter()
+            .find(|s| format!("{s:?}") == format!("S{step}"))
+            .ok_or_else(|| format!("table: {k} is not a spacing step: {step}"))
+    };
+    let style = TableStyle {
+        indent: n("indent")?,
+        expander: n("expander")?,
+        sort_glyph: n("sortGlyph")?,
+        cell_gap: step("cellGap")?,
+        header_gap: step("headerGap")?,
+    };
+    if style.expander <= 0. || style.sort_glyph <= 0. {
+        return Err("table: glyphs need a size".into());
+    }
+    Ok(style)
+}
 /// The status pieces' measures and colours (`components.json` `status`, from
 /// `toolkit/tokens/status.json`): `nk::Spinner` and `nk::EmptyState` (VIEW.md §22), and
 /// `nk::Toast` (§23).
@@ -1383,6 +1422,7 @@ pub struct Tokens {
     pub status: StatusStyle,
     /// The width classes' (`toolkit/tokens/adaptive.json`).
     pub adaptive: AdaptiveStyle,
+    pub table: TableStyle,
     /// The image cropper's (`toolkit/tokens/cropper.json`).
     pub cropper: CropperStyle,
     pub check: CheckStyle,

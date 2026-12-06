@@ -1,0 +1,14 @@
+{
+  "$comment": [
+    "The Kit's table and tree measures (nk::Table, #1271): indent is how far each level of a tree moves its first cell in, expander and sortGlyph the size of the disclosure chevron of an opening row and of the sort arrow beside the sorted column's title, cellGap the spacing step between columns and headerGap the one between the header and the rows. Proposed values; final values require owner live review.",
+    "Default applies to every dark/reduceTransparency variant; variants override whole fields like list.json. Exported once as table in each components.json mode variant."
+  ],
+  "default": {
+    "indent": 20,
+    "expander": 16,
+    "sortGlyph": 12,
+    "cellGap": 3,
+    "headerGap": 1
+  },
+  "variants": []
+}

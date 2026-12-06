@@ -10,6 +10,7 @@ mod hipstapaper;
 mod one_page;
 mod pages;
 mod plain_notes;
+mod table_page;
 
 use nk::{Activated, AppWindow, BACK, FORWARD, Glyphs, Labels, Page, WindowLook};
 use nk_platform::{exports::Exports, portal::Portal};
@@ -68,6 +69,10 @@ impl Gallery {
                 list_window: host.scroll_window(&nk::ListView::scroll_key(&"ll/live".into())),
                 disabled_list_window: host
                     .scroll_window(&nk::ListView::scroll_key(&"ll/disabled".into())),
+                bookmarks_window: host
+                    .scroll_window(&nk::Table::scroll_key(&table_page::BOOKMARKS_KEY.into())),
+                folders_window: host
+                    .scroll_window(&nk::Table::scroll_key(&table_page::FOLDERS_KEY.into())),
             },
         );
         Page {
@@ -181,6 +186,12 @@ impl Gallery {
                     .set_pictures(pages::photo_pictures(crop, decode));
             }
             return self.rebuild();
+        }
+        if (action.starts_with("table-") || action.starts_with("folders-"))
+            && self.model.tables.act(action, a.value.clone())
+        {
+            self.rebuild();
+            return;
         }
         if action.starts_with("files-") {
             self.model.files.activate(a);

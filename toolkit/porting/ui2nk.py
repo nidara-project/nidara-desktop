@@ -304,7 +304,13 @@ HANDLED = {"tag", "content", "name", "id", "description", "spinning", "pop-on-es
            "default-width", "default-height", "search-mode-enabled", "key-capture-widget",
            "use-subtitle", "subtitle-lines", "title-lines", "homogeneous", "row-spacing",
            "column-spacing", "can-focus", "focusable", "focus-on-click", "always-show-image",
-           "factory", "single-click-activate", "show-separators", "tab-behavior"}
+           "factory", "single-click-activate", "show-separators", "tab-behavior",
+           "show-row-separators", "show-column-separators", "list-row", "hide-expander",
+           "indent-for-depth", "indent-for-icon"}
+
+
+# Properties that ask for something the Kit does not do, harmless when they turn it off.
+OFF_IS_KIT = {"reorderable"}
 
 
 def space(px):
@@ -385,7 +391,8 @@ class Port:
 
     def note(self, o, clean):
         """Count the node; return the list of property names nothing here handles."""
-        left = [p for p in o.props if p not in HANDLED]
+        left = [p for p in o.props if p not in HANDLED
+                and not (p in OFF_IS_KIT and (o.props[p].text or "").lower() == "false")]
         for p in left:
             self.unhandled[p] = self.unhandled.get(p, 0) + 1
         return left
@@ -443,6 +450,12 @@ class Port:
         if cls in WRAPPERS:
             self.count["wrapper"] += 1
             return [x for k in kids for x in self.emit(k, below, depth)]
+        if cls == "Gtk.TreeExpander":
+            # The chevron and the indent are the table's (Table::opens); what it holds is the
+            # first column's cell (TableSource::cell).
+            self.count["wrapper"] += 1
+            return [f"{pad}// Gtk.TreeExpander: drawn by nk::Table (opens); its child is TableSource::cell"] + \
+                [x for k in kids for x in self.emit(k, below, depth)]
         p = self.piece(cls)
         if p is None or p.get("status") != "view":
             name = p["name"] if p else "unmapped"
@@ -517,6 +530,41 @@ class Port:
         return (f"nk::NavigationStack::new({json.dumps(key)}, {path}.iter().enumerate().map(|(i, k)| {{\n"
                 f"{inner}let top = i + 1 == {path}.len();\n{inner}match k.as_str() {{\n"
                 + "\n".join(arms) + f"\n{inner}}}\n" + "    " * depth + "}).collect())")
+
+    def table(self, o, key, depth):
+        """A column view becomes a table over rows the app holds in their current order: its
+        columns by id and title, sortable where they have a sorter, a tree when its model is
+        a tree list (VIEW.md §25)."""
+        f = field(key.split("/")[-1])
+        pad = "    " * (depth + 2)
+        columns, sorts = [], "notify::sorter" in [s for s, _ in o.signals]
+        for slot, c in o.children:
+            if c.cls != "Gtk.ColumnViewColumn":
+                continue
+            self.count["wrapper"] += 1
+            title = self.text(c, "title") or json.dumps("")
+            col = f"nk::TableColumn::new({json.dumps((c.id or f'column-{len(columns) + 1}').replace('_', '-'))}, {title})"
+            fixed = c.props.get("fixed-width")
+            if fixed is not None and fixed.kind == "lit" and fixed.text not in ("-1", ""):
+                col += f".width({float(fixed.text)})"
+            if "sorter" in c.props:
+                col += ".sortable()"
+                sorts = True
+            columns.append(f"{pad}{col},")
+        def tree(x):
+            return x.cls == "Gtk.TreeListModel" or any(tree(v.obj) for v in x.props.values() if v.kind == "obj") \
+                or any(tree(k) for _, k in x.children)
+        code = (f"nk::Table::new({json.dumps(key)}, {json.dumps(o.id or '')}, \"{f}-choose\", &m.{f}_rows, "
+                f"m.{f}_keys(), row_height, m.{f}_chosen.as_ref())\n" + "    " * (depth + 1)
+                + ".columns(vec![\n" + "\n".join(columns) + "\n" + "    " * (depth + 1) + "])")
+        if sorts:
+            code += f"\n{'    ' * (depth + 1)}.sort(m.{f}_sort.clone(), \"{f}-sort\")"
+        if tree(o):
+            code += f"\n{'    ' * (depth + 1)}.opens(\"{f}-open\")"
+        activate = next((h.lstrip("$") for s, h in o.signals if s == "activate"), None)
+        if activate:
+            code += f"\n{'    ' * (depth + 1)}.activate({json.dumps(activate)})"
+        return code
 
     def children_vec(self, kids, key, depth):
         below = self.below
@@ -673,6 +721,8 @@ class Port:
         if cls in ("Adw.AlertDialog", "Adw.MessageDialog"):
             return f"// nk::Alert: heading {self.text(o, 'heading')}, body {self.text(o, 'body')}\n" + \
                 "    " * depth + f"nk::Spacer::new({k})"
+        if cls == "Gtk.ColumnView":
+            return self.table(o, key, depth)
         if cls in ("Gtk.ListView", "Gtk.GridView"):
             return f"// {cls}: nk::ListView / nk::Grid over a ListSource built from the app's model\n" + \
                 "    " * depth + f"nk::Spacer::new({k})"

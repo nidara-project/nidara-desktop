@@ -2356,37 +2356,20 @@ impl ViewState {
             {
                 published_controls.insert(id, (p.key.clone(), part.component().type_id()));
             }
-            for child in children {
-                let next_semantic = &mut self.next_semantic;
-                let oid = *self
-                    .semantic_ids
-                    .entry((child.key.clone(), child.node.role))
-                    .or_insert_with(|| {
-                        *next_semantic += 1;
-                        *next_semantic - 1
-                    });
-                if nodes.contains_key(&oid) {
-                    Self::said_shared(&mut self.shared_keys, &child.key, child.node.role);
-                    continue;
-                }
-                let mut node = child.node;
-                node.states.offscreen |= offscreen;
-                node.id = oid;
-                nodes.get_mut(&id).expect("just placed").children.push(oid);
-                nodes.insert(oid, node);
-                if let Some(value) = child.value {
-                    options.insert(
-                        oid,
-                        (
-                            p.key.clone(),
-                            p.part()
-                                .expect("semantic children belong to a component")
-                                .component()
-                                .type_id(),
-                            value,
-                        ),
-                    );
-                }
+            if !children.is_empty() {
+                let kind = p
+                    .part()
+                    .expect("semantic children belong to a component")
+                    .component()
+                    .type_id();
+                let owner = p.key.clone();
+                self.semantic_children(
+                    &mut nodes,
+                    &mut options,
+                    (id, offscreen),
+                    (&owner, kind),
+                    children,
+                );
             }
         }
         self.options = options;
@@ -2394,6 +2377,42 @@ impl ViewState {
         Tree {
             root: root_id,
             nodes,
+        }
+    }
+
+    /// A component's semantic children under `parent`, and theirs under them (a table's
+    /// cells under its rows). A child with a value is one of the component's options.
+    fn semantic_children(
+        &mut self,
+        nodes: &mut std::collections::BTreeMap<NodeId, nk_a11y::Node>,
+        options: &mut HashMap<NodeId, (Key, std::any::TypeId, Value)>,
+        (parent, offscreen): (NodeId, bool),
+        (owner, kind): (&Key, std::any::TypeId),
+        children: Vec<SemanticChild>,
+    ) {
+        for child in children {
+            let next_semantic = &mut self.next_semantic;
+            let oid = *self
+                .semantic_ids
+                .entry((child.key.clone(), child.node.role))
+                .or_insert_with(|| {
+                    *next_semantic += 1;
+                    *next_semantic - 1
+                });
+            if nodes.contains_key(&oid) {
+                Self::said_shared(&mut self.shared_keys, &child.key, child.node.role);
+                continue;
+            }
+            let mut node = child.node;
+            node.states.offscreen |= offscreen;
+            let below = node.states.offscreen;
+            node.id = oid;
+            nodes.get_mut(&parent).expect("placed").children.push(oid);
+            nodes.insert(oid, node);
+            if let Some(value) = child.value {
+                options.insert(oid, (owner.clone(), kind, value));
+            }
+            self.semantic_children(nodes, options, (oid, below), (owner, kind), child.children);
         }
     }
 

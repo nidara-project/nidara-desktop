@@ -63,6 +63,8 @@ pub enum Value {
     Secret(Secret),
     /// The square of a picture an image cropper keeps (`nk::ImageCropper`).
     Crop(super::Crop),
+    /// A table's column by position: a reader activating its header (`nk::Table`).
+    Column(usize),
 }
 impl Value {
     pub fn number(&self) -> Option<f64> {
@@ -178,6 +180,8 @@ pub struct SemanticChild {
     pub key: Key,
     pub node: nk_a11y::Node,
     pub value: Option<Value>,
+    /// Its own children: a table row's cells.
+    pub children: Vec<SemanticChild>,
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct ListItem {
