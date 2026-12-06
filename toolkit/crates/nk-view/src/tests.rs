@@ -7739,13 +7739,14 @@ fn a_toast_waits_while_the_pointer_is_on_it_and_one_that_stays_never_goes() {
 #[test]
 fn a_toast_sits_at_the_bottom_centre_over_the_content_with_live_buttons() {
     let t0 = Instant::now();
-    let mut s = laid(&toasted(None), (400., 300.), 1.);
+    let mut s = laid(&toasted(None), (360., 300.), 1.);
     assert!(s.announcement().is_none());
     relaid(&mut s, &toasted(Some(saved())), t0);
-    relaid(&mut s, &toasted(Some(saved())), t0 + Duration::from_secs(2));
+    settle(&mut s, &tokens(), &mut backend(), t0);
     let pane = rect(&s, "page/pane");
-    assert!((pane[0] + pane[2] / 2. - 200.).abs() < 1., "centred: {pane:?}");
-    assert!(pane[1] + pane[3] > 250. && pane[1] + pane[3] < 300., "at the bottom: {pane:?}");
+    assert!((pane[0] + pane[2] / 2. - 180.).abs() < 1., "centred: {pane:?}");
+    let inset = tokens().spacing.px(tokens().status.toast_inset);
+    assert_eq!(pane[1] + pane[3], 300. - inset, "at the bottom: {pane:?}");
     assert!(rect(&s, "content/go")[1] < pane[1], "over the content, which stays");
     assert_eq!(s.announcement().as_deref(), Some("File saved"));
     let close = s

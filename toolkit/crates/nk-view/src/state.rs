@@ -20,8 +20,6 @@ use std::time::{Duration, Instant};
 /// Hyalo lays at most this many washes over one shape (`render/glass_gl.rs`, `STATE_MAX`).
 pub const BUDGET: usize = 8;
 
-/// What the surface receives when a control is activated, by pointer or keyboard.
-#[derive(Clone, Debug, PartialEq)]
 /// A placed component's countdown (`Component::timer`).
 #[derive(Clone, Debug)]
 struct Countdown {
@@ -31,6 +29,8 @@ struct Countdown {
     deadline: Option<Instant>,
 }
 
+/// What the surface receives when a control is activated, by pointer or keyboard.
+#[derive(Clone, Debug, PartialEq)]
 pub struct Activated {
     pub key: Key,
     pub action: String,
