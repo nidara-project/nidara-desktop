@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! The tabs page (#1275): folders open in tabs as in a file manager, each page with a field
 //! that keeps its text while another tab shows. Home is fixed; the others close; New tab opens
-//! the next folder. Fictional folders.
-use nk::{Ink, Node, Space, Type, TypeScale, Value, Weight};
+//! the next folder. The tab button opens the overview of every tab, each card with its page as
+//! last seen, with a search over the titles. Fictional folders.
+use nk::{Ink, Node, Space, Type, TypeScale, Value, Weight, Widget};
 
 /// Every folder the page can open: its key, its title, its glyph and what it holds.
 const FOLDERS: [(&str, &str, &str, &str); 5] = [
@@ -25,6 +26,9 @@ pub struct Tabs {
     open: Vec<&'static str>,
     shown: &'static str,
     notes: std::collections::HashMap<&'static str, String>,
+    /// Whether the overview of every tab is open, and its search.
+    overview: bool,
+    query: String,
 }
 impl Default for Tabs {
     fn default() -> Self {
@@ -32,6 +36,8 @@ impl Default for Tabs {
             open: vec!["home", "documents", "pictures"],
             shown: "documents",
             notes: Default::default(),
+            overview: false,
+            query: String::new(),
         }
     }
 }
@@ -57,6 +63,18 @@ impl Tabs {
             "tabs-choose" => {
                 if let Some(k) = key.filter(|k| self.open.contains(k)) {
                     self.shown = k;
+                    // A tab chosen in the overview is the one to work on: the overview closes.
+                    self.close_overview();
+                }
+            }
+            "tabs-overview" => match value {
+                Some(Value::Bool(false)) => self.close_overview(),
+                _ if self.overview => self.close_overview(),
+                _ => self.overview = true,
+            },
+            "tabs-search" => {
+                if let Some(Value::Text(q)) = value {
+                    self.query = q;
                 }
             }
             "tabs-close" => {
@@ -75,11 +93,16 @@ impl Tabs {
                 if let Some(f) = FOLDERS.iter().find(|f| !self.open.contains(&f.0)) {
                     self.open.push(f.0);
                     self.shown = f.0;
+                    self.close_overview();
                 }
             }
             _ => return false,
         }
         true
+    }
+    fn close_overview(&mut self) {
+        self.overview = false;
+        self.query.clear();
     }
 }
 
@@ -118,7 +141,13 @@ pub fn page(m: &Tabs, t: &TypeScale) -> Vec<Node> {
         })
         .collect();
     let view = nk::TabView::new(VIEW_KEY, "Open folders", tabs, m.shown, "tabs-choose")
-        .close("tabs-close", "Close");
+        .close("tabs-close", "Close")
+        .overview(
+            nk::TabOverview::new(m.overview, "tabs-overview", "Open tabs")
+                .new_tab("tabs-new", "New tab")
+                .search("tabs-search", &m.query, "Search tabs", "Clear search")
+                .no_matches("No tabs found"),
+        );
     let all_open = FOLDERS.iter().all(|f| m.open.contains(&f.0));
     vec![crate::pages::section(
         "tb2",
@@ -127,17 +156,37 @@ pub fn page(m: &Tabs, t: &TypeScale) -> Vec<Node> {
         nk::Column::new(
             "tb2/col",
             vec![
-                nk::Button::new("tb2/new", "New tab", "tabs-new", body.clone())
-                    .enabled(!all_open)
-                    .into(),
-                Node::from(view).height(240.),
+                nk::Row::new(
+                    "tb2/bar",
+                    vec![
+                        nk::Button::new("tb2/new", "New tab", "tabs-new", body.clone())
+                            .enabled(!all_open)
+                            .into(),
+                        nk::TabButton::new(
+                            "tb2/all",
+                            "View open tabs",
+                            m.open.len(),
+                            "tabs-overview",
+                        )
+                        .tooltip("View open tabs")
+                        .into(),
+                    ],
+                )
+                .gap(Space::S2)
+                .align(nk::Align::Center)
+                .into(),
+                Node::from(view).height(320.),
                 nk::Label::new(
                     "tb2/note",
                     "Type a note, choose another tab and come back: the note is still there. \
-                     Closing a tab forgets it. The arrows choose a tab and Delete closes it.",
+                     Closing a tab forgets it. The arrows choose a tab and Delete closes it. \
+                     The button with the number shows every tab as a card, with its page as it \
+                     was last seen; a folder not shown yet has its glyph. Choose a card, or \
+                     press Escape, to go back.",
                     body,
                 )
                 .ink(Ink::Secondary)
+                .wrap()
                 .into(),
             ],
         )
@@ -181,5 +230,24 @@ mod tests {
         );
         assert_eq!(m.shown, "home");
         assert!(!m.act("other", None));
+    }
+
+    #[test]
+    fn the_overview_closes_on_a_choice_a_new_tab_or_escape_and_forgets_its_search() {
+        let mut m = Tabs::default();
+        assert!(m.act("tabs-overview", None));
+        assert!(m.overview);
+        assert!(m.act("tabs-search", text("pic")));
+        assert!(m.act("tabs-choose", text("pictures")));
+        assert!(!m.overview && m.query.is_empty() && m.shown == "pictures");
+        m.act("tabs-overview", None);
+        m.act("tabs-overview", Some(Value::Bool(false)));
+        assert!(!m.overview, "Escape closes it");
+        m.act("tabs-overview", None);
+        m.act("tabs-overview", None);
+        assert!(!m.overview, "the button again closes it");
+        m.act("tabs-overview", None);
+        m.act("tabs-new", None);
+        assert!(!m.overview && m.shown == "music");
     }
 }

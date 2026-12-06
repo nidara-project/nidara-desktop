@@ -88,7 +88,7 @@ pub use widgets::{
     NavigationStack, Overlay, PageDeck, Pane, PasswordEntry, Picture, PictureGrid, Placeholder,
     PopoverButton, Revealer, Row, Scroll, SearchEntry, Segmented, ShortcutHint, SidebarEntry,
     SidebarList, Slider, SliderEnd, SliderRange, Slot, Spacer, Spinner, Swatches, Switch, Tab,
-    TabView, Table, TimeField, Toast, ToastOverlay, Widget, prelude,
+    TabButton, TabOverview, TabView, Table, TimeField, Toast, ToastOverlay, Widget, prelude,
 };
 pub use window::{
     Alert, AlertCountdown, AppWindow, CONTENT, Dialog, DialogAnswer, DialogButton, DialogContent,
@@ -115,6 +115,8 @@ mod painted_tests;
 
 #[cfg(test)]
 mod popover_tests;
+#[cfg(test)]
+mod tab_overview_tests;
 #[cfg(test)]
 mod tabs_tests;
 #[cfg(test)]
