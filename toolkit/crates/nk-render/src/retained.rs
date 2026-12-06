@@ -145,6 +145,7 @@ pub struct RetainedFrame {
     geometry: Option<(u16, u16, f64, u16)>,
     entries: Vec<Entry>,
     pixels: Vec<u8>,
+    repainted: Option<[u16; 4]>,
 }
 
 impl RetainedFrame {
@@ -158,6 +159,12 @@ impl RetainedFrame {
         let mut canvas = Self::canvas(size.0, size.1, scale);
         draw(&mut canvas)?;
         self.finish(canvas, left)
+    }
+
+    /// What the last `paint` drew again, `[x, y, width, height]` in device pixels; `None`
+    /// when nothing changed.
+    pub fn repainted(&self) -> Option<[u16; 4]> {
+        self.repainted
     }
 
     fn canvas(width: u16, height: u16, scale: f64) -> Canvas {
@@ -193,6 +200,7 @@ impl RetainedFrame {
             self.pixels.resize(stride * usize::from(h), 0);
             self.pixels.fill(0);
         }
+        self.repainted = None;
         if dirty.area() > 0. {
             let [x, y, width, height] = [
                 dirty.x0 as u16,
@@ -202,6 +210,7 @@ impl RetainedFrame {
             ];
             let start = usize::from(y) * stride + usize::from(x) * 4;
             canvas.raster_region([x, y, width, height], &mut self.pixels[start..], stride);
+            self.repainted = Some([x, y, width, height]);
         }
         self.entries = recording.entries;
         self.geometry = Some(geometry);

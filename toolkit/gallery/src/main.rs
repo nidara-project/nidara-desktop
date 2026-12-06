@@ -5,6 +5,7 @@
 //! the kit's (`AppWindow`); the app keeps its model, builds its page from it, and acts on what
 //! the window gives back.
 mod dialogs;
+mod drawing_page;
 mod files;
 mod hipstapaper;
 mod one_page;
@@ -190,6 +191,13 @@ impl Gallery {
         if (action.starts_with("table-") || action.starts_with("folders-"))
             && self.model.tables.act(action, a.value.clone())
         {
+            self.rebuild();
+            return;
+        }
+        if action == drawing_page::WEEK_ACTION {
+            if let Some(nk::Value::Index(week)) = a.value {
+                self.model.drawing_week = week;
+            }
             self.rebuild();
             return;
         }

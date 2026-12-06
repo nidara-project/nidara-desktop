@@ -8,7 +8,8 @@
 pub mod components;
 pub use components::{ArrangementItem, ArrangementProjection};
 pub use components::{
-    ListSource, RowInfo, SortOrder, TableColumn, TableRow, TableSort, TableSource,
+    ListSource, Painter, RowInfo, SlotFrame, SortOrder, TableColumn, TableRow, TableSort,
+    TableSource,
 };
 pub mod appear;
 pub mod diagnostics;
@@ -99,6 +100,9 @@ mod editable_tests;
 
 #[cfg(test)]
 mod long_list_tests;
+
+#[cfg(test)]
+mod painted_tests;
 
 #[cfg(test)]
 mod picture_tests;

@@ -58,6 +58,7 @@ pub(crate) use spinner::phase as spinner_phase;
 mod button;
 mod check;
 mod cropper;
+mod painted;
 mod picture;
 mod picture_grid;
 mod segmented;
@@ -71,6 +72,7 @@ pub use badge::Badge;
 pub use button::{Button, ButtonAppearance};
 pub use check::Check;
 pub use cropper::{Crop, CropArea, Cropper};
+pub use painted::{Painted, Painter, SlotFrame};
 pub use picture::Picture;
 pub use picture_grid::{PictureGrid, PictureTile};
 pub use segment::Segment;
@@ -403,6 +405,7 @@ pub enum Part {
     SearchClear(Clear),
     Badge(Badge),
     Spinner(Spinner),
+    Painted(Painted),
     EmptyState(EmptyState),
     ToastOverlay(ToastOverlay),
     Adaptive(Adaptive),
@@ -453,6 +456,7 @@ impl Part {
             Self::SearchClear(c) => c,
             Self::Badge(c) => c,
             Self::Spinner(c) => c,
+            Self::Painted(c) => c,
             Self::EmptyState(c) => c,
             Self::ToastOverlay(c) => c,
             Self::Adaptive(c) => c,

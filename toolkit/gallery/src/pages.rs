@@ -58,7 +58,7 @@ fn status_text(s: &str) -> &'static str {
 }
 
 /// Each page: its id (what the check and `--page` name), its title and its glyph.
-pub const PAGES: [(&str, &str, &str); 40] = [
+pub const PAGES: [(&str, &str, &str); 41] = [
     ("status", "Status", "nd-emblem-default"),
     ("window", "Window", "nd-sidebar-show"),
     ("button", "Button", "nd-hand"),
@@ -107,6 +107,7 @@ pub const PAGES: [(&str, &str, &str); 40] = [
     ("plain-notes", "Plain notes", "nd-clipboard-list"),
     ("hipstapaper", "Hipstapaper", "nd-clipboard-list"),
     ("table", "Table and tree", "nd-clipboard-list"),
+    ("drawing", "Drawing area", "nd-preferences-desktop-theme"),
 ];
 
 /// What the view is built from: the page, and what the live samples hold.
@@ -145,6 +146,8 @@ pub struct Model {
     pub toast_note: String,
     /// The table page's bookmarks and folders.
     pub tables: crate::table_page::Tables,
+    /// The drawing page's week: 0 this one, 1 the one before.
+    pub drawing_week: usize,
     pub accent: usize,
     pub toggle: bool,
     pub presses: u32,
@@ -201,6 +204,7 @@ impl Default for Model {
             toasts: 0,
             toast_note: String::new(),
             tables: Default::default(),
+            drawing_week: 0,
             accent: 0,
             toggle: false,
             presses: 0,
@@ -487,6 +491,7 @@ fn page(id: &str, m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> Ve
             k.row_height,
             (k.bookmarks_window, k.folders_window),
         ),
+        "drawing" => crate::drawing_page::page(m.drawing_week, t),
         _ => vec![],
     }
 }

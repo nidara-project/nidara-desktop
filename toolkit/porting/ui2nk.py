@@ -596,6 +596,13 @@ class Port:
             return f"nk::Label::new({k}, {title or 'String::new()'}, {style}.clone()){lines}"
         if cls in ("Gtk.Image",):
             return f'nk::Image::new({k}, "nd-…" /* {o.props.get("icon-name", Value("lit", "")).text}: its nd- name */, 16.0)'
+        if cls in ("Gtk.DrawingArea",):
+            # Its draw func becomes the painter: the Cairo calls, in nk-render's, from f.origin.
+            w = o.props.get("content-width", Value("lit", "")).text or "100"
+            h = o.props.get("content-height", Value("lit", "")).text or "100"
+            return (f"nk::Slot::painted({k}, String::new() /* what a reader calls it */, ({float(w)}, {float(h)}), "
+                    f"|c, f| {{ /* the draw func, with nk-render (c.rect, c.polyline, c.arc…) from f.origin */ }})"
+                    + (".grow()" if any(o.props.get(p, Value("lit", "")).text == "true" for p in ("hexpand", "vexpand")) else ""))
         if cls in ("Gtk.Picture",):
             return f"nk::Picture::new({k}, m.picture.clone())  // the raster the app supplies"
         if cls in ("Gtk.Button", "Adw.ButtonContent", "Adw.ButtonRow", "Gtk.ToggleButton", "Gtk.LinkButton"):

@@ -380,7 +380,7 @@ until #1072. `toolkit/CONTRACT.md` → "The platform".
 `nidara-kit` package (`toolkit/crates/nidara-kit`, lib name `nk`) and build with its types:
 `nk::Row`/`nk::Column` (not `Box`), `nk::Label`, `nk::Image`, `nk::Button` (`with_child` for any
 content), `nk::Switch`, `nk::CheckButton`, `nk::DropDown`, `nk::Segmented`, `nk::Slider`,
-`nk::Scroll`, `nk::Expander`, `nk::PageDeck` (§20), `nk::NavigationStack` (§21), `nk::Spinner` and `nk::EmptyState` (§22), `nk::ToastOverlay` (§23), `nk::Adaptive` (§24), `nk::Table` (§25), `nk::ListView`, `nk::ListRow`… (table in `VIEW.md`, "How an app
+`nk::Scroll`, `nk::Expander`, `nk::PageDeck` (§20), `nk::NavigationStack` (§21), `nk::Spinner` and `nk::EmptyState` (§22), `nk::ToastOverlay` (§23), `nk::Adaptive` (§24), `nk::Table` (§25), `nk::Slot::painted` (§12.3), `nk::ListView`, `nk::ListRow`… (table in `VIEW.md`, "How an app
 writes it"). One form: `new` + setters + `.into()` into a `Vec<Node>`; `use nk::prelude::*` for
 `grow`/`width`/`height`. `Node`'s constructors are crate-private. A new component is born as an
 `nk::` type in `crates/nk-view/src/widgets.rs`, never as a `Node::` function.
@@ -401,7 +401,7 @@ several cards off in turn and reports once. The NC is the first consumer and the
 `nc.rs` keeps only the month shown, the bulk-dismissal targets and the age and group names.
 `nk::Slider` is the Settings slider's rules (one `ValueRange`); `nk::Field` only SHOWS a
 field (the owner edits it, and a secret reaches the view as bullets, never its text);
-`nk::Slot::new` is room the surface paints itself (`VIEW.md` §12). The CC's detail pages are the
+`nk::Slot::new` is room the surface paints itself, `nk::Slot::painted` room an app paints from its own painter (`VIEW.md` §12.3). The CC's detail pages are the
 second consumer: `ccdetail.rs` keeps the detail model, and its rows act on
 release, like every nk-view control (`apps/shell/CC.md`). The CC's grid is the third:
 `nk::Grid::new` places tiles on cells the editor computes; a control can be `on` (white, content
