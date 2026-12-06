@@ -1177,11 +1177,28 @@ impl Layouter<'_> {
                 }
             }
             Kind::Stack(s) => {
-                if s.deck.is_some() {
-                    // A page coming on show forms as a reveal's content does (§20).
-                    let (formed, content) = crate::appear::formation(self.progress(&n.key, true));
-                    inner.alpha *= content;
-                    inner.formed *= formed;
+                let mut r = r;
+                if let Some(deck) = &s.deck {
+                    // A page coming on show forms as a reveal's content does (§20), and a
+                    // sliding deck's comes in from its side by S10, clipped to the deck.
+                    let p = self.progress(&n.key, true);
+                    if deck.fade {
+                        let (formed, content) = crate::appear::formation(p);
+                        inner.alpha *= content;
+                        inner.formed *= formed;
+                    }
+                    let side = self
+                        .reveals
+                        .get(&crate::motion::slide_key(&n.key))
+                        .copied()
+                        .unwrap_or(0.);
+                    if side != 0. {
+                        inner.clip = Some(match ctx.clip {
+                            Some(c) => intersect(c, rect).unwrap_or([rect[0], rect[1], 0., 0.]),
+                            None => rect,
+                        });
+                        r[0] = self.round(r[0] + side * (1. - p) * self.spacing.px(Space::S10));
+                    }
                 }
                 self.place_stack(s, m, r, inner, out)
             }

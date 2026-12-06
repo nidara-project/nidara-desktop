@@ -82,6 +82,13 @@ struct Slide {
 struct DeckFade {
     visible: Key,
     ease: Option<Ease>,
+    /// The side the page slides in from: 1 from the end, -1 from the start, 0 none.
+    side: f64,
+}
+
+/// Where a sliding deck's side is in `progress`, beside its fade (§20).
+pub(crate) fn slide_key(deck: &Key) -> Key {
+    Key(format!("{}\u{1}slide", deck.0))
 }
 
 #[derive(Default)]
@@ -165,8 +172,17 @@ impl MotionState {
         for (key, deck) in view.decks().decks {
             let fade = match self.decks.remove(&key) {
                 Some(old) if old.visible != deck.visible => DeckFade {
+                    side: if !deck.slide {
+                        0.
+                    } else {
+                        let at = |k: &Key| deck.pages.iter().position(|p| p == k);
+                        match (at(&old.visible), at(&deck.visible)) {
+                            (Some(was), Some(now)) if now > was => 1.,
+                            _ => -1.,
+                        }
+                    },
                     visible: deck.visible,
-                    ease: (deck.fade && !self.reduced).then_some(Ease {
+                    ease: ((deck.fade || deck.slide) && !self.reduced).then_some(Ease {
                         from: 0.,
                         to: 1.,
                         start: now,
@@ -178,6 +194,7 @@ impl MotionState {
                 None => DeckFade {
                     visible: deck.visible,
                     ease: None,
+                    side: 0.,
                 },
             };
             decks.insert(key, fade);
@@ -191,7 +208,7 @@ impl MotionState {
         let decks: Vec<(Key, f64)> = self
             .decks
             .iter_mut()
-            .map(|(k, d)| {
+            .flat_map(|(k, d)| {
                 if reduced {
                     d.ease = None;
                 }
@@ -205,7 +222,8 @@ impl MotionState {
                     }
                     None => 1.,
                 };
-                (k.clone(), p)
+                let side = (d.ease.is_some() && d.side != 0.).then(|| (slide_key(k), d.side));
+                std::iter::once((k.clone(), p)).chain(side)
             })
             .collect();
         let mut progress: HashMap<Key, f64> = self

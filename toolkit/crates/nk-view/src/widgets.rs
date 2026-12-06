@@ -186,6 +186,120 @@ impl PageDeck {
         }
         self
     }
+    /// Whether a page coming on show also slides in from its side (`Gtk.Stack`'s
+    /// `slide-left-right`): from the end for a page later in the deck, from the start for an
+    /// earlier one. Off by default.
+    pub fn slide(mut self, on: bool) -> Self {
+        if let Kind::Stack(s) = &mut self.0.kind
+            && let Some(d) = &mut s.deck
+        {
+            d.slide = on;
+        }
+        self
+    }
+}
+/// One page of a [NavigationStack]: its key, its title, and its content when it is on top.
+#[derive(Clone, Debug)]
+#[must_use]
+pub struct NavPage {
+    key: Key,
+    title: String,
+    page: Option<Node>,
+}
+impl NavPage {
+    pub fn new(key: impl Into<Key>, title: impl Into<String>, page: impl Into<Node>) -> Self {
+        Self {
+            key: key.into(),
+            title: title.into(),
+            page: Some(page.into()),
+        }
+    }
+    /// A page under the top one: not built, its retained state kept until it is popped.
+    pub fn lazy(key: impl Into<Key>, title: impl Into<String>) -> Self {
+        Self {
+            key: key.into(),
+            title: title.into(),
+            page: None,
+        }
+    }
+}
+widget!(
+    /// Pages pushed one over another, the top one on show (`Adw.NavigationView`, SwiftUI's
+    /// `NavigationStack`, VIEW.md §21). The app holds the path; pushing slides the new page
+    /// in from the end, popping brings the one under it back from the start with the state
+    /// it had. In a window, the frame's back button and title serve it (`Page { title,
+    /// can_back }`); in a dialog, [NavigationStack::header] draws its own.
+    NavigationStack
+);
+impl NavigationStack {
+    /// `path` is bottom first; its last page is on top and must carry its content. The window's
+    /// frame gives it a back button and a title.
+    pub fn new(key: impl Into<Key>, path: Vec<NavPage>) -> Self {
+        Self(Self::deck(key.into(), path).0)
+    }
+    /// The same, with its own header for where no frame gives one (a dialog): a back button
+    /// named after the page under the top one, which reports `back`, and the top page's title.
+    pub fn with_header(
+        key: impl Into<Key>,
+        path: Vec<NavPage>,
+        back: impl Into<String>,
+        title: TextStyle,
+        label: TextStyle,
+    ) -> Self {
+        let key = key.into();
+        let (deck, titles) = Self::deck(key.clone(), path);
+        let k = |s: &str| format!("{}/{s}", key.0);
+        let mut header = vec![];
+        if let [.., under, _] = titles.as_slice() {
+            header.push(
+                Button::with_child(
+                    k("back"),
+                    format!("Back to {under}"),
+                    back,
+                    Row::new(
+                        k("back/content"),
+                        vec![
+                            Image::new(k("back/glyph"), "nd-pan-start", 16.).into(),
+                            Label::new(k("back/label"), under.clone(), label).into(),
+                        ],
+                    )
+                    .gap(Space::S1)
+                    .align(crate::Align::Center),
+                )
+                .into(),
+            );
+        }
+        if let Some(top) = titles.last() {
+            header.push(Label::new(k("title"), top.clone(), title).lines(1).into());
+        }
+        let header = Row::new(k("header"), header)
+            .gap(Space::S3)
+            .align(crate::Align::Center);
+        Self(
+            Column::new(k("column"), vec![header.into(), deck.grow()])
+                .gap(Space::S3)
+                .into(),
+        )
+    }
+    fn deck(key: Key, path: Vec<NavPage>) -> (Node, Vec<String>) {
+        let Some(top) = path.last() else {
+            crate::diagnostics::critical(format!("navigation stack {} has no page", key.0));
+            return (Node::spacer(format!("{}/missing", key.0)), vec![]);
+        };
+        let visible = top.key.clone();
+        let titles = path.iter().map(|p| p.title.clone()).collect();
+        let pages = path
+            .into_iter()
+            .map(|p| DeckPage {
+                key: p.key,
+                page: p.page,
+            })
+            .collect();
+        (
+            PageDeck::new(key, visible, pages).slide(true).into(),
+            titles,
+        )
+    }
 }
 widget!(
     /// Children one under the other (SwiftUI's `VStack`).

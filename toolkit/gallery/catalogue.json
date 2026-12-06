@@ -26,7 +26,7 @@
         {"name": "Segmented choice", "nk": ["nk::Segmented"], "gtk": "Gtk.ToggleButton (grouped)", "appkit": "NSSegmentedControl", "swiftui": "Picker with .pickerStyle(.segmented)", "status": "view", "users": "Settings", "page": "segmented"},
         {"name": "Disclosure", "nk": ["nk::Expander"], "gtk": "Gtk.Expander", "appkit": "NSDisclosureButton", "swiftui": "DisclosureGroup", "status": "view", "users": "Settings, this gallery", "page": "disclosure"},
         {"name": "Back and forward", "nk": [], "gtk": "no equivalent", "appkit": "NSPageController", "swiftui": "NavigationStack (path)", "status": "view", "users": "Settings, this gallery (the frame's band)", "page": "window"},
-        {"name": "Navigation stack", "nk": [], "gtk": "Adw.NavigationView", "appkit": "no equivalent", "swiftui": "NavigationStack", "status": "missing", "users": ""}
+        {"name": "Navigation stack", "nk": ["nk::NavigationStack", "nk::NavPage"], "gtk": "Adw.NavigationView", "appkit": "no equivalent", "swiftui": "NavigationStack", "status": "view", "users": "this gallery", "page": "navigation"}
       ]
     },
     {

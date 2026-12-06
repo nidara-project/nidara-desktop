@@ -38,7 +38,7 @@ the tree with `.into()`. The setters every piece has (`grow`, `width`, `height`,
 | A value in a range; one at a list row's end | `nk::Slider` (`nk::SliderRange`), `nk::SliderEnd` |
 | Text the kit edits; text the app edits; search | `nk::Entry`, `nk::Field`, `nk::SearchEntry` |
 | A header that shows what follows; a long list | `nk::Expander`, `nk::ListView` |
-| Pages of which one shows at a time (§20) | `nk::PageDeck` of `nk::DeckPage`s |
+| Pages of which one shows at a time (§20); pages pushed over one another (§21) | `nk::PageDeck` of `nk::DeckPage`s; `nk::NavigationStack` of `nk::NavPage`s |
 | File browser views | `nk::PlacesSidebar`, `nk::FileList`, `nk::PathBar` over `nk::files` |
 | Font preview and modal chooser | `nk::FontButton`, `nk::FontDialog` with `nk::FontChoice` |
 | Single-selection list inside a group | `nk::ListBox`, `nk::ListBoxOption` |
@@ -1619,10 +1619,37 @@ of ten pages builds one. What switches it is the app's: a `Segmented` (#1275's
 - **Focus is not kept**: a focused control on a page that hides loses focus, as one that leaves
   the tree does.
 - **A page coming on show fades in** with `motion.base` and `motion.ease`, its content forming
-  as a reveal's does (`appear::formation`). The first page a deck shows is just there; with
-  reduced motion, or `.fade(false)`, every page is. There is no slide yet.
+  as a reveal's does (`appear::formation`). With `.slide(true)` (#1275's navigation stack, §21)
+  it also comes in from its side by `S10`, clipped to the deck: from the end for a page later
+  in `pages`, from the start for an earlier one or one whose predecessor left the deck. The first
+  page a deck shows is just there; with reduced motion, or `.fade(false)` without a slide, every
+  page is.
 - **Mistakes are criticals**: a page key used twice, or a `visible` page with no content. The
   deck then shows an empty spacer.
 
-Not carried yet: a slide between pages, restoring the focus a page had, and pages with titles
-or icons for a switcher to read (the app gives the switcher its labels).
+Not carried yet: restoring the focus a page had, and pages with titles or icons for a switcher
+to read (the app gives the switcher its labels). The page leaving is not drawn while the new one
+comes in: only the page on show is in the tree.
+
+## 21. Navigation stack (#1275)
+
+`nk::NavigationStack::new(key, path)` shows the top of a path of pages pushed one over another
+(`Adw.NavigationView`, SwiftUI's `NavigationStack`). The path is the app's: a `Vec` of
+`nk::NavPage`s, bottom first, the last one on top with its content (`NavPage::new(key, title,
+content)`), the ones under it `NavPage::lazy(key, title)`. Pushing is appending to it, going back
+is popping.
+
+- **It is a page deck (§20) that slides.** The pages under the top keep their retained state,
+  so going back finds a page as it was left; a popped page's state goes with it. A pushed page
+  comes in from the end, the page under it comes back from the start.
+- **Back and the title.** In a window, the frame serves it: the app sets `Page { title: <top
+  page's title>, can_back: path.len() > 1 }` and pops on `nk::BACK`. Where there is no frame to
+  do it (a dialog), `NavigationStack::with_header(key, path, back, title_style, label_style)`
+  draws a header above the pages: a back button named "Back to <page under>" holding the
+  `nd-pan-start` glyph and that page's title, which reports `back`, and the top page's title.
+  The header is made of `nk::Button`, `nk::Row`, `nk::Image` and `nk::Label`; its text is the
+  app's, translated as the app's.
+- **An empty path is a critical**; the stack then shows an empty spacer.
+
+Not carried yet: Escape and the back mouse button popping on their own (the app handles them
+as it handles `back`), the swipe gesture, and a page that asks not to be popped.

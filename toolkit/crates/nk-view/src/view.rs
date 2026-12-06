@@ -279,6 +279,10 @@ pub struct Deck {
     pub pages: Vec<Key>,
     /// A newly shown page fades in with the kit's motion tokens.
     pub fade: bool,
+    /// It also slides in from the side it comes from: from the end for a page later in
+    /// `pages`, from the start for an earlier one or after the page it replaces left the deck.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub slide: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -641,6 +645,7 @@ impl Node {
                 visible,
                 pages,
                 fade: true,
+                slide: false,
             }));
         }
         deck
