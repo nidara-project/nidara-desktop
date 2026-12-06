@@ -13,7 +13,7 @@ use crate::{
 };
 use nk::prelude::*;
 use nk::{
-    Activated, Align, Corner, Frame, Ink, Key, KeyInput, Node, Padding, Radius, ScrollBy, Space,
+    Activated, Align, Corner, HostView, Ink, Key, KeyInput, Node, Padding, Radius, ScrollBy, Space,
     Ticked, Tokens, ViewState, Wash,
 };
 use nk_render::{Canvas, ImageFit};
@@ -64,9 +64,9 @@ pub enum Act {
 }
 
 pub struct View {
-    pub state: ViewState,
-    tokens: Option<Tokens>,
-    types: Option<nk::TypeScale>,
+    /// The kit's view on the bar's surface: layout, motion, input, reader nodes, glass
+    /// and paint.
+    pub view: HostView,
     groups_open: HashSet<String>,
     items_open: HashSet<u64>,
     history: Arc<Vec<Banner>>,
@@ -75,8 +75,6 @@ pub struct View {
     pub list: [f64; 4],
     /// The minute the ages were written for.
     pub minute: u64,
-    /// What the last painted frame declared: `material` reads it after `paint`.
-    last: Frame,
     /// The appearance the tokens were read for.
     appearance: Option<nk_platform::portal::Appearance>,
     /// Each row's height when it was last laid out, by its key; a card never laid out is
@@ -85,8 +83,6 @@ pub struct View {
     card_guess: f64,
     /// The list's window the view was built for.
     built: (f64, f64),
-    /// Which control each semantic id published is.
-    ids: HashMap<u64, Key>,
     /// A clear whose cards are still leaving: carried out when the last is gone, or at once
     /// if the centre closes first.
     clearing: Option<nc::Target>,
@@ -103,21 +99,17 @@ pub struct View {
 impl Default for View {
     fn default() -> Self {
         Self {
-            state: ViewState::new(REGIONS),
-            tokens: None,
-            types: None,
+            view: HostView::new(REGIONS),
             groups_open: HashSet::new(),
             items_open: HashSet::new(),
             history: Arc::default(),
             bounds: [0.; 4],
             list: [0.; 4],
             minute: 0,
-            last: Frame::default(),
             appearance: None,
             heights: HashMap::new(),
             card_guess: 96.,
             built: (0., 0.),
-            ids: HashMap::new(),
             clearing: None,
             folding: HashMap::new(),
             error: String::new(),
@@ -282,7 +274,7 @@ impl View {
         // below it; every other row is a placeholder at the height it was laid out at.
         let (offset, viewport) = self.window();
         let (lo, hi) = (offset - viewport, offset + 2. * viewport);
-        let px = |s: Space| self.tokens.as_ref().map_or(16., |t| t.spacing.px(s));
+        let px = |s: Space| self.view.tokens().map_or(16., |t| t.spacing.px(s));
         let height = |key: &str, guess: f64| self.heights.get(key).copied().unwrap_or(guess);
         let mut y = 0.;
         // Whether a row at `y`, `h` tall, is near enough to what shows to be built.
@@ -651,7 +643,7 @@ impl View {
             .entry(path)
             .or_insert_with_key(|path| image::image_dimensions(path).ok())
             .as_ref()?;
-        let tokens = self.tokens.as_ref()?;
+        let tokens = self.view.tokens()?;
         let across = self.width - 2. * tokens.spacing.px(Space::S3);
         tokens.notification.hero_height(across, size)
     }
@@ -691,7 +683,7 @@ impl View {
             Some((key, _)) => format!("clear-group:{key}"),
             None => format!("close:{i}:{c}"),
         };
-        let Some(tokens) = self.tokens.as_ref() else {
+        let Some(tokens) = self.view.tokens() else {
             return nk::Placeholder::new(format!("{lead}{i}/pane"), self.card_guess).into();
         };
         let mut card = nk::NotificationCard::new(
@@ -766,15 +758,14 @@ impl View {
     ) {
         if self.appearance.as_ref() != Some(&look.appearance) {
             self.appearance = Some(look.appearance.clone());
-            self.types = nk::TypeScale::load(&look.exports, &look.appearance)
-                .map_err(|e| eprintln!("nidara-shell: the view has no type scale: {e}"))
-                .ok();
-            self.tokens = tokens(&look.exports, &look.appearance)
-                .map_err(|e| eprintln!("nidara-shell: the NC view has no tokens: {e}"))
-                .ok()
-                .filter(|_| self.types.is_some());
-            self.state
-                .set_reduced_motion(look.appearance.reduced_motion);
+            let types = nk::TypeScale::load(&look.exports, &look.appearance)
+                .map_err(|e| eprintln!("nidara-shell: the view has no type scale: {e}"));
+            let tokens = tokens(&look.exports, &look.appearance)
+                .map_err(|e| eprintln!("nidara-shell: the NC view has no tokens: {e}"));
+            match (tokens, types) {
+                (Ok(t), Ok(ty)) => self.view.set_style(t, ty, look.appearance.reduced_motion),
+                _ => self.view.clear_style(),
+            }
         }
         let style = look.base.clone();
         let strings = Strings::of(look);
@@ -810,7 +801,7 @@ impl View {
         scale: f64,
         now: u64,
     ) {
-        let Some(tokens) = self.tokens.clone() else {
+        let Some(tokens) = self.view.tokens().cloned() else {
             return;
         };
         let live: HashSet<u64> = history.iter().map(|b| b.instance).collect();
@@ -851,21 +842,14 @@ impl View {
             month_name: &month_name,
             error: &self.error,
         });
-        self.state.layout_in(
-            &view,
-            bounds,
-            scale,
-            tokens.with_types(
-                self.types
-                    .as_ref()
-                    .expect("tokens and type scale loaded together"),
-            ),
-            text,
-            Instant::now(),
-        );
-        self.list = self.state.rect(&Key::from("list")).unwrap_or([0.; 4]);
+        self.view.show(&view, bounds, scale, text);
+        self.list = self
+            .view
+            .state_mut()
+            .rect(&Key::from("list"))
+            .unwrap_or([0.; 4]);
         self.built = self.window();
-        for p in self.state.placed() {
+        for p in self.view.state_mut().placed() {
             let k = &p.key.0;
             if matches!(p.what, nk::What::Pane(_))
                 && (k.starts_with('n') || k.starts_with('f') || k.starts_with("g:"))
@@ -889,7 +873,8 @@ impl View {
     /// The list's offset and viewport height; before the first layout, its top and the
     /// whole view's height.
     fn window(&self) -> (f64, f64) {
-        self.state
+        self.view
+            .state()
             .window(&Key::from("list"))
             .unwrap_or((0., self.bounds[3]))
     }
@@ -903,22 +888,11 @@ impl View {
 
     /// A frame of motion; Some when anything changed.
     pub fn tick(&mut self, text: &mut dyn nk_text::TextBackend) -> Option<Ticked> {
-        let tokens = self.tokens.as_ref()?;
-        self.state.animating().then(|| {
-            self.state.tick(
-                tokens.with_types(
-                    self.types
-                        .as_ref()
-                        .expect("tokens and type scale loaded together"),
-                ),
-                text,
-                Instant::now(),
-            )
-        })
+        self.view.tick(text)
     }
 
     pub fn animating(&self) -> bool {
-        self.state.animating()
+        self.view.animating()
     }
 
     pub fn contains(&self, p: (f64, f64)) -> bool {
@@ -926,11 +900,11 @@ impl View {
     }
 
     pub fn key(&mut self, k: KeyInput) -> Option<Activated> {
-        self.state.key(k)
+        self.view.state_mut().key(k)
     }
 
     pub fn scroll(&mut self, by: ScrollBy) -> bool {
-        self.state.scroll(by)
+        self.view.state_mut().scroll(by)
     }
 
     /// What an activation means. Opening and closing a group or a card is the view's own.
@@ -939,10 +913,7 @@ impl View {
         if let Some(key) = s.strip_prefix("group:") {
             if self.groups_open.remove(key) {
                 // Its rows stay built while they roll up.
-                let base = self
-                    .tokens
-                    .as_ref()
-                    .map_or(Duration::ZERO, |t| t.motion.base);
+                let base = self.view.tokens().map_or(Duration::ZERO, |t| t.motion.base);
                 self.folding.insert(key.into(), Instant::now() + base);
             } else {
                 self.groups_open.insert(key.into());
@@ -966,7 +937,8 @@ impl View {
         }
         if s == "clear-all" {
             let cards: Vec<Key> = self
-                .state
+                .view
+                .state_mut()
                 .placed()
                 .iter()
                 .filter(|p| {
@@ -1011,7 +983,8 @@ impl View {
         }
         self.clearing = Some(target);
         match self
-            .state
+            .view
+            .state_mut()
             .cascade(cards, CASCADE, "cleared:now", Instant::now())
         {
             Some(done) => self.activated(&done),
@@ -1025,7 +998,7 @@ impl View {
         self.groups_open.clear();
         self.items_open.clear();
         self.folding.clear();
-        self.state.pointer_leave();
+        self.view.state_mut().pointer_leave();
         self.clearing.take()
     }
 
@@ -1033,10 +1006,10 @@ impl View {
     /// ghost layers first, under its card, then the cards; each ghost cut to its band and to
     /// the list.
     pub fn glass(&self, tone: Tone, shadow: Shadow) -> (Vec<Group>, Vec<nk_wayland::StateRegion>) {
-        let Some(tokens) = self.tokens.as_ref() else {
+        let Some(tokens) = self.view.tokens() else {
             return (vec![], vec![]);
         };
-        let frame = &self.last;
+        let frame = self.view.frame();
         let radius = tokens.radii.px(tokens.notification.corner);
         let mut groups = vec![];
         for (key, list) in groups_of(&self.history) {
@@ -1096,21 +1069,10 @@ impl View {
         art: &Artwork<'_>,
         material: bool,
     ) -> Result<(), String> {
-        let Some(tokens) = self.tokens.as_ref() else {
-            return Ok(());
-        };
-        self.last = self.state.frame(tokens, Instant::now());
-        self.state.paint(
-            c,
-            tokens.with_types(
-                self.types
-                    .as_ref()
-                    .expect("tokens and type scale loaded together"),
-            ),
-            icons,
-            (!material).then_some(&self.last),
-        )?;
-        paint_artwork(&self.state, &self.history, c, art, tokens);
+        self.view.paint(c, icons, material)?;
+        if let Some(tokens) = self.view.tokens() {
+            paint_artwork(self.view.state(), &self.history, c, art, tokens);
+        }
         Ok(())
     }
 
@@ -1128,27 +1090,24 @@ impl View {
             width: self.bounds[2],
             height: self.bounds[3],
         };
-        let tree = self.state.semantics(root, first_id);
-        self.ids = self.state.semantic_keys();
-        tree
+        self.view.semantics(root, first_id)
     }
 
     /// Whether a semantic id is one of the centre's controls.
     pub fn knows(&self, id: u64) -> bool {
-        self.ids.contains_key(&id)
+        self.view.knows(id)
     }
 
     /// A reader's request on one of the centre's controls: None when the id is not the
     /// centre's; else what an activation asks for, if anything.
     pub fn request(&mut self, id: u64, activate: bool) -> Option<Option<Activated>> {
-        let key = self.ids.get(&id)?.clone();
-        Some(self.state.request(&key, activate))
+        self.view.request(id, activate)
     }
 
     /// The first pane the last frame declared: the material's base when the bar's own
     /// capsules are hidden.
     pub fn first_pane(&self) -> Option<Pane> {
-        self.last.panes.first().map(|p| p.pane)
+        self.view.first_pane()
     }
 }
 
@@ -1347,8 +1306,11 @@ mod tests {
     }
     fn laid(history: Vec<Banner>, setup: impl FnOnce(&mut View)) -> Option<View> {
         let mut p = View {
-            tokens: Some(exported()?),
-            types: Some(exported_types()?),
+            view: {
+                let mut v = HostView::new(REGIONS);
+                v.set_style(exported()?, exported_types()?, false);
+                v
+            },
             ..View::default()
         };
         setup(&mut p);
@@ -1374,7 +1336,8 @@ mod tests {
     }
 
     fn panes(p: &View) -> Vec<String> {
-        p.state
+        p.view
+            .state()
             .placed()
             .iter()
             .filter(|q| matches!(q.what, What::Pane(_)))
@@ -1423,10 +1386,10 @@ mod tests {
         // One pane per card, never one around them all: the calendar, chat's card, mail's
         // front card (its older one hidden in the stack), the clear pill.
         assert_eq!(panes(&p), ["calendar", "n2/pane", "f3/pane", "clear"]);
-        let card = p.state.rect(&Key::from("n2/pane")).unwrap();
+        let card = p.view.state().rect(&Key::from("n2/pane")).unwrap();
         assert_eq!((card[0], card[2]), (900., notification_card::WIDTH));
-        let a = p.state.rect(&Key::from("n2/pane")).unwrap();
-        let b = p.state.rect(&Key::from("f3/pane")).unwrap();
+        let a = p.view.state().rect(&Key::from("n2/pane")).unwrap();
+        let b = p.view.state().rect(&Key::from("f3/pane")).unwrap();
         assert!(b[1] >= a[1] + a[3] + 16., "a gap between the cards");
         // Opened, the group shows its header and both cards.
         let Some(mut p) = laid(history, |p| {
@@ -1489,7 +1452,7 @@ mod tests {
             offset: 0.,
         };
         let (groups, _) = p.glass(tone, shadow);
-        let card = p.state.rect(&Key::from("f3/pane")).unwrap();
+        let card = p.view.state().rect(&Key::from("f3/pane")).unwrap();
         let bottom = card[1] + card[3];
         // Two ghosts (three in the group), deepest first, then the panes in their groups.
         let ghosts: Vec<_> = groups
@@ -1503,7 +1466,7 @@ mod tests {
         assert!(ghosts[0].shapes[0].width < ghosts[1].shapes[0].width);
         assert!(ghosts[0].opacity < ghosts[1].opacity);
         // The list leaves room for them: the clear pill starts below the deepest.
-        let pill = p.state.rect(&Key::from("clear")).unwrap();
+        let pill = p.view.state().rect(&Key::from("clear")).unwrap();
         assert!(pill[1] >= bottom + PEEK + STEP);
         // Cards and their ghosts take the CC's 4×1 corner.
         let corner = crate::cc::wide_radius();
@@ -1519,7 +1482,7 @@ mod tests {
             return;
         };
         p.paint(&mut canvas, &mut |_, _| None, &art, true).unwrap();
-        let n = p.glass(tone, shadow).0.len() - p.last.groups(tone, shadow).len();
+        let n = p.glass(tone, shadow).0.len() - p.view.frame().groups(tone, shadow).len();
         assert_eq!(n, 1);
     }
 
@@ -1535,7 +1498,8 @@ mod tests {
             return;
         };
         let built = |p: &View| -> Vec<u64> {
-            p.state
+            p.view
+                .state()
                 .placed()
                 .iter()
                 .filter(|q| matches!(q.what, What::Pane(_)))
@@ -1626,19 +1590,18 @@ mod tests {
     }
     /// What the kit reports by `at`, each acted on as the bar does.
     fn run_to(p: &mut View, at: Instant) -> Vec<Act> {
-        let tokens = p.tokens.clone().unwrap();
+        let tokens = p.view.tokens().cloned().unwrap();
+        let types = p.view.types().cloned().unwrap();
         let done = p
-            .state
-            .tick(
-                tokens.with_types(p.types.as_ref().unwrap()),
-                &mut text(),
-                at,
-            )
+            .view
+            .state_mut()
+            .tick(tokens.with_types(&types), &mut text(), at)
             .activated;
         done.iter().filter_map(|a| p.activated(a)).collect()
     }
     fn card_alpha(p: &View, key: &str) -> f64 {
-        p.state
+        p.view
+            .state()
             .placed()
             .iter()
             .find(|q| q.key.0 == key)
@@ -1663,7 +1626,7 @@ mod tests {
         };
         assert_eq!(p.activated(&clear), Some(Act::Motion));
         assert_eq!(p.activated(&clear), None, "a clear under way is let finish");
-        let base = p.tokens.as_ref().unwrap().motion.base;
+        let base = p.view.tokens().unwrap().motion.base;
         // The newest (top) leaves first; the clear waits for the last.
         assert!(run_to(&mut p, t0 + base + CASCADE / 2).is_empty());
         assert_eq!(card_alpha(&p, "n3/pane"), 0., "the top card is gone");
@@ -1706,7 +1669,7 @@ mod tests {
             value: None,
         };
         assert_eq!(p.activated(&a), Some(Act::Motion));
-        let base = p.tokens.as_ref().unwrap().motion.base;
+        let base = p.view.tokens().unwrap().motion.base;
         let done = run_to(&mut p, t0 + base + CASCADE * 4);
         assert_eq!(done, [Act::Nc(nc::Target::ClearGroup("mail".into()))]);
         for k in ["g:mail/header", "n3/pane", "n2/pane", "n1/pane"] {
@@ -1735,7 +1698,7 @@ mod tests {
         assert_eq!(p.activated(&fold), Some(Act::Rebuild));
         // Its rows stay built for the reveal's closing (`dur-base`). The deadline is held off
         // here: laying out below looks fonts up, which under a loaded test run can outlast it.
-        let base = p.tokens.as_ref().unwrap().motion.base;
+        let base = p.view.tokens().unwrap().motion.base;
         let until = p.folding["mail"];
         assert!(until >= t0 + base && until <= Instant::now() + base);
         p.folding
@@ -1765,7 +1728,7 @@ mod tests {
             "{:?}",
             panes(&p)
         );
-        assert!(p.state.animating(), "the reveal closes");
+        assert!(p.view.state().animating(), "the reveal closes");
         // Once rolled up, a rebuild leaves them out.
         for until in p.folding.values_mut() {
             *until = Instant::now();
@@ -1781,7 +1744,7 @@ mod tests {
         assert_eq!(p.activated(&open), Some(Act::Rebuild));
         relay(&mut p);
         assert!(panes(&p).contains(&"g:mail/header".to_string()));
-        assert!(p.state.animating(), "the reveal opens");
+        assert!(p.view.state().animating(), "the reveal opens");
     }
 
     #[test]
@@ -1795,16 +1758,25 @@ mod tests {
         let Some(mut p) = laid(history, |_| {}) else {
             return;
         };
-        let h = |p: &View, k: &str| p.state.rect(&Key::from(k)).unwrap()[3];
+        let h = |p: &View, k: &str| p.view.state().rect(&Key::from(k)).unwrap()[3];
         assert_eq!(h(&p, "n1/pane"), h(&p, "n2/pane"), "one height");
         // The long one offers more; at rest its age shows, hovered its chevron instead.
-        let i = |p: &View, k: &str| p.state.placed().iter().position(|q| q.key.0 == k).unwrap();
+        let i = |p: &View, k: &str| {
+            p.view
+                .state()
+                .placed()
+                .iter()
+                .position(|q| q.key.0 == k)
+                .unwrap()
+        };
         let (age, more) = (i(&p, "n2/age"), i(&p, "n2/more"));
-        assert!(p.state.shown(age) && !p.state.shown(more));
-        let r = p.state.rect(&Key::from("n2/pane")).unwrap();
-        p.state.pointer_motion(r[0] + r[2] / 2., r[1] + r[3] / 2.);
-        assert!(!p.state.shown(age) && p.state.shown(more));
-        assert!(p.state.placed().iter().all(|q| q.key.0 != "n1/more"));
+        assert!(p.view.state().shown(age) && !p.view.state().shown(more));
+        let r = p.view.state().rect(&Key::from("n2/pane")).unwrap();
+        p.view
+            .state_mut()
+            .pointer_motion(r[0] + r[2] / 2., r[1] + r[3] / 2.);
+        assert!(!p.view.state().shown(age) && p.view.state().shown(more));
+        assert!(p.view.state().placed().iter().all(|q| q.key.0 != "n1/more"));
     }
 
     #[test]
@@ -1838,7 +1810,8 @@ mod tests {
         };
         let thumbs: Vec<_> = (1..=4)
             .filter(|i| {
-                p.state
+                p.view
+                    .state()
                     .rect(&Key::from(format!("n{i}/thumb").as_str()))
                     .is_some()
             })
@@ -1881,7 +1854,7 @@ mod tests {
         let (Some(shut), Some(open)) = (shut, open) else {
             return;
         };
-        let at = |p: &View, k: &str| p.state.rect(&Key::from(k));
+        let at = |p: &View, k: &str| p.view.state().rect(&Key::from(k));
         // Shut, every picture is a thumbnail; a big one makes its card one to open.
         for i in 1..=3 {
             assert!(at(&shut, &format!("n{i}/thumb")).is_some());
@@ -1895,7 +1868,7 @@ mod tests {
         assert!(at(&open, "n1/thumb").is_none());
         let hero = at(&open, "n1/hero").expect("the picture across the card");
         let card = at(&open, "n1/pane").unwrap();
-        let pad = open.tokens.as_ref().unwrap().spacing.px(Space::S3);
+        let pad = open.view.tokens().unwrap().spacing.px(Space::S3);
         assert!(
             (hero[2] - (card[2] - 2. * pad)).abs() <= 1.,
             "{hero:?} in {card:?}"
@@ -1933,14 +1906,14 @@ mod tests {
             let Some(mut p) = p else {
                 return;
             };
-            let r = p.state.rect(&Key::from("n1/pane")).unwrap();
+            let r = p.view.state().rect(&Key::from("n1/pane")).unwrap();
             let (x, y) = (r[0] + r[2] / 2., r[1] + r[3] / 2.);
-            p.state.pointer_motion(x, y);
-            p.state.button(true, Instant::now());
-            p.state.pointer_motion(x + dx, y);
+            p.view.state_mut().pointer_motion(x, y);
+            p.view.state_mut().button(true, Instant::now());
+            p.view.state_mut().pointer_motion(x + dx, y);
             let title = card_alpha(&p, "n1/title");
             assert!(title > 0. && title < 0.5, "{title}");
-            let art: Vec<_> = artwork(&p.state, &p.history)
+            let art: Vec<_> = artwork(p.view.state(), &p.history)
                 .iter()
                 .map(|(q, slot, ..)| (slot.to_string(), q.alpha))
                 .collect();
@@ -1959,8 +1932,12 @@ mod tests {
         }) else {
             return;
         };
-        let at = p.state.rect(&Key::from("error")).expect("the error shows");
-        let pill = p.state.rect(&Key::from("clear")).unwrap();
+        let at = p
+            .view
+            .state()
+            .rect(&Key::from("error"))
+            .expect("the error shows");
+        let pill = p.view.state().rect(&Key::from("clear")).unwrap();
         assert!(at[1] < pill[1], "above the clear pill");
         let tree = p.semantics(nc::PANEL + 1);
         assert_eq!(

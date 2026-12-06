@@ -98,6 +98,8 @@ pub use window::{
 };
 mod window_appearance;
 pub use window_appearance::{AppearanceRefresh, WindowAppearance};
+mod host_view;
+pub use host_view::HostView;
 
 #[cfg(test)]
 mod tests;

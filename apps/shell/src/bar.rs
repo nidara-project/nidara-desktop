@@ -2303,10 +2303,10 @@ impl Application for Bar {
             Event::Motion(x, y) => {
                 self.pointer = (x, y);
                 self.pointer_inside = true;
-                if self.nc_open() && self.nc_view.state.pointer_motion(x, y) {
+                if self.nc_open() && self.nc_view.view.state_mut().pointer_motion(x, y) {
                     w.redraw();
                 }
-                if self.banners.state.pointer_motion(x, y) {
+                if self.banners.view.state_mut().pointer_motion(x, y) {
                     w.redraw();
                 }
                 self.card_hover(self.banners.at((x, y)));
@@ -2332,7 +2332,9 @@ impl Application for Bar {
             }
             Event::PointerLeave => {
                 self.pointer_inside = false;
-                if self.nc_view.state.pointer_leave() | self.banners.state.pointer_leave() {
+                if self.nc_view.view.state_mut().pointer_leave()
+                    | self.banners.view.state_mut().pointer_leave()
+                {
                     w.redraw();
                 }
                 self.card_hover(None);
@@ -2353,10 +2355,10 @@ impl Application for Bar {
                     serde_json::json!({"point":[p.0,p.1],"nc":self.nc_open(),"whole":self.input==[[-1;4]]}),
                 );
                 if self.banners.at(p).is_some() {
-                    self.banners.state.button(true, Instant::now());
+                    self.banners.view.state_mut().button(true, Instant::now());
                     w.redraw();
                 } else if self.nc_open() && self.nc_view.contains(p) {
-                    self.nc_view.state.button(true, Instant::now());
+                    self.nc_view.view.state_mut().button(true, Instant::now());
                     w.redraw();
                 } else if self.cc_open() && self.cc.contains(p) {
                     if let Some(act) = self.cc.press(p, &self.frame.status) {
@@ -2376,14 +2378,14 @@ impl Application for Bar {
                 ..
             } => {
                 if self.nc_open() {
-                    let activated = self.nc_view.state.button(false, Instant::now());
+                    let activated = self.nc_view.view.state_mut().button(false, Instant::now());
                     w.redraw();
                     if let Some(a) = activated {
                         self.nc_view_act(a, Some(serial), w);
                     }
                 }
                 // A press on a banner: the kit says what it was (a swipe ends in a tick).
-                let activated = self.banners.state.button(false, Instant::now());
+                let activated = self.banners.view.state_mut().button(false, Instant::now());
                 if let Some(a) = activated {
                     w.redraw();
                     self.banner_act(a, Some(serial), w);

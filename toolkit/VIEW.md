@@ -165,6 +165,15 @@ rest. The host gives it a popup where the role has popups and a sublayer where i
 (`NavigationSplitView`'s role).
 
 ### API, in outline
+One view (`nk::HostView`, built):
+```rust
+let mut cards = nk::HostView::new(REGIONS);      // its region ids start here
+cards.set_style(tokens, types, reduced_motion);
+cards.show(&tree, rect, scale, text);              // lays the tree out in its rect
+cards.takes_pointer(p); cards.paint(c, icons, material)?; cards.glass(tone, shadow);
+cards.semantics(root, first_id); cards.request(id, activate);
+```
+A surface's views together (`nk::Host`, step 2b):
 ```rust
 let mut host = nk::Host::new(look, text, glyphs, reduced_motion);
 let cards = host.add_view("banners");            // a view and its region range
@@ -179,12 +188,15 @@ host.sync(surface)?;                             // input region and reader tree
 same helper, `nk::run_layer_surface`, so a panel or a widget board is written like an app.
 
 ### Order
+Bottom-up. The shell's panels have the plainest glue, so the host starts there. The window,
+which has the most behaviour to keep, moves once the host carries its menus and popups.
+
 | Step | What | Shows in the desktop |
 |---|---|---|
-| 2a | `nk_wayland::Toplevel` → `Surface` (done). Build `nk::Host` from the parts of `window.rs` that are not the window's, and `nk::Window` uses it | Nothing changes. Settings, the gallery and the file chooser keep their tests and their look |
-| 2b | The bar's surface runs on `Host`: the banners first (the smallest view), then the notification centre, the control centre and its pages, the launcher and the bar row. Each drops its glue | Nothing should change; each view is checked in the harness |
+| 2a | `nk_wayland::Toplevel` → `Surface`. **`nk::HostView`**: one view on a surface (layout in a rect, motion, input, panes that take the pointer, reader nodes and requests, glass, paint). The banners and the notification centre drop their glue onto it | Nothing changes. **Done** |
+| 2b | **`nk::Host`**: a surface's views together. It routes the pointer to the view whose pane is under it, moves the keyboard focus between views, splices the reader tree, merges the glass and derives the input region. The bar's surface runs on it, and the control centre with its pages, the launcher and the bar row move to `HostView` | Nothing should change; each view is checked in the harness |
 | 2c | Menus, popovers and tooltips as widgets that ask their host for room; `LayerMenu` removed | Nothing changes |
-| 2d | The lock screen on `Host` | Nothing changes |
+| 2d | The lock screen on `Host`; `nk::Window` on `Host`, keeping only window controls, the title band and dialogs | Nothing changes |
 | 2e | The sidebar leaves `nk::Window` as a level 3 assembly | Nothing changes |
 
 The dock keeps its own measure rule (owner, 2026-11-12). Whether it runs on `Host` is decided
