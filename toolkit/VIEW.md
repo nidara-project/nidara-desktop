@@ -39,6 +39,7 @@ the tree with `.into()`. The setters every piece has (`grow`, `width`, `height`,
 | Text the kit edits; text the app edits; search | `nk::Entry`, `nk::Field`, `nk::SearchEntry` |
 | A header that shows what follows; a long list | `nk::Expander`, `nk::ListView` |
 | Pages of which one shows at a time (§20); pages pushed over one another (§21) | `nk::PageDeck` of `nk::DeckPage`s; `nk::NavigationStack` of `nk::NavPage`s |
+| Work of unknown length; a view with nothing to show yet (§22) | `nk::Spinner`, `nk::EmptyState` |
 | File browser views | `nk::PlacesSidebar`, `nk::FileList`, `nk::PathBar` over `nk::files` |
 | Font preview and modal chooser | `nk::FontButton`, `nk::FontDialog` with `nk::FontChoice` |
 | Single-selection list inside a group | `nk::ListBox`, `nk::ListBoxOption` |
@@ -1653,3 +1654,39 @@ is popping.
 
 Not carried yet: Escape and the back mouse button popping on their own (the app handles them
 as it handles `back`), the swipe gesture, and a page that asks not to be popped.
+
+## 22. Spinner and empty state (#1275)
+
+`nk::Spinner::new(key, size)` says work is going on whose length is not known (`Gtk.Spinner`,
+`Adw.Spinner`, SwiftUI's `ProgressView()`): an arc turning over a faint ring, `size` across.
+
+- **Drawn, never a control.** No pointer, no Tab stop, nothing of its own for a reader: the words
+  beside it say what is loading. The app shows it while the work runs and leaves it out of the
+  tree when it ends; there is no "stopped" spinner.
+- **It turns with the view's clock.** `ViewState` keeps the seconds since it began, set at each
+  `tick` and `frame`, and hands them to components as `Paint::clock`. While a spinner is placed
+  and visible, `ViewState::animating` stays true, so the window keeps ticking and repainting;
+  once none is on show it stops. Every spinner in a view turns together.
+- **It turns with reduced motion too**, as GTK's and AppKit's do: it is the only sign the work
+  goes on.
+- **Its look is tokens** (`toolkit/tokens/status.json` `spinner`): the stroke as a share of its
+  size with a floor, the arc's length, the period of a turn, the text colour (never the accent,
+  which marks selection) over a ring in the border colour.
+
+`nk::EmptyState::new(key, icon, title, title_style)` is a view with nothing to show yet
+(`Adw.StatusPage`, SwiftUI's `ContentUnavailableView`): a large dim glyph, the title, then
+optionally `.description(text, style)` dimmer under it and `.child(node)` — what it offers to do
+about it, usually an `nk::Button`, which stays a live control. `.loading()` puts a spinner in
+place of the glyph, `.no_icon()` leaves both out, `.compact()` takes the smaller glyph for a pane
+or a popup.
+
+- **It is a component** (`Part::EmptyState`), so it reads its measures from the tokens as it
+  builds (`status.json` `empty`): the glyph's size, the gaps between its parts as spacing steps,
+  and the width its texts wrap at, at most.
+- **Centred both ways and growing.** It takes the room its stack gives it and puts its column in
+  the middle; the texts wrap centred, at most the tokens' width and narrower when the room is.
+- **`Node::max_width`** is what holds the texts to that width: a node at most this wide however
+  much its parent gives it. It is the kit's, available to any node through the same tokens rule.
+
+Not carried yet: a spinner's busy state to a reader (`Adw.Spinner` is not announced either; an
+app says it in its label), and an empty state's own scroll when its texts outgrow a short pane.

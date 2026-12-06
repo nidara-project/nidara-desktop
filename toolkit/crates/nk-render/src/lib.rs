@@ -305,7 +305,7 @@ impl Canvas {
         }
         self.context.push_clip_rect(&rect(r));
     }
-    /// Content, not material: a clockwise meter arc with round stroke ends.
+    /// Content, not material: a clockwise meter arc with round stroke ends, from the top.
     pub fn progress_arc(
         &mut self,
         center: (f64, f64),
@@ -314,12 +314,25 @@ impl Canvas {
         fraction: f64,
         color: Color,
     ) {
+        self.arc(center, radius, width, 0., fraction, color);
+    }
+    /// A clockwise arc with round stroke ends: `fraction` of the circle, starting `start` of a
+    /// turn clockwise from the top.
+    pub fn arc(
+        &mut self,
+        center: (f64, f64),
+        radius: f64,
+        width: f64,
+        start: f64,
+        fraction: f64,
+        color: Color,
+    ) {
         if self.record(None, || {
-            Command::Arc(center, radius, width, fraction, color)
+            Command::Arc(center, radius, width, start, fraction, color)
         }) {
             return;
         }
-        if ![center.0, center.1, radius, width, fraction]
+        if ![center.0, center.1, radius, width, start, fraction]
             .iter()
             .all(|n| n.is_finite())
             || radius <= 0.
@@ -334,7 +347,7 @@ impl Canvas {
         let count = (fraction * 192.).ceil().max(2.) as usize;
         let mut path = BezPath::new();
         for i in 0..=count {
-            let angle = std::f64::consts::TAU * fraction * i as f64 / count as f64
+            let angle = std::f64::consts::TAU * (start + fraction * i as f64 / count as f64)
                 - std::f64::consts::FRAC_PI_2;
             let p = (
                 center.0 + radius * angle.cos(),

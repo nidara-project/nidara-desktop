@@ -58,6 +58,12 @@ pub(crate) fn tokens() -> Tokens {
         .unwrap(),
         switch: switch_from(&switch(), &set).unwrap(),
         badge: crate::tokens::badge_from(&badge(), &set).unwrap(),
+        status: crate::tokens::status_from(
+            &serde_json::from_str::<serde_json::Value>(include_str!("../../../tokens/status.json"))
+                .unwrap()["default"],
+            &set,
+        )
+        .unwrap(),
         cropper: crate::tokens::cropper_from(&json!({"size": 320, "veil": "rgba(0, 0, 0, 0.55)",
             "edge": "rgba(255, 255, 255, 0.9)", "edgeWidth": 2, "keyStep": 0.05}))
         .unwrap(),
@@ -7564,4 +7570,111 @@ fn a_navigation_stacks_back_button_is_named_after_the_page_under_it() {
         panic!("not a control")
     };
     assert_eq!(c.name, "Back to Files");
+}
+
+fn spinner_view(on: bool) -> Node {
+    let mut row = vec![Node::text("label", "Loading", style(14.))];
+    if on {
+        row.push(crate::Spinner::new("spin", 32.).into());
+    }
+    Node::row("row", row)
+}
+
+#[test]
+fn a_spinner_on_show_keeps_the_view_animating_even_with_reduced_motion() {
+    let t0 = Instant::now();
+    let mut s = laid(&spinner_view(false), (200., 60.), 1.);
+    assert!(!s.animating());
+    relaid(&mut s, &spinner_view(true), t0);
+    assert!(s.animating(), "it turns while it is on show");
+    s.set_reduced_motion(true);
+    relaid(&mut s, &spinner_view(true), t0);
+    assert!(s.animating(), "it is the only sign the work goes on");
+    relaid(&mut s, &spinner_view(false), t0);
+    assert!(!s.animating(), "gone, nothing left to turn");
+}
+
+#[test]
+fn a_spinner_turns_with_the_views_clock() {
+    let tk = tokens();
+    let s0 = laid(&crate::Spinner::new("spin", 32.).into(), (40., 40.), 1.);
+    let paint = |s: &mut ViewState, at: Instant| -> Vec<u8> {
+        s.frame(&tk, at);
+        let mut c = nk_render::Canvas::new(40, 40, 1.);
+        s.paint(&mut c, tk.with_types(&types()), &mut |_, _| None, None)
+            .unwrap();
+        c.finish()
+    };
+    let mut s = s0;
+    let now = Instant::now();
+    let a = paint(&mut s, now);
+    assert!(a.chunks(4).any(|p| p[3] > 0), "the spinner is drawn");
+    let quarter = tk.status.period / 4;
+    let b = paint(&mut s, now + quarter);
+    assert_ne!(a, b, "a quarter turn later the arc has moved");
+    let c = paint(&mut s, now + tk.status.period);
+    assert_eq!(a, c, "a whole turn later it is where it was");
+    assert_eq!(
+        crate::components::spinner_phase(0.25, std::time::Duration::from_secs(1)),
+        0.25
+    );
+}
+
+fn empty(width: f64, offer: bool) -> ViewState {
+    let mut e = crate::EmptyState::new("empty", "nd-folder", "No Files Here", style(20.))
+        .description(
+            "Files you put in this folder show up here. Drag some in, or make a new one from the menu.",
+            style(14.),
+        );
+    if offer {
+        e = e.child(crate::Button::new(
+            "empty/new",
+            "New Folder",
+            "new-folder",
+            style(14.),
+        ));
+    }
+    laid(&e.into(), (width, 600.), 1.)
+}
+
+#[test]
+fn an_empty_state_centres_its_texts_at_most_the_tokens_width() {
+    let max = tokens().status.empty_width;
+    let s = empty(900., false);
+    let d = rect(&s, "empty/description");
+    assert!(d[2] <= max + 0.5, "at most {max} wide, got {}", d[2]);
+    assert!(
+        d[2] > max / 2.,
+        "and it uses that room to wrap, got {}",
+        d[2]
+    );
+    let centre = |r: Rect| r[0] + r[2] / 2.;
+    assert!((centre(d) - 450.).abs() < 1., "centred: {d:?}");
+    assert!((centre(rect(&s, "empty/title")) - 450.).abs() < 1.);
+    assert!((centre(rect(&s, "empty/icon")) - 450.).abs() < 1.);
+    let icon = rect(&s, "empty/icon");
+    assert_eq!(icon[2], tokens().status.empty_icon);
+    assert!(icon[1] > 0., "centred down the page too");
+    // Narrower than the tokens' width, it wraps in what it has.
+    let s = empty(240., false);
+    assert!(rect(&s, "empty/description")[2] <= 240.);
+}
+
+#[test]
+fn an_empty_states_offer_is_a_live_control_under_its_texts() {
+    let mut s = empty(600., true);
+    let d = rect(&s, "empty/description");
+    let b = rect(&s, "empty/new");
+    assert!(b[1] >= d[1] + d[3], "under the description");
+    s.key(KeyInput::Tab);
+    assert_eq!(s.focus(), Some(&Key::from("empty/new")));
+}
+
+#[test]
+fn a_loading_empty_state_shows_a_spinner_instead_of_its_glyph() {
+    let e = crate::EmptyState::new("empty", "nd-folder", "Loading Files", style(20.)).loading();
+    let s = laid(&e.into(), (600., 600.), 1.);
+    assert!(s.rect(&Key::from("empty/icon")).is_none());
+    assert!(s.rect(&Key::from("empty/spinner")).is_some());
+    assert!(s.animating());
 }

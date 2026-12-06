@@ -288,7 +288,7 @@ NON_VISUAL = re.compile(r"Gesture|Controller|SizeGroup|StringList|Adjustment|Mod
                         r"DropTarget|DragSource|^Adw\.Layout$|BindingGroup|Sound|Validator|Manager$")
 SPACE = [(4, "S1"), (8, "S2"), (12, "S3"), (16, "S4"), (20, "S5"), (24, "S6"), (32, "S8"), (40, "S10")]
 # Properties a translation consumes or deliberately drops (porting.md → Properties).
-HANDLED = {"tag", "pop-on-escape", "can-pop", "animate-transitions", "visible-child-name", "visible-child", "transition-duration", "hhomogeneous",
+HANDLED = {"tag", "description", "spinning", "pop-on-escape", "can-pop", "animate-transitions", "visible-child-name", "visible-child", "transition-duration", "hhomogeneous",
            "vhomogeneous", "interpolate-size", "enable-transitions", "label", "title", "subtitle", "icon-name", "orientation", "spacing", "hexpand", "vexpand",
            "halign", "valign", "visible", "sensitive", "ellipsize", "wrap", "max-width-chars", "lines",
            "use-underline", "use-markup", "css-classes", "name", "child", "content", "active",
@@ -606,6 +606,22 @@ class Port:
             return self.deck(o, key, kids, depth)
         if cls in ("Adw.NavigationView",):
             return self.navigation(o, key, kids, depth)
+        if cls in ("Gtk.Spinner", "Adw.Spinner"):
+            # Gtk.Spinner is 16 px unless sized; Adw.Spinner fills what it is given, 32 is its usual.
+            size = "16.0" if cls == "Gtk.Spinner" else "32.0"
+            return f"nk::Spinner::new({k}, {size})  // shown while the work runs: leave it out of the tree after"
+        if cls in ("Adw.StatusPage",):
+            icon = o.props.get("icon-name", Value("lit", "")).text
+            code = f'nk::EmptyState::new({k}, "nd-…" /* {icon}: its nd- name */, {title or json.dumps('')}, {style}.clone())'
+            desc = self.text(o, "description")
+            if desc:
+                code += f"\n{'    ' * (depth + 1)}.description({desc}, {style}.clone())"
+            child = kids[0] if kids else None
+            if child:
+                inner = [x for x in self.emit(child, key, depth + 1) if not x.lstrip().startswith("//")]
+                if inner:
+                    code += f"\n{'    ' * (depth + 1)}.child({inner[0].strip()})"
+            return code
         if cls in ("Adw.ViewSwitcher", "Adw.ViewSwitcherBar", "Adw.ToggleGroup"):
             return f"nk::Segmented::new({k}, {title or json.dumps('')}, {action}, m.{field(key.split('/')[-1])}_options.clone(), m.{field(key.split('/')[-1])})"
         if cls in ("Adw.ApplicationWindow", "Adw.Window", "Gtk.ApplicationWindow", "Gtk.Window"):

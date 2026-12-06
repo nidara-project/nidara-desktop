@@ -550,6 +550,10 @@ impl Layouter<'_> {
         }
     }
     fn natural(&mut self, n: &Node) -> f64 {
+        let w = self.natural_unbounded(n);
+        n.max_width.map_or(w, |m| w.min(m))
+    }
+    fn natural_unbounded(&mut self, n: &Node) -> f64 {
         if let Some(w) = n.width {
             return w;
         }
@@ -586,6 +590,10 @@ impl Layouter<'_> {
         width
     }
     fn min(&mut self, n: &Node) -> f64 {
+        let w = self.min_unbounded(n);
+        n.max_width.map_or(w, |m| w.min(m))
+    }
+    fn min_unbounded(&mut self, n: &Node) -> f64 {
         if let Some(w) = n.width {
             return w;
         }
@@ -624,7 +632,10 @@ impl Layouter<'_> {
     }
 
     fn measure(&mut self, n: &Node, width: f64, previous: Option<Previous<'_>>) -> Measured {
-        let available = n.width.unwrap_or(width);
+        let available = n
+            .width
+            .unwrap_or(width)
+            .min(n.max_width.unwrap_or(f64::INFINITY));
         let previous = previous.filter(|p| {
             p.node.key == n.key
                 && std::mem::discriminant(&p.node.kind) == std::mem::discriminant(&n.kind)

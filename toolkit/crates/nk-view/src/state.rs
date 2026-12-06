@@ -164,6 +164,12 @@ pub struct ViewState {
     caret_since: Instant,
     /// Whether this frame draws the cursor, from `frame`'s time.
     caret_on: bool,
+    /// When the view began, and seconds since then at the last `tick` or `frame`: the clock
+    /// a spinner turns by (§22).
+    epoch: Instant,
+    clock: f64,
+    /// A spinner is on show, so the view keeps animating while it is.
+    spinning: bool,
     profile: bool,
     metrics: LayoutMetrics,
     placed: Vec<Placed>,
@@ -246,6 +252,9 @@ impl ViewState {
             caret_blink: false,
             caret_since: Instant::now(),
             caret_on: true,
+            epoch: Instant::now(),
+            clock: 0.,
+            spinning: false,
             profile: false,
             metrics: LayoutMetrics::default(),
             placed: vec![],
@@ -637,6 +646,7 @@ impl ViewState {
         now: Instant,
     ) -> Ticked {
         let tokens = look.tokens;
+        self.set_clock(now);
         if !self.animating() {
             return Ticked::default();
         }
@@ -665,10 +675,15 @@ impl ViewState {
         }
     }
 
-    /// Whether a reveal eases, a pane slides, a scroll waits to be laid out, or a scroll bar
-    /// shows: the surface keeps calling `tick`.
+    /// Whether a reveal eases, a pane slides, a scroll waits to be laid out, a scroll bar
+    /// shows, or a spinner is on show: the surface keeps calling `tick`. A spinner turns with
+    /// reduced motion too (§22).
     pub fn animating(&self) -> bool {
-        self.motion.animating() || self.pending || self.bars_busy
+        self.motion.animating() || self.pending || self.bars_busy || self.spinning
+    }
+
+    fn set_clock(&mut self, now: Instant) {
+        self.clock = now.saturating_duration_since(self.epoch).as_secs_f64();
     }
 
     /// Reduced motion: reveals and slides land at once.
@@ -823,6 +838,11 @@ impl ViewState {
             self.bounds[0] + self.bounds[2],
             self.scale,
         );
+        self.spinning = placed.iter().any(|p| {
+            p.visible().is_some()
+                && p.alpha > 0.
+                && matches!(p.part(), Some(crate::Part::Spinner(_)))
+        });
         self.placed = placed;
     }
 
@@ -2041,6 +2061,7 @@ impl ViewState {
     /// every other control at rest (alpha 0, so a hover fades in).
     pub fn frame(&mut self, tokens: &Tokens, now: Instant) -> Frame {
         self.caret_on = self.caret_phase(now).0;
+        self.set_clock(now);
         let washes = &tokens.washes;
         let fade = Duration::from_millis(washes.fade_ms as u64);
         self.fading.retain(|_, until| *until > now);
@@ -2671,6 +2692,7 @@ impl ViewState {
                         corner,
                         state: self.components.get(&p.key),
                         caret: self.caret_on,
+                        clock: self.clock,
                         read: Read {
                             look,
                             ..self.context(i)
@@ -2794,6 +2816,7 @@ impl ViewState {
                         corner,
                         state: self.components.get(&p.key),
                         caret: self.caret_on,
+                        clock: self.clock,
                         read: Read {
                             look,
                             ..self.context(i)
