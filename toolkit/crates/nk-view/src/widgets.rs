@@ -10,6 +10,7 @@
 pub use crate::components::Arrangement;
 use crate::components::{
     ButtonAppearance, Disclosure, EditableField, ListSource, LongList, RowMark, Search,
+    TableColumn, TableMode, TableSort, TableSource,
 };
 use crate::tokens::Space;
 use crate::view::{
@@ -1634,6 +1635,117 @@ impl<S: ListSource + ?Sized> From<ListView<'_, S>> for Node {
         }
         if let Some(state) = l.shown {
             n = n.shown(state);
+        }
+        n
+    }
+}
+/// A table: rows of cells under named columns, built only in view as a `ListView`'s
+/// (`Gtk.ColumnView`), sorted from its headers and, with rows that open, a tree
+/// (`Gtk.TreeExpander`). The app holds the rows in their current order and what is open; the
+/// selection follows the row's key through sorting and filtering (VIEW.md §25).
+#[must_use]
+pub struct Table<'a, S: TableSource + ?Sized> {
+    key: Key,
+    name: String,
+    changed: String,
+    list: LongList,
+    mode: TableMode,
+    window: Option<(f64, f64)>,
+    source: &'a S,
+    height: Option<f64>,
+    width: Option<f64>,
+    enabled: bool,
+}
+impl<'a, S: TableSource + ?Sized> Table<'a, S> {
+    /// One row per key, in the order the app shows them, from `source`; `changed` reports
+    /// the chosen row's key in `Value::Text`. An absent `selected` key leaves no row chosen.
+    pub fn new(
+        key: impl Into<Key>,
+        name: impl Into<String>,
+        changed: impl Into<String>,
+        source: &'a S,
+        keys: Vec<Key>,
+        row_height: f64,
+        selected: Option<&Key>,
+    ) -> Self {
+        let index = selected.and_then(|selected| keys.iter().position(|key| key == selected));
+        let mut list = LongList::new(keys.len(), 0, row_height);
+        list.selected = index;
+        list.selection_keys = Some(keys);
+        Self {
+            key: key.into(),
+            name: name.into(),
+            changed: changed.into(),
+            list,
+            mode: TableMode::new(vec![]),
+            window: None,
+            source,
+            height: None,
+            width: None,
+            enabled: true,
+        }
+    }
+    /// The columns, in order; at least one.
+    pub fn columns(mut self, columns: Vec<TableColumn>) -> Self {
+        self.mode.columns = columns;
+        self
+    }
+    /// The rows sorted as `sort` says (the app sorted them); a sortable column's header
+    /// reports `action` with the column's key in `Value::Text`. `TableSort::clicked` is the
+    /// order it asks for.
+    pub fn sort(mut self, sort: Option<TableSort>, action: impl Into<String>) -> Self {
+        self.mode.sort = sort;
+        self.mode.sort_action = Some(action.into());
+        self
+    }
+    /// A tree: a row that opens reports `action` with its key in `Value::Text` when its
+    /// chevron, Left or Right opens or closes it; the app then shows or hides its rows.
+    pub fn opens(mut self, action: impl Into<String>) -> Self {
+        self.mode.open_action = Some(action.into());
+        self
+    }
+    /// Reported when a row is activated (double-click, Enter), with its key.
+    pub fn activate(mut self, action: impl Into<String>) -> Self {
+        self.list.activate = Some(action.into());
+        self
+    }
+    /// The part of the rows in view, `(offset, height)`, from `Host::scroll_window` with
+    /// `Table::scroll_key`; without it only the selected row is built.
+    pub fn window(mut self, window: Option<(f64, f64)>) -> Self {
+        self.window = window;
+        self
+    }
+    /// Laid out at this height: how many rows it shows under the header.
+    pub fn height(mut self, px: f64) -> Self {
+        self.height = Some(px);
+        self
+    }
+    pub fn width(mut self, px: f64) -> Self {
+        self.width = Some(px);
+        self
+    }
+    pub fn enabled(mut self, on: bool) -> Self {
+        self.enabled = on;
+        self
+    }
+}
+impl Table<'static, dyn TableSource> {
+    /// The key of a table's scroll region, for `Host::scroll_window`.
+    pub fn scroll_key(key: &Key) -> Key {
+        LongList::scroll_key(key)
+    }
+}
+impl<S: TableSource + ?Sized> From<Table<'_, S>> for Node {
+    fn from(t: Table<'_, S>) -> Node {
+        let mut n = t
+            .list
+            .table_node(t.key, t.name, t.changed, t.window, t.source, t.mode)
+            .enabled(t.enabled);
+        if let Some(h) = t.height {
+            n = n.height(h);
+        }
+        if let Some(w) = t.width {
+            n = n.width(w);
         }
         n
     }

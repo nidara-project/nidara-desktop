@@ -7,7 +7,9 @@
 //! and what an `Activated` means.
 pub mod components;
 pub use components::{ArrangementItem, ArrangementProjection};
-pub use components::{ListSource, RowInfo};
+pub use components::{
+    ListSource, RowInfo, SortOrder, TableColumn, TableRow, TableSort, TableSource,
+};
 pub mod appear;
 pub mod diagnostics;
 pub use appear::{Appear, Look as AppearLook, Style as AppearStyle};
@@ -75,8 +77,8 @@ pub use widgets::{
     Label, ListBox, ListBoxOption, ListRow, ListView, MenuButton, MenuItem, MenuSeparator, NavPage,
     NavigationStack, Overlay, PageDeck, Pane, PasswordEntry, Picture, PictureGrid, Placeholder,
     Revealer, Row, Scroll, SearchEntry, Segmented, SidebarEntry, SidebarList, Slider, SliderEnd,
-    SliderRange, Slot, Spacer, Spinner, Swatches, Switch, TimeField, Toast, ToastOverlay, Widget,
-    prelude,
+    SliderRange, Slot, Spacer, Spinner, Swatches, Switch, Table, TimeField, Toast, ToastOverlay,
+    Widget, prelude,
 };
 pub use window::{
     Alert, AlertCountdown, AppWindow, CONTENT, Dialog, DialogAnswer, DialogButton, DialogContent,
@@ -100,6 +102,9 @@ mod long_list_tests;
 
 #[cfg(test)]
 mod picture_tests;
+
+#[cfg(test)]
+mod table_tests;
 
 pub use components::FocusOutline;
 pub use state::LayoutMetrics;

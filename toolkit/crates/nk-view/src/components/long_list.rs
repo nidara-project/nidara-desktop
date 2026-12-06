@@ -2,6 +2,9 @@
 //! Uniform-height virtualization: the app's source lives only during its rebuild.
 use super::*;
 use std::{collections::BTreeSet, ops::Range};
+mod table;
+pub(crate) use table::TableMode;
+pub use table::{SortOrder, TableColumn, TableRow, TableSort, TableSource};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct RowInfo {
@@ -43,6 +46,9 @@ pub struct LongList {
     /// to report a keyboard jump to its key.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) selection_keys: Option<Vec<Key>>,
+    /// Its rows a table's: cells under columns, headers that sort, rows that open (§25).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) table: Option<Box<TableMode>>,
     first: usize,
     rows: Vec<Row>,
     selected_item: Option<RowInfo>,
@@ -75,6 +81,9 @@ struct State {
     reveal: bool,
     requested: Option<Range<usize>>,
     revision: u64,
+    /// A table's header column holding the keyboard, and the one under the pointer.
+    header: Option<usize>,
+    head_hover: Option<usize>,
 }
 impl State {
     fn advance(&mut self) {
@@ -142,6 +151,7 @@ impl LongList {
             activate: None,
             multiple: None,
             selection_keys: None,
+            table: None,
             first: 0,
             rows: vec![],
             selected_item: None,
@@ -361,6 +371,11 @@ impl LongList {
 }
 impl Component for LongList {
     fn focus_outline(&self, cx: &Read<'_>) -> Option<FocusOutline> {
+        if self.table.is_some()
+            && let Some(outline) = self.table_outline(cx)
+        {
+            return Some(outline);
+        }
         let viewport = self.viewport(cx)?.0;
         let selected = self.current(cx.state);
         let bounds = if let Some(selected) = selected {
@@ -392,6 +407,9 @@ impl Component for LongList {
             || !(self.row_height * self.count as f64).is_finite()
         {
             return Err("list requires finite positive uniform row height".into());
+        }
+        if let Some(t) = &self.table {
+            self.table_prepare(t)?;
         }
         if self.first > self.count || self.rows.len() > self.count - self.first {
             return Err("list range exceeds model".into());
@@ -486,7 +504,11 @@ impl Component for LongList {
                     key.clone(),
                     vec![
                         Node::row(format!("{}/leading", key.0), vec![]).width(inset),
-                        row.content.clone().grow(),
+                        match &self.table {
+                            Some(t) => self.table_cells(t, cx, row.index, &key),
+                            None => row.content.clone(),
+                        }
+                        .grow(),
                         Node::row(format!("{}/trailing", key.0), vec![]).width(inset),
                     ],
                 )
@@ -522,22 +544,24 @@ impl Component for LongList {
         let rows = Node::scroll(cx.key("scroll"), Node::column(cx.key("rows"), nodes))
             .presentational()
             .grow();
-        let Some(header) = &self.header else {
-            return rows;
+        let (header, gap) = match (&self.table, &self.header) {
+            (Some(t), _) => (self.table_header(t, cx), cx.look.tokens.table.header_gap),
+            (None, Some(header)) => ((**header).clone(), crate::Space::S1),
+            (None, None) => return rows,
         };
         let key = cx.key("header");
         let header = Node::row(
             key.clone(),
             vec![
                 Node::row(format!("{}/leading", key.0), vec![]).width(inset),
-                (**header).clone().grow(),
+                header.grow(),
                 Node::row(format!("{}/trailing", key.0), vec![]).width(inset),
             ],
         )
         .align(crate::Align::Center)
         .presentational();
         Node::column(cx.key("with-header"), vec![header, rows])
-            .gap(crate::Space::S1)
+            .gap(gap)
             .grow()
     }
     fn frame(&self, _look: ComponentLook<'_>) -> FrameSpec {
@@ -605,6 +629,9 @@ impl Component for LongList {
         self.current(state).map(|index| self.selection_value(index))
     }
     fn pointer_motion(&self, cx: &mut Input<'_>, at: (f64, f64)) {
+        if let Some(t) = &self.table {
+            self.table_motion(t, cx, Some(at));
+        }
         let hover = cx.context.as_ref().and_then(|r| self.hit(r, at));
         if let Some(s) = cx
             .state
@@ -617,6 +644,9 @@ impl Component for LongList {
         }
     }
     fn pointer_leave(&self, cx: &mut Input<'_>) {
+        if let Some(t) = &self.table {
+            self.table_motion(t, cx, None);
+        }
         if let Some(s) = cx
             .state
             .as_deref_mut()
@@ -632,6 +662,11 @@ impl Component for LongList {
         at: (f64, f64),
         modifiers: nk_wayland::PointerModifiers,
     ) {
+        if let Some(t) = &self.table
+            && self.table_press(t, cx, at)
+        {
+            return;
+        }
         let Some(read) = cx.context else {
             return;
         };
@@ -681,12 +716,23 @@ impl Component for LongList {
         cx.effects.handled = true;
     }
     fn enter(&self, cx: &mut Input<'_>) {
+        if let Some(t) = &self.table
+            && self.table_space(t, cx)
+        {
+            return;
+        }
         if self.activate.is_some() && self.count > 0 {
             self.key(cx, crate::KeyInput::Activate);
         }
     }
     fn key_event(&self, cx: &mut Input<'_>, key: &nk_wayland::Key) {
         let space = key.sym == 0x20;
+        if space
+            && let Some(t) = &self.table
+            && self.table_space(t, cx)
+        {
+            return;
+        }
         let all = self.multiple.is_some() && key.ctrl && !key.alt && matches!(key.sym, 0x61 | 0x41);
         if !space && !all {
             return;
@@ -701,6 +747,11 @@ impl Component for LongList {
     }
     fn key(&self, cx: &mut Input<'_>, key: crate::KeyInput) {
         use crate::KeyInput::*;
+        if let Some(t) = &self.table
+            && self.table_key(t, cx, key)
+        {
+            return;
+        }
         if self.count == 0 {
             cx.effects.handled = matches!(
                 key,
@@ -743,6 +794,10 @@ impl Component for LongList {
         cx.effects.keyboard_focus = true;
     }
     fn request(&self, cx: &mut Input<'_>, request: Request) {
+        if let (Some(t), Request::Set(Value::Column(column))) = (&self.table, &request) {
+            self.table_request(t, cx, *column);
+            return;
+        }
         let index = match (&self.selection_keys, request) {
             (_, Request::Set(Value::Index(index))) => Some(index),
             (Some(keys), Request::Set(Value::Text(key))) => {
@@ -819,6 +874,9 @@ impl Component for LongList {
             }
         }
         cx.canvas.pop_clip();
+        if let Some(t) = &self.table {
+            self.table_paint(t, cx);
+        }
     }
     fn semantics(
         &self,
@@ -826,6 +884,10 @@ impl Component for LongList {
         node: &mut nk_a11y::Node,
         children: &mut Vec<SemanticChild>,
     ) {
+        if let Some(t) = &self.table {
+            self.table_semantics(t, cx, node, children);
+            return;
+        }
         node.role = nk_a11y::Role::ListBox;
         if self.multiple.is_some() {
             node.attributes
@@ -867,6 +929,7 @@ impl Component for LongList {
                 key: item_key(cx.key, &item.key),
                 node: n,
                 value: Some(self.selection_value(index)),
+                children: vec![],
             });
         }
     }

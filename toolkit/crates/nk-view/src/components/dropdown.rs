@@ -187,6 +187,7 @@ impl Component for Dropdown {
                 key: cx.key(&format!("option/{index}")),
                 node,
                 value: Some(Value::Index(index)),
+                children: vec![],
             });
         }
     }

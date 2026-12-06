@@ -45,6 +45,19 @@ pub enum Role {
     Slider,
     /// A number typed or stepped: carries `Node::value`.
     SpinButton,
+    /// Rows and columns of data: `ColumnHeader` children first, then `TableRow`s. Its
+    /// `rowcount` and `colcount` attributes count the whole table, built rows or not.
+    Table,
+    /// A table whose rows open and close: its rows carry `level`, `expandable`, `expanded`.
+    TreeTable,
+    /// A table's row, its `rowindex` attribute its 1-based place among the table's rows; its
+    /// children are `TableCell`s.
+    TableRow,
+    /// One value in a row, its `colindex` attribute its 1-based column.
+    TableCell,
+    /// What a column is, its `colindex` attribute the column; a `sort` attribute
+    /// (`ascending`, `descending`) on the one the rows are sorted by.
+    ColumnHeader,
 }
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Bounds {
@@ -350,6 +363,10 @@ impl Role {
     /// combo box for its selected child to say its value, collapsed or open (#835).
     pub fn is_selection_container(self) -> bool {
         matches!(self, Role::ComboBox | Role::ListBox)
+    }
+    /// Exposed through AT-SPI Table: a reader finds a cell's column header through it.
+    pub fn is_table(self) -> bool {
+        matches!(self, Role::Table | Role::TreeTable)
     }
 }
 impl Tree {

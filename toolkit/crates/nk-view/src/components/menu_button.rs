@@ -152,6 +152,7 @@ impl Component for MenuButton {
                 key: cx.key(&format!("option/{index}")),
                 node,
                 value: Some(Value::Index(index)),
+                children: vec![],
             });
         }
     }
