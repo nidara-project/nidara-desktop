@@ -66,8 +66,8 @@ Look the class up in `catalogue.json` by its `gtk` field. libadwaita rows map by
 
 What has no Kit piece yet stops the port at that node. Mark it, do not imitate it with another
 component (the owner's rule: a missing piece is created in the Kit, never covered by an adapted
-one). The ones real apps hit most (#1275's inventory of Nautilus, Baobab and Clocks): Tooltip,
-Popover, the shortcuts dialog, the tab overview.
+one). The ones real apps hit most (#1275's inventory of Nautilus, Baobab and Clocks): Popover,
+the shortcuts dialog, the tab overview.
 
 An app's own widget (`$NautilusPathBar`, `BaobabRingschart`) is not translated: find the Kit
 piece that does the same job (`nk::PathBar`; Baobab's ring chart and treemap, which paint
@@ -87,7 +87,7 @@ themselves, are `nk::Slot::painted`) or, failing that, it is a missing piece too
 | `width-request`, `height-request` | Usually drop: the Kit sizes from content and tokens. `.width(px)` only for a measured reason |
 | `visible` | Leave the node out of the tree |
 | `sensitive` | `.enabled(false)` |
-| `tooltip-text` | Missing piece (Tooltip is drawn by hand) |
+| `tooltip-text`, `tooltip-markup` | `.tooltip(text)` on the node; markup is dropped, a tooltip is plain text (VIEW.md §27) |
 | `ellipsize`, `wrap`, `max-width-chars` | `Label::lines(n)`, `Label::wrap()` |
 | `use-markup` | Split into labels with their own `TextStyle`; the Kit has no markup |
 | `use-underline` (mnemonics) | Drop the underscore. The Kit has no mnemonics yet |
@@ -154,4 +154,6 @@ other than its shortcuts dialog (72 % before those pieces), and 56 % in Baobab (
 before the Table; what is left there is mostly its shortcuts dialog and split view). The drawing
 area (#1273) moves neither: their drawing areas are built in code, not in interface files. With Tabs (#1275) the translator also goes into what an app's own widget holds (Nautilus's
 window is wrapped in its shortcut manager, and was not counted at all before): Nautilus stays at
-80 %, now over 355 nodes instead of 293, its tab view among them.
+80 %, now over 355 nodes instead of 293, its tab view among them. With the Tooltip (#1275) the translator
+carries `tooltip-text` and `tooltip-markup`, which it used to drop: 22 of the 46 tooltips in
+those files, the rest being on nodes it does not translate yet.

@@ -58,7 +58,7 @@ fn status_text(s: &str) -> &'static str {
 }
 
 /// Each page: its id (what the check and `--page` name), its title and its glyph.
-pub const PAGES: [(&str, &str, &str); 42] = [
+pub const PAGES: [(&str, &str, &str); 43] = [
     ("status", "Status", "nd-emblem-default"),
     ("window", "Window", "nd-sidebar-show"),
     ("button", "Button", "nd-hand"),
@@ -109,6 +109,7 @@ pub const PAGES: [(&str, &str, &str); 42] = [
     ("table", "Table and tree", "nd-clipboard-list"),
     ("drawing", "Drawing area", "nd-preferences-desktop-theme"),
     ("tabs", "Tabs", "nd-folder"),
+    ("tooltips", "Tooltips", "nd-dialog-information"),
 ];
 
 /// What the view is built from: the page, and what the live samples hold.
@@ -497,6 +498,7 @@ fn page(id: &str, m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> Ve
         ),
         "drawing" => crate::drawing_page::page(m.drawing_week, t),
         "tabs" => crate::tabs_page::page(&m.tabs, t),
+        "tooltips" => crate::tooltip_page::page(t),
         _ => vec![],
     }
 }
@@ -3971,6 +3973,10 @@ mod catalogue_tests {
         ),
         ("MenuPlacement", "where and how a PopupMenu opens"),
         ("MenuOutcome", "what an event on a PopupMenu came to"),
+        (
+            "TooltipTiming",
+            "when a surface that is no app window (the dock) shows the tooltip it opens",
+        ),
     ];
 
     /// The names in `pub use <module>::{…};` of nk-view's lib.rs.
@@ -4001,6 +4007,7 @@ mod catalogue_tests {
         public.extend(exported(lib, "notification_card"));
         public.extend(exported(lib, "icon_grid"));
         public.extend(exported(lib, "popup_menu"));
+        public.extend(exported(lib, "tooltip"));
         public.extend(["AppWindow", "Alert", "Dialog", "FontDialog"].map(String::from));
         let cat = Catalogue::load().unwrap();
         let pages: BTreeSet<&str> = PAGES.iter().map(|(id, _, _)| *id).collect();

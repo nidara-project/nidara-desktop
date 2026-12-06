@@ -13,6 +13,7 @@ mod pages;
 mod plain_notes;
 mod table_page;
 mod tabs_page;
+mod tooltip_page;
 
 use nk::{Activated, AppWindow, BACK, FORWARD, Glyphs, Labels, Page, WindowLook};
 use nk_platform::{exports::Exports, portal::Portal};

@@ -304,7 +304,7 @@ HANDLED = {"tag", "content", "name", "id", "description", "spinning", "pop-on-es
            "selected", "placeholder-text", "text", "reveal-child", "transition-type", "xalign",
            "yalign", "wrap-mode", "show-title", "title-widget", "content-width", "content-height",
            "default-widget", "focus-widget", "margin-start", "margin-end", "margin-top", "margin-bottom",
-           "width-request", "height-request", "action-name", "action-target", "tooltip-text",
+           "width-request", "height-request", "action-name", "action-target", "tooltip-text", "tooltip-markup",
            "accessible-role", "labelled-by", "can-shrink", "selectable", "activatable",
            "activates-default", "description", "heading", "body", "menu-model", "model",
            "pixel-size", "icon-size", "has-frame", "propagate-natural-height",
@@ -491,9 +491,22 @@ class Port:
         self.count["edited" if left else "direct"] += 1
         self.below = below
         code = self.widget(o, cls, key, kids, title, depth)
+        tip = self.tooltip(o)
+        if tip:
+            code = with_setter(code, f".tooltip({tip})")
         if left:
             code += f"  /* TODO {', '.join(left)} */"
         return [f"{pad}{code}"]
+
+    def tooltip(self, o):
+        """`tooltip-text` is `Node::tooltip`; `tooltip-markup` too, its markup dropped (a
+        tooltip is plain text in the Kit, VIEW.md §27)."""
+        tip = self.text(o, "tooltip-text")
+        if tip is None and "tooltip-markup" in o.props:
+            tip = self.text(o, "tooltip-markup")
+            if tip is not None and not tip.startswith("m."):
+                tip = json.dumps(re.sub(r"<[^>]+>", "", json.loads(tip)))
+        return tip
 
     def deck(self, o, key, kids, depth):
         """A stack becomes a page deck: the page on show is built, the others are lazy."""
@@ -635,7 +648,7 @@ class Port:
             return "vec![]"
         lines = []
         for x in inner:
-            lines.append(x if x.lstrip().startswith("//") else x + ".into(),")
+            lines.append(x if x.lstrip().startswith("//") else with_setter(x, ".into(),"))
         return "vec![\n" + "\n".join(lines) + "\n" + "    " * depth + "]"
 
     def widget(self, o, cls, key, kids, title, depth):
@@ -807,6 +820,14 @@ class Port:
         if cls in ("Gtk.PopoverMenu",):
             return f"// popup menu: nk::PopupMenu of nk::MenuItem\n" + "    " * depth + f"nk::Spacer::new({k})"
         return f"nk::Spacer::new({k})  // {cls}: in the Kit ({self.piece(cls)['name']}), translate by hand"
+
+
+def with_setter(code, setter):
+    """`setter` after the expression `code` ends with, before a note on its last line."""
+    lines = code.split("\n")
+    at = lines[-1].find("  //")
+    lines[-1] = lines[-1][:at] + setter + lines[-1][at:] if at >= 0 else lines[-1] + setter
+    return "\n".join(lines)
 
 
 def field(s):
