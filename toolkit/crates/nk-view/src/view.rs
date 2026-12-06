@@ -919,7 +919,7 @@ impl Node {
     /// Each node directly inside this one, in tree order.
     pub(crate) fn each_child<'a>(&'a self, f: &mut dyn FnMut(&'a Node)) {
         match &self.kind {
-            Kind::Stack(s) => s.children.iter().for_each(|c| f(c)),
+            Kind::Stack(s) => s.children.iter().for_each(&mut *f),
             Kind::Pane(p) => f(&p.child),
             Kind::Group(g) => f(&g.child),
             Kind::Reveal(r) => f(&r.child),
