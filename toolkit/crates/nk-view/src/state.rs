@@ -588,6 +588,7 @@ impl ViewState {
             .collect();
         let start = self.profile.then(Instant::now);
         let shaped_before = self.text.shaped;
+        self.components.width = bounds[2];
         let expanded = self.components.expand(view, look, text);
         let expanded_at = start.map(|_| Instant::now());
         self.motion.view(&expanded, now, &tokens.motion);

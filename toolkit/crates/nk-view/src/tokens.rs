@@ -618,6 +618,31 @@ pub fn switch_from(component: &Value, set: &Value) -> Result<SwitchStyle, String
     Ok(style)
 }
 
+/// The width classes of adaptive layout (`components.json` `adaptive`, from
+/// `toolkit/tokens/adaptive.json`): `nk::Adaptive` (VIEW.md §24).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct AdaptiveStyle {
+    /// A view at least this wide is medium; narrower, compact.
+    pub medium_from: f64,
+    /// A view at least this wide is expanded.
+    pub expanded_from: f64,
+}
+pub fn adaptive_from(component: &Value) -> Result<AdaptiveStyle, String> {
+    let n = |k: &str| {
+        component[k]
+            .as_f64()
+            .filter(|v| v.is_finite() && *v > 0.)
+            .ok_or_else(|| format!("adaptive: no {k}"))
+    };
+    let (medium_from, expanded_from) = (n("mediumFrom")?, n("expandedFrom")?);
+    if expanded_from <= medium_from {
+        return Err("adaptive: expandedFrom must be over mediumFrom".into());
+    }
+    Ok(AdaptiveStyle {
+        medium_from,
+        expanded_from,
+    })
+}
 /// The status pieces' measures and colours (`components.json` `status`, from
 /// `toolkit/tokens/status.json`): `nk::Spinner` and `nk::EmptyState` (VIEW.md §22), and
 /// `nk::Toast` (§23).
@@ -1356,6 +1381,8 @@ pub struct Tokens {
     pub badge: BadgeStyle,
     /// The status pieces' (`toolkit/tokens/status.json`).
     pub status: StatusStyle,
+    /// The width classes' (`toolkit/tokens/adaptive.json`).
+    pub adaptive: AdaptiveStyle,
     /// The image cropper's (`toolkit/tokens/cropper.json`).
     pub cropper: CropperStyle,
     pub check: CheckStyle,
