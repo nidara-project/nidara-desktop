@@ -43,6 +43,11 @@ pub use surface::Surface;
 mod context;
 pub use context::*;
 mod badge;
+mod spinner;
+mod empty_state;
+pub use empty_state::{EmptyArt, EmptyState};
+#[cfg(test)]
+pub(crate) use spinner::phase as spinner_phase;
 mod button;
 mod check;
 mod cropper;
@@ -56,6 +61,7 @@ mod segment;
 mod swatch;
 mod switch;
 pub use badge::Badge;
+pub use spinner::Spinner;
 pub use button::{Button, ButtonAppearance};
 pub use check::Check;
 pub use cropper::{Crop, CropArea, Cropper};
@@ -136,6 +142,8 @@ pub struct Paint<'a> {
     pub state: Option<&'a dyn Any>,
     /// Whether a text cursor is drawn this frame: false while it blinks off.
     pub caret: bool,
+    /// Seconds of the view's clock (`ViewState::tick`), for what turns on its own: a spinner.
+    pub clock: f64,
     pub read: Read<'a>,
     pub wash: Option<(Rect, f64, [f64; 4])>,
     /// The raster the surface holds under `Component::picture`'s identifier, when it does.
@@ -376,6 +384,8 @@ pub enum Part {
     Search(Search),
     SearchClear(Clear),
     Badge(Badge),
+    Spinner(Spinner),
+    EmptyState(EmptyState),
     CropArea(CropArea),
     Cropper(Cropper),
     Picture(Picture),
@@ -422,6 +432,8 @@ impl Part {
             Self::Search(c) => c,
             Self::SearchClear(c) => c,
             Self::Badge(c) => c,
+            Self::Spinner(c) => c,
+            Self::EmptyState(c) => c,
             Self::CropArea(c) => c,
             Self::Cropper(c) => c,
             Self::Picture(c) => c,

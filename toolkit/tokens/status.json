@@ -1,0 +1,27 @@
+{
+  "$comment": [
+    "The Kit's status pieces (#1275): nk::Spinner, work going on of unknown length, and nk::EmptyState, a view with nothing to show yet. Proposed values, not taken from a TS original (the TS desktop had neither); final values require owner live review.",
+    "Default applies to every dark/reduceTransparency variant; variants override whole fields like list.json. Exported once as status in each components.json mode variant.",
+    "spinner: an arc of arcFraction of the circle turning once every periodMs over a full ring (track); its stroke is strokeRatio of the spinner's size, never under minStroke px. Content, not material: text colour, never the accent, which marks selection. It keeps turning with reduced motion, as GTK's and AppKit's do: it is the only sign the work goes on.",
+    "empty: the icon above the title, iconSize across (compactIconSize in an empty state made compact), in --nidara-text-dim; the texts at most maxWidth wide, centred. Gaps are Space steps (4 px each): iconGap under the icon, textGap between title and description, childGap above what it offers (a button)."
+  ],
+  "default": {
+    "spinner": {
+      "strokeRatio": 0.125,
+      "minStroke": 2,
+      "arcFraction": 0.25,
+      "periodMs": 1000,
+      "color": "--nidara-text",
+      "track": "--nidara-border"
+    },
+    "empty": {
+      "iconSize": 96,
+      "compactIconSize": 48,
+      "maxWidth": 400,
+      "iconGap": 6,
+      "textGap": 2,
+      "childGap": 6
+    }
+  },
+  "variants": []
+}

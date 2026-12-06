@@ -481,6 +481,81 @@ impl Badge {
     }
 }
 widget!(
+    /// Work going on whose length is not known (`Gtk.Spinner`, `Adw.Spinner`): an arc turning
+    /// over a faint ring, `size` across. Drawn, never a control. It says nothing to a reader
+    /// on its own: put the words that say what is loading beside it, or in the empty state it
+    /// stands in (VIEW.md §22).
+    Spinner
+);
+impl Spinner {
+    pub fn new(key: impl Into<Key>, size: f64) -> Self {
+        Self(Node::spinner(key, size))
+    }
+}
+widget!(
+    /// A view with nothing to show yet (`Adw.StatusPage`, SwiftUI's `ContentUnavailableView`):
+    /// a large glyph, a title, an optional description and an optional thing to do about it (a
+    /// button), centred in what it is given and growing into it. The texts wrap, centred, at
+    /// most the tokens' width. Instead of the glyph it can hold a spinner, for a view still
+    /// loading (VIEW.md §22).
+    EmptyState
+);
+impl EmptyState {
+    /// `title` in `title_style` (the type scale's Title2 at Bold, as `Adw.StatusPage`'s
+    /// title), under the glyph named `icon` (an `nd-` interface name).
+    pub fn new(
+        key: impl Into<Key>,
+        icon: impl Into<String>,
+        title: impl Into<String>,
+        title_style: TextStyle,
+    ) -> Self {
+        Self(
+            Node::drawing(
+                key,
+                Part::EmptyState(crate::components::EmptyState {
+                    art: crate::components::EmptyArt::Icon(icon.into()),
+                    title: title.into(),
+                    title_style,
+                    description: None,
+                    offer: None,
+                    compact: false,
+                }),
+            )
+            .grow(),
+        )
+    }
+    fn edit(mut self, f: impl FnOnce(&mut crate::components::EmptyState)) -> Self {
+        if let Kind::Drawing(d) = &mut self.0.kind
+            && let Part::EmptyState(e) = d.part.as_mut()
+        {
+            f(e);
+        }
+        self
+    }
+    /// A line or two under the title, dimmer: what happened, or what to do.
+    pub fn description(self, text: impl Into<String>, style: TextStyle) -> Self {
+        let text = text.into();
+        self.edit(|e| e.description = Some((text, style)))
+    }
+    /// What it offers to do about it, under the texts: usually a button.
+    pub fn child(self, node: impl Into<Node>) -> Self {
+        let node = Box::new(node.into());
+        self.edit(|e| e.offer = Some(node))
+    }
+    /// A spinner instead of the glyph: the view is still loading.
+    pub fn loading(self) -> Self {
+        self.edit(|e| e.art = crate::components::EmptyArt::Spinner)
+    }
+    /// No glyph: only the texts.
+    pub fn no_icon(self) -> Self {
+        self.edit(|e| e.art = crate::components::EmptyArt::None)
+    }
+    /// The smaller glyph, for a pane or a popup rather than a page.
+    pub fn compact(self) -> Self {
+        self.edit(|e| e.compact = true)
+    }
+}
+widget!(
     /// A person's picture, `size` across, cut to a circle (`Adw.Avatar`): the raster supplied
     /// under `picture`'s identifier when there is one, the default avatar glyph when there is
     /// not. Decoration to a reader: the name next to it, or the button it is in, says who.

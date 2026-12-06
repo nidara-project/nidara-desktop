@@ -28,6 +28,10 @@ pub struct Node {
     pub width: Option<f64>,
     #[serde(default)]
     pub height: Option<f64>,
+    /// At most this wide however much room it is given: a column of text that would read
+    /// badly wider (an empty state's).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_width: Option<f64>,
     /// A preferred height may yield to this floor when its column runs short.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub height_floor: Option<f64>,
@@ -608,6 +612,7 @@ impl Node {
             grow: false,
             width: None,
             height: None,
+            max_width: None,
             height_floor: None,
             row_floor: false,
             presentation: false,
@@ -782,6 +787,10 @@ impl Node {
                 icon: None,
             }),
         )
+    }
+    /// A spinner (`nk::Spinner`), `size` across: drawn, never a control (VIEW.md §22).
+    pub(crate) fn spinner(key: impl Into<Key>, size: f64) -> Self {
+        Self::drawing(key, crate::Part::Spinner(crate::components::Spinner { size }))
     }
     /// An on/off switch (VIEW.md §12.6), at the tokens' size. It is drawn only: put it in a
     /// control with `Role::Toggle` and `marked(on)`, which is what is pressed and said.
@@ -958,7 +967,7 @@ impl Node {
         out
     }
     /// Whether a control lies in this node.
-    fn holds_control(&self) -> bool {
+    pub(crate) fn holds_control(&self) -> bool {
         match &self.kind {
             Kind::Control(_) => true,
             Kind::Drawing(d) => d.part.component().contains_controls(),
@@ -1398,6 +1407,11 @@ impl Node {
     /// Laid out at this width, from a token, whatever its content measures.
     pub fn width(mut self, px: f64) -> Self {
         self.width = Some(px);
+        self
+    }
+    /// At most this wide, from a token, however much room its parent gives it.
+    pub fn max_width(mut self, px: f64) -> Self {
+        self.max_width = Some(px);
         self
     }
     /// Laid out at this height, from a token, whatever its content measures.

@@ -11,7 +11,7 @@ pub(crate) enum Command {
     Ring(Rect, f64, f64, Color),
     RingCorners(Rect, [f64; 4], f64, Color),
     Line(Vec<(f64, f64)>, f64, Color),
-    Arc((f64, f64), f64, f64, f64, Color),
+    Arc((f64, f64), f64, f64, f64, f64, Color),
     Glyphs(GlyphRun, (f32, f32), Color),
     Icon(nk_icons::Icon, Rect, Color),
     Image(Raster, Rect, ImageFit),
@@ -35,8 +35,8 @@ impl Command {
                 canvas.rounded_ring_corners(*r, *radii, *width, *color);
             }
             Self::Line(points, width, color) => canvas.polyline(points, *width, *color),
-            Self::Arc(center, radius, width, fraction, color) => {
-                canvas.progress_arc(*center, *radius, *width, *fraction, *color);
+            Self::Arc(center, radius, width, start, fraction, color) => {
+                canvas.arc(*center, *radius, *width, *start, *fraction, *color);
             }
             Self::Glyphs(run, origin, color) => return canvas.glyph_run(run, *origin, *color),
             Self::Icon(icon, r, color) => canvas.icon(icon, *r, *color),

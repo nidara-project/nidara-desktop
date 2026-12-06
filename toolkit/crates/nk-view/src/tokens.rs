@@ -618,6 +618,69 @@ pub fn switch_from(component: &Value, set: &Value) -> Result<SwitchStyle, String
     Ok(style)
 }
 
+/// The status pieces' measures and colours (`components.json` `status`, from
+/// `toolkit/tokens/status.json`): `nk::Spinner` and `nk::EmptyState` (VIEW.md §22).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct StatusStyle {
+    /// The spinner's stroke, as a share of its size, and its least width in px.
+    pub stroke_ratio: f64,
+    pub min_stroke: f64,
+    /// How much of the circle the turning arc covers.
+    pub arc: f64,
+    /// One turn.
+    pub period: std::time::Duration,
+    pub spinner: Color,
+    pub track: Color,
+    pub empty_icon: f64,
+    pub empty_icon_compact: f64,
+    /// The empty state's texts are at most this wide.
+    pub empty_width: f64,
+    pub icon_gap: Space,
+    pub text_gap: Space,
+    pub child_gap: Space,
+}
+pub fn status_from(component: &Value, set: &Value) -> Result<StatusStyle, String> {
+    let n = |part: &str, k: &str| {
+        component[part][k]
+            .as_f64()
+            .filter(|v| v.is_finite() && *v >= 0.)
+            .ok_or_else(|| format!("status: no {part}.{k}"))
+    };
+    let colour = |k: &str| -> Result<Color, String> {
+        let name = component["spinner"][k]
+            .as_str()
+            .ok_or_else(|| format!("status: no spinner.{k}"))?;
+        set["tokens"][name]
+            .as_str()
+            .ok_or_else(|| format!("colors.json: no {name}"))
+            .and_then(parse_color)
+    };
+    let space = |k: &str| -> Result<Space, String> {
+        let step = n("empty", k)?;
+        Space::ALL
+            .into_iter()
+            .find(|s| format!("{s:?}") == format!("S{step}"))
+            .ok_or_else(|| format!("status: empty.{k} is not a spacing step: {step}"))
+    };
+    let period = n("spinner", "periodMs")?;
+    if period <= 0. {
+        return Err("status: spinner.periodMs must be over 0".into());
+    }
+    Ok(StatusStyle {
+        stroke_ratio: n("spinner", "strokeRatio")?,
+        min_stroke: n("spinner", "minStroke")?,
+        arc: n("spinner", "arcFraction")?.clamp(0., 1.),
+        period: std::time::Duration::from_secs_f64(period / 1000.),
+        spinner: colour("color")?,
+        track: colour("track")?,
+        empty_icon: n("empty", "iconSize")?,
+        empty_icon_compact: n("empty", "compactIconSize")?,
+        empty_width: n("empty", "maxWidth")?,
+        icon_gap: space("iconGap")?,
+        text_gap: space("textGap")?,
+        child_gap: space("childGap")?,
+    })
+}
 /// The status badge's measures and colours (`components.json` `badge`, from
 /// `toolkit/tokens/badge.json`): `nk::Badge`, a pill as tall as its text and its padding.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -1275,6 +1338,8 @@ pub struct Tokens {
     pub switch: SwitchStyle,
     /// The status badge's (`toolkit/tokens/badge.json`).
     pub badge: BadgeStyle,
+    /// The status pieces' (`toolkit/tokens/status.json`).
+    pub status: StatusStyle,
     /// The image cropper's (`toolkit/tokens/cropper.json`).
     pub cropper: CropperStyle,
     pub check: CheckStyle,
