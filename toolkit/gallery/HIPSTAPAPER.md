@@ -19,7 +19,7 @@ remain unverified. [Table](https://github.com/jeffreybergier/Hipstapaper/blob/26
 | Choose most recent or title order | `nk::DropDown` presents the two choices. The model sorts by creation date or title | Adapted |
 | Keep the active bookmark while it moves | `nk::ListView::with_keys` reports the chosen bookmark key and marks the active key in the current projection | Direct in the optional keyed API |
 | Column layout | `nk::ListView::header` and rows composed from Kit labels show title, URL and creation date. AT-SPI exposes a list and names each item with the three values | Adapted |
-| Table roles and sortable column headers | The Kit has no general data table. The sort picker is separate from the column header | Missing |
+| Table roles and sortable column headers | `nk::Table` (#1271). The Gallery's **Table and tree** page shows these bookmarks with headers that sort by pointer, keyboard and reader, and table, row, cell and column-header semantics. This pilot keeps its list and sort picker, which its isolated check drives | In the Kit; the pilot is not moved |
 | Select a row by a reader action | `ListView` handles AT-SPI activation for its option's key. The model accepts `hyalo-manual` and AT-SPI reports the matching marked row | Direct in the optional keyed API |
 | Operate the sort picker by a reader action | An attempt to open it by AT-SPI with search still focused led to a rejected semantic update. Tab and keyboard sorting passed | Reader path not verified |
 | Runtime selection and focus in the original | Checked the SwiftUI source only | Not verified |

@@ -6,14 +6,15 @@ use nk::{
     SinglePageOptions, Space, Type, TypeScale, Value, Weight, WindowLook,
 };
 
-struct Bookmark {
-    id: &'static str,
-    title: &'static str,
-    url: &'static str,
-    created: &'static str,
+pub(crate) struct Bookmark {
+    pub(crate) id: &'static str,
+    pub(crate) title: &'static str,
+    pub(crate) url: &'static str,
+    pub(crate) created: &'static str,
 }
 
-const BOOKMARKS: &[Bookmark] = &[
+/// Also the table page's bookmarks (`table_page.rs`).
+pub(crate) const BOOKMARKS: &[Bookmark] = &[
     Bookmark {
         id: "render-zones",
         title: "Zonas de render",
@@ -253,8 +254,8 @@ pub(super) fn gallery(types: &TypeScale) -> Vec<Node> {
             "nk::ListView::with_keys marks and reports bookmark IDs. Rows use Kit labels for columns.",
         ),
         (
-            "Missing",
-            "A table component with sortable column headers and table semantics.",
+            "In the Kit",
+            "nk::Table, on the Table and tree page: sortable headers and table semantics.",
         ),
         (
             "Not verified",

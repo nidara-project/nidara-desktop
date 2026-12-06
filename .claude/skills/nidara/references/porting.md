@@ -56,6 +56,7 @@ Look the class up in `catalogue.json` by its `gtk` field. libadwaita rows map by
 | `Adw.Breakpoint`, `Adw.MultiLayoutView` (its `Layout`s and `LayoutSlot`s) | `nk::Adaptive`: one form per layout or per breakpoint's setters, at the width class the condition meant (never its pixels); a slotted child keeps one key in every form (VIEW.md §24). The translator does `MultiLayoutView`; a `Breakpoint`'s setters are ported by hand |
 | `Adw.ToastOverlay`, `Adw.Toast` | `nk::ToastOverlay` around the content, with the `nk::Toast` the app's model has on show; dismiss it on its `dismiss` action (VIEW.md §23) |
 | `Adw.StatusPage` | `nk::EmptyState`: `description`, `child`, `.loading()` for a page still loading |
+| `Gtk.ColumnView` (its `ColumnViewColumn`s); `Gtk.TreeExpander` over a `Gtk.TreeListModel` | `nk::Table` over the rows the app holds in their current order: a `nk::TableColumn` per column (`.sortable()` where it has a sorter), `.sort(..)` with the app's `nk::TableSort`, `.opens(..)` for a tree whose open rows the app flattens; the expander is drawn by the table and its child becomes `TableSource::cell` (VIEW.md §25) |
 | `Gtk.Stack`, `Adw.ViewStack` (and their `StackPage`s) | `nk::PageDeck` of `nk::DeckPage`s: the page on show with its content, the rest `lazy`; `visible-child-name` becomes a model field (VIEW.md §20) |
 | `Adw.ButtonContent`, `Adw.ButtonRow` | `nk::Button` (`with_child` for icon and label) |
 | `Adw.SplitButton` | `nk::MenuButton` |
@@ -63,8 +64,8 @@ Look the class up in `catalogue.json` by its `gtk` field. libadwaita rows map by
 
 What has no Kit piece yet stops the port at that node. Mark it, do not imitate it with another
 component (the owner's rule: a missing piece is created in the Kit, never covered by an adapted
-one). The ones real apps hit most (#1275's inventory of Nautilus, Baobab and Clocks): Table and
-Tree (#1271), Tabs, drawing area in an app (#1273), Tooltip, Popover, the shortcuts dialog.
+one). The ones real apps hit most (#1275's inventory of Nautilus, Baobab and Clocks): Tabs,
+drawing area in an app (#1273), Tooltip, Popover, the shortcuts dialog.
 
 An app's own widget (`$NautilusPathBar`, `BaobabRingschart`) is not translated: find the Kit
 piece that does the same job (`nk::PathBar`) or, failing that, it is a missing piece too.
@@ -144,7 +145,7 @@ model you write, handlers become action names, and each missing piece is a `// M
 node it translates with a property it does not know carries a `/* TODO … */`. The report also
 counts objects inside a translated piece that it does not descend into yet (a button's own child,
 a row's prefix), so a high share cannot hide them. First measurements, on the sources read for
-#1275, after the Page deck, the Navigation stack, the Spinner, the Empty state and the Toast:
-80 % of the nodes the Kit must express come across untouched in Nautilus's interface files other
-than its shortcuts dialog (72 % before those five), and 49 % in Baobab (38 % before; its table and
-tree are still missing in the Kit).
+#1275, after the Page deck, the Navigation stack, the Spinner, the Empty state, the Toast and the
+Table: 80 % of the nodes the Kit must express come across untouched in Nautilus's interface files
+other than its shortcuts dialog (72 % before those pieces), and 56 % in Baobab (38 % before, 49 %
+before the Table; what is left there is mostly its shortcuts dialog and split view).

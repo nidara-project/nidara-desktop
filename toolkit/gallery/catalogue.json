@@ -77,8 +77,8 @@
         {"name": "Slider tile", "nk": ["nk::SliderTile"], "gtk": "—", "appkit": "— (Control Center module)", "swiftui": "no equivalent", "status": "view", "users": "CC", "page": "tile"},
         {"name": "Icon item", "nk": ["nk::IconItem", "nk::PanelLayout", "nk::panel_layout"], "gtk": "Gtk.GridView item", "appkit": "— (Launchpad / Finder icon view item)", "swiftui": "a LazyVGrid cell", "status": "view", "users": "Apps", "page": "icongrid"},
         {"name": "Notification card", "nk": ["nk::NotificationCard", "nk::NotificationAction"], "gtk": "—", "appkit": "— (Notification Center card)", "swiftui": "no equivalent", "status": "view", "users": "NC", "page": "notification"},
-        {"name": "Tree", "nk": [], "gtk": "Gtk.TreeListModel + Gtk.ListView", "appkit": "NSOutlineView", "swiftui": "List(_:children:) / OutlineGroup", "status": "missing", "users": ""},
-        {"name": "Table", "nk": [], "gtk": "Gtk.ColumnView", "appkit": "NSTableView (columns)", "swiftui": "Table", "status": "missing", "users": ""},
+        {"name": "Tree", "nk": ["nk::Table"], "gtk": "Gtk.TreeListModel + Gtk.TreeExpander", "appkit": "NSOutlineView", "swiftui": "List(_:children:) / OutlineGroup", "status": "view", "users": "this gallery; a table whose rows open (Table::opens)", "page": "table"},
+        {"name": "Table", "nk": ["nk::Table"], "gtk": "Gtk.ColumnView", "appkit": "NSTableView (columns)", "swiftui": "Table", "status": "view", "users": "this gallery; sortable headers, rows by key", "page": "table"},
         {"name": "Picture grid", "nk": ["nk::PictureGrid"], "gtk": "Gtk.FlowBox of picture buttons", "appkit": "NSCollectionView (pictures)", "swiftui": "LazyVGrid of Image", "status": "view", "users": "Settings' Wallpaper (#1146)", "page": "pictures"},
         {"name": "Wrapping group", "nk": [], "gtk": "Gtk.FlowBox", "appkit": "NSCollectionView (flow)", "swiftui": "a custom Layout", "status": "missing", "users": ""}
       ]

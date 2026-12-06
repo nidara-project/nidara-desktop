@@ -42,6 +42,7 @@ the tree with `.into()`. The setters every piece has (`grow`, `width`, `height`,
 | Work of unknown length; a view with nothing to show yet (§22) | `nk::Spinner`, `nk::EmptyState` |
 | A short message that goes by itself (§23) | `nk::ToastOverlay` with an `nk::Toast` |
 | A part of a view in other forms at other widths (§24) | `nk::Adaptive` |
+| Rows of cells under columns, sorted from the headers; a tree of them (§25) | `nk::Table` (`nk::TableColumn`, `nk::TableRow`, `nk::TableSource`, `nk::TableSort`) |
 | File browser views | `nk::PlacesSidebar`, `nk::FileList`, `nk::PathBar` over `nk::files` |
 | Font preview and modal chooser | `nk::FontButton`, `nk::FontDialog` with `nk::FontChoice` |
 | Single-selection list inside a group | `nk::ListBox`, `nk::ListBoxOption` |
@@ -1747,3 +1748,44 @@ alone is the same at every width.
 
 Not carried yet: the form by the width of the part's own room rather than its view's (a pane
 inside a wide window), heights, and a motion between forms (the change is immediate, as GTK's).
+
+## 25. Table and tree (#1271)
+
+`nk::Table::new(key, name, changed, &source, keys, row_height, selected).columns(..)` is a long
+list (§18) whose rows are cells under named columns (`Gtk.ColumnView`, `NSTableView`, SwiftUI's
+`Table`). It is `ListView::with_keys` underneath: only the rows in view are built, from a
+`TableSource` that gives each row's `TableRow` (its key, the text of each cell) and, when a cell
+is more than its text, the cell's content; the selection is the row's key, reported in
+`Value::Text`, and stays on it while the app sorts or filters (a key not shown leaves no row
+chosen, and the choice comes back with it).
+
+- **The Kit lays out the columns.** Each `TableColumn` has a key, a title and a width: a fixed
+  one for a measured reason (`.width(px)`, a date, a size) or a share of what is left. The
+  header and every row use the same widths and the gaps of `toolkit/tokens/table.json`, so a
+  title stands over its column; a cell's text is cut to one line with an ellipsis.
+- **The app sorts.** `.sort(sort, action)` says which column the rows are sorted by and how
+  (the arrow beside its title, `ascending`/`descending` to a reader); a `.sortable()` column's
+  header reports `action` with the column's key, by a press, by Enter or Space on the focused
+  header, and by a reader's activation. `TableSort::clicked(current, column)` is the order it
+  asks for: the other one on the sorted column, ascending on another.
+- **The headers are reached as in a grid.** The table is one focus stop. Up from the first row
+  goes to the headers (the sorted one first), Left and Right move between them, Down goes back
+  to the rows.
+- **A tree is a table whose rows open.** With `.opens(action)`, a `TableRow` has a `level` and
+  `opens(open)`; the first cell moves in by `indent` per level after a chevron the Kit draws.
+  The chevron, Right on a closed row and Left on an open one report `action` with the row's
+  key, and the app shows or hides the rows inside (it holds the flattened rows, as
+  `Gtk.TreeListModel` does). Right on an open row goes to its first row inside; Left on any
+  other goes to its parent, the nearest row above that is less deep (found while building,
+  from the source's rows above the selection).
+- **What a reader sees.** A `Table` (`TreeTable` when rows open) with `rowcount` and
+  `colcount`; its `ColumnHeader`s, each with `colindex`, `sort` on the sorted one and Activate
+  when it sorts; then a `TableRow` per row built, with `rowindex`, `selected`, and in a tree
+  `level`, `expandable`, `expanded`; each holding a `TableCell` per column with `colindex`. The
+  AT-SPI Table and TableCell interfaces answer from these: a cell's column header, a cell by
+  row and column (null for a row out of view, as GTK's), choosing a row (through the app).
+  Semantic children may now hold their own (`SemanticChild::children`).
+
+Not carried yet: multiple selection in a table, columns the user resizes or reorders, a cell
+that is a control (cells are decorative, as a list row's content is), rows of different
+heights, and a header that is a menu.
