@@ -154,7 +154,7 @@ pub enum Event {
         result: std::result::Result<Image, CaptureFailure>,
     },
     Focus(bool),
-    /// The keyboard's modifiers changed; `Window::caps_lock` says the locked ones. The
+    /// The keyboard's modifiers changed; `Toplevel::caps_lock` says the locked ones. The
     /// compositor sends them after the key that changed them.
     Modifiers,
     Key(Key),
@@ -267,13 +267,13 @@ pub trait Application {
     fn take_startup_activation(&mut self) -> Option<String> {
         None
     }
-    fn idle(&mut self, _window: &mut Window) -> Result<()> {
+    fn idle(&mut self, _window: &mut Toplevel) -> Result<()> {
         Ok(())
     }
     fn poll_interval_ms(&self) -> u32 {
         1000
     }
-    fn event(&mut self, event: Event, window: &mut Window) -> Result<()>;
+    fn event(&mut self, event: Event, window: &mut Toplevel) -> Result<()>;
     fn paint(&mut self, frame: Frame) -> Result<Vec<u8>>;
     fn material(&self) -> Option<Material>;
     /// The window's own background (D6), sent with every frame. Hyalo paints it.
@@ -397,8 +397,8 @@ struct DragOut {
     dropped: bool,
 }
 /// Small phase-0 window host, not a general widget library.
-pub struct Window {
-    protocol_queue: std::rc::Weak<std::cell::RefCell<wayland_client::EventQueue<Window>>>,
+pub struct Toplevel {
+    protocol_queue: std::rc::Weak<std::cell::RefCell<wayland_client::EventQueue<Toplevel>>>,
     modal_hint: Option<modal::XdgDialogV1>,
     connection: Connection,
     foreign: foreign::Foreign,
@@ -504,7 +504,7 @@ pub struct Window {
     skip_material: bool,
     capabilities: Capabilities,
 }
-impl Window {
+impl Toplevel {
     /// Update the caller's translated title on an existing xdg toplevel.
     pub fn set_title(&mut self, title: &str) -> Result<()> {
         if title.contains('\0') {
@@ -1354,7 +1354,7 @@ pub fn run_woken(
 /// A layer-shell root (SHELL-SURFACES.md §1) on its own connection: the one
 /// `OutputWatch::bind_output` made when `layer.output` is set, else a new one. `options.size`
 /// is the initial logical size; `options.title` is unused. Ends on `Event::Closed` or
-/// `Window::close`. With `wake`, another thread can reach the app (`Event::Wake`): the
+/// `Toplevel::close`. With `wake`, another thread can reach the app (`Event::Wake`): the
 /// shell ends a dock with it when the watcher reports its output removed.
 pub fn run_layer(
     app: impl Application,
@@ -1381,7 +1381,7 @@ pub fn run_layer(
 }
 /// A modal xdg toplevel on the SAME connection; set_parent cannot name a
 /// surface from another connection. The parent event queue resumes on close.
-pub fn run_dialog(app: impl Application, parent: &mut Window) -> Result<()> {
+pub fn run_dialog(app: impl Application, parent: &mut Toplevel) -> Result<()> {
     run_dialog_with_options(
         app,
         parent,
@@ -1398,7 +1398,7 @@ pub fn run_dialog(app: impl Application, parent: &mut Window) -> Result<()> {
 /// Caller-sized modal dialog on the parent's connection and application identity.
 pub fn run_dialog_with_options(
     app: impl Application,
-    parent: &mut Window,
+    parent: &mut Toplevel,
     options: Options<'_>,
 ) -> Result<()> {
     run_dialog_checked(app, parent, options).map_err(String::from)
@@ -1408,7 +1408,7 @@ pub fn run_dialog_with_options(
 /// failure of the parent or shared transport. Child teardown precedes return.
 pub fn run_dialog_checked(
     app: impl Application,
-    parent: &mut Window,
+    parent: &mut Toplevel,
     mut options: Options<'_>,
 ) -> std::result::Result<(), ModalRunError> {
     if options.size.0 == 0 || options.size.1 == 0 {
@@ -1461,7 +1461,7 @@ enum Root {
 /// One lock surface (`session_lock.rs`) for `output`, on the lock's connection and its own
 /// event queue; run it on its own thread when there are several outputs. `options.map` and
 /// `options.title` are unused: the compositor configures a lock surface unasked, at its
-/// output's size. Ends on `Window::close`, which the client reaches through `wake` once it
+/// output's size. Ends on `Toplevel::close`, which the client reaches through `wake` once it
 /// has unlocked (`SessionLock::unlock`).
 pub fn run_lock_surface(
     app: impl Application,
@@ -1487,7 +1487,7 @@ fn run_inner(
     mut app: impl Application,
     mut options: Options<'_>,
     start: Instant,
-    mut parent: Option<&mut Window>,
+    mut parent: Option<&mut Toplevel>,
     popup_options: Option<(PopupPlacement, Option<u32>)>,
     mut root: Option<Root>,
     foreign_dialog: Option<(Option<&str>, bool)>,
@@ -1508,10 +1508,10 @@ fn run_inner(
     } else {
         Connection::connect_to_env().map_err(|e| ModalRunError::Fatal(err(e)))?
     };
-    let queue = std::rc::Rc::new(std::cell::RefCell::new(conn.new_event_queue::<Window>()));
+    let queue = std::rc::Rc::new(std::cell::RefCell::new(conn.new_event_queue::<Toplevel>()));
     let qh = queue.borrow().handle();
     let registry = conn.display().get_registry(&qh, ());
-    let mut w = Window {
+    let mut w = Toplevel {
         protocol_queue: std::rc::Rc::downgrade(&queue),
         modal_hint: None,
         connection: conn.clone(),
@@ -1839,11 +1839,11 @@ fn flush_loop(connection: &Connection) -> RunResult<()> {
 }
 
 fn run_loop(
-    w: &mut Window,
+    w: &mut Toplevel,
     app: &mut impl Application,
-    queue: &std::cell::RefCell<wayland_client::EventQueue<Window>>,
+    queue: &std::cell::RefCell<wayland_client::EventQueue<Toplevel>>,
     start: Instant,
-    mut parent: Option<&mut Window>,
+    mut parent: Option<&mut Toplevel>,
 ) -> RunResult<()> {
     let mut first = true;
     let mut first_callback = true;
@@ -2036,7 +2036,7 @@ fn run_loop(
     Ok(())
 }
 
-impl Window {
+impl Toplevel {
     // Child windows share the parent's connection. Rust proxies alone do not send
     // destructors; close roles even when a callback or transport operation fails.
     fn destroy_surfaces(&mut self) {
@@ -2107,14 +2107,14 @@ impl Window {
         }
     }
 }
-impl Drop for Window {
+impl Drop for Toplevel {
     fn drop(&mut self) {
         self.destroy_surfaces();
         let _ = crate::flush::connection(&self.connection);
     }
 }
 
-impl Dispatch<wl_registry::WlRegistry, ()> for Window {
+impl Dispatch<wl_registry::WlRegistry, ()> for Toplevel {
     fn event(
         w: &mut Self,
         r: &wl_registry::WlRegistry,
@@ -2138,7 +2138,7 @@ impl Dispatch<wl_registry::WlRegistry, ()> for Window {
         }
     }
 }
-impl Dispatch<xdg_wm_base::XdgWmBase, ()> for Window {
+impl Dispatch<xdg_wm_base::XdgWmBase, ()> for Toplevel {
     fn event(
         _: &mut Self,
         p: &xdg_wm_base::XdgWmBase,
@@ -2152,7 +2152,7 @@ impl Dispatch<xdg_wm_base::XdgWmBase, ()> for Window {
         }
     }
 }
-impl Dispatch<xdg_surface::XdgSurface, ()> for Window {
+impl Dispatch<xdg_surface::XdgSurface, ()> for Toplevel {
     fn event(
         w: &mut Self,
         p: &xdg_surface::XdgSurface,
@@ -2174,7 +2174,7 @@ impl Dispatch<xdg_surface::XdgSurface, ()> for Window {
         }
     }
 }
-impl Dispatch<xdg_toplevel::XdgToplevel, ()> for Window {
+impl Dispatch<xdg_toplevel::XdgToplevel, ()> for Toplevel {
     fn event(
         w: &mut Self,
         _: &xdg_toplevel::XdgToplevel,
@@ -2205,7 +2205,7 @@ impl Dispatch<xdg_toplevel::XdgToplevel, ()> for Window {
         }
     }
 }
-impl Dispatch<wl_buffer::WlBuffer, ()> for Window {
+impl Dispatch<wl_buffer::WlBuffer, ()> for Toplevel {
     fn event(
         w: &mut Self,
         p: &wl_buffer::WlBuffer,
@@ -2228,7 +2228,7 @@ impl Dispatch<wl_buffer::WlBuffer, ()> for Window {
         }
     }
 }
-impl Dispatch<wl_callback::WlCallback, ()> for Window {
+impl Dispatch<wl_callback::WlCallback, ()> for Toplevel {
     fn event(
         w: &mut Self,
         _: &wl_callback::WlCallback,
@@ -2241,7 +2241,7 @@ impl Dispatch<wl_callback::WlCallback, ()> for Window {
         w.events.push(Event::FrameDone);
     }
 }
-impl Dispatch<wp_fractional_scale_v1::WpFractionalScaleV1, ()> for Window {
+impl Dispatch<wp_fractional_scale_v1::WpFractionalScaleV1, ()> for Toplevel {
     fn event(
         w: &mut Self,
         _: &wp_fractional_scale_v1::WpFractionalScaleV1,
@@ -2256,7 +2256,7 @@ impl Dispatch<wp_fractional_scale_v1::WpFractionalScaleV1, ()> for Window {
         }
     }
 }
-impl Dispatch<wp_presentation_feedback::WpPresentationFeedback, u64> for Window {
+impl Dispatch<wp_presentation_feedback::WpPresentationFeedback, u64> for Toplevel {
     fn event(
         w: &mut Self,
         _: &wp_presentation_feedback::WpPresentationFeedback,
@@ -2280,7 +2280,7 @@ impl Dispatch<wp_presentation_feedback::WpPresentationFeedback, u64> for Window 
         }
     }
 }
-impl Dispatch<wl_seat::WlSeat, ()> for Window {
+impl Dispatch<wl_seat::WlSeat, ()> for Toplevel {
     fn event(
         w: &mut Self,
         p: &wl_seat::WlSeat,
@@ -2315,7 +2315,7 @@ impl Dispatch<wl_seat::WlSeat, ()> for Window {
         }
     }
 }
-impl Dispatch<wl_keyboard::WlKeyboard, ()> for Window {
+impl Dispatch<wl_keyboard::WlKeyboard, ()> for Toplevel {
     fn event(
         w: &mut Self,
         _: &wl_keyboard::WlKeyboard,
@@ -2412,7 +2412,7 @@ impl Dispatch<wl_keyboard::WlKeyboard, ()> for Window {
         }
     }
 }
-impl Window {
+impl Toplevel {
     fn push_key(&mut self, key: Key) {
         if let Some(id) = self.active_menu_popup() {
             self.events.push(Event::PopupOverlay {
@@ -2443,7 +2443,7 @@ impl Window {
         }
     }
 }
-impl Dispatch<wl_pointer::WlPointer, ()> for Window {
+impl Dispatch<wl_pointer::WlPointer, ()> for Toplevel {
     fn event(
         w: &mut Self,
         _: &wl_pointer::WlPointer,
@@ -2630,7 +2630,7 @@ impl Dispatch<wl_pointer::WlPointer, ()> for Window {
         }
     }
 }
-impl Dispatch<zwp_text_input_v3::ZwpTextInputV3, ()> for Window {
+impl Dispatch<zwp_text_input_v3::ZwpTextInputV3, ()> for Toplevel {
     fn event(
         w: &mut Self,
         _: &zwp_text_input_v3::ZwpTextInputV3,
@@ -2674,7 +2674,7 @@ impl Dispatch<zwp_text_input_v3::ZwpTextInputV3, ()> for Window {
         }
     }
 }
-impl Dispatch<wl_data_device::WlDataDevice, ()> for Window {
+impl Dispatch<wl_data_device::WlDataDevice, ()> for Toplevel {
     fn event(
         w: &mut Self,
         _: &wl_data_device::WlDataDevice,
@@ -2797,9 +2797,9 @@ impl Dispatch<wl_data_device::WlDataDevice, ()> for Window {
             _ => {}
         }
     }
-    wayland_client::event_created_child!(Window,wl_data_device::WlDataDevice,[0=>(wl_data_offer::WlDataOffer,())]);
+    wayland_client::event_created_child!(Toplevel,wl_data_device::WlDataDevice,[0=>(wl_data_offer::WlDataOffer,())]);
 }
-impl Dispatch<wl_data_offer::WlDataOffer, ()> for Window {
+impl Dispatch<wl_data_offer::WlDataOffer, ()> for Toplevel {
     fn event(
         w: &mut Self,
         p: &wl_data_offer::WlDataOffer,
@@ -2823,7 +2823,7 @@ impl Dispatch<wl_data_offer::WlDataOffer, ()> for Window {
         }
     }
 }
-impl Dispatch<wl_data_source::WlDataSource, ()> for Window {
+impl Dispatch<wl_data_source::WlDataSource, ()> for Toplevel {
     fn event(
         w: &mut Self,
         p: &wl_data_source::WlDataSource,
@@ -2884,8 +2884,8 @@ impl Dispatch<wl_data_source::WlDataSource, ()> for Window {
         }
     }
 }
-delegate_noop!(Window: ignore wl_compositor::WlCompositor);
-impl Dispatch<wl_surface::WlSurface, ()> for Window {
+delegate_noop!(Toplevel: ignore wl_compositor::WlCompositor);
+impl Dispatch<wl_surface::WlSurface, ()> for Toplevel {
     fn event(
         w: &mut Self,
         s: &wl_surface::WlSurface,
@@ -2922,7 +2922,7 @@ impl Dispatch<wl_surface::WlSurface, ()> for Window {
         }
     }
 }
-impl Dispatch<wl_output::WlOutput, ()> for Window {
+impl Dispatch<wl_output::WlOutput, ()> for Toplevel {
     fn event(
         w: &mut Self,
         output: &wl_output::WlOutput,
@@ -2937,19 +2937,19 @@ impl Dispatch<wl_output::WlOutput, ()> for Window {
         }
     }
 }
-delegate_noop!(Window: ignore wl_shm::WlShm);
-delegate_noop!(Window: ignore wayland_client::protocol::wl_shm_pool::WlShmPool);
-delegate_noop!(Window: ignore wp_viewporter::WpViewporter);
-delegate_noop!(Window: ignore wp_viewport::WpViewport);
-delegate_noop!(Window: ignore wp_fractional_scale_manager_v1::WpFractionalScaleManagerV1);
-delegate_noop!(Window: ignore wp_presentation::WpPresentation);
-delegate_noop!(Window: ignore wp_cursor_shape_manager_v1::WpCursorShapeManagerV1);
-delegate_noop!(Window: ignore wp_cursor_shape_device_v1::WpCursorShapeDeviceV1);
-delegate_noop!(Window: ignore zwp_text_input_manager_v3::ZwpTextInputManagerV3);
-delegate_noop!(Window: ignore nidara_material_manager_v1::NidaraMaterialManagerV1);
-delegate_noop!(Window: ignore nidara_drag_feedback_v1::NidaraDragFeedbackV1);
-delegate_noop!(Window: ignore nidara_material_v1::NidaraMaterialV1);
-delegate_noop!(Window: ignore wl_data_device_manager::WlDataDeviceManager);
+delegate_noop!(Toplevel: ignore wl_shm::WlShm);
+delegate_noop!(Toplevel: ignore wayland_client::protocol::wl_shm_pool::WlShmPool);
+delegate_noop!(Toplevel: ignore wp_viewporter::WpViewporter);
+delegate_noop!(Toplevel: ignore wp_viewport::WpViewport);
+delegate_noop!(Toplevel: ignore wp_fractional_scale_manager_v1::WpFractionalScaleManagerV1);
+delegate_noop!(Toplevel: ignore wp_presentation::WpPresentation);
+delegate_noop!(Toplevel: ignore wp_cursor_shape_manager_v1::WpCursorShapeManagerV1);
+delegate_noop!(Toplevel: ignore wp_cursor_shape_device_v1::WpCursorShapeDeviceV1);
+delegate_noop!(Toplevel: ignore zwp_text_input_manager_v3::ZwpTextInputManagerV3);
+delegate_noop!(Toplevel: ignore nidara_material_manager_v1::NidaraMaterialManagerV1);
+delegate_noop!(Toplevel: ignore nidara_drag_feedback_v1::NidaraDragFeedbackV1);
+delegate_noop!(Toplevel: ignore nidara_material_v1::NidaraMaterialV1);
+delegate_noop!(Toplevel: ignore wl_data_device_manager::WlDataDeviceManager);
 
 #[cfg(test)]
 mod tests {

@@ -1260,7 +1260,7 @@ client of `ext-session-lock-v1` built from the kit (`nk::ViewState`, `nk-wayland
 
 **Two kit facts the lock screen leans on**, both easy to break from elsewhere:
 - a composite's text (the password field's dots) is rebuilt only on relayout, so a host must
-  relayout after a key or an IME commit — AppWindow does through `changed`;
+  relayout after a key or an IME commit — Window does through `changed`;
 - the compositor sends `wl_keyboard.modifiers` AFTER the key that changed them, so Caps Lock
   is read on `Event::Modifiers`, never on the key event.
 
@@ -2976,7 +2976,7 @@ installed export; never compile fallback visual numbers into an application.
 settings-tokens-check requires each field and its CI control removes highlight
 from one mode variant. Form width still aliases the existing WINDOW_LAYOUT tokens.
 
-nk-view modal dialogs and alerts use `AppWindow::run_dialog` / `run_alert`, not a new
+nk-view modal dialogs and alerts use `Window::run_dialog` / `run_alert`, not a new
 application host or the legacy Settings DialogTree. Read `toolkit/DIALOGS.md` and VIEW.md's
 modal section before changing them. `DialogContent` owns the draft; the parent builder
 reads its owner's latest model. The host shares one Bridge, namespaces child IDs for each
@@ -3188,7 +3188,7 @@ error, or a socket that stays full through the write deadline.
 the page builders (`builders`, `dropdown`, `dropdown_builder`, `font_builder`, `wallpaper`,
 `wallpaper_picker`, `page`), `application.rs` with the `nk-settings` binary, and the Router with
 its Native/EntryPoint modes and legacy forwarding. Settings is `nidara-settings-view` on the
-kit's `AppWindow` (`view_settings` plus one module per page with code of its own), and its bus
+kit's `Window` (`view_settings` plus one module per page with code of its own), and its bus
 entry is `entry.rs` ("Settings is its own application"). What follows is kept for the
 mechanisms that outlived that window: nk-widgets' retained Tree (deleted in 8z (d6), once the
 display selector and the font chooser's IME gate had moved onto nk-view), nk-wayland's popups
@@ -3384,7 +3384,7 @@ This is a widget primitive reused by the modal consumer below; real FontChooser
 AT-SPI/Orca acceptance remains separate.
 
 
-Settings now uses `nk::FontDialog` over its `AppWindow`. The dialog builds
+Settings now uses `nk::FontDialog` over its `Window`. The dialog builds
 the kit's search and lists from the shared system-font catalogue. It returns a
 draft font on confirmation. The Settings controller owns its Config1 write.
 The focused `SearchEntry` handles composition before the dialog handles Escape.
@@ -3578,7 +3578,7 @@ focus order. Renderer refresh repeats these setters for the page's rows during
 input staging; collecting the full tree for each unchanged row makes staging
 quadratic. Real transitions still capture the old order before mutation and use
 that order for focus repair; an unknown id still returns an error.
-The Settings real-IME gate covers the kit's `SearchEntry` in `AppWindow` and
+The Settings real-IME gate covers the kit's `SearchEntry` in `Window` and
 the `SearchEntry` built by `FontDialog` (`apps/settings/IME.md`). The font
 probe uses the same dialog draft as the product, in a single independent
 toplevel for the checker's PID-based geometry. The default-off
@@ -3604,7 +3604,7 @@ Menu/check/radio/separator roles are distinct from a dropdown's Option selection
 radios are controlled: the host rebuilds them, never toggled speculatively. The host hears only
 the key of the row chosen (`MenuOutcome`); what it does, and opening a submenu level in the
 menu's place (the tray's dbusmenu, `apps/shell/BAR.md`), is the host's. It keeps calling `sync`
-while `animating()` (the scroll bar's fade), as an `AppWindow` does for its list. The menu
+while `animating()` (the scroll bar's fade), as an `Window` does for its list. The menu
 draws no rim: Hyalo draws the glass's edge. nk-widgets' `Tree::action_menu` (scroll bands,
 child menus) had no shipped user left and went with that crate (#1103 8z d6).
 

@@ -6,7 +6,7 @@ use std::time::Instant;
 
 fn view(n: usize) -> Node {
     let windows = (0..n)
-        .map(|i| ChooserWindow::new(format!("Window {i}"), (i % 2 == 0).then(|| format!("p{i}"))))
+        .map(|i| WindowEntry::new(format!("Window {i}"), (i % 2 == 0).then(|| format!("p{i}"))))
         .collect();
     WindowChooser::new("wc", "Files", "window", windows, Some("icon".into())).into()
 }
@@ -105,8 +105,8 @@ fn a_reader_hears_a_list_of_buttons_named_by_the_windows() {
 fn a_window_without_a_title_is_named_by_its_app() {
     let mut s = ViewState::new(100);
     let windows = vec![
-        ChooserWindow::new("  ", None),
-        ChooserWindow::new("Downloads", None),
+        WindowEntry::new("  ", None),
+        WindowEntry::new("Downloads", None),
     ];
     lay(
         &mut s,

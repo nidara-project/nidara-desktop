@@ -23,7 +23,7 @@ use nk_platform::clock::{self, Order, Region};
 use nk_platform::exports::Exports;
 use nk_render::{Canvas, Raster};
 use nk_text::{FontSet, ParleyBackend};
-use nk_wayland::{Application, Event, LockOutput, Material, Options, OutputId, Window};
+use nk_wayland::{Application, Event, LockOutput, Material, Options, OutputId, Toplevel};
 use std::sync::{Arc, RwLock};
 use std::time::Instant;
 
@@ -607,7 +607,7 @@ impl Surface {
         }
     }
 
-    fn refresh(&mut self, w: &mut Window) {
+    fn refresh(&mut self, w: &mut Toplevel) {
         if self.closing {
             return;
         }
@@ -697,7 +697,7 @@ impl Surface {
 
     /// What the kit asked of this surface: a menu button's list, opened on a layer (a lock
     /// surface has no popups); the same button again closes it.
-    fn host(&mut self, w: &mut Window) {
+    fn host(&mut self, w: &mut Toplevel) {
         for request in self.state.take_host_requests() {
             match request {
                 HostRequest::OpenList { owner, list } => {
@@ -736,7 +736,7 @@ impl Surface {
     /// Closes the open menu. Worked from the keyboard, the focus stays on its button, ring
     /// and all; worked with the pointer, the keyboard goes back to the field (D2), so what is
     /// typed next is the password and not a key on the button.
-    fn close_menu(&mut self, w: &mut Window) {
+    fn close_menu(&mut self, w: &mut Toplevel) {
         if let Some(m) = self.menu.take() {
             m.close(w, &mut self.state, self.keys);
             if !self.keys {
@@ -748,7 +748,7 @@ impl Surface {
     }
 
     /// Row `n` of the open menu chosen: its owner hears it, and the menu closes.
-    fn choose(&mut self, n: usize, w: &mut Window) {
+    fn choose(&mut self, n: usize, w: &mut Toplevel) {
         let Some(owner) = self.menu.as_ref().map(|m| m.owner().clone()) else {
             return;
         };
@@ -760,7 +760,7 @@ impl Surface {
     }
 
     /// A key while a menu is open is the menu's.
-    fn menu_key(&mut self, sym: u32, w: &mut Window) {
+    fn menu_key(&mut self, sym: u32, w: &mut Toplevel) {
         let Some(m) = &mut self.menu else {
             return;
         };
@@ -878,7 +878,7 @@ impl Application for Surface {
         blink.map_or(clock, |b| b.min(clock))
     }
 
-    fn idle(&mut self, w: &mut Window) -> nk_wayland::Result<()> {
+    fn idle(&mut self, w: &mut Toplevel) -> nk_wayland::Result<()> {
         if self.closing {
             return Ok(());
         }
@@ -907,7 +907,7 @@ impl Application for Surface {
         Ok(())
     }
 
-    fn event(&mut self, event: Event, w: &mut Window) -> nk_wayland::Result<()> {
+    fn event(&mut self, event: Event, w: &mut Toplevel) -> nk_wayland::Result<()> {
         if self.closing {
             return Ok(());
         }

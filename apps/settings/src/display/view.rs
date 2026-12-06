@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Display1 page for AppWindow. A visit owns its own lease connection. The same model draws
+//! Display1 page for Window. A visit owns its own lease connection. The same model draws
 //! Settings' page (`rows`) and the Super+P selector's (`selector_rows`): the monitors, and
 //! the projections as one list, where a choice is previewed at once.
 use super::{
@@ -8,8 +8,8 @@ use super::{
 };
 use crate::exports::Exports;
 use nk::{
-    Activated, AppWindow, Arrangement, ArrangementItem, ArrangementProjection, Node, Space, Type,
-    Value, Weight,
+    Activated, Arrangement, ArrangementItem, ArrangementProjection, Node, Space, Type, Value,
+    Weight, Window,
 };
 
 pub(crate) const ID: &str = "display";
@@ -468,14 +468,14 @@ fn edit(
     Ok(())
 }
 
-pub(crate) fn diagram_metrics(host: &AppWindow) -> ((f64, f64), f64) {
+pub(crate) fn diagram_metrics(host: &Window) -> ((f64, f64), f64) {
     let frame = &host.look().frame;
     let inset = host.look().tokens.spacing.px(Space::S3);
     ((frame.icon * 16., frame.icon * 8.), inset)
 }
 
 impl Display {
-    pub fn rows(&self, host: &AppWindow, e: &Exports) -> Result<Vec<Node>, String> {
+    pub fn rows(&self, host: &Window, e: &Exports) -> Result<Vec<Node>, String> {
         let types = &host.look().types;
         let body = || types.style(Type::Body, Weight::Regular);
         let title = |id, text| nk::Label::new(id, text, types.style(Type::Body, Weight::Medium));
@@ -836,7 +836,7 @@ impl Display {
 
     /// The selector's page: its state, refresh, the monitors and the projections as one
     /// list, each previewed when chosen; one the outputs cannot take is dimmed.
-    pub fn selector_rows(&self, host: &AppWindow, e: &Exports) -> Vec<Node> {
+    pub fn selector_rows(&self, host: &Window, e: &Exports) -> Vec<Node> {
         let types = &host.look().types;
         let body = || types.style(Type::Body, Weight::Regular);
         let note = |key: &str, text: &str| nk::Label::new(format!("display/{key}"), text, body());

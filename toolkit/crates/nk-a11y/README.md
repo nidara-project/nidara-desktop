@@ -175,7 +175,7 @@ The application owns tokens and must distinguish modal/subtree lifetimes, then
 revalidate queued requests on its own thread. An independent Atomic revision
 counter outside the provider cannot provide that guarantee in either update order.
 
-`bridge::Bridge` is the shared provider worker, used by nk-view's `AppWindow` and the
+`bridge::Bridge` is the shared provider worker, used by nk-view's `Window` and the
 shell's surfaces. `requests` queues snapshot-bound requests; `published` acknowledges
 successful update revisions; `check()` reports worker failures. It never mutates
 widgets on the provider thread. This worker is one provider per application;

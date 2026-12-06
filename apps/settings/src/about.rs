@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Settings → About on `AppWindow` (#1103 step 8a), the detail half of the About pair: the
+//! Settings → About on `Window` (#1103 step 8a), the detail half of the About pair: the
 //! desktop's version and whether a newer release exists, the machine and the system on it, and
 //! the compositor it runs on. Read-only; every fact comes from `system_info`.
 //!

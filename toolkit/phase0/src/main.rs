@@ -10,7 +10,7 @@ use nk_text::{
     Affinity, Caret, Editor, FontSet, Layout, Movement, ParleyBackend, Point, Rect, Size,
     TextBackend, TextStyle, corpus, grapheme_boundaries,
 };
-use nk_wayland::{Application, Event, Frame, ImeBatch, Key, Material, TextInput, Window};
+use nk_wayland::{Application, Event, Frame, ImeBatch, Key, Material, TextInput, Toplevel};
 use std::{io::Write, sync::Arc, time::Instant};
 type Result<T> = std::result::Result<T, String>;
 type NodeId = u64;
@@ -266,7 +266,7 @@ impl App {
             self.faults.push(fault.into());
         }
     }
-    fn sync(&mut self, w: &mut Window) -> Result<()> {
+    fn sync(&mut self, w: &mut Toplevel) -> Result<()> {
         self.layout()?;
         self.caret_visible()?;
         let r = offset(self.field.editor.caret_rect()?, self.text_origin());
@@ -349,7 +349,7 @@ impl App {
         self.invalid.semantics = false;
         Ok(())
     }
-    fn key(&mut self, mut k: Key, w: &mut Window) -> Result<()> {
+    fn key(&mut self, mut k: Key, w: &mut Toplevel) -> Result<()> {
         if self.ime_evidence {
             eprintln!("IME_KEY {k:?}");
         }
@@ -529,7 +529,7 @@ impl Application for App {
     fn poll_interval_ms(&self) -> u32 {
         if self.fault_file.is_some() { 50 } else { 1000 }
     }
-    fn idle(&mut self, w: &mut Window) -> Result<()> {
+    fn idle(&mut self, w: &mut Toplevel) -> Result<()> {
         let fault = self.fault();
         let mutated = fault == "repeat-release" || (fault == "repeat-focus-loss" && !self.active);
         if mutated {
@@ -554,7 +554,7 @@ impl Application for App {
         Ok(())
     }
 
-    fn event(&mut self, event: Event, w: &mut Window) -> Result<()> {
+    fn event(&mut self, event: Event, w: &mut Toplevel) -> Result<()> {
         // Hyalo can constrain a floating window after its first buffer maps.
         // Keep --case anchored through that resize; user input takes ownership
         // of scrolling/focus and ends the initial anchor.

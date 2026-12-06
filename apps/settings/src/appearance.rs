@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Settings → Appearance on `AppWindow` (#1103 step 8c). Its keys with a schema control are
+//! Settings → Appearance on `Window` (#1103 step 8c). Its keys with a schema control are
 //! ordinary rows (`Model::items`); this module draws the rest from the kit: the accent as
 //! `nk::Swatches`, the night light's schedule as two `nk::TimeField`s, and each font as an
 //! `nk::FontButton` that opens `nk::FontDialog`. The wallpaper is not here: it has a page

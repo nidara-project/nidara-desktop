@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The Network1 IP form and AppWindow controls.
+//! The Network1 IP form and Window controls.
 use crate::exports::Exports;
 use nk::{Node, Space, Type, TypeScale, Value, Weight};
 use serde::{Deserialize, Serialize};

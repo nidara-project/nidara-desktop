@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Settings → Top bar on `AppWindow` (#1103 step 8e). What belongs to the bar itself, read
+//! Settings → Top bar on `Window` (#1103 step 8e). What belongs to the bar itself, read
 //! right to left as it stands from the screen's edge (`ui/shell/surfaces/settings/custom/
 //! bar.ts`): the clock, whose Configure opens the Clock subpage; the Control Center, fixed;
 //! the window title; the system menu and its icon. Below, the apps' tray icons, each with a

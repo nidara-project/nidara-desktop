@@ -2,12 +2,12 @@
 //! The window loop for a single page built from an application's model.
 
 use crate::{
-    Activated, AppWindow, Glyphs, Labels, Node, Page, Space, Spacer, WindowAppearance, WindowLook,
+    Activated, Glyphs, Node, Space, Spacer, Window, WindowAppearance, WindowContent, WindowLook,
 };
 use nk_platform::exports::Exports;
 use nk_text::{FontSet, ParleyBackend};
 use nk_wayland::{
-    Application, ControlsButtons, Event, Frame, Material, Options, Result, TokenRequest, Window,
+    Application, ControlsButtons, Event, Frame, Material, Options, Result, TokenRequest, Toplevel,
     WindowBackground,
 };
 use std::{sync::Arc, time::Instant};
@@ -20,7 +20,7 @@ enum PageSize {
 }
 
 /// Window identity, sizing policy and optional launch data for a single page.
-pub struct SinglePageOptions<'a> {
+pub struct WindowOptions<'a> {
     app_id: &'static str,
     title: &'a str,
     band_title: &'a str,
@@ -30,7 +30,7 @@ pub struct SinglePageOptions<'a> {
     startup_token: Option<String>,
 }
 
-impl<'a> SinglePageOptions<'a> {
+impl<'a> WindowOptions<'a> {
     /// A resizable window with the given initial logical size.
     pub fn new(app_id: &'static str, title: &'a str, size: (u32, u32)) -> Self {
         Self {
@@ -79,9 +79,9 @@ impl<'a> SinglePageOptions<'a> {
 }
 
 /// Content and actions for a single-page app. Return true from an update to rebuild the page.
-pub trait SinglePageModel {
+pub trait WindowModel {
     fn content(&self, look: &WindowLook) -> Node;
-    fn activate(&mut self, action: Activated, activation: &mut AppActivation<'_>) -> bool;
+    fn activate(&mut self, action: Activated, activation: &mut ActivationRequest<'_>) -> bool;
 
     /// Read any ready background results without blocking.
     fn poll(&mut self) -> bool {
@@ -90,8 +90,8 @@ pub trait SinglePageModel {
 }
 
 /// A request to transfer focus from a user action to another app.
-pub struct AppActivation<'a> {
-    window: &'a mut Window,
+pub struct ActivationRequest<'a> {
+    window: &'a mut Toplevel,
     serial: Option<u32>,
     pending: &'a mut Option<PendingActivation>,
 }
@@ -101,7 +101,7 @@ struct PendingActivation {
     then: Box<dyn FnOnce(Option<String>)>,
 }
 
-impl AppActivation<'_> {
+impl ActivationRequest<'_> {
     /// Run `then` with a compositor-issued token, or with None on failure.
     /// While a request is pending, repeat actions leave it in place.
     pub fn request(&mut self, app_id: &str, then: impl FnOnce(Option<String>) + 'static) {
@@ -127,8 +127,8 @@ impl AppActivation<'_> {
 
 /// Run a single-page window with the Kit's appearance and window lifecycle. Escape
 /// closes the window if its controls leave the key unhandled.
-pub fn run_single_page<Model: SinglePageModel>(
-    options: SinglePageOptions<'_>,
+pub fn run_window<Model: WindowModel>(
+    options: WindowOptions<'_>,
     init: impl FnOnce(&Exports) -> Result<Model>,
 ) -> Result<()> {
     let start = Instant::now();
@@ -142,34 +142,27 @@ pub fn run_single_page<Model: SinglePageModel>(
     for &(name, svg) in &options.glyphs {
         glyphs.add(name, svg)?;
     }
-    let mut host = AppWindow::new(
+    let mut host = Window::new(
         look,
-        Labels {
-            show_sidebar: String::new(),
-            hide_sidebar: String::new(),
-            back: String::new(),
-            forward: String::new(),
-        },
         options.title,
         Box::new(ParleyBackend::with_system_fonts(Arc::new(
             FontSet::discover_required()?,
         ))?),
         glyphs,
         reduced_motion,
-    )
-    .single_page();
+    );
     let model = init(&exports)?;
     let page = page(options.band_title, model.content(host.look()));
     let initial_size = match options.size {
         PageSize::Resizable(size) => size,
         PageSize::FitContent { width, padding } => {
-            host.single_page_size(&page.content, width, padding, (0, 0), 1.)
+            host.fit_size(&page.content, width, padding, (0, 0), 1.)
         }
     };
     host.show(page);
 
     nk_wayland::run(
-        SinglePage {
+        WindowLoop {
             host,
             exports,
             appearance,
@@ -193,8 +186,8 @@ pub fn run_single_page<Model: SinglePageModel>(
     )
 }
 
-fn page(title: &str, content: Node) -> Page {
-    Page {
+fn page(title: &str, content: Node) -> WindowContent {
+    WindowContent {
         sidebar: Spacer::new("single-page/no-sidebar").into(),
         content,
         title: title.into(),
@@ -203,8 +196,8 @@ fn page(title: &str, content: Node) -> Page {
     }
 }
 
-struct SinglePage<'a, Model> {
-    host: AppWindow,
+struct WindowLoop<'a, Model> {
+    host: Window,
     exports: Exports,
     appearance: WindowAppearance,
     band_title: &'a str,
@@ -216,9 +209,9 @@ struct SinglePage<'a, Model> {
     dirty: bool,
 }
 
-impl<Model: SinglePageModel> SinglePage<'_, Model> {
-    fn actions(&mut self, actions: Vec<Activated>, serial: Option<u32>, window: &mut Window) {
-        let mut activation = AppActivation {
+impl<Model: WindowModel> WindowLoop<'_, Model> {
+    fn actions(&mut self, actions: Vec<Activated>, serial: Option<u32>, window: &mut Toplevel) {
+        let mut activation = ActivationRequest {
             window,
             serial,
             pending: &mut self.activation,
@@ -228,12 +221,12 @@ impl<Model: SinglePageModel> SinglePage<'_, Model> {
         }
     }
 
-    fn refresh_page(&mut self, window: &mut Window) -> bool {
+    fn refresh_page(&mut self, window: &mut Toplevel) -> bool {
         self.dirty = false;
         let page = page(self.band_title, self.model.content(self.host.look()));
         let mut resized = false;
         if let PageSize::FitContent { width, padding } = self.size {
-            let size = self.host.single_page_size(
+            let size = self.host.fit_size(
                 &page.content,
                 width,
                 padding,
@@ -256,7 +249,7 @@ impl<Model: SinglePageModel> SinglePage<'_, Model> {
         resized
     }
 
-    fn refresh_if_dirty(&mut self, window: &mut Window) -> Result<()> {
+    fn refresh_if_dirty(&mut self, window: &mut Toplevel) -> Result<()> {
         if self.dirty && self.refresh_page(window) {
             let (_, actions) = self.host.event(Event::Configure, window)?;
             self.actions(actions, None, window);
@@ -264,7 +257,7 @@ impl<Model: SinglePageModel> SinglePage<'_, Model> {
         Ok(())
     }
 
-    fn commit(&mut self, window: &mut Window) -> Result<()> {
+    fn commit(&mut self, window: &mut Toplevel) -> Result<()> {
         self.refresh_if_dirty(window)?;
         let (title, model) = (self.band_title, &self.model);
         self.host
@@ -272,7 +265,7 @@ impl<Model: SinglePageModel> SinglePage<'_, Model> {
     }
 }
 
-impl<Model: SinglePageModel> Application for SinglePage<'_, Model> {
+impl<Model: WindowModel> Application for WindowLoop<'_, Model> {
     fn window_controls(&self) -> bool {
         true
     }
@@ -297,7 +290,7 @@ impl<Model: SinglePageModel> Application for SinglePage<'_, Model> {
         self.host.poll_interval_ms()
     }
 
-    fn idle(&mut self, window: &mut Window) -> Result<()> {
+    fn idle(&mut self, window: &mut Toplevel) -> Result<()> {
         if let Some((look, reduced_motion)) = self.appearance.poll(&self.exports) {
             self.host.set_look(look, reduced_motion);
             self.dirty = true;
@@ -309,7 +302,7 @@ impl<Model: SinglePageModel> Application for SinglePage<'_, Model> {
         self.commit(window)
     }
 
-    fn event(&mut self, event: Event, window: &mut Window) -> Result<()> {
+    fn event(&mut self, event: Event, window: &mut Toplevel) -> Result<()> {
         if window.is_closed() {
             return Ok(());
         }

@@ -737,7 +737,7 @@ impl ViewState {
 
     /// The countdowns that ended by `now`, as their components' actions with their identity as
     /// the value. One with the pointer over it or the focus in it starts again (§23). A host
-    /// calls this on each turn; `AppWindow` does.
+    /// calls this on each turn; `Window` does.
     pub fn due(&mut self, now: Instant) -> Vec<Activated> {
         let mut out = vec![];
         let keys: Vec<Key> = self.timers.keys().cloned().collect();

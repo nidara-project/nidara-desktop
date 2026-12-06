@@ -39,7 +39,7 @@ Look the class up in `catalogue.json` by its `gtk` field. libadwaita rows map by
 
 | libadwaita | Kit |
 |---|---|
-| `Adw.ApplicationWindow`, `Adw.Window` | `nk::AppWindow`; a one-page app: `nk::run_single_page` |
+| `Adw.ApplicationWindow`, `Adw.Window` | `nk::Window`; a one-page app: `nk::run_window` |
 | `Adw.ToolbarView` + `Adw.HeaderBar`, `Adw.WindowTitle` | The Kit's frame: `Page { title, can_back, can_forward }`. Never build a title bar |
 | `Adw.Dialog`, `Adw.PreferencesDialog` | `nk::Dialog` |
 | `Adw.AlertDialog`, `Adw.MessageDialog` | `nk::Alert` |

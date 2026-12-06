@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! AppWindow client for Bluetooth1 (#1103 8g). The shell renders pairing and file consent
+//! Window client for Bluetooth1 (#1103 8g). The shell renders pairing and file consent
 //! for the whole session (`Bluetooth1.RegisterUi`); Settings never registers. While the page
 //! is shown it holds a discovery and a visibility lease, so nearby devices appear without a
 //! search button and this computer can be found from a phone: leaving the page closes this

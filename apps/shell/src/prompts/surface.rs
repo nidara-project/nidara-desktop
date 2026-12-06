@@ -3,9 +3,9 @@
 use super::{Answer, Event, Request, Service, Ticket};
 use crate::ccauth;
 use nk::{
-    Activated, Alert, AppWindow, Column, Dialog, DialogAnswer, DialogButton, DialogContent,
-    DialogUpdate, Glyphs, Label, Labels, Node, PasswordEntry, Space, Type, Value, Weight,
-    WindowAppearance, WindowLook,
+    Activated, Alert, Column, Dialog, DialogAnswer, DialogButton, DialogContent, DialogUpdate,
+    Glyphs, Label, Node, PasswordEntry, Space, Type, Value, Weight, Window, WindowAppearance,
+    WindowLook,
 };
 use nk_platform::exports::Exports;
 use nk_text::{FontSet, ParleyBackend};
@@ -230,7 +230,7 @@ impl Body {
         }
     }
 
-    fn content(&self, host: &AppWindow, exports: &Exports, busy: bool, failed: bool) -> Node {
+    fn content(&self, host: &Window, exports: &Exports, busy: bool, failed: bool) -> Node {
         let text = |key: &str| crate::i18n::text_for(exports, key);
         let types = &host.look().types;
         let body = types.style(Type::Body, Weight::Regular);
@@ -362,7 +362,7 @@ struct Prompt {
 }
 
 impl DialogContent for Prompt {
-    fn content(&mut self, host: &AppWindow) -> Node {
+    fn content(&mut self, host: &Window) -> Node {
         self.body
             .content(host, &self.exports, self.busy, self.failed)
     }
@@ -520,20 +520,9 @@ fn run(
 }
 
 /// Shared rendering host for shell-owned system toplevels.
-pub(crate) fn dialog_host(
-    look: WindowLook,
-    title: &str,
-    reduced_motion: bool,
-) -> Result<AppWindow> {
-    let labels = Labels {
-        show_sidebar: String::new(),
-        hide_sidebar: String::new(),
-        back: String::new(),
-        forward: String::new(),
-    };
-    Ok(AppWindow::new(
+pub(crate) fn dialog_host(look: WindowLook, title: &str, reduced_motion: bool) -> Result<Window> {
+    Ok(Window::new(
         look,
-        labels,
         title,
         Box::new(ParleyBackend::new(Arc::new(FontSet::discover_required()?))?),
         Glyphs::new(nk_icons::Icons::new(

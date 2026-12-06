@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Settings → Language & region on `AppWindow` (#1103 step 8b). Three settings, each in the
+//! Settings → Language & region on `Window` (#1103 step 8b). Three settings, each in the
 //! home that decides it:
 //!
 //! - The time zone is the computer's (Config1 `region.timezone`, timedated behind polkit).

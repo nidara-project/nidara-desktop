@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
-//! Nidara's toolkit, as an app sees it: `nk::Button`, `nk::Row`, `nk::AppWindow` (#1079).
+//! Nidara's toolkit, as an app sees it: `nk::Button`, `nk::Row`, `nk::Window` (#1079).
 //!
 //! Every piece is a type named for what it is, GTK's name wherever GTK has the same piece, and
 //! built one way: `new` with what it cannot do without, chained setters for the rest, and into

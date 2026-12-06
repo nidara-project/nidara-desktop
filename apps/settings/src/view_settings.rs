@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The ordinary manifest pages on AppWindow. No old Tree or builder is mounted here.
+//! The ordinary manifest pages on Window. No old Tree or builder is mounted here.
 use crate::{
     Value,
     client::Editor,
@@ -8,7 +8,7 @@ use crate::{
     row_values,
     session::{ApplyError, Notice, Session},
 };
-use nk::{Activated, AppWindow, BACK, FORWARD, Ink, Node, Padding, Space, Type, Weight};
+use nk::{Activated, BACK, FORWARD, Ink, Node, Padding, Space, Type, Weight, Window};
 use std::{
     collections::BTreeMap,
     time::{Duration, Instant},
@@ -249,7 +249,7 @@ impl Model {
         &mut self,
         action: &Activated,
         held: bool,
-        host: &AppWindow,
+        host: &Window,
         activation: Option<String>,
     ) -> bool {
         if self.selected() != Some(crate::display::view::ID) {
@@ -673,12 +673,7 @@ impl Model {
     }
     /// What the search field matches, among the pages this window draws: the pages first,
     /// then their rows, each with the page it is on. Choosing one opens that page.
-    fn results(
-        &self,
-        host: &AppWindow,
-        session: &Session,
-        e: &Exports,
-    ) -> Result<Vec<Node>, String> {
+    fn results(&self, host: &Window, session: &Session, e: &Exports) -> Result<Vec<Node>, String> {
         let types = &host.look().types;
         let found: Vec<_> = crate::search::find(e, session.store(), &self.query)?
             .into_iter()
@@ -762,10 +757,10 @@ impl Model {
     }
     pub fn page(
         &self,
-        host: &AppWindow,
+        host: &Window,
         session: &Session,
         e: &Exports,
-    ) -> Result<nk::Page, String> {
+    ) -> Result<nk::WindowContent, String> {
         let (content, title) = self.page_content(host, session, e)?;
         Ok(self.page_frame(host, session, e, content, title))
     }
@@ -773,10 +768,10 @@ impl Model {
     /// The window can still navigate while a selected page or the search results fail to build.
     pub fn page_or_unavailable(
         &self,
-        host: &AppWindow,
+        host: &Window,
         session: &Session,
         e: &Exports,
-    ) -> nk::Page {
+    ) -> nk::WindowContent {
         self.page(host, session, e).unwrap_or_else(|error| {
             let context = if self.query.trim().is_empty() {
                 self.selected().unwrap_or("initial page")
@@ -802,12 +797,12 @@ impl Model {
 
     fn page_frame(
         &self,
-        host: &AppWindow,
+        host: &Window,
         session: &Session,
         e: &Exports,
         content: Vec<Node>,
         title: String,
-    ) -> nk::Page {
+    ) -> nk::WindowContent {
         let types = &host.look().types;
         let searching = !self.query.trim().is_empty();
         let sidebar = e
@@ -840,7 +835,7 @@ impl Model {
             e.optional_text("settings.native.font.clear", "Clear search"),
         )
         .placeholder(prompt);
-        nk::Page {
+        nk::WindowContent {
             sidebar: sidebar_list(search, sidebar),
             content: nk::Column::new("settings-content", content)
                 .gap(Space::S3)
@@ -854,7 +849,7 @@ impl Model {
 
     fn page_content(
         &self,
-        host: &AppWindow,
+        host: &Window,
         session: &Session,
         e: &Exports,
     ) -> Result<(Vec<Node>, String), String> {

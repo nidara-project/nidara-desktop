@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
-//! Opt-in observation at the AppWindow IME event and cursor boundaries.
+//! Opt-in observation at the Window IME event and cursor boundaries.
 
 pub struct Snapshot<'a> {
     pub text: &'a str,

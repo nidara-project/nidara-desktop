@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The Super+P projection selector (`nidara-display-selector`): a window of one page of the
-//! kit's (`nk::AppWindow::single_page`), drawn from the Display page's model
+//! The Super+P projection selector (`nidara-display-selector`): a window of the kit's
+//! without a sidebar (`nk::Window`), drawn from the Display page's model
 //! (`view::Display::selector_rows`). A projection chosen is previewed at once, and the
 //! session's alert asks to keep it, as Settings' Apply does (#1185); Escape closes the window
 //! and its Display1 connection with it, which ends a preview still waiting.
@@ -9,10 +9,10 @@
 //! activation of its own window. The one token it asks for is the alert's.
 use super::view::{Display, PROJECTION, diagram_metrics};
 use crate::exports::Exports;
-use nk::{Activated, AppWindow, Glyphs, Labels, Padding, Page, Space, WindowAppearance};
+use nk::{Activated, Glyphs, Padding, Space, Window, WindowAppearance, WindowContent};
 use nk_text::{FontSet, ParleyBackend};
 use nk_wayland::{
-    Application, Event, Frame, Material, Options, Result, TokenRequest, Window, WindowBackground,
+    Application, Event, Frame, Material, Options, Result, TokenRequest, Toplevel, WindowBackground,
 };
 use std::{collections::HashMap, sync::Arc, time::Instant};
 
@@ -23,7 +23,7 @@ struct Selector {
     exports: Exports,
     appearance: WindowAppearance,
     title: &'static str,
-    host: AppWindow,
+    host: Window,
     display: Display,
     /// Choices waiting for the token that lets the alert take the focus.
     tokens: HashMap<TokenRequest, Activated>,
@@ -33,8 +33,8 @@ struct Selector {
     focused: bool,
 }
 
-fn page(display: &Display, host: &AppWindow, e: &Exports, title: &str) -> Page {
-    Page {
+fn page(display: &Display, host: &Window, e: &Exports, title: &str) -> WindowContent {
+    WindowContent {
         sidebar: nk::Spacer::new("selector/no-sidebar").into(),
         content: nk::Column::new("selector-content", display.selector_rows(host, e))
             .gap(Space::S3)
@@ -47,7 +47,7 @@ fn page(display: &Display, host: &AppWindow, e: &Exports, title: &str) -> Page {
 }
 
 impl Selector {
-    fn commit(&mut self, window: &mut Window) -> Result<()> {
+    fn commit(&mut self, window: &mut Toplevel) -> Result<()> {
         if self.dirty {
             self.host
                 .show(page(&self.display, &self.host, &self.exports, self.title));
@@ -64,7 +64,7 @@ impl Selector {
             .commit(window, |host| page(display, host, e, title))
     }
 
-    fn actions(&mut self, actions: Vec<Activated>, window: &mut Window, serial: Option<u32>) {
+    fn actions(&mut self, actions: Vec<Activated>, window: &mut Toplevel, serial: Option<u32>) {
         self.dirty |= !actions.is_empty();
         for a in actions {
             if a.action == CHOOSE {
@@ -97,7 +97,7 @@ impl Application for Selector {
         // Display1's answers are polled: a preview's state reaches the list within this.
         self.host.poll_interval_ms().min(100)
     }
-    fn idle(&mut self, window: &mut Window) -> Result<()> {
+    fn idle(&mut self, window: &mut Toplevel) -> Result<()> {
         if let Some((look, reduced_motion)) = self.appearance.poll(&self.exports) {
             self.host.set_look(look, reduced_motion);
             self.dirty = true;
@@ -110,7 +110,7 @@ impl Application for Selector {
         self.actions(actions, window, None);
         self.commit(window)
     }
-    fn event(&mut self, event: Event, window: &mut Window) -> Result<()> {
+    fn event(&mut self, event: Event, window: &mut Toplevel) -> Result<()> {
         if matches!(event, Event::Configure) {
             self.configured = true;
             self.dirty = true;
@@ -175,16 +175,8 @@ pub fn run() -> Result<()> {
             .to_owned()
             .into_boxed_str(),
     );
-    // One page: the band has no sidebar to show, nor back and forward, to name.
-    let labels = Labels {
-        show_sidebar: String::new(),
-        hide_sidebar: String::new(),
-        back: String::new(),
-        forward: String::new(),
-    };
-    let host = AppWindow::new(
+    let host = Window::new(
         look,
-        labels,
         title,
         Box::new(ParleyBackend::with_system_fonts(Arc::new(
             FontSet::discover_required()?,
@@ -195,8 +187,7 @@ pub fn run() -> Result<()> {
             &crate::exports::icon_reference(),
         )?),
         reduced_motion,
-    )
-    .single_page();
+    );
     let size = crate::exports::selector_size(&exports)?;
     let mut display = Display::default();
     display.visit();

@@ -3,7 +3,7 @@
 
 The contract is [PHASE1.md](../../toolkit/PHASE1.md) and [CONTRACT.md](../../toolkit/CONTRACT.md).
 Settings is `nidara-settings-view` (`src/bin/settings-view.rs`), a window of the kit's
-`AppWindow`: `view_settings` draws the ordinary pages and one module per page has code of its
+`Window`: `view_settings` draws the ordinary pages and one module per page has code of its
 own. It is installed as `/usr/bin/nidara-settings` and owns the bus entry
 `org.nidara.Settings` (`src/entry.rs`) since #1103 8z. Development build, from `toolkit/`:
 
@@ -19,7 +19,7 @@ The display selector uses the kit's compact width and minimum height.
 The first native window (`window.rs`, `render.rs`, the page builders, `application.rs` and
 the `nk-settings` binary, with its Router) was deleted in #1103 8z (c); [EVIDENCE.md](EVIDENCE.md)
 keeps its history. The display selector (`src/display/selector.rs`,
-`nidara-display-selector`) is a one-page `AppWindow` since 8z (d4).
+`nidara-display-selector`) is a one-page `Window` since 8z (d4).
 The optional [IME gate](IME.md) exercises the kit's `SearchEntry` and
 `FontDialog`. Nothing of Settings uses `nk-widgets` any more; that crate and its demo
 were deleted in #1103 8z (d6).
@@ -66,12 +66,12 @@ floating/centered window rule.
 `rust-session.sh` accepts exact binary overrides for reproducible tests and uses
 the factory configuration unchanged.
 
-## AppWindow entry: step 7a of #1103
+## Window entry: step 7a of #1103
 
 `nidara-settings-view` began as a second, uninstalled entry point beside the old
 `nk-settings` window; since 8z it is the only one, installed (see the top of this file).
 
-The new window uses `nk_view::AppWindow` for frame, sidebar, history controls,
+The new window uses `nk_view::Window` for frame, sidebar, history controls,
 scrolling, menus, keyboard and accessibility. Its rows are switches, segments,
 presets, slider ends and dropdowns; disclosures contain the same ordinary items.
 The page rule is recursive and all-or-nothing: no page/browser/header builder,
@@ -120,7 +120,7 @@ Settings tests are unchanged. No new headless checker or CI job was added.
 
 Config1 now adds the fourteen existing Notifications, Accessibility and Input
 keys, so these pages and Dock are eligible against the native service without
-fixture keys. The AppWindow editor and admission rule are unchanged. Input writes
+fixture keys. The Window editor and admission rule are unchanged. Input writes
 go through Hyalo and are checked against its effective merged configuration;
 GSettings keys keep their existing homes and followers. Missing capabilities still
 exclude their page. See `session/daemon/src/config/README.md` for the complete

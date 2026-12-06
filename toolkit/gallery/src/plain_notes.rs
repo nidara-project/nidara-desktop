@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! Source-port pilot for Plain's note-list selection. See ../PLAIN-NOTES.md.
 use nk::{
-    Activated, AppActivation, Key, Node, Padding, SinglePageModel, SinglePageOptions, Space, Type,
-    TypeScale, Value, Weight, WindowLook,
+    Activated, ActivationRequest, Key, Node, Padding, Space, Type, TypeScale, Value, Weight,
+    WindowLook, WindowModel, WindowOptions,
 };
 
 struct Note {
@@ -73,7 +73,7 @@ impl Notes {
     }
 }
 
-impl SinglePageModel for Notes {
+impl WindowModel for Notes {
     fn content(&self, look: &WindowLook) -> Node {
         let body = look.types.style(Type::Body, Weight::Regular);
         let search = nk::SearchEntry::new(
@@ -128,7 +128,7 @@ impl SinglePageModel for Notes {
             .into()
     }
 
-    fn activate(&mut self, action: Activated, _: &mut AppActivation<'_>) -> bool {
+    fn activate(&mut self, action: Activated, _: &mut ActivationRequest<'_>) -> bool {
         match (action.action.as_str(), action.value) {
             (FILTER, Some(Value::Text(query))) => self.set_query(query),
             (CHOOSE, Some(Value::Text(id))) => self.choose(id),
@@ -138,8 +138,8 @@ impl SinglePageModel for Notes {
 }
 
 pub(super) fn run() -> Result<(), String> {
-    nk::run_single_page(
-        SinglePageOptions::new("nidara-kit-gallery", "Plain notes list", (500, 420)),
+    nk::run_window(
+        WindowOptions::new("nidara-kit-gallery", "Plain notes list", (500, 420)),
         |_| Ok(Notes::default()),
     )
 }

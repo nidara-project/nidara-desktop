@@ -62,7 +62,7 @@ fn glyphs() -> Glyphs {
     Glyphs::new(nk_icons::Icons::new("", &[], &reference).unwrap())
 }
 
-/// `view` painted into `frame` at `scale`, as an `AppWindow` paints its root surface.
+/// `view` painted into `frame` at `scale`, as an `Window` paints its root surface.
 fn paint(frame: &mut nk_render::RetainedFrame, view: &Node, scale: f64) -> (ViewState, Vec<u8>) {
     let t = tokens();
     let (w, h) = (240., 200.);

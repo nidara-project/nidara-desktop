@@ -88,7 +88,7 @@ pub use swatch::Swatch;
 pub use switch::Switch;
 pub use tab_overview::{TabButton, TabCard, TabCardSpec, TabGrid, thumbnail_id};
 pub use tabs::{TabSpec, TabStrip};
-pub use window_chooser::{ChooserWindow, WindowChooser, WindowTile};
+pub use window_chooser::{WindowChooser, WindowEntry, WindowTile};
 
 /// Tokens and type scale belong to the same window appearance. Never infer a font scale
 /// from geometry tokens or keep an expanded body across a look rebuild.
@@ -249,7 +249,7 @@ pub trait Component: Any {
     }
     fn paint(&self, _cx: &mut Paint<'_>, _phase: PaintPhase) {}
     /// The picture it paints, by the identifier the surface was supplied it under
-    /// (`AppWindow::set_pictures`): handed to `paint` as `Paint::picture`.
+    /// (`Window::set_pictures`): handed to `paint` as `Paint::picture`.
     fn picture(&self) -> Option<&str> {
         None
     }
@@ -353,7 +353,7 @@ pub trait Component: Any {
     fn value(&self, _state: Option<&dyn Any>) -> Option<Value> {
         None
     }
-    /// Publish a captured pointer change from AppWindow while the drag is in progress.
+    /// Publish a captured pointer change from Window while the drag is in progress.
     fn reports_drag(&self) -> bool {
         false
     }

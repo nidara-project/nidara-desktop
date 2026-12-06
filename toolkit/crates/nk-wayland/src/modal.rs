@@ -46,7 +46,7 @@ fn parent_event(event: &Event) -> bool {
             | Event::ProtocolBarrier(_)
     )
 }
-pub(super) fn pump_parent(parent: &mut Window, adapter: &mut dyn Application) -> Result<()> {
+pub(super) fn pump_parent(parent: &mut Toplevel, adapter: &mut dyn Application) -> Result<()> {
     let queue = parent
         .protocol_queue
         .upgrade()
@@ -68,8 +68,8 @@ pub(super) fn pump_parent(parent: &mut Window, adapter: &mut dyn Application) ->
     Ok(())
 }
 
-delegate_noop!(Window: ignore XdgWmDialogV1);
-delegate_noop!(Window: ignore XdgDialogV1);
+delegate_noop!(Toplevel: ignore XdgWmDialogV1);
+delegate_noop!(Toplevel: ignore XdgDialogV1);
 
 #[cfg(test)]
 mod tests {

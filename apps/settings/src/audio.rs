@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Sound on AppWindow, with one Audio1 subscription for the lifetime of the page.
+//! Sound on Window, with one Audio1 subscription for the lifetime of the page.
 
 use crate::exports::Exports;
 use nk::{Activated, Node, SliderEnd, SliderRange, Space, Type, TypeScale, Value, Weight};

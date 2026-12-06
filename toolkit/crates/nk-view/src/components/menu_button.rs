@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! A button with a glyph that opens a list (`Gtk.MenuButton`): the power menu, a bar's
-//! language. Its window opens the list as it opens a dropdown's (an `AppWindow`'s popup, a
+//! language. Its window opens the list as it opens a dropdown's (an `Window`'s popup, a
 //! `LayerMenu` on a surface without popups); a row chosen reports the button's action with
 //! the row's index, every time, the same row again included: these are commands, not a
 //! choice it keeps. A row may carry the tick (`ticked`), for a menu that also shows what is

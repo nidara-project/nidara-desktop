@@ -4,7 +4,7 @@
 //! the glass each frame and `nidara-hyalo msg stats` shows what N panes cost.
 use nk_wayland::{
     Application, Edges, Event, Frame, Glass, KeyboardMode, LayerLevel, LayerPlacement, LayerSpec,
-    Material, Options, Pane, Shadow, Tone, Window,
+    Material, Options, Pane, Shadow, Tone, Toplevel,
 };
 use std::time::Instant;
 type Result<T> = std::result::Result<T, String>;
@@ -33,7 +33,7 @@ struct Probe {
     tick: u64,
 }
 impl Application for Probe {
-    fn event(&mut self, event: Event, _w: &mut Window) -> Result<()> {
+    fn event(&mut self, event: Event, _w: &mut Toplevel) -> Result<()> {
         match event {
             Event::Error(e) => return Err(e),
             Event::Configure => eprintln!("READY"),
@@ -41,7 +41,7 @@ impl Application for Probe {
         }
         Ok(())
     }
-    fn idle(&mut self, w: &mut Window) -> Result<()> {
+    fn idle(&mut self, w: &mut Toplevel) -> Result<()> {
         self.tick += 1;
         w.redraw();
         Ok(())

@@ -6,12 +6,14 @@ mod strings;
 
 use browser::{Browser, Outcome};
 use nk::{
-    Activated, Alert, AppWindow, DialogAnswer, DialogButton, DialogUpdate, Glyphs, Host,
-    HostRequest, Labels, WindowAppearance,
+    Activated, Alert, DialogAnswer, DialogButton, DialogUpdate, Glyphs, Host, HostRequest,
+    SidebarLabels, Window, WindowAppearance,
 };
 use nk_platform::exports::Exports;
 use nk_text::{FontSet, ParleyBackend};
-use nk_wayland::{Application, Event, Frame, Material, Options, Result, Window, WindowBackground};
+use nk_wayland::{
+    Application, Event, Frame, Material, Options, Result, Toplevel, WindowBackground,
+};
 use request::{Request, Response};
 use std::{
     cell::RefCell,
@@ -22,7 +24,7 @@ use std::{
 };
 
 struct Dialog {
-    host: AppWindow,
+    host: Window,
     browser: Browser,
     appearance: WindowAppearance,
     exports: Exports,
@@ -31,7 +33,7 @@ struct Dialog {
 }
 
 impl Dialog {
-    fn commit(&mut self, window: &mut Window) -> Result<()> {
+    fn commit(&mut self, window: &mut Toplevel) -> Result<()> {
         if window.is_closed() {
             return Ok(());
         }
@@ -50,7 +52,7 @@ impl Dialog {
         }
         Ok(())
     }
-    fn activate(&mut self, action: Activated, window: &mut Window) -> Result<()> {
+    fn activate(&mut self, action: Activated, window: &mut Toplevel) -> Result<()> {
         if action.action == "cancel" {
             window.close();
             return Ok(());
@@ -60,7 +62,7 @@ impl Dialog {
     }
     /// What accepting led to: the answer, or first the question whether to replace the
     /// file that is there.
-    fn finish(&mut self, outcome: Option<Outcome>, window: &mut Window) -> Result<()> {
+    fn finish(&mut self, outcome: Option<Outcome>, window: &mut Toplevel) -> Result<()> {
         let response = match outcome {
             None => {
                 self.dirty = true;
@@ -136,7 +138,7 @@ impl Application for Dialog {
             interval
         }
     }
-    fn idle(&mut self, window: &mut Window) -> Result<()> {
+    fn idle(&mut self, window: &mut Toplevel) -> Result<()> {
         if let Some((look, reduced_motion)) = self.appearance.poll(&self.exports) {
             self.host.set_look(look, reduced_motion);
             self.dirty = true;
@@ -150,7 +152,7 @@ impl Application for Dialog {
         self.dirty |= self.browser.poll();
         self.commit(window)
     }
-    fn event(&mut self, event: Event, window: &mut Window) -> Result<()> {
+    fn event(&mut self, event: Event, window: &mut Toplevel) -> Result<()> {
         if matches!(event, Event::Configure) {
             self.browser.resize(window.size().0);
             self.dirty = true;
@@ -263,21 +265,21 @@ fn run() -> Result<()> {
         &reference,
     )?);
     glyphs.set_app_icon_theme(&apps);
-    let mut host = AppWindow::new(
+    let mut host = Window::new(
         look,
-        Labels {
-            show_sidebar: browser.strings.show_places.clone(),
-            hide_sidebar: browser.strings.hide_places.clone(),
-            back: exports.text("settings.nav.back")?.into(),
-            forward: exports.text("settings.nav.forward")?.into(),
-        },
         &browser.title,
         Box::new(ParleyBackend::with_system_fonts(Arc::new(
             FontSet::discover_required()?,
         ))?),
         glyphs,
         reduced_motion,
-    );
+    )
+    .with_sidebar(SidebarLabels {
+        show_sidebar: browser.strings.show_places.clone(),
+        hide_sidebar: browser.strings.hide_places.clone(),
+        back: exports.text("settings.nav.back")?.into(),
+        forward: exports.text("settings.nav.forward")?.into(),
+    });
     host.set_page_fills_window(true);
     host.show(browser.page(&host));
     let answer = Rc::new(RefCell::new(None));

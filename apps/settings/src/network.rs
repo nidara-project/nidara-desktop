@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! AppWindow client for Network1. The shell owns the agent's secret renderer.
+//! Window client for Network1. The shell owns the agent's secret renderer.
 mod ip;
 mod join;
 

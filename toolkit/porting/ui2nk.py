@@ -848,7 +848,7 @@ class Port:
         if cls in ("Adw.ViewSwitcher", "Adw.ViewSwitcherBar", "Adw.ToggleGroup", "Gtk.StackSwitcher"):
             return f"nk::Segmented::new({k}, {title or json.dumps('')}, {action}, m.{field(key.split('/')[-1])}_options.clone(), m.{field(key.split('/')[-1])})"
         if cls in ("Adw.ApplicationWindow", "Adw.Window", "Gtk.ApplicationWindow", "Gtk.Window"):
-            return f"// window: nk::run_single_page / AppWindow, Page {{ title: {title or json.dumps('')}.into(), content: … }}\n" + \
+            return f"// window: nk::run_window / nk::Window, nk::WindowContent {{ title: {title or json.dumps('')}.into(), content: … }}\n" + \
                 "    " * depth + f"nk::Column::new({k}, {self.children_vec(kids, key, depth)})"
         if cls in ("Adw.Dialog", "Adw.PreferencesDialog"):
             return f"// dialog {title or ''}: nk::Dialog with this content\n" + \

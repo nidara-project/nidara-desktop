@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 # Real input methods on the new Settings fields
 
-`nk-settings-ime-check.py` drives the kit's `SearchEntry` in an `AppWindow`
+`nk-settings-ime-check.py` drives the kit's `SearchEntry` in an `Window`
 and the search field built by `FontDialog`, the components used by Settings.
 The font mode opens the kit's dialog as the process's sole toplevel so the
 checker can resolve its candidate geometry by PID. The dialog uses the same
@@ -32,7 +32,7 @@ displaced panes, missing background/selection, and ambiguity. Real-engine cursor
 faults still have to fail the ordinary placement predicate.
 
 The default-off `nk-view/ime-gates` feature lets the probe observe the focused
-editor at the normal AppWindow dispatch and text-input cursor boundaries.
+editor at the normal Window dispatch and text-input cursor boundaries.
 The executable owns the fault flags and the `IME_STATE` log. It reports the
 editor's unmodified rectangle even when transmitting the displaced rectangle.
 

@@ -62,7 +62,7 @@ impl DialogContent for Draft<'_> {
         true
     }
 
-    fn content(&mut self, host: &AppWindow) -> Node {
+    fn content(&mut self, host: &Window) -> Node {
         let look = host.look();
         let source = Rows(&look.types);
         nk::Column::new(
@@ -110,7 +110,7 @@ impl DialogContent for Draft<'_> {
 impl Gallery {
     pub(super) fn open_modal(
         &mut self,
-        window: &mut Window,
+        window: &mut Toplevel,
         launcher: Key,
         kind: &str,
     ) -> Result<()> {
@@ -121,7 +121,7 @@ impl Gallery {
             self.at,
             self.history.len(),
         );
-        let parent = |host: &AppWindow| Self::page(host, model, catalogue, colors, at, history_len);
+        let parent = |host: &Window| Self::page(host, model, catalogue, colors, at, history_len);
         let cancel = button("cancel", "Cancel", false, true, false);
         let mut font_choice = None;
         let result = match kind {
@@ -239,7 +239,7 @@ struct SystemSample<'a> {
 }
 
 impl DialogContent for SystemSample<'_> {
-    fn content(&mut self, _: &AppWindow) -> Node {
+    fn content(&mut self, _: &Window) -> Node {
         match &self.name {
             Some(name) => {
                 nk::Entry::new("system-sample/name", "Name", "sample-name", name.clone()).into()
@@ -272,14 +272,8 @@ fn system_sample(alert: bool, timed: bool) -> Result<DialogAnswer> {
     } else {
         "System dialog sample"
     };
-    let host = AppWindow::new(
+    let host = Window::new(
         WindowLook::load(&exports, &a)?,
-        Labels {
-            show_sidebar: String::new(),
-            hide_sidebar: String::new(),
-            back: String::new(),
-            forward: String::new(),
-        },
         title,
         Box::new(ParleyBackend::with_system_fonts(Arc::new(
             FontSet::discover_required()?,

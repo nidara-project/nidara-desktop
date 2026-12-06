@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! Diagnostic only: standard popup lifecycle under the existing headless harness.
-use nk_wayland::{Application, Event, Frame, Material, Options, PopupPlacement, Window};
+use nk_wayland::{Application, Event, Frame, Material, Options, PopupPlacement, Toplevel};
 use std::time::Instant;
 type Result<T> = std::result::Result<T, String>;
 const PLACEMENT: PopupPlacement = PopupPlacement {
@@ -19,7 +19,7 @@ impl Application for Probe {
     fn poll_interval_ms(&self) -> u32 {
         16
     }
-    fn idle(&mut self, w: &mut Window) -> Result<()> {
+    fn idle(&mut self, w: &mut Toplevel) -> Result<()> {
         // An independent diagnostic end barrier lets even a wrong child role finish.
         if self.child
             && std::env::var_os("NK_POPUP_FINISH")
@@ -51,7 +51,7 @@ impl Application for Probe {
         }
         Ok(())
     }
-    fn event(&mut self, event: Event, w: &mut Window) -> Result<()> {
+    fn event(&mut self, event: Event, w: &mut Toplevel) -> Result<()> {
         match event {
             Event::Error(e) => return Err(e),
             Event::ProtocolBarrier(91) => eprintln!("REPOSITION_BARRIER"),

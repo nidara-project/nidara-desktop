@@ -5,9 +5,9 @@ use crate::{
     strings::Strings,
 };
 use nk::{
-    Activated, Align, AppWindow, Button, ButtonAppearance, Column, DropDown, Entry, FileList,
-    Image, Ink, Key, Label, Node, Page, PathBar, PlacesSidebar, Row, Segmented, Space, Type, Value,
-    Weight,
+    Activated, Align, Button, ButtonAppearance, Column, DropDown, Entry, FileList, Image, Ink, Key,
+    Label, Node, PathBar, PlacesSidebar, Row, Segmented, Space, Type, Value, Weight, Window,
+    WindowContent,
     files::{self, Listing, MimeDb, Options, Place, Sources},
     prelude::*,
 };
@@ -383,7 +383,7 @@ impl Browser {
             .iter()
             .find(|entry| entry.path == *path && !entry.is_dir && entry.mime.starts_with("image/"))
     }
-    pub fn update_pictures(&mut self, host: &mut AppWindow) -> bool {
+    pub fn update_pictures(&mut self, host: &mut Window) -> bool {
         let mut wanted: Vec<_> = self
             .preview_entry()
             .map(|entry| self.job(&entry.path, true))
@@ -749,7 +749,7 @@ impl Browser {
         None
     }
 
-    pub fn page(&self, host: &AppWindow) -> Page {
+    pub fn page(&self, host: &Window) -> WindowContent {
         let look = host.look();
         let body = || look.types.style(Type::Body, Weight::Regular);
         let entries = self.listing.entries();
@@ -972,7 +972,7 @@ impl Browser {
             .gap(Space::S2)
             .into(),
         );
-        Page {
+        WindowContent {
             sidebar: PlacesSidebar::new(
                 "chooser/places",
                 &self.places,

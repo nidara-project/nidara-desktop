@@ -517,7 +517,7 @@ fn page(id: &str, m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> Ve
     }
 }
 
-/// The window itself: this gallery is an `nk::AppWindow`, and its sidebar an `nk::SidebarList`,
+/// The window itself: this gallery is an `nk::Window`, and its sidebar an `nk::SidebarList`,
 /// shown here on its own as any app would place one.
 fn window(m: &Model, t: &TypeScale, k: &Measures) -> Vec<Node> {
     let body = || t.style(Type::Body, Weight::Regular);
@@ -579,7 +579,7 @@ fn window(m: &Model, t: &TypeScale, k: &Measures) -> Vec<Node> {
             t,
             nk::Label::new(
                 "win/this",
-                "This gallery is an nk::AppWindow: the title band (the sidebar button, back and \
+                "This gallery is an nk::Window: the title band (the sidebar button, back and \
                  forward, the page's title), the content scrolling under it, the floating glass \
                  sidebar on the left (an nk::SidebarList), and Hyalo's window controls.",
                 body(),
@@ -4045,14 +4045,7 @@ mod catalogue_tests {
         public.extend(exported(lib, "tooltip"));
         public.extend(exported(lib, "popover"));
         public.extend(
-            [
-                "AppWindow",
-                "Alert",
-                "Dialog",
-                "FontDialog",
-                "ShortcutsDialog",
-            ]
-            .map(String::from),
+            ["Window", "Alert", "Dialog", "FontDialog", "ShortcutsDialog"].map(String::from),
         );
         let cat = Catalogue::load().unwrap();
         let pages: BTreeSet<&str> = PAGES.iter().map(|(id, _, _)| *id).collect();

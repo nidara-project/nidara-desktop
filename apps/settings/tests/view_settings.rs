@@ -339,14 +339,8 @@ fn the_region_page_writes_the_zone_of_the_city_chosen_and_its_format() {
         text_scale: 1.,
     };
     let reference = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara");
-    let host = nk::AppWindow::new(
+    let host = nk::Window::new(
         nk::WindowLook::load(&e, &appearance).unwrap(),
-        nk::Labels {
-            show_sidebar: "Show sidebar".into(),
-            hide_sidebar: "Hide sidebar".into(),
-            back: "Back".into(),
-            forward: "Forward".into(),
-        },
         "Settings",
         Box::new(
             nk_text::ParleyBackend::with_system_fonts(std::sync::Arc::new(
@@ -356,7 +350,13 @@ fn the_region_page_writes_the_zone_of_the_city_chosen_and_its_format() {
         ),
         nk::Glyphs::new(nk_icons::Icons::new("", &[], &reference).unwrap()),
         false,
-    );
+    )
+    .with_sidebar(nk::SidebarLabels {
+        show_sidebar: "Show sidebar".into(),
+        hide_sidebar: "Hide sidebar".into(),
+        back: "Back".into(),
+        forward: "Forward".into(),
+    });
     act(
         &mut m,
         &mut f,
@@ -464,19 +464,19 @@ fn the_appearance_page_writes_its_accent_schedule_and_fonts_and_has_no_wallpaper
     };
     let reference = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara");
     let fonts = std::sync::Arc::new(nk_text::FontSet::discover_required().unwrap());
-    let host = nk::AppWindow::new(
+    let host = nk::Window::new(
         nk::WindowLook::load(&e, &appearance).unwrap(),
-        nk::Labels {
-            show_sidebar: "s".into(),
-            hide_sidebar: "h".into(),
-            back: "b".into(),
-            forward: "f".into(),
-        },
         "Settings",
         Box::new(nk_text::ParleyBackend::with_system_fonts(fonts.clone()).unwrap()),
         nk::Glyphs::new(nk_icons::Icons::new("", &[], &reference).unwrap()),
         false,
-    );
+    )
+    .with_sidebar(nk::SidebarLabels {
+        show_sidebar: "s".into(),
+        hide_sidebar: "h".into(),
+        back: "b".into(),
+        forward: "f".into(),
+    });
     let page = m.page(&host, &f.session, &e).unwrap();
     let look = host.look();
     let mut text = nk_text::ParleyBackend::with_system_fonts(fonts).unwrap();
@@ -563,7 +563,7 @@ fn the_appearance_page_writes_its_accent_schedule_and_fonts_and_has_no_wallpaper
     );
 }
 
-/// Settings → Top bar on AppWindow (#1103 8e): the window title's switch, the system menu's
+/// Settings → Top bar on Window (#1103 8e): the window title's switch, the system menu's
 /// icon back to the mark, a tray icon hidden and shown, and the Clock subpage's three keys,
 /// each written only from the page that shows it.
 #[test]
@@ -658,14 +658,8 @@ fn the_top_bar_page_writes_its_items_tray_and_clock() {
         text_scale: 1.,
     };
     let reference = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara");
-    let host = nk::AppWindow::new(
+    let host = nk::Window::new(
         nk::WindowLook::load(&e, &appearance).unwrap(),
-        nk::Labels {
-            show_sidebar: "s".into(),
-            hide_sidebar: "h".into(),
-            back: "b".into(),
-            forward: "f".into(),
-        },
         "Settings",
         Box::new(
             nk_text::ParleyBackend::with_system_fonts(std::sync::Arc::new(
@@ -675,7 +669,13 @@ fn the_top_bar_page_writes_its_items_tray_and_clock() {
         ),
         nk::Glyphs::new(nk_icons::Icons::new("", &[], &reference).unwrap()),
         false,
-    );
+    )
+    .with_sidebar(nk::SidebarLabels {
+        show_sidebar: "s".into(),
+        hide_sidebar: "h".into(),
+        back: "b".into(),
+        forward: "f".into(),
+    });
     let clock = m.page(&host, &f.session, &e).unwrap();
     let text = format!("{:?}", clock.content);
     for expected in [
@@ -736,14 +736,8 @@ fn the_apps_hub_leads_only_to_subpages_drawn_here_and_none_is_in_the_sidebar() {
         text_scale: 1.,
     };
     let reference = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara");
-    let host = nk::AppWindow::new(
+    let host = nk::Window::new(
         nk::WindowLook::load(&e, &appearance).unwrap(),
-        nk::Labels {
-            show_sidebar: "s".into(),
-            hide_sidebar: "h".into(),
-            back: "b".into(),
-            forward: "f".into(),
-        },
         "Settings",
         Box::new(
             nk_text::ParleyBackend::with_system_fonts(std::sync::Arc::new(
@@ -753,7 +747,13 @@ fn the_apps_hub_leads_only_to_subpages_drawn_here_and_none_is_in_the_sidebar() {
         ),
         nk::Glyphs::new(nk_icons::Icons::new("", &[], &reference).unwrap()),
         false,
-    );
+    )
+    .with_sidebar(nk::SidebarLabels {
+        show_sidebar: "s".into(),
+        hide_sidebar: "h".into(),
+        back: "b".into(),
+        forward: "f".into(),
+    });
     act(&mut m, &mut f, "page:apps");
     assert_eq!(m.selected(), Some("apps"));
     let hub = m.page(&host, &f.session, &e).unwrap();
@@ -864,14 +864,8 @@ fn the_ai_page_writes_the_gates_and_leaves_the_assistant_s_settings_to_it() {
         text_scale: 1.,
     };
     let reference = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara");
-    let host = nk::AppWindow::new(
+    let host = nk::Window::new(
         nk::WindowLook::load(&e, &appearance).unwrap(),
-        nk::Labels {
-            show_sidebar: "s".into(),
-            hide_sidebar: "h".into(),
-            back: "b".into(),
-            forward: "f".into(),
-        },
         "Settings",
         Box::new(
             nk_text::ParleyBackend::with_system_fonts(std::sync::Arc::new(
@@ -881,7 +875,13 @@ fn the_ai_page_writes_the_gates_and_leaves_the_assistant_s_settings_to_it() {
         ),
         nk::Glyphs::new(nk_icons::Icons::new("", &[], &reference).unwrap()),
         false,
-    );
+    )
+    .with_sidebar(nk::SidebarLabels {
+        show_sidebar: "s".into(),
+        hide_sidebar: "h".into(),
+        back: "b".into(),
+        forward: "f".into(),
+    });
     let page = format!("{:?}", m.page(&host, &f.session, &e).unwrap().content);
     for expected in [
         "key/ai.allowConfigWrite",
@@ -986,14 +986,8 @@ fn the_wallpaper_page_writes_its_keys_and_asks_for_a_picture_and_a_folder() {
         text_scale: 1.,
     };
     let reference = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara");
-    let host = nk::AppWindow::new(
+    let host = nk::Window::new(
         nk::WindowLook::load(&e, &appearance).unwrap(),
-        nk::Labels {
-            show_sidebar: "s".into(),
-            hide_sidebar: "h".into(),
-            back: "b".into(),
-            forward: "f".into(),
-        },
         "Settings",
         Box::new(
             nk_text::ParleyBackend::with_system_fonts(std::sync::Arc::new(
@@ -1003,7 +997,13 @@ fn the_wallpaper_page_writes_its_keys_and_asks_for_a_picture_and_a_folder() {
         ),
         nk::Glyphs::new(nk_icons::Icons::new("", &[], &reference).unwrap()),
         false,
-    );
+    )
+    .with_sidebar(nk::SidebarLabels {
+        show_sidebar: "s".into(),
+        hide_sidebar: "h".into(),
+        back: "b".into(),
+        forward: "f".into(),
+    });
     let built = m.page(&host, &f.session, &e).unwrap();
     assert_eq!(built.title, e.text("settings.wallpaper.title").unwrap());
     let sidebar = format!("{:?}", built.sidebar);
@@ -1142,7 +1142,7 @@ fn gaming_is_one_switch_that_works_and_is_drawn_only_while_config1_serves_it() {
     );
 }
 
-fn settings_host(e: &Exports) -> nk::AppWindow {
+fn settings_host(e: &Exports) -> nk::Window {
     let appearance = nk_platform::portal::Appearance {
         accent: [0., 136. / 255., 1.],
         dark: true,
@@ -1153,14 +1153,8 @@ fn settings_host(e: &Exports) -> nk::AppWindow {
         text_scale: 1.,
     };
     let reference = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara");
-    nk::AppWindow::new(
+    nk::Window::new(
         nk::WindowLook::load(e, &appearance).unwrap(),
-        nk::Labels {
-            show_sidebar: "s".into(),
-            hide_sidebar: "h".into(),
-            back: "b".into(),
-            forward: "f".into(),
-        },
         "Settings",
         Box::new(
             nk_text::ParleyBackend::with_system_fonts(std::sync::Arc::new(
@@ -1171,6 +1165,12 @@ fn settings_host(e: &Exports) -> nk::AppWindow {
         nk::Glyphs::new(nk_icons::Icons::new("", &[], &reference).unwrap()),
         false,
     )
+    .with_sidebar(nk::SidebarLabels {
+        show_sidebar: "s".into(),
+        hide_sidebar: "h".into(),
+        back: "b".into(),
+        forward: "f".into(),
+    })
 }
 
 #[test]

@@ -9,7 +9,7 @@ use super::*;
 pub struct PictureGrid {
     /// What a reader calls the list.
     pub name: String,
-    /// Each tile's raster identifier (`AppWindow::set_pictures`) and what a reader calls it.
+    /// Each tile's raster identifier (`Window::set_pictures`) and what a reader calls it.
     pub pictures: Vec<(String, String)>,
     pub chosen: Option<usize>,
     pub action: String,

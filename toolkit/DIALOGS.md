@@ -5,7 +5,7 @@ The first commit records the contract; implementation and local acceptance follo
 
 ## Scope and owner decisions
 
-One nk-view modal host owned by AppWindow, content built with kit nodes, title and
+One nk-view modal host owned by Window, content built with kit nodes, title and
 buttons from the application. Alert composes that host with a message and optional detail.
 One answer: a response button, or cancellation. At most one default and one cancel;
 destructive+default is a construction error. Cancel first, default last at the trailing
@@ -123,7 +123,7 @@ initiating connection revokes the lease and closes the shell alert.
 
 ## Host and lifetime
 
-Reuse AppWindow's content, component host (lists, clipboard, IME), layout, look and paint
+Reuse Window's content, component host (lists, clipboard, IME), layout, look and paint
 for the dialog, with modal chrome rather than sidebar/navigation. A restricted parent
 adapter keeps protocol events, paints and appearance alive, and ignores pointer/keys.
 The parent model remains its owner's; changes are applied on the next normal layout.
@@ -132,7 +132,7 @@ are unavailable and expose no actions while modal. Queued actions require the cu
 publication and the live modal namespace. An old object cannot target a later modal.
 Map all semantic relations/selection targets consistently, retire them on every exit,
 and restore parent publication and eligible launcher focus after a child error.
-AppWindow reports the failure and returns Cancel so callers leave the draft unapplied.
+Window reports the failure and returns Cancel so callers leave the draft unapplied.
 Parent-loop and Wayland connection errors propagate. Independent dialogs return errors to
 their own caller.
 

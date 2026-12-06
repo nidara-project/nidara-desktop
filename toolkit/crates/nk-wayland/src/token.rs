@@ -2,7 +2,7 @@
 //! Make an xdg-activation token from a real input event this window received, for an
 //! app the user is launching (SHELL-SURFACES.md §4). Only the compositor decides
 //! whether the token is honoured; a token is never a promise of focus.
-use crate::{Event, Window};
+use crate::{Event, Toplevel};
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 use wayland_client::{Connection, Dispatch, QueueHandle};
@@ -29,7 +29,7 @@ pub enum TokenFailure {
     Deadline,
     Cancelled,
     /// The window was closed, by the compositor (a layer root's output went away) or by
-    /// `Window::close`.
+    /// `Toplevel::close`.
     Closed,
 }
 /// Opaque and private: `Debug` never shows it; pass it on untouched.
@@ -174,7 +174,7 @@ impl<P: Handle> Tokens<P> {
     }
 }
 
-impl Window {
+impl Toplevel {
     /// For an explicit assistive action after the compositor granted keyboard focus
     /// to this root. No synthetic input serial is accepted; leaving focus revokes it.
     pub fn request_focused_activation_token(
@@ -226,7 +226,7 @@ impl Window {
     }
 }
 
-impl Dispatch<xdg_activation_token_v1::XdgActivationTokenV1, TokenRequest> for Window {
+impl Dispatch<xdg_activation_token_v1::XdgActivationTokenV1, TokenRequest> for Toplevel {
     fn event(
         w: &mut Self,
         _: &xdg_activation_token_v1::XdgActivationTokenV1,
