@@ -7,8 +7,8 @@ use super::accounts::{Change, Crypted, Event, Facts, Failure, Watch};
 use super::passwd::{self, Outcome};
 use crate::exports::Exports;
 use nk::{
-    Activated, AppWindow, DialogAnswer, DialogButton, DialogContent, DialogUpdate, Node, Secret,
-    Space, Type, Value, Weight, WindowLook,
+    Activated, DialogAnswer, DialogButton, DialogContent, DialogUpdate, Node, Secret, Space, Type,
+    Value, Weight, Window, WindowLook,
 };
 
 pub type Result<T> = std::result::Result<T, String>;
@@ -84,7 +84,7 @@ impl Lent {
     }
 }
 
-fn row(key: &str, title: &str, control: Node, host: &AppWindow) -> Node {
+fn row(key: &str, title: &str, control: Node, host: &Window) -> Node {
     nk::ListRow::new(
         format!("{key}/row"),
         title,
@@ -102,7 +102,7 @@ fn group(key: &str, rows: Vec<Node>) -> Node {
     .into()
 }
 
-fn message(key: &str, text: &str, host: &AppWindow) -> Node {
+fn message(key: &str, text: &str, host: &Window) -> Node {
     nk::Label::new(
         key,
         text,
@@ -210,7 +210,7 @@ impl<'a> AddUser<'a> {
 }
 
 impl DialogContent for AddUser<'_> {
-    fn content(&mut self, host: &AppWindow) -> Node {
+    fn content(&mut self, host: &Window) -> Node {
         let e = self.e;
         let t = |k: &str| e.text(k).unwrap_or(k).to_owned();
         let free = self.asked.is_none();
@@ -429,7 +429,7 @@ impl<'a> SetPassword<'a> {
 }
 
 impl DialogContent for SetPassword<'_> {
-    fn content(&mut self, host: &AppWindow) -> Node {
+    fn content(&mut self, host: &Window) -> Node {
         let t = |k: &str| self.e.text(k).unwrap_or(k).to_owned();
         let free = self.asked.is_none();
         let mut content = vec![group(
@@ -580,7 +580,7 @@ impl<'a> OwnPassword<'a> {
 }
 
 impl DialogContent for OwnPassword<'_> {
-    fn content(&mut self, host: &AppWindow) -> Node {
+    fn content(&mut self, host: &Window) -> Node {
         let t = |k: &str| self.e.text(k).unwrap_or(k).to_owned();
         let free = self.change.is_none();
         let n = self.attempt;
@@ -720,7 +720,7 @@ impl<'a> Frame<'a> {
 }
 
 impl DialogContent for Frame<'_> {
-    fn content(&mut self, host: &AppWindow) -> Node {
+    fn content(&mut self, host: &Window) -> Node {
         let t = |k: &str| self.e.text(k).unwrap_or(k).to_owned();
         nk::Column::new(
             "users/crop/content",

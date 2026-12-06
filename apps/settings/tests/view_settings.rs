@@ -339,9 +339,9 @@ fn the_region_page_writes_the_zone_of_the_city_chosen_and_its_format() {
         text_scale: 1.,
     };
     let reference = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara");
-    let host = nk::AppWindow::new(
+    let host = nk::Window::new(
         nk::WindowLook::load(&e, &appearance).unwrap(),
-        nk::Labels {
+        nk::WindowLabels {
             show_sidebar: "Show sidebar".into(),
             hide_sidebar: "Hide sidebar".into(),
             back: "Back".into(),
@@ -464,9 +464,9 @@ fn the_appearance_page_writes_its_accent_schedule_and_fonts_and_has_no_wallpaper
     };
     let reference = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara");
     let fonts = std::sync::Arc::new(nk_text::FontSet::discover_required().unwrap());
-    let host = nk::AppWindow::new(
+    let host = nk::Window::new(
         nk::WindowLook::load(&e, &appearance).unwrap(),
-        nk::Labels {
+        nk::WindowLabels {
             show_sidebar: "s".into(),
             hide_sidebar: "h".into(),
             back: "b".into(),
@@ -563,7 +563,7 @@ fn the_appearance_page_writes_its_accent_schedule_and_fonts_and_has_no_wallpaper
     );
 }
 
-/// Settings → Top bar on AppWindow (#1103 8e): the window title's switch, the system menu's
+/// Settings → Top bar on Window (#1103 8e): the window title's switch, the system menu's
 /// icon back to the mark, a tray icon hidden and shown, and the Clock subpage's three keys,
 /// each written only from the page that shows it.
 #[test]
@@ -658,9 +658,9 @@ fn the_top_bar_page_writes_its_items_tray_and_clock() {
         text_scale: 1.,
     };
     let reference = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara");
-    let host = nk::AppWindow::new(
+    let host = nk::Window::new(
         nk::WindowLook::load(&e, &appearance).unwrap(),
-        nk::Labels {
+        nk::WindowLabels {
             show_sidebar: "s".into(),
             hide_sidebar: "h".into(),
             back: "b".into(),
@@ -736,9 +736,9 @@ fn the_apps_hub_leads_only_to_subpages_drawn_here_and_none_is_in_the_sidebar() {
         text_scale: 1.,
     };
     let reference = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara");
-    let host = nk::AppWindow::new(
+    let host = nk::Window::new(
         nk::WindowLook::load(&e, &appearance).unwrap(),
-        nk::Labels {
+        nk::WindowLabels {
             show_sidebar: "s".into(),
             hide_sidebar: "h".into(),
             back: "b".into(),
@@ -864,9 +864,9 @@ fn the_ai_page_writes_the_gates_and_leaves_the_assistant_s_settings_to_it() {
         text_scale: 1.,
     };
     let reference = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara");
-    let host = nk::AppWindow::new(
+    let host = nk::Window::new(
         nk::WindowLook::load(&e, &appearance).unwrap(),
-        nk::Labels {
+        nk::WindowLabels {
             show_sidebar: "s".into(),
             hide_sidebar: "h".into(),
             back: "b".into(),
@@ -986,9 +986,9 @@ fn the_wallpaper_page_writes_its_keys_and_asks_for_a_picture_and_a_folder() {
         text_scale: 1.,
     };
     let reference = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara");
-    let host = nk::AppWindow::new(
+    let host = nk::Window::new(
         nk::WindowLook::load(&e, &appearance).unwrap(),
-        nk::Labels {
+        nk::WindowLabels {
             show_sidebar: "s".into(),
             hide_sidebar: "h".into(),
             back: "b".into(),
@@ -1142,7 +1142,7 @@ fn gaming_is_one_switch_that_works_and_is_drawn_only_while_config1_serves_it() {
     );
 }
 
-fn settings_host(e: &Exports) -> nk::AppWindow {
+fn settings_host(e: &Exports) -> nk::Window {
     let appearance = nk_platform::portal::Appearance {
         accent: [0., 136. / 255., 1.],
         dark: true,
@@ -1153,9 +1153,9 @@ fn settings_host(e: &Exports) -> nk::AppWindow {
         text_scale: 1.,
     };
     let reference = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara");
-    nk::AppWindow::new(
+    nk::Window::new(
         nk::WindowLook::load(e, &appearance).unwrap(),
-        nk::Labels {
+        nk::WindowLabels {
             show_sidebar: "s".into(),
             hide_sidebar: "h".into(),
             back: "b".into(),

@@ -2,7 +2,7 @@
 //! nk-gallery: the kit's gallery (VIEW.md §13.3, #1079), as gtk4-widget-factory is GTK's. A
 //! component exists in the kit once it has a page here, in each of its states, built with the
 //! kit alone. It is also the reference for an application on nk-view (§13.2): the window is
-//! the kit's (`AppWindow`); the app keeps its model, builds its page from it, and acts on what
+//! the kit's (`Window`); the app keeps its model, builds its page from it, and acts on what
 //! the window gives back.
 mod chooser_page;
 mod dialogs;
@@ -18,17 +18,19 @@ mod table_page;
 mod tabs_page;
 mod tooltip_page;
 
-use nk::{Activated, AppWindow, BACK, FORWARD, Glyphs, Labels, Page, WindowLook};
+use nk::{Activated, BACK, FORWARD, Glyphs, Window, WindowContent, WindowLabels, WindowLook};
 use nk_platform::{exports::Exports, portal::Portal};
 use nk_text::{FontSet, ParleyBackend};
-use nk_wayland::{Application, Event, Frame, Material, Options, Result, Window, WindowBackground};
+use nk_wayland::{
+    Application, Event, Frame, Material, Options, Result, Toplevel, WindowBackground,
+};
 use pages::{Catalogue, Model, PAGES};
 use std::{sync::Arc, time::Instant};
 
 struct Gallery {
     exports: Exports,
     portal: Portal,
-    window: AppWindow,
+    window: Window,
     catalogue: Catalogue,
     colors: Vec<(String, nk_render::Color)>,
     model: Model,
@@ -48,15 +50,15 @@ struct Gallery {
 }
 
 impl Gallery {
-    /// The app supplies data; AppWindow owns rebuild scheduling and convergence.
+    /// The app supplies data; Window owns rebuild scheduling and convergence.
     fn page(
-        host: &AppWindow,
+        host: &Window,
         model: &Model,
         catalogue: &Catalogue,
         colors: &[(String, nk_render::Color)],
         at: usize,
         history_len: usize,
-    ) -> Page {
+    ) -> WindowContent {
         let look = host.look();
         let v = pages::view(
             model,
@@ -81,7 +83,7 @@ impl Gallery {
                     .scroll_window(&nk::Table::scroll_key(&table_page::FOLDERS_KEY.into())),
             },
         );
-        Page {
+        WindowContent {
             sidebar: v.sidebar,
             content: v.content,
             title: v.title.into(),
@@ -100,7 +102,7 @@ impl Gallery {
         );
         self.window.show(page);
     }
-    fn commit(&mut self, window: &mut Window) -> Result<()> {
+    fn commit(&mut self, window: &mut Toplevel) -> Result<()> {
         let (model, catalogue, colors, at, history_len) = (
             &self.model,
             &self.catalogue,
@@ -430,7 +432,7 @@ impl Application for Gallery {
             interval
         }
     }
-    fn idle(&mut self, window: &mut Window) -> Result<()> {
+    fn idle(&mut self, window: &mut Toplevel) -> Result<()> {
         self.poll_system_dialog();
         if self.portal.changed() {
             let a = self.portal.read()?;
@@ -446,7 +448,7 @@ impl Application for Gallery {
         }
         self.commit(window)
     }
-    fn event(&mut self, event: Event, window: &mut Window) -> Result<()> {
+    fn event(&mut self, event: Event, window: &mut Toplevel) -> Result<()> {
         if matches!(event, Event::PointerLeave | Event::Focus(false))
             && self.model.arrangement_preview != (0., 0.)
         {
@@ -555,9 +557,9 @@ fn run() -> Result<()> {
     let exports = Exports::load(&Exports::root())?;
     let look = WindowLook::load(&exports, &appearance)?;
     let fonts = Arc::new(FontSet::discover_required()?);
-    let window = AppWindow::new(
+    let window = Window::new(
         look,
-        Labels {
+        WindowLabels {
             show_sidebar: "Show sidebar".into(),
             hide_sidebar: "Hide sidebar".into(),
             back: "Back".into(),

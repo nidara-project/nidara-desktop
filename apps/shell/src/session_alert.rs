@@ -8,8 +8,8 @@ use crate::prompts::{
 };
 use crate::shell1::Status;
 use nk::{
-    Activated, Alert, AlertCountdown, AppWindow, DialogAnswer, DialogButton, DialogContent,
-    DialogUpdate, Node, WindowAppearance,
+    Activated, Alert, AlertCountdown, DialogAnswer, DialogButton, DialogContent, DialogUpdate,
+    Node, Window, WindowAppearance,
 };
 use nk_platform::exports::Exports;
 use nk_wayland::Result;
@@ -60,7 +60,7 @@ struct Content<'a> {
 }
 
 impl DialogContent for Content<'_> {
-    fn content(&mut self, _: &AppWindow) -> Node {
+    fn content(&mut self, _: &Window) -> Node {
         nk::Spacer::new("system-alert/content").into()
     }
 

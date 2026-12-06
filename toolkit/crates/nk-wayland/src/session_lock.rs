@@ -215,7 +215,7 @@ impl Dispatch<ext_session_lock_v1::ExtSessionLockV1, ()> for State {
 }
 wayland_client::delegate_noop!(State: ignore ext_session_lock_manager_v1::ExtSessionLockManagerV1);
 
-impl crate::Window {
+impl crate::Toplevel {
     /// The lock surface for `output`, on this window's queue. Its first configure comes
     /// unasked, so the surface is not committed before it (an unconfigured buffer is a
     /// protocol error).
@@ -234,7 +234,7 @@ impl crate::Window {
     }
 }
 
-impl Dispatch<ext_session_lock_surface_v1::ExtSessionLockSurfaceV1, ()> for crate::Window {
+impl Dispatch<ext_session_lock_surface_v1::ExtSessionLockSurfaceV1, ()> for crate::Toplevel {
     fn event(
         w: &mut Self,
         s: &ext_session_lock_surface_v1::ExtSessionLockSurfaceV1,

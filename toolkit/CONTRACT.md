@@ -128,9 +128,9 @@ geometry. A group with no clip and opacity 1 retains the original transport.
   reused within the window. `bounds` are window coordinates of the MODEL (the final values,
   not an animation's intermediate ones — as on the reference platform).
 - The AT-SPI worker keeps the last accepted snapshot if it rejects a subsequent tree.
-  AppWindow discards requests for earlier revisions. A missing bus, replaced registry or
+  Window discards requests for earlier revisions. A missing bus, replaced registry or
   stopped worker pauses publication while the window continues handling input and painting.
-  After two seconds AppWindow retries with the current tree, including while idle.
+  After two seconds Window retries with the current tree, including while idle.
 - `TextInfo` gives what AT-SPI Text and EditableText need: the text, caret, selection, and
   the boundaries (char/word/line). It is **plain data in UTF-8 byte offsets**, filled by the
   app from `nk-text`'s `Editor` (text, caret, selection, words) and `Layout` (lines);
@@ -197,7 +197,7 @@ geometry. A group with no clip and opacity 1 retains the original transport.
   so each Wayland buffer is complete even when buffers alternate.
   The raster step accepts a device-pixel rectangle and a destination stride,
   so an interior rectangle can be drawn into the same scene coordinates.
-- AppWindow records the kit's paint commands and retains the previous frame's
+- Window records the kit's paint commands and retains the previous frame's
   pixels. When the scope commands and raster geometry match, it unions the old
   and new bounds of changed draws, replays all draws intersecting that rectangle
   in their original order, and rasterizes only that rectangle. Scope changes
@@ -236,10 +236,10 @@ errors leave the native window loop and which failures are handled locally.
   frame's commit has been flushed (`Application::committed`, with the root commit's number —
   the initial empty commit is 1 — which `Event::Presented` carries back).
 - `Window::request_paint_preparation()` coalesces requests into `Event::PreparePaint`
-  after input and idle work, when the root can submit a new frame. AppWindow stages
+  after input and idle work, when the root can submit a new frame. Window stages
   its synchronized chrome layers on this event. A layer-only update gets a root
   frame callback too, without repainting the root buffer.
-- An ordinary AppWindow opts into keeping its last committed root buffer after a
+- An ordinary Window opts into keeping its last committed root buffer after a
   local paint, size or allocation error. It retries the newest state after 250 ms,
   including while idle. The failed frame submits neither its root buffer nor its
   synchronized layers. First-frame and shared Wayland errors propagate.
@@ -594,7 +594,7 @@ hint when output/workarea changes; the compositor also re-constrains live popups
 
 An invalid overlay configure is handled as popup dismissal. Both popup transports
 keep their previous scale when a scale notification is invalid or would exceed
-the buffer limits. AppWindow also dismisses
+the buffer limits. Window also dismisses
 a popup after a local buffer preparation failure, clears its expanded state and restores
 eligible owner focus. Its buffer staging goes through the window loop's Wayland flush,
 where connection errors still terminate the loop.
@@ -663,7 +663,7 @@ it means for the toolkit:
 Apps and shell surfaces share the view vocabulary, layout, interaction, semantics and paint:
 `VIEW.md`. They build with the public `nk` API (package `nidara-kit`, `crates/nidara-kit`):
 `nk::Button`, `nk::Row`, `nk::ListRow`… (VIEW.md, "How an app writes it"). `Node`'s
-constructors are the kit's own and not public. `AppWindow` hosts application views; the notification centre and Control Center
+constructors are the kit's own and not public. `Window` hosts application views; the notification centre and Control Center
 host `ViewState` on shell surfaces. Built in `crates/nk-view` (its README).
 
 Steps 1–2 of #1103 put content buttons, range controls, dropdown/menu rows, display fields,
@@ -675,7 +675,7 @@ reconciled with new model data, retaining disabled keys and cancelling capture b
 or when disabled. Pointer capture, value, activation, redraw and host effects compose.
 
 Activated carries an optional typed Value while action strings remain compatible. Host is a
-generic component-request interface: AppWindow fulfils component-built list requests with its
+generic component-request interface: Window fulfils component-built list requests with its
 existing popup grab, keys, material and reader behavior, revalidating the owner before opening.
 No concrete component knowledge belongs in state/layout/motion or this list host. Display-field
 editing remains owner-managed, including the CC secret rules. Layer hosts, clipboard/IME and
@@ -1181,7 +1181,7 @@ its region is showing, and focus scrolls it back. Dialog window bounds
 are window-local; no screen-position or parent-relative geometry is invented.
 The existing AT-SPI mapping of Role::Dialog exports MODAL. `run_dialog_with_options` uses the parent's
 connection/app-id, caller title/size, and the same teardown/input-drain as run_dialog.
-AppWindow uses `run_dialog_checked` to distinguish a child-local failure from
+Window uses `run_dialog_checked` to distinguish a child-local failure from
 a parent-loop error or shared connection loss. A child-local failure cancels the draft
 and restores the parent. The existing transport entry points return error strings.
 
@@ -1466,7 +1466,7 @@ bounded decoder path; they have no claimed reduced-decode guarantee.
 ### Local native application assembly (#915)
 
 Deleted in #1103 8z (c): the `nk-settings` binary, its window, renderer, page builders and
-Router. Settings is `nidara-settings-view` on nk-view's `AppWindow`, installed as
+Router. Settings is `nidara-settings-view` on nk-view's `Window`, installed as
 `/usr/bin/nidara-settings` and owning `org.nidara.Settings` (`apps/settings/src/entry.rs`).
 
 ### Standard activation-token consumption (#915)
@@ -1506,7 +1506,7 @@ The opaque preview (`NK_SETTINGS_OPAQUE_PREVIEW=1`) went with the old `nk-settin
 Real new-field IME acceptance is documented in `apps/settings/IME.md`: an opt-in
 `ime-gates` client drives the kit's `SearchEntry` and `FontDialog` search with
 real engines. The checker identifies a single toplevel by PID, so the font
-mode opens the same dialog draft in an independent `AppWindow`. The default-off
+mode opens the same dialog draft in an independent `Window`. The default-off
 `nk-view/ime-gates` feature exposes the event, focused editor and cursor
 observation points. The probe owns fault injection. The matrix compiles and
 runs only on schedule/manual CI. A forwarded Escape after an IME finishes
@@ -1554,8 +1554,8 @@ compositor cancels even when a reply is late. Ordinary value edits keep semantic
 control IDs; topology/selection/confirmation replace the corresponding content
 with a fresh publication namespace. The native app still owns one Bridge.
 
-The separate `nidara-display-selector` binary is a one-page `nk::AppWindow`
-(`single_page`, #1103 8z d4), with its own app-id. Hyalo's locked-state-guarded `display-selector` action
+The separate `nidara-display-selector` binary is a one-page `nk::Window`
+(`simple`, #1103 8z d4), with its own app-id. Hyalo's locked-state-guarded `display-selector` action
 raises a mapped instance instead of inventing a client activation token. Super+P
 launches the packaged selector; Super+Shift+P retains pseudo. An app-id rule makes
 it floating and centered even in tiling. PKGBUILD and install.sh build/install
@@ -1610,7 +1610,7 @@ window, &source)` materializes only its scroll window plus one overscan row at e
 `build(index, scoped_key)` provides decorative single-line content (append stable child
 suffixes to that namespace). Model-key slashes/percent signs are escaped internally.
 The transient source is not stored in the serializable node. The selected item's metadata is queried even
-when offscreen, without building its content. Supply `AppWindow::scroll_window` using
+when offscreen, without building its content. Supply `Window::scroll_window` using
 `LongList::scroll_key`; apply Index selection actions and rebuild before commit.
 `activate: Option<String>` is a separate Enter/double-click action. The root is one
 focus stop, exposes ListBox/Selection and logical size/position, and owns row paint.
@@ -1618,7 +1618,7 @@ Disabled and empty lists retain their layout and semantics. Embedded controls, v
 heights, multi-selection, sections, columns, reordering and type-to-jump are excluded.
 
 Components may use generic reveal-rectangle effects and retained `HostRequest::Rebuild`
-notifications. Applications pass their Page builder to `AppWindow::commit(window, |host|
+notifications. Applications pass their Page builder to `Window::commit(window, |host|
 page_from_model(host, model))`; the host owns validation/coalescing and up to eight
 commit passes. There is no synthetic rebuild action for applications to route. Unhandled
 requests remain until reconciliation acknowledges them. Exhaustion paints the last

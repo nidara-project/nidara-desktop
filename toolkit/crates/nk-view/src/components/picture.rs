@@ -5,7 +5,7 @@
 use super::*;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Picture {
-    /// The raster's identifier (`AppWindow::set_pictures`).
+    /// The raster's identifier (`Window::set_pictures`).
     pub picture: String,
     pub description: String,
     pub size: (f64, f64),

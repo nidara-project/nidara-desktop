@@ -104,7 +104,7 @@ pub fn page(m: &Chooser, t: &TypeScale) -> Vec<Node> {
     let windows = WINDOWS
         .iter()
         .enumerate()
-        .map(|(n, (title, tint))| nk::ChooserWindow::new(*title, tint.map(|_| picture_id(n))))
+        .map(|(n, (title, tint))| nk::WindowEntry::new(*title, tint.map(|_| picture_id(n))))
         .collect();
     let chosen = m.chosen.map_or("No window chosen yet".to_owned(), |n| {
         format!("Chose {}", WINDOWS[n].0)
@@ -153,8 +153,8 @@ pub fn page(m: &Chooser, t: &TypeScale) -> Vec<Node> {
                     "Terminal",
                     "chooser-bare",
                     vec![
-                        nk::ChooserWindow::new("~/projects", None),
-                        nk::ChooserWindow::new("", None),
+                        nk::WindowEntry::new("~/projects", None),
+                        nk::WindowEntry::new("", None),
                     ],
                     None,
                 ),

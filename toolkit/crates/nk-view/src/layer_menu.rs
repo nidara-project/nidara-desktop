@@ -5,7 +5,7 @@
 //! glass Hyalo's (`nidara-layers-v1`), so it sits on the content and never under it, as a
 //! popup would.
 //!
-//! It is what `AppWindow`'s popup is, without the popup: the same rows, the same keys (the
+//! It is what `Window`'s popup is, without the popup: the same rows, the same keys (the
 //! arrows, Home and End move; Enter and Space choose; Escape closes; Tab closes and moves
 //! on), the same panel glass by its short side, the same size (as wide as the owner and its
 //! rows, as tall as its rows, never past the surface). What differs is only what a popup has
@@ -21,7 +21,7 @@ use crate::state::{Activated, ViewState};
 use crate::view::Key;
 use crate::window::WindowLook;
 use nk_text::TextBackend;
-use nk_wayland::{LayerEvent, LayerId, Material, Pane, Result, Window};
+use nk_wayland::{LayerEvent, LayerId, Material, Pane, Result, Toplevel};
 use std::time::Instant;
 
 /// Where the list's region ids start, clear of the surface's own view.
@@ -119,7 +119,7 @@ impl LayerMenu {
     /// laid out, its list is empty or the compositor has no layers.
     #[allow(clippy::too_many_arguments)]
     pub fn open(
-        window: &mut Window,
+        window: &mut Toplevel,
         state: &mut ViewState,
         owner: Key,
         list: &ListSpec,
@@ -261,7 +261,7 @@ impl LayerMenu {
     /// surface's redraw, which stages the layer with it.
     pub fn paint(
         &mut self,
-        window: &mut Window,
+        window: &mut Toplevel,
         look: &WindowLook,
         text: &mut dyn TextBackend,
         glyphs: Option<&mut Glyphs>,
@@ -305,7 +305,7 @@ impl LayerMenu {
 
     /// Closes it: the layer gone, the owner no longer expanded and the focus back on it,
     /// its ring shown only when the list was worked from the keyboard (`keys`).
-    pub fn close(self, window: &mut Window, state: &mut ViewState, keys: bool) {
+    pub fn close(self, window: &mut Toplevel, state: &mut ViewState, keys: bool) {
         let _ = window.destroy_layer(self.id);
         state.set_expanded(None);
         state.request(&self.owner, false);

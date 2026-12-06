@@ -5,7 +5,7 @@
     {
       "name": "Windows and structure",
       "items": [
-        {"name": "App window", "nk": ["nk::AppWindow"], "gtk": "Gtk.Window", "appkit": "NSWindow", "swiftui": "WindowGroup / Window", "status": "view", "users": "Settings, the display selector (one page: single_page), this gallery", "page": "window"},
+        {"name": "Window", "nk": ["nk::Window"], "gtk": "Gtk.Window", "appkit": "NSWindow", "swiftui": "WindowGroup / Window", "status": "view", "users": "Settings, the file chooser, system dialogs (polkit, session alerts), the display selector (Window::simple), this gallery", "page": "window"},
         {"name": "Dialog window", "nk": ["nk::Dialog"], "gtk": "Gtk.Window (modal)", "appkit": "NSPanel (sheet)", "swiftui": ".sheet(isPresented:)", "status": "view", "users": "Settings, this gallery", "page": "dialog"},
         {"name": "Auxiliary window", "nk": [], "gtk": "Gtk.Window", "appkit": "NSPanel", "swiftui": "Window(_:id:) + openWindow", "status": "missing", "users": ""},
         {"name": "Title bar", "nk": [], "gtk": "Gtk.HeaderBar", "appkit": "NSTitlebarAccessoryViewController", "swiftui": ".navigationTitle + .toolbar", "status": "view", "users": "Settings (with search), this gallery (sidebar toggle, back and forward, title; no search yet)", "page": "window"},

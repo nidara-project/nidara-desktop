@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 use nk::{
-    Activated, Align, AppActivation, Button, Column, Image, Label, MenuSeparator, Node, Padding,
-    Row, SinglePageModel, SinglePageOptions, Space, Type, Weight, WindowLook,
+    Activated, ActivationRequest, Align, Button, Column, Image, Label, MenuSeparator, Node,
+    Padding, Row, SimpleWindowModel, SimpleWindowOptions, Space, Type, Weight, WindowLook,
 };
 use nk_platform::exports::Exports;
 use nk_settings::{bar, routing::ACTIVATION_ARG, system_info};
@@ -146,7 +146,7 @@ impl About {
     }
 }
 
-impl SinglePageModel for About {
+impl SimpleWindowModel for About {
     fn content(&self, look: &WindowLook) -> Node {
         content(
             look,
@@ -157,7 +157,7 @@ impl SinglePageModel for About {
         )
     }
 
-    fn activate(&mut self, action: Activated, activation: &mut AppActivation<'_>) -> bool {
+    fn activate(&mut self, action: Activated, activation: &mut ActivationRequest<'_>) -> bool {
         if action.action == MORE {
             let bus = self.bus.clone();
             activation.request("nidara-settings", move |token| open_settings(bus, token));
@@ -209,8 +209,8 @@ fn run(startup_token: Option<String>) -> Result<(), String> {
     }
     let mark_path = bar::mark_path();
     let mark = std::fs::read(&mark_path).map_err(|e| format!("{}: {e}", mark_path.display()))?;
-    nk::run_single_page(
-        SinglePageOptions::fit_content(APP_ID, TITLE, CARD_WIDTH, Space::S6)
+    nk::run_simple_window(
+        SimpleWindowOptions::fit_content(APP_ID, TITLE, CARD_WIDTH, Space::S6)
             .band_title("")
             .glyph(bar::MARK, &mark)
             .session_bus(&bus)
@@ -234,7 +234,7 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use nk::{AppWindow, Glyphs, Labels, ViewState};
+    use nk::{Glyphs, ViewState, Window, WindowLabels};
     use nk_platform::portal::Appearance;
     use nk_text::{FontSet, ParleyBackend};
     use std::{sync::Arc, time::Instant};
@@ -278,9 +278,9 @@ mod tests {
             "1.0",
         ]
         .map(str::to_owned);
-        let mut host = AppWindow::new(
+        let mut host = Window::new(
             look,
-            Labels {
+            WindowLabels {
                 show_sidebar: String::new(),
                 hide_sidebar: String::new(),
                 back: String::new(),
@@ -293,7 +293,7 @@ mod tests {
             ),
             true,
         )
-        .single_page();
+        .simple();
         let p = content(
             host.look(),
             &labels,
@@ -310,13 +310,12 @@ mod tests {
             "Plus d’informations…",
             "Indisponible",
         );
-        let (width, height) = host.single_page_size(&p, CARD_WIDTH, Space::S6, (0, 0), 1.25);
-        let (_, pending_height) =
-            host.single_page_size(&pending, CARD_WIDTH, Space::S6, (0, 0), 1.25);
+        let (width, height) = host.simple_size(&p, CARD_WIDTH, Space::S6, (0, 0), 1.25);
+        let (_, pending_height) = host.simple_size(&pending, CARD_WIDTH, Space::S6, (0, 0), 1.25);
         assert_eq!(width, 508);
         assert!(height > pending_height);
         assert_eq!(
-            host.single_page_size(&p, CARD_WIDTH, Space::S6, (0, pending_height), 1.25),
+            host.simple_size(&p, CARD_WIDTH, Space::S6, (0, pending_height), 1.25),
             (width, pending_height)
         );
         let look = host.look();

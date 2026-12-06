@@ -146,7 +146,7 @@ impl Glyphs {
         Ok(())
     }
     /// Rasters an `nk::Image::picture` or an `nk::Avatar` names, by identifier: what a
-    /// surface that is not an `AppWindow` supplies itself (the lock screen's avatars).
+    /// surface that is not an `Window` supplies itself (the lock screen's avatars).
     pub fn set_pictures(&mut self, pictures: HashMap<String, Arc<nk_render::Raster>>) {
         self.inner.borrow_mut().pictures = pictures;
     }

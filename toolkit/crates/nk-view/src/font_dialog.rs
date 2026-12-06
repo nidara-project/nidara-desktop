@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! A font selection draft hosted by the standard modal dialog.
 use crate::{
-    Activated, AppWindow, Column, Dialog, DialogAnswer, DialogButton, DialogContent, DialogUpdate,
-    DropDown, Entry, FontFace, Key, Label, ListRow, ListSource, ListView, Node, Page, RowInfo,
-    SearchEntry, Space, Type, Value, Weight,
+    Activated, Column, Dialog, DialogAnswer, DialogButton, DialogContent, DialogUpdate, DropDown,
+    Entry, FontFace, Key, Label, ListRow, ListSource, ListView, Node, RowInfo, SearchEntry, Space,
+    Type, Value, Weight, Window, WindowContent,
 };
 use nk_text::{FontCatalogue, TextStyle};
-use nk_wayland::Window;
+use nk_wayland::Toplevel;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum FontSize {
@@ -140,11 +140,11 @@ impl FontDialog {
     /// Size edits accept 1 to 512 in the original unit, including fractional sizes.
     pub fn choose(
         self,
-        host: &mut AppWindow,
-        window: &mut Window,
+        host: &mut Window,
+        window: &mut Toplevel,
         launcher: &Key,
         updates: impl FnMut() -> Result<DialogUpdate, String>,
-        parent_page: impl FnMut(&AppWindow) -> Page,
+        parent_page: impl FnMut(&Window) -> WindowContent,
     ) -> Result<Option<FontChoice>, String> {
         let mut draft = Draft::new(self, host.font_catalogue(), updates);
         let spec = draft.dialog();
@@ -157,7 +157,7 @@ impl FontDialog {
     #[cfg(feature = "ime-gates")]
     pub fn run_ime_gate(
         self,
-        host: AppWindow,
+        host: Window,
         options: nk_wayland::Options<'_>,
     ) -> Result<(), String> {
         let mut draft = Draft::new(self, host.font_catalogue(), || Ok(DialogUpdate::default()));
@@ -323,7 +323,7 @@ impl<U: FnMut() -> Result<DialogUpdate, String>> DialogContent for Draft<U> {
         true
     }
 
-    fn content(&mut self, host: &AppWindow) -> Node {
+    fn content(&mut self, host: &Window) -> Node {
         let look = host.look();
         let body = look.types.style(Type::Body, Weight::Regular);
         let rows = Families {

@@ -9,8 +9,8 @@ use crate::{
     shell1::Status,
 };
 use nk::{
-    Activated, AppWindow, Column, Dialog, DialogAnswer, DialogButton, DialogContent, DialogUpdate,
-    DropDown, Expander, Image, Label, Node, PasswordEntry, Row, Space, Type, Value, Weight,
+    Activated, Column, Dialog, DialogAnswer, DialogButton, DialogContent, DialogUpdate, DropDown,
+    Expander, Image, Label, Node, PasswordEntry, Row, Space, Type, Value, Weight, Window,
     WindowAppearance,
 };
 use nk_platform::{POLKIT_PROMPT_APP_ID, exports::Exports};
@@ -131,7 +131,7 @@ impl DialogContent for View<'_> {
         Ok(())
     }
 
-    fn content(&mut self, host: &AppWindow) -> Node {
+    fn content(&mut self, host: &Window) -> Node {
         let body = host.look().types.style(Type::Body, Weight::Regular);
         let label = |key: &str, text: String| -> Node {
             Label::new(key, text, body.clone()).lines(3).into()

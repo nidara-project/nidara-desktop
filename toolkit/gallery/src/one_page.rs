@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
-//! A window of one page (`nk::run_single_page`, VIEW.md §13.2), opened from the window's
+//! A window of one page (`nk::run_simple_window`, VIEW.md §13.2), opened from the window's
 //! page: no sidebar and no back and forward, the title alone in its band, as the display
 //! selector is. On a thread and a connection of its own, as the system dialog samples are.
 use crate::Gallery;
 use nk::{
-    Activated, AppActivation, Node, Padding, SinglePageModel, SinglePageOptions, Space, Type,
-    Weight, WindowLook,
+    Activated, ActivationRequest, Node, Padding, SimpleWindowModel, SimpleWindowOptions, Space,
+    Type, Weight, WindowLook,
 };
 
 const SIZES: [&str; 3] = ["Small", "Medium", "Large"];
@@ -14,7 +14,7 @@ struct OnePage {
     chosen: usize,
 }
 
-impl SinglePageModel for OnePage {
+impl SimpleWindowModel for OnePage {
     fn content(&self, look: &WindowLook) -> Node {
         let body = look.types.style(Type::Body, Weight::Regular);
         nk::Column::new(
@@ -44,7 +44,7 @@ impl SinglePageModel for OnePage {
         .into()
     }
 
-    fn activate(&mut self, action: Activated, _: &mut AppActivation<'_>) -> bool {
+    fn activate(&mut self, action: Activated, _: &mut ActivationRequest<'_>) -> bool {
         if action.action == "one-page-size"
             && let Some(nk::Value::Index(index)) = action.value
             && index != self.chosen
@@ -57,8 +57,8 @@ impl SinglePageModel for OnePage {
 }
 
 pub(super) fn run() -> Result<(), String> {
-    nk::run_single_page(
-        SinglePageOptions::new("nidara-kit-gallery", "One page", (440, 320)),
+    nk::run_simple_window(
+        SimpleWindowOptions::new("nidara-kit-gallery", "One page", (440, 320)),
         |_| Ok(OnePage { chosen: 1 }),
     )
 }

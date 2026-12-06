@@ -5,9 +5,9 @@
 //! glass buttons on two layers over the content; Hyalo's window controls; the sidebar's slide
 //! and its narrow mode; a press on the band moving the window; Escape; the reader; the paint.
 //!
-//! An app gives it a `Page` (its sidebar, its content, its title, whether back and forward
+//! An app gives it a `WindowContent` (its sidebar, its content, its title, whether back and forward
 //! lead anywhere) each time its model changes, and acts on the activations it gives back. A
-//! window of one page (`single_page`) has no sidebar and no back and forward. It
+//! window of one page (`simple`) has no sidebar and no back and forward. It
 //! calls `commit` with its page builder at the end of each turn, after acting on them.
 //! The kit settles retained rebuild requests before returning; apps never route them as actions.
 //!
@@ -24,7 +24,8 @@ use nk_platform::{exports::Exports, material::panel::PanelMaterial, portal::Appe
 use nk_text::TextBackend;
 use nk_wayland::{
     ControlsLayout, Event, Frame, LayerEvent, LayerId, Material, MenuPopupPlacement, Pane,
-    PopupEvent, PopupId, PopupPlacement, PopupSide, Result, Window, WindowAction, WindowBackground,
+    PopupEvent, PopupId, PopupPlacement, PopupSide, Result, Toplevel, WindowAction,
+    WindowBackground,
 };
 use std::time::{Duration, Instant};
 #[path = "dialog.rs"]
@@ -158,7 +159,7 @@ impl WindowLook {
 /// What the app shows, rebuilt from its model. The window keeps it to lay it out again as
 /// the sidebar slides or the window resizes.
 #[derive(Clone)]
-pub struct Page {
+pub struct WindowContent {
     pub sidebar: Node,
     pub content: Node,
     pub title: String,
@@ -167,7 +168,7 @@ pub struct Page {
 }
 
 /// The band's buttons' names for readers, in the app's language.
-pub struct Labels {
+pub struct WindowLabels {
     pub show_sidebar: String,
     pub hide_sidebar: String,
     pub back: String,
@@ -242,7 +243,7 @@ impl Reader {
     }
 }
 
-pub struct AppWindow {
+pub struct Window {
     modal_frame: Option<dialog::ModalFrame>,
     /// Each tab view's page on show at the last layout, by the view's key: a page about to be
     /// hidden has its picture taken for the overview (VIEW.md §30).
@@ -254,11 +255,11 @@ pub struct AppWindow {
     active: bool,
     focus_restore: Option<crate::state::FocusLease>,
     look: WindowLook,
-    labels: Labels,
+    labels: WindowLabels,
     name: String,
     text: Box<dyn TextBackend>,
     glyphs: Glyphs,
-    page: Option<Page>,
+    page: Option<WindowContent>,
     /// The page and its sidebar, one view: what the reader, focus and Tab go through.
     state: ViewState,
     /// The header band (the sidebar's toggle, back and forward, the title), laid out on its
@@ -325,7 +326,7 @@ pub struct AppWindow {
 fn row_of(list: &ListSpec, key: &Key) -> Option<usize> {
     list.items.iter().position(|item| &item.key == key)
 }
-impl Host for AppWindow {
+impl Host for Window {
     fn request(&mut self, request: HostRequest) {
         match request {
             HostRequest::Rebuild { target } => self.rebuilds.push(target),
@@ -367,11 +368,11 @@ impl Host for AppWindow {
         }
     }
 }
-impl AppWindow {
+impl Window {
     /// `name` is the window's for readers.
     pub fn new(
         look: WindowLook,
-        labels: Labels,
+        labels: WindowLabels,
         name: impl Into<String>,
         text: Box<dyn TextBackend>,
         glyphs: Glyphs,
@@ -442,14 +443,14 @@ impl AppWindow {
     /// A window of one page (VIEW.md §13.2): no sidebar, and no back and forward, so its
     /// band holds the page's title alone, past the window controls. A page's sidebar is not
     /// drawn, and Alt+Left and Right are not taken. Before the window is configured.
-    pub fn single_page(mut self) -> Self {
+    pub fn simple(mut self) -> Self {
         self.single = true;
         self
     }
 
     /// Fit a one-page window to its content at the preferred width within the compositor's
     /// logical bounds. A zero bound leaves that axis unconstrained.
-    pub fn single_page_size(
+    pub fn simple_size(
         &mut self,
         content: &Node,
         width: u32,
@@ -463,12 +464,12 @@ impl AppWindow {
         };
         let width = width.saturating_add((2. * self.look.tokens.spacing.px(padding)) as u32);
         let width = fit(width, bounds.0);
-        let height = self.single_page_height(width, scale, content);
+        let height = self.simple_height(width, scale, content);
         (width, fit(height, bounds.1))
     }
 
     /// Natural logical height of a one-page window at a given width and scale.
-    pub fn single_page_height(&mut self, width: u32, scale: f64, content: &Node) -> u32 {
+    pub fn simple_height(&mut self, width: u32, scale: f64, content: &Node) -> u32 {
         let mut measured = ViewState::new(0);
         measured.layout(
             content,
@@ -527,7 +528,7 @@ impl AppWindow {
         self.lay(Instant::now());
     }
     /// The app's model changed: the page it shows now.
-    pub fn show(&mut self, page: Page) {
+    pub fn show(&mut self, page: WindowContent) {
         self.page = Some(page);
         self.lay(Instant::now());
     }
@@ -1035,7 +1036,7 @@ impl AppWindow {
     }
     /// An event for the window. What it does not take (a key no control wants) comes back as
     /// `false`, for the app's own shortcuts; activations come back for the app to act on.
-    pub fn event(&mut self, event: Event, window: &mut Window) -> Result<(bool, Vec<Activated>)> {
+    pub fn event(&mut self, event: Event, window: &mut Toplevel) -> Result<(bool, Vec<Activated>)> {
         if matches!(event, Event::PreparePaint) {
             self.prepare_paint(window);
             return Ok((true, vec![]));
@@ -1121,7 +1122,7 @@ impl AppWindow {
     fn event_past_popups(
         &mut self,
         event: Event,
-        window: &mut Window,
+        window: &mut Toplevel,
         now: Instant,
         mut out: Vec<Activated>,
     ) -> Result<(bool, Vec<Activated>)> {
@@ -1324,8 +1325,8 @@ impl AppWindow {
     /// errors still propagate. Ordinary pending activations remain for the next idle turn.
     pub fn commit(
         &mut self,
-        window: &mut Window,
-        mut rebuild: impl FnMut(&Self) -> Page,
+        window: &mut Toplevel,
+        mut rebuild: impl FnMut(&Self) -> WindowContent,
     ) -> Result<()> {
         let mut convergence = std::mem::take(&mut self.convergence);
         let result = convergence.run(|again| {
@@ -1347,7 +1348,7 @@ impl AppWindow {
         result
     }
 
-    fn commit_once(&mut self, window: &mut Window) -> Result<()> {
+    fn commit_once(&mut self, window: &mut Toplevel) -> Result<()> {
         if self.active
             && let Some(lease) = self.focus_restore.take()
         {
@@ -1475,7 +1476,7 @@ impl AppWindow {
         self.has_band() && self.band_layer.is_none()
     }
 
-    fn create_chrome(&mut self, window: &mut Window) -> Result<()> {
+    fn create_chrome(&mut self, window: &mut Toplevel) -> Result<()> {
         // Keep the IDs as they are created so the fallback can undo a partial setup.
         let blur = window.create_layer((1, 1))?;
         self.blur_layer = Some(blur);
@@ -1486,7 +1487,7 @@ impl AppWindow {
         Ok(())
     }
 
-    fn use_inline_chrome(&mut self, window: &mut Window, error: String) {
+    fn use_inline_chrome(&mut self, window: &mut Toplevel, error: String) {
         crate::diagnostics::warning(format!("window chrome moved to the root surface: {error}"));
         for id in [
             self.side_layer.take(),
@@ -1511,7 +1512,7 @@ impl AppWindow {
         window.redraw();
     }
 
-    fn prepare_paint(&mut self, window: &mut Window) {
+    fn prepare_paint(&mut self, window: &mut Toplevel) {
         if self.paint_dirty {
             self.paint_dirty = false;
             if let Err(error) = self.take_frame(window) {
@@ -1531,7 +1532,7 @@ impl AppWindow {
         }
     }
 
-    fn semantic_tree(&mut self, window: &Window) -> nk_a11y::Tree {
+    fn semantic_tree(&mut self, window: &Toplevel) -> nk_a11y::Tree {
         let mut root = nk_a11y::Node::new(ROOT, nk_a11y::Role::Window, self.name.clone());
         // A toast on show is told politely (§23).
         root.announcement = self.state.announcement();
@@ -1568,7 +1569,7 @@ impl AppWindow {
         }
         tree
     }
-    fn publish(&mut self, window: &Window) {
+    fn publish(&mut self, window: &Toplevel) {
         let now = Instant::now();
         if self.suspended || self.reader.retry_at.is_some_and(|at| now < at) {
             return;
@@ -1606,7 +1607,7 @@ impl AppWindow {
     /// The view's frame for this turn: the window's glass and washes, and the sidebar's,
     /// taken out of them onto its layer, which is placed, given Settings' panel glass and
     /// painted. A closed sidebar leaves its layer empty and out of the pointer's way.
-    fn take_frame(&mut self, window: &mut Window) -> Result<()> {
+    fn take_frame(&mut self, window: &mut Toplevel) -> Result<()> {
         let Some(side) = self.side_layer else {
             return Ok(());
         };
@@ -1656,7 +1657,7 @@ impl AppWindow {
     /// (both Hyalo's: the kit only says how, #1148 point 11), and the band's buttons on their
     /// glass with the title. Painted again after a layout
     /// or a change of the band's hover and press.
-    fn sync_band(&mut self, window: &mut Window) -> Result<()> {
+    fn sync_band(&mut self, window: &mut Toplevel) -> Result<()> {
         let (Some(blur), Some(band)) = (self.blur_layer, self.band_layer) else {
             return Ok(());
         };
@@ -1710,7 +1711,7 @@ impl AppWindow {
         owner: Key,
         list: ListSpec,
         keys: bool,
-        window: &mut Window,
+        window: &mut Toplevel,
     ) -> Result<()> {
         let Some(list) = self.state.resolve_list(&owner, &list) else {
             return Ok(());
@@ -1780,7 +1781,7 @@ impl AppWindow {
     /// Opens, moves, paints or closes the tooltip for what the pointer rests on now
     /// (VIEW.md §27). None while a list is open, the window is not active, or a press, a key
     /// or a scroll quieted it.
-    fn sync_tooltip(&mut self, window: &mut Window) {
+    fn sync_tooltip(&mut self, window: &mut Toplevel) {
         let now = Instant::now();
         let style = self.look.tokens.tooltip;
         let target = self.state.tooltip().filter(|_| {
@@ -1856,7 +1857,7 @@ impl AppWindow {
 
     /// The popover of the button `owner`, opened pointing at it, its content the button's
     /// now; any list or popover open closes first.
-    fn open_popover(&mut self, owner: Key, keys: bool, window: &mut Window) -> Result<()> {
+    fn open_popover(&mut self, owner: Key, keys: bool, window: &mut Toplevel) -> Result<()> {
         let (Some((name, content)), Some(r)) =
             (self.state.popover(&owner), self.state.rect(&owner))
         else {
@@ -1889,7 +1890,7 @@ impl AppWindow {
 
     /// Closes the popover, the focus back on its button, its ring shown when the popover was
     /// worked from the keyboard.
-    fn close_popover(&mut self, window: &mut Window) {
+    fn close_popover(&mut self, window: &mut Toplevel) {
         let Some((popover, owner)) = self.popover.take() else {
             return;
         };
@@ -1905,7 +1906,7 @@ impl AppWindow {
 
     /// The popover given what its button holds now, kept pointing at it, and painted when
     /// anything of it changed. Its button gone or disabled, it closes.
-    fn sync_popover(&mut self, window: &mut Window) -> Result<()> {
+    fn sync_popover(&mut self, window: &mut Toplevel) -> Result<()> {
         let Some(owner) = self.popover.as_ref().map(|(_, o)| o.clone()) else {
             return Ok(());
         };
@@ -1925,7 +1926,7 @@ impl AppWindow {
         Ok(())
     }
 
-    fn close_menu(&mut self, window: &mut Window) {
+    fn close_menu(&mut self, window: &mut Toplevel) {
         let Some(m) = self.menu.take() else {
             return;
         };
@@ -2035,7 +2036,7 @@ impl AppWindow {
     /// The list's popup painted when anything of it changed: its rows laid out in its size,
     /// on Settings' panel glass by its short side, its border drawn, and without the
     /// compositor's glass (D5) its own opaque ground.
-    fn sync_menu(&mut self, window: &mut Window) -> Result<()> {
+    fn sync_menu(&mut self, window: &mut Toplevel) -> Result<()> {
         let Some(m) = self.menu.as_mut() else {
             return Ok(());
         };
@@ -2118,7 +2119,7 @@ impl AppWindow {
 
     /// The open list's options where a reader finds them: at their rows in the popup, in
     /// window coordinates, the row the keyboard is on focused in place of the owner.
-    fn place_options(&self, tree: &mut nk_a11y::Tree, window: &Window) {
+    fn place_options(&self, tree: &mut nk_a11y::Tree, window: &Toplevel) {
         let Some(m) = self.menu.as_ref() else {
             return;
         };
@@ -2165,7 +2166,7 @@ impl AppWindow {
 
     /// A press on the band where nothing else is: the window moves, or a second press
     /// within the double-click time toggles it maximised.
-    fn band_press(&mut self, serial: u32, time: u32, window: &mut Window) {
+    fn band_press(&mut self, serial: u32, time: u32, window: &mut Toplevel) {
         let double = self.look.frame.double_click_ms;
         if self
             .last_press
@@ -2180,7 +2181,7 @@ impl AppWindow {
         }
     }
 
-    fn band_event(&mut self, event: LayerEvent, window: &mut Window, out: &mut Vec<Activated>) {
+    fn band_event(&mut self, event: LayerEvent, window: &mut Toplevel, out: &mut Vec<Activated>) {
         let now = Instant::now();
         match event {
             LayerEvent::Motion(x, y) => {

@@ -40,7 +40,7 @@ impl MenuPopupPlacement {
 }
 
 struct Barrier(u32);
-impl Window {
+impl Toplevel {
     /// A protocol-ordering barrier, not a frame/presentation acknowledgement.
     /// Applications keep servicing the normal queue until ProtocolBarrier(token).
     pub fn protocol_barrier(&self, token: u32) -> Result<()> {
@@ -49,7 +49,7 @@ impl Window {
         Ok(())
     }
 }
-impl Dispatch<wl_callback::WlCallback, Barrier> for Window {
+impl Dispatch<wl_callback::WlCallback, Barrier> for Toplevel {
     fn event(
         w: &mut Self,
         _: &wl_callback::WlCallback,

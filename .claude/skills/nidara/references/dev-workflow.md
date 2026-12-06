@@ -296,7 +296,7 @@ greetd. The pieces:
   `for_login`), chooses the last one (`/var/lib/nidara-login/last-user`), shows the others
   in a row under the field (L1), marks whose session is open from logind (`sessions.rs`, the
   manager's own test, L3) and says "Log in". The avatars are the kit's `nk::Avatar`; a
-  surface that is not an `AppWindow` hands it pictures through `nk::Glyphs::set_pictures`
+  surface that is not an `Window` hands it pictures through `nk::Glyphs::set_pictures`
   and paints with `ViewState::paint_with_glyphs`.
 - **The login screen's bar** (top right, one `nk::Pane` capsule): the language, the keyboard,
   Wi-Fi, accessibility, the battery
@@ -306,7 +306,7 @@ greetd. The pieces:
   takes the kit's `HostRequest::OpenList` itself, routes `Event::Layer` and the keys to the
   menu while it is open, closes it on a press outside (swallowing that press and its
   release), and paints it before the redraw that stages the layer. The rows, keys, size and
-  glass are `AppWindow`'s popup's (`layer_menu::{measure, step}` are shared by both). A menu
+  glass are `Window`'s popup's (`layer_menu::{measure, step}` are shared by both). A menu
   worked with the pointer gives the keyboard back to the field; from the keyboard the focus
   stays on its button.
   ⚠️ Hyalo hit-tests a lock surface's layers where they are SHOWN (`lock.rs` →

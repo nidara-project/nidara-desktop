@@ -154,7 +154,7 @@ No OSD/TS bridge is added. Native Settings consumes Display1/DisplayBrightness1;
 see apps/settings/src/display/README.md. Draft edits do not mutate, an owned preview
 is confirmed in the session's system alert with the server's monotonic deadline (#1185),
 and unmount closes a dedicated lease connection. The separate selector, a one-page
-`nk::AppWindow` since #1103 8z (d), has app-id nidara-display-selector; Hyalo's
+`nk::Window` since #1103 8z (d), has app-id nidara-display-selector; Hyalo's
 display-selector action raises it from the shortcut and refuses while locked. Factory
 Super+P launches it; pseudo is on Super+Shift+P. Its app-id rule keeps it floating and
 centered even in tiling. A projection chosen there is previewed at once and confirmed in

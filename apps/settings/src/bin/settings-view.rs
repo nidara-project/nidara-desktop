@@ -2,7 +2,7 @@
 //! Settings, the application (#1103 8z): installed as `/usr/bin/nidara-settings`, the one
 //! path Config1 trusts as Settings, and started as that command or by D-Bus activation of
 //! `org.nidara.Settings` (`entry`).
-use nk::{AppWindow, Glyphs, Labels, WindowAppearance};
+use nk::{Glyphs, Window, WindowAppearance, WindowLabels};
 use nk_settings::{
     client::Client,
     entry::{self, Asked},
@@ -12,7 +12,7 @@ use nk_settings::{
 };
 use nk_text::{FontSet, ParleyBackend};
 use nk_wayland::{
-    Activation, Application, Event, Frame, Material, Options, Result, Window, WindowBackground,
+    Activation, Application, Event, Frame, Material, Options, Result, Toplevel, WindowBackground,
 };
 use std::{collections::HashMap, path::PathBuf, sync::Arc, time::Instant};
 
@@ -29,7 +29,7 @@ struct Settings {
     appearance: WindowAppearance,
     client: Client,
     model: Model,
-    host: AppWindow,
+    host: Window,
     pointer_down: bool,
     display_tokens: HashMap<nk_wayland::TokenRequest, nk::Activated>,
     /// Network's and Bluetooth's actions waiting for a token for the shell's prompt.
@@ -124,7 +124,7 @@ impl Settings {
         Ok(())
     }
     /// Sends the waiting instance tokens once the window has painted and replies to each request.
-    fn raise(&mut self, window: &mut Window) {
+    fn raise(&mut self, window: &mut Toplevel) {
         if !window.has_painted_frame() {
             return;
         }
@@ -141,7 +141,7 @@ impl Settings {
             });
         }
     }
-    fn commit(&mut self, window: &mut Window) -> Result<()> {
+    fn commit(&mut self, window: &mut Toplevel) -> Result<()> {
         self.model.reconcile(&self.exports, self.client.session());
         let selected = self.model.selected().map(str::to_owned);
         if selected != self.shown {
@@ -236,7 +236,7 @@ impl Settings {
     fn actions(
         &mut self,
         actions: Vec<nk::Activated>,
-        window: &mut Window,
+        window: &mut Toplevel,
         serial: Option<u32>,
     ) -> Result<()> {
         self.dirty |= !actions.is_empty();
@@ -313,7 +313,7 @@ impl Settings {
     /// the window. What a dialog decides is the page's to ask of the accounts.
     fn users_dialog(
         &mut self,
-        window: &mut Window,
+        window: &mut Toplevel,
         launcher: &nk::Key,
         request: nk_settings::users::Request,
     ) -> Result<()> {
@@ -327,7 +327,7 @@ impl Settings {
         let appearance = &mut self.appearance;
         let mut appearance = || Ok(appearance.poll(e));
         let (model, client) = (&self.model, &self.client);
-        let parent = |host: &AppWindow| model.page_or_unavailable(host, client.session(), e);
+        let parent = |host: &Window| model.page_or_unavailable(host, client.session(), e);
         match request {
             Request::Photo => {}
             Request::Frame(photo) => {
@@ -526,7 +526,7 @@ impl Settings {
     /// A font row's dialog, modal over the window; its answer is written by the model.
     fn choose_font(
         &mut self,
-        window: &mut Window,
+        window: &mut Toplevel,
         launcher: &nk::Key,
         key: &str,
         initial: nk::FontChoice,
@@ -615,7 +615,7 @@ impl Application for Settings {
             ms
         }
     }
-    fn idle(&mut self, window: &mut Window) -> Result<()> {
+    fn idle(&mut self, window: &mut Toplevel) -> Result<()> {
         self.requests()?;
         let notices = self.client.poll();
         self.model.notices(&notices, &self.exports);
@@ -651,7 +651,7 @@ impl Application for Settings {
         self.raise(window);
         Ok(())
     }
-    fn event(&mut self, event: Event, window: &mut Window) -> Result<()> {
+    fn event(&mut self, event: Event, window: &mut Toplevel) -> Result<()> {
         if matches!(event, Event::Wake) {
             self.requests()?;
             self.commit(window)?;
@@ -775,13 +775,13 @@ fn run(activation: Option<String>) -> Result<()> {
     let client = Client::start(bus.clone())?;
     let reference = nk_settings::exports::icon_reference();
     let title = exports.text("settings.native.application")?.to_owned();
-    let labels = Labels {
+    let labels = WindowLabels {
         show_sidebar: exports.text("settings.window.sidebar-toggle")?.to_owned(),
         hide_sidebar: exports.text("settings.window.sidebar-toggle")?.to_owned(),
         back: exports.text("settings.nav.back")?.to_owned(),
         forward: exports.text("settings.nav.forward")?.to_owned(),
     };
-    let host = AppWindow::new(
+    let host = Window::new(
         look,
         labels,
         title.as_str(),

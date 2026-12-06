@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The Apps pages on AppWindow (#1103 8h): the hub that leads to each of them, Startup apps
+//! The Apps pages on Window (#1103 8h): the hub that leads to each of them, Startup apps
 //! with its picker, Default apps, and Installed apps with a page for each app. What opens at login is Applications1's XDG autostart
 //! preference (`session/daemon/src/applications/A2.md`): one switch per app, kept by the
 //! service, run by the session's own XDG autostart at the next login. Which app opens each

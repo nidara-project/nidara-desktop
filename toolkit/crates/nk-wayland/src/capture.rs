@@ -2,7 +2,7 @@
 //! One still image of one window, for the dock's thumbnails (SHELL-SURFACES.md §5): a
 //! toplevel source, one copy-capture session, one frame into an shm buffer, then all of it
 //! destroyed. Only layer roots (the shell) list toplevels; an app's window never does.
-use crate::{Event, Window, err};
+use crate::{Event, Toplevel, err};
 use memmap2::MmapMut;
 use std::fs::File;
 use std::os::fd::AsFd;
@@ -55,7 +55,7 @@ pub enum CaptureFailure {
     /// No frame within DEADLINE.
     Deadline,
     Cancelled,
-    /// The layer root was closed, by the compositor or by `Window::close`.
+    /// The layer root was closed, by the compositor or by `Toplevel::close`.
     Closed,
     /// The frame is rotated or flipped (or did not say): never returned the wrong way up.
     Transformed,
@@ -344,7 +344,7 @@ impl Toplevels {
     }
 }
 
-impl Window {
+impl Toplevel {
     /// One image of the window the compositor lists as `identifier` (Hyalo: the window
     /// id in hex), fitting `max`. The answer is exactly one `Event::Capture` for the
     /// returned id. Layer roots only.
@@ -463,7 +463,7 @@ fn read(wire: &Wire, max: (u32, u32)) -> Result<Image, CaptureFailure> {
     Ok(to_image(&t.map, t.width, t.height, t.stride, t.format, max))
 }
 
-impl Dispatch<list_v1::ExtForeignToplevelListV1, ()> for Window {
+impl Dispatch<list_v1::ExtForeignToplevelListV1, ()> for Toplevel {
     fn event(
         w: &mut Self,
         list: &list_v1::ExtForeignToplevelListV1,
@@ -483,11 +483,11 @@ impl Dispatch<list_v1::ExtForeignToplevelListV1, ()> for Window {
             _ => {}
         }
     }
-    wayland_client::event_created_child!(Window, list_v1::ExtForeignToplevelListV1, [
+    wayland_client::event_created_child!(Toplevel, list_v1::ExtForeignToplevelListV1, [
         list_v1::EVT_TOPLEVEL_OPCODE => (handle_v1::ExtForeignToplevelHandleV1, ())
     ]);
 }
-impl Dispatch<handle_v1::ExtForeignToplevelHandleV1, ()> for Window {
+impl Dispatch<handle_v1::ExtForeignToplevelHandleV1, ()> for Toplevel {
     fn event(
         w: &mut Self,
         h: &handle_v1::ExtForeignToplevelHandleV1,
@@ -515,7 +515,7 @@ impl Dispatch<handle_v1::ExtForeignToplevelHandleV1, ()> for Window {
         }
     }
 }
-impl Dispatch<session_v1::ExtImageCopyCaptureSessionV1, CaptureId> for Window {
+impl Dispatch<session_v1::ExtImageCopyCaptureSessionV1, CaptureId> for Toplevel {
     fn event(
         w: &mut Self,
         _: &session_v1::ExtImageCopyCaptureSessionV1,
@@ -551,7 +551,7 @@ impl Dispatch<session_v1::ExtImageCopyCaptureSessionV1, CaptureId> for Window {
         }
     }
 }
-impl Dispatch<frame_v1::ExtImageCopyCaptureFrameV1, CaptureId> for Window {
+impl Dispatch<frame_v1::ExtImageCopyCaptureFrameV1, CaptureId> for Toplevel {
     fn event(
         w: &mut Self,
         _: &frame_v1::ExtImageCopyCaptureFrameV1,
@@ -582,7 +582,7 @@ impl Dispatch<frame_v1::ExtImageCopyCaptureFrameV1, CaptureId> for Window {
         }
     }
 }
-impl Dispatch<wl_buffer::WlBuffer, CaptureId> for Window {
+impl Dispatch<wl_buffer::WlBuffer, CaptureId> for Toplevel {
     fn event(
         _: &mut Self,
         _: &wl_buffer::WlBuffer,
@@ -593,9 +593,9 @@ impl Dispatch<wl_buffer::WlBuffer, CaptureId> for Window {
     ) {
     }
 }
-delegate_noop!(Window: ignore source_v1::ExtImageCaptureSourceV1);
-delegate_noop!(Window: ignore source_manager_v1::ExtForeignToplevelImageCaptureSourceManagerV1);
-delegate_noop!(Window: ignore manager_v1::ExtImageCopyCaptureManagerV1);
+delegate_noop!(Toplevel: ignore source_v1::ExtImageCaptureSourceV1);
+delegate_noop!(Toplevel: ignore source_manager_v1::ExtForeignToplevelImageCaptureSourceManagerV1);
+delegate_noop!(Toplevel: ignore manager_v1::ExtImageCopyCaptureManagerV1);
 
 #[cfg(test)]
 mod tests {

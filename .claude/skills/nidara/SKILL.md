@@ -489,7 +489,7 @@ The date column currently uses a local calendar date in ISO order.
 imports xdg-foreign-v2 windows. `run_foreign_dialog` logs and opens independently when a parent
 cannot be imported. A successfully linked window closes when the export is revoked. The pinned Smithay revision clears
 parentage without sending the revocation event, so Hyalo closes its chooser on parent loss.
-FileList's icon grid shares list selection. The chooser uses a height-filling AppWindow page
+FileList's icon grid shares list selection. The chooser uses a height-filling Window page
 and reads its labels from the exported locale. Ctrl+H uses the same action as the hidden-files switch.
 The worker reads fresh thumbnails or writes ordinary freedesktop PNGs atomically with the
 canonical URI and mtime. GTK's chooser handles only X11 parents (ours cannot be parented to them).
@@ -506,9 +506,9 @@ uses the parent text backend's own catalogue and loads faces only for the select
 Monospace filtering checks one default face per family. Choose returns the draft; the size field
 accepts a decimal point or comma. Points become logical pixels at 96 DPI before output scaling.
 `nk::DropDown` (§13.9) is only the TRIGGER:
-`AppWindow` opens its list as a popup and reports the dropdown's action only on a choice (read
-the index with `AppWindow::value`). Outside an `AppWindow` nothing opens it — a surface hosting a
-`ViewState` itself must open the list as `AppWindow::open_menu` does. It is a combo box with its
+`Window` opens its list as a popup and reports the dropdown's action only on a choice (read
+the index with `Window::value`). Outside an `Window` nothing opens it — a surface hosting a
+`ViewState` itself must open the list as `Window::open_menu` does. It is a combo box with its
 options for readers even closed.
 `nk::Segmented` (§13.10) is a row of RADIOS:
 segment `n` reports `"{action}:{n}"` and the arrows move the choice. Plain radios next to each
@@ -522,7 +522,7 @@ reads its named palette from exported `colors.json` in `accentOrder` (required, 
 unique), never the object-map order or a second list of accent colours.
 **Components (#1103 steps 1–4, `VIEW.md` §§14–17):** button, range, dropdown/menu row,
 display field, surface/glass and marks live in `nk-view/src/components/`; Part::component is
-the only concrete dispatch. State/layout/motion never name components; the AppWindow list host
+the only concrete dispatch. State/layout/motion never name components; the Window list host
 knows no dropdown. Control keeps only common attributes. Node constructors/modifiers configure
 component data; choice and slider-end rows expand as compositions, with no SwatchGap helper or
 segment index/count geometry. Segments retain only joins and their activation index value.
@@ -536,7 +536,7 @@ once per rebuild; disabled keys survive, capture cancels when disabled/gone/rety
 compose value/redraw/activation/capture/host effects. Activated carries an optional Value;
 compatibility accessors delegate and the gallery reads values. Semantic request bindings use
 the actual published IDs/roles plus component identity, never a role guessed from Control
-after the component changed it (e.g. Password). AppWindow implements Host for
+after the component changed it (e.g. Password). Window implements Host for
 component-built ListSpec requests, with owner/data revalidation and generic popup/reader rules.
 PaintPhase::Over is over the current normal/lifted pass; 0..1 targets honour reduced motion.
 A component that paints a picture names it (`Component::picture`) and gets the surface's
@@ -580,7 +580,7 @@ CPU rasterization can otherwise emit tails outside its rectangle. Frameless Disp
 lends the existing entry metrics around its text; input bounds do not grow. See VIEW.md §13.4.
 LongList (#1103 step 5, VIEW.md §18) builds only a uniform-height scroll range from a
 transient ListSource; its selected offscreen metadata stays fresh without building content.
-Apply Index actions and supply a Page builder to AppWindow::commit. The host owns the
+Apply Index actions and supply a Page builder to Window::commit. The host owns the
 bounded retry loop and retained acknowledgements; apps never route a magic rebuild action.
 Non-convergence paints the last built view and warns once without closing the window.
 Retained key/type/instance/revision guards layout replies; disabled components
@@ -604,7 +604,7 @@ Escape finishes composition, then clears, then leaves. Use freshly exported sear
 Display/secret fields keep their owner's editing, never this editor or its IME context.
 See VIEW.md §17 before extending the field; layer hosts/multiline/numeric remain later work.
 Settings' `nidara-settings-view` (#1103 7a; THE installed Settings since 8z) is the
-AppWindow entry; the old `nk-settings` window is gone (8z (c)). Its recursive admission rule reads
+Window entry; the old `nk-settings` window is gone (8z (c)). Its recursive admission rule reads
 its OWN page list (`apps/settings/pages.json`, built in; owner 18-11: the exported
 TS `manifest.json` is frozen and no longer read) + Config1 control metadata; edit pages
 there, naming the native keys; never list pages by name or fabricate keys
@@ -624,7 +624,7 @@ Step 8 (the rest of Settings, plan in #1103) gives a page with code of its own a
 a builder on the old `Tree`. Machine facts have one reader, `apps/settings/src/system_info.rs`
 (the Rust twin of `SystemInfo.ts`: a surface asks, never reads; unknown is ""), and slow
 facts come from a worker the window polls. The shell opens the independent `nidara-about`
-binary from the same crate. About uses a one-page AppWindow. Its specification
+binary from the same crate. About uses a one-page Window. Its specification
 values use `Label::wrap` to fit complete text, including long words. It measures again
 when the graphics result or appearance changes and fits the new height to the
 compositor's suggested bounds, leaving overflow in the page's scroll region. More
@@ -691,8 +691,8 @@ window title; the system menu's icon, changed through the portal's file chooser
   and a tray icon given as a file are pictures (`bar::Pictures`, through `nk_icons::read_app_icon`).
 - The Rust bar follows these homes in #1177.
 Displays (8f) is a page module under `display/view.rs`. The same model draws the
-Super+P projection selector (`selector_rows`), a one-page `AppWindow`
-(`single_page`, VIEW.md §13.2): a projection chosen there is previewed at once, with
+Super+P projection selector (`selector_rows`), a one-page `Window`
+(`simple`, VIEW.md §13.2): a projection chosen there is previewed at once, with
 the same alert as Apply.
 The selector can rebuild after a Display1 failure or a preview state change
 even with incomplete translations. Its controls and statuses fall back to
@@ -801,7 +801,7 @@ from 7b native-service checks. Reuse Session/Client,
 the shared Editor and row_values conversions. Failed+Changed in one reply batch
 keeps the failure after restoring the canonical value. Cancel unsent slider intent
 on unmount/service loss, and base release commits on that control's capture, not
-any pointer press. `AppWindow::cancel_menu` is the generic external-context barrier:
+any pointer press. `Window::cancel_menu` is the generic external-context barrier:
 commit it before handling input against replaced options. Idle Page rebuilds need
 a model/appearance change; ordinary host commits still service internal requests.
 The display field still leaves editing to its owner, including the CC's secret rules. Layer
@@ -816,30 +816,30 @@ Both exporters take one folder or none (`build/settings-data`) and refuse an opt
 prints the usage. An option used to be taken for the folder: a stray `--help/` export was committed.
 
 **nk-view is the kit's one way to build, for apps too (#1079, `VIEW.md` §13).**
-For a single-page window, use `nk::run_single_page` (#1265) with
-`SinglePageOptions` and a `SinglePageModel`. The Kit supplies the window loop,
+For a single-page window, use `nk::run_simple_window` (#1265) with
+`SimpleWindowOptions` and a `SimpleWindowModel`. The Kit supplies the window loop,
 standard glyphs and fonts, appearance refresh and recovery, sizing and focus
 handoff. The Gallery shows a resizable page. About uses `fit_content` to size the
-same window from its content and `AppActivation` to launch Settings from an action.
-An application window belongs to the kit's `nk_view::AppWindow` (§13.2). At the lower level, the app keeps
-its model, gives the window a `Page` (sidebar, content, title, back/forward) on each change,
+same window from its content and `ActivationRequest` to launch Settings from an action.
+An application window belongs to the kit's `nk_view::Window` (§13.2). At the lower level, the app keeps
+its model, gives the window a `WindowContent` (sidebar, content, title, back/forward) on each change,
 acts on the activations `event`/`idle` give back, and calls `commit` with its Page builder
-at the end of the turn; AppWindow owns retained rebuild scheduling and convergence.
+at the end of the turn; Window owns retained rebuild scheduling and convergence.
 The window owns the rest — the frame (`FrameStyle`: the sidebar on a layer of its own over the
 page with Settings' panel glass, the content scrolling under a header band whose graded blur
 and glass buttons are layers, Hyalo's window controls on the user's side), the slide and the
 narrow mode, the band moving the window, Escape, the reader (`nk_a11y::bridge::Bridge`), the
 paint. Never wire layers, a frame or a sidebar by hand in an app: that is what made the
 gallery's sidebar opaque while Settings' was glass (2026-11-13).
-With the sidebar lifted and the header on its own layer, AppWindow can crop the
+With the sidebar lifted and the header on its own layer, Window can crop the
 transparent columns left of the content viewport from the root raster (#1244).
 It keeps the scene's coordinates and emits a complete Wayland buffer. Check
 fractional-scale pixels against the full raster when changing that paint path.
-AppWindow commits input and reader updates promptly and prepares its layers
+Window commits input and reader updates promptly and prepares its layers
 after the input batch, when nk-wayland can submit another frame (#1262).
 The layer-only path also waits for a root frame callback.
 A component that fails preparation logs once and leaves an empty layout slot. Its controls
-and reader nodes stay absent until a later build succeeds. AppWindow retries AT-SPI
+and reader nodes stay absent until a later build succeeds. Window retries AT-SPI
 publication after two seconds when the bus or registry is lost, including while idle.
 A rejected snapshot leaves the last valid tree available to the reader.
 A local chrome layer failure retires the three layers together and moves painting and
@@ -847,12 +847,12 @@ pointer input to the root. A local popup failure dismisses the menu and restores
 owner focus. A malformed scale update leaves the popup at its last usable scale.
 An unusable configure dismisses its own popup in either transport. A text rasterization
 error reports the affected node while the view draws the
-rest. A local failure in an AppWindow dialog cancels the draft and restores the parent's
+rest. A local failure in an Window dialog cancels the draft and restores the parent's
 reader publication and eligible launcher focus. Parent-loop and connection failures
 propagate. Settings prepares each dialog before lending account state or changing
 the parent's pictures. Invalid dialog options, a failed file chooser start, and an
 invalid returned font choice log the failed action while the parent remains usable.
-After the first valid frame of an ordinary AppWindow, the bar, the dock or Apps,
+After the first valid frame of an ordinary Window, the bar, the dock or Apps,
 nk-wayland keeps the committed pixels through a local repaint failure and retries
 the latest state after 250 ms.
 A malformed keymap or server control layout leaves the last valid map or layout in use.
@@ -878,7 +878,7 @@ The text cache retains the final centred or end-aligned fit for its original wid
 and reuses the measured width of unchanged reservation samples.
 The Wayland root reports changes relative to the last submitted buffer in device pixels.
 It fills each released buffer completely, since the pool can return an older frame.
-AppWindow retains its root paint commands and pixels. When the raster geometry and
+Window retains its root paint commands and pixels. When the raster geometry and
 paint scopes match, replay bounds include both the old and new draws that changed
 (`toolkit/CONTRACT.md`, nk-render). A changed clip, transform or opacity scope takes
 the full paint path.
@@ -1017,11 +1017,11 @@ belong only to their issuing view; slider writes coalesce per destination.
 The shell holds Network1 and Bluetooth1 prompt registrations for the session.
 `prompts/` subscribes before registering with each unique service owner and answers
 only its current ticket, on a worker separate from the view and Connect.
-Both services use one AppWindow toplevel with kit components. Hyalo authenticates
+Both services use one Window toplevel with kit components. Hyalo authenticates
 the Rust shell before granting the prompt centred placement above fullscreen and
 attention-only mapping. Input initiators use a real xdg-activation token carried
 through the operation; the compositor alone decides keyboard activation.
-AppWindow supplies reader, IME and clipboard routing without window navigation.
+Window supplies reader, IME and clipboard routing without window navigation.
 Lock drops the surface and input state; a pending request is rebuilt empty on
 unlock. Never put a password in Debug, accessibility text or IME surrounding text.
 The capture controller owns its recorder child, signals only that child and preserves

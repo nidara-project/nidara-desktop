@@ -6,7 +6,7 @@
 //! must still end, exactly once, as Closed.
 use nk_wayland::{
     Application, CaptureFailure, CaptureId, Edges, Event, Frame, KeyboardMode, LayerLevel,
-    LayerPlacement, LayerSpec, Material, Options, Window,
+    LayerPlacement, LayerSpec, Material, Options, Toplevel,
 };
 use std::collections::HashSet;
 use std::time::Instant;
@@ -29,7 +29,7 @@ impl Application for Probe {
     fn poll_interval_ms(&self) -> u32 {
         20
     }
-    fn idle(&mut self, w: &mut Window) -> Result<()> {
+    fn idle(&mut self, w: &mut Toplevel) -> Result<()> {
         if !self.configured {
             return Ok(());
         }
@@ -92,7 +92,7 @@ impl Application for Probe {
         }
         Ok(())
     }
-    fn event(&mut self, event: Event, w: &mut Window) -> Result<()> {
+    fn event(&mut self, event: Event, w: &mut Toplevel) -> Result<()> {
         match event {
             Event::Error(e) => return Err(e),
             Event::Configure => self.configured = true,

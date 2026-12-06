@@ -8,8 +8,8 @@
 pub mod components;
 pub use components::{ArrangementItem, ArrangementProjection};
 pub use components::{
-    ChooserWindow, ListSource, Painter, RowInfo, SlotFrame, SortOrder, TableColumn, TableRow,
-    TableSort, TableSource,
+    ListSource, Painter, RowInfo, SlotFrame, SortOrder, TableColumn, TableRow, TableSort,
+    TableSource, WindowEntry,
 };
 pub mod appear;
 pub mod diagnostics;
@@ -27,8 +27,10 @@ pub use tooltip::{Tooltip, TooltipTiming};
 mod range;
 mod scrollbar;
 pub use scrollbar::ScrollbarStyle;
-mod single_page;
-pub use single_page::{AppActivation, SinglePageModel, SinglePageOptions, run_single_page};
+mod simple_window;
+pub use simple_window::{
+    ActivationRequest, SimpleWindowModel, SimpleWindowOptions, run_simple_window,
+};
 mod transient;
 pub use transient::{TransientGroup, TransientRequest};
 mod state;
@@ -93,8 +95,8 @@ pub use widgets::{
     prelude,
 };
 pub use window::{
-    Alert, AlertCountdown, AppWindow, CONTENT, Dialog, DialogAnswer, DialogButton, DialogContent,
-    DialogUpdate, Labels, Page, WindowLook,
+    Alert, AlertCountdown, CONTENT, Dialog, DialogAnswer, DialogButton, DialogContent,
+    DialogUpdate, Window, WindowContent, WindowLabels, WindowLook,
 };
 mod window_appearance;
 pub use window_appearance::{AppearanceRefresh, WindowAppearance};

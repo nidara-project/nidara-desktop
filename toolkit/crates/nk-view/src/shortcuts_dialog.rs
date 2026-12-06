@@ -4,11 +4,11 @@
 //! them. A window of its own (the kit's dialog), with nothing to answer: Close, Escape or the
 //! window's close button end it (VIEW.md §29).
 use crate::{
-    Activated, AppWindow, Column, Dialog, DialogAnswer, DialogButton, DialogContent, DialogUpdate,
-    Group, Ink, Key, Label, ListRow, Node, Page, Scroll, SearchEntry, ShortcutHint, Space, Type,
-    Value, Weight,
+    Activated, Column, Dialog, DialogAnswer, DialogButton, DialogContent, DialogUpdate, Group, Ink,
+    Key, Label, ListRow, Node, Scroll, SearchEntry, ShortcutHint, Space, Type, Value, Weight,
+    Window, WindowContent,
 };
-use nk_wayland::Window;
+use nk_wayland::Toplevel;
 
 /// One shortcut: what it does, an optional word more, and its keys in GTK's accelerator
 /// syntax (`<Control>n`; shortcuts that do the same separated by spaces).
@@ -88,11 +88,11 @@ impl ShortcutsDialog {
     /// Shows it over `host`'s window, opened from `launcher`, until it is closed.
     pub fn show(
         self,
-        host: &mut AppWindow,
-        window: &mut Window,
+        host: &mut Window,
+        window: &mut Toplevel,
         launcher: &Key,
         updates: impl FnMut() -> Result<DialogUpdate, String>,
-        parent_page: impl FnMut(&AppWindow) -> Page,
+        parent_page: impl FnMut(&Window) -> WindowContent,
     ) -> Result<(), String> {
         let mut draft = Draft {
             sections: self.sections,
@@ -157,7 +157,7 @@ impl<U: FnMut() -> Result<DialogUpdate, String>> DialogContent for Draft<U> {
         true
     }
 
-    fn content(&mut self, host: &AppWindow) -> Node {
+    fn content(&mut self, host: &Window) -> Node {
         let look = host.look();
         let body = look.types.style(Type::Body, Weight::Regular);
         let caption = look.types.style(Type::Caption, Weight::Regular);

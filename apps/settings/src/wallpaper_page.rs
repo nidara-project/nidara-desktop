@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Settings → Wallpaper on `AppWindow` (#1146), a page of its own: Appearance keeps the mode,
+//! Settings → Wallpaper on `Window` (#1146), a page of its own: Appearance keeps the mode,
 //! the accent, the fonts and the glass. What the TS Settings drew for the wallpaper
 //! (`ui/shell/surfaces/settings/custom/appearance.ts`) comes first, as it drew it: the wallpaper
 //! shown, large; Nidara's wallpapers to choose from; the user's own picture through the file

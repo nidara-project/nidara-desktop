@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The native Settings (#915, `toolkit/PHASE1.md`): `nidara-settings-view`, a window of
-//! the kit's `AppWindow` (`view_settings` and one module per page with code of its own).
+//! the kit's `Window` (`view_settings` and one module per page with code of its own).
 //! Configuration rows use Config1; the hardware Display page uses Display1/DisplayBrightness1
 //! directly. Appearance always comes from the Settings portal alone (D4 [A8]).
 //!

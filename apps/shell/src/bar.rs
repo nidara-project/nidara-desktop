@@ -22,7 +22,7 @@ use nk_render::{Canvas, Color, ImageFit};
 use nk_text::{Rect, TextBackend, TextStyle};
 use nk_wayland::{
     Application, Edges, Event, KeyboardMode, LayerLevel, LayerOutput, LayerPlacement, LayerSpec,
-    Material, Options, Pane, WakeSource, Window,
+    Material, Options, Pane, Toplevel, WakeSource,
 };
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender};
@@ -509,13 +509,13 @@ impl Bar {
         }
     }
     /// What an activation of a banner asks for.
-    fn banner_act(&mut self, a: nk::Activated, serial: Option<u32>, w: &mut Window) {
+    fn banner_act(&mut self, a: nk::Activated, serial: Option<u32>, w: &mut Toplevel) {
         if let Some((instance, content, target)) = crate::banner_view::act(&a) {
             self.card_activate(instance, content, target, serial, w);
         }
     }
     /// Advances the banners' motion; what a finished swipe asks for is acted on.
-    fn banners_tick(&mut self, w: &mut Window) {
+    fn banners_tick(&mut self, w: &mut Toplevel) {
         let Some(look) = self.look.as_mut() else {
             return;
         };
@@ -602,7 +602,7 @@ impl Bar {
         content: u64,
         target: crate::notification_card::Target,
         serial: Option<u32>,
-        w: &mut Window,
+        w: &mut Toplevel,
     ) {
         use crate::notification_card::Target;
         let Some(b) = self
@@ -646,7 +646,7 @@ impl Bar {
             }
         }
     }
-    fn sync_surface(&mut self, w: &mut Window) {
+    fn sync_surface(&mut self, w: &mut Toplevel) {
         let banners = !self.banners.cards().is_empty() && !self.frame.locked;
         let focus = self.card_focus.is_some() || self.card_keyboard;
         let height = if self.cc_visible() || self.nc_visible() || banners || focus {
@@ -683,7 +683,7 @@ impl Bar {
     }
 
     /// Only the glass takes input; nothing at all while hidden.
-    fn sync_input(&mut self, w: &mut Window) {
+    fn sync_input(&mut self, w: &mut Toplevel) {
         // While the Control Center is open the whole surface takes input (None below).
         const WHOLE: [i32; 4] = [-1; 4];
         let input: Vec<[i32; 4]> = if self.frame.locked {
@@ -717,7 +717,7 @@ impl Bar {
     }
 
     /// Draw the open menu for what Hyalo configured, when anything changed.
-    fn sync_popup(&mut self, w: &mut Window) {
+    fn sync_popup(&mut self, w: &mut Toplevel) {
         let (Some(popup), Some(look)) = (self.popup.as_mut(), self.look.as_mut()) else {
             return;
         };
@@ -731,7 +731,7 @@ impl Bar {
         }
     }
 
-    fn close_popup(&mut self, w: &mut Window) {
+    fn close_popup(&mut self, w: &mut Toplevel) {
         if let Some(p) = self.popup.take() {
             p.close(w);
             w.redraw();
@@ -746,27 +746,27 @@ impl Bar {
         self.transients.as_ref() == Some(&BarPanel::Notifications)
     }
 
-    fn activate_panel(&mut self, next: BarPanel, w: &mut Window) {
+    fn activate_panel(&mut self, next: BarPanel, w: &mut Toplevel) {
         let previous = self.transients.replace(next);
         if let Some(previous) = previous.filter(|previous| *previous != next) {
             self.retire_panel(previous, w);
         }
     }
 
-    fn dismiss_panel(&mut self, panel: BarPanel, w: &mut Window) {
+    fn dismiss_panel(&mut self, panel: BarPanel, w: &mut Toplevel) {
         if self.transients.as_ref() == Some(&panel) {
             self.dismiss_active_panel(w);
         }
     }
 
-    fn dismiss_active_panel(&mut self, w: &mut Window) {
+    fn dismiss_active_panel(&mut self, w: &mut Toplevel) {
         if let Some(panel) = self.transients.take() {
             self.retire_panel(panel, w);
             self.refresh(w);
         }
     }
 
-    fn retire_panel(&mut self, panel: BarPanel, w: &mut Window) {
+    fn retire_panel(&mut self, panel: BarPanel, w: &mut Toplevel) {
         match panel {
             BarPanel::ControlCenter => self.set_cc_open(false),
             BarPanel::Notifications => {
@@ -784,7 +784,7 @@ impl Bar {
     /// item's under its icon.
     fn open_menu(
         &mut self,
-        w: &mut Window,
+        w: &mut Toplevel,
         rows: Vec<crate::menu::Row>,
         serial: Option<u32>,
         under: Item,
@@ -843,7 +843,7 @@ impl Bar {
         }
     }
 
-    fn popup_outcome(&mut self, w: &mut Window, outcome: Result<Outcome, String>) {
+    fn popup_outcome(&mut self, w: &mut Toplevel, outcome: Result<Outcome, String>) {
         match outcome {
             Ok(Outcome::None) => {}
             Ok(Outcome::Closed) => self.dismiss_panel(BarPanel::Menu, w),
@@ -911,7 +911,7 @@ impl Bar {
 
     /// A tray item's click: left raises or activates (or opens an item that is only a
     /// menu), right opens its menu, middle is its secondary action.
-    fn tray_click(&mut self, index: usize, button: u32, serial: Option<u32>, w: &mut Window) {
+    fn tray_click(&mut self, index: usize, button: u32, serial: Option<u32>, w: &mut Toplevel) {
         let Some(item) = self.frame.tray.get(index).cloned() else {
             return;
         };
@@ -968,7 +968,7 @@ impl Bar {
     }
 
     /// Menu levels read since: each opens under its item, in the open session's place.
-    fn tray_replies(&mut self, w: &mut Window) {
+    fn tray_replies(&mut self, w: &mut Toplevel) {
         let replies: Vec<TrayReply> = self.tray_replies.1.try_iter().collect();
         for reply in replies {
             let current = self.transients.accepts(reply.request);
@@ -1000,7 +1000,7 @@ impl Bar {
         }
     }
 
-    fn choose(&mut self, command: Command, serial: Option<u32>, w: &mut Window) {
+    fn choose(&mut self, command: Command, serial: Option<u32>, w: &mut Toplevel) {
         match command {
             Command::System {
                 action,
@@ -1075,7 +1075,7 @@ impl Bar {
             .send(crate::hub::Request::Menu { command, token });
     }
 
-    fn click(&mut self, item: Item, serial: Option<u32>, w: &mut Window) {
+    fn click(&mut self, item: Item, serial: Option<u32>, w: &mut Toplevel) {
         let opens_panel = match item {
             Item::Logo | Item::ControlCenter | Item::Clock => true,
             Item::Widget(Widget::Volume) => self.frame.status.volume.is_some(),
@@ -1133,7 +1133,7 @@ impl Bar {
     }
 
     /// The Control Center opens over the output and closes back to the strip.
-    fn toggle_cc(&mut self, w: &mut Window) {
+    fn toggle_cc(&mut self, w: &mut Toplevel) {
         if self.cc_open() {
             self.dismiss_panel(BarPanel::ControlCenter, w);
         } else if !self.frame.hidden {
@@ -1191,7 +1191,7 @@ impl Bar {
         );
     }
     /// What an activation in the centre asks for.
-    fn nc_view_act(&mut self, a: nk::Activated, serial: Option<u32>, w: &mut Window) {
+    fn nc_view_act(&mut self, a: nk::Activated, serial: Option<u32>, w: &mut Toplevel) {
         let Some(act) = self.nc_view.activated(&a) else {
             return;
         };
@@ -1238,7 +1238,7 @@ impl Bar {
         self.cc_open() && self.cc.detail.as_ref().is_some_and(|d| d.animating())
     }
     /// Advances the centre's motion; what a finished swipe or cascade asks for is acted on.
-    fn nc_view_tick(&mut self, w: &mut Window) {
+    fn nc_view_tick(&mut self, w: &mut Toplevel) {
         let Some(look) = self.look.as_mut() else {
             return;
         };
@@ -1255,7 +1255,7 @@ impl Bar {
             self.nc_view_act(a, None, w);
         }
     }
-    fn nc_view_key(&mut self, key: &nk_wayland::Key, w: &mut Window) {
+    fn nc_view_key(&mut self, key: &nk_wayland::Key, w: &mut Toplevel) {
         use nk::KeyInput as K;
         let input = match key.sym {
             0xff09 if key.shift => K::ShiftTab,
@@ -1276,7 +1276,7 @@ impl Bar {
             self.nc_view_act(a, key.serial, w);
         }
     }
-    fn toggle_nc(&mut self, w: &mut Window) {
+    fn toggle_nc(&mut self, w: &mut Toplevel) {
         if self.frame.locked {
             return;
         }
@@ -1291,7 +1291,7 @@ impl Bar {
         }
     }
 
-    fn nc_closed(&mut self, w: &mut Window) {
+    fn nc_closed(&mut self, w: &mut Toplevel) {
         self.card_keyboard = false;
         self.banners.blur();
         if self.card_pending.as_ref().is_some_and(|p| p.1 >= 1 << 32)
@@ -1307,7 +1307,7 @@ impl Bar {
             self.nc_act(target, w);
         }
     }
-    fn nc_act(&mut self, target: crate::nc::Target, w: &mut Window) {
+    fn nc_act(&mut self, target: crate::nc::Target, w: &mut Toplevel) {
         if let Some(group) = self.nc.change(&target) {
             crate::icon_metrics::emit(
                 "nc-clear-request",
@@ -1320,14 +1320,14 @@ impl Bar {
         }
         self.refresh(w);
     }
-    fn nc_key(&mut self, key: &nk_wayland::Key, w: &mut Window) {
+    fn nc_key(&mut self, key: &nk_wayland::Key, w: &mut Toplevel) {
         if key.sym == ESCAPE {
             self.toggle_nc(w);
             return;
         }
         self.nc_view_key(key, w);
     }
-    fn cc_act_from_input(&mut self, act: crate::cc::Act, serial: Option<u32>, w: &mut Window) {
+    fn cc_act_from_input(&mut self, act: crate::cc::Act, serial: Option<u32>, w: &mut Toplevel) {
         if let crate::cc::Act::Detail(action) = &act
             && action.connects()
             && let Some(serial) = serial
@@ -1345,7 +1345,7 @@ impl Bar {
         &mut self,
         request: nk_wayland::TokenRequest,
         token: Option<nk_wayland::ActivationToken>,
-        w: &mut Window,
+        w: &mut Toplevel,
     ) -> bool {
         let Some((view, action)) = self.cc_tokens.remove(&request) else {
             return false;
@@ -1364,7 +1364,7 @@ impl Bar {
     }
 
     /// A Control Center act, to its service off the bar's thread.
-    fn act(&mut self, act: crate::cc::Act, w: &mut Window) {
+    fn act(&mut self, act: crate::cc::Act, w: &mut Toplevel) {
         match act {
             crate::cc::Act::OpenDetail(page) => {
                 if self.cc.detail.as_ref().is_some_and(|d| d.page == page) {
@@ -1455,7 +1455,7 @@ impl Bar {
         }
     }
 
-    fn clear_cc_layers(&mut self, w: &mut Window) {
+    fn clear_cc_layers(&mut self, w: &mut Toplevel) {
         for (_, (id, _, _)) in self.cc_layers.drain() {
             let _ = w.destroy_layer(id);
         }
@@ -1466,7 +1466,7 @@ impl Bar {
         self.cc.editor.menu_layered = false;
         self.cc.editor.settling = None;
     }
-    fn sync_cc_layers(&mut self, w: &mut Window) -> nk_wayland::Result<()> {
+    fn sync_cc_layers(&mut self, w: &mut Toplevel) -> nk_wayland::Result<()> {
         let editing = self.cc_open() && self.cc.editor.active;
         self.cc_layers_failed &= editing;
         if !editing
@@ -1652,7 +1652,7 @@ impl Bar {
         Ok(())
     }
 
-    fn refresh(&mut self, w: &mut Window) {
+    fn refresh(&mut self, w: &mut Toplevel) {
         self.nc_sync_appear();
         self.cc.detail_scale = w.scale();
         self.relayout();
@@ -1691,7 +1691,7 @@ impl Bar {
 
     /// What a reader is told: a window named Bar holding its items in the order drawn, an
     /// open menu's rows joining under its root (the dock's way, #971).
-    fn publish_semantics(&mut self, w: &Window) {
+    fn publish_semantics(&mut self, w: &Toplevel) {
         let mut tree = tree(
             &self.layout,
             self.width,
@@ -1836,7 +1836,7 @@ impl Bar {
     }
 
     /// Requests made against an older tree are dropped.
-    fn a11y(&mut self, w: &mut Window) {
+    fn a11y(&mut self, w: &mut Toplevel) {
         let Some(rx) = &self.a11y_requests else {
             return;
         };
@@ -2204,7 +2204,7 @@ impl Application for Bar {
             1000
         }
     }
-    fn event(&mut self, event: Event, w: &mut Window) -> nk_wayland::Result<()> {
+    fn event(&mut self, event: Event, w: &mut Toplevel) -> nk_wayland::Result<()> {
         match event {
             Event::Configure => {
                 w.keep_last_frame_on_paint_error();
@@ -2590,7 +2590,7 @@ impl Application for Bar {
         Ok(())
     }
 
-    fn idle(&mut self, w: &mut Window) -> nk_wayland::Result<()> {
+    fn idle(&mut self, w: &mut Toplevel) -> nk_wayland::Result<()> {
         if self.popup.is_none() && self.look.as_mut().is_some_and(Look::refresh) {
             self.refresh(w);
         }

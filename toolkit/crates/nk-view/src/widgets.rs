@@ -632,7 +632,7 @@ impl WindowChooser {
         key: impl Into<Key>,
         name: impl Into<String>,
         action: impl Into<String>,
-        windows: Vec<crate::components::ChooserWindow>,
+        windows: Vec<crate::components::WindowEntry>,
         icon: Option<String>,
     ) -> Self {
         Self(Node::drawing(
@@ -1039,7 +1039,7 @@ impl Avatar {
         }
         Self(node)
     }
-    /// The raster supplied to the surface under `id` (`AppWindow::set_pictures`,
+    /// The raster supplied to the surface under `id` (`Window::set_pictures`,
     /// `Glyphs::set_pictures`); the default glyph while it is missing.
     pub fn picture(mut self, id: impl Into<String>) -> Self {
         if let Kind::Icon(icon) = &mut self.0.kind {
@@ -1061,7 +1061,7 @@ impl Avatar {
 const AVATAR_GLYPH: &str = "nd-avatar-default";
 widget!(
     /// A picture shown at a size (`Gtk.Picture`; AppKit's `NSImageView`): the raster supplied
-    /// under `picture`'s identifier (`AppWindow::set_pictures`), filling its frame (cover) and
+    /// under `picture`'s identifier (`Window::set_pictures`), filling its frame (cover) and
     /// cut to its corner, in the kit's border; the frame's background until it is supplied. A
     /// reader hears an image, by `description`.
     Picture
@@ -1091,7 +1091,7 @@ widget!(
     /// columns, and Enter, Space or a click chooses. Choosing tile `n` reports `action` with
     /// `Value::Index(n)`, as `ListBox` does. Its tiles are `{key}/{n}`.
     ///
-    /// `pictures` are each tile's raster identifier (`AppWindow::set_pictures`) and what a
+    /// `pictures` are each tile's raster identifier (`Window::set_pictures`) and what a
     /// reader calls it. The tile's size is the kit's: decode each picture at
     /// `Tokens::picture.grid.decode`.
     PictureGrid
@@ -1142,7 +1142,7 @@ pub use crate::components::Crop;
 #[must_use]
 pub struct ImageCropper(crate::components::Cropper);
 impl ImageCropper {
-    /// `picture` is the raster's identifier (`AppWindow::set_pictures`), `size` the picture's
+    /// `picture` is the raster's identifier (`Window::set_pictures`), `size` the picture's
     /// own pixels (the raster may be a smaller preview), `crop` the square shown. `name` is
     /// what a reader calls the picture, `zoom` what it calls the slider.
     pub fn new(

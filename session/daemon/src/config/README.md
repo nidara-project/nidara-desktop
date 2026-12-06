@@ -1,6 +1,6 @@
 # Config1 ordinary pages (#1103, 7b)
 
-`ordinary.rs` adds fourteen keys to the existing registry. The Settings AppWindow
+`ordinary.rs` adds fourteen keys to the existing registry. The Settings Window
 entry is unchanged: its manifest admission rule now admits Dock, Notifications,
 Accessibility and Input/Devices against the native service. Desktop/workspaces,
 AI policy and installation are outside this step.
@@ -10,7 +10,7 @@ AI policy and installation are outside this step.
 | `notifications.doNotDisturb` | `org.nidara.notifications/do-not-disturb`, bool | Rust shell `prefs::watch_notifications`, banner policy |
 | `notifications.popupTimeout` | Same schema, `popup-timeout`, 2–15 seconds, nearest integer | Same preference watch, banner timeout |
 | `gaming.silenceNotifications` | `org.nidara.gaming/silence-notifications`, bool | Same preference watch: banners wait while Hyalo says a game runs, and 3 s after (`GAME_GRACE_MS`) |
-| `accessibility.textScale` | `org.gnome.desktop.interface/text-scaling-factor`, .75–1.5, two decimal places | Settings portal appearance; nk-platform/AppWindow |
+| `accessibility.textScale` | `org.gnome.desktop.interface/text-scaling-factor`, .75–1.5, two decimal places | Settings portal appearance; nk-platform/Window |
 | `accessibility.cursorSize` | Same schema, `cursor-size`, 16–96 px, nearest integer | Existing Config1 GTK/cursor follower → Hyalo |
 | `accessibility.reduceMotion` | Same schema, inverse of `enable-animations` | Rust shell/toolkit motion policy and Config1 follower → Hyalo animations |
 | `input.mouse.speed` | Hyalo `input.pointer.accel_speed` **and** `input.touchpad.accel_speed`, −1–1 | Hyalo backend input reconfiguration |
@@ -68,7 +68,7 @@ workflow is changed.
 
 The separate private nested-Hyalo run reads actual effective configuration after
 pointer, layout and repeat writes, checks GSettings and notifications homes, and
-waits for the existing cursor follower to update Hyalo. The unchanged AppWindow
+waits for the existing cursor follower to update Hyalo. The unchanged Window
 entry is opened against this real 57-key service, with four eligible pages and no
 simulated Config1 keys. Its appearance portal is the existing private fixture. Both scales, 1 and 1.25,
 are captured; the keyboard selector is revealed with PageDown and checked for

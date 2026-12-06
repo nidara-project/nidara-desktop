@@ -330,7 +330,7 @@ impl<'a> FileList<'a> {
     }
     /// Use the same retained selection and scroll model in a grid of square tiles,
     /// `tile_height` on each side whatever the window's width. Images are identifiers from
-    /// `AppWindow::set_pictures`, indexed by the original path.
+    /// `Window::set_pictures`, indexed by the original path.
     pub fn grid(
         mut self,
         columns: usize,

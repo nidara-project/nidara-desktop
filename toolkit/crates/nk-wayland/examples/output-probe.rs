@@ -5,14 +5,14 @@
 //! output, which nested Hyalo lacks: unit tests in outputs.rs.
 use nk_wayland::{
     Application, Edges, Event, Frame, KeyboardMode, LayerLevel, LayerOutput, LayerPlacement,
-    LayerSpec, Material, Options, WakeSource, Window,
+    LayerSpec, Material, Options, Toplevel, WakeSource,
 };
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 type Result<T> = std::result::Result<T, String>;
 struct Dock(mpsc::Sender<()>);
 impl Application for Dock {
-    fn event(&mut self, event: Event, w: &mut Window) -> Result<()> {
+    fn event(&mut self, event: Event, w: &mut Toplevel) -> Result<()> {
         match event {
             Event::Error(e) => return Err(e),
             Event::Configure => {

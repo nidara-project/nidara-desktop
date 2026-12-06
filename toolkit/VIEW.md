@@ -45,7 +45,7 @@ the tree with `.into()`. The setters every piece has (`grow`, `width`, `height`,
 | Rows of cells under columns, sorted from the headers; a tree of them (§25) | `nk::Table` (`nk::TableColumn`, `nk::TableRow`, `nk::TableSource`, `nk::TableSort`) |
 | Pages chosen from a strip of tabs that the app opens and closes (§26) | `nk::TabView` of `nk::Tab`s |
 | Every tab as a card with its page's picture, and the button that opens it (§30) | `TabView::overview(nk::TabOverview)`, `nk::TabButton` |
-| An app's windows, each its picture over its title, to choose one (§31) | `nk::WindowChooser` of `nk::ChooserWindow`s |
+| An app's windows, each its picture over its title, to choose one (§31) | `nk::WindowChooser` of `nk::WindowEntry`s |
 | What a node says of itself when the pointer rests on it (§27) | `.tooltip(text)` on any node, `.pointing_tooltip(text)` with a pointer; `nk::Tooltip` and `nk::TooltipTiming` on a surface of its own |
 | A popup of controls the user acts on, opened by a button and pointing at it (§28) | `nk::PopoverButton`; `nk::Popover` on a surface of its own |
 | The keys of a shortcut on keycaps; an app's shortcuts in a dialog with a search (§29) | `nk::ShortcutHint`; `nk::ShortcutsDialog` of `nk::ShortcutsSection`s of `nk::Shortcut`s |
@@ -54,7 +54,7 @@ the tree with `.into()`. The setters every piece has (`grow`, `width`, `height`,
 | Single-selection list inside a group | `nk::ListBox`, `nk::ListBoxOption` |
 | A row of a list or a group of rows; a sidebar's page; a menu's row | `nk::ListRow`, `nk::SidebarEntry`, `nk::MenuItem` |
 
-`Node` stays the tree's one value (what `AppWindow` and `ViewState` take), but its constructors
+`Node` stays the tree's one value (what `Window` and `ViewState` take), but its constructors
 are the kit's own: the rest of this file names the public types.
 
 ## Why
@@ -566,7 +566,7 @@ its stepping, clamping and keys are written once:
   of a drag (the surface coalesces, as `ccdetail` does by `coalescing_key`), and once more on
   release. While the pointer holds it, a rebuild with an older value from the model does not move
   the thumb: the held value wins until release (`held` today).
-  In AppWindow, use `SliderRange::live()` to receive intermediate drag values.
+  In Window, use `SliderRange::live()` to receive intermediate drag values.
   The release still reports the final value.
 - **Look.** Two, from tokens, never numbers in the surface: the **row slider** of a list
   (`components.json` `range.slider`: track 6, thumb 9, fill at 0.9, its value said beside it), and
@@ -611,7 +611,7 @@ clips it and gives its opacity (§6, §7); the surface paints it after the view,
 **An app paints one itself (#1273).** `nk::Slot::painted(key, name, (width, height), paint)` is
 room an app draws in (`Gtk.DrawingArea`, SwiftUI's `Canvas`, AppKit's `draw(_:)`): a chart, a
 waveform, a canvas, a game. The painter is part of the view the app builds, so it works the same
-in an `AppWindow`, in `nk::run_single_page` and on a shell surface, with no identifier to supply.
+in an `Window`, in `nk::run_simple_window` and on a shell surface, with no identifier to supply.
 
 - **What the painter is given.** `paint(canvas, frame)` draws with `nk-render` in surface
   coordinates, from `SlotFrame::origin`, at `SlotFrame::size` as laid out (a slot that
@@ -735,7 +735,7 @@ here, and was deleted in #1103 8z (d6). Nothing in §1–§12 changes for the su
 this contract.
 
 A shell toplevel that presents a session prompt can call
-`AppWindow::set_standalone_dialog` before mapping. The page owns the full surface
+`Window::set_standalone_dialog` before mapping. The page owns the full surface
 and its response buttons, while the host provides the modal reader role and the
 same retained input, IME and clipboard routing as an application page.
 
@@ -752,32 +752,36 @@ same retained input, IME and clipboard routing as an application page.
 - **It has one copy.** A component is built here once, with its behaviour (focus, IME, keys,
   readers, agent risk). The second copies `nk-widgets` held went with that crate (#1103 8z d6).
 
-### 13.2 An application window
+### 13.2 A window
 
-Use `nk::run_single_page` (#1265) with `SinglePageOptions` and an initializer
-for a `SinglePageModel`. The app builds its content from the current
+`nk::Window` is the kit's ordinary window, for an app **or** a system dialog with no app
+(the polkit prompt, a session alert): its name says what it is, not who uses it (#1294).
+The Wayland toplevel under it is `nk_wayland::Toplevel`, which apps do not use.
+
+Use `nk::run_simple_window` (#1265) with `SimpleWindowOptions` and an initializer
+for a `SimpleWindowModel`. The app builds its content from the current
 `WindowLook`, handles activations, and can poll for ready background results.
 The Kit supplies the window loop, fonts, glyphs, appearance refresh and recovery.
 Escape closes the window if its controls leave the key unhandled.
 
-`SinglePageOptions::new` starts a resizable window, as in
+`SimpleWindowOptions::new` starts a resizable window, as in
 `toolkit/gallery/src/one_page.rs`. `fit_content` gives a close-only window
 that recomputes its logical size from its content, tokens and output scale,
 within the compositor's bounds. The Kit routes both startup activation and
 activation requests from pointer, keyboard and assistive actions. See
 `apps/settings/src/bin/about.rs` for content fitting, a background result
-and a launch action using `AppActivation`.
+and a launch action using `ActivationRequest`.
 
 For sibling transient panels on one host, `TransientGroup` holds the active
 member. Switching members retires the previous panel before its controls can
 receive input again. A deferred open can use a `TransientRequest` so a late reply
-cannot interrupt a newer interaction. AppWindow uses the group for its menus
+cannot interrupt a newer interaction. Window uses the group for its menus
 and handles the popup's input and focus restoration. The bar uses it to give
 its inline panels and popup menus the same exclusive interaction.
 
 At the Wayland boundary the host implements `nk_wayland::Application` and uses one view, as a
-shell surface does. **The window is the kit's, `nk_view::AppWindow`**. With the lower-level API, the
-app keeps its model and gives the window a `Page` (its sidebar, its content, its title, whether
+shell surface does. **The window is the kit's, `nk_view::Window`**. With the lower-level API, the
+app keeps its model and gives the window a `WindowContent` (its sidebar, its content, its title, whether
 back and forward lead anywhere) each time the model changes; the window lays it out in the frame,
 holds the layers, the sidebar's slide, the band, the pointer on every layer, Escape and Alt+Left
 and Right, the reader and the paint, and gives back the activations that are not its own (its
@@ -833,7 +837,7 @@ reference. What it does:
   their actions). `Sidebar` slides it with the kit's motion and, below `WINDOW_LAYOUT`'s
   sidebar plus content, closes it and opens it over the page instead, where Escape or a
   choice closes it again.
-- **A window of one page** (`AppWindow::single_page`, #1103 8z): no sidebar and nowhere to go
+- **A window of one page** (`Window::simple`, #1103 8z): no sidebar and nowhere to go
   back to, so the band holds the page's title alone (`Band::navigation` false), from the inset
   or past the window controls on the left. The sidebar never opens at any width, a page's
   sidebar is not drawn, and Alt+Left and Right are not taken. Everything else is the same
@@ -1097,7 +1101,7 @@ option with an arrow; a list row ends with it (§13.6).
   same available width is kept for every selection. Full labels remain in the
   options and semantic tree. Disabled, its fill
   is at `disabledOpacity` and what it holds in `Ink::Disabled`.
-- **Its list is the window's** (`AppWindow`). Activated (a click, Enter, Space, Up or Down, or a
+- **Its list is the window's** (`Window`). Activated (a click, Enter, Space, Up or Down, or a
   reader), the trigger does not report: the window opens its list in a popup
   (`open_menu_popup`) below it, as wide as it and as tall as its rows, never past the window,
   scrolling when it must; activated again, it closes. The list grabs with the serial of the
@@ -1115,7 +1119,7 @@ option with an arrow; a list row ends with it (§13.6).
   it and does nothing more. Closing puts the focus back on the trigger, its ring shown only when
   the list was worked from the keyboard.
 - **The app hears only the choice**: the dropdown's `action` when another option is chosen,
-  read with `AppWindow::value` (`ViewState::value`) as the option's index; the trigger shows it
+  read with `Window::value` (`ViewState::value`) as the option's index; the trigger shows it
   until the app rebuilds with its model. A rebuild that drops the dropdown or gives it other
   options closes its list.
 - **A reader hears a combo box** named by its row, expandable, expanded while its list is open,
@@ -1187,7 +1191,7 @@ a live Accent colour choice. These checks do not replace owner review in the ins
 ### 13.12 Pictures (#1146)
 
 `nk::Picture::new(key, picture, description, size)` shows the raster supplied under `picture`
-(`AppWindow::set_pictures`) at the caller's `size`: it fills the frame (cover), cut to the
+(`Window::set_pictures`) at the caller's `size`: it fills the frame (cover), cut to the
 `picture.radius` corner inside the `picture.border`, on `picture.background` until the raster
 is there. It is the one drawing a reader hears on its own: an image named by `description`
 (`Component::image`), when it lies in no control. Where it sits is its stack's to say: in a
@@ -1283,7 +1287,7 @@ action strings remain compatible while the gallery reads the value instead of pa
 
 A Host receives generic requests. The initial request opens a list under an owner key, carrying
 its component-built node, item identities/values, selected item and resolved edge/material
-geometry. AppWindow fulfils it using its existing popup placement, grab, keys, focus return and
+geometry. Window fulfils it using its existing popup placement, grab, keys, focus return and
 semantic bounds. No component or dropdown token knowledge belongs in that host. Selection is
 returned through a generic component request; stale/missing/disabled owners reject it. Layer
 hosts, clipboard, IME and editable text remain later work. The CC display/secret field keeps
@@ -1304,7 +1308,7 @@ without per-component state on ViewState. Semantic item targets also retain comp
 so an old item ID cannot address a new component at the same key.
 
 `Host::request` currently receives `OpenList`, with a `ListSpec` built by the requester:
-node, item keys/values, selected item, scroll key and resolved frame presentation. AppWindow
+node, item keys/values, selected item, scroll key and resolved frame presentation. Window
 revalidates the owner and item identities before opening; disabled, missing or changed owners
 are rejected. A look change rebuilds the open list too. Reader selection and list response
 enter `respond(Request::Set(value))`. Clipboard/IME request identities and the editable field's
@@ -1361,7 +1365,7 @@ single-line editor. Its public data includes placeholder, optional submit action
 and Escape-clearing policy; new component data does not add Configure variants. Enter
 reports the submit action, while each committed text change reports changed_action with
 `Value::Text`. Selection, preedit, focus changes and no-op SetText do not activate the app.
-The application applies the new text and rebuilds before AppWindow commits.
+The application applies the new text and rebuilds before Window commits.
 
 External text (model, reader SetText/Set, paste and IME commit) shares one single-line
 normalization: remove exactly one final logical line break, map interior line breaks and
@@ -1382,7 +1386,7 @@ composition. Appearance changes reflow the
 same editor. TextBackend::fork creates an independent engine with the same FontSet and
 system-font policy; the generic prepare question supplies look and backend. Unsupported
 backends/preparation failures are exposed through ViewState::component_errors and checked
-by AppWindow, never silently replaced with a different font source.
+by Window, never silently replaced with a different font source.
 
 Build can read retained state. Read.part(suffix) locates a node of the component's own body;
 focused_part queries its focus. FrameSpec's Inset placement fills both axes within its
@@ -1396,7 +1400,7 @@ layout, motion or host.
 Raw keys (symbol, text, Ctrl/Shift/Alt) reach the focused component before the common
 navigation mapping. Typed Unicode, visual and word movement, Home/End, extended selection,
 Backspace/Delete, select-all, undo/redo and cut/copy/paste reuse Editor. Pointer press focuses
-and captures; drag extends; a double press selects a word. AppWindow passes the existing
+and captures; drag extends; a double press selects a word. Window passes the existing
 header double-click interval. Blur is a separate component callback from cancellation,
 so retiring an editor's composition does not discard another control's pending input.
 Disabling, hiding or removing the focused field ends its IME context and makes stale replies
@@ -1410,7 +1414,7 @@ Window allocates clipboard request IDs, so replacing a host cannot recycle a pen
 ID. request_paste returns that ID, with one PasteReply for success/cancel/invalid data or a
 five-second timeout; reads remain bounded by the existing 16 MiB cap. Legacy paste/Event::Paste
 stays available to existing applications. Local Respond/Focus host intents compose a clear
-control with its entry without teaching AppWindow what search is.
+control with its entry without teaching Window what search is.
 
 IME batches reuse the existing search rules: preedit is a separate display buffer, batches
 are validated before committed mutation, cancellation restores the committed text, and the
@@ -1463,8 +1467,8 @@ and multiple-selection bindings remain outside this first component.
 The view handles a generic reveal-rectangle input effect before returning an activation,
 so the owner's rebuild sees the requested scroll offset. A component whose arranged
 viewport needs new content asks its host with a retained rebuild target. The app supplies
-its page builder to `AppWindow::commit(window, |host| page_from_model(host, model))`.
-AppWindow owns stale-target rejection, coalescing and the bounded convergence loop; no
+its page builder to `Window::commit(window, |host| page_from_model(host, model))`.
+Window owns stale-target rejection, coalescing and the bounded convergence loop; no
 magic action or application-side retry loop is needed. A request stays live until its
 range is acknowledged or its identity is retired. After eight unsuccessful commit passes,
 the host paints the last built view, clears the retry queue and logs once per window;
@@ -1523,7 +1527,7 @@ private local cage run. The local check-headless.sh path remains available separ
 
 ### Modal dialog and alert (#1103 step 6)
 
-`AppWindow::run_dialog` takes a retained launcher key, a `Dialog` response specification,
+`Window::run_dialog` takes a retained launcher key, a `Dialog` response specification,
 application-owned `DialogContent`, and the parent page builder. `run_alert` uses the same
 host with a message, optional detail and appearance-update callback. Both return one
 `DialogAnswer`, including cancellation by Escape/close. See `DIALOGS.md` for the contract;
@@ -1539,7 +1543,7 @@ only the same shown, enabled launcher component instance. `DialogContent::button
 update eligibility, and `poll` reports appearance/content/parent changes. The parent page
 builder must read the current owner model; it is rerun on `parent_changed` and on return.
 
-A child reuses the AppWindow look, text backend, glyph cache and content components, with
+A child reuses the Window look, text backend, glyph cache and content components, with
 its own IME/clipboard state. Bounds are measured from content and chrome. Hyalo fits
 the child to the output's usable area. A body with its own shrinkable list uses that
 list as its scroll viewport and keeps the response row below it. Dialogs request only the
@@ -1581,12 +1585,12 @@ value, and the reader hears it as a button named `label`. One outline goes round
 and its button. Enter itself stays the host's, as for every single-line field. Its glyph is
 the `submitIcon` of `tokens/search.json`.
 
-### External data in an AppWindow choice context (#1103 7a)
+### External data in an Window choice context (#1103 7a)
 
-An application can call `AppWindow::cancel_menu()` when external data invalidates
+An application can call `Window::cancel_menu()` when external data invalidates
 an open or queued list. Commit that cancellation before dispatching input against
 the replacement data. This uses the existing popup close path, without an
-application-specific protocol. `AppWindow::captured()` exposes the current control
+application-specific protocol. `Window::captured()` exposes the current control
 owning a pointer sequence, so a release-only settings binding does not mistake a
 concurrent keyboard/reader request for another control's drag. Settings' new
 uninstalled entry is described in `apps/settings/README.md`; it adds no app-specific
@@ -1741,7 +1745,7 @@ the app takes it away.
 - **It goes by itself.** `Component::timer` lets a placed component ask the view for a
   countdown; `ViewState` keeps one per toast, started when that toast (by `id`) is first placed
   and started again for a new `id`. `ViewState::due(now)` returns the countdowns that ended, as
-  the toast's `dismiss` action with `Value::Text(id)`; `AppWindow` calls it on each turn. The
+  the toast's `dismiss` action with `Value::Text(id)`; `Window` calls it on each turn. The
   close button reports the same action and value. The app then takes the toast out of its
   model; one it keeps is not reported again.
 - **It waits for the person.** While the pointer is over its glass or the focus is inside it, its
@@ -1765,7 +1769,7 @@ alone is the same at every width.
 
 - **Chosen as the view is expanded.** `Adaptive` is a component; `StateStore::expand` knows the
   width of the view it builds (`Build::width`, the `bounds` `ViewState::layout_in` was given:
-  for an `AppWindow`, the window), and the component's body is the form for that class. Every
+  for an `Window`, the window), and the component's body is the form for that class. Every
   layout expands again, so a resize across a width changes the form on that layout.
 - **Only the form on show is in the tree.** Hits, focus, readers and painting see one form, so
   the same key may appear in two forms: to the kit it is one node, which keeps its component
@@ -1859,7 +1863,7 @@ playing, loading) on a tab. The overview of every tab is §30.
 text it says of itself: `Gtk.Widget:tooltip-text`, AppKit's `toolTip`, SwiftUI's `.help`. It is
 a property, not a piece in the tree, and an empty text is none.
 
-- **When it shows.** In an `AppWindow`, after the pointer rests on the node for the tokens'
+- **When it shows.** In an `Window`, after the pointer rests on the node for the tokens'
   `delayMs`; at once on the next thing while one shows, or within `graceMs` after it closed.
   A press, a key or a scroll closes it, and it does not come back on that thing until the
   pointer goes to another. When the keyboard moves the focus (a focus ring shows) to a node
@@ -1909,7 +1913,7 @@ something and takes nothing (§27); a menu is a popover whose content is a list 
   again closes it. Its content is built with the page, so what the app's model holds shows in
   it at once; what its controls do reaches the app as activations, as the page's own do. It
   stays open while its controls are used; a choice that ends its work closes it with
-  `AppWindow::dismiss_popover()` (`Gtk.Popover.popdown`). Its button disabled or gone, it
+  `Window::dismiss_popover()` (`Gtk.Popover.popdown`). Its button disabled or gone, it
   closes.
 - **Size.** As wide as its content asks at its natural size, between `popover.json`'s
   `minWidth` and `maxWidth`, `padding` round it; as tall as its content at that width. A
@@ -2024,8 +2028,8 @@ picture over its title, to choose one: what the dock opens on an app with two or
 pointing at the app (§28). It is a component like any other: a page can hold it (the
 gallery's does).
 
-- **The windows are the app's.** `nk::ChooserWindow::new(title, picture)` names each window and
-  the identifier of its picture, set on the window (`AppWindow::set_pictures`) or on the
+- **The windows are the app's.** `nk::WindowEntry::new(title, picture)` names each window and
+  the identifier of its picture, set on the window (`Window::set_pictures`) or on the
   surface's glyphs (`Glyphs::set_pictures`). A window whose picture has not come yet has
   `None`, and shows the app's icon (`icon`, a picture identifier too) in the middle of its box
   at `iconShare` of its height; with no icon either, a quiet rounded box in the menu's border
@@ -2069,3 +2073,18 @@ what a banner is that a listed card is not:
 bar (left of the centre when it is open), only the cards taking the pointer. It draws nothing
 of its own: the app icon and thumbnail are the slots the centre paints the same way
 (`nc_view::paint_artwork`).
+
+## 33. The window names (#1294)
+
+The kit's window names say what each piece is, not who used it first (owner, 2026-12-06):
+
+| Name | What it is | Was |
+|---|---|---|
+| `nk::Window` | The kit's ordinary window, for an app or a system dialog | `AppWindow` |
+| `nk::WindowContent` | What a window shows: sidebar, content, title, back and forward | `Page` |
+| `nk::WindowLabels` | The title band's button names for readers | `Labels` |
+| `Window::simple`, `simple_size`, `simple_height` | A window of one page: no sidebar, no back and forward | `single_page…` |
+| `nk::run_simple_window`, `SimpleWindowModel`, `SimpleWindowOptions` | The loop that runs a simple window from an app's model | `run_single_page`, `SinglePage…` |
+| `nk::ActivationRequest` | A request to hand focus to another app (an xdg-activation token) | `AppActivation` |
+| `nk::WindowEntry` | Someone else's window as the dock's chooser shows it | `ChooserWindow` |
+| `nk_wayland::Toplevel` | The Wayland toplevel under a window; not for apps | `nk_wayland::Window` |

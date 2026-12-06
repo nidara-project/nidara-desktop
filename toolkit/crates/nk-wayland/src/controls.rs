@@ -81,7 +81,7 @@ fn decode_layout(
     })
 }
 
-impl Window {
+impl Toplevel {
     /// The caller supplies the serial of the initiating pointer press, not a
     /// later configure, keyboard event or release from the drained event queue.
     pub fn move_from_pointer_press(&mut self, serial: u32) -> Result<()> {
@@ -161,7 +161,7 @@ impl Window {
         }
     }
 }
-impl Dispatch<nidara_window_controls_v1::NidaraWindowControlsV1, ()> for Window {
+impl Dispatch<nidara_window_controls_v1::NidaraWindowControlsV1, ()> for Toplevel {
     fn event(
         w: &mut Self,
         _: &nidara_window_controls_v1::NidaraWindowControlsV1,
@@ -181,7 +181,7 @@ impl Dispatch<nidara_window_controls_v1::NidaraWindowControlsV1, ()> for Window 
         }
     }
 }
-delegate_noop!(Window: ignore nidara_window_controls_manager_v1::NidaraWindowControlsManagerV1);
+delegate_noop!(Toplevel: ignore nidara_window_controls_manager_v1::NidaraWindowControlsManagerV1);
 
 #[cfg(test)]
 mod tests {

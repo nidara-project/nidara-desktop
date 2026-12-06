@@ -12,13 +12,13 @@
 use super::*;
 
 /// One window of a chooser: its title and the identifier of its picture
-/// (`AppWindow::set_pictures`, `Glyphs::set_pictures`), when it has one yet.
+/// (`Window::set_pictures`, `Glyphs::set_pictures`), when it has one yet.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct ChooserWindow {
+pub struct WindowEntry {
     pub title: String,
     pub picture: Option<String>,
 }
-impl ChooserWindow {
+impl WindowEntry {
     pub fn new(title: impl Into<String>, picture: Option<String>) -> Self {
         Self {
             title: title.into(),
@@ -32,7 +32,7 @@ pub struct WindowChooser {
     /// What a reader calls the list: the app's name.
     pub name: String,
     pub action: String,
-    pub windows: Vec<ChooserWindow>,
+    pub windows: Vec<WindowEntry>,
     /// The app's icon's picture identifier, for a window with no picture of its own.
     pub icon: Option<String>,
 }
@@ -44,7 +44,7 @@ impl WindowChooser {
     }
 
     /// A window's title, or its app's name when it has none: a tile is never nameless.
-    pub fn title(&self, window: &ChooserWindow) -> String {
+    pub fn title(&self, window: &WindowEntry) -> String {
         if window.title.trim().is_empty() {
             self.name.clone()
         } else {

@@ -3,7 +3,7 @@
 
 The shared view vocabulary for apps and shell surfaces, as `toolkit/VIEW.md` contracts it (#1048). It holds pieces 1
 to 6 and 8 of the 2026-11-10 shell inventory: the layout box, the shared interaction state, the
-pane, motion (reveals and slides), scrolling, the overlay and swipe to dismiss. AppWindow hosts the gallery and application views; the notification centre and Control Center
+pane, motion (reveals and slides), scrolling, the overlay and swipe to dismiss. Window hosts the gallery and application views; the notification centre and Control Center
 use ViewState on shell surfaces.
 
 A surface builds a `Node` tree from its model on every change, with each node's `Key` taken
@@ -83,7 +83,7 @@ menu row, display field, surface and marks implement Component, with Part::compo
 single concrete dispatch. Body compositions own choice/slider rows. State is reconciled by
 key + type, including disabled keys; capture is cancelled when disabled, gone or retyped.
 Read/Input lend only the component's context/state and effects. Activated carries the typed
-value; compatibility accessors delegate to the trait. AppWindow implements Host for generic
+value; compatibility accessors delegate to the trait. Window implements Host for generic
 component-built list requests with the existing popup and reader behavior. See VIEW.md
 §§14–15 for the full contract, evidence bar and deferred layer-host/editing/clipboard/IME work.
 
@@ -111,13 +111,13 @@ Owner-edited secret fields are unchanged. See VIEW.md §17 for the full lifecycl
 **Long lists (#1103 step 5).** `LongList` uses a transient `ListSource` for stable item
 metadata and decorative row nodes, constructing only the uniform-height visible range
 plus overscan. Its root owns single selection, keyboard reveal and ListBox semantics;
-see `VIEW.md` §18 for exclusions. Pass the Page builder to `AppWindow::commit`; the host
+see `VIEW.md` §18 for exclusions. Pass the Page builder to `Window::commit`; the host
 settles retained rebuild requests internally and falls back to the last built view with
 one warning if the builder does not converge. Source builders append
 stable suffixes to the supplied row namespace. The source is never retained in the node.
 
-For `AppWindow::commit`, borrow the model fields separately before the call and pass a
-builder that takes `&AppWindow` plus those data references and returns a `Page`:
+For `Window::commit`, borrow the model fields separately before the call and pass a
+builder that takes `&Window` plus those data references and returns a `WindowContent`:
 
 ```rust
 let (model, catalogue) = (&self.model, &self.catalogue);

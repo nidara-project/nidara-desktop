@@ -166,7 +166,7 @@ before registration and is renewed on service replacement. Replies target the un
 owner and request ID (plus the Bluetooth epoch). The dialog lane stays separate from
 the Connect writer and the compositor's input thread.
 
-One standalone Wayland toplevel displays the first live request. It uses AppWindow and
+One standalone Wayland toplevel displays the first live request. It uses Window and
 the kit's PasswordEntry. Wi-Fi metadata chooses allowlisted PSK, WEP or enterprise
 secret fields. Bluetooth supports PIN and passkey entry, code confirmation and
 display (with progress), connection authorization and incoming file consent.

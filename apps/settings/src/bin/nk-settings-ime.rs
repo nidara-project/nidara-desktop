@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Opt-in Wayland acceptance client for the toolkit's Settings search fields.
 use nk::ime_gate::{Observer, Snapshot};
-use nk::{AppWindow, Glyphs, Labels, Page, WindowLook};
+use nk::{Glyphs, Labels, Page, Window, WindowLook};
 use nk_settings::{exports::Exports, portal::Portal};
 use nk_text::{FontSet, ParleyBackend};
-use nk_wayland::{Application, Event, Frame, Material, Options, Result, Window, WindowBackground};
+use nk_wayland::{
+    Application, Event, Frame, Material, Options, Result, Toplevel, WindowBackground,
+};
 use std::collections::BTreeSet;
 use std::fs::{File, read_to_string};
 use std::io::Write;
@@ -87,7 +89,7 @@ impl Observer for Gate {
 }
 
 struct SearchProbe {
-    host: AppWindow,
+    host: Window,
     query: String,
     label: String,
     clear: String,
@@ -108,7 +110,7 @@ impl SearchProbe {
         }
     }
 
-    fn update(&mut self, actions: Vec<nk::Activated>, window: &mut Window) -> Result<()> {
+    fn update(&mut self, actions: Vec<nk::Activated>, window: &mut Toplevel) -> Result<()> {
         for action in actions {
             if action.action == "search"
                 && let Some(nk::Value::Text(query)) = action.value
@@ -128,7 +130,7 @@ impl Application for SearchProbe {
     fn poll_interval_ms(&self) -> u32 {
         self.host.poll_interval_ms()
     }
-    fn event(&mut self, event: Event, window: &mut Window) -> Result<()> {
+    fn event(&mut self, event: Event, window: &mut Toplevel) -> Result<()> {
         let configure = matches!(&event, Event::Configure);
         let (_, actions) = self.host.event(event, window)?;
         if configure {
@@ -136,7 +138,7 @@ impl Application for SearchProbe {
         }
         self.update(actions, window)
     }
-    fn idle(&mut self, window: &mut Window) -> Result<()> {
+    fn idle(&mut self, window: &mut Toplevel) -> Result<()> {
         let actions = self.host.idle()?;
         self.update(actions, window)
     }
@@ -168,7 +170,7 @@ fn run() -> Result<()> {
         .ok_or("missing orange accent in the Settings export")?;
     let [red, green, blue, _] = nk::parse_color(orange)?.components;
     appearance.accent = [red.into(), green.into(), blue.into()];
-    let mut host = AppWindow::new(
+    let mut host = Window::new(
         WindowLook::load(&exports, &appearance)?,
         Labels {
             show_sidebar: String::new(),
@@ -187,7 +189,7 @@ fn run() -> Result<()> {
         )?),
         appearance.reduced_motion,
     )
-    .single_page();
+    .simple();
     host.observe_ime(Gate::new()?);
     let options = Options {
         app_id: "nidara-settings-ime",

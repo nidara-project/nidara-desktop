@@ -2,8 +2,8 @@
 //! Source-port pilot for Hipstapaper's bookmark table. See ../HIPSTAPAPER.md.
 use nk::prelude::*;
 use nk::{
-    Activated, Align, AppActivation, Ink, Key, ListSource, Node, Padding, RowInfo, SinglePageModel,
-    SinglePageOptions, Space, Type, TypeScale, Value, Weight, WindowLook,
+    Activated, ActivationRequest, Align, Ink, Key, ListSource, Node, Padding, RowInfo,
+    SimpleWindowModel, SimpleWindowOptions, Space, Type, TypeScale, Value, Weight, WindowLook,
 };
 
 pub(crate) struct Bookmark {
@@ -155,7 +155,7 @@ fn cells(key: &str, labels: [&str; 3], types: &TypeScale, header: bool) -> Node 
     .into()
 }
 
-impl SinglePageModel for Bookmarks {
+impl SimpleWindowModel for Bookmarks {
     fn content(&self, look: &WindowLook) -> Node {
         let types = &look.types;
         let body = types.style(Type::Body, Weight::Regular);
@@ -223,7 +223,7 @@ impl SinglePageModel for Bookmarks {
             .into()
     }
 
-    fn activate(&mut self, action: Activated, _: &mut AppActivation<'_>) -> bool {
+    fn activate(&mut self, action: Activated, _: &mut ActivationRequest<'_>) -> bool {
         match (action.action.as_str(), action.value) {
             (FILTER, Some(Value::Text(query))) => self.set_query(query),
             (SORT, Some(Value::Index(0))) => self.sort(Order::Recent),
@@ -235,8 +235,8 @@ impl SinglePageModel for Bookmarks {
 }
 
 pub(super) fn run() -> Result<(), String> {
-    nk::run_single_page(
-        SinglePageOptions::new("nidara-kit-gallery", "Hipstapaper bookmarks", (760, 420)),
+    nk::run_simple_window(
+        SimpleWindowOptions::new("nidara-kit-gallery", "Hipstapaper bookmarks", (760, 420)),
         |_| Ok(Bookmarks::default()),
     )
 }

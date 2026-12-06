@@ -46,7 +46,7 @@ timeout retries a mutation. There is no OSD or software brightness.
 
 `nidara-display-selector` is a separate toplevel with app-id
 `nidara-display-selector`: a window of one page of the kit's
-(`nk::AppWindow::single_page`, #1103 8z step d), drawn by `view::Display::selector_rows`
+(`nk::Window::simple`, #1103 8z step d), drawn by `view::Display::selector_rows`
 from the same model as the page. It lists the monitors and the projections; the
 keyboard starts on the projection in use, Up and Down skip one the outputs cannot
 take, and Enter or a click previews the one chosen with the same system alert as

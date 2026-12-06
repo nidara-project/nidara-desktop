@@ -96,7 +96,7 @@ fn dims(size: (u32, u32)) -> (f64, f64) {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct CropArea {
-    /// The raster's identifier (`AppWindow::set_pictures`).
+    /// The raster's identifier (`Window::set_pictures`).
     pub picture: String,
     /// The picture's own pixels, which the square is in. The raster may be smaller (a
     /// preview): it is drawn to this size.

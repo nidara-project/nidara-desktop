@@ -554,7 +554,7 @@ pub struct Slider {
     /// its value, what it holds drawn dark where the fill has reached it. Else the row slider.
     #[serde(default)]
     pub fill: bool,
-    /// Publish intermediate changes in AppWindow while the pointer is held.
+    /// Publish intermediate changes in Window while the pointer is held.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub live: bool,
 }
@@ -1170,7 +1170,7 @@ impl Node {
     /// A dropdown (VIEW.md §13.9): the chosen option and the arrow, in the trigger's padding,
     /// as wide as its widest option so that a choice never moves what lies beside it. Its
     /// measures, tones and fonts are `style`'s (the exported `dropdown`), the font a step of
-    /// `types`. Activated, the window it is in opens its list (`AppWindow`).
+    /// `types`. Activated, the window it is in opens its list (`Window`).
     pub(crate) fn dropdown(key: impl Into<Key>, d: Dropdown) -> Self {
         let key = key.into();
         let mut n = Self::control(

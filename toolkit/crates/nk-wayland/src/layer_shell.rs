@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! A layer-shell root (the dock, the bar): placement changes reconfigure the SAME
 //! wl_surface, so moving to another edge never recreates it (SHELL-SURFACES.md §1).
-use crate::{Event, Result, Window, err};
+use crate::{Event, Result, Toplevel, err};
 use wayland_client::{Connection, Dispatch, QueueHandle, delegate_noop};
 pub(crate) use wayland_protocols_wlr::layer_shell::v1::client::{
     zwlr_layer_shell_v1, zwlr_layer_surface_v1,
@@ -125,7 +125,7 @@ pub(crate) fn level(l: LayerLevel) -> zwlr_layer_shell_v1::Layer {
     }
 }
 
-impl Window {
+impl Toplevel {
     /// Apply a modal menu's keyboard policy with the next root commit.
     pub(super) fn sync_layer_menu_keyboard(&mut self) {
         if let Some(surface) = &self.layer_surface {
@@ -200,7 +200,7 @@ impl Window {
     }
 }
 
-impl Dispatch<zwlr_layer_surface_v1::ZwlrLayerSurfaceV1, ()> for Window {
+impl Dispatch<zwlr_layer_surface_v1::ZwlrLayerSurfaceV1, ()> for Toplevel {
     fn event(
         w: &mut Self,
         s: &zwlr_layer_surface_v1::ZwlrLayerSurfaceV1,
@@ -235,8 +235,8 @@ impl Dispatch<zwlr_layer_surface_v1::ZwlrLayerSurfaceV1, ()> for Window {
         }
     }
 }
-delegate_noop!(Window: ignore zwlr_layer_shell_v1::ZwlrLayerShellV1);
-delegate_noop!(Window: ignore wayland_client::protocol::wl_region::WlRegion);
+delegate_noop!(Toplevel: ignore zwlr_layer_shell_v1::ZwlrLayerShellV1);
+delegate_noop!(Toplevel: ignore wayland_client::protocol::wl_region::WlRegion);
 
 #[cfg(test)]
 mod tests {

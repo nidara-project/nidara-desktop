@@ -19,7 +19,7 @@ use crate::view::{Key, Kind, Node};
 use crate::window::WindowLook;
 use nk_a11y::{Bounds, NodeId, Role, Tree};
 use nk_text::TextBackend;
-use nk_wayland::{LayerEvent, PopupEvent, PopupId, PopupSide, Result, Window};
+use nk_wayland::{LayerEvent, PopupEvent, PopupId, PopupSide, Result, Toplevel};
 use std::time::Instant;
 
 /// Its rows' scroll region.
@@ -65,7 +65,7 @@ impl PopupMenu {
     /// Opens `rows` in a popup of `window`, its reader's ids from `first_id` on (the host
     /// keeps a range of its own for them). `title` is what a reader calls the menu.
     pub fn open(
-        window: &mut Window,
+        window: &mut Toplevel,
         title: impl Into<String>,
         rows: Vec<Node>,
         at: MenuPlacement,
@@ -103,11 +103,16 @@ impl PopupMenu {
     }
 
     /// Follows what opened it to a new place (a layout change), at the same size.
-    pub fn follow(&mut self, window: &mut Window, anchor: [i32; 4], side: PopupSide) -> Result<()> {
+    pub fn follow(
+        &mut self,
+        window: &mut Toplevel,
+        anchor: [i32; 4],
+        side: PopupSide,
+    ) -> Result<()> {
         self.shell.follow(window, anchor, side)
     }
 
-    pub fn close(self, window: &mut Window) {
+    pub fn close(self, window: &mut Toplevel) {
         self.shell.close(window);
     }
 
@@ -144,7 +149,7 @@ impl PopupMenu {
     /// new frame went out (the semantics follow it).
     pub fn sync(
         &mut self,
-        window: &mut Window,
+        window: &mut Toplevel,
         look: &WindowLook,
         text: &mut dyn TextBackend,
     ) -> Result<bool> {
@@ -178,7 +183,7 @@ impl PopupMenu {
     /// Its nodes for the host's reader tree, at the popup's place in the host surface's
     /// coordinates: a menu named by its title, holding its rows. One provider, no second
     /// window.
-    pub fn semantics(&mut self, window: &Window) -> Option<Tree> {
+    pub fn semantics(&mut self, window: &Toplevel) -> Option<Tree> {
         let origin = self.shell.origin(window)?;
         Some(self.rows.semantics(self.shell.size(), origin))
     }

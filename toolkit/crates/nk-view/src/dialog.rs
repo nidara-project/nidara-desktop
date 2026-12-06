@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
-//! Modal window policy and publication namespace, owned by AppWindow.
+//! Modal window policy and publication namespace, owned by Window.
 use super::*;
 use nk_a11y::{NodeId, Relation, Tree};
 use std::{
@@ -100,7 +100,7 @@ impl Dialog {
 /// A dialog owns its draft. The parent model remains its caller's, and a response
 /// is the caller's decision about whether to commit that draft.
 pub trait DialogContent {
-    fn content(&mut self, host: &AppWindow) -> Node;
+    fn content(&mut self, host: &Window) -> Node;
     fn activated(&mut self, action: Activated) -> Result<()>;
     /// The body manages its own scroll viewport and yields height to fixed controls.
     fn body_has_scroll(&self) -> bool {
@@ -217,7 +217,7 @@ impl Countdown {
     }
 }
 
-// Low 32 bits are an AppWindow's existing local namespace. High bits give every
+// Low 32 bits are an Window's existing local namespace. High bits give every
 // modal lifetime a process-unique namespace, so a stale object cannot address a
 // later dialog even when both have a response named "confirm".
 static NEXT_MODAL: AtomicU32 = AtomicU32::new(1);
@@ -350,7 +350,7 @@ impl ModalFrame {
     }
     pub(super) fn content(
         &self,
-        page: &Page,
+        page: &WindowContent,
         look: &WindowLook,
         controls: Option<ControlsLayout>,
     ) -> Node {
@@ -432,18 +432,18 @@ impl ModalFrame {
 }
 
 struct SuspendedParent<'a> {
-    host: &'a mut AppWindow,
-    rebuild: &'a mut dyn FnMut(&AppWindow) -> Page,
+    host: &'a mut Window,
+    rebuild: &'a mut dyn FnMut(&Window) -> WindowContent,
     snapshot: Rc<RefCell<Tree>>,
     dirty: bool,
     published: Rc<Cell<bool>>,
 }
 impl nk_wayland::Application for SuspendedParent<'_> {
-    fn event(&mut self, event: Event, window: &mut Window) -> Result<()> {
+    fn event(&mut self, event: Event, window: &mut Toplevel) -> Result<()> {
         self.host.event(event, window)?;
         Ok(())
     }
-    fn idle(&mut self, window: &mut Window) -> Result<()> {
+    fn idle(&mut self, window: &mut Toplevel) -> Result<()> {
         let changed = self.dirty || self.host.changed || self.host.paint_dirty;
         if self.dirty {
             let page = (self.rebuild)(self.host);
@@ -470,7 +470,7 @@ impl nk_wayland::Application for SuspendedParent<'_> {
 struct Runner<'a> {
     parent: Option<SuspendedParent<'a>>,
     activation: Option<String>,
-    child: &'a mut AppWindow,
+    child: &'a mut Window,
     model: &'a mut dyn DialogContent,
     answer: &'a mut Option<DialogAnswer>,
     limits: ((u32, u32), (u32, u32)),
@@ -480,8 +480,8 @@ struct Runner<'a> {
     dirty: bool,
 }
 impl Runner<'_> {
-    fn page(&mut self) -> Page {
-        Page {
+    fn page(&mut self) -> WindowContent {
+        WindowContent {
             sidebar: Node::spacer("dialog/unused-sidebar"),
             content: self.model.content(self.child),
             title: self.child.name.clone(),
@@ -508,7 +508,7 @@ impl Runner<'_> {
         self.child.show(page);
         Ok(())
     }
-    fn activated(&mut self, action: Activated, window: &mut Window) -> Result<()> {
+    fn activated(&mut self, action: Activated, window: &mut Toplevel) -> Result<()> {
         // A batch can contain more than one already-accepted reader response.
         // The first completion owns the answer; later actions cannot replace it.
         if self.answer.is_some() || window.is_closed() {
@@ -541,7 +541,7 @@ impl Runner<'_> {
         &mut self,
         answer: DialogAnswer,
         button: Option<&str>,
-        window: &mut Window,
+        window: &mut Toplevel,
     ) -> Result<()> {
         if self.answer.is_none() && !window.is_closed() {
             if self.model.respond(&answer, button)? {
@@ -561,7 +561,7 @@ impl Runner<'_> {
         let modal = self.child.modal_frame.as_mut().expect("modal host");
         self.dirty |= modal.countdown.as_mut().is_some_and(Countdown::interrupt);
     }
-    fn tick_countdown(&mut self, window: &mut Window) -> Result<()> {
+    fn tick_countdown(&mut self, window: &mut Toplevel) -> Result<()> {
         let modal = self.child.modal_frame.as_mut().expect("modal host");
         let Some(timer) = &mut modal.countdown else {
             return Ok(());
@@ -581,7 +581,7 @@ impl Runner<'_> {
         }
         Ok(())
     }
-    fn refresh(&mut self, window: &mut Window) -> Result<()> {
+    fn refresh(&mut self, window: &mut Toplevel) -> Result<()> {
         let update = self.model.poll()?;
         if self.model.withdrawn() {
             window.close();
@@ -665,7 +665,7 @@ impl Runner<'_> {
             self.child.state.blur();
         }
     }
-    fn commit(&mut self, window: &mut Window) -> Result<()> {
+    fn commit(&mut self, window: &mut Toplevel) -> Result<()> {
         if window.is_closed() {
             return Ok(());
         }
@@ -687,7 +687,7 @@ impl Runner<'_> {
         }
         self.apply_pending_focus();
         let model = &mut self.model;
-        self.child.commit(window, |host| Page {
+        self.child.commit(window, |host| WindowContent {
             sidebar: Node::spacer("dialog/unused-sidebar"),
             content: model.content(host),
             title: host.name.clone(),
@@ -717,7 +717,7 @@ impl nk_wayland::Application for Runner<'_> {
     fn poll_interval_ms(&self) -> u32 {
         self.child.poll_interval_ms()
     }
-    fn idle(&mut self, window: &mut Window) -> Result<()> {
+    fn idle(&mut self, window: &mut Toplevel) -> Result<()> {
         self.refresh(window)?;
         if window.is_closed() {
             return Ok(());
@@ -734,7 +734,7 @@ impl nk_wayland::Application for Runner<'_> {
         }
         self.commit(window)
     }
-    fn event(&mut self, event: Event, window: &mut Window) -> Result<()> {
+    fn event(&mut self, event: Event, window: &mut Toplevel) -> Result<()> {
         if matches!(event, Event::Key(_) | Event::Button { pressed: true, .. })
             || (self.child.active && matches!(event, Event::Focus(false)))
         {
@@ -847,17 +847,17 @@ fn fit_size(natural: (f64, f64), minimum: (f64, f64), maximum: (f64, f64)) -> Re
         natural.1.clamp(minimum.1, maximum.1),
     ))
 }
-impl AppWindow {
+impl Window {
     /// A modal draft on this window. The parent builder sees the latest owner model
     /// on appearance/explicit model updates, and once more before focus restoration.
     /// A local dialog failure cancels the draft. Parent and connection failures propagate.
     pub fn run_dialog(
         &mut self,
-        window: &mut Window,
+        window: &mut Toplevel,
         launcher: &Key,
         spec: Dialog,
         model: &mut dyn DialogContent,
-        mut parent_page: impl FnMut(&AppWindow) -> Page,
+        mut parent_page: impl FnMut(&Window) -> WindowContent,
     ) -> Result<DialogAnswer> {
         self.run_modal(
             window,
@@ -870,11 +870,11 @@ impl AppWindow {
     }
     pub fn run_alert(
         &mut self,
-        window: &mut Window,
+        window: &mut Toplevel,
         launcher: &Key,
         alert: Alert,
         mut updates: impl FnMut() -> Result<DialogUpdate>,
-        mut parent_page: impl FnMut(&AppWindow) -> Page,
+        mut parent_page: impl FnMut(&Window) -> WindowContent,
     ) -> Result<DialogAnswer> {
         let spec = Dialog {
             title: alert.title,
@@ -898,12 +898,12 @@ impl AppWindow {
     }
     fn run_modal(
         &mut self,
-        window: &mut Window,
+        window: &mut Toplevel,
         launcher: &Key,
         spec: Dialog,
         kind: ModalKind,
         model: &mut dyn DialogContent,
-        parent_page: &mut dyn FnMut(&AppWindow) -> Page,
+        parent_page: &mut dyn FnMut(&Window) -> WindowContent,
     ) -> Result<DialogAnswer> {
         if self.suspended || self.modal_frame.is_some() {
             return Ok(cancelled(launcher, "another modal host is already active"));
@@ -917,9 +917,9 @@ impl AppWindow {
         self.close_menu(window);
         let snapshot = Rc::new(RefCell::new(self.semantic_tree(window)));
         let prepared = (|| -> Result<_> {
-            let mut child = AppWindow::new(
+            let mut child = Window::new(
                 self.look.clone(),
-                Labels {
+                WindowLabels {
                     show_sidebar: String::new(),
                     hide_sidebar: String::new(),
                     back: String::new(),
@@ -1013,7 +1013,7 @@ enum ModalKind {
 
 /// Prepare the same measured host for an independent or an app-modal toplevel.
 fn prepare(
-    child: &mut AppWindow,
+    child: &mut Window,
     mut spec: Dialog,
     kind: ModalKind,
     model: &mut dyn DialogContent,
@@ -1061,7 +1061,7 @@ fn prepare(
         (f64::from(w).min(child.look.frame.content), f64::from(h))
     });
     child.size = maximum;
-    let page = Page {
+    let page = WindowContent {
         sidebar: Node::spacer("dialog/unused-sidebar"),
         content: model.content(child),
         title: child.name.clone(),
@@ -1071,7 +1071,7 @@ fn prepare(
     child.show(page);
     let (natural, minimum_height) = child.state.size_metrics(child.text.as_mut());
     let modal = child.modal_frame.as_ref().expect("modal host");
-    let chrome = Page {
+    let chrome = WindowContent {
         sidebar: Node::spacer("unused"),
         content: Node::spacer("dialog/empty-measure"),
         title: child.name.clone(),
@@ -1106,7 +1106,7 @@ impl Dialog {
     /// identity, size cap and optional Wayland grant. Hyalo decides focus and placement.
     pub fn run_parentless(
         self,
-        host: AppWindow,
+        host: Window,
         options: nk_wayland::Options<'_>,
         activation: Option<String>,
         model: &mut dyn DialogContent,
@@ -1120,7 +1120,7 @@ impl Alert {
     /// and handle asynchronous service responses.
     pub fn run_parentless(
         self,
-        host: AppWindow,
+        host: Window,
         options: nk_wayland::Options<'_>,
         activation: Option<String>,
         model: &mut dyn DialogContent,
@@ -1143,7 +1143,7 @@ impl Alert {
 fn run_parentless(
     spec: Dialog,
     kind: ModalKind,
-    mut child: AppWindow,
+    mut child: Window,
     options: nk_wayland::Options<'_>,
     activation: Option<String>,
     model: &mut dyn DialogContent,
@@ -1204,7 +1204,7 @@ impl DialogContent for AlertContent<'_> {
         }
         Ok(update)
     }
-    fn content(&mut self, host: &AppWindow) -> Node {
+    fn content(&mut self, host: &Window) -> Node {
         let message = host
             .modal_frame
             .as_ref()
