@@ -75,7 +75,7 @@ pub use widgets::{
     ListBox, ListBoxOption, ListRow, ListView, MenuButton, MenuItem, MenuSeparator, NavPage,
     NavigationStack, Overlay, PageDeck, Pane, PasswordEntry, Picture, PictureGrid, Placeholder,
     Revealer, Row, Scroll, SearchEntry, Segmented, SidebarEntry, SidebarList, Slider, SliderEnd,
-    SliderRange, Slot, Spacer, Spinner, Swatches, Switch, TimeField, Widget, prelude,
+    SliderRange, Slot, Spacer, Spinner, Swatches, Toast, ToastOverlay, Switch, TimeField, Widget, prelude,
 };
 pub use window::{
     Alert, AlertCountdown, AppWindow, CONTENT, Dialog, DialogAnswer, DialogButton, DialogContent,

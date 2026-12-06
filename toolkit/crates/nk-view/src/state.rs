@@ -22,6 +22,15 @@ pub const BUDGET: usize = 8;
 
 /// What the surface receives when a control is activated, by pointer or keyboard.
 #[derive(Clone, Debug, PartialEq)]
+/// A placed component's countdown (`Component::timer`).
+#[derive(Clone, Debug)]
+struct Countdown {
+    id: String,
+    action: String,
+    after: Duration,
+    deadline: Option<Instant>,
+}
+
 pub struct Activated {
     pub key: Key,
     pub action: String,
@@ -170,6 +179,8 @@ pub struct ViewState {
     clock: f64,
     /// A spinner is on show, so the view keeps animating while it is.
     spinning: bool,
+    /// Each placed component's countdown (a toast's), by its key (§23).
+    timers: HashMap<Key, Countdown>,
     profile: bool,
     metrics: LayoutMetrics,
     placed: Vec<Placed>,
@@ -255,6 +266,7 @@ impl ViewState {
             epoch: Instant::now(),
             clock: 0.,
             spinning: false,
+            timers: HashMap::new(),
             profile: false,
             metrics: LayoutMetrics::default(),
             placed: vec![],
@@ -682,6 +694,74 @@ impl ViewState {
         self.motion.animating() || self.pending || self.bars_busy || self.spinning
     }
 
+    /// Keep a countdown for each placed component that asks for one: a new one, or one for
+    /// another identity, starts now; one whose component left stops.
+    fn count_down(&mut self) {
+        let fallback = self
+            .tokens
+            .as_ref()
+            .map_or(Duration::from_secs(5), |t| t.status.toast_timeout);
+        let mut next = HashMap::new();
+        for p in &self.placed {
+            let Some(timer) = p.part().and_then(|part| part.component().timer()) else {
+                continue;
+            };
+            let after = timer.after.unwrap_or(fallback);
+            let kept = self
+                .timers
+                .remove(&p.key)
+                .filter(|c: &Countdown| c.id == timer.id);
+            next.insert(
+                p.key.clone(),
+                kept.unwrap_or(Countdown {
+                    id: timer.id,
+                    action: timer.action,
+                    after,
+                    deadline: Some(self.now + after),
+                }),
+            );
+        }
+        self.timers = next;
+    }
+
+    /// The countdowns that ended by `now`, as their components' actions with their identity as
+    /// the value. One with the pointer over it or the focus in it starts again (§23). A host
+    /// calls this on each turn; `AppWindow` does.
+    pub fn due(&mut self, now: Instant) -> Vec<Activated> {
+        let mut out = vec![];
+        let keys: Vec<Key> = self.timers.keys().cloned().collect();
+        for key in keys {
+            let inside = |k: &Key| k.0.starts_with(&format!("{}/", key.0));
+            let pointed = self.pointer.is_some_and(|(x, y)| {
+                self.rect(&Key(format!("{}/pane", key.0)))
+                    .is_some_and(|r| x >= r[0] && x < r[0] + r[2] && y >= r[1] && y < r[1] + r[3])
+            });
+            let held = pointed || self.focus.as_ref().is_some_and(inside);
+            let c = self.timers.get_mut(&key).unwrap();
+            let Some(deadline) = c.deadline else {
+                continue;
+            };
+            if held {
+                c.deadline = Some(deadline.max(now + c.after));
+            } else if now >= deadline {
+                c.deadline = None;
+                out.push(Activated {
+                    key: key.clone(),
+                    action: c.action.clone(),
+                    value: Some(Value::Text(c.id.clone())),
+                });
+            }
+        }
+        out
+    }
+
+    /// What a reader is told politely now: the message of a toast on show (§23).
+    pub fn announcement(&self) -> Option<String> {
+        self.placed
+            .iter()
+            .find_map(|p| p.part().and_then(|part| part.component().announcement()))
+    }
+
     fn set_clock(&mut self, now: Instant) {
         self.clock = now.saturating_duration_since(self.epoch).as_secs_f64();
     }
@@ -844,6 +924,7 @@ impl ViewState {
                 && matches!(p.part(), Some(crate::Part::Spinner(_)))
         });
         self.placed = placed;
+        self.count_down();
     }
 
     pub fn placed(&self) -> &[Placed] {

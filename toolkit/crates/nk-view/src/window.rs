@@ -773,6 +773,10 @@ impl AppWindow {
             );
             m.dirty = true;
         }
+        // A toast whose time is up reports its dismiss action (§23).
+        for a in self.state.due(now) {
+            self.route(a, &mut out);
+        }
         if self.state.animating() {
             let ticked = self.state.tick(
                 self.look.tokens.with_types(&self.look.types),
@@ -1242,6 +1246,8 @@ impl AppWindow {
 
     fn semantic_tree(&mut self, window: &Window) -> nk_a11y::Tree {
         let mut root = nk_a11y::Node::new(ROOT, nk_a11y::Role::Window, self.name.clone());
+        // A toast on show is told politely (§23).
+        root.announcement = self.state.announcement();
         root.bounds = nk_a11y::Bounds {
             x: 0.,
             y: 0.,

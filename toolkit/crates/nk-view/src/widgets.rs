@@ -555,6 +555,71 @@ impl EmptyState {
         self.edit(|e| e.compact = true)
     }
 }
+/// A short message for `nk::ToastOverlay` (`Adw.Toast`): what happened, optionally a button
+/// to act on it (Undo), and a close button. It goes by itself after the tokens' time, or
+/// `timeout`, or never with `stays` (VIEW.md §23).
+#[derive(Clone, Debug)]
+#[must_use]
+pub struct Toast(crate::components::ToastSpec);
+impl Toast {
+    /// `id` is the app's own name for it, carried as the value of `dismiss`, which is reported
+    /// when its time is up or it is closed; `close` is what a reader calls the close button.
+    pub fn new(
+        id: impl Into<String>,
+        title: impl Into<String>,
+        style: TextStyle,
+        dismiss: impl Into<String>,
+        close: impl Into<String>,
+    ) -> Self {
+        Self(crate::components::ToastSpec {
+            id: id.into(),
+            title: title.into(),
+            style,
+            button: None,
+            close: close.into(),
+            dismiss: dismiss.into(),
+            timeout: crate::components::ToastTimeout::Default,
+        })
+    }
+    /// A button that reports `action`: Undo, Open, Retry.
+    pub fn button(mut self, label: impl Into<String>, action: impl Into<String>) -> Self {
+        self.0.button = Some((label.into(), action.into()));
+        self
+    }
+    /// Gone after `after` rather than the tokens' time.
+    pub fn timeout(mut self, after: std::time::Duration) -> Self {
+        self.0.timeout = crate::components::ToastTimeout::After(after);
+        self
+    }
+    /// Stays until the app takes it away or it is closed.
+    pub fn stays(mut self) -> Self {
+        self.0.timeout = crate::components::ToastTimeout::Never;
+        self
+    }
+}
+widget!(
+    /// A view with room for a toast at its bottom (`Adw.ToastOverlay`): `content` as it is,
+    /// and over it the toast the app has on show, if any. The kit brings it in and out on
+    /// glass, says it to a reader, and reports its dismiss action when its time is up or it is
+    /// closed; the time waits while the pointer or the focus is on it. One at a time: an app
+    /// with several queues them in its model and shows the next when one is dismissed
+    /// (VIEW.md §23).
+    ToastOverlay
+);
+impl ToastOverlay {
+    pub fn new(key: impl Into<Key>, content: impl Into<Node>, toast: Option<Toast>) -> Self {
+        Self(
+            Node::drawing(
+                key,
+                Part::ToastOverlay(crate::components::ToastOverlay {
+                    toast: toast.map(|t| t.0),
+                    content: Box::new(content.into()),
+                }),
+            )
+            .grow(),
+        )
+    }
+}
 widget!(
     /// A person's picture, `size` across, cut to a circle (`Adw.Avatar`): the raster supplied
     /// under `picture`'s identifier when there is one, the default avatar glyph when there is
