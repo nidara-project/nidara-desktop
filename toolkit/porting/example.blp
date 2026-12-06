@@ -1,0 +1,47 @@
+// An original example for ui2nk (#1275): a small "Rename" dialog, written for this repo.
+using Gtk 4.0;
+using Adw 1;
+
+template $ExampleRenameDialog: Adw.Dialog {
+  title: _("Rename");
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {}
+
+    content: Adw.PreferencesPage {
+      Adw.PreferencesGroup {
+        Adw.EntryRow name_entry {
+          title: _("_Name");
+          use-underline: true;
+          changed => $on_name_changed();
+        }
+
+        Adw.SwitchRow keep_extension {
+          title: _("Keep the extension");
+        }
+
+        Box {
+          orientation: horizontal;
+          spacing: 6;
+          halign: end;
+
+          Button {
+            label: _("Cancel");
+            clicked => $on_cancel();
+          }
+
+          Button {
+            label: _("Rename");
+            sensitive: bind template.name-valid;
+            clicked => $on_rename();
+          }
+        }
+      }
+
+      Adw.StatusPage {
+        title: _("Nothing to rename");
+      }
+    };
+  };
+}
