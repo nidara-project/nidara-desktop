@@ -20,7 +20,7 @@
     {
       "name": "Navigation",
       "items": [
-        {"name": "Page deck", "nk": [], "gtk": "Gtk.Stack", "appkit": "NSTabView (tabless)", "swiftui": "switch in body / TabView (.page style)", "status": "missing", "users": ""},
+        {"name": "Page deck", "nk": ["nk::PageDeck", "nk::DeckPage"], "gtk": "Gtk.Stack / Adw.ViewStack", "appkit": "NSTabView (tabless)", "swiftui": "switch in body / TabView (.page style)", "status": "view", "users": "this gallery", "page": "deck"},
         {"name": "Sidebar navigator", "nk": ["nk::SidebarList", "nk::SidebarEntry"], "gtk": "Gtk.StackSidebar", "appkit": "NSOutlineView (source list)", "swiftui": "NavigationSplitView + List(selection:)", "status": "view", "users": "Settings, the file chooser, this gallery", "page": "window"},
         {"name": "Tabs", "nk": [], "gtk": "Gtk.Notebook / Gtk.StackSwitcher", "appkit": "NSTabView", "swiftui": "TabView", "status": "missing", "users": ""},
         {"name": "Segmented choice", "nk": ["nk::Segmented"], "gtk": "Gtk.ToggleButton (grouped)", "appkit": "NSSegmentedControl", "swiftui": "Picker with .pickerStyle(.segmented)", "status": "view", "users": "Settings", "page": "segmented"},

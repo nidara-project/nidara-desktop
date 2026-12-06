@@ -176,6 +176,10 @@ pub struct ViewState {
     components: StateStore,
     /// Each scroll region's offset by key, as last clamped, or as input asked since.
     offsets: HashMap<Key, f64>,
+    /// The deck pages each scroll region of the last view lay in (§20).
+    scroll_homes: HashMap<Key, Vec<(Key, Key)>>,
+    /// Offsets of scroll regions on a deck's hidden pages, by (deck, page), with their homes.
+    parked_offsets: HashMap<(Key, Key), Vec<(Key, f64, Vec<(Key, Key)>)>>,
     /// An offset changed since the last layout; the next `tick` lays the view out.
     pending: bool,
     bars: HashMap<Key, ScrollBar>,
@@ -250,6 +254,8 @@ impl ViewState {
             types: None,
             components: StateStore::default(),
             offsets: HashMap::new(),
+            scroll_homes: HashMap::new(),
+            parked_offsets: HashMap::new(),
             pending: false,
             bars: HashMap::new(),
             bars_busy: false,
@@ -503,6 +509,42 @@ impl ViewState {
 
     /// `layout` for a view that takes only `bounds` of its surface (a panel along one edge):
     /// everything it gives back, from hit-testing to the regions, is in surface coordinates.
+    /// A scroll region on a page its deck now hides keeps its offset until the page shows
+    /// again; the page on show gets back what it had (§20). Same rule as the component state.
+    fn park_offsets(&mut self, view: &Node) {
+        let now = view.decks();
+        let mut gone: Vec<(Key, f64, Vec<(Key, Key)>)> = Vec::new();
+        for (key, chain) in std::mem::take(&mut self.scroll_homes) {
+            if !now.scrolls.contains_key(&key)
+                && let Some(&offset) = self.offsets.get(&key)
+            {
+                gone.push((key, offset, chain));
+            }
+        }
+        for ((deck, page), group) in std::mem::take(&mut self.parked_offsets) {
+            match now.decks.get(&deck) {
+                Some(d) if d.visible == page => {
+                    for (key, offset, _) in group {
+                        self.offsets.entry(key).or_insert(offset);
+                    }
+                }
+                Some(d) if d.pages.contains(&page) => {
+                    self.parked_offsets.insert((deck, page), group);
+                }
+                Some(_) => {}
+                None => gone.extend(group),
+            }
+        }
+        for (key, offset, chain) in gone {
+            if let Some(spot) = now.hidden(&chain) {
+                self.parked_offsets
+                    .entry(spot)
+                    .or_default()
+                    .push((key, offset, chain));
+            }
+        }
+        self.scroll_homes = now.scrolls;
+    }
     pub fn layout_in(
         &mut self,
         view: &Node,
@@ -525,6 +567,7 @@ impl ViewState {
         let expanded = self.components.expand(view, look, text);
         let expanded_at = start.map(|_| Instant::now());
         self.motion.view(&expanded, now, &tokens.motion);
+        self.park_offsets(&expanded);
         if self.tokens.as_ref() != Some(tokens)
             || self.types.as_ref() != Some(look.types)
             || self.scale != scale
@@ -1791,6 +1834,10 @@ impl ViewState {
             ScrollBy::Steps(n) => n * self.placed[s].rect[3].powf(STEP_POWER),
         };
         self.scroll_by(s, delta)
+    }
+    #[cfg(test)]
+    pub(crate) fn component_instance(&self, key: &Key) -> u64 {
+        self.components.instance(key)
     }
     /// A region's offset: what was asked since the last layout, else what was laid out.
     pub fn scroll_offset(&self, key: &Key) -> Option<f64> {

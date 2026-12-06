@@ -51,15 +51,15 @@ Look the class up in `catalogue.json` by its `gtk` field. libadwaita rows map by
 | `Adw.EntryRow`, `Adw.PasswordEntryRow` | `nk::Entry`, `nk::PasswordEntry` |
 | `Adw.ExpanderRow` | `nk::Expander` |
 | `Adw.ViewSwitcher`, `Adw.ToggleGroup` | `nk::Segmented` |
+| `Gtk.Stack`, `Adw.ViewStack` (and their `StackPage`s) | `nk::PageDeck` of `nk::DeckPage`s: the page on show with its content, the rest `lazy`; `visible-child-name` becomes a model field (VIEW.md §20) |
 | `Adw.ButtonContent`, `Adw.ButtonRow` | `nk::Button` (`with_child` for icon and label) |
 | `Adw.SplitButton` | `nk::MenuButton` |
 | `Adw.Bin`, `Adw.Clamp`, `Adw.BreakpointBin` | Drop the wrapper; keep its child |
 
 What has no Kit piece yet stops the port at that node. Mark it, do not imitate it with another
 component (the owner's rule: a missing piece is created in the Kit, never covered by an adapted
-one). The ones real apps hit most (#1275's inventory of Nautilus, Baobab and Clocks): Page deck
-(`Gtk.Stack`, `Adw.ViewStack`), Navigation stack, adaptive layout (`Adw.Breakpoint`,
-`Adw.MultiLayoutView`), Empty state, Spinner, Toast, Table and Tree (#1271), Tabs, drawing area in
+one). The ones real apps hit most (#1275's inventory of Nautilus, Baobab and Clocks): Navigation
+stack, adaptive layout (`Adw.Breakpoint`, `Adw.MultiLayoutView`), Empty state, Spinner, Toast, Table and Tree (#1271), Tabs, drawing area in
 an app (#1273), Tooltip, Popover, the shortcuts dialog.
 
 An app's own widget (`$NautilusPathBar`, `BaobabRingschart`) is not translated: find the Kit

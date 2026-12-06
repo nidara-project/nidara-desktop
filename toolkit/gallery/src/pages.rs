@@ -58,7 +58,7 @@ fn status_text(s: &str) -> &'static str {
 }
 
 /// Each page: its id (what the check and `--page` name), its title and its glyph.
-pub const PAGES: [(&str, &str, &str); 35] = [
+pub const PAGES: [(&str, &str, &str); 36] = [
     ("status", "Status", "nd-emblem-default"),
     ("window", "Window", "nd-sidebar-show"),
     ("button", "Button", "nd-hand"),
@@ -83,6 +83,7 @@ pub const PAGES: [(&str, &str, &str); 35] = [
     ("icongrid", "Icon item", "nd-view-grid"),
     ("reveal", "Reveal", "nd-pan-end"),
     ("disclosure", "Disclosure", "nd-pan-end"),
+    ("deck", "Page deck", "nd-view-grid"),
     ("entry", "Text field", "nd-input-keyboard"),
     ("search", "Search", "nd-system-search"),
     ("time", "Time field", "nd-preferences-system-time"),
@@ -121,6 +122,10 @@ pub struct Model {
     pub toggles: Vec<usize>,
     /// The live segmented choice's.
     pub size: usize,
+    /// The page deck's page on show.
+    pub deck: usize,
+    /// The page deck sample's field, on its first page.
+    pub deck_note: String,
     pub accent: usize,
     pub toggle: bool,
     pub presses: u32,
@@ -169,6 +174,8 @@ impl Default for Model {
             command: None,
             toggles: Vec::new(),
             size: 1,
+            deck: 0,
+            deck_note: String::new(),
             accent: 0,
             toggle: false,
             presses: 0,
@@ -410,6 +417,7 @@ fn page(id: &str, m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> Ve
         "icongrid" => icon_items(m, t, k.icon_grid),
         "reveal" => reveal(m, t),
         "disclosure" => disclosures(m, t),
+        "deck" => deck(m, t),
         // One text field page (owner, #1156): the kit's field, then the CC's password field
         // that still uses the old one.
         "entry" => {
@@ -1305,6 +1313,75 @@ fn segments_shown(mut n: nk::Segmented, shown: &[(usize, Shown)]) -> nk::Segment
         n = n.sample_state(*index, *shown);
     }
     n
+}
+
+const DECK_PAGES: [&str; 3] = ["Inbox", "Drafts", "About"];
+/// One page on show of three, switched by a segmented choice (`Gtk.Stack` with a
+/// `Gtk.StackSwitcher`). Only the page on show is built; the others are lazy.
+fn deck(m: &Model, t: &TypeScale) -> Vec<Node> {
+    let shown = m.deck.min(DECK_PAGES.len() - 1);
+    let body = |key: &str, text: &str| -> Node {
+        nk::Label::new(key, text, t.style(Type::Body, Weight::Regular))
+            .lines(3)
+            .into()
+    };
+    let content = |i: usize| -> Node {
+        match i {
+            0 => nk::Column::new(
+                "dk/inbox",
+                vec![
+                    body(
+                        "dk/inbox/note",
+                        "Write something, switch to another page and come back: the field's cursor and selection are where you left them.",
+                    ),
+                    nk::Entry::new("dk/inbox/field", "Reply", "deck-note", m.deck_note.clone())
+                        .placeholder("Write here")
+                        .into(),
+                ],
+            )
+            .gap(Space::S3)
+            .into(),
+            1 => nk::Column::new(
+                "dk/drafts",
+                (1..=4)
+                    .map(|n| {
+                        setting(format!("dk/drafts/{n}"), &format!("Draft {n}"), None, t).into()
+                    })
+                    .collect(),
+            )
+            .into(),
+            _ => body(
+                "dk/about/note",
+                "A hidden page keeps its scroll positions and field state until the app takes it out of the deck. A page coming on show fades in, at once with reduced motion.",
+            ),
+        }
+    };
+    let pages = (0..DECK_PAGES.len())
+        .map(|i| {
+            let key = format!("dk/page/{i}");
+            if i == shown {
+                nk::DeckPage::new(key, content(i))
+            } else {
+                nk::DeckPage::lazy(key)
+            }
+        })
+        .collect();
+    let live = nk::Column::new(
+        "dk/live",
+        vec![
+            nk::Segmented::new(
+                "dk/switch",
+                "Page",
+                "noop",
+                DECK_PAGES.map(String::from).to_vec(),
+                shown,
+            )
+            .into(),
+            nk::PageDeck::new("dk/deck", format!("dk/page/{shown}"), pages).into(),
+        ],
+    )
+    .gap(Space::S4);
+    vec![section("dk-live", "Try it: switch pages", t, live.into())]
 }
 
 fn segmenteds(m: &Model, t: &TypeScale) -> Vec<Node> {

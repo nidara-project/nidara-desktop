@@ -64,13 +64,17 @@ pub use view::{
 /// What a node holds, by kind: for code that reads a built tree (tests, semantics), never for
 /// building one.
 pub mod node {
-    pub use crate::view::{Control, Grid, Group, Icon, Overlay, Pane, Reveal, Scroll, Stack, Text};
+    pub use crate::view::{
+        Control, Deck, Grid, Group, Icon, Overlay, Pane, Reveal, Scroll, Stack, Text,
+    };
 }
 mod widgets;
 pub use widgets::{
-    Arrangement, Avatar, Badge, Button, CheckButton, Column, Crop, DropDown, Entry, Expander,
+    Arrangement, Avatar, Badge, Button, CheckButton, Column, Crop, DeckPage, DropDown, Entry,
+    Expander,
     Field, FieldState, FontButton, Grid, Group, Image, ImageCropper, Label, ListBox, ListBoxOption,
-    ListRow, ListView, MenuButton, MenuItem, MenuSeparator, Overlay, Pane, PasswordEntry, Picture,
+    ListRow, ListView, MenuButton, MenuItem, MenuSeparator, Overlay, PageDeck, Pane, PasswordEntry,
+    Picture,
     PictureGrid, Placeholder, Revealer, Row, Scroll, SearchEntry, Segmented, SidebarEntry,
     SidebarList, Slider, SliderEnd, SliderRange, Slot, Spacer, Swatches, Switch, TimeField, Widget,
     prelude,

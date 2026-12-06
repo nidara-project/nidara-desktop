@@ -78,9 +78,16 @@ struct Slide {
     start: Instant,
 }
 
+/// A page deck's page on show, and its fade in when it came on show after another (§20).
+struct DeckFade {
+    visible: Key,
+    ease: Option<Ease>,
+}
+
 #[derive(Default)]
 pub(crate) struct MotionState {
     reveals: HashMap<Key, RevealState>,
+    decks: HashMap<Key, DeckFade>,
     slides: HashMap<Key, Slide>,
     swipes: HashMap<Key, Swipe>,
     pub reduced: bool,
@@ -152,11 +159,57 @@ impl MotionState {
             next.insert(key.clone(), state);
         }
         self.reveals = next;
+        // A deck's page that replaced another fades in; a deck seen for the first time shows
+        // its page at once, as a reveal does.
+        let mut decks = HashMap::new();
+        for (key, deck) in view.decks().decks {
+            let fade = match self.decks.remove(&key) {
+                Some(old) if old.visible != deck.visible => DeckFade {
+                    visible: deck.visible,
+                    ease: (deck.fade && !self.reduced).then_some(Ease {
+                        from: 0.,
+                        to: 1.,
+                        start: now,
+                        duration: m.base,
+                        curve: m.ease,
+                    }),
+                },
+                Some(old) => old,
+                None => DeckFade {
+                    visible: deck.visible,
+                    ease: None,
+                },
+            };
+            decks.insert(key, fade);
+        }
+        self.decks = decks;
     }
 
-    /// Each reveal's progress at `now`; finished eases are dropped.
+    /// Each reveal's progress at `now`, and each page deck's fade; finished eases are dropped.
     pub fn progress(&mut self, now: Instant) -> HashMap<Key, f64> {
-        self.reveals
+        let reduced = self.reduced;
+        let decks: Vec<(Key, f64)> = self
+            .decks
+            .iter_mut()
+            .map(|(k, d)| {
+                if reduced {
+                    d.ease = None;
+                }
+                let p = match d.ease {
+                    Some(e) => {
+                        let (v, done) = e.at(now);
+                        if done {
+                            d.ease = None;
+                        }
+                        v
+                    }
+                    None => 1.,
+                };
+                (k.clone(), p)
+            })
+            .collect();
+        let mut progress: HashMap<Key, f64> = self
+            .reveals
             .iter_mut()
             .map(|(k, s)| {
                 if self.reduced {
@@ -174,7 +227,9 @@ impl MotionState {
                 };
                 (k.clone(), p)
             })
-            .collect()
+            .collect();
+        progress.extend(decks);
+        progress
     }
 
     /// Panes that were drawn somewhere else before this rebuild start a slide from there.
@@ -233,6 +288,7 @@ impl MotionState {
     pub fn animating(&self) -> bool {
         !self.slides.is_empty()
             || self.reveals.values().any(|s| s.ease.is_some())
+            || self.decks.values().any(|d| d.ease.is_some())
             || self
                 .swipes
                 .values()

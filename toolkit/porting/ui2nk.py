@@ -288,7 +288,8 @@ NON_VISUAL = re.compile(r"Gesture|Controller|SizeGroup|StringList|Adjustment|Mod
                         r"DropTarget|DragSource|^Adw\.Layout$|BindingGroup|Sound|Validator|Manager$")
 SPACE = [(4, "S1"), (8, "S2"), (12, "S3"), (16, "S4"), (20, "S5"), (24, "S6"), (32, "S8"), (40, "S10")]
 # Properties a translation consumes or deliberately drops (porting.md → Properties).
-HANDLED = {"label", "title", "subtitle", "icon-name", "orientation", "spacing", "hexpand", "vexpand",
+HANDLED = {"visible-child-name", "visible-child", "transition-duration", "hhomogeneous",
+           "vhomogeneous", "interpolate-size", "enable-transitions", "label", "title", "subtitle", "icon-name", "orientation", "spacing", "hexpand", "vexpand",
            "halign", "valign", "visible", "sensitive", "ellipsize", "wrap", "max-width-chars", "lines",
            "use-underline", "use-markup", "css-classes", "name", "child", "content", "active",
            "selected", "placeholder-text", "text", "reveal-child", "transition-type", "xalign",
@@ -457,6 +458,34 @@ class Port:
             code += f"  /* TODO {', '.join(left)} */"
         return [f"{pad}{code}"]
 
+    def deck(self, o, key, kids, depth):
+        """A stack becomes a page deck: the page on show is built, the others are lazy."""
+        shown = f"m.{field(key.split('/')[-1])}_page"
+        pad = "    " * (depth + 1)
+        pages = []
+        for n, kid in enumerate(kids, 1):
+            child = kid
+            name = kid.id or f"page-{n}"
+            if kid.cls.endswith("StackPage"):
+                self.count["wrapper"] += 1
+                v = kid.props.get("name")
+                name = v.text if v is not None and v.kind in ("lit", "tr") else name
+                v = kid.props.get("child")
+                child = v.obj if v is not None and v.kind == "obj" else None
+            body = [x for x in self.emit(child, key, depth + 2)] if child else []
+            code = [x for x in body if not x.lstrip().startswith("//")]
+            notes = [x for x in body if x.lstrip().startswith("//")]
+            pages += notes
+            n = json.dumps(name)
+            if code:
+                pages.append(f"{pad}if {shown} == {n} {{\n{pad}    nk::DeckPage::new({n}, {code[0].strip()})\n"
+                             f"{pad}}} else {{\n{pad}    nk::DeckPage::lazy({n})\n{pad}}},")
+            else:
+                pages.append(f"{pad}nk::DeckPage::lazy({n}),  // its content is missing above")
+        body = "\n".join(pages)
+        return (f"nk::PageDeck::new({json.dumps(key)}, {shown}.clone(), vec![\n{body}\n"
+                + "    " * depth + "])")
+
     def children_vec(self, kids, key, depth):
         below = self.below
         inner = [x for k in kids for x in self.emit(k, below, depth + 1)]
@@ -541,6 +570,8 @@ class Port:
             return f"nk::Entry::new({k}, {title or json.dumps('')}, {json.dumps(field(key.split('/')[-1]))}, m.{field(key.split('/')[-1])}.clone())"
         if cls in ("Adw.PasswordEntryRow",):
             return f"nk::PasswordEntry::new({k}, {title or json.dumps('')}, {json.dumps(field(key.split('/')[-1]))})"
+        if cls in ("Gtk.Stack", "Adw.ViewStack"):
+            return self.deck(o, key, kids, depth)
         if cls in ("Adw.ViewSwitcher", "Adw.ViewSwitcherBar", "Adw.ToggleGroup"):
             return f"nk::Segmented::new({k}, {title or json.dumps('')}, {action}, m.{field(key.split('/')[-1])}_options.clone(), m.{field(key.split('/')[-1])})"
         if cls in ("Adw.ApplicationWindow", "Adw.Window", "Gtk.ApplicationWindow", "Gtk.Window"):

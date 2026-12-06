@@ -7333,3 +7333,157 @@ fn the_picture_fills_the_circle_and_is_veiled_outside_it() {
     let mid = bgra(&plain, 400, (a2[0] + 160., a2[1] + 160.));
     assert!(mid[2] < 200, "no picture, no red: {mid:?}");
 }
+
+/// A deck of two pages: "a" scrolls a tall column under an entry, "b" is one line. `listed`
+/// says whether "a" is still one of the deck's pages while "b" shows.
+fn deck(visible: &str, listed: bool) -> Node {
+    let a = || {
+        crate::Column::new(
+            "a",
+            vec![
+                crate::Entry::new("a/name", "Name", "edit", "").into(),
+                Node::from(crate::Scroll::new(
+                    "a/scroll",
+                    crate::Column::new(
+                        "a/rows",
+                        (0..40)
+                            .map(|i| Node::text(format!("a/{i}"), "Row", style(14.)))
+                            .collect(),
+                    ),
+                ))
+                .grow(),
+            ],
+        )
+    };
+    let b = || Node::text("b/line", "Other page", style(14.));
+    let mut pages = vec![];
+    if visible == "a" {
+        pages.push(crate::DeckPage::new("a", a()));
+    } else if listed {
+        pages.push(crate::DeckPage::lazy("a"));
+    }
+    pages.push(if visible == "b" {
+        crate::DeckPage::new("b", b())
+    } else {
+        crate::DeckPage::lazy("b")
+    });
+    crate::PageDeck::new("deck", visible, pages).into()
+}
+fn relaid(s: &mut ViewState, view: &Node, at: Instant) {
+    s.layout(
+        view,
+        (360., 300.),
+        1.,
+        tokens().with_types(&types()),
+        &mut backend(),
+        at,
+    );
+}
+
+#[test]
+fn a_deck_keeps_a_hidden_pages_scroll_and_field_state_until_the_page_leaves() {
+    let t0 = Instant::now();
+    let mut s = laid(&deck("a", true), (360., 300.), 1.);
+    let field = s.component_instance(&Key::from("a/name"));
+    assert_ne!(field, 0);
+    let r = rect(&s, "a/scroll");
+    s.pointer_motion(r[0] + 10., r[1] + 10.);
+    assert!(s.scroll(ScrollBy::Pixels(120.)));
+    relaid(&mut s, &deck("a", true), t0);
+    let scrolled = s.scroll_offset(&Key::from("a/scroll")).unwrap();
+    assert!(scrolled > 100., "scrolled {scrolled}");
+    // Hidden: nothing of it is placed, so nothing of it is hit, focused or read.
+    relaid(&mut s, &deck("b", true), t0);
+    assert!(s.rect(&Key::from("a/scroll")).is_none());
+    assert!(s.rect(&Key::from("a/name")).is_none());
+    // Back on show: the same field state and the same offset.
+    relaid(&mut s, &deck("a", true), t0);
+    assert_eq!(s.component_instance(&Key::from("a/name")), field);
+    assert_eq!(s.scroll_offset(&Key::from("a/scroll")), Some(scrolled));
+    // Out of the deck while hidden: its state goes, and it comes back new.
+    relaid(&mut s, &deck("b", false), t0);
+    relaid(&mut s, &deck("a", true), t0);
+    assert_ne!(s.component_instance(&Key::from("a/name")), field);
+    assert_eq!(s.scroll_offset(&Key::from("a/scroll")), Some(0.));
+}
+
+#[test]
+fn a_deck_keeps_the_pages_of_a_deck_inside_a_hidden_page() {
+    let t0 = Instant::now();
+    let outer = |inner: bool| -> Node {
+        let pages = if inner {
+            vec![
+                crate::DeckPage::new("in", deck("a", true)),
+                crate::DeckPage::lazy("out"),
+            ]
+        } else {
+            vec![
+                crate::DeckPage::lazy("in"),
+                crate::DeckPage::new("out", Node::text("out/line", "Out", style(14.))),
+            ]
+        };
+        crate::PageDeck::new("outer", if inner { "in" } else { "out" }, pages).into()
+    };
+    let mut s = laid(&outer(true), (360., 300.), 1.);
+    let field = s.component_instance(&Key::from("a/name"));
+    for _ in 0..3 {
+        relaid(&mut s, &outer(false), t0);
+    }
+    relaid(&mut s, &outer(true), t0);
+    assert_eq!(s.component_instance(&Key::from("a/name")), field);
+}
+
+#[test]
+fn a_page_coming_on_show_fades_in_unless_motion_is_reduced_or_fade_is_off() {
+    let t0 = Instant::now();
+    let alpha = |s: &ViewState| {
+        s.placed()
+            .iter()
+            .find(|p| p.key == Key::from("b/line"))
+            .map(|p| p.alpha)
+            .unwrap()
+    };
+    let mut s = laid(&deck("a", true), (360., 300.), 1.);
+    relaid(&mut s, &deck("b", true), t0);
+    assert!(alpha(&s) < 0.05, "starts clear: {}", alpha(&s));
+    assert!(s.animating());
+    relaid(&mut s, &deck("b", true), t0 + Duration::from_secs(1));
+    assert_eq!(alpha(&s), 1.);
+    // The first page a deck shows is just there.
+    let s = laid(&deck("b", true), (360., 300.), 1.);
+    assert_eq!(alpha(&s), 1.);
+    // Reduced motion, or a deck that does not fade: at once.
+    let mut s = laid(&deck("a", true), (360., 300.), 1.);
+    s.set_reduced_motion(true);
+    relaid(&mut s, &deck("b", true), t0);
+    assert_eq!(alpha(&s), 1.);
+    let still = |v: &str| -> Node {
+        let mut n = deck(v, true);
+        if let Kind::Stack(st) = &mut n.kind {
+            st.deck.as_mut().unwrap().fade = false;
+        }
+        n
+    };
+    let mut s = laid(&still("a"), (360., 300.), 1.);
+    relaid(&mut s, &still("b"), t0);
+    assert_eq!(alpha(&s), 1.);
+}
+
+#[test]
+#[should_panic(expected = "shows x, which it holds no content for")]
+fn a_deck_that_shows_a_page_it_does_not_hold_reports_it() {
+    let _ = crate::PageDeck::new("d", "x", vec![crate::DeckPage::lazy("x")]);
+}
+#[test]
+#[should_panic(expected = "repeats a page key")]
+fn a_deck_that_repeats_a_page_reports_it() {
+    let line = || Node::text("x/line", "X", style(14.));
+    let _ = crate::PageDeck::new(
+        "d",
+        "x",
+        vec![
+            crate::DeckPage::new("x", line()),
+            crate::DeckPage::lazy("x"),
+        ],
+    );
+}

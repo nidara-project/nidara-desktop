@@ -120,6 +120,73 @@ impl Row {
     }
     stack_setters!();
 }
+/// One page of a [PageDeck]: its key in the deck, and its content when it is the one on show.
+#[derive(Clone, Debug)]
+#[must_use]
+pub struct DeckPage {
+    key: Key,
+    page: Option<Node>,
+}
+impl DeckPage {
+    pub fn new(key: impl Into<Key>, page: impl Into<Node>) -> Self {
+        Self {
+            key: key.into(),
+            page: Some(page.into()),
+        }
+    }
+    /// A page the deck holds but does not show: it is not built, and its retained state (scroll
+    /// positions, field text) waits for it. A deck of ten pages builds one.
+    pub fn lazy(key: impl Into<Key>) -> Self {
+        Self {
+            key: key.into(),
+            page: None,
+        }
+    }
+}
+widget!(
+    /// Pages of which one shows at a time (`Gtk.Stack`, `Adw.ViewStack`; VIEW.md §20). A hidden
+    /// page keeps its scroll positions and field state until the app removes it from the deck,
+    /// and a page coming on show fades in with the kit's motion tokens.
+    PageDeck
+);
+impl PageDeck {
+    /// `visible` is the key of the page on show, which must be one of `pages` and carry its
+    /// content; any other page may be [DeckPage::lazy].
+    pub fn new(key: impl Into<Key>, visible: impl Into<Key>, pages: Vec<DeckPage>) -> Self {
+        let key = key.into();
+        let visible = visible.into();
+        let keys: Vec<Key> = pages.iter().map(|p| p.key.clone()).collect();
+        let unique = keys.iter().collect::<std::collections::HashSet<_>>().len() == keys.len();
+        let page = pages
+            .into_iter()
+            .find(|p| p.key == visible)
+            .and_then(|p| p.page);
+        let page = match (unique, page) {
+            (true, Some(page)) => page,
+            (false, _) => {
+                crate::diagnostics::critical(format!("page deck {} repeats a page key", key.0));
+                Node::spacer(format!("{}/missing", key.0))
+            }
+            (true, None) => {
+                crate::diagnostics::critical(format!(
+                    "page deck {} shows {}, which it holds no content for",
+                    key.0, visible.0
+                ));
+                Node::spacer(format!("{}/missing", key.0))
+            }
+        };
+        Self(Node::deck(key, visible, keys, page))
+    }
+    /// Whether a page coming on show fades in (the default). Off, it appears at once.
+    pub fn fade(mut self, on: bool) -> Self {
+        if let Kind::Stack(s) = &mut self.0.kind
+            && let Some(d) = &mut s.deck
+        {
+            d.fade = on;
+        }
+        self
+    }
+}
 widget!(
     /// Children one under the other (SwiftUI's `VStack`).
     Column
