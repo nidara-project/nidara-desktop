@@ -286,6 +286,15 @@ FRAME = {"Adw.HeaderBar", "Gtk.HeaderBar", "Adw.WindowTitle"}
 NON_VISUAL = re.compile(r"Gesture|Controller|SizeGroup|StringList|Adjustment|Model$|Filter$|Sorter$|"
                         r"Factory$|Expression|^Gtk\.Shortcut$|Trigger|Breakpoint$|Selection$|ListStore|"
                         r"DropTarget|DragSource|^Adw\.Layout$|BindingGroup|Sound|Validator|Manager$")
+
+
+def non_visual(o):
+    """Draws nothing: a controller, a model… An app's own object named like one (a shortcut
+    manager) that holds a child is a container, and what it holds is the view."""
+    return bool(NON_VISUAL.search(o.cls)) and not any(
+        v.kind == "obj" for n, v in o.props.items() if n in ("child", "content"))
+
+
 SPACE = [(4, "S1"), (8, "S2"), (12, "S3"), (16, "S4"), (20, "S5"), (24, "S6"), (32, "S8"), (40, "S10")]
 # Properties a translation consumes or deliberately drops (porting.md → Properties).
 HANDLED = {"tag", "content", "name", "id", "description", "spinning", "pop-on-escape", "can-pop", "animate-transitions", "visible-child-name", "visible-child", "transition-duration", "hhomogeneous",
@@ -352,7 +361,8 @@ class Port:
         "Gtk.StackPage": "Page deck", "Adw.NavigationView": "Navigation stack",
         "Adw.NavigationPage": "Navigation stack", "Adw.ToastOverlay": "Toast", "Adw.StatusPage": "Empty state",
         "Adw.Banner": "Inline feedback", "Adw.Spinner": "Spinner", "Adw.TabView": "Tabs", "Adw.TabBar": "Tabs",
-        "Adw.TabOverview": "Tabs", "Adw.TabButton": "Tabs", "Adw.OverlaySplitView": "Split view",
+        "Adw.TabOverview": "Tabs", "Adw.TabButton": "Tabs", "Gtk.Notebook": "Tabs",
+        "Gtk.StackSwitcher": "Segmented choice", "Adw.OverlaySplitView": "Split view",
         "Adw.NavigationSplitView": "Split view", "Adw.WrapBox": "Wrapping group",
         "Adw.ShortcutsDialog": "Shortcut hint", "Adw.AboutDialog": "About", "Adw.Avatar": "Avatar",
         "Gtk.Inscription": "Label", "Gtk.ListBoxRow": "List row", "Gtk.SearchBar": "Search field",
@@ -430,7 +440,7 @@ class Port:
         key = self.key(o, path)
         below = key if o.id else path
         cls = o.cls
-        kids = [c for slot, c in o.children if not NON_VISUAL.search(c.cls)]
+        kids = [c for slot, c in o.children if not non_visual(c)]
         for name in ("child", "content"):
             v = o.props.get(name)
             if v is not None and v.kind == "obj":
@@ -441,8 +451,11 @@ class Port:
             return [f'{pad}// menu "{o.id}" with {o.menu_items} items → nk::PopupMenu of nk::MenuItem (per-app menu model)']
         if cls.startswith("$") or not (cls.startswith("Gtk.") or cls.startswith("Adw.")):
             self.count["app"] += 1
-            return [f"{pad}// APP WIDGET {cls}: find the Kit piece that does its job (porting.md), else a Kit issue"]
-        if NON_VISUAL.search(cls):
+            # What it holds is still the app's view: carried on, so a window wrapped in an app
+            # widget (a shortcut manager, a drop target) is not lost from the sketch.
+            return [f"{pad}// APP WIDGET {cls}: find the Kit piece that does its job (porting.md), else a Kit issue"] + \
+                [x for k in kids for x in self.emit(k, below, depth)]
+        if non_visual(o):
             return []
         if cls in FRAME:
             self.count["frame"] += 1
@@ -456,6 +469,17 @@ class Port:
             self.count["wrapper"] += 1
             return [f"{pad}// Gtk.TreeExpander: drawn by nk::Table (opens); its child is TableSource::cell"] + \
                 [x for k in kids for x in self.emit(k, below, depth)]
+        if cls in ("Adw.TabOverview", "Adw.TabButton"):
+            # The grid of every open tab and the button that counts them: not in the Kit yet
+            # (VIEW.md §26). The tabs themselves are nk::TabView.
+            self.count["missing"] += 1
+            self.missing[f"Tab overview ({cls})"] = self.missing.get(f"Tab overview ({cls})", 0) + 1
+            return [f"{pad}// MISSING Tab overview ({cls}): a Kit issue; the tabs are nk::TabView"] + \
+                [x for k in kids for x in self.emit(k, below, depth)]
+        if cls == "Adw.TabBar":
+            # Its strip is part of nk::TabView, which the Adw.TabView beside it becomes.
+            self.count["wrapper"] += 1
+            return [f"{pad}// Adw.TabBar: the strip of nk::TabView (the Adw.TabView it shows)"]
         p = self.piece(cls)
         if p is None or p.get("status") != "view":
             name = p["name"] if p else "unmapped"
@@ -498,6 +522,44 @@ class Port:
         body = "\n".join(pages)
         return (f"nk::PageDeck::new({json.dumps(key)}, {shown}.clone(), vec![\n{body}\n"
                 + "    " * depth + "])")
+
+    def tabs(self, o, key, depth):
+        """A notebook becomes a tab view: each page a tab titled by its tab label, the one
+        shown built and the others lazy. A notebook's tabs do not close."""
+        shown = f"m.{field(key.split('/')[-1])}_tab"
+        pad = "    " * (depth + 1)
+        pages, action_widget = [], None
+        for slot, kid in o.children:
+            if NON_VISUAL.search(kid.cls):
+                continue
+            if slot == "tab":
+                # The label of the page before it.
+                if pages:
+                    t = self.text(kid, "label")
+                    if t:
+                        pages[-1][1] = t
+                continue
+            if slot in ("action-start", "action-end"):
+                action_widget = kid
+                continue
+            pages.append([kid, None])
+        tabs = []
+        for n, (kid, t) in enumerate(pages, 1):
+            name = json.dumps(kid.id or f"page-{n}")
+            t = t or name
+            body = self.emit(kid, key, depth + 2)
+            code = [x for x in body if not x.lstrip().startswith("//")]
+            tabs += [x for x in body if x.lstrip().startswith("//")]
+            if code:
+                tabs.append(f"{pad}if {shown} == {name} {{\n{pad}    nk::Tab::new({name}, {t}, {code[0].strip()})\n"
+                            f"{pad}}} else {{\n{pad}    nk::Tab::lazy({name}, {t})\n{pad}}},")
+            else:
+                tabs.append(f"{pad}nk::Tab::lazy({name}, {t}),  // its content is missing above")
+        if action_widget is not None:
+            tabs.insert(0, f"{pad}// the notebook's action widget: put it beside the view, not in the strip")
+        body = "\n".join(tabs)
+        return (f"nk::TabView::new({json.dumps(key)}, String::new() /* what a reader calls the strip */, vec![\n{body}\n"
+                + "    " * depth + f"], {shown}.clone(), {json.dumps(key.split('/')[-1] + '-choose')})")
 
     def navigation(self, o, key, kids, depth):
         """A navigation view becomes a stack over a path the app holds: each page it declares
@@ -659,6 +721,15 @@ class Port:
             return f"nk::PasswordEntry::new({k}, {title or json.dumps('')}, {json.dumps(field(key.split('/')[-1]))})"
         if cls in ("Gtk.Stack", "Adw.ViewStack"):
             return self.deck(o, key, kids, depth)
+        if cls in ("Gtk.Notebook",):
+            return self.tabs(o, key, depth)
+        if cls in ("Adw.TabView",):
+            # Its pages are added in code: the app holds which are open and which shows.
+            f = field(key.split('/')[-1])
+            return (f"nk::TabView::new({k}, {title or json.dumps('')} /* what a reader calls the strip */, "
+                    f"m.{f}_tabs.iter().map(|t| if t.key == m.{f}_tab {{ nk::Tab::new(&t.key, &t.title, /* its page */) }} "
+                    f"else {{ nk::Tab::lazy(&t.key, &t.title) }}).collect(), m.{f}_tab.clone(), \"{key.split('/')[-1]}-choose\")"
+                    f".close(\"{key.split('/')[-1]}-close\", \"Close\")")
         if cls in ("Adw.NavigationView",):
             return self.navigation(o, key, kids, depth)
         if cls in ("Adw.MultiLayoutView",):
@@ -717,7 +788,7 @@ class Port:
                 if inner:
                     code += f"\n{'    ' * (depth + 1)}.child({inner[0].strip()})"
             return code
-        if cls in ("Adw.ViewSwitcher", "Adw.ViewSwitcherBar", "Adw.ToggleGroup"):
+        if cls in ("Adw.ViewSwitcher", "Adw.ViewSwitcherBar", "Adw.ToggleGroup", "Gtk.StackSwitcher"):
             return f"nk::Segmented::new({k}, {title or json.dumps('')}, {action}, m.{field(key.split('/')[-1])}_options.clone(), m.{field(key.split('/')[-1])})"
         if cls in ("Adw.ApplicationWindow", "Adw.Window", "Gtk.ApplicationWindow", "Gtk.Window"):
             return f"// window: nk::run_single_page / AppWindow, Page {{ title: {title or json.dumps('')}.into(), content: … }}\n" + \
@@ -744,7 +815,7 @@ def field(s):
 
 
 def visual_objects(o):
-    if o.cls != "menu" and NON_VISUAL.search(o.cls):
+    if o.cls != "menu" and non_visual(o):
         return 0
     n = 1
     for _, c in o.children:

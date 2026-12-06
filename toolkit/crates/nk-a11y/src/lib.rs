@@ -58,6 +58,10 @@ pub enum Role {
     /// What a column is, its `colindex` attribute the column; a `sort` attribute
     /// (`ascending`, `descending`) on the one the rows are sorted by.
     ColumnHeader,
+    /// A row of tabs, one page each: its children are `Tab`s, the shown one `selected`.
+    TabList,
+    /// One tab: its page's title; activated, its page shows. A close button is its child.
+    Tab,
 }
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Bounds {
@@ -362,7 +366,7 @@ impl Role {
     /// Whose children are chosen among: exposed through AT-SPI Selection. A reader asks a
     /// combo box for its selected child to say its value, collapsed or open (#835).
     pub fn is_selection_container(self) -> bool {
-        matches!(self, Role::ComboBox | Role::ListBox)
+        matches!(self, Role::ComboBox | Role::ListBox | Role::TabList)
     }
     /// Exposed through AT-SPI Table: a reader finds a cell's column header through it.
     pub fn is_table(self) -> bool {

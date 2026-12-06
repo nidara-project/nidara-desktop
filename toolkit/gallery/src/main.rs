@@ -12,6 +12,7 @@ mod one_page;
 mod pages;
 mod plain_notes;
 mod table_page;
+mod tabs_page;
 
 use nk::{Activated, AppWindow, BACK, FORWARD, Glyphs, Labels, Page, WindowLook};
 use nk_platform::{exports::Exports, portal::Portal};
@@ -193,6 +194,9 @@ impl Gallery {
         {
             self.rebuild();
             return;
+        }
+        if action.starts_with("tabs-") && self.model.tabs.act(action, a.value.clone()) {
+            return self.rebuild();
         }
         // A segment reports its group's action and its place: `drawing-week:1`.
         if let Some(Ok(week)) = action
