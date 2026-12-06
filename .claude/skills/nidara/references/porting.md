@@ -58,7 +58,8 @@ Look the class up in `catalogue.json` by its `gtk` field. libadwaita rows map by
 | `Adw.StatusPage` | `nk::EmptyState`: `description`, `child`, `.loading()` for a page still loading |
 | `Gtk.ColumnView` (its `ColumnViewColumn`s); `Gtk.TreeExpander` over a `Gtk.TreeListModel` | `nk::Table` over the rows the app holds in their current order: a `nk::TableColumn` per column (`.sortable()` where it has a sorter), `.sort(..)` with the app's `nk::TableSort`, `.opens(..)` for a tree whose open rows the app flattens; the expander is drawn by the table and its child becomes `TableSource::cell` (VIEW.md §25) |
 | `Gtk.DrawingArea` (and an app's subclass of it, `BaobabRingschart`) | `nk::Slot::painted` at its `content-width`×`content-height` (`.grow()` where it expands): its draw func becomes the painter, its Cairo calls `nk-render`'s from `SlotFrame::origin`, its colours the frame's `ink`; give it a name and a description for readers (VIEW.md §12.3) |
-| `Adw.TabView` with its `Adw.TabBar`; `Gtk.Notebook` | `nk::TabView` of `nk::Tab`s: the tabs the app holds, the one on show with its page and the rest `lazy`, `.close(..)` when they close (a notebook's do not), the bar dropped because the strip is the view's; a notebook's tab labels become the tabs' titles. `Adw.TabOverview` and `Adw.TabButton` are missing (VIEW.md §26) |
+| `Adw.TabView` with its `Adw.TabBar`; `Gtk.Notebook` | `nk::TabView` of `nk::Tab`s: the tabs the app holds, the one on show with its page and the rest `lazy`, `.close(..)` when they close (a notebook's do not), the bar dropped because the strip is the view's; a notebook's tab labels become the tabs' titles. |
+| `Adw.TabOverview`, `Adw.TabButton` | `TabView::overview(nk::TabOverview::new(open, toggle, name))` on the view it held, `.new_tab(..)` and `.search(..)` when it had them; `nk::TabButton::new(key, name, count, action)`. The app holds whether it is open and closes it when a tab is chosen; the pictures of the pages are the Kit's (VIEW.md §30) |
 | `Gtk.Stack`, `Adw.ViewStack` (and their `StackPage`s) | `nk::PageDeck` of `nk::DeckPage`s: the page on show with its content, the rest `lazy`; `visible-child-name` becomes a model field (VIEW.md §20) |
 | `Adw.ButtonContent`, `Adw.ButtonRow` | `nk::Button` (`with_child` for icon and label) |
 | `Adw.SplitButton` | `nk::MenuButton` |
@@ -68,8 +69,8 @@ Look the class up in `catalogue.json` by its `gtk` field. libadwaita rows map by
 
 What has no Kit piece yet stops the port at that node. Mark it, do not imitate it with another
 component (the owner's rule: a missing piece is created in the Kit, never covered by an adapted
-one). The one real apps still hit most (#1275's inventory of Nautilus, Baobab and Clocks): the
-tab overview; the popover (§28) and the shortcuts dialog (§29) are in the Kit.
+one). Of what #1275's inventory of Nautilus, Baobab and Clocks found missing, the popover (§28),
+the shortcuts dialog (§29) and the tab overview (§30) are now in the Kit.
 
 An app's own widget (`$NautilusPathBar`, `BaobabRingschart`) is not translated: find the Kit
 piece that does the same job (`nk::PathBar`; Baobab's ring chart and treemap, which paint
@@ -161,4 +162,6 @@ carries `tooltip-text` and `tooltip-markup`, which it used to drop: 22 of the 46
 those files, the rest being on nodes it does not translate yet. With the shortcuts dialog (#1275,
 VIEW.md §29) it translates `Adw.ShortcutsDialog`, its sections and items (an item named by its
 action takes the app's accelerator for it) and `Gtk.ShortcutLabel`; checked on a sample file, not
-yet re-measured on Nautilus's and Baobab's sources.
+yet re-measured on Nautilus's and Baobab's sources. With the tab overview (VIEW.md §30) it translates
+`Adw.TabButton` and leaves a note on the `nk::TabView` an `Adw.TabOverview` held; checked on a
+sample file only, like the shortcuts dialog.

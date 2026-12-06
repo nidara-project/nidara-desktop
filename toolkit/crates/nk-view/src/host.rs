@@ -113,6 +113,9 @@ struct GlyphCache {
     own: HashMap<String, Arc<nk_icons::Icon>>,
     cache: HashMap<(String, u32), Option<Arc<nk_icons::Icon>>>,
     pictures: HashMap<String, Arc<nk_render::Raster>>,
+    /// The pictures the kit takes itself: a tab's page as last seen (VIEW.md §30), apart from
+    /// the app's so `set_pictures` never drops them.
+    thumbnails: HashMap<String, Arc<nk_render::Raster>>,
     app_theme: String,
     app_cache: HashMap<(String, u32), Option<Arc<nk_render::Raster>>>,
 }
@@ -124,6 +127,7 @@ impl Glyphs {
                 own: HashMap::new(),
                 cache: HashMap::new(),
                 pictures: HashMap::new(),
+                thumbnails: HashMap::new(),
                 app_theme: "hicolor".into(),
                 app_cache: HashMap::new(),
             })),
@@ -147,7 +151,20 @@ impl Glyphs {
         self.inner.borrow_mut().pictures = pictures;
     }
     pub(crate) fn picture(&self, name: &str) -> Option<Arc<nk_render::Raster>> {
-        self.inner.borrow().pictures.get(name).cloned()
+        let cache = self.inner.borrow();
+        cache
+            .pictures
+            .get(name)
+            .or_else(|| cache.thumbnails.get(name))
+            .cloned()
+    }
+    /// A picture the kit took, under `id` (a tab's page, `TabOverview::thumbnail_id`).
+    pub(crate) fn set_thumbnail(&self, id: String, raster: Arc<nk_render::Raster>) {
+        self.inner.borrow_mut().thumbnails.insert(id, raster);
+    }
+    /// Drops the kit's pictures `keep` says no to: a closed tab's page.
+    pub(crate) fn retain_thumbnails(&self, keep: impl Fn(&str) -> bool) {
+        self.inner.borrow_mut().thumbnails.retain(|id, _| keep(id));
     }
     pub fn set_app_icon_theme(&mut self, theme: &str) {
         let mut cache = self.inner.borrow_mut();

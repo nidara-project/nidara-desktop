@@ -694,6 +694,18 @@ pub struct TabsStyle {
     /// The square a tab's close button takes, and its glyph.
     pub close: f64,
     pub close_glyph: f64,
+    /// The overview's cards (VIEW.md §30): a card's width, its picture's height to its
+    /// width, the spacing step between cards and the one round a card's title.
+    pub card_width: f64,
+    pub thumbnail_ratio: f64,
+    pub card_gap: Space,
+    pub card_padding: Space,
+    /// The tab's glyph on a card whose page has not been seen yet.
+    pub card_glyph: f64,
+    /// The tab button's counter: the rounded square round the number, its line and corner.
+    pub counter_size: f64,
+    pub counter_border: f64,
+    pub counter_radius: f64,
 }
 pub fn tabs_from(component: &Value) -> Result<TabsStyle, String> {
     let n = |k: &str| {
@@ -715,9 +727,20 @@ pub fn tabs_from(component: &Value) -> Result<TabsStyle, String> {
         padding: step("padding")?,
         close: n("close")?,
         close_glyph: n("closeGlyph")?,
+        card_width: n("cardWidth")?,
+        thumbnail_ratio: n("thumbnailRatio")?,
+        card_gap: step("cardGap")?,
+        card_padding: step("cardPadding")?,
+        card_glyph: n("cardGlyph")?,
+        counter_size: n("counterSize")?,
+        counter_border: n("counterBorder")?,
+        counter_radius: n("counterRadius")?,
     };
     if style.close_glyph > style.close || style.close > style.height {
         return Err("tabs: the close glyph fits its button, the button its tab".into());
+    }
+    if style.thumbnail_ratio > 2. || style.counter_radius * 2. > style.counter_size {
+        return Err("tabs: a card's picture is at most twice as tall as wide, and the counter's corner fits it".into());
     }
     Ok(style)
 }

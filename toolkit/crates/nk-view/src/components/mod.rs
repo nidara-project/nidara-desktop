@@ -71,6 +71,7 @@ pub use swatches::SwatchRow;
 mod segment;
 mod swatch;
 mod switch;
+mod tab_overview;
 mod tabs;
 mod window_chooser;
 pub use badge::Badge;
@@ -85,6 +86,7 @@ pub use shortcut_hint::ShortcutHint;
 pub use spinner::Spinner;
 pub use swatch::Swatch;
 pub use switch::Switch;
+pub use tab_overview::{TabButton, TabCard, TabCardSpec, TabGrid, thumbnail_id};
 pub use tabs::{TabSpec, TabStrip};
 pub use window_chooser::{ChooserWindow, WindowChooser, WindowTile};
 
@@ -427,6 +429,9 @@ pub enum Part {
     Spinner(Spinner),
     Painted(Painted),
     TabStrip(TabStrip),
+    TabGrid(TabGrid),
+    TabCard(TabCard),
+    TabButton(TabButton),
     WindowChooser(WindowChooser),
     WindowTile(WindowTile),
     EmptyState(EmptyState),
@@ -483,6 +488,9 @@ impl Part {
             Self::Spinner(c) => c,
             Self::Painted(c) => c,
             Self::TabStrip(c) => c,
+            Self::TabGrid(c) => c,
+            Self::TabCard(c) => c,
+            Self::TabButton(c) => c,
             Self::WindowChooser(c) => c,
             Self::WindowTile(c) => c,
             Self::EmptyState(c) => c,

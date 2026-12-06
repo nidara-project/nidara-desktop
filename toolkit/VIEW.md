@@ -44,6 +44,8 @@ the tree with `.into()`. The setters every piece has (`grow`, `width`, `height`,
 | A part of a view in other forms at other widths (§24) | `nk::Adaptive` |
 | Rows of cells under columns, sorted from the headers; a tree of them (§25) | `nk::Table` (`nk::TableColumn`, `nk::TableRow`, `nk::TableSource`, `nk::TableSort`) |
 | Pages chosen from a strip of tabs that the app opens and closes (§26) | `nk::TabView` of `nk::Tab`s |
+| Every tab as a card with its page's picture, and the button that opens it (§30) | `TabView::overview(nk::TabOverview)`, `nk::TabButton` |
+| An app's windows, each its picture over its title, to choose one (§31) | `nk::WindowChooser` of `nk::ChooserWindow`s |
 | What a node says of itself when the pointer rests on it (§27) | `.tooltip(text)` on any node, `.pointing_tooltip(text)` with a pointer; `nk::Tooltip` and `nk::TooltipTiming` on a surface of its own |
 | A popup of controls the user acts on, opened by a button and pointing at it (§28) | `nk::PopoverButton`; `nk::Popover` on a surface of its own |
 | The keys of a shortcut on keycaps; an app's shortcuts in a dialog with a search (§29) | `nk::ShortcutHint`; `nk::ShortcutsDialog` of `nk::ShortcutsSection`s of `nk::Shortcut`s |
@@ -1847,9 +1849,9 @@ What a field says is the app's, as everywhere (§17): the app keeps each page's 
   strip). Each closable tab holds a `Button` ("Close Music"), activated through
   `Value::CloseTab(i)`. The page on show follows the strip.
 
-Not carried yet: dragging a tab to reorder it or into another window, the overview of every tab
-(`Adw.TabOverview`, `Adw.TabButton`), a tab's menu, pinned tabs drawn narrow, a strip that
-scrolls when the tabs no longer fit, and an indicator (audio playing, loading) on a tab.
+Not carried yet: dragging a tab to reorder it or into another window, a tab's menu, pinned
+tabs drawn narrow, a strip that scrolls when the tabs no longer fit, and an indicator (audio
+playing, loading) on a tab. The overview of every tab is §30.
 
 ## 27. Tooltip (#1275)
 
@@ -1927,11 +1929,13 @@ something and takes nothing (§27); a menu is a popover whose content is a list 
 - **Other surfaces.** A surface that is not an app window opens one itself:
   `nk::Popover::open(window, name, content, placement, keys, first_id, look, text)`, then
   `event`, `set_content`, `follow`, `sync`, `semantics`, `reader` and `close`, as
-  `nk::PopupMenu`.
+  `nk::PopupMenu`. `PopoverPlacement::widest` raises `maxWidth` for content that is wide by
+  nature (the dock's window chooser, §31: as wide as its row of windows); `None` keeps it.
+  `sync` takes the surface's `Glyphs`, so pictures set on them (`Glyphs::set_pictures`) paint
+  inside the popover.
 
 Not carried yet: a popover opened by anything but its button (a press on a row, a point in a
-drawing); one on a side other than below in an app window; and the dock's window chooser,
-which still draws its own popup.
+drawing), and one on a side other than below in an app window.
 
 ## 29. Shortcut hint and shortcuts dialog (#1275)
 
@@ -1967,3 +1971,83 @@ does, an optional subtitle and its hint. It is the kit's dialog (§13), a window
 Not carried yet: the key names on the caps are English (an app cannot translate "Ctrl" or
 "Page Down" yet); a shortcut that is a gesture rather than keys; and opening the dialog from the
 app's own shortcut (the app binds Ctrl+? itself).
+
+## 30. Tab overview and tab button (#1275)
+
+`TabView::overview(nk::TabOverview::new(open, toggle, name))` shows every tab of the view as a
+card in a grid, in the view's place while `open` (`Adw.TabOverview`; Safari's and Firefox's tab
+overview). Each card holds the tab's page as it was last seen, above its glyph and title, and a
+close button when the tab closes. `nk::TabButton::new(key, name, count, action)` is the button
+that opens it (`Adw.TabButton`): the number of tabs in a rounded square, `∞` past 99.
+
+- **The app holds whether it is open.** The button reports `action`; the app opens the
+  overview. A card chosen reports the view's `choose` with the tab's key, as the strip does,
+  and the app shows the tab and closes the overview; Escape on a card reports `toggle` with
+  `Value::Bool(false)`. `.new_tab(action, label)` puts a button over the grid; a new tab is the
+  app's, as everywhere, and the app closes the overview when it opens one.
+- **The picture is the Kit's.** Before each layout the window looks at every tab view in the
+  page: a page about to be hidden (another tab chosen, or the overview opening) has the top of
+  it, a card's shape, painted once into a picture of the card's size at the window's scale,
+  kept under `components::thumbnail_id(view, tab)` apart from the app's pictures (`set_pictures`
+  never drops it). A page shorter than the card goes on in its last row. A tab never shown, or
+  shown only before the window started, has its glyph instead (`nd-file` without one). A closed
+  tab's picture is dropped at the next layout. The picture is the page as it was, not live: a
+  page that changed while hidden shows how it was when it was left.
+- **The grid.** As many cards across as the view's width takes at the tokens' card width,
+  each row sharing the room evenly so the cards line up in columns; the picture as wide as its
+  card, from the page's top. The tab on show is ringed in the accent; the pointer tints a card
+  and its close button. Measures are `toolkit/tokens/tabs.json`'s (`cardWidth`,
+  `thumbnailRatio`, `cardGap`, `cardPadding`, `cardGlyph`, and the counter's `counterSize`,
+  `counterBorder`, `counterRadius`); the card's fill and ring are the picture grid's (§12.3).
+- **The strip is out of the way.** While the overview is open the strip closes in a reveal and
+  the overview takes the page's place at once, with no fade, so the focus can go straight to
+  the card of the tab that was on show.
+- **Search.** `.search(action, query, label, clear_label)` puts a search over the grid; the app
+  hands back what is typed as `query`, and the grid keeps the tabs whose title has every word,
+  in any order and case. With none, `.no_matches(text)` says so.
+- **Keys.** Each card is a focus stop of one grid: the arrows walk across the rows and down the
+  columns, Enter or Space chooses, Delete closes, Escape leaves.
+- **What a reader sees.** A list named `name` of options, the tab on show `selected`; each
+  closable card holds a `Button` ("Close Music"), activated through `Value::CloseTab`. The tab
+  button is a button named `name`; its number is drawn, not read.
+
+Not carried yet: the overview growing out of the tab that was on show and back into the chosen
+one (it comes at once), a picture that follows a hidden page that keeps changing, pinned tabs
+in a row of their own, dragging a card to reorder it, and the tab button's mark for a tab that
+needs attention.
+
+## 31. Window chooser (#1186)
+
+`nk::WindowChooser::new(key, name, action, windows, icon)` shows an app's windows, each its
+picture over its title, to choose one: what the dock opens on an app with two or more windows
+(App Exposé, GNOME Shell's window previews, the Windows taskbar's thumbnails), in a popover
+pointing at the app (§28). It is a component like any other: a page can hold it (the
+gallery's does).
+
+- **The windows are the app's.** `nk::ChooserWindow::new(title, picture)` names each window and
+  the identifier of its picture, set on the window (`AppWindow::set_pictures`) or on the
+  surface's glyphs (`Glyphs::set_pictures`). A window whose picture has not come yet has
+  `None`, and shows the app's icon (`icon`, a picture identifier too) in the middle of its box
+  at `iconShare` of its height; with no icon either, a quiet rounded box in the menu's border
+  colour. A window without a title is named and captioned by the app's `name`.
+- **The grid.** As many across as there are windows, up to `columns`, then it grows in rows,
+  and scrolls when given less height than its rows need. Each tile is the picture's box
+  (`pictureWidth` × `pictureHeight`), whole in it (the picture is fitted, never cropped), and
+  the title under it on one line in the menu's font, `padding` round both. Measures are
+  `toolkit/tokens/chooser.json`'s. `widgets::WindowChooser::width(tokens, n)` is the width of
+  its first row, what the dock asks its popover for (`PopoverPlacement::widest`).
+- **It is a menu of windows.** The tile under the pointer or the focus is filled with the
+  menu's accent, darker while pressed, its title in the row's ink; that fill is the focus's
+  mark, as a menu row's, so there is no ring. Choosing window `n` (a click, Enter or Space, or a
+  reader) reports `action` with `Value::Index(n)`.
+- **Keys.** Each tile is a focus stop of one grid: the arrows walk across the rows and down the
+  columns. In the dock, opened from the keyboard its first window has the focus; Escape closes
+  it (§28).
+- **What a reader sees.** A list box named by the app, of buttons named by the windows'
+  titles.
+- **In the dock.** `apps/shell/src/chooser.rs` holds the windows, their pictures (taken once,
+  when it opens: owner, 2026-11-19) and the app's icon, and hands the chooser to an
+  `nk::Popover`; a window chosen focuses it. It draws nothing of its own.
+
+Not carried yet: closing a window from its tile, a live picture (Hyalo drawing the real
+windows, not captures), and the chooser growing out of the app's icon.

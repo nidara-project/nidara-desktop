@@ -1,14 +1,23 @@
 {
   "$comment": [
     "The Kit's tabs (nk::TabView, #1275): height of the strip and of each tab (the tabs share the strip evenly, as Adw.TabBar expand-tabs), gap the spacing step between tabs and padding the one inside a tab, close the square a tab's close button takes and closeGlyph the size of its glyph. Proposed values; final values require owner live review.",
-    "Default applies to every dark/reduceTransparency variant; variants override whole fields like list.json. Exported once as tabs in each components.json mode variant."
+    "Default applies to every dark/reduceTransparency variant; variants override whole fields like list.json. Exported once as tabs in each components.json mode variant.",
+    "The overview of every tab (nk::TabOverview, VIEW.md §30): cardWidth the width of a tab's card, thumbnailRatio its picture's height to its width, cardGap the spacing step between cards and cardPadding the one round a card's title, cardGlyph the size of the tab's glyph on a card whose page has not been seen yet. The tab button's counter: counterSize the rounded square that holds the number, counterBorder its line, counterRadius its corner. Proposed values; final values require owner live review."
   ],
   "default": {
     "height": 34,
     "gap": 1,
     "padding": 2,
     "close": 20,
-    "closeGlyph": 12
+    "closeGlyph": 12,
+    "cardWidth": 220,
+    "thumbnailRatio": 0.625,
+    "cardGap": 4,
+    "cardPadding": 2,
+    "cardGlyph": 32,
+    "counterSize": 16,
+    "counterBorder": 1.5,
+    "counterRadius": 4
   },
   "variants": []
 }

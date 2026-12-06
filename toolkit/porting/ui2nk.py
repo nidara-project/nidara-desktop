@@ -361,7 +361,7 @@ class Port:
         "Gtk.StackPage": "Page deck", "Adw.NavigationView": "Navigation stack",
         "Adw.NavigationPage": "Navigation stack", "Adw.ToastOverlay": "Toast", "Adw.StatusPage": "Empty state",
         "Adw.Banner": "Inline feedback", "Adw.Spinner": "Spinner", "Adw.TabView": "Tabs", "Adw.TabBar": "Tabs",
-        "Adw.TabOverview": "Tabs", "Adw.TabButton": "Tabs", "Gtk.Notebook": "Tabs",
+        "Adw.TabOverview": "Tab overview", "Adw.TabButton": "Tab overview", "Gtk.Notebook": "Tabs",
         "Gtk.StackSwitcher": "Segmented choice", "Adw.OverlaySplitView": "Split view",
         "Adw.NavigationSplitView": "Split view", "Adw.WrapBox": "Wrapping group",
         "Adw.ShortcutsDialog": "Shortcuts", "Adw.AboutDialog": "About", "Adw.Avatar": "Avatar",
@@ -471,12 +471,12 @@ class Port:
             self.count["wrapper"] += 1
             return [f"{pad}// Gtk.TreeExpander: drawn by nk::Table (opens); its child is TableSource::cell"] + \
                 [x for k in kids for x in self.emit(k, below, depth)]
-        if cls in ("Adw.TabOverview", "Adw.TabButton"):
-            # The grid of every open tab and the button that counts them: not in the Kit yet
-            # (VIEW.md §26). The tabs themselves are nk::TabView.
-            self.count["missing"] += 1
-            self.missing[f"Tab overview ({cls})"] = self.missing.get(f"Tab overview ({cls})", 0) + 1
-            return [f"{pad}// MISSING Tab overview ({cls}): a Kit issue; the tabs are nk::TabView"] + \
+        if cls == "Adw.TabOverview":
+            # The grid of every tab is the TabView's own, opened by the app (VIEW.md §30): what it
+            # holds is laid out where it stands, with the TabView in it.
+            self.count["wrapper"] += 1
+            return [f"{pad}// Adw.TabOverview: .overview(nk::TabOverview::new(m.overview_open, \"tabs-overview\", \"Open tabs\")) "
+                    f"on the nk::TabView below; the app closes it when a tab is chosen (VIEW.md §30)"] + \
                 [x for k in kids for x in self.emit(k, below, depth)]
         if cls == "Adw.TabBar":
             # Its strip is part of nk::TabView, which the Adw.TabView beside it becomes.
@@ -776,6 +776,10 @@ class Port:
             return self.shortcuts(o, depth)
         if cls in ("Gtk.Notebook",):
             return self.tabs(o, key, depth)
+        if cls in ("Adw.TabButton",):
+            # Opens the overview: the app toggles it, and gives the number of tabs.
+            return (f"nk::TabButton::new({k}, {title or json.dumps('View open tabs')}, "
+                    f"m.tabs.len() /* the tabs open */, \"tabs-overview\")")
         if cls in ("Adw.TabView",):
             # Its pages are added in code: the app holds which are open and which shows.
             f = field(key.split('/')[-1])

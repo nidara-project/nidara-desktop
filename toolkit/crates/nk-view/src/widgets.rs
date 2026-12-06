@@ -367,6 +367,102 @@ pub struct TabView {
     choose: String,
     close: Option<(String, String)>,
     enabled: bool,
+    overview: Option<TabOverview>,
+}
+/// The overview of a [TabView]'s tabs (`Adw.TabOverview`, VIEW.md §30): every tab as a card in
+/// a grid, its page as last seen above its title, in the view's place while it is open. The
+/// app holds whether it is open, and opens it with a [TabButton]. A card chosen reports the
+/// view's choose action with the tab's key, as the strip does, and the app closes the
+/// overview then; Escape on a card reports `toggle` with `Value::Bool(false)`.
+#[derive(Clone, Debug)]
+#[must_use]
+pub struct TabOverview {
+    open: bool,
+    toggle: String,
+    name: String,
+    new_tab: Option<(String, String)>,
+    /// The search: its action, what is typed, its name and its clear button's.
+    search: Option<(String, String, String, String)>,
+    no_matches: String,
+}
+impl TabOverview {
+    /// `open` is whether it shows; `toggle` is what Escape on a card reports, with
+    /// `Value::Bool(false)`. `name` is what a reader calls the grid ("Open tabs").
+    pub fn new(open: bool, toggle: impl Into<String>, name: impl Into<String>) -> Self {
+        Self {
+            open,
+            toggle: toggle.into(),
+            name: name.into(),
+            new_tab: None,
+            search: None,
+            no_matches: "No tabs found".into(),
+        }
+    }
+    /// A button over the grid that reports `action` (`Adw.TabOverview:enable-new-tab`).
+    pub fn new_tab(mut self, action: impl Into<String>, label: impl Into<String>) -> Self {
+        self.new_tab = Some((action.into(), label.into()));
+        self
+    }
+    /// A search over the tabs' titles (`Adw.TabOverview:enable-search`): `action` reports what
+    /// is typed, which the app hands back as `query`; the grid keeps the tabs whose title has
+    /// every word.
+    pub fn search(
+        mut self,
+        action: impl Into<String>,
+        query: impl Into<String>,
+        label: impl Into<String>,
+        clear_label: impl Into<String>,
+    ) -> Self {
+        self.search = Some((
+            action.into(),
+            query.into(),
+            label.into(),
+            clear_label.into(),
+        ));
+        self
+    }
+    /// What shows when no tab matches the search.
+    pub fn no_matches(mut self, text: impl Into<String>) -> Self {
+        self.no_matches = text.into();
+        self
+    }
+    /// Whether `title` has every word of `query`, in any case and order.
+    pub(crate) fn matches(query: &str, title: &str) -> bool {
+        let title = title.to_lowercase();
+        query
+            .split_whitespace()
+            .all(|w| title.contains(&w.to_lowercase()))
+    }
+}
+widget!(
+    /// The button that opens a [TabOverview] (`Adw.TabButton`): the number of tabs in a
+    /// rounded square, `∞` past 99. It reports its action; the app opens the overview.
+    TabButton
+);
+impl TabButton {
+    /// `name` is what a reader calls it ("View open tabs"); `count` the tabs there are.
+    pub fn new(
+        key: impl Into<Key>,
+        name: impl Into<String>,
+        count: usize,
+        action: impl Into<String>,
+    ) -> Self {
+        let key = key.into();
+        let mut n = Node::control(
+            key.clone(),
+            name,
+            action,
+            Node::spacer(format!("{}/body", key.0)),
+        )
+        .role(Role::Button);
+        if let Kind::Control(c) = &mut n.kind {
+            c.part = Some(Box::new(Part::TabButton(crate::components::TabButton {
+                count,
+            })));
+        }
+        Self(n)
+    }
+    control_setters!();
 }
 impl TabView {
     /// `selected` is the key of the tab on show, which must be one of `tabs` and carry its
@@ -387,7 +483,17 @@ impl TabView {
             choose: choose.into(),
             close: None,
             enabled: true,
+            overview: None,
         }
+    }
+    /// The overview of its tabs, in its place while open (VIEW.md §30).
+    pub fn overview(mut self, overview: TabOverview) -> Self {
+        self.overview = Some(overview);
+        self
+    }
+    /// The overview's page key, under the view's `key`.
+    pub fn overview_key(key: &Key) -> Key {
+        format!("{}/overview", key.0).into()
     }
     /// Tabs with a close button, which reports `action` with the tab's key, as Delete on the
     /// strip does for the chosen one. `label` is what a reader calls the button before the
@@ -442,17 +548,52 @@ impl From<TabView> for Node {
                     })
                     .collect(),
                 selected,
-                choose: v.choose,
-                close,
-                close_label,
+                choose: v.choose.clone(),
+                close: close.clone(),
+                close_label: close_label.clone(),
             })));
         }
         let pages_key = format!("{}/pages", v.key.0);
-        let pages = if v.tabs.is_empty() {
+        let overview = v.overview.filter(|o| o.open).map(|o| {
+            let query = o.search.as_ref().map_or("", |s| s.1.as_str());
+            let cards: Vec<_> = v
+                .tabs
+                .iter()
+                .enumerate()
+                .filter(|(_, t)| TabOverview::matches(query, &t.title))
+                .map(|(i, t)| crate::components::TabCardSpec {
+                    key: t.key.clone(),
+                    title: t.title.clone(),
+                    icon: t.icon.clone(),
+                    closable: t.closable,
+                    current: i == selected,
+                    picture: crate::components::thumbnail_id(&v.key, &t.key),
+                })
+                .collect();
+            Node::drawing(
+                format!("{}/grid", TabView::overview_key(&v.key).0),
+                Part::TabGrid(crate::components::TabGrid {
+                    name: o.name.clone(),
+                    cards,
+                    choose: v.choose.clone(),
+                    close: close.clone(),
+                    close_label: close_label.clone(),
+                    toggle: o.toggle.clone(),
+                    search: o.search.clone(),
+                    new_tab: o.new_tab.clone(),
+                    no_matches: o.no_matches.clone(),
+                }),
+            )
+        });
+        let open = overview.is_some();
+        let pages = if v.tabs.is_empty() && overview.is_none() {
             Node::spacer(pages_key)
         } else {
-            let shown = v.tabs[selected].key.clone();
-            let pages = v
+            let shown = match &overview {
+                Some(_) => TabView::overview_key(&v.key),
+                None => v.tabs[selected].key.clone(),
+            };
+            let mut pages: Vec<DeckPage> = v
                 .tabs
                 .into_iter()
                 .map(|t| DeckPage {
@@ -460,9 +601,18 @@ impl From<TabView> for Node {
                     page: t.page,
                 })
                 .collect();
-            // A tab's page comes at once, as GTK's do: the strip already says which it is.
+            if let Some(o) = overview {
+                pages.push(DeckPage {
+                    key: TabView::overview_key(&v.key),
+                    page: Some(o),
+                });
+            }
+            // A tab's page comes at once, as GTK's do: the strip already says which it is. So
+            // does the overview, with the focus on the card of the tab that was on show.
             PageDeck::new(pages_key, shown, pages).fade(false).into()
         };
+        // While the overview is open the strip is out of the way: every tab is in the grid.
+        let strip = Node::reveal(format!("{}/reveal", strip_key.0), !open, strip);
         Column::new(v.key, vec![strip, pages.grow()])
             .gap(Space::S2)
             .into()

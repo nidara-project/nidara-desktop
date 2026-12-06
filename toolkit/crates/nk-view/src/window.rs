@@ -244,6 +244,9 @@ impl Reader {
 
 pub struct AppWindow {
     modal_frame: Option<dialog::ModalFrame>,
+    /// Each tab view's page on show at the last layout, by the view's key: a page about to be
+    /// hidden has its picture taken for the overview (VIEW.md §30).
+    tab_shown: std::collections::HashMap<Key, Key>,
     /// One page: no sidebar, no back and forward; the band holds the title alone.
     single: bool,
     page_fills_window: bool,
@@ -383,6 +386,7 @@ impl AppWindow {
         band.set_slides(false);
         Self {
             modal_frame: None,
+            tab_shown: std::collections::HashMap::new(),
             single: false,
             page_fills_window: false,
             suspended: false,
@@ -643,6 +647,8 @@ impl AppWindow {
                 can_forward: page.can_forward,
             },
         );
+        let opened = self.take_tab_pictures(&main);
+        let f = &self.look.frame;
         self.state.layout(
             &main,
             self.size,
@@ -651,6 +657,10 @@ impl AppWindow {
             self.text.as_mut(),
             now,
         );
+        // An overview just opened takes the focus to the card of the tab that was on show.
+        if let Some(card) = opened {
+            self.state.focus_first_under(&card);
+        }
         self.band.layout(
             &band,
             (self.size.0, f.band),
@@ -669,6 +679,123 @@ impl AppWindow {
                 .is_none_or(|list| list.items != m.list.items)
         {
             self.menu_request = Some(MenuRequest::Close);
+        }
+    }
+
+    /// Before a layout: the picture of each tab page the layout hides, as it was last drawn,
+    /// for the overview's cards; the pictures of closed tabs dropped. The card to focus when
+    /// an overview opens.
+    fn take_tab_pictures(&mut self, main: &Node) -> Option<Key> {
+        use crate::components::{TabGrid, thumbnail_id};
+        use crate::{Kind, Part};
+        // Every tab view in the page, by its strip, with its tabs; and an overview's card of
+        // the tab on show.
+        fn walk(n: &Node, views: &mut Vec<(Key, Vec<Key>)>, current: &mut Option<Key>) {
+            let part = match &n.kind {
+                Kind::Control(c) => c.part.as_deref(),
+                Kind::Drawing(d) => Some(d.part.as_ref()),
+                _ => None,
+            };
+            match part {
+                Some(Part::TabStrip(s)) => {
+                    if let Some(view) = n.key.0.strip_suffix("/tabs") {
+                        views.push((view.into(), s.tabs.iter().map(|t| t.key.clone()).collect()));
+                    }
+                }
+                Some(Part::TabGrid(TabGrid { cards, .. })) => {
+                    if let Some(i) = cards.iter().position(|c| c.current) {
+                        *current = Some(format!("{}/card/{i}", n.key.0).into());
+                    }
+                }
+                _ => {}
+            }
+            n.each_child(&mut |c| walk(c, views, current));
+        }
+        let (mut views, mut current) = (vec![], None);
+        walk(main, &mut views, &mut current);
+        let decks = main.decks();
+        let mut opened = None;
+        let mut keep = std::collections::HashSet::new();
+        for (view, tabs) in &views {
+            keep.extend(tabs.iter().map(|t| thumbnail_id(view, t)));
+            let deck: Key = format!("{}/pages", view.0).into();
+            let Some(shown) = decks.decks.get(&deck).map(|d| d.visible.clone()) else {
+                continue;
+            };
+            let overview = crate::TabView::overview_key(view);
+            let before = self.tab_shown.insert(view.clone(), shown.clone());
+            if shown == overview && before.as_ref() != Some(&overview) {
+                opened.clone_from(&current);
+            }
+            if let Some(before) = before
+                && before != shown
+                && tabs.contains(&before)
+            {
+                self.take_tab_picture(&thumbnail_id(view, &before), &deck);
+            }
+        }
+        self.tab_shown
+            .retain(|v, _| views.iter().any(|(view, _)| view == v));
+        self.glyphs
+            .retain_thumbnails(|id| !id.starts_with("nk:tab/") || keep.contains(id));
+        opened
+    }
+
+    /// The top of what `deck` shows now, at a card's picture size, under `id`.
+    fn take_tab_picture(&mut self, id: &str, deck: &Key) {
+        let Some(r) = self.state.rect(deck).filter(|r| r[2] >= 1. && r[3] >= 1.) else {
+            return;
+        };
+        let t = &self.look.tokens.tabs;
+        let w = (t.card_width * self.scale).round().clamp(1., 4096.) as u16;
+        // Pixels per logical pixel: the page's width fills the picture's.
+        let k = f64::from(w) / r[2];
+        let h = (t.card_width * t.thumbnail_ratio * self.scale)
+            .round()
+            .clamp(1., 4096.) as u16;
+        // The rows the page fills; under a shorter page its last row goes on to the foot.
+        let rows = ((r[3] * k).round() as usize).clamp(1, usize::from(h));
+        let mut c = nk_render::Canvas::at(w, h, k, (r[0], r[1]));
+        let [red, green, blue] = self.look.background;
+        let area = nk_text::Rect {
+            x: r[0] as f32,
+            y: r[1] as f32,
+            width: r[2] as f32,
+            height: (f64::from(h) / k) as f32,
+        };
+        c.rect(
+            area,
+            nk_render::Color::new([red as f32, green as f32, blue as f32, 1.]),
+        );
+        c.clip(nk_text::Rect {
+            height: (rows as f64 / k) as f32,
+            ..area
+        });
+        let look = self.look.tokens.with_types(&self.look.types);
+        let painted = self
+            .state
+            .paint_with_glyphs(&mut c, look, &mut self.glyphs, None, false);
+        c.pop_clip();
+        if let Err(e) = painted {
+            crate::diagnostics::warning(format!("tab picture {id}: {e}"));
+            return;
+        }
+        // The canvas gives wl_shm's ARGB8888, little-endian (B, G, R, A); a raster is R, G, B, A.
+        let mut pixels = c.finish();
+        let stride = usize::from(w) * 4;
+        let (page, under) = pixels.split_at_mut(rows * stride);
+        let last = &page[(rows - 1) * stride..];
+        for row in under.chunks_exact_mut(stride) {
+            row.copy_from_slice(last);
+        }
+        for p in pixels.as_chunks_mut::<4>().0 {
+            p.swap(0, 2);
+        }
+        match nk_render::Raster::from_rgba(w, h, pixels) {
+            Ok(raster) => self
+                .glyphs
+                .set_thumbnail(id.to_owned(), std::sync::Arc::new(raster)),
+            Err(e) => crate::diagnostics::warning(format!("tab picture {id}: {e}")),
         }
     }
 
