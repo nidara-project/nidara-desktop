@@ -1336,6 +1336,14 @@ impl ViewState {
             .filter(|&i| matches!(self.placed[i].what, What::Control(_)) && self.enabled(i))?;
         self.placed[i].part()?.component().list(&self.context(i))
     }
+    /// The popover of the button `key`, while it is shown and enabled: what a reader calls
+    /// it, and what it holds now (VIEW.md §28).
+    pub fn popover(&self, key: &Key) -> Option<(String, Node)> {
+        let i = self
+            .index(key)
+            .filter(|&i| matches!(self.placed[i].what, What::Control(_)) && self.enabled(i))?;
+        self.placed[i].part()?.component().popover()
+    }
     /// Revalidate a queued list at the host boundary. Missing, disabled or changed owners
     /// cannot open an old proposal; presentation comes from the current appearance.
     pub fn resolve_list(&self, owner: &Key, proposal: &ListSpec) -> Option<ListSpec> {
@@ -2322,6 +2330,11 @@ impl ViewState {
     /// its name) and each text outside a control (by its whole text, never its cut). Ids
     /// start at `first_id` and stay with their node's key and role while the view lives, so
     /// a rebuild that moves, adds or drops nodes never hands a reader's id to another node.
+    /// The first reader id `semantics` has not given out yet.
+    pub(crate) fn next_semantic_id(&self) -> NodeId {
+        self.next_semantic
+    }
+
     pub fn semantics(&mut self, root: nk_a11y::Node, first_id: NodeId) -> Tree {
         let mut nodes = std::collections::BTreeMap::new();
         let root_id = root.id;

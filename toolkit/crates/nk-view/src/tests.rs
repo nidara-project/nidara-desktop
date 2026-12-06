@@ -89,6 +89,13 @@ pub(crate) fn tokens() -> Tokens {
             .unwrap()["default"],
         )
         .unwrap(),
+        popover: crate::tokens::popover_from(
+            &serde_json::from_str::<serde_json::Value>(include_str!(
+                "../../../tokens/popover.json"
+            ))
+            .unwrap()["default"],
+        )
+        .unwrap(),
         cropper: crate::tokens::cropper_from(&json!({"size": 320, "veil": "rgba(0, 0, 0, 0.55)",
             "edge": "rgba(255, 255, 255, 0.9)", "edgeWidth": 2, "keyStep": 0.05}))
         .unwrap(),

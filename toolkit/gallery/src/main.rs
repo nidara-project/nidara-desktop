@@ -11,6 +11,7 @@ mod hipstapaper;
 mod one_page;
 mod pages;
 mod plain_notes;
+mod popover_page;
 mod shortcut_page;
 mod table_page;
 mod tabs_page;
@@ -198,6 +199,14 @@ impl Gallery {
             return;
         }
         if action.starts_with("tabs-") && self.model.tabs.act(action, a.value.clone()) {
+            return self.rebuild();
+        }
+        if action.starts_with("pop-")
+            && let Some(close) = self.model.popovers.act(action, a.value.clone())
+        {
+            if close {
+                self.window.dismiss_popover();
+            }
             return self.rebuild();
         }
         // A segment reports its group's action and its place: `drawing-week:1`.

@@ -1243,6 +1243,42 @@ impl MenuButton {
     control_setters!();
 }
 widget!(
+    /// A button with a glyph that opens a popover (`Gtk.MenuButton` with a `Gtk.Popover`,
+    /// VIEW.md §28): `content`, the app's controls, in a popup pointing at the button. What
+    /// they do reaches the app as its own controls' do; the button reports nothing itself.
+    /// `name` is what a reader calls the button and the popover.
+    PopoverButton
+);
+impl PopoverButton {
+    pub fn new(
+        key: impl Into<Key>,
+        name: impl Into<String>,
+        glyph: impl Into<String>,
+        content: impl Into<Node>,
+    ) -> Self {
+        let key = key.into();
+        let name = name.into();
+        let mut n = Node::control(
+            key.clone(),
+            name.clone(),
+            "",
+            Node::spacer(format!("{}/body", key.0)),
+        )
+        .role(Role::Button);
+        if let Kind::Control(c) = &mut n.kind {
+            c.part = Some(Box::new(Part::PopoverButton(
+                crate::components::PopoverButton {
+                    glyph: glyph.into(),
+                    title: name,
+                    content: content.into(),
+                },
+            )));
+        }
+        Self(n)
+    }
+    control_setters!();
+}
+widget!(
     /// One choice of a few, all shown side by side, the chosen one in the accent (GTK's linked
     /// toggle buttons). Segment `n` reports `"{action}:{n}"`.
     Segmented

@@ -1,27 +1,25 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! A menu of commands in a popup (VIEW.md §19, `Gtk.PopoverMenu`; the TS kit's
 //! `GlassBubbleMenu`): the dock's and the bar's menus, and any surface's. Its rows are
-//! `nk::MenuItem` commands (`action`, `check`, `radio`) and `nk::MenuSeparator`s. It opens on a
-//! popup of the host's window, so the host keeps drawing while it is open, and Hyalo paints its
-//! glass: a pane by its short side or, with `pointer`, a glass bubble pointing at what opened
-//! it (`bubble`).
+//! `nk::MenuItem` commands (`action`, `check`, `radio`) and `nk::MenuSeparator`s. It is a
+//! popover whose content is a list of commands (VIEW.md §28): it opens on the popup a popover
+//! opens on (`popover::Shell`), of the host's window, so the host keeps drawing while it is
+//! open, and Hyalo paints its glass: a pane by its short side or, with `pointer`, a glass
+//! bubble pointing at what opened it (`bubble`).
 //!
 //! The keys are an owner's list's (VIEW.md §13.9): Up and Down move along its enabled rows
 //! round its ends, Home and End go to its ends, Enter or Space chooses, Escape closes. A row is
 //! also chosen by a press and release on it, or by a reader. When Hyalo gives it less height
 //! than its rows need, it scrolls. The host hears only the key of the row chosen; what the row
 //! does is the host's.
-use crate::bubble;
 use crate::components::{ComponentLook, ListSpec, Part};
+use crate::popover::{PopoverPlacement, Shell};
 use crate::state::ViewState;
 use crate::view::{Key, Kind, Node};
 use crate::window::WindowLook;
 use nk_a11y::{Bounds, NodeId, Role, Tree};
 use nk_text::TextBackend;
-use nk_wayland::{
-    LayerEvent, Material, MenuPopupPlacement, Pane, PopupEvent, PopupId, PopupPlacement, PopupSide,
-    Result, Window,
-};
+use nk_wayland::{LayerEvent, PopupEvent, PopupId, PopupSide, Result, Window};
 use std::time::Instant;
 
 /// Its rows' scroll region.
@@ -58,16 +56,8 @@ pub enum MenuOutcome {
 }
 
 pub struct PopupMenu {
-    id: PopupId,
-    anchor: [i32; 4],
-    side: PopupSide,
-    pointer: bool,
-    /// Its rows' size, and the popup's (with the pointer's room).
-    natural: (u32, u32),
-    size: (u32, u32),
-    /// Where it was placed, and for which anchor: the body and its pointer follow both.
-    placed: Option<([i32; 4], [i32; 4])>,
-    material: Option<Material>,
+    /// The popup it shares with a popover: its place, size and glass.
+    shell: Shell,
     rows: Rows,
 }
 
@@ -92,60 +82,32 @@ impl PopupMenu {
             look.tokens.with_types(&look.types),
             text,
         );
-        let size = sized(natural, at.side, at.pointer);
-        let mut anchor = at.anchor;
-        if at.align_end {
-            anchor = [
-                anchor[0] + anchor[2] - size.0 as i32,
-                anchor[1],
-                size.0 as i32,
-                anchor[3],
-            ];
-        }
-        let id = window.open_menu_popup(MenuPopupPlacement {
-            placement: PopupPlacement { anchor, size },
-            workarea: None,
-            side: at.side,
-            parent: None,
-            grab_serial: at.grab,
-        })?;
-        Ok(Self {
-            id,
-            anchor,
-            side: at.side,
-            pointer: at.pointer,
+        let shell = Shell::open(
+            window,
             natural,
-            size,
-            placed: None,
-            material: None,
-            rows,
-        })
+            PopoverPlacement {
+                anchor: at.anchor,
+                side: at.side,
+                grab: at.grab,
+                pointer: at.pointer,
+                align_end: at.align_end,
+            },
+        )?;
+        Ok(Self { shell, rows })
     }
 
     /// The popup it is on, to route `Event::PopupOverlay` by.
     pub fn id(&self) -> PopupId {
-        self.id
+        self.shell.id()
     }
 
     /// Follows what opened it to a new place (a layout change), at the same size.
     pub fn follow(&mut self, window: &mut Window, anchor: [i32; 4], side: PopupSide) -> Result<()> {
-        if anchor == self.anchor && side == self.side {
-            return Ok(());
-        }
-        (self.anchor, self.side) = (anchor, side);
-        self.size = sized(self.natural, side, self.pointer);
-        window.reposition_popup_overlay(
-            self.id,
-            PopupPlacement {
-                anchor,
-                size: self.size,
-            },
-            0,
-        )
+        self.shell.follow(window, anchor, side)
     }
 
     pub fn close(self, window: &mut Window) {
-        window.close_menu_popup(self.id);
+        self.shell.close(window);
     }
 
     /// Whether a row is still moving (a press fading), so the host keeps calling `sync`.
@@ -185,39 +147,12 @@ impl PopupMenu {
         look: &WindowLook,
         text: &mut dyn TextBackend,
     ) -> Result<bool> {
-        let Some(geometry) = window.popup_overlay_geometry(self.id) else {
-            return Ok(false);
-        };
         let tokens = look.tokens.with_types(&look.types);
         let radius = self.rows.list.radius;
-        if self.placed != Some((geometry, self.anchor)) {
-            self.placed = Some((geometry, self.anchor));
-            let (width, height) = (f64::from(geometry[2].max(1)), f64::from(geometry[3].max(1)));
-            let (body, pane) = self
-                .pointer
-                .then(|| bubble::place(geometry, self.anchor, radius))
-                .flatten()
-                .unwrap_or((
-                    [0., 0., width, height],
-                    Pane {
-                        x: 0.,
-                        y: 0.,
-                        width,
-                        height,
-                        radius,
-                        exponent: 2.,
-                        pointer: None,
-                    },
-                ));
-            self.rows.lay_out(body, tokens, text);
-            self.material = look
-                .panel
-                .at(pane.width.min(pane.height))
-                .ok()
-                .map(|mut m| {
-                    m.shapes = vec![pane];
-                    m
-                });
+        match self.shell.place(window, look, radius) {
+            None => return Ok(false),
+            Some(true) => self.rows.lay_out(self.shell.body(), tokens, text),
+            Some(false) => {}
         }
         if self.rows.view.animating() {
             self.rows.view.tick(tokens, text, Instant::now());
@@ -226,14 +161,13 @@ impl PopupMenu {
         if !self.rows.dirty {
             return Ok(false);
         }
-        let Some(mut frame) = window.popup_overlay_frame(self.id)? else {
-            return Ok(false);
-        };
-        frame.material &= self.material.is_some();
-        let mut c = nk_render::Canvas::new(frame.pixel_width, frame.pixel_height, frame.scale);
-        self.rows.paint(&mut c, tokens, !frame.material)?;
-        let bytes = c.finish();
-        if window.paint_popup_overlay(self.id, frame, &bytes, self.material.as_ref())? {
+        let view = &self.rows.view;
+        if self
+            .shell
+            .present(window, radius, self.rows.list.background, |c| {
+                view.paint(c, tokens, &mut |_, _| None, None)
+            })?
+        {
             self.rows.dirty = false;
             return Ok(true);
         }
@@ -244,8 +178,8 @@ impl PopupMenu {
     /// coordinates: a menu named by its title, holding its rows. One provider, no second
     /// window.
     pub fn semantics(&mut self, window: &Window) -> Option<Tree> {
-        let origin = window.menu_popup_origin(self.id)?;
-        Some(self.rows.semantics(self.size, origin))
+        let origin = self.shell.origin(window)?;
+        Some(self.rows.semantics(self.shell.size(), origin))
     }
 }
 
@@ -258,8 +192,6 @@ struct Rows {
     /// The rows the keys move along and a reader may choose: the enabled commands, in order.
     rows: Vec<Key>,
     view: ViewState,
-    /// The rows' place in the popup, beside the pointer's room.
-    body: [f64; 4],
     scale: f64,
     first_id: NodeId,
     dirty: bool,
@@ -311,7 +243,6 @@ impl Rows {
             list,
             rows: commands,
             view,
-            body: [0., 0., f64::from(natural.0), f64::from(natural.1)],
             scale,
             first_id,
             dirty: true,
@@ -321,7 +252,6 @@ impl Rows {
 
     /// The rows laid out in `body`, the popup's place for them.
     fn lay_out(&mut self, body: [f64; 4], tokens: ComponentLook<'_>, text: &mut dyn TextBackend) {
-        self.body = body;
         let edge = self.list.edge;
         self.view.layout_in(
             &self.list.node,
@@ -418,32 +348,6 @@ impl Rows {
         id == self.first_id || self.view.semantic_keys().contains_key(&id)
     }
 
-    /// The rows painted; without the compositor's glass (D5, `ground`) on an opaque ground
-    /// of their own. With it, Hyalo draws the glass's edge, so the menu draws no rim.
-    fn paint(
-        &self,
-        c: &mut nk_render::Canvas,
-        tokens: ComponentLook<'_>,
-        ground: bool,
-    ) -> std::result::Result<(), String> {
-        if ground {
-            let mut colour = self.list.background;
-            colour.components[3] = 1.;
-            let [x, y, w, h] = self.body;
-            c.rounded_rect(
-                nk_text::Rect {
-                    x: x as f32,
-                    y: y as f32,
-                    width: w as f32,
-                    height: h as f32,
-                },
-                self.list.radius,
-                colour,
-            );
-        }
-        self.view.paint(c, tokens, &mut |_, _| None, None)
-    }
-
     /// A menu named by its title holding its rows, `size` big, at `origin`.
     fn semantics(&mut self, size: (u32, u32), origin: (i32, i32)) -> Tree {
         let mut root = nk_a11y::Node::new(self.first_id, Role::Menu, self.title.clone());
@@ -488,16 +392,6 @@ fn command(row: &Node) -> Option<Key> {
         return None;
     };
     (c.enabled && matches!(c.part.as_deref(), Some(Part::MenuRow(_)))).then(|| row.key.clone())
-}
-
-/// The popup's size: the rows', with the pointer's room when it has one; even across, so the
-/// compositor's whole-pixel centring does not shift it half a pixel.
-fn sized(natural: (u32, u32), side: PopupSide, pointer: bool) -> (u32, u32) {
-    if pointer {
-        bubble::with_pointer(natural, side)
-    } else {
-        (natural.0 + natural.0 % 2, natural.1)
-    }
 }
 
 #[cfg(test)]
@@ -561,9 +455,10 @@ mod tests {
     fn its_rows_are_drawn_in_the_first_frame() {
         let (t, ty) = (tokens(), types());
         let m = menu(false);
-        let (w, h) = (m.body[2] as u16, m.body[3] as u16);
-        let mut c = nk_render::Canvas::new(w, h, 1.);
-        m.paint(&mut c, t.with_types(&ty), false).unwrap();
+        let mut c = nk_render::Canvas::new(400, 400, 1.);
+        m.view
+            .paint(&mut c, t.with_types(&ty), &mut |_, _| None, None)
+            .unwrap();
         let bytes = c.finish();
         assert!(bytes.chunks(4).any(|p| p[3] > 0), "nothing drawn");
     }

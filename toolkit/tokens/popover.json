@@ -1,0 +1,12 @@
+{
+  "$comment": [
+    "The Kit's popover (nk::Popover and nk::PopoverButton, VIEW.md §28; #1275): padding round what it holds, and the least and most it is wide (inside them, as wide as what it holds asks). Its corner, its ground without the glass and its border are a menu's (dropdown.json menu): a menu is a popover of commands, and the two look alike. Proposed values; final values require owner live review.",
+    "Default applies to every dark/reduceTransparency variant; variants override whole fields like list.json. Exported once as popover in each components.json mode variant."
+  ],
+  "default": {
+    "padding": 12,
+    "minWidth": 200,
+    "maxWidth": 360
+  },
+  "variants": []
+}

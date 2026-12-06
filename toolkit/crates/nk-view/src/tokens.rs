@@ -761,6 +761,33 @@ pub fn tooltip_from(component: &Value) -> Result<TooltipStyle, String> {
     }
     Ok(style)
 }
+/// The popover's measures (`components.json` `popover`, from `toolkit/tokens/popover.json`):
+/// `nk::Popover` (VIEW.md §28). Its corner, ground and border are a menu's.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PopoverStyle {
+    /// Round what it holds.
+    pub padding: f64,
+    /// The least and most it is wide.
+    pub min_width: f64,
+    pub max_width: f64,
+}
+pub fn popover_from(component: &Value) -> Result<PopoverStyle, String> {
+    let n = |k: &str| {
+        component[k]
+            .as_f64()
+            .filter(|v| v.is_finite() && *v >= 0.)
+            .ok_or_else(|| format!("popover: no {k}"))
+    };
+    let style = PopoverStyle {
+        padding: n("padding")?,
+        min_width: n("minWidth")?,
+        max_width: n("maxWidth")?,
+    };
+    if style.max_width < style.min_width || style.min_width <= 2. * style.padding {
+        return Err("popover: its widths hold its padding, the least under the most".into());
+    }
+    Ok(style)
+}
 /// The status pieces' measures and colours (`components.json` `status`, from
 /// `toolkit/tokens/status.json`): `nk::Spinner` and `nk::EmptyState` (VIEW.md §22), and
 /// `nk::Toast` (§23).
@@ -1551,6 +1578,8 @@ pub struct Tokens {
     pub tabs: TabsStyle,
     /// The tooltip's (`toolkit/tokens/tooltip.json`).
     pub tooltip: TooltipStyle,
+    /// The popover's (`toolkit/tokens/popover.json`).
+    pub popover: PopoverStyle,
     /// The image cropper's (`toolkit/tokens/cropper.json`).
     pub cropper: CropperStyle,
     pub check: CheckStyle,

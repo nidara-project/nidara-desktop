@@ -68,8 +68,8 @@ Look the class up in `catalogue.json` by its `gtk` field. libadwaita rows map by
 
 What has no Kit piece yet stops the port at that node. Mark it, do not imitate it with another
 component (the owner's rule: a missing piece is created in the Kit, never covered by an adapted
-one). The ones real apps hit most (#1275's inventory of Nautilus, Baobab and Clocks): Popover
-and the tab overview; the shortcuts dialog is in the Kit since §29.
+one). The one real apps still hit most (#1275's inventory of Nautilus, Baobab and Clocks): the
+tab overview; the popover (§28) and the shortcuts dialog (§29) are in the Kit.
 
 An app's own widget (`$NautilusPathBar`, `BaobabRingschart`) is not translated: find the Kit
 piece that does the same job (`nk::PathBar`; Baobab's ring chart and treemap, which paint

@@ -41,6 +41,8 @@ mod menu_row;
 pub use menu_row::{MenuRow, RowMark};
 mod menu_button;
 pub use menu_button::MenuButton;
+mod popover_button;
+pub use popover_button::PopoverButton;
 mod surface;
 pub use surface::Surface;
 mod context;
@@ -361,6 +363,10 @@ pub trait Component: Any {
     fn list(&self, _cx: &Read<'_>) -> Option<ListSpec> {
         None
     }
+    /// What a reader calls its popover, and what the popover holds (VIEW.md §28).
+    fn popover(&self) -> Option<(String, Node)> {
+        None
+    }
     fn reconcile(&self, _state: Option<&mut dyn Any>) {}
     fn cancel(&self, _state: Option<&mut dyn Any>) {}
     fn blur(&self, _state: Option<&mut dyn Any>) {}
@@ -405,6 +411,7 @@ pub enum Part {
     Dropdown(Dropdown),
     MenuRow(MenuRow),
     MenuButton(MenuButton),
+    PopoverButton(PopoverButton),
     Disclosure(Disclosure),
     Editable(EditableField),
     Password(PasswordEntry),
@@ -458,6 +465,7 @@ impl Part {
             Self::Dropdown(c) => c,
             Self::MenuRow(c) => c,
             Self::MenuButton(c) => c,
+            Self::PopoverButton(c) => c,
             Self::Disclosure(c) => c,
             Self::Editable(c) => c,
             Self::Password(c) => c,

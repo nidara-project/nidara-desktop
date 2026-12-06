@@ -45,6 +45,7 @@ the tree with `.into()`. The setters every piece has (`grow`, `width`, `height`,
 | Rows of cells under columns, sorted from the headers; a tree of them (§25) | `nk::Table` (`nk::TableColumn`, `nk::TableRow`, `nk::TableSource`, `nk::TableSort`) |
 | Pages chosen from a strip of tabs that the app opens and closes (§26) | `nk::TabView` of `nk::Tab`s |
 | What a node says of itself when the pointer rests on it (§27) | `.tooltip(text)` on any node, `.pointing_tooltip(text)` with a pointer; `nk::Tooltip` and `nk::TooltipTiming` on a surface of its own |
+| A popup of controls the user acts on, opened by a button and pointing at it (§28) | `nk::PopoverButton`; `nk::Popover` on a surface of its own |
 | The keys of a shortcut on keycaps; an app's shortcuts in a dialog with a search (§29) | `nk::ShortcutHint`; `nk::ShortcutsDialog` of `nk::ShortcutsSection`s of `nk::Shortcut`s |
 | File browser views | `nk::PlacesSidebar`, `nk::FileList`, `nk::PathBar` over `nk::files` |
 | Font preview and modal chooser | `nk::FontButton`, `nk::FontDialog` with `nk::FontChoice` |
@@ -968,7 +969,7 @@ decides the rest. Each component has three layers, kept apart:
 | Link | its text; underline on hover; Enter | — | — |
 | Label | does not respond | selectable: no (default) | — |
 | Large list, table, tree, tile grid | each row or tile, on press; Shift extends, Ctrl toggles; Enter or two presses open; arrows; type to jump | selection: one / many / none | `list` |
-| Popover | opens from its button; Escape, a press outside or its button close it; focus goes in and back | — | glass |
+| Popover | opens from its button; Escape, a press outside or its button close it; focus goes in and back (§28) | — | glass |
 | Menu | each item; press-drag-release chooses; submenus open on hover after a delay; ↑↓ → ← Enter Escape, type to jump | — | glass |
 | Tooltip | never responds; after 0.5 s still over a control (`tooltip.json`), at once while another is up or just after; gone on leave, press, key or scroll (§27) | text | glass |
 | Scroll bar | over the content; widens on its lane; a press on the track moves a page | the user's setting | `scrollbar` |
@@ -1593,7 +1594,8 @@ case to the view state or components.
 
 `nk::PopupMenu::open(window, title, rows, placement, first_id, look, text)` opens a menu of
 commands on a popup of the host's window (`Gtk.PopoverMenu`, `NSMenu`; the TS kit's
-`GlassBubbleMenu`): the dock's, the bar's and the tray's menus. A dropdown's list (§13.9) is
+`GlassBubbleMenu`): the dock's, the bar's and the tray's menus. It is a popover whose content
+is a list of commands, on the popup a popover opens on (§28). A dropdown's list (§13.9) is
 the same rows on the same glass, but it holds one choice and the window owns it; a menu holds
 commands and the host owns it.
 
@@ -1888,6 +1890,48 @@ a property, not a piece in the tree, and an empty text is none.
 Not carried yet: tooltips on the buttons of a window's header (the frame's band), and on the
 bar's and the panels' controls; a tooltip with more than text (markup, a picture, a shortcut
 drawn as keys); one that follows the pointer; and a long press that shows it on touch.
+
+
+## 28. Popover (#1275)
+
+A popover is a popup of controls the user acts on (`Gtk.Popover`, AppKit's `NSPopover`,
+SwiftUI's `.popover`): a volume's slider and mute switch, a list of playlists to add a song
+to, a few buttons. It points at what opened it, takes the pointer and the keyboard while it is
+open, and closes on a press outside it, Escape, or the compositor. A tooltip only says
+something and takes nothing (§27); a menu is a popover whose content is a list of commands
+(§19).
+
+- **In an app window.** `nk::PopoverButton::new(key, name, glyph, content)` is a button with
+  a glyph (a menu button's look) whose popover holds `content`, the app's own nodes. A press
+  or Enter opens it below the button, on the panel's glass with a pointer at it; the button
+  again closes it. Its content is built with the page, so what the app's model holds shows in
+  it at once; what its controls do reaches the app as activations, as the page's own do. It
+  stays open while its controls are used; a choice that ends its work closes it with
+  `AppWindow::dismiss_popover()` (`Gtk.Popover.popdown`). Its button disabled or gone, it
+  closes.
+- **Size.** As wide as its content asks at its natural size, between `popover.json`'s
+  `minWidth` and `maxWidth`, `padding` round it; as tall as its content at that width. A
+  change in its content grows or shrinks it.
+- **Keys.** Opened from the keyboard, its first control has the focus; Tab moves among its
+  controls; Escape closes it, the focus back on its button. While it is open no tooltip shows.
+- **What a reader hears.** Its button is expandable, and expanded while it is open. The
+  popover is a panel named by the button's name, a child of the window, its controls inside
+  it, each acted on as the page's are. Each popover opened takes reader ids after the last
+  one's: the reader refuses an id given back to a node of another role (`nk_a11y::Snapshot`),
+  and a second popover's button may sit where the first one's slider was.
+- **The shared popup.** A popover and a menu open on one popup (`popover::Shell`): where it
+  goes, its size with the pointer's room, the panel's glass by its short side or as a bubble
+  pointing at its anchor, and without the glass an opaque ground of the menu's colour (D5).
+  So the dock's menus and an app's popovers look and close alike. Its corner, ground and
+  border are a menu's (`dropdown.json` `menu`).
+- **Other surfaces.** A surface that is not an app window opens one itself:
+  `nk::Popover::open(window, name, content, placement, keys, first_id, look, text)`, then
+  `event`, `set_content`, `follow`, `sync`, `semantics`, `reader` and `close`, as
+  `nk::PopupMenu`.
+
+Not carried yet: a popover opened by anything but its button (a press on a row, a point in a
+drawing); one on a side other than below in an app window; and the dock's window chooser,
+which still draws its own popup.
 
 ## 29. Shortcut hint and shortcuts dialog (#1275)
 
