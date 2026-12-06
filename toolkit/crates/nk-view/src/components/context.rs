@@ -241,7 +241,8 @@ pub enum HostRequest {
         owner: Key,
     },
 }
-pub trait Host {
+/// What a component's requests go to: its window or surface's host.
+pub trait RequestSink {
     fn request(&mut self, request: HostRequest);
 }
 

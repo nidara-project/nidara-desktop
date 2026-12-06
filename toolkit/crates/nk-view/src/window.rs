@@ -13,7 +13,7 @@
 //!
 //! An owner in the page is the window's to open (VIEW.md §13.9): its list is a popup over the
 //! window, and the app hears only the selection.
-use crate::components::{Host, HostRequest, ListSpec, ReplyTarget, Request as ComponentRequest};
+use crate::components::{HostRequest, ListSpec, ReplyTarget, Request as ComponentRequest};
 use crate::frame::{BACK, Band, FORWARD, FrameStyle, SIDEBAR, Sidebar};
 use crate::host::{Glyphs, Type, TypeScale, Weight};
 use crate::state::{Activated, Frame as ViewFrame, KeyInput, ScrollBy, ViewState};
@@ -329,7 +329,7 @@ pub struct Window {
 fn row_of(list: &ListSpec, key: &Key) -> Option<usize> {
     list.items.iter().position(|item| &item.key == key)
 }
-impl Host for Window {
+impl crate::components::RequestSink for Window {
     fn request(&mut self, request: HostRequest) {
         match request {
             HostRequest::Rebuild { target } => self.rebuilds.push(target),
@@ -827,7 +827,7 @@ impl Window {
             _ => false,
         });
         for request in requests {
-            Host::request(self, request);
+            crate::components::RequestSink::request(self, request);
         }
         if hosted {
             return;
@@ -1362,7 +1362,7 @@ impl Window {
             self.paint_dirty = true;
         }
         for request in self.state.take_host_requests() {
-            Host::request(self, request);
+            crate::components::RequestSink::request(self, request);
         }
         for request in std::mem::take(&mut self.host) {
             match request {
@@ -1431,7 +1431,7 @@ impl Window {
             }
             input
         };
-        Host::request(self, HostRequest::TextInput { input });
+        crate::components::RequestSink::request(self, HostRequest::TextInput { input });
         for request in std::mem::take(&mut self.host) {
             if let HostRequest::TextInput { input } = request {
                 window.set_text_input(input);
@@ -1464,7 +1464,7 @@ impl Window {
                 }
             }
             for request in self.state.take_host_requests() {
-                Host::request(self, request);
+                crate::components::RequestSink::request(self, request);
             }
             self.publish(window);
             self.paint_dirty = true;

@@ -168,6 +168,12 @@ struct Layout {
 type CcLayer = (nk_wayland::LayerId, (u32, u32), [f64; 4]);
 pub struct Bar {
     locale_generation: u64,
+    /// The kit's host for the views on this surface (#1296): it holds them, routes the
+    /// pointer to the one under it and answers a reader for each. The notification centre
+    /// sits under the banners, so a banner over the open centre takes the press.
+    host: nk::Host,
+    banner_id: nk::ViewId,
+    nc_id: nk::ViewId,
     /// The banners, on the kit's notification card (`banner_view.rs`).
     banners: crate::banner_view::View,
     card_shape: Vec<(u64, u64)>,
@@ -282,8 +288,21 @@ impl Bar {
             .ok()
             .and_then(|d| d.format("%x").ok())
             .map_or(m::Order::DayFirst, |s| m::order_of(&s));
+        let mut host = nk::Host::new();
+        let nc_id = host.add(
+            nk::HostView::new(crate::nc_view::REGIONS),
+            nk::Takes::Bounds,
+        );
+        host.show(nc_id, false);
+        let banner_id = host.add(
+            nk::HostView::new(crate::banner_view::REGIONS),
+            nk::Takes::Panes,
+        );
         Self {
             locale_generation: crate::i18n::generation(),
+            host,
+            banner_id,
+            nc_id,
             banners: Default::default(),
             card_shape: vec![],
             card_hover: None,
@@ -499,12 +518,18 @@ impl Bar {
         let w = WIDTH.min((right - 4.).max(1.));
         let y = crate::barmodel::TOP + crate::barmodel::CAPSULE_H + crate::cc::HANG;
         self.banners.refresh(
+            self.host.view_mut(self.banner_id),
             look,
             banners,
             [right - w, y, w, (height - y - 4.).max(1.)],
             scale,
         );
-        if self.card_keyboard && self.banners.focused().is_none() {
+        if self.card_keyboard
+            && self
+                .banners
+                .focused(self.host.view(self.banner_id))
+                .is_none()
+        {
             self.card_keyboard = false;
         }
     }
@@ -519,14 +544,17 @@ impl Bar {
         let Some(look) = self.look.as_mut() else {
             return;
         };
-        let Some(t) = self.banners.tick(&mut look.text) else {
+        let Some(t) = self
+            .banners
+            .tick(self.host.view_mut(self.banner_id), &mut look.text)
+        else {
             return;
         };
         w.redraw();
         // The cards slide as one leaves: only where they are takes the pointer, and a reader
         // is told where they came to rest.
         self.sync_input(w);
-        if !self.banners.animating() {
+        if !self.banners.animating(self.host.view(self.banner_id)) {
             self.publish_semantics(w);
         }
         for a in t.activated {
@@ -647,7 +675,11 @@ impl Bar {
         }
     }
     fn sync_surface(&mut self, w: &mut Surface) {
-        let banners = !self.banners.cards().is_empty() && !self.frame.locked;
+        let banners = !self
+            .banners
+            .cards(self.host.view(self.banner_id))
+            .is_empty()
+            && !self.frame.locked;
         let focus = self.card_focus.is_some() || self.card_keyboard;
         let height = if self.cc_visible() || self.nc_visible() || banners || focus {
             self.output_height
@@ -696,7 +728,12 @@ impl Bar {
                 .iter()
                 .filter(|_| !self.frame.hidden)
                 .copied()
-                .chain(self.banners.cards().into_iter().map(|(_, r)| r))
+                .chain(
+                    self.banners
+                        .cards(self.host.view(self.banner_id))
+                        .into_iter()
+                        .map(|(_, r)| r),
+                )
                 .map(|g| {
                     [
                         g[0] as i32,
@@ -1173,7 +1210,7 @@ impl Bar {
             return;
         };
         if !visible {
-            self.nc_view.close();
+            self.nc_view.close(self.host.view_mut(self.nc_id));
             return;
         }
         let w = crate::notification_card::WIDTH.min((right - 4.).max(1.));
@@ -1181,6 +1218,7 @@ impl Bar {
         let y = crate::barmodel::TOP + crate::barmodel::CAPSULE_H + crate::cc::HANG;
         let cards = [x, y, w, (self.output_height as f64 - y - 4.).max(1.)];
         self.nc_view.refresh(
+            self.host.view_mut(self.nc_id),
             look,
             self.frame.history.clone(),
             &crate::i18n::text(&self.frame.nc_error),
@@ -1192,7 +1230,7 @@ impl Bar {
     }
     /// What an activation in the centre asks for.
     fn nc_view_act(&mut self, a: nk::Activated, serial: Option<u32>, w: &mut Surface) {
-        let Some(act) = self.nc_view.activated(&a) else {
+        let Some(act) = self.nc_view.activated(self.host.view_mut(self.nc_id), &a) else {
             return;
         };
         match act {
@@ -1242,8 +1280,10 @@ impl Bar {
         let Some(look) = self.look.as_mut() else {
             return;
         };
-        let ticked = self.nc_view.tick(&mut look.text);
-        if self.nc_view.stale() {
+        let ticked = self
+            .nc_view
+            .tick(self.host.view_mut(self.nc_id), &mut look.text);
+        if self.nc_view.stale(self.host.view(self.nc_id)) {
             // Scrolled past the rows it built: the view is built again around the window.
             self.refresh(w);
         }
@@ -1268,7 +1308,7 @@ impl Bar {
             0xff57 if key.ctrl => K::End,
             _ => return,
         };
-        let activated = self.nc_view.key(input);
+        let activated = self.nc_view.key(self.host.view_mut(self.nc_id), input);
         self.nc_view_tick(w);
         w.redraw();
         self.publish_semantics(w);
@@ -1293,7 +1333,7 @@ impl Bar {
 
     fn nc_closed(&mut self, w: &mut Surface) {
         self.card_keyboard = false;
-        self.banners.blur();
+        self.banners.blur(self.host.view_mut(self.banner_id));
         if self.card_pending.as_ref().is_some_and(|p| p.1 >= 1 << 32)
             && let Some((request, _, _, _)) = self.card_pending.take()
         {
@@ -1303,7 +1343,7 @@ impl Bar {
             self.card_focus = None;
         }
         // Carry out a clear that was still flinging its cards.
-        if let Some(target) = self.nc_view.close() {
+        if let Some(target) = self.nc_view.close(self.host.view_mut(self.nc_id)) {
             self.nc_act(target, w);
         }
     }
@@ -1680,9 +1720,12 @@ impl Bar {
         }
         self.sync_surface(w);
         self.card_hover(if self.pointer_inside {
-            self.banners.at(self.pointer)
+            self.banners
+                .at(self.host.view(self.banner_id), self.pointer)
         } else {
-            self.banners.focused().filter(|_| self.card_keyboard)
+            self.banners
+                .focused(self.host.view(self.banner_id))
+                .filter(|_| self.card_keyboard)
         });
         self.sync_input(w);
         w.redraw();
@@ -1706,7 +1749,9 @@ impl Bar {
             n.states.expanded = self.nc_open();
         }
         if self.nc_open() {
-            let centre = self.nc_view.semantics(crate::nc::PANEL + 1);
+            let centre = self
+                .nc_view
+                .semantics(self.host.view_mut(self.nc_id), crate::nc::PANEL + 1);
             if let Some(root) = tree.nodes.get_mut(&tree.root) {
                 root.children.push(centre.root);
                 root.states.active = self.card_keyboard_active;
@@ -1752,7 +1797,7 @@ impl Bar {
                 root.states.hidden = false;
             }
             // The banners' cards go straight under the bar's root, as they always did.
-            let mut banners = self.banners.semantics();
+            let mut banners = self.banners.semantics(self.host.view_mut(self.banner_id));
             if let Some(panel) = banners.nodes.remove(&banners.root)
                 && let Some(root) = tree.nodes.get_mut(&tree.root)
             {
@@ -1847,7 +1892,7 @@ impl Bar {
                 // keys), so a request made against an older tree still names it.
                 let current_nc = match &request {
                     nk_a11y::Request::Activate(id) | nk_a11y::Request::Focus(id) => {
-                        self.nc_open() && self.nc_view.knows(*id)
+                        self.nc_open() && self.nc_view.knows(self.host.view(self.nc_id), *id)
                     }
                     _ => false,
                 };
@@ -1889,7 +1934,9 @@ impl Bar {
             };
             let activate = matches!(request, nk_a11y::Request::Activate(_));
             if self.nc_open()
-                && let Some(answer) = self.nc_view.request(id, activate)
+                && let Some(answer) =
+                    self.nc_view
+                        .request(self.host.view_mut(self.nc_id), id, activate)
             {
                 match answer {
                     Some(a) => self.nc_view_act(a, None, w),
@@ -1902,12 +1949,17 @@ impl Bar {
                 continue;
             }
             if !self.frame.locked
-                && let Some(answer) = self.banners.request(id, activate)
+                && let Some(answer) =
+                    self.banners
+                        .request(self.host.view_mut(self.banner_id), id, activate)
             {
                 match answer {
                     Some(a) => self.banner_act(a, None, w),
                     None if !activate => {
-                        self.card_keyboard = self.banners.focused().is_some();
+                        self.card_keyboard = self
+                            .banners
+                            .focused(self.host.view(self.banner_id))
+                            .is_some();
                         self.refresh(w);
                     }
                     None => {}
@@ -2192,8 +2244,8 @@ fn rect(r: [f64; 4]) -> Rect {
 
 impl Application for Bar {
     fn poll_interval_ms(&self) -> u32 {
-        if (self.nc_open() && self.nc_view.animating())
-            || self.banners.animating()
+        if (self.nc_open() && self.nc_view.animating(self.host.view(self.nc_id)))
+            || self.banners.animating(self.host.view(self.banner_id))
             || self.cc_detail_animating()
             || self.popup.as_ref().is_some_and(|p| p.animating())
             || self.cc_appear.moving(std::time::Instant::now())
@@ -2286,7 +2338,7 @@ impl Application for Bar {
                     }
                     if self.frame.locked {
                         self.card_keyboard = false;
-                        self.banners.blur();
+                        self.banners.blur(self.host.view_mut(self.banner_id));
                     }
                     Arc::make_mut(&mut self.frame).status.capture = crate::capture::state();
                     // Locked, or a fullscreen window: the Control Center goes with the bar.
@@ -2303,13 +2355,11 @@ impl Application for Bar {
             Event::Motion(x, y) => {
                 self.pointer = (x, y);
                 self.pointer_inside = true;
-                if self.nc_open() && self.nc_view.view.state_mut().pointer_motion(x, y) {
+                self.host.show(self.nc_id, self.nc_open());
+                if self.host.motion((x, y)) {
                     w.redraw();
                 }
-                if self.banners.view.state_mut().pointer_motion(x, y) {
-                    w.redraw();
-                }
-                self.card_hover(self.banners.at((x, y)));
+                self.card_hover(self.banners.at(self.host.view(self.banner_id), (x, y)));
                 if self.cc_open() {
                     let (changed, act) = self.cc.motion((x, y), &self.frame.status);
                     if let Some(act) = act {
@@ -2332,9 +2382,7 @@ impl Application for Bar {
             }
             Event::PointerLeave => {
                 self.pointer_inside = false;
-                if self.nc_view.view.state_mut().pointer_leave()
-                    | self.banners.view.state_mut().pointer_leave()
-                {
+                if self.host.leave() {
                     w.redraw();
                 }
                 self.card_hover(None);
@@ -2354,11 +2402,10 @@ impl Application for Bar {
                     "nc-pointer-press",
                     serde_json::json!({"point":[p.0,p.1],"nc":self.nc_open(),"whole":self.input==[[-1;4]]}),
                 );
-                if self.banners.at(p).is_some() {
-                    self.banners.view.state_mut().button(true, Instant::now());
-                    w.redraw();
-                } else if self.nc_open() && self.nc_view.contains(p) {
-                    self.nc_view.view.state_mut().button(true, Instant::now());
+                // A banner over the open centre takes the press first: the host holds the
+                // centre under the banners.
+                self.host.show(self.nc_id, self.nc_open());
+                if self.host.press(p, Instant::now()).is_some() {
                     w.redraw();
                 } else if self.cc_open() && self.cc.contains(p) {
                     if let Some(act) = self.cc.press(p, &self.frame.status) {
@@ -2377,20 +2424,14 @@ impl Application for Bar {
                 serial,
                 ..
             } => {
-                if self.nc_open() {
-                    let activated = self.nc_view.view.state_mut().button(false, Instant::now());
+                // The view pressed says what the press was (a swipe ends in a tick).
+                if let Some((id, activated)) = self.host.release(Instant::now()) {
                     w.redraw();
-                    if let Some(a) = activated {
-                        self.nc_view_act(a, Some(serial), w);
+                    match activated {
+                        Some(a) if id == self.nc_id => self.nc_view_act(a, Some(serial), w),
+                        Some(a) => self.banner_act(a, Some(serial), w),
+                        None => {}
                     }
-                }
-                // A press on a banner: the kit says what it was (a swipe ends in a tick).
-                let activated = self.banners.view.state_mut().button(false, Instant::now());
-                if let Some(a) = activated {
-                    w.redraw();
-                    self.banner_act(a, Some(serial), w);
-                } else if self.banners.animating() {
-                    w.redraw();
                 }
                 let editing = self.cc.editor.active;
                 if let Some(act) = self.cc.release_edit(&self.frame.status) {
@@ -2408,7 +2449,7 @@ impl Application for Bar {
             Event::Key(key) if self.nc_open() => self.nc_key(&key, w),
             Event::Key(key) if self.card_keyboard && key.sym == ESCAPE => {
                 self.card_keyboard = false;
-                self.banners.blur();
+                self.banners.blur(self.host.view_mut(self.banner_id));
                 self.card_hover(None);
                 self.refresh(w);
             }
@@ -2422,9 +2463,9 @@ impl Application for Bar {
                     _ => None,
                 };
                 if let Some(input) = input {
-                    let activated = self.banners.key(input);
+                    let activated = self.banners.key(self.host.view_mut(self.banner_id), input);
                     self.banners_tick(w);
-                    self.card_hover(self.banners.focused());
+                    self.card_hover(self.banners.focused(self.host.view(self.banner_id)));
                     w.redraw();
                     self.publish_semantics(w);
                     if let Some(a) = activated {
@@ -2466,7 +2507,10 @@ impl Application for Bar {
             Event::Scroll(amount) => {
                 let delta = amount.pixels;
                 if self.nc_open() {
-                    if self.nc_view.scroll(amount.into()) {
+                    if self
+                        .nc_view
+                        .scroll(self.host.view_mut(self.nc_id), amount.into())
+                    {
                         self.nc_view_tick(w);
                         self.publish_semantics(w);
                     }
@@ -2488,7 +2532,7 @@ impl Application for Bar {
             Event::Focus(focused) if self.card_focus.is_none() => {
                 self.card_keyboard_active = focused;
                 if !focused && std::mem::take(&mut self.card_keyboard) {
-                    self.banners.blur();
+                    self.banners.blur(self.host.view_mut(self.banner_id));
                     self.card_hover(None);
                     self.refresh(w);
                 } else {
@@ -2815,7 +2859,13 @@ impl Application for Bar {
                 namespace: &self.name,
                 scale: f.scale,
             };
-            if let Err(e) = self.nc_view.paint(&mut c, &mut glyph, &art, f.material) {
+            if let Err(e) = self.nc_view.paint(
+                self.host.view_mut(self.nc_id),
+                &mut c,
+                &mut glyph,
+                &art,
+                f.material,
+            ) {
                 eprintln!("nidara-shell: the NC view cannot be drawn: {e}");
             }
             c.pop_opacity();
@@ -2849,7 +2899,13 @@ impl Application for Bar {
             namespace: &self.name,
             scale: f.scale,
         };
-        if let Err(e) = self.banners.paint(&mut c, &mut glyph, &art, f.material) {
+        if let Err(e) = self.banners.paint(
+            self.host.view_mut(self.banner_id),
+            &mut c,
+            &mut glyph,
+            &art,
+            f.material,
+        ) {
             eprintln!("nidara-shell: the banners cannot be drawn: {e}");
         }
         Ok(c.finish())
@@ -2858,7 +2914,12 @@ impl Application for Bar {
     fn material(&self) -> Option<Material> {
         if self.frame.locked
             || self.layout.glass.is_empty()
-            || self.frame.hidden && self.banners.cards().is_empty() && !self.nc_visible()
+            || self.frame.hidden
+                && self
+                    .banners
+                    .cards(self.host.view(self.banner_id))
+                    .is_empty()
+                && !self.nc_visible()
         {
             return None;
         }
@@ -2882,12 +2943,12 @@ impl Application for Bar {
         let base = self
             .frame
             .hidden
-            .then(|| self.banners.first_pane())
+            .then(|| self.banners.first_pane(self.host.view(self.banner_id)))
             .flatten();
         if self.frame.hidden {
             panes = base.into_iter().collect();
             if self.nc_visible() && panes.is_empty() {
-                panes.extend(self.nc_view.first_pane());
+                panes.extend(self.nc_view.first_pane(self.host.view(self.nc_id)));
             }
             if panes.is_empty() {
                 return None;
@@ -2915,7 +2976,7 @@ impl Application for Bar {
             material.veils = veils;
             material.states = states;
         }
-        if let Some(pane) = self.banners.first_pane()
+        if let Some(pane) = self.banners.first_pane(self.host.view(self.banner_id))
             && let Some(card) = crate::material::piece(
                 tokens,
                 "controlCenter",
@@ -2924,7 +2985,9 @@ impl Application for Bar {
                 pane,
             )
         {
-            let (mut groups, states) = self.banners.glass(card.tone, card.shadow);
+            let (mut groups, states) =
+                self.banners
+                    .glass(self.host.view(self.banner_id), card.tone, card.shadow);
             // The base is that card already: it is not glass twice.
             if let Some(b) = base {
                 groups.retain(|g| {
@@ -2945,7 +3008,9 @@ impl Application for Bar {
                 material.shapes[0],
             )
         {
-            let (mut groups, mut states) = self.nc_view.glass(nc.tone, nc.shadow);
+            let (mut groups, mut states) =
+                self.nc_view
+                    .glass(self.host.view(self.nc_id), nc.tone, nc.shadow);
             self.nc_appear.look(std::time::Instant::now()).material(
                 self.panel_pivot(),
                 &mut groups,
