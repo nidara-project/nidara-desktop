@@ -11,6 +11,7 @@ mod hipstapaper;
 mod one_page;
 mod pages;
 mod plain_notes;
+mod shortcut_page;
 mod table_page;
 mod tabs_page;
 mod tooltip_page;
@@ -239,7 +240,7 @@ impl Gallery {
                 return;
             }
             "dialog-open" | "alert-open" | "alert-timed" | "alert-delete" | "dialog-invalid"
-            | "font-open" => {
+            | "font-open" | "shortcuts-open" => {
                 self.dialog_request = Some((a.key, action.to_owned()));
                 return;
             }

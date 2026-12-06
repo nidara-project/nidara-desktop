@@ -62,12 +62,14 @@ Look the class up in `catalogue.json` by its `gtk` field. libadwaita rows map by
 | `Gtk.Stack`, `Adw.ViewStack` (and their `StackPage`s) | `nk::PageDeck` of `nk::DeckPage`s: the page on show with its content, the rest `lazy`; `visible-child-name` becomes a model field (VIEW.md §20) |
 | `Adw.ButtonContent`, `Adw.ButtonRow` | `nk::Button` (`with_child` for icon and label) |
 | `Adw.SplitButton` | `nk::MenuButton` |
+| `Adw.ShortcutsDialog` (`Adw.ShortcutsSection`, `Adw.ShortcutsItem`); `Gtk.ShortcutsWindow` | `nk::ShortcutsDialog` of `nk::ShortcutsSection`s of `nk::Shortcut`s, shown when asked (VIEW.md §29) |
+| `Gtk.ShortcutLabel` | `nk::ShortcutHint` (the same accelerator syntax) |
 | `Adw.Bin`, `Adw.Clamp`, `Adw.BreakpointBin` | Drop the wrapper; keep its child |
 
 What has no Kit piece yet stops the port at that node. Mark it, do not imitate it with another
 component (the owner's rule: a missing piece is created in the Kit, never covered by an adapted
-one). The ones real apps hit most (#1275's inventory of Nautilus, Baobab and Clocks): Popover,
-the shortcuts dialog, the tab overview.
+one). The ones real apps hit most (#1275's inventory of Nautilus, Baobab and Clocks): Popover
+and the tab overview; the shortcuts dialog is in the Kit since §29.
 
 An app's own widget (`$NautilusPathBar`, `BaobabRingschart`) is not translated: find the Kit
 piece that does the same job (`nk::PathBar`; Baobab's ring chart and treemap, which paint
@@ -156,4 +158,7 @@ area (#1273) moves neither: their drawing areas are built in code, not in interf
 window is wrapped in its shortcut manager, and was not counted at all before): Nautilus stays at
 80 %, now over 355 nodes instead of 293, its tab view among them. With the Tooltip (#1275) the translator
 carries `tooltip-text` and `tooltip-markup`, which it used to drop: 22 of the 46 tooltips in
-those files, the rest being on nodes it does not translate yet.
+those files, the rest being on nodes it does not translate yet. With the shortcuts dialog (#1275,
+VIEW.md §29) it translates `Adw.ShortcutsDialog`, its sections and items (an item named by its
+action takes the app's accelerator for it) and `Gtk.ShortcutLabel`; checked on a sample file, not
+yet re-measured on Nautilus's and Baobab's sources.

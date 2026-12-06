@@ -1,0 +1,18 @@
+{
+  "$comment": [
+    "The shortcut hint of the native toolkit (nk::ShortcutHint, #1275): the keys of a keyboard shortcut, each on a keycap (Gtk.ShortcutLabel, a menu's key equivalent in AppKit). Drawn, never a control.",
+    "Default applies to every dark/reduceTransparency variant; variants override whole fields like list.json. Exported once as shortcut in each components.json mode variant.",
+    "Its text style is the caller's (the type scale's Caption, as the shortcuts dialog's are); its keys are in --nidara-text-secondary (Ink::Secondary), the separator between alternatives in --nidara-text-dim. A keycap's corner is `radius`; it is never narrower than it is tall."
+  ],
+  "default": {
+    "paddingX": 6,
+    "paddingY": 2,
+    "gap": 4,
+    "alternativeGap": 6,
+    "radius": 5,
+    "border": 1,
+    "background": "--nidara-surface",
+    "borderColor": "--nidara-border"
+  },
+  "variants": []
+}

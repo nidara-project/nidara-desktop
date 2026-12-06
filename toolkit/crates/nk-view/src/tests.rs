@@ -58,6 +58,7 @@ pub(crate) fn tokens() -> Tokens {
         .unwrap(),
         switch: switch_from(&switch(), &set).unwrap(),
         badge: crate::tokens::badge_from(&badge(), &set).unwrap(),
+        shortcut: crate::tokens::shortcut_from(&shortcut(), &set).unwrap(),
         status: crate::tokens::status_from(
             &serde_json::from_str::<serde_json::Value>(include_str!("../../../tokens/status.json"))
                 .unwrap()["default"],
@@ -164,6 +165,12 @@ fn switch() -> serde_json::Value {
 fn badge() -> serde_json::Value {
     json!({"paddingX": 10, "paddingY": 3, "gap": 6, "iconSize": 14, "border": 1,
         "background": "--nidara-surface", "borderColor": "--nidara-border"})
+}
+/// `components.json` `shortcut`, as `toolkit/tokens/shortcut.json` exports it.
+fn shortcut() -> serde_json::Value {
+    serde_json::from_str::<serde_json::Value>(include_str!("../../../tokens/shortcut.json"))
+        .unwrap()["default"]
+        .clone()
 }
 /// `components.json` `check`, as `toolkit/tokens/check.json` exports it.
 fn check() -> serde_json::Value {

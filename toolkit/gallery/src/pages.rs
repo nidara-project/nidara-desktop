@@ -58,7 +58,7 @@ fn status_text(s: &str) -> &'static str {
 }
 
 /// Each page: its id (what the check and `--page` name), its title and its glyph.
-pub const PAGES: [(&str, &str, &str); 43] = [
+pub const PAGES: [(&str, &str, &str); 44] = [
     ("status", "Status", "nd-emblem-default"),
     ("window", "Window", "nd-sidebar-show"),
     ("button", "Button", "nd-hand"),
@@ -110,6 +110,7 @@ pub const PAGES: [(&str, &str, &str); 43] = [
     ("drawing", "Drawing area", "nd-preferences-desktop-theme"),
     ("tabs", "Tabs", "nd-folder"),
     ("tooltips", "Tooltips", "nd-dialog-information"),
+    ("shortcuts", "Shortcuts", "nd-input-keyboard"),
 ];
 
 /// What the view is built from: the page, and what the live samples hold.
@@ -179,6 +180,8 @@ pub struct Model {
     /// What the sample sidebar's search field holds.
     pub window_search: String,
     pub modal_answers: u32,
+    /// How many times the shortcuts dialog was closed.
+    pub shortcuts_closed: usize,
     pub modal_result: String,
     /// The image cropper's square of the sample photo.
     pub crop: nk::Crop,
@@ -233,6 +236,7 @@ impl Default for Model {
             window_side: "home".into(),
             window_search: String::new(),
             modal_answers: 0,
+            shortcuts_closed: 0,
             modal_result: "Nothing answered".into(),
             crop: nk::Crop::whole(PHOTO),
             picture: Some(0),
@@ -499,6 +503,7 @@ fn page(id: &str, m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> Ve
         "drawing" => crate::drawing_page::page(m.drawing_week, t),
         "tabs" => crate::tabs_page::page(&m.tabs, t),
         "tooltips" => crate::tooltip_page::page(t),
+        "shortcuts" => crate::shortcut_page::page(t, m.shortcuts_closed),
         _ => vec![],
     }
 }
@@ -4008,7 +4013,16 @@ mod catalogue_tests {
         public.extend(exported(lib, "icon_grid"));
         public.extend(exported(lib, "popup_menu"));
         public.extend(exported(lib, "tooltip"));
-        public.extend(["AppWindow", "Alert", "Dialog", "FontDialog"].map(String::from));
+        public.extend(
+            [
+                "AppWindow",
+                "Alert",
+                "Dialog",
+                "FontDialog",
+                "ShortcutsDialog",
+            ]
+            .map(String::from),
+        );
         let cat = Catalogue::load().unwrap();
         let pages: BTreeSet<&str> = PAGES.iter().map(|(id, _, _)| *id).collect();
         let items: Vec<&Item> = cat.groups.iter().flat_map(|g| &g.items).collect();

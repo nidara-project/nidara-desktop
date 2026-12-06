@@ -648,6 +648,20 @@ impl Badge {
     }
 }
 widget!(
+    /// The keys of a keyboard shortcut, each on a keycap: Ctrl, Shift, N (`Gtk.ShortcutLabel`;
+    /// a menu's key equivalent in AppKit). Never a control. A reader hears it once, as
+    /// "Ctrl+Shift+N" (VIEW.md §29).
+    ShortcutHint
+);
+impl ShortcutHint {
+    /// `accelerator` in GTK's syntax (`<Control><Shift>n`, `<Primary>q`, `F1`; shortcuts that
+    /// do the same separated by spaces), in `style`: the type scale's Caption, as the
+    /// shortcuts dialog's are.
+    pub fn new(key: impl Into<Key>, accelerator: &str, style: TextStyle) -> Self {
+        Self(Node::shortcut_hint(key, accelerator, style))
+    }
+}
+widget!(
     /// Work going on whose length is not known (`Gtk.Spinner`, `Adw.Spinner`): an arc turning
     /// over a faint ring, `size` across. Drawn, never a control. It says nothing to a reader
     /// on its own: put the words that say what is loading beside it, or in the empty state it

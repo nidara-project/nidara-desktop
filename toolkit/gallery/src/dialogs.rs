@@ -187,6 +187,17 @@ impl Gallery {
                 || appearance(&self.portal, &self.exports),
                 parent,
             ),
+            "shortcuts-open" => {
+                nk::ShortcutsDialog::new(crate::shortcut_page::sections()).show(
+                    &mut self.window,
+                    window,
+                    &launcher,
+                    || appearance(&self.portal, &self.exports),
+                    parent,
+                )?;
+                self.model.shortcuts_closed += 1;
+                Ok(DialogAnswer::Cancel)
+            }
             "dialog-invalid" => Dialog {
                 title: "Invalid response".into(),
                 close_label: "Close".into(),

@@ -61,7 +61,7 @@
         {"name": "Picture", "nk": ["nk::Picture"], "gtk": "Gtk.Picture", "appkit": "NSImageView", "swiftui": "Image / AsyncImage", "status": "view", "users": "Settings' Wallpaper (#1146); a square one is an nk::Image picture (file chooser preview, icon grid); NC artwork and dock by hand", "page": "pictures"},
         {"name": "Avatar", "nk": ["nk::Avatar"], "gtk": "Adw.Avatar", "appkit": "NSImageView (circular)", "swiftui": "Image with .clipShape(Circle())", "status": "view", "users": "Lock and login screens (#1195)", "page": "icons"},
         {"name": "Image cropper", "nk": ["nk::ImageCropper", "nk::Crop"], "gtk": "no equivalent (GNOME Settings' crop area)", "appkit": "IKPictureTaker", "swiftui": "no equivalent", "status": "view", "users": "Settings' Users (#1103 8i)", "page": "icons"},
-        {"name": "Shortcut hint", "nk": [], "gtk": "Gtk.ShortcutLabel", "appkit": "menu key equivalent", "swiftui": ".keyboardShortcut (drawn by the menu)", "status": "missing", "users": ""}
+        {"name": "Shortcut hint", "nk": ["nk::ShortcutHint"], "gtk": "Gtk.ShortcutLabel", "appkit": "menu key equivalent", "swiftui": ".keyboardShortcut (drawn by the menu)", "status": "view", "users": "the shortcuts dialog, this gallery", "page": "shortcuts"}
       ]
     },
     {
@@ -106,6 +106,7 @@
         {"name": "Alert", "nk": ["nk::Alert"], "gtk": "Gtk.AlertDialog", "appkit": "NSAlert", "swiftui": ".alert / .confirmationDialog", "status": "view", "users": "Settings, this gallery", "page": "dialog"},
         {"name": "File open and save", "nk": [], "gtk": "Gtk.FileDialog", "appkit": "NSOpenPanel / NSSavePanel", "swiftui": ".fileImporter / .fileExporter", "status": "view", "users": "The portal chooser (nidara-file-chooser), built from nk::FileList, nk::PathBar and nk::PlacesSidebar", "page": "files"},
         {"name": "Colour", "nk": [], "gtk": "Gtk.ColorDialog", "appkit": "NSColorPanel", "swiftui": "ColorPicker", "status": "missing", "users": ""},
+        {"name": "Shortcuts", "nk": ["nk::ShortcutsDialog"], "gtk": "Adw.ShortcutsDialog (Gtk.ShortcutsWindow)", "appkit": "no equivalent (a Help menu page)", "swiftui": "no equivalent", "status": "view", "users": "this gallery", "page": "shortcuts"},
         {"name": "Font", "nk": ["nk::FontButton", "nk::FontDialog"], "gtk": "Gtk.FontDialog", "appkit": "NSFontPanel", "swiftui": "no equivalent (NSFontPanel)", "status": "view", "users": "Settings (old layer), this gallery", "page": "dialog"},
         {"name": "About", "nk": [], "gtk": "Gtk.AboutDialog", "appkit": "orderFrontStandardAboutPanel", "swiftui": "no equivalent (the AppKit About panel)", "status": "missing", "users": ""}
       ]
