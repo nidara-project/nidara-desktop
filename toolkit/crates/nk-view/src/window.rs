@@ -1522,7 +1522,7 @@ impl AppWindow {
             .state
             .tooltip()
             .filter(|_| self.active && self.menu.as_ref().is_none() && !self.suspended);
-        self.tip_timing.over(target.as_ref().map(|t| &t.0), now);
+        self.tip_timing.over(target.as_ref().map(|t| &t.key), now);
         let due = self.tip_timing.due(now, &style).cloned();
         let anchor = |r: crate::layout::Rect| {
             [
@@ -1532,10 +1532,13 @@ impl AppWindow {
                 r[3].ceil().max(1.) as i32,
             ]
         };
-        // The one showing goes when it is no longer due, or names another thing or text.
+        // The one showing goes when it is no longer due, or names another thing, text or look.
         let keep = match (&self.tip, &target) {
-            (Some((tip, key)), Some((k, text, _))) => {
-                due.as_ref() == Some(key) && k == key && tip.text() == text
+            (Some((tip, key)), Some(t)) => {
+                due.as_ref() == Some(key)
+                    && &t.key == key
+                    && tip.text() == t.text
+                    && tip.pointing() == t.pointing
             }
             _ => false,
         };
@@ -1543,7 +1546,13 @@ impl AppWindow {
             tip.close(window);
             self.tip_timing.hidden(now, &style);
         }
-        let Some((key, text, rect)) = target else {
+        let Some(crate::TooltipAt {
+            key,
+            text,
+            rect,
+            pointing,
+        }) = target
+        else {
             return;
         };
         if self.tip.is_none() && due.as_ref() == Some(&key) {
@@ -1554,6 +1563,7 @@ impl AppWindow {
                 &text,
                 anchor(rect),
                 PopupSide::Below,
+                pointing,
             ) {
                 Ok(tip) => {
                     self.tip = Some((tip, key));

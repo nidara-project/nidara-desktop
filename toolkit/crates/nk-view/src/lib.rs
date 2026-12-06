@@ -53,7 +53,9 @@ pub use frame::{BACK, Band, FORWARD, FrameStyle, SIDEBAR, Sidebar, graded_panes}
 pub use host::{Glyphs, Type, TypeScale, Weight};
 pub use layer_menu::{LayerMenu, MenuKey, choose as choose_from_list};
 pub use layout::{Fitted, Placed, Rect, TextCache, What, first_line_centre};
-pub use state::{Activated, BUDGET, Frame, FramePane, KeyInput, ScrollBy, Ticked, ViewState};
+pub use state::{
+    Activated, BUDGET, Frame, FramePane, KeyInput, ScrollBy, Ticked, TooltipAt, ViewState,
+};
 pub use tokens::{
     BadgeStyle, Bezier, ButtonStyle, CheckStyle, DisclosureStyle, DropdownStyle, EntryStyle,
     IconGridStyle, ListStyle, Look, MenuStyle, Motion, NotificationStyle, PictureGridStyle,

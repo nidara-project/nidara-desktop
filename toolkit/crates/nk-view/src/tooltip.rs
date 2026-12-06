@@ -8,8 +8,10 @@
 //!   while one shows or `grace` after it closed; never again on a thing that was pressed until
 //!   the pointer goes to another.
 //! - `Tooltip` is the popup: passive (no grab, never takes the pointer, the keyboard or a
-//!   press), its text in the Small type wrapped at `max_width`, Hyalo's panel glass with a
-//!   pointer toward its anchor (`bubble`), or an opaque bubble of its own without the glass.
+//!   press), its text in the Small type wrapped at `max_width`, on Hyalo's panel glass, or
+//!   an opaque ground of its own without the glass. Plain, it stands `gap` from what it
+//!   names; pointing, it is a glass bubble with a pointer toward it (`bubble`), for where it
+//!   must be plain which of many alike things it names (the dock's icons).
 //!
 //! Measures and timing are `toolkit/tokens/tooltip.json`'s.
 use crate::bubble;
@@ -97,6 +99,9 @@ pub struct Tooltip {
     id: PopupId,
     anchor: [i32; 4],
     side: PopupSide,
+    /// A pointer toward its anchor; else plain, `gap` from it.
+    pointing: bool,
+    gap: i32,
     /// Its text's bubble, and the popup's size: that and its pointer.
     natural: (u32, u32),
     size: (u32, u32),
@@ -110,7 +115,8 @@ pub struct Tooltip {
 }
 
 impl Tooltip {
-    /// Opens `text` beside `anchor` (the host surface's coordinates), on its `side`.
+    /// Opens `text` beside `anchor` (the host surface's coordinates), on its `side`;
+    /// `pointing`, with a pointer toward it.
     pub fn open(
         window: &mut Window,
         look: &WindowLook,
@@ -118,6 +124,7 @@ impl Tooltip {
         text: &str,
         anchor: [i32; 4],
         side: PopupSide,
+        pointing: bool,
     ) -> Result<Self> {
         let style = look.tokens.tooltip;
         let layout = backend.layout(
@@ -130,12 +137,21 @@ impl Tooltip {
             (f64::from(m.width) + 2. * style.padding_x).ceil() as u32,
             (f64::from(m.height) + 2. * style.padding_y).ceil() as u32,
         );
-        let size = bubble::with_pointer(natural, side);
-        let id = window.open_passive_popup(PopupPlacement { anchor, size }, side)?;
+        let gap = style.gap.round() as i32;
+        let size = sized(natural, side, pointing);
+        let id = window.open_passive_popup(
+            PopupPlacement {
+                anchor: spaced(anchor, side, pointing, gap),
+                size,
+            },
+            side,
+        )?;
         Ok(Self {
             id,
             anchor,
             side,
+            pointing,
+            gap,
             natural,
             size,
             layout,
@@ -157,17 +173,22 @@ impl Tooltip {
         &self.text
     }
 
+    /// Whether it points at what it names.
+    pub fn pointing(&self) -> bool {
+        self.pointing
+    }
+
     /// Follows what it names to a new place, at the same size.
     pub fn follow(&mut self, window: &mut Window, anchor: [i32; 4], side: PopupSide) -> Result<()> {
         if anchor == self.anchor && side == self.side {
             return Ok(());
         }
         (self.anchor, self.side) = (anchor, side);
-        self.size = bubble::with_pointer(self.natural, side);
+        self.size = sized(self.natural, side, self.pointing);
         window.reposition_popup_overlay(
             self.id,
             PopupPlacement {
-                anchor,
+                anchor: spaced(anchor, side, self.pointing, self.gap),
                 size: self.size,
             },
             0,
@@ -199,18 +220,22 @@ impl Tooltip {
         if self.placed != Some((geometry, self.anchor)) {
             self.placed = Some((geometry, self.anchor));
             let (width, height) = (f64::from(geometry[2].max(1)), f64::from(geometry[3].max(1)));
-            let (body, pane) = bubble::place(geometry, self.anchor, style.radius).unwrap_or((
-                [0., 0., width, height],
-                Pane {
-                    x: 0.,
-                    y: 0.,
-                    width,
-                    height,
-                    radius: style.radius.min(width.min(height) / 2.),
-                    exponent: 2.,
-                    pointer: None,
-                },
-            ));
+            let (body, pane) = self
+                .pointing
+                .then(|| bubble::place(geometry, self.anchor, style.radius))
+                .flatten()
+                .unwrap_or((
+                    [0., 0., width, height],
+                    Pane {
+                        x: 0.,
+                        y: 0.,
+                        width,
+                        height,
+                        radius: style.radius.min(width.min(height) / 2.),
+                        exponent: 2.,
+                        pointer: None,
+                    },
+                ));
             self.body = body;
             self.material = look
                 .panel
@@ -232,8 +257,8 @@ impl Tooltip {
         let mut c = nk_render::Canvas::new(frame.pixel_width, frame.pixel_height, frame.scale);
         let [bx, by, width, height] = self.body;
         if !frame.material {
-            // No compositor glass: an opaque bubble of its own, without its pointer (D5), on
-            // the ground a menu has without it.
+            // No compositor glass: an opaque ground of its own, without a pointer (D5), the
+            // one a menu has without it.
             let mut ground = look.tokens.dropdown.menu.background;
             ground.components[3] = 1.;
             c.rounded_rect(
@@ -260,9 +285,56 @@ impl Tooltip {
     }
 }
 
+/// Its size: its text's, even across the side it stands on (the compositor centres it by
+/// halving), with a pointer's room when it points.
+fn sized(natural: (u32, u32), side: PopupSide, pointing: bool) -> (u32, u32) {
+    if pointing {
+        return bubble::with_pointer(natural, side);
+    }
+    let even = |v: u32| v + v % 2;
+    match side {
+        PopupSide::Below | PopupSide::Above | PopupSide::AboveCentered => {
+            (even(natural.0), natural.1)
+        }
+        _ => (natural.0, even(natural.1)),
+    }
+}
+
+/// What it is placed against: the anchor, grown by `gap` toward the sides it may stand on
+/// when it is plain, so it stands apart from what it names (Hyalo may flip it to the other
+/// side; the gap is there too). A pointing one touches it: its pointer is the gap.
+fn spaced(anchor: [i32; 4], side: PopupSide, pointing: bool, gap: i32) -> [i32; 4] {
+    if pointing {
+        return anchor;
+    }
+    let [x, y, w, h] = anchor;
+    match side {
+        PopupSide::Below | PopupSide::Above | PopupSide::AboveCentered => {
+            [x, y - gap, w, h + 2 * gap]
+        }
+        _ => [x - gap, y, w + 2 * gap, h],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_plain_one_stands_a_gap_from_what_it_names_and_a_pointing_one_has_its_pointer_s_room() {
+        let anchor = [100, 40, 32, 32];
+        assert_eq!(
+            spaced(anchor, PopupSide::Below, false, 6),
+            [100, 34, 32, 44]
+        );
+        assert_eq!(spaced(anchor, PopupSide::Right, false, 6), [94, 40, 44, 32]);
+        assert_eq!(spaced(anchor, PopupSide::Below, true, 6), anchor);
+        assert_eq!(sized((81, 29), PopupSide::Below, false), (82, 29));
+        assert_eq!(
+            sized((81, 29), PopupSide::Below, true),
+            (82, 29 + bubble::ARROW_H as u32)
+        );
+    }
 
     #[test]
     fn a_rest_shows_it_the_next_thing_at_once_and_a_press_silences_it() {

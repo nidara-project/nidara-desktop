@@ -728,8 +728,10 @@ pub struct TooltipStyle {
     /// Around its text, across and down.
     pub padding_x: f64,
     pub padding_y: f64,
-    /// Its bubble's corner.
+    /// Its corner.
     pub radius: f64,
+    /// How far a plain one (no pointer) stands from what it names.
+    pub gap: f64,
     /// Past this its text wraps.
     pub max_width: f64,
     /// How long the pointer rests before the first shows, and how long after one closes the
@@ -749,6 +751,7 @@ pub fn tooltip_from(component: &Value) -> Result<TooltipStyle, String> {
         padding_x: n("paddingX")?,
         padding_y: n("paddingY")?,
         radius: n("radius")?,
+        gap: n("gap")?,
         max_width: n("maxWidth")?,
         delay: ms("delayMs")?,
         grace: ms("graceMs")?,

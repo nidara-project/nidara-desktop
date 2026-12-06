@@ -58,6 +58,9 @@ pub struct Node {
     /// it (or the keyboard reaches it), and a reader's description of it (VIEW.md §27).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tooltip: Option<String>,
+    /// Its tooltip points at it, as the dock's do (`pointing_tooltip`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub tooltip_points: bool,
     pub kind: Kind,
 }
 
@@ -624,6 +627,7 @@ impl Node {
             rule: false,
             glass: false,
             tooltip: None,
+            tooltip_points: false,
             kind,
         }
     }
@@ -633,7 +637,16 @@ impl Node {
     pub fn tooltip(mut self, text: impl Into<String>) -> Self {
         let text = text.into();
         self.tooltip = (!text.is_empty()).then_some(text);
+        self.tooltip_points = false;
         self
+    }
+    /// A tooltip with a pointer toward it, on a glass bubble: where it must be plain which
+    /// thing it names among many alike (a row of icons, as the dock's). The same behaviour
+    /// as `tooltip`; only how it looks differs (VIEW.md §27).
+    pub fn pointing_tooltip(self, text: impl Into<String>) -> Self {
+        let mut n = self.tooltip(text);
+        n.tooltip_points = n.tooltip.is_some();
+        n
     }
     /// Made of glass: any component, as it is, on Hyalo's glass in its own shape — a button,
     /// a field, a row. The glass replaces what it paints for itself at rest (its fill and its

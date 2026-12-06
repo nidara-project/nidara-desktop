@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The dock's tooltip (DOCK.md §6): the Kit's (`nk::Tooltip`, VIEW.md §27), an item's name
-//! on a glass bubble pointing at it, after the pointer rests on it; moving to the next item
+//! The dock's tooltip (DOCK.md §6): the Kit's (`nk::Tooltip`, VIEW.md §27), pointing: an
+//! item's name on a glass bubble with a pointer at it, which says which of the row's alike
+//! icons it names, after the pointer rests on it; moving to the next item
 //! while one shows, or just after, names it at once. It never takes the pointer, the keyboard
 //! or a click, and it gives way to a menu or the chooser (one popup at a time). What it looks
 //! like and when it shows are the Kit's tokens (`toolkit/tokens/tooltip.json`); this file only
@@ -25,7 +26,7 @@ impl Tooltip {
         rect: [i32; 4],
         side: PopupSide,
     ) -> Result<Self, String> {
-        let tip = nk::Tooltip::open(w, &look.window, &mut look.text, text, rect, side)
+        let tip = nk::Tooltip::open(w, &look.window, &mut look.text, text, rect, side, true)
             .map_err(|e| e.to_string())?;
         Ok(Self {
             id: tip.id(),

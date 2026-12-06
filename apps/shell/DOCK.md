@@ -391,7 +391,8 @@ copied beside the pointer's room. Their input and accessible bounds move by the 
 no pointer (D5).
 
 **Tooltip (D2).** Hovering an item names it with the Kit's tooltip (`nk::Tooltip`,
-VIEW.md §27; `tooltip.rs` only remembers which item it names) on a **passive** popup: no
+VIEW.md §27; `tooltip.rs` only remembers which item it names), **pointing** (owner,
+2026-12-06: the pointer says which of the row's alike icons it names), on a **passive** popup: no
 grab, opened only while no menu is up, closed by any press. Its look and its timing are the
 Kit's tokens (`toolkit/tokens/tooltip.json`: 500 ms at rest). Moving to a neighbour while
 one is shown, or just after it closed (the tokens' grace), switches at once (warm), and the
