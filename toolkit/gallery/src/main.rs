@@ -4,6 +4,7 @@
 //! kit alone. It is also the reference for an application on nk-view (§13.2): the window is
 //! the kit's (`AppWindow`); the app keeps its model, builds its page from it, and acts on what
 //! the window gives back.
+mod chooser_page;
 mod dialogs;
 mod drawing_page;
 mod files;
@@ -199,6 +200,9 @@ impl Gallery {
             return;
         }
         if action.starts_with("tabs-") && self.model.tabs.act(action, a.value.clone()) {
+            return self.rebuild();
+        }
+        if action.starts_with("chooser-") && self.model.chooser.act(action, a.value.clone()) {
             return self.rebuild();
         }
         if action.starts_with("pop-")

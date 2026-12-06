@@ -8,8 +8,8 @@
 pub mod components;
 pub use components::{ArrangementItem, ArrangementProjection};
 pub use components::{
-    ListSource, Painter, RowInfo, SlotFrame, SortOrder, TableColumn, TableRow, TableSort,
-    TableSource,
+    ChooserWindow, ListSource, Painter, RowInfo, SlotFrame, SortOrder, TableColumn, TableRow,
+    TableSort, TableSource,
 };
 pub mod appear;
 pub mod diagnostics;
@@ -88,7 +88,7 @@ pub use widgets::{
     NavigationStack, Overlay, PageDeck, Pane, PasswordEntry, Picture, PictureGrid, Placeholder,
     PopoverButton, Revealer, Row, Scroll, SearchEntry, Segmented, ShortcutHint, SidebarEntry,
     SidebarList, Slider, SliderEnd, SliderRange, Slot, Spacer, Spinner, Swatches, Switch, Tab,
-    TabView, Table, TimeField, Toast, ToastOverlay, Widget, prelude,
+    TabView, Table, TimeField, Toast, ToastOverlay, Widget, WindowChooser, prelude,
 };
 pub use window::{
     Alert, AlertCountdown, AppWindow, CONTENT, Dialog, DialogAnswer, DialogButton, DialogContent,
@@ -119,6 +119,8 @@ mod popover_tests;
 mod tabs_tests;
 #[cfg(test)]
 mod tooltip_tests;
+#[cfg(test)]
+mod window_chooser_tests;
 
 #[cfg(test)]
 mod picture_tests;

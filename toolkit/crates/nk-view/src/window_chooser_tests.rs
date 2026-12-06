@@ -1,0 +1,124 @@
+// SPDX-License-Identifier: LGPL-3.0-or-later
+//! `nk::WindowChooser` (VIEW.md §31): rows of at most the tokens' columns, the arrows walking
+//! them, a choice reporting its window, and a reader hearing a list of buttons.
+use crate::*;
+use std::time::Instant;
+
+fn view(n: usize) -> Node {
+    let windows = (0..n)
+        .map(|i| ChooserWindow::new(format!("Window {i}"), (i % 2 == 0).then(|| format!("p{i}"))))
+        .collect();
+    WindowChooser::new("wc", "Files", "window", windows, Some("icon".into())).into()
+}
+
+fn lay(s: &mut ViewState, n: &Node) {
+    s.layout(
+        n,
+        (1200., 700.),
+        1.,
+        crate::tests::tokens().with_types(&crate::tests::types()),
+        &mut crate::tests::backend(),
+        Instant::now(),
+    );
+    assert!(
+        s.component_errors().is_empty(),
+        "{:?}",
+        s.component_errors()
+    );
+}
+
+fn tile(i: usize) -> Key {
+    format!("wc/window/{i}").into()
+}
+
+#[test]
+fn it_lays_at_most_the_tokens_columns_and_grows_in_rows() {
+    let tokens = crate::tests::tokens();
+    let c = tokens.chooser;
+    let mut s = ViewState::new(100);
+    lay(&mut s, &view(6));
+    let r: Vec<Rect> = (0..6).map(|i| s.rect(&tile(i)).unwrap()).collect();
+    // Four across, then a second row under the first.
+    assert!((0..4).all(|i| r[i][1] == r[0][1]));
+    assert!(r[4][1] > r[0][1] && r[4][0] == r[0][0] && r[5][1] == r[4][1]);
+    assert_eq!(r[0][2], c.picture.0 + 2. * c.padding);
+    // The picture's box is inside the padding, so two pictures never touch.
+    let art = s.rect(&"wc/window/0/art".into()).unwrap();
+    assert_eq!(
+        art,
+        [
+            r[0][0] + c.padding,
+            r[0][1] + c.padding,
+            c.picture.0,
+            c.picture.1
+        ]
+    );
+    assert_eq!(
+        widgets::WindowChooser::width(&tokens, 6),
+        4. * r[0][2],
+        "the width the dock asks its popover for is the row's"
+    );
+    assert_eq!(widgets::WindowChooser::width(&tokens, 2), 2. * r[0][2]);
+}
+
+#[test]
+fn the_arrows_walk_the_rows_and_enter_chooses_the_window() {
+    let mut s = ViewState::new(100);
+    lay(&mut s, &view(6));
+    s.request(&tile(0), false);
+    assert_eq!(s.focus(), Some(&tile(0)));
+    s.key(KeyInput::Right);
+    assert_eq!(s.focus(), Some(&tile(1)));
+    s.key(KeyInput::Down);
+    assert_eq!(s.focus(), Some(&tile(5)));
+    let a = s.key(KeyInput::Activate).unwrap();
+    assert_eq!(
+        (a.action.as_str(), a.value),
+        ("window", Some(Value::Index(5)))
+    );
+}
+
+#[test]
+fn a_reader_hears_a_list_of_buttons_named_by_the_windows() {
+    let mut s = ViewState::new(100);
+    lay(&mut s, &view(3));
+    let t = s.semantics(nk_a11y::Node::new(1, nk_a11y::Role::Window, "Test"), 2);
+    let list = t
+        .nodes
+        .values()
+        .find(|n| n.name == "Files" && n.role == nk_a11y::Role::ListBox)
+        .expect("a list named by the app");
+    let mut names = vec![];
+    let mut walk = list.children.clone();
+    while let Some(id) = walk.pop() {
+        let n = &t.nodes[&id];
+        if n.role == nk_a11y::Role::Button {
+            names.push(n.name.clone());
+        }
+        walk.extend(n.children.iter().copied());
+    }
+    names.sort();
+    assert_eq!(names, ["Window 0", "Window 1", "Window 2"]);
+}
+
+#[test]
+fn a_window_without_a_title_is_named_by_its_app() {
+    let mut s = ViewState::new(100);
+    let windows = vec![
+        ChooserWindow::new("  ", None),
+        ChooserWindow::new("Downloads", None),
+    ];
+    lay(
+        &mut s,
+        &WindowChooser::new("wc", "Files", "window", windows, None).into(),
+    );
+    let t = s.semantics(nk_a11y::Node::new(1, nk_a11y::Role::Window, "Test"), 2);
+    let mut names: Vec<&str> = t
+        .nodes
+        .values()
+        .filter(|n| n.role == nk_a11y::Role::Button)
+        .map(|n| n.name.as_str())
+        .collect();
+    names.sort();
+    assert_eq!(names, ["Downloads", "Files"]);
+}

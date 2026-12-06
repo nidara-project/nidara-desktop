@@ -1,0 +1,16 @@
+{
+  "$comment": [
+    "The Kit's window chooser (nk::WindowChooser, VIEW.md §31; #1186): an app's windows, each its picture over its title, in a popover pointing at what opened it. pictureWidth and pictureHeight the box a window's picture is fitted in (16:10), columns the most across before it grows in rows, padding round a window's picture and title inside its tile, titleGap between the two, iconShare the app's icon, for a window with no picture, as a share of the box's height, placeholderRadius the corner of the quiet box drawn when there is neither. The tile under the pointer or the focus is filled as a menu's row (dropdown.json menu). Values from the dock's own chooser (APPLICATIONS1-DOCK.md §8); final values require owner live review.",
+    "Default applies to every dark/reduceTransparency variant; variants override whole fields like list.json. Exported once as chooser in each components.json mode variant."
+  ],
+  "default": {
+    "pictureWidth": 192,
+    "pictureHeight": 120,
+    "columns": 4,
+    "padding": 8,
+    "titleGap": 4,
+    "iconShare": 0.5,
+    "placeholderRadius": 8
+  },
+  "variants": []
+}

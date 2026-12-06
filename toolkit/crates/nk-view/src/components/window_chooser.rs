@@ -1,0 +1,233 @@
+// SPDX-License-Identifier: LGPL-3.0-or-later
+//! The window chooser (`nk::WindowChooser`, VIEW.md §31): an app's windows, each its picture
+//! over its title, to choose one. The dock shows it in a popover pointing at an app with two
+//! or more windows; any surface can hold it. At most the tokens' columns across, then it grows
+//! in rows. A window with no picture shows its app's icon, and with neither a quiet box.
+//!
+//! It is a menu of windows: the tile under the pointer or the focus is filled as a menu's
+//! row, its title in the row's ink, and that fill is the focus's mark. The arrows walk the
+//! rows and columns, Enter or Space chooses, and choosing window `n` reports `action` with
+//! `Value::Index(n)`. A reader hears a list, named by the app, of buttons named by the windows'
+//! titles; a window without one is named, and captioned, by the app.
+use super::*;
+
+/// One window of a chooser: its title and the identifier of its picture
+/// (`AppWindow::set_pictures`, `Glyphs::set_pictures`), when it has one yet.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ChooserWindow {
+    pub title: String,
+    pub picture: Option<String>,
+}
+impl ChooserWindow {
+    pub fn new(title: impl Into<String>, picture: Option<String>) -> Self {
+        Self {
+            title: title.into(),
+            picture,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct WindowChooser {
+    /// What a reader calls the list: the app's name.
+    pub name: String,
+    pub action: String,
+    pub windows: Vec<ChooserWindow>,
+    /// The app's icon's picture identifier, for a window with no picture of its own.
+    pub icon: Option<String>,
+}
+
+impl WindowChooser {
+    /// How many across: the windows, up to the tokens' columns.
+    pub fn columns(&self, look: ComponentLook<'_>) -> usize {
+        self.windows.len().clamp(1, look.tokens.chooser.columns)
+    }
+
+    /// A window's title, or its app's name when it has none: a tile is never nameless.
+    pub fn title(&self, window: &ChooserWindow) -> String {
+        if window.title.trim().is_empty() {
+            self.name.clone()
+        } else {
+            window.title.clone()
+        }
+    }
+}
+
+impl Component for WindowChooser {
+    fn contains_controls(&self) -> bool {
+        true
+    }
+    fn body(&self, cx: &Build<'_>) -> Node {
+        let columns = self.columns(cx.look);
+        let rows = self
+            .windows
+            .chunks(columns)
+            .enumerate()
+            .map(|(r, run)| {
+                let tiles = run
+                    .iter()
+                    .enumerate()
+                    .map(|(c, window)| {
+                        let index = r * columns + c;
+                        let title = self.title(window);
+                        let mut n = Node::control(
+                            cx.key(&format!("window/{index}")),
+                            title.clone(),
+                            self.action.clone(),
+                            Node::spacer(cx.key(&format!("window/{index}/body"))),
+                        )
+                        .role(crate::Role::Button);
+                        if let Kind::Control(ctl) = &mut n.kind {
+                            ctl.part = Some(Box::new(Part::WindowTile(WindowTile {
+                                index,
+                                title,
+                                picture: window.picture.clone(),
+                                icon: self.icon.clone(),
+                                group: cx.key.clone(),
+                                columns,
+                            })));
+                        }
+                        n
+                    })
+                    .collect();
+                Node::row(cx.key(&format!("row/{r}")), tiles)
+            })
+            .collect();
+        let mut list = Node::column(cx.key("windows"), rows);
+        if let Kind::Stack(stack) = &mut list.kind {
+            stack.list_name = Some(self.name.clone());
+        }
+        // Given less height than its rows need, it scrolls, never growing past its room.
+        Node::scroll(cx.key("scroll"), list)
+    }
+}
+
+/// One window of a chooser: a button a reader hears by the window's title.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct WindowTile {
+    pub index: usize,
+    pub title: String,
+    pub picture: Option<String>,
+    pub icon: Option<String>,
+    pub group: Key,
+    pub columns: usize,
+}
+
+impl WindowTile {
+    fn lit(i: Interaction) -> bool {
+        i.enabled && (i.hover || i.focus_ring || i.pressed)
+    }
+}
+
+impl Component for WindowTile {
+    fn body(&self, cx: &Build<'_>) -> Node {
+        let t = cx.look.tokens.chooser;
+        let m = &cx.look.tokens.dropdown.menu;
+        Node::column(
+            cx.key("content"),
+            vec![
+                Node::spacer(cx.key("art"))
+                    .width(t.picture.0)
+                    .height(t.picture.1),
+                Node::spacer(cx.key("gap")).height(t.title_gap),
+                Node::row(
+                    cx.key("caption"),
+                    vec![
+                        Node::text(
+                            cx.key("title"),
+                            self.title.clone(),
+                            cx.look.types.style(m.font.0, m.font.1),
+                        )
+                        .lines(1),
+                    ],
+                )
+                .justify(crate::Justify::Center)
+                .width(t.picture.0),
+            ],
+        )
+    }
+    fn frame(&self, look: ComponentLook<'_>) -> FrameSpec {
+        let pad = look.tokens.chooser.padding;
+        FrameSpec {
+            inset: (pad, pad),
+            least: (0., 0.),
+            body: BodyPlacement::Inset,
+        }
+    }
+    fn picture(&self) -> Option<&str> {
+        self.picture.as_deref().or(self.icon.as_deref())
+    }
+    fn focus_outline(&self, _cx: &Read<'_>) -> Option<FocusOutline> {
+        // The fill is the focus's mark, as a menu row's.
+        None
+    }
+    fn value(&self, _state: Option<&dyn Any>) -> Option<Value> {
+        Some(Value::Index(self.index))
+    }
+    fn group(&self, _cx: &Read<'_>) -> Membership {
+        Membership::Grid {
+            key: self.group.clone(),
+            selected: false,
+            columns: self.columns,
+        }
+    }
+    fn ink(&self, look: ComponentLook<'_>, i: Interaction, _glyph: bool) -> Option<Color> {
+        let m = &look.tokens.dropdown.menu;
+        Some(if !i.enabled {
+            look.tokens.look.disabled
+        } else if Self::lit(i) {
+            m.accent_text
+        } else {
+            m.text
+        })
+    }
+    fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
+        let m = cx.look.tokens.dropdown.menu.clone();
+        let t = cx.look.tokens.chooser;
+        cx.canvas.clip(rect(&cx.visible));
+        match phase {
+            PaintPhase::Under => {
+                if Self::lit(cx.interaction) {
+                    let mut bg = m.accent;
+                    if cx.interaction.pressed {
+                        for v in &mut bg.components[..3] {
+                            *v *= 1. - m.pressed_black as f32;
+                        }
+                    }
+                    cx.canvas
+                        .rounded_rect(rect(&cx.rect), m.row_radius, cx.ink(bg));
+                }
+            }
+            PaintPhase::Over => {
+                if let Some(art) = cx.read.part("art").map(|p| p.rect) {
+                    match cx.picture.clone() {
+                        // The window's picture, whole, in its box.
+                        Some(p) if self.picture.is_some() => {
+                            cx.canvas
+                                .image(&p, rect(&art), nk_render::ImageFit::Contain);
+                        }
+                        // No picture yet: the app's icon in the middle of the box.
+                        Some(icon) => {
+                            let side = art[3] * t.icon_share;
+                            let at = [
+                                art[0] + (art[2] - side) / 2.,
+                                art[1] + (art[3] - side) / 2.,
+                                side,
+                                side,
+                            ];
+                            cx.canvas
+                                .image(&icon, rect(&at), nk_render::ImageFit::Contain);
+                        }
+                        // Neither: a quiet box, as the dock draws one.
+                        None => {
+                            let fill = cx.ink(m.border_color);
+                            cx.canvas
+                                .rounded_rect(rect(&art), t.placeholder_radius, fill);
+                        }
+                    }
+                }
+            }
+        }
+        cx.canvas.pop_clip();
+    }
+}

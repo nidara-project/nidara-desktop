@@ -149,6 +149,7 @@ const table = JSON.parse(readFileSync(join(repo, "toolkit/tokens/table.json"), "
 const tabs = JSON.parse(readFileSync(join(repo, "toolkit/tokens/tabs.json"), "utf8"))
 const tooltip = JSON.parse(readFileSync(join(repo, "toolkit/tokens/tooltip.json"), "utf8"))
 const popover = JSON.parse(readFileSync(join(repo, "toolkit/tokens/popover.json"), "utf8"))
+const chooser = JSON.parse(readFileSync(join(repo, "toolkit/tokens/chooser.json"), "utf8"))
 const cropper = JSON.parse(readFileSync(join(repo, "toolkit/tokens/cropper.json"), "utf8"))
 const check = JSON.parse(readFileSync(join(repo, "toolkit/tokens/check.json"), "utf8"))
 const wallpaper = JSON.parse(readFileSync(join(repo, "toolkit/tokens/wallpaper.json"), "utf8"))
@@ -213,6 +214,7 @@ for (const dark of [true, false])
             tabs: variantFor(tabs, dark, reduceTransparency),
             tooltip: variantFor(tooltip, dark, reduceTransparency),
             popover: variantFor(popover, dark, reduceTransparency),
+            chooser: variantFor(chooser, dark, reduceTransparency),
             cropper: variantFor(cropper, dark, reduceTransparency),
             check: variantFor(check, dark, reduceTransparency),
             rows: variantFor(rows, dark, reduceTransparency),

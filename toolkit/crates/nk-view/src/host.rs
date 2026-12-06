@@ -51,6 +51,7 @@ impl Tokens {
             tabs: crate::tokens::tabs_from(&set.components["tabs"])?,
             tooltip: crate::tokens::tooltip_from(&set.components["tooltip"])?,
             popover: crate::tokens::popover_from(&set.components["popover"])?,
+            chooser: crate::tokens::chooser_from(&set.components["chooser"])?,
             cropper: crate::tokens::cropper_from(&set.components["cropper"])?,
             button: button_from(&set.components["button"], &colors)?,
             tile: crate::tokens::tile_from(&set.components["tile"])?,

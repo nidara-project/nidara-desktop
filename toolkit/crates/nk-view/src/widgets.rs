@@ -469,6 +469,39 @@ impl From<TabView> for Node {
     }
 }
 widget!(
+    /// An app's windows, each its picture over its title, to choose one (the dock's window
+    /// chooser; GNOME's and macOS's windows of an app, VIEW.md §31). At most the tokens' columns
+    /// across, then rows, scrolling when it is given less height. Choosing window `n` reports
+    /// `action` with `Value::Index(n)`. Usually the content of a popover pointing at the app.
+    WindowChooser
+);
+impl WindowChooser {
+    /// `name` is what a reader calls the list (the app's name); `icon` the picture identifier
+    /// of the app's icon, shown for a window with no picture of its own.
+    pub fn new(
+        key: impl Into<Key>,
+        name: impl Into<String>,
+        action: impl Into<String>,
+        windows: Vec<crate::components::ChooserWindow>,
+        icon: Option<String>,
+    ) -> Self {
+        Self(Node::drawing(
+            key,
+            Part::WindowChooser(crate::components::WindowChooser {
+                name: name.into(),
+                action: action.into(),
+                windows,
+                icon,
+            }),
+        ))
+    }
+    /// How wide it asks to be with `windows` windows: for a popover's `widest`.
+    pub fn width(tokens: &crate::Tokens, windows: usize) -> f64 {
+        let t = tokens.chooser;
+        windows.clamp(1, t.columns) as f64 * (t.picture.0 + 2. * t.padding)
+    }
+}
+widget!(
     /// Children one under the other (SwiftUI's `VStack`).
     Column
 );

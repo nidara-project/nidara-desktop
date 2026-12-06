@@ -788,6 +788,42 @@ pub fn popover_from(component: &Value) -> Result<PopoverStyle, String> {
     }
     Ok(style)
 }
+/// `nk::WindowChooser` (VIEW.md §31, `toolkit/tokens/chooser.json`): an app's windows, each its
+/// picture over its title. The lit tile is a menu's row.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ChooserStyle {
+    /// The box a window's picture is fitted in.
+    pub picture: (f64, f64),
+    /// The most across before it grows in rows.
+    pub columns: usize,
+    /// Round a window's picture and title inside its tile, and between the two.
+    pub padding: f64,
+    pub title_gap: f64,
+    /// The app's icon, for a window with no picture, as a share of the box's height.
+    pub icon_share: f64,
+    /// The corner of the quiet box drawn when there is neither picture nor icon.
+    pub placeholder_radius: f64,
+}
+pub fn chooser_from(component: &Value) -> Result<ChooserStyle, String> {
+    let n = |k: &str| {
+        component[k]
+            .as_f64()
+            .filter(|v| v.is_finite() && *v >= 0.)
+            .ok_or_else(|| format!("chooser: no {k}"))
+    };
+    let style = ChooserStyle {
+        picture: (n("pictureWidth")?, n("pictureHeight")?),
+        columns: n("columns")? as usize,
+        padding: n("padding")?,
+        title_gap: n("titleGap")?,
+        icon_share: n("iconShare")?,
+        placeholder_radius: n("placeholderRadius")?,
+    };
+    if style.columns == 0 || style.icon_share > 1. || style.picture.0 < 1. || style.picture.1 < 1. {
+        return Err("chooser: at least one column, a picture box, an icon inside it".into());
+    }
+    Ok(style)
+}
 /// The status pieces' measures and colours (`components.json` `status`, from
 /// `toolkit/tokens/status.json`): `nk::Spinner` and `nk::EmptyState` (VIEW.md §22), and
 /// `nk::Toast` (§23).
@@ -1580,6 +1616,8 @@ pub struct Tokens {
     pub tooltip: TooltipStyle,
     /// The popover's (`toolkit/tokens/popover.json`).
     pub popover: PopoverStyle,
+    /// The window chooser's (`toolkit/tokens/chooser.json`).
+    pub chooser: ChooserStyle,
     /// The image cropper's (`toolkit/tokens/cropper.json`).
     pub cropper: CropperStyle,
     pub check: CheckStyle,

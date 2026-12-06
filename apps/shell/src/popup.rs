@@ -41,6 +41,9 @@ pub struct Look {
     pub window: WindowLook,
     pub appearance: Appearance,
     refresh: AppearanceRefresh,
+    /// The interface glyphs, and the pictures the window chooser paints (its windows', its
+    /// app's icon).
+    pub glyphs: nk::Glyphs,
 }
 
 impl Look {
@@ -55,6 +58,10 @@ impl Look {
             window,
             appearance,
             refresh,
+            glyphs: nk::Glyphs::new(
+                nk_icons::Icons::new("", &[], &crate::paths::icon_reference())
+                    .map_err(|e| format!("no interface icons for the dock's popups: {e}"))?,
+            ),
         })
     }
 
@@ -98,8 +105,8 @@ impl Look {
         }
     }
 
-    /// The menus' rows' text (`dropdown.menu`'s font): what the dock's count badges and the
-    /// chooser's titles are set in.
+    /// The menus' rows' text (`dropdown.menu`'s font): what the dock's count badges are set
+    /// in.
     pub fn menu_text(&self) -> TextStyle {
         let (size, weight) = self.window.tokens.dropdown.menu.font;
         self.window.types.style(size, weight)
@@ -275,7 +282,7 @@ impl Overlay {
     pub fn id(&self) -> PopupId {
         match self {
             Overlay::Menu(p) => p.id(),
-            Overlay::Chooser(p) => p.id,
+            Overlay::Chooser(p) => p.id(),
         }
     }
     pub fn anchor(&self) -> Option<&String> {
@@ -304,11 +311,11 @@ impl Overlay {
     pub fn owns(&self, id: NodeId) -> bool {
         each!(self, p => p.owns(id))
     }
-    /// A menu still moving; the chooser has nothing that moves on its own.
+    /// Something in it still moving (a menu's scroll bar fading, a press).
     pub fn animating(&self) -> bool {
         match self {
             Overlay::Menu(p) => p.animating(),
-            Overlay::Chooser(_) => false,
+            Overlay::Chooser(p) => p.animating(),
         }
     }
     pub fn sync(&mut self, w: &mut Window, look: &mut Look) -> Result<bool, String> {
