@@ -123,6 +123,7 @@
         {"name": "Constraint layout", "nk": [], "gtk": "Gtk.ConstraintLayout", "appkit": "Auto Layout", "swiftui": "the Layout protocol", "status": "missing", "users": ""},
         {"name": "Fixed placement", "nk": ["nk::Overlay"], "gtk": "Gtk.Fixed", "appkit": "frame", "swiftui": ".position / .offset", "status": "view", "users": "CC edit mode", "page": "overlay"},
         {"name": "Revealer", "nk": ["nk::Revealer"], "gtk": "Gtk.Revealer", "appkit": "view animation", "swiftui": "if + .transition", "status": "view", "users": "NC", "page": "reveal"},
+        {"name": "Adaptive layout", "nk": ["nk::Adaptive"], "gtk": "Adw.Breakpoint / Adw.MultiLayoutView", "appkit": "size classes (UITraitCollection)", "swiftui": "horizontalSizeClass / ViewThatFits", "status": "view", "users": "this gallery", "page": "adaptive"},
         {"name": "Arrangement", "nk": ["nk::Arrangement"], "gtk": "Gtk.Fixed with drag gestures", "appkit": "NSView with drag gestures", "swiftui": ".position + DragGesture", "status": "view", "users": "Settings Displays (#1103 8f)", "page": "arrangement"},
         {"name": "Drawing area", "nk": ["nk::Slot"], "gtk": "Gtk.DrawingArea", "appkit": "NSView draw(_:)", "swiftui": "Canvas", "status": "hand", "users": "NC artwork, CC gauges: a surface paints the slot itself; an app window cannot yet (#1103)"}
       ]

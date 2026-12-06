@@ -41,6 +41,7 @@ the tree with `.into()`. The setters every piece has (`grow`, `width`, `height`,
 | Pages of which one shows at a time (§20); pages pushed over one another (§21) | `nk::PageDeck` of `nk::DeckPage`s; `nk::NavigationStack` of `nk::NavPage`s |
 | Work of unknown length; a view with nothing to show yet (§22) | `nk::Spinner`, `nk::EmptyState` |
 | A short message that goes by itself (§23) | `nk::ToastOverlay` with an `nk::Toast` |
+| A part of a view in other forms at other widths (§24) | `nk::Adaptive` |
 | File browser views | `nk::PlacesSidebar`, `nk::FileList`, `nk::PathBar` over `nk::files` |
 | Font preview and modal chooser | `nk::FontButton`, `nk::FontDialog` with `nk::FontChoice` |
 | Single-selection list inside a group | `nk::ListBox`, `nk::ListBoxOption` |
@@ -1722,3 +1723,27 @@ the app takes it away.
 
 Not carried yet: a toast's priority over the one on show (`Adw.Toast`'s `priority`), and
 custom content in place of its title.
+
+## 24. Adaptive layout (#1275)
+
+`nk::Adaptive::new(key, compact).medium(node).expanded(node)` is one part of a view in up to
+three forms, by the **width class** of the view it is laid out in (`Adw.Breakpoint` with
+`Adw.MultiLayoutView`, SwiftUI's size classes). The classes are tokens
+(`toolkit/tokens/adaptive.json`): narrower than `mediumFrom` is compact, from `expandedFrom` is
+expanded, between them medium. A form not given falls back to the next narrower one, so `new`
+alone is the same at every width.
+
+- **Chosen as the view is expanded.** `Adaptive` is a component; `StateStore::expand` knows the
+  width of the view it builds (`Build::width`, the `bounds` `ViewState::layout_in` was given:
+  for an `AppWindow`, the window), and the component's body is the form for that class. Every
+  layout expands again, so a resize across a width changes the form on that layout.
+- **Only the form on show is in the tree.** Hits, focus, readers and painting see one form, so
+  the same key may appear in two forms: to the kit it is one node, which keeps its component
+  state, its focus and its scroll when the form changes, as `Adw.MultiLayoutView` keeps a
+  child it moves from one layout's slot to another's. A key in only one form is dropped with
+  its state when that form goes, as any node leaving the tree is.
+- **The classes are the kit's, not the app's.** An app does not give pixel breakpoints: a
+  `Adw.Breakpoint` condition is ported by choosing the class it meant.
+
+Not carried yet: the form by the width of the part's own room rather than its view's (a pane
+inside a wide window), heights, and a motion between forms (the change is immediate, as GTK's).

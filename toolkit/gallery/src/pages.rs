@@ -58,7 +58,7 @@ fn status_text(s: &str) -> &'static str {
 }
 
 /// Each page: its id (what the check and `--page` name), its title and its glyph.
-pub const PAGES: [(&str, &str, &str); 38] = [
+pub const PAGES: [(&str, &str, &str); 39] = [
     ("status", "Status", "nd-emblem-default"),
     ("window", "Window", "nd-sidebar-show"),
     ("button", "Button", "nd-hand"),
@@ -87,9 +87,10 @@ pub const PAGES: [(&str, &str, &str); 38] = [
     ("navigation", "Navigation stack", "nd-pan-end"),
     (
         "waiting",
-        "Spinner and empty state",
+        "Spinner, empty state and toast",
         "nd-preferences-system-time",
     ),
+    ("adaptive", "Adaptive layout", "nd-view-grid"),
     ("entry", "Text field", "nd-input-keyboard"),
     ("search", "Search", "nd-system-search"),
     ("time", "Time field", "nd-preferences-system-time"),
@@ -440,6 +441,7 @@ fn page(id: &str, m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> Ve
         "deck" => deck(m, t),
         "navigation" => navigation(m, t),
         "waiting" => status_page(m, t),
+        "adaptive" => adaptive_page(t),
         // One text field page (owner, #1156): the kit's field, then the CC's password field
         // that still uses the old one.
         "entry" => {
@@ -1558,6 +1560,79 @@ fn status_page(m: &Model, t: &TypeScale) -> Vec<Node> {
             nk::ToastOverlay::new("st/toast", demo, toast).into(),
         ),
     ]
+}
+
+fn adaptive_page(t: &TypeScale) -> Vec<Node> {
+    let body = t.style(Type::Body, Weight::Regular);
+    let card = |k: &str, title: &str| -> Node {
+        nk::Group::new(
+            format!("ad/{k}"),
+            Node::from(nk::ListRow::new(format!("ad/{k}/row"), title, body.clone())),
+        )
+        .into()
+    };
+    // The field has one key in every form: type in it, resize the window, and it keeps its
+    // text and its focus.
+    let field = || -> Node { nk::Entry::new("ad/field", "Search", "ad-search", "").into() };
+    let note = |k: &str, text: &str| -> Node {
+        nk::Label::new(format!("ad/{k}/note"), text, body.clone())
+            .wrap()
+            .ink(Ink::Dim)
+            .into()
+    };
+    let cards = || {
+        ["One", "Two", "Three"]
+            .map(|n| card(&n.to_lowercase(), n))
+            .to_vec()
+    };
+    let compact = nk::Column::new(
+        "ad/compact",
+        [
+            vec![note("compact", "Compact: one column."), field()],
+            cards(),
+        ]
+        .concat(),
+    )
+    .gap(Space::S3);
+    let medium = nk::Column::new(
+        "ad/medium",
+        vec![
+            note("medium", "Medium: the field over a row of cards."),
+            field(),
+            nk::Row::new("ad/medium/cards", cards())
+                .gap(Space::S3)
+                .into(),
+        ],
+    )
+    .gap(Space::S3);
+    let expanded = nk::Row::new(
+        "ad/expanded",
+        vec![
+            nk::Column::new(
+                "ad/expanded/side",
+                vec![
+                    note("expanded", "Expanded: the field beside the cards."),
+                    field(),
+                ],
+            )
+            .gap(Space::S3)
+            .into(),
+            nk::Column::new("ad/expanded/cards", cards())
+                .gap(Space::S3)
+                .grow()
+                .into(),
+        ],
+    )
+    .gap(Space::S6);
+    vec![section(
+        "ad-live",
+        "Resize the window: the form follows its width class",
+        t,
+        nk::Adaptive::new("ad/forms", compact)
+            .medium(medium)
+            .expanded(expanded)
+            .into(),
+    )]
 }
 
 fn segmenteds(m: &Model, t: &TypeScale) -> Vec<Node> {
@@ -3661,6 +3736,30 @@ mod tests {
         let json = serde_json::to_value(&n.kind).unwrap();
         fn walk(v: &serde_json::Value, out: &mut Vec<String>) {
             match v {
+                // An adaptive part's forms may share keys: only one is in the tree at a time
+                // (VIEW.md §24). Each form must be unique in itself; their keys count once.
+                serde_json::Value::Object(o) if o.contains_key("Adaptive") => {
+                    let mut union: Vec<String> = vec![];
+                    for form in o["Adaptive"]
+                        .as_object()
+                        .into_iter()
+                        .flat_map(|a| a.values())
+                    {
+                        let mut own = vec![];
+                        walk(form, &mut own);
+                        let mut seen = std::collections::HashSet::new();
+                        assert!(
+                            own.iter().all(|k| seen.insert(k)),
+                            "a key twice in one form"
+                        );
+                        union.extend(
+                            own.into_iter()
+                                .filter(|k| !union.contains(k))
+                                .collect::<Vec<_>>(),
+                        );
+                    }
+                    out.extend(union);
+                }
                 serde_json::Value::Object(o) => {
                     if let (Some(k), Some(_)) = (o.get("key"), o.get("kind")) {
                         out.push(k.as_str().unwrap_or_default().to_owned());

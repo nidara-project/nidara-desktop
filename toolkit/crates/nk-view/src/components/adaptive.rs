@@ -48,10 +48,14 @@ impl Adaptive {
 
 impl Component for Adaptive {
     fn contains_controls(&self) -> bool {
-        [Some(&self.compact), self.medium.as_ref(), self.expanded.as_ref()]
-            .into_iter()
-            .flatten()
-            .any(|n| n.holds_control())
+        [
+            Some(&self.compact),
+            self.medium.as_ref(),
+            self.expanded.as_ref(),
+        ]
+        .into_iter()
+        .flatten()
+        .any(|n| n.holds_control())
     }
     fn body(&self, cx: &Build<'_>) -> Node {
         let class = WidthClass::of(cx.width, &cx.look.tokens.adaptive);
