@@ -160,6 +160,15 @@ impl HostView {
         &self.last
     }
 
+    /// Declares this frame's panes and regions without painting it: what `paint` would give
+    /// `glass`, for a check that has no canvas.
+    pub fn declare(&mut self) -> &Frame {
+        if let Some((tokens, _)) = self.style.as_ref() {
+            self.last = self.state.frame(tokens, Instant::now());
+        }
+        &self.last
+    }
+
     /// The panes and regions for the compositor, from the frame `paint` declared.
     pub fn glass(&self, tone: Tone, shadow: Shadow) -> (Vec<Group>, Vec<StateRegion>) {
         (self.last.groups(tone, shadow), self.last.states.clone())
@@ -194,6 +203,15 @@ fn inside(r: Rect, (x, y): (f64, f64)) -> bool {
     x >= r[0] && x < r[0] + r[2] && y >= r[1] && y < r[1] + r[3]
 }
 
+fn intersect(a: Rect, b: Rect) -> Option<Rect> {
+    let (x0, y0) = (a[0].max(b[0]), a[1].max(b[1]));
+    let (x1, y1) = (
+        (a[0] + a[2]).min(b[0] + b[2]),
+        (a[1] + a[3]).min(b[1] + b[3]),
+    );
+    (x1 > x0 && y1 > y0).then_some([x0, y0, x1 - x0, y1 - y0])
+}
+
 /// A view of a `Host`, in the order it was added: later views are over earlier ones.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct ViewId(usize);
@@ -211,6 +229,9 @@ struct Slot {
     view: HostView,
     shown: bool,
     takes: Takes,
+    /// Where the view is seen, when less than its bounds (a list scrolled in a viewport):
+    /// outside it the view takes no pointer, unless a press began in it.
+    clip: Option<Rect>,
 }
 
 /// A surface's views together (VIEW.md "The host"): what every surface carrying more than one
@@ -238,6 +259,7 @@ impl Host {
             view,
             shown: true,
             takes,
+            clip: None,
         });
         ViewId(self.views.len() - 1)
     }
@@ -254,7 +276,8 @@ impl Host {
         self.views[id.0].shown
     }
 
-    /// Shows or hides a view. Hiding it lets go of its pointer, press and keyboard.
+    /// Shows or hides a view. Hiding it lets go of its pointer, press and keyboard: a press
+    /// held in it ends where nothing acts.
     pub fn show(&mut self, id: ViewId, shown: bool) {
         let slot = &mut self.views[id.0];
         if slot.shown == shown {
@@ -263,6 +286,9 @@ impl Host {
         slot.shown = shown;
         if !shown {
             slot.view.state_mut().pointer_leave();
+            if self.pressed == Some(id.0) {
+                let _ = slot.view.state_mut().button(false, Instant::now());
+            }
             for held in [&mut self.pressed, &mut self.hovered] {
                 if *held == Some(id.0) {
                     *held = None;
@@ -275,9 +301,15 @@ impl Host {
         }
     }
 
+    /// Where a view is seen; None, all of it.
+    pub fn clip(&mut self, id: ViewId, clip: Option<Rect>) {
+        self.views[id.0].clip = clip;
+    }
+
     fn takes(&self, i: usize, p: (f64, f64)) -> bool {
         let slot = &self.views[i];
         slot.shown
+            && slot.clip.is_none_or(|c| inside(c, p))
             && match slot.takes {
                 Takes::Panes => slot.view.takes_pointer(p),
                 Takes::Bounds => inside(slot.view.bounds(), p),
@@ -318,13 +350,24 @@ impl Host {
     }
 
     /// A press at `p`: the view under it takes it, and keeps the pointer until the release.
-    /// None when no view is there.
-    pub fn press(&mut self, p: (f64, f64), now: Instant) -> Option<ViewId> {
+    /// What the press activated at once (a slider's value), if anything; None when no view is
+    /// there.
+    pub fn press(&mut self, p: (f64, f64), now: Instant) -> Option<(ViewId, Option<Activated>)> {
         let id = self.at(p)?;
-        self.views[id.0].view.state_mut().button(true, now);
+        if let Some(left) = self.hovered.filter(|&h| h != id.0) {
+            self.views[left].view.state_mut().pointer_leave();
+        }
+        let state = self.views[id.0].view.state_mut();
+        state.pointer_motion(p.0, p.1);
+        let activated = state.button(true, now);
         self.pressed = Some(id.0);
         self.hovered = Some(id.0);
-        Some(id)
+        Some((id, activated))
+    }
+
+    /// The view a press is held in.
+    pub fn pressed(&self) -> Option<ViewId> {
+        self.pressed.map(ViewId)
     }
 
     /// The release: to the view pressed, with what it activated, if anything.
@@ -378,9 +421,14 @@ impl Host {
         self.views
             .iter()
             .filter(|s| s.shown)
-            .flat_map(|s| match s.takes {
-                Takes::Panes => s.view.panes().map(|(_, r)| r).collect(),
-                Takes::Bounds => vec![s.view.bounds()],
+            .flat_map(|s| {
+                let rects: Vec<Rect> = match s.takes {
+                    Takes::Panes => s.view.panes().map(|(_, r)| r).collect(),
+                    Takes::Bounds => vec![s.view.bounds()],
+                };
+                rects
+                    .into_iter()
+                    .filter_map(move |r| s.clip.map_or(Some(r), |c| intersect(r, c)))
             })
             .collect()
     }
@@ -517,7 +565,10 @@ mod tests {
             "the gap under a card is not taken"
         );
         // A press on a card keeps the pointer in its view, even over the panel.
-        assert_eq!(host.press(on_a, std::time::Instant::now()), Some(cards));
+        assert_eq!(
+            host.press(on_a, std::time::Instant::now()).map(|(v, _)| v),
+            Some(cards)
+        );
         host.motion((5., 5.));
         let (from, _) = host.release(std::time::Instant::now()).unwrap();
         assert_eq!(from, cards, "the release goes to the view pressed");
@@ -526,6 +577,28 @@ mod tests {
         host.show(whole, false);
         assert_eq!(host.at((5., 5.)), None);
         assert_eq!(host.pointer_rects().len(), before - 1);
+    }
+
+    #[test]
+    fn a_clipped_view_takes_the_pointer_only_where_it_is_seen_unless_pressed_in_it() {
+        use super::{Host, Takes};
+        let mut host = Host::new();
+        let list = host.add(laid(panel("p"), [0., 0., 200., 400.]), Takes::Bounds);
+        host.clip(list, Some([0., 0., 200., 100.]));
+        assert_eq!(host.at((5., 50.)), Some(list));
+        assert_eq!(host.at((5., 150.)), None, "scrolled out of its viewport");
+        assert_eq!(host.pointer_rects(), vec![[0., 0., 200., 100.]]);
+        host.press((5., 50.), std::time::Instant::now());
+        host.motion((5., 150.));
+        assert_eq!(
+            host.pressed(),
+            Some(list),
+            "a held press follows the pointer out"
+        );
+        assert_eq!(
+            host.release(std::time::Instant::now()).map(|(v, _)| v),
+            Some(list)
+        );
     }
 
     #[test]

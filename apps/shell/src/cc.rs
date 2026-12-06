@@ -21,6 +21,7 @@ pub mod edit;
 use crate::cclayout::{self as layout, Size, Tile};
 use crate::popup::Look;
 use crate::status::Status;
+use nk::HostView;
 use nk::prelude::*;
 use nk_render::{Canvas, Color, ImageFit, Raster};
 use nk_text::{Rect, TextBackend, TextStyle};
@@ -103,14 +104,7 @@ pub struct Cc {
     pub detail_scale: f64,
     detail_generation: u64,
     panel: [f64; 4],
-    /// The grid as an nk-view view: layout, hover, press, focus, keys and washes (VIEW.md
-    /// §12.4). The editor still places the tiles and scrolls them (edit mode is step 4).
-    state: nk::ViewState,
-    tokens: Option<nk::Tokens>,
-    types: Option<nk::TypeScale>,
     appearance: Option<nk_platform::portal::Appearance>,
-    /// The frame last painted: the washes Hyalo is given.
-    last: nk::Frame,
     /// The tile to focus once the grid is laid out again (back from a detail), and whether
     /// it shows the ring: only when the keyboard went back.
     refocus: Option<(Target, bool)>,
@@ -134,9 +128,6 @@ impl Default for Cc {
 
 impl Cc {
     pub fn new() -> Self {
-        let mut state = nk::ViewState::new(REGIONS);
-        // The editor places the tiles' glass and scrolls it; the content goes with it.
-        state.set_slides(false);
         Self {
             editor: Default::default(),
             tiles: vec![],
@@ -145,11 +136,7 @@ impl Cc {
             detail_scale: 1.,
             detail_generation: 0,
             panel: [0.; 4],
-            state,
-            tokens: None,
-            types: None,
             appearance: None,
-            last: Default::default(),
             refocus: None,
             icons: nk_icons::Icons::new("", &[], &crate::paths::icon_reference())
                 .map_err(|e| eprintln!("nidara-shell: no icons for the Control Center: {e}"))
@@ -164,6 +151,7 @@ impl Cc {
     /// The tiles for this frame, under the right group's glass ending at `right`.
     pub fn place(
         &mut self,
+        view: &mut HostView,
         right: f64,
         top: f64,
         status: &Status,
@@ -183,26 +171,25 @@ impl Cc {
             detail.refresh(status, self.panel, look);
             self.panel = detail.panel;
         } else if let Some(look) = look {
-            self.lay(status, look);
+            self.lay(view, status, look);
         }
     }
 
     /// The grid laid out where the editor puts it: from the viewport's left, scrolled by the
     /// editor's offset, as tall as the rows the tiles reach.
-    fn lay(&mut self, status: &Status, look: &mut Look) {
+    fn lay(&mut self, view: &mut HostView, status: &Status, look: &mut Look) {
         if self.appearance.as_ref() != Some(&look.appearance) {
             self.appearance = Some(look.appearance.clone());
-            self.types = nk::TypeScale::load(&look.exports, &look.appearance)
-                .map_err(|e| eprintln!("nidara-shell: the view has no type scale: {e}"))
-                .ok();
-            self.tokens = crate::nc_view::tokens(&look.exports, &look.appearance)
-                .map_err(|e| eprintln!("nidara-shell: the CC grid has no tokens: {e}"))
-                .ok()
-                .filter(|_| self.types.is_some());
-            self.state
-                .set_reduced_motion(look.appearance.reduced_motion);
+            let types = nk::TypeScale::load(&look.exports, &look.appearance)
+                .map_err(|e| eprintln!("nidara-shell: the view has no type scale: {e}"));
+            let tokens = crate::nc_view::tokens(&look.exports, &look.appearance)
+                .map_err(|e| eprintln!("nidara-shell: the CC grid has no tokens: {e}"));
+            match (tokens, types) {
+                (Ok(t), Ok(ty)) => view.set_style(t, ty, look.appearance.reduced_motion),
+                _ => view.clear_style(),
+            }
         }
-        let Some(tokens) = self.tokens.clone() else {
+        let Some(tokens) = view.tokens().cloned() else {
             return;
         };
         let base = look.base.clone();
@@ -210,15 +197,15 @@ impl Cc {
         let views = self.editor.build(status, Some(look), &base);
         self.editor.lay_out(
             views,
-            tokens.with_types(self.types.as_ref().expect("loaded look")),
+            tokens.with_types(view.types().expect("loaded look")),
             &mut look.text,
             self.detail_scale,
         );
         self.tiles = self.editor.tiles.clone();
-        let view = grid_view(&self.tiles, status, Some(look), &base, &tokens.tile);
-        self.lay_view(&view, &tokens, &mut look.text);
+        let tree = grid_tree(&self.tiles, status, Some(look), &base, &tokens.tile);
+        self.lay_tree(view, &tree, &mut look.text);
     }
-    fn lay_view(&mut self, view: &nk::Node, tokens: &nk::Tokens, text: &mut dyn TextBackend) {
+    fn lay_tree(&mut self, view: &mut HostView, tree: &nk::Node, text: &mut dyn TextBackend) {
         let rows = self
             .tiles
             .iter()
@@ -232,27 +219,22 @@ impl Cc {
             layout::GRID_WIDTH,
             rows as f64 * (layout::UNIT + layout::GAP) - layout::GAP,
         ];
-        self.state.layout_in(
-            view,
-            bounds,
-            self.detail_scale,
-            tokens.with_types(
-                self.types
-                    .as_ref()
-                    .expect("tokens and type scale loaded together"),
-            ),
-            text,
-            std::time::Instant::now(),
-        );
+        view.show(tree, bounds, self.detail_scale, text);
         if let Some((t, ring)) = self.refocus.take() {
-            self.focus(t);
+            self.focus(view, t);
             if !ring {
-                self.state.hide_ring();
+                view.state_mut().hide_ring();
             }
         }
     }
 
-    pub fn open_detail(&mut self, page: &'static str, status: &Status, look: Option<&mut Look>) {
+    pub fn open_detail(
+        &mut self,
+        view: &mut HostView,
+        page: &'static str,
+        status: &Status,
+        look: Option<&mut Look>,
+    ) {
         if self.editor.active {
             return;
         }
@@ -263,24 +245,24 @@ impl Cc {
         detail.refresh(status, self.panel, look);
         self.panel = detail.panel;
         self.detail = Some(detail);
-        self.state.pointer_leave();
+        view.state_mut().pointer_leave();
     }
     pub fn view_id(&self) -> u64 {
         self.detail_generation
     }
     /// Back from a detail or edit mode, the ring on the tile it returns to as its page's own
     /// focus had it: a Back row pressed with the keyboard shows it, with the pointer not.
-    pub fn back(&mut self) -> bool {
+    pub fn back(&mut self, view: &mut HostView) -> bool {
         let keyboard = self
             .detail
             .as_ref()
             .is_some_and(|d| d.state.focus_visible());
-        self.back_by(keyboard)
+        self.back_by(view, keyboard)
     }
     /// Back, `keyboard` saying whether a key asked (Escape) or not (the panel closing).
-    pub fn back_by(&mut self, keyboard: bool) -> bool {
+    pub fn back_by(&mut self, view: &mut HostView, keyboard: bool) -> bool {
         if self.editor.active {
-            self.state.blur();
+            view.state_mut().blur();
             self.editor.toggle();
             return true;
         }
@@ -294,9 +276,9 @@ impl Cc {
             false
         }
     }
-    pub fn focus(&mut self, target: Target) {
+    pub fn focus(&mut self, view: &mut HostView, target: Target) {
         if let Target::Edit(t) = target {
-            self.state.blur();
+            view.state_mut().blur();
             self.editor.reveal(t);
             self.editor.set_focus(Some(t), true);
             return;
@@ -308,7 +290,7 @@ impl Cc {
         } else {
             self.editor.set_focus(None, false);
             if let Some(key) = key_of(target) {
-                self.state.request(&key, false);
+                view.state_mut().request(&key, false);
             }
             if let Target::Tile(id)
             | Target::OpenDetail(id)
@@ -320,10 +302,15 @@ impl Cc {
         }
     }
     /// The grid's focus, as a target.
-    fn focused(&self) -> Option<Target> {
-        self.state.focus().and_then(target_of)
+    fn focused(&self, view: &HostView) -> Option<Target> {
+        view.state().focus().and_then(target_of)
     }
-    pub fn key(&mut self, key: &nk_wayland::Key, status: &Status) -> Option<Act> {
+    pub fn key(
+        &mut self,
+        view: &mut HostView,
+        key: &nk_wayland::Key,
+        status: &Status,
+    ) -> Option<Act> {
         if self.editor.active {
             return self.editor.key(key, status);
         }
@@ -334,7 +321,7 @@ impl Cc {
         if [0xff09, 0xfe20].contains(&key.sym) {
             // The Tab order is the readers': the editor's button, then the tiles.
             let choices: Vec<_> = self
-                .nodes(0, status, None)
+                .nodes(view, 0, status, None)
                 .into_iter()
                 .filter(|(n, _)| !n.actions.is_empty())
                 .map(|(_, t)| t)
@@ -346,7 +333,7 @@ impl Cc {
                 .editor
                 .focus()
                 .map(Target::Edit)
-                .or_else(|| self.focused())
+                .or_else(|| self.focused(view))
                 .and_then(|f| choices.iter().position(|t| *t == f));
             let index = match current {
                 Some(i) if key.shift || key.sym == 0xfe20 => {
@@ -355,7 +342,7 @@ impl Cc {
                 Some(i) => (i + 1) % choices.len(),
                 None => 0,
             };
-            self.focus(choices[index]);
+            self.focus(view, choices[index]);
             return None;
         }
         let input = match key.sym {
@@ -367,16 +354,22 @@ impl Cc {
             _ => return None,
         };
         if input == K::Activate {
-            let target = self.focused()?;
-            return self.action(target, status, None);
+            let target = self.focused(view)?;
+            return self.action(view, target, status, None);
         }
-        let a = self.state.key(input)?;
-        self.activated(a, status)
+        let a = view.state_mut().key(input)?;
+        self.activated(view, a, status)
     }
-    pub fn action(&mut self, target: Target, status: &Status, value: Option<f64>) -> Option<Act> {
+    pub fn action(
+        &mut self,
+        view: &mut HostView,
+        target: Target,
+        status: &Status,
+        value: Option<f64>,
+    ) -> Option<Act> {
         match target {
             Target::Edit(t) => {
-                self.state.blur();
+                view.state_mut().blur();
                 self.editor.action(t, status)
             }
             Target::Detail(id) => self.detail.as_mut()?.action(id, value).map(Act::Detail),
@@ -384,9 +377,9 @@ impl Cc {
         }
     }
     /// What a control the view reports asks of the services.
-    fn activated(&mut self, a: nk::Activated, status: &Status) -> Option<Act> {
+    fn activated(&mut self, view: &mut HostView, a: nk::Activated, status: &Status) -> Option<Act> {
         match target_of(&a.key)? {
-            Target::Slider(id) => set_value(id, self.state.value(&a.key)? / 100., status),
+            Target::Slider(id) => set_value(id, view.state_mut().value(&a.key)? / 100., status),
             t => self.toggle(t, status),
         }
     }
@@ -466,20 +459,20 @@ impl Cc {
     }
 
     /// A slider is held by the pointer, or a tile by the editor.
-    pub fn dragging(&self) -> bool {
-        self.holding() || self.editor.dragging()
+    pub fn dragging(&self, view: &HostView) -> bool {
+        self.holding(view) || self.editor.dragging()
     }
-    fn holding(&self) -> bool {
+    fn holding(&self, view: &HostView) -> bool {
         self.detail.is_none()
-            && self
-                .state
+            && view
+                .state()
                 .press()
                 .and_then(target_of)
                 .is_some_and(|t| matches!(t, Target::Slider(_)))
     }
 
     /// What is under `p`, when it does something.
-    pub fn target_at(&self, p: (f64, f64)) -> Option<Target> {
+    pub fn target_at(&self, view: &HostView, p: (f64, f64)) -> Option<Target> {
         if self.detail.is_none()
             && let Some(t) = self.editor.target(p)
         {
@@ -495,7 +488,7 @@ impl Cc {
             return None;
         }
         // The innermost control the pointer reaches, as the view hit-tests.
-        self.state
+        view.state()
             .placed()
             .iter()
             .rfind(|n| match &n.what {
@@ -508,7 +501,12 @@ impl Cc {
     }
 
     /// The pointer moved: the hover, and a held slider's value.
-    pub fn motion(&mut self, p: (f64, f64), status: &Status) -> (bool, Option<Act>) {
+    pub fn motion(
+        &mut self,
+        view: &mut HostView,
+        p: (f64, f64),
+        status: &Status,
+    ) -> (bool, Option<Act>) {
         if self.editor.active {
             return (self.editor.motion(p, status), None);
         }
@@ -516,39 +514,73 @@ impl Cc {
             let (changed, act) = detail.motion(p);
             return (changed || act.is_some(), act.map(Act::Detail));
         }
-        // The grid is seen through the viewport; a held slider follows the pointer anywhere.
-        if !inside(self.editor.viewport, p) && !self.holding() {
-            return (self.state.pointer_leave(), None);
-        }
-        let changed = self.state.pointer_motion(p.0, p.1);
-        let act = self.state.slid().and_then(|a| self.activated(a, status));
-        (changed || act.is_some(), act)
+        // The grid's pointer is the host's (it clips the grid to the viewport, and a held
+        // slider follows the pointer anywhere): only what a held slider's move asks is here.
+        let _ = p;
+        let act = view
+            .state_mut()
+            .slid()
+            .and_then(|a| self.activated(view, a, status));
+        (act.is_some(), act)
     }
 
     pub fn leave(&mut self) -> bool {
         if let Some(d) = &mut self.detail {
             return d.leave();
         }
-        self.editor.leave() | self.state.pointer_leave()
+        self.editor.leave()
     }
 
     /// A press on `p`: what it asks for at once (a slider's value); a button acts on release.
-    pub fn press(&mut self, p: (f64, f64), status: &Status) -> Option<Act> {
+    pub fn press(&mut self, view: &mut HostView, p: (f64, f64), status: &Status) -> Option<Act> {
         if self.detail.is_none() && (self.editor.active || self.editor.target(p).is_some()) {
-            self.state.blur();
+            view.state_mut().blur();
             return self.editor.press(p, status);
         }
         if let Some(d) = &mut self.detail {
             d.motion(p);
             return d.press().map(Act::Detail);
         }
-        if !inside(self.editor.viewport, p) {
-            return None;
-        }
+        // The grid's press is the host's: `grid_pressed` says what it asks.
+        None
+    }
+
+    /// Whether the grid is what takes the pointer: no detail page and no edit mode over it.
+    pub fn grid_shown(&self) -> bool {
+        self.detail.is_none() && !self.editor.active
+    }
+
+    /// Where the grid is seen: the editor's viewport, which it scrolls in.
+    pub fn grid_clip(&self) -> [f64; 4] {
+        self.editor.viewport
+    }
+
+    /// Whether the editor takes a press at `p` before the grid (its Edit button).
+    pub fn editor_at(&self, p: (f64, f64)) -> bool {
+        self.detail.is_none() && self.editor.target(p).is_some()
+    }
+
+    /// The host gave the grid a press: the editor's focus goes, and what the press asked at
+    /// once (a slider's value), if anything.
+    pub fn grid_pressed(
+        &mut self,
+        view: &mut HostView,
+        a: Option<nk::Activated>,
+        status: &Status,
+    ) -> Option<Act> {
         self.editor.set_focus(None, false);
-        self.state.pointer_motion(p.0, p.1);
-        let a = self.state.button(true, std::time::Instant::now())?;
-        self.activated(a, status)
+        a.and_then(|a| self.activated(view, a, status))
+    }
+
+    /// The host gave the grid the release: what it asks (a button released over itself, a
+    /// slider's last value).
+    pub fn grid_released(
+        &mut self,
+        view: &mut HostView,
+        a: Option<nk::Activated>,
+        status: &Status,
+    ) -> Option<Act> {
+        a.and_then(|a| self.activated(view, a, status))
     }
 
     pub fn release_edit(&mut self, status: &Status) -> Option<Act> {
@@ -584,24 +616,14 @@ impl Cc {
             let act = d.release().map(Act::Detail);
             return (held || act.is_some(), act);
         }
-        let held = self.holding() || self.state.press().is_some();
-        let act = self
-            .state
-            .button(false, std::time::Instant::now())
-            .and_then(|a| self.activated(a, status));
-        (held || act.is_some(), act)
-    }
-
-    /// The panel closed under a held pointer: nothing it held acts.
-    pub fn cancel(&mut self) {
-        self.state.pointer_leave();
-        let _ = self.state.button(false, std::time::Instant::now());
+        let _ = status;
+        (false, None)
     }
 
     /// The value a slider shows: the held one while it is held.
-    fn shown(&self, id: &'static str, status: &Status) -> f64 {
+    fn shown(&self, view: &HostView, id: &'static str, status: &Status) -> f64 {
         key_of(Target::Slider(id))
-            .and_then(|k| self.state.value(&k))
+            .and_then(|k| view.state().value(&k))
             .map_or_else(|| value_of(id, status), |v| v / 100.)
     }
 
@@ -729,14 +751,14 @@ impl Cc {
 
     /// The washes over the glass the last painted frame declared: badges at rest, what is
     /// on, the hover and the press (nk-view's, VIEW.md §12.4).
-    pub fn states(&self, _status: &Status) -> Vec<StateRegion> {
+    pub fn states(&self, view: &HostView, _status: &Status) -> Vec<StateRegion> {
         if let Some(d) = &self.detail {
             return d.states();
         }
         if self.editor.active {
             return self.editor.states();
         }
-        let mut out = self.last.states.clone();
+        let mut out = view.frame().states.clone();
         out.extend(self.editor.states());
         out
     }
@@ -759,6 +781,7 @@ impl Cc {
     /// tiles' own opaque base and the washes, painted here (D5).
     pub fn paint(
         &mut self,
+        view: &mut HostView,
         c: &mut Canvas,
         look: &mut Look,
         status: &Status,
@@ -770,31 +793,19 @@ impl Cc {
         }
         self.editor.paint_under(c, fallback);
         c.clip(rect(self.editor.viewport));
-        if !self.editor.layered
-            && let Some(tokens) = self.tokens.clone()
-        {
+        if !self.editor.layered && view.tokens().is_some() {
             if let Some(base) = fallback {
                 for p in &self.tiles {
                     c.rounded_rect(rect(p.rect), radius_of(p), base);
                 }
             }
-            self.last = self.state.frame(&tokens, std::time::Instant::now());
             let cover = self.cover(status);
             let (icons, glyphs) = (&mut self.icons, &mut self.glyphs);
             let mut glyph = |name: &str, size: f64| glyph(icons, glyphs, name, size);
-            if let Err(e) = self.state.paint(
-                c,
-                tokens.with_types(
-                    self.types
-                        .as_ref()
-                        .expect("tokens and type scale loaded together"),
-                ),
-                &mut glyph,
-                fallback.is_some().then_some(&self.last),
-            ) {
+            if let Err(e) = view.paint(c, &mut glyph, fallback.is_none()) {
                 eprintln!("nidara-shell: the CC grid cannot be drawn: {e}");
             }
-            paint_slots(c, look, &self.state, status, cover.as_deref(), &mut glyph);
+            paint_slots(c, look, view.state(), status, cover.as_deref(), &mut glyph);
         }
         c.pop_clip();
         self.editor.paint(c, look, fallback);
@@ -810,6 +821,7 @@ impl Cc {
     /// draws it, with its Remove mark when it can be removed.
     pub fn paint_edit_layer(
         &mut self,
+        view: &mut HostView,
         id: &'static str,
         c: &mut Canvas,
         look: &mut Look,
@@ -818,27 +830,23 @@ impl Cc {
         let Some(mut placed) = self.tiles.iter().find(|p| p.tile.id == id).copied() else {
             return Ok(());
         };
-        let Some(tokens) = self.tokens.clone() else {
+        let (Some(tokens), Some(types)) = (view.tokens().cloned(), view.types().cloned()) else {
             return Ok(());
         };
         placed.rect[0] = 6.;
         placed.rect[1] = 6.;
         let base = look.base.clone();
-        let view = tile_view(&placed, status, Some(look), &base, &tokens.tile);
+        let tree = tile_view(&placed, status, Some(look), &base, &tokens.tile);
         let state = self.layers.entry(id).or_insert_with(|| {
             let mut s = nk::ViewState::new(REGIONS);
             s.set_slides(false);
             s
         });
         state.layout_in(
-            &view,
+            &tree,
             placed.rect,
             self.detail_scale,
-            tokens.with_types(
-                self.types
-                    .as_ref()
-                    .expect("tokens and type scale loaded together"),
-            ),
+            tokens.with_types(&types),
             &mut look.text,
             std::time::Instant::now(),
         );
@@ -852,16 +860,7 @@ impl Cc {
         let state = &self.layers[id];
         let (icons, glyphs) = (&mut self.icons, &mut self.glyphs);
         let mut glyph = |name: &str, size: f64| glyph(icons, glyphs, name, size);
-        state.paint(
-            c,
-            tokens.with_types(
-                self.types
-                    .as_ref()
-                    .expect("tokens and type scale loaded together"),
-            ),
-            &mut glyph,
-            None,
-        )?;
+        state.paint(c, tokens.with_types(&types), &mut glyph, None)?;
         paint_slots(c, look, state, status, cover.as_deref(), &mut glyph);
         if !layout::meta_of(id).unwrap().fixed {
             crate::notification_card::text(
@@ -884,6 +883,7 @@ impl Cc {
     /// the view.
     pub fn nodes(
         &self,
+        view: &HostView,
         first: nk_a11y::NodeId,
         status: &Status,
         look: Option<&Look>,
@@ -901,7 +901,7 @@ impl Cc {
         if self.editor.active {
             return out;
         }
-        let focus = self.focused().filter(|_| self.editor.focus().is_none());
+        let focus = self.focused(view).filter(|_| self.editor.focus().is_none());
         let bounds = |r: [f64; 4]| Bounds {
             x: r[0],
             y: r[1],
@@ -920,7 +920,7 @@ impl Cc {
             let target = primary(id, p.tile.size);
             let mut node = match target {
                 Target::Slider(_) => {
-                    let v = self.shown(id, status);
+                    let v = self.shown(view, id, status);
                     let mut n = Node::new(nid, Role::Slider, text(name_key(id)));
                     n.value = Some(ValueInfo {
                         min: 0.,
@@ -990,7 +990,7 @@ impl Cc {
                     );
                     let enabled = enabled(target, status);
                     let r = key_of(target)
-                        .and_then(|k| self.state.rect(&k))
+                        .and_then(|k| view.state().rect(&k))
                         .unwrap_or(p.rect);
                     control.bounds = bounds(r);
                     control.states.disabled = !enabled;
@@ -1115,7 +1115,7 @@ fn corner_of(size: Size) -> nk::Corner {
 }
 
 /// The grid: each tile on its cells, the editor's placement (VIEW.md §12.4).
-fn grid_view(
+fn grid_tree(
     tiles: &[Placed],
     status: &Status,
     look: Option<&Look>,
@@ -2221,9 +2221,76 @@ fn call<B: serde::Serialize + zbus::zvariant::DynamicType>(
         .map_err(|e| e.to_string())
 }
 
+/// The grid's view, before it is laid out: the editor places the tiles' glass and scrolls it,
+/// and the content goes with it, so nothing slides on its own.
+pub fn grid_view() -> nk::HostView {
+    let mut v = nk::HostView::new(REGIONS);
+    v.state_mut().set_slides(false);
+    v
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The control centre with its grid on a host, its pointer routed as the bar routes it.
+    struct Laid {
+        m: Cc,
+        host: nk::Host,
+        id: nk::ViewId,
+    }
+    impl std::ops::Deref for Laid {
+        type Target = Cc;
+        fn deref(&self) -> &Cc {
+            &self.m
+        }
+    }
+    impl std::ops::DerefMut for Laid {
+        fn deref_mut(&mut self) -> &mut Cc {
+            &mut self.m
+        }
+    }
+    impl Laid {
+        fn new() -> Self {
+            let mut host = nk::Host::new();
+            let id = host.add(grid_view(), nk::Takes::Bounds);
+            Self {
+                m: Cc::new(),
+                host,
+                id,
+            }
+        }
+        fn sync(&mut self) {
+            self.host.show(self.id, self.m.grid_shown());
+            self.host.clip(self.id, Some(self.m.grid_clip()));
+        }
+        fn motion(&mut self, p: (f64, f64), s: &Status) -> (bool, Option<Act>) {
+            self.sync();
+            let moved = self.host.motion(p);
+            let (changed, act) = self.m.motion(self.host.view_mut(self.id), p, s);
+            (moved || changed, act)
+        }
+        fn press(&mut self, p: (f64, f64), s: &Status) -> Option<Act> {
+            self.sync();
+            let editor = self.host.at(p) == Some(self.id) && self.m.editor_at(p);
+            if !editor && let Some((_, a)) = self.host.press(p, std::time::Instant::now()) {
+                return self.m.grid_pressed(self.host.view_mut(self.id), a, s);
+            }
+            self.m.press(self.host.view_mut(self.id), p, s)
+        }
+        fn release(&mut self, s: &Status) -> (bool, Option<Act>) {
+            if let Some((_, a)) = self.host.release(std::time::Instant::now()) {
+                return (
+                    true,
+                    self.m.grid_released(self.host.view_mut(self.id), a, s),
+                );
+            }
+            self.m.release(s)
+        }
+        fn dragging(&self) -> bool {
+            self.m.dragging(self.host.view(self.id))
+        }
+    }
     use crate::status::{Brightness, Night, Volume};
 
     fn status() -> Status {
@@ -2240,7 +2307,7 @@ mod tests {
         }
     }
 
-    fn placed(cc: &Cc, id: &str) -> Placed {
+    fn placed(cc: &Laid, id: &str) -> Placed {
         *cc.tiles.iter().find(|p| p.tile.id == id).unwrap()
     }
 
@@ -2265,7 +2332,7 @@ mod tests {
     #[test]
     fn edit_detail_back_and_refocus_never_publish_two_focused_nodes() {
         use nk_a11y::{Node, Role, Tree};
-        let mut cc = Cc::new();
+        let mut cc = Laid::new();
         let status = status();
         let stored = layout::Stored::default();
         let mut snapshot = nk_a11y::Snapshot::default();
@@ -2273,29 +2340,35 @@ mod tests {
             match step {
                 0 => {
                     cc.editor.toggle();
-                    cc.focus(Target::Edit(edit::Target::Tile("screenshot")));
+                    cc.m.focus(
+                        cc.host.view_mut(cc.id),
+                        Target::Edit(edit::Target::Tile("screenshot")),
+                    );
                 }
                 1 => {
-                    cc.back();
+                    cc.m.back(cc.host.view_mut(cc.id));
                 }
                 2 => {
-                    cc.open_detail("screenshot", &status, None);
+                    cc.m.open_detail(cc.host.view_mut(cc.id), "screenshot", &status, None);
                 }
                 3 => {
-                    cc.back();
+                    cc.m.back(cc.host.view_mut(cc.id));
                 }
                 4 => {
-                    cc.focus(Target::Edit(edit::Target::Toggle));
+                    cc.m.focus(cc.host.view_mut(cc.id), Target::Edit(edit::Target::Toggle));
                 }
                 _ => {
                     cc.editor.toggle();
-                    cc.focus(Target::Edit(edit::Target::Tile("media")));
+                    cc.m.focus(
+                        cc.host.view_mut(cc.id),
+                        Target::Edit(edit::Target::Tile("media")),
+                    );
                 }
             }
-            cc.place(900., 36., &status, &stored, None);
+            cc.m.place(cc.host.view_mut(cc.id), 900., 36., &status, &stored, None);
             let mut root = Node::new(1, Role::Panel, "Control Center");
             let mut nodes = std::collections::BTreeMap::new();
-            for (node, _) in cc.nodes(100, &status, None) {
+            for (node, _) in cc.m.nodes(cc.host.view(cc.id), 100, &status, None) {
                 root.children.push(node.id);
                 nodes.insert(node.id, node);
             }
@@ -2307,7 +2380,7 @@ mod tests {
     #[test]
     fn semantic_ids_survive_hardware_arrival_and_a_slider_becoming_a_detail_button() {
         use nk_a11y::{Node, Role, Tree};
-        let mut cc = Cc::new();
+        let mut cc = Laid::new();
         let mut status = status();
         let mut stored = layout::Stored::default();
         let mut snapshot = nk_a11y::Snapshot::default();
@@ -2321,10 +2394,10 @@ mod tests {
             if step == 2 {
                 stored.sizes.insert("volume".into(), "1x1".into());
             }
-            cc.place(900., 36., &status, &stored, None);
+            cc.m.place(cc.host.view_mut(cc.id), 900., 36., &status, &stored, None);
             let mut root = Node::new(1, Role::Panel, "Control Center");
             let mut nodes = std::collections::BTreeMap::new();
-            for (node, _) in cc.nodes(100, &status, None) {
+            for (node, _) in cc.m.nodes(cc.host.view(cc.id), 100, &status, None) {
                 root.children.push(node.id);
                 nodes.insert(node.id, node);
             }
@@ -2350,8 +2423,15 @@ mod tests {
 
     #[test]
     fn the_panel_hangs_under_the_right_group_and_holds_the_grid() {
-        let mut cc = Cc::new();
-        cc.place(1916., 36., &status(), &Default::default(), None);
+        let mut cc = Laid::new();
+        cc.m.place(
+            cc.host.view_mut(cc.id),
+            1916.,
+            36.,
+            &status(),
+            &Default::default(),
+            None,
+        );
         // Without Wi-Fi, Bluetooth and a backlight: four rows.
         assert_eq!(
             cc.panel,
@@ -2370,30 +2450,35 @@ mod tests {
 
     /// The grid laid out as the bar lays it, with the exported tokens; None (skipped)
     /// without them.
-    fn laid(s: &Status, stored: &layout::Stored) -> Option<(Cc, nk::Tokens)> {
-        let mut cc = Cc::new();
-        cc.place(1916., 36., s, stored, None);
+    fn laid(s: &Status, stored: &layout::Stored) -> Option<(Laid, nk::Tokens)> {
+        let mut cc = Laid::new();
+        cc.m.place(cc.host.view_mut(cc.id), 1916., 36., s, stored, None);
         relaid(&mut cc, s).map(|t| (cc, t))
     }
-    fn relaid(cc: &mut Cc, s: &Status) -> Option<nk::Tokens> {
+    fn relaid(cc: &mut Laid, s: &Status) -> Option<nk::Tokens> {
         let tokens = crate::nc_view::exported_tokens()?;
-        cc.tokens = Some(tokens.clone());
-        cc.types = Some(crate::nc_view::exported_types()?);
-        let view = grid_view(&cc.tiles, s, None, &TextStyle::default(), &tokens.tile);
+        cc.host
+            .view_mut(cc.id)
+            .set_style(tokens.clone(), crate::nc_view::exported_types()?, false);
+        let tree = grid_tree(&cc.tiles, s, None, &TextStyle::default(), &tokens.tile);
         let mut text =
             nk_text::ParleyBackend::new(Arc::new(nk_text::FontSet::discover_required().unwrap()))
                 .unwrap();
-        cc.lay_view(&view, &tokens, &mut text);
+        cc.m.lay_tree(cc.host.view_mut(cc.id), &tree, &mut text);
         Some(tokens)
     }
     fn centre(r: [f64; 4]) -> (f64, f64) {
         (r[0] + r[2] / 2., r[1] + r[3] / 2.)
     }
-    fn rect_of(cc: &Cc, t: Target) -> [f64; 4] {
-        cc.state.rect(&key_of(t).unwrap()).unwrap()
+    fn rect_of(cc: &Laid, t: Target) -> [f64; 4] {
+        cc.host
+            .view(cc.id)
+            .state()
+            .rect(&key_of(t).unwrap())
+            .unwrap()
     }
     /// A press and its release where it went down: what either asked.
-    fn click(cc: &mut Cc, p: (f64, f64), s: &Status) -> Option<Act> {
+    fn click(cc: &mut Laid, p: (f64, f64), s: &Status) -> Option<Act> {
         let pressed = cc.press(p, s);
         cc.release(s).1.or(pressed)
     }
@@ -2405,8 +2490,8 @@ mod tests {
             return;
         };
         let badge = rect_of(&cc, Target::Badge("night_light"));
-        let checked = |cc: &Cc, s: &Status| {
-            cc.nodes(1, s, None)
+        let checked = |cc: &Laid, s: &Status| {
+            cc.m.nodes(cc.host.view(cc.id), 1, s, None)
                 .into_iter()
                 .find(|(_, t)| *t == Target::Badge("night_light"))
                 .map(|(n, _)| n.states.checked)
@@ -2520,13 +2605,13 @@ mod tests {
         assert!(cc.dragging());
         let (_, act) = cc.motion((t[0] - 50., t[1]), &s);
         assert_eq!(act, Some(Act::Volume(0.)));
-        assert_eq!(cc.shown("volume", &s), 0.);
+        assert_eq!(cc.m.shown(cc.host.view(cc.id), "volume", &s), 0.);
         assert!(cc.release(&s).0);
         assert!(!cc.dragging());
         // Released, it shows where it was let go until the service's value is laid out.
-        assert_eq!(cc.shown("volume", &s), 0.);
+        assert_eq!(cc.m.shown(cc.host.view(cc.id), "volume", &s), 0.);
         relaid(&mut cc, &s);
-        assert_eq!(cc.shown("volume", &s), 0.4);
+        assert_eq!(cc.m.shown(cc.host.view(cc.id), "volume", &s), 0.4);
         // Brightness: the device's raw range.
         s.brightness = Some(Brightness {
             device: "panel".into(),
@@ -2535,7 +2620,14 @@ mod tests {
             max: 400,
             current: 100,
         });
-        cc.place(1916., 36., &s, &Default::default(), None);
+        cc.m.place(
+            cc.host.view_mut(cc.id),
+            1916.,
+            36.,
+            &s,
+            &Default::default(),
+            None,
+        );
         relaid(&mut cc, &s);
         let t = rect_of(&cc, Target::Slider("brightness"));
         assert_eq!(
@@ -2562,34 +2654,43 @@ mod tests {
             ctrl: false,
             alt: false,
         };
-        let order: Vec<_> = cc
-            .nodes(0, &s, None)
-            .into_iter()
-            .filter(|(n, _)| !n.actions.is_empty())
-            .map(|(_, t)| t)
-            .collect();
-        for t in &order {
-            cc.key(&key(0xff09), &s);
-            assert_eq!(
-                cc.editor.focus().map(Target::Edit).or_else(|| cc.focused()),
-                Some(*t)
-            );
-            let focused: Vec<_> = cc
-                .nodes(0, &s, None)
+        let order: Vec<_> =
+            cc.m.nodes(cc.host.view(cc.id), 0, &s, None)
                 .into_iter()
-                .filter(|(n, _)| n.states.focused)
+                .filter(|(n, _)| !n.actions.is_empty())
                 .map(|(_, t)| t)
                 .collect();
+        for t in &order {
+            cc.m.key(cc.host.view_mut(cc.id), &key(0xff09), &s);
+            assert_eq!(
+                cc.editor
+                    .focus()
+                    .map(Target::Edit)
+                    .or_else(|| cc.m.focused(cc.host.view(cc.id))),
+                Some(*t)
+            );
+            let focused: Vec<_> =
+                cc.m.nodes(cc.host.view(cc.id), 0, &s, None)
+                    .into_iter()
+                    .filter(|(n, _)| n.states.focused)
+                    .map(|(_, t)| t)
+                    .collect();
             if !matches!(t, Target::Edit(_)) {
                 assert_eq!(focused, vec![*t]);
             }
         }
         // Focus on the volume: the arrows move it by its step from what the service says.
-        cc.focus(Target::Slider("volume"));
-        assert_eq!(cc.key(&key(0xff53), &s), Some(Act::Volume(0.45)));
+        cc.m.focus(cc.host.view_mut(cc.id), Target::Slider("volume"));
+        assert_eq!(
+            cc.m.key(cc.host.view_mut(cc.id), &key(0xff53), &s),
+            Some(Act::Volume(0.45))
+        );
         // Enter on a toggle toggles it.
-        cc.focus(Target::Tile("dark_mode"));
-        assert_eq!(cc.key(&key(0xff0d), &s), Some(Act::Dark(true)));
+        cc.m.focus(cc.host.view_mut(cc.id), Target::Tile("dark_mode"));
+        assert_eq!(
+            cc.m.key(cc.host.view_mut(cc.id), &key(0xff0d), &s),
+            Some(Act::Dark(true))
+        );
     }
 
     #[test]
@@ -2599,19 +2700,39 @@ mod tests {
             return;
         };
         // The pointer pressed Back: the tile has the focus, without its ring.
-        cc.open_detail("screenshot", &s, None);
-        assert!(cc.back());
-        cc.place(1916., 36., &s, &Default::default(), None);
+        cc.m.open_detail(cc.host.view_mut(cc.id), "screenshot", &s, None);
+        assert!(cc.m.back(cc.host.view_mut(cc.id)));
+        cc.m.place(
+            cc.host.view_mut(cc.id),
+            1916.,
+            36.,
+            &s,
+            &Default::default(),
+            None,
+        );
         relaid(&mut cc, &s);
-        assert_eq!(cc.focused(), Some(Target::OpenDetail("screenshot")));
-        assert!(!cc.state.focus_visible());
+        assert_eq!(
+            cc.m.focused(cc.host.view(cc.id)),
+            Some(Target::OpenDetail("screenshot"))
+        );
+        assert!(!cc.host.view(cc.id).state().focus_visible());
         // Escape: with it.
-        cc.open_detail("screenshot", &s, None);
-        assert!(cc.back_by(true));
-        cc.place(1916., 36., &s, &Default::default(), None);
+        cc.m.open_detail(cc.host.view_mut(cc.id), "screenshot", &s, None);
+        assert!(cc.m.back_by(cc.host.view_mut(cc.id), true));
+        cc.m.place(
+            cc.host.view_mut(cc.id),
+            1916.,
+            36.,
+            &s,
+            &Default::default(),
+            None,
+        );
         relaid(&mut cc, &s);
-        assert_eq!(cc.focused(), Some(Target::OpenDetail("screenshot")));
-        assert!(cc.state.focus_visible());
+        assert_eq!(
+            cc.m.focused(cc.host.view(cc.id)),
+            Some(Target::OpenDetail("screenshot"))
+        );
+        assert!(cc.host.view(cc.id).state().focus_visible());
     }
 
     #[test]
@@ -2627,9 +2748,9 @@ mod tests {
             return;
         };
         let t = &tokens.tile;
-        let washes = |cc: &mut Cc| {
-            cc.last = cc.state.frame(&tokens, std::time::Instant::now());
-            cc.states(&s)
+        let washes = |cc: &mut Laid| {
+            cc.host.view_mut(cc.id).declare();
+            cc.m.states(cc.host.view(cc.id), &s)
         };
         let at = |w: &[StateRegion], r: [f64; 4]| {
             w.iter()
@@ -2671,7 +2792,14 @@ mod tests {
         };
         // An output short enough that the last row lies past the viewport.
         cc.detail_height = 300.;
-        cc.place(1916., 36., &s, &Default::default(), None);
+        cc.m.place(
+            cc.host.view_mut(cc.id),
+            1916.,
+            36.,
+            &s,
+            &Default::default(),
+            None,
+        );
         relaid(&mut cc, &s);
         let v = cc.editor.viewport;
         let bottom = v[1] + v[3];
@@ -2686,8 +2814,12 @@ mod tests {
             bottom.max(hidden.rect[1]) + 5.,
         );
         cc.motion(p, &s);
-        cc.last = cc.state.frame(&tokens, std::time::Instant::now());
-        assert!(cc.states(&s).iter().all(|x| x.wash != tokens.washes.hover));
+        cc.host.view_mut(cc.id).declare();
+        assert!(
+            cc.m.states(cc.host.view(cc.id), &s)
+                .iter()
+                .all(|x| x.wash != tokens.washes.hover)
+        );
         assert_eq!(click(&mut cc, p, &s), None);
     }
 }

@@ -174,6 +174,8 @@ pub struct Bar {
     host: nk::Host,
     banner_id: nk::ViewId,
     nc_id: nk::ViewId,
+    /// The control centre's grid; its detail pages and edit mode route their own pointer.
+    cc_id: nk::ViewId,
     /// The banners, on the kit's notification card (`banner_view.rs`).
     banners: crate::banner_view::View,
     card_shape: Vec<(u64, u64)>,
@@ -289,6 +291,8 @@ impl Bar {
             .and_then(|d| d.format("%x").ok())
             .map_or(m::Order::DayFirst, |s| m::order_of(&s));
         let mut host = nk::Host::new();
+        let cc_id = host.add(crate::cc::grid_view(), nk::Takes::Bounds);
+        host.show(cc_id, false);
         let nc_id = host.add(
             nk::HostView::new(crate::nc_view::REGIONS),
             nk::Takes::Bounds,
@@ -303,6 +307,7 @@ impl Bar {
             host,
             banner_id,
             nc_id,
+            cc_id,
             banners: Default::default(),
             card_shape: vec![],
             card_hover: None,
@@ -487,8 +492,10 @@ impl Bar {
         };
         if self.cc_open() {
             self.cc.detail_height = self.output_height as f64;
+            let right = self.panel_right();
             self.cc.place(
-                self.panel_right(),
+                self.host.view_mut(self.cc_id),
+                right,
                 m::TOP + m::CAPSULE_H,
                 &self.frame.status,
                 &self.frame.cc_layout,
@@ -777,6 +784,16 @@ impl Bar {
 
     fn cc_open(&self) -> bool {
         self.transients.as_ref() == Some(&BarPanel::ControlCenter)
+    }
+
+    /// Which of the host's views take the pointer now: the centre when open, the control
+    /// centre's grid when it is open with no detail page or edit mode over it, seen through
+    /// the editor's viewport.
+    fn sync_views(&mut self) {
+        self.host.show(self.nc_id, self.nc_open());
+        self.host
+            .show(self.cc_id, self.cc_open() && self.cc.grid_shown());
+        self.host.clip(self.cc_id, Some(self.cc.grid_clip()));
     }
 
     fn nc_open(&self) -> bool {
@@ -1190,9 +1207,10 @@ impl Bar {
             .as_ref()
             .is_some_and(|l| l.appearance.reduced_motion);
         self.cc_appear.set(open, std::time::Instant::now(), reduced);
-        self.cc.cancel();
+        // Closing under a held pointer: nothing the grid held acts.
+        self.host.show(self.cc_id, false);
         if !open {
-            self.cc.back_by(false);
+            self.cc.back_by(self.host.view_mut(self.cc_id), false);
             self.cc.editor.close();
         }
         let _ = self.requests.send(crate::hub::Request::NotificationPanel {
@@ -1410,8 +1428,12 @@ impl Bar {
                 if self.cc.detail.as_ref().is_some_and(|d| d.page == page) {
                     return;
                 }
-                self.cc
-                    .open_detail(page, &self.frame.status, self.look.as_mut());
+                self.cc.open_detail(
+                    self.host.view_mut(self.cc_id),
+                    page,
+                    &self.frame.status,
+                    self.look.as_mut(),
+                );
                 if page == "clipboard" {
                     if self.cc_writer.is_none() {
                         self.cc_writer = self
@@ -1429,7 +1451,7 @@ impl Bar {
                 return;
             }
             crate::cc::Act::Detail(crate::cc::detail::Action::Back) => {
-                self.cc.back();
+                self.cc.back(self.host.view_mut(self.cc_id));
                 return;
             }
             crate::cc::Act::Detail(crate::cc::detail::Action::Capture { mode, copy }) => {
@@ -1637,8 +1659,13 @@ impl Bar {
             let look = self.look.as_mut().unwrap();
             w.paint_layer(layer, |frame| {
                 let mut c = Canvas::new(frame.pixel_width, frame.pixel_height, frame.scale);
-                self.cc
-                    .paint_edit_layer(id, &mut c, look, &self.frame.status)?;
+                self.cc.paint_edit_layer(
+                    self.host.view_mut(self.cc_id),
+                    id,
+                    &mut c,
+                    look,
+                    &self.frame.status,
+                )?;
                 Ok(c.finish())
             })?;
         }
@@ -1779,10 +1806,12 @@ impl Bar {
                 width: panel[2],
                 height: panel[3],
             };
-            for (node, _) in self
-                .cc
-                .nodes(CC_TILES, &self.frame.status, self.look.as_ref())
-            {
+            for (node, _) in self.cc.nodes(
+                self.host.view(self.cc_id),
+                CC_TILES,
+                &self.frame.status,
+                self.look.as_ref(),
+            ) {
                 group.children.push(node.id);
                 tree.nodes.insert(node.id, node);
             }
@@ -1874,7 +1903,12 @@ impl Bar {
             return None;
         }
         self.cc
-            .nodes(CC_TILES, &self.frame.status, None)
+            .nodes(
+                self.host.view(self.cc_id),
+                CC_TILES,
+                &self.frame.status,
+                None,
+            )
             .into_iter()
             .find(|(n, _)| n.id == id)
             .map(|(_, t)| t)
@@ -1904,6 +1938,7 @@ impl Bar {
                 let target = self.cc_target(id);
                 if let Some(crate::cc::Target::Detail(id)) = target {
                     if let Some(act) = self.cc.action(
+                        self.host.view_mut(self.cc_id),
                         crate::cc::Target::Detail(id),
                         &self.frame.status,
                         Some(value),
@@ -1968,9 +2003,16 @@ impl Bar {
             }
             if let Some(target) = self.cc_target(id) {
                 if !activate {
-                    self.cc.focus(target);
+                    self.cc.focus(self.host.view_mut(self.cc_id), target);
                 }
-                if activate && let Some(act) = self.cc.action(target, &self.frame.status, None) {
+                if activate
+                    && let Some(act) = self.cc.action(
+                        self.host.view_mut(self.cc_id),
+                        target,
+                        &self.frame.status,
+                        None,
+                    )
+                {
                     self.act(act, w);
                 }
                 self.refresh(w);
@@ -2355,13 +2397,18 @@ impl Application for Bar {
             Event::Motion(x, y) => {
                 self.pointer = (x, y);
                 self.pointer_inside = true;
-                self.host.show(self.nc_id, self.nc_open());
+                self.sync_views();
                 if self.host.motion((x, y)) {
                     w.redraw();
+                    if self.host.shown(self.cc_id) {
+                        self.publish_semantics(w);
+                    }
                 }
                 self.card_hover(self.banners.at(self.host.view(self.banner_id), (x, y)));
                 if self.cc_open() {
-                    let (changed, act) = self.cc.motion((x, y), &self.frame.status);
+                    let (changed, act) =
+                        self.cc
+                            .motion(self.host.view_mut(self.cc_id), (x, y), &self.frame.status);
                     if let Some(act) = act {
                         self.act(act, w);
                     }
@@ -2402,13 +2449,28 @@ impl Application for Bar {
                     "nc-pointer-press",
                     serde_json::json!({"point":[p.0,p.1],"nc":self.nc_open(),"whole":self.input==[[-1;4]]}),
                 );
-                // A banner over the open centre takes the press first: the host holds the
-                // centre under the banners.
-                self.host.show(self.nc_id, self.nc_open());
-                if self.host.press(p, Instant::now()).is_some() {
-                    w.redraw();
+                // A banner over an open panel takes the press first: the host holds the
+                // panels under the banners. The editor's own controls over the grid go first.
+                self.sync_views();
+                let editor = self.host.at(p) == Some(self.cc_id) && self.cc.editor_at(p);
+                if !editor && let Some((id, activated)) = self.host.press(p, Instant::now()) {
+                    if id == self.cc_id {
+                        if let Some(act) = self.cc.grid_pressed(
+                            self.host.view_mut(self.cc_id),
+                            activated,
+                            &self.frame.status,
+                        ) {
+                            self.cc_act_from_input(act, Some(serial), w);
+                        }
+                        self.refresh(w);
+                    } else {
+                        w.redraw();
+                    }
                 } else if self.cc_open() && self.cc.contains(p) {
-                    if let Some(act) = self.cc.press(p, &self.frame.status) {
+                    if let Some(act) =
+                        self.cc
+                            .press(self.host.view_mut(self.cc_id), p, &self.frame.status)
+                    {
                         self.cc_act_from_input(act, Some(serial), w);
                     }
                     self.refresh(w);
@@ -2427,10 +2489,21 @@ impl Application for Bar {
                 // The view pressed says what the press was (a swipe ends in a tick).
                 if let Some((id, activated)) = self.host.release(Instant::now()) {
                     w.redraw();
-                    match activated {
-                        Some(a) if id == self.nc_id => self.nc_view_act(a, Some(serial), w),
-                        Some(a) => self.banner_act(a, Some(serial), w),
-                        None => {}
+                    if id == self.cc_id {
+                        if let Some(act) = self.cc.grid_released(
+                            self.host.view_mut(self.cc_id),
+                            activated,
+                            &self.frame.status,
+                        ) {
+                            self.cc_act_from_input(act, Some(serial), w);
+                        }
+                        self.refresh(w);
+                    } else {
+                        match activated {
+                            Some(a) if id == self.nc_id => self.nc_view_act(a, Some(serial), w),
+                            Some(a) => self.banner_act(a, Some(serial), w),
+                            None => {}
+                        }
                     }
                 }
                 let editing = self.cc.editor.active;
@@ -2475,16 +2548,20 @@ impl Application for Bar {
             }
             Event::Key(key) if self.cc_open() && key.sym == ESCAPE => {
                 if self.cc.editor.active {
-                    self.cc.key(&key, &self.frame.status);
+                    self.cc
+                        .key(self.host.view_mut(self.cc_id), &key, &self.frame.status);
                     self.refresh(w);
-                } else if self.cc.back_by(true) {
+                } else if self.cc.back_by(self.host.view_mut(self.cc_id), true) {
                     self.refresh(w);
                 } else {
                     self.toggle_cc(w);
                 }
             }
             Event::Key(key) if self.cc_open() => {
-                if let Some(act) = self.cc.key(&key, &self.frame.status) {
+                if let Some(act) =
+                    self.cc
+                        .key(self.host.view_mut(self.cc_id), &key, &self.frame.status)
+                {
                     self.cc_act_from_input(act, key.serial, w);
                 }
                 self.refresh(w);
@@ -2838,7 +2915,13 @@ impl Application for Bar {
             let look = self.look.as_mut().unwrap();
             c.push_zoom(pivot, now.scale);
             c.push_opacity(now.content);
-            self.cc.paint(&mut c, look, &self.frame.status, fallback);
+            self.cc.paint(
+                self.host.view_mut(self.cc_id),
+                &mut c,
+                look,
+                &self.frame.status,
+                fallback,
+            );
             c.pop_opacity();
             c.pop_zoom();
         }
@@ -2969,7 +3052,9 @@ impl Application for Bar {
         material.shapes = panes;
         if self.cc_visible() {
             let (mut groups, mut veils) = self.cc.glass(tokens, self.frame.reduce_transparency);
-            let mut states = self.cc.states(&self.frame.status);
+            let mut states = self
+                .cc
+                .states(self.host.view(self.cc_id), &self.frame.status);
             self.cc_look()
                 .material(self.panel_pivot(), &mut groups, &mut states, &mut veils);
             material.groups = groups;
