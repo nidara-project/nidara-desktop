@@ -123,3 +123,22 @@ into a key.
 3. Each missing piece as an issue against the Kit, or a link to the existing one.
 4. Original sources are read, never copied. Name their licence and revision; use original code
    and fictional data.
+
+## The translator prototype: `toolkit/porting/ui2nk.py`
+
+It reads `.ui` (GtkBuilder XML) and Blueprint files and applies these rules. Python 3 standard
+library only, no `blueprint-compiler`.
+
+```bash
+toolkit/porting/ui2nk.py FILE...             # a Rust sketch of each view
+toolkit/porting/ui2nk.py --report FILE...    # how much came across untouched
+toolkit/porting/ui2nk.py toolkit/porting/example.blp
+```
+
+The sketch does not build on its own. Values the widgets held become `m.<field>` reads on the
+model you write, handlers become action names, and each missing piece is a `// MISSING` note. A
+node it translates with a property it does not know carries a `/* TODO … */`. The report also
+counts objects inside a translated piece that it does not descend into yet (a button's own child,
+a row's prefix), so a high share cannot hide them. First measurements, on the sources read for
+#1275: about 70 % of the nodes the Kit must express came across untouched in Nautilus's
+interface files, and about 40 % in Baobab (its table and navigation pieces are missing in the Kit).
