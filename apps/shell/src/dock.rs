@@ -660,6 +660,11 @@ impl Dock {
             .map(|n| &self.frame.view.items[n])
             .filter(|i| i.kind != Kind::Separator)
             .map(|i| i.key.clone());
+        // The Kit's timing comes with the look; an item under the pointer is when it is needed.
+        if key.is_some() && self.ensure_look("no tooltips") {
+            let style = self.look.as_ref().unwrap().window.tokens.tooltip;
+            self.hover.set_style(style);
+        }
         if self.hover.over(key.as_deref(), Instant::now())
             && self
                 .tooltip
@@ -673,6 +678,7 @@ impl Dock {
     fn close_tooltip(&mut self, w: &mut Window) {
         if let Some(t) = self.tooltip.take() {
             t.close(w);
+            self.hover.hidden(Instant::now());
         }
     }
 
@@ -3416,7 +3422,17 @@ mod popup_presence_tests {
         dock.hide = crate::autohide::Hide::new(true);
         dock.hide.enter();
         dock.hide.tick(Instant::now(), false, true);
+        let tokens: serde_json::Value =
+            serde_json::from_str(include_str!("../../../toolkit/tokens/tooltip.json")).unwrap();
+        dock.hover
+            .set_style(nk::tooltip_from(&tokens["default"]).unwrap());
         dock.hover.over(Some("folder:0"), Instant::now());
+        assert!(
+            dock.hover
+                .due(Instant::now() + Duration::from_secs(60))
+                .is_some(),
+            "due before the popup was dismissed"
+        );
         dock.pressed = Some(0);
         dock.middle = Some(0);
         dock.long = Some((0, dock.pointer, Instant::now()));
@@ -3432,7 +3448,7 @@ mod popup_presence_tests {
         assert!(dock.pressed.is_none() && dock.middle.is_none() && dock.long.is_none());
         assert!(
             dock.hover
-                .due(Instant::now() + crate::tooltip::DELAY)
+                .due(Instant::now() + Duration::from_secs(60))
                 .is_none()
         );
         dock.hide.tick(

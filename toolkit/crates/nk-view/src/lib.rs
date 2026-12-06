@@ -20,6 +20,8 @@ mod layout;
 mod motion;
 mod popup_menu;
 pub use popup_menu::{MenuOutcome, MenuPlacement, PopupMenu};
+mod tooltip;
+pub use tooltip::{Tooltip, TooltipTiming};
 mod range;
 mod scrollbar;
 pub use scrollbar::ScrollbarStyle;
@@ -56,10 +58,10 @@ pub use tokens::{
     BadgeStyle, Bezier, ButtonStyle, CheckStyle, DisclosureStyle, DropdownStyle, EntryStyle,
     IconGridStyle, ListStyle, Look, MenuStyle, Motion, NotificationStyle, PictureGridStyle,
     PictureStyle, Radii, Radius, SegmentStyle, SliderStyle, Space, Spacing, SwatchStyle,
-    SwitchStyle, TileStyle, Tokens, TriggerStyle, Washes, badge_from, button_from, check_from,
-    disclosure_from, dropdown_from, entry_from, icon_grid_from, list_from, notification_from,
-    parse_color, picture_from, scrollbar_from, segmented_from, slider_from, swatch_from,
-    switch_from, tile_from,
+    SwitchStyle, TileStyle, Tokens, TooltipStyle, TriggerStyle, Washes, badge_from, button_from,
+    check_from, disclosure_from, dropdown_from, entry_from, icon_grid_from, list_from,
+    notification_from, parse_color, picture_from, scrollbar_from, segmented_from, slider_from,
+    swatch_from, switch_from, tile_from, tooltip_from,
 };
 pub use view::{
     Align, Axis, Cell, Corner, Ink, Justify, Key, Kind, Layer, Node, Padding, Role, Shown, Wash,
@@ -106,6 +108,8 @@ mod painted_tests;
 
 #[cfg(test)]
 mod tabs_tests;
+#[cfg(test)]
+mod tooltip_tests;
 
 #[cfg(test)]
 mod picture_tests;

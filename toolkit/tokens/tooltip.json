@@ -1,0 +1,15 @@
+{
+  "$comment": [
+    "The Kit's tooltip (nk::Tooltip, VIEW.md §27; #1275 and the dock's, #1186): paddingX and paddingY around its text (the Small type), radius its glass bubble's corner, maxWidth the width past which its text wraps, delayMs how long the pointer rests before the first shows, and graceMs how long after one closes the next shows at once. Taken from the dock's tooltip (11 x 6, radius 13, 500 ms). Proposed values; final values require owner live review.",
+    "Default applies to every dark/reduceTransparency variant; variants override whole fields like list.json. Exported once as tooltip in each components.json mode variant."
+  ],
+  "default": {
+    "paddingX": 11,
+    "paddingY": 6,
+    "radius": 13,
+    "maxWidth": 320,
+    "delayMs": 500,
+    "graceMs": 400
+  },
+  "variants": []
+}

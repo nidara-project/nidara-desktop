@@ -44,6 +44,7 @@ the tree with `.into()`. The setters every piece has (`grow`, `width`, `height`,
 | A part of a view in other forms at other widths (§24) | `nk::Adaptive` |
 | Rows of cells under columns, sorted from the headers; a tree of them (§25) | `nk::Table` (`nk::TableColumn`, `nk::TableRow`, `nk::TableSource`, `nk::TableSort`) |
 | Pages chosen from a strip of tabs that the app opens and closes (§26) | `nk::TabView` of `nk::Tab`s |
+| What a node says of itself when the pointer rests on it (§27) | `.tooltip(text)` on any node; `nk::Tooltip` and `nk::TooltipTiming` on a surface of its own |
 | File browser views | `nk::PlacesSidebar`, `nk::FileList`, `nk::PathBar` over `nk::files` |
 | Font preview and modal chooser | `nk::FontButton`, `nk::FontDialog` with `nk::FontChoice` |
 | Single-selection list inside a group | `nk::ListBox`, `nk::ListBoxOption` |
@@ -968,7 +969,7 @@ decides the rest. Each component has three layers, kept apart:
 | Large list, table, tree, tile grid | each row or tile, on press; Shift extends, Ctrl toggles; Enter or two presses open; arrows; type to jump | selection: one / many / none | `list` |
 | Popover | opens from its button; Escape, a press outside or its button close it; focus goes in and back | — | glass |
 | Menu | each item; press-drag-release chooses; submenus open on hover after a delay; ↑↓ → ← Enter Escape, type to jump | — | glass |
-| Tooltip | never responds; after 0.6 s still over a control, at once while another is up; gone on leave or press | text | glass |
+| Tooltip | never responds; after 0.5 s still over a control (`tooltip.json`), at once while another is up or just after; gone on leave, press, key or scroll (§27) | text | glass |
 | Scroll bar | over the content; widens on its lane; a press on the track moves a page | the user's setting | `scrollbar` |
 | Split view | the divider, 8 px of target; arrows move it when focused | position | — |
 | Dialog, alert | modal on its parent, centred; Escape cancels; Enter the default; destructive is red and never the default | default button | glass |
@@ -1846,3 +1847,34 @@ What a field says is the app's, as everywhere (§17): the app keeps each page's 
 Not carried yet: dragging a tab to reorder it or into another window, the overview of every tab
 (`Adw.TabOverview`, `Adw.TabButton`), a tab's menu, pinned tabs drawn narrow, a strip that
 scrolls when the tabs no longer fit, and an indicator (audio playing, loading) on a tab.
+
+## 27. Tooltip (#1275)
+
+`.tooltip(text)` on any node or component (`Node::tooltip`, `Widget::tooltip`) is a short
+text it says of itself: `Gtk.Widget:tooltip-text`, AppKit's `toolTip`, SwiftUI's `.help`. It is
+a property, not a piece in the tree, and an empty text is none.
+
+- **When it shows.** In an `AppWindow`, after the pointer rests on the node for the tokens'
+  `delayMs`; at once on the next thing while one shows, or within `graceMs` after it closed.
+  A press, a key or a scroll closes it, and it does not come back on that thing until the
+  pointer goes to another. When the keyboard moves the focus (a focus ring shows) to a node
+  that has one, or that lies in one that has one, it shows there too, unless the pointer is
+  over something else. Never while a list is open or the window is not active.
+- **Which.** The innermost node under the pointer that has one, enabled or not: a disabled
+  control still says what it is, or why it is off. A control without one under a node that
+  has one shows the node's.
+- **What it looks like.** A passive popup (no grab: it never takes the pointer, the keyboard
+  or a press) beside the node, below it unless Hyalo flips it, on the panel's glass with a
+  pointer toward the node (`bubble`), or an opaque bubble of its own without the glass. Its
+  text is the Small type in the window's ink, wrapped past `maxWidth`. Measures and timing
+  are `toolkit/tokens/tooltip.json`'s.
+- **What a reader hears.** The tooltip is the node's description, as GTK's, unless the node
+  has a description of its own or the tooltip says no more than its name.
+- **Other surfaces.** A surface that is not an app window opens one itself with the same
+  two pieces: `nk::Tooltip` (the popup: `open`, `follow`, `sync`, `close`) and
+  `nk::TooltipTiming` (when). The dock's items use them (`apps/shell/DOCK.md`).
+
+Not carried yet: tooltips on the buttons of a window's header (the frame's band), and on the
+bar's and the panels' controls; a tooltip with more than text (markup, a picture, a shortcut
+drawn as keys); one that follows the pointer; and a long press that shows it on touch.
+
