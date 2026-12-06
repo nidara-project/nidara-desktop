@@ -57,6 +57,56 @@ the tree with `.into()`. The setters every piece has (`grow`, `width`, `height`,
 `Node` stays the tree's one value (what `AppWindow` and `ViewState` take), but its constructors
 are the kit's own: the rest of this file names the public types.
 
+## The kit's levels (#1296, owner 2026-12-06)
+
+The owner's rule: **basic elements on one side, and widgets made from those elements on the
+other.** A ready-made assembly, such as the window with a sidebar that Settings has, makes that
+kind of app easy to build. It is optional, and it is not the shape every window has to take.
+GTK and SwiftUI are layered the same way. Every piece of the kit belongs to exactly one level,
+and **a new piece states its level before it is written**. A review asks that question first.
+
+| Level | What it is | May use | GTK | SwiftUI |
+|---|---|---|---|---|
+| **0. Platform** | Surfaces on screen, rendering, text, the reader bridge, icons, tokens and the portal | nothing of the kit above it | GDK, GSK, Pango, AT-SPI | the system |
+| **1. Basic elements** | The pieces a widget is made from: boxes, grid, overlay, scroll, reveal, text, icon, glass, drawing room; one placement; input behaviours; reader roles; motion | level 0, through a host only | `GtkWidget`, layout managers, event controllers, `GtkSnapshot` | stacks, `Text`, `Image`, modifiers, gestures |
+| **2. Widgets** | A button, a switch, an entry, a list, a menu, a popover… | level 1 only. It never opens a surface itself: it asks its host | `GtkButton`, `GtkEntry`, `GtkListView`, `GtkPopover` | `Button`, `TextField`, `List`, `.popover` |
+| **3. Ready-made assemblies** | Optional patterns made of widgets: a window with a sidebar, standard dialogs, file views, the shell's cards and tiles | levels 1 and 2. It adds no input, paint or placement mechanism of its own | `AdwNavigationSplitView`, `GtkFileDialog`, `AdwAboutDialog` | `NavigationSplitView`, `.fileImporter` |
+| **Host** | Puts a tree of levels 1–3 on a level 0 surface and runs it: layout, paint, input, focus, the reader, the surfaces its widgets ask for | everything; it contains no widget or assembly | `GtkWindow`, `GtkRoot`, gtk4-layer-shell | `Window`, `WindowGroup` |
+
+Rules that follow:
+- **Each level uses only the levels below it.** Nothing in levels 1–3 names a level 0 type. An
+  app sees level 0 only through its host.
+- **A host is the same for every kind of surface:** a toplevel, a layer surface, a popup, a
+  sublayer, a lock surface. A menu, a popover or a tooltip exists once. Its host decides whether it
+  opens in a popup or in a sublayer.
+- **A widget never computes where its own content goes** (#1200) and never loads its own style.
+  It takes the measures for its tokens from its host.
+- **An assembly can always be done without.** Whatever it does, an app can also build from the
+  widgets it uses. A window without a sidebar is a window, not a "simple" one.
+
+### Where each piece is today
+
+What this table records:
+- **Today**: where the piece is, as of 2026-12-06.
+- **Level**: where it belongs.
+- A **→** marks a piece in the wrong place, with where it goes.
+
+#1296 gives the order of the moves; the names follow #1294.
+
+| Level | Pieces | Today |
+|---|---|---|
+| 0 | `nk-wayland` (toplevel, layer shell, popups, `nidara-layers-v1` sublayers, session lock), `nk-render`, `nk-text` (`TextStyle`, `FontFace`), `nk-a11y`, `nk-icons`, `nk-platform` (portal appearance, token exports, materials), `nk-files` | In place. → `TextStyle` and `FontFace` are re-exported to apps; they should come through a host or a widget |
+| 1 | Nodes `Stack` (`Row`, `Column`), `Grid`, `Overlay` (with its `Layer`s), `Scroll`, `Reveal`, `Text`, `Icon`, `Spacer`, `Pane` (glass), `Drawing` and `Slot` (`Painter`); `Align`, `Axis`, `Justify`, `Padding`, `Corner`, `Space`, `Ink`, `Wash`; `Key`, `Role`, `Notice`; `ViewState` with its input, focus and motion (`Activated`, `KeyInput`, `ScrollBy`, `Ticked`, `Appear`); `Tokens`, `Radii`, `Motion`, `Bezier` | `view.rs`, `state.rs`, `layout.rs`, `motion.rs`, `appear.rs`, `tokens.rs`. → `Kind::Group` ("Settings' card") is a widget: level 2, made from a level 1 box with a background. → `Kind::Control` grows with every widget: split into #1200's pieces. → `Kind::Placeholder` belongs to `ListView`. → Five ways to place: one (#1200) |
+| 2 | `Label`, `Image`, `Picture`, `Avatar`, `Spinner`, `Badge`, `ShortcutHint`; `Button`, `CheckButton`, `Switch`, `Slider`, `SliderEnd`, `Segmented`, `Swatches`, `DropDown`, `MenuButton`, `PopoverButton`, `FontButton`, `TimeField`; `Entry`, `PasswordEntry`, `SearchEntry`, `Field`; `Expander`, `Revealer`; `Group`, `ListRow`, `ListBox`, `ListView`, `Table`, `PictureGrid`, `ImageCropper`, `Arrangement`, `Adaptive`; `TabView`, `Tab`, `TabButton`, `PageDeck`, `NavigationStack`, `SidebarList`; `Popover`, `PopupMenu` and `MenuItem`, `Tooltip`, `Toast`, `ToastOverlay`, `EmptyState`; the scroll bar | Made three ways: builders in `widgets.rs`, retained components in `components/`, and modules of their own (`popover.rs`, `popup_menu.rs`, `tooltip.rs`). → One way: #1200's component base. → `LayerMenu` is `PopupMenu` again for surfaces without popups: one menu, placed by its host. → The `*_from` style loaders (`button_from`…) leave the public API |
+| 3 | The window's sidebar, title band with back and forward, and narrow mode (`frame.rs`: `Sidebar`, `Band`, `FrameStyle`); `Dialog`, `Alert`, `FontDialog`, `ShortcutsDialog`; `FileList`, `PathBar`, `PlacesSidebar`; `TabOverview`; `WindowChooser`; `NotificationCard`; `Tile`, `SliderTile`; `IconItem`, `PanelLayout` | → The sidebar frame is built into the window host: it becomes an assembly placed inside a window (`NavigationSplitView`'s role). #1295 already makes it optional. → The rest sit at the root of `nk::` beside `Button`: they move to a module of their own |
+| Host | The window (`AppWindow` with `run_single_page`; `nk::Window` and `run_window` from #1295); popups opened by a window | → Only a toplevel has one. Every other surface is hosted by hand: the shell's control centre (`cc.rs`, `ccedit.rs`, `ccdetail.rs`), launcher, notification centre and banners, and the lock screen. Each keeps its own `ViewState`, paint, reader tree, pointer and keys, and the catalogue's "Desktop layer" row says "hand". → One host for every surface kind |
+
+The public API follows the levels:
+- **The root of `nk::`**: level 2 widgets and the host.
+- **`nk::node`**: level 1.
+- **A module of its own**: level 3.
+- **Level 0** is not re-exported.
+
 ## Why
 
 > **Superseded in part by #1079 (owner, 2026-11-12).** There is one kit, for apps and shell, with
