@@ -263,6 +263,10 @@ pub struct AppWindow {
     rebuilds: Vec<ReplyTarget>,
     convergence: Convergence,
     menu: crate::TransientGroup<Menu>,
+    /// The tooltip of what the pointer rests on, or the keyboard reached (VIEW.md §27): when
+    /// it may show, and the one showing, with the key of what it names.
+    tip_timing: crate::TooltipTiming<Key>,
+    tip: Option<(crate::Tooltip, Key)>,
     /// What the turn asked of the list, done in `commit`.
     menu_request: Option<MenuRequest>,
     /// The serial of the last press or key, which a list opened by it grabs with; None when
@@ -366,6 +370,8 @@ impl AppWindow {
             rebuilds: vec![],
             convergence: Convergence::default(),
             menu: crate::TransientGroup::default(),
+            tip_timing: crate::TooltipTiming::default(),
+            tip: None,
             menu_request: None,
             grab: None,
             keys: false,
@@ -654,7 +660,12 @@ impl AppWindow {
         if self.state.animating() || self.band.animating() || sliding || menu {
             16
         } else {
-            100
+            // Awake when a tooltip falls due.
+            let tip = self
+                .tip_timing
+                .wait(Instant::now(), &self.look.tokens.tooltip)
+                .map_or(100, |d| d.as_millis().clamp(1, 100) as u32);
+            tip.min(100)
         }
     }
 
@@ -855,6 +866,22 @@ impl AppWindow {
                 self.keys = true;
             }
             _ => {}
+        }
+        if matches!(
+            event,
+            Event::Button { pressed: true, .. } | Event::Key(_) | Event::Scroll(_)
+        ) {
+            self.tip_timing.press();
+        }
+        if let Event::PopupOverlay { id, event } = &event
+            && let Some((tip, _)) = self.tip.as_mut()
+            && tip.id() == *id
+        {
+            if !tip.event(event.clone()) {
+                self.tip = None;
+                self.tip_timing.hidden(now, &self.look.tokens.tooltip);
+            }
+            return Ok((true, out));
         }
         if let Some(m) = self.menu.as_ref() {
             match event {
@@ -1102,6 +1129,9 @@ impl AppWindow {
                 _ => unreachable!("host request already routed"),
             }
         }
+        // First the tooltip: a press that opens a list has quieted it, and the list's popup
+        // opens only when no other is open.
+        self.sync_tooltip(window);
         match self.menu_request.take() {
             Some(MenuRequest::Open { owner, list, keys }) => {
                 if let Err(error) = self.open_menu(owner.clone(), *list, keys, window) {
@@ -1482,6 +1512,74 @@ impl AppWindow {
 
     /// Closes the list, the focus back on its owner, its ring shown when the list was
     /// worked from the keyboard.
+    /// Opens, moves, paints or closes the tooltip for what the pointer rests on now
+    /// (VIEW.md §27). None while a list is open, the window is not active, or a press, a key
+    /// or a scroll quieted it.
+    fn sync_tooltip(&mut self, window: &mut Window) {
+        let now = Instant::now();
+        let style = self.look.tokens.tooltip;
+        let target = self
+            .state
+            .tooltip()
+            .filter(|_| self.active && self.menu.as_ref().is_none() && !self.suspended);
+        self.tip_timing.over(target.as_ref().map(|t| &t.0), now);
+        let due = self.tip_timing.due(now, &style).cloned();
+        let anchor = |r: crate::layout::Rect| {
+            [
+                r[0].floor() as i32,
+                r[1].floor() as i32,
+                r[2].ceil().max(1.) as i32,
+                r[3].ceil().max(1.) as i32,
+            ]
+        };
+        // The one showing goes when it is no longer due, or names another thing or text.
+        let keep = match (&self.tip, &target) {
+            (Some((tip, key)), Some((k, text, _))) => {
+                due.as_ref() == Some(key) && k == key && tip.text() == text
+            }
+            _ => false,
+        };
+        if !keep && let Some((tip, _)) = self.tip.take() {
+            tip.close(window);
+            self.tip_timing.hidden(now, &style);
+        }
+        let Some((key, text, rect)) = target else {
+            return;
+        };
+        if self.tip.is_none() && due.as_ref() == Some(&key) {
+            match crate::Tooltip::open(
+                window,
+                &self.look,
+                self.text.as_mut(),
+                &text,
+                anchor(rect),
+                PopupSide::Below,
+            ) {
+                Ok(tip) => {
+                    self.tip = Some((tip, key));
+                    self.tip_timing.shown();
+                }
+                Err(error) => {
+                    crate::diagnostics::warning(format!("open tooltip {}: {error}", key.0));
+                    // Not again on this thing.
+                    self.tip_timing.press();
+                }
+            }
+        }
+        if let Some((tip, _)) = self.tip.as_mut() {
+            let result = tip
+                .follow(window, anchor(rect), PopupSide::Below)
+                .and_then(|()| tip.sync(window, &self.look));
+            if let Err(error) = result {
+                crate::diagnostics::warning(format!("paint tooltip: {error}"));
+                if let Some((tip, _)) = self.tip.take() {
+                    tip.close(window);
+                }
+                self.tip_timing.press();
+            }
+        }
+    }
+
     fn close_menu(&mut self, window: &mut Window) {
         let Some(m) = self.menu.take() else {
             return;

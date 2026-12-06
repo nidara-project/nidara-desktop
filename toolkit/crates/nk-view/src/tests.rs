@@ -81,6 +81,13 @@ pub(crate) fn tokens() -> Tokens {
                 .unwrap()["default"],
         )
         .unwrap(),
+        tooltip: crate::tokens::tooltip_from(
+            &serde_json::from_str::<serde_json::Value>(include_str!(
+                "../../../tokens/tooltip.json"
+            ))
+            .unwrap()["default"],
+        )
+        .unwrap(),
         cropper: crate::tokens::cropper_from(&json!({"size": 320, "veil": "rgba(0, 0, 0, 0.55)",
             "edge": "rgba(255, 255, 255, 0.9)", "edgeWidth": 2, "keyStep": 0.05}))
         .unwrap(),
@@ -192,7 +199,7 @@ fn scrollbar() -> serde_json::Value {
         "cornerClear": 4, "hideMs": 1100, "fadeMs": 250, "widthTauMs": 45, "trackOpacity": 0.18,
         "color": "--nidara-surface-raised", "active": "--nidara-text-dim"})
 }
-fn style(size: f32) -> TextStyle {
+pub(crate) fn style(size: f32) -> TextStyle {
     TextStyle {
         size,
         line_height: 1.3,

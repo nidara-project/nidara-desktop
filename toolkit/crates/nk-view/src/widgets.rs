@@ -49,6 +49,11 @@ pub trait Widget: Into<Node> + Sized {
     fn glass(self) -> Self {
         self.map(Node::glass)
     }
+    /// What a tooltip says of it, after the pointer rests on it; also its description for a
+    /// reader (VIEW.md §27).
+    fn tooltip(self, text: impl Into<String>) -> Self {
+        self.map(|n| n.tooltip(text))
+    }
 }
 
 /// A type holding a built node, with the setters that apply to it.

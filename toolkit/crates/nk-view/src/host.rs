@@ -48,6 +48,7 @@ impl Tokens {
             adaptive: crate::tokens::adaptive_from(&set.components["adaptive"])?,
             table: crate::tokens::table_from(&set.components["table"])?,
             tabs: crate::tokens::tabs_from(&set.components["tabs"])?,
+            tooltip: crate::tokens::tooltip_from(&set.components["tooltip"])?,
             cropper: crate::tokens::cropper_from(&set.components["cropper"])?,
             button: button_from(&set.components["button"], &colors)?,
             tile: crate::tokens::tile_from(&set.components["tile"])?,

@@ -1457,6 +1457,46 @@ impl ViewState {
             .last()
     }
 
+    /// The tooltip due where the pointer is, or else on what the keyboard focused: the
+    /// innermost shown node with one under the pointer (enabled or not, as GTK's), else the
+    /// keyboard's focus or the nearest node holding it that has one. Its key, its text and
+    /// the rectangle it points at, in the surface's coordinates (VIEW.md §27).
+    pub fn tooltip(&self) -> Option<(Key, String, Rect)> {
+        let of = |i: usize| -> Option<(Key, String, Rect)> {
+            let p = &self.placed[i];
+            let text = p.tooltip.clone()?;
+            Some((p.key.clone(), text, p.visible()?))
+        };
+        if let Some(pt) = self.pointer
+            && self.on_bar(pt).is_none()
+            && self.capture.is_none()
+        {
+            let under = (0..self.placed.len()).rev().find(|&i| {
+                self.placed[i].tooltip.is_some()
+                    && self.shown(i)
+                    && self.placed[i].visible().is_some_and(|r| inside(r, pt))
+            });
+            if let Some(i) = under {
+                return of(i);
+            }
+            // Under the pointer with none: the pointer speaks, not the keyboard.
+            if self.hit(pt).is_some() {
+                return None;
+            }
+        }
+        if !self.focus_visible {
+            return None;
+        }
+        let mut i = self.focus.as_ref().and_then(|k| self.index(k));
+        while let Some(at) = i {
+            if self.placed[at].tooltip.is_some() && self.shown(at) {
+                return of(at);
+            }
+            i = self.placed[at].parent;
+        }
+        None
+    }
+
     fn rehover(&mut self) -> bool {
         let before = self.hover.clone();
         self.hover = self
@@ -2313,6 +2353,14 @@ impl ViewState {
                 },
                 _ => continue,
             };
+            // A tooltip is what describes it to a reader too, as GTK's, unless it has a
+            // description of its own or says no more than its name.
+            if let Some(tip) = &p.tooltip
+                && node.description.is_empty()
+                && *tip != node.name
+            {
+                node.description = tip.clone();
+            }
             let next_semantic = &mut self.next_semantic;
             let id = *self
                 .semantic_ids

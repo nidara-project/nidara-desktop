@@ -54,6 +54,10 @@ pub struct Node {
     /// it paints for itself.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub glass: bool,
+    /// A short text that says what it is or does, shown beside it after the pointer rests on
+    /// it (or the keyboard reaches it), and a reader's description of it (VIEW.md §27).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tooltip: Option<String>,
     pub kind: Kind,
 }
 
@@ -619,8 +623,17 @@ impl Node {
             list_row: false,
             rule: false,
             glass: false,
+            tooltip: None,
             kind,
         }
+    }
+    /// What a tooltip says of it (`Gtk.Widget:tooltip-text`, SwiftUI's `.help`): shown beside
+    /// it after the pointer rests on it, and its description for a reader (VIEW.md §27). An
+    /// empty text is none.
+    pub fn tooltip(mut self, text: impl Into<String>) -> Self {
+        let text = text.into();
+        self.tooltip = (!text.is_empty()).then_some(text);
+        self
     }
     /// Made of glass: any component, as it is, on Hyalo's glass in its own shape — a button,
     /// a field, a row. The glass replaces what it paints for itself at rest (its fill and its

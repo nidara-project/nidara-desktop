@@ -721,6 +721,43 @@ pub fn tabs_from(component: &Value) -> Result<TabsStyle, String> {
     }
     Ok(style)
 }
+/// The tooltip's measures and timing (`components.json` `tooltip`, from
+/// `toolkit/tokens/tooltip.json`): `nk::Tooltip` (VIEW.md §27).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TooltipStyle {
+    /// Around its text, across and down.
+    pub padding_x: f64,
+    pub padding_y: f64,
+    /// Its bubble's corner.
+    pub radius: f64,
+    /// Past this its text wraps.
+    pub max_width: f64,
+    /// How long the pointer rests before the first shows, and how long after one closes the
+    /// next shows at once.
+    pub delay: std::time::Duration,
+    pub grace: std::time::Duration,
+}
+pub fn tooltip_from(component: &Value) -> Result<TooltipStyle, String> {
+    let n = |k: &str| {
+        component[k]
+            .as_f64()
+            .filter(|v| v.is_finite() && *v >= 0.)
+            .ok_or_else(|| format!("tooltip: no {k}"))
+    };
+    let ms = |k: &str| n(k).map(|v| std::time::Duration::from_millis(v as u64));
+    let style = TooltipStyle {
+        padding_x: n("paddingX")?,
+        padding_y: n("paddingY")?,
+        radius: n("radius")?,
+        max_width: n("maxWidth")?,
+        delay: ms("delayMs")?,
+        grace: ms("graceMs")?,
+    };
+    if style.max_width <= 2. * style.padding_x {
+        return Err("tooltip: its text needs room inside its padding".into());
+    }
+    Ok(style)
+}
 /// The status pieces' measures and colours (`components.json` `status`, from
 /// `toolkit/tokens/status.json`): `nk::Spinner` and `nk::EmptyState` (VIEW.md §22), and
 /// `nk::Toast` (§23).
@@ -1464,6 +1501,8 @@ pub struct Tokens {
     pub table: TableStyle,
     /// The tabs' (`toolkit/tokens/tabs.json`).
     pub tabs: TabsStyle,
+    /// The tooltip's (`toolkit/tokens/tooltip.json`).
+    pub tooltip: TooltipStyle,
     /// The image cropper's (`toolkit/tokens/cropper.json`).
     pub cropper: CropperStyle,
     pub check: CheckStyle,
