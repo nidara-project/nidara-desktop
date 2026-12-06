@@ -832,12 +832,45 @@ impl From<ImageCropper> for Node {
     }
 }
 widget!(
-    /// Room the app paints in itself, `size` square: a picture, a mark, a gauge. Never a control.
+    /// Room painted by whoever made it, never a control. `new` is a square the surface paints
+    /// itself by key (a picture, a mark, a gauge); `painted` is room an app paints from its own
+    /// painter (`Gtk.DrawingArea`, SwiftUI's `Canvas`): a chart, a waveform, a canvas, a game.
     Slot
 );
 impl Slot {
     pub fn new(key: impl Into<Key>, size: f64) -> Self {
         Self(Node::slot(key, size))
+    }
+    /// `size` wide and tall (`.grow()` takes the room its stack has left), drawn by `paint`
+    /// with `nk-render` in surface coordinates, from `SlotFrame::origin`. The canvas is cut to
+    /// what of the slot shows and faded with it already. `name` is what a reader calls the
+    /// image it is (empty for decoration); `paint` must draw the same for the same data.
+    pub fn painted(
+        key: impl Into<Key>,
+        name: impl Into<String>,
+        size: (f64, f64),
+        paint: impl Fn(&mut nk_render::Canvas, &crate::SlotFrame) + 'static,
+    ) -> Self {
+        Self(Node::drawing(
+            key,
+            Part::Painted(crate::components::Painted {
+                name: name.into(),
+                description: String::new(),
+                size,
+                painter: crate::Painter::new(paint),
+            }),
+        ))
+    }
+    /// What a reader is told after a painted slot's name: what a chart shows, in words.
+    pub fn description(self, text: impl Into<String>) -> Self {
+        self.map(|mut n| {
+            if let Kind::Drawing(d) = &mut n.kind
+                && let Part::Painted(p) = d.part.as_mut()
+            {
+                p.description = text.into();
+            }
+            n
+        })
     }
 }
 widget!(

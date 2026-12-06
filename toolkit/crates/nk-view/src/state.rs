@@ -2303,7 +2303,12 @@ impl ViewState {
                     nk_a11y::Node::new(0, nk_a11y::Role::Label, full.clone())
                 }
                 What::Drawing(part) if p.control.is_none() => match part.component().image() {
-                    Some(said) => nk_a11y::Node::new(0, nk_a11y::Role::Image, said),
+                    Some(said) => {
+                        let mut n = nk_a11y::Node::new(0, nk_a11y::Role::Image, said);
+                        part.component()
+                            .semantics(&self.context(i), &mut n, &mut children);
+                        n
+                    }
                     None => continue,
                 },
                 _ => continue,

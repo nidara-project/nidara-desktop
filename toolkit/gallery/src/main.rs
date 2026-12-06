@@ -5,6 +5,7 @@
 //! the kit's (`AppWindow`); the app keeps its model, builds its page from it, and acts on what
 //! the window gives back.
 mod dialogs;
+mod drawing_page;
 mod files;
 mod hipstapaper;
 mod one_page;
@@ -192,6 +193,15 @@ impl Gallery {
         {
             self.rebuild();
             return;
+        }
+        // A segment reports its group's action and its place: `drawing-week:1`.
+        if let Some(Ok(week)) = action
+            .strip_prefix(drawing_page::WEEK_ACTION)
+            .and_then(|rest| rest.strip_prefix(':'))
+            .map(str::parse::<usize>)
+        {
+            self.model.drawing_week = week;
+            return self.rebuild();
         }
         if action.starts_with("files-") {
             self.model.files.activate(a);

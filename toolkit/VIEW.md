@@ -29,7 +29,7 @@ the tree with `.into()`. The setters every piece has (`grow`, `width`, `height`,
 | Over a base | `nk::Overlay` |
 | Tiles on cells; a scrolled region; open and close in place | `nk::Grid`, `nk::Scroll`, `nk::Revealer` |
 | Settings' card; a piece of glass | `nk::Group`, `nk::Pane` |
-| Room; a row not built; room the app paints | `nk::Spacer`, `nk::Placeholder`, `nk::Slot` |
+| Room; a row not built; room a surface or an app paints (§12.3) | `nk::Spacer`, `nk::Placeholder`, `nk::Slot` (`Slot::painted`, `nk::SlotFrame`) |
 | Text; a glyph | `nk::Label`, `nk::Image` |
 | A picture at a size; pictures to choose one of | `nk::Picture`, `nk::PictureGrid` |
 | A button (labelled, or `with_child` anything) | `nk::Button` |
@@ -601,6 +601,28 @@ an app's or a notice's picture (the NC does this today by key, `nc_view.rs` `art
 battery ring, the resource gauges, a media cover, a clipboard thumbnail. `nk-view` places it,
 clips it and gives its opacity (§6, §7); the surface paints it after the view, at that opacity
 (`nk-render` `push_opacity`). A slot is not a control and has no hover; a control can hold one.
+
+**An app paints one itself (#1273).** `nk::Slot::painted(key, name, (width, height), paint)` is
+room an app draws in (`Gtk.DrawingArea`, SwiftUI's `Canvas`, AppKit's `draw(_:)`): a chart, a
+waveform, a canvas, a game. The painter is part of the view the app builds, so it works the same
+in an `AppWindow`, in `nk::run_single_page` and on a shell surface, with no identifier to supply.
+
+- **What the painter is given.** `paint(canvas, frame)` draws with `nk-render` in surface
+  coordinates, from `SlotFrame::origin`, at `SlotFrame::size` as laid out (a slot that
+  `.grow()`s, or sits in a column, is wider than asked). `scale` is there for lines that must
+  fall on whole device pixels; `ink` is the window's `nk::Look` (its text inks, accent and
+  surface), so what the app draws follows the mode and the accent. The canvas is already cut to
+  `clip`, what of the slot shows, and faded to `opacity`: never multiply it in again.
+- **Repaint.** The painter runs whenever the window paints and must draw the same for the same
+  data. The window keeps what it drew (`nk-render` `RetainedFrame`) and compares it: a view
+  rebuilt with the same data repaints nothing, and new data repaints only the slot's rectangle
+  (`RetainedFrame::repainted` says what was drawn again).
+- **Readers.** A named slot is an `Image` with that name and `.description(text)` after it: a
+  chart says what it shows in words. An empty name is decoration, and a slot a control holds
+  is said as that control.
+
+Not carried yet: input on the slot itself (a canvas you draw on, a game's keys). Put the slot
+in a control for a press; pointer positions and keys inside it are a later step.
 
 ### 12.4 Tile grid (piece 7)
 

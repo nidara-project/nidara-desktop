@@ -57,6 +57,7 @@ Look the class up in `catalogue.json` by its `gtk` field. libadwaita rows map by
 | `Adw.ToastOverlay`, `Adw.Toast` | `nk::ToastOverlay` around the content, with the `nk::Toast` the app's model has on show; dismiss it on its `dismiss` action (VIEW.md §23) |
 | `Adw.StatusPage` | `nk::EmptyState`: `description`, `child`, `.loading()` for a page still loading |
 | `Gtk.ColumnView` (its `ColumnViewColumn`s); `Gtk.TreeExpander` over a `Gtk.TreeListModel` | `nk::Table` over the rows the app holds in their current order: a `nk::TableColumn` per column (`.sortable()` where it has a sorter), `.sort(..)` with the app's `nk::TableSort`, `.opens(..)` for a tree whose open rows the app flattens; the expander is drawn by the table and its child becomes `TableSource::cell` (VIEW.md §25) |
+| `Gtk.DrawingArea` (and an app's subclass of it, `BaobabRingschart`) | `nk::Slot::painted` at its `content-width`×`content-height` (`.grow()` where it expands): its draw func becomes the painter, its Cairo calls `nk-render`'s from `SlotFrame::origin`, its colours the frame's `ink`; give it a name and a description for readers (VIEW.md §12.3) |
 | `Gtk.Stack`, `Adw.ViewStack` (and their `StackPage`s) | `nk::PageDeck` of `nk::DeckPage`s: the page on show with its content, the rest `lazy`; `visible-child-name` becomes a model field (VIEW.md §20) |
 | `Adw.ButtonContent`, `Adw.ButtonRow` | `nk::Button` (`with_child` for icon and label) |
 | `Adw.SplitButton` | `nk::MenuButton` |
@@ -65,10 +66,11 @@ Look the class up in `catalogue.json` by its `gtk` field. libadwaita rows map by
 What has no Kit piece yet stops the port at that node. Mark it, do not imitate it with another
 component (the owner's rule: a missing piece is created in the Kit, never covered by an adapted
 one). The ones real apps hit most (#1275's inventory of Nautilus, Baobab and Clocks): Tabs,
-drawing area in an app (#1273), Tooltip, Popover, the shortcuts dialog.
+Tooltip, Popover, the shortcuts dialog.
 
 An app's own widget (`$NautilusPathBar`, `BaobabRingschart`) is not translated: find the Kit
-piece that does the same job (`nk::PathBar`) or, failing that, it is a missing piece too.
+piece that does the same job (`nk::PathBar`; Baobab's ring chart and treemap, which paint
+themselves, are `nk::Slot::painted`) or, failing that, it is a missing piece too.
 
 ## Properties
 
@@ -148,4 +150,5 @@ a row's prefix), so a high share cannot hide them. First measurements, on the so
 #1275, after the Page deck, the Navigation stack, the Spinner, the Empty state, the Toast and the
 Table: 80 % of the nodes the Kit must express come across untouched in Nautilus's interface files
 other than its shortcuts dialog (72 % before those pieces), and 56 % in Baobab (38 % before, 49 %
-before the Table; what is left there is mostly its shortcuts dialog and split view).
+before the Table; what is left there is mostly its shortcuts dialog and split view). The drawing
+area (#1273) moves neither: their drawing areas are built in code, not in interface files.
