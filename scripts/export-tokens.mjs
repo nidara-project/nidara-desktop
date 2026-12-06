@@ -145,6 +145,7 @@ const badge = JSON.parse(readFileSync(join(repo, "toolkit/tokens/badge.json"), "
 const status = JSON.parse(readFileSync(join(repo, "toolkit/tokens/status.json"), "utf8"))
 const adaptive = JSON.parse(readFileSync(join(repo, "toolkit/tokens/adaptive.json"), "utf8"))
 const table = JSON.parse(readFileSync(join(repo, "toolkit/tokens/table.json"), "utf8"))
+const tabs = JSON.parse(readFileSync(join(repo, "toolkit/tokens/tabs.json"), "utf8"))
 const cropper = JSON.parse(readFileSync(join(repo, "toolkit/tokens/cropper.json"), "utf8"))
 const check = JSON.parse(readFileSync(join(repo, "toolkit/tokens/check.json"), "utf8"))
 const wallpaper = JSON.parse(readFileSync(join(repo, "toolkit/tokens/wallpaper.json"), "utf8"))
@@ -205,6 +206,7 @@ for (const dark of [true, false])
             status: variantFor(status, dark, reduceTransparency),
             adaptive: variantFor(adaptive, dark, reduceTransparency),
             table: variantFor(table, dark, reduceTransparency),
+            tabs: variantFor(tabs, dark, reduceTransparency),
             cropper: variantFor(cropper, dark, reduceTransparency),
             check: variantFor(check, dark, reduceTransparency),
             rows: variantFor(rows, dark, reduceTransparency),

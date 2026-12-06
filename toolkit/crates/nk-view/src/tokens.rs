@@ -682,6 +682,45 @@ pub fn table_from(component: &Value) -> Result<TableStyle, String> {
     }
     Ok(style)
 }
+/// The tabs' measures (`components.json` `tabs`, from `toolkit/tokens/tabs.json`):
+/// `nk::TabView` (VIEW.md §26).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TabsStyle {
+    /// The strip's height, and each tab's.
+    pub height: f64,
+    /// Between tabs, and inside a tab around its title.
+    pub gap: Space,
+    pub padding: Space,
+    /// The square a tab's close button takes, and its glyph.
+    pub close: f64,
+    pub close_glyph: f64,
+}
+pub fn tabs_from(component: &Value) -> Result<TabsStyle, String> {
+    let n = |k: &str| {
+        component[k]
+            .as_f64()
+            .filter(|v| v.is_finite() && *v > 0.)
+            .ok_or_else(|| format!("tabs: no {k}"))
+    };
+    let step = |k: &str| -> Result<Space, String> {
+        let step = n(k)?;
+        Space::ALL
+            .into_iter()
+            .find(|s| format!("{s:?}") == format!("S{step}"))
+            .ok_or_else(|| format!("tabs: {k} is not a spacing step: {step}"))
+    };
+    let style = TabsStyle {
+        height: n("height")?,
+        gap: step("gap")?,
+        padding: step("padding")?,
+        close: n("close")?,
+        close_glyph: n("closeGlyph")?,
+    };
+    if style.close_glyph > style.close || style.close > style.height {
+        return Err("tabs: the close glyph fits its button, the button its tab".into());
+    }
+    Ok(style)
+}
 /// The status pieces' measures and colours (`components.json` `status`, from
 /// `toolkit/tokens/status.json`): `nk::Spinner` and `nk::EmptyState` (VIEW.md §22), and
 /// `nk::Toast` (§23).
@@ -1423,6 +1462,8 @@ pub struct Tokens {
     /// The width classes' (`toolkit/tokens/adaptive.json`).
     pub adaptive: AdaptiveStyle,
     pub table: TableStyle,
+    /// The tabs' (`toolkit/tokens/tabs.json`).
+    pub tabs: TabsStyle,
     /// The image cropper's (`toolkit/tokens/cropper.json`).
     pub cropper: CropperStyle,
     pub check: CheckStyle,

@@ -78,8 +78,8 @@ pub use widgets::{
     Label, ListBox, ListBoxOption, ListRow, ListView, MenuButton, MenuItem, MenuSeparator, NavPage,
     NavigationStack, Overlay, PageDeck, Pane, PasswordEntry, Picture, PictureGrid, Placeholder,
     Revealer, Row, Scroll, SearchEntry, Segmented, SidebarEntry, SidebarList, Slider, SliderEnd,
-    SliderRange, Slot, Spacer, Spinner, Swatches, Switch, Table, TimeField, Toast, ToastOverlay,
-    Widget, prelude,
+    SliderRange, Slot, Spacer, Spinner, Swatches, Switch, Tab, TabView, Table, TimeField, Toast,
+    ToastOverlay, Widget, prelude,
 };
 pub use window::{
     Alert, AlertCountdown, AppWindow, CONTENT, Dialog, DialogAnswer, DialogButton, DialogContent,
@@ -103,6 +103,9 @@ mod long_list_tests;
 
 #[cfg(test)]
 mod painted_tests;
+
+#[cfg(test)]
+mod tabs_tests;
 
 #[cfg(test)]
 mod picture_tests;

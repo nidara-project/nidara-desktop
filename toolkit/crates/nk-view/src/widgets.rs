@@ -302,6 +302,163 @@ impl NavigationStack {
         )
     }
 }
+/// One tab of a [TabView]: its key, its title, and its page when it is the one on show.
+#[derive(Clone, Debug)]
+#[must_use]
+pub struct Tab {
+    key: Key,
+    title: String,
+    icon: Option<String>,
+    closable: bool,
+    page: Option<Node>,
+}
+impl Tab {
+    pub fn new(key: impl Into<Key>, title: impl Into<String>, page: impl Into<Node>) -> Self {
+        Self {
+            key: key.into(),
+            title: title.into(),
+            icon: None,
+            closable: true,
+            page: Some(page.into()),
+        }
+    }
+    /// A tab whose page is not on show: not built, its retained state kept until the tab is
+    /// closed (§20).
+    pub fn lazy(key: impl Into<Key>, title: impl Into<String>) -> Self {
+        Self {
+            key: key.into(),
+            title: title.into(),
+            icon: None,
+            closable: true,
+            page: None,
+        }
+    }
+    /// An `nd-` glyph before its title.
+    pub fn icon(mut self, name: impl Into<String>) -> Self {
+        self.icon = Some(name.into());
+        self
+    }
+    /// No close button on this tab, though the others have one (`Adw.TabPage:pinned`'s).
+    pub fn fixed(mut self) -> Self {
+        self.closable = false;
+        self
+    }
+}
+/// Pages shown one at a time under a strip of their tabs (`Adw.TabView` with its `Adw.TabBar`,
+/// `Gtk.Notebook`, SwiftUI's `TabView`, VIEW.md §26). The app holds the tabs and which one
+/// shows; the strip reports a tab chosen, and with [TabView::close] a tab closed, by its key
+/// in `Value::Text`. The pages keep their state while hidden, as a [PageDeck]'s do.
+#[derive(Clone, Debug)]
+#[must_use]
+pub struct TabView {
+    key: Key,
+    name: String,
+    tabs: Vec<Tab>,
+    selected: Key,
+    choose: String,
+    close: Option<(String, String)>,
+    enabled: bool,
+}
+impl TabView {
+    /// `selected` is the key of the tab on show, which must be one of `tabs` and carry its
+    /// page; `name` is what a reader calls the strip; `choose` is reported with a tab's key
+    /// when it is chosen.
+    pub fn new(
+        key: impl Into<Key>,
+        name: impl Into<String>,
+        tabs: Vec<Tab>,
+        selected: impl Into<Key>,
+        choose: impl Into<String>,
+    ) -> Self {
+        Self {
+            key: key.into(),
+            name: name.into(),
+            tabs,
+            selected: selected.into(),
+            choose: choose.into(),
+            close: None,
+            enabled: true,
+        }
+    }
+    /// Tabs with a close button, which reports `action` with the tab's key, as Delete on the
+    /// strip does for the chosen one. `label` is what a reader calls the button before the
+    /// tab's title ("Close"), in the app's language.
+    pub fn close(mut self, action: impl Into<String>, label: impl Into<String>) -> Self {
+        self.close = Some((action.into(), label.into()));
+        self
+    }
+    pub fn enabled(mut self, on: bool) -> Self {
+        self.enabled = on;
+        self
+    }
+    /// The strip's key, under the view's `key`: to give it the focus.
+    pub fn strip_key(key: &Key) -> Key {
+        format!("{}/tabs", key.0).into()
+    }
+}
+impl From<TabView> for Node {
+    fn from(v: TabView) -> Node {
+        let selected = match v.tabs.iter().position(|t| t.key == v.selected) {
+            Some(i) => i,
+            None => {
+                if !v.tabs.is_empty() {
+                    crate::diagnostics::critical(format!(
+                        "tab view {} shows {}, which is not one of its tabs",
+                        v.key.0, v.selected.0
+                    ));
+                }
+                0
+            }
+        };
+        let (close, close_label) = v.close.map_or((None, String::new()), |(a, l)| (Some(a), l));
+        let strip_key = TabView::strip_key(&v.key);
+        let mut strip = Node::control(
+            strip_key.clone(),
+            v.name.clone(),
+            v.choose.clone(),
+            Node::spacer(format!("{}/body", strip_key.0)),
+        )
+        .enabled(v.enabled);
+        if let Kind::Control(c) = &mut strip.kind {
+            c.part = Some(Box::new(Part::TabStrip(crate::components::TabStrip {
+                name: v.name,
+                tabs: v
+                    .tabs
+                    .iter()
+                    .map(|t| crate::components::TabSpec {
+                        key: t.key.clone(),
+                        title: t.title.clone(),
+                        icon: t.icon.clone(),
+                        closable: t.closable,
+                    })
+                    .collect(),
+                selected,
+                choose: v.choose,
+                close,
+                close_label,
+            })));
+        }
+        let pages_key = format!("{}/pages", v.key.0);
+        let pages = if v.tabs.is_empty() {
+            Node::spacer(pages_key)
+        } else {
+            let shown = v.tabs[selected].key.clone();
+            let pages = v
+                .tabs
+                .into_iter()
+                .map(|t| DeckPage {
+                    key: t.key,
+                    page: t.page,
+                })
+                .collect();
+            // A tab's page comes at once, as GTK's do: the strip already says which it is.
+            PageDeck::new(pages_key, shown, pages).fade(false).into()
+        };
+        Column::new(v.key, vec![strip, pages.grow()])
+            .gap(Space::S2)
+            .into()
+    }
+}
 widget!(
     /// Children one under the other (SwiftUI's `VStack`).
     Column
