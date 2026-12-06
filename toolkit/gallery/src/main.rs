@@ -194,12 +194,14 @@ impl Gallery {
             self.rebuild();
             return;
         }
-        if action == drawing_page::WEEK_ACTION {
-            if let Some(nk::Value::Index(week)) = a.value {
-                self.model.drawing_week = week;
-            }
-            self.rebuild();
-            return;
+        // A segment reports its group's action and its place: `drawing-week:1`.
+        if let Some(Ok(week)) = action
+            .strip_prefix(drawing_page::WEEK_ACTION)
+            .and_then(|rest| rest.strip_prefix(':'))
+            .map(str::parse::<usize>)
+        {
+            self.model.drawing_week = week;
+            return self.rebuild();
         }
         if action.starts_with("files-") {
             self.model.files.activate(a);

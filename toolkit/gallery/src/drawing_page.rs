@@ -146,9 +146,9 @@ pub fn page(week: usize, t: &TypeScale) -> Vec<Node> {
                     nk::Row::new("dr/chart-row", vec![chart.into()]).into(),
                     note(
                         "dr/chart-note",
-                        "Choosing the other week repaints only the chart's rectangle. The \
-                         highest day is in the accent, and a reader hears an image with the \
-                         week in words.",
+                        "Choosing the other week repaints the chart's rectangle and the choice, nothing \
+                         else. The highest day is in the accent, and a reader hears an image \
+                         with the week in words.",
                     ),
                 ],
             )
