@@ -221,6 +221,12 @@ These are non-negotiable. Violating them produces bugs that are hard to debug be
     shell surfaces are debt that #1079 moves onto the kit. Exceptions are the
     owner's alone; the dock, with its own measure rule, may be one. A PR that adds a hand-made
     widget is not merged.
+    **And every piece of the kit has one LEVEL** (owner, 2026-12-06, #1296): platform, basic
+    elements, widgets made only from those elements, optional ready-made assemblies (a window
+    with a sidebar is one, not what every window is), and the host that runs a tree on any
+    surface. A new piece states its level before it is written; a widget never opens a
+    surface, places its own content or loads its own style. The table, and where each piece
+    stands today, are `toolkit/VIEW.md` → "The kit's levels".
 
 ## Quick orientation: where to start
 
@@ -352,7 +358,7 @@ apt.sh used to report as "the mirror is not answering" while every retry was doo
 ### Native structural widgets
 
 The Rust structural layer is `nk-view`, which apps reach as `nk::` (`crates/nidara-kit`): start at
-`toolkit/VIEW.md` §13 and the gallery (`toolkit/gallery`, its `catalogue.json` says where each
+`toolkit/VIEW.md` ("The kit's levels" first, then §13) and the gallery (`toolkit/gallery`, its `catalogue.json` says where each
 component stands and what GTK4, AppKit and SwiftUI call it: start there when porting an app). The old retained layer `nk-widgets` (#873) and its demo were deleted in #1103
 8z (d6); sections of `references/architecture.md` that describe its Tree are its record, not
 code. The checks' headless harness is `toolkit/harness/check-headless.sh`: a private cage →
