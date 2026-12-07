@@ -801,7 +801,7 @@ fn run(activation: Option<String>) -> Result<()> {
         },
         reduced_motion,
     )
-    .with_sidebar(labels);
+    .with_layout(nk::assemblies::SidebarLayout::new(labels));
     let size = nk_settings::exports::open_size(&exports)?;
     let mut settings = Settings {
         exports,

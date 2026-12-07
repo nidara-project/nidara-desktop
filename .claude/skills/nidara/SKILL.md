@@ -227,6 +227,9 @@ These are non-negotiable. Violating them produces bugs that are hard to debug be
     surface. A new piece states its level before it is written; a widget never opens a
     surface, places its own content or loads its own style. The table, and where each piece
     stands today, are `toolkit/VIEW.md` → "The kit's levels".
+    Use `Window::with_layout(SidebarLayout::new(labels))` for the split assembly. It
+    owns navigation and the narrow overlay. The window hosts its content, title
+    band and lifted pane (VIEW.md → "The sidebar assembly").
     **Placing is one rule** (#1200): a node's `Place` (`Node::across`, `down`, `margin`) over
     its parent's default, turned into a position only by `layout.rs`'s `settle`. Use
     `Node::margin_px` for component tokens already resolved to logical pixels. Never compute

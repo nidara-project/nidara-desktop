@@ -4045,7 +4045,15 @@ mod catalogue_tests {
         public.extend(exported(lib, "tooltip"));
         public.extend(exported(lib, "popover"));
         public.extend(
-            ["Window", "Alert", "Dialog", "FontDialog", "ShortcutsDialog"].map(String::from),
+            [
+                "Window",
+                "Alert",
+                "Dialog",
+                "FontDialog",
+                "ShortcutsDialog",
+                "assemblies::SidebarLayout",
+            ]
+            .map(String::from),
         );
         let cat = Catalogue::load().unwrap();
         let pages: BTreeSet<&str> = PAGES.iter().map(|(id, _, _)| *id).collect();

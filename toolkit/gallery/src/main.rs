@@ -562,12 +562,12 @@ fn run() -> Result<()> {
         Glyphs::new(nk_icons::Icons::nidara()?),
         appearance.reduced_motion,
     )
-    .with_sidebar(SidebarLabels {
+    .with_layout(nk::assemblies::SidebarLayout::new(SidebarLabels {
         show_sidebar: "Show sidebar".into(),
         hide_sidebar: "Hide sidebar".into(),
         back: "Back".into(),
         forward: "Forward".into(),
-    });
+    }));
     let colors = pages::colors_from(&exports.colors)?;
     let mut gallery = Gallery {
         colors,
