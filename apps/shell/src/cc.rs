@@ -92,6 +92,8 @@ struct Placed {
     rect: [f64; 4],
 }
 
+/// The least room a widget's own panel keeps from the output's left edge.
+const ALONE_EDGE: f64 = 8.;
 /// Where the grid's state regions start: past the detail's and the editor's.
 const REGIONS: u32 = 200_000;
 
@@ -99,6 +101,9 @@ pub struct Cc {
     pub editor: edit::Editor,
     tiles: Vec<Placed>,
     pub detail: Option<detail::Detail>,
+    /// A bar widget's own panel: its page shown alone, centred under the capsule whose middle
+    /// is at this x. The grid is never shown with it.
+    pub alone: Option<(&'static str, f64)>,
     pub detail_height: f64,
     /// The output's scale, which the grid and the detail lay out for.
     pub detail_scale: f64,
@@ -132,6 +137,7 @@ impl Cc {
             editor: Default::default(),
             tiles: vec![],
             detail: None,
+            alone: None,
             detail_height: 1080.,
             detail_scale: 1.,
             detail_generation: 0,
@@ -165,6 +171,10 @@ impl Cc {
             .editor
             .sync(stored, status, right, top, self.detail_height);
         self.panel = self.editor.panel;
+        if let Some((_, centre)) = self.alone {
+            let w = self.panel[2];
+            self.panel[0] = (centre - w / 2.).clamp(ALONE_EDGE, (right - w).max(ALONE_EDGE));
+        }
         if let Some(detail) = &mut self.detail {
             detail.max_height = self.detail_height;
             detail.scale = self.detail_scale;
@@ -240,6 +250,7 @@ impl Cc {
         }
         self.detail_generation += 1;
         let mut detail = detail::Detail::new(page, self.detail_generation);
+        detail.alone = self.alone.is_some_and(|(p, _)| p == page);
         detail.max_height = self.detail_height;
         detail.scale = self.detail_scale;
         // The panel's view shows the page now, from nothing: its own regions, no hover, no
@@ -603,7 +614,9 @@ impl Cc {
         }
     }
     pub fn context(&mut self, p: (f64, f64), _status: &Status) -> Option<Act> {
-        if self.editor.active {
+        if self.alone.is_some() {
+            None
+        } else if self.editor.active {
             if let Some(edit::Target::Tile(id)) = self.editor.target(p) {
                 self.editor.menu = Some(id);
                 self.editor.set_focus(Some(edit::Target::Tile(id)), false);
@@ -1790,7 +1803,7 @@ fn icon_of(id: &str, s: &Status) -> &'static str {
     }
 }
 
-fn name_key(id: &str) -> &'static str {
+pub(crate) fn name_key(id: &str) -> &'static str {
     match id {
         "battery" => "widget.battery.name",
         "cpu_memory" => "widget.cpu-memory.name",
@@ -2682,6 +2695,50 @@ mod tests {
             cc.m.key(cc.host.view_mut(cc.id), &key(0xff0d), &s),
             Some(Act::Dark(true))
         );
+    }
+
+    #[test]
+    fn a_widget_page_alone_hangs_under_its_capsule_without_a_back_row() {
+        let s = status();
+        let mut cc = Laid::new();
+        let place = |cc: &mut Laid| {
+            cc.m.place(
+                cc.host.view_mut(cc.id),
+                1916.,
+                36.,
+                &s,
+                &Default::default(),
+                None,
+            )
+        };
+        let back = |cc: &Laid| {
+            cc.m.detail
+                .as_ref()
+                .unwrap()
+                .rows
+                .iter()
+                .any(|r| matches!(r.action, Some(detail::Action::Back)))
+        };
+        cc.m.alone = Some(("volume", 1200.));
+        cc.m.open_detail(cc.host.view_mut(cc.id), "volume", &s, None);
+        place(&mut cc);
+        assert!(!back(&cc));
+        let p = cc.m.panel();
+        assert!((p[0] + p[2] / 2. - 1200.).abs() < 0.5, "{p:?}");
+        // A capsule near either edge: the panel stays on the output.
+        cc.m.alone = Some(("volume", 1910.));
+        place(&mut cc);
+        let p = cc.m.panel();
+        assert!(p[0] + p[2] <= 1916., "{p:?}");
+        cc.m.alone = Some(("volume", 2.));
+        place(&mut cc);
+        assert!(cc.m.panel()[0] >= ALONE_EDGE);
+        // The same page opened from the grid goes back to it.
+        cc.m.alone = None;
+        cc.m.open_detail(cc.host.view_mut(cc.id), "volume", &s, None);
+        place(&mut cc);
+        assert!(back(&cc));
+        assert_eq!(cc.m.panel()[0] + cc.m.panel()[2], 1916.);
     }
 
     #[test]
