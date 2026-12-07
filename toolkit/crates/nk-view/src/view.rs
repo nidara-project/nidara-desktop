@@ -71,7 +71,7 @@ pub struct Node {
 /// Where a node sits in the room its parent gives it, its slot: on each axis and with a
 /// margin around it (VIEW.md "One placement"). GTK's `halign`, `valign` and margins. The
 /// layout is the only reader: a component never computes where its own content goes.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Place {
     /// Across, in its slot; `None` is its parent's default (a stack's `align`, a layer's).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -79,13 +79,35 @@ pub struct Place {
     /// Down, in its slot; `None` is its parent's default.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub down: Option<Align>,
-    /// Room kept around it, outside it, in spacing tokens.
-    #[serde(default, skip_serializing_if = "Padding::is_none")]
-    pub margin: Padding,
+    /// Room kept around it, outside it.
+    #[serde(default, skip_serializing_if = "Margin::is_none")]
+    pub margin: Margin,
 }
 impl Place {
     pub fn is_default(&self) -> bool {
-        *self == Self::default()
+        self.across.is_none() && self.down.is_none() && self.margin.is_none()
+    }
+}
+
+/// A margin is either a spacing reference or an already resolved component token.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Margin {
+    Spacing(Padding),
+    /// Logical pixels in top, right, bottom, left order.
+    Resolved([f64; 4]),
+}
+impl Margin {
+    pub fn is_none(&self) -> bool {
+        match self {
+            Self::Spacing(padding) => padding.is_none(),
+            Self::Resolved(sides) => *sides == [0.; 4],
+        }
+    }
+}
+impl Default for Margin {
+    fn default() -> Self {
+        Self::Spacing(Padding::default())
     }
 }
 
@@ -684,7 +706,12 @@ impl Node {
     }
     /// Room kept around it, outside it (`Gtk.Widget`'s margins, SwiftUI's `.padding`).
     pub fn margin(mut self, margin: Padding) -> Self {
-        self.place.margin = margin;
+        self.place.margin = Margin::Spacing(margin);
+        self
+    }
+    /// Room kept around it in logical pixels, for already resolved component tokens.
+    pub(crate) fn margin_px(mut self, vertical: f64, horizontal: f64) -> Self {
+        self.place.margin = Margin::Resolved([vertical, horizontal, vertical, horizontal]);
         self
     }
     /// What a tooltip says of it (`Gtk.Widget:tooltip-text`, SwiftUI's `.help`): shown beside

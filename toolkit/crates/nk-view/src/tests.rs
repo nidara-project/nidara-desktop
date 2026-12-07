@@ -469,6 +469,21 @@ fn a_nodes_own_place_wins_over_its_parents_default_wherever_it_sits() {
 /// A margin is room kept outside the node: its parent places it with the margin, and it is
 /// drawn inside it.
 #[test]
+fn placement_margin_reads_existing_spacing_and_round_trips_resolved_tokens() {
+    let old = serde_json::json!({ "margin": { "left": "S3" } });
+    let decoded: crate::Place = serde_json::from_value(old).unwrap();
+    let crate::Margin::Spacing(padding) = decoded.margin else {
+        panic!("existing spacing uses the token form");
+    };
+    assert_eq!(padding.left, Some(Space::S3));
+
+    let node = Node::spacer("margin").margin_px(1.5, 6.);
+    let json = serde_json::to_string(&node).unwrap();
+    let decoded: Node = serde_json::from_str(&json).unwrap();
+    assert_eq!(decoded.place, node.place);
+}
+
+#[test]
 fn a_margin_is_room_kept_outside_the_node() {
     let s = laid(
         &Node::column(
