@@ -787,13 +787,13 @@ impl Bar {
     }
 
     /// Which of the host's views take the pointer now: the centre when open, the control
-    /// centre's grid when it is open with no detail page or edit mode over it, seen through
-    /// the editor's viewport.
+    /// centre's view (its grid or a detail page) when it is open with no edit mode over it,
+    /// the grid seen through the editor's viewport.
     fn sync_views(&mut self) {
         self.host.show(self.nc_id, self.nc_open());
         self.host
-            .show(self.cc_id, self.cc_open() && self.cc.grid_shown());
-        self.host.clip(self.cc_id, Some(self.cc.grid_clip()));
+            .show(self.cc_id, self.cc_open() && self.cc.view_shown());
+        self.host.clip(self.cc_id, self.cc.view_clip());
     }
 
     fn nc_open(&self) -> bool {
@@ -1291,7 +1291,12 @@ impl Bar {
     }
     /// Whether the CC's open detail page still moves: a switch sliding (VIEW.md §12.6).
     fn cc_detail_animating(&self) -> bool {
-        self.cc_open() && self.cc.detail.as_ref().is_some_and(|d| d.animating())
+        self.cc_open()
+            && self
+                .cc
+                .detail
+                .as_ref()
+                .is_some_and(|d| d.animating(self.host.view(self.cc_id)))
     }
     /// Advances the centre's motion; what a finished swipe or cascade asks for is acted on.
     fn nc_view_tick(&mut self, w: &mut Surface) {
@@ -2455,7 +2460,7 @@ impl Application for Bar {
                 let editor = self.host.at(p) == Some(self.cc_id) && self.cc.editor_at(p);
                 if !editor && let Some((id, activated)) = self.host.press(p, Instant::now()) {
                     if id == self.cc_id {
-                        if let Some(act) = self.cc.grid_pressed(
+                        if let Some(act) = self.cc.pressed(
                             self.host.view_mut(self.cc_id),
                             activated,
                             &self.frame.status,
@@ -2490,7 +2495,7 @@ impl Application for Bar {
                 if let Some((id, activated)) = self.host.release(Instant::now()) {
                     w.redraw();
                     if id == self.cc_id {
-                        if let Some(act) = self.cc.grid_released(
+                        if let Some(act) = self.cc.released(
                             self.host.view_mut(self.cc_id),
                             activated,
                             &self.frame.status,
@@ -2510,11 +2515,7 @@ impl Application for Bar {
                 if let Some(act) = self.cc.release_edit(&self.frame.status) {
                     self.act(act, w);
                 }
-                let (released, act) = self.cc.release(&self.frame.status);
-                if let Some(act) = act {
-                    self.cc_act_from_input(act, Some(serial), w);
-                }
-                if released || editing || self.cc.editor.active {
+                if editing || self.cc.editor.active {
                     // A rejected/outside drop has no Act but must still restore its layers.
                     self.refresh(w);
                 }
@@ -2591,7 +2592,13 @@ impl Application for Bar {
                         self.nc_view_tick(w);
                         self.publish_semantics(w);
                     }
-                } else if self.cc_open() && self.cc.scroll_detail(amount, &self.frame.status) {
+                } else if self.cc_open()
+                    && self.cc.scroll_detail(
+                        self.host.view_mut(self.cc_id),
+                        amount,
+                        &self.frame.status,
+                    )
+                {
                     self.refresh(w);
                 } else {
                     self.tray_scroll(delta, false);
@@ -2740,7 +2747,7 @@ impl Application for Bar {
         self.banners_tick(w);
         if self.cc_detail_animating()
             && let (Some(d), Some(look)) = (self.cc.detail.as_mut(), self.look.as_mut())
-            && d.tick(&mut look.text)
+            && d.tick(self.host.view_mut(self.cc_id), &mut look.text)
         {
             w.redraw();
         }
