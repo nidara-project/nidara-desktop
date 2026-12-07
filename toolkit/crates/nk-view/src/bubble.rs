@@ -24,9 +24,10 @@ pub fn with_pointer(size: (u32, u32), side: PopupSide) -> (u32, u32) {
     let h = ARROW_H as u32;
     let even = |v: u32| v + v % 2;
     match side {
-        PopupSide::Below | PopupSide::Above | PopupSide::AboveCentered => {
-            (even(size.0), size.1 + h)
-        }
+        PopupSide::Below
+        | PopupSide::Above
+        | PopupSide::AboveCentered
+        | PopupSide::BelowCentered => (even(size.0), size.1 + h),
         PopupSide::Right | PopupSide::Left | PopupSide::RightCentered | PopupSide::LeftCentered => {
             (size.0 + h, even(size.1))
         }
