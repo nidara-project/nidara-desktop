@@ -4,6 +4,7 @@
 mod activation;
 mod damage;
 mod drop_preview;
+mod focus_grab;
 pub use activation::Activation;
 mod control_material;
 pub use control_material::{ControlMaterial, InkCoverage, MaterialRect, Response, StateRegion};
@@ -216,6 +217,9 @@ pub enum Event {
         seconds: u64,
         nanoseconds: u32,
     },
+    /// The compositor ended the focus grab this surface held (`set_focus_grab`): a
+    /// press outside it, which also reaches what it landed on.
+    FocusGrabCleared,
     Error(String),
 }
 /// Destination intent, separate from Wayland's Copy negotiation. Pin requests
@@ -403,6 +407,7 @@ pub struct Surface {
     connection: Connection,
     foreign: foreign::Foreign,
     activation: Option<activation::xdg_activation_v1::XdgActivationV1>,
+    focus_grab: focus_grab::FocusGrab,
     startup_activation: Option<String>,
     tokens: token::Tokens,
     toplevels: capture::Toplevels,
@@ -1310,6 +1315,9 @@ pub struct Capabilities {
     pub activation: bool,
     /// nidara-drag-feedback-v1; otherwise standard negotiated drag cursors.
     pub drag_feedback: bool,
+    /// hyprland_focus_grab_manager_v1; otherwise a panel that closes on an outside
+    /// press has to take the whole output's input to see it.
+    pub focus_grab: bool,
 }
 const REQUIRED: [&str; 4] = ["wl_compositor", "wl_shm", "xdg_wm_base", "wl_seat"];
 pub fn capabilities<'a>(globals: impl IntoIterator<Item = &'a str>) -> Result<Capabilities> {
@@ -1331,6 +1339,7 @@ pub fn capabilities<'a>(globals: impl IntoIterator<Item = &'a str>) -> Result<Ca
         foreign_parent: has("zxdg_exporter_v2"),
         activation: has("xdg_activation_v1"),
         drag_feedback: has("nidara_drag_feedback_v1"),
+        focus_grab: has("hyprland_focus_grab_manager_v1"),
     })
 }
 pub fn run(app: impl Application, options: Options<'_>, start: Instant) -> Result<()> {
@@ -1517,6 +1526,7 @@ fn run_inner(
         connection: conn.clone(),
         foreign: foreign::Foreign::default(),
         activation: None,
+        focus_grab: Default::default(),
         startup_activation: app.take_startup_activation(),
         tokens: Default::default(),
         toplevels: Default::default(),
@@ -1681,6 +1691,7 @@ fn run_inner(
     w.cursor_shape = bind!(wp_cursor_shape_manager_v1::WpCursorShapeManagerV1, 1);
     w.presentation = bind!(wp_presentation::WpPresentation, 1);
     w.activation = bind!(activation::xdg_activation_v1::XdgActivationV1, 1);
+    w.focus_grab.manager = bind!(focus_grab::Manager, 1);
     w.foreign.exporter = bind!(
         wayland_protocols::xdg::foreign::zv2::client::zxdg_exporter_v2::ZxdgExporterV2,
         1
@@ -2057,6 +2068,7 @@ impl Surface {
         if let Some(activation) = self.activation.take() {
             activation.destroy();
         }
+        self.focus_grab.destroy();
         for layer in self.layers.drain(..) {
             layer.destroy();
         }
