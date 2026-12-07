@@ -872,25 +872,15 @@ impl Bar {
         } else if panel && (!grab || self.cc.editor.active) {
             vec![WHOLE]
         } else {
+            // What the host's views take the pointer on: the row's capsules, the banners'
+            // cards, an open panel. The Control Center's view is only its grid; its panel,
+            // with Edit, is the editor's.
             self.sync_views();
-            let strip = self
-                .layout
-                .glass
-                .iter()
-                .filter(|_| !self.frame.hidden)
-                .copied();
-            let cards = self
-                .banners
-                .cards(self.host.view(self.banner_id))
-                .into_iter()
-                .map(|(_, r)| r);
-            let open: Vec<[f64; 4]> = if panel {
-                let cc = self.cc_open().then(|| self.cc.panel());
-                self.host.pointer_rects().into_iter().chain(cc).collect()
-            } else {
-                vec![]
-            };
-            strip.chain(cards).chain(open).map(glass).collect()
+            let mut input = self.host.input_region();
+            if self.cc_open() {
+                input.push(glass(self.cc.panel()));
+            }
+            input
         };
         if input != self.input {
             let region = (input != [WHOLE]).then_some(&input[..]);

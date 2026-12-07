@@ -519,6 +519,20 @@ impl Host {
             .collect()
     }
 
+    /// The surface's input region from its views: `pointer_rects`, in whole pixels, each
+    /// grown out to the pixels it touches. What takes the pointer is what the views placed,
+    /// so no app computes its own region.
+    pub fn input_region(&self) -> Vec<[i32; 4]> {
+        self.pointer_rects()
+            .into_iter()
+            .map(|r| {
+                let (x0, y0) = (r[0].floor(), r[1].floor());
+                let (x1, y1) = ((r[0] + r[2]).ceil(), (r[1] + r[3]).ceil());
+                [x0 as i32, y0 as i32, (x1 - x0) as i32, (y1 - y0) as i32]
+            })
+            .collect()
+    }
+
     /// The shown view whose control a reader's id names.
     pub fn knows(&self, id: u64) -> Option<ViewId> {
         (0..self.views.len())
@@ -782,6 +796,22 @@ mod tests {
         let mut v = view();
         v.show(&tree, bounds, 1., &mut crate::tests::backend());
         v
+    }
+
+    #[test]
+    fn the_input_region_is_what_the_shown_views_take_grown_to_whole_pixels() {
+        use super::{Host, Takes};
+        let mut host = Host::new();
+        let whole = host.add(laid(panel("p"), [10.5, 4.25, 100., 50.]), Takes::Bounds);
+        let hidden = host.add(laid(panel("q"), [300., 0., 40., 40.]), Takes::Bounds);
+        host.show(hidden, false);
+        // Grown out to the pixels it touches: 10..111 by 4..55.
+        assert_eq!(host.input_region(), vec![[10, 4, 101, 51]]);
+        // Clipped, only where it is seen; hidden, nothing.
+        host.clip(whole, Some([0., 0., 50., 20.]));
+        assert_eq!(host.input_region(), vec![[10, 4, 40, 16]]);
+        host.show(whole, false);
+        assert!(host.input_region().is_empty());
     }
 
     #[test]

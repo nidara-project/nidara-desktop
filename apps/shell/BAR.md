@@ -36,7 +36,7 @@ against the same items.
 | File | What |
 |---|---|
 | `barmodel.rs` | Pure and unit-tested: the measures, the dots, the groups' boxes, the title's room, the clock's text by `org.nidara.region` and the locale's date order |
-| `bar.rs` | One bar per output on its own thread (`run_layer`, `nidara-bar`, Top, exclusive 36): layout, paint, input region (the glass only), menus, the reader tree |
+| `bar.rs` | One bar per output on its own thread (`run_layer`, `nidara-bar`, Top, exclusive 36): layout, paint, input region (the glass only: `Host::input_region` and the CC's panel), menus, the reader tree |
 | `bar_row.rs` | The row of capsules as a view of the bar's `nk::Host` (#1296 step 2b): its tree (three panes, each item a kit `Button`), its keys, its pictures and its reader nodes |
 | `status.rs` | The widgets' sources (below), each on a watcher thread |
 | `tray.rs` | The tray host (below) |
