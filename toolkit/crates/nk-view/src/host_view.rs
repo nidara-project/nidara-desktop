@@ -439,13 +439,32 @@ impl Host {
     /// What the press activated at once (a slider's value), if anything; None when no view is
     /// there.
     pub fn press(&mut self, p: (f64, f64), now: Instant) -> Option<(ViewId, Option<Activated>)> {
+        self.press_by(p, |state| state.button(true, now))
+    }
+
+    /// `press`, with the keyboard's modifiers held as it happened (a Shift-click extending a
+    /// selection, a window's).
+    pub fn press_with_modifiers(
+        &mut self,
+        p: (f64, f64),
+        now: Instant,
+        modifiers: nk_wayland::PointerModifiers,
+    ) -> Option<(ViewId, Option<Activated>)> {
+        self.press_by(p, |state| state.button_with_modifiers(true, now, modifiers))
+    }
+
+    fn press_by(
+        &mut self,
+        p: (f64, f64),
+        button: impl FnOnce(&mut ViewState) -> Option<Activated>,
+    ) -> Option<(ViewId, Option<Activated>)> {
         let id = self.at(p)?;
         if let Some(left) = self.hovered.filter(|&h| h != id.0) {
             self.views[left].view.state_mut().pointer_leave();
         }
         let state = self.views[id.0].view.state_mut();
         state.pointer_motion(p.0, p.1);
-        let activated = state.button(true, now);
+        let activated = button(state);
         self.pressed = Some(id.0);
         self.hovered = Some(id.0);
         Some((id, activated))
@@ -460,6 +479,20 @@ impl Host {
     pub fn release(&mut self, now: Instant) -> Option<(ViewId, Option<Activated>)> {
         let i = self.pressed.take()?;
         let activated = self.views[i].view.state_mut().button(false, now);
+        Some((ViewId(i), activated))
+    }
+
+    /// `release`, with the keyboard's modifiers held as it happened.
+    pub fn release_with_modifiers(
+        &mut self,
+        now: Instant,
+        modifiers: nk_wayland::PointerModifiers,
+    ) -> Option<(ViewId, Option<Activated>)> {
+        let i = self.pressed.take()?;
+        let activated = self.views[i]
+            .view
+            .state_mut()
+            .button_with_modifiers(false, now, modifiers);
         Some((ViewId(i), activated))
     }
 

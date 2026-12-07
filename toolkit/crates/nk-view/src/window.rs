@@ -12,6 +12,7 @@
 use crate::components::{HostRequest, ListSpec, ReplyTarget, Request as ComponentRequest};
 use crate::frame::FrameStyle;
 use crate::host::{Glyphs, Type, TypeScale, Weight};
+use crate::host_view::{Host, HostView, Takes, ViewId};
 use crate::sidebar_layout::{SidebarLabels, SidebarLayout};
 use crate::state::{Activated, Frame as ViewFrame, KeyInput, ScrollBy, ViewState};
 use crate::tokens::{Space, Tokens};
@@ -30,6 +31,29 @@ mod dialog;
 pub use dialog::{
     Alert, AlertCountdown, Dialog, DialogAnswer, DialogButton, DialogContent, DialogUpdate,
 };
+
+/// The page's view state, through the host (field paths, so other fields stay borrowable).
+macro_rules! page {
+    ($s:ident) => {
+        $s.views.view_mut($s.page_view).state_mut()
+    };
+}
+macro_rules! page_ref {
+    ($s:ident) => {
+        $s.views.view($s.page_view).state()
+    };
+}
+/// The title band's view state, through the host.
+macro_rules! band {
+    ($s:ident) => {
+        $s.views.view_mut($s.band_view).state_mut()
+    };
+}
+macro_rules! band_ref {
+    ($s:ident) => {
+        $s.views.view($s.band_view).state()
+    };
+}
 
 /// The content's scroll region.
 pub const CONTENT: &str = "frame/content";
@@ -245,10 +269,17 @@ pub struct Window {
     text: Box<dyn TextBackend>,
     glyphs: Glyphs,
     page: Option<WindowContent>,
+    /// The window's views (VIEW.md "The host", step 2d): the page and the title band. The
+    /// host routes the surface's pointer to the one under it, the band's layer's to the band,
+    /// and a reader's request to the view whose control it names.
+    views: Host,
     /// The page and any projected content share one view for reader and focus ordering.
-    state: ViewState,
-    /// The title band lies in a layer over the content and the band's blur.
-    band: ViewState,
+    page_view: ViewId,
+    /// The title band lies in a layer over the content and the band's blur (lifted onto it
+    /// by the host), or over the page in the window itself without layers.
+    band_view: ViewId,
+    /// Where the pointer is on the window's own surface.
+    pointer: Option<(f64, f64)>,
     raster: nk_render::RetainedFrame,
     /// Whether the last turn laid the sidebar out mid-slide: the turn after its end lays it
     /// out once more, at rest.
@@ -336,14 +367,14 @@ impl crate::components::RequestSink for Window {
                     });
             }
             HostRequest::Respond { owner, request } => {
-                if let Some(a) = self.state.respond(&owner, request) {
+                if let Some(a) = page!(self).respond(&owner, request) {
                     self.pending.push(a);
                 }
                 self.changed = true;
                 self.paint_dirty = true;
             }
             HostRequest::Focus { owner } => {
-                self.state.request(&owner, false);
+                page!(self).request(&owner, false);
                 self.changed = true;
                 self.paint_dirty = true;
             }
@@ -360,13 +391,17 @@ impl Window {
         glyphs: Glyphs,
         reduced: bool,
     ) -> Self {
-        let mut state = ViewState::new(ROOT as u32 + 1);
-        state.set_reduced_motion(reduced);
-        let mut band = ViewState::new(BAND_ROOT as u32 + 1);
-        band.set_reduced_motion(reduced);
+        let mut state = HostView::new(ROOT as u32 + 1);
+        state.set_style(look.tokens.clone(), look.types.clone(), reduced);
+        let mut band = HostView::new(BAND_ROOT as u32 + 1);
+        band.set_style(look.tokens.clone(), look.types.clone(), reduced);
         // The band's buttons are placed by the frame, step by step as the sidebar slides:
         // they never ease on their own (VIEW.md §13.2).
-        band.set_slides(false);
+        band.state_mut().set_slides(false);
+        let mut views = Host::new();
+        // The page takes the whole window; the band, added over it, its strip at the top.
+        let page_view = views.add(state, Takes::Bounds);
+        let band_view = views.add(band, Takes::Bounds);
         Self {
             modal_frame: None,
             tab_shown: std::collections::HashMap::new(),
@@ -380,8 +415,10 @@ impl Window {
             text,
             glyphs,
             page: None,
-            state,
-            band,
+            views,
+            page_view,
+            band_view,
+            pointer: None,
             raster: nk_render::RetainedFrame::default(),
             sliding: false,
             laid_size: (0., 0.),
@@ -492,8 +529,13 @@ impl Window {
     pub fn set_look(&mut self, look: WindowLook, reduced: bool) {
         self.look = look;
         self.reduced = reduced;
-        self.state.set_reduced_motion(reduced);
-        self.band.set_reduced_motion(reduced);
+        for id in [self.page_view, self.band_view] {
+            self.views.view_mut(id).set_style(
+                self.look.tokens.clone(),
+                self.look.types.clone(),
+                reduced,
+            );
+        }
         self.lay(Instant::now());
         if let Some(m) = self.menu.as_mut() {
             m.view.set_reduced_motion(reduced);
@@ -534,7 +576,7 @@ impl Window {
     /// Focus the first enabled control in a newly presented section; false when it holds
     /// none (yet).
     pub fn focus_first_under(&mut self, key: impl Into<Key>) -> bool {
-        let focused = self.state.focus_first_under(&key.into());
+        let focused = page!(self).focus_first_under(&key.into());
         if focused {
             self.changed = true;
             self.paint_dirty = true;
@@ -543,20 +585,19 @@ impl Window {
     }
     /// Scrolls the content to its top, as a new page opens.
     pub fn to_top(&mut self) {
-        self.state
-            .scroll_region(&CONTENT.into(), ScrollBy::Pixels(-1e9));
+        page!(self).scroll_region(&CONTENT.into(), ScrollBy::Pixels(-1e9));
     }
     /// The control owning this pointer sequence. Bindings can distinguish its
     /// drag updates from concurrent keyboard/reader requests for another control.
     pub fn captured(&self) -> Option<&Key> {
-        self.state.captured()
+        page_ref!(self).captured()
     }
     /// A control's value (a slider's), as the view holds it.
     pub fn value(&self, key: &crate::view::Key) -> Option<f64> {
-        self.state.value(key)
+        page_ref!(self).value(key)
     }
     pub fn scroll_window(&self, key: &Key) -> Option<(f64, f64)> {
-        self.state.window(key)
+        page_ref!(self).window(key)
     }
     fn take_actions(&mut self) -> Vec<Activated> {
         let mut out = Vec::new();
@@ -566,7 +607,7 @@ impl Window {
         out
     }
     fn needs_rebuild(&mut self) -> bool {
-        retain_rebuilds(&self.state, &mut self.rebuilds)
+        retain_rebuilds(page_ref!(self), &mut self.rebuilds)
     }
     pub fn sidebar_open(&self) -> bool {
         self.layout.as_ref().is_some_and(SidebarLayout::open)
@@ -576,8 +617,8 @@ impl Window {
     fn lay(&mut self, now: Instant) {
         if let (Some(modal), Some(page)) = (&self.modal_frame, &self.page) {
             let root = modal.content(page, &self.look, self.controls);
-            self.state.set_slides(false);
-            self.state.layout(
+            page!(self).set_slides(false);
+            page!(self).layout(
                 &root,
                 self.size,
                 self.scale,
@@ -585,6 +626,11 @@ impl Window {
                 self.text.as_mut(),
                 now,
             );
+            self.views
+                .view_mut(self.page_view)
+                .set_bounds([0., 0., self.size.0, self.size.1]);
+            // A dialog has no title band: nothing of it takes the pointer or the reader.
+            self.views.show(self.band_view, false);
             self.changed = true;
             self.paint_dirty = true;
             return;
@@ -621,12 +667,12 @@ impl Window {
         // behind the content's edge and start again every frame (VIEW.md §13.2). A change of
         // the model, a reveal opening, still slides what it moved.
         let framed = self.sliding || self.layout_animating(now) || self.size != self.laid_size;
-        self.state.set_slides(!framed);
-        self.state.set_double_click_ms(f.double_click_ms);
+        page!(self).set_slides(!framed);
+        page!(self).set_double_click_ms(f.double_click_ms);
         self.laid_size = self.size;
         let opened = self.take_tab_pictures(&main);
         let f = &self.look.frame;
-        self.state.layout(
+        page!(self).layout(
             &main,
             self.size,
             self.scale,
@@ -636,9 +682,9 @@ impl Window {
         );
         // An overview just opened takes the focus to the card of the tab that was on show.
         if let Some(card) = opened {
-            self.state.focus_first_under(&card);
+            page!(self).focus_first_under(&card);
         }
-        self.band.layout(
+        band!(self).layout(
             &band,
             (self.size.0, f.band),
             self.scale,
@@ -646,12 +692,19 @@ impl Window {
             self.text.as_mut(),
             now,
         );
+        // Where each view is on the window: the host routes the pointer by them.
+        self.views
+            .view_mut(self.page_view)
+            .set_bounds([0., 0., self.size.0, self.size.1]);
+        self.views
+            .view_mut(self.band_view)
+            .set_bounds([0., 0., self.size.0, f.band]);
+        self.views.show(self.band_view, true);
         self.band_dirty = true;
         self.changed = true;
         // A list whose owner is gone, or holds other options now, is closed.
         if let Some(m) = self.menu.as_ref()
-            && self
-                .state
+            && page!(self)
                 .list(&m.owner)
                 .is_none_or(|list| list.items != m.list.items)
         {
@@ -720,7 +773,7 @@ impl Window {
 
     /// The top of what `deck` shows now, at a card's picture size, under `id`.
     fn take_tab_picture(&mut self, id: &str, deck: &Key) {
-        let Some(r) = self.state.rect(deck).filter(|r| r[2] >= 1. && r[3] >= 1.) else {
+        let Some(r) = page!(self).rect(deck).filter(|r| r[2] >= 1. && r[3] >= 1.) else {
             return;
         };
         let t = &self.look.tokens.tabs;
@@ -749,9 +802,7 @@ impl Window {
             ..area
         });
         let look = self.look.tokens.with_types(&self.look.types);
-        let painted = self
-            .state
-            .paint_with_glyphs(&mut c, look, &mut self.glyphs, None, false);
+        let painted = page!(self).paint_with_glyphs(&mut c, look, &mut self.glyphs, None, false);
         c.pop_clip();
         if let Err(e) = painted {
             crate::diagnostics::warning(format!("tab picture {id}: {e}"));
@@ -806,7 +857,7 @@ impl Window {
         {
             return self.set_layout_visibility(true);
         }
-        let requests = self.state.take_host_requests();
+        let requests = page!(self).take_host_requests();
         let hosted = requests.iter().any(|r| match r {
             HostRequest::OpenList { owner, .. } | HostRequest::OpenPopover { owner } => {
                 owner == &a.key
@@ -822,7 +873,7 @@ impl Window {
         if self
             .layout
             .as_ref()
-            .is_some_and(|layout| layout.choice_closes(&a, &self.state))
+            .is_some_and(|layout| layout.choice_closes(&a, page_ref!(self)))
         {
             self.set_layout_visibility(false);
         }
@@ -845,7 +896,7 @@ impl Window {
         let sliding = self.layout_animating(Instant::now());
         let menu = self.menu.as_ref().is_some_and(|m| m.view.animating())
             || self.popover.as_ref().is_some_and(|(p, _)| p.animating());
-        if self.state.animating() || self.band.animating() || sliding || menu {
+        if page_ref!(self).animating() || band_ref!(self).animating() || sliding || menu {
             16
         } else {
             // Awake when a tooltip falls due.
@@ -895,14 +946,14 @@ impl Window {
                 continue;
             }
             if let Request::SetText(id, _) | Request::SetSelection(id, _) = &request {
-                let keys = self.state.semantic_keys();
+                let keys = page!(self).semantic_keys();
                 if let Some(key) = keys.get(id) {
                     let ask = match request {
                         Request::SetText(_, text) => ComponentRequest::SetText(text),
                         Request::SetSelection(_, range) => ComponentRequest::SetSelection(range),
                         _ => unreachable!(),
                     };
-                    if let Some(a) = self.state.respond(key, ask) {
+                    if let Some(a) = page!(self).respond(key, ask) {
                         self.route(a, &mut out);
                     }
                     self.changed = true;
@@ -918,7 +969,7 @@ impl Window {
             };
             self.grab = None;
             self.keys = true;
-            if let Some((owner, choice)) = self.state.option_value(id) {
+            if let Some((owner, choice)) = page!(self).option_value(id) {
                 // The component owns the option's value and decides whether it can be set.
                 match (activate, self.menu.as_mut()) {
                     (true, _) => self.select_value(&owner, Some(choice), &mut out),
@@ -933,22 +984,24 @@ impl Window {
                 self.changed = true;
                 continue;
             }
-            let band = self.band.semantic_keys();
-            let activated = if let Some(k) = band.get(&id) {
+            // The host knows which view's control the id names.
+            let activated = if self.views.knows(id) == Some(self.band_view) {
                 if !activate {
-                    self.state.blur();
+                    page!(self).blur();
                 }
-                self.band.request(k, activate)
+                self.views.request(id, activate).and_then(|(_, a)| a)
             } else {
                 if !activate && value.is_none() {
-                    self.band.blur();
+                    band!(self).blur();
                     self.band_dirty = true;
                 }
-                let keys = self.state.semantic_keys();
-                keys.get(&id).and_then(|k| match value {
-                    Some(v) => self.state.request_value(k, v),
-                    None => self.state.request(k, activate),
-                })
+                match value {
+                    Some(v) => {
+                        let key = self.views.view(self.page_view).key_of(id).cloned();
+                        key.and_then(|k| page!(self).request_value(&k, v))
+                    }
+                    None => self.views.request(id, activate).and_then(|(_, a)| a),
+                }
             };
             if let Some(a) = activated {
                 self.route(a, &mut out);
@@ -961,9 +1014,9 @@ impl Window {
             self.lay(now);
         }
         self.sliding = sliding;
-        if self.band.animating() {
+        if band!(self).animating() {
             // A hover or press fading on the band's glass.
-            let ticked = self.band.tick(
+            let ticked = band!(self).tick(
                 self.look.tokens.with_types(&self.look.types),
                 self.text.as_mut(),
                 Instant::now(),
@@ -991,11 +1044,11 @@ impl Window {
             }
         }
         // A toast whose time is up reports its dismiss action (§23).
-        for a in self.state.due(now) {
+        for a in page!(self).due(now) {
             self.route(a, &mut out);
         }
-        if self.state.animating() {
-            let ticked = self.state.tick(
+        if page!(self).animating() {
+            let ticked = page!(self).tick(
                 self.look.tokens.with_types(&self.look.types),
                 self.text.as_mut(),
                 Instant::now(),
@@ -1006,7 +1059,7 @@ impl Window {
             self.paint_dirty = true;
             // At an animation's end what the reader sees may have changed with it: a reveal
             // that opened now holds what it shows.
-            self.changed |= !self.state.animating();
+            self.changed |= !page!(self).animating();
         }
         Ok(out)
     }
@@ -1019,7 +1072,7 @@ impl Window {
         }
         self.grab = key.serial;
         self.keys = true;
-        let (handled, activation) = self.state.enter();
+        let (handled, activation) = page!(self).enter();
         let mut out = Vec::new();
         if let Some(activation) = activation {
             self.route(activation, &mut out);
@@ -1039,8 +1092,7 @@ impl Window {
         let event = {
             let mut event = event;
             if let Some(observer) = &mut self.ime_gate {
-                let composing = self
-                    .state
+                let composing = page!(self)
                     .probe_editor()
                     .is_some_and(|e| e.preedit().is_some());
                 if !observer.dispatch(&mut event, composing) {
@@ -1052,7 +1104,7 @@ impl Window {
         if let Event::Focus(active) = &event {
             self.active = *active;
             if !active {
-                self.state.cancel_drag_on_exit();
+                page!(self).cancel_drag_on_exit();
             }
             self.changed = true;
         }
@@ -1151,7 +1203,7 @@ impl Window {
         if let Event::Key(key) = &event
             && history.is_none()
         {
-            let (handled, activated) = self.state.key_event(key);
+            let (handled, activated) = page!(self).key_event(key);
             if handled {
                 if let Some(a) = activated {
                     self.route(a, &mut out);
@@ -1199,74 +1251,90 @@ impl Window {
                 self.lifted_event(event, &mut out);
                 true
             }
-            Event::Motion(x, y)
-                if self.band_is_inline()
-                    && (0. ..self.look.frame.band).contains(&y)
-                    && self.state.captured().is_none() =>
-            {
-                self.band_event(LayerEvent::Motion(x, y), window, &mut out);
-                true
-            }
             Event::Motion(x, y) => {
-                if self.band_is_inline() && self.band_pointer.is_some() {
-                    self.band_event(LayerEvent::Leave, window, &mut out);
-                }
-                self.paint_dirty |= self.state.pointer_motion(x, y);
-                if let Some(action) = self.state.take_drag_change() {
+                if !self.pointer_motion((x, y))
+                    && let Some(action) = page!(self).take_drag_change()
+                {
                     self.route(action, &mut out);
                 }
                 true
             }
             Event::PointerLeave => {
+                page!(self).cancel_drag_on_exit();
+                self.pointer = None;
                 if self.band_is_inline() {
-                    self.band_event(LayerEvent::Leave, window, &mut out);
+                    // Both views are on the window's surface: the host tells each.
+                    self.band_pointer = None;
+                    let left = self.views.leave();
+                    self.paint_dirty |= left;
+                    self.band_dirty |= left;
+                } else {
+                    // The band's layer has its own leave.
+                    self.paint_dirty |= page!(self).pointer_leave();
                 }
-                self.state.cancel_drag_on_exit();
-                self.paint_dirty |= self.state.pointer_leave();
                 true
             }
             Event::Button {
-                button,
-                pressed,
+                pressed: true,
                 serial,
                 time,
                 ..
-            } if self.band_is_inline() && self.band_pointer.is_some() => {
-                let (x, y) = self.band_pointer.unwrap_or_default();
-                self.band_event(
-                    LayerEvent::Button {
-                        button,
-                        pressed,
-                        serial,
-                        time,
-                        x,
-                        y,
-                    },
-                    window,
-                    &mut out,
-                );
+            } if self.band_is_inline()
+                && self.band_pointer.is_some()
+                && band_ref!(self).hover().is_none() =>
+            {
+                // A press on the band where no button is: the window moves.
+                self.band_press(serial, time, window);
                 true
             }
             Event::Button {
                 pressed, modifiers, ..
             } => {
-                if pressed {
-                    self.band.blur();
+                let routed = match (pressed, self.pointer) {
+                    (true, Some(p)) => self.views.press_with_modifiers(p, now, modifiers),
+                    (false, _) => self.views.release_with_modifiers(now, modifiers),
+                    (true, None) => None,
+                };
+                let (view, activated) = routed.unwrap_or_else(|| {
+                    // Nowhere the host knows of (no motion yet, a release after the band moved
+                    // the window): the view the pointer was last over.
+                    if self.band_is_inline() && self.band_pointer.is_some() {
+                        (self.band_view, band!(self).button(pressed, now))
+                    } else {
+                        let a = page!(self).button_with_modifiers(pressed, now, modifiers);
+                        (self.page_view, a)
+                    }
+                });
+                if view == self.band_view {
                     self.band_dirty = true;
+                    if let Some(a) = activated {
+                        self.route(a, &mut out);
+                        self.changed = true;
+                    }
+                } else {
+                    if pressed {
+                        band!(self).blur();
+                        self.band_dirty = true;
+                    }
+                    self.changed = true;
+                    if let Some(a) = activated {
+                        self.route(a, &mut out);
+                    }
+                    self.paint_dirty = true;
                 }
-                self.changed = true;
-                if let Some(a) = self.state.button_with_modifiers(pressed, now, modifiers) {
-                    self.route(a, &mut out);
-                }
-                self.paint_dirty = true;
                 true
             }
             Event::Scroll(amount) if self.band_is_inline() && self.band_pointer.is_some() => {
-                self.band_event(LayerEvent::Scroll(amount), window, &mut out);
+                // The content scrolls under the band, so the wheel over it scrolls it.
+                if let Some((x, y)) = self.band_pointer {
+                    page!(self).pointer_motion(x, y);
+                    self.paint_dirty |= page!(self).scroll(amount.into());
+                    page!(self).pointer_leave();
+                }
                 true
             }
             Event::Scroll(amount) => {
-                self.paint_dirty |= self.state.scroll(amount.into());
+                self.paint_dirty |= page!(self).scroll(amount.into());
                 true
             }
             // Escape closes a sidebar open over the page.
@@ -1286,7 +1354,7 @@ impl Window {
             }
             Event::Key(_) => false,
             Event::Ime(batch) => {
-                if let Some(a) = self.state.ime(&batch) {
+                if let Some(a) = page!(self).ime(&batch) {
                     self.route(a, &mut out);
                 }
                 self.changed = true;
@@ -1297,7 +1365,7 @@ impl Window {
                 if let Some(target) = self.paste_targets.remove(&request)
                     && let Some(text) = text
                 {
-                    if let Some(a) = self.state.reply(&target, ComponentRequest::Paste(text)) {
+                    if let Some(a) = page!(self).reply(&target, ComponentRequest::Paste(text)) {
                         self.route(a, &mut out);
                     }
                     self.changed = true;
@@ -1306,7 +1374,7 @@ impl Window {
                 true
             }
             Event::Focus(false) => {
-                self.state.blur();
+                page!(self).blur();
                 self.changed = true;
                 true
             }
@@ -1350,11 +1418,11 @@ impl Window {
         if self.active
             && let Some(lease) = self.focus_restore.take()
         {
-            self.state.restore_focus(&lease);
+            page!(self).restore_focus(&lease);
             self.changed = true;
             self.paint_dirty = true;
         }
-        for request in self.state.take_host_requests() {
+        for request in page!(self).take_host_requests() {
             crate::components::RequestSink::request(self, request);
         }
         for request in std::mem::take(&mut self.host) {
@@ -1404,7 +1472,7 @@ impl Window {
             self.close_popover(window);
         }
         let input = if self.menu.as_ref().is_none() && self.popover.is_none() {
-            self.state.text_input()
+            page!(self).text_input()
         } else {
             Default::default()
         };
@@ -1413,7 +1481,7 @@ impl Window {
             let mut input = input;
             if input.focused
                 && let Some(observer) = &mut self.ime_gate
-                && let Some(editor) = self.state.probe_editor()
+                && let Some(editor) = page!(self).probe_editor()
             {
                 input.rect = observer.cursor(crate::ime_gate::Snapshot {
                     text: editor.text(),
@@ -1432,11 +1500,11 @@ impl Window {
         }
         if self.changed {
             self.changed = false;
-            if self.state.animating() {
+            if page!(self).animating() {
                 // What the app just laid out starts moving now, so the reader is told what
                 // it shows as it starts (a reveal opening), not at its first instant, when
                 // nothing of it shows yet. What that activates waits for the next turn.
-                let ticked = self.state.tick(
+                let ticked = page!(self).tick(
                     self.look.tokens.with_types(&self.look.types),
                     self.text.as_mut(),
                     Instant::now(),
@@ -1445,7 +1513,7 @@ impl Window {
             }
             if let Some(c) = self.controls {
                 let (x, y) = if self.modal_frame.is_some() {
-                    self.state
+                    page!(self)
                         .rect(&"dialog/server-close".into())
                         .map(|r| (r[0], r[1]))
                         .unwrap_or((0., 0.))
@@ -1456,7 +1524,7 @@ impl Window {
                     crate::diagnostics::warning(format!("place window controls: {error}"));
                 }
             }
-            for request in self.state.take_host_requests() {
+            for request in page!(self).take_host_requests() {
                 crate::components::RequestSink::request(self, request);
             }
             self.publish(window);
@@ -1479,34 +1547,39 @@ impl Window {
         let blur = window.create_layer((1, 1))?;
         self.blur_layer = Some(blur);
         window.set_layer_input_region(blur, Some(&[]))?;
-        self.band_layer = Some(window.create_layer((1, 1))?);
+        // The band's view on a layer of its own: the host gives it the layer's pointer, and
+        // the window's own surface no longer routes any to it.
+        let band_rect = [0., 0., self.size.0.max(1.), self.look.frame.band.max(1.)];
+        self.views.lift(window, self.band_view, band_rect, None)?;
+        self.band_layer = self.views.lift_of(self.band_view).map(|(layer, _)| layer);
         if let Some(layout) = &self.layout {
             self.lifted_layer = Some(window.create_layer((1, 1))?);
-            self.state.lift(Some(layout.pane()));
+            page!(self).lift(Some(layout.pane()));
         }
         Ok(())
     }
 
     fn use_inline_chrome(&mut self, window: &mut Surface, error: String) {
         crate::diagnostics::warning(format!("window chrome moved to the root surface: {error}"));
-        for id in [
-            self.lifted_layer.take(),
-            self.band_layer.take(),
-            self.blur_layer.take(),
-        ]
-        .into_iter()
-        .flatten()
+        // The band comes down onto the window: the host routes the surface's pointer to it.
+        if self.band_layer.take().is_some() {
+            self.views.lower(window, self.band_view);
+            self.views.show(self.band_view, self.has_band());
+        }
+        for id in [self.lifted_layer.take(), self.blur_layer.take()]
+            .into_iter()
+            .flatten()
         {
             if let Err(error) = window.destroy_layer(id) {
                 crate::diagnostics::warning(format!("retire chrome layer: {error}"));
             }
         }
         self.chrome_layers_failed = true;
-        self.state.lift(None);
-        self.state.cancel_reported_drag();
-        self.state.pointer_leave();
+        page!(self).lift(None);
+        page!(self).cancel_reported_drag();
+        page!(self).pointer_leave();
         self.band_pointer = None;
-        self.band.pointer_leave();
+        band!(self).pointer_leave();
         self.last_press = None;
         self.band_dirty = false;
         window.redraw();
@@ -1535,7 +1608,7 @@ impl Window {
     fn semantic_tree(&mut self, window: &Surface) -> nk_a11y::Tree {
         let mut root = nk_a11y::Node::new(ROOT, nk_a11y::Role::Window, self.name.clone());
         // A toast on show is told politely (§23).
-        root.announcement = self.state.announcement();
+        root.announcement = page!(self).announcement();
         root.bounds = nk_a11y::Bounds {
             x: 0.,
             y: 0.,
@@ -1543,9 +1616,12 @@ impl Window {
             height: self.size.1,
         };
         root.states.active = self.active;
-        let mut tree = self.state.semantics(root, ROOT + 1);
+        let mut tree = self
+            .views
+            .view_mut(self.page_view)
+            .semantics(root, ROOT + 1);
         // The band's buttons, children of the window as the rest is.
-        let band = self.band.semantics(
+        let band = self.views.view_mut(self.band_view).semantics(
             nk_a11y::Node::new(BAND_ROOT, nk_a11y::Role::Panel, ""),
             BAND_ROOT + 1,
         );
@@ -1610,12 +1686,12 @@ impl Window {
         if self.band_layer.is_none() {
             return Ok(());
         }
-        self.last = self.state.frame(&self.look.tokens, Instant::now());
+        self.last = page!(self).frame(&self.look.tokens, Instant::now());
         let Some(side) = self.lifted_layer else {
             return Ok(());
         };
-        let lifted = self.state.lift_out(&mut self.last);
-        let (Some(r), Some(f)) = (self.state.lifted_rect(), lifted) else {
+        let lifted = page!(self).lift_out(&mut self.last);
+        let (Some(r), Some(f)) = (page!(self).lifted_rect(), lifted) else {
             window.set_layer_material(side, None)?;
             window.set_layer_input_region(side, Some(&[]))?;
             window.set_layer_size(side, (1, 1))?;
@@ -1633,7 +1709,7 @@ impl Window {
         window.set_layer_size(side, size)?;
         window.set_layer_input_region(side, None)?;
         window.set_layer_material(side, self.look.glass(&f).as_ref())?;
-        let (state, tokens, glyphs) = (&self.state, &self.look.tokens, &mut self.glyphs);
+        let (state, tokens, glyphs) = (page_ref!(self), &self.look.tokens, &mut self.glyphs);
         let painted = window.paint_layer(side, |frame| {
             let mut c = nk_render::Canvas::at(
                 frame.pixel_width,
@@ -1683,12 +1759,12 @@ impl Window {
         let a = window.paint_layer(blur, |frame| {
             Ok(nk_render::Canvas::new(frame.pixel_width, frame.pixel_height, frame.scale).finish())
         })?;
-        self.band_last = self.band.frame(&self.look.tokens, now);
+        self.band_last = band!(self).frame(&self.look.tokens, now);
         let band_size = (self.size.0.ceil().max(1.) as u32, f.band.ceil() as u32);
         window.set_position(band, 0., 0.)?;
         window.set_layer_size(band, band_size)?;
         window.set_layer_material(band, self.look.glass(&self.band_last).as_ref())?;
-        let (state, tokens, glyphs) = (&self.band, &self.look.tokens, &mut self.glyphs);
+        let (state, tokens, glyphs) = (band_ref!(self), &self.look.tokens, &mut self.glyphs);
         let b = window.paint_layer(band, |frame| {
             let mut c = nk_render::Canvas::new(frame.pixel_width, frame.pixel_height, frame.scale);
             state.paint(
@@ -1714,10 +1790,10 @@ impl Window {
         keys: bool,
         window: &mut Surface,
     ) -> Result<()> {
-        let Some(list) = self.state.resolve_list(&owner, &list) else {
+        let Some(list) = page!(self).resolve_list(&owner, &list) else {
             return Ok(());
         };
-        let Some(r) = self.state.rect(&owner) else {
+        let Some(r) = page!(self).rect(&owner) else {
             return Ok(());
         };
         if list.items.is_empty() {
@@ -1762,7 +1838,7 @@ impl Window {
         if !keys {
             view.hide_ring();
         }
-        self.state.set_expanded(Some(owner.clone()));
+        page!(self).set_expanded(Some(owner.clone()));
         self.menu.replace(Menu {
             id,
             owner,
@@ -1785,7 +1861,7 @@ impl Window {
     fn sync_tooltip(&mut self, window: &mut Surface) {
         let now = Instant::now();
         let style = self.look.tokens.tooltip;
-        let target = self.state.tooltip().filter(|_| {
+        let target = page!(self).tooltip().filter(|_| {
             self.active && self.menu.as_ref().is_none() && self.popover.is_none() && !self.suspended
         });
         self.tip_timing.over(target.as_ref().map(|t| &t.key), now);
@@ -1860,7 +1936,7 @@ impl Window {
     /// now; any list or popover open closes first.
     fn open_popover(&mut self, owner: Key, keys: bool, window: &mut Surface) -> Result<()> {
         let (Some((name, content)), Some(r)) =
-            (self.state.popover(&owner), self.state.rect(&owner))
+            (page!(self).popover(&owner), page!(self).rect(&owner))
         else {
             return Ok(());
         };
@@ -1884,7 +1960,7 @@ impl Window {
             &self.look,
             self.text.as_mut(),
         )?;
-        self.state.set_expanded(Some(owner.clone()));
+        page!(self).set_expanded(Some(owner.clone()));
         self.popover = Some((popover, owner));
         self.changed = true;
         Ok(())
@@ -1898,10 +1974,10 @@ impl Window {
         };
         self.popover_ids = popover.next_id();
         popover.close(window);
-        self.state.set_expanded(None);
-        self.state.request(&owner, false);
+        page!(self).set_expanded(None);
+        page!(self).request(&owner, false);
         if !self.keys {
-            self.state.hide_ring();
+            page!(self).hide_ring();
         }
         self.changed = true;
     }
@@ -1912,7 +1988,7 @@ impl Window {
         let Some(owner) = self.popover.as_ref().map(|(_, o)| o.clone()) else {
             return Ok(());
         };
-        let (Some((_, content)), Some(r)) = (self.state.popover(&owner), self.state.rect(&owner))
+        let (Some((_, content)), Some(r)) = (page!(self).popover(&owner), page!(self).rect(&owner))
         else {
             self.close_popover(window);
             return Ok(());
@@ -1933,10 +2009,10 @@ impl Window {
             return;
         };
         window.close_menu_popup(m.id);
-        self.state.set_expanded(None);
-        self.state.request(&m.owner, false);
+        page!(self).set_expanded(None);
+        page!(self).request(&m.owner, false);
         if !self.keys {
-            self.state.hide_ring();
+            page!(self).hide_ring();
         }
         self.changed = true;
     }
@@ -1944,8 +2020,7 @@ impl Window {
     /// Option `n` of the owner `owner` was chosen: the app hears it when it is another
     /// option, and the list closes.
     fn select(&mut self, owner: &Key, n: usize, out: &mut Vec<Activated>) {
-        let value = self
-            .state
+        let value = page!(self)
             .list(owner)
             .and_then(|list| list.items.get(n).map(|item| item.value.clone()));
         self.select_value(owner, value, out);
@@ -1953,7 +2028,7 @@ impl Window {
 
     fn select_value(&mut self, owner: &Key, value: Option<crate::Value>, out: &mut Vec<Activated>) {
         if let Some(value) = value
-            && let Some(a) = self.state.respond(owner, ComponentRequest::Set(value))
+            && let Some(a) = page!(self).respond(owner, ComponentRequest::Set(value))
         {
             out.push(a);
         }
@@ -2023,7 +2098,7 @@ impl Window {
             0xff1b => self.menu_request = Some(MenuRequest::Close),
             0xff09 | 0xfe20 => {
                 self.menu_request = Some(MenuRequest::Close);
-                if let Some(a) = self.state.key(if sym == 0xff09 {
+                if let Some(a) = page!(self).key(if sym == 0xff09 {
                     KeyInput::Tab
                 } else {
                     KeyInput::ShiftTab
@@ -2046,7 +2121,7 @@ impl Window {
             return Ok(());
         };
         let size = (f64::from(w.max(1)), f64::from(h.max(1)));
-        let style = self.state.list(&m.owner).unwrap_or_else(|| m.list.clone());
+        let style = page!(self).list(&m.owner).unwrap_or_else(|| m.list.clone());
         if size != m.size {
             m.size = size;
             let node = m.list.node.clone();
@@ -2132,8 +2207,7 @@ impl Window {
         let viewport = m.view.rect(&m.list.scroll);
         for n in 0..m.list.items.len() {
             let (Some(id), Some(r)) = (
-                self.state
-                    .semantic_value_id(&m.owner, &m.list.items[n].value),
+                page_ref!(self).semantic_value_id(&m.owner, &m.list.items[n].value),
                 m.view.rect(&m.list.items[n].key),
             ) else {
                 continue;
@@ -2155,14 +2229,37 @@ impl Window {
             }
         }
         if focus.is_some()
-            && let Some(combo) = self
-                .state
+            && let Some(combo) = page_ref!(self)
                 .semantic_keys()
                 .into_iter()
                 .find(|(_, k)| k == &m.owner)
                 .and_then(|(id, _)| tree.nodes.get_mut(&id))
         {
             combo.states.focused = false;
+        }
+    }
+
+    /// The pointer moved on the window's own surface: the host gives it to the view under it
+    /// (the band, when it is not on a layer of its own, or the page), or to the one a press
+    /// is held in, and tells the one it left.
+    /// True when it went to the band.
+    fn pointer_motion(&mut self, p: (f64, f64)) -> bool {
+        self.pointer = Some(p);
+        let changed = self.views.motion(p);
+        let over = self.views.pressed().or_else(|| self.views.at(p));
+        if over == Some(self.band_view) {
+            self.band_pointer = Some(p);
+            self.band_dirty |= changed;
+            self.paint_dirty |= changed;
+            true
+        } else {
+            if self.band_is_inline() {
+                self.band_pointer = None;
+            }
+            // The host may have taken the band's hover off as the pointer left it: paint it.
+            self.band_dirty |= changed;
+            self.paint_dirty |= changed;
+            false
         }
     }
 
@@ -2183,60 +2280,65 @@ impl Window {
         }
     }
 
+    /// The pointer on the band's layer: the host gives it to the band's view, except a press
+    /// where no button is (the window moves) and the wheel (the content under the band
+    /// scrolls).
     fn band_event(&mut self, event: LayerEvent, window: &mut Surface, out: &mut Vec<Activated>) {
-        let now = Instant::now();
+        let Some(layer) = self.band_layer else {
+            return;
+        };
         match event {
             LayerEvent::Motion(x, y) => {
                 self.band_pointer = Some((x, y));
-                self.paint_dirty |= self.state.pointer_leave();
-                self.band_dirty |= self.band.pointer_motion(x, y);
+                // Off the page, whichever way the pointer came (its sidebar's layer too).
+                self.paint_dirty |= page!(self).pointer_leave();
             }
-            LayerEvent::Leave => {
-                self.band_pointer = None;
-                self.band_dirty |= self.band.pointer_leave();
-            }
+            LayerEvent::Leave => self.band_pointer = None,
             LayerEvent::Button {
                 pressed: true,
                 serial,
                 time,
                 ..
-            } if self.band.hover().is_none() => self.band_press(serial, time, window),
-            LayerEvent::Button { pressed, .. } => {
-                if let Some(a) = self.band.button(pressed, now) {
-                    self.route(a, out);
-                    self.changed = true;
-                }
-                self.band_dirty = true;
+            } if band_ref!(self).hover().is_none() => {
+                return self.band_press(serial, time, window);
             }
             // The content scrolls under the band, so the wheel over it scrolls it.
             LayerEvent::Scroll(amount) => {
                 if let Some((x, y)) = self.band_pointer {
-                    self.state.pointer_motion(x, y);
-                    self.paint_dirty |= self.state.scroll(amount.into());
-                    self.state.pointer_leave();
+                    page!(self).pointer_motion(x, y);
+                    self.paint_dirty |= page!(self).scroll(amount.into());
+                    page!(self).pointer_leave();
                 }
+                return;
             }
             _ => {}
+        }
+        if let Some((_, lifted)) = self.views.layer_event(layer, event) {
+            if let Some(a) = lifted.activated {
+                self.route(a, out);
+                self.changed = true;
+            }
+            self.band_dirty |= lifted.changed;
         }
     }
 
     /// The pointer over lifted content, passed to the view in window coordinates.
     fn lifted_event(&mut self, event: LayerEvent, out: &mut Vec<Activated>) {
-        let Some(r) = self.state.lifted_rect() else {
+        let Some(r) = page!(self).lifted_rect() else {
             return;
         };
         match event {
             LayerEvent::Motion(x, y) => {
-                self.paint_dirty |= self.state.pointer_motion(x + r[0], y + r[1]);
+                self.paint_dirty |= page!(self).pointer_motion(x + r[0], y + r[1]);
             }
-            LayerEvent::Leave => self.paint_dirty |= self.state.pointer_leave(),
+            LayerEvent::Leave => self.paint_dirty |= page!(self).pointer_leave(),
             LayerEvent::Button { pressed, .. } => {
-                if let Some(a) = self.state.button(pressed, Instant::now()) {
+                if let Some(a) = page!(self).button(pressed, Instant::now()) {
                     self.route(a, out);
                 }
                 self.paint_dirty = true;
             }
-            LayerEvent::Scroll(amount) => self.paint_dirty |= self.state.scroll(amount.into()),
+            LayerEvent::Scroll(amount) => self.paint_dirty |= page!(self).scroll(amount.into()),
             _ => {}
         }
     }
@@ -2250,11 +2352,11 @@ impl Window {
             && self.has_band()
             && self.lifted_layer.is_some()
             && self.band_layer.is_some()
-            && self.state.lifted_rect().is_some()
+            && page!(self).lifted_rect().is_some()
             && self.size == (f64::from(frame.width), f64::from(frame.height))
             && self.scale == frame.scale
         {
-            self.state
+            page!(self)
                 .rect(&CONTENT.into())
                 .map_or(0, |rect| (rect[0] * frame.scale).floor() as u16)
         } else {
@@ -2281,10 +2383,10 @@ impl Window {
                 let now = Instant::now();
                 if self.band_layer.is_none() {
                     // Without layers, paint the content and its washes together.
-                    self.last = self.state.frame(&self.look.tokens, now);
+                    self.last = page!(self).frame(&self.look.tokens, now);
                 }
                 let glyphs = &mut self.glyphs;
-                self.state.paint_with_glyphs(
+                page!(self).paint_with_glyphs(
                     c,
                     self.look.tokens.with_types(&self.look.types),
                     glyphs,
@@ -2299,8 +2401,8 @@ impl Window {
                         ..f.clone()
                     };
                     opaque.paint_fade(c, [0., 0., self.size.0, f.band], self.look.background);
-                    self.band_last = self.band.frame(&self.look.tokens, now);
-                    self.band.paint(
+                    self.band_last = band!(self).frame(&self.look.tokens, now);
+                    band!(self).paint(
                         c,
                         self.look.tokens.with_types(&self.look.types),
                         &mut |name, size| glyphs.get(name, size),

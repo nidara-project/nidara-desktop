@@ -643,14 +643,25 @@ impl Runner<'_> {
         if self.child.active
             && let Some(key) = self.pending_focus.take()
         {
-            self.child.state.request(&key, false);
+            self.child
+                .views
+                .view_mut(self.child.page_view)
+                .state_mut()
+                .request(&key, false);
             self.child.changed = true;
         }
     }
 
     fn focus(&mut self) {
         let modal = self.child.modal_frame.as_ref().expect("modal host");
-        if !modal.alert && self.child.state.focus_first_under(&"dialog/content".into()) {
+        if !modal.alert
+            && self
+                .child
+                .views
+                .view_mut(self.child.page_view)
+                .state_mut()
+                .focus_first_under(&"dialog/content".into())
+        {
             return;
         }
         let target = modal
@@ -658,11 +669,19 @@ impl Runner<'_> {
             .initial_response()
             .map(|b| Key(format!("dialog/response/{}", b.id)));
         if let Some(key) = target {
-            self.child.state.request(&key, false);
+            self.child
+                .views
+                .view_mut(self.child.page_view)
+                .state_mut()
+                .request(&key, false);
         } else {
             // With no safe response, automatic focus must not lend Enter to a
             // destructive choice. Tab or an explicit reader/pointer may choose it.
-            self.child.state.blur();
+            self.child
+                .views
+                .view_mut(self.child.page_view)
+                .state_mut()
+                .blur();
         }
     }
     fn commit(&mut self, window: &mut Surface) -> Result<()> {
@@ -760,14 +779,21 @@ impl nk_wayland::Application for Runner<'_> {
             ..
         } = &event
             && let Some((x, y)) = window.root_pointer_position()
-            && let Some([hx, hy, hw, hh]) = self.child.state.rect(&"dialog/header".into())
+            && let Some([hx, hy, hw, hh]) = self
+                .child
+                .views
+                .view_mut(self.child.page_view)
+                .state_mut()
+                .rect(&"dialog/header".into())
             && x >= hx
             && x < hx + hw
             && y >= hy
             && y < hy + hh
             && !self
                 .child
-                .state
+                .views
+                .view(self.child.page_view)
+                .state()
                 .rect(&"dialog/close".into())
                 .is_some_and(|[cx, cy, cw, ch]| x >= cx && x < cx + cw && y >= cy && y < cy + ch)
         {
@@ -780,7 +806,12 @@ impl nk_wayland::Application for Runner<'_> {
             && !key.ctrl
             && !key.alt
         {
-            let (handled, action) = self.child.state.enter();
+            let (handled, action) = self
+                .child
+                .views
+                .view_mut(self.child.page_view)
+                .state_mut()
+                .enter();
             if let Some(action) = action {
                 self.activated(action, window)?;
             }
@@ -796,7 +827,12 @@ impl nk_wayland::Application for Runner<'_> {
                     .find(|b| b.default && b.enabled)
                     .map(|b| Key(format!("dialog/response/{}", b.id)));
                 if let Some(key) = key
-                    && let Some(action) = self.child.state.request(&key, true)
+                    && let Some(action) = self
+                        .child
+                        .views
+                        .view_mut(self.child.page_view)
+                        .state_mut()
+                        .request(&key, true)
                 {
                     self.activated(action, window)?;
                 }
@@ -908,7 +944,12 @@ impl Window {
         if self.suspended || self.modal_frame.is_some() {
             return Ok(cancelled(launcher, "another modal host is already active"));
         }
-        let Some(lease) = self.state.focus_lease(launcher) else {
+        let Some(lease) = self
+            .views
+            .view_mut(self.page_view)
+            .state_mut()
+            .focus_lease(launcher)
+        else {
             return Ok(cancelled(
                 launcher,
                 "dialog launcher is not an eligible retained control",
@@ -941,8 +982,8 @@ impl Window {
         self.changed = true;
         self.paint_dirty = true;
         self.band_dirty = true;
-        self.state.blur();
-        self.band.blur();
+        self.views.view_mut(self.page_view).state_mut().blur();
+        self.views.view_mut(self.band_view).state_mut().blur();
         self.paste_targets.clear();
         window.set_text_input(Default::default());
         child.reader = std::mem::take(&mut self.reader);
@@ -1063,7 +1104,11 @@ fn prepare(
         can_forward: false,
     };
     child.show(page);
-    let (natural, minimum_height) = child.state.size_metrics(child.text.as_mut());
+    let (natural, minimum_height) = child
+        .views
+        .view_mut(child.page_view)
+        .state_mut()
+        .size_metrics(child.text.as_mut());
     let modal = child.modal_frame.as_ref().expect("modal host");
     let chrome = WindowContent {
         sidebar: Node::spacer("unused"),
