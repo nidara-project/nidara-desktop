@@ -2,6 +2,7 @@
 //! Same-surface detail views. Row identities follow backend paths, never list positions.
 use super::*;
 use crate::menu::Label;
+use nk::HostView;
 use nk::prelude::*;
 use serde_json::Value;
 
@@ -206,13 +207,7 @@ pub struct Detail {
     pub max_height: f64,
     /// The output's scale, for crisp edges.
     pub scale: f64,
-    /// The rows' layout, hover, press, focus, held slider and scroll: nk-view's (#1048).
-    pub state: nk::ViewState,
-    pub tokens: Option<nk::Tokens>,
-    types: Option<nk::TypeScale>,
     appearance: Option<nk_platform::portal::Appearance>,
-    /// What the last painted frame declared: `states` reads it after `paint`.
-    last: nk::Frame,
     /// Switches the user moved, by row key: the state asked for and when. A switch shows it,
     /// and its next click asks for the other, until the service reports it or `PENDING`
     /// passes (VIEW.md §12.6); a stale snapshot never turns a click into a repeat.
@@ -263,17 +258,19 @@ impl Detail {
             error: String::new(),
             max_height: 1080.,
             scale: 1.,
-            state: nk::ViewState::new(REGIONS),
-            tokens: None,
-            types: None,
             appearance: None,
-            last: nk::Frame::default(),
             pending: HashMap::new(),
         }
     }
     /// The rows for `status`, laid out in `panel` when the look is there (without it, as in
     /// tests that lay out themselves, only the model changes).
-    pub fn refresh(&mut self, status: &Status, panel: [f64; 4], look: Option<&mut Look>) {
+    pub fn refresh(
+        &mut self,
+        view: &mut HostView,
+        status: &Status,
+        panel: [f64; 4],
+        look: Option<&mut Look>,
+    ) {
         self.model(status);
         self.panel = panel;
         let Some(look) = look else {
@@ -281,20 +278,19 @@ impl Detail {
         };
         if self.appearance.as_ref() != Some(&look.appearance) {
             self.appearance = Some(look.appearance.clone());
-            self.types = nk::TypeScale::load(&look.exports, &look.appearance)
-                .map_err(|e| eprintln!("nidara-shell: the view has no type scale: {e}"))
-                .ok();
-            self.tokens = crate::nc_view::tokens(&look.exports, &look.appearance)
-                .map_err(|e| eprintln!("nidara-shell: the CC detail has no tokens: {e}"))
-                .ok()
-                .filter(|_| self.types.is_some());
-            self.state
-                .set_reduced_motion(look.appearance.reduced_motion);
+            let types = nk::TypeScale::load(&look.exports, &look.appearance)
+                .map_err(|e| eprintln!("nidara-shell: the view has no type scale: {e}"));
+            let tokens = crate::nc_view::tokens(&look.exports, &look.appearance)
+                .map_err(|e| eprintln!("nidara-shell: the CC detail has no tokens: {e}"));
+            match (tokens, types) {
+                (Ok(t), Ok(ty)) => view.set_style(t, ty, look.appearance.reduced_motion),
+                _ => view.clear_style(),
+            }
         }
         let labels: Vec<String> = self.rows.iter().map(|r| r.label(Some(look))).collect();
         let remove = super::edit::Editor::action_label("Remove", Some(look));
         let style = look.base.clone();
-        self.lay(&mut look.text, &style, &labels, &remove, panel);
+        self.lay(view, &mut look.text, &style, &labels, &remove, panel);
     }
     fn model(&mut self, status: &Status) {
         let mut rows = rows(self.page, status, self.mode, self.audio);
@@ -358,7 +354,7 @@ impl Detail {
     }
 
     /// The view: one control per row, in a region that scrolls when the output is short.
-    fn view(&self, style: &TextStyle, labels: &[String], remove: &str) -> nk::Node {
+    fn tree(&self, style: &TextStyle, labels: &[String], remove: &str) -> nk::Node {
         use nk::{Corner, Ink, Node, Padding, Radius, Role, Space};
         let body = sized(style, TEXT);
         let small = sized(style, SMALL);
@@ -496,57 +492,35 @@ impl Detail {
     /// they scroll.
     fn lay(
         &mut self,
+        view: &mut HostView,
         text: &mut dyn nk_text::TextBackend,
         style: &TextStyle,
         labels: &[String],
         remove: &str,
         panel: [f64; 4],
     ) {
-        let Some(tokens) = self.tokens.clone() else {
+        if view.tokens().is_none() {
             return;
-        };
-        let view = self.view(style, labels, remove);
+        }
+        let tree = self.tree(style, labels, remove);
         let room = (self.max_height - panel[1]).max(ROW_MIN);
-        let now = std::time::Instant::now();
         let mut bounds = [panel[0], panel[1], panel[2], room];
-        self.state.layout_in(
-            &view,
-            bounds,
-            self.scale,
-            tokens.with_types(
-                self.types
-                    .as_ref()
-                    .expect("tokens and type scale loaded together"),
-            ),
-            text,
-            now,
-        );
-        let content = self.state.rect(&"rows".into()).map_or(room, |r| r[3]);
+        view.show(&tree, bounds, self.scale, text);
+        let content = view.state_mut().rect(&"rows".into()).map_or(room, |r| r[3]);
         if content < room {
             bounds[3] = content;
-            self.state.layout_in(
-                &view,
-                bounds,
-                self.scale,
-                tokens.with_types(
-                    self.types
-                        .as_ref()
-                        .expect("tokens and type scale loaded together"),
-                ),
-                text,
-                now,
-            );
+            view.show(&tree, bounds, self.scale, text);
         }
         self.panel = bounds;
     }
     /// The row the focus is on.
-    pub fn focused(&self) -> Option<u64> {
-        self.state.focus().and_then(row_of)
+    pub fn focused(&self, view: &HostView) -> Option<u64> {
+        view.state().focus().and_then(row_of)
     }
     fn row(&self, id: u64) -> Option<&Row> {
         self.rows.iter().find(|r| r.id == id)
     }
-    pub fn key(&mut self, key: &nk_wayland::Key) -> Option<Action> {
+    pub fn key(&mut self, view: &mut HostView, key: &nk_wayland::Key) -> Option<Action> {
         use nk::KeyInput as K;
         let input = match key.sym {
             0xff09 if key.shift => K::ShiftTab,
@@ -561,64 +535,62 @@ impl Detail {
             0xff57 if key.ctrl => K::End,
             0xff50 => K::LineStart,
             0xff57 => K::LineEnd,
-            0xffff => return self.focused().and_then(|id| self.named(id, "Remove")),
+            0xffff => return self.focused(view).and_then(|id| self.named(id, "Remove")),
             _ => return None,
         };
-        if self.state.focus().is_none() && matches!(input, K::Tab | K::ShiftTab) {
+        if view.state_mut().focus().is_none() && matches!(input, K::Tab | K::ShiftTab) {
             // The first Tab lands on the first row that does something, as before.
             let first = self
                 .rows
                 .iter()
                 .find(|r| r.action.is_some())
                 .map(|r| r.id)?;
-            self.focus_row(first);
+            self.focus_row(view, first);
             return None;
         }
-        let a = self.state.key(input);
-        a.and_then(|a| self.activated(&a))
+        let a = view.state_mut().key(input);
+        a.and_then(|a| self.activated(view, &a))
     }
-    pub fn focus_row(&mut self, id: u64) {
+    pub fn focus_row(&mut self, view: &mut HostView, id: u64) {
         if self.row(id).is_some() {
-            self.state.request(&row_key(id), false);
+            view.state_mut().request(&row_key(id), false);
         }
     }
     /// Whether something in the page still moves (a switch sliding, the scroll bar fading):
     /// the bar keeps calling `tick` while it does.
-    pub fn animating(&self) -> bool {
-        self.state.animating()
+    pub fn animating(&self, view: &HostView) -> bool {
+        view.state().animating()
     }
     /// A frame of motion; true when anything changed and the page must be drawn again.
-    pub fn tick(&mut self, text: &mut dyn nk_text::TextBackend) -> bool {
-        self.tick_at(text, std::time::Instant::now())
+    pub fn tick(&mut self, view: &mut HostView, text: &mut dyn nk_text::TextBackend) -> bool {
+        self.tick_at(view, text, std::time::Instant::now())
     }
-    fn tick_at(&mut self, text: &mut dyn nk_text::TextBackend, now: std::time::Instant) -> bool {
-        let Some(tokens) = self.tokens.as_ref() else {
+    fn tick_at(
+        &mut self,
+        view: &mut HostView,
+        text: &mut dyn nk_text::TextBackend,
+        now: std::time::Instant,
+    ) -> bool {
+        let (Some(tokens), Some(types)) = (view.tokens(), view.types()) else {
             return false;
         };
-        if !self.state.animating() {
+        if !view.animating() {
             return false;
         }
-        self.state.tick(
-            tokens.with_types(
-                self.types
-                    .as_ref()
-                    .expect("tokens and type scale loaded together"),
-            ),
-            text,
-            now,
-        );
+        let (tokens, types) = (tokens.clone(), types.clone());
+        view.state_mut().tick(tokens.with_types(&types), text, now);
         true
     }
-    pub fn scroll(&mut self, by: nk::ScrollBy) -> bool {
-        self.state.scroll(by)
+    pub fn scroll(&mut self, view: &mut HostView, by: nk::ScrollBy) -> bool {
+        view.state_mut().scroll(by)
     }
     /// The list's offset into its rows.
-    pub fn offset(&self) -> f64 {
-        self.state.window(&LIST.into()).map_or(0., |w| w.0)
+    pub fn offset(&self, view: &HostView) -> f64 {
+        view.state().window(&LIST.into()).map_or(0., |w| w.0)
     }
     /// The row a semantic target or the pointer names, at `p`.
-    pub fn target(&self, p: (f64, f64)) -> Option<u64> {
-        self.state
+    pub fn target(&self, view: &HostView, p: (f64, f64)) -> Option<u64> {
+        view.state()
             .placed()
             .iter()
             .rev()
@@ -626,36 +598,28 @@ impl Detail {
             .find(|pl| pl.visible().is_some_and(|v| inside(v, p)))
             .and_then(|pl| row_of(&pl.key))
     }
-    /// The pointer moved: whether the hover changed, and what a held slider asks.
-    pub fn motion(&mut self, p: (f64, f64)) -> (bool, Option<Action>) {
-        let changed = self.state.pointer_motion(p.0, p.1);
-        let slid = self.state.slid();
-        (changed, slid.and_then(|a| self.activated(&a)))
+    /// What a held slider asks as the pointer moves it; the host moves the pointer.
+    pub fn slid(&mut self, view: &mut HostView) -> Option<Action> {
+        let a = view.state_mut().slid()?;
+        self.activated(view, &a)
     }
-    pub fn leave(&mut self) -> bool {
-        self.state.pointer_leave()
+    /// What a press the host gave the page asks at once: a slider takes the value under the
+    /// pointer; a field takes the focus.
+    pub fn pressed(&mut self, view: &mut HostView, a: Option<nk::Activated>) -> Option<Action> {
+        a.and_then(|a| self.activated(view, &a))
     }
-    /// A press: a slider takes the value under the pointer; a field takes the focus.
-    pub fn press(&mut self) -> Option<Action> {
-        let a = self.state.button(true, std::time::Instant::now());
-        a.and_then(|a| self.activated(&a))
-    }
-    /// A release: a row activates when released over itself; a slider reports its last value.
-    /// Whether the pointer holds a row down.
-    pub fn held(&self) -> bool {
-        self.state.press().is_some()
-    }
-    pub fn release(&mut self) -> Option<Action> {
-        let a = self.state.button(false, std::time::Instant::now());
-        a.and_then(|a| self.activated(&a))
+    /// What the release asks: a row activates when released over itself; a slider reports
+    /// its last value.
+    pub fn released(&mut self, view: &mut HostView, a: Option<nk::Activated>) -> Option<Action> {
+        a.and_then(|a| self.activated(view, &a))
     }
     /// What an activation of the view asks for.
-    fn activated(&mut self, a: &nk::Activated) -> Option<Action> {
+    fn activated(&mut self, view: &mut HostView, a: &nk::Activated) -> Option<Action> {
         let id = row_of(&a.key)?;
         match a.action.as_str() {
             "remove" => self.named(id, "Remove"),
             _ => {
-                let value = self.state.value(&row_key(id));
+                let value = view.state_mut().value(&row_key(id));
                 self.action(id, value)
             }
         }
@@ -745,27 +709,23 @@ impl Detail {
     }
     /// The rows, then what nk-view leaves to the surface: a toggle row's mark and a clipboard
     /// entry's picture, in their slots (VIEW.md §12.3).
-    pub fn paint(&mut self, c: &mut Canvas, look: &mut Look, fallback: Option<Color>) {
-        let Some(tokens) = self.tokens.as_ref() else {
+    pub fn paint(
+        &mut self,
+        view: &mut HostView,
+        c: &mut Canvas,
+        look: &mut Look,
+        fallback: Option<Color>,
+    ) {
+        if view.tokens().is_none() {
             return;
-        };
+        }
         if let Some(base) = fallback {
             c.rounded_rect(rect(self.panel), SQUARE_RADIUS, base);
         }
-        self.last = self.state.frame(tokens, std::time::Instant::now());
-        if let Err(e) = self.state.paint(
-            c,
-            tokens.with_types(
-                self.types
-                    .as_ref()
-                    .expect("tokens and type scale loaded together"),
-            ),
-            &mut |_, _| None,
-            fallback.is_some().then_some(&self.last),
-        ) {
+        if let Err(e) = view.paint(c, &mut |_, _| None, fallback.is_none()) {
             eprintln!("nidara-shell: the CC detail cannot be drawn: {e}");
         }
-        for p in self.state.placed() {
+        for p in view.state().placed() {
             let Some(id) = row_of(&p.key) else {
                 continue;
             };
@@ -798,19 +758,24 @@ impl Detail {
         }
     }
     /// The washes the last painted frame declared.
-    pub fn states(&self) -> Vec<StateRegion> {
-        self.last.states.clone()
+    pub fn states(&self, view: &HostView) -> Vec<StateRegion> {
+        view.frame().states.clone()
     }
-    pub fn nodes(&self, first: u64, look: Option<&Look>) -> Vec<(nk_a11y::Node, Target)> {
+    pub fn nodes(
+        &self,
+        view: &HostView,
+        first: u64,
+        look: Option<&Look>,
+    ) -> Vec<(nk_a11y::Node, Target)> {
         use nk_a11y::{Action as A, Bounds, Node, Role, ValueInfo};
-        let window = self.state.rect(&LIST.into()).unwrap_or(self.panel);
+        let window = view.state().rect(&LIST.into()).unwrap_or(self.panel);
         self.rows
             .iter()
             .map(|row| {
-                let r = self
-                    .state
+                let r = view
+                    .state()
                     .rect(&row_key(row.id))
-                    .or_else(|| self.state.rect(&format!("r{}/slot", row.id).into()))
+                    .or_else(|| view.state().rect(&format!("r{}/slot", row.id).into()))
                     .unwrap_or([self.panel[0], self.panel[1], self.panel[2], 0.]);
                 let label = row.label(look);
                 let role = if row.value.is_some() {
@@ -830,7 +795,7 @@ impl Detail {
                 n.description = row.description.clone();
                 n.states.checked = row.checked == Some(true);
                 n.states.offscreen = r[1] + r[3] <= window[1] || r[1] >= window[1] + window[3];
-                n.states.focused = self.focused() == Some(row.id);
+                n.states.focused = self.focused(view) == Some(row.id);
                 n.states.disabled = row.action.is_none();
                 n.actions = if row.action.is_none() {
                     vec![]
@@ -840,7 +805,7 @@ impl Detail {
                     vec![A::Focus, A::Activate]
                 };
                 n.value = row.value.map(|(min, max, current)| {
-                    let current = self.state.value(&row_key(row.id)).unwrap_or(current);
+                    let current = view.state().value(&row_key(row.id)).unwrap_or(current);
                     ValueInfo {
                         min,
                         max,
@@ -1636,23 +1601,82 @@ fn write_to(
     }
 }
 
+/// The control centre's view while a detail page shows: its region ids, under the grid's.
+pub fn view() -> nk::HostView {
+    nk::HostView::new(REGIONS)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
+
+    /// A page on a host, its pointer routed as the bar routes it.
+    struct Laid {
+        m: Detail,
+        host: nk::Host,
+        id: nk::ViewId,
+        /// Where the pointer last moved: where a press lands.
+        at: (f64, f64),
+    }
+    impl std::ops::Deref for Laid {
+        type Target = Detail;
+        fn deref(&self) -> &Detail {
+            &self.m
+        }
+    }
+    impl std::ops::DerefMut for Laid {
+        fn deref_mut(&mut self) -> &mut Detail {
+            &mut self.m
+        }
+    }
+    impl Laid {
+        fn new(page: &'static str, generation: u64) -> Self {
+            let mut host = nk::Host::new();
+            let id = host.add(view(), nk::Takes::Bounds);
+            Self {
+                m: Detail::new(page, generation),
+                host,
+                id,
+                at: (0., 0.),
+            }
+        }
+        fn motion(&mut self, p: (f64, f64)) -> (bool, Option<Action>) {
+            self.at = p;
+            let moved = self.host.motion(p);
+            (moved, self.m.slid(self.host.view_mut(self.id)))
+        }
+        fn press(&mut self) -> Option<Action> {
+            let (_, a) = self.host.press(self.at, std::time::Instant::now())?;
+            self.m.pressed(self.host.view_mut(self.id), a)
+        }
+        fn release(&mut self) -> Option<Action> {
+            let (_, a) = self.host.release(std::time::Instant::now())?;
+            self.m.released(self.host.view_mut(self.id), a)
+        }
+    }
     /// Lays `d` out as the bar would, with the exported tokens; false (skipped) without them.
-    fn laid(d: &mut Detail, s: &Status, panel: [f64; 4]) -> bool {
+    fn laid(d: &mut Laid, s: &Status, panel: [f64; 4]) -> bool {
         let Some(tokens) = crate::nc_view::exported_tokens() else {
             return false;
         };
-        d.tokens = Some(tokens);
-        d.types = crate::nc_view::exported_types();
-        d.refresh(s, panel, None);
+        let Some(types) = crate::nc_view::exported_types() else {
+            return false;
+        };
+        d.host.view_mut(d.id).set_style(tokens, types, false);
+        d.m.refresh(d.host.view_mut(d.id), s, panel, None);
         let labels: Vec<_> = d.rows.iter().map(|r| r.label(None)).collect();
         let mut text =
             nk_text::ParleyBackend::new(Arc::new(nk_text::FontSet::discover_required().unwrap()))
                 .unwrap();
-        d.lay(&mut text, &TextStyle::default(), &labels, "Remove", panel);
+        d.m.lay(
+            d.host.view_mut(d.id),
+            &mut text,
+            &TextStyle::default(),
+            &labels,
+            "Remove",
+            panel,
+        );
         true
     }
     fn status() -> Status {
@@ -1707,8 +1731,8 @@ mod tests {
     #[test]
     fn a11y_targets_keep_identity_after_service_reorder_and_disappear_on_owner_loss() {
         let mut s = status();
-        let mut d = Detail::new("wifi", 1);
-        d.refresh(&s, [0., 50., 396., 400.], None);
+        let mut d = Laid::new("wifi", 1);
+        d.m.refresh(d.host.view_mut(d.id), &s, [0., 50., 396., 400.], None);
         let home = d
             .rows
             .iter()
@@ -1727,11 +1751,11 @@ mod tests {
             .unwrap()
             .reverse();
         s.apply(crate::status::Update::Network(Arc::new(data)));
-        d.refresh(&s, d.panel, None);
+        d.m.refresh(d.host.view_mut(d.id), &s, d.m.panel, None);
         assert!(matches!(d.action(home,None),Some(Action::Connect {ap,..}) if ap=="/ap/strong"));
         assert!(matches!(d.action(other,None),Some(Action::Connect {ap,..}) if ap=="/ap/other"));
         s.apply(crate::status::Update::Wifi(None, String::new()));
-        d.refresh(&s, d.panel, None);
+        d.m.refresh(d.host.view_mut(d.id), &s, d.m.panel, None);
         assert!(d.action(home, None).is_none());
     }
     #[test]
@@ -1747,7 +1771,7 @@ mod tests {
             "screenshot",
             "screenrecord",
         ] {
-            let mut d = Detail::new(page, 1);
+            let mut d = Laid::new(page, 1);
             d.max_height = 230.;
             if !laid(&mut d, &s, [0., 50., 396., 400.]) {
                 return;
@@ -1756,25 +1780,28 @@ mod tests {
             let back = d.rows[0].id;
             assert_eq!(d.action(back, None), Some(Action::Back));
             if page == "screenshot" {
-                d.key(&nk_wayland::Key {
-                    serial: None,
-                    sym: 0xff09,
-                    text: String::new(),
-                    shift: false,
-                    ctrl: false,
-                    alt: false,
-                });
-                assert!(d.focused().is_some());
+                d.m.key(
+                    d.host.view_mut(d.id),
+                    &nk_wayland::Key {
+                        serial: None,
+                        sym: 0xff09,
+                        text: String::new(),
+                        shift: false,
+                        ctrl: false,
+                        alt: false,
+                    },
+                );
+                assert!(d.m.focused(d.host.view(d.id)).is_some());
                 // The wheel scrolls the list under the pointer.
                 d.motion((100., 100.));
-                assert!(d.scroll(nk::ScrollBy::Steps(1.)));
-                assert!(d.offset() > 0.);
+                assert!(d.m.scroll(d.host.view_mut(d.id), nk::ScrollBy::Steps(1.)));
+                assert!(d.m.offset(d.host.view(d.id)) > 0.);
             }
         }
     }
     #[test]
     fn in_a_switch_row_only_the_switch_takes_the_pointer_and_its_release_acts() {
-        let mut d = Detail::new("night_light", 1);
+        let mut d = Laid::new("night_light", 1);
         let mut s = status();
         s.night = Some(crate::status::Night {
             enabled: false,
@@ -1784,8 +1811,13 @@ mod tests {
             return;
         }
         let id = d.rows[1].id;
-        let line = d.state.rect(&format!("r{id}/line").into()).unwrap();
-        let switch = d.state.rect(&row_key(id)).unwrap();
+        let line = d
+            .host
+            .view(d.id)
+            .state()
+            .rect(&format!("r{id}/line").into())
+            .unwrap();
+        let switch = d.host.view(d.id).state().rect(&row_key(id)).unwrap();
         assert!(
             switch[2] < line[2] / 4.,
             "the control is the switch, not the row"
@@ -1793,18 +1825,22 @@ mod tests {
         // Over the row's text: nothing answers, and a click does nothing.
         let text = (line[0] + 20., line[1] + line[3] / 2.);
         d.motion(text);
-        assert_eq!(d.state.hover(), None, "the row's text must not light");
+        assert_eq!(
+            d.host.view(d.id).state().hover(),
+            None,
+            "the row's text must not light"
+        );
         d.press();
         assert_eq!(d.release(), None, "a click on the text must not flip it");
         // Over the switch: it lights and its release asks the row's action.
         d.motion((switch[0] + switch[2] / 2., switch[1] + switch[3] / 2.));
-        assert_eq!(d.state.hover(), Some(&row_key(id)));
+        assert_eq!(d.host.view(d.id).state().hover(), Some(&row_key(id)));
         d.press();
         assert!(d.release().is_some(), "the switch's release must act");
     }
     #[test]
     fn a_switch_the_service_turned_on_slides_there_as_the_page_is_ticked() {
-        let mut d = Detail::new("night_light", 1);
+        let mut d = Laid::new("night_light", 1);
         let mut s = status();
         s.night = Some(crate::status::Night {
             enabled: false,
@@ -1814,9 +1850,16 @@ mod tests {
             return;
         }
         let id = d.rows[1].id;
-        let progress = |d: &Detail| {
+        let progress = |d: &Laid| {
             let key = format!("r{id}/track").into();
-            match d.state.placed().iter().find(|p| p.key == key) {
+            match d
+                .host
+                .view(d.id)
+                .state()
+                .placed()
+                .iter()
+                .find(|p| p.key == key)
+            {
                 Some(p) if matches!(&p.what, nk::What::Drawing(part) if matches!(part.as_ref(),nk::Part::Switch(_))) => {
                     p.progress.unwrap()
                 }
@@ -1824,26 +1867,35 @@ mod tests {
             }
         };
         assert_eq!(progress(&d), 0.);
-        assert!(!d.animating());
+        assert!(!d.m.animating(d.host.view(d.id)));
         s.night = Some(crate::status::Night {
             enabled: true,
             temperature: 4000,
         });
         laid(&mut d, &s, [0., 50., 396., 400.]);
-        assert!(d.animating(), "the bar must keep ticking the page");
+        assert!(
+            d.m.animating(d.host.view(d.id)),
+            "the bar must keep ticking the page"
+        );
         let mut text =
             nk_text::ParleyBackend::new(Arc::new(nk_text::FontSet::discover_required().unwrap()))
                 .unwrap();
         let later = std::time::Instant::now() + std::time::Duration::from_secs(1);
-        assert!(d.tick_at(&mut text, later), "a frame to draw");
+        assert!(
+            d.m.tick_at(d.host.view_mut(d.id), &mut text, later),
+            "a frame to draw"
+        );
         assert_eq!(progress(&d), 1., "on, once ticked");
-        assert!(!d.animating());
-        assert!(!d.tick_at(&mut text, later), "nothing left to draw");
+        assert!(!d.m.animating(d.host.view(d.id)));
+        assert!(
+            !d.m.tick_at(d.host.view_mut(d.id), &mut text, later),
+            "nothing left to draw"
+        );
     }
     #[test]
     fn a_click_the_page_acts_on_itself_asks_the_bar_to_build_it_again() {
         let s = status();
-        let mut d = Detail::new("screenrecord", 1);
+        let mut d = Laid::new("screenrecord", 1);
         if !laid(&mut d, &s, [0., 50., 396., 400.]) {
             return;
         }
@@ -1853,29 +1905,23 @@ mod tests {
             .find(|r| r.action == Some(Action::ToggleAudio))
             .unwrap()
             .id;
-        let r = d.state.rect(&row_key(audio)).unwrap();
+        let r = d.host.view(d.id).state().rect(&row_key(audio)).unwrap();
         let at = (r[0] + 20., r[1] + r[3] / 2.);
-        let mut cc = super::super::Cc::new();
-        cc.detail = Some(d);
-        let d = cc.detail.as_mut().unwrap();
         d.motion(at);
         d.press();
         let before = d.audio;
-        // Audio is the page's own: no action for the bar, and yet the page changed.
-        assert_eq!(
-            cc.release(&s),
-            (true, None),
-            "the bar must rebuild the page"
-        );
-        assert_ne!(cc.detail.as_ref().unwrap().audio, before);
-        // A release that held nothing changes nothing.
-        assert_eq!(cc.release(&s), (false, None));
+        // Audio is the page's own: no action for the bar, and yet the page changed (the bar
+        // builds the page again after every release the host gives it).
+        assert_eq!(d.release(), None);
+        assert_ne!(d.audio, before);
+        // A release that held nothing reaches no view.
+        assert_eq!(d.host.release(std::time::Instant::now()), None);
     }
     #[test]
     fn a_switch_shows_what_was_asked_and_never_repeats_it_on_a_stale_snapshot() {
         let s = status(); // Wi-Fi on, and the service has not answered yet.
-        let mut d = Detail::new("wifi", 1);
-        d.refresh(&s, [0., 50., 396., 400.], None);
+        let mut d = Laid::new("wifi", 1);
+        d.m.refresh(d.host.view_mut(d.id), &s, [0., 50., 396., 400.], None);
         let power = |d: &Detail| {
             d.rows
                 .iter()
@@ -1885,11 +1931,11 @@ mod tests {
         };
         let id = power(&d).id;
         assert_eq!(d.action(id, None), Some(Action::WifiPower(false)));
-        d.refresh(&s, d.panel, None);
+        d.m.refresh(d.host.view_mut(d.id), &s, d.m.panel, None);
         assert_eq!(power(&d).checked, Some(false), "shows off at once");
         // Clicked again before the service answered: on, not off a second time.
         assert_eq!(d.action(id, None), Some(Action::WifiPower(true)));
-        d.refresh(&s, d.panel, None);
+        d.m.refresh(d.host.view_mut(d.id), &s, d.m.panel, None);
         assert_eq!(power(&d).checked, Some(true));
         assert!(d.pending.is_empty(), "the service already says on");
         // Off again; the service confirms it: nothing is pending any more.
@@ -1898,7 +1944,7 @@ mod tests {
         let mut n = (**off.details.network.as_ref().unwrap()).clone();
         n["wirelessEnabled"] = json!(false);
         off.apply(crate::status::Update::Network(Arc::new(n)));
-        d.refresh(&off, d.panel, None);
+        d.m.refresh(d.host.view_mut(d.id), &off, d.m.panel, None);
         assert!(d.pending.is_empty());
         assert_eq!(power(&d).checked, Some(false));
         // Never confirmed: after PENDING the switch shows what the service says.
@@ -1908,14 +1954,14 @@ mod tests {
             v.1 -= PENDING;
         }
         assert!(d.pending_due());
-        d.refresh(&off, d.panel, None);
+        d.m.refresh(d.host.view_mut(d.id), &off, d.m.panel, None);
         assert_eq!(power(&d).checked, Some(false));
         assert_eq!(power(&d).action, Some(Action::WifiPower(true)));
         assert!(!d.pending_due());
         // A failed write drops it at once.
         d.action(id, None);
         d.write_failed();
-        d.refresh(&off, d.panel, None);
+        d.m.refresh(d.host.view_mut(d.id), &off, d.m.panel, None);
         assert_eq!(power(&d).checked, Some(false));
     }
     #[test]
@@ -1943,20 +1989,20 @@ mod tests {
     }
     #[test]
     fn a_slider_action_is_explicit_and_clamped_and_mode_changes_have_no_effect() {
-        let mut d = Detail::new("night_light", 1);
+        let mut d = Laid::new("night_light", 1);
         let mut s = status();
         s.night = Some(crate::status::Night {
             enabled: false,
             temperature: 4000,
         });
-        d.refresh(&s, [0., 50., 396., 400.], None);
+        d.m.refresh(d.host.view_mut(d.id), &s, [0., 50., 396., 400.], None);
         let id = d.rows.iter().find(|r| r.value.is_some()).unwrap().id;
         assert_eq!(
             d.action(id, Some(9000.)),
             Some(Action::Number("nightlight.temperature", 6500))
         );
-        let mut d = Detail::new("screenshot", 2);
-        d.refresh(&s, d.panel, None);
+        let mut d = Laid::new("screenshot", 2);
+        d.m.refresh(d.host.view_mut(d.id), &s, d.m.panel, None);
         let id = d
             .rows
             .iter()
@@ -1968,7 +2014,7 @@ mod tests {
     }
     #[test]
     fn a_setting_that_is_on_or_off_ends_with_a_switch_and_a_choice_keeps_its_mark() {
-        let mut d = Detail::new("screenrecord", 1);
+        let mut d = Laid::new("screenrecord", 1);
         if !laid(&mut d, &status(), [0., 50., 396., 400.]) {
             return;
         }
@@ -1980,11 +2026,13 @@ mod tests {
                 .id
         };
         let (audio, region) = (id(Action::ToggleAudio), id(Action::SetMode("region")));
-        let at = |key: String| d.state.rect(&key.into());
+        let at = |key: String| d.host.view(d.id).state().rect(&key.into());
         // The switch is the row's control; the row around it is only its line.
         let row = at(format!("r{audio}/line")).expect("the audio row's line");
         let switch = d
-            .state
+            .host
+            .view(d.id)
+            .state()
             .rect(&row_key(audio))
             .expect("the audio row's switch");
         assert!(at(format!("r{audio}/check")).is_none(), "no mark beside it");
@@ -2002,7 +2050,7 @@ mod tests {
         );
         assert!(at(format!("r{region}/track")).is_none());
         // Said as GTK says a switch: one toggle button, the switch, bearing the row's name.
-        let nodes = d.nodes(1, None);
+        let nodes = d.m.nodes(d.host.view(d.id), 1, None);
         let said: Vec<_> = nodes
             .iter()
             .filter(|(n, _)| n.bounds.y >= row[1] && n.bounds.y < row[1] + row[3])
@@ -2014,7 +2062,7 @@ mod tests {
     }
     #[test]
     fn a_row_acts_when_released_over_itself_and_not_elsewhere() {
-        let mut d = Detail::new("screenshot", 1);
+        let mut d = Laid::new("screenshot", 1);
         if !laid(&mut d, &status(), [0., 50., 396., 400.]) {
             return;
         }
@@ -2024,15 +2072,18 @@ mod tests {
             .find(|r| matches!(r.action, Some(Action::SetMode("window"))))
             .unwrap()
             .id;
-        let r = d.state.rect(&row_key(window)).unwrap();
+        let r = d.host.view(d.id).state().rect(&row_key(window)).unwrap();
         d.motion((r[0] + 20., r[1] + r[3] / 2.));
-        assert_eq!(d.target((r[0] + 20., r[1] + r[3] / 2.)), Some(window));
+        assert_eq!(
+            d.m.target(d.host.view(d.id), (r[0] + 20., r[1] + r[3] / 2.)),
+            Some(window)
+        );
         assert_eq!(d.press(), None, "a press alone does nothing");
         assert_eq!(d.release(), None, "the mode is the view's own");
         assert_eq!(d.mode, "window");
         // Pressed, then released off the row: nothing.
         let back = d.rows[0].id;
-        let b = d.state.rect(&row_key(back)).unwrap();
+        let b = d.host.view(d.id).state().rect(&row_key(back)).unwrap();
         d.motion((b[0] + 20., b[1] + b[3] / 2.));
         d.press();
         d.motion((r[0] + 20., r[1] + r[3] / 2.));
@@ -2043,7 +2094,7 @@ mod tests {
     }
     #[test]
     fn a_slider_row_reports_its_value_while_dragged_and_on_release() {
-        let mut d = Detail::new("night_light", 1);
+        let mut d = Laid::new("night_light", 1);
         let mut s = status();
         s.night = Some(crate::status::Night {
             enabled: true,
@@ -2054,7 +2105,7 @@ mod tests {
         }
         let row = d.rows.iter().find(|r| r.value.is_some()).unwrap();
         let (min, max, _) = row.value.unwrap();
-        let t = d.state.rect(&row_key(row.id)).unwrap();
+        let t = d.host.view(d.id).state().rect(&row_key(row.id)).unwrap();
         let y = t[1] + t[3] / 2.;
         d.motion((t[0] + 1., y));
         assert_eq!(
@@ -2080,7 +2131,7 @@ mod tests {
             alt: false,
         };
         assert_eq!(
-            d.key(&left),
+            d.m.key(d.host.view_mut(d.id), &left),
             Some(Action::Number("nightlight.temperature", max as i32 - 100))
         );
     }

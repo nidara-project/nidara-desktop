@@ -168,7 +168,7 @@ impl Cc {
         if let Some(detail) = &mut self.detail {
             detail.max_height = self.detail_height;
             detail.scale = self.detail_scale;
-            detail.refresh(status, self.panel, look);
+            detail.refresh(view, status, self.panel, look);
             self.panel = detail.panel;
         } else if let Some(look) = look {
             self.lay(view, status, look);
@@ -242,10 +242,12 @@ impl Cc {
         let mut detail = detail::Detail::new(page, self.detail_generation);
         detail.max_height = self.detail_height;
         detail.scale = self.detail_scale;
-        detail.refresh(status, self.panel, look);
+        // The panel's view shows the page now, from nothing: its own regions, no hover, no
+        // focus and no scroll carried over from the grid.
+        *view = detail::view();
+        detail.refresh(view, status, self.panel, look);
         self.panel = detail.panel;
         self.detail = Some(detail);
-        view.state_mut().pointer_leave();
     }
     pub fn view_id(&self) -> u64 {
         self.detail_generation
@@ -253,10 +255,7 @@ impl Cc {
     /// Back from a detail or edit mode, the ring on the tile it returns to as its page's own
     /// focus had it: a Back row pressed with the keyboard shows it, with the pointer not.
     pub fn back(&mut self, view: &mut HostView) -> bool {
-        let keyboard = self
-            .detail
-            .as_ref()
-            .is_some_and(|d| d.state.focus_visible());
+        let keyboard = self.detail.as_ref().is_some() && view.state().focus_visible();
         self.back_by(view, keyboard)
     }
     /// Back, `keyboard` saying whether a key asked (Escape) or not (the panel closing).
@@ -268,6 +267,9 @@ impl Cc {
         }
         let detail = self.detail.take();
         if let Some(detail) = detail {
+            // The grid again, laid out anew on the next `place`, its style read again.
+            *view = grid_view();
+            self.appearance = None;
             self.detail_generation += 1;
             self.editor.set_focus(None, false);
             self.refocus = Some((Target::OpenDetail(detail.page), keyboard));
@@ -285,7 +287,7 @@ impl Cc {
         }
         if let Target::Detail(id) = target {
             if let Some(d) = &mut self.detail {
-                d.focus_row(id);
+                d.focus_row(view, id);
             }
         } else {
             self.editor.set_focus(None, false);
@@ -315,7 +317,7 @@ impl Cc {
             return self.editor.key(key, status);
         }
         if let Some(d) = &mut self.detail {
-            return d.key(key).map(Act::Detail);
+            return d.key(view, key).map(Act::Detail);
         }
         use nk::KeyInput as K;
         if [0xff09, 0xfe20].contains(&key.sym) {
@@ -419,7 +421,12 @@ impl Cc {
     pub fn write_failed(&mut self) {
         self.wanted.clear();
     }
-    pub fn scroll_detail(&mut self, amount: nk_wayland::ScrollAmount, status: &Status) -> bool {
+    pub fn scroll_detail(
+        &mut self,
+        view: &mut HostView,
+        amount: nk_wayland::ScrollAmount,
+        status: &Status,
+    ) -> bool {
         let delta = amount.pixels;
         if self.editor.active {
             return self.editor.scroll(delta * 32., status);
@@ -427,7 +434,7 @@ impl Cc {
         let Some(d) = &mut self.detail else {
             return self.editor.scroll(delta * 32., status);
         };
-        d.scroll(amount.into());
+        d.scroll(view, amount.into());
         true
     }
     pub fn detail_at(&self, p: (f64, f64)) -> Option<&'static str> {
@@ -482,7 +489,7 @@ impl Cc {
             return None;
         }
         if let Some(d) = &self.detail {
-            return d.target(p).map(Target::Detail);
+            return d.target(view, p).map(Target::Detail);
         }
         if !inside(self.editor.viewport, p) {
             return None;
@@ -510,13 +517,12 @@ impl Cc {
         if self.editor.active {
             return (self.editor.motion(p, status), None);
         }
-        if let Some(detail) = &mut self.detail {
-            let (changed, act) = detail.motion(p);
-            return (changed || act.is_some(), act.map(Act::Detail));
-        }
-        // The grid's pointer is the host's (it clips the grid to the viewport, and a held
+        // The page's pointer is the host's (it clips the grid to the viewport, and a held
         // slider follows the pointer anywhere): only what a held slider's move asks is here.
-        let _ = p;
+        if let Some(detail) = &mut self.detail {
+            let act = detail.slid(view).map(Act::Detail);
+            return (act.is_some(), act);
+        }
         let act = view
             .state_mut()
             .slid()
@@ -525,9 +531,6 @@ impl Cc {
     }
 
     pub fn leave(&mut self) -> bool {
-        if let Some(d) = &mut self.detail {
-            return d.leave();
-        }
         self.editor.leave()
     }
 
@@ -537,22 +540,20 @@ impl Cc {
             view.state_mut().blur();
             return self.editor.press(p, status);
         }
-        if let Some(d) = &mut self.detail {
-            d.motion(p);
-            return d.press().map(Act::Detail);
-        }
-        // The grid's press is the host's: `grid_pressed` says what it asks.
+        // The page's press is the host's: `pressed` says what it asks.
         None
     }
 
-    /// Whether the grid is what takes the pointer: no detail page and no edit mode over it.
-    pub fn grid_shown(&self) -> bool {
-        self.detail.is_none() && !self.editor.active
+    /// Whether the panel's view takes the pointer: the grid or a detail page, with no edit
+    /// mode over it.
+    pub fn view_shown(&self) -> bool {
+        !self.editor.active
     }
 
-    /// Where the grid is seen: the editor's viewport, which it scrolls in.
-    pub fn grid_clip(&self) -> [f64; 4] {
-        self.editor.viewport
+    /// Where the panel's view is seen: the grid through the editor's viewport, which it
+    /// scrolls in; a detail page whole (it scrolls its own list).
+    pub fn view_clip(&self) -> Option<[f64; 4]> {
+        self.detail.is_none().then_some(self.editor.viewport)
     }
 
     /// Whether the editor takes a press at `p` before the grid (its Edit button).
@@ -560,26 +561,32 @@ impl Cc {
         self.detail.is_none() && self.editor.target(p).is_some()
     }
 
-    /// The host gave the grid a press: the editor's focus goes, and what the press asked at
-    /// once (a slider's value), if anything.
-    pub fn grid_pressed(
+    /// The host gave the panel's view a press: on the grid, the editor's focus goes; what the
+    /// press asked at once (a slider's value), if anything.
+    pub fn pressed(
         &mut self,
         view: &mut HostView,
         a: Option<nk::Activated>,
         status: &Status,
     ) -> Option<Act> {
+        if let Some(d) = &mut self.detail {
+            return d.pressed(view, a).map(Act::Detail);
+        }
         self.editor.set_focus(None, false);
         a.and_then(|a| self.activated(view, a, status))
     }
 
-    /// The host gave the grid the release: what it asks (a button released over itself, a
-    /// slider's last value).
-    pub fn grid_released(
+    /// The host gave the panel's view the release: what it asks (a button or row released
+    /// over itself, a slider's last value).
+    pub fn released(
         &mut self,
         view: &mut HostView,
         a: Option<nk::Activated>,
         status: &Status,
     ) -> Option<Act> {
+        if let Some(d) = &mut self.detail {
+            return d.released(view, a).map(Act::Detail);
+        }
         a.and_then(|a| self.activated(view, a, status))
     }
 
@@ -605,19 +612,6 @@ impl Cc {
         } else {
             self.detail_at(p).map(Act::OpenDetail)
         }
-    }
-    /// The primary button went up: whether anything changed, and what the release asks (a
-    /// button released over itself, a slider's last value, a detail's row).
-    pub fn release(&mut self, status: &Status) -> (bool, Option<Act>) {
-        if let Some(d) = &mut self.detail {
-            // A row the page acts on itself (recording audio, a mode) asks for nothing, yet
-            // the page must be built again to show it: any held row's release rebuilds.
-            let held = d.held();
-            let act = d.release().map(Act::Detail);
-            return (held || act.is_some(), act);
-        }
-        let _ = status;
-        (false, None)
     }
 
     /// The value a slider shows: the held one while it is held.
@@ -753,7 +747,7 @@ impl Cc {
     /// on, the hover and the press (nk-view's, VIEW.md §12.4).
     pub fn states(&self, view: &HostView, _status: &Status) -> Vec<StateRegion> {
         if let Some(d) = &self.detail {
-            return d.states();
+            return d.states(view);
         }
         if self.editor.active {
             return self.editor.states();
@@ -788,7 +782,7 @@ impl Cc {
         fallback: Option<Color>,
     ) {
         if let Some(d) = &mut self.detail {
-            d.paint(c, look, fallback);
+            d.paint(view, c, look, fallback);
             return;
         }
         self.editor.paint_under(c, fallback);
@@ -889,7 +883,7 @@ impl Cc {
         look: Option<&Look>,
     ) -> Vec<(nk_a11y::Node, Target)> {
         if let Some(d) = &self.detail {
-            return d.nodes(first, look);
+            return d.nodes(view, first, look);
         }
         let seen = self.seen(status);
         let status = &*seen;
@@ -2261,8 +2255,8 @@ mod tests {
             }
         }
         fn sync(&mut self) {
-            self.host.show(self.id, self.m.grid_shown());
-            self.host.clip(self.id, Some(self.m.grid_clip()));
+            self.host.show(self.id, self.m.view_shown());
+            self.host.clip(self.id, self.m.view_clip());
         }
         fn motion(&mut self, p: (f64, f64), s: &Status) -> (bool, Option<Act>) {
             self.sync();
@@ -2274,18 +2268,15 @@ mod tests {
             self.sync();
             let editor = self.host.at(p) == Some(self.id) && self.m.editor_at(p);
             if !editor && let Some((_, a)) = self.host.press(p, std::time::Instant::now()) {
-                return self.m.grid_pressed(self.host.view_mut(self.id), a, s);
+                return self.m.pressed(self.host.view_mut(self.id), a, s);
             }
             self.m.press(self.host.view_mut(self.id), p, s)
         }
         fn release(&mut self, s: &Status) -> (bool, Option<Act>) {
             if let Some((_, a)) = self.host.release(std::time::Instant::now()) {
-                return (
-                    true,
-                    self.m.grid_released(self.host.view_mut(self.id), a, s),
-                );
+                return (true, self.m.released(self.host.view_mut(self.id), a, s));
             }
-            self.m.release(s)
+            (false, None)
         }
         fn dragging(&self) -> bool {
             self.m.dragging(self.host.view(self.id))
