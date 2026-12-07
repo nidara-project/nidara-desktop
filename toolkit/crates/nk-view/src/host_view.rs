@@ -190,6 +190,28 @@ impl HostView {
         )
     }
 
+    /// `paint`, with the pictures (`nk::Image::picture`) and application icons `glyphs`
+    /// holds as well as its interface glyphs: what a surface that is not a `Window` supplies
+    /// itself (the bar's launcher and tray pictures).
+    pub fn paint_with_glyphs(
+        &mut self,
+        c: &mut Canvas,
+        glyphs: &mut crate::Glyphs,
+        material: bool,
+    ) -> Result<(), String> {
+        let Some((tokens, types)) = self.style.as_ref() else {
+            return Ok(());
+        };
+        self.last = self.state.frame(tokens, Instant::now());
+        self.state.paint_with_glyphs(
+            c,
+            tokens.with_types(types),
+            glyphs,
+            (!material).then_some(&self.last),
+            false,
+        )
+    }
+
     /// What the last painted frame declared.
     pub fn frame(&self) -> &Frame {
         &self.last

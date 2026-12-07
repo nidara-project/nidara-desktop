@@ -19,7 +19,7 @@ use crate::menu::{Command, System};
 use crate::popup::Look;
 use crate::popup::{Outcome, Popup};
 use nk_a11y::{Action, Bounds, Node, NodeId, Role, Tree};
-use nk_render::{Canvas, Color, ImageFit};
+use nk_render::{Canvas, Color};
 use nk_text::{Rect, TextBackend, TextStyle};
 use nk_wayland::{
     Application, Edges, Event, KeyboardMode, LayerLevel, LayerOutput, LayerPlacement, LayerSpec,
@@ -41,12 +41,6 @@ const RIGHT_BUTTON: u32 = 0x111;
 const MIDDLE_BUTTON: u32 = 0x112;
 const ESCAPE: u32 = 0xff1b;
 const TEXT_SIZE: f32 = 12.;
-/// The one hover, 8 % ink (owner, 2026-10-06).
-const HOVER: f32 = 0.08;
-/// Dot inks: the active one full, an occupied one dim, an empty one faint (the TS bar's
-/// text, text-dim and surface-hover in the dark skin).
-const DOT_OCCUPIED: f32 = 0.55;
-const DOT_EMPTY: f32 = 0.18;
 
 /// What the hub tells one bar.
 #[derive(Clone, Debug, Default)]
@@ -105,7 +99,7 @@ impl BarFrame {
 }
 
 /// What a bar item is, and so what a click on it does.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Item {
     /// Nidara's mark: the system menu.
     Logo,
@@ -127,7 +121,7 @@ pub enum Item {
 /// (utilities, 20), battery (40), Wi-Fi (80), volume (90). Each is shown only while it has
 /// something to say: focus while Do Not Disturb is on, the others while their hardware
 /// and service are there.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Widget {
     Focus,
     Battery,
@@ -138,7 +132,7 @@ pub enum Widget {
 impl Widget {
     /// The panel of its own a widget opens under its capsule (#1305): never the Control
     /// Center, nor a page of it.
-    fn own_panel(self) -> Option<crate::bar_panel::Which> {
+    pub(crate) fn own_panel(self) -> Option<crate::bar_panel::Which> {
         match self {
             Widget::Volume => Some(crate::bar_panel::Which::Volume),
             Widget::Wifi => Some(crate::bar_panel::Which::Wifi),
@@ -161,7 +155,7 @@ fn widgets(s: &crate::status::Status) -> Vec<Widget> {
 }
 
 /// A widget's icon name (the battery is drawn, not an icon).
-fn widget_icon(w: Widget, s: &crate::status::Status) -> Option<&'static str> {
+pub(crate) fn widget_icon(w: Widget, s: &crate::status::Status) -> Option<&'static str> {
     use crate::status::{volume_icon, wifi_icon};
     match w {
         Widget::Focus => Some("nd-notifications-disabled"),
@@ -171,11 +165,12 @@ fn widget_icon(w: Widget, s: &crate::status::Status) -> Option<&'static str> {
     }
 }
 
-/// Where everything is, for one width and one frame.
+/// Where everything is, for one width and one frame: barmodel's geometry, which the row's
+/// view (`bar_row.rs`) is placed by and menus and panels hang from.
 #[derive(Clone, Debug, Default, PartialEq)]
 struct Layout {
     glass: Vec<[f64; 4]>,
-    /// Each clickable item and its box.
+    /// Each item and its box (the full capsule height; its button is the pill inside it).
     items: Vec<(Item, [f64; 4])>,
     title: String,
     clock: String,
@@ -189,6 +184,16 @@ pub struct Bar {
     /// pointer to the one under it and answers a reader for each. The notification centre
     /// sits under the banners, so a banner over the open centre takes the press.
     host: nk::Host,
+    /// The row of capsules (`bar_row.rs`), under every panel.
+    row_id: nk::ViewId,
+    /// The appearance the row's style was read for.
+    row_look: Option<nk_platform::portal::Appearance>,
+    /// The row's glyphs and pictures: the mark, the launcher's picture, the tray's icons.
+    row_glyphs: Option<nk::Glyphs>,
+    /// The launcher's picture was ready when the row was built.
+    row_launcher: bool,
+    /// Which item each of the row's reader ids is, as last published.
+    row_items: std::collections::HashMap<NodeId, Item>,
     banner_id: nk::ViewId,
     nc_id: nk::ViewId,
     /// The control centre's grid; its detail pages and edit mode route their own pointer.
@@ -219,12 +224,8 @@ pub struct Bar {
     bus: Option<zbus::blocking::Connection>,
     look: Option<Look>,
     tried_look: bool,
-    logo: Option<nk_icons::Icon>,
-    cc_icon: Option<Arc<nk_icons::Icon>>,
     icons: Option<nk_icons::Icons>,
-    glyphs: std::collections::HashMap<&'static str, Option<Arc<nk_icons::Icon>>>,
     width: f64,
-    hover: Option<Item>,
     pointer: (f64, f64),
     layout: Layout,
     clock: String,
@@ -301,22 +302,28 @@ impl Bar {
         origin: (i32, i32),
         output_height: u32,
     ) -> Self {
-        let logo = std::fs::read(crate::paths::logo())
-            .map_err(|e| e.to_string())
-            .and_then(|svg| nk_icons::Icon::parse(&svg))
-            .map_err(|e| eprintln!("nidara-shell: no Nidara mark for the bar: {e}"))
-            .ok();
-        let mut icons = nk_icons::Icons::new("", &[], &crate::paths::icon_reference())
+        let icons = nk_icons::Icons::new("", &[], &crate::paths::icon_reference())
             .map_err(|e| eprintln!("nidara-shell: no interface icons for the bar: {e}"))
             .ok();
-        let cc_icon = icons
-            .as_mut()
-            .and_then(|i| i.get("nd-control-center", 18).ok());
+        let row_glyphs = nk_icons::Icons::new("", &[], &crate::paths::icon_reference())
+            .ok()
+            .map(|icons| {
+                let mut glyphs = nk::Glyphs::new(icons);
+                if let Err(e) = std::fs::read(crate::paths::logo())
+                    .map_err(|e| e.to_string())
+                    .and_then(|svg| glyphs.add(crate::bar_row::MARK, &svg))
+                {
+                    eprintln!("nidara-shell: no Nidara mark for the bar: {e}");
+                }
+                glyphs
+            });
         let order = glib::DateTime::from_local(2001, 2, 3, 0, 0, 0.)
             .ok()
             .and_then(|d| d.format("%x").ok())
             .map_or(m::Order::DayFirst, |s| m::order_of(&s));
         let mut host = nk::Host::new();
+        // First, so every panel and banner is over it.
+        let row_id = host.add(crate::bar_row::view(), nk::Takes::Panes);
         let cc_id = host.add(crate::cc::grid_view(), nk::Takes::Bounds);
         host.show(cc_id, false);
         let nc_id = host.add(
@@ -336,6 +343,11 @@ impl Bar {
         Self {
             locale_generation: crate::i18n::generation(),
             host,
+            row_id,
+            row_look: None,
+            row_glyphs,
+            row_launcher: false,
+            row_items: Default::default(),
             banner_id,
             nc_id,
             cc_id,
@@ -360,12 +372,8 @@ impl Bar {
             bus,
             look: None,
             tried_look: false,
-            logo,
-            cc_icon,
             icons,
-            glyphs: Default::default(),
             width: 0.,
-            hover: None,
             pointer: (-1., -1.),
             layout: Layout::default(),
             clock: String::new(),
@@ -525,6 +533,7 @@ impl Bar {
             clock,
             dots,
         };
+        self.relayout_row();
         if self.cc_open() {
             self.cc.detail_height = self.output_height as f64;
             let right = self.panel_right();
@@ -548,6 +557,52 @@ impl Bar {
                 self.cc.detail_scale,
             );
         }
+    }
+
+    /// The row of capsules as the kit's view: rebuilt from the layout, at barmodel's points,
+    /// its style read again when the appearance changed. Over a fullscreen window or locked it
+    /// takes no pointer (its reader nodes say it is hidden).
+    fn relayout_row(&mut self) {
+        let Some(style) = self.style() else {
+            return;
+        };
+        let scale = self.cc.detail_scale.max(1.);
+        self.row_launcher = self.frame.launcher_asset(scale).is_some();
+        let Some(look) = self.look.as_mut() else {
+            return;
+        };
+        let view = self.host.view_mut(self.row_id);
+        if self.row_look.as_ref() != Some(&look.appearance) || view.tokens().is_none() {
+            self.row_look = Some(look.appearance.clone());
+            view.set_style(
+                look.window.tokens.clone(),
+                look.window.types.clone(),
+                look.appearance.reduced_motion,
+            );
+        }
+        let content = crate::bar_row::Content {
+            glass: &self.layout.glass,
+            items: &self.layout.items,
+            title: &self.layout.title,
+            clock: &self.layout.clock,
+            dots: &self.layout.dots,
+            status: &self.frame.status,
+            tray: &self.frame.tray,
+            launcher: self.row_launcher,
+            style,
+            width: self.width,
+        };
+        let tree = crate::bar_row::tree(&content);
+        view.show(&tree, [0., 0., self.width, m::BAR_H], scale, &mut look.text);
+    }
+
+    /// The item of the row under the pointer, as the kit hit-tests it: the control it hovers.
+    fn item_hovered(&self) -> Option<Item> {
+        if !self.host.shown(self.row_id) {
+            return None;
+        }
+        let state = self.host.view(self.row_id).state();
+        crate::bar_row::item(&state.hover()?.0)
     }
 
     /// The banners' room: down the right of the output from under the bar's capsules, left of
@@ -792,13 +847,6 @@ impl Bar {
             self.surface_mode = Some(mode);
         }
     }
-    fn item_at(&self, (x, y): (f64, f64)) -> Option<Item> {
-        self.layout
-            .items
-            .iter()
-            .find(|(_, r)| x >= r[0] && x < r[0] + r[2] && y >= r[1] && y < r[1] + r[3])
-            .map(|(i, _)| *i)
-    }
 
     /// Only the glass takes input; nothing at all while hidden. While a panel is open the
     /// surface holds the focus grab (VIEW.md, "The focus grab: the host holds it"): the
@@ -883,6 +931,8 @@ impl Bar {
     /// centre's view (its grid or a detail page) when it is open with no edit mode over it,
     /// the grid seen through the editor's viewport.
     fn sync_views(&mut self) {
+        self.host
+            .show(self.row_id, !self.frame.hidden && !self.frame.locked);
         self.host.show(self.nc_id, self.nc_open());
         self.host.show(self.panel_id, self.widget_open());
         self.host
@@ -1208,7 +1258,7 @@ impl Bar {
 
     /// A wheel over a tray item: the app's own scroll (a volume, a page).
     fn tray_scroll(&self, delta: f64, horizontal: bool) {
-        let Some(Item::Tray(i)) = self.item_at(self.pointer) else {
+        let Some(Item::Tray(i)) = self.item_hovered() else {
             return;
         };
         let Some(item) = self.frame.tray.get(i).cloned() else {
@@ -1923,6 +1973,7 @@ impl Bar {
             self.clear_cc_layers(w);
         }
         self.sync_surface(w);
+        self.sync_views();
         self.card_hover(if self.pointer_inside {
             self.banners
                 .at(self.host.view(self.banner_id), self.pointer)
@@ -1939,15 +1990,27 @@ impl Bar {
     /// What a reader is told: a window named Bar holding its items in the order drawn, an
     /// open menu's rows joining under its root (the dock's way, #971).
     fn publish_semantics(&mut self, w: &Surface) {
-        let mut tree = tree(
-            &self.layout,
-            self.width,
-            self.frame.hidden,
-            &self.frame.status,
-            &self.frame.tray,
-            self.cc_open(),
+        let mut root = Node::new(
+            ROOT,
+            Role::Window,
+            crate::i18n::text("settings.widgets.col.bar"),
         );
-        if let Some(id) = id_of(Item::Clock)
+        root.bounds = Bounds {
+            x: 0.,
+            y: 0.,
+            width: self.width,
+            height: f64::from(HEIGHT),
+        };
+        let cc_open = self.cc_open();
+        let (mut tree, items) = crate::bar_row::semantics(
+            self.host.view_mut(self.row_id),
+            root,
+            &self.layout.items,
+            self.frame.hidden,
+            cc_open,
+        );
+        self.row_items = items;
+        if let Some(id) = self.row_id_of(Item::Clock)
             && let Some(n) = tree.nodes.get_mut(&id)
         {
             n.states.expanded = self.nc_open();
@@ -1956,7 +2019,7 @@ impl Bar {
             && let Some(panel) = &self.widget_panel
         {
             let which = panel.which;
-            let opener = ITEMS.iter().find_map(|(item, id)| match item {
+            let opener = self.row_items.iter().find_map(|(id, item)| match item {
                 Item::Widget(widget) if widget.own_panel() == Some(which) => Some(*id),
                 _ => None,
             });
@@ -2038,7 +2101,8 @@ impl Bar {
             }
         }
         if let Some(menu) = self.popup.as_mut().and_then(|p| p.semantics(w)) {
-            append_menu_semantics(&mut tree, menu);
+            let items = &self.row_items;
+            append_menu_semantics(&mut tree, menu, |id| items.contains_key(&id));
         }
         let shape: Vec<_> = tree
             .nodes
@@ -2092,6 +2156,13 @@ impl Bar {
                 self.a11y_requests = Some(rx);
             }
         }
+    }
+
+    /// The reader id the row last published for `item`.
+    fn row_id_of(&self, item: Item) -> Option<NodeId> {
+        self.row_items
+            .iter()
+            .find_map(|(id, i)| (*i == item).then_some(*id))
     }
 
     /// The Control Center's target a semantic node stands for.
@@ -2245,7 +2316,7 @@ impl Bar {
                 self.popup_outcome(w, outcome);
                 continue;
             }
-            if let Some(item) = item_of(id)
+            if let Some(item) = self.row_items.get(&id).copied()
                 && activate
             {
                 // No input event behind it, so no activation token.
@@ -2256,47 +2327,17 @@ impl Bar {
 }
 
 const ROOT: NodeId = 1;
-/// Each item's semantic id: fixed, as the bar's items are.
-const ITEMS: [(Item, NodeId); 9] = [
-    (Item::Logo, 2),
-    (Item::Title, 3),
-    (Item::Island, 4),
-    (Item::ControlCenter, 5),
-    (Item::Clock, 6),
-    (Item::Widget(Widget::Focus), 7),
-    (Item::Widget(Widget::Battery), 8),
-    (Item::Widget(Widget::Wifi), 9),
-    (Item::Widget(Widget::Volume), 10),
-];
-
-/// Tray items take the ids from here on, by their place.
-const TRAY_IDS: NodeId = 100;
 /// The Control Center's panel, and its tiles from here on, in reading order.
 const CC_PANEL: NodeId = 900;
 const CC_TILES: NodeId = 901;
 /// The writes a widget's own panel makes: answered to no page (a failure is said in the log).
 const WIDGET_WRITES: u64 = 1 << 62;
 
-fn item_of(id: NodeId) -> Option<Item> {
-    if id >= CC_PANEL {
-        return None;
-    }
-    if id >= TRAY_IDS {
-        return usize::try_from(id - TRAY_IDS).ok().map(Item::Tray);
-    }
-    ITEMS.iter().find(|(_, n)| *n == id).map(|(i, _)| *i)
-}
-
-fn id_of(item: Item) -> Option<NodeId> {
-    match item {
-        Item::Tray(i) => Some(TRAY_IDS + i as NodeId),
-        _ => ITEMS.iter().find(|(i, _)| *i == item).map(|(_, n)| *n),
-    }
-}
-
-fn append_menu_semantics(tree: &mut Tree, menu: Tree) {
+/// An open menu's rows under the bar's root; only the row's items keep their actions, so
+/// another control can replace the menu (`is_item`).
+fn append_menu_semantics(tree: &mut Tree, menu: Tree, is_item: impl Fn(NodeId) -> bool) {
     for node in tree.nodes.values_mut() {
-        if item_of(node.id).is_none() {
+        if !is_item(node.id) {
             node.actions.clear();
         }
     }
@@ -2312,7 +2353,7 @@ fn append_menu_semantics(tree: &mut Tree, menu: Tree) {
 }
 
 /// What a widget says to a reader: its name and its state.
-fn widget_node(w: Widget, s: &crate::status::Status) -> (String, String) {
+pub(crate) fn widget_node(w: Widget, s: &crate::status::Status) -> (String, String) {
     use crate::status::Wifi;
     match w {
         Widget::Focus => (
@@ -2352,103 +2393,6 @@ fn widget_node(w: Widget, s: &crate::status::Status) -> (String, String) {
             }),
         ),
     }
-}
-
-fn tree(
-    layout: &Layout,
-    width: f64,
-    hidden: bool,
-    status: &crate::status::Status,
-    tray: &[crate::tray::TrayItem],
-    cc_open: bool,
-) -> Tree {
-    let mut root = Node::new(
-        ROOT,
-        Role::Window,
-        crate::i18n::text("settings.widgets.col.bar"),
-    );
-    root.states.hidden = hidden;
-    root.bounds = Bounds {
-        x: 0.,
-        y: 0.,
-        width,
-        height: f64::from(HEIGHT),
-    };
-    let mut nodes = std::collections::BTreeMap::new();
-    let active = layout.dots.iter().position(|d| *d == Dot::Active);
-    for (item, b) in &layout.items {
-        let Some(id) = id_of(*item) else {
-            continue;
-        };
-        let mut node = match item {
-            Item::Logo => Node::new(
-                id,
-                Role::Button,
-                crate::i18n::text("settings.bar.item.system-menu"),
-            ),
-            Item::Title => Node::new(id, Role::Label, &layout.title),
-            Item::Island => {
-                let mut n = Node::new(id, Role::Button, crate::i18n::text("shell.bar.desktops"));
-                n.states.disabled = true;
-                n.description = active.map_or(String::new(), |a| {
-                    crate::i18n::format(
-                        "shell.bar.desktop-position",
-                        &[
-                            ("current", &(a + 1).to_string()),
-                            ("total", &layout.dots.len().to_string()),
-                        ],
-                    )
-                });
-                n
-            }
-            Item::ControlCenter => {
-                let mut n = Node::new(
-                    id,
-                    Role::Button,
-                    crate::i18n::text("settings.bar.item.control-center"),
-                );
-                n.states.expandable = true;
-                n.states.expanded = cc_open;
-                n
-            }
-            // The clock opens the Notification Center/calendar.
-            Item::Clock => {
-                let mut n = Node::new(id, Role::Button, &layout.clock);
-                n.states.expandable = true;
-                n
-            }
-            Item::Tray(i) => Node::new(
-                id,
-                Role::Button,
-                tray.get(*i).map_or("", |t| t.title.as_str()),
-            ),
-            Item::Widget(w) => {
-                let (name, state) = widget_node(*w, status);
-                let mut n = Node::new(id, Role::Button, name);
-                n.description = state;
-                // Its own panel says it is open where the panel's semantics join.
-                n.states.expandable = w.own_panel().is_some();
-                n
-            }
-        };
-        if matches!(
-            item,
-            Item::Logo | Item::Tray(_) | Item::Widget(_) | Item::ControlCenter | Item::Clock
-        ) {
-            node.actions = vec![Action::Activate];
-        }
-        node.states.hidden = hidden;
-        node.bounds = Bounds {
-            x: b[0],
-            y: b[1],
-            width: b[2],
-            height: b[3],
-        };
-        root.children.push(id);
-        nodes.insert(id, node);
-    }
-    nodes.insert(ROOT, root);
-    Tree { root: ROOT, nodes }
 }
 
 /// The battery glyph: `nd-battery-symbolic.svg` redrawn (24-unit grid; body 1,6
@@ -2509,6 +2453,7 @@ impl Application for Bar {
     fn poll_interval_ms(&self) -> u32 {
         if (self.nc_open() && self.nc_view.animating(self.host.view(self.nc_id)))
             || self.banners.animating(self.host.view(self.banner_id))
+            || self.host.view(self.row_id).animating()
             || self.cc_detail_animating()
             || (self.widget_visible()
                 && self
@@ -2669,11 +2614,6 @@ impl Application for Bar {
                         }
                     }
                 }
-                let hover = self.item_at((x, y));
-                if hover != self.hover {
-                    self.hover = hover;
-                    w.redraw();
-                }
             }
             Event::PointerLeave => {
                 self.pointer_inside = false;
@@ -2681,8 +2621,7 @@ impl Application for Bar {
                     w.redraw();
                 }
                 self.card_hover(None);
-                let cc = self.cc.leave();
-                if self.hover.take().is_some() || cc {
+                if self.cc.leave() {
                     w.redraw();
                 }
             }
@@ -2702,7 +2641,14 @@ impl Application for Bar {
                 self.sync_views();
                 let editor = self.host.at(p) == Some(self.cc_id) && self.cc.editor_at(p);
                 if !editor && let Some((id, activated)) = self.host.press(p, Instant::now()) {
-                    if id == self.cc_id {
+                    if id == self.row_id {
+                        // An item acts on release, as every kit button does; the glass
+                        // between them closes what is open.
+                        if self.item_hovered().is_none() {
+                            self.dismiss_active_panel(w);
+                        }
+                        w.redraw();
+                    } else if id == self.cc_id {
                         if let Some(act) = self.cc.pressed(
                             self.host.view_mut(self.cc_id),
                             activated,
@@ -2733,8 +2679,6 @@ impl Application for Bar {
                         self.cc_act_from_input(act, Some(serial), w);
                     }
                     self.refresh(w);
-                } else if let Some(item) = self.item_at(p) {
-                    self.click(item, Some(serial), w);
                 } else {
                     self.dismiss_active_panel(w);
                 }
@@ -2748,7 +2692,11 @@ impl Application for Bar {
                 // The view pressed says what the press was (a swipe ends in a tick).
                 if let Some((id, activated)) = self.host.release(Instant::now()) {
                     w.redraw();
-                    if id == self.cc_id {
+                    if id == self.row_id {
+                        if let Some(item) = activated.and_then(|a| crate::bar_row::item(&a.key.0)) {
+                            self.click(item, Some(serial), w);
+                        }
+                    } else if id == self.cc_id {
                         if let Some(act) = self.cc.released(
                             self.host.view_mut(self.cc_id),
                             activated,
@@ -2855,7 +2803,7 @@ impl Application for Bar {
                         self.act(act, w);
                     }
                     self.refresh(w);
-                } else if let Some(Item::Tray(i)) = self.item_at(self.pointer) {
+                } else if let Some(Item::Tray(i)) = self.item_hovered() {
                     self.tray_click(i, button, Some(serial), w);
                 }
             }
@@ -3055,6 +3003,15 @@ impl Application for Bar {
             self.nc_view_tick(w);
         }
         self.banners_tick(w);
+        if let Some(look) = self.look.as_mut()
+            && self
+                .host
+                .view_mut(self.row_id)
+                .tick(&mut look.text)
+                .is_some()
+        {
+            w.redraw();
+        }
         if self.cc_detail_animating()
             && let (Some(d), Some(look)) = (self.cc.detail.as_mut(), self.look.as_mut())
             && d.tick(self.host.view_mut(self.cc_id), &mut look.text)
@@ -3107,6 +3064,10 @@ impl Application for Bar {
             self.refresh(w);
         }
 
+        // The launcher's own picture came (or went): the row shows it instead of the mark.
+        if self.frame.launcher_asset(w.scale()).is_some() != self.row_launcher {
+            self.refresh(w);
+        }
         let now = self.now();
         if now != self.clock {
             self.clock = now;
@@ -3136,93 +3097,18 @@ impl Application for Bar {
                     c.rounded_rect(rect(*g), g[3] / 2., base);
                 }
             }
-            for (item, b) in self.layout.items.clone() {
-                if item == Item::Island {
-                    continue;
-                }
-                let lit = self.hover == Some(item);
-                if lit {
-                    let p = m::pill(b);
-                    c.rounded_rect(rect(p), p[3] / 2., ink(HOVER));
-                }
-                let icon_box = |b: [f64; 4]| Rect {
-                    x: (b[0] + m::ICON_PAD) as f32,
-                    y: (b[1] + (b[3] - m::ICON) / 2.) as f32,
-                    width: m::ICON as f32,
-                    height: m::ICON as f32,
-                };
-                match item {
-                    Item::Logo => {
-                        if let Some(asset) = self.frame.launcher_asset(f.scale) {
-                            c.image(&asset.raster, icon_box(b), ImageFit::Contain);
-                        } else if let Some(logo) = &self.logo {
-                            c.icon(logo, icon_box(b), ink(1.));
-                        }
-                    }
-                    Item::ControlCenter => {
-                        if let Some(cc) = &self.cc_icon {
-                            c.icon(cc, icon_box(b), ink(1.));
-                        }
-                    }
-                    Item::Widget(Widget::Battery) => {
-                        if let Some(battery) = self.frame.status.battery {
-                            paint_battery(&mut c, icon_box(b), battery);
-                        }
-                    }
-                    Item::Widget(w) => {
-                        if let Some(name) = widget_icon(w, &self.frame.status) {
-                            let icons = &mut self.icons;
-                            let icon = self
-                                .glyphs
-                                .entry(name)
-                                .or_insert_with(|| {
-                                    icons.as_mut().and_then(|i| {
-                                        i.get(name, 18)
-                                            .map_err(|e| eprintln!("nidara-shell: no {name}: {e}"))
-                                            .ok()
-                                    })
-                                })
-                                .clone();
-                            if let Some(icon) = icon {
-                                c.icon(&icon, icon_box(b), ink(1.));
-                            }
-                        }
-                    }
-                    Item::Title | Item::Clock => {
-                        let text = if item == Item::Title {
-                            self.layout.title.clone()
-                        } else {
-                            self.layout.clock.clone()
-                        };
-                        let style = self.style().unwrap();
-                        let look = self.look.as_mut().unwrap();
-                        let painted =
-                            look.text
-                                .layout(&text, &style, f32::MAX)
-                                .and_then(|layout| {
-                                    let h = f64::from(layout.measured_size().height);
-                                    let at = (
-                                        (b[0] + m::TEXT_PAD) as f32,
-                                        (b[1] + (b[3] - h) / 2.).round() as f32,
-                                    );
-                                    c.layout(&layout, at, ink(1.))
-                                });
-                        if let Err(error) = painted {
-                            nk::diagnostics::warning(format!("paint bar {item:?}: {error}"));
-                        }
-                    }
-                    Item::Island => {}
-                    Item::Tray(i) => {
-                        if let Some(p) = self
-                            .frame
-                            .tray
-                            .get(i)
-                            .and_then(|t| t.icon.as_ref())
-                            .and_then(|p| p.asset())
-                        {
-                            c.image(&p.raster, icon_box(b), ImageFit::Contain);
-                        }
-                    }
+            // The row: the kit's view, its pictures as they are ready.
+            if let Some(glyphs) = self.row_glyphs.as_mut() {
+                glyphs.set_pictures(crate::bar_row::pictures(
+                    self.frame.launcher_asset(f.scale).as_ref(),
+                    &self.frame.tray,
+                ));
+                if let Err(error) = self
+                    .host
+                    .view_mut(self.row_id)
+                    .paint_with_glyphs(&mut c, glyphs, f.material)
+                {
+                    nk::diagnostics::warning(format!("paint bar row: {error}"));
                 }
             }
         }
@@ -3305,21 +3191,6 @@ impl Application for Bar {
             c.pop_opacity();
             c.pop_zoom();
         }
-        // The dots, centred in the island's capsule.
-        if !self.frame.hidden {
-            let island = self.layout.glass[1];
-            let mut x = island[0] + m::PILL_PAD;
-            let y = island[1] + (island[3] - m::DOT) / 2.;
-            for d in &self.layout.dots {
-                let (wd, alpha) = match d {
-                    Dot::Active => (m::DOT_ACTIVE, 1.),
-                    Dot::Occupied => (m::DOT, DOT_OCCUPIED),
-                    Dot::Empty => (m::DOT, DOT_EMPTY),
-                };
-                c.rounded_rect(rect([x, y, wd, m::DOT]), m::DOT / 2., ink(alpha));
-                x += wd + m::DOT_GAP;
-            }
-        }
         let icons = &mut self.icons;
         let mut glyph = |name: &str, size: f64| {
             if name.is_empty() {
@@ -3401,6 +3272,12 @@ impl Application for Bar {
             panes[0],
         )?;
         material.shapes = panes;
+        if !self.frame.hidden {
+            // The row's hover and press washes: the kit's, on its capsules (commandment 12).
+            material
+                .states
+                .extend(self.host.view(self.row_id).frame().states.iter().cloned());
+        }
         if self.cc_visible() {
             let (mut groups, mut veils) = self.cc.glass(tokens, self.frame.reduce_transparency);
             let mut states = self
@@ -3410,7 +3287,7 @@ impl Application for Bar {
                 .material(self.panel_pivot(), &mut groups, &mut states, &mut veils);
             material.groups = groups;
             material.veils = veils;
-            material.states = states;
+            material.states.extend(states);
         }
         if let Some(pane) = self.banners.first_pane(self.host.view(self.banner_id))
             && let Some(card) = crate::material::piece(
@@ -3538,38 +3415,18 @@ mod preference_tests {
             root: ROOT,
             nodes: [(ROOT, Node::new(ROOT, Role::Window, "Bar"))].into(),
         };
-        let controls = [Item::Logo, Item::ControlCenter, Item::Clock, Item::Tray(0)];
-        for id in controls.into_iter().map(|item| id_of(item).unwrap()) {
+        let controls = [2, 5, 6, 7];
+        for id in controls {
             let mut node = Node::new(id, Role::Button, "Bar button");
             node.actions = activate.clone();
             bar.nodes.insert(id, node);
         }
 
-        append_menu_semantics(&mut bar, menu);
+        append_menu_semantics(&mut bar, menu, |id| controls.contains(&id));
 
-        for id in controls.into_iter().map(|item| id_of(item).unwrap()) {
+        for id in controls {
             assert_eq!(bar.nodes[&id].actions, activate);
         }
-    }
-
-    #[test]
-    fn the_volume_widget_offers_its_action_to_readers() {
-        let volume = Item::Widget(Widget::Volume);
-        let layout = Layout {
-            items: vec![(volume, [24., 0., 24., 24.])],
-            ..Layout::default()
-        };
-        let status = crate::status::Status {
-            volume: Some(crate::status::Volume {
-                level: 0.4,
-                muted: false,
-            }),
-            ..Default::default()
-        };
-        let tree = tree(&layout, 100., false, &status, &[], false);
-        let node = &tree.nodes[&id_of(volume).unwrap()];
-        assert!(!node.states.disabled);
-        assert_eq!(node.actions, vec![Action::Activate]);
     }
 
     #[test]

@@ -37,6 +37,7 @@ against the same items.
 |---|---|
 | `barmodel.rs` | Pure and unit-tested: the measures, the dots, the groups' boxes, the title's room, the clock's text by `org.nidara.region` and the locale's date order |
 | `bar.rs` | One bar per output on its own thread (`run_layer`, `nidara-bar`, Top, exclusive 36): layout, paint, input region (the glass only), menus, the reader tree |
+| `bar_row.rs` | The row of capsules as a view of the bar's `nk::Host` (#1296 step 2b): its tree (three panes, each item a kit `Button`), its keys, its pictures and its reader nodes |
 | `status.rs` | The widgets' sources (below), each on a watcher thread |
 | `tray.rs` | The tray host (below) |
 | `hub.rs` | One `BarFrame` per bar: the focused app on that output, the workspaces, hidden (locked, or a fullscreen window there), the widgets' status, the tray |
@@ -44,6 +45,32 @@ against the same items.
 
 `main.rs` starts the bar before the dock on each output, and the widget and tray watchers,
 only with `--bar`.
+
+## The row on the kit (#1296 step 2b)
+
+The row is one view of the bar's host (`Takes::Panes`, added first so every panel and banner is
+over it). `barmodel.rs` still says where each capsule and item goes (`Bar::layout`, which menus,
+panels and tray calls hang from); `bar_row::tree` places a `Pane` per capsule at those points
+with an `Overlay`, the items in a `Row` with the 4 px rhythm (`Space::S1`), each button the
+size of the item's old hover pill (`m::pill`). A test holds the kit's rects to barmodel's.
+The view never slides a pane (`bar_row::view`, `set_slides(false)`): a capsule that grows (Do
+Not Disturb, Wi-Fi, a tray icon) moves to its new point at once, as before. With slides on, the
+items stayed where they were while the glass moved, until the view was ticked.
+
+- **Input.** The host routes motion, press and release; an item acts on **release**, as every
+  kit button does. A press on a capsule's glass between items closes what is open. Right and
+  middle clicks and the wheel go to the item the row's view hovers (`Bar::item_hovered`).
+- **Paint.** The kit paints glyphs (`Image`), the mark (a glyph the bar adds to the row's own
+  `nk::Glyphs`), the launcher's and the tray's pictures (`Image::picture`, supplied each frame
+  through `Glyphs::set_pictures`), the title and the clock (`Label`), the battery and the dots
+  (painted `Slot`s). The hover is no longer painted: the row's washes are Hyalo's state regions,
+  added to the bar's material (commandment 12). The island opens nothing yet: its button has
+  `Wash::None`.
+- **Reader.** `bar_row::semantics` hoists each item straight under the bar's root, in the order
+  drawn, as the harness reads them (`bar_point('Control Center')`); the panes and rows that
+  place them are not published. Ids come from the kit, from 2 up, and the bar maps them back to
+  items (`row_items`). The title is the row's one plain label; the island is disabled for a
+  reader, with no action.
 
 ## Sources
 
