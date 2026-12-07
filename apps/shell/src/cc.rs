@@ -78,6 +78,8 @@ pub enum Act {
     Media(&'static str),
     /// 0..1.
     Volume(f64),
+    /// The default output muted, or not (a bar panel's mute, #1305).
+    Mute(bool),
     Brightness {
         device: String,
         epoch: u64,
@@ -2043,6 +2045,7 @@ impl Writer {
                     batch.extend(rx.try_iter());
                     let key = |act: &Act| match act {
                         Act::Volume(_) => Some("default-volume".to_owned()),
+                        Act::Mute(_) => Some("default-mute".to_owned()),
                         Act::Brightness { device, epoch, .. } => {
                             Some(format!("brightness:{device}:{epoch}"))
                         }
@@ -2147,7 +2150,7 @@ fn layout_write_error(raw: String) -> String {
 }
 
 fn write(conn: &zbus::blocking::Connection, act: &Act) -> Result<(), String> {
-    use zbus::zvariant::{ObjectPath, OwnedObjectPath};
+    use zbus::zvariant::ObjectPath;
     const SESSION: &str = crate::status::SESSION;
     match act {
         Act::Layout(before, after) => {
@@ -2185,25 +2188,22 @@ fn write(conn: &zbus::blocking::Connection, act: &Act) -> Result<(), String> {
             method,
             &(),
         ),
-        Act::Volume(v) => {
-            let root =
-                zbus::blocking::Proxy::new(conn, SESSION, "/org/nidara/Audio", "org.nidara.Audio1")
-                    .map_err(|e| e.to_string())?;
-            let out: OwnedObjectPath = root
-                .get_property("DefaultOutput")
-                .map_err(|e| e.to_string())?;
-            if out.as_str() == "/" {
-                return Err("no default output".into());
-            }
-            call(
-                conn,
-                SESSION,
-                "/org/nidara/Audio",
-                "org.nidara.Audio1",
-                "SetVolume",
-                &(out, v.clamp(0., 1.)),
-            )
-        }
+        Act::Volume(v) => call(
+            conn,
+            SESSION,
+            "/org/nidara/Audio",
+            "org.nidara.Audio1",
+            "SetVolume",
+            &(default_output(conn)?, v.clamp(0., 1.)),
+        ),
+        Act::Mute(on) => call(
+            conn,
+            SESSION,
+            "/org/nidara/Audio",
+            "org.nidara.Audio1",
+            "SetMuted",
+            &(default_output(conn)?, *on),
+        ),
         Act::Brightness { device, epoch, raw } => call(
             conn,
             SESSION,
@@ -2213,6 +2213,26 @@ fn write(conn: &zbus::blocking::Connection, act: &Act) -> Result<(), String> {
             &(device.as_str(), *epoch, *raw),
         ),
     }
+}
+
+/// The default output's node, or an error when there is none.
+fn default_output(
+    conn: &zbus::blocking::Connection,
+) -> Result<zbus::zvariant::OwnedObjectPath, String> {
+    let root = zbus::blocking::Proxy::new(
+        conn,
+        crate::status::SESSION,
+        "/org/nidara/Audio",
+        "org.nidara.Audio1",
+    )
+    .map_err(|e| e.to_string())?;
+    let out: zbus::zvariant::OwnedObjectPath = root
+        .get_property("DefaultOutput")
+        .map_err(|e| e.to_string())?;
+    if out.as_str() == "/" {
+        return Err("no default output".into());
+    }
+    Ok(out)
 }
 
 fn call<B: serde::Serialize + zbus::zvariant::DynamicType>(

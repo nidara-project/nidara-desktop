@@ -884,6 +884,7 @@ impl Dock {
                 ordinal: self.popups,
                 pointer: true,
                 align_end: false,
+                room: None,
             },
         );
         match opened {

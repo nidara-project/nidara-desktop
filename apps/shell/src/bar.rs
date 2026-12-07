@@ -139,7 +139,14 @@ impl Widget {
             Widget::Focus => None,
             Widget::Battery => Some("battery"),
             Widget::Wifi => Some("wifi"),
-            Widget::Volume => Some("volume"),
+            Widget::Volume => None,
+        }
+    }
+    /// The panel of its own a widget opens under its capsule (#1305).
+    fn own_panel(self) -> Option<crate::bar_panel::Which> {
+        match self {
+            Widget::Volume => Some(crate::bar_panel::Which::Volume),
+            _ => None,
         }
     }
 }
@@ -189,6 +196,12 @@ pub struct Bar {
     nc_id: nk::ViewId,
     /// The control centre's grid; its detail pages and edit mode route their own pointer.
     cc_id: nk::ViewId,
+    /// A widget's own panel (`bar_panel.rs`, #1305), never the Control Center.
+    panel_id: nk::ViewId,
+    widget_panel: Option<crate::bar_panel::Panel>,
+    /// It appearing and going, as the Control Center (`nk::Appear`).
+    panel_appear: nk::Appear,
+    panel_moved: bool,
     /// The banners, on the kit's notification card (`banner_view.rs`).
     banners: crate::banner_view::View,
     card_shape: Vec<(u64, u64)>,
@@ -264,6 +277,8 @@ pub struct Bar {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum BarPanel {
     ControlCenter,
+    /// A widget's own panel (`Bar::widget_panel` says which).
+    Widget,
     Notifications,
     Menu,
 }
@@ -311,6 +326,11 @@ impl Bar {
             nk::Takes::Bounds,
         );
         host.show(nc_id, false);
+        let panel_id = host.add(
+            nk::HostView::new(crate::bar_panel::REGIONS),
+            nk::Takes::Bounds,
+        );
+        host.show(panel_id, false);
         let banner_id = host.add(
             nk::HostView::new(crate::banner_view::REGIONS),
             nk::Takes::Panes,
@@ -321,6 +341,10 @@ impl Bar {
             banner_id,
             nc_id,
             cc_id,
+            panel_id,
+            widget_panel: None,
+            panel_appear: nk::Appear::new(nk::AppearStyle::POP, false),
+            panel_moved: false,
             banners: Default::default(),
             card_shape: vec![],
             card_hover: None,
@@ -515,6 +539,17 @@ impl Bar {
                 self.look.as_mut(),
             );
         }
+        if self.widget_visible()
+            && let (Some(panel), Some(look)) = (self.widget_panel.as_mut(), self.look.as_mut())
+        {
+            panel.lay(
+                self.host.view_mut(self.panel_id),
+                &self.frame.status,
+                look,
+                (m::MARGIN, width - m::MARGIN),
+                self.cc.detail_scale,
+            );
+        }
     }
 
     /// The banners' room: down the right of the output from under the bar's capsules, left of
@@ -701,12 +736,13 @@ impl Bar {
             .is_empty()
             && !self.frame.locked;
         let focus = self.card_focus.is_some() || self.card_keyboard;
-        let height = if self.cc_visible() || self.nc_visible() || banners || focus {
+        let open = self.cc_visible() || self.nc_visible() || self.widget_visible();
+        let height = if open || banners || focus {
             self.output_height
         } else {
             HEIGHT
         };
-        let mut placement = placement(height, self.cc_visible() || self.nc_visible());
+        let mut placement = placement(height, open);
         if focus || self.nc_open() || self.cc.editor.active {
             placement.keyboard = KeyboardMode::Exclusive;
         }
@@ -743,7 +779,7 @@ impl Bar {
     /// grab, which has no other way to tell the bar of a press outside.
     fn sync_input(&mut self, w: &mut Surface) {
         const WHOLE: [i32; 4] = [-1; 4];
-        let panel = !self.frame.locked && (self.cc_open() || self.nc_open());
+        let panel = !self.frame.locked && (self.cc_open() || self.nc_open() || self.widget_open());
         let grab = w.set_focus_grab(panel);
         let glass = |r: [f64; 4]| {
             [
@@ -818,6 +854,7 @@ impl Bar {
     /// the grid seen through the editor's viewport.
     fn sync_views(&mut self) {
         self.host.show(self.nc_id, self.nc_open());
+        self.host.show(self.panel_id, self.widget_open());
         self.host
             .show(self.cc_id, self.cc_open() && self.cc.view_shown());
         self.host.clip(self.cc_id, self.cc.view_clip());
@@ -825,6 +862,70 @@ impl Bar {
 
     fn nc_open(&self) -> bool {
         self.transients.as_ref() == Some(&BarPanel::Notifications)
+    }
+
+    fn widget_open(&self) -> bool {
+        self.transients.as_ref() == Some(&BarPanel::Widget) && self.widget_panel.is_some()
+    }
+    /// A widget's panel drawn: open, or still going.
+    fn widget_visible(&self) -> bool {
+        self.widget_panel.is_some()
+            && (self.widget_open() || self.panel_appear.visible(std::time::Instant::now()))
+    }
+    /// Where a widget's panel grows from as it appears: its capsule.
+    fn widget_pivot(&self) -> (f64, f64) {
+        self.widget_panel.as_ref().map_or((0., 0.), |p| p.under)
+    }
+
+    /// A widget's own panel under its capsule (#1305). Its capsule again closes it; another
+    /// capsule, the Control Center's or the clock's takes its place.
+    fn toggle_widget_panel(&mut self, which: crate::bar_panel::Which, item: Item, w: &mut Surface) {
+        if self.widget_open() && self.widget_panel.as_ref().is_some_and(|p| p.which == which) {
+            self.dismiss_panel(BarPanel::Widget, w);
+            return;
+        }
+        if self.frame.hidden {
+            return;
+        }
+        let Some(&(_, r)) = self.layout.items.iter().find(|(i, _)| *i == item) else {
+            return;
+        };
+        let under = (r[0] + r[2] / 2., m::TOP + m::CAPSULE_H + crate::cc::HANG);
+        // Another widget's panel goes at once: this one is new, not that one moving.
+        *self.host.view_mut(self.panel_id) = nk::HostView::new(crate::bar_panel::REGIONS);
+        self.widget_panel = Some(crate::bar_panel::Panel::new(which, under));
+        self.activate_panel(BarPanel::Widget, w);
+        let reduced = self
+            .look
+            .as_ref()
+            .is_some_and(|l| l.appearance.reduced_motion);
+        self.panel_appear
+            .set(true, std::time::Instant::now(), reduced);
+        self.refresh(w);
+    }
+
+    /// What an activation in a widget's panel asks for, written as the Control Center's
+    /// own writes are, on their lane, but answered to nobody's page.
+    fn widget_act(&mut self, a: Option<nk::Activated>, w: &mut Surface) {
+        let (Some(a), Some(panel)) = (a, self.widget_panel.as_ref()) else {
+            return;
+        };
+        let act = match panel.activated(self.host.view(self.panel_id), &a, &self.frame.status) {
+            Some(crate::bar_panel::Act::Volume(v)) => crate::cc::Act::Volume(v),
+            Some(crate::bar_panel::Act::Mute(on)) => crate::cc::Act::Mute(on),
+            None => return,
+        };
+        if self.cc_writer.is_none() {
+            self.cc_writer = self
+                .bus
+                .clone()
+                .map(|conn| crate::cc::Writer::new(conn, self.waker.clone()));
+        }
+        match &self.cc_writer {
+            Some(writer) => writer.send(WIDGET_WRITES, act),
+            None => eprintln!("nidara-shell: no session bus for the bar panel's {act:?}"),
+        }
+        w.redraw();
     }
 
     fn activate_panel(&mut self, next: BarPanel, w: &mut Surface) {
@@ -850,6 +951,19 @@ impl Bar {
     fn retire_panel(&mut self, panel: BarPanel, w: &mut Surface) {
         match panel {
             BarPanel::ControlCenter => self.set_cc_open(false),
+            BarPanel::Widget => {
+                let reduced = self
+                    .look
+                    .as_ref()
+                    .is_some_and(|l| l.appearance.reduced_motion);
+                self.panel_appear
+                    .set(false, std::time::Instant::now(), reduced);
+                // Closing under a held pointer: nothing the panel held acts.
+                self.host.show(self.panel_id, false);
+                if !self.panel_appear.visible(std::time::Instant::now()) {
+                    self.widget_panel = None;
+                }
+            }
             BarPanel::Notifications => {
                 self.nc_closed(w);
                 let _ = self.requests.send(crate::hub::Request::CloseNc);
@@ -873,8 +987,8 @@ impl Bar {
         if self.look.as_mut().is_some_and(Look::refresh) {
             self.refresh(w);
         }
-        // No pointer: a menu hangs under the icon that opened it, centred on it (the output's
-        // edge slides it back in when there is no room).
+        // No pointer: a menu hangs under the icon that opened it, centred on it, and keeps the
+        // gap the capsules keep from the output's edges (owner, #1305).
         let Some(&(_, r)) = self.layout.items.iter().find(|(i, _)| *i == under) else {
             return false;
         };
@@ -906,6 +1020,10 @@ impl Bar {
                 ordinal: self.popups,
                 pointer: false,
                 align_end: false,
+                room: Some((
+                    m::MARGIN.round() as i32,
+                    (self.width - m::MARGIN).round() as i32,
+                )),
             },
         );
         match opened {
@@ -1158,7 +1276,7 @@ impl Bar {
     fn click(&mut self, item: Item, serial: Option<u32>, w: &mut Surface) {
         let opens_panel = match item {
             Item::Logo | Item::ControlCenter | Item::Clock => true,
-            Item::Widget(widget) => widget.page().is_some(),
+            Item::Widget(widget) => widget.page().is_some() || widget.own_panel().is_some(),
             Item::Tray(i) => self
                 .frame
                 .tray
@@ -1192,6 +1310,9 @@ impl Bar {
                             eprintln!("nidara-shell: Do Not Disturb: {e}");
                         }
                     });
+            }
+            Item::Widget(widget) if let Some(which) = widget.own_panel() => {
+                self.toggle_widget_panel(which, item, w);
             }
             Item::Widget(widget) if widget.page().is_some() => {
                 let Some(page) = widget.page() else { return };
@@ -1831,6 +1952,23 @@ impl Bar {
         {
             n.states.expanded = self.nc_open();
         }
+        if self.widget_open()
+            && let Some(panel) = &self.widget_panel
+        {
+            let which = panel.which;
+            let opener = ITEMS.iter().find_map(|(item, id)| match item {
+                Item::Widget(widget) if widget.own_panel() == Some(which) => Some(*id),
+                _ => None,
+            });
+            if let Some(n) = opener.and_then(|id| tree.nodes.get_mut(&id)) {
+                n.states.expanded = true;
+            }
+            let own = panel.semantics(self.host.view_mut(self.panel_id));
+            if let Some(root) = tree.nodes.get_mut(&tree.root) {
+                root.children.push(own.root);
+            }
+            tree.nodes.extend(own.nodes);
+        }
         if self.nc_open() {
             let centre = self
                 .nc_view
@@ -2027,6 +2165,14 @@ impl Bar {
                 continue;
             };
             let activate = matches!(request, nk_a11y::Request::Activate(_));
+            if self.widget_open()
+                && let Some(answer) = self.host.view_mut(self.panel_id).request(id, activate)
+            {
+                self.widget_act(answer, w);
+                w.redraw();
+                self.publish_semantics(w);
+                continue;
+            }
             if self.nc_open()
                 && let Some(answer) =
                     self.nc_view
@@ -2111,6 +2257,22 @@ const TRAY_IDS: NodeId = 100;
 /// The Control Center's panel, and its tiles from here on, in reading order.
 const CC_PANEL: NodeId = 900;
 const CC_TILES: NodeId = 901;
+/// The writes a widget's own panel makes: answered to no page (a failure is said in the log).
+const WIDGET_WRITES: u64 = 1 << 62;
+
+/// The keys a widget's panel takes: moving between its controls, and using them.
+fn panel_key(key: &nk_wayland::Key) -> Option<nk::KeyInput> {
+    use nk::KeyInput as K;
+    Some(match key.sym {
+        0xff09 if key.shift => K::ShiftTab,
+        0xff09 => K::Tab,
+        0xfe20 => K::ShiftTab,
+        0xff51 => K::Left,
+        0xff53 => K::Right,
+        0xff0d | 0xff8d | 0x20 => K::Activate,
+        _ => return None,
+    })
+}
 
 fn item_of(id: NodeId) -> Option<Item> {
     if id >= CC_PANEL {
@@ -2351,6 +2513,7 @@ impl Application for Bar {
             || self.popup.as_ref().is_some_and(|p| p.animating())
             || self.cc_appear.moving(std::time::Instant::now())
             || self.nc_appear.moving(std::time::Instant::now())
+            || self.panel_appear.moving(std::time::Instant::now())
         {
             8
         } else {
@@ -2464,6 +2627,10 @@ impl Application for Bar {
                     }
                 }
                 self.card_hover(self.banners.at(self.host.view(self.banner_id), (x, y)));
+                if self.widget_open() {
+                    let slid = self.host.view_mut(self.panel_id).state_mut().slid();
+                    self.widget_act(slid, w);
+                }
                 if self.cc_open() {
                     let (changed, act) =
                         self.cc
@@ -2522,6 +2689,9 @@ impl Application for Bar {
                             self.cc_act_from_input(act, Some(serial), w);
                         }
                         self.refresh(w);
+                    } else if id == self.panel_id {
+                        // A slider takes the value under the pointer at once.
+                        self.widget_act(activated, w);
                     } else {
                         w.redraw();
                     }
@@ -2557,6 +2727,9 @@ impl Application for Bar {
                             self.cc_act_from_input(act, Some(serial), w);
                         }
                         self.refresh(w);
+                    } else if id == self.panel_id {
+                        self.widget_act(activated, w);
+                        self.publish_semantics(w);
                     } else {
                         match activated {
                             Some(a) if id == self.nc_id => self.nc_view_act(a, Some(serial), w),
@@ -2599,6 +2772,17 @@ impl Application for Bar {
                     if let Some(a) = activated {
                         self.banner_act(a, key.serial, w);
                     }
+                }
+            }
+            Event::Key(key) if self.widget_open() && key.sym == ESCAPE => {
+                self.dismiss_panel(BarPanel::Widget, w);
+            }
+            Event::Key(key) if self.widget_open() => {
+                if let Some(input) = panel_key(&key) {
+                    let a = self.host.view_mut(self.panel_id).state_mut().key(input);
+                    self.widget_act(a, w);
+                    w.redraw();
+                    self.publish_semantics(w);
                 }
             }
             Event::Key(key) if self.cc_open() && key.sym == ESCAPE => {
@@ -2751,6 +2935,12 @@ impl Application for Bar {
             .map(|writer| writer.replies.try_iter().collect())
             .unwrap_or_default();
         for (version, result) in results {
+            if version == WIDGET_WRITES {
+                if let Err(error) = result {
+                    eprintln!("nidara-shell: the bar panel's write: {error}");
+                }
+                continue;
+            }
             if version & (1u64 << 63) != 0 {
                 if self
                     .cc
@@ -2791,6 +2981,15 @@ impl Application for Bar {
             self.cc_moved = true;
         } else if std::mem::take(&mut self.cc_moved) {
             // It has gone: the surface goes back to its strip.
+            self.refresh(w);
+        }
+        if self.panel_appear.moving(std::time::Instant::now()) {
+            w.redraw();
+            self.panel_moved = true;
+        } else if std::mem::take(&mut self.panel_moved) {
+            if !self.widget_open() {
+                self.widget_panel = None;
+            }
             self.refresh(w);
         }
         self.nc_sync_appear();
@@ -2991,6 +3190,27 @@ impl Application for Bar {
             c.pop_opacity();
             c.pop_zoom();
         }
+        if self.widget_visible() {
+            let now = self.panel_appear.frame(std::time::Instant::now());
+            c.push_zoom(self.widget_pivot(), now.scale);
+            c.push_opacity(now.content);
+            let icons = &mut self.icons;
+            let mut glyph = |name: &str, size: f64| {
+                if name.is_empty() {
+                    return None;
+                }
+                icons.as_mut()?.get(name, size.round() as u32).ok()
+            };
+            if let Err(e) = self
+                .host
+                .view_mut(self.panel_id)
+                .paint(&mut c, &mut glyph, f.material)
+            {
+                eprintln!("nidara-shell: the bar's panel cannot be drawn: {e}");
+            }
+            c.pop_opacity();
+            c.pop_zoom();
+        }
         if self.nc_visible() {
             let now = self.nc_appear.frame(std::time::Instant::now());
             c.push_zoom(self.panel_pivot(), now.scale);
@@ -3147,6 +3367,29 @@ impl Application for Bar {
                     })
                 });
             }
+            material.groups.extend(groups);
+            material.states.extend(states);
+        }
+        if self.widget_visible()
+            && let Some(pane) = self.host.view(self.panel_id).first_pane()
+            && let Some(piece) = crate::material::piece(
+                tokens,
+                "controlCenter",
+                true,
+                self.frame.reduce_transparency,
+                pane,
+            )
+        {
+            let (mut groups, mut states) = self
+                .host
+                .view(self.panel_id)
+                .glass(piece.tone, piece.shadow);
+            self.panel_appear.look(std::time::Instant::now()).material(
+                self.widget_pivot(),
+                &mut groups,
+                &mut states,
+                &mut [],
+            );
             material.groups.extend(groups);
             material.states.extend(states);
         }

@@ -148,6 +148,8 @@ pub struct Request<'a> {
     pub pointer: bool,
     /// `rect`'s right edge is the popup's right edge, not its left (the bar's right side).
     pub align_end: bool,
+    /// The span it is kept inside, left to right (`nk::PopoverPlacement::room`).
+    pub room: Option<(i32, i32)>,
 }
 
 impl Popup {
@@ -185,6 +187,7 @@ impl Popup {
                 pointer: r.pointer,
                 align_end: r.align_end,
                 width: WIDTH,
+                room: r.room,
             },
             first_id(r.ordinal),
             &look.window,
