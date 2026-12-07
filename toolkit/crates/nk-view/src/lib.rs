@@ -21,7 +21,10 @@ mod motion;
 mod popover;
 pub use popover::{Popover, PopoverOutcome, PopoverPlacement};
 mod popup_menu;
-pub use popup_menu::{MenuOutcome, MenuPlacement, PopupMenu, beside, choose as choose_from_list};
+pub use popup_menu::{MenuOutcome, MenuPlacement, PopupMenu};
+// The host's rules for an owner's list: where it goes, and the owner hearing its row. Not
+// components, so apart from the menu's exports (the gallery shows those).
+pub use popup_menu::{beside, choose as choose_from_list};
 mod tooltip;
 pub use tooltip::{Tooltip, TooltipTiming};
 mod range;
