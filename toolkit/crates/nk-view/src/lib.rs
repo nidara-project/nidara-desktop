@@ -51,12 +51,12 @@ pub use font_dialog::{FontChoice, FontDialog, FontDialogLabels, FontSize};
 pub use nk_text::FontFace;
 pub use shortcuts_dialog::{Shortcut, ShortcutsDialog, ShortcutsDialogLabels, ShortcutsSection};
 mod frame;
-mod layer_menu;
+mod list_menu;
 mod window;
 pub use frame::{BACK, Band, FORWARD, FrameStyle, SIDEBAR, Sidebar, graded_panes};
 pub use host::{Glyphs, Type, TypeScale, Weight};
-pub use layer_menu::{LayerMenu, MenuKey, choose as choose_from_list};
 pub use layout::{Fitted, Placed, Rect, TextCache, What, first_line_centre};
+pub use list_menu::{ListMenu, MENU_REGIONS, MenuKey, beside, choose as choose_from_list};
 pub use state::{
     Activated, BUDGET, Frame, FramePane, KeyInput, ScrollBy, Ticked, TooltipAt, ViewState,
 };
@@ -99,7 +99,7 @@ pub use window::{
 mod window_appearance;
 pub use window_appearance::{AppearanceRefresh, WindowAppearance};
 mod host_view;
-pub use host_view::{Host, HostView, Takes, ViewId, splice};
+pub use host_view::{Host, HostView, Lifted, Takes, ViewId, splice};
 
 #[cfg(test)]
 mod tests;

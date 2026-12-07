@@ -11,7 +11,7 @@ use crate::state::{Activated, Frame, KeyInput, ScrollBy, Ticked, ViewState};
 use crate::tokens::Tokens;
 use crate::{Key, Node, Rect, TypeScale, What};
 use nk_render::Canvas;
-use nk_wayland::{Group, Pane, Shadow, StateRegion, Tone};
+use nk_wayland::{Group, LayerEvent, LayerId, Material, Pane, Shadow, StateRegion, Surface, Tone};
 use std::{collections::HashMap, sync::Arc, time::Instant};
 
 pub struct HostView {
@@ -79,6 +79,12 @@ impl HostView {
             Instant::now(),
         );
         true
+    }
+
+    /// Where the view is, without laying it out again: for a view laid out on its own state
+    /// (a list measured to its rows).
+    pub fn set_bounds(&mut self, bounds: Rect) {
+        self.bounds = bounds;
     }
 
     /// Lays `tree` out at its natural size, its top edge at `at.1` and centred on `at.0`,
@@ -261,6 +267,28 @@ struct Slot {
     /// Where the view is seen, when less than its bounds (a list scrolled in a viewport):
     /// outside it the view takes no pointer, unless a press began in it.
     clip: Option<Rect>,
+    /// The layer of the surface it is drawn on, over the surface's content, when lifted.
+    lift: Option<Lift>,
+}
+
+/// A view on a layer of its own (`nidara-layers-v1`): laid out in the layer's coordinates,
+/// its pointer the layer's, its glass the layer's.
+struct Lift {
+    layer: LayerId,
+    /// The layer's rect on the surface.
+    rect: Rect,
+    /// Where the pointer last was on the layer, for its press.
+    pointer: (f64, f64),
+    dirty: bool,
+}
+
+/// What a lifted view's layer event did.
+#[derive(Debug, Default)]
+pub struct Lifted {
+    /// Something of it shows otherwise: paint it again.
+    pub changed: bool,
+    /// What a press or release activated.
+    pub activated: Option<Activated>,
 }
 
 /// A surface's views together (VIEW.md "The host"): what every surface carrying more than one
@@ -289,6 +317,7 @@ impl Host {
             shown: true,
             takes,
             clip: None,
+            lift: None,
         });
         ViewId(self.views.len() - 1)
     }
@@ -338,6 +367,7 @@ impl Host {
     fn takes(&self, i: usize, p: (f64, f64)) -> bool {
         let slot = &self.views[i];
         slot.shown
+            && slot.lift.is_none()
             && slot.clip.is_none_or(|c| inside(c, p))
             && match slot.takes {
                 Takes::Panes => slot.view.takes_pointer(p),
@@ -449,7 +479,7 @@ impl Host {
     pub fn pointer_rects(&self) -> Vec<Rect> {
         self.views
             .iter()
-            .filter(|s| s.shown)
+            .filter(|s| s.shown && s.lift.is_none())
             .flat_map(|s| {
                 let rects: Vec<Rect> = match s.takes {
                     Takes::Panes => s.view.panes().map(|(_, r)| r).collect(),
@@ -475,6 +505,139 @@ impl Host {
         let v = self.knows(id)?;
         let answer = self.views[v.0].view.request(id, activate)?;
         Some((v, answer))
+    }
+}
+
+impl Host {
+    /// Puts a view on a layer of `w` over the surface's content, at `rect` of the surface,
+    /// with `material` for its glass (None: none). The view is laid out in the layer's own
+    /// coordinates, from (0, 0): what sits on the content and never under it, on a surface
+    /// that has no popups (a lock surface's menu). Shown, and takes the pointer only through
+    /// its layer. False when the compositor has no layers.
+    pub fn lift(
+        &mut self,
+        w: &mut Surface,
+        id: ViewId,
+        rect: Rect,
+        material: Option<&Material>,
+    ) -> nk_wayland::Result<bool> {
+        if !w.supports_layers() {
+            return Ok(false);
+        }
+        self.lower(w, id);
+        let size = (rect[2].ceil().max(1.) as u32, rect[3].ceil().max(1.) as u32);
+        let layer = w.create_layer(size)?;
+        w.set_position(layer, rect[0].round(), rect[1].round())?;
+        w.set_layer_input_region(layer, None)?;
+        w.set_layer_material(layer, material)?;
+        self.show(id, true);
+        self.views[id.0].lift = Some(Lift {
+            layer,
+            rect,
+            pointer: (0., 0.),
+            dirty: true,
+        });
+        Ok(true)
+    }
+
+    /// Takes a lifted view off its layer, and hides it.
+    pub fn lower(&mut self, w: &mut Surface, id: ViewId) {
+        if let Some(lift) = self.views[id.0].lift.take() {
+            let _ = w.destroy_layer(lift.layer);
+            self.show(id, false);
+        }
+    }
+
+    /// The lifted view on `layer`.
+    pub fn lifted(&self, layer: LayerId) -> Option<ViewId> {
+        self.views
+            .iter()
+            .position(|s| s.lift.as_ref().is_some_and(|l| l.layer == layer))
+            .map(ViewId)
+    }
+
+    /// The layer a view is lifted onto, and its rect on the surface.
+    pub fn lift_of(&self, id: ViewId) -> Option<(LayerId, Rect)> {
+        self.views[id.0].lift.as_ref().map(|l| (l.layer, l.rect))
+    }
+
+    /// A lifted view's layer to paint again.
+    pub fn touch(&mut self, id: ViewId) {
+        if let Some(l) = &mut self.views[id.0].lift {
+            l.dirty = true;
+        }
+    }
+
+    /// A pointer event on a lifted view's layer, in the layer's coordinates.
+    pub fn layer_event(&mut self, layer: LayerId, event: LayerEvent) -> Option<(ViewId, Lifted)> {
+        let id = self.lifted(layer)?;
+        let i = id.0;
+        let now = Instant::now();
+        let mut out = Lifted::default();
+        match event {
+            LayerEvent::Motion(x, y) => {
+                if let Some(left) = self.hovered.filter(|&h| h != i) {
+                    out.changed |= self.views[left].view.state_mut().pointer_leave();
+                }
+                self.hovered = Some(i);
+                let slot = &mut self.views[i];
+                if let Some(l) = &mut slot.lift {
+                    l.pointer = (x, y);
+                }
+                out.changed |= slot.view.state_mut().pointer_motion(x, y);
+            }
+            LayerEvent::Leave => {
+                if self.hovered == Some(i) {
+                    self.hovered = None;
+                }
+                out.changed |= self.views[i].view.state_mut().pointer_leave();
+            }
+            LayerEvent::Button { pressed, x, y, .. } => {
+                let state = self.views[i].view.state_mut();
+                state.pointer_motion(x, y);
+                out.activated = state.button(pressed, now);
+                out.changed = true;
+                self.pressed = pressed.then_some(i);
+            }
+            LayerEvent::Scroll(amount) => {
+                out.changed |= self.views[i].view.scroll(amount.into());
+            }
+            _ => {}
+        }
+        if out.changed {
+            self.touch(id);
+        }
+        Some((id, out))
+    }
+
+    /// Paints a lifted view's layer when anything of it changed or moves: `draw` paints the
+    /// view on the layer's canvas, told whether the compositor draws its glass.
+    pub fn paint_lifted(
+        &mut self,
+        w: &mut Surface,
+        id: ViewId,
+        draw: impl FnOnce(&mut Canvas, &mut HostView, bool) -> Result<(), String>,
+    ) -> nk_wayland::Result<()> {
+        let slot = &mut self.views[id.0];
+        let Some(lift) = &mut slot.lift else {
+            return Ok(());
+        };
+        if slot.view.animating() {
+            lift.dirty = true;
+        }
+        if !lift.dirty {
+            return Ok(());
+        }
+        let view = &mut slot.view;
+        let painted = w.paint_layer(lift.layer, |frame| {
+            let mut c = Canvas::new(frame.pixel_width, frame.pixel_height, frame.scale);
+            draw(&mut c, view, frame.material)?;
+            Ok(c.finish())
+        })?;
+        if painted {
+            lift.dirty = false;
+        }
+        Ok(())
     }
 }
 

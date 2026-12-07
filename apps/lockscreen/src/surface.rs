@@ -16,8 +16,8 @@
 use crate::power::Power;
 use crate::{Msg, World};
 use nk::{
-    Activated, Align, Corner, HostRequest, Ink, Key, MenuKey, Node, Padding, Space, Type,
-    ViewState, Weight, Widget, WindowLook,
+    Activated, Align, Corner, HostRequest, Ink, Key, MenuKey, Node, Padding, Space, Type, Weight,
+    Widget, WindowLook,
 };
 use nk_platform::clock::{self, Order, Region};
 use nk_platform::exports::Exports;
@@ -298,7 +298,10 @@ struct LockView {
     text: ParleyBackend,
     /// The interface glyphs and the people's pictures.
     glyphs: Option<nk::Glyphs>,
-    state: ViewState,
+    /// The surface's views: the screen, and an open menu's list over it on a layer.
+    host: nk::Host,
+    screen: nk::ViewId,
+    list: nk::ViewId,
     last: nk::Frame,
     size: (u32, u32),
     scale: f64,
@@ -315,8 +318,10 @@ struct LockView {
     revealed: bool,
     clock: String,
     pointer_here: bool,
-    /// The bar's open menu, on a layer of this surface: a lock surface has no popups.
-    menu: Option<nk::LayerMenu>,
+    /// Where the pointer is on the surface, for its press.
+    pointer: (f64, f64),
+    /// The bar's open menu, lifted onto a layer by the host: a lock surface has no popups.
+    menu: Option<nk::ListMenu>,
     /// The last input was a key, not the pointer: a menu opens with its row lit.
     keys: bool,
     /// A press outside the open menu closed it; its release goes nowhere.
@@ -340,16 +345,22 @@ impl LockView {
                 g.set_pictures(kit.pictures.clone());
                 g
             });
-        let mut state = ViewState::new(1);
-        state.set_reduced_motion(false);
-        state.set_caret_blink(true);
+        let mut host = nk::Host::new();
+        let mut screen = nk::HostView::new(1);
+        screen.state_mut().set_reduced_motion(false);
+        screen.state_mut().set_caret_blink(true);
+        let screen = host.add(screen, nk::Takes::Bounds);
+        let list = host.add(nk::HostView::new(nk::MENU_REGIONS), nk::Takes::Bounds);
+        host.show(list, false);
         Ok(Self {
             id,
             world,
             kit,
             text,
             glyphs,
-            state,
+            host,
+            screen,
+            list,
             last: nk::Frame::default(),
             size: (0, 0),
             scale: 1.,
@@ -362,6 +373,7 @@ impl LockView {
             revealed: false,
             clock: String::new(),
             pointer_here: false,
+            pointer: (0., 0.),
             menu: None,
             keys: false,
             swallow: false,
@@ -590,7 +602,8 @@ impl LockView {
         let view = self.view();
         let rect = [0., 0., f64::from(self.size.0), f64::from(self.size.1)];
         let kit = self.kit.clone();
-        self.state.layout_in(
+        self.host.view_mut(self.screen).set_bounds(rect);
+        self.host.view_mut(self.screen).state_mut().layout_in(
             &view,
             rect,
             self.scale,
@@ -601,9 +614,12 @@ impl LockView {
         // D2: the field has the keyboard as soon as it is shown, and again after a refusal.
         if active && (became_active || new_field) {
             let input: Key = format!("{}/input", self.field.0).into();
-            self.state.request(&input, false);
+            self.host
+                .view_mut(self.screen)
+                .state_mut()
+                .request(&input, false);
             // Put there by the screen, not by the keyboard: no ring until Tab brings one.
-            self.state.hide_ring();
+            self.host.view_mut(self.screen).state_mut().hide_ring();
         }
     }
 
@@ -612,12 +628,26 @@ impl LockView {
             return;
         }
         let now = Instant::now();
-        self.last = self.state.frame(&self.kit.look().tokens, now);
-        self.blink_at = self.state.caret_deadline(now);
-        w.set_text_input(self.state.text_input());
+        self.last = self
+            .host
+            .view_mut(self.screen)
+            .state_mut()
+            .frame(&self.kit.look().tokens, now);
+        self.blink_at = self
+            .host
+            .view_mut(self.screen)
+            .state_mut()
+            .caret_deadline(now);
+        w.set_text_input(self.host.view_mut(self.screen).state_mut().text_input());
         if let Some(m) = &mut self.menu {
             let kit = self.kit.clone();
-            if let Err(e) = m.paint(w, kit.look(), &mut self.text, self.glyphs.as_mut()) {
+            if let Err(e) = m.paint(
+                &mut self.host,
+                w,
+                kit.look(),
+                &mut self.text,
+                self.glyphs.as_mut(),
+            ) {
                 eprintln!("nidara-lock: the menu was not painted: {e}");
             }
         }
@@ -638,10 +668,13 @@ impl LockView {
                 self.relayout();
                 // The eye is GTK's peek icon: pressing it leaves the typing in the field.
                 let input: Key = format!("{}/input", self.field.0).into();
-                let ring = self.state.ring_shown();
-                self.state.request(&input, false);
+                let ring = self.host.view_mut(self.screen).state_mut().ring_shown();
+                self.host
+                    .view_mut(self.screen)
+                    .state_mut()
+                    .request(&input, false);
                 if !ring {
-                    self.state.hide_ring();
+                    self.host.view_mut(self.screen).state_mut().hide_ring();
                 }
             }
             PREVIOUS => {
@@ -698,7 +731,12 @@ impl LockView {
     /// What the kit asked of this surface: a menu button's list, opened on a layer (a lock
     /// surface has no popups); the same button again closes it.
     fn host(&mut self, w: &mut Surface) {
-        for request in self.state.take_host_requests() {
+        for request in self
+            .host
+            .view_mut(self.screen)
+            .state_mut()
+            .take_host_requests()
+        {
             match request {
                 HostRequest::OpenList { owner, list } => {
                     let again = self.menu.as_ref().is_some_and(|m| m.owner() == &owner);
@@ -708,9 +746,11 @@ impl LockView {
                     }
                     let kit = self.kit.clone();
                     let surface = (f64::from(self.size.0), f64::from(self.size.1));
-                    match nk::LayerMenu::open(
+                    match nk::ListMenu::open(
+                        &mut self.host,
                         w,
-                        &mut self.state,
+                        self.screen,
+                        self.list,
                         owner,
                         &list,
                         self.keys,
@@ -724,7 +764,12 @@ impl LockView {
                     }
                 }
                 HostRequest::Respond { owner, request } => {
-                    if let Some(a) = self.state.respond(&owner, request) {
+                    if let Some(a) = self
+                        .host
+                        .view_mut(self.screen)
+                        .state_mut()
+                        .respond(&owner, request)
+                    {
                         self.route(a);
                     }
                 }
@@ -738,11 +783,14 @@ impl LockView {
     /// typed next is the password and not a key on the button.
     fn close_menu(&mut self, w: &mut Surface) {
         if let Some(m) = self.menu.take() {
-            m.close(w, &mut self.state, self.keys);
+            m.close(&mut self.host, w, self.keys);
             if !self.keys {
                 let input: Key = format!("{}/input", self.field.0).into();
-                self.state.request(&input, false);
-                self.state.hide_ring();
+                self.host
+                    .view_mut(self.screen)
+                    .state_mut()
+                    .request(&input, false);
+                self.host.view_mut(self.screen).state_mut().hide_ring();
             }
         }
     }
@@ -752,7 +800,7 @@ impl LockView {
         let Some(owner) = self.menu.as_ref().map(|m| m.owner().clone()) else {
             return;
         };
-        let a = nk::choose_from_list(&mut self.state, &owner, n);
+        let a = nk::choose_from_list(self.host.view_mut(self.screen).state_mut(), &owner, n);
         self.close_menu(w);
         if let Some(a) = a {
             self.route(a);
@@ -764,7 +812,7 @@ impl LockView {
         let Some(m) = &mut self.menu else {
             return;
         };
-        match m.key(sym) {
+        match m.key(&mut self.host, sym) {
             MenuKey::Ignored | MenuKey::Moved => {}
             MenuKey::Choose(n) => self.choose(n, w),
             MenuKey::Close => self.close_menu(w),
@@ -775,7 +823,7 @@ impl LockView {
                 } else {
                     nk::KeyInput::Tab
                 };
-                if let Some(a) = self.state.key(key) {
+                if let Some(a) = self.host.view_mut(self.screen).state_mut().key(key) {
                     self.route(a);
                 }
             }
@@ -792,8 +840,12 @@ impl LockView {
     fn publish_semantics(&mut self) {
         let mut root = nk_a11y::Node::new(ROOT, nk_a11y::Role::Window, text("lock.title"));
         root.states.active = self.active;
-        let tree = self.state.semantics(root, ROOT + 1);
-        self.ids = self.state.semantic_keys();
+        let tree = self
+            .host
+            .view_mut(self.screen)
+            .state_mut()
+            .semantics(root, ROOT + 1);
+        self.ids = self.host.view_mut(self.screen).state_mut().semantic_keys();
         let shape: Vec<_> = tree
             .nodes
             .values()
@@ -832,13 +884,23 @@ impl LockView {
             let key = |id| self.ids.get(&id).cloned();
             let activated = match request {
                 nk_a11y::Request::SetText(id, text) => key(id).and_then(|k| {
-                    self.state
+                    self.host
+                        .view_mut(self.screen)
+                        .state_mut()
                         .respond(&k, nk::components::Request::SetText(text))
                 }),
-                nk_a11y::Request::Activate(id) => {
-                    key(id).and_then(|k| self.state.request(&k, true))
-                }
-                nk_a11y::Request::Focus(id) => key(id).and_then(|k| self.state.request(&k, false)),
+                nk_a11y::Request::Activate(id) => key(id).and_then(|k| {
+                    self.host
+                        .view_mut(self.screen)
+                        .state_mut()
+                        .request(&k, true)
+                }),
+                nk_a11y::Request::Focus(id) => key(id).and_then(|k| {
+                    self.host
+                        .view_mut(self.screen)
+                        .state_mut()
+                        .request(&k, false)
+                }),
                 _ => None,
             };
             if let Some(a) = activated {
@@ -850,7 +912,7 @@ impl LockView {
 
 impl Application for LockView {
     fn poll_interval_ms(&self) -> u32 {
-        if self.state.animating() || self.menu.as_ref().is_some_and(|m| m.animating()) {
+        if self.host.animating() {
             return 16;
         }
         // The cursor blinks on time; the clock's own wake can be a minute away.
@@ -882,9 +944,9 @@ impl Application for LockView {
         if self.closing {
             return Ok(());
         }
-        if self.state.animating() {
+        if self.host.view_mut(self.screen).state_mut().animating() {
             let kit = self.kit.clone();
-            let t = self.state.tick(
+            let t = self.host.view_mut(self.screen).state_mut().tick(
                 kit.look().tokens.with_types(&kit.look().types),
                 &mut self.text,
                 Instant::now(),
@@ -893,7 +955,7 @@ impl Application for LockView {
                 self.route(a);
             }
             self.refresh(w);
-        } else if self.menu.as_ref().is_some_and(|m| m.animating()) {
+        } else if self.host.animating() {
             self.refresh(w);
         }
         if self.blink_at.is_some_and(|at| Instant::now() >= at) {
@@ -936,9 +998,9 @@ impl Application for LockView {
                 self.refresh(w);
             }
             Event::FrameDone => {
-                if self.state.animating() {
+                if self.host.view_mut(self.screen).state_mut().animating() {
                     let kit = self.kit.clone();
-                    let t = self.state.tick(
+                    let t = self.host.view_mut(self.screen).state_mut().tick(
                         kit.look().tokens.with_types(&kit.look().types),
                         &mut self.text,
                         Instant::now(),
@@ -955,13 +1017,14 @@ impl Application for LockView {
                     // D6: the field follows the pointer to this output.
                     let _ = self.world.tx.send(Msg::Pointer(self.id));
                 }
-                if self.state.pointer_motion(x, y) {
+                self.pointer = (x, y);
+                if self.host.motion((x, y)) {
                     self.refresh(w);
                 }
             }
             Event::PointerLeave => {
                 self.pointer_here = false;
-                if self.state.pointer_leave() {
+                if self.host.leave() {
                     self.refresh(w);
                 }
             }
@@ -978,7 +1041,13 @@ impl Application for LockView {
                     self.swallow = true;
                 } else if !pressed && std::mem::take(&mut self.swallow) {
                 } else {
-                    if let Some(a) = self.state.button(pressed, Instant::now()) {
+                    let now = Instant::now();
+                    let routed = if pressed {
+                        self.host.press(self.pointer, now)
+                    } else {
+                        self.host.release(now)
+                    };
+                    if let Some((_, Some(a))) = routed {
                         self.route(a);
                     }
                     self.host(w);
@@ -986,11 +1055,14 @@ impl Application for LockView {
                 self.refresh(w);
             }
             Event::Layer { id, event } => {
-                if self.menu.as_ref().is_some_and(|m| m.layer() == id) {
+                if self.menu.as_ref().and_then(|m| m.layer(&self.host)) == Some(id) {
                     if matches!(event, nk_wayland::LayerEvent::Button { .. }) {
                         self.keys = false;
                     }
-                    let chosen = self.menu.as_mut().and_then(|m| m.event(event));
+                    let chosen = self
+                        .menu
+                        .as_mut()
+                        .and_then(|m| m.event(&mut self.host, event));
                     if let Some(n) = chosen {
                         self.choose(n, w);
                     }
@@ -1009,13 +1081,15 @@ impl Application for LockView {
                     && matches!(k.sym, ENTER | KP_ENTER)
                     && !k.ctrl
                     && !k.alt
-                    && self.state.focus() == Some(&input)
+                    && self.host.view_mut(self.screen).state_mut().focus() == Some(&input)
                 {
                     // Enter is the host's for a single-line field, as a dialog's default
                     // response is (dialog.rs): here it unlocks. It is taken before the kit
                     // sees it, which would read it as activating the field and drop it.
                     self.submit();
-                } else if let (_, Some(a)) = self.state.key_event(&k) {
+                } else if let (_, Some(a)) =
+                    self.host.view_mut(self.screen).state_mut().key_event(&k)
+                {
                     self.route(a);
                 }
                 self.host(w);
@@ -1025,7 +1099,7 @@ impl Application for LockView {
                 self.refresh(w);
             }
             Event::Ime(batch) => {
-                if let Some(a) = self.state.ime(&batch) {
+                if let Some(a) = self.host.view_mut(self.screen).state_mut().ime(&batch) {
                     self.route(a);
                 }
                 self.relayout();
@@ -1060,9 +1134,16 @@ impl Application for LockView {
         let fallback = (!f.material).then_some(&self.last);
         match &mut self.glyphs {
             Some(glyphs) => self
-                .state
+                .host
+                .view(self.screen)
+                .state()
                 .paint_with_glyphs(&mut c, look, glyphs, fallback, false)?,
-            None => self.state.paint(&mut c, look, &mut |_, _| None, fallback)?,
+            None => self.host.view(self.screen).state().paint(
+                &mut c,
+                look,
+                &mut |_, _| None,
+                fallback,
+            )?,
         }
         Ok(c.finish())
     }

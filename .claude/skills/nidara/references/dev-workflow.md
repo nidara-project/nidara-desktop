@@ -301,12 +301,16 @@ greetd. The pieces:
 - **The login screen's bar** (top right, one `nk::Pane` capsule): the language, the keyboard,
   Wi-Fi, accessibility, the battery
   (UPower's display device, `power.rs`) and power (Suspend, Restart, Shut down from logind,
-  not interactive). Its buttons are `nk::MenuButton`s, and **their menus open on a layer of
-  the lock surface, `nk::LayerMenu`**: a lock surface cannot have an `xdg_popup`, so the host
-  takes the kit's `HostRequest::OpenList` itself, routes `Event::Layer` and the keys to the
-  menu while it is open, closes it on a press outside (swallowing that press and its
-  release), and paints it before the redraw that stages the layer. The rows, keys, size and
-  glass are `Window`'s popup's (`layer_menu::{measure, step}` are shared by both). A menu
+  not interactive). Its buttons are `nk::MenuButton`s, and **their menus are `nk::ListMenu`,
+  a view of the surface's `nk::Host` lifted onto a layer** (`Host::lift`, #1296 step 2d): a lock
+  surface cannot have an `xdg_popup`. The screen is the host's other view, and the host routes
+  the surface's pointer to it and the layer's to the list (`Host::layer_event`). The surface
+  takes the kit's `HostRequest::OpenList`, gives the menu the keys while it is open, closes it
+  on a press outside (swallowing that press and its release), and paints it before the redraw
+  that stages the layer (`Host::paint_lifted`). The rows, keys, size and glass are `Window`'s
+  popup's (`list_menu::{measure, step}` are shared by both); its place is the host's rule
+  `nk::beside`. Check: `apps/lockscreen/check-lock-headless.sh` (nothing is ever chosen:
+  the power rows would reach the real logind). A menu
   worked with the pointer gives the keyboard back to the field; from the keyboard the focus
   stays on its button.
   ⚠️ Hyalo hit-tests a lock surface's layers where they are SHOWN (`lock.rs` →

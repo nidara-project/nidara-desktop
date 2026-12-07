@@ -153,12 +153,14 @@ activations it gives back, each tagged with the view it came from.
 |---|---|---|
 | Window (`nk::Window`) | Window controls, the title band as a view, modal dialogs, maximise and move | The host half of today's `nk::Window` |
 | Layer surface | Placement, level and keyboard mode; the input region taken from the views | The glue in `bar.rs`, `launcher.rs`, `dock.rs` and the panels' views |
-| Lock surface | Nothing beyond the surface; popups are not available, so menus open in a sublayer | The glue in `apps/lockscreen/src/surface.rs` and `LayerMenu` |
+| Lock surface | Nothing beyond the surface; popups are not available, so menus open in a sublayer (✅ `Host::lift`) | The glue in `apps/lockscreen/src/surface.rs` and `LayerMenu` (✅ now `ListMenu`, a lifted view of the host) |
 | Popup | One view, placed against its owner | The surfaces of `popup_menu.rs`, `popover.rs` and `tooltip.rs` |
 
 **A menu, a popover or a tooltip is a widget** (level 2). It asks its host for room over the
 rest. The host gives it a popup where the role has popups and a sublayer where it has none.
-`LayerMenu` disappears into `PopupMenu`.
+`LayerMenu` disappears into `PopupMenu`. **In part:** it is `ListMenu` now, a view of the host that
+the host lifts onto a layer of its surface (`Host::lift`, `layer_event`, `paint_lifted`); folding it
+into `PopupMenu`, one menu for every role, is still to do.
 
 **The sidebar is not the host's.** The window's sidebar, back and forward and narrow mode are
 `frame.rs`. They leave the host as a level 3 assembly placed inside a window's content
@@ -245,7 +247,7 @@ which has the most behaviour to keep, moves once the host carries its menus and 
 | 2a | `nk_wayland::Toplevel` → `Surface`. **`nk::HostView`**: one view on a surface (layout in a rect, motion, input, panes that take the pointer, reader nodes and requests, glass, paint). The banners and the notification centre drop their glue onto it | Nothing changes. **Done** |
 | 2b | **`nk::Host`**: a surface's views together. It routes the pointer to the view whose pane is under it, moves the keyboard focus between views, splices the reader tree, merges the glass and derives the input region. The bar's surface runs on it, and the control centre with its pages, the launcher and the bar row move to `HostView` | Nothing should change; each view is checked in the harness. **In part:** `Host` is built; the bar's banners, notification centre and control centre take the pointer through it. The control centre is one view whose tree is the page that shows, the grid (clipped to the editor's viewport) or a detail page, swapped like a navigation stack. Its edit mode, the launcher, the bar row, merged paint and the input region are left |
 | 2c | Menus, popovers and tooltips as widgets that ask their host for room; `LayerMenu` removed. **The host holds the focus grab** (above; ✅ the bar holds it for its panels): the bar stops growing to the output (✅ it reaches its lowest glass, `Bar::reach`), and its panels, the launcher and its menus move to it. **In part:** a view asks for room under a point with `HostView::show_under` (its natural size, centred, kept inside a span), first used by the bar's volume panel (#1305), and the bar's Wi-Fi and battery panels are their own views too; a popup keeps inside a span with `PopoverPlacement::room` / `MenuPlacement::room` (the bar's menus keep the capsules' gap) | A click outside a panel also reaches the window under it; a panel takes the keyboard as it opens; a bar panel can be a surface of its own |
-| 2d | The lock screen on `Host`; `nk::Window` on `Host`, keeping only window controls, the title band and dialogs | Nothing changes |
+| 2d | The lock screen on `Host`; `nk::Window` on `Host`, keeping only window controls, the title band and dialogs. **In part:** ✅ the lock screen is two views of a `Host`, the screen and its menu's list, lifted onto a layer | Nothing changes |
 | 2e | The sidebar leaves `nk::Window` as a level 3 assembly | Nothing changes |
 
 The dock keeps its own measure rule (owner, 2026-11-12). Whether it runs on `Host` is decided
