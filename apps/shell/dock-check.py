@@ -642,14 +642,29 @@ try:
             ending = next(n for n, r in rows if r['name'] in ('Cerrar sesión…', 'Log Out…', 'Log out…',
                                                               'Cerrar sesión', 'Log Out', 'Log out'))
             ending.get_action_iface().do_action(0)
-            confirm = until('the confirmation', lambda: (r := menu_rows('Bar')) and r != rows and r)
+            # The ending row asks in a system alert, a parentless window of its own (#1185:
+            # a dialog is always a window), not in rows on the bar; the menu goes.
+            from cc_check import prompt_button, prompt_nodes, prompt_window
+            ctx = globals()
+            title = 'Log out?'
+            until('the confirmation window', lambda: prompt_window(ctx, title))
+            until('the menu closes for it', lambda: not menu_rows('Bar'))
+            alert = until('the confirmation in the reader', lambda: dock_node(title))
+            assert alert.get_role() == Atspi.Role.ALERT, alert.get_role_name()
+            # A reader tree read while it fills in has nodes without their actions yet.
+            cancel = until('its Cancel', lambda: (b := prompt_button(ctx, title, 'Cancel'))
+                           and b.get_action_iface() is not None and b)
+            assert prompt_button(ctx, title, 'Log out'), [n.get_name() for n in prompt_nodes(ctx, title)]
+            time.sleep(1.5)  # software Hyalo draws the window late
             shot(LOG / 'bar-confirm.png')
-            asked = [r['name'] for _, r in confirm]
-            result['bar']['confirm'] = asked
-            cancel = next(n for n, r in confirm if r['name'] in ('Cancelar', 'Cancel'))
-            cancel.get_action_iface().do_action(0)
-            until('the confirmation closes', lambda: not menu_rows('Bar'))
-            assert 'uwsm' not in (LOG / 'shell.log').read_text()
+            result['bar']['confirm'] = [n.get_name() for n in prompt_nodes(ctx, title)
+                                        if n.get_role_name() == 'button']
+            assert cancel.get_action_iface().do_action(0)
+            until('the confirmation closes', lambda: prompt_window(ctx, title) is None
+                  and dock_node(title) is None)
+            time.sleep(.5)  # an accepted answer would run the command now
+            log = (LOG / 'shell.log').read_text()
+            assert 'uwsm' not in log and 'system menu: Logout' not in log, 'Cancel logged out'
         island = next(n for n in children(dock_node('Bar')) if n.get_name() == 'Desktops')
         assert not island.get_state_set().contains(Atspi.StateType.ENABLED), 'the island acts'
         result['bar']['island'] = 'disabled until the overview'
@@ -675,17 +690,19 @@ try:
 
         def wifi_said():
             return next((n.get_description() for n in children(dock_node('Bar')) if n.get_name() == 'Wi-Fi'), None)
-        assert wifi_said() == 'connected, signal 3 of 3', wifi_said()
+        assert wifi_said() == 'Connected, signal 3 of 3', wifi_said()
         signal.write_text('40')
-        until('the Wi-Fi icon follows Updated', lambda: wifi_said() == 'connected, signal 1 of 3')
+        until('the Wi-Fi icon follows Updated', lambda: wifi_said() == 'Connected, signal 1 of 3')
         time.sleep(1.5)  # software Hyalo draws the answer late
         shot(LOG / 'bar-wifi-weak.png')
         focus = next(n for n in children(dock_node('Bar')) if n.get_name() == 'Do Not Disturb')
         focus.get_action_iface().do_action(0)
         until('its click turns it off', lambda: 'Do Not Disturb' not in bar_names())
-        stored = subprocess.run(['gsettings', 'get', 'org.nidara.notifications', 'do-not-disturb'],
-                                capture_output=True, text=True, timeout=5).stdout.strip()
-        assert stored == 'false', stored
+        # The shell sees its own write at once; the keyfile another process reads is
+        # written a moment later (GSettings' keyfile backend delays it).
+        until('and the setting is stored off', lambda: subprocess.run(
+            ['gsettings', 'get', 'org.nidara.notifications', 'do-not-disturb'],
+            capture_output=True, text=True, timeout=5).stdout.strip() == 'false')
         # The tray (tray.rs): an app's item, its icon from its own theme path; a click asks
         # the app (no window of its process); a right click opens its menu, a submenu in
         # its place, a row clicked through dbusmenu.

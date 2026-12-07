@@ -144,6 +144,9 @@ pub struct Managed {
     pub attention: bool,
     /// A session dialog from the authenticated Rust shell.
     pub system_dialog: bool,
+    /// The shell layer (the Control Center) this window took the keyboard from: it gets it
+    /// back when the window closes, as an app's window gets it back from its own dialog.
+    pub keyboard_from: Option<WlSurface>,
     /// Its X11 urgency hint (WM_HINTS), set while it did not have the focus.
     pub x11_urgent: bool,
 }
@@ -737,6 +740,7 @@ impl Hyalo {
             minimized: None,
             attention: false,
             system_dialog: false,
+            keyboard_from: None,
             x11_urgent: false,
         });
     }
@@ -916,7 +920,7 @@ impl Hyalo {
 
     pub fn window_destroyed(&mut self, window: &Window) {
         let Some(m) = self.wm.by_window(window) else { return };
-        let (id, ws) = (m.id, m.workspace);
+        let (id, ws, keyboard_from) = (m.id, m.workspace, m.keyboard_from.clone());
         self.start_closing(id);
         self.wm.closing_taken.retain(|t| *t != id);
         if let Some(w) = self.wm.workspaces.get_mut(&ws) {
@@ -931,9 +935,16 @@ impl Hyalo {
         self.launch_window_gone(id);
         if self.wm.focused == Some(id) {
             self.set_focused(None);
-            // The keyboard goes to the window focused before it on the same workspace.
-            let next = self.wm.last_focused_on(ws);
-            self.focus_window(next);
+            match keyboard_from.filter(|s| s.is_alive() && self.layer_takes_keyboard(s)) {
+                // A window opened from a shell layer that still asks for the keyboard (the
+                // Control Center's Wi-Fi prompt) gives it back there: Escape closes it again.
+                Some(layer) => self.set_keyboard_focus(Some(layer), SERIAL_COUNTER.next_serial()),
+                // The keyboard goes to the window focused before it on the same workspace.
+                None => {
+                    let next = self.wm.last_focused_on(ws);
+                    self.focus_window(next);
+                }
+            }
         }
         self.arrange_workspace(ws);
         self.prune_workspaces();
@@ -1250,6 +1261,12 @@ impl Hyalo {
         // looks at it (a game's own overlay, a menu placed over its window) sees it under.
         if let (Some(x), Some(xwm)) = (m.window.x11_surface(), self.x11.wm.as_mut()) {
             let _ = xwm.raise_window(x);
+        }
+        // The shell layer it takes the keyboard from, if any, gets it back (window_destroyed):
+        // the Wi-Fi prompt opened from the Control Center. Taken from a window, it is none.
+        let held = self.seat.get_keyboard().and_then(|k| k.current_focus()).and_then(|f| f.surface());
+        if let Some(held) = held.filter(|s| surface.as_ref() != Some(s)) {
+            m.keyboard_from = Some(held).filter(|s| self.layer_takes_keyboard(s));
         }
         // To the top of the stack (tiled windows stay under floating ones: `sync_space`).
         self.wm.windows.push(m);

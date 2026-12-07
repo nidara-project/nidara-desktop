@@ -173,8 +173,14 @@ fn render(state: &mut Hyalo) {
     match result {
         Ok((damage, states)) => {
             let frame = crate::protocols::layers::presentation::sample(&scene, &output);
-            let submitted = w.graphics.submit(damage.as_deref());
             let rendered = damage.is_some();
+            // Swap only a frame that was drawn. With nothing to draw, render_output never made
+            // the window's surface current, and the ink poll (backend/mod.rs, a timer) may have
+            // left the context surfaceless: eglSwapBuffers then fails with BAD_SURFACE, smithay
+            // cannot recreate the surface (BadAlloc), and winit, told a frame was coming, never
+            // asks for another redraw — the nested Hyalo stops and its clients get no frame
+            // callback again.
+            let submitted = if rendered { w.graphics.submit(damage.as_deref()) } else { Ok(()) };
             match submitted {
                 Ok(()) if rendered => {
                     crate::protocols::layers::presentation::queued(&output, frame);

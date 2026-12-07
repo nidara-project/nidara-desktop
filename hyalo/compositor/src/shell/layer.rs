@@ -216,6 +216,15 @@ impl Hyalo {
         })
     }
 
+    /// Whether `surface` is a mapped shell layer that asks for the keyboard.
+    pub fn layer_takes_keyboard(&self, surface: &WlSurface) -> bool {
+        self.space.outputs().any(|o| {
+            layer_map_for_output(o)
+                .layer_for_surface(surface, WindowSurfaceType::TOPLEVEL)
+                .is_some_and(Self::layer_wants_keyboard)
+        })
+    }
+
     pub fn arrange_layers(&self) {
         for output in self.space.outputs() {
             arrange_output(output);
