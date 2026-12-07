@@ -66,6 +66,10 @@ const DOWN: u32 = 0xff54;
 const PANEL: &str = "apps";
 const SEARCH_PANE: &str = "apps/search";
 const SEARCH: &str = "search";
+/// The search's editable field, the control that takes the keyboard: `nk::SearchEntry` is a
+/// drawing (its glyph, field and clear button) whose field is its `input` part. Focus asked
+/// for the entry's own key is refused, and Apps opened with nothing to type into.
+const SEARCH_INPUT: &str = "search/input";
 const LIST: &str = "list";
 const QUERY: &str = "query";
 const SUBMIT: &str = "submit";
@@ -180,6 +184,10 @@ pub struct Launcher {
     pending: HashMap<TokenRequest, (String, u64)>,
     close: Arc<AtomicBool>,
     closing: bool,
+    /// Hyalo has given the panel the keyboard: only then does a reader hear it active.
+    /// Hyalo hands an exclusive layer the keyboard once it is mapped, a beat after it is
+    /// created; keys pressed before that reach whatever had the keyboard.
+    keyboard: bool,
     waker: Option<Waker>,
     a11y: Option<nk_a11y::bridge::Bridge>,
     a11y_requests: Option<Receiver<(u64, nk_a11y::Request)>>,
@@ -246,6 +254,7 @@ impl Launcher {
             pending: HashMap::new(),
             close,
             closing: false,
+            keyboard: false,
             waker: None,
             a11y: None,
             a11y_requests: None,
@@ -717,7 +726,7 @@ impl Launcher {
             .view_mut(self.view)
             .state_mut()
             .focus()
-            .is_some_and(|k| k.0 == SEARCH);
+            .is_some_and(|k| k.0 == SEARCH_INPUT);
         let tile = self.focused_tile();
         match (key.sym, tile) {
             // The grid's arrows: across and down its rows; Down leaves the search for the
@@ -729,7 +738,7 @@ impl Launcher {
                 self.host
                     .view_mut(self.view)
                     .state_mut()
-                    .request(&SEARCH.into(), false);
+                    .request(&SEARCH_INPUT.into(), false);
             }
             (UP, Some(n)) => self.focus_tile(n - columns),
             (DOWN, Some(n)) => self.focus_tile(n + columns),
@@ -742,7 +751,7 @@ impl Launcher {
                 self.host
                     .view_mut(self.view)
                     .state_mut()
-                    .request(&SEARCH.into(), false);
+                    .request(&SEARCH_INPUT.into(), false);
             }
             _ => {
                 // Typing on a tile goes to the search.
@@ -750,7 +759,7 @@ impl Launcher {
                     self.host
                         .view_mut(self.view)
                         .state_mut()
-                        .request(&SEARCH.into(), false);
+                        .request(&SEARCH_INPUT.into(), false);
                 }
                 let (_, activated) = self.host.view_mut(self.view).state_mut().key_event(&key);
                 if let Some(a) = activated {
@@ -978,7 +987,7 @@ impl Launcher {
             nk_a11y::Role::Window,
             crate::i18n::text("settings.apps.section"),
         );
-        root.states.active = true;
+        root.states.active = self.keyboard;
         let tree = self.host.view_mut(self.view).semantics(root, ROOT + 1);
         let shape: Vec<_> = tree
             .nodes
@@ -1209,7 +1218,7 @@ impl Application for Launcher {
                     self.host
                         .view_mut(self.view)
                         .state_mut()
-                        .request(&SEARCH.into(), false);
+                        .request(&SEARCH_INPUT.into(), false);
                     self.host.view_mut(self.view).state_mut().hide_ring();
                 }
                 w.set_text_input(self.host.view(self.view).state().text_input());
@@ -1327,6 +1336,7 @@ impl Application for Launcher {
                     self.finish(w);
                 }
             }
+            Event::Focus(on) => self.keyboard = on,
             Event::ActivationTokenFailed { request, reason } => {
                 if let Some((id, generation)) = self.pending.remove(&request) {
                     eprintln!(

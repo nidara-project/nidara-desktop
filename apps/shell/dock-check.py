@@ -531,6 +531,17 @@ def apps_check():
         until('a click outside the panel closes Apps', lambda: not apps_layers())
     shell1('ToggleSurface', GLib.Variant('(sb)', ('app-grid', True)), quiet=False)
     until('Apps open again for the keys', lambda: (a := apps_shown()) and len(a) >= 3)
+
+    def apps_active():
+        root = apps_node()
+        if not root:
+            return False
+        root.clear_cache()
+        return root.get_state_set().contains(Atspi.StateType.ACTIVE)
+
+    # Hyalo gives the layer the keyboard once it is mapped, a beat after the reader sees
+    # it (software Hyalo: ~200 ms); keys sent before then reach whatever had it.
+    until('Apps has the keyboard', apps_active)
     with open(os.environ['HYALO_CONTROL'], 'w', buffering=1) as pipe:
         for code in (37, 23, 20):  # k i t
             pipe.write(f'key {code}\n')
@@ -1241,10 +1252,19 @@ try:
                      if 'twin' in (n.get_name() or '').lower()), None)
 
     def chooser():
+        # The kit's chooser (VIEW.md §31) joins the dock's tree as a scroll pane holding a
+        # list box (named by the app) of one button per window.
         for c in children(dock_node()):
-            if c.get_role_name() == 'list':
-                return {b.get_name(): b for b in children(c)}
+            if c.get_role_name() != 'scroll pane':
+                continue
+            for box in children(c):
+                if box.get_role_name() == 'list box':
+                    return {b.get_name(): b for b in children(box)}
         return None
+
+    def subtree(node, depth=0):
+        return [{'role': c.get_role_name(), 'name': c.get_name(),
+                 'children': subtree(c, depth + 1) if depth < 6 else []} for c in children(node)]
     until('both twins mapped', lambda: {'First twin', 'Second twin'} <= {
         w.get('title') for w in ipc('windows')['ok']['windows']})
     until('the twins in the dock', twins)
@@ -1265,7 +1285,7 @@ try:
         except RuntimeError:
             # What the dock and Hyalo held when the click did not offer a choice.
             (LOG / 'chooser-failed.json').write_text(json.dumps(
-                {'dock': walk(), 'windows': ipc('windows'), 'focused': focused_title()}, indent=2))
+                {'dock': walk(), 'tree': subtree(dock_node()), 'windows': ipc('windows'), 'focused': focused_title()}, indent=2))
             shot(LOG / 'dock-chooser-failed.png')
             raise
         time.sleep(4)  # the pictures (software Hyalo is slow to draw them)
