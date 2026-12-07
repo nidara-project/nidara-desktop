@@ -1881,6 +1881,7 @@ impl Window {
                 pointer: true,
                 align_end: false,
                 widest: None,
+                room: None,
             },
             keys,
             self.popover_ids,

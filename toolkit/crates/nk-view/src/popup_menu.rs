@@ -43,6 +43,8 @@ pub struct MenuPlacement {
     pub align_end: bool,
     /// How wide it may be: at least, and at most. Inside them it is as wide as its widest row.
     pub width: (f64, f64),
+    /// The span it is kept inside, left to right (`PopoverPlacement::room`).
+    pub room: Option<(i32, i32)>,
 }
 
 /// What an event on the menu came to.
@@ -92,6 +94,7 @@ impl PopupMenu {
                 pointer: at.pointer,
                 align_end: at.align_end,
                 widest: None,
+                room: at.room,
             },
         )?;
         Ok(Self { shell, rows })
@@ -434,6 +437,7 @@ mod tests {
             pointer: false,
             align_end: false,
             width: (160., 420.),
+            room: None,
         }
     }
     /// The menu's rows laid out at their natural size, as the popup would be configured.

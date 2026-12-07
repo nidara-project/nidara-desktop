@@ -81,6 +81,35 @@ impl HostView {
         true
     }
 
+    /// Lays `tree` out at its natural size, its top edge at `at.1` and centred on `at.0`,
+    /// moved sideways only as far as keeps it inside `room` (left, right): a panel under
+    /// what opened it, the host deciding where it goes and the panel never computing a rect.
+    /// As wide as `room` at most. False when the view has no style yet.
+    pub fn show_under(
+        &mut self,
+        tree: &Node,
+        at: (f64, f64),
+        room: (f64, f64),
+        scale: f64,
+        text: &mut dyn nk_text::TextBackend,
+    ) -> bool {
+        let Some((tokens, types)) = self.style.as_ref() else {
+            return false;
+        };
+        let look = tokens.with_types(types);
+        let span = (room.1 - room.0).max(1.);
+        let now = Instant::now();
+        // Measured on a state of its own: measuring in the view's would move its panes, and
+        // they would slide from there.
+        let mut probe = ViewState::new(0);
+        probe.layout_in(tree, [room.0, at.1, span, 1.], scale, look, text, now);
+        let width = probe.natural_size(text).0.clamp(1., span);
+        probe.layout_in(tree, [room.0, at.1, width, 1.], scale, look, text, now);
+        let height = probe.natural_size(text).1.max(1.);
+        let x = (at.0 - width / 2.).clamp(room.0, (room.1 - width).max(room.0));
+        self.show(tree, [x, at.1, width, height], scale, text)
+    }
+
     pub fn bounds(&self) -> Rect {
         self.bounds
     }
@@ -475,6 +504,35 @@ mod tests {
             crate::Button::new(format!("{key}/ok"), "OK", "ok", crate::tests::style(14.)),
         )
         .into()
+    }
+
+    #[test]
+    fn a_view_shown_under_a_point_takes_its_natural_size_centred_and_stays_in_its_room() {
+        let mut v = view();
+        let tree = panel("p");
+        let text = &mut crate::tests::backend();
+        assert!(v.show_under(&tree, (500., 40.), (4., 1916.), 1., text));
+        let b = v.bounds();
+        assert!(
+            b[2] > 1. && b[2] < 300.,
+            "its natural width, not the room's: {b:?}"
+        );
+        assert!(b[3] > 1., "its natural height: {b:?}");
+        assert!(
+            (b[0] + b[2] / 2. - 500.).abs() < 0.5,
+            "centred under the point: {b:?}"
+        );
+        assert_eq!(b[1], 40.);
+        let pane = v.panes().next().unwrap().1;
+        assert_eq!(pane, b, "the pane is the view");
+        // At the room's edges it moves only as far as keeps it inside.
+        assert!(v.show_under(&tree, (0., 40.), (4., 1916.), 1., text));
+        assert_eq!(v.bounds()[0], 4.);
+        assert!(v.show_under(&tree, (1920., 40.), (4., 1916.), 1., text));
+        let b = v.bounds();
+        assert_eq!(b[0] + b[2], 1916.);
+        // With no style there is nothing to show.
+        assert!(!HostView::new(1).show_under(&tree, (0., 0.), (0., 100.), 1., text));
     }
 
     #[test]

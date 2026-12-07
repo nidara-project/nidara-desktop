@@ -105,6 +105,7 @@ impl Chooser {
                     &look.window.tokens,
                     r.candidates.len(),
                 )),
+                room: None,
             },
             r.keyboard,
             r.first_id,

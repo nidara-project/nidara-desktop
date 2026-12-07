@@ -43,6 +43,33 @@ pub struct PopoverPlacement {
     /// The most a popover may be wide when what it holds asks for more than the tokens' most
     /// (a window chooser's row of pictures); None: the tokens'. A menu ignores it.
     pub widest: Option<f64>,
+    /// The span, left to right in the host surface's coordinates, it is kept inside when it
+    /// opens below or above what opened it: a bar's menus keep the gap its capsules keep
+    /// from the output's edges. None: the compositor slides it against the output's edge.
+    pub room: Option<(i32, i32)>,
+}
+
+/// The anchor `at` moved sideways just enough that a popup `width` wide, opening on `side`
+/// of it, lies inside `room`. Only for the sides below and above: beside an anchor, moving
+/// it would part the popup from what opened it.
+fn kept(at: [i32; 4], width: i32, side: PopupSide, room: Option<(i32, i32)>) -> [i32; 4] {
+    let Some((lo, hi)) = room else {
+        return at;
+    };
+    let left = match side {
+        PopupSide::BelowCentered | PopupSide::AboveCentered => at[0] + at[2] / 2 - width / 2,
+        PopupSide::Below | PopupSide::Above => at[0],
+        _ => return at,
+    };
+    let shift = if left < lo {
+        lo - left
+    } else if left + width > hi {
+        // A popup wider than the room keeps its left edge in it.
+        (hi - width - left).max(lo - left)
+    } else {
+        0
+    };
+    [at[0] + shift, at[1], at[2], at[3]]
 }
 
 /// The popup a popover and a menu share: placed against what opened it, sized by what it
@@ -53,6 +80,7 @@ pub(crate) struct Shell {
     anchor: [i32; 4],
     side: PopupSide,
     pointer: bool,
+    room: Option<(i32, i32)>,
     /// What it holds, and the popup's size (with the pointer's room).
     natural: (u32, u32),
     size: (u32, u32),
@@ -81,7 +109,10 @@ impl Shell {
             ];
         }
         let id = window.open_menu_popup(MenuPopupPlacement {
-            placement: PopupPlacement { anchor, size },
+            placement: PopupPlacement {
+                anchor: kept(anchor, size.0 as i32, at.side, at.room),
+                size,
+            },
             workarea: None,
             side: at.side,
             parent: None,
@@ -92,6 +123,7 @@ impl Shell {
             anchor,
             side: at.side,
             pointer: at.pointer,
+            room: at.room,
             natural,
             size,
             placed: None,
@@ -142,7 +174,7 @@ impl Shell {
         window.reposition_popup_overlay(
             self.id,
             PopupPlacement {
-                anchor: self.anchor,
+                anchor: kept(self.anchor, self.size.0 as i32, self.side, self.room),
                 size: self.size,
             },
             0,
@@ -584,4 +616,35 @@ pub(crate) fn measure(
     let width = (w + 2. * pad).clamp(style.min_width, style.max_width);
     let (_, h) = lay(view, text, width);
     (width.ceil() as u32, (h + 2. * pad).ceil().max(1.) as u32)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_popup_below_is_kept_inside_its_room_and_moved_no_more_than_that() {
+        let room = Some((4, 1916));
+        // Under an icon at the left edge, centred: it would start at -72; it starts at 4.
+        let at = kept([8, 47, 18, 1], 178, PopupSide::BelowCentered, room);
+        assert_eq!(at[0] + at[2] / 2 - 178 / 2, 4);
+        // Under an icon at the right edge: it ends at 1916.
+        let at = kept([1900, 47, 18, 1], 178, PopupSide::BelowCentered, room);
+        assert_eq!(at[0] + at[2] / 2 - 178 / 2 + 178, 1916);
+        // With room enough it stays where it was asked for.
+        let mid = [900, 47, 18, 1];
+        assert_eq!(kept(mid, 178, PopupSide::BelowCentered, room), mid);
+        // Aligned on its left edge, likewise; wider than the room, its left edge stays in it.
+        assert_eq!(kept([0, 47, 18, 1], 178, PopupSide::Below, room)[0], 4);
+        assert_eq!(kept([1000, 47, 18, 1], 4000, PopupSide::Below, room)[0], 4);
+        // Beside its anchor, or without a room, it is never moved.
+        assert_eq!(
+            kept([0, 47, 18, 1], 178, PopupSide::Right, room),
+            [0, 47, 18, 1]
+        );
+        assert_eq!(
+            kept([0, 47, 18, 1], 178, PopupSide::BelowCentered, None),
+            [0, 47, 18, 1]
+        );
+    }
 }

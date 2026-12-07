@@ -7,6 +7,7 @@ pub mod attention;
 pub mod autohide;
 pub mod banner_view;
 pub mod bar;
+pub mod bar_panel;
 pub mod barmodel;
 mod capture;
 pub mod cc;
