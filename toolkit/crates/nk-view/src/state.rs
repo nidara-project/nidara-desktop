@@ -61,6 +61,28 @@ pub enum KeyInput {
     LineEnd,
 }
 
+/// Basic input behaviour for a widget that activates on release, Enter or Space.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Press;
+
+impl Press {
+    fn arm(self, cx: &mut Input<'_>) {
+        cx.effects.arm = true;
+    }
+
+    pub(crate) fn key(
+        self,
+        cx: &mut Input<'_>,
+        key: KeyInput,
+        activate: impl FnOnce(&mut Input<'_>),
+    ) {
+        if key == KeyInput::Activate {
+            cx.effects.handled = true;
+            activate(cx);
+        }
+    }
+}
+
 /// How far a wheel or a touchpad scrolled: in logical pixels (a touchpad), or in wheel
 /// detents, each a step that grows with the viewport (VIEW.md §8).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -1745,8 +1767,13 @@ impl ViewState {
                 1
             };
             self.last_click = Some((key.clone(), now, at));
-            let effects =
-                self.component_input(i, |c, cx| c.press_with_modifiers(cx, at, modifiers))?;
+            let effects = self.component_input(i, |c, cx| {
+                if let Some(press) = c.press_behavior() {
+                    press.arm(cx);
+                } else {
+                    c.press_with_modifiers(cx, at, modifiers);
+                }
+            })?;
             self.press = effects.arm.then_some(key.clone());
             self.focus_visible = false;
             if self.editing().is_some() || self.text_input().focused {
@@ -1779,7 +1806,13 @@ impl ViewState {
             return None;
         }
         let at = self.pointer.unwrap_or_default();
-        let effects = self.component_input(i, |c, cx| c.release(cx, at))?;
+        let effects = self.component_input(i, |c, cx| {
+            if c.press_behavior().is_some() {
+                c.activate(cx);
+            } else {
+                c.release(cx, at);
+            }
+        })?;
         self.activated(i, effects)
     }
 
@@ -1796,7 +1829,13 @@ impl ViewState {
     }
     fn key_inner(&mut self, k: KeyInput) -> Option<Activated> {
         if let Some(i) = self.focus.as_ref().and_then(|key| self.index(key))
-            && let Some(effects) = self.component_input(i, |c, cx| c.key(cx, k))
+            && let Some(effects) = self.component_input(i, |c, cx| {
+                if let Some(press) = c.press_behavior() {
+                    press.key(cx, k, |cx| c.activate(cx));
+                } else {
+                    c.key(cx, k);
+                }
+            })
             && effects.handled
         {
             self.focus_visible |= effects.keyboard_focus;

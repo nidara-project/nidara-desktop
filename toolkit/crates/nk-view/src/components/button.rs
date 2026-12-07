@@ -20,6 +20,9 @@ pub struct Button {
     pub value: Option<Value>,
 }
 impl Component for Button {
+    fn press_behavior(&self) -> Option<Press> {
+        Some(Press)
+    }
     fn ink(&self, look: ComponentLook<'_>, _: Interaction, _: bool) -> Option<Color> {
         match self.appearance {
             ButtonAppearance::Normal => None,

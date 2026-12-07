@@ -6,6 +6,9 @@ pub struct Check {
     pub radio: bool,
 }
 impl Component for Check {
+    fn press_behavior(&self) -> Option<Press> {
+        Some(Press)
+    }
     fn focus_outline(&self, cx: &Read<'_>) -> Option<FocusOutline> {
         let r = cx.rect;
         let t = &cx.look.tokens.check;

@@ -52,6 +52,9 @@ impl Disclosure {
     }
 }
 impl Component for Disclosure {
+    fn press_behavior(&self) -> Option<Press> {
+        Some(Press)
+    }
     fn focus_outline(&self, cx: &Read<'_>) -> Option<FocusOutline> {
         // The corner of an activatable list row, the row it is drawn as (VIEW.md §13.6).
         Some(FocusOutline::rounded(
@@ -103,17 +106,12 @@ impl Component for Disclosure {
     fn value(&self, state: Option<&dyn Any>) -> Option<Value> {
         Some(Value::Bool(self.current(state)))
     }
-    fn release(&self, cx: &mut Input<'_>, _at: (f64, f64)) {
+    fn activate(&self, cx: &mut Input<'_>) {
         self.set(cx, !self.current(cx.state.as_deref()));
-    }
-    fn key(&self, cx: &mut Input<'_>, key: crate::KeyInput) {
-        if key == crate::KeyInput::Activate {
-            self.release(cx, (0., 0.));
-        }
     }
     fn request(&self, cx: &mut Input<'_>, request: Request) {
         match request {
-            Request::Activate => self.release(cx, (0., 0.)),
+            Request::Activate => self.activate(cx),
             Request::Set(Value::Bool(v)) | Request::Expanded(v) => self.set(cx, v),
             _ => {}
         }
