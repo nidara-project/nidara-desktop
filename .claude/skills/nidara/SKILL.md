@@ -1022,6 +1022,10 @@ search or blur layer fails. Retire both layers and restore the whole frame and
 text input to the root.
 The Rust bar (B1) is the same process, started with `--bar`: `apps/shell/BAR.md`. Its
 check is `apps/shell/check-bar-headless.sh` (the dock's check plus the bar).
+Its row of capsules is a view of the bar's `nk::Host` (`bar_row.rs`, #1296 step 2b): kit
+`Button`s in three `Pane`s placed at barmodel's points, hit-tested, washed and read by the kit,
+acting on release. Never paint a hover pill or hit-test an item by hand again; a picture in a
+host view goes through `HostView::paint_with_glyphs`. `BAR.md` → "The row on the kit".
 The bar uses nk-view's `TransientGroup` for the CC, NC and its menus. A menu
 replaces an open panel when it is ready, including menus opened through
 AT-SPI. Delayed Tray1 replies use the group's current open request; a
