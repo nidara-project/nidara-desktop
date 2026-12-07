@@ -194,6 +194,36 @@ and the run loop (`host.event`, `nk::run_layer_surface`).
 `nk::run_window` stays the way an app runs a window from a model. A layer surface gets the
 same helper, `nk::run_layer_surface`, so a panel or a widget board is written like an app.
 
+### The focus grab: the host holds it (owner, 2026-12-07)
+
+A host that shows something transient holds **one focus grab** for as long as it does. Transient
+means a panel, a menu, a popover, or the launcher. The grab is `hyprland-focus-grab-v1`, which
+Hyalo implements (`hyalo/compositor/src/protocols/focus_grab.rs`) and the TS shell had for every
+panel. Nothing in the Rust shell asks for it today. The bar gets the same effects by hand, and
+each one is worse:
+
+| What it needs | Today, by hand | With the host's grab |
+|---|---|---|
+| A click outside closes the panel | The bar's layer grows to the whole output, so the click lands on the bar itself. The click is used up: the window under it never receives it | Hyalo ends the grab on a press outside the grab's surfaces and tells the host (`cleared`). The host closes what it had open, and **the click still reaches the window** |
+| The keyboard, the moment it opens | The layer's keyboard mode: `OnDemand` gives no keys until a click inside (#1302), and `Exclusive` keeps them from everything else | On commit, Hyalo gives the keyboard to the first surface on the grab's list. When the grab ends, it gives the keyboard back to what had it |
+| Several open things that count as one | Only possible on one surface, so every panel lives inside the bar's | The grab lists every surface that belongs to it: a panel, its menu, the capsule that opened it. Each can be a surface of its own (#1305) |
+
+How the host uses it:
+- **When.** The host opens the grab when its first transient thing opens. It adds or removes a
+  surface as each one comes or goes, then commits. It destroys the grab when the last one
+  closes.
+- **Keyboard.** The surface that should take the keyboard is listed first.
+- **Outside click.** `cleared` closes everything the grab covered, exactly as Escape would. A
+  click on another of the same host's surfaces is inside the grab, so it does not close
+  anything.
+- **One grab per host.** A host never holds two. Hyalo keeps one active grab and lets a newer
+  one replace an older one, so the bar, the dock and the launcher stop competing for it.
+- **Out of the widgets.** Widgets never see the grab. A menu, a popover or a panel asks its
+  host for room, and the host decides whether the grab covers it.
+
+The bar's layer then keeps its strip's size while a panel is open. The input region shrinks to
+what is actually shown. Its keyboard mode stops being the way to get keys.
+
 ### Order
 Bottom-up. The shell's panels have the plainest glue, so the host starts there. The window,
 which has the most behaviour to keep, moves once the host carries its menus and popups.
@@ -202,7 +232,7 @@ which has the most behaviour to keep, moves once the host carries its menus and 
 |---|---|---|
 | 2a | `nk_wayland::Toplevel` → `Surface`. **`nk::HostView`**: one view on a surface (layout in a rect, motion, input, panes that take the pointer, reader nodes and requests, glass, paint). The banners and the notification centre drop their glue onto it | Nothing changes. **Done** |
 | 2b | **`nk::Host`**: a surface's views together. It routes the pointer to the view whose pane is under it, moves the keyboard focus between views, splices the reader tree, merges the glass and derives the input region. The bar's surface runs on it, and the control centre with its pages, the launcher and the bar row move to `HostView` | Nothing should change; each view is checked in the harness. **In part:** `Host` is built; the bar's banners, notification centre and control centre take the pointer through it. The control centre is one view whose tree is the page that shows, the grid (clipped to the editor's viewport) or a detail page, swapped like a navigation stack. Its edit mode, the launcher, the bar row, merged paint and the input region are left |
-| 2c | Menus, popovers and tooltips as widgets that ask their host for room; `LayerMenu` removed | Nothing changes |
+| 2c | Menus, popovers and tooltips as widgets that ask their host for room; `LayerMenu` removed. **The host holds the focus grab** (above): the bar stops growing to the output, and its panels, the launcher and its menus move to it | A click outside a panel also reaches the window under it; a panel takes the keyboard as it opens; a bar panel can be a surface of its own |
 | 2d | The lock screen on `Host`; `nk::Window` on `Host`, keeping only window controls, the title band and dialogs | Nothing changes |
 | 2e | The sidebar leaves `nk::Window` as a level 3 assembly | Nothing changes |
 
@@ -309,7 +339,7 @@ whose input is truly its own. Using them is a choice, and a review asks why.
    into `Place` inside the layout, so `place_stack`, the overlay, the control and the drawing
    share one function. The gallery's pixels must not change. One PR.
 3. **The proof: a new widget made only from pieces.** It is the bar's volume panel (#1305): its
-   own surface on `Host`, its rows made of widgets, no rect computed by hand, behaviours
+   own surface on `Host`, under the host's focus grab (step 2c), its rows made of widgets, no rect computed by hand, behaviours
    attached.
 4. **The widgets, one at a time**, each moved to `Place` and to attached behaviours, renamed per
    #1294, and checked in the gallery. Each one removes its `BodyPlacement`, its hand rects and
