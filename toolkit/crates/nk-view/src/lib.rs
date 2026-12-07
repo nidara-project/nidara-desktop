@@ -55,7 +55,13 @@ pub use nk_text::FontFace;
 pub use shortcuts_dialog::{Shortcut, ShortcutsDialog, ShortcutsDialogLabels, ShortcutsSection};
 mod frame;
 mod window;
-pub use frame::{BACK, Band, FORWARD, FrameStyle, SIDEBAR, Sidebar, graded_panes};
+pub use frame::{FrameStyle, graded_panes};
+mod sidebar_layout;
+pub use sidebar_layout::{BACK, Band, FORWARD, SIDEBAR, Sidebar, SidebarLabels};
+/// Ready-made layouts built from toolkit widgets.
+pub mod assemblies {
+    pub use crate::sidebar_layout::SidebarLayout;
+}
 pub use host::{Glyphs, Type, TypeScale, Weight};
 pub use layout::{Fitted, Placed, Rect, TextCache, What, first_line_centre};
 pub use state::{
@@ -95,7 +101,7 @@ pub use widgets::{
 };
 pub use window::{
     Alert, AlertCountdown, CONTENT, Dialog, DialogAnswer, DialogButton, DialogContent,
-    DialogUpdate, SidebarLabels, Window, WindowContent, WindowLook,
+    DialogUpdate, Window, WindowContent, WindowLook,
 };
 mod window_appearance;
 pub use window_appearance::{AppearanceRefresh, WindowAppearance};

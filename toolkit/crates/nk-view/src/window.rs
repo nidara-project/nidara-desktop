@@ -1,21 +1,18 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
-//! An application window on nk-view (VIEW.md §13.2): the kit's, so that no app builds it again.
-//! It holds the frame (`FrameStyle`): the sidebar on a layer of its own over the page, with
-//! Settings' panel glass; the content scrolling under the header band; the band's blur and its
-//! glass buttons on two layers over the content; Hyalo's window controls; the sidebar's slide
-//! and its narrow mode; a press on the band moving the window; Escape; the reader; the paint.
+//! An application window on nk-view (VIEW.md §13.2). It hosts the page, its title band,
+//! window controls, dialogs and any content projected onto a layer. An optional
+//! `SidebarLayout` supplies the split content, navigation and its motion.
 //!
-//! An app gives it a `WindowContent` (its sidebar, its content, its title, whether back and forward
-//! lead anywhere) each time its model changes, and acts on the activations it gives back. A
-//! window has a sidebar, and back and forward, only when asked (`with_sidebar`). It
+//! The app supplies a `WindowContent` when its model changes and acts on the activations. It
 //! calls `commit` with its page builder at the end of each turn, after acting on them.
 //! The kit settles retained rebuild requests before returning; apps never route them as actions.
 //!
 //! An owner in the page is the window's to open (VIEW.md §13.9): its list is a popup over the
 //! window, and the app hears only the selection.
 use crate::components::{HostRequest, ListSpec, ReplyTarget, Request as ComponentRequest};
-use crate::frame::{BACK, Band, FORWARD, FrameStyle, SIDEBAR, Sidebar};
+use crate::frame::FrameStyle;
 use crate::host::{Glyphs, Type, TypeScale, Weight};
+use crate::sidebar_layout::{SidebarLabels, SidebarLayout};
 use crate::state::{Activated, Frame as ViewFrame, KeyInput, ScrollBy, ViewState};
 use crate::tokens::{Space, Tokens};
 use crate::view::{Key, Node};
@@ -36,8 +33,6 @@ pub use dialog::{
 
 /// The content's scroll region.
 pub const CONTENT: &str = "frame/content";
-/// The sidebar's pane, drawn on its own layer.
-const SIDE: &str = "frame/side";
 /// The window's node in the reader's tree; the view's ids follow it.
 const ROOT: u64 = 1;
 /// Where the band's semantic ids start, clear of the view's.
@@ -167,16 +162,6 @@ pub struct WindowContent {
     pub can_forward: bool,
 }
 
-/// The names, for readers and in the app's language, of the sidebar's toggle and of back
-/// and forward: what a window with a sidebar (`Window::with_sidebar`) adds to its band.
-#[derive(Default)]
-pub struct SidebarLabels {
-    pub show_sidebar: String,
-    pub hide_sidebar: String,
-    pub back: String,
-    pub forward: String,
-}
-
 /// Bounded owner work. A stalled builder keeps the last committed view and logs once.
 #[derive(Default)]
 struct Convergence {
@@ -250,39 +235,34 @@ pub struct Window {
     /// Each tab view's page on show at the last layout, by the view's key: a page about to be
     /// hidden has its picture taken for the overview (VIEW.md §30).
     tab_shown: std::collections::HashMap<Key, Key>,
-    /// A sidebar, and back and forward (`with_sidebar`); without, the band holds the title
-    /// alone.
-    navigation: bool,
+    layout: Option<SidebarLayout>,
     page_fills_window: bool,
     suspended: bool,
     active: bool,
     focus_restore: Option<crate::state::FocusLease>,
     look: WindowLook,
-    labels: SidebarLabels,
     name: String,
     text: Box<dyn TextBackend>,
     glyphs: Glyphs,
     page: Option<WindowContent>,
-    /// The page and its sidebar, one view: what the reader, focus and Tab go through.
+    /// The page and any projected content share one view for reader and focus ordering.
     state: ViewState,
-    /// The header band (the sidebar's toggle, back and forward, the title), laid out on its
-    /// own: it is drawn in a layer over the content and the band's blur.
+    /// The title band lies in a layer over the content and the band's blur.
     band: ViewState,
     raster: nk_render::RetainedFrame,
-    sidebar: Sidebar,
     /// Whether the last turn laid the sidebar out mid-slide: the turn after its end lays it
     /// out once more, at rest.
     sliding: bool,
     /// The size the view was last laid out in: a resize moves the frame, it does not slide.
     laid_size: (f64, f64),
-    /// The band's blur (no pointer), the band's buttons over it, and the sidebar over both,
+    /// The band's blur (no pointer), its controls, and the content projected above both,
     /// created in that order so they stack so.
     chrome_layers_failed: bool,
     blur_layer: Option<LayerId>,
     band_layer: Option<LayerId>,
-    side_layer: Option<LayerId>,
+    lifted_layer: Option<LayerId>,
     band_dirty: bool,
-    /// The view changed what it shows: the frame is taken again, the sidebar's layer painted
+    /// The view changed what it shows: the frame is taken again, the lifted layer painted
     /// and the window redrawn.
     paint_dirty: bool,
     /// Something the reader sees changed: the tree is published again.
@@ -390,13 +370,12 @@ impl Window {
         Self {
             modal_frame: None,
             tab_shown: std::collections::HashMap::new(),
-            navigation: false,
+            layout: None,
             page_fills_window: false,
             suspended: false,
             active: false,
             focus_restore: None,
             look,
-            labels: SidebarLabels::default(),
             name: name.into(),
             text,
             glyphs,
@@ -404,13 +383,12 @@ impl Window {
             state,
             band,
             raster: nk_render::RetainedFrame::default(),
-            sidebar: Sidebar::default(),
             sliding: false,
             laid_size: (0., 0.),
             chrome_layers_failed: false,
             blur_layer: None,
             band_layer: None,
-            side_layer: None,
+            lifted_layer: None,
             band_dirty: false,
             paint_dirty: false,
             changed: false,
@@ -447,9 +425,13 @@ impl Window {
     /// title, and Alt+Left and Right go back and forward. Without it a window has none of
     /// them: its band holds the page's title alone, past the window controls. Before the
     /// window is configured.
-    pub fn with_sidebar(mut self, labels: SidebarLabels) -> Self {
-        self.navigation = true;
-        self.labels = labels;
+    pub fn with_sidebar(self, labels: SidebarLabels) -> Self {
+        self.with_layout(SidebarLayout::new(labels))
+    }
+
+    /// Place the split layout in the window's content and let it supply the navigation band.
+    pub fn with_layout(mut self, layout: SidebarLayout) -> Self {
+        self.layout = Some(layout);
         self
     }
 
@@ -587,7 +569,7 @@ impl Window {
         retain_rebuilds(&self.state, &mut self.rebuilds)
     }
     pub fn sidebar_open(&self) -> bool {
-        self.sidebar.open()
+        self.layout.as_ref().is_some_and(SidebarLayout::open)
     }
 
     /// Lays the page out in the frame at `now`, and the band over it.
@@ -607,52 +589,41 @@ impl Window {
             self.paint_dirty = true;
             return;
         }
-        let Some(page) = self.page.clone() else {
+        let Some(mut page) = self.page.clone() else {
             return;
         };
         let f = &self.look.frame;
-        let shown = self.sidebar.shown(now, &self.look.tokens.motion);
-        let narrow = self.sidebar.narrow();
-        let content = if self.page_fills_window {
-            page.content
-                .height((self.size.1 - f.band - f.content_gap).max(0.))
-        } else {
-            page.content
+        let motion = &self.look.tokens.motion;
+        let title = Node::text(
+            "band/title/text",
+            std::mem::take(&mut page.title),
+            self.look.types.style(Type::Subtitle, Weight::Semibold),
+        )
+        .lines(1);
+        let band = match &self.layout {
+            Some(layout) => {
+                let edge = layout.band_edge(f, now, motion);
+                layout.title_band(f, self.size, self.controls, edge, &page, title)
+            }
+            None => f.title_band(self.size, self.controls, title),
         };
-        let main = f.view(self.size, shown, narrow, page.sidebar, content);
+        if self.page_fills_window {
+            page.content = page
+                .content
+                .height((self.size.1 - f.band - f.content_gap).max(0.));
+        }
+        let main = match &self.layout {
+            Some(layout) => layout.content(f, self.size, now, motion, page.sidebar, page.content),
+            None => f.page_view(0., page.content),
+        };
         // The frame moves the sidebar's glass and the content's panes itself as the sidebar
         // slides or the window resizes. An ease of nk-view's own over each step would trail
         // behind the content's edge and start again every frame (VIEW.md §13.2). A change of
         // the model, a reveal opening, still slides what it moved.
-        let framed = self.sliding
-            || self.sidebar.animating(now, &self.look.tokens.motion)
-            || self.size != self.laid_size;
+        let framed = self.sliding || self.layout_animating(now) || self.size != self.laid_size;
         self.state.set_slides(!framed);
         self.state.set_double_click_ms(f.double_click_ms);
         self.laid_size = self.size;
-        let band = f.band(
-            self.size,
-            f.slid(shown),
-            self.controls,
-            Band {
-                title: Node::text(
-                    "band/title/text",
-                    page.title,
-                    self.look.types.style(Type::Subtitle, Weight::Semibold),
-                )
-                .lines(1),
-                navigation: self.navigation,
-                sidebar: if self.sidebar.open() {
-                    &self.labels.hide_sidebar
-                } else {
-                    &self.labels.show_sidebar
-                },
-                back: &self.labels.back,
-                forward: &self.labels.forward,
-                can_back: page.can_back,
-                can_forward: page.can_forward,
-            },
-        );
         let opened = self.take_tab_pictures(&main);
         let f = &self.look.frame;
         self.state.layout(
@@ -805,10 +776,22 @@ impl Window {
         }
     }
 
-    fn toggle_sidebar(&mut self, open: bool) {
+    fn layout_animating(&self, now: Instant) -> bool {
+        self.layout
+            .as_ref()
+            .is_some_and(|layout| layout.animating(now, &self.look.tokens.motion))
+    }
+
+    fn set_layout_visibility(&mut self, toggle: bool) {
+        let Some(layout) = &mut self.layout else {
+            return;
+        };
         let now = Instant::now();
-        self.sidebar
-            .set(open, now, &self.look.tokens.motion, self.reduced);
+        if toggle {
+            layout.toggle(now, &self.look.tokens.motion, self.reduced);
+        } else {
+            layout.dismiss(now, &self.look.tokens.motion, self.reduced);
+        }
         self.sliding = true;
         self.lay(now);
     }
@@ -816,8 +799,12 @@ impl Window {
     /// The frame's own actions are the window's; the rest go to the app. A selection in a
     /// sidebar open over the page closes it.
     fn route(&mut self, a: Activated, out: &mut Vec<Activated>) {
-        if a.action == SIDEBAR {
-            return self.toggle_sidebar(!self.sidebar.open());
+        if self
+            .layout
+            .as_ref()
+            .is_some_and(|layout| layout.is_toggle(&a))
+        {
+            return self.set_layout_visibility(true);
         }
         let requests = self.state.take_host_requests();
         let hosted = requests.iter().any(|r| match r {
@@ -832,8 +819,12 @@ impl Window {
         if hosted {
             return;
         }
-        if self.sidebar.over_content() && self.state.is_in_subtree(&a.key, &SIDE.into()) {
-            self.toggle_sidebar(false);
+        if self
+            .layout
+            .as_ref()
+            .is_some_and(|layout| layout.choice_closes(&a, &self.state))
+        {
+            self.set_layout_visibility(false);
         }
         out.push(a);
     }
@@ -851,9 +842,7 @@ impl Window {
         if !self.pending.is_empty() || !self.rebuilds.is_empty() {
             return 0;
         }
-        let sliding = self
-            .sidebar
-            .animating(Instant::now(), &self.look.tokens.motion);
+        let sliding = self.layout_animating(Instant::now());
         let menu = self.menu.as_ref().is_some_and(|m| m.view.animating())
             || self.popover.as_ref().is_some_and(|(p, _)| p.animating());
         if self.state.animating() || self.band.animating() || sliding || menu {
@@ -966,7 +955,7 @@ impl Window {
             }
             self.changed = true;
         }
-        let sliding = self.sidebar.animating(now, &self.look.tokens.motion);
+        let sliding = self.layout_animating(now);
         if sliding || self.sliding {
             // The slide: the frame laid out again at each step, and once more at its end.
             self.lay(now);
@@ -1155,9 +1144,12 @@ impl Window {
                 _ => {}
             }
         }
-        let history = self.navigation;
+        let history = match &event {
+            Event::Key(key) if self.layout.is_some() => SidebarLayout::history_key(key),
+            _ => None,
+        };
         if let Event::Key(key) = &event
-            && !(history && key.alt && matches!(key.sym, 0xff51 | 0xff53))
+            && history.is_none()
         {
             let (handled, activated) = self.state.key_event(key);
             if handled {
@@ -1186,9 +1178,10 @@ impl Window {
                 {
                     self.use_inline_chrome(window, error);
                 }
-                // A window without a sidebar never opens one: it stays closed at every width.
-                if self.has_band() && self.navigation {
-                    self.sidebar.adapt(self.size.0, &self.look.frame);
+                if self.has_band()
+                    && let Some(layout) = &mut self.layout
+                {
+                    layout.adapt(self.size.0, &self.look.frame);
                 }
                 self.lay(now);
                 true
@@ -1202,8 +1195,8 @@ impl Window {
                 self.band_event(event, window, &mut out);
                 true
             }
-            Event::Layer { id, event } if Some(id) == self.side_layer => {
-                self.side_event(event, &mut out);
+            Event::Layer { id, event } if Some(id) == self.lifted_layer => {
+                self.lifted_event(event, &mut out);
                 true
             }
             Event::Motion(x, y)
@@ -1277,18 +1270,18 @@ impl Window {
                 true
             }
             // Escape closes a sidebar open over the page.
-            Event::Key(key) if key.sym == 0xff1b && self.sidebar.over_content() => {
-                self.toggle_sidebar(false);
+            Event::Key(key)
+                if key.sym == 0xff1b
+                    && self
+                        .layout
+                        .as_ref()
+                        .is_some_and(SidebarLayout::over_content) =>
+            {
+                self.set_layout_visibility(false);
                 true
             }
-            // Alt+Left and Right: back and forward, where there is a history.
-            Event::Key(key) if history && key.alt && matches!(key.sym, 0xff51 | 0xff53) => {
-                let action = if key.sym == 0xff51 { BACK } else { FORWARD };
-                out.push(Activated {
-                    key: "band".into(),
-                    action: action.into(),
-                    value: None,
-                });
+            Event::Key(_) if history.is_some() => {
+                out.extend(history);
                 true
             }
             Event::Key(_) => false,
@@ -1487,15 +1480,17 @@ impl Window {
         self.blur_layer = Some(blur);
         window.set_layer_input_region(blur, Some(&[]))?;
         self.band_layer = Some(window.create_layer((1, 1))?);
-        self.side_layer = Some(window.create_layer((1, 1))?);
-        self.state.lift(Some(SIDE.into()));
+        if let Some(layout) = &self.layout {
+            self.lifted_layer = Some(window.create_layer((1, 1))?);
+            self.state.lift(Some(layout.pane()));
+        }
         Ok(())
     }
 
     fn use_inline_chrome(&mut self, window: &mut Surface, error: String) {
         crate::diagnostics::warning(format!("window chrome moved to the root surface: {error}"));
         for id in [
-            self.side_layer.take(),
+            self.lifted_layer.take(),
             self.band_layer.take(),
             self.blur_layer.take(),
         ]
@@ -1609,14 +1604,16 @@ impl Window {
         }
     }
 
-    /// The view's frame for this turn: the window's glass and washes, and the sidebar's,
-    /// taken out of them onto its layer, which is placed, given Settings' panel glass and
-    /// painted. A closed sidebar leaves its layer empty and out of the pointer's way.
+    /// The window's glass and washes, with the lifted content presented on its own layer.
+    /// A hidden projection leaves its layer empty and out of the pointer's way.
     fn take_frame(&mut self, window: &mut Surface) -> Result<()> {
-        let Some(side) = self.side_layer else {
+        if self.band_layer.is_none() {
+            return Ok(());
+        }
+        self.last = self.state.frame(&self.look.tokens, Instant::now());
+        let Some(side) = self.lifted_layer else {
             return Ok(());
         };
-        self.last = self.state.frame(&self.look.tokens, Instant::now());
         let lifted = self.state.lift_out(&mut self.last);
         let (Some(r), Some(f)) = (self.state.lifted_rect(), lifted) else {
             window.set_layer_material(side, None)?;
@@ -1668,10 +1665,9 @@ impl Window {
         };
         let now = Instant::now();
         let f = &self.look.frame;
-        let room = f.room(
-            self.sidebar.shown(now, &self.look.tokens.motion),
-            self.sidebar.narrow(),
-        );
+        let room = self.layout.as_ref().map_or(0., |layout| {
+            layout.page_room(f, now, &self.look.tokens.motion)
+        });
         let r = f.header_rect(self.size, room);
         let size = (r[2].ceil() as u32, r[3].ceil() as u32);
         window.set_position(blur, r[0], r[1])?;
@@ -2224,8 +2220,8 @@ impl Window {
         }
     }
 
-    /// The pointer over the sidebar's layer, passed on to the view in window coordinates.
-    fn side_event(&mut self, event: LayerEvent, out: &mut Vec<Activated>) {
+    /// The pointer over lifted content, passed to the view in window coordinates.
+    fn lifted_event(&mut self, event: LayerEvent, out: &mut Vec<Activated>) {
         let Some(r) = self.state.lifted_rect() else {
             return;
         };
@@ -2252,7 +2248,7 @@ impl Window {
         // the page, clipped to its viewport, and transparent pixels to its left.
         let left = if frame.material
             && self.has_band()
-            && self.side_layer.is_some()
+            && self.lifted_layer.is_some()
             && self.band_layer.is_some()
             && self.state.lifted_rect().is_some()
             && self.size == (f64::from(frame.width), f64::from(frame.height))
@@ -2283,8 +2279,8 @@ impl Window {
                     );
                 }
                 let now = Instant::now();
-                if self.side_layer.is_none() {
-                    // No layers (D5): the sidebar is painted with the rest, its washes ours.
+                if self.band_layer.is_none() {
+                    // Without layers, paint the content and its washes together.
                     self.last = self.state.frame(&self.look.tokens, now);
                 }
                 let glyphs = &mut self.glyphs;

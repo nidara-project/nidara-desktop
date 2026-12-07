@@ -272,12 +272,12 @@ fn run() -> Result<()> {
         glyphs,
         reduced_motion,
     )
-    .with_sidebar(SidebarLabels {
+    .with_layout(nk::assemblies::SidebarLayout::new(SidebarLabels {
         show_sidebar: browser.strings.show_places.clone(),
         hide_sidebar: browser.strings.hide_places.clone(),
         back: exports.text("settings.nav.back")?.into(),
         forward: exports.text("settings.nav.forward")?.into(),
-    });
+    }));
     host.set_page_fills_window(true);
     host.show(browser.page(&host));
     let answer = Rc::new(RefCell::new(None));
