@@ -21,7 +21,7 @@ mod motion;
 mod popover;
 pub use popover::{Popover, PopoverOutcome, PopoverPlacement};
 mod popup_menu;
-pub use popup_menu::{MenuOutcome, MenuPlacement, PopupMenu};
+pub use popup_menu::{MenuOutcome, MenuPlacement, PopupMenu, beside, choose as choose_from_list};
 mod tooltip;
 pub use tooltip::{Tooltip, TooltipTiming};
 mod range;
@@ -51,12 +51,10 @@ pub use font_dialog::{FontChoice, FontDialog, FontDialogLabels, FontSize};
 pub use nk_text::FontFace;
 pub use shortcuts_dialog::{Shortcut, ShortcutsDialog, ShortcutsDialogLabels, ShortcutsSection};
 mod frame;
-mod list_menu;
 mod window;
 pub use frame::{BACK, Band, FORWARD, FrameStyle, SIDEBAR, Sidebar, graded_panes};
 pub use host::{Glyphs, Type, TypeScale, Weight};
 pub use layout::{Fitted, Placed, Rect, TextCache, What, first_line_centre};
-pub use list_menu::{ListMenu, MENU_REGIONS, MenuKey, beside, choose as choose_from_list};
 pub use state::{
     Activated, BUDGET, Frame, FramePane, KeyInput, ScrollBy, Ticked, TooltipAt, ViewState,
 };

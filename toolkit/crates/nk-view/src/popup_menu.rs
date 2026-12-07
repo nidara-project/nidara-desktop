@@ -12,20 +12,33 @@
 //! also chosen by a press and release on it, or by a reader. When Hyalo gives it less height
 //! than its rows need, it scrolls. The host hears only the key of the row chosen; what the row
 //! does is the host's.
-use crate::components::{ComponentLook, ListSpec, Part};
+//!
+//! One menu, two places (#1296 step 2c). On a surface that cannot open popups (a lock surface
+//! has no `xdg_popup`) it opens on a layer of the surface instead (`open_list`,
+//! `nidara-layers-v1`), its glass Hyalo's, so it sits on the content and never under it, as a
+//! popup would. There it shows an owner's list (a menu button's, a dropdown's): the same rows,
+//! keys, pointer and reader; where it goes is the host's rule (`beside`: below the owner,
+//! above it when there is less room, kept on the surface), and Tab closes it and moves on. The
+//! app routes the layer's events to it (`layer`, `event`), the surface's keys while it is open
+//! (`key`), and closes it on a press elsewhere.
+use crate::components::{ComponentLook, ListSpec, Part, Request as ComponentRequest};
+use crate::host::Glyphs;
 use crate::popover::{PopoverPlacement, Shell};
+use crate::state::Activated;
 use crate::state::ViewState;
 use crate::view::{Key, Kind, Node};
 use crate::window::WindowLook;
 use nk_a11y::{Bounds, NodeId, Role, Tree};
 use nk_text::TextBackend;
-use nk_wayland::{LayerEvent, PopupEvent, PopupId, PopupSide, Result, Surface};
+use nk_wayland::{LayerEvent, LayerId, Pane, PopupEvent, PopupId, PopupSide, Result, Surface};
 use std::time::Instant;
 
 /// Its rows' scroll region.
 const SCROLL: &str = "menu/scroll";
 /// Where its regions' ids start, clear of the host's own view.
 const REGIONS: u32 = 2_000_000;
+/// Between the owner and its list, on a layer.
+const GAP: f64 = 4.;
 
 /// Where a menu opens, and how.
 #[derive(Clone, Copy, Debug)]
@@ -55,12 +68,24 @@ pub enum MenuOutcome {
     Closed,
     /// The row with this key was chosen; the serial is the input that chose it, if any.
     Chosen(Key, Option<u32>),
+    /// Tab (`false`) or Shift+Tab (`true`) on an owner's list: close it, and move the focus on
+    /// from its owner.
+    Tab(bool),
+}
+
+/// Where the menu is.
+enum Place {
+    /// A popup of the host's window, shared with a popover.
+    Popup(Box<Shell>),
+    /// A layer of the surface, at this rect of it, for a surface with no popups.
+    Layer(LayerId, crate::Rect),
 }
 
 pub struct PopupMenu {
-    /// The popup it shares with a popover: its place, size and glass.
-    shell: Shell,
+    place: Place,
     rows: Rows,
+    /// The owner whose list it shows (on a layer), which hears the row chosen.
+    owner: Option<Key>,
 }
 
 impl PopupMenu {
@@ -97,12 +122,121 @@ impl PopupMenu {
                 room: at.room,
             },
         )?;
-        Ok(Self { shell, rows })
+        Ok(Self {
+            place: Place::Popup(Box::new(shell)),
+            rows,
+            owner: None,
+        })
     }
 
-    /// The popup it is on, to route `Event::PopupOverlay` by.
-    pub fn id(&self) -> PopupId {
-        self.shell.id()
+    /// Opens `owner`'s list (the owner laid out in `from`) on a layer of `window` beside the
+    /// owner, kept inside `surface` (the surface's size), for a surface with no popups.
+    /// Opened from the keyboard (`keys`), its chosen row is lit from the start. `None` when the
+    /// owner is not laid out, its list is empty or the compositor has no layers.
+    #[allow(clippy::too_many_arguments)]
+    pub fn open_list(
+        window: &mut Surface,
+        from: &mut ViewState,
+        owner: Key,
+        list: &ListSpec,
+        keys: bool,
+        surface: (f64, f64),
+        first_id: NodeId,
+        look: &WindowLook,
+        text: &mut dyn TextBackend,
+    ) -> Result<Option<Self>> {
+        if !window.supports_layers() {
+            return Ok(None);
+        }
+        let (Some(list), Some(r)) = (from.resolve_list(&owner, list), from.rect(&owner)) else {
+            return Ok(None);
+        };
+        if list.items.is_empty() {
+            return Ok(None);
+        }
+        let tokens = look.tokens.with_types(&look.types);
+        let below = surface.1 - (r[1] + r[3] + GAP);
+        let above = r[1] - GAP;
+        let mut view = ViewState::new(REGIONS);
+        let (w, h) = measure(
+            &mut view,
+            &list,
+            r[2],
+            (surface.0, below.max(above).max(1.)),
+            window.scale().max(1.),
+            tokens,
+            text,
+        );
+        let (x, y) = beside(r, (w, h), surface);
+        let (w, h) = (w.ceil(), h.ceil());
+        let material = look.panel.at(w.min(h)).ok().map(|mut g| {
+            g.shapes = vec![Pane {
+                x: 0.,
+                y: 0.,
+                width: w,
+                height: h,
+                radius: list.radius,
+                exponent: 2.,
+                pointer: None,
+            }];
+            g
+        });
+        let layer = window.create_layer((w as u32, h as u32))?;
+        window.set_position(layer, x, y)?;
+        window.set_layer_input_region(layer, None)?;
+        window.set_layer_material(layer, material.as_ref())?;
+        let row = list.items[list.selected].key.clone();
+        let mut rows = Rows {
+            title: String::new(),
+            rows: list.items.iter().map(|i| i.key.clone()).collect(),
+            list,
+            view,
+            scale: window.scale().max(1.),
+            first_id,
+            dirty: true,
+        };
+        rows.lay_out([0., 0., w, h], tokens, text);
+        rows.view.request(&row, false);
+        if !keys {
+            rows.view.hide_ring();
+        }
+        from.set_expanded(Some(owner.clone()));
+        Ok(Some(Self {
+            place: Place::Layer(layer, [x, y, w, h]),
+            rows,
+            owner: Some(owner),
+        }))
+    }
+
+    /// The owner whose list it shows, when it shows one.
+    pub fn owner(&self) -> Option<&Key> {
+        self.owner.as_ref()
+    }
+
+    /// Which of the owner's rows a key is, for `choose`.
+    pub fn row(&self, key: &Key) -> Option<usize> {
+        self.rows.list.items.iter().position(|i| &i.key == key)
+    }
+
+    /// The layer it is on, to route `Event::Layer` by; None on a popup.
+    pub fn layer(&self) -> Option<LayerId> {
+        match self.place {
+            Place::Layer(layer, _) => Some(layer),
+            Place::Popup(_) => None,
+        }
+    }
+
+    /// The popup it is on, to route `Event::PopupOverlay` by; None on a layer.
+    pub fn id(&self) -> Option<PopupId> {
+        match &self.place {
+            Place::Popup(shell) => Some(shell.id()),
+            Place::Layer(..) => None,
+        }
+    }
+
+    /// A key while it is open on a layer: the surface's keys are its own.
+    pub fn key(&mut self, sym: u32) -> MenuOutcome {
+        self.rows.key(sym, None, self.owner.is_some())
     }
 
     /// Follows what opened it to a new place (a layout change), at the same size.
@@ -112,11 +246,33 @@ impl PopupMenu {
         anchor: [i32; 4],
         side: PopupSide,
     ) -> Result<()> {
-        self.shell.follow(window, anchor, side)
+        match &mut self.place {
+            Place::Popup(shell) => shell.follow(window, anchor, side),
+            Place::Layer(..) => Ok(()),
+        }
     }
 
     pub fn close(self, window: &mut Surface) {
-        self.shell.close(window);
+        match self.place {
+            Place::Popup(shell) => (*shell).close(window),
+            Place::Layer(layer, _) => {
+                let _ = window.destroy_layer(layer);
+            }
+        }
+    }
+
+    /// Closes an owner's list: off its layer, the owner no longer expanded and the focus back
+    /// on it, its ring shown only when the list was worked from the keyboard (`keys`).
+    pub fn close_list(self, window: &mut Surface, from: &mut ViewState, keys: bool) {
+        let owner = self.owner.clone();
+        self.close(window);
+        from.set_expanded(None);
+        if let Some(owner) = owner {
+            from.request(&owner, false);
+        }
+        if !keys {
+            from.hide_ring();
+        }
     }
 
     /// Whether a row is still moving (a press fading), so the host keeps calling `sync`.
@@ -133,7 +289,7 @@ impl PopupMenu {
                 MenuOutcome::None
             }
             PopupEvent::FrameDone | PopupEvent::Repositioned(_) => MenuOutcome::None,
-            PopupEvent::Key(key) => self.rows.key(key.sym, key.serial),
+            PopupEvent::Key(key) => self.rows.key(key.sym, key.serial, false),
             PopupEvent::Input(input) => self.rows.pointer(input),
         }
     }
@@ -158,9 +314,16 @@ impl PopupMenu {
     ) -> Result<bool> {
         let tokens = look.tokens.with_types(&look.types);
         let radius = self.rows.list.radius;
-        match self.shell.place(window, look, radius) {
+        let shell = match &mut self.place {
+            Place::Popup(shell) => shell,
+            Place::Layer(layer, _) => {
+                let layer = *layer;
+                return self.paint_layer(window, layer, look, text, None);
+            }
+        };
+        match shell.place(window, look, radius) {
             None => return Ok(false),
-            Some(true) => self.rows.lay_out(self.shell.body(), tokens, text),
+            Some(true) => self.rows.lay_out(shell.body(), tokens, text),
             Some(false) => {}
         }
         if self.rows.view.animating() {
@@ -171,12 +334,9 @@ impl PopupMenu {
             return Ok(false);
         }
         let view = &self.rows.view;
-        if self
-            .shell
-            .present(window, radius, self.rows.list.background, |c| {
-                view.paint(c, tokens, &mut |_, _| None, None)
-            })?
-        {
+        if shell.present(window, radius, self.rows.list.background, |c| {
+            view.paint(c, tokens, &mut |_, _| None, None)
+        })? {
             self.rows.dirty = false;
             return Ok(true);
         }
@@ -187,8 +347,72 @@ impl PopupMenu {
     /// coordinates: a menu named by its title, holding its rows. One provider, no second
     /// window.
     pub fn semantics(&mut self, window: &Surface) -> Option<Tree> {
-        let origin = self.shell.origin(window)?;
-        Some(self.rows.semantics(self.shell.size(), origin))
+        let (origin, size) = match &self.place {
+            Place::Popup(shell) => (shell.origin(window)?, shell.size()),
+            Place::Layer(_, r) => ((r[0] as i32, r[1] as i32), (r[2] as u32, r[3] as u32)),
+        };
+        Some(self.rows.semantics(size, origin))
+    }
+
+    /// Paints it on its layer, when anything changed, with the surface's glyphs (an icon in a
+    /// row): its rows on the panel glass, its border drawn, and without the compositor's glass
+    /// (D5) its own opaque ground. True when a new frame went out. On a popup, `sync`.
+    pub fn paint(
+        &mut self,
+        window: &mut Surface,
+        look: &WindowLook,
+        text: &mut dyn TextBackend,
+        glyphs: Option<&mut Glyphs>,
+    ) -> Result<bool> {
+        match self.place {
+            Place::Layer(layer, _) => self.paint_layer(window, layer, look, text, glyphs),
+            Place::Popup(_) => self.sync(window, look, text),
+        }
+    }
+
+    fn paint_layer(
+        &mut self,
+        window: &mut Surface,
+        layer: LayerId,
+        look: &WindowLook,
+        text: &mut dyn TextBackend,
+        glyphs: Option<&mut Glyphs>,
+    ) -> Result<bool> {
+        let tokens = look.tokens.with_types(&look.types);
+        if self.rows.view.animating() {
+            self.rows.view.tick(tokens, text, Instant::now());
+            self.rows.dirty = true;
+        }
+        if !self.rows.dirty {
+            return Ok(false);
+        }
+        let style = &self.rows.list;
+        let view = &self.rows.view;
+        let painted = window.paint_layer(layer, |frame| {
+            let mut c = nk_render::Canvas::new(frame.pixel_width, frame.pixel_height, frame.scale);
+            let whole = nk_text::Rect {
+                x: 0.,
+                y: 0.,
+                width: (f64::from(frame.pixel_width) / frame.scale) as f32,
+                height: (f64::from(frame.pixel_height) / frame.scale) as f32,
+            };
+            // Without the compositor's glass, its own ground.
+            if !frame.material {
+                let mut ground = style.background;
+                ground.components[3] = 1.;
+                c.rounded_rect(whole, style.radius, ground);
+            }
+            match glyphs {
+                Some(g) => view.paint_with_glyphs(&mut c, tokens, g, None, false)?,
+                None => view.paint(&mut c, tokens, &mut |_, _| None, None)?,
+            }
+            c.rounded_ring(whole, style.radius, style.border, style.border_color);
+            Ok(c.finish())
+        })?;
+        if painted {
+            self.rows.dirty = false;
+        }
+        Ok(painted)
     }
 }
 
@@ -231,7 +455,7 @@ impl Rows {
             background: m.background,
         };
         let mut view = ViewState::new(REGIONS);
-        let (w, h) = crate::list_menu::measure(
+        let (w, h) = measure(
             &mut view,
             &list,
             at.width.0,
@@ -282,14 +506,14 @@ impl Rows {
         self.dirty = true;
     }
 
-    fn key(&mut self, sym: u32, serial: Option<u32>) -> MenuOutcome {
+    fn key(&mut self, sym: u32, serial: Option<u32>, tab: bool) -> MenuOutcome {
         let n = self.rows.len();
         let at = self
             .view
             .focus()
             .and_then(|k| self.rows.iter().position(|r| r == k));
         let to = match at {
-            Some(at) => crate::list_menu::step(sym, at, n),
+            Some(at) => step(sym, at, n),
             // Nothing lit yet: Down and Home light the first row, Up and End the last.
             None => match sym {
                 0xff54 | 0xff50 if n > 0 => Some(0),
@@ -310,6 +534,8 @@ impl Rows {
                 Some(at) => MenuOutcome::Chosen(self.rows[at].clone(), serial),
                 None => MenuOutcome::None,
             },
+            0xff09 if tab => MenuOutcome::Tab(false),
+            0xfe20 if tab => MenuOutcome::Tab(true),
             _ => MenuOutcome::None,
         }
     }
@@ -393,6 +619,83 @@ impl Rows {
         }
         tree
     }
+}
+
+/// The row a key moves to, from row `at` of `n`: the arrows wrap, Home and End go to the ends.
+pub(crate) fn step(sym: u32, at: usize, n: usize) -> Option<usize> {
+    if n == 0 {
+        return None;
+    }
+    match sym {
+        0xff52 => Some((at + n - 1) % n),
+        0xff54 => Some((at + 1) % n),
+        0xff50 => Some(0),
+        0xff57 => Some(n - 1),
+        _ => None,
+    }
+}
+
+/// The list's rows laid out in `view` at `width`, and how big they ask to be: at least
+/// `width` wide (the owner's), as wide as the widest row, as tall as the rows, inside `room`.
+pub(crate) fn measure(
+    view: &mut ViewState,
+    list: &ListSpec,
+    width: f64,
+    room: (f64, f64),
+    scale: f64,
+    tokens: crate::components::ComponentLook<'_>,
+    text: &mut dyn TextBackend,
+) -> (f64, f64) {
+    let edge = list.edge;
+    let lay = |view: &mut ViewState, text: &mut dyn TextBackend, w: f64| {
+        view.layout_in(
+            &list.node,
+            [edge, edge, (w - 2. * edge).max(1.), room.1.max(1.)],
+            scale,
+            tokens,
+            text,
+            Instant::now(),
+        );
+    };
+    lay(view, text, width.max(2. * edge + 1.));
+    let natural = view.natural_size(text).0 + 2. * edge;
+    let width = width.max(natural).min(room.0).max(2. * edge + 1.);
+    lay(view, text, width);
+    let rows = view
+        .placed()
+        .iter()
+        .find_map(|p| match p.what {
+            crate::layout::What::Scroll { content, .. } if p.key == list.scroll => Some(content),
+            _ => None,
+        })
+        .unwrap_or(0.);
+    (width, (rows + 2. * edge).min(room.1).max(1.))
+}
+
+/// Row `n` of `owner`'s list chosen: the owner hears it as the popup's choice.
+pub fn choose(state: &mut ViewState, owner: &Key, n: usize) -> Option<Activated> {
+    let value = state.list(owner)?.items.get(n)?.value.clone();
+    state.respond(owner, ComponentRequest::Set(value))
+}
+
+/// Where a list of `size` goes for an owner at `owner`: below it, or above it when there is
+/// less room below; its left edge on the owner's, or its right edge on the owner's when that
+/// keeps it on the surface (a bar's menu at the right of the screen). The host's rule, so no
+/// list computes its own place.
+pub fn beside(owner: crate::Rect, size: (f64, f64), surface: (f64, f64)) -> (f64, f64) {
+    let below = surface.1 - (owner[1] + owner[3] + GAP);
+    let above = owner[1] - GAP;
+    let y = if size.1 <= below || below >= above {
+        owner[1] + owner[3] + GAP
+    } else {
+        owner[1] - GAP - size.1
+    };
+    let x = if owner[0] + size.0 <= surface.0 {
+        owner[0]
+    } else {
+        (owner[0] + owner[2] - size.0).max(0.)
+    };
+    (x.round(), y.round())
 }
 
 /// A row the keys stop at and a reader may choose: an enabled command.
@@ -502,21 +805,21 @@ mod tests {
         // The separator and the disabled row are passed over.
         let mut path = vec![];
         for _ in 0..4 {
-            m.key(DOWN, None);
+            m.key(DOWN, None, false);
             path.push(lit(&m).unwrap().to_owned());
         }
         assert_eq!(path, ["keep", "a", "b", "open"]);
-        m.key(UP, None);
+        m.key(UP, None, false);
         assert_eq!(lit(&m), Some("b"));
-        m.key(HOME, None);
+        m.key(HOME, None, false);
         assert_eq!(lit(&m), Some("open"));
-        m.key(END, None);
+        m.key(END, None, false);
         assert_eq!(lit(&m), Some("b"));
         assert_eq!(
-            m.key(ENTER, Some(3)),
+            m.key(ENTER, Some(3), false),
             MenuOutcome::Chosen("b".into(), Some(3))
         );
-        assert_eq!(m.key(ESCAPE, None), MenuOutcome::Closed);
+        assert_eq!(m.key(ESCAPE, None, false), MenuOutcome::Closed);
     }
 
     #[test]
@@ -524,14 +827,14 @@ mod tests {
         let mut m = menu(false);
         assert_eq!(lit(&m), None);
         assert_eq!(
-            m.key(ENTER, None),
+            m.key(ENTER, None, false),
             MenuOutcome::None,
             "Enter on nothing lit"
         );
-        m.key(UP, None);
+        m.key(UP, None, false);
         assert_eq!(lit(&m), Some("b"), "Up lights the last row");
         let mut m = menu(false);
-        m.key(DOWN, None);
+        m.key(DOWN, None, false);
         assert_eq!(lit(&m), Some("open"), "Down lights the first");
     }
 
@@ -615,5 +918,25 @@ mod tests {
             MenuOutcome::Chosen("b".into(), None)
         );
         assert!(m.owns(100) && !m.owns(99));
+    }
+
+    #[test]
+    fn a_list_goes_below_its_owner_above_when_there_is_less_room_and_stays_on_the_surface() {
+        let surface = (1280., 720.);
+        // Below, its left edge on the owner's.
+        assert_eq!(
+            beside([100., 40., 40., 30.], (120., 90.), surface),
+            (100., 74.)
+        );
+        // Near the bottom: above it.
+        assert_eq!(
+            beside([100., 650., 40., 30.], (120., 90.), surface),
+            (100., 556.)
+        );
+        // At the right edge: its right edge on the owner's.
+        assert_eq!(
+            beside([1220., 20., 40., 30.], (120., 90.), surface),
+            (1140., 54.)
+        );
     }
 }
