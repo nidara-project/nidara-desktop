@@ -531,6 +531,17 @@ def apps_check():
         until('a click outside the panel closes Apps', lambda: not apps_layers())
     shell1('ToggleSurface', GLib.Variant('(sb)', ('app-grid', True)), quiet=False)
     until('Apps open again for the keys', lambda: (a := apps_shown()) and len(a) >= 3)
+
+    def apps_active():
+        root = apps_node()
+        if not root:
+            return False
+        root.clear_cache()
+        return root.get_state_set().contains(Atspi.StateType.ACTIVE)
+
+    # Hyalo gives the layer the keyboard once it is mapped, a beat after the reader sees
+    # it (software Hyalo: ~200 ms); keys sent before then reach whatever had it.
+    until('Apps has the keyboard', apps_active)
     with open(os.environ['HYALO_CONTROL'], 'w', buffering=1) as pipe:
         for code in (37, 23, 20):  # k i t
             pipe.write(f'key {code}\n')

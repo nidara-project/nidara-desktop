@@ -1109,6 +1109,14 @@ Out-of-grid moves are no-op/rollback; only capacity refusals use cc.menu.size-fu
   `HYALO_BIN=<repo>/hyalo/target/release/nidara-hyalo`.
 - A reader's activation (`do_action`) gives a layer no keyboard: a check that then sends keys to
   the CC first clicks into it with the pointer, as a person does.
+- Focus goes to a CONTROL: `nk::SearchEntry` is a drawing whose field is `{key}/input`, so a
+  surface that asks `request(&search_key)` gets no focus and typing does nothing (Apps did,
+  until 2026-12-07; the lock screen names `…/input` too).
+- Hyalo gives an exclusive layer the keyboard once it is mapped (~200 ms after the reader sees
+  it, in software): Apps reports `active` only while it holds the keyboard, and a check waits
+  for that before typing, or the keys go to whatever had the keyboard.
+- The hub's Hyalo event stream survives a read that runs out of `DEADLINE` (software Hyalo is
+  slow): the failed read is logged and asked again; only a closed stream or a new run drops it.
 - Never build while the headless check runs: on this machine the load alone makes
   `nidara-hyalo msg` time out and the check fail for no reason of its own.
 - The fonts have no bold and the text engine refuses to fake one: a figure that must
