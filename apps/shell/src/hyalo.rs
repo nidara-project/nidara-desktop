@@ -14,6 +14,8 @@ use std::time::Duration;
 pub const DEADLINE: Duration = Duration::from_secs(2);
 /// Events closer together than this are one invalidation.
 const COALESCE: Duration = Duration::from_millis(30);
+/// A read that failed while the event stream lives is asked again after this long.
+const RETRY: Duration = Duration::from_millis(500);
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct HyaloWindow {
@@ -215,17 +217,34 @@ fn stream(epoch: u64, emit: &impl Fn(HyaloUpdate)) -> Result<(), String> {
     if snapshot["event"] != "snapshot" {
         return Err("missing H1 snapshot barrier".into());
     }
-    // Subscribed and acknowledged: only now the first reads.
-    let locked = request(json!({"request": "lock"}))?["locked"]
-        .as_bool()
-        .unwrap_or(false);
-    emit(HyaloUpdate::Lock(locked));
-    emit(read(epoch, run)?);
+    // Subscribed and acknowledged: only now the first reads. A read that fails (a slow
+    // software-rendered Hyalo lets the request's DEADLINE run out) does not end the stream:
+    // the stream is still Hyalo's word that its run goes on, and dropping it would clear
+    // every window until the reconnection. The list stays as it was and is asked again.
+    let mut locked = None;
+    let mut stale = true;
+    let mut failing = false;
     loop {
-        events.set_read_timeout(None).map_err(|e| e.to_string())?;
-        let mut stale = false;
+        if stale {
+            match refresh(epoch, run, &mut locked, emit) {
+                Ok(()) => {
+                    stale = false;
+                    failing = false;
+                }
+                Err(e) => {
+                    if !failing {
+                        eprintln!("nidara-shell: Hyalo did not answer a read ({e}); asking again");
+                    }
+                    failing = true;
+                }
+            }
+        }
+        // Block for the next event (or, while a read is owed, until it is time to ask
+        // again), then gather whatever follows it closely.
+        events
+            .set_read_timeout(stale.then_some(RETRY))
+            .map_err(|e| e.to_string())?;
         let mut line = String::new();
-        // Block for the next event, then gather whatever follows it closely.
         loop {
             line.clear();
             match reader.read_line(&mut line) {
@@ -246,9 +265,11 @@ fn stream(epoch: u64, emit: &impl Fn(HyaloUpdate)) -> Result<(), String> {
                 return Err("compositor run changed".into());
             }
             match event["event"].as_str() {
-                Some("lock_changed") => emit(HyaloUpdate::Lock(
-                    event["locked"].as_bool().unwrap_or(false),
-                )),
+                Some("lock_changed") => {
+                    let now = event["locked"].as_bool().unwrap_or(false);
+                    locked = Some(now);
+                    emit(HyaloUpdate::Lock(now));
+                }
                 Some(
                     "windows_changed" | "focus_changed" | "outputs_changed" | "workspaces_changed"
                     | "attention_changed",
@@ -259,10 +280,25 @@ fn stream(epoch: u64, emit: &impl Fn(HyaloUpdate)) -> Result<(), String> {
                 .set_read_timeout(Some(COALESCE))
                 .map_err(|e| e.to_string())?;
         }
-        if stale {
-            emit(read(epoch, run)?);
-        }
     }
+}
+
+/// The reads a stream owes: the lock state until it is known, then windows and workspaces.
+fn refresh(
+    epoch: u64,
+    run: u64,
+    locked: &mut Option<bool>,
+    emit: &impl Fn(HyaloUpdate),
+) -> Result<(), String> {
+    if locked.is_none() {
+        let now = request(json!({"request": "lock"}))?["locked"]
+            .as_bool()
+            .unwrap_or(false);
+        *locked = Some(now);
+        emit(HyaloUpdate::Lock(now));
+    }
+    emit(read(epoch, run)?);
+    Ok(())
 }
 
 /// Window commands the dock sends, by stable ID; Hyalo answers each.
@@ -306,7 +342,8 @@ mod tests {
     #[test]
     fn events_invalidate_and_a_closed_stream_is_an_error() {
         // A private fake Hyalo: acknowledges the stream, answers lock/windows/workspaces, sends
-        // three close events (one read of the list), then closes.
+        // three close events (one read of the list), then closes. Its first windows reply is
+        // a failure (a slow Hyalo's deadline running out): the stream lives on and asks again.
         let dir = std::env::temp_dir().join(format!("nk-shell-hyalo-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("h.sock");
@@ -329,7 +366,11 @@ mod tests {
                     "lock" => json!({"ok": {"kind": "lock", "locked": false}}),
                     "windows" => {
                         reads += 1;
-                        json!({"ok": {"kind": "windows", "windows": [{"id": reads}]}})
+                        if reads == 1 {
+                            json!({"error": "Resource temporarily unavailable"})
+                        } else {
+                            json!({"ok": {"kind": "windows", "windows": [{"id": reads}]}})
+                        }
                     }
                     "workspaces" => json!({"ok": {"kind": "workspaces", "workspaces": [
                         {"id": 1, "output": "A", "windows": reads, "active": true}
@@ -343,7 +384,7 @@ mod tests {
                         stream_conn = Some(conn);
                     }
                     // Each read is windows then workspaces: act once both are answered.
-                    "workspaces" if reads == 1 => {
+                    "workspaces" if reads == 2 => {
                         let s = stream_conn.as_mut().unwrap();
                         for _ in 0..3 {
                             writeln!(s, "{}", json!({"event": "windows_changed", "windows": []}))
@@ -362,7 +403,7 @@ mod tests {
         let seen = std::cell::RefCell::new(vec![]);
         let e = stream(1, &|u| seen.borrow_mut().push(u)).unwrap_err();
         assert_eq!(e, "compositor event stream closed");
-        assert_eq!(server.join().unwrap(), 2);
+        assert_eq!(server.join().unwrap(), 3);
         let ids: Vec<Vec<u64>> = seen
             .borrow()
             .iter()
@@ -373,8 +414,15 @@ mod tests {
                 _ => None,
             })
             .collect();
-        // The first list, then ONE reread for the three events.
-        assert_eq!(ids, [vec![1], vec![2]]);
+        // The failed read reported nothing (no Unavailable, no empty list); the list asked
+        // again, then ONE reread for the three events.
+        assert!(
+            !seen
+                .borrow()
+                .iter()
+                .any(|u| matches!(u, HyaloUpdate::Unavailable(_)))
+        );
+        assert_eq!(ids, [vec![2], vec![3]]);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
