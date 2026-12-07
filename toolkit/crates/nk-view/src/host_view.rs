@@ -7,11 +7,14 @@
 //! A surface may carry several views (the bar's carries the row and every panel, commandment
 //! 5): each has its own region range and semantic ids, so they never collide, and its own
 //! rebuilds, so one view's model changing does not lay out the others.
+use crate::appear::Look as AppearLook;
 use crate::state::{Activated, Frame, KeyInput, ScrollBy, Ticked, ViewState};
 use crate::tokens::Tokens;
 use crate::{Key, Node, Rect, TypeScale, What};
 use nk_render::Canvas;
-use nk_wayland::{Group, LayerEvent, LayerId, Material, Pane, Shadow, StateRegion, Surface, Tone};
+use nk_wayland::{
+    Group, LayerEvent, LayerId, Material, Pane, Shadow, StateRegion, Surface, Tone, Veil,
+};
 use std::{collections::HashMap, sync::Arc, time::Instant};
 
 pub struct HostView {
@@ -296,6 +299,28 @@ struct Slot {
     clip: Option<Rect>,
     /// The layer of the surface it is drawn on, over the surface's content, when lifted.
     lift: Option<Lift>,
+    /// Where it is in its appearing (a panel growing in, or fading out after it was hidden),
+    /// about its pivot: what its paint and its glass are moved by.
+    appear: Option<(AppearLook, (f64, f64))>,
+}
+
+/// What a surface's views declare to the compositor together: their glass, the washes on it
+/// and the veils under it, bottom to top (`Host::glass`).
+#[derive(Clone, Debug, Default)]
+pub struct ViewGlass {
+    pub groups: Vec<Group>,
+    pub states: Vec<StateRegion>,
+    pub veils: Vec<Veil>,
+}
+
+impl ViewGlass {
+    pub fn new(groups: Vec<Group>, states: Vec<StateRegion>) -> Self {
+        Self {
+            groups,
+            states,
+            veils: vec![],
+        }
+    }
 }
 
 /// A view on a layer of its own (`nidara-layers-v1`): laid out in the layer's coordinates,
@@ -345,6 +370,7 @@ impl Host {
             takes,
             clip: None,
             lift: None,
+            appear: None,
         });
         ViewId(self.views.len() - 1)
     }
@@ -715,6 +741,77 @@ impl Host {
     }
 }
 
+impl Host {
+    /// Where a view is in its appearing this frame, about `pivot` (`nk::Appear::frame`); None
+    /// once it has gone, or for a view that never moves so. A view with a look is drawn even
+    /// while hidden: it takes nothing then, but is still seen going.
+    pub fn set_appear(&mut self, id: ViewId, appear: Option<(AppearLook, (f64, f64))>) {
+        self.views[id.0].appear = appear;
+    }
+
+    /// Whether a view is drawn on the surface: shown, or still going, and not on a layer.
+    pub fn drawn(&self, id: ViewId) -> bool {
+        let slot = &self.views[id.0];
+        slot.lift.is_none() && (slot.shown || slot.appear.is_some())
+    }
+
+    /// Paints the surface's views, bottom to top (the order they were added), each moved by
+    /// its appearing: `draw` paints one view as only it knows how (its pictures, its own
+    /// base without the compositor's glass). What failed to paint, by view; the others are
+    /// painted all the same.
+    pub fn paint(
+        &mut self,
+        c: &mut Canvas,
+        mut draw: impl FnMut(ViewId, &mut HostView, &mut Canvas) -> Result<(), String>,
+    ) -> Vec<(ViewId, String)> {
+        let mut failed = vec![];
+        for i in 0..self.views.len() {
+            if !self.drawn(ViewId(i)) {
+                continue;
+            }
+            let slot = &mut self.views[i];
+            let moved = slot.appear.filter(|(look, _)| *look != AppearLook::SHOWN);
+            if let Some((look, pivot)) = moved {
+                c.push_zoom(pivot, look.scale);
+                c.push_opacity(look.content);
+            }
+            if let Err(e) = draw(ViewId(i), &mut slot.view, c) {
+                failed.push((ViewId(i), e));
+            }
+            if moved.is_some() {
+                c.pop_opacity();
+                c.pop_zoom();
+            }
+        }
+        failed
+    }
+
+    /// The surface's views' glass together, bottom to top, each moved with its appearing as
+    /// its paint is (so the glass and what lies on it move as one): `glass` says one view's,
+    /// None for one with none.
+    pub fn glass(
+        &self,
+        mut glass: impl FnMut(ViewId, &HostView) -> Option<ViewGlass>,
+    ) -> ViewGlass {
+        let mut out = ViewGlass::default();
+        for (i, slot) in self.views.iter().enumerate() {
+            if !self.drawn(ViewId(i)) {
+                continue;
+            }
+            let Some(mut g) = glass(ViewId(i), &slot.view) else {
+                continue;
+            };
+            if let Some((look, pivot)) = slot.appear {
+                look.material(pivot, &mut g.groups, &mut g.states, &mut g.veils);
+            }
+            out.groups.append(&mut g.groups);
+            out.states.append(&mut g.states);
+            out.veils.append(&mut g.veils);
+        }
+        out
+    }
+}
+
 /// Puts `child` (a view's nodes) under `parent`'s node `under`, as the last of its children.
 pub fn splice(parent: &mut nk_a11y::Tree, under: u64, child: nk_a11y::Tree) {
     if let Some(n) = parent.nodes.get_mut(&under) {
@@ -829,6 +926,108 @@ mod tests {
         let mut v = view();
         v.show(&tree, bounds, 1., &mut crate::tests::backend());
         v
+    }
+
+    #[test]
+    fn the_host_paints_its_views_in_order_and_moves_a_going_view_s_paint_and_glass_alike() {
+        use super::{Host, Takes, ViewGlass};
+        use crate::AppearLook;
+        use nk_wayland::{Group, Pane, Shadow, Tone};
+        let mut host = Host::new();
+        let row = host.add(laid(panel("a"), [0., 0., 100., 30.]), Takes::Panes);
+        let centre = host.add(laid(panel("b"), [100., 40., 200., 200.]), Takes::Bounds);
+        let cards = host.add(laid(panel("c"), [0., 300., 100., 50.]), Takes::Panes);
+        // The centre was hidden (it takes nothing now) and is still going.
+        host.show(centre, false);
+        let going = AppearLook {
+            formed: 0.5,
+            content: 0.25,
+            scale: 0.5,
+        };
+        let pivot = (300., 40.);
+        host.set_appear(centre, Some((going, pivot)));
+        assert!(host.drawn(centre) && host.at((150., 100.)).is_none());
+        let mut c = nk_render::Canvas::new(400, 400, 1.);
+        let mut order = vec![];
+        let failed = host.paint(&mut c, |id, _, _| {
+            order.push(id);
+            if id == cards {
+                Err("no art".into())
+            } else {
+                Ok(())
+            }
+        });
+        assert_eq!(
+            order,
+            vec![row, centre, cards],
+            "bottom to top, the going view too"
+        );
+        assert_eq!(failed.len(), 1);
+        assert_eq!(
+            failed[0].0, cards,
+            "one view failing does not stop the others"
+        );
+        // Its glass moves as its paint does: scaled about the pivot and half formed.
+        let tone = Tone {
+            saturation: 1.,
+            ceiling: 1.,
+            lift: 0.,
+            gain: 1.,
+            wash: [0.; 4],
+            ambient: 0.,
+            ambient_lift: 0.,
+            ambient_gain: 0.,
+        };
+        let shadow = Shadow {
+            opacity_small: 0.,
+            opacity_large: 0.,
+            blur_small: 0.,
+            blur_large: 0.,
+            offset: 0.,
+        };
+        let pane = |x, y, w, h| Pane {
+            x,
+            y,
+            width: w,
+            height: h,
+            radius: 10.,
+            exponent: 2.,
+            pointer: None,
+        };
+        let glass = host.glass(|_, view| {
+            let b = view.bounds();
+            Some(ViewGlass::new(
+                vec![Group {
+                    clip: None,
+                    opacity: 1.,
+                    tone,
+                    shadow,
+                    shapes: vec![pane(b[0], b[1], b[2], b[3])],
+                }],
+                vec![],
+            ))
+        });
+        assert_eq!(glass.groups.len(), 3);
+        let moved = &glass.groups[1];
+        assert_eq!(moved.opacity, 0.5);
+        let p = moved.shapes[0];
+        assert_eq!((p.x, p.y, p.width, p.height), (200., 40., 100., 100.));
+        assert_eq!(
+            glass.groups[0].shapes[0].width, 100.,
+            "a view at rest is not moved"
+        );
+        // Gone: neither painted nor glass.
+        host.set_appear(centre, None);
+        let mut order = vec![];
+        host.paint(&mut c, |id, _, _| {
+            order.push(id);
+            Ok(())
+        });
+        assert_eq!(order, vec![row, cards]);
+        assert_eq!(
+            host.glass(|_, _| Some(ViewGlass::default())).groups.len(),
+            0
+        );
     }
 
     #[test]

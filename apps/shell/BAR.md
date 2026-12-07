@@ -57,6 +57,12 @@ The view never slides a pane (`bar_row::view`, `set_slides(false)`): a capsule t
 Not Disturb, Wi-Fi, a tray icon) moves to its new point at once, as before. With slides on, the
 items stayed where they were while the glass moved, until the view was ticked.
 
+- **Paint and glass, every view's.** The bar's views, bottom to top, are the row, the Control
+  Center, a capsule's own panel, the Notification Center and the banners. The host paints them
+  in that order (`Host::paint`) and stacks their glass in the same order (`Host::glass`), so a
+  banner's glass lies over a panel's as its content does. Each panel's appearing goes to the
+  host every frame (`Host::set_appear`), which moves its paint and its glass alike, and keeps
+  a panel drawn while it goes after it was hidden.
 - **Input.** The host routes motion, press and release; an item acts on **release**, as every
   kit button does. A press on a capsule's glass between items closes what is open. Right and
   middle clicks and the wheel go to the item the row's view hovers (`Bar::item_hovered`).

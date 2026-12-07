@@ -326,16 +326,18 @@ impl Bar {
         let row_id = host.add(crate::bar_row::view(), nk::Takes::Panes);
         let cc_id = host.add(crate::cc::grid_view(), nk::Takes::Bounds);
         host.show(cc_id, false);
-        let nc_id = host.add(
-            nk::HostView::new(crate::nc_view::REGIONS),
-            nk::Takes::Bounds,
-        );
-        host.show(nc_id, false);
+        // A capsule's own panel, then the Notification Center: the host paints them, and
+        // stacks their glass, in this order.
         let panel_id = host.add(
             nk::HostView::new(crate::bar_panel::REGIONS),
             nk::Takes::Bounds,
         );
         host.show(panel_id, false);
+        let nc_id = host.add(
+            nk::HostView::new(crate::nc_view::REGIONS),
+            nk::Takes::Bounds,
+        );
+        host.show(nc_id, false);
         let banner_id = host.add(
             nk::HostView::new(crate::banner_view::REGIONS),
             nk::Takes::Panes,
@@ -1495,10 +1497,6 @@ impl Bar {
     /// Drawn: open, or still going.
     fn cc_visible(&self) -> bool {
         self.cc_open() || self.cc_appear.visible(std::time::Instant::now())
-    }
-    /// Where the Control Center is in its appearing.
-    fn cc_look(&self) -> nk::AppearLook {
-        self.cc_appear.look(std::time::Instant::now())
     }
     /// The point the Control Center and the notification centre hang from, which they grow
     /// from as they appear: under the bar, at their right edge.
@@ -3071,137 +3069,96 @@ impl Application for Bar {
         if self.frame.locked || self.look.is_none() {
             return Ok(c.finish());
         }
-        if !self.frame.hidden {
-            if !f.material {
-                // No compositor glass: the capsules' own opaque base (D5).
-                let base = self
-                    .look
-                    .as_ref()
-                    .unwrap()
-                    .window
-                    .tokens
-                    .dropdown
-                    .menu
-                    .background;
-                for g in &self.layout.glass {
-                    c.rounded_rect(rect(*g), g[3] / 2., base);
-                }
-            }
-            // The row: the kit's view, its pictures as they are ready.
-            if let Some(glyphs) = self.row_glyphs.as_mut() {
-                glyphs.set_pictures(crate::bar_row::pictures(
-                    self.frame.launcher_asset(f.scale).as_ref(),
-                    &self.frame.tray,
-                ));
-                if let Err(error) = self
-                    .host
-                    .view_mut(self.row_id)
-                    .paint_with_glyphs(&mut c, glyphs, f.material)
-                {
-                    nk::diagnostics::warning(format!("paint bar row: {error}"));
-                }
-            }
+        // Each panel as it appears or goes (the host moves its paint and its glass alike).
+        let now = std::time::Instant::now();
+        let cc = self
+            .cc_visible()
+            .then(|| (self.cc_appear.frame(now), self.panel_pivot()));
+        self.host.set_appear(self.cc_id, cc);
+        let panel = self
+            .widget_visible()
+            .then(|| (self.panel_appear.frame(now), self.widget_pivot()));
+        self.host.set_appear(self.panel_id, panel);
+        let nc = self
+            .nc_visible()
+            .then(|| (self.nc_appear.frame(now), self.panel_pivot()));
+        self.host.set_appear(self.nc_id, nc);
+        if !self.frame.hidden
+            && let Some(glyphs) = self.row_glyphs.as_mut()
+        {
+            glyphs.set_pictures(crate::bar_row::pictures(
+                self.frame.launcher_asset(f.scale).as_ref(),
+                &self.frame.tray,
+            ));
         }
-        if self.cc_visible() {
-            let now = self.cc_appear.frame(std::time::Instant::now());
-            let pivot = self.panel_pivot();
-            let fallback = (!f.material).then(|| {
-                self.look
-                    .as_ref()
-                    .unwrap()
-                    .window
-                    .tokens
-                    .dropdown
-                    .menu
-                    .background
-            });
-            let look = self.look.as_mut().unwrap();
-            c.push_zoom(pivot, now.scale);
-            c.push_opacity(now.content);
-            self.cc.paint(
-                self.host.view_mut(self.cc_id),
-                &mut c,
-                look,
-                &self.frame.status,
-                fallback,
-            );
-            c.pop_opacity();
-            c.pop_zoom();
-        }
-        if self.widget_visible() {
-            let now = self.panel_appear.frame(std::time::Instant::now());
-            c.push_zoom(self.widget_pivot(), now.scale);
-            c.push_opacity(now.content);
-            let icons = &mut self.icons;
-            let mut glyph = |name: &str, size: f64| {
-                if name.is_empty() {
-                    return None;
-                }
-                icons.as_mut()?.get(name, size.round() as u32).ok()
-            };
-            if let (Some(p), Some(look)) = (self.widget_panel.as_mut(), self.look.as_mut()) {
-                let fallback = (!f.material).then_some(look.window.tokens.dropdown.menu.background);
-                p.paint(
-                    self.host.view_mut(self.panel_id),
-                    &mut c,
-                    look,
-                    &mut glyph,
-                    fallback,
-                );
-            }
-            c.pop_opacity();
-            c.pop_zoom();
-        }
-        if self.nc_visible() {
-            let now = self.nc_appear.frame(std::time::Instant::now());
-            c.push_zoom(self.panel_pivot(), now.scale);
-            c.push_opacity(now.content);
-            let icons = &mut self.icons;
-            let mut glyph = |name: &str, size: f64| {
-                if name.is_empty() {
-                    return None;
-                }
-                icons.as_mut()?.get(name, size.round() as u32).ok()
-            };
-            let art = crate::notification_card::Artwork {
-                theme: &self.frame.notification_theme,
-                catalogue: &self.frame.catalogue,
-                namespace: &self.name,
-                scale: f.scale,
-            };
-            if let Err(e) = self.nc_view.paint(
-                self.host.view_mut(self.nc_id),
-                &mut c,
-                &mut glyph,
-                &art,
-                f.material,
-            ) {
-                eprintln!("nidara-shell: the NC view cannot be drawn: {e}");
-            }
-            c.pop_opacity();
-            c.pop_zoom();
-        }
-        let icons = &mut self.icons;
-        let mut glyph = |name: &str, size: f64| {
-            if name.is_empty() {
-                return None;
-            }
-            icons.as_mut()?.get(name, size.round() as u32).ok()
-        };
+        let (row_id, cc_id, panel_id, nc_id) = (self.row_id, self.cc_id, self.panel_id, self.nc_id);
+        let look = self.look.as_mut().unwrap();
+        // No compositor glass: each piece on an opaque base of its own (D5).
+        let fallback = (!f.material).then_some(look.window.tokens.dropdown.menu.background);
+        let (frame, layout, cc_model, row_glyphs) = (
+            &self.frame,
+            &self.layout,
+            &mut self.cc,
+            &mut self.row_glyphs,
+        );
+        let (widget_panel, nc_view, banners, icons, name) = (
+            &mut self.widget_panel,
+            &mut self.nc_view,
+            &mut self.banners,
+            &mut self.icons,
+            &self.name,
+        );
         let art = crate::notification_card::Artwork {
-            theme: &self.frame.notification_theme,
-            catalogue: &self.frame.catalogue,
-            namespace: &self.name,
+            theme: &frame.notification_theme,
+            catalogue: &frame.catalogue,
+            namespace: name,
             scale: f.scale,
         };
-        if let Err(e) = self.banners.paint(
-            self.host.view_mut(self.banner_id),
-            &mut c,
-            &mut glyph,
-            &art,
-            f.material,
-        ) {
-            eprintln!("nidara-shell: the banners cannot be drawn: {e}");
+        let failed = self.host.paint(&mut c, |id, view, c| {
+            let mut glyph = |name: &str, size: f64| {
+                if name.is_empty() {
+                    return None;
+                }
+                icons.as_mut()?.get(name, size.round() as u32).ok()
+            };
+            if id == row_id {
+                if frame.hidden {
+                    return Ok(());
+                }
+                if let Some(base) = fallback {
+                    for g in &layout.glass {
+                        c.rounded_rect(rect(*g), g[3] / 2., base);
+                    }
+                }
+                // The row: the kit's view, its pictures as they are ready.
+                return match row_glyphs.as_mut() {
+                    Some(glyphs) => view.paint_with_glyphs(c, glyphs, f.material),
+                    None => Ok(()),
+                };
+            }
+            if id == cc_id {
+                cc_model.paint(view, c, look, &frame.status, fallback);
+                Ok(())
+            } else if id == panel_id {
+                if let Some(p) = widget_panel.as_mut() {
+                    p.paint(view, c, look, &mut glyph, fallback);
+                }
+                Ok(())
+            } else if id == nc_id {
+                nc_view.paint(view, c, &mut glyph, &art, f.material)
+            } else {
+                banners.paint(view, c, &mut glyph, &art, f.material)
+            }
+        });
+        for (id, e) in failed {
+            let what = if id == self.row_id {
+                "the bar row"
+            } else if id == self.nc_id {
+                "the NC view"
+            } else {
+                "the banners"
+            };
+            eprintln!("nidara-shell: {what} cannot be drawn: {e}");
         }
         Ok(c.finish())
     }
@@ -3262,35 +3219,40 @@ impl Application for Bar {
             panes[0],
         )?;
         material.shapes = panes;
-        if !self.frame.hidden {
-            // The row's hover and press washes: the kit's, on its capsules (commandment 12).
-            material
-                .states
-                .extend(self.host.view(self.row_id).frame().states.iter().cloned());
-        }
-        if self.cc_visible() {
-            let (mut groups, mut veils) = self.cc.glass(tokens, self.frame.reduce_transparency);
-            let mut states = self
-                .cc
-                .states(self.host.view(self.cc_id), &self.frame.status);
-            self.cc_look()
-                .material(self.panel_pivot(), &mut groups, &mut states, &mut veils);
-            material.groups = groups;
-            material.veils = veils;
-            material.states.extend(states);
-        }
-        if let Some(pane) = self.banners.first_pane(self.host.view(self.banner_id))
-            && let Some(card) = crate::material::piece(
-                tokens,
-                "controlCenter",
-                true,
-                self.frame.reduce_transparency,
-                pane,
-            )
-        {
-            let (mut groups, states) =
-                self.banners
-                    .glass(self.host.view(self.banner_id), card.tone, card.shadow);
+        let reduce = self.frame.reduce_transparency;
+        let nc_piece =
+            crate::material::piece(tokens, "controlCenter", true, reduce, material.shapes[0]);
+        let banner_piece = self
+            .banners
+            .first_pane(self.host.view(self.banner_id))
+            .and_then(|pane| crate::material::piece(tokens, "controlCenter", true, reduce, pane));
+        // Every view's glass, bottom to top, each moved with its appearing by the host.
+        let glass = self.host.glass(|id, view| {
+            if id == self.row_id {
+                // The row's hover and press washes: the kit's, on its capsules (commandment 12).
+                return (!self.frame.hidden)
+                    .then(|| nk::ViewGlass::new(vec![], view.frame().states.clone()));
+            }
+            if id == self.cc_id {
+                let (groups, veils) = self.cc.glass(tokens, reduce);
+                let states = self.cc.states(view, &self.frame.status);
+                return Some(nk::ViewGlass {
+                    groups,
+                    states,
+                    veils,
+                });
+            }
+            if id == self.panel_id {
+                let (groups, states) = self.widget_panel.as_ref()?.glass(view, tokens, reduce);
+                return Some(nk::ViewGlass::new(groups, states));
+            }
+            if id == self.nc_id {
+                let nc = nc_piece.as_ref()?;
+                let (groups, states) = self.nc_view.glass(view, nc.tone, nc.shadow);
+                return Some(nk::ViewGlass::new(groups, states));
+            }
+            let card = banner_piece.as_ref()?;
+            let (mut groups, states) = self.banners.glass(view, card.tone, card.shadow);
             // The base is that card already: it is not glass twice.
             if let Some(b) = base {
                 groups.retain(|g| {
@@ -3299,47 +3261,11 @@ impl Application for Bar {
                     })
                 });
             }
-            material.groups.extend(groups);
-            material.states.extend(states);
-        }
-        if self.widget_visible()
-            && let Some(p) = &self.widget_panel
-        {
-            let (mut groups, mut states) = p.glass(
-                self.host.view(self.panel_id),
-                tokens,
-                self.frame.reduce_transparency,
-            );
-            self.panel_appear.look(std::time::Instant::now()).material(
-                self.widget_pivot(),
-                &mut groups,
-                &mut states,
-                &mut [],
-            );
-            material.groups.extend(groups);
-            material.states.extend(states);
-        }
-        if self.nc_visible()
-            && let Some(nc) = crate::material::piece(
-                tokens,
-                "controlCenter",
-                true,
-                self.frame.reduce_transparency,
-                material.shapes[0],
-            )
-        {
-            let (mut groups, mut states) =
-                self.nc_view
-                    .glass(self.host.view(self.nc_id), nc.tone, nc.shadow);
-            self.nc_appear.look(std::time::Instant::now()).material(
-                self.panel_pivot(),
-                &mut groups,
-                &mut states,
-                &mut [],
-            );
-            material.groups.extend(groups);
-            material.states.extend(states);
-        }
+            Some(nk::ViewGlass::new(groups, states))
+        });
+        material.groups.extend(glass.groups);
+        material.states.extend(glass.states);
+        material.veils.extend(glass.veils);
         Some(material)
     }
 }
