@@ -237,6 +237,12 @@ These are non-negotiable. Violating them produces bugs that are hard to debug be
     → "The focus grab: the host holds it"). The input stays the glass, so the press also
     reaches the window under it. Whole-surface input is only the fallback without the grab.
 
+## Stepped input in the Rust toolkit
+
+Slider attaches `Drag` and `Step` (#1200). The widget declares its axis, track and range.
+The kit handles capture, clamping, snapping and range keys, and the widget handles the
+reported values. See `toolkit/VIEW.md` → "Input behaviours".
+
 ## Quick orientation: where to start
 
 Before doing anything that touches code:

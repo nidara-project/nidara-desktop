@@ -41,19 +41,6 @@ impl SliderControl {
         let y = r[1] + r[3] / 2.;
         Some([x - radius, y - radius, 2. * radius, 2. * radius])
     }
-    fn at(&self, cx: &Read<'_>, (x, y): (f64, f64)) -> f64 {
-        let r = cx.rect;
-        if self.range.fill {
-            return f64::from(
-                self.range
-                    .range()
-                    .at((1. - (y - r[1]) / r[3].max(1.)) as f32),
-            );
-        }
-        let thumb = cx.look.tokens.slider.thumb_radius;
-        let span = (r[2] - 2. * thumb).max(1.);
-        f64::from(self.range.range().at(((x - r[0] - thumb) / span) as f32))
-    }
     fn change(&self, cx: &mut Input<'_>, value: f64, hold: bool, drag: bool) {
         let before = self.current(cx.state.as_deref());
         let Some(state) = cx
@@ -152,63 +139,57 @@ impl Component for SliderControl {
             ink
         }
     }
-    fn press(&self, cx: &mut Input<'_>, at: (f64, f64)) {
-        let Some(read) = cx.context else {
-            return;
-        };
-        let value = self.at(&read, at);
-        self.change(cx, value, true, false);
-        cx.effects.capture = Capture::Take;
-        cx.effects.arm = true;
-        cx.effects.focus = true;
+    fn drag_behavior(&self, cx: &Input<'_>) -> Option<Drag> {
+        let read = cx.context?;
+        let [x, y, width, height] = read.rect;
+        if self.range.fill {
+            let span = height.max(1.);
+            return Some(Drag::track(
+                &self.range,
+                crate::Axis::Vertical,
+                y + span,
+                -span,
+            ));
+        }
+        let thumb = read.look.tokens.slider.thumb_radius;
+        let span = (width - 2. * thumb).max(1.);
+        Some(Drag::track(
+            &self.range,
+            crate::Axis::Horizontal,
+            x + thumb,
+            span,
+        ))
     }
-    fn drag(&self, cx: &mut Input<'_>, at: (f64, f64)) {
-        if let Some(read) = cx.context {
-            self.change(cx, self.at(&read, at), true, true);
+    fn drag_value(&self, cx: &mut Input<'_>, value: DragValue) {
+        match value {
+            DragValue::Started(value) => self.change(cx, value, true, false),
+            DragValue::Changed(value) => self.change(cx, value, true, true),
+            DragValue::Finished => {
+                let value = self.current(cx.state.as_deref());
+                if let Some(s) = cx
+                    .state
+                    .as_deref_mut()
+                    .and_then(|s| s.downcast_mut::<State>())
+                {
+                    s.held = None;
+                    s.slid = None;
+                    s.set = Some(value);
+                }
+                cx.effects.activate = true;
+                cx.effects.value = Some(Value::Number(value));
+            }
         }
     }
-    fn release(&self, cx: &mut Input<'_>, _at: (f64, f64)) {
-        let value = self.current(cx.state.as_deref());
-        if let Some(s) = cx
-            .state
-            .as_deref_mut()
-            .and_then(|s| s.downcast_mut::<State>())
-        {
-            s.held = None;
-            s.slid = None;
-            s.set = Some(value);
-        }
-        cx.effects.capture = Capture::Release;
-        cx.effects.activate = true;
-        cx.effects.value = Some(Value::Number(value));
+    fn step_behavior(&self, cx: &Input<'_>) -> Option<Step> {
+        let page_steps = cx.context?.look.tokens.slider.page_steps;
+        Some(Step::range(
+            &self.range,
+            self.current(cx.state.as_deref()),
+            page_steps,
+        ))
     }
-    fn key(&self, cx: &mut Input<'_>, key: crate::KeyInput) {
-        use crate::KeyInput::*;
-        let sym = match key {
-            Left => 0xff51,
-            Up => 0xff52,
-            Right => 0xff53,
-            Down => 0xff54,
-            PageUp => 0xff55,
-            PageDown => 0xff56,
-            LineStart => 0xff50,
-            LineEnd => 0xff57,
-            _ => return,
-        };
-        let Some(read) = cx.context else {
-            return;
-        };
-        let value = self.current(cx.state.as_deref());
-        cx.effects.handled = true;
-        cx.effects.keyboard_focus = true;
-        if let Some(next) =
-            self.range
-                .range()
-                .key(value as f32, sym, read.look.tokens.slider.page_steps as f32)
-        {
-            self.change(cx, f64::from(next), false, false);
-            cx.effects.handled = true;
-        }
+    fn step_value(&self, cx: &mut Input<'_>, value: f64) {
+        self.change(cx, value, false, false);
     }
     fn request(&self, cx: &mut Input<'_>, request: Request) {
         if let Request::Set(value) = request
