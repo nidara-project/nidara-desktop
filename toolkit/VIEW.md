@@ -272,12 +272,15 @@ gives the child its room (its slot):
 
 ```rust
 pub struct Place {
-    pub across: Align,  // Fill, Start, Center, End, Baseline
-    pub down: Align,
-    pub expand: (bool, bool), // takes a share of the room its parent has left on that axis
-    pub margin: Padding,      // in spacing tokens, outside the node
+    pub across: Option<Align>, // Stretch, Start, Center, End, FirstLine; None: the parent's default
+    pub down: Option<Align>,
+    pub margin: Padding,       // in spacing tokens, outside the node
 }
 ```
+
+Built with `Node::across`, `Node::down` and `Node::margin`. The one rule that turns an
+alignment into a position is `layout.rs`'s `settle`. Expanding along the parent's main axis
+stays `Node::grow` until the widgets move; it joins `Place` as `expand` then.
 
 The parent decides the slot. The child's `Place` decides where the child sits in that slot:
 - A stack's slot is one band of its main axis.
@@ -289,10 +292,10 @@ The parent decides the slot. The child's `Place` decides where the child sits in
 
 | Today | Becomes |
 |---|---|
-| `Stack::align` | The **default** `Place` of that stack's children: a child that sets its own wins. One mechanism, as with SwiftUI's `VStack(alignment:)`. `FirstLine` becomes `Align::Baseline` |
+| `Stack::align` | The **default** `Place` of that stack's children: a child that sets its own wins. One mechanism, as with SwiftUI's `VStack(alignment:)`. `FirstLine` keeps its name (GTK's baseline) |
 | `Node::grow` | `expand` on the parent's main axis. `Spacer` stays: it is an empty node that expands |
 | `Layer::across`, `down`, `inset` | The layer's child's `Place` (`inset` is its `margin`). `at` stays, as a fixed position (GTK's `Fixed`) |
-| `BodyPlacement::Fill` | the body's `Place` is `Fill`, `Fill` |
+| `BodyPlacement::Fill` | the body's default `Place` is `Stretch`, `Stretch` |
 | `BodyPlacement::NaturalCentered` | `Center`, `Center` |
 | `BodyPlacement::FillWidth` | `Fill` across, `Center` down |
 | `BodyPlacement::Inset` and `FrameSpec::inset` | the body's `margin` |
@@ -335,9 +338,12 @@ whose input is truly its own. Using them is a choice, and a review asks why.
 ### Order
 
 1. **This page, decided by the owner.**
-2. **`Place` in the layout, with nothing visible changing.** Today's five mechanisms are read
-   into `Place` inside the layout, so `place_stack`, the overlay, the control and the drawing
-   share one function. The gallery's pixels must not change. One PR.
+2. **`Place` in the layout, with nothing visible changing.** Today's mechanisms are read into
+   `Place` inside the layout, so the stack, the overlay, the grid, the control and the drawing
+   share one function (`settle`), and a frame's `BodyPlacement` is only its body's default.
+   **Done:** every gallery page, at two widths, two scales and both colour schemes (64,108
+   placed rects), laid out identically before and after. The comparison was checked against a
+   deliberately broken centring, which changed 32,176 of those rects.
 3. **The proof: a new widget made only from pieces.** It is the bar's volume panel (#1305): its
    own surface on `Host`, under the host's focus grab (step 2c), its rows made of widgets, no rect computed by hand, behaviours
    attached.

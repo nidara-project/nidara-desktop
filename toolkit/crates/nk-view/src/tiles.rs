@@ -65,7 +65,7 @@ pub enum TileContent {
         actions: Vec<TileAction>,
     },
     /// What only its surface lays out (a battery, gauges), under the tile's control.
-    Custom(Node),
+    Custom(Box<Node>),
 }
 
 /// A glass pane on the tile grid. Its pane's key is `p:{id}`, its parts' `{id}/…` (the slots a
@@ -358,7 +358,7 @@ impl From<Tile<'_>> for Node {
                 subtitle,
                 actions,
             } => t.picture(title.clone(), subtitle.clone(), actions),
-            TileContent::Custom(node) => node.clone(),
+            TileContent::Custom(node) => (**node).clone(),
         };
         let content = match t.control {
             Some((key, name)) => {
