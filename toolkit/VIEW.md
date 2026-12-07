@@ -288,13 +288,17 @@ gives the child its room (its slot):
 pub struct Place {
     pub across: Option<Align>, // Stretch, Start, Center, End, FirstLine; None: the parent's default
     pub down: Option<Align>,
-    pub margin: Padding,       // in spacing tokens, outside the node
+    pub margin: Margin,        // spacing tokens or resolved token measures, outside the node
 }
 ```
 
 Built with `Node::across`, `Node::down` and `Node::margin`. The one rule that turns an
 alignment into a position is `layout.rs`'s `settle`. Expanding along the parent's main axis
 stays `Node::grow` until the widgets move; it joins `Place` as `expand` then.
+
+Button and Expander now put their own resolved theme margins on the body using
+`Node::margin_px`. The layout uses the same margin in measurement and placement. A body
+with existing spacing references still uses `Node::margin`.
 
 The parent decides the slot. The child's `Place` decides where the child sits in that slot:
 - A stack's slot is one band of its main axis.

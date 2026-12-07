@@ -80,13 +80,15 @@ impl Component for Disclosure {
             ],
         )
         .align(crate::Align::Center)
+        .margin_px(
+            cx.look.tokens.disclosure.padding,
+            cx.look.tokens.disclosure.padding,
+        )
     }
     fn frame(&self, look: ComponentLook<'_>) -> FrameSpec {
-        let t = &look.tokens.disclosure;
         FrameSpec {
-            inset: (t.padding, t.padding),
-            least: (0., t.height),
-            body: BodyPlacement::Inset,
+            least: (0., look.tokens.disclosure.height),
+            ..FrameSpec::default()
         }
     }
     fn target(&self) -> Option<f64> {

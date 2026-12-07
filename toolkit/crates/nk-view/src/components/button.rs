@@ -82,14 +82,17 @@ impl Component for Button {
         ) && self.selected;
     }
     fn body(&self, cx: &Build<'_>) -> Node {
-        Node::text(cx.key("label"), self.label.clone(), self.style.clone()).lines(1)
+        let b = &cx.look.tokens.button;
+        Node::text(cx.key("label"), self.label.clone(), self.style.clone())
+            .lines(1)
+            .across(crate::Align::Center)
+            .down(crate::Align::Center)
+            .margin_px(b.padding_y + b.border, b.padding_x + b.border)
     }
     fn frame(&self, look: ComponentLook<'_>) -> FrameSpec {
-        let b = &look.tokens.button;
         FrameSpec {
-            inset: (b.padding_x + b.border, b.padding_y + b.border),
-            least: (0., b.min_height()),
-            body: BodyPlacement::NaturalCentered,
+            least: (0., look.tokens.button.min_height()),
+            ..FrameSpec::default()
         }
     }
     fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {

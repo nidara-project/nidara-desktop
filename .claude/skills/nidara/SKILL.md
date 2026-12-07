@@ -228,7 +228,8 @@ These are non-negotiable. Violating them produces bugs that are hard to debug be
     surface, places its own content or loads its own style. The table, and where each piece
     stands today, are `toolkit/VIEW.md` → "The kit's levels".
     **Placing is one rule** (#1200): a node's `Place` (`Node::across`, `down`, `margin`) over
-    its parent's default, turned into a position only by `layout.rs`'s `settle`. Never compute
+    its parent's default, turned into a position only by `layout.rs`'s `settle`. Use
+    `Node::margin_px` for component tokens already resolved to logical pixels. Never compute
     a rect inside a component; never add a second way to place (`VIEW.md` → "The pieces a
     widget is made from"). A layout change is proven with the gallery's placed rects compared
     before and after, not by eye.

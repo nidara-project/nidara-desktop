@@ -497,8 +497,13 @@ pub struct Layouter<'a> {
 impl Layouter<'_> {
     /// A node's margins, left, top, right and bottom, in pixels.
     fn margins(&self, place: &Place) -> (f64, f64, f64, f64) {
-        let (sp, m) = (self.spacing, place.margin);
-        (sp.of(m.left), sp.of(m.top), sp.of(m.right), sp.of(m.bottom))
+        match place.margin {
+            crate::Margin::Spacing(m) => {
+                let sp = self.spacing;
+                (sp.of(m.left), sp.of(m.top), sp.of(m.right), sp.of(m.bottom))
+            }
+            crate::Margin::Resolved([top, right, bottom, left]) => (left, top, right, bottom),
+        }
     }
     /// Where a control's or a drawing's body goes in its box `r`: the room its frame leaves,
     /// then the body's `Place`, its frame's `BodyPlacement` being only the default.
@@ -523,15 +528,26 @@ impl Layouter<'_> {
         };
         let across = body.place.across.unwrap_or(across);
         let down = body.place.down.unwrap_or(down);
-        let (x, w) = settle(across, room[0], room[2], room[2].min(child.w));
-        let (y, h) = settle(down, room[1], room[3], child.h);
-        // A body that fills its box keeps the box as given; one placed in it lands on whole
-        // pixels.
-        if f.body == BodyPlacement::Fill {
-            [x, y, w, h]
+        let (left, top, right, bottom) = self.margins(&body.place);
+        let horizontal = left + right;
+        let vertical = top + bottom;
+        let width = (room[2] - horizontal).max(0.);
+        let height = (room[3] - vertical).max(0.);
+        let (x, w) = settle(
+            across,
+            room[0] + left,
+            width,
+            width.min(child.w - horizontal),
+        );
+        let (y, h) = settle(down, room[1] + top, height, child.h - vertical);
+        // A fitted body starts on the pixel grid. Return its outer box because place()
+        // removes the margin when it enters the body.
+        let (x, y) = if f.body == BodyPlacement::Fill && body.place.is_default() {
+            (x, y)
         } else {
-            [self.round(x), self.round(y), w, h]
-        }
+            (self.round(x), self.round(y))
+        };
+        [x - left, y - top, w + horizontal, h + vertical]
     }
     fn control_frame(&self, c: &Control) -> FrameSpec {
         c.part
