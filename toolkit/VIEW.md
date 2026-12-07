@@ -96,7 +96,7 @@ What this table records:
 | Level | Pieces | Today |
 |---|---|---|
 | 0 | `nk-wayland` (toplevel, layer shell, popups, `nidara-layers-v1` sublayers, session lock), `nk-render`, `nk-text` (`TextStyle`, `FontFace`), `nk-a11y`, `nk-icons`, `nk-platform` (portal appearance, token exports, materials), `nk-files` | In place. → `TextStyle` and `FontFace` are re-exported to apps; they should come through a host or a widget |
-| 1 | Nodes `Stack` (`Row`, `Column`), `Grid`, `Overlay` (with its `Layer`s), `Scroll`, `Reveal`, `Text`, `Icon`, `Spacer`, `Pane` (glass), `Drawing` and `Slot` (`Painter`); `Align`, `Axis`, `Justify`, `Padding`, `Corner`, `Space`, `Ink`, `Wash`; `Key`, `Role`, `Notice`; `ViewState` with its input, focus and motion (`Activated`, `KeyInput`, `ScrollBy`, `Ticked`, `Appear`); `Tokens`, `Radii`, `Motion`, `Bezier` | `view.rs`, `state.rs`, `layout.rs`, `motion.rs`, `appear.rs`, `tokens.rs`. → `Kind::Group` ("Settings' card") is a widget: level 2, made from a level 1 box with a background. → `Kind::Control` grows with every widget: split into #1200's pieces. → `Kind::Placeholder` belongs to `ListView`. → Five ways to place: one (#1200) |
+| 1 | Nodes `Stack` (`Row`, `Column`), `Grid`, `Overlay` (with its `Layer`s), `Scroll`, `Reveal`, `Text`, `Icon`, `Spacer`, `Pane` (glass), `Drawing` and `Slot` (`Painter`); `Align`, `Axis`, `Justify`, `Padding`, `Corner`, `Space`, `Ink`, `Wash`; `Key`, `Role`, `Notice`; `ViewState` with its input, focus and motion (`Activated`, `KeyInput`, `ScrollBy`, `Ticked`, `Appear`); `Tokens`, `Radii`, `Motion`, `Bezier` | `view.rs`, `state.rs`, `layout.rs`, `motion.rs`, `appear.rs`, `tokens.rs`. → `Kind::Group` ("Settings' card") is a widget: level 2, made from a level 1 box with a background. → `Kind::Control` grows with every widget: split into #1200's pieces. → `Kind::Placeholder` belongs to `ListView`. → Five ways to place: one (#1200, "The pieces a widget is made from") |
 | 2 | `Label`, `Image`, `Picture`, `Avatar`, `Spinner`, `Badge`, `ShortcutHint`; `Button`, `CheckButton`, `Switch`, `Slider`, `SliderEnd`, `Segmented`, `Swatches`, `DropDown`, `MenuButton`, `PopoverButton`, `FontButton`, `TimeField`; `Entry`, `PasswordEntry`, `SearchEntry`, `Field`; `Expander`, `Revealer`; `Group`, `ListRow`, `ListBox`, `ListView`, `Table`, `PictureGrid`, `ImageCropper`, `Arrangement`, `Adaptive`; `TabView`, `Tab`, `TabButton`, `PageDeck`, `NavigationStack`, `SidebarList`; `Popover`, `PopupMenu` and `MenuItem`, `Tooltip`, `Toast`, `ToastOverlay`, `EmptyState`; the scroll bar | Made three ways: builders in `widgets.rs`, retained components in `components/`, and modules of their own (`popover.rs`, `popup_menu.rs`, `tooltip.rs`). → One way: #1200's component base. → `LayerMenu` is `PopupMenu` again for surfaces without popups: one menu, placed by its host. → The `*_from` style loaders (`button_from`…) leave the public API |
 | 3 | The window's sidebar, title band with back and forward, and narrow mode (`frame.rs`: `Sidebar`, `Band`, `FrameStyle`); `Dialog`, `Alert`, `FontDialog`, `ShortcutsDialog`; `FileList`, `PathBar`, `PlacesSidebar`; `TabOverview`; `WindowChooser`; `NotificationCard`; `Tile`, `SliderTile`; `IconItem`, `PanelLayout` | → The sidebar frame is built into the window host: it becomes an assembly placed inside a window (`NavigationSplitView`'s role). #1295 already makes it optional. → The rest sit at the root of `nk::` beside `Button`: they move to a module of their own |
 | Host | The window (`AppWindow` with `run_single_page`; `nk::Window` and `run_window` from #1295); popups opened by a window | → Only a toplevel has one. Every other surface is hosted by hand: the shell's control centre (`cc.rs`, `ccedit.rs`, `ccdetail.rs`), launcher, notification centre and banners, and the lock screen. Each keeps its own `ViewState`, paint, reader tree, pointer and keys, and the catalogue's "Desktop layer" row says "hand". → One host for every surface kind |
@@ -208,6 +208,114 @@ which has the most behaviour to keep, moves once the host carries its menus and 
 
 The dock keeps its own measure rule (owner, 2026-11-12). Whether it runs on `Host` is decided
 when 2b reaches it.
+
+## The pieces a widget is made from (#1200, #1296 step 3)
+
+Level 1 has to give widgets everything they are made from, so that a widget only puts pieces
+together. Two pieces are missing: **one placement** and **input behaviours**. Where each widget
+already declares its body as a `Node` tree (`Component::body`), that part stays.
+
+### What there is today (measured 2026-12-07)
+
+**Five ways to place something:**
+
+| Way | Where | What it decides |
+|---|---|---|
+| `Stack::align` (`Start`, `Center`, `End`, `Stretch`, `FirstLine`) | `layout.rs` `place_stack` | every child of one row or column, on the cross axis, all the same |
+| `Layer::across`, `down`, `inset`, `at` | `layout.rs`, overlay | one layer over an overlay's base |
+| `FrameSpec::body` (`BodyPlacement`: `Fill`, `NaturalCentered`, `FillWidth`, `Inset`) and `FrameSpec::inset` | `components/*.rs`: 21 uses in 17 widgets, applied in two copies in `layout.rs` (control, drawing) | where a widget's body sits in its own box |
+| rects computed by hand | `fn visible` in `search.rs` and `password.rs` | a widget placing its own content |
+| `Node::grow`, `Spacer`, `Stack::justify` | `place_stack` | the room left on the main axis |
+
+The lock screen's off-centre message (#1199) came from two of these adding up.
+
+**Input written again in each widget.** Of the 37 files in `components/, 14 override `release`,
+13 override `key`, 11 override `press`, 7 override `key_event` and 5 override `drag`. Most of
+these overrides are the same three behaviours rewritten: press and activate, drag a value, and
+step with the keys. An app outside the kit cannot reuse them, because they exist only as code
+inside each widget.
+
+### 1. One placement
+
+Every `Node` carries one `Place`. **The layout is the only thing that reads it**, when the parent
+gives the child its room (its slot):
+
+```rust
+pub struct Place {
+    pub across: Align,  // Fill, Start, Center, End, Baseline
+    pub down: Align,
+    pub expand: (bool, bool), // takes a share of the room its parent has left on that axis
+    pub margin: Padding,      // in spacing tokens, outside the node
+}
+```
+
+The parent decides the slot. The child's `Place` decides where the child sits in that slot:
+- A stack's slot is one band of its main axis.
+- An overlay's slot is the base's box.
+- A grid's slot is the child's cells.
+- A control's slot is its box.
+
+`Place` is the same rule for every kind of node.
+
+| Today | Becomes |
+|---|---|
+| `Stack::align` | The **default** `Place` of that stack's children: a child that sets its own wins. One mechanism, as with SwiftUI's `VStack(alignment:)`. `FirstLine` becomes `Align::Baseline` |
+| `Node::grow` | `expand` on the parent's main axis. `Spacer` stays: it is an empty node that expands |
+| `Layer::across`, `down`, `inset` | The layer's child's `Place` (`inset` is its `margin`). `at` stays, as a fixed position (GTK's `Fixed`) |
+| `BodyPlacement::Fill` | the body's `Place` is `Fill`, `Fill` |
+| `BodyPlacement::NaturalCentered` | `Center`, `Center` |
+| `BodyPlacement::FillWidth` | `Fill` across, `Center` down |
+| `BodyPlacement::Inset` and `FrameSpec::inset` | the body's `margin` |
+| `fn visible` rects | the widget's body says where things go with `Place`; the widget computes nothing |
+| `nk_text::Alignment` | unchanged: how lines sit **inside** a text's own box, like `GtkLabel`'s `xalign`. Never where the text's box goes |
+
+**Rule, for review:** a widget never computes where its own content goes. A rect computed
+inside `components/` is a defect. `FrameSpec` keeps only `least`, the widget's minimum size.
+
+| Piece | GTK | AppKit | SwiftUI |
+|---|---|---|---|
+| `Place::across`, `down` | `halign`, `valign` | Auto Layout alignment constraints | `.frame(alignment:)`, stack alignment |
+| `Place::expand` | `hexpand`, `vexpand` | content hugging priority | `.frame(maxWidth: .infinity)`, `Spacer` |
+| `Place::margin` | `margin-*` | layout margins | `.padding` |
+| the slot | `size_allocate` from the layout manager | `layout()` | the parent's proposal |
+
+### 2. Input behaviours
+
+A behaviour is a piece of input that a widget **attaches** and does not write. Its rules live
+once, in level 1, as GTK's event controllers do:
+
+| Behaviour | What it does | Replaces | GTK | SwiftUI |
+|---|---|---|---|---|
+| `Press` | arms on press, activates on release over the widget, Enter and Space activate | the default `press`, `release` and `key`, and 14 copies of them | `GtkGestureClick` | `Button`, `.onTapGesture` |
+| `Drag` | a value or an offset from the pointer's movement since the press, with the step and the clamp | `slider.rs`, `cropper.rs`, `arrangement.rs` and the swipe | `GtkGestureDrag` | `DragGesture` |
+| `Step` | arrows, Page Up and Down, Home and End move a value by its range's steps | the slider's, segmented's and time field's own keys | `GtkEventControllerKey` | `.onMoveCommand` |
+| `Edit` | text editing: caret, selection, the input method | `editable.rs` already is this; it becomes the shared piece for `field`, `password`, `search` and `time_field` | `GtkText` | `TextField` |
+| `Scroll` | the wheel and kinetic scrolling for a region | `Kind::Scroll` already is this | `GtkEventControllerScroll` | `ScrollView` |
+| `Focus` | takes the keyboard focus and shows the ring | `ViewState`'s focus, unchanged | focus controller | `.focusable` |
+
+A widget lists the behaviours it attaches and handles **what they report**: activated, value
+changed, text changed. A widget with no attached behaviour receives nothing.
+
+The trait methods for raw input (`press`, `release`, `key`, `drag`) stay, for the rare widget
+whose input is truly its own. Using them is a choice, and a review asks why.
+
+`Kind::Control` keeps the reader's side: role, name, description, action and enabled. Its
+`part` is a widget made of pieces.
+
+### Order
+
+1. **This page, decided by the owner.**
+2. **`Place` in the layout, with nothing visible changing.** Today's five mechanisms are read
+   into `Place` inside the layout, so `place_stack`, the overlay, the control and the drawing
+   share one function. The gallery's pixels must not change. One PR.
+3. **The proof: a new widget made only from pieces.** It is the bar's volume panel (#1305): its
+   own surface on `Host`, its rows made of widgets, no rect computed by hand, behaviours
+   attached.
+4. **The widgets, one at a time**, each moved to `Place` and to attached behaviours, renamed per
+   #1294, and checked in the gallery. Each one removes its `BodyPlacement`, its hand rects and
+   its copied input.
+5. **The old names leave the API** when nothing uses them: `BodyPlacement`, `FrameSpec::inset`,
+   and `Stack::align` and `Layer::across`/`down` as anything but a default.
 
 ## Why
 
