@@ -16,8 +16,8 @@
 use crate::power::Power;
 use crate::{Msg, World};
 use nk::{
-    Activated, Align, Corner, HostRequest, Ink, Key, MenuKey, Node, Padding, Space, Type, Weight,
-    Widget, WindowLook,
+    Activated, Align, Corner, HostRequest, Ink, Key, MenuOutcome, Node, Padding, Space, Type,
+    Weight, Widget, WindowLook,
 };
 use nk_platform::clock::{self, Order, Region};
 use nk_platform::exports::Exports;
@@ -27,6 +27,8 @@ use nk_wayland::{Application, Event, LockOutput, Material, Options, OutputId, Su
 use std::sync::{Arc, RwLock};
 use std::time::Instant;
 
+/// Where an open menu's reader ids start, clear of the screen's.
+const MENU_IDS: u64 = 1 << 40;
 /// The view's keys and actions.
 const SECRET: &str = "secret";
 const SUBMIT: &str = "submit";
@@ -298,10 +300,9 @@ struct LockView {
     text: ParleyBackend,
     /// The interface glyphs and the people's pictures.
     glyphs: Option<nk::Glyphs>,
-    /// The surface's views: the screen, and an open menu's list over it on a layer.
+    /// The surface's view: the screen.
     host: nk::Host,
     screen: nk::ViewId,
-    list: nk::ViewId,
     last: nk::Frame,
     size: (u32, u32),
     scale: f64,
@@ -320,8 +321,8 @@ struct LockView {
     pointer_here: bool,
     /// Where the pointer is on the surface, for its press.
     pointer: (f64, f64),
-    /// The bar's open menu, lifted onto a layer by the host: a lock surface has no popups.
-    menu: Option<nk::ListMenu>,
+    /// The bar's open menu, on a layer of the surface: a lock surface has no popups.
+    menu: Option<nk::PopupMenu>,
     /// The last input was a key, not the pointer: a menu opens with its row lit.
     keys: bool,
     /// A press outside the open menu closed it; its release goes nowhere.
@@ -350,8 +351,6 @@ impl LockView {
         screen.state_mut().set_reduced_motion(false);
         screen.state_mut().set_caret_blink(true);
         let screen = host.add(screen, nk::Takes::Bounds);
-        let list = host.add(nk::HostView::new(nk::MENU_REGIONS), nk::Takes::Bounds);
-        host.show(list, false);
         Ok(Self {
             id,
             world,
@@ -360,7 +359,6 @@ impl LockView {
             glyphs,
             host,
             screen,
-            list,
             last: nk::Frame::default(),
             size: (0, 0),
             scale: 1.,
@@ -641,13 +639,7 @@ impl LockView {
         w.set_text_input(self.host.view_mut(self.screen).state_mut().text_input());
         if let Some(m) = &mut self.menu {
             let kit = self.kit.clone();
-            if let Err(e) = m.paint(
-                &mut self.host,
-                w,
-                kit.look(),
-                &mut self.text,
-                self.glyphs.as_mut(),
-            ) {
+            if let Err(e) = m.paint(w, kit.look(), &mut self.text, self.glyphs.as_mut()) {
                 eprintln!("nidara-lock: the menu was not painted: {e}");
             }
         }
@@ -739,23 +731,24 @@ impl LockView {
         {
             match request {
                 HostRequest::OpenList { owner, list } => {
-                    let again = self.menu.as_ref().is_some_and(|m| m.owner() == &owner);
+                    let again = self
+                        .menu
+                        .as_ref()
+                        .is_some_and(|m| m.owner() == Some(&owner));
                     self.close_menu(w);
                     if again {
                         continue;
                     }
                     let kit = self.kit.clone();
                     let surface = (f64::from(self.size.0), f64::from(self.size.1));
-                    match nk::ListMenu::open(
-                        &mut self.host,
+                    match nk::PopupMenu::open_list(
                         w,
-                        self.screen,
-                        self.list,
+                        self.host.view_mut(self.screen).state_mut(),
                         owner,
                         &list,
                         self.keys,
                         surface,
-                        self.scale,
+                        MENU_IDS,
                         kit.look(),
                         &mut self.text,
                     ) {
@@ -783,7 +776,7 @@ impl LockView {
     /// typed next is the password and not a key on the button.
     fn close_menu(&mut self, w: &mut Surface) {
         if let Some(m) = self.menu.take() {
-            m.close(&mut self.host, w, self.keys);
+            m.close_list(w, self.host.view_mut(self.screen).state_mut(), self.keys);
             if !self.keys {
                 let input: Key = format!("{}/input", self.field.0).into();
                 self.host
@@ -795,9 +788,13 @@ impl LockView {
         }
     }
 
-    /// Row `n` of the open menu chosen: its owner hears it, and the menu closes.
-    fn choose(&mut self, n: usize, w: &mut Surface) {
-        let Some(owner) = self.menu.as_ref().map(|m| m.owner().clone()) else {
+    /// A row of the open menu chosen: its owner hears it, and the menu closes.
+    fn choose(&mut self, row: &Key, w: &mut Surface) {
+        let Some((owner, n)) = self
+            .menu
+            .as_ref()
+            .and_then(|m| Some((m.owner()?.clone(), m.row(row)?)))
+        else {
             return;
         };
         let a = nk::choose_from_list(self.host.view_mut(self.screen).state_mut(), &owner, n);
@@ -812,11 +809,11 @@ impl LockView {
         let Some(m) = &mut self.menu else {
             return;
         };
-        match m.key(&mut self.host, sym) {
-            MenuKey::Ignored | MenuKey::Moved => {}
-            MenuKey::Choose(n) => self.choose(n, w),
-            MenuKey::Close => self.close_menu(w),
-            MenuKey::Tab(back) => {
+        match m.key(sym) {
+            MenuOutcome::None => {}
+            MenuOutcome::Chosen(row, _) => self.choose(&row, w),
+            MenuOutcome::Closed => self.close_menu(w),
+            MenuOutcome::Tab(back) => {
                 self.close_menu(w);
                 let key = if back {
                     nk::KeyInput::ShiftTab
@@ -1055,16 +1052,16 @@ impl Application for LockView {
                 self.refresh(w);
             }
             Event::Layer { id, event } => {
-                if self.menu.as_ref().and_then(|m| m.layer(&self.host)) == Some(id) {
+                if self.menu.as_ref().and_then(|m| m.layer()) == Some(id) {
                     if matches!(event, nk_wayland::LayerEvent::Button { .. }) {
                         self.keys = false;
                     }
-                    let chosen = self
+                    let outcome = self
                         .menu
                         .as_mut()
-                        .and_then(|m| m.event(&mut self.host, event));
-                    if let Some(n) = chosen {
-                        self.choose(n, w);
+                        .map(|m| m.event(nk_wayland::PopupEvent::Input(event)));
+                    if let Some(MenuOutcome::Chosen(row, _)) = outcome {
+                        self.choose(&row, w);
                     }
                     self.refresh(w);
                 }

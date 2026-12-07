@@ -1738,7 +1738,7 @@ impl Window {
         view.set_reduced_motion(self.reduced);
         // As wide as the owner and its widest row (a menu button is narrower than its
         // rows), as tall as its rows, never past the window.
-        let (width, height) = crate::list_menu::measure(
+        let (width, height) = crate::popup_menu::measure(
             &mut view,
             &list,
             r[2],
@@ -2011,7 +2011,7 @@ impl Window {
             .and_then(|key| row_of(&m.list, key))
             .unwrap_or(m.list.selected)
             .min(n.saturating_sub(1));
-        if let Some(to) = crate::list_menu::step(sym, at, n) {
+        if let Some(to) = crate::popup_menu::step(sym, at, n) {
             // The keyboard takes over from the pointer: only its row is lit.
             m.view.pointer_leave();
             m.view.request(&m.list.items[to].key, false);

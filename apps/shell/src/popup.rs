@@ -201,7 +201,9 @@ impl Popup {
     }
 
     pub fn id(&self) -> PopupId {
-        self.menu.id()
+        self.menu
+            .id()
+            .expect("the shell's menus open on popups of its own surfaces")
     }
 
     /// Follow its item to a new place (a layout change), at the same size.
@@ -221,7 +223,8 @@ impl Popup {
     /// The command of the row a menu outcome names.
     fn outcome(&self, outcome: MenuOutcome) -> Outcome {
         match outcome {
-            MenuOutcome::None => Outcome::None,
+            // Tab is an owner's list's, on a layer; the shell's menus are on popups.
+            MenuOutcome::None | MenuOutcome::Tab(_) => Outcome::None,
             MenuOutcome::Closed => Outcome::Closed,
             MenuOutcome::Chosen(key, serial) => key
                 .0
