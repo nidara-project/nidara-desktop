@@ -4,6 +4,7 @@
 //! hit-testing, semantics and the material, so nothing computes a position twice.
 use crate::components::{BodyPlacement, ComponentLook, FrameSpec, Part};
 use crate::tokens::Spacing;
+use crate::view::Place;
 use crate::view::{Align, Axis, Control, Corner, Icon, Ink, Justify, Key, Kind, Node, Stack};
 use nk_text::{Layout, TextBackend, TextStyle};
 use std::collections::HashMap as Map;
@@ -494,6 +495,44 @@ pub struct Layouter<'a> {
 }
 
 impl Layouter<'_> {
+    /// A node's margins, left, top, right and bottom, in pixels.
+    fn margins(&self, place: &Place) -> (f64, f64, f64, f64) {
+        let (sp, m) = (self.spacing, place.margin);
+        (sp.of(m.left), sp.of(m.top), sp.of(m.right), sp.of(m.bottom))
+    }
+    /// Where a control's or a drawing's body goes in its box `r`: the room its frame leaves,
+    /// then the body's `Place`, its frame's `BodyPlacement` being only the default.
+    fn body_rect(&self, f: FrameSpec, body: &Node, child: &Measure, r: Rect) -> Rect {
+        let (x, y) = f.inset;
+        let room = match f.body {
+            BodyPlacement::Fill => r,
+            BodyPlacement::Inset => [
+                r[0] + x,
+                r[1] + y,
+                (r[2] - 2. * x).max(0.),
+                (r[3] - 2. * y).max(0.),
+            ],
+            BodyPlacement::NaturalCentered | BodyPlacement::FillWidth => {
+                [r[0] + x, r[1], (r[2] - 2. * x).max(0.), r[3]]
+            }
+        };
+        let (across, down) = match f.body {
+            BodyPlacement::Fill | BodyPlacement::Inset => (Align::Stretch, Align::Stretch),
+            BodyPlacement::NaturalCentered => (Align::Center, Align::Center),
+            BodyPlacement::FillWidth => (Align::Stretch, Align::Center),
+        };
+        let across = body.place.across.unwrap_or(across);
+        let down = body.place.down.unwrap_or(down);
+        let (x, w) = settle(across, room[0], room[2], room[2].min(child.w));
+        let (y, h) = settle(down, room[1], room[3], child.h);
+        // A body that fills its box keeps the box as given; one placed in it lands on whole
+        // pixels.
+        if f.body == BodyPlacement::Fill {
+            [x, y, w, h]
+        } else {
+            [self.round(x), self.round(y), w, h]
+        }
+    }
     fn control_frame(&self, c: &Control) -> FrameSpec {
         c.part
             .as_ref()
@@ -556,7 +595,8 @@ impl Layouter<'_> {
     }
     fn natural(&mut self, n: &Node) -> f64 {
         let w = self.natural_unbounded(n);
-        n.max_width.map_or(w, |m| w.min(m))
+        let (l, _, r, _) = self.margins(&n.place);
+        n.max_width.map_or(w, |m| w.min(m)) + l + r
     }
     fn natural_unbounded(&mut self, n: &Node) -> f64 {
         if let Some(w) = n.width {
@@ -596,7 +636,8 @@ impl Layouter<'_> {
     }
     fn min(&mut self, n: &Node) -> f64 {
         let w = self.min_unbounded(n);
-        n.max_width.map_or(w, |m| w.min(m))
+        let (l, _, r, _) = self.margins(&n.place);
+        n.max_width.map_or(w, |m| w.min(m)) + l + r
     }
     fn min_unbounded(&mut self, n: &Node) -> f64 {
         if let Some(w) = n.width {
@@ -637,9 +678,10 @@ impl Layouter<'_> {
     }
 
     fn measure(&mut self, n: &Node, width: f64, previous: Option<Previous<'_>>) -> Measured {
+        let (ml, mt, mr, mb) = self.margins(&n.place);
         let available = n
             .width
-            .unwrap_or(width)
+            .unwrap_or((width - ml - mr).max(0.))
             .min(n.max_width.unwrap_or(f64::INFINITY));
         let previous = previous.filter(|p| {
             p.node.key == n.key
@@ -665,6 +707,11 @@ impl Layouter<'_> {
                 .map_or(0., |floor| (m.h - self.up(floor)).max(0.));
         } else if n.row_floor {
             m.h = m.h.max(self.up(self.row));
+        }
+        if !n.place.margin.is_none() {
+            m.w += ml + mr;
+            m.h += mt + mb;
+            m.first_line = m.first_line.map(|f| f + mt);
         }
         Measured {
             available,
@@ -768,7 +815,7 @@ impl Layouter<'_> {
                         (base.w.max(width) - sp.of(l.inset.left) - sp.of(l.inset.right)).max(0.);
                     let w = if l.at.is_some() {
                         self.natural(&l.child)
-                    } else if l.across == Align::Stretch {
+                    } else if l.child.place.across.unwrap_or(l.across) == Align::Stretch {
                         room
                     } else {
                         self.natural(&l.child).min(room)
@@ -897,10 +944,10 @@ impl Layouter<'_> {
                     }
                 } else {
                     let h = children.iter().map(|c| c.h).fold(0., f64::max);
-                    let first = children.iter().find_map(|c| {
+                    let first = children.iter().enumerate().find_map(|(i, c)| {
                         c.first_line.map(|f| {
                             pt + f
-                                + match s.align {
+                                + match cross_align(s, &s.children[i]) {
                                     Align::Center => (h - c.h) / 2.,
                                     Align::End => h - c.h,
                                     _ => 0.,
@@ -921,7 +968,7 @@ impl Layouter<'_> {
             Axis::Vertical => {
                 let mut children = Vec::with_capacity(s.children.len());
                 for (i, c) in s.children.iter().enumerate() {
-                    let w = if s.align == Align::Stretch {
+                    let w = if cross_align(s, c) == Align::Stretch {
                         inner
                     } else {
                         self.natural(c).min(inner)
@@ -981,6 +1028,17 @@ impl Layouter<'_> {
     }
 
     fn place(&mut self, n: &Node, m: &Measure, r: Rect, ctx: Ctx, out: &mut Vec<Placed>) {
+        let r = if n.place.margin.is_none() {
+            r
+        } else {
+            let (l, t, rt, b) = self.margins(&n.place);
+            [
+                r[0] + l,
+                r[1] + t,
+                (r[2] - l - rt).max(0.),
+                (r[3] - t - b).max(0.),
+            ]
+        };
         let index = out.len();
         let what = match &n.kind {
             Kind::Stack(s) => s.list_name.clone().map_or(What::Stack, What::ListBox),
@@ -1053,65 +1111,16 @@ impl Layouter<'_> {
             }
             Kind::Group(g) => self.place(&g.child, &m.children[0], r, inner, out),
             Kind::Control(c) => {
-                // A button's or a segment's label centred in it, inside its padding and border; what a
-                // dropdown or a menu row holds fills it across, inside theirs.
+                // What it holds goes where its body's place says, in the room its frame leaves:
+                // a button's label centred, a menu row's content across it.
                 inner.control = Some(index);
-                let child = &m.children[0];
-                if self.control_frame(c).body == BodyPlacement::Fill {
-                    self.place(&c.child, child, r, inner, out);
-                    return;
-                }
-                if self.control_frame(c).body == BodyPlacement::Inset {
-                    let (x, y) = self.control_frame(c).inset;
-                    self.place(
-                        &c.child,
-                        child,
-                        [
-                            self.round(r[0] + x),
-                            self.round(r[1] + y),
-                            (r[2] - 2. * x).max(0.),
-                            (r[3] - 2. * y).max(0.),
-                        ],
-                        inner,
-                        out,
-                    );
-                    return;
-                }
-                let x = self.control_frame(c).inset.0;
-                let room = (r[2] - 2. * x).max(0.);
-                let w = if self.control_frame(c).body == BodyPlacement::NaturalCentered {
-                    room.min(child.w)
-                } else {
-                    room
-                };
-                let at = [
-                    self.round(r[0] + (r[2] - w) / 2.),
-                    self.round(r[1] + (r[3] - child.h) / 2.),
-                    w,
-                    child.h,
-                ];
-                self.place(&c.child, child, at, inner, out)
+                let at = self.body_rect(self.control_frame(c), &c.child, &m.children[0], r);
+                self.place(&c.child, &m.children[0], at, inner, out)
             }
             Kind::Drawing(d) => {
                 let f = d.part.component().frame(self.look);
-                let child = &m.children[0];
-                if f.body == BodyPlacement::Fill {
-                    self.place(&d.child, child, r, inner, out);
-                    return;
-                }
-                let room = (r[2] - 2. * f.inset.0).max(0.);
-                let w = if f.body == BodyPlacement::NaturalCentered {
-                    room.min(child.w)
-                } else {
-                    room
-                };
-                let at = [
-                    self.round(r[0] + (r[2] - w) / 2.),
-                    self.round(r[1] + (r[3] - child.h) / 2.),
-                    w,
-                    child.h,
-                ];
-                self.place(&d.child, child, at, inner, out)
+                let at = self.body_rect(f, &d.child, &m.children[0], r);
+                self.place(&d.child, &m.children[0], at, inner, out)
             }
             Kind::Reveal(rv) => {
                 // The child at its full height, top-anchored, clipped to the reveal.
@@ -1170,17 +1179,13 @@ impl Layouter<'_> {
                         r[1] + sp.of(l.inset.top),
                         r[1] + r[3] - sp.of(l.inset.bottom),
                     );
-                    let at = |a: Align, lo: f64, hi: f64, size: f64| match a {
-                        Align::Stretch => (lo, (hi - lo).max(0.)),
-                        Align::Center => (lo + (hi - lo - size) / 2., size),
-                        Align::End => (hi - size, size),
-                        Align::Start | Align::FirstLine => (lo, size),
-                    };
                     let (x, w, y, h) = match l.at {
                         Some((x, y)) => (r[0] + x, lm.w, r[1] + y, lm.h),
                         None => {
-                            let (x, w) = at(l.across, x0, x1, lm.w);
-                            let (y, h) = at(l.down, y0, y1, lm.h);
+                            let across = l.child.place.across.unwrap_or(l.across);
+                            let down = l.child.place.down.unwrap_or(l.down);
+                            let (x, w) = settle(across, x0, x1 - x0, lm.w);
+                            let (y, h) = settle(down, y0, y1 - y0, lm.h);
                             (x, w, y, h)
                         }
                     };
@@ -1189,13 +1194,19 @@ impl Layouter<'_> {
             }
             Kind::Grid(g) => {
                 for (c, cm) in g.cells.iter().zip(m.children.iter()) {
-                    let cell = [
+                    let (x, w) = settle(
+                        c.child.place.across.unwrap_or(Align::Stretch),
                         r[0] + g.start(c.at.0),
-                        r[1] + g.start(c.at.1),
                         g.span(c.span.0),
+                        cm.w,
+                    );
+                    let (y, h) = settle(
+                        c.child.place.down.unwrap_or(Align::Stretch),
+                        r[1] + g.start(c.at.1),
                         g.span(c.span.1),
-                    ];
-                    self.place(&c.child, cm, cell, inner, out);
+                        cm.h,
+                    );
+                    self.place(&c.child, cm, [x, y, w, h], inner, out);
                 }
             }
             Kind::Stack(s) => {
@@ -1301,13 +1312,9 @@ impl Layouter<'_> {
         for (i, (c, cm)) in s.children.iter().zip(m.children.iter()).enumerate() {
             let len = sizes[i] + extra[i];
             let size = if horizontal { cm.h } else { cm.w };
-            let (offset, across) = match s.align {
-                Align::Stretch => (0., cross),
-                Align::Start => (0., size),
-                Align::Center => ((cross - size) / 2., size),
-                Align::End => (cross - size, size),
+            let (offset, across) = match cross_align(s, c) {
                 Align::FirstLine if horizontal => (m.cross.get(i).copied().unwrap_or(0.), size),
-                Align::FirstLine => (0., size),
+                align => settle(align, 0., cross, size),
             };
             let rect = if horizontal {
                 [inner[0] + at, inner[1] + offset, len, across]
@@ -1318,6 +1325,28 @@ impl Layouter<'_> {
             at += len + gap;
         }
     }
+}
+
+/// Where something `size` long goes along one axis of the room `lo .. lo + room` its parent
+/// gives it (VIEW.md "One placement"). Every node is placed by this one rule: in a stack, over
+/// an overlay's base, in a grid's cells and in a control's box. `FirstLine` is `Start` here; a
+/// row with it moves each child to the reference line itself.
+pub(crate) fn settle(align: Align, lo: f64, room: f64, size: f64) -> (f64, f64) {
+    match align {
+        Align::Stretch => (lo, room.max(0.)),
+        Align::Center => (lo + (room - size) / 2., size),
+        Align::End => (lo + room - size, size),
+        Align::Start | Align::FirstLine => (lo, size),
+    }
+}
+
+/// A node's cross-axis alignment in a stack: its own, else the stack's.
+fn cross_align(s: &Stack, child: &Node) -> Align {
+    match s.axis {
+        Axis::Horizontal => child.place.down,
+        Axis::Vertical => child.place.across,
+    }
+    .unwrap_or(s.align)
 }
 
 /// The first line's centre of a placed text, for checks: its layout's first line, in the

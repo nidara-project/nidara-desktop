@@ -61,7 +61,32 @@ pub struct Node {
     /// Its tooltip points at it, as the dock's do (`pointing_tooltip`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub tooltip_points: bool,
+    /// Where it sits in the room its parent gives it (VIEW.md "One placement"). Read only by
+    /// the layout; what it leaves unset is its parent's default.
+    #[serde(default, skip_serializing_if = "Place::is_default")]
+    pub place: Place,
     pub kind: Kind,
+}
+
+/// Where a node sits in the room its parent gives it, its slot: on each axis and with a
+/// margin around it (VIEW.md "One placement"). GTK's `halign`, `valign` and margins. The
+/// layout is the only reader: a component never computes where its own content goes.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Place {
+    /// Across, in its slot; `None` is its parent's default (a stack's `align`, a layer's).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub across: Option<Align>,
+    /// Down, in its slot; `None` is its parent's default.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub down: Option<Align>,
+    /// Room kept around it, outside it, in spacing tokens.
+    #[serde(default, skip_serializing_if = "Padding::is_none")]
+    pub margin: Padding,
+}
+impl Place {
+    pub fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
 }
 
 /// The closed set of node kinds (VIEW.md §2).
@@ -248,6 +273,10 @@ pub struct Padding {
     pub left: Option<Space>,
 }
 impl Padding {
+    /// No side set.
+    pub fn is_none(&self) -> bool {
+        *self == Self::default()
+    }
     pub fn all(s: Space) -> Self {
         Self::symmetric(s, s)
     }
@@ -639,8 +668,24 @@ impl Node {
             glass: false,
             tooltip: None,
             tooltip_points: false,
+            place: Place::default(),
             kind,
         }
+    }
+    /// Where it sits across its slot, over its parent's default (`Gtk.Widget:halign`).
+    pub fn across(mut self, align: Align) -> Self {
+        self.place.across = Some(align);
+        self
+    }
+    /// Where it sits down its slot, over its parent's default (`Gtk.Widget:valign`).
+    pub fn down(mut self, align: Align) -> Self {
+        self.place.down = Some(align);
+        self
+    }
+    /// Room kept around it, outside it (`Gtk.Widget`'s margins, SwiftUI's `.padding`).
+    pub fn margin(mut self, margin: Padding) -> Self {
+        self.place.margin = margin;
+        self
     }
     /// What a tooltip says of it (`Gtk.Widget:tooltip-text`, SwiftUI's `.help`): shown beside
     /// it after the pointer rests on it, and its description for a reader (VIEW.md §27). An

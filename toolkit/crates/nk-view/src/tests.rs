@@ -422,6 +422,75 @@ fn a_stack_places_by_gap_padding_justify_spacer_and_grow() {
     assert_eq!(rect(&s, "b"), [42., 32., 16., 16.]);
 }
 
+/// One placement (VIEW.md "One placement"): a node's own `Place` wins over its parent's
+/// default wherever it sits, in a stack, over an overlay's base and in a grid's cells.
+#[test]
+fn a_nodes_own_place_wins_over_its_parents_default_wherever_it_sits() {
+    let s = laid(
+        &Node::column(
+            "col",
+            vec![
+                Node::icon("a", "nd-a", 16.),
+                Node::icon("b", "nd-b", 16.).across(Align::End),
+            ],
+        )
+        .align(Align::Center),
+        (100., 100.),
+        1.,
+    );
+    assert_eq!(rect(&s, "a"), [42., 0., 16., 16.], "the column's default");
+    assert_eq!(rect(&s, "b"), [84., 16., 16., 16.], "its own");
+    let s = laid(
+        &Node::overlay("over", Node::spacer("base").width(100.).height(100.)).layer(
+            Align::Start,
+            Align::Start,
+            Padding::default(),
+            Node::icon("i", "nd-i", 16.).down(Align::End),
+        ),
+        (100., 100.),
+        1.,
+    );
+    assert_eq!(rect(&s, "i"), [0., 84., 16., 16.], "over the layer's");
+    let cell = Cell {
+        at: (1, 0),
+        span: (1, 1),
+        child: Node::icon("c", "nd-c", 16.)
+            .across(Align::Center)
+            .down(Align::Center),
+    };
+    let s = laid(&Node::grid("g", 2, 40., 0., vec![cell]), (100., 100.), 1.);
+    assert_eq!(
+        rect(&s, "c"),
+        [52., 12., 16., 16.],
+        "centred in its cell, not filling it"
+    );
+}
+
+/// A margin is room kept outside the node: its parent places it with the margin, and it is
+/// drawn inside it.
+#[test]
+fn a_margin_is_room_kept_outside_the_node() {
+    let s = laid(
+        &Node::column(
+            "col",
+            vec![
+                Node::icon("a", "nd-a", 16.)
+                    .across(Align::Start)
+                    .margin(Padding::all(Space::S4)),
+                Node::icon("b", "nd-b", 16.).across(Align::Start),
+            ],
+        ),
+        (100., 100.),
+        1.,
+    );
+    assert_eq!(rect(&s, "a"), [16., 16., 16., 16.]);
+    assert_eq!(
+        rect(&s, "b"),
+        [0., 48., 16., 16.],
+        "below a's bottom margin"
+    );
+}
+
 /// The acceptance check of VIEW.md §11: on every card, the icon's centre and the title's
 /// first line agree to one device pixel, at scale 1 and 1.25. Its control: `Center`.
 #[test]

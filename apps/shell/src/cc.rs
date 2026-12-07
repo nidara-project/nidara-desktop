@@ -1226,10 +1226,10 @@ fn tile_view(
                     .into(),
                 );
             }
-            tile(TileContent::Custom(centred_in(
+            tile(TileContent::Custom(Box::new(centred_in(
                 k("centre"),
                 nk::Row::new(k("gauges"), row).align(Align::Start).into(),
-            )))
+            ))))
             .into()
         }
         ("battery", sz) => {
@@ -1304,7 +1304,7 @@ fn tile_view(
                 .align(Align::Center)
                 .into(),
             };
-            tile(TileContent::Custom(body))
+            tile(TileContent::Custom(Box::new(body)))
                 .control(key_of(Target::OpenDetail(id)).unwrap(), title)
                 .into()
         }
