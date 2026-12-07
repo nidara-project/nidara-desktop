@@ -3,6 +3,9 @@
 pub use crate::state::Press;
 use crate::{Corner, Key, Kind, Node, Rect, Tokens, TypeScale};
 use nk_render::{Canvas, Color};
+
+use crate::range::DragPhase;
+pub use crate::range::{Drag, DragValue, Step};
 use serde::{Deserialize, Serialize};
 use std::{
     any::{Any, TypeId},
@@ -230,6 +233,16 @@ pub trait Component: Any {
         Ok(())
     }
     fn arrange(&self, _cx: &mut Input<'_>) {}
+    /// Attach a captured track to report snapped values while the pointer moves.
+    fn drag_behavior(&self, _cx: &Input<'_>) -> Option<Drag> {
+        None
+    }
+    fn drag_value(&self, _cx: &mut Input<'_>, _value: DragValue) {}
+    /// Attach arrow, page and endpoint input for a value in a range.
+    fn step_behavior(&self, _cx: &Input<'_>) -> Option<Step> {
+        None
+    }
+    fn step_value(&self, _cx: &mut Input<'_>, _value: f64) {}
     fn pointer_motion(&self, _cx: &mut Input<'_>, _at: (f64, f64)) {}
     fn pointer_leave(&self, _cx: &mut Input<'_>) {}
     fn key_event(&self, _cx: &mut Input<'_>, _key: &nk_wayland::Key) {}
@@ -307,17 +320,29 @@ pub trait Component: Any {
         at: (f64, f64),
         _modifiers: nk_wayland::PointerModifiers,
     ) {
-        self.press(cx, at);
+        if !Drag::dispatch(self, cx, at, DragPhase::Press) {
+            self.press(cx, at);
+        }
     }
     fn press(&self, cx: &mut Input<'_>, _at: (f64, f64)) {
         cx.effects.arm = true;
     }
-    fn drag(&self, _cx: &mut Input<'_>, _at: (f64, f64)) {}
-    fn release(&self, cx: &mut Input<'_>, _at: (f64, f64)) {
-        cx.effects.activate = true;
+    fn drag(&self, cx: &mut Input<'_>, at: (f64, f64)) {
+        Drag::dispatch(self, cx, at, DragPhase::Motion);
+    }
+    fn release(&self, cx: &mut Input<'_>, at: (f64, f64)) {
+        if !Drag::dispatch(self, cx, at, DragPhase::Release) {
+            cx.effects.activate = true;
+        }
     }
     fn key(&self, cx: &mut Input<'_>, key: crate::KeyInput) {
-        if key == crate::KeyInput::Activate {
+        if let Some(step) = self.step_behavior(cx) {
+            if let Some(next) = step.at(key) {
+                cx.effects.handled = true;
+                cx.effects.keyboard_focus = true;
+                self.step_value(cx, next);
+            }
+        } else if key == crate::KeyInput::Activate {
             cx.effects.handled = true;
             cx.effects.activate = true;
         }

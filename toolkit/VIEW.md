@@ -352,6 +352,10 @@ Raw input defaults remain during migration so the other widgets keep their exist
 A widget lists the behaviours it attaches and handles **what they report**: activated, value
 changed, text changed. A widget with no attached behaviour receives nothing.
 
+Slider attaches `Drag` to its track and `Step` to its current value. The kit captures the
+pointer from press to release and applies the same clamped, snapped range for both behaviours.
+Slider handles the reported values, including its optional live update and its final report.
+
 The trait methods for raw input (`press`, `release`, `key`, `drag`) stay, for the rare widget
 whose input is truly its own. Using them is a choice, and a review asks why.
 
