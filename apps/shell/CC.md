@@ -252,7 +252,10 @@ editor and new-device Bluetooth pairing are not silently approximated by TS.
 
 Edit mode is two nk-view views built by `ccedit.rs` (`VIEW.md` §12.7): the panel, a scroll
 region with the grid and the rows to add, the error and Edit/Done; and the size menu, on its
-own layer in Hyalo. Their keys: `e:done`, `e:t:` a tile, `e:x:` its remove badge, `e:a:` a
+own layer in Hyalo. They are two views of one `nk::Host` (#1296 step 2b): it routes the
+pointer to the view under it, to the one pressed while a press lasts, and lifts the menu onto
+its layer (`Host::lift`), whose pointer events the bar hands back (`Editor::menu_event`);
+nothing translates the pointer by hand. Their keys: `e:done`, `e:t:` a tile, `e:x:` its remove badge, `e:a:` a
 row to add, `e:f:x:y` a free cell, `e:z:` a size in the menu and `e:zx` its Remove. The
 editor keeps the model (hold, preview, write barrier, named actions); the views place,
 hit-test, focus, wash and paint. Edit/Done and the menu's rows act on release over

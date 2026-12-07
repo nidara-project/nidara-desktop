@@ -472,6 +472,69 @@ def tree_of(node, depth):
             'children': [tree_of(c, depth - 1) for c in children(node)] if depth else []}
 
 
+def cc_edit(pipe, layer):
+    """Edit mode (#1296 step 2b): its panel and its size menu are two views of one host, the
+    menu lifted onto a layer of its own whose pointer the host routes to it. Edit and Done are
+    clicked, a tile's Resize opens the menu, and a row of it is clicked on its layer."""
+    def nodes():
+        panel = next((n for n in children(dock_node('Bar'))
+                      if n.get_name() == 'Control Center' and n.get_role_name() == 'panel'), None)
+        return list(children(panel)) if panel else []
+
+    def actions(n):
+        a = n.get_action_iface()
+        return [a.get_action_name(i) for i in range(a.get_n_actions())] if a else []
+
+    def click(n):
+        e = n.get_component_iface().get_extents(Atspi.CoordType.WINDOW)
+        x, y = layer['x'] + e.x + e.width // 2, layer['y'] + e.y + e.height // 2
+        pipe.write(f'move {x} {y}\nmove {x + 1} {y}\n')
+        time.sleep(.3)
+        pipe.write(f'click {x} {y}\n')
+
+    def toggle():
+        return next((n for n in nodes() if n.get_role_name() == 'toggle button'
+                     and n.get_name() in ('Edit', 'Done', 'Editar', 'Hecho', 'Listo')), None)
+
+    def tiles():
+        return [n for n in nodes() if 'Resize' in actions(n)]
+
+    click(until('the Edit button', toggle))
+    shown = until('edit mode, its tiles taking Resize', lambda: tiles())
+    time.sleep(1.5)
+    shot(LOG / 'cc-edit.png')
+    before = {n.get_name() for n in nodes()}
+    tile = shown[0]
+    name = tile.get_name()
+    size = tile.get_component_iface().get_extents(Atspi.CoordType.WINDOW)
+    a = tile.get_action_iface()
+    a.do_action(actions(tile).index('Resize'))
+
+    def rows():
+        return [n for n in nodes() if n.get_name() not in before and n.get_role_name() == 'button']
+    menu = until('the size menu', lambda: rows())
+    time.sleep(1.5)
+    shot(LOG / 'cc-edit-menu.png')
+    states = lambda n: n.get_state_set()
+    row = next((n for n in menu if states(n).contains(Atspi.StateType.ENABLED)
+                and not states(n).contains(Atspi.StateType.CHECKED)), None)
+    assert row is not None, [(n.get_name(), states(n).get_states()) for n in menu]
+    chosen = row.get_name()
+    click(row)
+
+    def grown():
+        t = next((n for n in tiles() if n.get_name() == name), None)
+        if t is None:
+            return False
+        e = t.get_component_iface().get_extents(Atspi.CoordType.WINDOW)
+        return (e.width, e.height) != (size.width, size.height) and (e.width, e.height)
+    after = until('a row clicked on the menu\'s layer resizes the tile', grown)
+    until('and the menu closes', lambda: not rows())
+    click(until('Done', toggle))
+    until('edit mode ends', lambda: not tiles())
+    return {'tile': name, 'row': chosen, 'from': (size.width, size.height), 'to': after}
+
+
 def apps_check():
     # Apps (launcher.rs): Shell1 opens the layer, a reader finds the search and the apps,
     # typing narrows them through Applications1's Search, Escape clears then closes, and
@@ -895,6 +958,8 @@ try:
             if os.environ.get('NK_CC_DETAILS_CHECK') == '1':
                 from cc_check import run as cc_check
                 cc_check(globals())
+            if os.environ.get('NK_CC_DETAILS_CHECK') == '1':
+                result['bar']['cc_edit'] = cc_edit(pipe, layer)
             # Outside the panel and the bar's glass: it closes.
             pipe.write(f'click {layer["x"] + 40} {layer["y"] + grown["height"] - 40}\n')
             until('a click outside closes it', lambda: not cc_tiles() and bar_layer()['height'] == 48)
