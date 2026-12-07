@@ -1024,9 +1024,9 @@ affected text before drawing further content.
 Its Control Center (B2) is `apps/shell/CC.md`. Only its own icon opens it. **A bar
 control's panel is its own, never the Control Center** (owner, #1305): volume opens
 `bar_panel.rs`, a view of the bar's host made only of kit widgets and placed by the
-host (`HostView::show_under`), as TS's `buildBarExpanded`. Wi-Fi and battery still
-show their Control Center page alone (`Cc::alone`) until they get theirs; never open
-the whole centre for a widget. Bar menus keep the capsules' gap from the output's
+host (`HostView::show_under`), as TS's `buildBarExpanded`; Wi-Fi and battery open
+the same file holding their page (`Detail::alone`, no Back row) on their own glass,
+writing on the panel's own lane (`WIDGET_WRITES`). Never open the centre for a widget. Bar menus keep the capsules' gap from the output's
 edges (`PopoverPlacement::room`).
 The Control Center editor registers every layer before preparing it. If a
 layer fails, the bar retires the editor's layers and draws it on the root until
