@@ -5,6 +5,9 @@ pub struct Switch {
     pub on: bool,
 }
 impl Component for Switch {
+    fn press_behavior(&self) -> Option<Press> {
+        Some(Press)
+    }
     fn focus_outline(&self, cx: &Read<'_>) -> Option<FocusOutline> {
         let r = cx.rect;
         let t = &cx.look.tokens.switch;

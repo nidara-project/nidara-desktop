@@ -6283,6 +6283,22 @@ fn disclosure_reports_pending_expansion_to_the_model_and_reader_until_rebuild() 
     );
 }
 #[test]
+fn disclosure_reports_activation_from_default_response_enter_and_reader() {
+    let mut s = laid(&disclosure(false), (360., 200.), 1.);
+    let key = Key::from("detail/header");
+
+    assert_eq!(s.enter(), (false, None));
+    s.request(&key, false);
+    let (handled, activation) = s.enter();
+    assert!(handled);
+    assert_eq!(activation.unwrap().value, Some(Value::Bool(true)));
+
+    let activation = s.request(&key, true).unwrap();
+    assert_eq!(activation.key, key);
+    assert_eq!(activation.value, Some(Value::Bool(false)));
+}
+
+#[test]
 fn disclosure_closed_content_leaves_the_reader_and_tab_order() {
     let root = || nk_a11y::Node::new(1, nk_a11y::Role::Window, "W");
     for expanded in [false, true] {

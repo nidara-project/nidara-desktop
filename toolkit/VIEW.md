@@ -340,6 +340,11 @@ once, in level 1, as GTK's event controllers do:
 | `Scroll` | the wheel and kinetic scrolling for a region | `Kind::Scroll` already is this | `GtkEventControllerScroll` | `ScrollView` |
 | `Focus` | takes the keyboard focus and shows the ring | `ViewState`'s focus, unchanged | focus controller | `.focusable` |
 
+Button, CheckButton, Switch and Expander attach `Press` through `Component::press_behavior`.
+The view arms their keyed target on pointer-down and calls `Component::activate` only if release
+hits the same target. Enter, Space and assistive activation report through the same callback.
+Raw input defaults remain during migration so the other widgets keep their existing behaviour.
+
 A widget lists the behaviours it attaches and handles **what they report**: activated, value
 changed, text changed. A widget with no attached behaviour receives nothing.
 

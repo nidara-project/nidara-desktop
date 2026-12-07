@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! Components answer questions; the view owns traversal, motion and input routing.
+pub use crate::state::Press;
 use crate::{Corner, Key, Kind, Node, Rect, Tokens, TypeScale};
 use nk_render::{Canvas, Color};
 use serde::{Deserialize, Serialize};
@@ -291,6 +292,15 @@ pub trait Component: Any {
     fn target(&self) -> Option<f64> {
         None
     }
+    /// Attach activation by a pointer press and release, Enter, Space or an assistive request.
+    fn press_behavior(&self) -> Option<Press> {
+        None
+    }
+    /// The action reported by the attached `Press`. The control supplies the action and value
+    /// by default. A widget can update retained state before it reports them.
+    fn activate(&self, cx: &mut Input<'_>) {
+        cx.effects.activate = true;
+    }
     fn press_with_modifiers(
         &self,
         cx: &mut Input<'_>,
@@ -315,12 +325,20 @@ pub trait Component: Any {
     /// Enter offered by a host with a default response. A component can consume
     /// it without an activation (composition), or leave it to that host.
     fn enter(&self, cx: &mut Input<'_>) {
-        self.key(cx, crate::KeyInput::Activate);
+        if let Some(press) = self.press_behavior() {
+            press.key(cx, crate::KeyInput::Activate, |cx| self.activate(cx));
+        } else {
+            self.key(cx, crate::KeyInput::Activate);
+        }
     }
     fn text(&self, _cx: &mut Input<'_>, _text: &str) {}
     fn request(&self, cx: &mut Input<'_>, request: Request) {
         if matches!(request, Request::Activate) {
-            self.key(cx, crate::KeyInput::Activate);
+            if let Some(press) = self.press_behavior() {
+                press.key(cx, crate::KeyInput::Activate, |cx| self.activate(cx));
+            } else {
+                self.key(cx, crate::KeyInput::Activate);
+            }
         }
     }
     fn owns_mark(&self) -> bool {
