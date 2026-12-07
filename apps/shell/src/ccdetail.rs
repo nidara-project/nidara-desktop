@@ -196,6 +196,8 @@ impl Row {
 
 pub struct Detail {
     pub page: &'static str,
+    /// Shown alone, as a bar widget's own panel: no Back row, nothing to go back to.
+    pub alone: bool,
     pub rows: Vec<Row>,
     pub panel: [f64; 4],
     ids: HashMap<String, u64>,
@@ -244,6 +246,7 @@ impl Detail {
     pub fn new(page: &'static str, generation: u64) -> Self {
         Self {
             page,
+            alone: false,
             rows: vec![],
             panel: [0.; 4],
             ids: HashMap::new(),
@@ -316,9 +319,13 @@ impl Detail {
                 Row::new("error", Label::Key("shell.cc.action-failed"), None),
             );
         }
-        let mut back = Row::key("cc.detail.back", Action::Back);
-        back.prefix = Some(name_key(self.page));
-        rows.insert(0, back);
+        // Alone, the capsule under which it hangs names the page, and the reader hears it as
+        // the panel's name.
+        if !self.alone {
+            let mut back = Row::key("cc.detail.back", Action::Back);
+            back.prefix = Some(name_key(self.page));
+            rows.insert(0, back);
+        }
         for row in &mut rows {
             let identity = format!("{}:{}", row.owner, row.key);
             row.id = *self.ids.entry(identity).or_insert_with(|| {

@@ -1012,8 +1012,9 @@ root's keyboard and releases it on dismissal.
 Manually drawn bar, notification and Control Center labels report render
 errors through `nk::diagnostics::warning`. Restore any clip and opacity for the
 affected text before drawing further content.
-Its Control Center (B2) is `apps/shell/CC.md`. The bar volume button opens its
-existing volume detail through the shared pointer and reader action.
+Its Control Center (B2) is `apps/shell/CC.md`. Only its own icon opens it: the
+volume, Wi-Fi and battery capsules each open their page alone, under the capsule
+(`Cc::alone`); never fall back to the whole centre (TS had the same rule).
 The Control Center editor registers every layer before preparing it. If a
 layer fails, the bar retires the editor's layers and draws it on the root until
 the current edit ends.

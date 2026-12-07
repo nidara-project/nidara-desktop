@@ -131,6 +131,18 @@ pub enum Widget {
     Volume,
 }
 
+impl Widget {
+    /// The Control Center page a widget opens as its own panel, under its capsule.
+    fn page(self) -> Option<&'static str> {
+        match self {
+            Widget::Focus => None,
+            Widget::Battery => Some("battery"),
+            Widget::Wifi => Some("wifi"),
+            Widget::Volume => Some("volume"),
+        }
+    }
+}
+
 fn widgets(s: &crate::status::Status) -> Vec<Widget> {
     [
         (Widget::Focus, s.dnd),
@@ -1132,7 +1144,7 @@ impl Bar {
     fn click(&mut self, item: Item, serial: Option<u32>, w: &mut Surface) {
         let opens_panel = match item {
             Item::Logo | Item::ControlCenter | Item::Clock => true,
-            Item::Widget(Widget::Volume) => self.frame.status.volume.is_some(),
+            Item::Widget(widget) => widget.page().is_some(),
             Item::Tray(i) => self
                 .frame
                 .tray
@@ -1167,23 +1179,47 @@ impl Bar {
                         }
                     });
             }
-            Item::Widget(Widget::Volume) if self.frame.status.volume.is_some() => {
-                if self.cc_open() && self.cc.detail.as_ref().is_some_and(|d| d.page == "volume") {
-                    self.toggle_cc(w);
-                    return;
-                }
-                if !self.cc_open() {
-                    self.toggle_cc(w);
-                }
-                if self.cc_open() {
-                    self.act(crate::cc::Act::OpenDetail("volume"), w);
-                    self.refresh(w);
-                }
+            Item::Widget(widget) if widget.page().is_some() => {
+                let Some(page) = widget.page() else { return };
+                self.toggle_alone(page, item, w);
+            }
+            // Only its own icon opens the whole Control Center; over a widget's panel it
+            // takes that panel's place.
+            Item::ControlCenter if self.cc_open() && self.cc.alone.is_some() => {
+                self.cc.alone = None;
+                self.cc.back_by(self.host.view_mut(self.cc_id), false);
+                self.refresh(w);
             }
             Item::ControlCenter => self.toggle_cc(w),
             Item::Clock => self.toggle_nc(w),
             other => eprintln!("nidara-shell: the bar's {other:?} opens nothing yet"),
         }
+    }
+
+    /// A widget's own panel: its Control Center page alone, under its capsule. Its capsule
+    /// again closes it; another widget's capsule, or the Control Center's, takes its place.
+    fn toggle_alone(&mut self, page: &'static str, item: Item, w: &mut Surface) {
+        if self.cc_open() && self.cc.alone.is_some_and(|(p, _)| p == page) {
+            self.toggle_cc(w);
+            return;
+        }
+        let Some(&(_, r)) = self.layout.items.iter().find(|(i, _)| *i == item) else {
+            return;
+        };
+        if self.cc_open() {
+            self.cc.back_by(self.host.view_mut(self.cc_id), false);
+            self.cc.editor.close();
+        }
+        self.cc.alone = Some((page, r[0] + r[2] / 2.));
+        if !self.cc_open() {
+            self.toggle_cc(w);
+        }
+        if self.cc_open() {
+            self.act(crate::cc::Act::OpenDetail(page), w);
+        } else {
+            self.cc.alone = None;
+        }
+        self.refresh(w);
     }
 
     /// The Control Center opens over the output and closes back to the strip.
@@ -1212,6 +1248,7 @@ impl Bar {
         if !open {
             self.cc.back_by(self.host.view_mut(self.cc_id), false);
             self.cc.editor.close();
+            self.cc.alone = None;
         }
         let _ = self.requests.send(crate::hub::Request::NotificationPanel {
             output: self.name.clone(),
@@ -1773,7 +1810,7 @@ impl Bar {
             self.frame.hidden,
             &self.frame.status,
             &self.frame.tray,
-            self.cc_open(),
+            self.cc_open().then_some(self.cc.alone.map(|(p, _)| p)),
         );
         if let Some(id) = id_of(Item::Clock)
             && let Some(n) = tree.nodes.get_mut(&id)
@@ -1792,11 +1829,14 @@ impl Bar {
         }
         if self.cc_open() {
             let panel = self.cc.panel();
-            let mut group = Node::new(
-                CC_PANEL,
-                Role::Panel,
-                crate::i18n::text("settings.bar.item.control-center"),
-            );
+            // A widget's own panel is named as its page; the whole centre as itself.
+            let name = self
+                .cc
+                .alone
+                .map_or("settings.bar.item.control-center", |(page, _)| {
+                    crate::cc::name_key(page)
+                });
+            let mut group = Node::new(CC_PANEL, Role::Panel, crate::i18n::text(name));
             group.description = if self.cc.editor.active {
                 self.cc.editor.description(self.look.as_ref())
             } else {
@@ -2141,7 +2181,8 @@ fn tree(
     hidden: bool,
     status: &crate::status::Status,
     tray: &[crate::tray::TrayItem],
-    cc_open: bool,
+    // Open: the whole Control Center (`None`) or a widget's own page.
+    cc_open: Option<Option<&'static str>>,
 ) -> Tree {
     let mut root = Node::new(
         ROOT,
@@ -2189,7 +2230,7 @@ fn tree(
                     crate::i18n::text("settings.bar.item.control-center"),
                 );
                 n.states.expandable = true;
-                n.states.expanded = cc_open;
+                n.states.expanded = cc_open == Some(None);
                 n
             }
             // The clock opens the Notification Center/calendar.
@@ -2207,17 +2248,16 @@ fn tree(
                 let (name, state) = widget_node(*w, status);
                 let mut n = Node::new(id, Role::Button, name);
                 n.description = state;
-                n.states.disabled = !matches!(w, Widget::Focus | Widget::Volume);
+                if let Some(page) = w.page() {
+                    n.states.expandable = true;
+                    n.states.expanded = cc_open == Some(Some(page));
+                }
                 n
             }
         };
         if matches!(
             item,
-            Item::Logo
-                | Item::Tray(_)
-                | Item::Widget(Widget::Focus | Widget::Volume)
-                | Item::ControlCenter
-                | Item::Clock
+            Item::Logo | Item::Tray(_) | Item::Widget(_) | Item::ControlCenter | Item::Clock
         ) {
             node.actions = vec![Action::Activate];
         }
@@ -2548,7 +2588,9 @@ impl Application for Bar {
                 }
             }
             Event::Key(key) if self.cc_open() && key.sym == ESCAPE => {
-                if self.cc.editor.active {
+                if self.cc.alone.is_some() {
+                    self.toggle_cc(w);
+                } else if self.cc.editor.active {
                     self.cc
                         .key(self.host.view_mut(self.cc_id), &key, &self.frame.status);
                     self.refresh(w);
@@ -3205,7 +3247,7 @@ mod preference_tests {
             }),
             ..Default::default()
         };
-        let tree = tree(&layout, 100., false, &status, &[], false);
+        let tree = tree(&layout, 100., false, &status, &[], None);
         let node = &tree.nodes[&id_of(volume).unwrap()];
         assert!(!node.states.disabled);
         assert_eq!(node.actions, vec![Action::Activate]);
