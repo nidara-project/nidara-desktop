@@ -121,10 +121,9 @@ Up/Down navigate, Enter/Space activate, Left/Right step a slider (Night Light's
 temperature by 100), sliders accept SetValue. Lists fit the output and scroll;
 offscreen rows remain in the reader tree and Focus reveals them.
 
-A bar widget's capsule (battery, Wi-Fi, volume) shows its page **alone** (`Cc::alone`):
-centred under the capsule and kept on the output, with no Back row and no grid behind
-it; the reader names the panel after the page. Its capsule or Escape closes it, another
-widget's capsule takes its place, and the Control Center icon replaces it with the grid.
+A bar widget's capsule never opens the Control Center (#1305): it opens its own panel,
+`bar_panel.rs` (`BAR.md`). Wi-Fi's and battery's hold this same page (`Detail::alone`: no
+Back row) on their own glass under their capsule, as TS's `buildBarExpanded` did.
 
 The page is an nk-view view (`VIEW.md`, #1048): `ccdetail.rs` keeps the model
 (rows, identities, typed actions, the secret form) and nk-view lays it out and

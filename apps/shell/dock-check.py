@@ -788,6 +788,26 @@ try:
             # Outside the panel and the bar's glass: it closes.
             pipe.write(f'click {layer["x"] + 40} {layer["y"] + grown["height"] - 40}\n')
             until('a click outside closes it', lambda: not cc_tiles() and bar_layer()['height'] == 48)
+            if os.environ.get('NK_CC_DETAILS_CHECK') == '1':
+                # The Wi-Fi capsule opens a panel of its own (#1305): its page's rows, under
+                # the capsule, with no way back to a centre that never opened.
+                def own_panel(name):
+                    return next((n for n in children(dock_node('Bar'))
+                                 if n.get_name() == name and n.get_role_name() == 'panel'), None)
+                x, y = bar_point('Wi-Fi')
+                pipe.write(f'move {x} {y}\nmove {x + 1} {y}\n')
+                time.sleep(.3)
+                pipe.write(f'click {x} {y}\n')
+                panel = until('the Wi-Fi capsule\'s own panel', lambda: own_panel('Wi-Fi'))
+                rows = [n.get_name() for n in children(panel)]
+                assert any('Home' in r for r in rows), rows
+                assert not any(r == 'Back' or r.endswith(' · Back') for r in rows), rows
+                assert not cc_tiles(), 'the Control Center stays closed'
+                time.sleep(1.5)
+                shot(LOG / 'bar-wifi.png')
+                pipe.write(f'click {x} {y}\n')
+                until('its capsule closes it', lambda: own_panel('Wi-Fi') is None)
+                result['bar']['wifi_panel'] = rows
         result['bar']['cc'] = {'tiles': names, 'grown': grown['height']}
         if os.environ.get('NK_CC_ONLY') == '1':
             raise SystemExit(0)

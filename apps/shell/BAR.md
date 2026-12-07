@@ -15,7 +15,7 @@ material (the shell is always dark: white ink). Each is a true capsule, circular
 |---|---|---|
 | Left | Nidara's mark · the focused app's name, or the desktop's ("Desktop 3") | mark: the system menu |
 | Centre | the island: five workspace dots (active wide, occupied dim, empty faint) | the desktops' overview, once the Rust shell has one; nothing until then |
-| Right | tray icons · focus · battery · Wi-Fi · volume · Control Center · clock | tray: below; focus: Do Not Disturb off; volume: its own panel under the capsule (`bar_panel.rs`: mute, the level, its value), never the Control Center (#1305); battery, Wi-Fi: their Control Center page alone under the capsule until they get theirs (`CC.md`); Control Center: its panel, the only item that opens it (`CC.md`); clock: Notification Center/calendar (`B3.2.md`) |
+| Right | tray icons · focus · battery · Wi-Fi · volume · Control Center · clock | tray: below; focus: Do Not Disturb off; volume: its own panel under the capsule (`bar_panel.rs`: mute, the level, its value), never the Control Center (#1305); battery, Wi-Fi: their own panel too, holding the page TS showed there (the Control Center's page for it, `ccdetail.rs`, with no Back row) on its own glass; it never opens the centre; Control Center: its panel, the only item that opens it (`CC.md`); clock: Notification Center/calendar (`B3.2.md`) |
 
 Left out of B1 (the owner's list): the overflow `»`, editing and reordering, the island's
 other modes, the search icon (Prism is not in the Rust shell). The bar keeps the default order and widget placement.
