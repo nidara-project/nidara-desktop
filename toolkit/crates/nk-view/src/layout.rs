@@ -662,7 +662,7 @@ impl Layouter<'_> {
         match &n.kind {
             Kind::Group(g) => self.min(&g.child),
             Kind::Text(t) if t.lines.is_some() => 0.,
-            Kind::Text(_) | Kind::Icon(_) => self.natural(n),
+            Kind::Text(_) | Kind::Icon(_) => self.natural_unbounded(n),
             Kind::Spacer => 0.,
             Kind::Drawing(d) => {
                 let f = d.part.component().frame(self.look);

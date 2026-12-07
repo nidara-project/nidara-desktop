@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! A button with a glyph that opens a list (`Gtk.MenuButton`): the power menu, a bar's
-//! language. Its window opens the list as it opens a dropdown's (an `Window`'s popup, a
-//! `LayerMenu` on a surface without popups); a row chosen reports the button's action with
+//! language. The host can put the list in a popup or lift it as a `ListMenu` on a surface
+//! without popups. Choosing a row reports the button's action with
 //! the row's index, every time, the same row again included: these are commands, not a
 //! choice it keeps. A row may carry the tick (`ticked`), for a menu that also shows what is
 //! current (the language in use); or several rows may (`checks`), for a menu of things each
@@ -43,19 +43,26 @@ impl MenuButton {
         }
     }
 }
+pub(super) fn trigger_glyph(cx: &Build<'_>, glyph: &str) -> Node {
+    let trigger = &cx.look.tokens.dropdown.trigger;
+    let size = trigger.arrow_size.max(16.);
+    let (_, _, height) = trigger.inset();
+    let margin = ((height - size) / 2.).max(0.);
+    Node::icon(cx.key("glyph"), glyph, size)
+        .across(crate::Align::Center)
+        .down(crate::Align::Center)
+        .margin_px(margin, margin)
+}
+
 impl Component for MenuButton {
     fn body(&self, cx: &Build<'_>) -> Node {
-        let t = &cx.look.tokens.dropdown.trigger;
-        Node::icon(cx.key("glyph"), self.glyph.clone(), t.arrow_size.max(16.))
+        trigger_glyph(cx, &self.glyph)
     }
     fn frame(&self, look: ComponentLook<'_>) -> FrameSpec {
-        // Square: the trigger's height, the glyph in its middle.
-        let (_, _, h) = look.tokens.dropdown.trigger.inset();
-        let side = (h - look.tokens.dropdown.trigger.arrow_size.max(16.)) / 2.;
+        let (_, _, side) = look.tokens.dropdown.trigger.inset();
         FrameSpec {
-            inset: (side.max(0.), side.max(0.)),
-            least: (h, h),
-            body: BodyPlacement::NaturalCentered,
+            least: (side, side),
+            ..FrameSpec::default()
         }
     }
     fn corner(&self) -> Corner {

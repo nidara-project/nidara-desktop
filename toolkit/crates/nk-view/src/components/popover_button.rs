@@ -30,17 +30,13 @@ impl PopoverButton {
 }
 impl Component for PopoverButton {
     fn body(&self, cx: &Build<'_>) -> Node {
-        let t = &cx.look.tokens.dropdown.trigger;
-        Node::icon(cx.key("glyph"), self.glyph.clone(), t.arrow_size.max(16.))
+        super::menu_button::trigger_glyph(cx, &self.glyph)
     }
     fn frame(&self, look: ComponentLook<'_>) -> FrameSpec {
-        // Square, as a menu button: the trigger's height, the glyph in its middle.
-        let (_, _, h) = look.tokens.dropdown.trigger.inset();
-        let side = (h - look.tokens.dropdown.trigger.arrow_size.max(16.)) / 2.;
+        let (_, _, side) = look.tokens.dropdown.trigger.inset();
         FrameSpec {
-            inset: (side.max(0.), side.max(0.)),
-            least: (h, h),
-            body: BodyPlacement::NaturalCentered,
+            least: (side, side),
+            ..FrameSpec::default()
         }
     }
     fn corner(&self) -> Corner {

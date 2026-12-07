@@ -314,9 +314,9 @@ Built with `Node::across`, `Node::down` and `Node::margin`. The one rule that tu
 alignment into a position is `layout.rs`'s `settle`. Expanding along the parent's main axis
 stays `Node::grow` until the widgets move; it joins `Place` as `expand` then.
 
-Button and Expander now put their own resolved theme margins on the body using
-`Node::margin_px`. The layout uses the same margin in measurement and placement. A body
-with existing spacing references still uses `Node::margin`.
+Button, Expander, MenuButton, PopoverButton, DropDown and Segmented's options put their
+resolved theme margins on the body using `Node::margin_px`. The layout uses the same margin
+in measurement and placement. A body with spacing references uses `Node::margin`.
 
 The parent decides the slot. The child's `Place` decides where the child sits in that slot:
 - A stack's slot is one band of its main axis.
@@ -362,7 +362,8 @@ once, in level 1, as GTK's event controllers do:
 | `Scroll` | the wheel and kinetic scrolling for a region | `Kind::Scroll` already is this | `GtkEventControllerScroll` | `ScrollView` |
 | `Focus` | takes the keyboard focus and shows the ring | `ViewState`'s focus, unchanged | focus controller | `.focusable` |
 
-Button, CheckButton, Switch and Expander attach `Press` through `Component::press_behavior`.
+Button, CheckButton, Switch, Expander and Segmented's options attach `Press` through
+`Component::press_behavior`.
 The view arms their keyed target on pointer-down and calls `Component::activate` only if release
 hits the same target. Enter, Space and assistive activation report through the same callback.
 Raw input defaults remain during migration so the other widgets keep their existing behaviour.

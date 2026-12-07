@@ -235,7 +235,8 @@ These are non-negotiable. Violating them produces bugs that are hard to debug be
     `Node::margin_px` for component tokens already resolved to logical pixels. Never compute
     a rect inside a component; never add a second way to place (`VIEW.md` → "The pieces a
     widget is made from"). A layout change is proven with the gallery's placed rects compared
-    before and after, not by eye.
+    before and after, not by eye. For a menu or popover trigger, the centred glyph and its
+    margins belong to the body. The frame provides the minimum side.
     **Attach `Press` for standard activation** (#1200). In a migrated `nk-view` component,
     declare it in `Component::press_behavior` and handle `activate` if the default action and value
     need more work. The view handles pointer release over the armed target and Enter/Space.
