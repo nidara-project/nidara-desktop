@@ -232,6 +232,10 @@ These are non-negotiable. Violating them produces bugs that are hard to debug be
     a rect inside a component; never add a second way to place (`VIEW.md` → "The pieces a
     widget is made from"). A layout change is proven with the gallery's placed rects compared
     before and after, not by eye.
+    **A transient thing closes on an outside press through the FOCUS GRAB**, never by taking
+    the whole output's input (`Surface::set_focus_grab`, `Event::FocusGrabCleared`; `VIEW.md`
+    → "The focus grab: the host holds it"). The input stays the glass, so the press also
+    reaches the window under it. Whole-surface input is only the fallback without the grab.
 
 ## Quick orientation: where to start
 

@@ -11,8 +11,9 @@
 //! paints it. What only the bar needs it keeps itself: the clock, ticking in `idle`.
 //!
 //! The Control Center (cc.rs, B2.1) hangs from this same surface: while it is open the
-//! surface grows to the output's height — its strip reserved as before — takes the whole
-//! of its input, so a click outside the panel closes it, and the keyboard, for Escape.
+//! surface grows to the output's height — its strip reserved as before — and holds the
+//! focus grab, so the keyboard comes to it (Escape) and a press outside its glass closes
+//! it and still reaches the window under it (`sync_input`).
 use crate::barmodel::{self as m, Content, Dot};
 use crate::menu::{Command, System};
 use crate::popup::Look;
@@ -733,35 +734,49 @@ impl Bar {
             .map(|(i, _)| *i)
     }
 
-    /// Only the glass takes input; nothing at all while hidden.
+    /// Only the glass takes input; nothing at all while hidden. While a panel is open the
+    /// surface holds the focus grab (VIEW.md, "The focus grab: the host holds it"): the
+    /// keyboard comes to it, and a press outside its glass ends the grab — which closes the
+    /// panel (`Event::FocusGrabCleared`) and reaches the window it landed on. So the input
+    /// stays the glass: the strip, the open panel, the cards over it. The editor still takes
+    /// the whole surface (a tile is dropped anywhere), and so does a compositor without the
+    /// grab, which has no other way to tell the bar of a press outside.
     fn sync_input(&mut self, w: &mut Surface) {
-        // While the Control Center is open the whole surface takes input (None below).
         const WHOLE: [i32; 4] = [-1; 4];
+        let panel = !self.frame.locked && (self.cc_open() || self.nc_open());
+        let grab = w.set_focus_grab(panel);
+        let glass = |r: [f64; 4]| {
+            [
+                r[0] as i32,
+                r[1] as i32,
+                r[2].ceil() as i32,
+                r[3].ceil() as i32,
+            ]
+        };
         let input: Vec<[i32; 4]> = if self.frame.locked {
             vec![]
-        } else if self.cc_open() || self.nc_open() {
+        } else if panel && (!grab || self.cc.editor.active) {
             vec![WHOLE]
         } else {
-            self.layout
+            self.sync_views();
+            let strip = self
+                .layout
                 .glass
                 .iter()
                 .filter(|_| !self.frame.hidden)
-                .copied()
-                .chain(
-                    self.banners
-                        .cards(self.host.view(self.banner_id))
-                        .into_iter()
-                        .map(|(_, r)| r),
-                )
-                .map(|g| {
-                    [
-                        g[0] as i32,
-                        g[1] as i32,
-                        g[2].ceil() as i32,
-                        g[3].ceil() as i32,
-                    ]
-                })
-                .collect()
+                .copied();
+            let cards = self
+                .banners
+                .cards(self.host.view(self.banner_id))
+                .into_iter()
+                .map(|(_, r)| r);
+            let open: Vec<[f64; 4]> = if panel {
+                let cc = self.cc_open().then(|| self.cc.panel());
+                self.host.pointer_rects().into_iter().chain(cc).collect()
+            } else {
+                vec![]
+            };
+            strip.chain(cards).chain(open).map(glass).collect()
         };
         if input != self.input {
             let region = (input != [WHOLE]).then_some(&input[..]);
@@ -2648,6 +2663,9 @@ impl Application for Bar {
             Event::HorizontalScroll(nk_wayland::ScrollAmount { pixels: delta, .. }) => {
                 self.tray_scroll(delta, true)
             }
+            // A press outside the glass while a panel was open: it closes, and the press
+            // has already gone to what it landed on.
+            Event::FocusGrabCleared => self.dismiss_active_panel(w),
             Event::PopupOverlay { id, event } => {
                 if let Some(popup) = self.popup.as_mut().filter(|p| p.id() == id) {
                     let outcome = popup.event(event);

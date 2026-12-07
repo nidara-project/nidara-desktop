@@ -199,10 +199,21 @@ same helper, `nk::run_layer_surface`, so a panel or a widget board is written li
 A host that shows something transient holds **one focus grab** for as long as it does. Transient
 means a panel, a menu, a popover, or the launcher. The grab is `hyprland-focus-grab-v1`, which
 Hyalo implements (`hyalo/compositor/src/protocols/focus_grab.rs`) and the TS shell had for every
-panel. Nothing in the Rust shell asks for it today. The bar gets the same effects by hand, and
-each one is worse:
+panel. The kit's side is `Surface::set_focus_grab` in nk-wayland (`focus_grab.rs`), with
+`Event::FocusGrabCleared` when Hyalo ends it and `Capabilities::focus_grab` saying whether it is
+there.
 
-| What it needs | Today, by hand | With the host's grab |
+✅ **First user: the bar (2026-12-07).** While the Control Center or the notifications are open, the
+bar holds the grab on its own surface. Its input stays its glass: the strip, the open panel
+(`Host::pointer_rects` plus the CC's panel) and the banner cards. A press outside that glass ends the
+grab; the bar closes the panel and the press reaches the window under it. Two cases still take the
+whole surface: the CC's editor, because a tile is dropped anywhere, and a compositor without the
+grab. The bar still grows to the output while a panel is open; panels on surfaces of their own
+come with #1305.
+
+What each effect cost before, and what the grab gives:
+
+| What it needs | Before, by hand | With the host's grab |
 |---|---|---|
 | A click outside closes the panel | The bar's layer grows to the whole output, so the click lands on the bar itself. The click is used up: the window under it never receives it | Hyalo ends the grab on a press outside the grab's surfaces and tells the host (`cleared`). The host closes what it had open, and **the click still reaches the window** |
 | The keyboard, the moment it opens | The layer's keyboard mode: `OnDemand` gives no keys until a click inside (#1302), and `Exclusive` keeps them from everything else | On commit, Hyalo gives the keyboard to the first surface on the grab's list. When the grab ends, it gives the keyboard back to what had it |
@@ -232,7 +243,7 @@ which has the most behaviour to keep, moves once the host carries its menus and 
 |---|---|---|
 | 2a | `nk_wayland::Toplevel` → `Surface`. **`nk::HostView`**: one view on a surface (layout in a rect, motion, input, panes that take the pointer, reader nodes and requests, glass, paint). The banners and the notification centre drop their glue onto it | Nothing changes. **Done** |
 | 2b | **`nk::Host`**: a surface's views together. It routes the pointer to the view whose pane is under it, moves the keyboard focus between views, splices the reader tree, merges the glass and derives the input region. The bar's surface runs on it, and the control centre with its pages, the launcher and the bar row move to `HostView` | Nothing should change; each view is checked in the harness. **In part:** `Host` is built; the bar's banners, notification centre and control centre take the pointer through it. The control centre is one view whose tree is the page that shows, the grid (clipped to the editor's viewport) or a detail page, swapped like a navigation stack. Its edit mode, the launcher, the bar row, merged paint and the input region are left |
-| 2c | Menus, popovers and tooltips as widgets that ask their host for room; `LayerMenu` removed. **The host holds the focus grab** (above): the bar stops growing to the output, and its panels, the launcher and its menus move to it | A click outside a panel also reaches the window under it; a panel takes the keyboard as it opens; a bar panel can be a surface of its own |
+| 2c | Menus, popovers and tooltips as widgets that ask their host for room; `LayerMenu` removed. **The host holds the focus grab** (above; ✅ the bar holds it for its panels): the bar stops growing to the output, and its panels, the launcher and its menus move to it | A click outside a panel also reaches the window under it; a panel takes the keyboard as it opens; a bar panel can be a surface of its own |
 | 2d | The lock screen on `Host`; `nk::Window` on `Host`, keeping only window controls, the title band and dialogs | Nothing changes |
 | 2e | The sidebar leaves `nk::Window` as a level 3 assembly | Nothing changes |
 
