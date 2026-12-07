@@ -433,7 +433,8 @@ release, like every nk-view control (`apps/shell/CC.md`). The CC's grid is the t
 `nk::Grid::new` places tiles on cells the editor computes; a control can be `on` (white, content
 in the accent), a `surface` well, or `keys_only` (Tab and readers, no pointer); `Slider::fill`
 is the 1×2 tile slider. Edit mode is the fourth: `ccedit.rs` builds the panel and the size menu as two
-views (`nk::Overlay::layer_at` places a badge or the menu at a point, `nk::Pane::opacity` dims a free cell)
+views of one `nk::Host` (the menu lifted onto a layer in Hyalo; the bar hands its `Event::Layer` to
+`Editor::menu_event`) (`nk::Overlay::layer_at` places a badge or the menu at a point, `nk::Pane::opacity` dims a free cell)
 and keeps the model; the panel's scroll region places the grid, so the grid view calls
 `set_slides(false)`: a moved pane must not slide away from glass it does not move.
 `nk::Switch::drawn(key, on)` is the native switch (`components.json` `switch`, 44×24), drawn only:

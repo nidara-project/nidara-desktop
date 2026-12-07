@@ -257,7 +257,6 @@ pub struct Bar {
     nc_appear: nk::Appear,
     nc_moved: bool,
     cc_layers: std::collections::HashMap<&'static str, CcLayer>,
-    cc_menu_layer: Option<(nk_wayland::LayerId, [f64; 4])>,
     cc_layers_failed: bool,
     cc_motion_serial: u32,
     cc_resources_visible: bool,
@@ -391,7 +390,6 @@ impl Bar {
             nc_appear: nk::Appear::new(nk::AppearStyle::POP, false),
             nc_moved: false,
             cc_layers: Default::default(),
-            cc_menu_layer: None,
             cc_layers_failed: false,
             cc_motion_serial: 10,
             cc_resources_visible: false,
@@ -1730,11 +1728,8 @@ impl Bar {
         for (_, (id, _, _)) in self.cc_layers.drain() {
             let _ = w.destroy_layer(id);
         }
-        if let Some((id, _)) = self.cc_menu_layer.take() {
-            let _ = w.destroy_layer(id);
-        }
+        self.cc.editor.drop_menu_layer(w);
         self.cc.editor.layered = false;
-        self.cc.editor.menu_layered = false;
         self.cc.editor.settling = None;
     }
     fn sync_cc_layers(&mut self, w: &mut Surface) -> nk_wayland::Result<()> {
@@ -1879,52 +1874,25 @@ impl Bar {
             })?;
         }
         self.cc.editor.layered = true;
-        if let Some(r) = self.cc.editor.menu_rect() {
-            if self.cc_menu_layer.is_some_and(|(_, old)| old != r) {
-                let (id, _) = self.cc_menu_layer.take().unwrap();
-                w.destroy_layer(id)?;
-            }
-            let layer = if let Some((id, _)) = self.cc_menu_layer {
-                id
-            } else {
-                let id = w.create_layer((r[2].ceil() as u32, r[3].ceil() as u32))?;
-                self.cc_menu_layer = Some((id, r));
-                w.set_layer_input_region(id, Some(&[]))?;
-                w.set_position(id, r[0], r[1])?;
-                id
-            };
-            let pane = Pane {
-                x: 0.,
-                y: 0.,
-                width: r[2],
-                height: r[3],
-                radius: 16.,
-                exponent: 2.,
-                pointer: None,
-            };
-            let mut material = crate::material::piece(
-                self.frame.tokens.as_ref().unwrap(),
+        // The size menu: its view lifted by the editor's host onto a layer over the tiles'.
+        let material = self.cc.editor.menu_rect().and_then(|r| {
+            crate::material::piece(
+                self.frame.tokens.as_ref()?,
                 "controlCenter",
                 true,
                 self.frame.reduce_transparency,
-                pane,
+                Pane {
+                    x: 0.,
+                    y: 0.,
+                    width: r[2],
+                    height: r[3],
+                    radius: 16.,
+                    exponent: 2.,
+                    pointer: None,
+                },
             )
-            .ok_or("missing menu material")?;
-            // The menu's view is laid out in its layer's space while the tiles are layers.
-            self.cc.editor.menu_layered = true;
-            w.paint_layer(layer, |frame| {
-                let mut c = Canvas::new(frame.pixel_width, frame.pixel_height, frame.scale);
-                self.cc.editor.paint_menu(&mut c, None);
-                Ok(c.finish())
-            })?;
-            material.states = self.cc.editor.menu_states();
-            w.set_layer_material(layer, Some(&material))?;
-        } else {
-            if let Some((id, _)) = self.cc_menu_layer.take() {
-                w.destroy_layer(id)?;
-            }
-            self.cc.editor.menu_layered = false;
-        }
+        });
+        self.cc.editor.sync_menu_layer(w, material)?;
         Ok(())
     }
 
@@ -2653,6 +2621,19 @@ impl Application for Bar {
                 self.tray_replies(w);
             }
             Event::Closed => w.close(),
+            // The size menu's layer: the editor's host routes its pointer to the menu's view.
+            Event::Layer { id, event } => {
+                if let Some((changed, act)) =
+                    self.cc.editor.menu_event(id, event, &self.frame.status)
+                {
+                    if let Some(act) = act {
+                        self.act(act, w);
+                    }
+                    if changed {
+                        self.refresh(w);
+                    }
+                }
+            }
             Event::Motion(x, y) => {
                 self.pointer = (x, y);
                 self.pointer_inside = true;

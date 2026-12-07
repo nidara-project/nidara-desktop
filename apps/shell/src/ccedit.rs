@@ -64,8 +64,12 @@ pub struct Editor {
     pub accent: [f64; 4],
     /// The scroll region's offset, as last laid out or asked.
     offset: f64,
-    view: nk::ViewState,
-    menu_view: nk::ViewState,
+    /// The panel and the size menu, two views of one host: it routes the pointer to the one
+    /// under it (to the one pressed while a press lasts), and lifts the menu onto a layer of
+    /// its own in Hyalo, whose pointer it routes there.
+    host: nk::Host,
+    panel_view: nk::ViewId,
+    menu_view: nk::ViewId,
     /// The menu on the panel's surface; its view is laid out `menu_shift` up and left of it
     /// (its own layer's origin in Hyalo, nothing without layers).
     menu_rect: Option<[f64; 4]>,
@@ -81,11 +85,15 @@ pub struct Editor {
 }
 impl Default for Editor {
     fn default() -> Self {
-        let mut view = nk::ViewState::new(VIEW_REGIONS);
+        let mut host = nk::Host::new();
+        let mut view = nk::HostView::new(VIEW_REGIONS);
         // The editor places the tiles' glass; the view's panes stay where they are laid.
-        view.set_slides(false);
-        let mut menu_view = nk::ViewState::new(MENU_REGIONS);
-        menu_view.set_slides(false);
+        view.state_mut().set_slides(false);
+        let panel_view = host.add(view, nk::Takes::Bounds);
+        let mut menu = nk::HostView::new(MENU_REGIONS);
+        menu.state_mut().set_slides(false);
+        let menu_view = host.add(menu, nk::Takes::Bounds);
+        host.show(menu_view, false);
         Self {
             active: false,
             layered: false,
@@ -103,7 +111,8 @@ impl Default for Editor {
             tiles: vec![],
             accent: [1., 1., 1., 0.2],
             offset: 0.,
-            view,
+            host,
+            panel_view,
             menu_view,
             menu_rect: None,
             menu_shift: (0., 0.),
@@ -153,6 +162,18 @@ fn target_of(key: &Key, menu: bool, open: Option<&'static str>) -> Option<Target
 }
 
 impl Editor {
+    fn view(&self) -> &nk::ViewState {
+        self.host.view(self.panel_view).state()
+    }
+    fn view_mut(&mut self) -> &mut nk::ViewState {
+        self.host.view_mut(self.panel_view).state_mut()
+    }
+    fn mview(&self) -> &nk::ViewState {
+        self.host.view(self.menu_view).state()
+    }
+    fn mview_mut(&mut self) -> &mut nk::ViewState {
+        self.host.view_mut(self.menu_view).state_mut()
+    }
     pub(super) fn sync(
         &mut self,
         stored: &layout::Stored,
@@ -344,7 +365,7 @@ impl Editor {
                     if self.menu.is_some() {
                         // While the menu is open it and Done are the only controls; the rows
                         // keep their room so nothing under them moves.
-                        let h = self.view.rect(&key.as_str().into()).map_or(32., |r| r[3]);
+                        let h = self.view().rect(&key.as_str().into()).map_or(32., |r| r[3]);
                         return nk::Placeholder::new(key, h).into();
                     }
                     let fits = layout::add(&self.stored, &|id| available(id, status), m.id, None)
@@ -475,29 +496,20 @@ impl Editor {
         let tokens = look.tokens;
         self.types = Some(look.types.clone());
         self.tokens = Some(tokens.clone());
+        let types = look.types.clone();
         let inner = [
             self.panel[0] + PAD,
             self.panel[1] + PAD,
             layout::GRID_WIDTH,
             (self.panel[3] - PAD - 12.).max(0.),
         ];
-        self.view.layout_in(
-            &views.0,
-            inner,
-            scale,
-            tokens.with_types(
-                self.types
-                    .as_ref()
-                    .expect("tokens and type scale loaded together"),
-            ),
-            text,
-            now,
-        );
-        if let Some(r) = self.view.rect(&SCROLL.into()) {
+        self.view_mut()
+            .layout_in(&views.0, inner, scale, tokens.with_types(&types), text, now);
+        if let Some(r) = self.view().rect(&SCROLL.into()) {
             self.viewport = r;
         }
-        self.offset = self.view.scroll_offset(&SCROLL.into()).unwrap_or(0.);
-        if let Some(g) = self.view.rect(&GRID.into())
+        self.offset = self.view().scroll_offset(&SCROLL.into()).unwrap_or(0.);
+        if let Some(g) = self.view().rect(&GRID.into())
             && (g[0], g[1]) != self.origin
         {
             self.origin = (g[0], g[1]);
@@ -518,31 +530,31 @@ impl Editor {
             // In Hyalo the menu is drawn on its own layer, over the tiles' layers.
             self.menu_shift = if self.layered { (x, y) } else { (0., 0.) };
             let at = [x - self.menu_shift.0, y - self.menu_shift.1, MENU_W, h];
-            self.menu_view.layout_in(
-                &menu,
-                at,
-                scale,
-                tokens.with_types(
-                    self.types
-                        .as_ref()
-                        .expect("tokens and type scale loaded together"),
-                ),
-                text,
-                now,
-            );
+            self.mview_mut()
+                .layout_in(&menu, at, scale, tokens.with_types(&types), text, now);
             self.menu_rect = Some([x, y, MENU_W, h]);
+            let menu = self.menu_view;
+            self.host.view_mut(menu).set_bounds(at);
+            // Lifted, the host shows it on its layer; on the panel's surface, over the panel.
+            if !self.layered {
+                self.host.show(menu, true);
+            }
         } else {
-            self.menu_view.blur();
-            self.menu_view.pointer_leave();
+            self.mview_mut().blur();
+            if self.host.lift_of(self.menu_view).is_none() {
+                self.host.show(self.menu_view, false);
+            }
         }
+        let panel = self.panel;
+        self.host.view_mut(self.panel_view).set_bounds(panel);
         if let Some((t, ring)) = self.want
             && self.request(t, ring)
         {
             self.want = None;
         }
-        self.last = self.view.frame(tokens, now);
+        self.last = self.view_mut().frame(tokens, now);
         if self.menu_rect.is_some() {
-            self.menu_last = self.menu_view.frame(tokens, now);
+            self.menu_last = self.mview_mut().frame(tokens, now);
         }
     }
 
@@ -550,27 +562,28 @@ impl Editor {
     fn request(&mut self, t: Target, ring: bool) -> bool {
         let (in_menu, key) = key_of(t, self.menu);
         let (on, off) = if in_menu {
-            (&mut self.menu_view, &mut self.view)
+            (self.menu_view, self.panel_view)
         } else {
-            (&mut self.view, &mut self.menu_view)
+            (self.panel_view, self.menu_view)
         };
-        on.request(&key, false);
-        if on.focus() != Some(&key) {
+        let view = self.host.view_mut(on).state_mut();
+        view.request(&key, false);
+        if view.focus() != Some(&key) {
             return false;
         }
-        off.blur();
         if !ring {
-            on.hide_ring();
+            view.hide_ring();
         }
+        self.host.view_mut(off).blur();
         true
     }
     /// The focused control, of either view.
     pub fn focus(&self) -> Option<Target> {
-        self.menu_view
+        self.mview()
             .focus()
             .and_then(|k| target_of(k, true, self.menu))
             .or_else(|| {
-                self.view
+                self.view()
                     .focus()
                     .and_then(|k| target_of(k, false, self.menu))
             })
@@ -579,8 +592,8 @@ impl Editor {
     pub fn set_focus(&mut self, t: Option<Target>, ring: bool) {
         match t {
             None => {
-                self.view.blur();
-                self.menu_view.blur();
+                self.view_mut().blur();
+                self.mview_mut().blur();
                 self.want = None;
             }
             Some(t) => {
@@ -591,8 +604,9 @@ impl Editor {
         }
     }
     fn unscroll(&mut self) {
-        self.view
-            .scroll_region(&SCROLL.into(), ScrollBy::Pixels(-self.offset));
+        let back = -self.offset;
+        self.view_mut()
+            .scroll_region(&SCROLL.into(), ScrollBy::Pixels(back));
         self.offset = 0.;
     }
 
@@ -711,13 +725,12 @@ impl Editor {
     /// The control under `p` that acts: the menu's over everything while it is open, else
     /// the panel's innermost; a tile only in edit mode with no menu open.
     pub fn target(&self, p: (f64, f64)) -> Option<Target> {
-        if let Some(r) = self.menu_rect
-            && inside(r, p)
-        {
-            let q = (p.0 - self.menu_shift.0, p.1 - self.menu_shift.1);
-            return hit(&self.menu_view, q).and_then(|k| target_of(&k, true, self.menu));
+        // The menu on the panel's surface is over it; lifted onto its layer, it takes its
+        // pointer there.
+        if self.host.at(p) == Some(self.menu_view) {
+            return hit(self.mview(), p).and_then(|k| target_of(&k, true, self.menu));
         }
-        let t = hit(&self.view, p).and_then(|k| target_of(&k, false, self.menu))?;
+        let t = hit(self.view(), p).and_then(|k| target_of(&k, false, self.menu))?;
         match t {
             Target::Toggle => Some(t),
             Target::Tile(_) if !self.active => None,
@@ -746,7 +759,7 @@ impl Editor {
         {
             let added = matches!(target, Target::Add(_));
             let r = if added {
-                self.view.rect(&key_of(target, None).1)?
+                self.view().rect(&key_of(target, None).1)?
             } else {
                 self.tiles.iter().find(|t| t.tile.id == id)?.rect
             };
@@ -777,29 +790,14 @@ impl Editor {
             });
             return None;
         }
-        // A button: pressed in its view, it acts on release over itself.
-        let now = std::time::Instant::now();
-        if key_of(target, self.menu).0 {
-            self.menu_view
-                .pointer_motion(p.0 - self.menu_shift.0, p.1 - self.menu_shift.1);
-            self.menu_view.button(true, now);
-        } else {
-            self.view.pointer_motion(p.0, p.1);
-            self.view.button(true, now);
-        }
+        // A button: the host gives the press to its view, and it acts on release over itself.
+        self.host.press(p, std::time::Instant::now());
         self.pressed = Some(target);
         None
     }
     pub fn motion(&mut self, p: (f64, f64), status: &Status) -> bool {
         if self.hold.is_none() {
-            let mut changed = self.view.pointer_motion(p.0, p.1);
-            changed |= if self.menu_rect.is_some() {
-                self.menu_view
-                    .pointer_motion(p.0 - self.menu_shift.0, p.1 - self.menu_shift.1)
-            } else {
-                self.menu_view.pointer_leave()
-            };
-            return changed;
+            return self.host.motion(p);
         }
         let Some(h) = &mut self.hold else {
             return false;
@@ -825,22 +823,14 @@ impl Editor {
         true
     }
     pub fn leave(&mut self) -> bool {
-        self.view.pointer_leave() | self.menu_view.pointer_leave()
+        self.host.leave()
     }
     pub fn release(&mut self, status: &Status) -> Option<Act> {
         let now = std::time::Instant::now();
         if let Some(pressed) = self.pressed.take() {
-            let in_menu = key_of(pressed, self.menu).0;
-            let released = if in_menu {
-                self.menu_view
-                    .button(false, now)
-                    .and_then(|a| target_of(&a.key, true, self.menu))
-            } else {
-                self.view
-                    .button(false, now)
-                    .and_then(|a| target_of(&a.key, false, self.menu))
-            };
-            return released
+            let (view, activated) = self.host.release(now)?;
+            return activated
+                .and_then(|a| target_of(&a.key, view == self.menu_view, self.menu))
                 .filter(|t| *t == pressed)
                 .and_then(|t| self.action(t, status));
         }
@@ -866,13 +856,13 @@ impl Editor {
     /// The scroll region moved by `delta` now: the grid and the tiles follow it.
     fn scroll_now(&mut self, delta: f64) -> bool {
         if !self
-            .view
+            .view_mut()
             .scroll_region(&SCROLL.into(), ScrollBy::Pixels(delta))
         {
             return false;
         }
         let to = self
-            .view
+            .view_mut()
             .scroll_offset(&SCROLL.into())
             .unwrap_or(self.offset);
         self.origin.1 -= to - self.offset;
@@ -957,9 +947,9 @@ impl Editor {
                 .filter_map(|n| target_of(&n.key, menu, self.menu))
                 .collect()
         };
-        let mut out = of(&self.view, false);
+        let mut out = of(self.view(), false);
         if self.menu_rect.is_some() {
-            out.extend(of(&self.menu_view, true));
+            out.extend(of(self.mview(), true));
         }
         out
     }
@@ -1025,9 +1015,9 @@ impl Editor {
         }
         let (in_menu, key) = key_of(t, self.menu);
         if !in_menu {
-            return self.view.rect(&key);
+            return self.view().rect(&key);
         }
-        let r = self.menu_view.rect(&key)?;
+        let r = self.mview().rect(&key)?;
         Some([
             r[0] + self.menu_shift.0,
             r[1] + self.menu_shift.1,
@@ -1095,9 +1085,9 @@ impl Editor {
                 }
             }
         };
-        collect(&self.view, false);
+        collect(self.view(), false);
         if self.menu_rect.is_some() {
-            collect(&self.menu_view, true);
+            collect(self.mview(), true);
         }
         for (target, enabled, checked) in controls {
             let ordinal = match target {
@@ -1152,7 +1142,7 @@ impl Editor {
                 Role::Alert,
                 self.error_text(look),
             );
-            n.bounds = bounds(self.view.rect(&"e:err".into()).unwrap_or([
+            n.bounds = bounds(self.view().rect(&"e:err".into()).unwrap_or([
                 self.panel[0] + PAD,
                 self.panel[1] + self.panel[3] - 88.,
                 self.panel[2] - 2. * PAD,
@@ -1277,10 +1267,10 @@ impl Editor {
     pub fn paint(&mut self, c: &mut Canvas, look: &mut Look, base: Option<Color>) {
         self.accent = look.window.tokens.look.accent.components.map(f64::from);
         self.accent[3] = 0.2;
-        let Some(tokens) = self.tokens.clone() else {
+        let (Some(tokens), Some(types)) = (self.tokens.clone(), self.types.clone()) else {
             return;
         };
-        self.last = self.view.frame(&tokens, std::time::Instant::now());
+        self.last = self.view_mut().frame(&tokens, std::time::Instant::now());
         if let Some(base) = base {
             for p in self.last.panes.iter().filter(|p| {
                 !p.key.0.starts_with("e:f:") && !(self.layered && p.key.0.starts_with("e:x:"))
@@ -1288,13 +1278,9 @@ impl Editor {
                 base_rect(c, p, base);
             }
         }
-        if let Err(e) = self.view.paint(
+        if let Err(e) = self.view().paint(
             c,
-            tokens.with_types(
-                self.types
-                    .as_ref()
-                    .expect("tokens and type scale loaded together"),
-            ),
+            tokens.with_types(&types),
             &mut |_, _| None,
             base.is_some().then_some(&self.last),
         ) {
@@ -1302,7 +1288,7 @@ impl Editor {
         }
         if !self.layered {
             let badges: Vec<_> = self
-                .view
+                .view_mut()
                 .placed()
                 .iter()
                 .filter(|n| n.key.0.starts_with("e:x:") && n.key.0.ends_with("/s"))
@@ -1333,27 +1319,86 @@ impl Editor {
     }
     /// The size menu, on its own layer in Hyalo or on the panel without layers.
     pub fn paint_menu(&mut self, c: &mut Canvas, base: Option<Color>) {
-        let Some(tokens) = self.tokens.clone() else {
+        let (Some(tokens), Some(types)) = (self.tokens.clone(), self.types.clone()) else {
             return;
         };
-        self.menu_last = self.menu_view.frame(&tokens, std::time::Instant::now());
+        self.menu_last = self.mview_mut().frame(&tokens, std::time::Instant::now());
         if let Some(base) = base {
             for p in &self.menu_last.panes {
                 base_rect(c, p, base);
             }
         }
-        if let Err(e) = self.menu_view.paint(
+        if let Err(e) = self.mview().paint(
             c,
-            tokens.with_types(
-                self.types
-                    .as_ref()
-                    .expect("tokens and type scale loaded together"),
-            ),
+            tokens.with_types(&types),
             &mut |_, _| None,
             base.is_some().then_some(&self.menu_last),
         ) {
             eprintln!("nidara-shell: the CC size menu cannot be drawn: {e}");
         }
+    }
+    /// The size menu on a layer of its own (Hyalo), over the tiles' layers: the host lifts
+    /// its view there while it is open, at its rect, with `material` for its glass, and
+    /// routes the layer's pointer to it (`menu_event`); it takes it down when the menu closes.
+    /// False when the compositor has no layers: the menu is drawn on the panel.
+    pub fn sync_menu_layer(
+        &mut self,
+        w: &mut nk_wayland::Surface,
+        material: Option<nk_wayland::Material>,
+    ) -> nk_wayland::Result<bool> {
+        let menu = self.menu_view;
+        let (Some(r), Some(mut material)) = (self.menu_rect, material) else {
+            self.host.lower(w, menu);
+            self.menu_layered = false;
+            return Ok(false);
+        };
+        if self.host.lift_of(menu).is_none_or(|(_, at)| at != r)
+            && !self.host.lift(w, menu, r, Some(&material))?
+        {
+            self.menu_layered = false;
+            return Ok(false);
+        }
+        self.menu_layered = true;
+        let (Some(tokens), Some(types)) = (self.tokens.clone(), self.types.clone()) else {
+            return Ok(true);
+        };
+        self.host.touch(menu);
+        let mut last = None;
+        self.host.paint_lifted(w, menu, |c, view, _| {
+            let frame = view.state_mut().frame(&tokens, std::time::Instant::now());
+            view.state_mut()
+                .paint(c, tokens.with_types(&types), &mut |_, _| None, None)?;
+            last = Some(frame);
+            Ok(())
+        })?;
+        if let Some(frame) = last {
+            self.menu_last = frame;
+        }
+        material.states = self.menu_last.states.clone();
+        if let Some((layer, _)) = self.host.lift_of(menu) {
+            w.set_layer_material(layer, Some(&material))?;
+        }
+        Ok(true)
+    }
+    /// Takes the menu's layer down, whatever is open.
+    pub fn drop_menu_layer(&mut self, w: &mut nk_wayland::Surface) {
+        self.host.lower(w, self.menu_view);
+        self.menu_layered = false;
+    }
+    /// A pointer event on the menu's layer: whether what shows changed, and what a row
+    /// released over itself asks. None when the layer is not the menu's.
+    pub fn menu_event(
+        &mut self,
+        layer: nk_wayland::LayerId,
+        event: nk_wayland::LayerEvent,
+        status: &Status,
+    ) -> Option<(bool, Option<Act>)> {
+        let (view, lifted) = self.host.layer_event(layer, event)?;
+        let act = lifted
+            .activated
+            .and_then(|a| target_of(&a.key, view == self.menu_view, self.menu))
+            .and_then(|t| self.action(t, status));
+        Some((lifted.changed, act))
     }
     /// The menu on the panel's surface, while it is open.
     pub fn menu_rect(&self) -> Option<[f64; 4]> {
@@ -1455,7 +1500,7 @@ mod tests {
             .unwrap()
             .0
             .clone();
-        let done = editor.view.rect(&DONE.into()).unwrap();
+        let done = editor.view().rect(&DONE.into()).unwrap();
         assert!(alert.bounds.height >= 30., "two lines: {:?}", alert.bounds);
         assert!(alert.bounds.y >= editor.viewport[1] + editor.viewport[3]);
         assert!(alert.bounds.y + alert.bounds.height <= done[1]);
@@ -1568,7 +1613,7 @@ mod tests {
         assert!(!editor.pending);
         // The view lays the scrolled grid where the editor already has it.
         relay(&mut editor, &status);
-        let g = editor.view.rect(&GRID.into()).unwrap();
+        let g = editor.view().rect(&GRID.into()).unwrap();
         assert_eq!((g[0], g[1]), editor.origin);
     }
 
@@ -1620,7 +1665,7 @@ mod tests {
         let Some((editor, _)) = ready() else {
             return;
         };
-        let g = editor.view.rect(&GRID.into()).unwrap();
+        let g = editor.view().rect(&GRID.into()).unwrap();
         assert_eq!(
             editor.origin,
             (g[0], g[1]),
@@ -1637,7 +1682,7 @@ mod tests {
         assert!(free.iter().all(|p| p.opacity == 0.16));
         for p in &editor.tiles {
             let badge = editor
-                .view
+                .view()
                 .rect(&format!("e:x:{}", p.tile.id).as_str().into());
             if layout::meta_of(p.tile.id).unwrap().fixed {
                 assert!(badge.is_none(), "{} is fixed", p.tile.id);
@@ -1650,7 +1695,7 @@ mod tests {
                 );
             }
         }
-        let done = editor.view.rect(&DONE.into()).unwrap();
+        let done = editor.view().rect(&DONE.into()).unwrap();
         assert!(
             done[1] >= editor.viewport[1] + editor.viewport[3],
             "Done below the scroll"
@@ -1662,7 +1707,7 @@ mod tests {
         let Some((mut editor, status)) = ready() else {
             return;
         };
-        let done = editor.view.rect(&DONE.into()).unwrap();
+        let done = editor.view().rect(&DONE.into()).unwrap();
         assert!(editor.press(centre(done), &status).is_none());
         assert!(editor.active, "nothing on the press");
         editor.motion((done[0] - 40., done[1] - 40.), &status);
@@ -1706,7 +1751,7 @@ mod tests {
         // While it is open, it and Done are the only controls the pointer reaches.
         assert!(
             editor
-                .view
+                .view()
                 .rect(&format!("e:x:{id}").as_str().into())
                 .is_none()
         );
