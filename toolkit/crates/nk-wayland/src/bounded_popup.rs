@@ -9,8 +9,9 @@ pub enum PopupSide {
     Above,
     Left,
     /// Centred on the anchor, on its outward side: a dock's menus and chooser open over
-    /// their item, from a bottom, left or right dock.
+    /// their item, from a bottom, left or right dock; a top bar's menus under theirs.
     AboveCentered,
+    BelowCentered,
     RightCentered,
     LeftCentered,
 }

@@ -298,9 +298,10 @@ fn sized(natural: (u32, u32), side: PopupSide, pointing: bool) -> (u32, u32) {
     }
     let even = |v: u32| v + v % 2;
     match side {
-        PopupSide::Below | PopupSide::Above | PopupSide::AboveCentered => {
-            (even(natural.0), natural.1)
-        }
+        PopupSide::Below
+        | PopupSide::Above
+        | PopupSide::AboveCentered
+        | PopupSide::BelowCentered => (even(natural.0), natural.1),
         _ => (natural.0, even(natural.1)),
     }
 }
@@ -314,9 +315,10 @@ fn spaced(anchor: [i32; 4], side: PopupSide, pointing: bool, gap: i32) -> [i32; 
     }
     let [x, y, w, h] = anchor;
     match side {
-        PopupSide::Below | PopupSide::Above | PopupSide::AboveCentered => {
-            [x, y - gap, w, h + 2 * gap]
-        }
+        PopupSide::Below
+        | PopupSide::Above
+        | PopupSide::AboveCentered
+        | PopupSide::BelowCentered => [x, y - gap, w, h + 2 * gap],
         _ => [x - gap, y, w + 2 * gap, h],
     }
 }

@@ -62,6 +62,10 @@ impl PopupPlacement {
                 positioner.set_anchor(xdg_positioner::Anchor::Top);
                 positioner.set_gravity(xdg_positioner::Gravity::Top);
             }
+            PopupSide::BelowCentered => {
+                positioner.set_anchor(xdg_positioner::Anchor::Bottom);
+                positioner.set_gravity(xdg_positioner::Gravity::Bottom);
+            }
             PopupSide::RightCentered => {
                 positioner.set_anchor(xdg_positioner::Anchor::Right);
                 positioner.set_gravity(xdg_positioner::Gravity::Right);

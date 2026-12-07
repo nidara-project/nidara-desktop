@@ -858,17 +858,11 @@ impl Bar {
         if self.look.as_mut().is_some_and(Look::refresh) {
             self.refresh(w);
         }
-        // No pointer: a menu hangs flush with its capsule's outer edge, the system menu
-        // from the left one's left, the tray's from the right one's right (the TS bar's).
-        let end = under != Item::Logo;
-        let Some(g) = (if end {
-            self.layout.glass.last()
-        } else {
-            self.layout.glass.first()
-        }) else {
+        // No pointer: a menu hangs under the icon that opened it, centred on it (the output's
+        // edge slides it back in when there is no room).
+        let Some(&(_, r)) = self.layout.items.iter().find(|(i, _)| *i == under) else {
             return false;
         };
-        let x = if end { g[0] + g[2] } else { g[0] };
         self.close_popup(w);
         let Some(look) = self.look.as_mut() else {
             return false;
@@ -885,13 +879,18 @@ impl Bar {
                     "shell.bar.tray"
                 }),
                 anchor: None,
-                rect: [x.round() as i32, m::MENU_TOP as i32 - 1, 1, 1],
-                side: nk_wayland::PopupSide::Below,
+                rect: [
+                    r[0].round() as i32,
+                    m::MENU_TOP as i32 - 1,
+                    r[2].round() as i32,
+                    1,
+                ],
+                side: nk_wayland::PopupSide::BelowCentered,
                 serial,
                 keyboard: serial.is_none(),
                 ordinal: self.popups,
                 pointer: false,
-                align_end: end,
+                align_end: false,
             },
         );
         match opened {
