@@ -2353,6 +2353,33 @@ caller alone. Hyalo owns `org.freedesktop.a11y.Manager` in a session (`--session
 - Libatspi's capability bits do NOT prove this works — its legacy fallback reports monitoring with
   no key ever arriving. Count `KeyEvent`s.
 
+### A window closing gives the keyboard back to the layer it took it from
+
+`wm/mod.rs` `focus_window` / `window_destroyed` (`Managed::keyboard_from`). When a window takes
+the keyboard from a shell layer that asks for it (the open Control Center, `OnDemand`), it
+remembers that layer; closing while focused, it gives the keyboard back there if the layer is
+still mapped and still asks for it, else to the window focused before it on its workspace, as
+before. The case: the Wi-Fi prompt (#1184) opened from the CC took the keyboard and, closing,
+left it nowhere (no window was focused), so Escape no longer closed the CC. Taken from a window,
+`keyboard_from` is none and nothing changes. Checked by `apps/shell/check-cc-headless.sh`
+(its Escape steps fail with this return disabled).
+
+⚠️ **A CC opened by a click on the bar does not take the keyboard**: the strip asks for none
+when clicked, and the panel only asks (`OnDemand`) once open, so Escape works only after a click
+inside it. Open with the owner, not decided here.
+
+### The nested (winit) backend swaps only a frame it drew
+
+`backend/winit.rs` `render`. Smithay's `render_output` makes the window's EGL surface current only
+when it draws; the ink poll (`backend/mod.rs`, a timer, `GlesRenderer::with_context`) leaves the
+context surfaceless. A swap on a frame with no damage then fails (`BAD_SURFACE`), smithay's
+surface recreation fails too (`BadAlloc`: the old surface still holds the native window), and
+winit, told by `pre_present_notify` that a frame was coming, never asks for another redraw: the
+nested Hyalo stops, and its clients get no frame callback again. Their pending input regions,
+sizes and keyboard modes never land (the bar's tray menu, the CC's grown surface). Log:
+`winit: submit failed err=ContextLost(EGLCreateSurface(BadAlloc))` ~1.6 s in. Racy, but the bar
+harness hit it on every run with a Hyalo before this fix.
+
 ### Menus: their grab, and where the keyboard goes when they close
 
 `shell/mod.rs` `grab` and `popup_destroyed` (`popup_gave_keyboard_back`). A menu that closes on a

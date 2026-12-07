@@ -1089,6 +1089,12 @@ Out-of-grid moves are no-op/rollback; only capacity refusals use cc.menu.size-fu
   menu and legitimately prevents dock re-entry while its grab remains (#1040).
   A screenshot showing that menu is not evidence of a magnification regression.
   See `apps/shell/POPUP-REENTRY.md`; CI inclusion is only a nightly proposal.
+- A nested Hyalo older than the winit swap fix (`references/hyalo.md`, "The nested (winit)
+  backend swaps only a frame it drew") stops drawing ~1.6 s in, and the bar's later commits
+  never land (the tray menu, the CC's grown surface time out). Until it is installed, pass
+  `HYALO_BIN=<repo>/hyalo/target/release/nidara-hyalo`.
+- A reader's activation (`do_action`) gives a layer no keyboard: a check that then sends keys to
+  the CC first clicks into it with the pointer, as a person does.
 - Never build while the headless check runs: on this machine the load alone makes
   `nidara-hyalo msg` time out and the check fail for no reason of its own.
 - The fonts have no bold and the text engine refuses to fake one: a figure that must

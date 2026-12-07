@@ -384,7 +384,14 @@ def run(ctx):
     time.sleep(1.5);ctx['shot'](log/'cc-wifi.png')
     click('Scan')
     until('scan reaches Network1',lambda:any(m=='Scan' for m,_ in actions()))
-    click('Secure test')
+    # As a person does it: with the pointer, which also gives the Control Center the keyboard.
+    # The prompt takes the keyboard from it and must give it back when it closes: the Escape
+    # steps below need it (the reader's activation above gives the panel no keyboard).
+    secure=until('control Secure test',lambda:node('Secure test'))
+    at=secure.get_component_iface().get_extents(Atspi.CoordType.WINDOW)
+    surface=ctx['bar_layer']()
+    x,y=surface['x']+at.x+at.width//2,surface['y']+at.y+at.height//2
+    pipe.write(f'move {x} {y}\n');time.sleep(.3);pipe.write(f'click {x} {y}\n')
     respond_wifi(ctx, pipe)
     until('credential submitted without a blocked Connect lane',lambda:any(m=='SubmitSecrets' and p['valid'] for m,p in actions()))
     assert 'privatepassword' not in (log/'shell.log').read_text()
