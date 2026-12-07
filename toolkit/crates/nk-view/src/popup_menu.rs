@@ -231,7 +231,7 @@ impl Rows {
             background: m.background,
         };
         let mut view = ViewState::new(REGIONS);
-        let (w, h) = crate::layer_menu::measure(
+        let (w, h) = crate::list_menu::measure(
             &mut view,
             &list,
             at.width.0,
@@ -289,7 +289,7 @@ impl Rows {
             .focus()
             .and_then(|k| self.rows.iter().position(|r| r == k));
         let to = match at {
-            Some(at) => crate::layer_menu::step(sym, at, n),
+            Some(at) => crate::list_menu::step(sym, at, n),
             // Nothing lit yet: Down and Home light the first row, Up and End the last.
             None => match sym {
                 0xff54 | 0xff50 if n > 0 => Some(0),

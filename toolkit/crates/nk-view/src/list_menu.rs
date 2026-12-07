@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
-//! An owner's list on a layer of its own surface (VIEW.md §13.9), for a surface that cannot
-//! open popups: a lock surface has no `xdg_popup` (ext-session-lock), so the login and lock
-//! screens' menus open here. The list is a synchronized subsurface over the surface, its
-//! glass Hyalo's (`nidara-layers-v1`), so it sits on the content and never under it, as a
-//! popup would.
+//! An owner's list as a view of its surface's host (VIEW.md §13.9, #1296 step 2c), for a
+//! surface that cannot open popups: a lock surface has no `xdg_popup` (ext-session-lock), so
+//! the login and lock screens' menus open here. The host lifts the view onto a layer of the
+//! surface (`Host::lift`, `nidara-layers-v1`), its glass Hyalo's, so it sits on the content
+//! and never under it, as a popup would; the host routes the layer's pointer to it.
 //!
 //! It is what `Window`'s popup is, without the popup: the same rows, the same keys (the
 //! arrows, Home and End move; Enter and Space choose; Escape closes; Tab closes and moves
@@ -12,20 +12,22 @@
 //! for free: where it goes (below the owner, above it when there is no room, kept inside the
 //! surface) and the click outside it that closes it, which the surface's host reports.
 //!
-//! The host keeps one and routes to it: the layer's pointer events (`event`), the surface's
-//! keys while it is open (`key`), a press elsewhere (`close`). A row chosen comes back as its
-//! index, which `choose` hands to the owner as the popup's choice is.
+//! The app gives it a view of its host to live in, and hands it the layer's pointer events
+//! (`event`), the surface's keys while it is open (`key`) and a press elsewhere (`close`). A
+//! row chosen comes back as its index, which `choose` hands to the owner as the popup's
+//! choice is.
 use crate::components::{ListSpec, Request as ComponentRequest};
 use crate::host::Glyphs;
+use crate::host_view::{Host, ViewId};
 use crate::state::{Activated, ViewState};
 use crate::view::Key;
 use crate::window::WindowLook;
 use nk_text::TextBackend;
-use nk_wayland::{LayerEvent, LayerId, Material, Pane, Result, Surface};
+use nk_wayland::{LayerEvent, LayerId, Pane, Result, Surface};
 use std::time::Instant;
 
-/// Where the list's region ids start, clear of the surface's own view.
-const MENU_ROOT: u32 = 2_000_000;
+/// Where a list's region ids start, clear of the surface's own view: give its view these.
+pub const MENU_REGIONS: u32 = 2_000_000;
 /// Between the owner and its list.
 const GAP: f64 = 4.;
 
@@ -101,26 +103,46 @@ pub fn choose(state: &mut ViewState, owner: &Key, n: usize) -> Option<Activated>
     state.respond(owner, ComponentRequest::Set(value))
 }
 
-pub struct LayerMenu {
-    id: LayerId,
+pub struct ListMenu {
     owner: Key,
+    /// The view the owner is in.
+    from: ViewId,
+    /// The view the list is in, lifted onto a layer while it is open.
+    view: ViewId,
     list: ListSpec,
-    view: ViewState,
-    /// Where it is on the surface, and its size.
-    rect: [f64; 4],
-    material: Option<Material>,
-    dirty: bool,
 }
 
-impl LayerMenu {
-    /// Opens `owner`'s list on a new layer of `window`: below the owner, or above it when
-    /// there is no room below, kept inside `surface` (the surface's size). Opened from the
-    /// keyboard (`keys`), its chosen row is lit from the start. `None` when the owner is not
-    /// laid out, its list is empty or the compositor has no layers.
+/// Where a list of `size` goes for an owner at `owner`: below it, or above it when there is
+/// less room below; its left edge on the owner's, or its right edge on the owner's when that
+/// keeps it on the surface (a bar's menu at the right of the screen). The host's rule, so no
+/// list computes its own place.
+pub fn beside(owner: crate::Rect, size: (f64, f64), surface: (f64, f64)) -> (f64, f64) {
+    let below = surface.1 - (owner[1] + owner[3] + GAP);
+    let above = owner[1] - GAP;
+    let y = if size.1 <= below || below >= above {
+        owner[1] + owner[3] + GAP
+    } else {
+        owner[1] - GAP - size.1
+    };
+    let x = if owner[0] + size.0 <= surface.0 {
+        owner[0]
+    } else {
+        (owner[0] + owner[2] - size.0).max(0.)
+    };
+    (x.round(), y.round())
+}
+
+impl ListMenu {
+    /// Opens `owner`'s list (the owner in the host's view `from`) in the host's view `view`,
+    /// lifted onto a layer of `window` beside the owner, kept inside `surface` (the surface's
+    /// size). Opened from the keyboard (`keys`), its chosen row is lit from the start. `None`
+    /// when the owner is not laid out, its list is empty or the compositor has no layers.
     #[allow(clippy::too_many_arguments)]
     pub fn open(
+        host: &mut Host,
         window: &mut Surface,
-        state: &mut ViewState,
+        from: ViewId,
+        view: ViewId,
         owner: Key,
         list: &ListSpec,
         keys: bool,
@@ -132,17 +154,20 @@ impl LayerMenu {
         if !window.supports_layers() {
             return Ok(None);
         }
+        let state = host.view_mut(from).state_mut();
         let (Some(list), Some(r)) = (state.resolve_list(&owner, list), state.rect(&owner)) else {
             return Ok(None);
         };
         if list.items.is_empty() {
             return Ok(None);
         }
-        let mut view = ViewState::new(MENU_ROOT);
         let below = surface.1 - (r[1] + r[3] + GAP);
         let above = r[1] - GAP;
+        let menu = host.view_mut(view);
+        *menu.state_mut() = ViewState::new(MENU_REGIONS);
+        menu.set_style(look.tokens.clone(), look.types.clone(), false);
         let (w, h) = measure(
-            &mut view,
+            menu.state_mut(),
             &list,
             r[2],
             (surface.0, below.max(above).max(1.)),
@@ -150,48 +175,37 @@ impl LayerMenu {
             look.tokens.with_types(&look.types),
             text,
         );
-        let y = if h <= below || below >= above {
-            r[1] + r[3] + GAP
-        } else {
-            r[1] - GAP - h
-        };
-        // Its left edge on the owner's, or its right edge on the owner's when that keeps it
-        // on the surface (a bar's menu at the right of the screen).
-        let x = if r[0] + w <= surface.0 {
-            r[0]
-        } else {
-            (r[0] + r[2] - w).max(0.)
-        };
-        let id = window.create_layer((w.ceil() as u32, h.ceil() as u32))?;
-        window.set_position(id, x.round(), y.round())?;
-        window.set_layer_input_region(id, None)?;
+        let (x, y) = beside(r, (w, h), surface);
+        let (w, h) = (w.ceil(), h.ceil());
+        menu.set_bounds([0., 0., w, h]);
         let row = list.items[list.selected].key.clone();
-        view.request(&row, false);
+        menu.state_mut().request(&row, false);
         if !keys {
-            view.hide_ring();
+            menu.state_mut().hide_ring();
         }
-        state.set_expanded(Some(owner.clone()));
         let material = look.panel.at(w.min(h)).ok().map(|mut g| {
             g.shapes = vec![Pane {
                 x: 0.,
                 y: 0.,
-                width: w.ceil(),
-                height: h.ceil(),
+                width: w,
+                height: h,
                 radius: list.radius,
                 exponent: 2.,
                 pointer: None,
             }];
             g
         });
-        window.set_layer_material(id, material.as_ref())?;
+        if !host.lift(window, view, [x, y, w, h], material.as_ref())? {
+            return Ok(None);
+        }
+        host.view_mut(from)
+            .state_mut()
+            .set_expanded(Some(owner.clone()));
         Ok(Some(Self {
-            id,
             owner,
-            list,
+            from,
             view,
-            rect: [x.round(), y.round(), w.ceil(), h.ceil()],
-            material,
-            dirty: true,
+            list,
         }))
     }
 
@@ -200,46 +214,38 @@ impl LayerMenu {
     }
 
     /// The layer it is on, to route `Event::Layer` by.
-    pub fn layer(&self) -> LayerId {
-        self.id
+    pub fn layer(&self, host: &Host) -> Option<LayerId> {
+        host.lift_of(self.view).map(|(l, _)| l)
     }
 
     /// Whether a point of the surface falls on the list.
-    pub fn contains(&self, x: f64, y: f64) -> bool {
-        let [rx, ry, w, h] = self.rect;
-        x >= rx && y >= ry && x < rx + w && y < ry + h
+    pub fn contains(&self, host: &Host, x: f64, y: f64) -> bool {
+        host.lift_of(self.view)
+            .is_some_and(|(_, [rx, ry, w, h])| x >= rx && y >= ry && x < rx + w && y < ry + h)
     }
 
-    /// The pointer on the list: a row under it lit, a row released on chosen.
-    pub fn event(&mut self, event: LayerEvent) -> Option<usize> {
-        match event {
-            LayerEvent::Motion(x, y) => self.dirty |= self.view.pointer_motion(x, y),
-            LayerEvent::Leave => self.dirty |= self.view.pointer_leave(),
-            LayerEvent::Button { pressed, .. } => {
-                let a = self.view.button(pressed, Instant::now());
-                self.dirty = true;
-                return a.and_then(|a| self.list.items.iter().position(|i| i.key == a.key));
-            }
-            LayerEvent::Scroll(amount) => self.dirty |= self.view.scroll(amount.into()),
-            _ => {}
-        }
-        None
+    /// The pointer on the list, through its host: a row under it lit, a row released on
+    /// chosen.
+    pub fn event(&mut self, host: &mut Host, event: LayerEvent) -> Option<usize> {
+        let (_, lifted) = host.layer_event(self.layer(host)?, event)?;
+        let a = lifted.activated?;
+        self.list.items.iter().position(|i| i.key == a.key)
     }
 
     /// A key while it is open.
-    pub fn key(&mut self, sym: u32) -> MenuKey {
+    pub fn key(&mut self, host: &mut Host, sym: u32) -> MenuKey {
         let n = self.list.items.len();
-        let at = self
-            .view
+        let view = host.view_mut(self.view).state_mut();
+        let at = view
             .focus()
             .and_then(|key| self.list.items.iter().position(|i| &i.key == key))
             .unwrap_or(self.list.selected)
             .min(n.saturating_sub(1));
         if let Some(to) = step(sym, at, n) {
             // The keyboard takes over from the pointer: only its row is lit.
-            self.view.pointer_leave();
-            self.view.request(&self.list.items[to].key, false);
-            self.dirty = true;
+            view.pointer_leave();
+            view.request(&self.list.items[to].key, false);
+            host.touch(self.view);
             return MenuKey::Moved;
         }
         match sym {
@@ -252,8 +258,8 @@ impl LayerMenu {
     }
 
     /// Whether its rows are still moving (a press fading), so the host keeps painting.
-    pub fn animating(&self) -> bool {
-        self.view.animating()
+    pub fn animating(&self, host: &Host) -> bool {
+        host.view(self.view).animating()
     }
 
     /// Paints the list when anything of it changed: its rows on the panel glass, its border
@@ -261,56 +267,65 @@ impl LayerMenu {
     /// surface's redraw, which stages the layer with it.
     pub fn paint(
         &mut self,
+        host: &mut Host,
         window: &mut Surface,
         look: &WindowLook,
         text: &mut dyn TextBackend,
         glyphs: Option<&mut Glyphs>,
     ) -> Result<()> {
         let tokens = look.tokens.with_types(&look.types);
-        if self.view.animating() {
-            self.view.tick(tokens, text, Instant::now());
-            self.dirty = true;
-        }
-        if !self.dirty {
-            return Ok(());
-        }
         let style = self.list.clone();
-        let view = &self.view;
-        let has_glass = self.material.is_some();
-        let painted = window.paint_layer(self.id, |frame| {
-            let mut c = nk_render::Canvas::new(frame.pixel_width, frame.pixel_height, frame.scale);
+        host.paint_lifted(window, self.view, |c, view, material| {
+            if view.animating() {
+                view.state_mut().tick(tokens, text, Instant::now());
+            }
+            let [_, _, w, h] = view.bounds();
             let whole = nk_text::Rect {
                 x: 0.,
                 y: 0.,
-                width: frame.width as f32,
-                height: frame.height as f32,
+                width: w as f32,
+                height: h as f32,
             };
-            if !frame.material || !has_glass {
+            // Without the compositor's glass, its own ground.
+            if !material {
                 let mut ground = style.background;
                 ground.components[3] = 1.;
                 c.rounded_rect(whole, style.radius, ground);
             }
             match glyphs {
-                Some(g) => view.paint_with_glyphs(&mut c, tokens, g, None, false)?,
-                None => view.paint(&mut c, tokens, &mut |_, _| None, None)?,
+                Some(g) => view.state().paint_with_glyphs(c, tokens, g, None, false)?,
+                None => view.state().paint(c, tokens, &mut |_, _| None, None)?,
             }
             c.rounded_ring(whole, style.radius, style.border, style.border_color);
-            Ok(c.finish())
-        })?;
-        if painted {
-            self.dirty = false;
-        }
-        Ok(())
+            Ok(())
+        })
     }
 
-    /// Closes it: the layer gone, the owner no longer expanded and the focus back on it,
-    /// its ring shown only when the list was worked from the keyboard (`keys`).
-    pub fn close(self, window: &mut Surface, state: &mut ViewState, keys: bool) {
-        let _ = window.destroy_layer(self.id);
+    /// Closes it: off its layer, the owner no longer expanded and the focus back on it, its
+    /// ring shown only when the list was worked from the keyboard (`keys`).
+    pub fn close(self, host: &mut Host, window: &mut Surface, keys: bool) {
+        host.lower(window, self.view);
+        let state = host.view_mut(self.from).state_mut();
         state.set_expanded(None);
         state.request(&self.owner, false);
         if !keys {
             state.hide_ring();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::beside;
+
+    #[test]
+    fn a_list_goes_below_its_owner_above_when_there_is_less_room_and_stays_on_the_surface() {
+        let surface = (1280., 720.);
+        // Below, its left edge on the owner's.
+        assert_eq!(beside([100., 40., 40., 30.], (120., 90.), surface), (100., 74.));
+        // Near the bottom: above it.
+        assert_eq!(beside([100., 650., 40., 30.], (120., 90.), surface), (100., 556.));
+        // At the right edge: its right edge on the owner's.
+        assert_eq!(beside([1220., 20., 40., 30.], (120., 90.), surface), (1140., 54.));
     }
 }
