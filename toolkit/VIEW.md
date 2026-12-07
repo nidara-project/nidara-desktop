@@ -229,7 +229,7 @@ already declares its body as a `Node` tree (`Component::body`), that part stays.
 
 The lock screen's off-centre message (#1199) came from two of these adding up.
 
-**Input written again in each widget.** Of the 37 files in `components/, 14 override `release`,
+**Input written again in each widget.** Of the 37 files in `components/`, 14 override `release`,
 13 override `key`, 11 override `press`, 7 override `key_event` and 5 override `drag`. Most of
 these overrides are the same three behaviours rewritten: press and activate, drag a value, and
 step with the keys. An app outside the kit cannot reuse them, because they exist only as code
