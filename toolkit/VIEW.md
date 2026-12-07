@@ -179,9 +179,11 @@ let mut host = nk::Host::new();
 let centre = host.add(nk::HostView::new(60_000), nk::Takes::Bounds); // takes its whole rect
 let cards = host.add(nk::HostView::new(90_000), nk::Takes::Panes);   // only its panes; over the centre
 host.show(centre, open);                         // hidden: lets go of pointer, press and focus
+host.clip(grid, Some(viewport));                 // seen only there: takes no pointer outside
 host.view_mut(cards).show(&tree, rect, scale, text);
 host.motion(p); host.leave();                    // to the view under p, or the one pressed
-host.press(p, now); host.release(now);           // Some((view, activated)): which view it was
+host.press(p, now); host.release(now);           // Some((view, activated)): which view, what it asked
+host.pressed();                                  // the view a press is held in
 host.focus(Some(cards)); host.key(k);            // the keyboard goes to one view
 host.tick(text); host.pointer_rects();           // every view's frame; the panes that take the pointer
 host.request(id, activate);                      // a reader's request, to the view whose node it is
@@ -199,7 +201,7 @@ which has the most behaviour to keep, moves once the host carries its menus and 
 | Step | What | Shows in the desktop |
 |---|---|---|
 | 2a | `nk_wayland::Toplevel` → `Surface`. **`nk::HostView`**: one view on a surface (layout in a rect, motion, input, panes that take the pointer, reader nodes and requests, glass, paint). The banners and the notification centre drop their glue onto it | Nothing changes. **Done** |
-| 2b | **`nk::Host`**: a surface's views together. It routes the pointer to the view whose pane is under it, moves the keyboard focus between views, splices the reader tree, merges the glass and derives the input region. The bar's surface runs on it, and the control centre with its pages, the launcher and the bar row move to `HostView` | Nothing should change; each view is checked in the harness. **In part:** `Host` is built and the bar's banners and notification centre take the pointer through it; the control centre, the launcher, the bar row, merged paint and the input region are left |
+| 2b | **`nk::Host`**: a surface's views together. It routes the pointer to the view whose pane is under it, moves the keyboard focus between views, splices the reader tree, merges the glass and derives the input region. The bar's surface runs on it, and the control centre with its pages, the launcher and the bar row move to `HostView` | Nothing should change; each view is checked in the harness. **In part:** `Host` is built; the bar's banners, notification centre and control-centre grid take the pointer through it (the grid clipped to the editor's viewport). The control centre's detail pages and edit mode, the launcher, the bar row, merged paint and the input region are left |
 | 2c | Menus, popovers and tooltips as widgets that ask their host for room; `LayerMenu` removed | Nothing changes |
 | 2d | The lock screen on `Host`; `nk::Window` on `Host`, keeping only window controls, the title band and dialogs | Nothing changes |
 | 2e | The sidebar leaves `nk::Window` as a level 3 assembly | Nothing changes |
