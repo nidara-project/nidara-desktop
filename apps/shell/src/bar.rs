@@ -33,6 +33,9 @@ use unicode_segmentation::UnicodeSegmentation;
 pub const NAMESPACE: &str = "nidara-bar";
 /// The surface: the strip it reserves and room below it for the glass's shadow.
 const HEIGHT: u32 = 48;
+/// Room under the lowest glass for its shadow: the large shadow's offset and twice its blur
+/// (`glass.json`: 8 and 17), rounded up.
+const SHADOW_ROOM: f64 = 48.;
 const LEFT_BUTTON: u32 = 0x110;
 const RIGHT_BUTTON: u32 = 0x111;
 const MIDDLE_BUTTON: u32 = 0x112;
@@ -726,6 +729,38 @@ impl Bar {
             }
         }
     }
+    /// How tall the surface has to be for what it shows (#1296 step 2c): down to the lowest
+    /// glass, and its shadow's room under it. A click outside a panel no longer needs the
+    /// surface under it, since the focus grab closes the panel; so the surface stops at its
+    /// content and the windows below keep the rest of the output. The editor (a tile is
+    /// dropped anywhere) and the Notification Center (its column runs to the bottom) still
+    /// take the whole output, as does a compositor without the focus grab.
+    fn reach(&self, cards: bool, grab: bool) -> u32 {
+        let whole = self.output_height;
+        if !grab || self.cc.editor.active || self.nc_visible() {
+            return whole;
+        }
+        let bottom = |r: [f64; 4]| r[1] + r[3];
+        let mut lowest = f64::from(HEIGHT);
+        if self.cc_visible() {
+            lowest = lowest
+                .max(bottom(self.cc.panel()))
+                .max(bottom(self.host.view(self.cc_id).bounds()));
+        }
+        if self.widget_visible() {
+            lowest = lowest.max(bottom(self.host.view(self.panel_id).bounds()));
+        }
+        if cards {
+            let view = self.host.view(self.banner_id);
+            for (_, r) in self.banners.cards(view) {
+                lowest = lowest.max(bottom(r));
+            }
+            if self.card_focus.is_some() || self.card_keyboard {
+                lowest = lowest.max(bottom(view.bounds()));
+            }
+        }
+        ((lowest + SHADOW_ROOM).ceil() as u32).clamp(HEIGHT, whole.max(HEIGHT))
+    }
     fn sync_surface(&mut self, w: &mut Surface) {
         let banners = !self
             .banners
@@ -735,7 +770,7 @@ impl Bar {
         let focus = self.card_focus.is_some() || self.card_keyboard;
         let open = self.cc_visible() || self.nc_visible() || self.widget_visible();
         let height = if open || banners || focus {
-            self.output_height
+            self.reach(banners || focus, w.capabilities().focus_grab)
         } else {
             HEIGHT
         };
@@ -2013,7 +2048,10 @@ impl Bar {
         }
         if !self.frame.locked {
             if let Some(root) = tree.nodes.get_mut(&tree.root) {
-                root.bounds.height = self.output_height as f64;
+                // As tall as the surface is now: it reaches only as far as what it shows.
+                root.bounds.height =
+                    self.surface_mode
+                        .map_or(self.output_height, |(p, _)| p.size.1) as f64;
                 root.states.hidden = false;
             }
             // The banners' cards go straight under the bar's root, as they always did.

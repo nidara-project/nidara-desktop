@@ -760,8 +760,15 @@ try:
             time.sleep(.3)
             pipe.write(f'click {x} {y}\n')
             tiles = until('the Control Center', lambda: cc_tiles())
-            grown = until('the surface over the output', lambda: (l := bar_layer())['height'] > 48 and l)
+            grown = until('the surface grows for the panel', lambda: (l := bar_layer())['height'] > 48 and l)
             time.sleep(1.5)  # software Hyalo draws the glass late
+            # It grows only down to the panel and its shadow's room (#1296 step 2c): the focus
+            # grab closes it on a click outside, so the windows below keep the rest.
+            cc_panel = next(n for n in children(dock_node('Bar'))
+                            if n.get_name() == 'Control Center' and n.get_role_name() == 'panel')
+            e = cc_panel.get_component_iface().get_extents(Atspi.CoordType.WINDOW)
+            grown = bar_layer()
+            assert e.y + e.height < grown['height'] <= e.y + e.height + 49, (e.y, e.height, grown)
             shot(LOG / 'cc.png')
             names = sorted(tiles)
             for wanted in [('Focus', 'Enfoque'), ('Appearance', 'Apariencia'), ('Screenshot', 'Captura')]:

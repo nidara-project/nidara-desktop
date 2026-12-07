@@ -35,8 +35,10 @@ things (its detail, its panel, its control), never editing.
 ## On the bar's surface
 
 The panel is a piece of the bar's own surface (rule #708): while it is open the surface
-grows to the output's height (`set_layer_placement`, anchor and exclusive zone unchanged),
-its input region is the whole surface, and a press outside the panel or Escape closes it.
+grows down to the panel and its shadow's room, never further (`Bar::reach`,
+`set_layer_placement`, anchor and exclusive zone unchanged). Its input region is the glass;
+a press outside the panel ends the focus grab, which closes it, or Escape does. The editor
+and a compositor without the grab still take the whole output.
 A press on a bar item closes it and clicks the item. A frame that hides the bar closes it.
 
 It hangs 8 below the bar's glass, its right edge flush with the right capsule's.
