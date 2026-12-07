@@ -322,10 +322,19 @@ mod tests {
     fn a_list_goes_below_its_owner_above_when_there_is_less_room_and_stays_on_the_surface() {
         let surface = (1280., 720.);
         // Below, its left edge on the owner's.
-        assert_eq!(beside([100., 40., 40., 30.], (120., 90.), surface), (100., 74.));
+        assert_eq!(
+            beside([100., 40., 40., 30.], (120., 90.), surface),
+            (100., 74.)
+        );
         // Near the bottom: above it.
-        assert_eq!(beside([100., 650., 40., 30.], (120., 90.), surface), (100., 556.));
+        assert_eq!(
+            beside([100., 650., 40., 30.], (120., 90.), surface),
+            (100., 556.)
+        );
         // At the right edge: its right edge on the owner's.
-        assert_eq!(beside([1220., 20., 40., 30.], (120., 90.), surface), (1140., 54.));
+        assert_eq!(
+            beside([1220., 20., 40., 30.], (120., 90.), surface),
+            (1140., 54.)
+        );
     }
 }

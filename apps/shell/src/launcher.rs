@@ -28,9 +28,7 @@ use crate::menu::Label;
 use crate::model::App;
 use crate::popup::Look;
 use nidara_shell_ipc::drag;
-use nk::{
-    Activated, Align, Cell, Corner, Key, Node, Padding, PanelLayout, Space, ViewState, Widget,
-};
+use nk::{Activated, Align, Cell, Corner, Node, Padding, PanelLayout, Space, Widget};
 use nk_render::{Canvas, ImageFit};
 use nk_text::{Rect, TextStyle};
 use nk_wayland::{
@@ -147,7 +145,9 @@ pub struct Launcher {
     query: String,
     /// The query whose answer is shown (None: the A–Z list).
     answered: Option<String>,
-    state: ViewState,
+    /// The surface's views (VIEW.md "The host"): the panel, its search lifted onto a layer.
+    host: nk::Host,
+    view: nk::ViewId,
     kit: Option<Kit>,
     layout: Option<PanelLayout>,
     blur_layer: Option<LayerId>,
@@ -185,7 +185,6 @@ pub struct Launcher {
     a11y_requests: Option<Receiver<(u64, nk_a11y::Request)>>,
     revision: u64,
     shape: Vec<(nk_a11y::NodeId, nk_a11y::Role, Vec<nk_a11y::Action>)>,
-    ids: HashMap<nk_a11y::NodeId, Key>,
 }
 
 impl Launcher {
@@ -207,6 +206,8 @@ impl Launcher {
             entries(apps)
         };
         let shown = (0..all.len()).collect();
+        let mut host = nk::Host::new();
+        let view = host.add(nk::HostView::new(REGIONS), nk::Takes::Bounds);
         Self {
             locale_generation: crate::i18n::generation(),
             metrics_id,
@@ -216,7 +217,8 @@ impl Launcher {
             shown,
             query: String::new(),
             answered: None,
-            state: ViewState::new(REGIONS),
+            host,
+            view,
             kit: None,
             layout: None,
             blur_layer: None,
@@ -249,7 +251,6 @@ impl Launcher {
             a11y_requests: None,
             revision: 0,
             shape: vec![],
-            ids: HashMap::new(),
         }
     }
 
@@ -311,7 +312,10 @@ impl Launcher {
         })();
         match kit {
             Ok(k) => {
-                self.state.set_reduced_motion(skin.reduced_motion);
+                self.host
+                    .view_mut(self.view)
+                    .state_mut()
+                    .set_reduced_motion(skin.reduced_motion);
                 self.kit = Some(k);
             }
             Err(e) => eprintln!("nidara-shell: Apps has no kit tokens: {e}"),
@@ -454,7 +458,10 @@ impl Launcher {
         let (Some(kit), Some(look)) = (self.kit.as_ref(), self.look.as_mut()) else {
             return;
         };
-        self.state.layout_in(
+        // The whole surface: a press outside the panel reaches the view too, and closes Apps.
+        let whole = [0., 0., f64::from(self.size.0), f64::from(self.size.1)];
+        self.host.view_mut(self.view).set_bounds(whole);
+        self.host.view_mut(self.view).state_mut().layout_in(
             &view,
             l.panel,
             self.scale,
@@ -466,7 +473,9 @@ impl Launcher {
 
     /// Back to the top of the list: a new list starts at its first row.
     fn scroll_home(&mut self) {
-        self.state
+        self.host
+            .view_mut(self.view)
+            .state_mut()
             .scroll_region(&LIST.into(), nk::ScrollBy::Pixels(-1e9));
     }
 
@@ -534,7 +543,9 @@ impl Launcher {
 
     /// The icon slots laid out: each with its app (its place in `all`).
     fn slots(&self) -> Vec<(&nk::Placed, usize)> {
-        self.state
+        self.host
+            .view(self.view)
+            .state()
             .placed()
             .iter()
             .filter(|p| p.key.0.ends_with("/icon"))
@@ -647,7 +658,7 @@ impl Launcher {
             Ok(()) => {
                 self.dragging = true;
                 self.pressed = None;
-                self.state.pointer_leave();
+                self.host.view_mut(self.view).state_mut().pointer_leave();
                 // Nothing of the panel takes input while the drag lasts.
                 let _ = w.set_input_region(Some(&[]));
                 self.refresh(w);
@@ -682,14 +693,17 @@ impl Launcher {
 
     /// The shown position of the focused tile, if a tile has the focus.
     fn focused_tile(&self) -> Option<usize> {
-        let i = item_index(&self.state.focus()?.0)?;
+        let i = item_index(&self.host.view(self.view).state().focus()?.0)?;
         self.shown.iter().position(|&s| s == i)
     }
 
     /// Moves the keyboard to shown tile `n` (clamped), and brings it into view.
     fn focus_tile(&mut self, n: usize) {
         if let Some(&i) = self.shown.get(n.min(self.shown.len().saturating_sub(1))) {
-            self.state.request(&item_key(i).into(), false);
+            self.host
+                .view_mut(self.view)
+                .state_mut()
+                .request(&item_key(i).into(), false);
         }
     }
 
@@ -698,7 +712,12 @@ impl Launcher {
             self.serial = key.serial;
         }
         let columns = self.layout.map_or(1, |l| l.columns);
-        let on_search = self.state.focus().is_some_and(|k| k.0 == SEARCH);
+        let on_search = self
+            .host
+            .view_mut(self.view)
+            .state_mut()
+            .focus()
+            .is_some_and(|k| k.0 == SEARCH);
         let tile = self.focused_tile();
         match (key.sym, tile) {
             // The grid's arrows: across and down its rows; Down leaves the search for the
@@ -707,7 +726,10 @@ impl Launcher {
             (LEFT, Some(n)) => self.focus_tile(n.saturating_sub(1)),
             (RIGHT, Some(n)) => self.focus_tile(n + 1),
             (UP, Some(n)) if n < columns => {
-                self.state.request(&SEARCH.into(), false);
+                self.host
+                    .view_mut(self.view)
+                    .state_mut()
+                    .request(&SEARCH.into(), false);
             }
             (UP, Some(n)) => self.focus_tile(n - columns),
             (DOWN, Some(n)) => self.focus_tile(n + columns),
@@ -717,37 +739,46 @@ impl Launcher {
             }
             // Escape on a tile: back to the search, where Escape then clears it.
             (ESCAPE, Some(_)) => {
-                self.state.request(&SEARCH.into(), false);
+                self.host
+                    .view_mut(self.view)
+                    .state_mut()
+                    .request(&SEARCH.into(), false);
             }
             _ => {
                 // Typing on a tile goes to the search.
                 if !on_search && !key.ctrl && !key.alt && !key.text.is_empty() {
-                    self.state.request(&SEARCH.into(), false);
+                    self.host
+                        .view_mut(self.view)
+                        .state_mut()
+                        .request(&SEARCH.into(), false);
                 }
-                let (_, activated) = self.state.key_event(&key);
+                let (_, activated) = self.host.view_mut(self.view).state_mut().key_event(&key);
                 if let Some(a) = activated {
                     self.route(a, w);
                 }
             }
         }
         if !self.closing {
-            w.set_text_input(self.state.text_input());
+            w.set_text_input(self.host.view(self.view).state().text_input());
             self.refresh(w);
         }
     }
 
     /// A pointer event on the search's layer, in the panel's coordinates.
     fn search_event(&mut self, event: LayerEvent, w: &mut Surface) {
-        let Some(r) = self.state.lifted_rect() else {
+        let Some(r) = self.host.view(self.view).state().lifted_rect() else {
             return;
         };
         match event {
             LayerEvent::Motion(x, y) => {
                 self.pointer = (x + r[0], y + r[1]);
-                self.state.pointer_motion(x + r[0], y + r[1]);
+                self.host
+                    .view_mut(self.view)
+                    .state_mut()
+                    .pointer_motion(x + r[0], y + r[1]);
             }
             LayerEvent::Leave => {
-                self.state.pointer_leave();
+                self.host.view_mut(self.view).state_mut().pointer_leave();
             }
             LayerEvent::Button {
                 button: LEFT_BUTTON,
@@ -756,17 +787,25 @@ impl Launcher {
                 ..
             } => {
                 self.serial = Some(serial);
-                if let Some(a) = self.state.button(pressed, Instant::now()) {
+                if let Some(a) = self
+                    .host
+                    .view_mut(self.view)
+                    .state_mut()
+                    .button(pressed, Instant::now())
+                {
                     self.route(a, w);
                 }
                 if self.closing {
                     return;
                 }
-                w.set_text_input(self.state.text_input());
+                w.set_text_input(self.host.view(self.view).state().text_input());
             }
             // The rows scroll under the search, so the wheel over it scrolls them.
             LayerEvent::Scroll(amount) => {
-                self.state.scroll(amount.into());
+                self.host
+                    .view_mut(self.view)
+                    .state_mut()
+                    .scroll(amount.into());
                 self.want_icons();
             }
             _ => return,
@@ -782,7 +821,10 @@ impl Launcher {
         let search = w.create_layer((1, 1))?;
         self.search_layer = Some(search);
         w.set_layer_input_region(search, Some(&[]))?;
-        self.state.lift(Some(SEARCH_PANE.into()));
+        self.host
+            .view_mut(self.view)
+            .state_mut()
+            .lift(Some(SEARCH_PANE.into()));
         Ok(())
     }
 
@@ -797,19 +839,23 @@ impl Launcher {
                 nk::diagnostics::warning(format!("retire Apps layer: {error}"));
             }
         }
-        self.state.lift(None);
+        self.host.view_mut(self.view).state_mut().lift(None);
         if w.root_pointer_position().is_none() {
-            self.state.pointer_leave();
+            self.host.view_mut(self.view).state_mut().pointer_leave();
             self.pointer = (-1., -1.);
             self.pressed = None;
             self.outside_press = false;
         }
-        w.set_text_input(self.state.text_input());
+        w.set_text_input(self.host.view(self.view).state().text_input());
     }
 
     fn collect_frame(&mut self) {
         if let Some(kit) = &self.kit {
-            self.last = self.state.frame(&kit.tokens, Instant::now());
+            self.last = self
+                .host
+                .view_mut(self.view)
+                .state_mut()
+                .frame(&kit.tokens, Instant::now());
         }
     }
 
@@ -866,8 +912,16 @@ impl Launcher {
         w.paint_layer(blur_layer, |frame| {
             Ok(Canvas::new(frame.pixel_width, frame.pixel_height, frame.scale).finish())
         })?;
-        let lifted = self.state.lift_out(&mut self.last);
-        let (Some(r), Some(f), false) = (self.state.lifted_rect(), lifted, hidden) else {
+        let lifted = self
+            .host
+            .view_mut(self.view)
+            .state_mut()
+            .lift_out(&mut self.last);
+        let (Some(r), Some(f), false) = (
+            self.host.view(self.view).state().lifted_rect(),
+            lifted,
+            hidden,
+        ) else {
             w.set_layer_material(search_layer, None)?;
             w.set_layer_input_region(search_layer, Some(&[]))?;
             w.set_layer_size(search_layer, (1, 1))?;
@@ -881,7 +935,7 @@ impl Launcher {
         w.set_layer_input_region(search_layer, None)?;
         w.set_layer_material(search_layer, glass(self.look.as_ref(), &f).as_ref())?;
         let (state, look, icons) = (
-            &self.state,
+            self.host.view(self.view).state(),
             kit.tokens.with_types(&kit.types),
             &mut kit.icons,
         );
@@ -900,13 +954,13 @@ impl Launcher {
 
     /// Advances the kit's motion (scrolling, the bar's fade): another frame while it moves.
     fn tick(&mut self, w: &mut Surface) {
-        if !self.state.animating() {
+        if !self.host.view(self.view).state().animating() {
             return;
         }
         let (Some(kit), Some(look)) = (self.kit.as_ref(), self.look.as_mut()) else {
             return;
         };
-        let t = self.state.tick(
+        let t = self.host.view_mut(self.view).state_mut().tick(
             kit.tokens.with_types(&kit.types),
             &mut look.text,
             Instant::now(),
@@ -925,8 +979,7 @@ impl Launcher {
             crate::i18n::text("settings.apps.section"),
         );
         root.states.active = true;
-        let tree = self.state.semantics(root, ROOT + 1);
-        self.ids = self.state.semantic_keys();
+        let tree = self.host.view_mut(self.view).semantics(root, ROOT + 1);
         let shape: Vec<_> = tree
             .nodes
             .values()
@@ -977,19 +1030,14 @@ impl Launcher {
             if revision != self.revision {
                 continue;
             }
+            let view = self.host.view_mut(self.view);
             let activated = match request {
-                nk_a11y::Request::SetText(id, text) => self.ids.get(&id).cloned().and_then(|k| {
-                    self.state
+                nk_a11y::Request::SetText(id, text) => view.key_of(id).cloned().and_then(|k| {
+                    view.state_mut()
                         .respond(&k, nk::components::Request::SetText(text))
                 }),
-                nk_a11y::Request::Activate(id) => {
-                    let k = self.ids.get(&id).cloned();
-                    k.and_then(|k| self.state.request(&k, true))
-                }
-                nk_a11y::Request::Focus(id) => {
-                    let k = self.ids.get(&id).cloned();
-                    k.and_then(|k| self.state.request(&k, false))
-                }
+                nk_a11y::Request::Activate(id) => view.request(id, true).flatten(),
+                nk_a11y::Request::Focus(id) => view.request(id, false).flatten(),
                 _ => None,
             };
             if let Some(a) = activated {
@@ -1000,7 +1048,7 @@ impl Launcher {
                     return;
                 }
             }
-            w.set_text_input(self.state.text_input());
+            w.set_text_input(self.host.view(self.view).state().text_input());
             self.refresh(w);
         }
     }
@@ -1099,7 +1147,7 @@ impl Application for Launcher {
                 .as_millis()
                 .clamp(1, 1000) as u32;
         }
-        if self.state.animating() {
+        if self.host.view(self.view).state().animating() {
             return 16;
         }
         1000
@@ -1158,10 +1206,13 @@ impl Application for Launcher {
                 self.relayout();
                 if first && self.layout.is_some() {
                     // Typing goes to the search from the start; no ring until the keys move.
-                    self.state.request(&SEARCH.into(), false);
-                    self.state.hide_ring();
+                    self.host
+                        .view_mut(self.view)
+                        .state_mut()
+                        .request(&SEARCH.into(), false);
+                    self.host.view_mut(self.view).state_mut().hide_ring();
                 }
-                w.set_text_input(self.state.text_input());
+                w.set_text_input(self.host.view(self.view).state().text_input());
                 self.want_icons();
                 self.refresh(w);
             }
@@ -1193,12 +1244,12 @@ impl Application for Launcher {
                     self.start_drag(i, serial, w);
                     return Ok(());
                 }
-                if !self.dragging && self.state.pointer_motion(x, y) {
+                if !self.dragging && self.host.motion((x, y)) {
                     self.refresh(w);
                 }
             }
             Event::PointerLeave => {
-                if self.state.pointer_leave() {
+                if self.host.leave() {
                     self.refresh(w);
                 }
             }
@@ -1212,15 +1263,17 @@ impl Application for Launcher {
                 let panel = self.layout.map_or([0.; 4], |l| l.panel);
                 self.outside_press = !inside(panel, self.pointer);
                 self.pressed = self
-                    .state
+                    .host
+                    .view(self.view)
+                    .state()
                     .hover()
                     .and_then(|k| item_index(&k.0))
                     .map(|i| (i, self.pointer, serial));
-                if let Some(a) = self.state.button(true, Instant::now()) {
+                if let Some((_, Some(a))) = self.host.press(self.pointer, Instant::now()) {
                     self.route(a, w);
                 }
                 if !self.closing {
-                    w.set_text_input(self.state.text_input());
+                    w.set_text_input(self.host.view(self.view).state().text_input());
                     self.refresh(w);
                 }
             }
@@ -1238,26 +1291,29 @@ impl Application for Launcher {
                     return Ok(());
                 }
                 self.outside_press = false;
-                if let Some(a) = self.state.button(false, Instant::now()) {
+                if let Some((_, Some(a))) = self.host.release(Instant::now()) {
                     self.route(a, w);
                 }
                 if !self.closing {
-                    w.set_text_input(self.state.text_input());
+                    w.set_text_input(self.host.view(self.view).state().text_input());
                     self.refresh(w);
                 }
             }
             Event::Scroll(amount) if !self.dragging => {
-                self.state.scroll(amount.into());
+                self.host
+                    .view_mut(self.view)
+                    .state_mut()
+                    .scroll(amount.into());
                 self.want_icons();
                 self.refresh(w);
             }
             Event::Key(key) if !self.dragging => self.key(key, w),
             Event::Ime(batch) if !self.dragging => {
-                if let Some(a) = self.state.ime(&batch) {
+                if let Some(a) = self.host.view_mut(self.view).state_mut().ime(&batch) {
                     self.route(a, w);
                 }
                 if !self.closing {
-                    w.set_text_input(self.state.text_input());
+                    w.set_text_input(self.host.view(self.view).state().text_input());
                     self.refresh(w);
                 }
             }
@@ -1316,8 +1372,12 @@ impl Application for Launcher {
         // washes and an opaque base from the same frame (D5).
         let fallback = (!f.material).then_some(&self.last);
         let icons = &mut kit.icons;
-        self.state
-            .paint(&mut c, look, &mut |n, size| glyph(icons, n, size), fallback)?;
+        self.host.view_mut(self.view).state_mut().paint(
+            &mut c,
+            look,
+            &mut |n, size| glyph(icons, n, size),
+            fallback,
+        )?;
         // The app icons and the "new" dots, in their slots, faded and cut as their tiles.
         let rect = |r: [f64; 4]| Rect {
             x: r[0] as f32,
@@ -1325,7 +1385,7 @@ impl Application for Launcher {
             width: r[2] as f32,
             height: r[3] as f32,
         };
-        for p in self.state.placed() {
+        for p in self.host.view(self.view).state().placed() {
             let Some(visible) = p.visible() else {
                 continue;
             };

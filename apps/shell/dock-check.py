@@ -466,6 +466,92 @@ def schemas():
     return str(out)
 
 
+def tree_of(node, depth):
+    """A node's roles and names, `depth` levels down: what a failed check saw."""
+    return {'role': node.get_role_name(), 'name': node.get_name(),
+            'children': [tree_of(c, depth - 1) for c in children(node)] if depth else []}
+
+
+def apps_check():
+    # Apps (launcher.rs): Shell1 opens the layer, a reader finds the search and the apps,
+    # typing narrows them through Applications1's Search, Escape clears then closes, and
+    # a second toggle closes an open layer.
+    def apps_layers():
+        return [l for l in ipc('layers').get('ok', {}).get('layers', []) if l.get('namespace') == 'nidara-apps']
+
+    def apps_node():
+        for app in children(Atspi.get_desktop(0)):
+            try:
+                app.set_cache_mask(Atspi.Cache.NONE)
+                for node in children(app):
+                    if node and node.get_name() == 'Apps':
+                        return node
+            except GLib.Error:
+                continue
+        return None
+
+    def apps_shown():
+        root = apps_node()
+        if not root:
+            return None
+        # The apps' list (a scroll pane since the kit's Scroll speaks for itself), under the
+        # root or inside the panel that holds it.
+        level = children(root)
+        for _ in range(3):
+            lists = [c for c in level if c.get_role_name() in ('list', 'scroll pane')]
+            if lists:
+                return [c.get_name() for c in children(lists[0])]
+            level = [g for c in level for g in children(c)]
+        return None
+
+    shell1('ToggleSurface', GLib.Variant('(sb)', ('app-grid', True)), quiet=False)
+    until('the Apps layer', apps_layers)
+    assert shell1('GetState')[1] == [('app-grid', True), ('nc', False)], shell1('GetState')
+    try:
+        every = until('Apps in AT-SPI', lambda: (a := apps_shown()) and len(a) >= 3 and a)
+    except RuntimeError:
+        shot(LOG / 'apps-failed.png')
+        root = apps_node()
+        (LOG / 'apps-failed.json').write_text(json.dumps({
+            'root': root is not None,
+            'tree': tree_of(root, 4) if root else None,
+            'apps': [a.get_name() for a in children(Atspi.get_desktop(0))]}, indent=2))
+        raise
+    assert every == sorted(every, key=str.lower), every
+    time.sleep(2)  # icons and glass (software Hyalo)
+    shot(LOG / 'apps.png')
+    # The pointer reaches the panel through the surface's host: a press and release outside
+    # the panel close Apps.
+    layer = apps_layers()[0]
+    corner = (layer['x'] + 12, layer['y'] + layer['height'] - 12)
+    with open(os.environ['HYALO_CONTROL'], 'w', buffering=1) as pipe:
+        pipe.write(f'move {corner[0]} {corner[1]}\nmove {corner[0] + 1} {corner[1]}\n')
+        time.sleep(.3)
+        pipe.write(f'click {corner[0]} {corner[1]}\n')
+        until('a click outside the panel closes Apps', lambda: not apps_layers())
+    shell1('ToggleSurface', GLib.Variant('(sb)', ('app-grid', True)), quiet=False)
+    until('Apps open again for the keys', lambda: (a := apps_shown()) and len(a) >= 3)
+    with open(os.environ['HYALO_CONTROL'], 'w', buffering=1) as pipe:
+        for code in (37, 23, 20):  # k i t
+            pipe.write(f'key {code}\n')
+        # A list read mid-update carries rows without their names yet: wait for a settled one.
+        narrowed = until('typing narrows Apps',
+                         lambda: (a := apps_shown()) and len(a) < len(every) and all(a) and a)
+        assert narrowed[0] == 'kitty', narrowed
+        time.sleep(1.5)  # software Hyalo draws the answer late
+        shot(LOG / 'apps-search.png')
+        pipe.write('key 1\n')  # Escape: clears the search
+        until('Escape clears the search', lambda: apps_shown() == every)
+        pipe.write('key 1\n')  # Escape again: closes
+        until('Escape closes Apps', lambda: not apps_layers())
+    shell1('ToggleSurface', GLib.Variant('(sb)', ('app-grid', True)), quiet=False)
+    until('Apps again', apps_layers)
+    shell1('ToggleSurface', GLib.Variant('(sb)', ('app-grid', True)), quiet=False)
+    until('a second toggle closes Apps', lambda: not apps_layers())
+    until('Shell1 says Apps closed', lambda: shell1('GetState')[1] == [('app-grid', False), ('nc', False)])
+    result['apps'] = {'listed': every, 'kit': narrowed}
+
+
 def section_drags():
     """Focused #1026 check: real pointer drags, native layout readback, AT-SPI order."""
     gsettings('magnification', 'false')
@@ -594,6 +680,12 @@ try:
     if os.environ.get('NK_ICON_CHECK') == '1':
         from icon_check import run as icon_check
         icon_check(globals())
+        raise SystemExit(0)
+    if os.environ.get('NK_APPS_ONLY') == '1':
+        until('the dock ready', lambda: (items := walk()) and any(i['name'] == 'kitty' for i in items))
+        apps_check()
+        (LOG / 'layers.json').write_text(json.dumps(result, indent=2))
+        print('PASS Apps: listed, search, Escape, a click outside closes, toggle', flush=True)
         raise SystemExit(0)
     if os.environ.get('NK_DOCK_POPUP_ONLY') == '1':
         until('the dock ready for popup checks', lambda: (items := walk()) and any(i['name'] == 'kitty' for i in items))
@@ -1195,56 +1287,7 @@ try:
         until('the chooser closes on a choice', lambda: not chooser())
         until('the chosen window is focused', lambda: focused_title() == other)
     result['chooser'] = sorted(offered)
-    # Apps (launcher.rs): Shell1 opens the layer, a reader finds the search and the apps,
-    # typing narrows them through Applications1's Search, Escape clears then closes, and
-    # a second toggle closes an open layer.
-    def apps_layers():
-        return [l for l in ipc('layers').get('ok', {}).get('layers', []) if l.get('namespace') == 'nidara-apps']
-
-    def apps_node():
-        for app in children(Atspi.get_desktop(0)):
-            try:
-                app.set_cache_mask(Atspi.Cache.NONE)
-                for node in children(app):
-                    if node and node.get_name() == 'Apps':
-                        return node
-            except GLib.Error:
-                continue
-        return None
-
-    def apps_shown():
-        root = apps_node()
-        if not root:
-            return None
-        lists = [c for c in children(root) if c.get_role_name() == 'list']
-        return [c.get_name() for c in children(lists[0])] if lists else None
-
-    shell1('ToggleSurface', GLib.Variant('(sb)', ('app-grid', True)), quiet=False)
-    until('the Apps layer', apps_layers)
-    assert shell1('GetState')[1] == [('app-grid', True), ('nc', False)], shell1('GetState')
-    every = until('Apps in AT-SPI', lambda: (a := apps_shown()) and len(a) >= 3 and a)
-    assert every == sorted(every, key=str.lower), every
-    time.sleep(2)  # icons and glass (software Hyalo)
-    shot(LOG / 'apps.png')
-    with open(os.environ['HYALO_CONTROL'], 'w', buffering=1) as pipe:
-        for code in (37, 23, 20):  # k i t
-            pipe.write(f'key {code}\n')
-        # A list read mid-update carries rows without their names yet: wait for a settled one.
-        narrowed = until('typing narrows Apps',
-                         lambda: (a := apps_shown()) and len(a) < len(every) and all(a) and a)
-        assert narrowed[0] == 'kitty', narrowed
-        time.sleep(1.5)  # software Hyalo draws the answer late
-        shot(LOG / 'apps-search.png')
-        pipe.write('key 1\n')  # Escape: clears the search
-        until('Escape clears the search', lambda: apps_shown() == every)
-        pipe.write('key 1\n')  # Escape again: closes
-        until('Escape closes Apps', lambda: not apps_layers())
-    shell1('ToggleSurface', GLib.Variant('(sb)', ('app-grid', True)), quiet=False)
-    until('Apps again', apps_layers)
-    shell1('ToggleSurface', GLib.Variant('(sb)', ('app-grid', True)), quiet=False)
-    until('a second toggle closes Apps', lambda: not apps_layers())
-    until('Shell1 says Apps closed', lambda: shell1('GetState')[1] == [('app-grid', False), ('nc', False)])
-    result['apps'] = {'listed': every, 'kit': narrowed}
+    apps_check()
     assert shell.poll() is None, 'the dock exited'
     (LOG / 'layers.json').write_text(json.dumps(result, indent=2))
     print(json.dumps(result, indent=2))
