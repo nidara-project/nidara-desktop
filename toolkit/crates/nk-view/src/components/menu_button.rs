@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! A button with a glyph that opens a list (`Gtk.MenuButton`): the power menu, a bar's
-//! language. The host can put the list in a popup or lift it as a `ListMenu` on a surface
-//! without popups. Choosing a row reports the button's action with
-//! the row's index, every time, the same row again included: these are commands, not a
-//! choice it keeps. A row may carry the tick (`ticked`), for a menu that also shows what is
+//! language. The host shows the list in a popup or on a lifted layer.
+//! Choosing a row reports the button's action with that row's index, including repeated
+//! choices. The button exposes commands and keeps no selection of its own. A row may carry the tick (`ticked`), for a menu that also shows what is
 //! current (the language in use); or several rows may (`checks`), for a menu of things each
 //! on or off (`Gtk.CheckButton` rows: large text, the screen reader), whose owner flips the
 //! row it hears.
