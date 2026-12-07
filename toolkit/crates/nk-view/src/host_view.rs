@@ -221,6 +221,11 @@ impl HostView {
         tree
     }
 
+    /// The control a published semantic id names.
+    pub fn key_of(&self, id: u64) -> Option<&Key> {
+        self.ids.get(&id)
+    }
+
     /// Whether a semantic id is one of the view's controls.
     pub fn knows(&self, id: u64) -> bool {
         self.ids.contains_key(&id)
