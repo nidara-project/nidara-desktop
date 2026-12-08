@@ -506,6 +506,23 @@ fn a_margin_is_room_kept_outside_the_node() {
     );
 }
 
+#[test]
+fn a_margin_counts_once_when_a_row_shrinks() {
+    let row = |margin| {
+        Node::row(
+            "row",
+            vec![
+                Node::icon("icon", "nd-a", 16.).margin_px(0., margin),
+                Node::text("label", "A long label in a narrow row", style(14.)).lines(1),
+            ],
+        )
+    };
+    let plain = laid(&row(0.), (90., 100.), 1.);
+    let padded = laid(&row(8.), (106., 100.), 1.);
+    let [x, y, width, height] = rect(&plain, "label");
+    assert_eq!(rect(&padded, "label"), [x + 16., y, width, height]);
+}
+
 /// The acceptance check of VIEW.md §11: on every card, the icon's centre and the title's
 /// first line agree to one device pixel, at scale 1 and 1.25. Its control: `Center`.
 #[test]

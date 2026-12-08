@@ -10,6 +10,9 @@ pub struct Segment {
     pub value: usize,
 }
 impl Component for Segment {
+    fn press_behavior(&self) -> Option<Press> {
+        Some(Press)
+    }
     fn focus_outline(&self, cx: &Read<'_>) -> Option<FocusOutline> {
         // Round the whole control, its ends rounded, never one segment (owner, #1156): the
         // focused segment is always the chosen one (one Tab stop, the arrows move the choice),
@@ -56,18 +59,21 @@ impl Component for Segment {
     }
     fn body(&self, cx: &Build<'_>) -> Node {
         let s = &cx.look.tokens.segmented;
+        let (horizontal, vertical, _) = s.inset();
         Node::text(
             cx.key("label"),
             self.label.clone(),
             cx.look.types.style(s.font.0, s.font.1),
         )
+        .across(crate::Align::Center)
+        .down(crate::Align::Center)
+        .margin_px(vertical, horizontal)
     }
     fn frame(&self, look: ComponentLook<'_>) -> FrameSpec {
-        let (x, y, h) = look.tokens.segmented.inset();
+        let (_, _, height) = look.tokens.segmented.inset();
         FrameSpec {
-            inset: (x, y),
-            least: (0., h),
-            body: BodyPlacement::NaturalCentered,
+            least: (0., height),
+            ..FrameSpec::default()
         }
     }
     fn group(&self, cx: &Read<'_>) -> Membership {

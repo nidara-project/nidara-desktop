@@ -44,6 +44,7 @@ impl Component for Dropdown {
     }
     fn body(&self, cx: &Build<'_>) -> Node {
         let t = &cx.look.tokens.dropdown.trigger;
+        let (horizontal, vertical, _) = t.inset();
         let chosen = self.chosen.min(self.options.len().saturating_sub(1));
         let label = self.options.get(chosen).cloned().unwrap_or_default();
         Node::row(
@@ -63,13 +64,14 @@ impl Component for Dropdown {
             ],
         )
         .align(crate::Align::Center)
+        .down(crate::Align::Center)
+        .margin_px(vertical, horizontal)
     }
     fn frame(&self, look: ComponentLook<'_>) -> FrameSpec {
-        let (x, y, h) = look.tokens.dropdown.trigger.inset();
+        let (_, _, height) = look.tokens.dropdown.trigger.inset();
         FrameSpec {
-            inset: (x, y),
-            least: (0., h),
-            body: BodyPlacement::FillWidth,
+            least: (0., height),
+            ..FrameSpec::default()
         }
     }
     fn ink(&self, look: ComponentLook<'_>, _i: Interaction, glyph: bool) -> Option<Color> {
