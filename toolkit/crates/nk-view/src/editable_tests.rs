@@ -796,8 +796,29 @@ fn password_retains_only_bullets_in_the_view_and_keeps_the_secret_out_of_externa
     assert_eq!(node.role, nk_a11y::Role::Password);
     assert!(node.text.is_none());
     state.take_host_requests();
-    key(&mut state, 0x63, "", true, false);
+    key(&mut state, 0x61, "", true, false);
+    state.take_host_requests();
+    assert!(key(&mut state, 0x63, "", true, false).is_none());
+    assert!(key(&mut state, 0x78, "", true, false).is_none());
     assert!(state.take_host_requests().is_empty());
+    assert!(
+        state
+            .ime(&nk_wayland::ImeBatch {
+                preedit: Some(("composition".into(), 0, 0)),
+                ..Default::default()
+            })
+            .is_none()
+    );
+    let change = state
+        .ime(&nk_wayland::ImeBatch {
+            commit: Some("entered".into()),
+            ..Default::default()
+        })
+        .unwrap();
+    let Some(Value::Secret(secret)) = change.value else {
+        panic!("password payload")
+    };
+    assert_eq!(secret.as_str(), "entered");
 }
 
 /// #1195: the lock screen's field. The button inside it reports the submit action; the field

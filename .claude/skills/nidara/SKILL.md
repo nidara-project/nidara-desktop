@@ -253,6 +253,12 @@ Slider attaches `Drag` and `Step` (#1200). The widget declares its axis, track a
 The kit handles capture, clamping, snapping and range keys, and the widget handles the
 reported values. See `toolkit/VIEW.md` → "Input behaviours".
 
+## Editing input in the Rust toolkit
+
+Attach `Edit` for standard field input (#1200). EditableField (including SearchEntry),
+PasswordEntry and TimeField apply its commands to their own state. PasswordEntry
+accepts IME commits and consumes copy and cut locally. See `toolkit/VIEW.md` → "Input behaviours".
+
 ## Quick orientation: where to start
 
 Before doing anything that touches code:

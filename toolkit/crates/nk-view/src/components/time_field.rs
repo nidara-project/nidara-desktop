@@ -228,16 +228,13 @@ impl Component for TimeField {
         }
         self.set(cx, time);
     }
-    fn key_event(&self, cx: &mut Input<'_>, key: &nk_wayland::Key) {
-        if key.ctrl || key.alt {
-            return;
-        }
-        let mut chars = key.text.chars();
-        if let (Some(c), None) = (chars.next(), chars.next())
-            && let Some(d) = c.to_digit(10)
-        {
+    fn edit_behavior(&self) -> Option<Edit> {
+        Some(Edit::Digits)
+    }
+    fn edit_command(&self, cx: &mut Input<'_>, command: EditCommand<'_>) {
+        if let EditCommand::Digit(digit) = command {
             cx.effects.keyboard_focus = true;
-            self.digit(cx, d as u8);
+            self.digit(cx, digit);
         }
     }
     fn request(&self, cx: &mut Input<'_>, request: Request) {

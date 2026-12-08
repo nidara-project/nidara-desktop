@@ -369,7 +369,7 @@ once, in level 1, as GTK's event controllers do:
 | `Press` | arms on press, activates on release over the widget, Enter and Space activate | the default `press`, `release` and `key`, and 14 copies of them | `GtkGestureClick` | `Button`, `.onTapGesture` |
 | `Drag` | a value or an offset from the pointer's movement since the press, with the step and the clamp | `slider.rs`, `cropper.rs`, `arrangement.rs` and the swipe | `GtkGestureDrag` | `DragGesture` |
 | `Step` | arrows, Page Up and Down, Home and End move a value by its range's steps | the slider's, segmented's and time field's own keys | `GtkEventControllerKey` | `.onMoveCommand` |
-| `Edit` | text editing: caret, selection, the input method | `editable.rs` already is this; it becomes the shared piece for `field`, `password`, `search` and `time_field` | `GtkText` | `TextField` |
+| `Edit` | text editing: caret, selection, the input method | raw input handling in Entry, PasswordEntry, SearchEntry and TimeField | `GtkText` | `TextField` |
 | `Scroll` | the wheel and kinetic scrolling for a region | `Kind::Scroll` already is this | `GtkEventControllerScroll` | `ScrollView` |
 | `Focus` | takes the keyboard focus and shows the ring | `ViewState`'s focus, unchanged | focus controller | `.focusable` |
 
@@ -385,6 +385,13 @@ changed, text changed. A widget with no attached behaviour receives nothing.
 Slider attaches `Drag` to its track and `Step` to its current value. The kit captures the
 pointer from press to release and applies the same clamped, snapped range for both behaviours.
 Slider handles the reported values, including its optional live update and its final report.
+
+EditableField (also used by SearchEntry), PasswordEntry and TimeField attach `Edit` through
+`Component::edit_behavior`. The behaviour translates keys to editing commands, and each
+component applies them to its own retained state. Text fields receive full IME batches.
+PasswordEntry receives the committed text, consumes copy and cut locally, and keeps its
+surrounding text private. TimeField receives digit commands and owns part selection and
+time stepping.
 
 The trait methods for raw input (`press`, `release`, `key`, `drag`) stay, for the rare widget
 whose input is truly its own. Using them is a choice, and a review asks why.

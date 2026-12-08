@@ -399,17 +399,19 @@ impl Component for EditableField {
             cx.effects.value = Some(Value::Text(e.text().into()));
         }
     }
-    fn key_event(&self, cx: &mut Input<'_>, key: &nk_wayland::Key) {
-        if matches!(key.sym, 0xff09 | 0xfe20) {
-            return;
-        }
+    fn edit_behavior(&self) -> Option<Edit> {
+        Some(Edit::Text)
+    }
+    fn edit_command(&self, cx: &mut Input<'_>, command: EditCommand<'_>) {
+        use EditCommand::*;
+
         let Some(s) = cx.state.as_deref().and_then(|s| s.downcast_ref::<State>()) else {
             return;
         };
         let Some(e) = &s.editor else { return };
-        if key.ctrl && matches!(key.sym, 0x63 | 0x43 | 0x78 | 0x58 | 0x76 | 0x56) {
-            cx.effects.handled = true;
-            if matches!(key.sym, 0x76 | 0x56) {
+        match command {
+            Paste => {
+                cx.effects.handled = true;
                 if let Some(read) = cx.context {
                     let s = cx
                         .state
@@ -426,110 +428,74 @@ impl Component for EditableField {
                 }
                 return;
             }
-            let text = e.selected_text().to_owned();
-            cx.effects.host.push(HostRequest::Copy { text });
-            if matches!(key.sym, 0x78 | 0x58) {
-                self.edit(cx, |s| s.editor.as_mut().unwrap().cut().map(|_| ()));
+            Copy | Cut => {
+                cx.effects.handled = true;
+                let text = e.selected_text().to_owned();
+                cx.effects.host.push(HostRequest::Copy { text });
+                if matches!(command, Cut) {
+                    self.edit(cx, |s| s.editor.as_mut().unwrap().cut().map(|_| ()));
+                }
+                return;
             }
-            return;
-        }
-        if key.sym == 0xff0d || key.sym == 0xff8d {
-            cx.effects.handled = true;
-            if let Some(action) = &self.submit {
-                cx.effects.activate = true;
-                cx.effects.action = Some(action.clone());
-                cx.effects.value = Some(Value::Text(e.text().into()));
+            Submit => {
+                cx.effects.handled = true;
+                if let Some(action) = &self.submit {
+                    cx.effects.activate = true;
+                    cx.effects.action = Some(action.clone());
+                    cx.effects.value = Some(Value::Text(e.text().into()));
+                }
+                return;
             }
-            return;
-        }
-        if key.sym == 0xff1b
-            && e.preedit().is_none()
-            && !s.finished_composition
-            && (!self.escape_clears || e.text().is_empty())
-        {
-            return;
-        }
-        let supported = if key.ctrl {
-            matches!(
-                key.sym,
-                0x61 | 0x41
-                    | 0x7a
-                    | 0x5a
-                    | 0x79
-                    | 0x59
-                    | 0xff51
-                    | 0xff53
-                    | 0xff50
-                    | 0xff57
-                    | 0xff08
-                    | 0xffff
-            )
-        } else {
-            matches!(
-                key.sym,
-                0xff1b | 0xff51 | 0xff53 | 0xff50 | 0xff57 | 0xff08 | 0xffff
-            ) || !key.alt && !key.text.is_empty()
-        };
-        if !supported {
-            return;
+            Cancel
+                if e.preedit().is_none()
+                    && !s.finished_composition
+                    && (!self.escape_clears || e.text().is_empty()) =>
+            {
+                return;
+            }
+            _ => {}
         }
         self.edit(cx, |s| {
             let finished = std::mem::take(&mut s.finished_composition);
             let e = s.editor.as_mut().unwrap();
-            if key.sym == 0xff1b && finished {
-                return Ok(());
-            }
-            if key.ctrl {
-                match key.sym {
-                    0x61 | 0x41 => e.set_selection(
-                        Caret::default(),
-                        Caret {
-                            offset: e.text().len(),
-                            affinity: Affinity::Upstream,
-                        },
-                    )?,
-                    0x7a | 0x5a if key.shift => {
-                        e.redo()?;
+            match command {
+                SelectAll => e.set_selection(
+                    Caret::default(),
+                    Caret {
+                        offset: e.text().len(),
+                        affinity: Affinity::Upstream,
+                    },
+                )?,
+                Move { movement, extend } => e.move_caret(movement, extend)?,
+                Delete { backward, word } => {
+                    if word && e.selection().is_empty() {
+                        let movement = if backward {
+                            Movement::WordLeft
+                        } else {
+                            Movement::WordRight
+                        };
+                        e.move_caret(movement, true)?;
                     }
-                    0x7a | 0x5a => {
-                        e.undo()?;
-                    }
-                    0x79 | 0x59 => {
-                        e.redo()?;
-                    }
-                    0xff51 => e.move_caret(Movement::WordLeft, key.shift)?,
-                    0xff53 => e.move_caret(Movement::WordRight, key.shift)?,
-                    0xff50 => e.move_caret(Movement::LineStart, key.shift)?,
-                    0xff57 => e.move_caret(Movement::LineEnd, key.shift)?,
-                    0xff08 => {
-                        if e.selection().is_empty() {
-                            e.move_caret(Movement::WordLeft, true)?;
-                        }
+                    if backward {
                         e.backspace()?;
-                    }
-                    0xffff => {
-                        if e.selection().is_empty() {
-                            e.move_caret(Movement::WordRight, true)?;
-                        }
+                    } else {
                         e.delete()?;
                     }
-                    _ => {}
                 }
-            } else {
-                match key.sym {
-                    0xff1b if e.preedit().is_some() => e.cancel_preedit()?,
-                    0xff1b => e.replace_range(0..e.text().len(), "")?,
-                    0xff51 => e.move_caret(Movement::Left, key.shift)?,
-                    0xff53 => e.move_caret(Movement::Right, key.shift)?,
-                    0xff50 => e.move_caret(Movement::LineStart, key.shift)?,
-                    0xff57 => e.move_caret(Movement::LineEnd, key.shift)?,
-                    0xff08 => e.backspace()?,
-                    0xffff => e.delete()?,
-                    _ => {
-                        single_line(&key.text)?;
-                        e.insert(&key.text)?;
-                    }
+                Undo => {
+                    e.undo()?;
                 }
+                Redo => {
+                    e.redo()?;
+                }
+                Cancel if finished => {}
+                Cancel if e.preedit().is_some() => e.cancel_preedit()?,
+                Cancel => e.replace_range(0..e.text().len(), "")?,
+                Insert(text) => {
+                    single_line(text)?;
+                    e.insert(text)?;
+                }
+                _ => {}
             }
             Ok(())
         });
@@ -565,7 +531,7 @@ impl Component for EditableField {
             _ => {}
         }
     }
-    fn ime(&self, cx: &mut Input<'_>, batch: &nk_wayland::ImeBatch) {
+    fn edit_ime(&self, cx: &mut Input<'_>, batch: &nk_wayland::ImeBatch) {
         self.edit(cx, |s| {
             let commit = batch.commit.as_deref().map(normalize_single_line);
             if let Some((text, _, _)) = &batch.preedit {
