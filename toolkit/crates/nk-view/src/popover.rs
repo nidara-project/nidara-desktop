@@ -9,7 +9,8 @@
 //! A menu is a popover whose content is a list of commands (`nk::PopupMenu`, `Gtk.PopoverMenu`):
 //! both stand on `Shell`, the one popup they share (where it goes, its size, its glass with or
 //! without a pointer, its opaque ground without the glass, D5), so the two look and close
-//! alike. A tooltip is not a popover: it takes nothing (§27).
+//! alike. A tooltip is not a popover: it takes nothing (§27). It stands on `Shell` too, opened
+//! passive (`Shell::passive`: no grab) and a gap apart from what it names.
 use crate::bubble;
 use crate::components::ComponentLook;
 use crate::state::{Activated, ViewState};
@@ -81,6 +82,8 @@ pub(crate) struct Shell {
     side: PopupSide,
     pointer: bool,
     room: Option<(i32, i32)>,
+    /// How far a plain one stands from its anchor (a tooltip's gap; a popover's is none).
+    gap: i32,
     /// What it holds, and the popup's size (with the pointer's room).
     natural: (u32, u32),
     size: (u32, u32),
@@ -124,6 +127,40 @@ impl Shell {
             side: at.side,
             pointer: at.pointer,
             room: at.room,
+            gap: 0,
+            natural,
+            size,
+            placed: None,
+            body: [0., 0., f64::from(natural.0), f64::from(natural.1)],
+            material: None,
+        })
+    }
+
+    /// Opens a passive popup of `window` for content `natural` big (a tooltip's): no grab, it
+    /// never takes the pointer, the keyboard or a press. Plain, it stands `gap` from `anchor`.
+    pub(crate) fn passive(
+        window: &mut Surface,
+        natural: (u32, u32),
+        anchor: [i32; 4],
+        side: PopupSide,
+        pointer: bool,
+        gap: i32,
+    ) -> Result<Self> {
+        let size = sized(natural, side, pointer);
+        let id = window.open_passive_popup(
+            PopupPlacement {
+                anchor: spaced(anchor, side, pointer, gap),
+                size,
+            },
+            side,
+        )?;
+        Ok(Self {
+            id,
+            anchor,
+            side,
+            pointer,
+            room: None,
+            gap,
             natural,
             size,
             placed: None,
@@ -174,7 +211,12 @@ impl Shell {
         window.reposition_popup_overlay(
             self.id,
             PopupPlacement {
-                anchor: kept(self.anchor, self.size.0 as i32, self.side, self.room),
+                anchor: kept(
+                    spaced(self.anchor, self.side, self.pointer, self.gap),
+                    self.size.0 as i32,
+                    self.side,
+                    self.room,
+                ),
                 size: self.size,
             },
             0,
@@ -205,6 +247,7 @@ impl Shell {
         }
         self.placed = Some((geometry, self.anchor));
         let (width, height) = (f64::from(geometry[2].max(1)), f64::from(geometry[3].max(1)));
+        let radius = radius.min(width.min(height) / 2.);
         let (body, pane) = self
             .pointer
             .then(|| bubble::place(geometry, self.anchor, radius))
@@ -253,6 +296,7 @@ impl Shell {
             let mut colour = ground;
             colour.components[3] = 1.;
             let [x, y, w, h] = self.body;
+            let radius = radius.min(w.min(h) / 2.);
             c.rounded_rect(
                 nk_text::Rect {
                     x: x as f32,
@@ -275,13 +319,37 @@ impl Shell {
     }
 }
 
-/// The popup's size: its content's, with the pointer's room when it has one; even across, so
-/// the compositor's whole-pixel centring does not shift it half a pixel.
+/// The popup's size: its content's, with the pointer's room when it has one; even across the
+/// side it stands on, so the compositor's whole-pixel centring (by halving) does not shift it
+/// half a pixel.
 pub(crate) fn sized(natural: (u32, u32), side: PopupSide, pointer: bool) -> (u32, u32) {
     if pointer {
-        bubble::with_pointer(natural, side)
-    } else {
-        (natural.0 + natural.0 % 2, natural.1)
+        return bubble::with_pointer(natural, side);
+    }
+    let even = |v: u32| v + v % 2;
+    match side {
+        PopupSide::Below
+        | PopupSide::Above
+        | PopupSide::AboveCentered
+        | PopupSide::BelowCentered => (even(natural.0), natural.1),
+        _ => (natural.0, even(natural.1)),
+    }
+}
+
+/// What a popup is placed against: the anchor, grown by `gap` toward the sides it may stand
+/// on when it is plain, so it stands apart from what opened it (Hyalo may flip it to the
+/// other side; the gap is there too). A pointing one touches it: its pointer is the gap.
+pub(crate) fn spaced(anchor: [i32; 4], side: PopupSide, pointer: bool, gap: i32) -> [i32; 4] {
+    if pointer || gap == 0 {
+        return anchor;
+    }
+    let [x, y, w, h] = anchor;
+    match side {
+        PopupSide::Below
+        | PopupSide::Above
+        | PopupSide::AboveCentered
+        | PopupSide::BelowCentered => [x, y - gap, w, h + 2 * gap],
+        _ => [x - gap, y, w + 2 * gap, h],
     }
 }
 
