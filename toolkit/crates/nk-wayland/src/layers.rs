@@ -8,6 +8,10 @@ static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 /// Stable for the lifetime of a layer; IDs are never reused, including across windows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LayerId(u64);
+
+/// A layer's whole frame, with the buffer-pixel rectangle `[x, y, width, height]` that
+/// changed since the frame before (`Surface::repaint_layer`).
+pub type LayerPixels = (Vec<u8>, [u16; 4]);
 #[derive(Clone, Copy, Debug)]
 pub enum Property {
     Position,
@@ -219,6 +223,22 @@ impl Surface {
         id: LayerId,
         paint: impl FnOnce(Frame) -> Result<Vec<u8>>,
     ) -> Result<bool> {
+        self.repaint_layer(id, |frame| {
+            let bytes = paint(frame)?;
+            Ok(Some((bytes, [0, 0, frame.pixel_width, frame.pixel_height])))
+        })
+    }
+    /// `paint_layer` for a painter that keeps its last frame (`nk_render::RetainedFrame`):
+    /// it gives every pixel of the layer, as a released buffer may hold any older frame,
+    /// with the rectangle that changed since the frame it gave last, in buffer pixels; or
+    /// `None` when nothing did, and the layer keeps the buffer it shows without a commit.
+    /// The damage is relative to the last frame the painter gave, so each one it gives must
+    /// reach the layer: the painter is only called once a buffer is free for it.
+    pub fn repaint_layer(
+        &mut self,
+        id: LayerId,
+        paint: impl FnOnce(Frame) -> Result<Option<LayerPixels>>,
+    ) -> Result<bool> {
         let size = self.layer(id)?.size;
         let frame = frame(size, self.scale)?;
         let l = self.layer(id)?;
@@ -239,7 +259,9 @@ impl Surface {
         } else {
             return Ok(false);
         };
-        let bytes = paint(frame)?;
+        let Some((bytes, [x, y, width, height])) = paint(frame)? else {
+            return Ok(true);
+        };
         let l = self.layer(id)?;
         let b = &mut l.buffers[slot];
         if bytes.len() != b.map.len() {
@@ -255,10 +277,10 @@ impl Surface {
         l.surface.set_buffer_scale(1);
         l.surface.attach(Some(&b.proxy), 0, 0);
         l.surface.damage_buffer(
-            0,
-            0,
-            i32::from(frame.pixel_width),
-            i32::from(frame.pixel_height),
+            i32::from(x),
+            i32::from(y),
+            i32::from(width),
+            i32::from(height),
         );
         l.pending = true;
         Ok(true)

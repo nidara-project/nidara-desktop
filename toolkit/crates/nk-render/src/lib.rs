@@ -2,8 +2,8 @@
 //! CPU painting only. Layout, glyph IDs, face index and normalized coordinates
 //! come unchanged from nk-text; this crate never shapes or discovers fonts.
 mod retained;
-pub use retained::RetainedFrame;
 use retained::{Command, Recording};
+pub use retained::{Repainted, RetainedFrame};
 
 use nk_text::{GlyphRun, Layout, Rect};
 use std::{cell::RefCell, sync::Arc};

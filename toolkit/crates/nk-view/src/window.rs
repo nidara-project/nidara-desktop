@@ -281,6 +281,11 @@ pub struct Window {
     /// Where the pointer is on the window's own surface.
     pointer: Option<(f64, f64)>,
     raster: nk_render::RetainedFrame,
+    /// The last frames of the lifted content, the band and its blur: each layer is
+    /// committed only when something on it changed, with only that damaged (#1262).
+    lifted_raster: nk_render::RetainedFrame,
+    band_raster: nk_render::RetainedFrame,
+    blur_raster: nk_render::RetainedFrame,
     /// Whether the last turn laid the sidebar out mid-slide: the turn after its end lays it
     /// out once more, at rest.
     sliding: bool,
@@ -420,6 +425,9 @@ impl Window {
             band_view,
             pointer: None,
             raster: nk_render::RetainedFrame::default(),
+            lifted_raster: nk_render::RetainedFrame::default(),
+            band_raster: nk_render::RetainedFrame::default(),
+            blur_raster: nk_render::RetainedFrame::default(),
             sliding: false,
             laid_size: (0., 0.),
             chrome_layers_failed: false,
@@ -1546,6 +1554,13 @@ impl Window {
         // Keep the IDs as they are created so the fallback can undo a partial setup.
         let blur = window.create_layer((1, 1))?;
         self.blur_layer = Some(blur);
+        for raster in [
+            &mut self.lifted_raster,
+            &mut self.band_raster,
+            &mut self.blur_raster,
+        ] {
+            raster.reset();
+        }
         window.set_layer_input_region(blur, Some(&[]))?;
         // The band's view on a layer of its own: the host gives it the layer's pointer, and
         // the window's own surface no longer routes any to it.
@@ -1695,10 +1710,13 @@ impl Window {
             window.set_layer_material(side, None)?;
             window.set_layer_input_region(side, Some(&[]))?;
             window.set_layer_size(side, (1, 1))?;
-            let painted = window.paint_layer(side, |frame| {
-                Ok(
-                    nk_render::Canvas::new(frame.pixel_width, frame.pixel_height, frame.scale)
-                        .finish(),
+            let raster = &mut self.lifted_raster;
+            let painted = window.repaint_layer(side, |frame| {
+                raster.repaint_at(
+                    (frame.pixel_width, frame.pixel_height),
+                    frame.scale,
+                    (0., 0.),
+                    |_| Ok(()),
                 )
             })?;
             self.paint_dirty |= !painted;
@@ -1710,21 +1728,22 @@ impl Window {
         window.set_layer_input_region(side, None)?;
         window.set_layer_material(side, self.look.glass(&f).as_ref())?;
         let (state, tokens, glyphs) = (page_ref!(self), &self.look.tokens, &mut self.glyphs);
-        let painted = window.paint_layer(side, |frame| {
-            let mut c = nk_render::Canvas::at(
-                frame.pixel_width,
-                frame.pixel_height,
+        let raster = &mut self.lifted_raster;
+        let painted = window.repaint_layer(side, |frame| {
+            raster.repaint_at(
+                (frame.pixel_width, frame.pixel_height),
                 frame.scale,
                 (r[0], r[1]),
-            );
-            state.paint_with_glyphs(
-                &mut c,
-                tokens.with_types(&self.look.types),
-                glyphs,
-                None,
-                true,
-            )?;
-            Ok(c.finish())
+                |c| {
+                    state.paint_with_glyphs(
+                        c,
+                        tokens.with_types(&self.look.types),
+                        glyphs,
+                        None,
+                        true,
+                    )
+                },
+            )
         })?;
         // A layer with both buffers busy: tried again on the next turn.
         self.paint_dirty |= !painted;
@@ -1756,8 +1775,14 @@ impl Window {
         let (top, bottom) = f.fade();
         window.set_layer_fade(blur, top, bottom)?;
         // Nothing of its own: the layer's buffer stays clear over Hyalo's fade.
-        let a = window.paint_layer(blur, |frame| {
-            Ok(nk_render::Canvas::new(frame.pixel_width, frame.pixel_height, frame.scale).finish())
+        let raster = &mut self.blur_raster;
+        let a = window.repaint_layer(blur, |frame| {
+            raster.repaint_at(
+                (frame.pixel_width, frame.pixel_height),
+                frame.scale,
+                (0., 0.),
+                |_| Ok(()),
+            )
         })?;
         self.band_last = band!(self).frame(&self.look.tokens, now);
         let band_size = (self.size.0.ceil().max(1.) as u32, f.band.ceil() as u32);
@@ -1765,15 +1790,21 @@ impl Window {
         window.set_layer_size(band, band_size)?;
         window.set_layer_material(band, self.look.glass(&self.band_last).as_ref())?;
         let (state, tokens, glyphs) = (band_ref!(self), &self.look.tokens, &mut self.glyphs);
-        let b = window.paint_layer(band, |frame| {
-            let mut c = nk_render::Canvas::new(frame.pixel_width, frame.pixel_height, frame.scale);
-            state.paint(
-                &mut c,
-                tokens.with_types(&self.look.types),
-                &mut |n, s| glyphs.get(n, s),
-                None,
-            )?;
-            Ok(c.finish())
+        let raster = &mut self.band_raster;
+        let b = window.repaint_layer(band, |frame| {
+            raster.repaint_at(
+                (frame.pixel_width, frame.pixel_height),
+                frame.scale,
+                (0., 0.),
+                |c| {
+                    state.paint(
+                        c,
+                        tokens.with_types(&self.look.types),
+                        &mut |n, s| glyphs.get(n, s),
+                        None,
+                    )
+                },
+            )
         })?;
         // A layer with both buffers busy: tried again on the next turn.
         self.band_dirty = !(a && b);

@@ -138,11 +138,18 @@ fn damage(old: &[Entry], new: &[Entry], full: BoxRect) -> BoxRect {
     dirty.unwrap_or(BoxRect::ZERO).intersect(full)
 }
 
+/// Pixel size, scale, left crop and origin: a change of any repaints everything.
+type Geometry = (u16, u16, f64, u16, (f64, f64));
+
+/// A whole frame's pixels with the device-pixel rectangle `[x, y, width, height]` that
+/// changed since the last one.
+pub type Repainted = (Vec<u8>, [u16; 4]);
+
 /// The last scene and raster of a window. The caller still receives a complete
 /// buffer for each commit so the transport can rotate released buffers.
 #[derive(Default)]
 pub struct RetainedFrame {
-    geometry: Option<(u16, u16, f64, u16)>,
+    geometry: Option<Geometry>,
     entries: Vec<Entry>,
     pixels: Vec<u8>,
     repainted: Option<[u16; 4]>,
@@ -156,9 +163,32 @@ impl RetainedFrame {
         left: u16,
         draw: impl FnOnce(&mut Canvas) -> Result<(), String>,
     ) -> Result<Vec<u8>, String> {
-        let mut canvas = Self::canvas(size.0, size.1, scale);
+        let mut canvas = Self::canvas(size.0, size.1, scale, (0., 0.));
         draw(&mut canvas)?;
-        self.finish(canvas, left)
+        self.finish(canvas, left)?;
+        Ok(self.pixels.clone())
+    }
+
+    /// A surface of its own at the logical point `origin` of its window (a layer, as
+    /// `Canvas::at`): its pixels when anything drew differently from the last call, with
+    /// the device-pixel rectangle that changed; `None` when every pixel is the last call's,
+    /// so the surface can keep the buffer it has.
+    pub fn repaint_at(
+        &mut self,
+        size: (u16, u16),
+        scale: f64,
+        origin: (f64, f64),
+        draw: impl FnOnce(&mut Canvas) -> Result<(), String>,
+    ) -> Result<Option<Repainted>, String> {
+        let mut canvas = Self::canvas(size.0, size.1, scale, origin);
+        draw(&mut canvas)?;
+        self.finish(canvas, 0)?;
+        Ok(self.repainted.map(|r| (self.pixels.clone(), r)))
+    }
+
+    /// Forget the last frame: the next paint is a full one (its surface lost its buffers).
+    pub fn reset(&mut self) {
+        self.geometry = None;
     }
 
     /// What the last `paint` drew again, `[x, y, width, height]` in device pixels; `None`
@@ -167,16 +197,16 @@ impl RetainedFrame {
         self.repainted
     }
 
-    fn canvas(width: u16, height: u16, scale: f64) -> Canvas {
-        let mut canvas = Canvas::new(width, height, scale);
+    fn canvas(width: u16, height: u16, scale: f64, origin: (f64, f64)) -> Canvas {
+        let mut canvas = Canvas::at(width, height, scale, origin);
         canvas.recording = Some(Recording::new(width, height));
         canvas
     }
 
-    fn finish(&mut self, mut canvas: Canvas, left: u16) -> Result<Vec<u8>, String> {
+    fn finish(&mut self, mut canvas: Canvas, left: u16) -> Result<(), String> {
         let (w, h) = (canvas.context.width(), canvas.context.height());
         let left = left.min(w.saturating_sub(1));
-        let geometry = (w, h, canvas.scale, left);
+        let geometry = (w, h, canvas.scale, left, canvas.origin);
         let recording = canvas.recording.take().expect("retained frame canvas");
         let full = BoxRect::new(f64::from(left), 0., f64::from(w), f64::from(h));
         let same_geometry = self.geometry == Some(geometry);
@@ -214,7 +244,7 @@ impl RetainedFrame {
         }
         self.entries = recording.entries;
         self.geometry = Some(geometry);
-        Ok(self.pixels.clone())
+        Ok(())
     }
 }
 
@@ -256,7 +286,7 @@ mod tests {
             for (shift, alpha) in states {
                 let mut expected = Canvas::new(w, h, scale);
                 scene(&mut expected, shift, alpha);
-                let mut actual = RetainedFrame::canvas(w, h, scale);
+                let mut actual = RetainedFrame::canvas(w, h, scale, (0., 0.));
                 scene(&mut actual, shift, alpha);
                 let recording = actual.recording.as_ref().unwrap();
                 if shift == 19. {
@@ -269,13 +299,50 @@ mod tests {
                         viewport
                     );
                 }
-                assert!(retained.finish(actual, 0).unwrap() == expected.finish());
+                retained.finish(actual, 0).unwrap();
+                assert!(retained.pixels == expected.finish());
             }
+            retained
+                .finish(RetainedFrame::canvas(w, h, scale, (0., 0.)), 0)
+                .unwrap();
+            assert!(retained.pixels == vec![0; usize::from(w) * usize::from(h) * 4]);
+        }
+    }
+
+    #[test]
+    fn a_layer_at_an_origin_says_when_nothing_changed_and_matches_a_full_raster() {
+        for scale in [1., 1.25] {
+            let (w, h, origin) = (150, 70, (12.4, 6.6));
+            let mut retained = RetainedFrame::default();
+            for (shift, alpha, changed) in [
+                (0., 0.8, true),
+                (0., 0.8, false),
+                (19., 0.8, true),
+                (19., 0.8, false),
+                (19., 0.3, true),
+            ] {
+                let painted = retained
+                    .repaint_at((w, h), scale, origin, |c| {
+                        scene(c, shift, alpha);
+                        Ok(())
+                    })
+                    .unwrap();
+                assert_eq!(painted.is_some(), changed);
+                if let Some((pixels, _)) = painted {
+                    let mut full = Canvas::at(w, h, scale, origin);
+                    scene(&mut full, shift, alpha);
+                    assert!(pixels == full.finish());
+                }
+            }
+            retained.reset();
             assert!(
                 retained
-                    .finish(RetainedFrame::canvas(w, h, scale), 0)
+                    .repaint_at((w, h), scale, origin, |c| {
+                        scene(c, 19., 0.3);
+                        Ok(())
+                    })
                     .unwrap()
-                    == vec![0; usize::from(w) * usize::from(h) * 4]
+                    .is_some_and(|(_, r)| r == [0, 0, w, h])
             );
         }
     }

@@ -982,7 +982,10 @@ in an `Window`, in `nk::run_window` and on a shell surface, with no identifier t
 - **Repaint.** The painter runs whenever the window paints and must draw the same for the same
   data. The window keeps what it drew (`nk-render` `RetainedFrame`) and compares it: a view
   rebuilt with the same data repaints nothing, and new data repaints only the slot's rectangle
-  (`RetainedFrame::repainted` says what was drawn again).
+  (`RetainedFrame::repainted` says what was drawn again). The window's own layers (the lifted
+  sidebar, the band, its blur) and every view the host lifts keep their frames the same way
+  (`RetainedFrame::repaint_at`, `Surface::repaint_layer`): a layer nothing changed on is not
+  committed at all.
 - **Readers.** A named slot is an `Image` with that name and `.description(text)` after it: a
   chart says what it shows in words. An empty name is decoration, and a slot a control holds
   is said as that control.

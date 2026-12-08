@@ -334,6 +334,8 @@ struct Lift {
     /// Where the pointer last was on the layer, for its press.
     pointer: (f64, f64),
     dirty: bool,
+    /// Its last frame: the layer is committed only when a pixel of it changed (#1262).
+    raster: nk_render::RetainedFrame,
 }
 
 /// What a lifted view's layer event did.
@@ -674,6 +676,7 @@ impl Host {
             rect,
             pointer: (0., 0.),
             dirty: true,
+            raster: nk_render::RetainedFrame::default(),
         });
         Ok(true)
     }
@@ -767,10 +770,14 @@ impl Host {
             return Ok(());
         }
         let view = &mut slot.view;
-        let painted = w.paint_layer(lift.layer, |frame| {
-            let mut c = Canvas::new(frame.pixel_width, frame.pixel_height, frame.scale);
-            draw(&mut c, view, frame.material)?;
-            Ok(c.finish())
+        let raster = &mut lift.raster;
+        let painted = w.repaint_layer(lift.layer, |frame| {
+            raster.repaint_at(
+                (frame.pixel_width, frame.pixel_height),
+                frame.scale,
+                (0., 0.),
+                |c| draw(c, view, frame.material),
+            )
         })?;
         if painted {
             lift.dirty = false;
