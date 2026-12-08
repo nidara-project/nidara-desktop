@@ -374,7 +374,7 @@ impl Washes {
 
 /// The kit's scroll bar (`components.json` `scrollbar`, from `toolkit/tokens/scrollbar.json`),
 /// its colours named by token and resolved in one set of `tokens/colors.json`.
-pub fn scrollbar_from(component: &Value, set: &Value) -> Result<ScrollbarStyle, String> {
+pub(crate) fn scrollbar_from(component: &Value, set: &Value) -> Result<ScrollbarStyle, String> {
     let n = |k: &str| {
         component[k]
             .as_f64()
@@ -425,7 +425,7 @@ pub struct SliderStyle {
     pub page_steps: f64,
 }
 
-pub fn slider_from(range: &Value) -> Result<SliderStyle, String> {
+pub(crate) fn slider_from(range: &Value) -> Result<SliderStyle, String> {
     let s = &range["slider"];
     let n = |k: &str| {
         s[k].as_f64()
@@ -500,7 +500,7 @@ impl ButtonStyle {
     }
 }
 
-pub fn button_from(component: &Value, set: &Value) -> Result<ButtonStyle, String> {
+pub(crate) fn button_from(component: &Value, set: &Value) -> Result<ButtonStyle, String> {
     let n = |k: &str| {
         component[k]
             .as_f64()
@@ -578,7 +578,7 @@ pub fn button_from(component: &Value, set: &Value) -> Result<ButtonStyle, String
 
 /// The switch from its component, its colours named by token and resolved in one set of
 /// `tokens/colors.json`, or written out (`checkedBorderColor` is an `rgba()`).
-pub fn switch_from(component: &Value, set: &Value) -> Result<SwitchStyle, String> {
+pub(crate) fn switch_from(component: &Value, set: &Value) -> Result<SwitchStyle, String> {
     let n = |k: &str| {
         component[k]
             .as_f64()
@@ -762,7 +762,7 @@ pub struct TooltipStyle {
     pub delay: std::time::Duration,
     pub grace: std::time::Duration,
 }
-pub fn tooltip_from(component: &Value) -> Result<TooltipStyle, String> {
+pub(crate) fn tooltip_from(component: &Value) -> Result<TooltipStyle, String> {
     let n = |k: &str| {
         component[k]
             .as_f64()
@@ -794,7 +794,7 @@ pub struct PopoverStyle {
     pub min_width: f64,
     pub max_width: f64,
 }
-pub fn popover_from(component: &Value) -> Result<PopoverStyle, String> {
+pub(crate) fn popover_from(component: &Value) -> Result<PopoverStyle, String> {
     let n = |k: &str| {
         component[k]
             .as_f64()
@@ -942,7 +942,7 @@ pub struct ShortcutStyle {
     pub background: Color,
     pub border_color: Color,
 }
-pub fn shortcut_from(component: &Value, set: &Value) -> Result<ShortcutStyle, String> {
+pub(crate) fn shortcut_from(component: &Value, set: &Value) -> Result<ShortcutStyle, String> {
     let n = |k: &str| {
         component[k]
             .as_f64()
@@ -982,7 +982,7 @@ pub struct BadgeStyle {
     pub background: Color,
     pub border_color: Color,
 }
-pub fn badge_from(component: &Value, set: &Value) -> Result<BadgeStyle, String> {
+pub(crate) fn badge_from(component: &Value, set: &Value) -> Result<BadgeStyle, String> {
     let n = |k: &str| {
         component[k]
             .as_f64()
@@ -1067,7 +1067,11 @@ pub struct CheckStyle {
 
 /// The mark from its component, its colours named by token and resolved in one set of
 /// `tokens/colors.json`, its corner a step of `radii`.
-pub fn check_from(component: &Value, set: &Value, radii: &Radii) -> Result<CheckStyle, String> {
+pub(crate) fn check_from(
+    component: &Value,
+    set: &Value,
+    radii: &Radii,
+) -> Result<CheckStyle, String> {
     let n = |k: &str| {
         component[k]
             .as_f64()
@@ -1240,7 +1244,7 @@ impl SegmentStyle {
 /// The segmented choice's look from the exported `choices.segmented` (`component`), its colours
 /// resolved in `set` (one `colors.json` set) and its corner in `radii`. A field missing or out of
 /// range is an error: there is no default here.
-pub fn segmented_from(
+pub(crate) fn segmented_from(
     component: &Value,
     set: &Value,
     radii: &Radii,
@@ -1319,7 +1323,7 @@ pub struct SwatchStyle {
     pub hover: Color,
     pub disabled_opacity: f64,
 }
-pub fn swatch_from(c: &Value, set: &Value) -> Result<SwatchStyle, String> {
+pub(crate) fn swatch_from(c: &Value, set: &Value) -> Result<SwatchStyle, String> {
     let n = |k: &str| {
         c[k].as_f64()
             .filter(|v| v.is_finite() && *v >= 0.)
@@ -1356,7 +1360,7 @@ pub fn swatch_from(c: &Value, set: &Value) -> Result<SwatchStyle, String> {
     Ok(s)
 }
 
-pub fn dropdown_from(
+pub(crate) fn dropdown_from(
     component: &Value,
     set: &Value,
     radii: &Radii,
@@ -1474,7 +1478,10 @@ pub struct DisclosureStyle {
     pub points: [(f64, f64); 3],
     pub hover_opacity: f64,
 }
-pub fn disclosure_from(components: &Value, statics: &Value) -> Result<DisclosureStyle, String> {
+pub(crate) fn disclosure_from(
+    components: &Value,
+    statics: &Value,
+) -> Result<DisclosureStyle, String> {
     let n = |v: &Value, field: &str, positive: bool| {
         v.as_f64()
             .filter(|v| v.is_finite() && if positive { *v > 0. } else { *v >= 0. })
@@ -1543,7 +1550,7 @@ pub struct EntryStyle {
     pub selection: Color,
     pub selection_text: Color,
 }
-pub fn entry_from(
+pub(crate) fn entry_from(
     component: &Value,
     set: &Value,
     navigation: &Value,
@@ -1711,7 +1718,7 @@ pub struct TileStyle {
     /// A ring's track opacity.
     pub track: f64,
 }
-pub fn tile_from(v: &Value) -> Result<TileStyle, String> {
+pub(crate) fn tile_from(v: &Value) -> Result<TileStyle, String> {
     let n = |path: &[&str]| -> Result<f64, String> {
         path.iter()
             .fold(v, |v, k| &v[*k])
@@ -1797,7 +1804,7 @@ impl NotificationStyle {
         })
     }
 }
-pub fn notification_from(v: &Value) -> Result<NotificationStyle, String> {
+pub(crate) fn notification_from(v: &Value) -> Result<NotificationStyle, String> {
     let n = |path: &[&str]| -> Result<f64, String> {
         path.iter()
             .fold(v, |v, k| &v[*k])
@@ -1869,7 +1876,7 @@ pub struct IconGridStyle {
     pub panel_corner: f64,
     pub blur_curve: Vec<f64>,
 }
-pub fn icon_grid_from(v: &Value) -> Result<IconGridStyle, String> {
+pub(crate) fn icon_grid_from(v: &Value) -> Result<IconGridStyle, String> {
     let n = |path: &[&str]| -> Result<f64, String> {
         path.iter()
             .fold(v, |v, k| &v[*k])
@@ -1959,7 +1966,7 @@ impl PictureGridStyle {
         (self.width + edge, self.height + edge)
     }
 }
-pub fn picture_from(c: &Value, set: &Value, radii: &Radii) -> Result<PictureStyle, String> {
+pub(crate) fn picture_from(c: &Value, set: &Value, radii: &Radii) -> Result<PictureStyle, String> {
     let n = |v: &Value, k: &str| {
         v[k].as_f64()
             .filter(|x| x.is_finite() && *x >= 0.)
@@ -2030,7 +2037,7 @@ pub struct ListStyle {
     pub separator_px: f64,
     pub separator: Color,
 }
-pub fn list_from(value: &Value, set: &Value) -> Result<ListStyle, String> {
+pub(crate) fn list_from(value: &Value, set: &Value) -> Result<ListStyle, String> {
     let inset = value["highlight"]["inset"]
         .as_f64()
         .filter(|v| v.is_finite() && *v >= 0.)
@@ -2091,5 +2098,51 @@ impl FocusStyle {
             bounds[2] + 2. * out,
             bounds[3] + 2. * out,
         ]
+    }
+}
+
+/// The measures a surface that is not hosted by the kit reads itself (#1296 point 6: a widget
+/// takes its style from its host's tokens; these few are for what has none, a test included).
+/// Each reads the component's entry of its token file (`toolkit/tokens/<name>.json`).
+impl TooltipStyle {
+    pub fn from_tokens(component: &Value) -> Result<Self, String> {
+        tooltip_from(component)
+    }
+}
+
+impl TileStyle {
+    pub fn from_tokens(component: &Value) -> Result<Self, String> {
+        tile_from(component)
+    }
+}
+
+impl IconGridStyle {
+    pub fn from_tokens(component: &Value) -> Result<Self, String> {
+        icon_grid_from(component)
+    }
+}
+
+impl NotificationStyle {
+    pub fn from_tokens(component: &Value) -> Result<Self, String> {
+        notification_from(component)
+    }
+}
+
+impl PictureStyle {
+    /// Its colours from the colour `set`, its corners from `radii`.
+    pub fn from_tokens(component: &Value, set: &Value, radii: &Radii) -> Result<Self, String> {
+        picture_from(component, set, radii)
+    }
+}
+
+impl DropdownStyle {
+    /// Its colours from the colour `set`, its corners and spaces from `radii` and `spacing`.
+    pub fn from_tokens(
+        component: &Value,
+        set: &Value,
+        radii: &Radii,
+        spacing: &Spacing,
+    ) -> Result<Self, String> {
+        dropdown_from(component, set, radii, spacing)
     }
 }
