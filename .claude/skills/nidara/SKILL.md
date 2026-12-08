@@ -242,8 +242,9 @@ These are non-negotiable. Violating them produces bugs that are hard to debug be
     need more work. The view handles pointer release over the armed target and Enter/Space.
     See `toolkit/VIEW.md` → "Input behaviours".
     **A transient thing closes on an outside press through the FOCUS GRAB**, never by taking
-    the whole output's input (`Surface::set_focus_grab`, `Event::FocusGrabCleared`; `VIEW.md`
-    → "The focus grab: the host holds it"). The input stays the glass, so the press also
+    the whole output's input: mark the view with `Host::set_transient`, hold the grab with
+    `Host::sync_grab`, and close on `Event::FocusGrabCleared` with `Host::grab_cleared` (`VIEW.md`
+    → "The focus grab: the host holds it"); never call `Surface::set_focus_grab` beside a host. The input stays the glass, so the press also
     reaches the window under it. Whole-surface input is only the fallback without the grab.
 
 ## Stepped input in the Rust toolkit
