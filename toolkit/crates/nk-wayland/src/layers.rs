@@ -78,9 +78,22 @@ pub(super) struct Layer {
     pub buffers: Vec<Buffer>,
     attached: Option<wl_buffer::WlBuffer>,
     size: (u32, u32),
+    /// The logical size last staged on the viewport. Below scale 1 two sizes can share a
+    /// buffer size, so a kept buffer may still need a new destination.
+    destination: Option<(u32, u32)>,
     pub pending: bool,
 }
 impl Layer {
+    /// Stage `frame`'s logical size on the viewport if it is not the one staged already.
+    fn stage_destination(&mut self, frame: Frame) {
+        let size = (frame.width, frame.height);
+        if self.destination != Some(size) {
+            self.viewport
+                .set_destination(frame.width as i32, frame.height as i32);
+            self.destination = Some(size);
+            self.pending = true;
+        }
+    }
     pub fn destroy(self) {
         self.proxy.destroy();
         self.material.destroy();
@@ -185,6 +198,7 @@ impl Surface {
             buffers: Vec::new(),
             attached: None,
             size,
+            destination: None,
             pending: true,
         });
         Ok(id)
@@ -260,6 +274,8 @@ impl Surface {
             return Ok(false);
         };
         let Some((bytes, [x, y, width, height])) = paint(frame)? else {
+            // The pixels are the shown buffer's; the logical size may still have moved.
+            self.layer(id)?.stage_destination(frame);
             return Ok(true);
         };
         let l = self.layer(id)?;
@@ -268,14 +284,14 @@ impl Surface {
             return Err("layer renderer returned the wrong buffer length".into());
         }
         b.map.copy_from_slice(&bytes);
+        let proxy = b.proxy.clone();
         // Before commit the buffer is only pending on this client. Several
         // invalidations can replace it; no release is sent for an attachment
         // that was superseded before its first commit.
-        l.attached = Some(b.proxy.clone());
-        l.viewport
-            .set_destination(frame.width as i32, frame.height as i32);
+        l.attached = Some(proxy.clone());
+        l.stage_destination(frame);
         l.surface.set_buffer_scale(1);
-        l.surface.attach(Some(&b.proxy), 0, 0);
+        l.surface.attach(Some(&proxy), 0, 0);
         l.surface.damage_buffer(
             i32::from(x),
             i32::from(y),
@@ -593,5 +609,10 @@ mod tests {
         let f = frame((81, 61), 150).unwrap();
         assert_eq!((f.pixel_width, f.pixel_height), (102, 77));
         assert_eq!(f.scale, 1.25);
+        // Below scale 1 two logical sizes share a buffer size: a painter keeping its
+        // pixels says nothing changed, and the viewport still has to follow the size.
+        let (a, b) = (frame((400, 60), 90).unwrap(), frame((399, 60), 90).unwrap());
+        assert_eq!(a.pixel_width, b.pixel_width);
+        assert_ne!(a.width, b.width);
     }
 }
