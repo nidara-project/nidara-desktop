@@ -881,8 +881,9 @@ after the input batch, when nk-wayland can submit another frame (#1262).
 The layer-only path also waits for a root frame callback.
 Every layer Window or the host paints keeps its last frame too: it is painted through
 `Surface::repaint_layer` with an `nk_render::RetainedFrame` (`repaint_at`), so a sidebar,
-band or blur whose pixels did not change is not committed, and one that did damages only
-the changed rectangle. Never go back to `paint_layer` with a fresh `Canvas` for a layer that
+band or blur whose pixels did not change is not rastered, copied or attached again (it may
+still commit, for its position, material or viewport), and one that did damages only the
+changed rectangle. Never go back to `paint_layer` with a fresh `Canvas` for a layer that
 repaints each frame (#1262: it cost as much as the whole window while scrolling).
 A component that fails preparation logs once and leaves an empty layout slot. Its controls
 and reader nodes stay absent until a later build succeeds. Window retries AT-SPI
