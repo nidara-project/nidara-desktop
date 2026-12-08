@@ -146,7 +146,7 @@ impl Application for Slice {
         }
         Ok(())
     }
-    fn paint(&mut self, frame: Frame) -> Result<Vec<u8>> {
+    fn paint(&mut self, frame: Frame) -> Result<nk_wayland::Painted> {
         let painted = self.view.paint(
             &mut self.fonts,
             frame.width,
@@ -166,7 +166,7 @@ impl Application for Slice {
             // first_commit: the buffer's copy, commit and flush, as before the move.
             at: Instant::now(),
         });
-        Ok(painted.pixels)
+        Ok(painted.pixels.into())
     }
     fn material(&self) -> Option<Material> {
         None

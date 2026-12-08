@@ -142,7 +142,7 @@ impl Application for Selector {
         self.actions(actions, window, serial);
         self.commit(window)
     }
-    fn paint(&mut self, frame: Frame) -> Result<Vec<u8>> {
+    fn paint(&mut self, frame: Frame) -> Result<nk_wayland::Painted> {
         self.host.paint(frame)
     }
     fn material(&self) -> Option<Material> {

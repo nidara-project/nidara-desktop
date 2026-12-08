@@ -1355,7 +1355,7 @@ impl Application for Launcher {
         Ok(())
     }
 
-    fn paint(&mut self, f: nk_wayland::Frame) -> nk_wayland::Result<Vec<u8>> {
+    fn paint(&mut self, f: nk_wayland::Frame) -> nk_wayland::Result<nk_wayland::Painted> {
         let _span = crate::icon_metrics::span(
             "apps-stage",
             serde_json::json!({"instance":self.metrics_id,"stage":"paint","held":self.waiting_for_icons()}),
@@ -1367,7 +1367,7 @@ impl Application for Launcher {
             || self.kit.is_none()
             || self.waiting_for_icons()
         {
-            return Ok(c.finish());
+            return Ok(c.finish().into());
         }
         let first = !self.icons_presented;
         self.icons_presented = true;
@@ -1376,7 +1376,7 @@ impl Application for Launcher {
             .as_ref()
             .map(|l| l.window.tokens.dropdown.menu.accent);
         let Some(kit) = self.kit.as_mut() else {
-            return Ok(c.finish());
+            return Ok(c.finish().into());
         };
         let look = kit.tokens.with_types(&kit.types);
         // Without the compositor's glass (another compositor), the kit paints the panel's
@@ -1429,7 +1429,7 @@ impl Application for Launcher {
             // The search's layer waited for the panel's first frame, so both show together.
             self.refresh_pending = true;
         }
-        Ok(c.finish())
+        Ok(c.finish().into())
     }
 
     fn committed(&mut self, commit: u64) {

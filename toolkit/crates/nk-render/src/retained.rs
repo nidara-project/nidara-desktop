@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! Paint commands and pixels retained by one surface.
 use crate::{BoxRect, Canvas, Color, GlyphRun, ImageFit, Raster, Rect, rect};
+use std::sync::Arc;
 use vello_cpu::kurbo::Affine;
 
 #[derive(PartialEq)]
@@ -145,13 +146,19 @@ type Geometry = (u16, u16, f64, u16, (f64, f64));
 /// changed since the last one.
 pub type Repainted = (Vec<u8>, [u16; 4]);
 
+/// A whole frame's pixels, shared with whoever submits them, with the device-pixel
+/// rectangle that changed since the last one (`None`: no pixel did).
+pub type Kept = (Arc<Vec<u8>>, Option<[u16; 4]>);
+
 /// The last scene and raster of a window. The caller still receives a complete
 /// buffer for each commit so the transport can rotate released buffers.
 #[derive(Default)]
 pub struct RetainedFrame {
     geometry: Option<Geometry>,
     entries: Vec<Entry>,
-    pixels: Vec<u8>,
+    /// Shared with the surface that submits them; written again once it has let go, or
+    /// copied first if it has not.
+    pixels: Arc<Vec<u8>>,
     repainted: Option<[u16; 4]>,
 }
 
@@ -162,11 +169,11 @@ impl RetainedFrame {
         scale: f64,
         left: u16,
         draw: impl FnOnce(&mut Canvas) -> Result<(), String>,
-    ) -> Result<Vec<u8>, String> {
+    ) -> Result<Kept, String> {
         let mut canvas = Self::canvas(size.0, size.1, scale, (0., 0.));
         draw(&mut canvas)?;
         self.finish(canvas, left)?;
-        Ok(self.pixels.clone())
+        Ok((Arc::clone(&self.pixels), self.repainted))
     }
 
     /// A surface of its own at the logical point `origin` of its window (a layer, as
@@ -183,7 +190,7 @@ impl RetainedFrame {
         let mut canvas = Self::canvas(size.0, size.1, scale, origin);
         draw(&mut canvas)?;
         self.finish(canvas, 0)?;
-        Ok(self.repainted.map(|r| (self.pixels.clone(), r)))
+        Ok(self.repainted.map(|r| (self.pixels.to_vec(), r)))
     }
 
     /// Forget the last frame: the next paint is a full one (its surface lost its buffers).
@@ -227,8 +234,7 @@ impl RetainedFrame {
         }
         let stride = usize::from(w) * 4;
         if !same_geometry {
-            self.pixels.resize(stride * usize::from(h), 0);
-            self.pixels.fill(0);
+            self.pixels = Arc::new(vec![0; stride * usize::from(h)]);
         }
         self.repainted = None;
         if dirty.area() > 0. {
@@ -239,7 +245,8 @@ impl RetainedFrame {
                 dirty.height() as u16,
             ];
             let start = usize::from(y) * stride + usize::from(x) * 4;
-            canvas.raster_region([x, y, width, height], &mut self.pixels[start..], stride);
+            let pixels = Arc::make_mut(&mut self.pixels);
+            canvas.raster_region([x, y, width, height], &mut pixels[start..], stride);
             self.repainted = Some([x, y, width, height]);
         }
         self.entries = recording.entries;
@@ -300,12 +307,12 @@ mod tests {
                     );
                 }
                 retained.finish(actual, 0).unwrap();
-                assert!(retained.pixels == expected.finish());
+                assert!(*retained.pixels == expected.finish());
             }
             retained
                 .finish(RetainedFrame::canvas(w, h, scale, (0., 0.)), 0)
                 .unwrap();
-            assert!(retained.pixels == vec![0; usize::from(w) * usize::from(h) * 4]);
+            assert!(*retained.pixels == vec![0; usize::from(w) * usize::from(h) * 4]);
         }
     }
 
@@ -363,7 +370,7 @@ mod tests {
                     Ok(())
                 })
                 .unwrap();
-            assert!(actual == full.finish_with_left_crop(crop));
+            assert!(*actual.0 == full.finish_with_left_crop(crop));
         }
     }
 }

@@ -652,7 +652,7 @@ impl Application for App {
         self.invalid.semantics = true;
         self.sync(w)
     }
-    fn paint(&mut self, f: Frame) -> Result<Vec<u8>> {
+    fn paint(&mut self, f: Frame) -> Result<nk_wayland::Painted> {
         self.layout()?;
         let mut c = Canvas::new(f.pixel_width, f.pixel_height, f.scale);
         let ink = self.palette.ink;
@@ -713,7 +713,7 @@ impl Application for App {
             c.layout(&label.body, (r.x, r.y + 28.), ink)?;
         }
         c.pop_clip();
-        Ok(c.finish())
+        Ok(c.finish().into())
     }
     fn material(&self) -> Option<Material> {
         Some(material::panel(self.width, self.height))

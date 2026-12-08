@@ -1073,8 +1073,8 @@ impl Application for Form {
     fn poll_interval_ms(&self) -> u32 {
         16
     }
-    fn paint(&mut self, f: Frame) -> Result<Vec<u8>> {
-        self.paint_inner(f)
+    fn paint(&mut self, f: Frame) -> Result<nk_wayland::Painted> {
+        self.paint_inner(f).map(Into::into)
     }
     fn material(&self) -> Option<Material> {
         Some(material::panel(self.width, self.height))
@@ -1091,8 +1091,8 @@ impl Application for Dialog<'_> {
     fn poll_interval_ms(&self) -> u32 {
         16
     }
-    fn paint(&mut self, f: Frame) -> Result<Vec<u8>> {
-        self.0.paint_inner(f)
+    fn paint(&mut self, f: Frame) -> Result<nk_wayland::Painted> {
+        self.0.paint_inner(f).map(Into::into)
     }
     fn material(&self) -> Option<Material> {
         self.0.material()

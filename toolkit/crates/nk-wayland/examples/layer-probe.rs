@@ -160,12 +160,12 @@ impl Application for Probe {
         }
         Ok(())
     }
-    fn paint(&mut self, f: Frame) -> Result<Vec<u8>> {
+    fn paint(&mut self, f: Frame) -> Result<nk_wayland::Painted> {
         let mut px = vec![0u8; f.pixel_width as usize * f.pixel_height as usize * 4];
         for p in px.as_chunks_mut::<4>().0 {
             p.copy_from_slice(&[0x40, 0x30, 0x20, 0xff]);
         }
-        Ok(px)
+        Ok(px.into())
     }
     fn material(&self) -> Option<Material> {
         None

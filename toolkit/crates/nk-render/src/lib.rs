@@ -3,7 +3,7 @@
 //! come unchanged from nk-text; this crate never shapes or discovers fonts.
 mod retained;
 use retained::{Command, Recording};
-pub use retained::{Repainted, RetainedFrame};
+pub use retained::{Kept, Repainted, RetainedFrame};
 
 use nk_text::{GlyphRun, Layout, Rect};
 use std::{cell::RefCell, sync::Arc};

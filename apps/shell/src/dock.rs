@@ -2915,10 +2915,10 @@ impl Application for Dock {
         self.sync_tooltip(w);
         Ok(())
     }
-    fn paint(&mut self, f: nk_wayland::Frame) -> nk_wayland::Result<Vec<u8>> {
+    fn paint(&mut self, f: nk_wayland::Frame) -> nk_wayland::Result<nk_wayland::Painted> {
         let mut c = Canvas::new(f.pixel_width, f.pixel_height, f.scale);
         if self.waiting_for_icons() {
-            return Ok(c.finish());
+            return Ok(c.finish().into());
         }
         self.icons_presented = true;
         if !self.frame.hidden && f.width == self.layout.size.0 && f.height == self.layout.size.1 {
@@ -2957,7 +2957,7 @@ impl Application for Dock {
                 }
             }
         }
-        Ok(c.finish())
+        Ok(c.finish().into())
     }
     fn committed(&mut self, commit: u64) {
         self.metrics_commit = commit;

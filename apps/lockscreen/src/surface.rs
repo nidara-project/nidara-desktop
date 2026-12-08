@@ -1119,10 +1119,10 @@ impl Application for LockView {
         Ok(())
     }
 
-    fn paint(&mut self, f: nk_wayland::Frame) -> nk_wayland::Result<Vec<u8>> {
+    fn paint(&mut self, f: nk_wayland::Frame) -> nk_wayland::Result<nk_wayland::Painted> {
         let mut c = Canvas::new(f.pixel_width, f.pixel_height, f.scale);
         if self.closing {
-            return Ok(c.finish());
+            return Ok(c.finish().into());
         }
         let kit = self.kit.clone();
         let look = kit.look().tokens.with_types(&kit.look().types);
@@ -1142,7 +1142,7 @@ impl Application for LockView {
                 fallback,
             )?,
         }
-        Ok(c.finish())
+        Ok(c.finish().into())
     }
 
     fn material(&self) -> Option<Material> {
