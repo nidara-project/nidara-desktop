@@ -26,9 +26,11 @@ impl Application for Probe {
         }
         Ok(())
     }
-    fn paint(&mut self, f: Frame) -> Result<Vec<u8>> {
+    fn paint(&mut self, f: Frame) -> Result<nk_wayland::Painted> {
         // Opaque dark grey: premultiplied ARGB8888, little-endian.
-        Ok([0x30, 0x30, 0x30, 0xff].repeat(f.pixel_width as usize * f.pixel_height as usize))
+        Ok([0x30, 0x30, 0x30, 0xff]
+            .repeat(f.pixel_width as usize * f.pixel_height as usize)
+            .into())
     }
     fn material(&self) -> Option<Material> {
         None

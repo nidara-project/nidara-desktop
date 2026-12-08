@@ -278,7 +278,7 @@ pub trait Application {
         1000
     }
     fn event(&mut self, event: Event, window: &mut Surface) -> Result<()>;
-    fn paint(&mut self, frame: Frame) -> Result<Vec<u8>>;
+    fn paint(&mut self, frame: Frame) -> Result<Painted>;
     fn material(&self) -> Option<Material>;
     /// The window's own background (D6), sent with every frame. Hyalo paints it.
     fn window_background(&self) -> Option<WindowBackground> {
@@ -326,6 +326,82 @@ struct Buffer {
     width: u16,
     height: u16,
     busy: bool,
+    /// What of it differs from the frame submitted last, `[x, y, width, height]` in buffer
+    /// pixels: the only part written again when it is reused (`None`: none does).
+    stale: Option<[u16; 4]>,
+}
+
+/// What `Application::paint` gives: every pixel of the frame (native-endian wl_shm
+/// ARGB8888, premultiplied), and, from a painter that keeps its last frame
+/// (`nk_render::RetainedFrame`), the rectangle that changed since the frame before. With
+/// that rectangle the surface neither compares the two frames nor copies what did not
+/// change; without it (`From<Vec<u8>>`) it compares them.
+pub struct Painted {
+    bytes: std::sync::Arc<Vec<u8>>,
+    changed: Option<Option<[u16; 4]>>,
+}
+impl Painted {
+    /// A kept frame: `changed` is `[x, y, width, height]` in device pixels, `None` when no
+    /// pixel changed, relative to the frame this painter gave last. The surface submits
+    /// every frame it is given, so that frame is the one it shows.
+    pub fn kept(bytes: std::sync::Arc<Vec<u8>>, changed: Option<[u16; 4]>) -> Self {
+        Self {
+            bytes,
+            changed: Some(changed),
+        }
+    }
+    pub fn bytes(&self) -> &[u8] {
+        &self.bytes
+    }
+    /// The pixels as a vector of their own (a copy only while the painter still holds them).
+    pub fn into_vec(self) -> Vec<u8> {
+        std::sync::Arc::try_unwrap(self.bytes).unwrap_or_else(|shared| (*shared).clone())
+    }
+}
+impl From<Vec<u8>> for Painted {
+    fn from(bytes: Vec<u8>) -> Self {
+        Self {
+            bytes: std::sync::Arc::new(bytes),
+            changed: None,
+        }
+    }
+}
+
+/// The smallest rectangle holding both (`[x, y, width, height]`).
+fn union(a: Option<[u16; 4]>, b: Option<[u16; 4]>) -> Option<[u16; 4]> {
+    match (a, b) {
+        (None, r) | (r, None) => r,
+        (Some([ax, ay, aw, ah]), Some([bx, by, bw, bh])) => {
+            let (x, y) = (ax.min(bx), ay.min(by));
+            let right = (ax + aw).max(bx + bw);
+            let bottom = (ay + ah).max(by + bh);
+            Some([x, y, right - x, bottom - y])
+        }
+    }
+}
+
+/// Bring a reused buffer up to the frame `bytes`: what of it was stale, and what `damage`
+/// changed now, is copied; the rest already holds these pixels.
+fn write_slot(
+    bytes: &[u8],
+    width_px: u16,
+    damage: Option<[u16; 4]>,
+    map: &mut [u8],
+    stale: &mut Option<[u16; 4]>,
+) {
+    if let Some(r) = union(stale.take(), damage) {
+        copy_rect(bytes, map, width_px, r);
+    }
+}
+
+/// Copy the rectangle `[x, y, width, height]` of a full frame `width_px` wide.
+fn copy_rect(src: &[u8], dst: &mut [u8], width_px: u16, [x, y, w, h]: [u16; 4]) {
+    let stride = usize::from(width_px) * 4;
+    let (start, len) = (usize::from(x) * 4, usize::from(w) * 4);
+    for row in usize::from(y)..usize::from(y) + usize::from(h) {
+        let at = row * stride + start;
+        dst[at..at + len].copy_from_slice(&src[at..at + len]);
+    }
 }
 
 struct PreparedRootBuffer {
@@ -494,6 +570,9 @@ pub struct Surface {
     frame_pending: bool,
     prepare_paint: bool,
     root_paint: RootPaintRecovery,
+    /// The frame submitted last is the app's last kept frame (`Painted::kept`): the next
+    /// one's rectangle is relative to it.
+    kept_chain: bool,
     closed: bool,
     serial: u32,
     ime_serial: u32,
@@ -1064,7 +1143,9 @@ impl Surface {
         app: &mut (impl Application + ?Sized),
     ) -> Result<PreparedRootBuffer> {
         let frame = self.frame()?;
-        let bytes = app.paint(frame)?;
+        let chain = std::mem::take(&mut self.kept_chain);
+        let painted = app.paint(frame)?;
+        let bytes = painted.bytes();
         if bytes.len() != usize::from(frame.pixel_width) * usize::from(frame.pixel_height) * 4 {
             return Err("renderer returned a buffer of the wrong length".into());
         }
@@ -1097,12 +1178,20 @@ impl Surface {
                 .flatten()
         });
         // The compositor and client both read the submitted buffer here. Writes
-        // only target the released slot, after comparing it with the new contents.
-        let damage = match previous {
-            Some(buffer) => damage::changed(&buffer.map, &bytes, frame.pixel_width),
-            None => Some([0, 0, frame.pixel_width, frame.pixel_height]),
+        // only target the released slot: what of it is stale or changed now.
+        let damage = match (previous, painted.changed) {
+            (Some(_), Some(changed)) if chain => changed,
+            (Some(buffer), _) => damage::changed(&buffer.map, bytes, frame.pixel_width),
+            (None, _) => Some([0, 0, frame.pixel_width, frame.pixel_height]),
         };
-        self.buffers[slot].map.copy_from_slice(&bytes);
+        let b = &mut self.buffers[slot];
+        write_slot(bytes, frame.pixel_width, damage, &mut b.map, &mut b.stale);
+        for (i, b) in self.buffers.iter_mut().enumerate() {
+            if i != slot && matching(b) {
+                b.stale = union(b.stale, damage);
+            }
+        }
+        self.kept_chain = painted.changed.is_some();
         Ok(PreparedRootBuffer {
             frame,
             slot,
@@ -1195,6 +1284,7 @@ impl Surface {
             width: frame.pixel_width,
             height: frame.pixel_height,
             busy: false,
+            stale: Some([0, 0, frame.pixel_width, frame.pixel_height]),
         })
     }
 }
@@ -1591,6 +1681,7 @@ fn run_inner(
         dropped: None,
         buffers: Vec::new(),
         submitted: None,
+        kept_chain: false,
         events: Vec::new(),
         keyboard: Keyboard::new(),
         qh: qh.clone(),
@@ -3088,5 +3179,63 @@ mod tests {
         assert!(!c.foreign_parent && c.material);
         let c = without("wp_presentation").unwrap();
         assert!(!c.presentation && c.material);
+    }
+}
+
+#[cfg(test)]
+mod kept_frame_tests {
+    use super::*;
+
+    #[test]
+    fn alternating_buffers_copy_only_what_is_stale_and_still_hold_the_whole_frame() {
+        let (w, h) = (23u16, 17u16);
+        let len = usize::from(w) * usize::from(h) * 4;
+        let mut seed = 7u64;
+        let mut next = |n: u16| {
+            seed = seed
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            ((seed >> 33) % u64::from(n)) as u16
+        };
+        let mut frame = vec![0u8; len];
+        // Two buffers, as the root pool has; a new one is stale everywhere.
+        let mut buffers = [
+            (vec![9u8; len], Some([0, 0, w, h])),
+            (vec![9u8; len], Some([0, 0, w, h])),
+        ];
+        for turn in 0..400 {
+            // The next frame differs from the last one only inside `changed`.
+            let changed = (next(5) != 0).then(|| {
+                let (x, y) = (next(w), next(h));
+                [x, y, 1 + next(w - x), 1 + next(h - y)]
+            });
+            if let Some([x, y, cw, ch]) = changed {
+                for row in y..y + ch {
+                    for col in x..x + cw {
+                        let i = (usize::from(row) * usize::from(w) + usize::from(col)) * 4;
+                        frame[i..i + 4].copy_from_slice(&[turn as u8, row as u8, col as u8, 255]);
+                    }
+                }
+            }
+            let slot = turn % 2;
+            let (map, stale) = &mut buffers[slot];
+            write_slot(&frame, w, changed, map, stale);
+            assert!(*map == frame, "turn {turn}");
+            let (_, other) = &mut buffers[1 - slot];
+            *other = union(*other, changed);
+        }
+    }
+
+    #[test]
+    fn a_kept_painted_frame_hands_its_pixels_back_without_a_copy() {
+        let pixels = std::sync::Arc::new(vec![1, 2, 3, 4]);
+        let painted = Painted::kept(std::sync::Arc::clone(&pixels), Some([0, 0, 1, 1]));
+        assert!(std::ptr::eq(painted.bytes(), pixels.as_slice()));
+        drop(pixels);
+        assert_eq!(painted.into_vec(), vec![1, 2, 3, 4]);
+        assert_eq!(
+            union(Some([2, 3, 4, 5]), Some([0, 10, 1, 1])),
+            Some([0, 3, 6, 8])
+        );
     }
 }

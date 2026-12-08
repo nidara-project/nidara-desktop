@@ -18,7 +18,7 @@ impl Application for Target {
         }
         Ok(())
     }
-    fn paint(&mut self, f: Frame) -> Result<Vec<u8>> {
+    fn paint(&mut self, f: Frame) -> Result<nk_wayland::Painted> {
         // Premultiplied B, G, R, A in memory (argb8888).
         let (w, h) = (f.pixel_width as usize, f.pixel_height as usize);
         let mut px = vec![0u8; w * h * 4];
@@ -29,7 +29,7 @@ impl Application for Target {
                 [30, 200, 10, 255]
             };
         }
-        Ok(px)
+        Ok(px.into())
     }
     fn material(&self) -> Option<Material> {
         None

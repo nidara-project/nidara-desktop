@@ -727,7 +727,7 @@ impl Application for Settings {
         self.raise(window);
         Ok(())
     }
-    fn paint(&mut self, frame: Frame) -> Result<Vec<u8>> {
+    fn paint(&mut self, frame: Frame) -> Result<nk_wayland::Painted> {
         self.host.paint(frame)
     }
     fn material(&self) -> Option<Material> {

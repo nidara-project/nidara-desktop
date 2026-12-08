@@ -987,6 +987,9 @@ in an `Window`, in `nk::run_window` and on a shell surface, with no identifier t
   (`RetainedFrame::repaint_at`, `Surface::repaint_layer`): a layer whose pixels did not change
   keeps its buffer: no raster, copy, attach or damage (its position, material or size may
   still be committed).
+  The window's own frame reaches the compositor the same way (`nk_wayland::Painted::kept`):
+  its pixels are not copied to be handed over nor compared with the last frame, and each of
+  the surface's buffers is brought up to date by copying only what of it is stale.
 - **Readers.** A named slot is an `Image` with that name and `.description(text)` after it: a
   chart says what it shows in words. An empty name is decoration, and a slot a control holds
   is said as that control.

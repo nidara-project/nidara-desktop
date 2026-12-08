@@ -41,11 +41,12 @@ impl Application for Target {
             _ => Ok(()),
         }
     }
-    fn paint(&mut self, f: Frame) -> Result<Vec<u8>> {
+    fn paint(&mut self, f: Frame) -> Result<nk_wayland::Painted> {
         Ok(vec![
             0x80;
             f.pixel_width as usize * f.pixel_height as usize * 4
         ])
+        .map(Into::into)
     }
     fn material(&self) -> Option<Material> {
         None

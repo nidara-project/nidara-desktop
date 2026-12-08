@@ -77,7 +77,7 @@ fn paint(frame: &mut nk_render::RetainedFrame, view: &Node, scale: f64) -> (View
             |c| s.paint_with_glyphs(c, t.with_types(&types()), &mut g, None, false),
         )
         .unwrap();
-    (s, px)
+    (s, px.0.to_vec())
 }
 
 fn pixel(px: &[u8], width: f64, scale: f64, (x, y): (f64, f64)) -> [u8; 4] {

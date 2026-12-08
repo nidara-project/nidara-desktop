@@ -323,7 +323,7 @@ impl Application for MotionApp {
         }
         Ok(())
     }
-    fn paint(&mut self, f: Frame) -> Result<Vec<u8>> {
+    fn paint(&mut self, f: Frame) -> Result<nk_wayland::Painted> {
         self.paints += 1;
         println!("PAINT {}", self.paints);
         let mut c = Canvas::new(f.pixel_width, f.pixel_height, f.scale);
@@ -345,7 +345,7 @@ impl Application for MotionApp {
                 );
             }
         }
-        Ok(c.finish())
+        Ok(c.finish().into())
     }
     fn material(&self) -> Option<Material> {
         Some(material::panel(self.width as f32, self.height as f32))

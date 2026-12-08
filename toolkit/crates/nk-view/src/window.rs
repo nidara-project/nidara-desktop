@@ -2376,7 +2376,7 @@ impl Window {
 
     /// The window's own surface: the page (the sidebar is on its layer), or, without a
     /// compositor's glass and layers (D5), all of it on an opaque base of our own.
-    pub fn paint(&mut self, frame: Frame) -> Result<Vec<u8>> {
+    pub fn paint(&mut self, frame: Frame) -> Result<nk_wayland::Painted> {
         // The sidebar and band paint on their own layers. The root has only
         // the page, clipped to its viewport, and transparent pixels to its left.
         let left = if frame.material
@@ -2394,7 +2394,7 @@ impl Window {
             0
         };
         let has_band = self.has_band();
-        self.raster.paint(
+        let (pixels, changed) = self.raster.paint(
             (frame.pixel_width, frame.pixel_height),
             frame.scale,
             left,
@@ -2442,7 +2442,8 @@ impl Window {
                 }
                 Ok(())
             },
-        )
+        )?;
+        Ok(nk_wayland::Painted::kept(pixels, changed))
     }
     pub fn material(&self) -> Option<Material> {
         self.look.glass(&self.last)

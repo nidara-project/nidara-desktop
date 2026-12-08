@@ -885,6 +885,12 @@ band or blur whose pixels did not change is not rastered, copied or attached aga
 still commit, for its position, material or viewport), and one that did damages only the
 changed rectangle. Never go back to `paint_layer` with a fresh `Canvas` for a layer that
 repaints each frame (#1262: it cost as much as the whole window while scrolling).
+The root works the same way: `Application::paint` returns `nk_wayland::Painted`. A window
+on `nk::Window` gives `Painted::kept` (the RetainedFrame's shared pixels and the rectangle
+that changed), so nk-wayland neither compares frames nor copies the whole buffer: each
+buffer remembers what of it is stale and only that is copied. A painter of its own returns
+`Vec<u8>` with `.into()` and is compared as before. Never copy the kept pixels to hand them
+over: the `Arc` is released at once so the next frame writes in place (#1262).
 A component that fails preparation logs once and leaves an empty layout slot. Its controls
 and reader nodes stay absent until a later build succeeds. Window retries AT-SPI
 publication after two seconds when the bus or registry is lost, including while idle.

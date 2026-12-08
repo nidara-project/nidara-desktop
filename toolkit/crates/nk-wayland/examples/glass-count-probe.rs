@@ -49,11 +49,12 @@ impl Application for Probe {
     fn poll_interval_ms(&self) -> u32 {
         8
     }
-    fn paint(&mut self, f: Frame) -> Result<Vec<u8>> {
+    fn paint(&mut self, f: Frame) -> Result<nk_wayland::Painted> {
         Ok(vec![
             0u8;
             f.pixel_width as usize * f.pixel_height as usize * 4
         ])
+        .map(Into::into)
     }
     fn material(&self) -> Option<Material> {
         let shift = (self.tick % 2) as f64;

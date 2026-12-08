@@ -3074,10 +3074,10 @@ impl Application for Bar {
         Ok(())
     }
 
-    fn paint(&mut self, f: nk_wayland::Frame) -> nk_wayland::Result<Vec<u8>> {
+    fn paint(&mut self, f: nk_wayland::Frame) -> nk_wayland::Result<nk_wayland::Painted> {
         let mut c = Canvas::new(f.pixel_width, f.pixel_height, f.scale);
         if self.frame.locked || self.look.is_none() {
-            return Ok(c.finish());
+            return Ok(c.finish().into());
         }
         // Each panel as it appears or goes (the host moves its paint and its glass alike).
         let now = std::time::Instant::now();
@@ -3170,7 +3170,7 @@ impl Application for Bar {
             };
             eprintln!("nidara-shell: {what} cannot be drawn: {e}");
         }
-        Ok(c.finish())
+        Ok(c.finish().into())
     }
 
     fn material(&self) -> Option<Material> {

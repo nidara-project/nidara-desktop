@@ -505,7 +505,7 @@ impl Application for Gallery {
         }
         self.commit(window)
     }
-    fn paint(&mut self, frame: Frame) -> Result<Vec<u8>> {
+    fn paint(&mut self, frame: Frame) -> Result<nk_wayland::Painted> {
         self.window.paint(frame)
     }
     fn material(&self) -> Option<Material> {
