@@ -4,10 +4,10 @@ use crate::{
     request::{self, Filters, Request, Response},
     strings::Strings,
 };
+use nk::assemblies::{FileList, PathBar, PlacesSidebar};
 use nk::{
-    Activated, Align, Button, ButtonAppearance, Column, DropDown, Entry, FileList, Image, Ink, Key,
-    Label, Node, PathBar, PlacesSidebar, Row, Segmented, Space, Type, Value, Weight, Window,
-    WindowContent,
+    Activated, Align, Button, ButtonAppearance, Column, DropDown, Entry, Image, Ink, Key, Label,
+    Node, Row, Segmented, Space, Type, Value, Weight, Window, WindowContent,
     files::{self, Listing, MimeDb, Options, Place, Sources},
     prelude::*,
 };

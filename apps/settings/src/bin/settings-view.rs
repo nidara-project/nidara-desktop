@@ -317,7 +317,7 @@ impl Settings {
         launcher: &nk::Key,
         request: nk_settings::users::Request,
     ) -> Result<()> {
-        use nk::DialogAnswer;
+        use nk::assemblies::DialogAnswer;
         use nk_settings::users::{Request, dialogs};
         if let Request::Photo = request {
             self.choose_icon(IconFor::Photo);
@@ -414,7 +414,7 @@ impl Settings {
                     launcher,
                     alert,
                     || {
-                        Ok(nk::DialogUpdate {
+                        Ok(nk::assemblies::DialogUpdate {
                             appearance: appearance()?,
                             ..Default::default()
                         })
@@ -529,7 +529,7 @@ impl Settings {
         window: &mut Surface,
         launcher: &nk::Key,
         key: &str,
-        initial: nk::FontChoice,
+        initial: nk::assemblies::FontChoice,
     ) -> Result<()> {
         let e = &self.exports;
         let t = |k: &str| e.text(k).map(str::to_owned);
@@ -539,7 +539,7 @@ impl Settings {
             "settings.appearance.interface-font"
         };
         let labels = (|| {
-            Ok(nk::FontDialogLabels {
+            Ok(nk::assemblies::FontDialogLabels {
                 title: t(title)?,
                 close: t("settings.window.close")?,
                 cancel: t("settings.native.cancel")?,
@@ -557,7 +557,7 @@ impl Settings {
             return Ok(());
         };
         let (appearance, model, client) = (&mut self.appearance, &self.model, &self.client);
-        let chosen = nk::FontDialog::new(initial)
+        let chosen = nk::assemblies::FontDialog::new(initial)
             .labels(labels)
             .monospace_only(key == "appearance.monoFont")
             .choose(
@@ -565,7 +565,7 @@ impl Settings {
                 window,
                 launcher,
                 || {
-                    Ok(nk::DialogUpdate {
+                    Ok(nk::assemblies::DialogUpdate {
                         appearance: appearance.poll(e),
                         ..Default::default()
                     })

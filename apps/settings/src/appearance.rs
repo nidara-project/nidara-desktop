@@ -2,10 +2,11 @@
 //! Settings → Appearance on `Window` (#1103 step 8c). Its keys with a schema control are
 //! ordinary rows (`Model::items`); this module draws the rest from the kit: the accent as
 //! `nk::Swatches`, the night light's schedule as two `nk::TimeField`s, and each font as an
-//! `nk::FontButton` that opens `nk::FontDialog`. The wallpaper is not here: it has a page
+//! `nk::FontButton` that opens `nk::assemblies::FontDialog`. The wallpaper is not here: it has a page
 //! of its own (#1146, owner 23-11), `wallpaper_page`.
 use crate::{Value, exports::Exports, manifest::Item, session::Session};
-use nk::{FontChoice, FontFace, FontSize, Node, Type, TypeScale, Weight};
+use nk::assemblies::{FontChoice, FontSize};
+use nk::{FontFace, Node, Type, TypeScale, Weight};
 use nk_platform::font_description::{Attributes, Description};
 
 /// The keys this page writes besides its ordinary rows.

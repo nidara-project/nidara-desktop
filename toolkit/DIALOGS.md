@@ -22,7 +22,7 @@ retained component instance; cancellation/error must also retire the modal names
 
 ## System dialogs (#1185)
 
-Every native dialog uses `nk::Dialog` or `nk::Alert` and opens as an
+Every native dialog uses `nk::assemblies::Dialog` or `nk::assemblies::Alert` and opens as an
 `xdg_toplevel`. App dialogs use the modal parent path above. Independent
 dialogs use `Dialog::run_parentless` or `Alert::run_parentless`, supply the
 window identity and available size, and can pass the initiating Wayland

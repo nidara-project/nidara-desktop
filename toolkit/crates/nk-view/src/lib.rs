@@ -9,7 +9,7 @@ pub mod components;
 pub use components::{ArrangementItem, ArrangementProjection};
 pub use components::{
     ListSource, Painter, RowInfo, SlotFrame, SortOrder, TableColumn, TableRow, TableSort,
-    TableSource, WindowEntry,
+    TableSource,
 };
 pub mod appear;
 pub mod diagnostics;
@@ -39,28 +39,38 @@ mod tokens;
 mod view;
 
 mod file_views;
-pub use file_views::{FileList, PathBar, PlacesSidebar};
-mod tiles;
-pub use tiles::{SliderTile, Tile, TileAction, TileContent, TileSize};
-mod icon_grid;
-mod notification_card;
-pub use icon_grid::{IconItem, PanelLayout, panel_layout};
-pub use notification_card::{NotificationAction, NotificationCard};
 mod font_dialog;
+mod icon_grid;
 #[cfg(feature = "ime-gates")]
 pub mod ime_gate;
+mod notification_card;
 mod shortcuts_dialog;
-pub use font_dialog::{FontChoice, FontDialog, FontDialogLabels, FontSize};
+mod tiles;
 pub use nk_text::FontFace;
-pub use shortcuts_dialog::{Shortcut, ShortcutsDialog, ShortcutsDialogLabels, ShortcutsSection};
 mod frame;
 mod window;
 pub use frame::{FrameStyle, graded_panes};
 mod sidebar_layout;
 pub use sidebar_layout::{BACK, Band, FORWARD, SIDEBAR, Sidebar, SidebarLabels};
-/// Ready-made layouts built from toolkit widgets.
+/// Level 3 (VIEW.md, "The levels"): ready-made assemblies built from the widgets, for the
+/// kind of app or surface that wants one, never the shape every window must take. The
+/// sidebar and its navigation, the standard dialogs, the file views, and the shell's cards,
+/// tiles, icon grid and choosers.
 pub mod assemblies {
+    pub use crate::components::WindowEntry;
+    pub use crate::file_views::{FileList, PathBar, PlacesSidebar};
+    pub use crate::font_dialog::{FontChoice, FontDialog, FontDialogLabels, FontSize};
+    pub use crate::icon_grid::{IconItem, PanelLayout, panel_layout};
+    pub use crate::notification_card::{NotificationAction, NotificationCard};
+    pub use crate::shortcuts_dialog::{
+        Shortcut, ShortcutsDialog, ShortcutsDialogLabels, ShortcutsSection,
+    };
     pub use crate::sidebar_layout::SidebarLayout;
+    pub use crate::tiles::{SliderTile, Tile, TileAction, TileContent, TileSize};
+    pub use crate::widgets::{TabOverview, WindowChooser};
+    pub use crate::window::{
+        Alert, AlertCountdown, Dialog, DialogAnswer, DialogButton, DialogContent, DialogUpdate,
+    };
 }
 pub use host::{Glyphs, Type, TypeScale, Weight};
 pub use layout::{Fitted, Placed, Rect, TextCache, What, first_line_centre};
@@ -96,13 +106,9 @@ pub use widgets::{
     NavigationStack, Overlay, PageDeck, Pane, PasswordEntry, Picture, PictureGrid, Placeholder,
     PopoverButton, Revealer, Row, Scroll, SearchEntry, Segmented, ShortcutHint, SidebarEntry,
     SidebarList, Slider, SliderEnd, SliderRange, Slot, Spacer, Spinner, Swatches, Switch, Tab,
-    TabButton, TabOverview, TabView, Table, TimeField, Toast, ToastOverlay, Widget, WindowChooser,
-    prelude,
+    TabButton, TabView, Table, TimeField, Toast, ToastOverlay, Widget, prelude,
 };
-pub use window::{
-    Alert, AlertCountdown, CONTENT, Dialog, DialogAnswer, DialogButton, DialogContent,
-    DialogUpdate, Window, WindowContent, WindowLook,
-};
+pub use window::{CONTENT, Window, WindowContent, WindowLook};
 mod window_appearance;
 pub use window_appearance::{AppearanceRefresh, WindowAppearance};
 mod host_view;

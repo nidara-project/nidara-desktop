@@ -6824,7 +6824,7 @@ fn a_path_crumb_and_a_switch_report_their_value_when_clicked() {
     let view: Node = crate::Column::new(
         "root",
         vec![
-            crate::PathBar::new("bar", &path, "crumb", style(14.)).into(),
+            crate::assemblies::PathBar::new("bar", &path, "crumb", style(14.)).into(),
             crate::ListRow::new("row", "Hidden", style(14.))
                 .trailing(crate::Switch::new("sw", "Hidden", "hidden", false))
                 .into(),

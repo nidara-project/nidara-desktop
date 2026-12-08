@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! A font selection draft hosted by the standard modal dialog.
+use crate::assemblies::{Dialog, DialogAnswer, DialogButton, DialogContent, DialogUpdate};
 use crate::{
-    Activated, Column, Dialog, DialogAnswer, DialogButton, DialogContent, DialogUpdate, DropDown,
-    Entry, FontFace, Key, Label, ListRow, ListSource, ListView, Node, RowInfo, SearchEntry, Space,
-    Type, Value, Weight, Window, WindowContent,
+    Activated, Column, DropDown, Entry, FontFace, Key, Label, ListRow, ListSource, ListView, Node,
+    RowInfo, SearchEntry, Space, Type, Value, Weight, Window, WindowContent,
 };
 use nk_text::{FontCatalogue, TextStyle};
 use nk_wayland::Surface;

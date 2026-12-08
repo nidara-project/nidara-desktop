@@ -5,10 +5,8 @@ mod request;
 mod strings;
 
 use browser::{Browser, Outcome};
-use nk::{
-    Activated, Alert, DialogAnswer, DialogButton, DialogUpdate, Glyphs, HostRequest, RequestSink,
-    SidebarLabels, Window, WindowAppearance,
-};
+use nk::assemblies::{Alert, DialogAnswer, DialogButton, DialogUpdate};
+use nk::{Activated, Glyphs, HostRequest, RequestSink, SidebarLabels, Window, WindowAppearance};
 use nk_platform::exports::Exports;
 use nk_text::{FontSet, ParleyBackend};
 use nk_wayland::{Application, Event, Frame, Material, Options, Result, Surface, WindowBackground};

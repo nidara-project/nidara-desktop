@@ -1162,7 +1162,8 @@ fn tile_view(
     base: &TextStyle,
     style: &nk::TileStyle,
 ) -> nk::Node {
-    use nk::{Align, Ink, Justify, Node, TileContent, TileSize};
+    use nk::assemblies::{TileContent, TileSize};
+    use nk::{Align, Ink, Justify, Node};
     let id = p.tile.id;
     let size = match p.tile.size {
         Size::Single => TileSize::Single,
@@ -1179,7 +1180,7 @@ fn tile_view(
     };
     let detail = has_detail(id).then(|| key_of(Target::OpenDetail(id)).unwrap());
     let tile = |content: TileContent| {
-        nk::Tile::new(id, size, content, style, base).full_corner(wide_radius())
+        nk::assemblies::Tile::new(id, size, content, style, base).full_corner(wide_radius())
     };
     match (id, p.tile.size) {
         ("cpu_memory", _) => {
@@ -1299,7 +1300,7 @@ fn tile_view(
         }
         ("media", _) => {
             let media = status.media.clone().unwrap_or_default();
-            let action = |t: Target, icon: &str, primary: bool| nk::TileAction {
+            let action = |t: Target, icon: &str, primary: bool| nk::assemblies::TileAction {
                 key: key_of(t).unwrap(),
                 action: String::new(),
                 icon: icon.into(),
@@ -1335,7 +1336,7 @@ fn tile_view(
             } else {
                 ("nd-audio-volume-low", 16., "nd-audio-volume-high")
             };
-            nk::SliderTile::new(
+            nk::assemblies::SliderTile::new(
                 id,
                 size,
                 key_of(Target::Slider(id)).unwrap(),

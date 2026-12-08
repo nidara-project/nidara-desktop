@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! A gallery consumer of the shared read-only file model and views.
+use nk::assemblies::{FileList, PathBar, PlacesSidebar};
 use nk::{
-    Activated, Align, Column, FileList, Key, Label, Node, PathBar, PlacesSidebar, Row, Space,
-    Switch, Type, TypeScale, Value, Weight,
+    Activated, Align, Column, Key, Label, Node, Row, Space, Switch, Type, TypeScale, Value, Weight,
     files::{Entry, Listing, MimeDb, Options, Place, Sources},
     prelude::*,
 };

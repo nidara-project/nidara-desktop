@@ -179,7 +179,7 @@ pub struct Model {
     pub selected_row: usize,
     pub list_opened: u32,
     pub files: crate::files::Browser,
-    pub font: nk::FontChoice,
+    pub font: nk::assemblies::FontChoice,
     /// The entry chosen in the Window page's sample sidebar.
     pub window_side: String,
     /// What the sample sidebar's search field holds.
@@ -239,7 +239,10 @@ impl Default for Model {
             selected_row: 0,
             list_opened: 0,
             files: crate::files::Browser::default(),
-            font: nk::FontChoice::new("Inter Variable", nk::FontSize::Points(11.)),
+            font: nk::assemblies::FontChoice::new(
+                "Inter Variable",
+                nk::assemblies::FontSize::Points(11.),
+            ),
             window_side: "home".into(),
             window_search: String::new(),
             modal_answers: 0,
@@ -2787,7 +2790,7 @@ fn grid(t: &TypeScale, s: &nk::TileStyle) -> Vec<Node> {
     ]
 }
 
-/// The kit's icon item (#1168): `nk::IconItem` on `nk::Grid`, Apps' tile, with its tokens
+/// The kit's icon item (#1168): `nk::assemblies::IconItem` on `nk::Grid`, Apps' tile, with its tokens
 /// (`toolkit/tokens/icon-grid.json`): the icon, the name under it (one line, ended in an
 /// ellipsis), one marked new. Here the icons are themed glyphs; Apps paints app icons in the
 /// same slot.
@@ -2806,7 +2809,8 @@ fn icon_items(m: &Model, t: &TypeScale, s: &nk::IconGridStyle) -> Vec<Node> {
         .iter()
         .enumerate()
         .map(|(n, (name, icon))| {
-            let item = nk::IconItem::new(format!("ig-{n}"), *name, "press", s, &base).icon(*icon);
+            let item = nk::assemblies::IconItem::new(format!("ig-{n}"), *name, "press", s, &base)
+                .icon(*icon);
             nk::Cell {
                 at: (n % s.columns, n / s.columns),
                 span: (1, 1),
@@ -2827,7 +2831,7 @@ fn icon_items(m: &Model, t: &TypeScale, s: &nk::IconGridStyle) -> Vec<Node> {
         nk::Label::new(
             "ig/note",
             format!(
-                "nk::IconItem: an icon with its name under it, the whole of it one control in a square cell; a dot by the icon when new. nk::panel_layout places a panel of them under a floating search: at most {} × {}, the same panel on any larger output. Presses: {}.",
+                "nk::assemblies::IconItem: an icon with its name under it, the whole of it one control in a square cell; a dot by the icon when new. nk::assemblies::panel_layout places a panel of them under a floating search: at most {} × {}, the same panel on any larger output. Presses: {}.",
                 s.columns, s.rows, m.presses
             ),
             t.style(Type::Small, Weight::Regular),
@@ -2838,7 +2842,7 @@ fn icon_items(m: &Model, t: &TypeScale, s: &nk::IconGridStyle) -> Vec<Node> {
     ]
 }
 
-/// The kit's notification card (#1156 step 3, point 5): `nk::NotificationCard` folded, open
+/// The kit's notification card (#1156 step 3, point 5): `nk::assemblies::NotificationCard` folded, open
 /// with its actions, fronting a group and with an error, at the notification centre's width
 /// (the tile grid's) with its tokens (`toolkit/tokens/notification.json`). The app icons,
 /// thumbnails and pictures are slots its surface paints (here: empty).
@@ -2847,7 +2851,7 @@ fn notifications(m: &Model, t: &TypeScale, k: &Measures) -> Vec<Node> {
     let s = k.notification;
     let width = 4. * k.tile.cell + 3. * k.tile.gap;
     let card = |id: &str, title: &str, age: &str| {
-        nk::NotificationCard::new(format!("no-{id}"), title, age, s, &base)
+        nk::assemblies::NotificationCard::new(format!("no-{id}"), title, age, s, &base)
             .open("press", title)
             .close("press", "Close notification")
     };
@@ -2862,12 +2866,12 @@ fn notifications(m: &Model, t: &TypeScale, k: &Measures) -> Vec<Node> {
             .body("Are we still on for tomorrow at ten?")
             .more(true, "press")
             .actions(vec![
-                nk::NotificationAction {
+                nk::assemblies::NotificationAction {
                     key: "no-open/act/reply".into(),
                     label: "Reply".into(),
                     action: "press".into(),
                 },
-                nk::NotificationAction {
+                nk::assemblies::NotificationAction {
                     key: "no-open/act/mark".into(),
                     label: "Mark as read".into(),
                     action: "press".into(),
@@ -2885,12 +2889,12 @@ fn notifications(m: &Model, t: &TypeScale, k: &Measures) -> Vec<Node> {
         card("banner", "Incoming call", "now")
             .body("Ana is calling.")
             .actions(vec![
-                nk::NotificationAction {
+                nk::assemblies::NotificationAction {
                     key: "no-banner/act/answer".into(),
                     label: "Answer".into(),
                     action: "press".into(),
                 },
-                nk::NotificationAction {
+                nk::assemblies::NotificationAction {
                     key: "no-banner/act/decline".into(),
                     label: "Decline".into(),
                     action: "press".into(),
@@ -2913,7 +2917,7 @@ fn notifications(m: &Model, t: &TypeScale, k: &Measures) -> Vec<Node> {
         nk::Label::new(
             "no/note",
             format!(
-                "nk::NotificationCard: the app's icon, the title with its age (a chevron in its place on hover when it opens), the body, a thumbnail or a picture across the open card, its actions and its close on hover; the whole card one control, a swipe its close. As a banner its actions show unopened and a reader is told of it. Icons and pictures are slots the surface paints. Presses: {}.",
+                "nk::assemblies::NotificationCard: the app's icon, the title with its age (a chevron in its place on hover when it opens), the body, a thumbnail or a picture across the open card, its actions and its close on hover; the whole card one control, a swipe its close. As a banner its actions show unopened and a reader is told of it. Icons and pictures are slots the surface paints. Presses: {}.",
                 m.presses
             ),
             t.style(Type::Small, Weight::Regular),
@@ -2924,11 +2928,11 @@ fn notifications(m: &Model, t: &TypeScale, k: &Measures) -> Vec<Node> {
     ]
 }
 
-/// The kit's tiles (#1156 step 4): `nk::Tile` in each of its contents and `nk::SliderTile`, on
+/// The kit's tiles (#1156 step 4): `nk::assemblies::Tile` in each of its contents and `nk::assemblies::SliderTile`, on
 /// the tile grid with its tokens (`toolkit/tokens/tile.json`) — the Control Center's tiles,
 /// usable by any surface. Pictures and values are slots its surface paints (here: empty).
 fn tiles(m: &Model, t: &TypeScale, s: &nk::TileStyle) -> Vec<Node> {
-    use nk::{TileAction, TileContent, TileSize};
+    use nk::assemblies::{TileAction, TileContent, TileSize};
     let base = t.style(Type::Body, Weight::Regular);
     let action = |k: &str, icon: &str, name: &str, primary: bool| TileAction {
         key: format!("ti/{k}").into(),
@@ -2965,7 +2969,7 @@ fn tiles(m: &Model, t: &TypeScale, s: &nk::TileStyle) -> Vec<Node> {
     };
     let cell = |at: (usize, usize), span: (usize, usize), child: Node| Cell { at, span, child };
     let tile = |id: &str, size: TileSize, content: TileContent| {
-        nk::Tile::new(format!("ti-{id}"), size, content, s, &base)
+        nk::assemblies::Tile::new(format!("ti-{id}"), size, content, s, &base)
     };
     let grid = nk::Grid::new(
         "ti/grid",
@@ -3015,7 +3019,7 @@ fn tiles(m: &Model, t: &TypeScale, s: &nk::TileStyle) -> Vec<Node> {
             cell(
                 (0, 1),
                 (1, 2),
-                nk::SliderTile::new(
+                nk::assemblies::SliderTile::new(
                     "ti-tall",
                     TileSize::Tall,
                     "ti/tall",
@@ -3049,7 +3053,7 @@ fn tiles(m: &Model, t: &TypeScale, s: &nk::TileStyle) -> Vec<Node> {
             cell(
                 (0, 3),
                 (4, 1),
-                nk::SliderTile::new(
+                nk::assemblies::SliderTile::new(
                     "ti-full",
                     TileSize::Full,
                     "ti/full",
@@ -3091,7 +3095,7 @@ fn tiles(m: &Model, t: &TypeScale, s: &nk::TileStyle) -> Vec<Node> {
         nk::Label::new(
             "ti/note",
             format!(
-                "nk::Tile: a glyph, a badge with its titles, a picture with up to three actions (a player, a download), or its surface's own content; the whole tile one control, a toggle or not. nk::SliderTile: 4×1 and 1×2. Pictures and values are slots the surface paints. Presses: {}.",
+                "nk::assemblies::Tile: a glyph, a badge with its titles, a picture with up to three actions (a player, a download), or its surface's own content; the whole tile one control, a toggle or not. nk::assemblies::SliderTile: 4×1 and 1×2. Pictures and values are slots the surface paints. Presses: {}.",
                 m.presses
             ),
             t.style(Type::Small, Weight::Regular),
@@ -4012,6 +4016,27 @@ mod catalogue_tests {
             "TooltipTiming",
             "when a surface that is no app window (the dock) shows the tooltip it opens",
         ),
+        ("assemblies::WindowEntry", "a window a WindowChooser offers"),
+        ("assemblies::FontChoice", "what a FontDialog chose"),
+        ("assemblies::FontDialogLabels", "a FontDialog's words"),
+        ("assemblies::FontSize", "a FontDialog's size"),
+        ("assemblies::Shortcut", "one row a ShortcutsDialog lists"),
+        (
+            "assemblies::ShortcutsSection",
+            "a ShortcutsDialog's group of rows",
+        ),
+        (
+            "assemblies::ShortcutsDialogLabels",
+            "a ShortcutsDialog's words",
+        ),
+        ("assemblies::AlertCountdown", "an Alert's countdown"),
+        ("assemblies::DialogAnswer", "what a Dialog came to"),
+        ("assemblies::DialogButton", "a Dialog's button"),
+        ("assemblies::DialogContent", "what a Dialog shows"),
+        (
+            "assemblies::DialogUpdate",
+            "a Dialog's content changing while it is open",
+        ),
     ];
 
     /// The names in `pub use <module>::{…};` of nk-view's lib.rs.
@@ -4030,6 +4055,31 @@ mod catalogue_tests {
             .collect()
     }
 
+    /// The names `pub mod assemblies { … }` of nk-view's lib.rs re-exports, written
+    /// `assemblies::Name` (level 3, VIEW.md "The levels").
+    fn assemblies(lib: &str) -> Vec<String> {
+        let at = lib
+            .find("pub mod assemblies {")
+            .expect("no assemblies module in lib.rs");
+        let body = &lib[at..at + lib[at..].find("\n}").expect("an unclosed module")];
+        body.split("pub use ")
+            .skip(1)
+            .flat_map(|item| {
+                let item = item.split(';').next().unwrap_or("");
+                match item.find('{') {
+                    Some(open) => item[open + 1..item.rfind('}').unwrap_or(item.len())]
+                        .split(',')
+                        .map(str::trim)
+                        .filter(|n| !n.is_empty())
+                        .map(str::to_owned)
+                        .collect::<Vec<_>>(),
+                    None => vec![item.rsplit("::").next().unwrap_or("").trim().to_owned()],
+                }
+            })
+            .map(|n| format!("assemblies::{n}"))
+            .collect()
+    }
+
     /// The gallery is the kit's proof (#1156): every public component of the kit is shown on
     /// a page, under its `nk::` name, and the catalogue names no type the kit does not have.
     /// The chooser built its own sidebar because the kit's was on no page; this fails first.
@@ -4037,24 +4087,11 @@ mod catalogue_tests {
     fn every_public_component_of_the_kit_is_on_a_page() {
         let lib = include_str!("../../crates/nk-view/src/lib.rs");
         let mut public: BTreeSet<String> = exported(lib, "widgets").into_iter().collect();
-        public.extend(exported(lib, "file_views"));
-        public.extend(exported(lib, "tiles"));
-        public.extend(exported(lib, "notification_card"));
-        public.extend(exported(lib, "icon_grid"));
+        public.extend(assemblies(lib));
         public.extend(exported(lib, "popup_menu"));
         public.extend(exported(lib, "tooltip"));
         public.extend(exported(lib, "popover"));
-        public.extend(
-            [
-                "Window",
-                "Alert",
-                "Dialog",
-                "FontDialog",
-                "ShortcutsDialog",
-                "assemblies::SidebarLayout",
-            ]
-            .map(String::from),
-        );
+        public.insert("Window".into());
         let cat = Catalogue::load().unwrap();
         let pages: BTreeSet<&str> = PAGES.iter().map(|(id, _, _)| *id).collect();
         let items: Vec<&Item> = cat.groups.iter().flat_map(|g| &g.items).collect();

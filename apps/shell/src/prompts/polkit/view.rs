@@ -8,10 +8,10 @@ use crate::{
     prompts::surface::{dialog_host, dialog_options},
     shell1::Status,
 };
+use nk::assemblies::{Dialog, DialogAnswer, DialogButton, DialogContent, DialogUpdate};
 use nk::{
-    Activated, Column, Dialog, DialogAnswer, DialogButton, DialogContent, DialogUpdate, DropDown,
-    Expander, Image, Label, Node, PasswordEntry, Row, Space, Type, Value, Weight, Window,
-    WindowAppearance,
+    Activated, Column, DropDown, Expander, Image, Label, Node, PasswordEntry, Row, Space, Type,
+    Value, Weight, Window, WindowAppearance,
 };
 use nk_platform::{POLKIT_PROMPT_APP_ID, exports::Exports};
 use nk_wayland::Result;

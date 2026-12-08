@@ -329,6 +329,7 @@ impl From<NotificationCard<'_>> for Node {
 
 #[cfg(test)]
 mod tests {
+    use crate::assemblies::*;
     use crate::*;
     use std::time::Instant;
 

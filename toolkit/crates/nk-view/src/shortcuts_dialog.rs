@@ -3,10 +3,10 @@
 //! shortcuts in its sections, each a row with what it does and its keys, and a search over
 //! them. A window of its own (the kit's dialog), with nothing to answer: Close, Escape or the
 //! window's close button end it (VIEW.md §29).
+use crate::assemblies::{Dialog, DialogAnswer, DialogButton, DialogContent, DialogUpdate};
 use crate::{
-    Activated, Column, Dialog, DialogAnswer, DialogButton, DialogContent, DialogUpdate, Group, Ink,
-    Key, Label, ListRow, Node, Scroll, SearchEntry, ShortcutHint, Space, Type, Value, Weight,
-    Window, WindowContent,
+    Activated, Column, Group, Ink, Key, Label, ListRow, Node, Scroll, SearchEntry, ShortcutHint,
+    Space, Type, Value, Weight, Window, WindowContent,
 };
 use nk_wayland::Surface;
 

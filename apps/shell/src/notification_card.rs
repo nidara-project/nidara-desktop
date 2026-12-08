@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! What the notification cards need from the shell: their width and where they stand, what a
 //! press on one asks for, and each notice's artwork (its app's icon, its picture). The card
-//! itself is the kit's (`nk::NotificationCard`): the centre's (`nc_view.rs`) and the banners'
+//! itself is the kit's (`nk::assemblies::NotificationCard`): the centre's (`nc_view.rs`) and the banners'
 //! (`banner_view.rs`).
 use crate::{notifications::Banner, popup::Look};
 use nk_render::{Canvas, Color};

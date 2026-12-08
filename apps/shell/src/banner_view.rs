@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The banners on nk-view (#1186 point 1): each notice as it arrives, as the kit's
-//! notification card (`nk::NotificationCard`, the centre's own), stacked down the right of
+//! notification card (`nk::assemblies::NotificationCard`, the centre's own), stacked down the right of
 //! the output under the bar. This module only builds the view from the banners and says what
 //! an activation means; hover, press, swipe, focus, the regions and what a reader hears are
 //! the kit's. Their timers, and holding them while one is under the pointer, are the hub's.
@@ -241,25 +241,30 @@ fn card(b: &Banner, tokens: &Tokens, text: &TextStyle, now: u64) -> Node {
         .actions
         .iter()
         .filter(|a| a.id != "default" && !a.label.is_empty())
-        .map(|a| nk::NotificationAction {
+        .map(|a| nk::assemblies::NotificationAction {
             key: format!("b{i}/act/{}", a.id).into(),
             label: a.label.clone(),
             action: format!("act:{i}:{c}:{}", a.id),
         })
         .collect();
-    let mut card =
-        nk::NotificationCard::new(format!("b{i}"), title, age, &tokens.notification, text)
-            .body(body)
-            .error(error)
-            .description(said)
-            .open(format!("open:{i}:{c}"), name)
-            .close(
-                format!("close:{i}:{c}"),
-                crate::i18n::text("shell.nc.close-notification"),
-            )
-            .actions(actions)
-            .actions_shown()
-            .announced(b.notice.critical());
+    let mut card = nk::assemblies::NotificationCard::new(
+        format!("b{i}"),
+        title,
+        age,
+        &tokens.notification,
+        text,
+    )
+    .body(body)
+    .error(error)
+    .description(said)
+    .open(format!("open:{i}:{c}"), name)
+    .close(
+        format!("close:{i}:{c}"),
+        crate::i18n::text("shell.nc.close-notification"),
+    )
+    .actions(actions)
+    .actions_shown()
+    .announced(b.notice.critical());
     if thumbnail(b).is_some() {
         card = card.thumbnail();
     }

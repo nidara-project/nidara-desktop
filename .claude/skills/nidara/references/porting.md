@@ -41,8 +41,8 @@ Look the class up in `catalogue.json` by its `gtk` field. libadwaita rows map by
 |---|---|
 | `Adw.ApplicationWindow`, `Adw.Window` | `nk::Window`; a one-page app: `nk::run_window` |
 | `Adw.ToolbarView` + `Adw.HeaderBar`, `Adw.WindowTitle` | The Kit's frame: `Page { title, can_back, can_forward }`. Never build a title bar |
-| `Adw.Dialog`, `Adw.PreferencesDialog` | `nk::Dialog` |
-| `Adw.AlertDialog`, `Adw.MessageDialog` | `nk::Alert` |
+| `Adw.Dialog`, `Adw.PreferencesDialog` | `nk::assemblies::Dialog` |
+| `Adw.AlertDialog`, `Adw.MessageDialog` | `nk::assemblies::Alert` |
 | `Adw.PreferencesPage` | `nk::Scroll` around a `nk::Column` |
 | `Adw.PreferencesGroup`, `Gtk.ListBox` (boxed) | `nk::Group` |
 | `Adw.ActionRow`, `Adw.PreferencesRow` | `nk::ListRow` (`subtitle`, `leading`, `trailing`) |
@@ -59,11 +59,11 @@ Look the class up in `catalogue.json` by its `gtk` field. libadwaita rows map by
 | `Gtk.ColumnView` (its `ColumnViewColumn`s); `Gtk.TreeExpander` over a `Gtk.TreeListModel` | `nk::Table` over the rows the app holds in their current order: a `nk::TableColumn` per column (`.sortable()` where it has a sorter), `.sort(..)` with the app's `nk::TableSort`, `.opens(..)` for a tree whose open rows the app flattens; the expander is drawn by the table and its child becomes `TableSource::cell` (VIEW.md §25) |
 | `Gtk.DrawingArea` (and an app's subclass of it, `BaobabRingschart`) | `nk::Slot::painted` at its `content-width`×`content-height` (`.grow()` where it expands): its draw func becomes the painter, its Cairo calls `nk-render`'s from `SlotFrame::origin`, its colours the frame's `ink`; give it a name and a description for readers (VIEW.md §12.3) |
 | `Adw.TabView` with its `Adw.TabBar`; `Gtk.Notebook` | `nk::TabView` of `nk::Tab`s: the tabs the app holds, the one on show with its page and the rest `lazy`, `.close(..)` when they close (a notebook's do not), the bar dropped because the strip is the view's; a notebook's tab labels become the tabs' titles. |
-| `Adw.TabOverview`, `Adw.TabButton` | `TabView::overview(nk::TabOverview::new(open, toggle, name))` on the view it held, `.new_tab(..)` and `.search(..)` when it had them; `nk::TabButton::new(key, name, count, action)`. The app holds whether it is open and closes it when a tab is chosen; the pictures of the pages are the Kit's (VIEW.md §30) |
+| `Adw.TabOverview`, `Adw.TabButton` | `TabView::overview(nk::assemblies::TabOverview::new(open, toggle, name))` on the view it held, `.new_tab(..)` and `.search(..)` when it had them; `nk::TabButton::new(key, name, count, action)`. The app holds whether it is open and closes it when a tab is chosen; the pictures of the pages are the Kit's (VIEW.md §30) |
 | `Gtk.Stack`, `Adw.ViewStack` (and their `StackPage`s) | `nk::PageDeck` of `nk::DeckPage`s: the page on show with its content, the rest `lazy`; `visible-child-name` becomes a model field (VIEW.md §20) |
 | `Adw.ButtonContent`, `Adw.ButtonRow` | `nk::Button` (`with_child` for icon and label) |
 | `Adw.SplitButton` | `nk::MenuButton` |
-| `Adw.ShortcutsDialog` (`Adw.ShortcutsSection`, `Adw.ShortcutsItem`); `Gtk.ShortcutsWindow` | `nk::ShortcutsDialog` of `nk::ShortcutsSection`s of `nk::Shortcut`s, shown when asked (VIEW.md §29) |
+| `Adw.ShortcutsDialog` (`Adw.ShortcutsSection`, `Adw.ShortcutsItem`); `Gtk.ShortcutsWindow` | `nk::assemblies::ShortcutsDialog` of `nk::assemblies::ShortcutsSection`s of `nk::assemblies::Shortcut`s, shown when asked (VIEW.md §29) |
 | `Gtk.ShortcutLabel` | `nk::ShortcutHint` (the same accelerator syntax) |
 | `Adw.Bin`, `Adw.Clamp`, `Adw.BreakpointBin` | Drop the wrapper; keep its child |
 
@@ -73,7 +73,7 @@ one). Of what #1275's inventory of Nautilus, Baobab and Clocks found missing, th
 the shortcuts dialog (§29) and the tab overview (§30) are now in the Kit.
 
 An app's own widget (`$NautilusPathBar`, `BaobabRingschart`) is not translated: find the Kit
-piece that does the same job (`nk::PathBar`; Baobab's ring chart and treemap, which paint
+piece that does the same job (`nk::assemblies::PathBar`; Baobab's ring chart and treemap, which paint
 themselves, are `nk::Slot::painted`) or, failing that, it is a missing piece too.
 
 ## Properties

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! The shortcuts page (#1275): the keys of a shortcut on keycaps (`nk::ShortcutHint`), and an
-//! app's shortcuts in a dialog of their own with a search (`nk::ShortcutsDialog`). The
+//! app's shortcuts in a dialog of their own with a search (`nk::assemblies::ShortcutsDialog`). The
 //! shortcuts are a fictional text editor's.
-use nk::{Ink, Node, Shortcut, ShortcutsSection, Space, Type, TypeScale, Weight};
+use nk::assemblies::{Shortcut, ShortcutsSection};
+use nk::{Ink, Node, Space, Type, TypeScale, Weight};
 
 /// The editor's shortcuts, as an app hands them to its dialog.
 pub fn sections() -> Vec<ShortcutsSection> {

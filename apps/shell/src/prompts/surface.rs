@@ -2,10 +2,10 @@
 //! The shell's service models for the kit's independent dialog and alert windows.
 use super::{Answer, Event, Request, Service, Ticket};
 use crate::ccauth;
+use nk::assemblies::{Alert, Dialog, DialogAnswer, DialogButton, DialogContent, DialogUpdate};
 use nk::{
-    Activated, Alert, Column, Dialog, DialogAnswer, DialogButton, DialogContent, DialogUpdate,
-    Glyphs, Label, Node, PasswordEntry, Space, Type, Value, Weight, Window, WindowAppearance,
-    WindowLook,
+    Activated, Column, Glyphs, Label, Node, PasswordEntry, Space, Type, Value, Weight, Window,
+    WindowAppearance, WindowLook,
 };
 use nk_platform::exports::Exports;
 use nk_text::{FontSet, ParleyBackend};

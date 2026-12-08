@@ -44,13 +44,13 @@ the tree with `.into()`. The setters every piece has (`grow`, `width`, `height`,
 | A part of a view in other forms at other widths (§24) | `nk::Adaptive` |
 | Rows of cells under columns, sorted from the headers; a tree of them (§25) | `nk::Table` (`nk::TableColumn`, `nk::TableRow`, `nk::TableSource`, `nk::TableSort`) |
 | Pages chosen from a strip of tabs that the app opens and closes (§26) | `nk::TabView` of `nk::Tab`s |
-| Every tab as a card with its page's picture, and the button that opens it (§30) | `TabView::overview(nk::TabOverview)`, `nk::TabButton` |
-| An app's windows, each its picture over its title, to choose one (§31) | `nk::WindowChooser` of `nk::WindowEntry`s |
+| Every tab as a card with its page's picture, and the button that opens it (§30) | `TabView::overview(nk::assemblies::TabOverview)`, `nk::TabButton` |
+| An app's windows, each its picture over its title, to choose one (§31) | `nk::assemblies::WindowChooser` of `nk::assemblies::WindowEntry`s |
 | What a node says of itself when the pointer rests on it (§27) | `.tooltip(text)` on any node, `.pointing_tooltip(text)` with a pointer; `nk::Tooltip` and `nk::TooltipTiming` on a surface of its own |
 | A popup of controls the user acts on, opened by a button and pointing at it (§28) | `nk::PopoverButton`; `nk::Popover` on a surface of its own |
-| The keys of a shortcut on keycaps; an app's shortcuts in a dialog with a search (§29) | `nk::ShortcutHint`; `nk::ShortcutsDialog` of `nk::ShortcutsSection`s of `nk::Shortcut`s |
-| File browser views | `nk::PlacesSidebar`, `nk::FileList`, `nk::PathBar` over `nk::files` |
-| Font preview and modal chooser | `nk::FontButton`, `nk::FontDialog` with `nk::FontChoice` |
+| The keys of a shortcut on keycaps; an app's shortcuts in a dialog with a search (§29) | `nk::ShortcutHint`; `nk::assemblies::ShortcutsDialog` of `nk::assemblies::ShortcutsSection`s of `nk::assemblies::Shortcut`s |
+| File browser views | `nk::assemblies::PlacesSidebar`, `nk::assemblies::FileList`, `nk::assemblies::PathBar` over `nk::files` |
+| Font preview and modal chooser | `nk::FontButton`, `nk::assemblies::FontDialog` with `nk::assemblies::FontChoice` |
 | Single-selection list inside a group | `nk::ListBox`, `nk::ListBoxOption` |
 | A row of a list or a group of rows; a sidebar's page; a menu's row | `nk::ListRow`, `nk::SidebarEntry`, `nk::MenuItem` |
 
@@ -98,7 +98,7 @@ What this table records:
 | 0 | `nk-wayland` (toplevel, layer shell, popups, `nidara-layers-v1` sublayers, session lock), `nk-render`, `nk-text` (`TextStyle`, `FontFace`), `nk-a11y`, `nk-icons`, `nk-platform` (portal appearance, token exports, materials), `nk-files` | In place. → `TextStyle` and `FontFace` are re-exported to apps; they should come through a host or a widget |
 | 1 | Nodes `Stack` (`Row`, `Column`), `Grid`, `Overlay` (with its `Layer`s), `Scroll`, `Reveal`, `Text`, `Icon`, `Spacer`, `Pane` (glass), `Drawing` and `Slot` (`Painter`); `Align`, `Axis`, `Justify`, `Padding`, `Corner`, `Space`, `Ink`, `Wash`; `Key`, `Role`, `Notice`; `ViewState` with its input, focus and motion (`Activated`, `KeyInput`, `ScrollBy`, `Ticked`, `Appear`); `Tokens`, `Radii`, `Motion`, `Bezier` | `view.rs`, `state.rs`, `layout.rs`, `motion.rs`, `appear.rs`, `tokens.rs`. → `Kind::Group` ("Settings' card") is a widget: level 2, made from a level 1 box with a background. → `Kind::Control` grows with every widget: split into #1200's pieces. → `Kind::Placeholder` belongs to `ListView`. → Five ways to place: one (#1200, "The pieces a widget is made from") |
 | 2 | `Label`, `Image`, `Picture`, `Avatar`, `Spinner`, `Badge`, `ShortcutHint`; `Button`, `CheckButton`, `Switch`, `Slider`, `SliderEnd`, `Segmented`, `Swatches`, `DropDown`, `MenuButton`, `PopoverButton`, `FontButton`, `TimeField`; `Entry`, `PasswordEntry`, `SearchEntry`, `Field`; `Expander`, `Revealer`; `Group`, `ListRow`, `ListBox`, `ListView`, `Table`, `PictureGrid`, `ImageCropper`, `Arrangement`, `Adaptive`; `TabView`, `Tab`, `TabButton`, `PageDeck`, `NavigationStack`, `SidebarList`; `Popover`, `PopupMenu` and `MenuItem`, `Tooltip`, `Toast`, `ToastOverlay`, `EmptyState`; the scroll bar | Made three ways: builders in `widgets.rs`, retained components in `components/`, and modules of their own (`popover.rs`, `popup_menu.rs`, `tooltip.rs`). → One way: #1200's component base. → ✅ `LayerMenu` is `PopupMenu` again for surfaces without popups: one menu, placed by its host. → The `*_from` style loaders (`button_from`…) leave the public API |
-| 3 | The floating sidebar and navigation (`nk::assemblies::SidebarLayout`); `Dialog`, `Alert`, `FontDialog`, `ShortcutsDialog`; `FileList`, `PathBar`, `PlacesSidebar`; `TabOverview`; `WindowChooser`; `NotificationCard`; `Tile`, `SliderTile`; `IconItem`, `PanelLayout` | ✅ The sidebar assembly can be placed inside a window (`NavigationSplitView`'s role). → The rest sit at the root of `nk::` beside `Button`: they move to a module of their own |
+| 3 | The floating sidebar and navigation (`nk::assemblies::SidebarLayout`); `Dialog`, `Alert`, `FontDialog`, `ShortcutsDialog`; `FileList`, `PathBar`, `PlacesSidebar`; `TabOverview`; `WindowChooser`; `NotificationCard`; `Tile`, `SliderTile`; `IconItem`, `PanelLayout` | ✅ The sidebar assembly can be placed inside a window (`NavigationSplitView`'s role). ✅ All of them are in `nk::assemblies` (#1296 point 5), off the root beside `Button`, under today's names: #1294 decides the names (`PanelLayout` is proposed as `IconGridLayout`) |
 | Host | The window (`AppWindow` with `run_single_page`; `nk::Window` and `run_window` from #1295); popups opened by a window | → Only a toplevel has one. Every other surface is hosted by hand: the shell's control centre (`cc.rs`, `ccedit.rs`, `ccdetail.rs`), launcher, notification centre and banners, and the lock screen. Each keeps its own `ViewState`, paint, reader tree, pointer and keys, and the catalogue's "Desktop layer" row says "hand". → One host for every surface kind |
 
 The public API follows the levels:
@@ -2315,9 +2315,9 @@ a control (no pointer, no Tab stop, no hover).
   `Component::image`: a drawing in no control that says something is a label or an image, and
   its own texts are presentational.
 
-**The dialog.** `nk::ShortcutsDialog::new(sections).show(host, window, launcher, updates,
+**The dialog.** `nk::assemblies::ShortcutsDialog::new(sections).show(host, window, launcher, updates,
 page)` shows an app's shortcuts over its window (`Adw.ShortcutsDialog`): a search, then each
-`nk::ShortcutsSection` (a title, then a group of rows), each `nk::Shortcut` a row with what it
+`nk::assemblies::ShortcutsSection` (a title, then a group of rows), each `nk::assemblies::Shortcut` a row with what it
 does, an optional subtitle and its hint. It is the kit's dialog (§13), a window of its own.
 
 - **The search** keeps the rows whose title or subtitle has every word typed, in any order and
@@ -2332,7 +2332,7 @@ app's own shortcut (the app binds Ctrl+? itself).
 
 ## 30. Tab overview and tab button (#1275)
 
-`TabView::overview(nk::TabOverview::new(open, toggle, name))` shows every tab of the view as a
+`TabView::overview(nk::assemblies::TabOverview::new(open, toggle, name))` shows every tab of the view as a
 card in a grid, in the view's place while `open` (`Adw.TabOverview`; Safari's and Firefox's tab
 overview). Each card holds the tab's page as it was last seen, above its glyph and title, and a
 close button when the tab closes. `nk::TabButton::new(key, name, count, action)` is the button
@@ -2376,13 +2376,13 @@ needs attention.
 
 ## 31. Window chooser (#1186)
 
-`nk::WindowChooser::new(key, name, action, windows, icon)` shows an app's windows, each its
+`nk::assemblies::WindowChooser::new(key, name, action, windows, icon)` shows an app's windows, each its
 picture over its title, to choose one: what the dock opens on an app with two or more windows
 (App Exposé, GNOME Shell's window previews, the Windows taskbar's thumbnails), in a popover
 pointing at the app (§28). It is a component like any other: a page can hold it (the
 gallery's does).
 
-- **The windows are the app's.** `nk::WindowEntry::new(title, picture)` names each window and
+- **The windows are the app's.** `nk::assemblies::WindowEntry::new(title, picture)` names each window and
   the identifier of its picture, set on the window (`Window::set_pictures`) or on the
   surface's glyphs (`Glyphs::set_pictures`). A window whose picture has not come yet has
   `None`, and shows the app's icon (`icon`, a picture identifier too) in the middle of its box
@@ -2412,7 +2412,7 @@ windows, not captures), and the chooser growing out of the app's icon.
 
 ## 32. The notification card as a banner (#1186)
 
-The banners are the notification centre's card, `nk::NotificationCard`, with two setters for
+The banners are the notification centre's card, `nk::assemblies::NotificationCard`, with two setters for
 what a banner is that a listed card is not:
 
 - **`.actions_shown()`** shows the card's actions without opening it: a banner is the one place
@@ -2441,5 +2441,5 @@ The kit's window names say what each piece is, not who used it first (owner, 202
 | `Window::fit_size`, `fit_height` | A window fitted to its content | `single_page_size`, `single_page_height` |
 | `nk::run_window`, `WindowModel`, `WindowOptions` | The loop that runs a window from an app's model | `run_single_page`, `SinglePage…` |
 | `nk::ActivationRequest` | A request to hand focus to another app (an xdg-activation token) | `AppActivation` |
-| `nk::WindowEntry` | Someone else's window as the dock's chooser shows it | `ChooserWindow` |
+| `nk::assemblies::WindowEntry` | Someone else's window as the dock's chooser shows it | `ChooserWindow` |
 | `nk_wayland::Surface` | The Wayland surface under a window, a layer surface or a lock surface; not for apps | `nk_wayland::Window`, then `Toplevel` (#1295) |

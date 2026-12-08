@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! Dialog samples use the public host; the app owns only its draft and responses.
 use super::*;
-use nk::{
-    Alert, Dialog, DialogAnswer, DialogButton, DialogContent, DialogUpdate, Key, ListSource, Node,
-    RowInfo, Space, Type, Value, Weight,
-};
+use nk::assemblies::{Alert, Dialog, DialogAnswer, DialogButton, DialogContent, DialogUpdate};
+use nk::{Key, ListSource, Node, RowInfo, Space, Type, Value, Weight};
 fn button(id: &str, label: &str, default: bool, cancel: bool, destructive: bool) -> DialogButton {
     DialogButton {
         id: id.into(),
@@ -15,8 +13,8 @@ fn button(id: &str, label: &str, default: bool, cancel: bool, destructive: bool)
         enabled: true,
     }
 }
-fn sample_countdown() -> nk::AlertCountdown {
-    nk::AlertCountdown {
+fn sample_countdown() -> nk::assemblies::AlertCountdown {
+    nk::assemblies::AlertCountdown {
         deadline: Instant::now() + std::time::Duration::from_secs(10),
         text: "Continuing in %d seconds.".into(),
         response: Some("continue".into()),
@@ -126,7 +124,7 @@ impl Gallery {
         let mut font_choice = None;
         let result = match kind {
             "font-open" => {
-                font_choice = nk::FontDialog::new(model.font.clone()).choose(
+                font_choice = nk::assemblies::FontDialog::new(model.font.clone()).choose(
                     &mut self.window,
                     window,
                     &launcher,
@@ -188,7 +186,7 @@ impl Gallery {
                 parent,
             ),
             "shortcuts-open" => {
-                nk::ShortcutsDialog::new(crate::shortcut_page::sections()).show(
+                nk::assemblies::ShortcutsDialog::new(crate::shortcut_page::sections()).show(
                     &mut self.window,
                     window,
                     &launcher,

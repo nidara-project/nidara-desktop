@@ -97,7 +97,7 @@ rule), and the Rust Config1 has no `notifications.*` key.
 
 `notifications.rs` owns the bounded stack in the hub; `notification_wire.rs` subscribes
 only to fresh events. `banner_view.rs` draws them on this bar's surface with the kit's
-`nk::NotificationCard` (#1186), one pane per card, with declared glass. The surface grows while
+`nk::assemblies::NotificationCard` (#1186), one pane per card, with declared glass. The surface grows while
 banners are present; only card/bar glass takes input, never the gaps. Its Overlay
 level permits banners above fullscreen while the bar row stays hidden. Lock removes
 all cards and pending activations. The CC and banners share right-dock avoidance.

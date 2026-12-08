@@ -143,7 +143,7 @@ pub fn page(m: &Tabs, t: &TypeScale) -> Vec<Node> {
     let view = nk::TabView::new(VIEW_KEY, "Open folders", tabs, m.shown, "tabs-choose")
         .close("tabs-close", "Close")
         .overview(
-            nk::TabOverview::new(m.overview, "tabs-overview", "Open tabs")
+            nk::assemblies::TabOverview::new(m.overview, "tabs-overview", "Open tabs")
                 .new_tab("tabs-new", "New tab")
                 .search("tabs-search", &m.query, "Search tabs", "Clear search")
                 .no_matches("No tabs found"),

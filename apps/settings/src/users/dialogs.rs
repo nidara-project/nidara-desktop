@@ -6,10 +6,8 @@
 use super::accounts::{Change, Crypted, Event, Facts, Failure, Watch};
 use super::passwd::{self, Outcome};
 use crate::exports::Exports;
-use nk::{
-    Activated, DialogAnswer, DialogButton, DialogContent, DialogUpdate, Node, Secret, Space, Type,
-    Value, Weight, Window, WindowLook,
-};
+use nk::assemblies::{DialogAnswer, DialogButton, DialogContent, DialogUpdate};
+use nk::{Activated, Node, Secret, Space, Type, Value, Weight, Window, WindowLook};
 
 pub type Result<T> = std::result::Result<T, String>;
 /// The window's appearance when it changed since last asked.
@@ -32,11 +30,11 @@ fn button(
     })
 }
 
-pub fn delete_alert(e: &Exports, name: &str, user: &str) -> Result<nk::Alert> {
+pub fn delete_alert(e: &Exports, name: &str, user: &str) -> Result<nk::assemblies::Alert> {
     let title = e.text("settings.users.other.delete.confirm.title")?;
     let message = e.text("settings.users.other.delete.confirm.message")?;
     let detail = e.text("settings.users.other.delete.confirm.detail")?;
-    Ok(nk::Alert {
+    Ok(nk::assemblies::Alert {
         title: title.to_owned(),
         message: message.replace("{0}", name),
         detail: Some(detail.replace("{0}", user)),
@@ -177,8 +175,8 @@ impl<'a> AddUser<'a> {
             done: false,
         }
     }
-    pub fn spec(e: &Exports) -> Result<nk::Dialog> {
-        Ok(nk::Dialog {
+    pub fn spec(e: &Exports) -> Result<nk::assemblies::Dialog> {
+        Ok(nk::assemblies::Dialog {
             title: e
                 .text("settings.users.other.add")?
                 .trim_end_matches('…')
@@ -411,8 +409,8 @@ impl<'a> SetPassword<'a> {
             done: false,
         }
     }
-    pub fn spec(e: &Exports, name: &str) -> Result<nk::Dialog> {
-        Ok(nk::Dialog {
+    pub fn spec(e: &Exports, name: &str) -> Result<nk::assemblies::Dialog> {
+        Ok(nk::assemblies::Dialog {
             title: format!("{} · {name}", e.text("settings.users.other.pw.change")?),
             close_label: e.text("settings.window.close")?.to_owned(),
             buttons: vec![
@@ -561,8 +559,8 @@ impl<'a> OwnPassword<'a> {
             done: false,
         }
     }
-    pub fn spec(e: &Exports) -> Result<nk::Dialog> {
-        Ok(nk::Dialog {
+    pub fn spec(e: &Exports) -> Result<nk::assemblies::Dialog> {
+        Ok(nk::assemblies::Dialog {
             title: e.text("settings.users.other.pw.change")?.to_owned(),
             close_label: e.text("settings.window.close")?.to_owned(),
             buttons: vec![
@@ -707,8 +705,8 @@ impl<'a> Frame<'a> {
             crop: nk::Crop::whole(size),
         }
     }
-    pub fn spec(e: &Exports) -> Result<nk::Dialog> {
-        Ok(nk::Dialog {
+    pub fn spec(e: &Exports) -> Result<nk::assemblies::Dialog> {
+        Ok(nk::assemblies::Dialog {
             title: e.text("settings.users.avatar.crop.title")?.to_owned(),
             close_label: e.text("settings.window.close")?.to_owned(),
             buttons: vec![

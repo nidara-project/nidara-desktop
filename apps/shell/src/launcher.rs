@@ -5,7 +5,7 @@
 //! opens from that entry (D-Bus activation, `activation.rs`), from the dock or from the
 //! launcher shortcut (Shell1 `ToggleSurface("app-grid")`). Opening it again closes it.
 //!
-//! What it is (#1168): a glass panel of the kit's icon items (`nk::IconItem` on `nk::Grid`,
+//! What it is (#1168): a glass panel of the kit's icon items (`nk::assemblies::IconItem` on `nk::Grid`,
 //! measures in `toolkit/tokens/icon-grid.json`), at most 7 × 5 in view and the same panel on
 //! any larger output, centred on the output, on an overlay layer that takes the keyboard. A
 //! glass search (`nk::SearchEntry`) floats over the grid on a layer of its own: the rows
@@ -28,7 +28,8 @@ use crate::menu::Label;
 use crate::model::App;
 use crate::popup::Look;
 use nidara_shell_ipc::drag;
-use nk::{Activated, Align, Cell, Corner, Node, Padding, PanelLayout, Space, Widget};
+use nk::assemblies::PanelLayout;
+use nk::{Activated, Align, Cell, Corner, Node, Padding, Space, Widget};
 use nk_render::{Canvas, ImageFit};
 use nk_text::{Rect, TextStyle};
 use nk_wayland::{
@@ -365,7 +366,7 @@ impl Launcher {
                 .enumerate()
                 .map(|(n, &i)| {
                     let e = &self.all[i];
-                    let mut item = nk::IconItem::new(
+                    let mut item = nk::assemblies::IconItem::new(
                         item_key(i),
                         e.name.clone(),
                         format!("{LAUNCH}{i}"),
@@ -456,7 +457,7 @@ impl Launcher {
         if self.size.0 == 0 {
             return;
         }
-        let l = nk::panel_layout(&s, (f64::from(self.size.0), f64::from(self.size.1)));
+        let l = nk::assemblies::panel_layout(&s, (f64::from(self.size.0), f64::from(self.size.1)));
         self.layout = Some(l);
         let Some(base) = self.look.as_ref().map(|look| look.base.clone()) else {
             return;

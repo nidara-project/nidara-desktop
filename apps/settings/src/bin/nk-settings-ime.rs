@@ -191,8 +191,11 @@ fn run() -> Result<()> {
         require_material: None,
     };
     if mode == "fonts" {
-        return nk::FontDialog::new(nk::FontChoice::new("Noto Sans", nk::FontSize::Points(11.)))
-            .run_ime_gate(host, options);
+        return nk::assemblies::FontDialog::new(nk::assemblies::FontChoice::new(
+            "Noto Sans",
+            nk::assemblies::FontSize::Points(11.),
+        ))
+        .run_ime_gate(host, options);
     }
     let mut app = SearchProbe {
         host,
