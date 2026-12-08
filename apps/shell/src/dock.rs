@@ -3437,7 +3437,7 @@ mod popup_presence_tests {
         let tokens: serde_json::Value =
             serde_json::from_str(include_str!("../../../toolkit/tokens/tooltip.json")).unwrap();
         dock.hover
-            .set_style(nk::tooltip_from(&tokens["default"]).unwrap());
+            .set_style(nk::TooltipStyle::from_tokens(&tokens["default"]).unwrap());
         dock.hover.over(Some("folder:0"), Instant::now());
         assert!(
             dock.hover

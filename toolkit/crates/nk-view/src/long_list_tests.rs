@@ -659,7 +659,7 @@ fn long_list_style_reads_exported_geometry_and_rejects_invalid_values() {
         "separator":{"physicalPixels":1,"color":"--nidara-border"}
     });
     let set = serde_json::json!({"tokens":{"--nidara-border":"rgba(255, 255, 255, 0.1)"}});
-    let style = crate::list_from(&value, &set).unwrap();
+    let style = crate::tokens::list_from(&value, &set).unwrap();
     assert_eq!((style.inset, style.hover_opacity), (7., 0.12));
     assert_eq!(style.separator_px, 1.);
     for (path, bad) in [
@@ -670,9 +670,9 @@ fn long_list_style_reads_exported_geometry_and_rejects_invalid_values() {
     ] {
         let mut broken = value.clone();
         *broken.pointer_mut(path).unwrap() = bad;
-        assert!(crate::list_from(&broken, &set).is_err());
+        assert!(crate::tokens::list_from(&broken, &set).is_err());
     }
-    assert!(crate::list_from(&serde_json::json!({}), &set).is_err());
+    assert!(crate::tokens::list_from(&serde_json::json!({}), &set).is_err());
 }
 
 #[test]

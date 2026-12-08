@@ -73,7 +73,7 @@ top-left corner is one.
 `Radius` step (`ts.RADIUS`), and motion uses the kit's curves and durations, all from
 `tokens/static.json`. Washes come from `tokens/glass.json` (the control piece's `states`), and
 text colours from `tokens/colors.json`; the single keyboard outline reads colour, width and gap from `components.focus`. Components lend geometry through `FocusOutline`, including four joined corners and a clip, and ViewState paints it after their content. Fields keep their normal border. The scroll bar's look is
-`components.json`'s `scrollbar` (`scrollbar_from`). Icon sizes are still passed in by the surface
+`components.json`'s `scrollbar`, loaded with the rest of the host's `Tokens`. Icon sizes are still passed in by the surface
 from its tokens.
 
 

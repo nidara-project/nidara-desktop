@@ -3844,7 +3844,7 @@ mod tests {
         let radii = nk::Radii::from_static(&serde_json::json!({"ts": {"RADIUS":
             {"xs": 4, "sm": 8, "md": 12, "lg": 16, "xl": 20}}}))
         .unwrap();
-        nk::picture_from(&file["default"], &set, &radii).unwrap()
+        nk::PictureStyle::from_tokens(&file["default"], &set, &radii).unwrap()
     }
 
     /// The dropdown as `toolkit/tokens/dropdown.json` gives it, its colours any.
@@ -3871,7 +3871,7 @@ mod tests {
             "scss": {"space-1": "4px", "space-2": "8px", "space-3": "12px", "space-4": "16px",
                 "space-5": "20px", "space-6": "24px", "space-8": "32px", "space-10": "40px"},
             "ts": {"RADIUS": {"xs": 6, "sm": 10, "md": 16, "lg": 24, "xl": 32}}});
-        nk::dropdown_from(
+        nk::DropdownStyle::from_tokens(
             &file["default"],
             &set,
             &nk::Radii::from_static(&statics).unwrap(),
@@ -3927,21 +3927,21 @@ mod tests {
                 &t,
                 &Measures {
                     dropdown: &dropdown(),
-                    tile: &nk::tile_from(
+                    tile: &nk::TileStyle::from_tokens(
                         &serde_json::from_str::<serde_json::Value>(include_str!(
                             "../../tokens/tile.json"
                         ))
                         .unwrap()["default"],
                     )
                     .unwrap(),
-                    icon_grid: &nk::icon_grid_from(
+                    icon_grid: &nk::IconGridStyle::from_tokens(
                         &serde_json::from_str::<serde_json::Value>(include_str!(
                             "../../tokens/icon-grid.json"
                         ))
                         .unwrap()["default"],
                     )
                     .unwrap(),
-                    notification: &nk::notification_from(
+                    notification: &nk::NotificationStyle::from_tokens(
                         &serde_json::from_str::<serde_json::Value>(include_str!(
                             "../../tokens/notification.json"
                         ))
