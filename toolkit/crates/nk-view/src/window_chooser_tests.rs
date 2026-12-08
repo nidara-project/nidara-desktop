@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! `nk::WindowChooser` (VIEW.md §31): rows of at most the tokens' columns, the arrows walking
 //! them, a choice reporting its window, and a reader hearing a list of buttons.
+use crate::assemblies::*;
 use crate::*;
 use std::time::Instant;
 

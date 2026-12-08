@@ -28,7 +28,7 @@ The Config1 integration tests use Client::start with their private bus connectio
 Their daemon sockets live under toolkit/target/config-bus-<pid>-<counter>, with
 scoped cleanup after exit; they never replace the live session bus address.
 
-Settings opens `nk::FontDialog` over its own window. The kit supplies the
+Settings opens `nk::assemblies::FontDialog` over its own window. The kit supplies the
 system-font catalogue and returns a draft selection on confirmation.
 Settings serializes the selection at the Config1 boundary via
 `font_description`.

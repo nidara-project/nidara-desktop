@@ -91,7 +91,7 @@ The aesthetic is "Nidara literal": heavy-blur glass capsules with a 1px inner wh
 
 It is also **AI-native by design**: this skill ships *inside* the repo so that any user's agent — whichever it is: `AGENTS.md` is every agent's entry, `CLAUDE.md` only imports it, and `.agents/skills/nidara` is a symlink here; edit only `.claude/skills/nidara/` — can extend, customize, and fix their own desktop — and propose globally-useful improvements back upstream. If you're helping a user with their installed copy rather than the project itself, start at `references/agent-contribution.md`.
 
-Native dialogs use `nk::Dialog` or `nk::Alert` as an `xdg_toplevel` (#1185).
+Native dialogs use `nk::assemblies::Dialog` or `nk::assemblies::Alert` as an `xdg_toplevel` (#1185).
 An app dialog is modal over its parent. A system dialog is parentless and lets
 Hyalo own placement, activation, attention and the lock boundary. The kit owns
 response ordering and Enter/Escape. The shell's service model only supplies
@@ -227,6 +227,9 @@ These are non-negotiable. Violating them produces bugs that are hard to debug be
     surface. A new piece states its level before it is written; a widget never opens a
     surface, places its own content or loads its own style. The table, and where each piece
     stands today, are `toolkit/VIEW.md` → "The kit's levels".
+    A level 3 assembly lives in `nk::assemblies` (the dialogs, the file views, the tiles, the
+    icon grid, the notification card, the choosers, `SidebarLayout`), never at the root of
+    `nk::` beside `Button`; the gallery's catalogue test reads that module.
     Use `Window::with_layout(SidebarLayout::new(labels))` for the split assembly. It
     owns navigation and the narrow overlay. The window hosts its content, title
     band and lifted pane (VIEW.md → "The sidebar assembly").
@@ -411,7 +414,7 @@ until #1072. `toolkit/CONTRACT.md` → "The platform".
 `nidara-kit` package (`toolkit/crates/nidara-kit`, lib name `nk`) and build with its types:
 `nk::Row`/`nk::Column` (not `Box`), `nk::Label`, `nk::Image`, `nk::Button` (`with_child` for any
 content), `nk::Switch`, `nk::CheckButton`, `nk::DropDown`, `nk::Segmented`, `nk::Slider`,
-`nk::Scroll`, `nk::Expander`, `nk::PageDeck` (§20), `nk::NavigationStack` (§21), `nk::Spinner` and `nk::EmptyState` (§22), `nk::ToastOverlay` (§23), `nk::Adaptive` (§24), `nk::Table` (§25), `nk::TabView` (§26) with `nk::TabOverview` and `nk::TabButton` (§30), `.tooltip(text)` and `.pointing_tooltip(text)` (§27), `nk::PopoverButton` and `nk::Popover` (§28), `nk::ShortcutHint` and `nk::ShortcutsDialog` (§29), `nk::WindowChooser` (§31), `nk::Slot::painted` (§12.3), `nk::ListView`, `nk::ListRow`… (table in `VIEW.md`, "How an app
+`nk::Scroll`, `nk::Expander`, `nk::PageDeck` (§20), `nk::NavigationStack` (§21), `nk::Spinner` and `nk::EmptyState` (§22), `nk::ToastOverlay` (§23), `nk::Adaptive` (§24), `nk::Table` (§25), `nk::TabView` (§26) with `nk::assemblies::TabOverview` and `nk::TabButton` (§30), `.tooltip(text)` and `.pointing_tooltip(text)` (§27), `nk::PopoverButton` and `nk::Popover` (§28), `nk::ShortcutHint` and `nk::assemblies::ShortcutsDialog` (§29), `nk::assemblies::WindowChooser` (§31), `nk::Slot::painted` (§12.3), `nk::ListView`, `nk::ListRow`… (table in `VIEW.md`, "How an app
 writes it"). One form: `new` + setters + `.into()` into a `Vec<Node>`; `use nk::prelude::*` for
 `grow`/`width`/`height`. `Node`'s constructors are crate-private. A new component is born as an
 `nk::` type in `crates/nk-view/src/widgets.rs`, never as a `Node::` function.
@@ -456,21 +459,21 @@ whole row is the control and what it ends with must be drawn only (a chevron, `n
 The kit draws the separator between two `nk::ListRow`s next to each other (a group's rows, an
 `nk::ListBox`) and hides it next to a lit row: never draw one by hand, and use `nk::ListRow`
 (not a hand-built `nk::Row` of labels) for anything shaped like a row, or it gets none.
-A tile on the tile grid is `nk::Tile` (#1156 step 4; the CC's, any surface's): a glass pane,
-the whole of it one control, sized `nk::TileSize` (1×1, 2×1, 2×2, 1×2, 4×1), its content an
+A tile on the tile grid is `nk::assemblies::Tile` (#1156 step 4; the CC's, any surface's): a glass pane,
+the whole of it one control, sized `nk::assemblies::TileSize` (1×1, 2×1, 2×2, 1×2, 4×1), its content an
 icon, a badge with its titles, a picture with up to three actions (a player, a download), or the
-surface's own; `nk::SliderTile` is a 4×1 or 1×2 slider tile. Every measure is in
+surface's own; `nk::assemblies::SliderTile` is a 4×1 or 1×2 slider tile. Every measure is in
 `toolkit/tokens/tile.json` (`Tokens::tile`); pictures and values are slots its surface paints
 (`{id}/cover`, `{id}/value`). Never compose a tile by hand from buttons, rows and struts.
-A notification on its own glass is `nk::NotificationCard` (#1156; the NC's, any surface's that
+A notification on its own glass is `nk::assemblies::NotificationCard` (#1156; the NC's, any surface's that
 lists notices): the app's icon, the title with its age (a chevron in its place on hover when it
-opens), the body, a thumbnail or a picture across the open card, `nk::NotificationAction`s, and
+opens), the body, a thumbnail or a picture across the open card, `nk::assemblies::NotificationAction`s, and
 its close on hover; the whole card one control, a swipe its close. Measures in
 `toolkit/tokens/notification.json` (`Tokens::notification`); icons and pictures are slots its
 surface paints (`{id}/app`, `{id}/thumb`, `{id}/hero`).
-An icon with its name under it on a square cell is `nk::IconItem` on `nk::Grid` (#1168; Apps',
+An icon with its name under it on a square cell is `nk::assemblies::IconItem` on `nk::Grid` (#1168; Apps',
 any icon view's): one control, a themed icon or a slot its surface paints (`{key}/icon`), a dot
-`{key}/new` when new. `nk::panel_layout` places a panel of them under a floating search: at most
+`{key}/new` when new. `nk::assemblies::panel_layout` places a panel of them under a floating search: at most
 `grid.columns` × `grid.rows`, fewer on a smaller output, the same panel on any larger one; the
 grid sits inside the search's rounded ends. Measures in `toolkit/tokens/icon-grid.json`
 (`Tokens::icon_grid`). Apps lifts the search pane onto a layer of its own (`ViewState::lift`)
@@ -484,7 +487,7 @@ wash. The list owns the scrolling, padding, spacing and section headings. Never 
 in your own `Column`/`Scroll`: before #1148 the gallery, Settings and the chooser each did, and
 showed three different sidebars, one unscrollable. A search field over the entries is the
 list's too: `.search(SearchEntry)` puts it in line with them and outside their scroll (Settings).
-`nk::PlacesSidebar` is built on it.
+`nk::assemblies::PlacesSidebar` is built on it.
 **Kit criticals** (`nk_view::diagnostics`): a setting a part does not take (`Node::value` on a
 control whose part drops it) prints `nk-CRITICAL: …` once. It panics under the kit's own
 `cargo test` and with `NK_DEBUG=fatal-criticals`, like GTK's `G_DEBUG=fatal-criticals`. When a
@@ -512,7 +515,7 @@ SetText sets it. Its frame is the entry's (`editable::chrome`).
 `nk::files` (#1148) is the file model shared by the chooser and file manager. File browsing
 is read-only. Thumbnail generation is confined to the freedesktop cache.
 Poll `Listing` for sorted batches and keep selection by path when the snapshot changes.
-`nk::PlacesSidebar`, `nk::PathBar`, and virtualized `nk::FileList` report snapshot indices;
+`nk::assemblies::PlacesSidebar`, `nk::assemblies::PathBar`, and virtualized `nk::assemblies::FileList` report snapshot indices;
 in multiple mode click replaces the selection, Ctrl+click and Space toggle, Shift+click
 extends from the anchor, and Ctrl+A selects all. Keep the cursor and anchor by path.
 File type icons use the application theme; places use the `nd-` interface spec.
@@ -533,7 +536,7 @@ If a new listing worker cannot start, the chooser reports the failure and keeps
 its current directory, selection, history and view options. Both save methods
 leave the dialog open when a destination lookup fails. A dangling symlink
 occupies a name for SaveFiles and requires confirmation for SaveFile.
-`nk::FontButton` previews the current face with its explicit pt/px unit. `nk::FontDialog`
+`nk::FontButton` previews the current face with its explicit pt/px unit. `nk::assemblies::FontDialog`
 uses the parent text backend's own catalogue and loads faces only for the selected family.
 Monospace filtering checks one default face per family. Choose returns the draft; the size field
 accepts a decimal point or comma. Points become logical pixels at 96 DPI before output scaling.
@@ -688,7 +691,7 @@ Appearance (8c) is a page module too (`appearance.rs`): its schema-control keys 
 rows; the accent is `nk::Swatches` in Config1's value order with the exported colours. Each swatch
 emits its action with `:index` and an index value, which Settings resolves against the current
 Config1 catalogue before applying `appearance.accent`. The night schedule two `nk::TimeField`s, each font an `nk::FontButton` whose press asks the window
-(`Model::take_font_request`) to run `nk::FontDialog` modally, the answer written in points as
+(`Model::take_font_request`) to run `nk::assemblies::FontDialog` modally, the answer written in points as
 a Pango description (`font_value`). The wallpaper is not there: it has its own page.
 Wallpaper (#1146) is `wallpaper_page.rs`, after Appearance. It holds Config1's nine `wallpaper.*`
 keys, and no other page writes them.

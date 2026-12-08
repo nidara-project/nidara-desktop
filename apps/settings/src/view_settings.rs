@@ -151,7 +151,7 @@ pub struct Model {
     pub users: crate::users::Users,
     pub wallpaper: crate::wallpaper_page::Wallpaper,
     /// A font row pressed: its key and current choice, for the window to open the dialog.
-    font_request: Option<(String, nk::FontChoice)>,
+    font_request: Option<(String, nk::assemblies::FontChoice)>,
     /// Top bar's pictures, decoded once per file.
     pub bar_pictures: crate::bar::Pictures,
     /// "Change icon" or "Choose image…" pressed: the window opens the file chooser.
@@ -164,14 +164,14 @@ pub struct Model {
 }
 impl Model {
     /// The font row pressed since last asked: its key and its current choice.
-    pub fn take_font_request(&mut self) -> Option<(String, nk::FontChoice)> {
+    pub fn take_font_request(&mut self) -> Option<(String, nk::assemblies::FontChoice)> {
         self.font_request.take()
     }
     /// The font dialog's answer for `key`: written when it is a different font.
     pub fn font_chosen(
         &mut self,
         key: &str,
-        choice: &nk::FontChoice,
+        choice: &nk::assemblies::FontChoice,
         editor: &mut dyn Editor,
         e: &Exports,
     ) -> Result<(), String> {
@@ -475,8 +475,12 @@ impl Model {
                             .shown(key)
                             .and_then(Value::as_text)
                             .unwrap_or_default();
-                        let choice = crate::appearance::font_choice(raw)
-                            .unwrap_or_else(|| nk::FontChoice::new(raw, nk::FontSize::Points(11.)));
+                        let choice = crate::appearance::font_choice(raw).unwrap_or_else(|| {
+                            nk::assemblies::FontChoice::new(
+                                raw,
+                                nk::assemblies::FontSize::Points(11.),
+                            )
+                        });
                         self.font_request = Some((key.to_owned(), choice));
                     }
                     None

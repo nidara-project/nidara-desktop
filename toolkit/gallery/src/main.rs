@@ -42,7 +42,9 @@ struct Gallery {
     fault: Option<String>,
     paste_replies: usize,
     dialog_request: Option<(nk::Key, String)>,
-    system_dialog: Option<std::sync::mpsc::Receiver<std::result::Result<nk::DialogAnswer, String>>>,
+    system_dialog: Option<
+        std::sync::mpsc::Receiver<std::result::Result<nk::assemblies::DialogAnswer, String>>,
+    >,
     /// The window of one page, while it is open.
     one_page: Option<std::thread::JoinHandle<()>>,
 }
@@ -70,7 +72,8 @@ impl Gallery {
                 picture: &look.tokens.picture,
                 colors,
                 glyph: look.frame.icon,
-                files_window: host.scroll_window(&nk::FileList::scroll_key(&model.files.key())),
+                files_window: host
+                    .scroll_window(&nk::assemblies::FileList::scroll_key(&model.files.key())),
                 row_height: look.tokens.row_height,
                 list_window: host.scroll_window(&nk::ListView::scroll_key(&"ll/live".into())),
                 disabled_list_window: host

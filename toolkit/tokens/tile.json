@@ -1,6 +1,6 @@
 {
   "$comment": [
-    "The kit's tiles (nk::Tile, nk::SliderTile; #1156 step 4): a glass pane on the tile grid, the whole of it one control. Taken from the Control Center as it is drawn today (apps/shell/src/cc.rs, cclayout.rs), which is the spec; final values require the owner's live review.",
+    "The kit's tiles (nk::assemblies::Tile, nk::assemblies::SliderTile; #1156 step 4): a glass pane on the tile grid, the whole of it one control. Taken from the Control Center as it is drawn today (apps/shell/src/cc.rs, cclayout.rs), which is the spec; final values require the owner's live review.",
     "grid: a cell and the gap between two, square cells (the CC's 4 columns). cornerSquare: a 2×2's corner, a 1×1's circle grown. pad: a row's distance from the tile's edge; tallPad: a tall slider's fill from the glass.",
     "badge: the circle of a badge tile (size), its gap to the titles and how far it sits in from the pad. icon: a tile's glyph. text: title and subtitle sizes, the title's weight, and the small size (a ring's name, a state).",
     "picture: the picture of a picture tile in its wide and square sizes, the row's lead and gap, its actions' glyph and the room each takes (wide, square).",

@@ -7,10 +7,10 @@ use crate::prompts::{
     surface::{dialog_host, dialog_options},
 };
 use crate::shell1::Status;
-use nk::{
-    Activated, Alert, AlertCountdown, DialogAnswer, DialogButton, DialogContent, DialogUpdate,
-    Node, Window, WindowAppearance,
+use nk::assemblies::{
+    Alert, AlertCountdown, DialogAnswer, DialogButton, DialogContent, DialogUpdate,
 };
+use nk::{Activated, Node, Window, WindowAppearance};
 use nk_platform::exports::Exports;
 use nk_wayland::Result;
 use std::{

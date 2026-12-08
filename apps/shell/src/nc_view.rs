@@ -688,7 +688,7 @@ impl View {
         let Some(tokens) = view.tokens() else {
             return nk::Placeholder::new(format!("{lead}{i}/pane"), self.card_guess).into();
         };
-        let mut card = nk::NotificationCard::new(
+        let mut card = nk::assemblies::NotificationCard::new(
             format!("{lead}{i}"),
             title.clone(),
             nc::age(b.notice.time, m.now),
@@ -723,7 +723,7 @@ impl View {
         .actions(
             actions
                 .iter()
-                .map(|a| nk::NotificationAction {
+                .map(|a| nk::assemblies::NotificationAction {
                     key: format!("n{i}/act/{}", a.id).into(),
                     label: a.label.clone(),
                     action: format!("act:{i}:{c}:{}", a.id),

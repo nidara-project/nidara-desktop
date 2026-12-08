@@ -3384,7 +3384,7 @@ This is a widget primitive reused by the modal consumer below; real FontChooser
 AT-SPI/Orca acceptance remains separate.
 
 
-Settings now uses `nk::FontDialog` over its `Window`. The dialog builds
+Settings now uses `nk::assemblies::FontDialog` over its `Window`. The dialog builds
 the kit's search and lists from the shared system-font catalogue. It returns a
 draft font on confirmation. The Settings controller owns its Config1 write.
 The focused `SearchEntry` handles composition before the dialog handles Escape.

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! `nk::TabOverview` (VIEW.md §30): every tab as a card in the view's place, the strip out of
 //! the way; choosing and closing a card by pointer, keys and reader; the search.
-use crate::{components::*, *};
+use crate::{assemblies::*, components::*, *};
 use std::time::Instant;
 
 const TITLES: [(&str, &str); 3] = [("home", "Home"), ("docs", "Documents"), ("music", "Music")];

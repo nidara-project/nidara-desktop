@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The window chooser (APPLICATIONS1-DOCK.md §8): a primary click on an app with two or
 //! more visible windows shows them, each as its picture with its title, in the kit's popover
-//! (`nk::Popover`) pointing at the app, holding the kit's chooser (`nk::WindowChooser`,
+//! (`nk::Popover`) pointing at the app, holding the kit's chooser (`nk::assemblies::WindowChooser`,
 //! VIEW.md §31). One is chosen with the pointer, the arrows and Enter, or a screen reader;
 //! Escape or a click elsewhere closes it. Only visible windows are offered: minimized ones
 //! keep their own slots.
@@ -69,7 +69,7 @@ fn content(
         .iter()
         .map(|c| {
             // A window without a title is named by the app: the kit's.
-            nk::WindowEntry::new(
+            nk::assemblies::WindowEntry::new(
                 c.title.clone(),
                 pictures
                     .contains_key(&c.window)
@@ -77,7 +77,7 @@ fn content(
             )
         })
         .collect();
-    nk::WindowChooser::new(
+    nk::assemblies::WindowChooser::new(
         "chooser",
         app,
         ACTION,
@@ -101,7 +101,7 @@ impl Chooser {
                 pointer: true,
                 align_end: false,
                 // As wide as its row of windows, past an ordinary popover's most.
-                widest: Some(nk::WindowChooser::width(
+                widest: Some(nk::assemblies::WindowChooser::width(
                     &look.window.tokens,
                     r.candidates.len(),
                 )),
@@ -299,11 +299,17 @@ mod tests {
             true,
         );
         let windows = vec![
-            nk::WindowEntry::new("Downloads", Some("window/ab".into())),
-            nk::WindowEntry::new("", None),
+            nk::assemblies::WindowEntry::new("Downloads", Some("window/ab".into())),
+            nk::assemblies::WindowEntry::new("", None),
         ];
-        let want: nk::Node =
-            nk::WindowChooser::new("chooser", "Files", ACTION, windows, Some(ICON.into())).into();
+        let want: nk::Node = nk::assemblies::WindowChooser::new(
+            "chooser",
+            "Files",
+            ACTION,
+            windows,
+            Some(ICON.into()),
+        )
+        .into();
         assert_eq!(n, want);
     }
 }

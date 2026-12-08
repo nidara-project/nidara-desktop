@@ -1212,7 +1212,7 @@ https://docs.gtk.org/Pango/type_func.FontDescription.from_string.html .
 Tree::set_label_style(id, Option<TextStyle>) applies an explicit style only to a
 Label, validating before mutation and invalidating the retained layout; None
 restores the window style. The same measured Layout supplies paint and bounds.
-The current Settings font picker is `nk::FontDialog`. It builds a preview
+The current Settings font picker is `nk::assemblies::FontDialog`. It builds a preview
 using the selected family's attributes and the draft point or pixel size.
 The kit returns the choice on confirmation and Settings serializes it for Config1.
 
