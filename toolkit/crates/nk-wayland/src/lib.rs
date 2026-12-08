@@ -40,7 +40,7 @@ pub use layer_shell::{
 pub use token::{ActivationToken, TokenFailure, TokenRequest};
 pub use wake::{WakeSource, Waker, wake_channel};
 mod layers;
-pub use layers::{Curve, LayerEvent, LayerId, Property};
+pub use layers::{Curve, LayerEvent, LayerId, LayerPixels, Property};
 mod material;
 mod protocol;
 pub use ime::{ImeBatch, TextInput};
