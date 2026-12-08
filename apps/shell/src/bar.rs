@@ -859,8 +859,9 @@ impl Bar {
     /// grab, which has no other way to tell the bar of a press outside.
     fn sync_input(&mut self, w: &mut Surface) {
         const WHOLE: [i32; 4] = [-1; 4];
-        let panel = !self.frame.locked && (self.cc_open() || self.nc_open() || self.widget_open());
-        let grab = w.set_focus_grab(panel);
+        self.sync_views();
+        let panel = self.host.transient();
+        let grab = self.host.sync_grab(w);
         let glass = |r: [f64; 4]| {
             [
                 r[0] as i32,
@@ -877,7 +878,6 @@ impl Bar {
             // What the host's views take the pointer on: the row's capsules, the banners'
             // cards, an open panel. The Control Center's view is only its grid; its panel,
             // with Edit, is the editor's.
-            self.sync_views();
             let mut input = self.host.input_region();
             if self.cc_open() {
                 input.push(glass(self.cc.panel()));
@@ -930,6 +930,12 @@ impl Bar {
         self.host
             .show(self.cc_id, self.cc_open() && self.cc.view_shown());
         self.host.clip(self.cc_id, self.cc.view_clip());
+        // Open, the host's grab is held for them; the lock closes what was open.
+        let open = !self.frame.locked;
+        self.host.set_transient(self.cc_id, open && self.cc_open());
+        self.host.set_transient(self.nc_id, open && self.nc_open());
+        self.host
+            .set_transient(self.panel_id, open && self.widget_open());
     }
 
     fn nc_open(&self) -> bool {
@@ -2831,7 +2837,11 @@ impl Application for Bar {
             }
             // A press outside the glass while a panel was open: it closes, and the press
             // has already gone to what it landed on.
-            Event::FocusGrabCleared => self.dismiss_active_panel(w),
+            Event::FocusGrabCleared => {
+                // One transient thing at a time: the panel open is what the grab covered.
+                self.host.grab_cleared();
+                self.dismiss_active_panel(w);
+            }
             Event::PopupOverlay { id, event } => {
                 if let Some(popup) = self.popup.as_mut().filter(|p| p.id() == id) {
                     let outcome = popup.event(event);

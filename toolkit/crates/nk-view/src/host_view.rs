@@ -302,6 +302,8 @@ struct Slot {
     /// Where it is in its appearing (a panel growing in, or fading out after it was hidden),
     /// about its pivot: what its paint and its glass are moved by.
     appear: Option<(AppearLook, (f64, f64))>,
+    /// Open as a transient thing (a panel, a menu): the host holds the focus grab for it.
+    transient: bool,
 }
 
 /// What a surface's views declare to the compositor together: their glass, the washes on it
@@ -371,6 +373,7 @@ impl Host {
             clip: None,
             lift: None,
             appear: None,
+            transient: false,
         });
         ViewId(self.views.len() - 1)
     }
@@ -533,6 +536,41 @@ impl Host {
 
     pub fn focused(&self) -> Option<ViewId> {
         self.focused.map(ViewId)
+    }
+
+    /// Marks a view open (or not) as a transient thing: a panel, a menu, a popover, the
+    /// launcher (VIEW.md, "The focus grab: the host holds it"). It is the app's word, apart
+    /// from `show`: a panel whose view is hidden for a moment (under an editor) is still open.
+    pub fn set_transient(&mut self, id: ViewId, open: bool) {
+        self.views[id.0].transient = open;
+    }
+
+    /// Whether anything transient is open.
+    pub fn transient(&self) -> bool {
+        self.views.iter().any(|s| s.transient)
+    }
+
+    /// Holds the surface's focus grab while anything transient is open, and lets it go when
+    /// nothing is: the keyboard comes to the surface as the first thing opens, and a press
+    /// outside the surface (its popups and layers count as it) ends the grab, arriving as
+    /// `Event::FocusGrabCleared` (`grab_cleared`), and still reaches what it landed on. True
+    /// when the surface holds it now; false without a compositor grab, where the app must
+    /// take the press outside itself (its whole surface for input) and the keys by its
+    /// keyboard mode.
+    pub fn sync_grab(&self, w: &mut Surface) -> bool {
+        w.set_focus_grab(self.transient())
+    }
+
+    /// The compositor ended the grab (a press outside): everything transient closes, as
+    /// Escape would close it. The views that were open, for the app to close.
+    pub fn grab_cleared(&mut self) -> Vec<ViewId> {
+        let mut open = Vec::new();
+        for (i, slot) in self.views.iter_mut().enumerate() {
+            if std::mem::take(&mut slot.transient) {
+                open.push(ViewId(i));
+            }
+        }
+        open
     }
 
     /// A key, to the view with the keyboard.
@@ -838,6 +876,27 @@ mod tests {
             crate::Button::new(format!("{key}/ok"), "OK", "ok", crate::tests::style(14.)),
         )
         .into()
+    }
+
+    #[test]
+    fn the_host_is_transient_while_a_view_is_open_and_a_cleared_grab_closes_them_all() {
+        let mut host = crate::Host::new();
+        let row = host.add(view(), crate::Takes::Panes);
+        let panel = host.add(view(), crate::Takes::Bounds);
+        let menu = host.add(view(), crate::Takes::Bounds);
+        assert!(!host.transient(), "nothing open");
+        host.set_transient(panel, true);
+        host.set_transient(menu, true);
+        // Open is the app's word, apart from shown: a panel hidden under an editor is open.
+        host.show(panel, false);
+        assert!(host.transient());
+        assert_eq!(host.grab_cleared(), vec![panel, menu]);
+        assert!(
+            !host.transient(),
+            "a cleared grab closes every transient view"
+        );
+        assert!(host.grab_cleared().is_empty());
+        let _ = row;
     }
 
     #[test]
