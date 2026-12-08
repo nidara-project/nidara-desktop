@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! A password editor whose view, reader tree and input context contain no secret.
 use super::*;
-use nk_text::Point;
+use nk_text::{Movement, Point};
 use unicode_segmentation::UnicodeSegmentation;
 
 /// What each character of a password is drawn as: GTK's own choice for its password
@@ -258,8 +258,14 @@ impl Component for PasswordEntry {
         cx.effects.focus = true;
     }
 
-    fn key_event(&self, cx: &mut Input<'_>, key: &nk_wayland::Key) {
-        if key.ctrl && matches!(key.sym, 0x76 | 0x56) {
+    fn edit_behavior(&self) -> Option<Edit> {
+        Some(Edit::Password)
+    }
+
+    fn edit_command(&self, cx: &mut Input<'_>, command: EditCommand<'_>) {
+        use EditCommand::*;
+
+        if matches!(command, Paste) {
             if let Some(read) = cx.context
                 && let Some(state) = cx
                     .state
@@ -274,11 +280,8 @@ impl Component for PasswordEntry {
             cx.effects.handled = true;
             return;
         }
-        if key.ctrl && !matches!(key.sym, 0x61 | 0x41) {
-            cx.effects.handled = matches!(key.sym, 0x63 | 0x43 | 0x78 | 0x58);
-            return;
-        }
-        if matches!(key.sym, 0xff09 | 0xfe20 | 0xff0d | 0xff8d | 0xff1b) {
+        if matches!(command, Copy | Cut) {
+            cx.effects.handled = true;
             return;
         }
         self.update(cx, |state| {
@@ -295,30 +298,44 @@ impl Component for PasswordEntry {
                 .copied()
                 .find(|at| *at > state.caret)
                 .unwrap_or(state.secret.as_str().len());
-            match key.sym {
-                0x61 | 0x41 if key.ctrl => {
+            match command {
+                SelectAll => {
                     state.anchor = 0;
                     state.caret = state.secret.as_str().len();
                 }
-                0xff51 => state.move_to(
-                    if !key.shift && !range.is_empty() {
+                Move {
+                    movement: Movement::Left,
+                    extend,
+                } => state.move_to(
+                    if !extend && !range.is_empty() {
                         range.start
                     } else {
                         previous
                     },
-                    key.shift,
+                    extend,
                 ),
-                0xff53 => state.move_to(
-                    if !key.shift && !range.is_empty() {
+                Move {
+                    movement: Movement::Right,
+                    extend,
+                } => state.move_to(
+                    if !extend && !range.is_empty() {
                         range.end
                     } else {
                         next
                     },
-                    key.shift,
+                    extend,
                 ),
-                0xff50 => state.move_to(0, key.shift),
-                0xff57 => state.move_to(state.secret.as_str().len(), key.shift),
-                0xff08 => {
+                Move {
+                    movement: Movement::LineStart,
+                    extend,
+                } => state.move_to(0, extend),
+                Move {
+                    movement: Movement::LineEnd,
+                    extend,
+                } => {
+                    state.move_to(state.secret.as_str().len(), extend);
+                }
+                Delete { backward: true, .. } => {
                     return state.replace(
                         if range.is_empty() {
                             previous..state.caret
@@ -328,7 +345,9 @@ impl Component for PasswordEntry {
                         "",
                     );
                 }
-                0xffff => {
+                Delete {
+                    backward: false, ..
+                } => {
                     return state.replace(
                         if range.is_empty() {
                             state.caret..next
@@ -338,7 +357,7 @@ impl Component for PasswordEntry {
                         "",
                     );
                 }
-                _ if !key.text.is_empty() => return state.replace(range, &key.text),
+                Insert(text) => return state.replace(range, text),
                 _ => {}
             }
             false
@@ -352,12 +371,6 @@ impl Component for PasswordEntry {
     fn request(&self, cx: &mut Input<'_>, request: Request) {
         if let Request::Paste(text) = request {
             self.update(cx, |state| state.replace(state.selection(), &text));
-        }
-    }
-
-    fn ime(&self, cx: &mut Input<'_>, batch: &nk_wayland::ImeBatch) {
-        if let Some(text) = &batch.commit {
-            self.update(cx, |state| state.replace(state.selection(), text));
         }
     }
 

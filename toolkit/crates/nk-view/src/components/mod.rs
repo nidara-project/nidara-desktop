@@ -20,6 +20,8 @@ pub use long_list::{
     TableSource,
 };
 pub(crate) use long_list::{TableMode, item_key as list_item_key};
+mod edit;
+pub use edit::{Edit, EditCommand};
 mod editable;
 pub use editable::EditableField;
 #[cfg(feature = "ime-gates")]
@@ -245,8 +247,27 @@ pub trait Component: Any {
     fn step_value(&self, _cx: &mut Input<'_>, _value: f64) {}
     fn pointer_motion(&self, _cx: &mut Input<'_>, _at: (f64, f64)) {}
     fn pointer_leave(&self, _cx: &mut Input<'_>) {}
-    fn key_event(&self, _cx: &mut Input<'_>, _key: &nk_wayland::Key) {}
-    fn ime(&self, _cx: &mut Input<'_>, _batch: &nk_wayland::ImeBatch) {}
+    fn edit_behavior(&self) -> Option<Edit> {
+        None
+    }
+    fn edit_command(&self, _cx: &mut Input<'_>, _command: EditCommand<'_>) {}
+    fn edit_ime(&self, _cx: &mut Input<'_>, _batch: &nk_wayland::ImeBatch) {}
+    fn key_event(&self, cx: &mut Input<'_>, key: &nk_wayland::Key) {
+        if let Some(command) = self.edit_behavior().and_then(|edit| edit.command(key)) {
+            self.edit_command(cx, command);
+        }
+    }
+    fn ime(&self, cx: &mut Input<'_>, batch: &nk_wayland::ImeBatch) {
+        match self.edit_behavior() {
+            Some(Edit::Text) => self.edit_ime(cx, batch),
+            Some(Edit::Password) => {
+                if let Some(text) = &batch.commit {
+                    self.edit_command(cx, EditCommand::Insert(text));
+                }
+            }
+            _ => {}
+        }
+    }
     fn text_input(&self, _cx: &Read<'_>) -> Option<nk_wayland::TextInput> {
         None
     }
