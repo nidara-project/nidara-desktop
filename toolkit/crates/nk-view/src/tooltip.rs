@@ -14,12 +14,12 @@
 //!   must be plain which of many alike things it names (the dock's icons).
 //!
 //! Measures and timing are `toolkit/tokens/tooltip.json`'s.
-use crate::bubble;
+use crate::popover::Shell;
 use crate::tokens::TooltipStyle;
 use crate::window::WindowLook;
 use crate::{Type, Weight};
 use nk_text::{Layout, TextBackend};
-use nk_wayland::{Material, Pane, PopupEvent, PopupId, PopupPlacement, PopupSide, Result, Surface};
+use nk_wayland::{PopupEvent, PopupId, PopupSide, Result, Surface};
 use std::time::{Duration, Instant};
 
 /// When a tooltip may show, for things named by a key `K` (a node's key, a dock item's).
@@ -94,23 +94,14 @@ impl<K: PartialEq + Clone> TooltipTiming<K> {
     }
 }
 
-/// A tooltip open on a popup of a window.
+/// A tooltip open on a popup of a window: the popup menus and popovers stand on (`Shell`),
+/// passive, its text laid out in it.
 pub struct Tooltip {
-    id: PopupId,
-    anchor: [i32; 4],
-    side: PopupSide,
+    shell: Shell,
     /// A pointer toward its anchor; else plain, `gap` from it.
     pointing: bool,
-    gap: i32,
-    /// Its text's bubble, and the popup's size: that and its pointer.
-    natural: (u32, u32),
-    size: (u32, u32),
     layout: Layout,
     text: String,
-    /// Where it was placed, and for which anchor: the body and its pointer follow both.
-    placed: Option<([i32; 4], [i32; 4])>,
-    body: [f64; 4],
-    material: Option<Material>,
     dirty: bool,
 }
 
@@ -138,34 +129,19 @@ impl Tooltip {
             (f64::from(m.height) + 2. * style.padding_y).ceil() as u32,
         );
         let gap = style.gap.round() as i32;
-        let size = sized(natural, side, pointing);
-        let id = window.open_passive_popup(
-            PopupPlacement {
-                anchor: spaced(anchor, side, pointing, gap),
-                size,
-            },
-            side,
-        )?;
+        let shell = Shell::passive(window, natural, anchor, side, pointing, gap)?;
         Ok(Self {
-            id,
-            anchor,
-            side,
+            shell,
             pointing,
-            gap,
-            natural,
-            size,
             layout,
             text: text.into(),
-            placed: None,
-            body: [0., 0., f64::from(natural.0), f64::from(natural.1)],
-            material: None,
             dirty: true,
         })
     }
 
     /// The popup it is on, to route `Event::PopupOverlay` by.
     pub fn id(&self) -> PopupId {
-        self.id
+        self.shell.id()
     }
 
     /// What it says.
@@ -185,23 +161,11 @@ impl Tooltip {
         anchor: [i32; 4],
         side: PopupSide,
     ) -> Result<()> {
-        if anchor == self.anchor && side == self.side {
-            return Ok(());
-        }
-        (self.anchor, self.side) = (anchor, side);
-        self.size = sized(self.natural, side, self.pointing);
-        window.reposition_popup_overlay(
-            self.id,
-            PopupPlacement {
-                anchor: spaced(anchor, side, self.pointing, self.gap),
-                size: self.size,
-            },
-            0,
-        )
+        self.shell.follow(window, anchor, side)
     }
 
     pub fn close(self, window: &mut Surface) {
-        window.close_menu_popup(self.id);
+        self.shell.close(window);
     }
 
     /// The popup's events; false once the compositor dismissed it.
@@ -218,114 +182,38 @@ impl Tooltip {
 
     /// Paints it for the place Hyalo gave it, when anything changed.
     pub fn sync(&mut self, window: &mut Surface, look: &WindowLook) -> Result<()> {
-        let Some(geometry) = window.popup_overlay_geometry(self.id) else {
-            return Ok(());
-        };
         let style = look.tokens.tooltip;
-        if self.placed != Some((geometry, self.anchor)) {
-            self.placed = Some((geometry, self.anchor));
-            let (width, height) = (f64::from(geometry[2].max(1)), f64::from(geometry[3].max(1)));
-            let (body, pane) = self
-                .pointing
-                .then(|| bubble::place(geometry, self.anchor, style.radius))
-                .flatten()
-                .unwrap_or((
-                    [0., 0., width, height],
-                    Pane {
-                        x: 0.,
-                        y: 0.,
-                        width,
-                        height,
-                        radius: style.radius.min(width.min(height) / 2.),
-                        exponent: 2.,
-                        pointer: None,
-                    },
-                ));
-            self.body = body;
-            self.material = look
-                .panel
-                .at(pane.width.min(pane.height))
-                .ok()
-                .map(|mut m| {
-                    m.shapes = vec![pane];
-                    m
-                });
-            self.dirty = true;
+        match self.shell.place(window, look, style.radius) {
+            None => return Ok(()),
+            Some(moved) => self.dirty |= moved,
         }
         if !self.dirty {
             return Ok(());
         }
-        let Some(mut frame) = window.popup_overlay_frame(self.id)? else {
-            return Ok(());
-        };
-        frame.material &= self.material.is_some();
-        let mut c = nk_render::Canvas::new(frame.pixel_width, frame.pixel_height, frame.scale);
-        let [bx, by, width, height] = self.body;
-        if !frame.material {
-            // No compositor glass: an opaque ground of its own, without a pointer (D5), the
-            // one a menu has without it.
-            let mut ground = look.tokens.dropdown.menu.background;
-            ground.components[3] = 1.;
-            c.rounded_rect(
-                nk_text::Rect {
-                    x: bx as f32,
-                    y: by as f32,
-                    width: width as f32,
-                    height: height as f32,
-                },
-                style.radius.min(width.min(height) / 2.),
-                ground,
-            );
-        }
-        let m = self.layout.measured_size();
+        let [bx, by, width, height] = self.shell.body();
+        let layout = &self.layout;
+        let m = layout.measured_size();
         let origin = (
             (bx + (width - f64::from(m.width)) / 2.) as f32,
             (by + (height - f64::from(m.height)) / 2.) as f32,
         );
-        c.layout(&self.layout, origin, look.tokens.look.primary)?;
-        if window.paint_popup_overlay(self.id, frame, &c.finish(), self.material.as_ref())? {
+        let ink = look.tokens.look.primary;
+        // No compositor glass: the opaque ground a menu has without it, without a pointer (D5).
+        let ground = look.tokens.dropdown.menu.background;
+        if self.shell.present(window, style.radius, ground, |c| {
+            c.layout(layout, origin, ink)
+        })? {
             self.dirty = false;
         }
         Ok(())
     }
 }
 
-/// Its size: its text's, even across the side it stands on (the compositor centres it by
-/// halving), with a pointer's room when it points.
-fn sized(natural: (u32, u32), side: PopupSide, pointing: bool) -> (u32, u32) {
-    if pointing {
-        return bubble::with_pointer(natural, side);
-    }
-    let even = |v: u32| v + v % 2;
-    match side {
-        PopupSide::Below
-        | PopupSide::Above
-        | PopupSide::AboveCentered
-        | PopupSide::BelowCentered => (even(natural.0), natural.1),
-        _ => (natural.0, even(natural.1)),
-    }
-}
-
-/// What it is placed against: the anchor, grown by `gap` toward the sides it may stand on
-/// when it is plain, so it stands apart from what it names (Hyalo may flip it to the other
-/// side; the gap is there too). A pointing one touches it: its pointer is the gap.
-fn spaced(anchor: [i32; 4], side: PopupSide, pointing: bool, gap: i32) -> [i32; 4] {
-    if pointing {
-        return anchor;
-    }
-    let [x, y, w, h] = anchor;
-    match side {
-        PopupSide::Below
-        | PopupSide::Above
-        | PopupSide::AboveCentered
-        | PopupSide::BelowCentered => [x, y - gap, w, h + 2 * gap],
-        _ => [x - gap, y, w + 2 * gap, h],
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::bubble;
+    use crate::popover::{sized, spaced};
 
     #[test]
     fn a_plain_one_stands_a_gap_from_what_it_names_and_a_pointing_one_has_its_pointer_s_room() {
