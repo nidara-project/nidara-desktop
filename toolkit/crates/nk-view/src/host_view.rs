@@ -369,6 +369,11 @@ pub struct Host {
     focused: Option<usize>,
     /// An owner's list open over the surface, and the view its owner is in.
     list: Option<(ViewId, crate::PopupMenu)>,
+    /// The popover open (VIEW.md §28): the view its button is in, the button, and it.
+    popover: Option<(ViewId, Key, crate::Popover)>,
+    /// The first reader id the next popover takes: each takes the ids after the last one's,
+    /// since a reader refuses an id given back to a node of another role.
+    popover_ids: nk_a11y::NodeId,
 }
 
 impl Host {
@@ -950,6 +955,27 @@ impl Host {
     }
 }
 
+/// How a popover opens, for `Host::open_popover`.
+pub struct PopoverOpening<'a> {
+    /// The input that opened it: the popup's grab.
+    pub grab: Option<u32>,
+    /// Opened from the keyboard: its first control has the focus, ring shown.
+    pub keys: bool,
+    /// Where popovers' reader ids start, clear of the views' and a list's.
+    pub first_id: nk_a11y::NodeId,
+    pub look: &'a crate::WindowLook,
+}
+
+/// A rectangle of a view in whole pixels, at least one across, to anchor a popup to.
+fn anchor_of(r: Rect) -> [i32; 4] {
+    [
+        r[0].floor() as i32,
+        r[1].floor() as i32,
+        r[2].ceil().max(1.) as i32,
+        r[3].ceil().max(1.) as i32,
+    ]
+}
+
 /// Where a list opens, for `Host::open_list`.
 pub struct ListOpening<'a> {
     /// The input that opened it: a popup's grab.
@@ -1044,6 +1070,101 @@ impl Host {
         if let Some((id, menu)) = &self.list {
             menu.place_options(tree, self.views[id.0].view.state(), w);
         }
+    }
+
+    /// Opens the popover of the button `owner` (laid out in the view `id`) on a popup
+    /// pointing at it, its content what the button holds now. Any popover open closes first.
+    /// False when the button has no popover or is not laid out.
+    pub fn open_popover(
+        &mut self,
+        w: &mut Surface,
+        id: ViewId,
+        owner: Key,
+        at: PopoverOpening<'_>,
+        text: &mut dyn nk_text::TextBackend,
+    ) -> nk_wayland::Result<bool> {
+        let state = self.views[id.0].view.state();
+        let (Some((name, content)), Some(r)) = (state.popover(&owner), state.rect(&owner)) else {
+            return Ok(false);
+        };
+        self.close_popover(w, at.keys);
+        self.popover_ids = self.popover_ids.max(at.first_id);
+        let popover = crate::Popover::open(
+            w,
+            name,
+            content,
+            crate::PopoverPlacement {
+                anchor: anchor_of(r),
+                side: nk_wayland::PopupSide::Below,
+                grab: at.grab,
+                pointer: true,
+                align_end: false,
+                widest: None,
+                room: None,
+            },
+            at.keys,
+            self.popover_ids,
+            at.look,
+            text,
+        )?;
+        self.views[id.0]
+            .view
+            .state_mut()
+            .set_expanded(Some(owner.clone()));
+        self.popover = Some((id, owner, popover));
+        Ok(true)
+    }
+
+    /// The popover open, the view its button is in and the button.
+    pub fn popover(&self) -> Option<(ViewId, &Key, &crate::Popover)> {
+        self.popover.as_ref().map(|(v, k, p)| (*v, k, p))
+    }
+
+    pub fn popover_mut(&mut self) -> Option<&mut crate::Popover> {
+        self.popover.as_mut().map(|(_, _, p)| p)
+    }
+
+    /// Closes the popover: its button no longer expanded and the focus back on it, its ring
+    /// shown only when the popover was worked from the keyboard (`keys`). The view its button
+    /// is in, when one was open.
+    pub fn close_popover(&mut self, w: &mut Surface, keys: bool) -> Option<ViewId> {
+        let (id, owner, popover) = self.popover.take()?;
+        self.popover_ids = popover.next_id();
+        popover.close(w);
+        let state = self.views[id.0].view.state_mut();
+        state.set_expanded(None);
+        state.request(&owner, false);
+        if !keys {
+            state.hide_ring();
+        }
+        Some(id)
+    }
+
+    /// The popover given what its button holds now, kept pointing at it, and painted when
+    /// anything of it changed; its button gone, it closes (`keys` as `close_popover`). True
+    /// when a frame went out or it closed.
+    pub fn sync_popover(
+        &mut self,
+        w: &mut Surface,
+        keys: bool,
+        look: &crate::WindowLook,
+        text: &mut dyn nk_text::TextBackend,
+        glyphs: &mut crate::Glyphs,
+    ) -> nk_wayland::Result<bool> {
+        let Some((id, owner, _)) = &self.popover else {
+            return Ok(false);
+        };
+        let state = self.views[id.0].view.state();
+        let (Some((_, content)), Some(r)) = (state.popover(owner), state.rect(owner)) else {
+            self.close_popover(w, keys);
+            return Ok(true);
+        };
+        let Some((_, _, popover)) = self.popover.as_mut() else {
+            return Ok(false);
+        };
+        popover.set_content(w, content, look, text)?;
+        popover.follow(w, anchor_of(r), nk_wayland::PopupSide::Below)?;
+        popover.sync(w, look, text, glyphs)
     }
 
     /// The look changed: the open list takes its owner's new style.

@@ -109,7 +109,9 @@ pub use window::{CONTENT, Window, WindowContent, WindowLook};
 mod window_appearance;
 pub use window_appearance::{AppearanceRefresh, WindowAppearance};
 mod host_view;
-pub use host_view::{Host, HostView, Lifted, ListOpening, Takes, ViewGlass, ViewId, splice};
+pub use host_view::{
+    Host, HostView, Lifted, ListOpening, PopoverOpening, Takes, ViewGlass, ViewId, splice,
+};
 
 #[cfg(test)]
 mod tests;
