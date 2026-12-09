@@ -21,9 +21,8 @@ use nk_a11y::{Request, bridge::Bridge};
 use nk_platform::{exports::Exports, material::panel::PanelMaterial, portal::Appearance};
 use nk_text::TextBackend;
 use nk_wayland::{
-    ControlsLayout, Event, Frame, LayerEvent, LayerId, Material, MenuPopupPlacement, Pane,
-    PopupEvent, PopupId, PopupPlacement, PopupSide, Result, Surface, WindowAction,
-    WindowBackground,
+    ControlsLayout, Event, Frame, LayerEvent, LayerId, Material, PopupEvent, PopupSide, Result,
+    Surface, WindowAction, WindowBackground,
 };
 use std::time::{Duration, Instant};
 #[path = "dialog.rs"]
@@ -63,23 +62,6 @@ const ROOT: u64 = 1;
 const BAND_ROOT: u64 = 1_000_000;
 /// Where an owner's list's region ids start (it declares none, but its view needs a base).
 const MENU_ROOT: u32 = 2_000_000;
-/// The list's scroll region and the key of its row `n`.
-/// An owner's list, open in a popup over the window (VIEW.md §13.9).
-struct Menu {
-    id: PopupId,
-    /// The owner it is the list of, its options and the one chosen when it opened.
-    owner: Key,
-    list: ListSpec,
-    /// Its rows, laid out in the popup's own coordinates.
-    view: ViewState,
-    /// The size its rows were last laid out in.
-    size: (f64, f64),
-    material: Option<Material>,
-    dirty: bool,
-    /// Opened from the keyboard or by a reader: the chosen row is lit from the start.
-    keys: bool,
-}
-
 /// Where the popovers' reader ids start, clear of the view's, the band's and a list's. Each
 /// popover opened takes the ids after the last one's: the reader refuses an id given back to
 /// a node of another role, and the next popover's slider may sit where this one's button was.
@@ -317,7 +299,8 @@ pub struct Window {
     pending: Vec<Activated>,
     rebuilds: Vec<ReplyTarget>,
     convergence: Convergence,
-    menu: crate::TransientGroup<Menu>,
+    /// An owner's list, open in a popup over the window (VIEW.md §13.9).
+    menu: crate::TransientGroup<crate::PopupMenu>,
     /// The tooltip of what the pointer rests on, or the keyboard reached (VIEW.md §27): when
     /// it may show, and the one showing, with the key of what it names.
     tip_timing: crate::TooltipTiming<Key>,
@@ -341,23 +324,26 @@ pub struct Window {
     ime_gate: Option<Box<dyn crate::ime_gate::Observer>>,
 }
 
-fn row_of(list: &ListSpec, key: &Key) -> Option<usize> {
-    list.items.iter().position(|item| &item.key == key)
-}
 impl crate::components::RequestSink for Window {
     fn request(&mut self, request: HostRequest) {
         match request {
             HostRequest::Rebuild { target } => self.rebuilds.push(target),
             HostRequest::OpenList { owner, list } => {
-                self.menu_request = Some(if self.menu.as_ref().is_some_and(|m| m.owner == owner) {
-                    MenuRequest::Close
-                } else {
-                    MenuRequest::Open {
-                        owner,
-                        list,
-                        keys: self.keys,
-                    }
-                });
+                self.menu_request = Some(
+                    if self
+                        .menu
+                        .as_ref()
+                        .is_some_and(|m| m.owner() == Some(&owner))
+                    {
+                        MenuRequest::Close
+                    } else {
+                        MenuRequest::Open {
+                            owner,
+                            list,
+                            keys: self.keys,
+                        }
+                    },
+                );
             }
             HostRequest::OpenPopover { owner } => {
                 self.popover_request =
@@ -545,9 +531,7 @@ impl Window {
         }
         self.lay(Instant::now());
         if let Some(m) = self.menu.as_mut() {
-            m.view.set_reduced_motion(reduced);
-            m.size = (0., 0.);
-            m.dirty = true;
+            m.restyle(self.views.view(self.page_view).state(), reduced);
         }
         if let Some((p, _)) = self.popover.as_mut() {
             p.restyle(reduced);
@@ -711,9 +695,10 @@ impl Window {
         self.changed = true;
         // A list whose owner is gone, or holds other options now, is closed.
         if let Some(m) = self.menu.as_ref()
-            && page!(self)
-                .list(&m.owner)
-                .is_none_or(|list| list.items != m.list.items)
+            && let Some(owner) = m.owner()
+            && page_ref!(self)
+                .list(owner)
+                .is_none_or(|list| list.items != m.list().items)
         {
             self.menu_request = Some(MenuRequest::Close);
         }
@@ -901,7 +886,7 @@ impl Window {
             return 0;
         }
         let sliding = self.layout_animating(Instant::now());
-        let menu = self.menu.as_ref().is_some_and(|m| m.view.animating())
+        let menu = self.menu.as_ref().is_some_and(|m| m.animating())
             || self.popover.as_ref().is_some_and(|(p, _)| p.animating());
         if page_ref!(self).animating() || band_ref!(self).animating() || sliding || menu {
             16
@@ -980,12 +965,7 @@ impl Window {
                 // The component owns the option's value and decides whether it can be set.
                 match (activate, self.menu.as_mut()) {
                     (true, _) => self.select_value(&owner, Some(choice), &mut out),
-                    (false, Some(m)) if m.owner == owner => {
-                        if let Some(item) = m.list.items.iter().find(|item| item.value == choice) {
-                            m.view.request(&item.key, false);
-                            m.dirty = true;
-                        }
-                    }
+                    (false, Some(m)) if m.owner() == Some(&owner) => m.light(&choice),
                     _ => {}
                 }
                 self.changed = true;
@@ -1033,16 +1013,9 @@ impl Window {
             }
             self.band_dirty = true;
         }
-        if let Some(m) = self.menu.as_mut()
-            && m.view.animating()
-        {
+        if let Some(m) = self.menu.as_mut() {
             // The list's scroll bar fading.
-            m.view.tick(
-                self.look.tokens.with_types(&self.look.types),
-                self.text.as_mut(),
-                Instant::now(),
-            );
-            m.dirty = true;
+            m.tick(&self.look, self.text.as_mut());
         }
         if let Some((p, _)) = self.popover.as_mut() {
             // A press fading, a scroll bar, a switch sliding in the popover.
@@ -1181,7 +1154,7 @@ impl Window {
     ) -> Result<(bool, Vec<Activated>)> {
         if let Some(m) = self.menu.as_ref() {
             match event {
-                Event::PopupOverlay { id, event } if id == m.id => {
+                Event::PopupOverlay { id, event } if Some(id) == m.id() => {
                     if matches!(event, PopupEvent::Done) {
                         self.close_menu(window);
                     } else {
@@ -1464,7 +1437,10 @@ impl Window {
         }
         if let Err(error) = self.sync_menu(window) {
             if let Some(menu) = self.menu.as_ref() {
-                crate::diagnostics::warning(format!("paint menu {}: {error}", menu.owner.0));
+                crate::diagnostics::warning(format!(
+                    "paint menu {}: {error}",
+                    menu.owner().map_or("", |k| k.0.as_str())
+                ));
             }
             self.close_menu(window);
         }
@@ -1786,66 +1762,31 @@ impl Window {
         keys: bool,
         window: &mut Surface,
     ) -> Result<()> {
-        let Some(list) = page!(self).resolve_list(&owner, &list) else {
-            return Ok(());
-        };
-        let Some(r) = page!(self).rect(&owner) else {
-            return Ok(());
-        };
-        if list.items.is_empty() {
+        let opens = page!(self)
+            .resolve_list(&owner, &list)
+            .is_some_and(|l| !l.items.is_empty())
+            && page!(self).rect(&owner).is_some();
+        if !opens {
             return Ok(());
         }
-        let row = list
-            .items
-            .get(list.selected)
-            .ok_or("selected row is missing")?
-            .key
-            .clone();
         self.close_menu(window);
-        let mut view = ViewState::new(MENU_ROOT);
-        view.set_reduced_motion(self.reduced);
-        // As wide as the owner and its widest row (a menu button is narrower than its
-        // rows), as tall as its rows, never past the window.
-        let (width, height) = crate::popup_menu::measure(
-            &mut view,
-            &list,
-            r[2],
-            (f64::INFINITY, self.size.1),
-            self.scale,
-            self.look.tokens.with_types(&self.look.types),
-            self.text.as_mut(),
-        );
-        let id = window.open_menu_popup(MenuPopupPlacement {
-            placement: PopupPlacement {
-                anchor: [
-                    r[0].floor() as i32,
-                    r[1].floor() as i32,
-                    r[2].ceil().max(1.) as i32,
-                    r[3].ceil().max(1.) as i32,
-                ],
-                size: (width.ceil() as u32, height.ceil() as u32),
-            },
-            workarea: None,
-            side: PopupSide::Below,
-            parent: None,
-            grab_serial: self.grab,
-        })?;
-        view.request(&row, false);
-        if !keys {
-            view.hide_ring();
-        }
-        page!(self).set_expanded(Some(owner.clone()));
-        self.menu.replace(Menu {
-            id,
+        let menu = crate::PopupMenu::open_list_popup(
+            window,
+            self.views.view_mut(self.page_view).state_mut(),
             owner,
-            list,
-            view,
-            size: (0., 0.),
-            material: None,
-            dirty: true,
+            &list,
             keys,
-        });
-        self.changed = true;
+            self.grab,
+            self.reduced,
+            self.size,
+            u64::from(MENU_ROOT),
+            &self.look,
+            self.text.as_mut(),
+        )?;
+        if let Some(menu) = menu {
+            self.menu.replace(menu);
+            self.changed = true;
+        }
         Ok(())
     }
 
@@ -2004,12 +1945,7 @@ impl Window {
         let Some(m) = self.menu.take() else {
             return;
         };
-        window.close_menu_popup(m.id);
-        page!(self).set_expanded(None);
-        page!(self).request(&m.owner, false);
-        if !self.keys {
-            page!(self).hide_ring();
-        }
+        m.close_list(window, page!(self), self.keys);
         self.changed = true;
     }
 
@@ -2028,7 +1964,7 @@ impl Window {
         {
             out.push(a);
         }
-        if self.menu.as_ref().is_some_and(|m| &m.owner == owner) {
+        if self.menu.as_ref().is_some_and(|m| m.owner() == Some(owner)) {
             self.menu_request = Some(MenuRequest::Close);
         }
         self.changed = true;
@@ -2036,156 +1972,66 @@ impl Window {
 
     /// The list's popup: configured, done, a key or the pointer.
     fn menu_event(&mut self, event: PopupEvent, out: &mut Vec<Activated>) {
-        let Some(m) = self.menu.as_mut() else {
-            return;
-        };
-        match event {
-            PopupEvent::Configure => m.dirty = true,
-            PopupEvent::Key(key) => {
-                self.keys = true;
-                self.menu_key(key.sym, out);
-            }
-            PopupEvent::Input(LayerEvent::Motion(x, y)) => {
-                m.dirty |= m.view.pointer_motion(x, y);
-            }
-            PopupEvent::Input(LayerEvent::Leave) => m.dirty |= m.view.pointer_leave(),
-            PopupEvent::Input(LayerEvent::Button { pressed, .. }) => {
-                self.keys = false;
-                let a = m.view.button(pressed, Instant::now());
-                m.dirty = true;
-                if let Some(n) = a.and_then(|a| row_of(&m.list, &a.key)) {
-                    let owner = m.owner.clone();
-                    self.select(&owner, n, out);
-                }
-            }
-            PopupEvent::Input(LayerEvent::Scroll(amount)) => {
-                m.dirty |= m.view.scroll(amount.into());
-            }
+        match &event {
+            PopupEvent::Key(_) => self.keys = true,
+            PopupEvent::Input(LayerEvent::Button { .. }) => self.keys = false,
             _ => {}
         }
+        let Some(outcome) = self.menu.as_mut().map(|m| m.event(event)) else {
+            return;
+        };
+        self.menu_outcome(outcome, out);
     }
 
     /// A key while the list is open: the arrows, Home and End move along it, Enter and Space
     /// choose, Escape closes; Tab closes it and moves on.
     fn menu_key(&mut self, sym: u32, out: &mut Vec<Activated>) {
-        let Some(m) = self.menu.as_mut() else {
+        let Some(outcome) = self.menu.as_mut().map(|m| m.key(sym)) else {
             return;
         };
-        let n = m.list.items.len();
-        let at = m
-            .view
-            .focus()
-            .and_then(|key| row_of(&m.list, key))
-            .unwrap_or(m.list.selected)
-            .min(n.saturating_sub(1));
-        if let Some(to) = crate::popup_menu::step(sym, at, n) {
-            // The keyboard takes over from the pointer: only its row is lit.
-            m.view.pointer_leave();
-            m.view.request(&m.list.items[to].key, false);
-            m.dirty = true;
-            self.changed = true;
+        self.changed = true;
+        self.menu_outcome(outcome, out);
+    }
+
+    /// What the list's input came to: a row chosen, the list closed, or Tab past it.
+    fn menu_outcome(&mut self, outcome: crate::MenuOutcome, out: &mut Vec<Activated>) {
+        let Some(m) = self.menu.as_ref() else {
             return;
-        }
-        match sym {
-            0xff0d | 0xff8d | 0x20 => {
-                let owner = m.owner.clone();
-                self.select(&owner, at, out);
+        };
+        match outcome {
+            crate::MenuOutcome::None => {}
+            crate::MenuOutcome::Closed => self.menu_request = Some(MenuRequest::Close),
+            crate::MenuOutcome::Chosen(key, _) => {
+                if let (Some(owner), Some(n)) = (m.owner().cloned(), m.row(&key)) {
+                    self.select(&owner, n, out);
+                }
             }
-            0xff1b => self.menu_request = Some(MenuRequest::Close),
-            0xff09 | 0xfe20 => {
+            crate::MenuOutcome::Tab(back) => {
                 self.menu_request = Some(MenuRequest::Close);
-                if let Some(a) = page!(self).key(if sym == 0xff09 {
-                    KeyInput::Tab
-                } else {
+                if let Some(a) = page!(self).key(if back {
                     KeyInput::ShiftTab
+                } else {
+                    KeyInput::Tab
                 }) {
                     self.route(a, out);
                 }
             }
-            _ => {}
         }
     }
 
-    /// The list's popup painted when anything of it changed: its rows laid out in its size,
-    /// on Settings' panel glass by its short side, its border drawn, and without the
-    /// compositor's glass (D5) its own opaque ground.
+    /// The list's popup laid out in the size Hyalo gave it and painted when anything of it
+    /// changed (`PopupMenu`'s owner's list on a popup).
     fn sync_menu(&mut self, window: &mut Surface) -> Result<()> {
         let Some(m) = self.menu.as_mut() else {
             return Ok(());
         };
-        let Some([_, _, w, h]) = window.popup_overlay_geometry(m.id) else {
-            return Ok(());
-        };
-        let size = (f64::from(w.max(1)), f64::from(h.max(1)));
-        let style = page!(self).list(&m.owner).unwrap_or_else(|| m.list.clone());
-        if size != m.size {
-            m.size = size;
-            let node = m.list.node.clone();
-            let edge = style.edge;
-            m.view.layout_in(
-                &node,
-                [
-                    edge,
-                    edge,
-                    (size.0 - 2. * edge).max(0.),
-                    (size.1 - 2. * edge).max(0.),
-                ],
-                self.scale,
-                self.look.tokens.with_types(&self.look.types),
-                self.text.as_mut(),
-                Instant::now(),
-            );
-            if let Some(f) = m.view.focus().cloned() {
-                // The chosen row in view, as the list opens.
-                m.view.request(&f, false);
-                if !m.keys {
-                    m.view.hide_ring();
-                }
-            }
-            m.material = self.look.panel.at(size.0.min(size.1)).ok().map(|mut g| {
-                g.shapes = vec![Pane {
-                    x: 0.,
-                    y: 0.,
-                    width: size.0,
-                    height: size.1,
-                    radius: style.radius,
-                    exponent: 2.,
-                    pointer: None,
-                }];
-                g
-            });
-            m.dirty = true;
+        if m.paint(
+            window,
+            &self.look,
+            self.text.as_mut(),
+            Some(&mut self.glyphs),
+        )? {
             self.changed = true;
-        }
-        if !m.dirty {
-            return Ok(());
-        }
-        let Some(frame) = window.popup_overlay_frame(m.id)? else {
-            return Ok(());
-        };
-        let mut c = nk_render::Canvas::new(frame.pixel_width, frame.pixel_height, frame.scale);
-        let whole = nk_text::Rect {
-            x: 0.,
-            y: 0.,
-            width: frame.width as f32,
-            height: frame.height as f32,
-        };
-        if !frame.material || m.material.is_none() {
-            let mut ground = style.background;
-            ground.components[3] = 1.;
-            c.rounded_rect(whole, style.radius, ground);
-        }
-        let glyphs = &mut self.glyphs;
-        m.view.paint(
-            &mut c,
-            self.look.tokens.with_types(&self.look.types),
-            &mut |n, s| glyphs.get(n, s),
-            None,
-        )?;
-        c.rounded_ring(whole, style.radius, style.border, style.border_color);
-        let bytes = c.finish();
-        if window.stage_popup_overlay(m.id, frame, &bytes, m.material.as_ref())? {
-            m.dirty = false;
         }
         Ok(())
     }
@@ -2193,45 +2039,8 @@ impl Window {
     /// The open list's options where a reader finds them: at their rows in the popup, in
     /// window coordinates, the row the keyboard is on focused in place of the owner.
     fn place_options(&self, tree: &mut nk_a11y::Tree, window: &Surface) {
-        let Some(m) = self.menu.as_ref() else {
-            return;
-        };
-        let Some((ox, oy)) = window.menu_popup_origin(m.id) else {
-            return;
-        };
-        let focus = m.view.focus().and_then(|key| row_of(&m.list, key));
-        let viewport = m.view.rect(&m.list.scroll);
-        for n in 0..m.list.items.len() {
-            let (Some(id), Some(r)) = (
-                page_ref!(self).semantic_value_id(&m.owner, &m.list.items[n].value),
-                m.view.rect(&m.list.items[n].key),
-            ) else {
-                continue;
-            };
-            let Some(o) = tree.nodes.get_mut(&id) else {
-                continue;
-            };
-            o.bounds = nk_a11y::Bounds {
-                x: f64::from(ox) + r[0],
-                y: f64::from(oy) + r[1],
-                width: r[2],
-                height: r[3],
-            };
-            o.states.offscreen =
-                viewport.is_none_or(|v| r[1] + r[3] <= v[1] || r[1] >= v[1] + v[3]);
-            o.states.focused = focus == Some(n);
-            if !o.states.disabled {
-                o.actions = vec![nk_a11y::Action::Focus, nk_a11y::Action::Activate];
-            }
-        }
-        if focus.is_some()
-            && let Some(combo) = page_ref!(self)
-                .semantic_keys()
-                .into_iter()
-                .find(|(_, k)| k == &m.owner)
-                .and_then(|(id, _)| tree.nodes.get_mut(&id))
-        {
-            combo.states.focused = false;
+        if let Some(m) = self.menu.as_ref() {
+            m.place_options(tree, page_ref!(self), window);
         }
     }
 

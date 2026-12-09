@@ -13,6 +13,10 @@
 //! than its rows need, it scrolls. The host hears only the key of the row chosen; what the row
 //! does is the host's.
 //!
+//! An owner's list (a dropdown's) opens on a popup of its own below the owner where the
+//! surface has popups (`open_list_popup`, a window's): laid out in the size Hyalo gives it,
+//! its options placed in the reader's tree under their owner (`place_options`).
+//!
 //! One menu, two places (#1296 step 2c). On a surface that cannot open popups (a lock surface
 //! has no `xdg_popup`) it opens on a layer of the surface instead (`open_list`,
 //! `nidara-layers-v1`), its glass Hyalo's, so it sits on the content and never under it, as a
@@ -30,7 +34,10 @@ use crate::view::{Key, Kind, Node};
 use crate::window::WindowLook;
 use nk_a11y::{Bounds, NodeId, Role, Tree};
 use nk_text::TextBackend;
-use nk_wayland::{LayerEvent, LayerId, Pane, PopupEvent, PopupId, PopupSide, Result, Surface};
+use nk_wayland::{
+    LayerEvent, LayerId, Material, MenuPopupPlacement, Pane, PopupEvent, PopupId, PopupPlacement,
+    PopupSide, Result, Surface,
+};
 use std::time::Instant;
 
 /// Its rows' scroll region.
@@ -79,6 +86,13 @@ enum Place {
     Popup(Box<Shell>),
     /// A layer of the surface, at this rect of it, for a surface with no popups.
     Layer(LayerId, crate::Rect),
+    /// An owner's list on a popup of its own below the owner (a window's dropdown): laid out
+    /// in the size Hyalo configures, `size` the last, its glass by that size's short side.
+    List {
+        id: PopupId,
+        size: (f64, f64),
+        material: Option<Box<Material>>,
+    },
 }
 
 pub struct PopupMenu {
@@ -86,6 +100,8 @@ pub struct PopupMenu {
     rows: Rows,
     /// The owner whose list it shows (on a layer), which hears the row chosen.
     owner: Option<Key>,
+    /// Opened or worked from the keyboard: the lit row keeps its ring.
+    keys: bool,
 }
 
 impl PopupMenu {
@@ -126,7 +142,90 @@ impl PopupMenu {
             place: Place::Popup(Box::new(shell)),
             rows,
             owner: None,
+            keys: at.keyboard,
         })
+    }
+
+    /// Opens `owner`'s list (the owner laid out in `from`) on a popup of `window` below the
+    /// owner, at least as wide as it and never taller than `surface` (the surface's size), the
+    /// popup grabbing with `grab`, its motion reduced with `reduced`. Opened from the keyboard (`keys`), its chosen row is lit
+    /// from the start. `None` when the owner is not laid out or its list is empty.
+    #[allow(clippy::too_many_arguments)]
+    pub fn open_list_popup(
+        window: &mut Surface,
+        from: &mut ViewState,
+        owner: Key,
+        list: &ListSpec,
+        keys: bool,
+        grab: Option<u32>,
+        reduced: bool,
+        surface: (f64, f64),
+        first_id: NodeId,
+        look: &WindowLook,
+        text: &mut dyn TextBackend,
+    ) -> Result<Option<Self>> {
+        let (Some(list), Some(r)) = (from.resolve_list(&owner, list), from.rect(&owner)) else {
+            return Ok(None);
+        };
+        if list.items.is_empty() {
+            return Ok(None);
+        }
+        let row = list
+            .items
+            .get(list.selected)
+            .ok_or("selected row is missing")?
+            .key
+            .clone();
+        let mut view = ViewState::new(REGIONS);
+        view.set_reduced_motion(reduced);
+        let scale = window.scale().max(1.);
+        let (width, height) = measure(
+            &mut view,
+            &list,
+            r[2],
+            (f64::INFINITY, surface.1),
+            scale,
+            look.tokens.with_types(&look.types),
+            text,
+        );
+        let id = window.open_menu_popup(MenuPopupPlacement {
+            placement: PopupPlacement {
+                anchor: [
+                    r[0].floor() as i32,
+                    r[1].floor() as i32,
+                    r[2].ceil().max(1.) as i32,
+                    r[3].ceil().max(1.) as i32,
+                ],
+                size: (width.ceil() as u32, height.ceil() as u32),
+            },
+            workarea: None,
+            side: PopupSide::Below,
+            parent: None,
+            grab_serial: grab,
+        })?;
+        view.request(&row, false);
+        if !keys {
+            view.hide_ring();
+        }
+        from.set_expanded(Some(owner.clone()));
+        Ok(Some(Self {
+            place: Place::List {
+                id,
+                size: (0., 0.),
+                material: None,
+            },
+            rows: Rows {
+                title: String::new(),
+                rows: list.items.iter().map(|i| i.key.clone()).collect(),
+                list,
+                view,
+                scale,
+                first_id,
+                dirty: true,
+            },
+            owner: Some(owner),
+            keys,
+        }))
     }
 
     /// Opens `owner`'s list (the owner laid out in `from`) on a layer of `window` beside the
@@ -205,6 +304,7 @@ impl PopupMenu {
             place: Place::Layer(layer, [x, y, w, h]),
             rows,
             owner: Some(owner),
+            keys,
         }))
     }
 
@@ -222,7 +322,7 @@ impl PopupMenu {
     pub fn layer(&self) -> Option<LayerId> {
         match self.place {
             Place::Layer(layer, _) => Some(layer),
-            Place::Popup(_) => None,
+            Place::Popup(_) | Place::List { .. } => None,
         }
     }
 
@@ -230,12 +330,61 @@ impl PopupMenu {
     pub fn id(&self) -> Option<PopupId> {
         match &self.place {
             Place::Popup(shell) => Some(shell.id()),
+            Place::List { id, .. } => Some(*id),
             Place::Layer(..) => None,
+        }
+    }
+
+    /// The owner's list it shows: its options and the one chosen when it opened.
+    pub fn list(&self) -> &ListSpec {
+        &self.rows.list
+    }
+
+    /// Whether the keyboard opened or last worked it.
+    pub fn keys(&self) -> bool {
+        self.keys
+    }
+
+    /// A reader lit option `value` of the owner's list (without choosing it).
+    pub fn light(&mut self, value: &crate::Value) {
+        if let Some(item) = self.rows.list.items.iter().find(|i| &i.value == value) {
+            self.rows.view.request(&item.key, false);
+            self.rows.dirty = true;
+        }
+    }
+
+    /// The look changed: the owner's list takes its new style from `from`, and is laid out
+    /// and painted again.
+    pub fn restyle(&mut self, from: &ViewState, reduced: bool) {
+        self.rows.view.set_reduced_motion(reduced);
+        if let Some(owner) = &self.owner
+            && let Some(list) = from.list(owner)
+        {
+            self.rows.list.radius = list.radius;
+            self.rows.list.edge = list.edge;
+            self.rows.list.border = list.border;
+            self.rows.list.border_color = list.border_color;
+            self.rows.list.background = list.background;
+        }
+        if let Place::List { size, .. } = &mut self.place {
+            *size = (0., 0.);
+        }
+        self.rows.dirty = true;
+    }
+
+    /// A frame of its motion (its scroll bar fading), while `animating`.
+    pub fn tick(&mut self, look: &WindowLook, text: &mut dyn TextBackend) {
+        if self.rows.view.animating() {
+            self.rows
+                .view
+                .tick(look.tokens.with_types(&look.types), text, Instant::now());
+            self.rows.dirty = true;
         }
     }
 
     /// A key while it is open on a layer: the surface's keys are its own.
     pub fn key(&mut self, sym: u32) -> MenuOutcome {
+        self.keys = true;
         self.rows.key(sym, None, self.owner.is_some())
     }
 
@@ -248,7 +397,7 @@ impl PopupMenu {
     ) -> Result<()> {
         match &mut self.place {
             Place::Popup(shell) => shell.follow(window, anchor, side),
-            Place::Layer(..) => Ok(()),
+            Place::Layer(..) | Place::List { .. } => Ok(()),
         }
     }
 
@@ -258,6 +407,7 @@ impl PopupMenu {
             Place::Layer(layer, _) => {
                 let _ = window.destroy_layer(layer);
             }
+            Place::List { id, .. } => window.close_menu_popup(id),
         }
     }
 
@@ -289,8 +439,16 @@ impl PopupMenu {
                 MenuOutcome::None
             }
             PopupEvent::FrameDone | PopupEvent::Repositioned(_) => MenuOutcome::None,
-            PopupEvent::Key(key) => self.rows.key(key.sym, key.serial, false),
-            PopupEvent::Input(input) => self.rows.pointer(input),
+            PopupEvent::Key(key) => {
+                self.keys = true;
+                self.rows.key(key.sym, key.serial, self.owner.is_some())
+            }
+            PopupEvent::Input(input) => {
+                if matches!(input, LayerEvent::Button { .. }) {
+                    self.keys = false;
+                }
+                self.rows.pointer(input)
+            }
         }
     }
 
@@ -320,6 +478,7 @@ impl PopupMenu {
                 let layer = *layer;
                 return self.paint_layer(window, layer, look, text, None);
             }
+            Place::List { .. } => return self.paint_list(window, look, text, None),
         };
         match shell.place(window, look, radius) {
             None => return Ok(false),
@@ -350,6 +509,10 @@ impl PopupMenu {
         let (origin, size) = match &self.place {
             Place::Popup(shell) => (shell.origin(window)?, shell.size()),
             Place::Layer(_, r) => ((r[0] as i32, r[1] as i32), (r[2] as u32, r[3] as u32)),
+            Place::List { id, size, .. } => (
+                window.menu_popup_origin(*id)?,
+                (size.0 as u32, size.1 as u32),
+            ),
         };
         Some(self.rows.semantics(size, origin))
     }
@@ -366,8 +529,154 @@ impl PopupMenu {
     ) -> Result<bool> {
         match self.place {
             Place::Layer(layer, _) => self.paint_layer(window, layer, look, text, glyphs),
+            Place::List { .. } => self.paint_list(window, look, text, glyphs),
             Place::Popup(_) => self.sync(window, look, text),
         }
+    }
+
+    /// An owner's list where a reader finds it: its options are the owner's own nodes in
+    /// `tree` (named by `from`, where the owner is laid out), placed at their rows in the popup
+    /// in the surface's coordinates, the row lit focused in place of the owner.
+    pub fn place_options(&self, tree: &mut Tree, from: &ViewState, window: &Surface) {
+        let (Some(owner), Place::List { id, .. }) = (&self.owner, &self.place) else {
+            return;
+        };
+        let Some((ox, oy)) = window.menu_popup_origin(*id) else {
+            return;
+        };
+        let list = &self.rows.list;
+        let view = &self.rows.view;
+        let focus = view
+            .focus()
+            .and_then(|key| list.items.iter().position(|i| &i.key == key));
+        let viewport = view.rect(&list.scroll);
+        for (n, item) in list.items.iter().enumerate() {
+            let (Some(id), Some(r)) = (
+                from.semantic_value_id(owner, &item.value),
+                view.rect(&item.key),
+            ) else {
+                continue;
+            };
+            let Some(o) = tree.nodes.get_mut(&id) else {
+                continue;
+            };
+            o.bounds = Bounds {
+                x: f64::from(ox) + r[0],
+                y: f64::from(oy) + r[1],
+                width: r[2],
+                height: r[3],
+            };
+            o.states.offscreen =
+                viewport.is_none_or(|v| r[1] + r[3] <= v[1] || r[1] >= v[1] + v[3]);
+            o.states.focused = focus == Some(n);
+            if !o.states.disabled {
+                o.actions = vec![nk_a11y::Action::Focus, nk_a11y::Action::Activate];
+            }
+        }
+        if focus.is_some()
+            && let Some(combo) = from
+                .semantic_keys()
+                .into_iter()
+                .find(|(_, k)| k == owner)
+                .and_then(|(id, _)| tree.nodes.get_mut(&id))
+        {
+            combo.states.focused = false;
+        }
+    }
+
+    /// An owner's list on its popup, laid out for the size Hyalo configured and painted when
+    /// anything of it changed: on the panel glass by its short side, its border drawn, and
+    /// without the compositor's glass (D5) its own opaque ground. True when a frame went out.
+    fn paint_list(
+        &mut self,
+        window: &mut Surface,
+        look: &WindowLook,
+        text: &mut dyn TextBackend,
+        glyphs: Option<&mut Glyphs>,
+    ) -> Result<bool> {
+        let Place::List { id, size, material } = &mut self.place else {
+            return Ok(false);
+        };
+        let id = *id;
+        let Some([_, _, w, h]) = window.popup_overlay_geometry(id) else {
+            return Ok(false);
+        };
+        let tokens = look.tokens.with_types(&look.types);
+        let configured = (f64::from(w.max(1)), f64::from(h.max(1)));
+        let rows = &mut self.rows;
+        if configured != *size {
+            *size = configured;
+            let edge = rows.list.edge;
+            rows.view.layout_in(
+                &rows.list.node,
+                [
+                    edge,
+                    edge,
+                    (configured.0 - 2. * edge).max(0.),
+                    (configured.1 - 2. * edge).max(0.),
+                ],
+                rows.scale,
+                tokens,
+                text,
+                Instant::now(),
+            );
+            if let Some(f) = rows.view.focus().cloned() {
+                // The chosen row in view, as the list opens.
+                rows.view.request(&f, false);
+                if !self.keys {
+                    rows.view.hide_ring();
+                }
+            }
+            *material = look
+                .panel
+                .at(configured.0.min(configured.1))
+                .ok()
+                .map(|mut g| {
+                    g.shapes = vec![Pane {
+                        x: 0.,
+                        y: 0.,
+                        width: configured.0,
+                        height: configured.1,
+                        radius: rows.list.radius,
+                        exponent: 2.,
+                        pointer: None,
+                    }];
+                    Box::new(g)
+                });
+            rows.dirty = true;
+        }
+        if !rows.dirty {
+            return Ok(false);
+        }
+        let Some(frame) = window.popup_overlay_frame(id)? else {
+            return Ok(false);
+        };
+        let style = &rows.list;
+        let mut c = nk_render::Canvas::new(frame.pixel_width, frame.pixel_height, frame.scale);
+        let whole = nk_text::Rect {
+            x: 0.,
+            y: 0.,
+            width: frame.width as f32,
+            height: frame.height as f32,
+        };
+        if !frame.material || material.is_none() {
+            let mut ground = style.background;
+            ground.components[3] = 1.;
+            c.rounded_rect(whole, style.radius, ground);
+        }
+        match glyphs {
+            Some(g) => rows
+                .view
+                .paint(&mut c, tokens, &mut |n, s| g.get(n, s), None)?,
+            None => rows.view.paint(&mut c, tokens, &mut |_, _| None, None)?,
+        }
+        c.rounded_ring(whole, style.radius, style.border, style.border_color);
+        let bytes = c.finish();
+        if window.stage_popup_overlay(id, frame, &bytes, material.as_deref())? {
+            rows.dirty = false;
+            return Ok(true);
+        }
+        Ok(false)
     }
 
     fn paint_layer(
