@@ -367,6 +367,8 @@ pub struct Host {
     pressed: Option<usize>,
     hovered: Option<usize>,
     focused: Option<usize>,
+    /// An owner's list open over the surface, and the view its owner is in.
+    list: Option<(ViewId, crate::PopupMenu)>,
 }
 
 impl Host {
@@ -945,6 +947,110 @@ impl Host {
             lift.dirty = false;
         }
         Ok(())
+    }
+}
+
+/// Where a list opens, for `Host::open_list`.
+pub struct ListOpening<'a> {
+    /// The input that opened it: a popup's grab.
+    pub grab: Option<u32>,
+    /// Opened from the keyboard: its chosen row is lit from the start.
+    pub keys: bool,
+    pub reduced: bool,
+    /// The surface's size, which the list is kept inside.
+    pub surface: (f64, f64),
+    /// Where its reader ids start, clear of the views'.
+    pub first_id: nk_a11y::NodeId,
+    pub look: &'a crate::WindowLook,
+}
+
+impl Host {
+    /// Opens the list of `owner` (laid out in the view `id`) over the surface: on a popup of
+    /// its own below the owner where the surface has popups, on a layer beside it where it has
+    /// none (a lock surface). Any list open closes first. False when nothing opened (the owner
+    /// is not laid out, its list is empty, or the surface has neither).
+    pub fn open_list(
+        &mut self,
+        w: &mut Surface,
+        id: ViewId,
+        owner: Key,
+        list: &crate::components::ListSpec,
+        at: ListOpening<'_>,
+        text: &mut dyn nk_text::TextBackend,
+    ) -> nk_wayland::Result<bool> {
+        self.close_list(w, at.keys);
+        let from = self.views[id.0].view.state_mut();
+        let menu = if w.supports_popups() {
+            crate::PopupMenu::open_list_popup(
+                w,
+                from,
+                owner,
+                list,
+                at.keys,
+                at.grab,
+                at.reduced,
+                at.surface,
+                at.first_id,
+                at.look,
+                text,
+            )?
+        } else {
+            crate::PopupMenu::open_list(
+                w,
+                from,
+                owner,
+                list,
+                at.keys,
+                at.surface,
+                at.first_id,
+                at.look,
+                text,
+            )?
+        };
+        let opened = menu.is_some();
+        self.list = menu.map(|m| (id, m));
+        Ok(opened)
+    }
+
+    /// The list open over the surface, and the view its owner is in.
+    pub fn list(&self) -> Option<(ViewId, &crate::PopupMenu)> {
+        self.list.as_ref().map(|(v, m)| (*v, m))
+    }
+
+    pub fn list_mut(&mut self) -> Option<&mut crate::PopupMenu> {
+        self.list.as_mut().map(|(_, m)| m)
+    }
+
+    /// Closes the open list: its owner no longer expanded and the focus back on it, its ring
+    /// shown only when the list was worked from the keyboard (`keys`). The view its owner is
+    /// in, when one was open.
+    pub fn close_list(&mut self, w: &mut Surface, keys: bool) -> Option<ViewId> {
+        let (id, menu) = self.list.take()?;
+        menu.close_list(w, self.views[id.0].view.state_mut(), keys);
+        Some(id)
+    }
+
+    /// Row `row` of the open list chosen: its owner hears it, as the list's choice. What that
+    /// activated, in the owner's view; the list stays open for the app to close.
+    pub fn choose(&mut self, row: &Key) -> Option<(ViewId, Activated)> {
+        let (id, menu) = self.list.as_ref()?;
+        let (id, owner, n) = (*id, menu.owner()?.clone(), menu.row(row)?);
+        let a = crate::popup_menu::choose(self.views[id.0].view.state_mut(), &owner, n)?;
+        Some((id, a))
+    }
+
+    /// The open list's options where a reader finds them, under their owner in `tree`.
+    pub fn place_options(&self, tree: &mut nk_a11y::Tree, w: &Surface) {
+        if let Some((id, menu)) = &self.list {
+            menu.place_options(tree, self.views[id.0].view.state(), w);
+        }
+    }
+
+    /// The look changed: the open list takes its owner's new style.
+    pub fn restyle_list(&mut self, reduced: bool) {
+        if let Some((id, menu)) = &mut self.list {
+            menu.restyle(self.views[id.0].view.state(), reduced);
+        }
     }
 }
 

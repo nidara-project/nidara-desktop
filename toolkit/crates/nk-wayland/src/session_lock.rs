@@ -232,6 +232,10 @@ impl crate::Surface {
     pub fn is_lock_surface(&self) -> bool {
         self.lock_surface.is_some()
     }
+    /// Whether the surface can open `xdg_popup`s: every role but a lock surface.
+    pub fn supports_popups(&self) -> bool {
+        !self.is_lock_surface()
+    }
 }
 
 impl Dispatch<ext_session_lock_surface_v1::ExtSessionLockSurfaceV1, ()> for crate::Surface {
