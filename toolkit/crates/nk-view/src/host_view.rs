@@ -584,6 +584,39 @@ impl Host {
         open
     }
 
+    /// A key from the keyboard, to the view with the keyboard: whether it took it, and what
+    /// it activated. Not taken when no view has the keyboard.
+    pub fn key_event(&mut self, key: &nk_wayland::Key) -> (bool, Option<(ViewId, Activated)>) {
+        let Some(i) = self.focused else {
+            return (false, None);
+        };
+        let (taken, a) = self.views[i].view.state_mut().key_event(key);
+        (taken, a.map(|a| (ViewId(i), a)))
+    }
+
+    /// The input method's batch, to the view with the keyboard.
+    pub fn ime(&mut self, batch: &nk_wayland::ImeBatch) -> Option<(ViewId, Activated)> {
+        let i = self.focused?;
+        let a = self.views[i].view.state_mut().ime(batch)?;
+        Some((ViewId(i), a))
+    }
+
+    /// The text field the input method serves: the one focused in the view with the
+    /// keyboard, if any.
+    pub fn text_input(&self) -> nk_wayland::TextInput {
+        self.focused
+            .map(|i| self.views[i].view.state().text_input())
+            .unwrap_or_default()
+    }
+
+    /// The surface lost the keyboard: the view with it shows no focus, and has the keyboard
+    /// again when the surface does.
+    pub fn blur(&mut self) {
+        if let Some(i) = self.focused {
+            self.views[i].view.blur();
+        }
+    }
+
     /// A key, to the view with the keyboard.
     pub fn key(&mut self, k: KeyInput) -> Option<(ViewId, Activated)> {
         let i = self.focused?;

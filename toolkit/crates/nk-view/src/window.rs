@@ -406,6 +406,8 @@ impl Window {
         // The page takes the whole window; the band, added over it, its strip at the top.
         let page_view = views.add(state, Takes::Bounds);
         let band_view = views.add(band, Takes::Bounds);
+        // The keys go to the page; the band is reached by the pointer.
+        views.focus(Some(page_view));
         Self {
             modal_frame: None,
             tab_shown: std::collections::HashMap::new(),
@@ -1208,9 +1210,9 @@ impl Window {
         if let Event::Key(key) = &event
             && history.is_none()
         {
-            let (handled, activated) = page!(self).key_event(key);
+            let (handled, activated) = self.views.key_event(key);
             if handled {
-                if let Some(a) = activated {
+                if let Some((_, a)) = activated {
                     self.route(a, &mut out);
                 }
                 self.changed = true;
@@ -1364,7 +1366,7 @@ impl Window {
             }
             Event::Key(_) => false,
             Event::Ime(batch) => {
-                if let Some(a) = page!(self).ime(&batch) {
+                if let Some((_, a)) = self.views.ime(&batch) {
                     self.route(a, &mut out);
                 }
                 self.changed = true;
@@ -1384,7 +1386,7 @@ impl Window {
                 true
             }
             Event::Focus(false) => {
-                page!(self).blur();
+                self.views.blur();
                 self.changed = true;
                 true
             }
@@ -1482,7 +1484,7 @@ impl Window {
             self.close_popover(window);
         }
         let input = if self.menu.as_ref().is_none() && self.popover.is_none() {
-            page!(self).text_input()
+            self.views.text_input()
         } else {
             Default::default()
         };
