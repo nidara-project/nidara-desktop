@@ -249,6 +249,11 @@ impl RetainedFrame {
             canvas.raster_region([x, y, width, height], &mut pixels[start..], stride);
             self.repainted = Some([x, y, width, height]);
         }
+        if !same_geometry {
+            // New storage: every pixel is new, those left of the crop (cleared) too, and a
+            // surface copying only what changed must take them all (#1335).
+            self.repainted = Some([0, 0, w, h]);
+        }
         self.entries = recording.entries;
         self.geometry = Some(geometry);
         Ok(())
@@ -372,5 +377,19 @@ mod tests {
                 .unwrap();
             assert!(*actual.0 == full.finish_with_left_crop(crop));
         }
+    }
+
+    /// A crop that moves clears what lies left of it: the change reported must reach the
+    /// surface's left edge, or a buffer copying only the change keeps the old page there.
+    #[test]
+    fn a_moved_crop_reports_the_cleared_pixels_left_of_it() {
+        let mut retained = RetainedFrame::default();
+        let draw = |c: &mut Canvas| {
+            scene(c, 13., 0.8);
+            Ok(())
+        };
+        retained.paint((170, 90), 1., 0, draw).unwrap();
+        let (_, changed) = retained.paint((170, 90), 1., 40, draw).unwrap();
+        assert_eq!(changed, Some([0, 0, 170, 90]));
     }
 }
