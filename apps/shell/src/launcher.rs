@@ -156,7 +156,6 @@ pub struct Launcher {
     kit: Option<Kit>,
     layout: Option<PanelLayout>,
     blur_layer: Option<LayerId>,
-    search_layer: Option<LayerId>,
     layers_failed: bool,
     /// The panel's glass, with the search taken out while it has its own layer.
     last: nk::Frame,
@@ -231,7 +230,6 @@ impl Launcher {
             kit: None,
             layout: None,
             blur_layer: None,
-            search_layer: None,
             layers_failed: false,
             last: nk::Frame::default(),
             pressed: None,
@@ -828,28 +826,19 @@ impl Launcher {
         let blur = w.create_layer((1, 1))?;
         self.blur_layer = Some(blur);
         w.set_layer_input_region(blur, Some(&[]))?;
-        let search = w.create_layer((1, 1))?;
-        self.search_layer = Some(search);
-        w.set_layer_input_region(search, Some(&[]))?;
-        self.host
-            .view_mut(self.view)
-            .state_mut()
-            .lift(Some(SEARCH_PANE.into()));
+        self.host.lift_pane(w, self.view, SEARCH_PANE)?;
         Ok(())
     }
 
     fn use_inline_search(&mut self, w: &mut Surface, error: String) {
         nk::diagnostics::warning(format!("Apps search moved to the root surface: {error}"));
         self.layers_failed = true;
-        for id in [self.search_layer.take(), self.blur_layer.take()]
-            .into_iter()
-            .flatten()
+        self.host.lower_pane(w, self.view);
+        if let Some(id) = self.blur_layer.take()
+            && let Err(error) = w.destroy_layer(id)
         {
-            if let Err(error) = w.destroy_layer(id) {
-                nk::diagnostics::warning(format!("retire Apps layer: {error}"));
-            }
+            nk::diagnostics::warning(format!("retire Apps layer: {error}"));
         }
-        self.host.view_mut(self.view).state_mut().lift(None);
         if w.root_pointer_position().is_none() {
             self.host.view_mut(self.view).state_mut().pointer_leave();
             self.pointer = (-1., -1.);
@@ -884,12 +873,9 @@ impl Launcher {
     }
 
     fn sync_layers(&mut self, w: &mut Surface) -> nk_wayland::Result<()> {
-        let (Some(blur_layer), Some(search_layer), Some(l), Some(kit)) = (
-            self.blur_layer,
-            self.search_layer,
-            self.layout,
-            self.kit.as_mut(),
-        ) else {
+        let (Some(blur_layer), Some(l), Some(kit)) =
+            (self.blur_layer, self.layout, self.kit.as_mut())
+        else {
             return Ok(());
         };
         let s = &kit.tokens.icon_grid;
@@ -922,43 +908,18 @@ impl Launcher {
         w.paint_layer(blur_layer, |frame| {
             Ok(Canvas::new(frame.pixel_width, frame.pixel_height, frame.scale).finish())
         })?;
-        let lifted = self
-            .host
-            .view_mut(self.view)
-            .state_mut()
-            .lift_out(&mut self.last);
-        let (Some(r), Some(f), false) = (
-            self.host.view(self.view).state().lifted_rect(),
-            lifted,
-            hidden,
-        ) else {
-            w.set_layer_material(search_layer, None)?;
-            w.set_layer_input_region(search_layer, Some(&[]))?;
-            w.set_layer_size(search_layer, (1, 1))?;
-            w.paint_layer(search_layer, |frame| {
-                Ok(Canvas::new(frame.pixel_width, frame.pixel_height, frame.scale).finish())
-            })?;
-            return Ok(());
-        };
-        w.set_position(search_layer, r[0], r[1])?;
-        w.set_layer_size(search_layer, (r[2].max(1.) as u32, r[3].max(1.) as u32))?;
-        w.set_layer_input_region(search_layer, None)?;
-        w.set_layer_material(search_layer, glass(self.look.as_ref(), &f).as_ref())?;
-        let (state, look, icons) = (
-            self.host.view(self.view).state(),
-            kit.tokens.with_types(&kit.types),
-            &mut kit.icons,
-        );
-        w.paint_layer(search_layer, |frame| {
-            let mut c = Canvas::at(
-                frame.pixel_width,
-                frame.pixel_height,
-                frame.scale,
-                (r[0], r[1]),
-            );
-            state.paint_lifted(&mut c, look, &mut |n, size| glyph(icons, n, size))?;
-            Ok(c.finish())
-        })?;
+        let look = self.look.as_ref();
+        let (tokens, icons) = (kit.tokens.with_types(&kit.types), &mut kit.icons);
+        let painted = self.host.sync_pane(
+            w,
+            self.view,
+            !hidden,
+            &mut self.last,
+            |f| glass(look, f),
+            |c, state| state.paint_lifted(c, tokens, &mut |n, size| glyph(icons, n, size)),
+        )?;
+        // Both of the search layer's buffers in use: painted again on the next turn.
+        self.refresh_pending |= !painted;
         Ok(())
     }
 
@@ -1205,7 +1166,7 @@ impl Application for Launcher {
                 self.size = w.size();
                 self.scale = w.scale();
                 self.load_look();
-                if self.search_layer.is_none()
+                if self.host.pane_layer(self.view).is_none()
                     && !self.layers_failed
                     && w.supports_layers()
                     && let Err(error) = self.create_layers(w)
@@ -1240,7 +1201,7 @@ impl Application for Launcher {
                 self.refresh(w);
             }
             Event::Closed => self.finish(w),
-            Event::Layer { id, event } if self.search_layer == Some(id) => {
+            Event::Layer { id, event } if self.host.pane_layer(self.view) == Some(id) => {
                 if !self.dragging {
                     self.search_event(event, w);
                 }

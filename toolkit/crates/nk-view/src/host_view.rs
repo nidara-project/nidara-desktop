@@ -327,14 +327,14 @@ impl ViewGlass {
     }
 }
 
-/// A view on a layer of its own (`nidara-layers-v1`): laid out in the layer's coordinates,
-/// its pointer the layer's, its glass the layer's.
 /// One pane of a view on a layer of its own: the layer follows where the pane is laid out.
 struct PaneLift {
     layer: LayerId,
     raster: nk_render::RetainedFrame,
 }
 
+/// A view on a layer of its own (`nidara-layers-v1`): laid out in the layer's coordinates,
+/// its pointer the layer's, its glass the layer's.
 struct Lift {
     layer: LayerId,
     /// The layer's rect on the surface.
@@ -778,6 +778,7 @@ impl Host {
         }
         self.lower_pane(w, id);
         let layer = w.create_layer((1, 1))?;
+        w.set_layer_input_region(layer, Some(&[]))?;
         self.views[id.0].view.state_mut().lift(Some(key.into()));
         self.views[id.0].pane = Some(PaneLift {
             layer,
@@ -832,13 +833,15 @@ impl Host {
     /// Places a lifted pane's layer where the view laid it out, gives it the pane's glass and
     /// washes, taken out of `frame` (the view's, for the surface) and turned into a material
     /// by `glass`, and paints it when any pixel of it changed: `draw` paints the view's lifted
-    /// part on a canvas placed at the pane. A pane not laid out (a closed sidebar) leaves an
-    /// empty layer that takes nothing. False when both of the layer's buffers are in use:
+    /// part on a canvas placed at the pane. A pane not laid out (a closed sidebar), or not
+    /// `shown` (Apps' search while an icon is dragged), leaves an empty layer that takes
+    /// nothing; its glass is still taken out of `frame`. False when both of the layer's buffers are in use:
     /// sync it again on the next turn.
     pub fn sync_pane(
         &mut self,
         w: &mut Surface,
         id: ViewId,
+        shown: bool,
         frame: &mut Frame,
         glass: impl FnOnce(&Frame) -> Option<Material>,
         draw: impl FnOnce(&mut Canvas, &ViewState) -> Result<(), String>,
@@ -850,7 +853,7 @@ impl Host {
         let state = slot.view.state();
         let lifted = state.lift_out(frame);
         let raster = &mut pane.raster;
-        let (Some(r), Some(f)) = (state.lifted_rect(), lifted) else {
+        let (Some(r), Some(f), true) = (state.lifted_rect(), lifted, shown) else {
             w.set_layer_material(pane.layer, None)?;
             w.set_layer_input_region(pane.layer, Some(&[]))?;
             w.set_layer_size(pane.layer, (1, 1))?;
