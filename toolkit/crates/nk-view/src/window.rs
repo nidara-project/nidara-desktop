@@ -299,8 +299,6 @@ pub struct Window {
     pending: Vec<Activated>,
     rebuilds: Vec<ReplyTarget>,
     convergence: Convergence,
-    /// An owner's list, open in a popup over the window (VIEW.md §13.9).
-    menu: crate::TransientGroup<crate::PopupMenu>,
     /// The tooltip of what the pointer rests on, or the keyboard reached (VIEW.md §27): when
     /// it may show, and the one showing, with the key of what it names.
     tip_timing: crate::TooltipTiming<Key>,
@@ -331,9 +329,9 @@ impl crate::components::RequestSink for Window {
             HostRequest::OpenList { owner, list } => {
                 self.menu_request = Some(
                     if self
-                        .menu
-                        .as_ref()
-                        .is_some_and(|m| m.owner() == Some(&owner))
+                        .views
+                        .list()
+                        .is_some_and(|(_, m)| m.owner() == Some(&owner))
                     {
                         MenuRequest::Close
                     } else {
@@ -434,7 +432,6 @@ impl Window {
             pending: vec![],
             rebuilds: vec![],
             convergence: Convergence::default(),
-            menu: crate::TransientGroup::default(),
             tip_timing: crate::TooltipTiming::default(),
             tip: None,
             menu_request: None,
@@ -530,9 +527,7 @@ impl Window {
             );
         }
         self.lay(Instant::now());
-        if let Some(m) = self.menu.as_mut() {
-            m.restyle(self.views.view(self.page_view).state(), reduced);
-        }
+        self.views.restyle_list(reduced);
         if let Some((p, _)) = self.popover.as_mut() {
             p.restyle(reduced);
         }
@@ -694,7 +689,7 @@ impl Window {
         self.band_dirty = true;
         self.changed = true;
         // A list whose owner is gone, or holds other options now, is closed.
-        if let Some(m) = self.menu.as_ref()
+        if let Some(m) = self.views.list().map(|(_, m)| m)
             && let Some(owner) = m.owner()
             && page_ref!(self)
                 .list(owner)
@@ -886,7 +881,11 @@ impl Window {
             return 0;
         }
         let sliding = self.layout_animating(Instant::now());
-        let menu = self.menu.as_ref().is_some_and(|m| m.animating())
+        let menu = self
+            .views
+            .list()
+            .map(|(_, m)| m)
+            .is_some_and(|m| m.animating())
             || self.popover.as_ref().is_some_and(|(p, _)| p.animating());
         if page_ref!(self).animating() || band_ref!(self).animating() || sliding || menu {
             16
@@ -963,7 +962,7 @@ impl Window {
             self.keys = true;
             if let Some((owner, choice)) = page!(self).option_value(id) {
                 // The component owns the option's value and decides whether it can be set.
-                match (activate, self.menu.as_mut()) {
+                match (activate, self.views.list_mut()) {
                     (true, _) => self.select_value(&owner, Some(choice), &mut out),
                     (false, Some(m)) if m.owner() == Some(&owner) => m.light(&choice),
                     _ => {}
@@ -1013,7 +1012,7 @@ impl Window {
             }
             self.band_dirty = true;
         }
-        if let Some(m) = self.menu.as_mut() {
+        if let Some(m) = self.views.list_mut() {
             // The list's scroll bar fading.
             m.tick(&self.look, self.text.as_mut());
         }
@@ -1047,7 +1046,7 @@ impl Window {
     /// Offer Enter to the focused control before trying a dialog's default response.
     /// An open popup still owns its keyboard input through `event`.
     pub fn dialog_enter(&mut self, key: &nk_wayland::Key) -> Option<(bool, Vec<Activated>)> {
-        if self.menu.as_ref().is_some() || self.popover.is_some() {
+        if self.views.list().map(|(_, m)| m).is_some() || self.popover.is_some() {
             return None;
         }
         self.grab = key.serial;
@@ -1152,7 +1151,7 @@ impl Window {
         now: Instant,
         mut out: Vec<Activated>,
     ) -> Result<(bool, Vec<Activated>)> {
-        if let Some(m) = self.menu.as_ref() {
+        if let Some(m) = self.views.list().map(|(_, m)| m) {
             match event {
                 Event::PopupOverlay { id, event } if Some(id) == m.id() => {
                     if matches!(event, PopupEvent::Done) {
@@ -1436,7 +1435,7 @@ impl Window {
             None => {}
         }
         if let Err(error) = self.sync_menu(window) {
-            if let Some(menu) = self.menu.as_ref() {
+            if let Some(menu) = self.views.list().map(|(_, m)| m) {
                 crate::diagnostics::warning(format!(
                     "paint menu {}: {error}",
                     menu.owner().map_or("", |k| k.0.as_str())
@@ -1459,7 +1458,7 @@ impl Window {
             }
             self.close_popover(window);
         }
-        let input = if self.menu.as_ref().is_none() && self.popover.is_none() {
+        let input = if self.views.list().map(|(_, m)| m).is_none() && self.popover.is_none() {
             self.views.text_input()
         } else {
             Default::default()
@@ -1770,21 +1769,18 @@ impl Window {
             return Ok(());
         }
         self.close_menu(window);
-        let menu = crate::PopupMenu::open_list_popup(
-            window,
-            self.views.view_mut(self.page_view).state_mut(),
-            owner,
-            &list,
+        let at = crate::ListOpening {
+            grab: self.grab,
             keys,
-            self.grab,
-            self.reduced,
-            self.size,
-            u64::from(MENU_ROOT),
-            &self.look,
-            self.text.as_mut(),
-        )?;
-        if let Some(menu) = menu {
-            self.menu.replace(menu);
+            reduced: self.reduced,
+            surface: self.size,
+            first_id: u64::from(MENU_ROOT),
+            look: &self.look,
+        };
+        if self
+            .views
+            .open_list(window, self.page_view, owner, &list, at, self.text.as_mut())?
+        {
             self.changed = true;
         }
         Ok(())
@@ -1799,7 +1795,10 @@ impl Window {
         let now = Instant::now();
         let style = self.look.tokens.tooltip;
         let target = page!(self).tooltip().filter(|_| {
-            self.active && self.menu.as_ref().is_none() && self.popover.is_none() && !self.suspended
+            self.active
+                && self.views.list().map(|(_, m)| m).is_none()
+                && self.popover.is_none()
+                && !self.suspended
         });
         self.tip_timing.over(target.as_ref().map(|t| &t.key), now);
         let due = self.tip_timing.due(now, &style).cloned();
@@ -1942,11 +1941,9 @@ impl Window {
     }
 
     fn close_menu(&mut self, window: &mut Surface) {
-        let Some(m) = self.menu.take() else {
-            return;
-        };
-        m.close_list(window, page!(self), self.keys);
-        self.changed = true;
+        if self.views.close_list(window, self.keys).is_some() {
+            self.changed = true;
+        }
     }
 
     /// Option `n` of the owner `owner` was chosen: the app hears it when it is another
@@ -1964,7 +1961,12 @@ impl Window {
         {
             out.push(a);
         }
-        if self.menu.as_ref().is_some_and(|m| m.owner() == Some(owner)) {
+        if self
+            .views
+            .list()
+            .map(|(_, m)| m)
+            .is_some_and(|m| m.owner() == Some(owner))
+        {
             self.menu_request = Some(MenuRequest::Close);
         }
         self.changed = true;
@@ -1977,7 +1979,7 @@ impl Window {
             PopupEvent::Input(LayerEvent::Button { .. }) => self.keys = false,
             _ => {}
         }
-        let Some(outcome) = self.menu.as_mut().map(|m| m.event(event)) else {
+        let Some(outcome) = self.views.list_mut().map(|m| m.event(event)) else {
             return;
         };
         self.menu_outcome(outcome, out);
@@ -1986,7 +1988,7 @@ impl Window {
     /// A key while the list is open: the arrows, Home and End move along it, Enter and Space
     /// choose, Escape closes; Tab closes it and moves on.
     fn menu_key(&mut self, sym: u32, out: &mut Vec<Activated>) {
-        let Some(outcome) = self.menu.as_mut().map(|m| m.key(sym)) else {
+        let Some(outcome) = self.views.list_mut().map(|m| m.key(sym)) else {
             return;
         };
         self.changed = true;
@@ -1995,7 +1997,7 @@ impl Window {
 
     /// What the list's input came to: a row chosen, the list closed, or Tab past it.
     fn menu_outcome(&mut self, outcome: crate::MenuOutcome, out: &mut Vec<Activated>) {
-        let Some(m) = self.menu.as_ref() else {
+        let Some(m) = self.views.list().map(|(_, m)| m) else {
             return;
         };
         match outcome {
@@ -2022,7 +2024,7 @@ impl Window {
     /// The list's popup laid out in the size Hyalo gave it and painted when anything of it
     /// changed (`PopupMenu`'s owner's list on a popup).
     fn sync_menu(&mut self, window: &mut Surface) -> Result<()> {
-        let Some(m) = self.menu.as_mut() else {
+        let Some(m) = self.views.list_mut() else {
             return Ok(());
         };
         if m.paint(
@@ -2039,9 +2041,7 @@ impl Window {
     /// The open list's options where a reader finds them: at their rows in the popup, in
     /// window coordinates, the row the keyboard is on focused in place of the owner.
     fn place_options(&self, tree: &mut nk_a11y::Tree, window: &Surface) {
-        if let Some(m) = self.menu.as_ref() {
-            m.place_options(tree, page_ref!(self), window);
-        }
+        self.views.place_options(tree, window);
     }
 
     /// The pointer moved on the window's own surface: the host gives it to the view under it
