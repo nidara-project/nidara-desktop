@@ -560,6 +560,7 @@ pub fn render_tree<R>(
     kind: Kind,
     when: Instant,
     fill: Option<[f32; 4]>,
+    bounded: bool,
 ) -> Option<LayeredTree<R>>
 where
     R: Renderer + ImportAll,
@@ -608,8 +609,10 @@ where
         },
         |_, _, _| true,
     );
-    // What a layer's glass may read: its root surface's box (a window's whole buffer).
-    let bounds = with_states(surface, view).map(|v| {
+    // What a layer's glass may read: its root surface's box (a window's whole buffer). A
+    // layer-shell surface's layers are not bounded by it: the bar's panel hangs on a layer
+    // under the bar's strip, its surface no taller than the strip (#1305).
+    let bounds = with_states(surface, view).filter(|_| bounded).map(|v| {
         let o = (origin + v.offset.to_f64()).to_physical(scale);
         Rectangle::<f64, Physical>::new(o, v.dst.to_f64().to_physical(scale)).to_i32_round()
     });
