@@ -1628,7 +1628,10 @@ time on the monotonic clock; `cancelled` when a new value replaced a running tra
   when that changes (scrolling the content re-blurs; the layers are not repainted). Two rules:
   its glass reads only inside the root surface's box (`GlassElement::within`: the window's edge
   repeats past it, measured necessary — without it the sidebar's and the title bar's outer edges
-  darkened with the desktop beside the window), and a layer fading in or out FORMS its glass
+  darkened with the desktop beside the window) — a WINDOW's layers only: a layer-shell surface's
+  layers keep their glass past the surface (`render_tree`'s `bounded` false, from
+  `push_surface_over_glass`), since the bar's own panels hang on layers under its strip (#1305) —
+  and a layer fading in or out FORMS its glass
   (`forming`, #764). Made after the walk: the walk holds each surface's states locked, and
   `for_surface` takes them again.
   And it is cut to the window's ROUNDED corners like the layer's own surface

@@ -724,7 +724,7 @@ pub fn push<R: HyaloRenderer>(
                     surface: s,
                 })
             };
-            match crate::protocols::layers::render_tree(renderer, &surface, location, scale, output_size, Kind::Unspecified, when, background(&surface, cfg)) {
+            match crate::protocols::layers::render_tree(renderer, &surface, location, scale, output_size, Kind::Unspecified, when, background(&surface, cfg), true) {
                 Some(layered) => {
                     // Each layer's glass cut to the window's corners like its surface: a title
                     // bar or a sidebar that reaches them shows nothing past them.

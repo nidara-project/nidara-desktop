@@ -36,7 +36,9 @@ things (its detail, its panel, its control), never editing.
 
 The panel is a piece of the bar's own surface (rule #708): while it is open the surface
 grows down to the panel and its shadow's room, never further (`Bar::reach`,
-`set_layer_placement`, anchor and exclusive zone unchanged). Its input region is the glass;
+`set_layer_placement`, anchor and exclusive zone unchanged). A widget's own panel (volume, Wi-Fi, battery) is not:
+it floats on a layer of the bar's surface (`Host::float`), so the bar stays its strip while one is
+open, and the layer takes that panel's pointer. Its input region is the glass;
 a press outside the panel ends the focus grab, which closes it, or Escape does. The editor
 and a compositor without the grab still take the whole output.
 A press on a bar item closes it and clicks the item. A frame that hides the bar closes it.

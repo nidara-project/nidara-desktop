@@ -237,7 +237,7 @@ fn push_surface_over_glass<R: HyaloRenderer>(
         let inked = window::inked_surfaces(s);
         // A tree with layers a client handed Hyalo to animate (protocols/layers.rs) is drawn
         // where they are shown, whole: its drawn region (#761) describes the buffer at rest.
-        if let Some(layered) = crate::protocols::layers::render_tree(renderer, s, loc, scale, output_size, kind, when, None) {
+        if let Some(layered) = crate::protocols::layers::render_tree(renderer, s, loc, scale, output_size, kind, when, None, false) {
             out.extend(layered.interleave(|e| window::inked_element(renderer, &inked, e, when), layer_paint));
         } else {
             let elements: Vec<WaylandSurfaceRenderElement<R>> = render_elements_from_surface_tree(renderer, s, loc, scale, 1.0, kind);
@@ -306,7 +306,7 @@ pub(super) fn push_tree<R: HyaloRenderer>(
     when: std::time::Instant,
 ) {
     let inked = window::inked_surfaces(surface);
-    match crate::protocols::layers::render_tree(renderer, surface, location, scale, output_size, kind, when, None) {
+    match crate::protocols::layers::render_tree(renderer, surface, location, scale, output_size, kind, when, None, true) {
         Some(layered) => out.extend(layered.interleave(|e| window::inked_element(renderer, &inked, e, when), layer_paint)),
         None => {
             let elements: Vec<WaylandSurfaceRenderElement<R>> = render_elements_from_surface_tree(renderer, surface, location, scale, 1.0, kind);

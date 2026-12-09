@@ -206,6 +206,10 @@ pub struct Bar {
     panel_moved: bool,
     /// Each widget panel's number: its writes answer only it.
     panel_generation: u64,
+    /// The widget's panel's layer to paint again, the bar's surface having been painted;
+    /// and whether that paint had the compositor's glass.
+    panel_due: bool,
+    root_material: bool,
     /// The banners, on the kit's notification card (`banner_view.rs`).
     banners: crate::banner_view::View,
     card_shape: Vec<(u64, u64)>,
@@ -358,6 +362,8 @@ impl Bar {
             panel_appear: nk::Appear::new(nk::AppearStyle::POP, false),
             panel_moved: false,
             panel_generation: 0,
+            panel_due: false,
+            root_material: true,
             banners: Default::default(),
             card_shape: vec![],
             card_hover: None,
@@ -802,7 +808,8 @@ impl Bar {
                 .max(bottom(self.cc.panel()))
                 .max(bottom(self.host.view(self.cc_id).bounds()));
         }
-        if self.widget_visible() {
+        // On a layer of its own (#1305), a widget's panel hangs under the strip without it.
+        if self.widget_visible() && self.host.float_layer(self.panel_id).is_none() {
             lowest = lowest.max(bottom(self.host.view(self.panel_id).bounds()));
         }
         if cards {
@@ -816,6 +823,67 @@ impl Bar {
         }
         ((lowest + SHADOW_ROOM).ceil() as u32).clamp(HEIGHT, whole.max(HEIGHT))
     }
+    /// The widget's panel on its own layer (#1305): where it hangs, its glass and its paint,
+    /// moved with its appearing as on the bar.
+    fn sync_panel_layer(&mut self, w: &mut Surface) {
+        let shown = self.widget_visible() && !self.frame.locked && !self.frame.hidden;
+        let view = self.host.view(self.panel_id);
+        let bounds = self
+            .widget_panel
+            .as_ref()
+            .map(|p| p.bounds(view))
+            .filter(|_| shown);
+        let rect = bounds.map(|b| {
+            let (x, y) = ((b[0] - SHADOW_ROOM).max(0.), (b[1] - SHADOW_ROOM).max(0.));
+            [
+                x,
+                y,
+                b[0] + b[2] + SHADOW_ROOM - x,
+                b[1] + b[3] + SHADOW_ROOM - y,
+            ]
+        });
+        let input: Vec<[f64; 4]> = bounds.into_iter().collect();
+        let reduce = self.frame.reduce_transparency;
+        let glass = self.frame.tokens.as_ref().and_then(|tokens| {
+            let (groups, states) = self.widget_panel.as_ref()?.glass(view, tokens, reduce);
+            let pane = *groups.first()?.shapes.first()?;
+            let base = crate::material::piece(tokens, "controlCenter", true, reduce, pane)?;
+            Some(Material {
+                shapes: vec![],
+                groups,
+                states,
+                ..base
+            })
+        });
+        let (Some(look), panel, icons) =
+            (self.look.as_mut(), &mut self.widget_panel, &mut self.icons)
+        else {
+            return;
+        };
+        // No compositor glass: an opaque base of its own (D5).
+        let fallback = (!self.root_material).then_some(look.window.tokens.dropdown.menu.background);
+        let painted = self
+            .host
+            .sync_float(w, self.panel_id, rect, &input, glass, |view, c| {
+                let mut glyph = |name: &str, size: f64| {
+                    if name.is_empty() {
+                        return None;
+                    }
+                    icons.as_mut()?.get(name, size.round() as u32).ok()
+                };
+                if let Some(p) = panel.as_mut() {
+                    p.paint(view, c, look, &mut glyph, fallback);
+                }
+                Ok(())
+            });
+        match painted {
+            Ok(true) => {}
+            // Both buffers busy: again on the next turn.
+            Ok(false) => self.panel_due = true,
+            Err(e) => eprintln!("nidara-shell: the bar's panel cannot be drawn: {e}"),
+        }
+    }
+
     fn sync_surface(&mut self, w: &mut Surface) {
         let banners = !self
             .banners
@@ -975,6 +1043,10 @@ impl Bar {
         let mut panel = crate::bar_panel::Panel::new(which, under, self.panel_generation);
         panel.max_height = self.output_height as f64;
         self.widget_panel = Some(panel);
+        // Its own surface, a layer of the bar's (#1305): the bar does not grow down to it.
+        if let Err(e) = self.host.float(w, self.panel_id) {
+            eprintln!("nidara-shell: the bar's panel stays on the bar: {e}");
+        }
         self.activate_panel(BarPanel::Widget, w);
         let reduced = self
             .look
@@ -2560,6 +2632,49 @@ impl Application for Bar {
                 self.tray_replies(w);
             }
             Event::Closed => w.close(),
+            // The widget's panel's own layer: its pointer is the bar's, where the panel is on it.
+            Event::Layer { id, event } if self.host.from_float(id, (0., 0.)).is_some() => {
+                let at = |x, y| self.host.from_float(id, (x, y)).unwrap_or((x, y));
+                let event = match event {
+                    nk_wayland::LayerEvent::Motion(x, y) => {
+                        let (x, y) = at(x, y);
+                        Event::Motion(x, y)
+                    }
+                    nk_wayland::LayerEvent::Button {
+                        button,
+                        pressed,
+                        serial,
+                        time,
+                        x,
+                        y,
+                    } => {
+                        let (x, y) = at(x, y);
+                        self.event(Event::Motion(x, y), w)?;
+                        Event::Button {
+                            button,
+                            pressed,
+                            serial,
+                            time,
+                            modifiers: Default::default(),
+                        }
+                    }
+                    nk_wayland::LayerEvent::Scroll(amount) => Event::Scroll(amount),
+                    nk_wayland::LayerEvent::Leave => {
+                        // Only the panel is left: the strip's own motion comes from the bar.
+                        if self
+                            .host
+                            .view_mut(self.panel_id)
+                            .state_mut()
+                            .pointer_leave()
+                        {
+                            w.redraw();
+                        }
+                        return Ok(());
+                    }
+                    _ => return Ok(()),
+                };
+                return self.event(event, w);
+            }
             // The size menu's layer: the editor's host routes its pointer to the menu's view.
             Event::Layer { id, event } => {
                 if let Some((changed, act)) =
@@ -2968,6 +3083,9 @@ impl Application for Bar {
     }
 
     fn idle(&mut self, w: &mut Surface) -> nk_wayland::Result<()> {
+        if std::mem::take(&mut self.panel_due) {
+            self.sync_panel_layer(w);
+        }
         if self.popup.is_none() && self.look.as_mut().is_some_and(Look::refresh) {
             self.refresh(w);
         }
@@ -3076,6 +3194,9 @@ impl Application for Bar {
 
     fn paint(&mut self, f: nk_wayland::Frame) -> nk_wayland::Result<nk_wayland::Painted> {
         let mut c = Canvas::new(f.pixel_width, f.pixel_height, f.scale);
+        // What the bar painted, its panel's layer paints next (`idle`).
+        self.panel_due |= self.host.float_layer(self.panel_id).is_some();
+        self.root_material = f.material;
         if self.frame.locked || self.look.is_none() {
             return Ok(c.finish().into());
         }

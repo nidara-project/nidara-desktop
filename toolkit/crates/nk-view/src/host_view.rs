@@ -301,6 +301,8 @@ struct Slot {
     lift: Option<Lift>,
     /// The layer one pane of it is drawn on, when only that pane is lifted (`Host::lift_pane`).
     pane: Option<PaneLift>,
+    /// The layer all of it is drawn on, laid out where it is on the surface (`Host::float`).
+    float: Option<Float>,
     /// Where it is in its appearing (a panel growing in, or fading out after it was hidden),
     /// about its pivot: what its paint and its glass are moved by.
     appear: Option<(AppearLook, (f64, f64))>,
@@ -325,6 +327,14 @@ impl ViewGlass {
             veils: vec![],
         }
     }
+}
+
+/// A whole view on a layer of its own, laid out where it is on the surface (`Host::float`).
+struct Float {
+    layer: LayerId,
+    /// Where the layer is on the surface.
+    origin: (f64, f64),
+    raster: nk_render::RetainedFrame,
 }
 
 /// One pane of a view on a layer of its own: the layer follows where the pane is laid out.
@@ -390,6 +400,7 @@ impl Host {
             clip: None,
             lift: None,
             pane: None,
+            float: None,
             appear: None,
             transient: false,
         });
@@ -654,7 +665,7 @@ impl Host {
     pub fn pointer_rects(&self) -> Vec<Rect> {
         self.views
             .iter()
-            .filter(|s| s.shown && s.lift.is_none())
+            .filter(|s| s.shown && s.lift.is_none() && s.float.is_none())
             .flat_map(|s| {
                 let rects: Vec<Rect> = match s.takes {
                     Takes::Panes => s.view.panes().map(|(_, r)| r).collect(),
@@ -955,6 +966,164 @@ impl Host {
     }
 }
 
+impl Host {
+    /// Draws a view on a layer of its own over the surface, all of it, where it is laid out
+    /// on the surface: a panel hanging under the bar no longer makes the bar's surface grow
+    /// down to it. It stays one of the surface's views, laid out, routed and read in the
+    /// surface's coordinates (a press on its layer is a press at `from_float` of the
+    /// surface); the surface no longer paints it, declares its glass or takes the pointer for
+    /// it. Its layer is empty until `sync_float`. False when the compositor has no layers.
+    pub fn float(&mut self, w: &mut Surface, id: ViewId) -> nk_wayland::Result<bool> {
+        if self.views[id.0].float.is_some() {
+            return Ok(true);
+        }
+        if !w.supports_layers() {
+            return Ok(false);
+        }
+        let layer = w.create_layer((1, 1))?;
+        w.set_layer_input_region(layer, Some(&[]))?;
+        self.views[id.0].float = Some(Float {
+            layer,
+            origin: (0., 0.),
+            raster: nk_render::RetainedFrame::default(),
+        });
+        Ok(true)
+    }
+
+    /// Puts a floated view back on the surface.
+    pub fn sink(&mut self, w: &mut Surface, id: ViewId) {
+        if let Some(f) = self.views[id.0].float.take()
+            && let Err(error) = w.destroy_layer(f.layer)
+        {
+            crate::diagnostics::warning(format!("retire a floated view's layer: {error}"));
+        }
+    }
+
+    /// The layer a view floats on.
+    pub fn float_layer(&self, id: ViewId) -> Option<LayerId> {
+        self.views[id.0].float.as_ref().map(|f| f.layer)
+    }
+
+    /// A point of a floated view's layer, where it is on the surface; None for another layer.
+    pub fn from_float(&self, layer: LayerId, p: (f64, f64)) -> Option<(f64, f64)> {
+        let f = self
+            .views
+            .iter()
+            .find_map(|s| s.float.as_ref().filter(|f| f.layer == layer))?;
+        Some((p.0 + f.origin.0, p.1 + f.origin.1))
+    }
+
+    /// Places a floated view's layer over `rect` of the surface (the view and the room its
+    /// shadow needs), taking the pointer on `input` (of the surface), with `glass` for its
+    /// material (of the surface too), and paints it when any pixel of it changed: `draw`
+    /// paints the view as it does on the surface. Its appearing moves both, as on the surface.
+    /// Not shown and not going (or `rect` None), the layer is left empty and takes nothing.
+    /// False when both of the layer's buffers are in use: sync it again on the next turn.
+    pub fn sync_float(
+        &mut self,
+        w: &mut Surface,
+        id: ViewId,
+        rect: Option<Rect>,
+        input: &[Rect],
+        glass: Option<Material>,
+        draw: impl FnOnce(&mut HostView, &mut Canvas) -> Result<(), String>,
+    ) -> nk_wayland::Result<bool> {
+        let visible = self.views[id.0].shown || self.views[id.0].appear.is_some();
+        let slot = &mut self.views[id.0];
+        let appear = slot.appear;
+        let Some(f) = &mut slot.float else {
+            return Ok(true);
+        };
+        let raster = &mut f.raster;
+        let Some(r) = rect.filter(|_| visible) else {
+            w.set_layer_material(f.layer, None)?;
+            w.set_layer_input_region(f.layer, Some(&[]))?;
+            w.set_layer_size(f.layer, (1, 1))?;
+            return w.repaint_layer(f.layer, |frame| {
+                raster.repaint_at(
+                    (frame.pixel_width, frame.pixel_height),
+                    frame.scale,
+                    (0., 0.),
+                    |_| Ok(()),
+                )
+            });
+        };
+        let o = (r[0].round(), r[1].round());
+        f.origin = o;
+        w.set_position(f.layer, o.0, o.1)?;
+        w.set_layer_size(
+            f.layer,
+            (r[2].ceil().max(1.) as u32, r[3].ceil().max(1.) as u32),
+        )?;
+        let region: Vec<[i32; 4]> = input
+            .iter()
+            .map(|i| {
+                let (x0, y0) = ((i[0] - o.0).floor(), (i[1] - o.1).floor());
+                let (x1, y1) = ((i[0] + i[2] - o.0).ceil(), (i[1] + i[3] - o.1).ceil());
+                [x0 as i32, y0 as i32, (x1 - x0) as i32, (y1 - y0) as i32]
+            })
+            .collect();
+        w.set_layer_input_region(f.layer, Some(&region))?;
+        let material = glass.map(|mut m| {
+            if let Some((look, pivot)) = appear {
+                look.material(pivot, &mut m.groups, &mut m.states, &mut m.veils);
+            }
+            shift(&mut m, (-o.0, -o.1));
+            m
+        });
+        w.set_layer_material(f.layer, material.as_ref())?;
+        let view = &mut slot.view;
+        w.repaint_layer(f.layer, |frame| {
+            raster.repaint_at(
+                (frame.pixel_width, frame.pixel_height),
+                frame.scale,
+                o,
+                |c| {
+                    let moved = appear.filter(|(look, _)| *look != AppearLook::SHOWN);
+                    if let Some((look, pivot)) = moved {
+                        c.push_zoom(pivot, look.scale);
+                        c.push_opacity(look.content);
+                    }
+                    let done = draw(view, c);
+                    if moved.is_some() {
+                        c.pop_opacity();
+                        c.pop_zoom();
+                    }
+                    done
+                },
+            )
+        })
+    }
+}
+
+/// A material moved by `by`: its shapes, groups, veils and washes.
+fn shift(m: &mut Material, by: (f64, f64)) {
+    let rect = |r: &mut nk_wayland::MaterialRect| {
+        r.x += by.0;
+        r.y += by.1;
+    };
+    for p in m
+        .shapes
+        .iter_mut()
+        .chain(m.groups.iter_mut().flat_map(|g| g.shapes.iter_mut()))
+    {
+        p.x += by.0;
+        p.y += by.1;
+    }
+    for g in &mut m.groups {
+        if let Some(c) = &mut g.clip {
+            rect(c);
+        }
+    }
+    for v in &mut m.veils {
+        v.x += by.0;
+        v.y += by.1;
+    }
+    for s in &mut m.states {
+        rect(&mut s.bounds);
+    }
+}
+
 /// How a popover opens, for `Host::open_popover`.
 pub struct PopoverOpening<'a> {
     /// The input that opened it: the popup's grab.
@@ -1186,7 +1355,7 @@ impl Host {
     /// Whether a view is drawn on the surface: shown, or still going, and not on a layer.
     pub fn drawn(&self, id: ViewId) -> bool {
         let slot = &self.views[id.0];
-        slot.lift.is_none() && (slot.shown || slot.appear.is_some())
+        slot.lift.is_none() && slot.float.is_none() && (slot.shown || slot.appear.is_some())
     }
 
     /// Paints the surface's views, bottom to top (the order they were added), each moved by

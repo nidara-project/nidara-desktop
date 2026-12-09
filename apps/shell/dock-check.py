@@ -980,6 +980,23 @@ try:
                 assert not cc_tiles(), 'the Control Center stays closed'
                 time.sleep(1.5)
                 shot(LOG / 'bar-wifi.png')
+                # On a layer of its own: the bar's surface stays its strip and its shadow's
+                # room, and the panel still takes its pointer — a press on a network asks to
+                # connect to it.
+                assert bar_layer()['height'] <= 96, bar_layer()
+                from cc_check import network_actions
+                home = next(n for n in children(panel) if 'Home' in n.get_name())
+                e = home.get_component_iface().get_extents(Atspi.CoordType.WINDOW)
+                hx, hy = layer['x'] + e.x + e.width // 2, layer['y'] + e.y + e.height // 2
+                pipe.write(f'move {hx} {hy}\nmove {hx + 1} {hy}\n')
+                time.sleep(.3)
+                pipe.write(f'click {hx} {hy}\n')
+                until('a press on the panel reaches it', lambda: any(
+                    m.startswith('Connect') and '/ap/1' in json.dumps(a) for m, a in network_actions(LOG)))
+                until('the panel says it is connected', lambda: (p := own_panel('Wi-Fi')) and any(
+                    'Home' in n.get_name() and 'Disconnect' in n.get_name() for n in children(p)))
+                time.sleep(1.5)
+                shot(LOG / 'bar-wifi-home.png')
                 pipe.write(f'click {x} {y}\n')
                 until('its capsule closes it', lambda: own_panel('Wi-Fi') is None)
                 result['bar']['wifi_panel'] = rows
