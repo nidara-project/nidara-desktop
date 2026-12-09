@@ -283,7 +283,6 @@ pub struct Window {
     raster: nk_render::RetainedFrame,
     /// The last frames of the lifted content, the band and its blur: each layer is
     /// committed only when something on it changed, with only that damaged (#1262).
-    lifted_raster: nk_render::RetainedFrame,
     band_raster: nk_render::RetainedFrame,
     blur_raster: nk_render::RetainedFrame,
     /// Whether the last turn laid the sidebar out mid-slide: the turn after its end lays it
@@ -296,7 +295,6 @@ pub struct Window {
     chrome_layers_failed: bool,
     blur_layer: Option<LayerId>,
     band_layer: Option<LayerId>,
-    lifted_layer: Option<LayerId>,
     band_dirty: bool,
     /// The view changed what it shows: the frame is taken again, the lifted layer painted
     /// and the window redrawn.
@@ -425,7 +423,6 @@ impl Window {
             band_view,
             pointer: None,
             raster: nk_render::RetainedFrame::default(),
-            lifted_raster: nk_render::RetainedFrame::default(),
             band_raster: nk_render::RetainedFrame::default(),
             blur_raster: nk_render::RetainedFrame::default(),
             sliding: false,
@@ -433,7 +430,6 @@ impl Window {
             chrome_layers_failed: false,
             blur_layer: None,
             band_layer: None,
-            lifted_layer: None,
             band_dirty: false,
             paint_dirty: false,
             changed: false,
@@ -1255,8 +1251,13 @@ impl Window {
                 self.band_event(event, window, &mut out);
                 true
             }
-            Event::Layer { id, event } if Some(id) == self.lifted_layer => {
-                self.lifted_event(event, &mut out);
+            Event::Layer { id, event } if Some(id) == self.views.pane_layer(self.page_view) => {
+                if let Some((_, lifted)) = self.views.layer_event(id, event) {
+                    if let Some(a) = lifted.activated {
+                        self.route(a, &mut out);
+                    }
+                    self.paint_dirty |= lifted.changed;
+                }
                 true
             }
             Event::Motion(x, y) => {
@@ -1554,11 +1555,7 @@ impl Window {
         // Keep the IDs as they are created so the fallback can undo a partial setup.
         let blur = window.create_layer((1, 1))?;
         self.blur_layer = Some(blur);
-        for raster in [
-            &mut self.lifted_raster,
-            &mut self.band_raster,
-            &mut self.blur_raster,
-        ] {
+        for raster in [&mut self.band_raster, &mut self.blur_raster] {
             raster.reset();
         }
         window.set_layer_input_region(blur, Some(&[]))?;
@@ -1568,8 +1565,8 @@ impl Window {
         self.views.lift(window, self.band_view, band_rect, None)?;
         self.band_layer = self.views.lift_of(self.band_view).map(|(layer, _)| layer);
         if let Some(layout) = &self.layout {
-            self.lifted_layer = Some(window.create_layer((1, 1))?);
-            page!(self).lift(Some(layout.pane()));
+            let pane = layout.pane();
+            self.views.lift_pane(window, self.page_view, pane)?;
         }
         Ok(())
     }
@@ -1581,13 +1578,11 @@ impl Window {
             self.views.lower(window, self.band_view);
             self.views.show(self.band_view, self.has_band());
         }
-        for id in [self.lifted_layer.take(), self.blur_layer.take()]
-            .into_iter()
-            .flatten()
+        self.views.lower_pane(window, self.page_view);
+        if let Some(id) = self.blur_layer.take()
+            && let Err(error) = window.destroy_layer(id)
         {
-            if let Err(error) = window.destroy_layer(id) {
-                crate::diagnostics::warning(format!("retire chrome layer: {error}"));
-            }
+            crate::diagnostics::warning(format!("retire chrome layer: {error}"));
         }
         self.chrome_layers_failed = true;
         page!(self).lift(None);
@@ -1702,49 +1697,15 @@ impl Window {
             return Ok(());
         }
         self.last = page!(self).frame(&self.look.tokens, Instant::now());
-        let Some(side) = self.lifted_layer else {
-            return Ok(());
-        };
-        let lifted = page!(self).lift_out(&mut self.last);
-        let (Some(r), Some(f)) = (page!(self).lifted_rect(), lifted) else {
-            window.set_layer_material(side, None)?;
-            window.set_layer_input_region(side, Some(&[]))?;
-            window.set_layer_size(side, (1, 1))?;
-            let raster = &mut self.lifted_raster;
-            let painted = window.repaint_layer(side, |frame| {
-                raster.repaint_at(
-                    (frame.pixel_width, frame.pixel_height),
-                    frame.scale,
-                    (0., 0.),
-                    |_| Ok(()),
-                )
-            })?;
-            self.paint_dirty |= !painted;
-            return Ok(());
-        };
-        let size = (r[2].max(1.) as u32, r[3].max(1.) as u32);
-        window.set_position(side, r[0], r[1])?;
-        window.set_layer_size(side, size)?;
-        window.set_layer_input_region(side, None)?;
-        window.set_layer_material(side, self.look.glass(&f).as_ref())?;
-        let (state, tokens, glyphs) = (page_ref!(self), &self.look.tokens, &mut self.glyphs);
-        let raster = &mut self.lifted_raster;
-        let painted = window.repaint_layer(side, |frame| {
-            raster.repaint_at(
-                (frame.pixel_width, frame.pixel_height),
-                frame.scale,
-                (r[0], r[1]),
-                |c| {
-                    state.paint_with_glyphs(
-                        c,
-                        tokens.with_types(&self.look.types),
-                        glyphs,
-                        None,
-                        true,
-                    )
-                },
-            )
-        })?;
+        let (tokens, types, glyphs) = (&self.look.tokens, &self.look.types, &mut self.glyphs);
+        let look = &self.look;
+        let painted = self.views.sync_pane(
+            window,
+            self.page_view,
+            &mut self.last,
+            |f| look.glass(f),
+            |c, state| state.paint_with_glyphs(c, tokens.with_types(types), glyphs, None, true),
+        )?;
         // A layer with both buffers busy: tried again on the next turn.
         self.paint_dirty |= !painted;
         Ok(())
@@ -2353,27 +2314,6 @@ impl Window {
         }
     }
 
-    /// The pointer over lifted content, passed to the view in window coordinates.
-    fn lifted_event(&mut self, event: LayerEvent, out: &mut Vec<Activated>) {
-        let Some(r) = page!(self).lifted_rect() else {
-            return;
-        };
-        match event {
-            LayerEvent::Motion(x, y) => {
-                self.paint_dirty |= page!(self).pointer_motion(x + r[0], y + r[1]);
-            }
-            LayerEvent::Leave => self.paint_dirty |= page!(self).pointer_leave(),
-            LayerEvent::Button { pressed, .. } => {
-                if let Some(a) = page!(self).button(pressed, Instant::now()) {
-                    self.route(a, out);
-                }
-                self.paint_dirty = true;
-            }
-            LayerEvent::Scroll(amount) => self.paint_dirty |= page!(self).scroll(amount.into()),
-            _ => {}
-        }
-    }
-
     /// The window's own surface: the page (the sidebar is on its layer), or, without a
     /// compositor's glass and layers (D5), all of it on an opaque base of our own.
     pub fn paint(&mut self, frame: Frame) -> Result<nk_wayland::Painted> {
@@ -2381,7 +2321,7 @@ impl Window {
         // the page, clipped to its viewport, and transparent pixels to its left.
         let left = if frame.material
             && self.has_band()
-            && self.lifted_layer.is_some()
+            && self.views.pane_layer(self.page_view).is_some()
             && self.band_layer.is_some()
             && page!(self).lifted_rect().is_some()
             && self.size == (f64::from(frame.width), f64::from(frame.height))

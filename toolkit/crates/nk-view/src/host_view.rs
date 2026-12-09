@@ -299,6 +299,8 @@ struct Slot {
     clip: Option<Rect>,
     /// The layer of the surface it is drawn on, over the surface's content, when lifted.
     lift: Option<Lift>,
+    /// The layer one pane of it is drawn on, when only that pane is lifted (`Host::lift_pane`).
+    pane: Option<PaneLift>,
     /// Where it is in its appearing (a panel growing in, or fading out after it was hidden),
     /// about its pivot: what its paint and its glass are moved by.
     appear: Option<(AppearLook, (f64, f64))>,
@@ -327,6 +329,12 @@ impl ViewGlass {
 
 /// A view on a layer of its own (`nidara-layers-v1`): laid out in the layer's coordinates,
 /// its pointer the layer's, its glass the layer's.
+/// One pane of a view on a layer of its own: the layer follows where the pane is laid out.
+struct PaneLift {
+    layer: LayerId,
+    raster: nk_render::RetainedFrame,
+}
+
 struct Lift {
     layer: LayerId,
     /// The layer's rect on the surface.
@@ -374,6 +382,7 @@ impl Host {
             takes,
             clip: None,
             lift: None,
+            pane: None,
             appear: None,
             transient: false,
         });
@@ -711,6 +720,9 @@ impl Host {
 
     /// A pointer event on a lifted view's layer, in the layer's coordinates.
     pub fn layer_event(&mut self, layer: LayerId, event: LayerEvent) -> Option<(ViewId, Lifted)> {
+        if let Some(id) = self.pane_on(layer) {
+            return Some((id, self.pane_event(id, event)));
+        }
         let id = self.lifted(layer)?;
         let i = id.0;
         let now = Instant::now();
@@ -749,6 +761,120 @@ impl Host {
             self.touch(id);
         }
         Some((id, out))
+    }
+
+    /// Puts the pane `key` of a view on a layer of its own over the surface, its glass with
+    /// it: the view stays laid out and drawn on the surface, all of it but that pane, which
+    /// the layer follows wherever it is laid out (a window's floating sidebar, over the
+    /// content scrolling under it). False when the compositor has no layers.
+    pub fn lift_pane(
+        &mut self,
+        w: &mut Surface,
+        id: ViewId,
+        key: impl Into<Key>,
+    ) -> nk_wayland::Result<bool> {
+        if !w.supports_layers() {
+            return Ok(false);
+        }
+        self.lower_pane(w, id);
+        let layer = w.create_layer((1, 1))?;
+        self.views[id.0].view.state_mut().lift(Some(key.into()));
+        self.views[id.0].pane = Some(PaneLift {
+            layer,
+            raster: nk_render::RetainedFrame::default(),
+        });
+        Ok(true)
+    }
+
+    /// Puts a lifted pane back on the surface with the rest of its view.
+    pub fn lower_pane(&mut self, w: &mut Surface, id: ViewId) {
+        if let Some(pane) = self.views[id.0].pane.take() {
+            if let Err(error) = w.destroy_layer(pane.layer) {
+                crate::diagnostics::warning(format!("retire a pane's layer: {error}"));
+            }
+            self.views[id.0].view.state_mut().lift(None);
+        }
+    }
+
+    /// The layer a view's pane is lifted onto.
+    pub fn pane_layer(&self, id: ViewId) -> Option<LayerId> {
+        self.views[id.0].pane.as_ref().map(|p| p.layer)
+    }
+
+    fn pane_on(&self, layer: LayerId) -> Option<ViewId> {
+        self.views
+            .iter()
+            .position(|s| s.pane.as_ref().is_some_and(|p| p.layer == layer))
+            .map(ViewId)
+    }
+
+    /// A pointer event on a lifted pane's layer: the view is told it in the surface's
+    /// coordinates, where it is laid out.
+    fn pane_event(&mut self, id: ViewId, event: LayerEvent) -> Lifted {
+        let state = self.views[id.0].view.state_mut();
+        let mut out = Lifted::default();
+        let Some(r) = state.lifted_rect() else {
+            return out;
+        };
+        match event {
+            LayerEvent::Motion(x, y) => out.changed = state.pointer_motion(x + r[0], y + r[1]),
+            LayerEvent::Leave => out.changed = state.pointer_leave(),
+            LayerEvent::Button { pressed, .. } => {
+                out.activated = state.button(pressed, Instant::now());
+                out.changed = true;
+            }
+            LayerEvent::Scroll(amount) => out.changed = state.scroll(amount.into()),
+            _ => {}
+        }
+        out
+    }
+
+    /// Places a lifted pane's layer where the view laid it out, gives it the pane's glass and
+    /// washes, taken out of `frame` (the view's, for the surface) and turned into a material
+    /// by `glass`, and paints it when any pixel of it changed: `draw` paints the view's lifted
+    /// part on a canvas placed at the pane. A pane not laid out (a closed sidebar) leaves an
+    /// empty layer that takes nothing. False when both of the layer's buffers are in use:
+    /// sync it again on the next turn.
+    pub fn sync_pane(
+        &mut self,
+        w: &mut Surface,
+        id: ViewId,
+        frame: &mut Frame,
+        glass: impl FnOnce(&Frame) -> Option<Material>,
+        draw: impl FnOnce(&mut Canvas, &ViewState) -> Result<(), String>,
+    ) -> nk_wayland::Result<bool> {
+        let slot = &mut self.views[id.0];
+        let Some(pane) = &mut slot.pane else {
+            return Ok(true);
+        };
+        let state = slot.view.state();
+        let lifted = state.lift_out(frame);
+        let raster = &mut pane.raster;
+        let (Some(r), Some(f)) = (state.lifted_rect(), lifted) else {
+            w.set_layer_material(pane.layer, None)?;
+            w.set_layer_input_region(pane.layer, Some(&[]))?;
+            w.set_layer_size(pane.layer, (1, 1))?;
+            return w.repaint_layer(pane.layer, |frame| {
+                raster.repaint_at(
+                    (frame.pixel_width, frame.pixel_height),
+                    frame.scale,
+                    (0., 0.),
+                    |_| Ok(()),
+                )
+            });
+        };
+        w.set_position(pane.layer, r[0], r[1])?;
+        w.set_layer_size(pane.layer, (r[2].max(1.) as u32, r[3].max(1.) as u32))?;
+        w.set_layer_input_region(pane.layer, None)?;
+        w.set_layer_material(pane.layer, glass(&f).as_ref())?;
+        w.repaint_layer(pane.layer, |frame| {
+            raster.repaint_at(
+                (frame.pixel_width, frame.pixel_height),
+                frame.scale,
+                (r[0], r[1]),
+                |c| draw(c, state),
+            )
+        })
     }
 
     /// Paints a lifted view's layer when anything of it changed or moves: `draw` paints the
