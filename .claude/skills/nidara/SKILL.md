@@ -482,7 +482,7 @@ any icon view's): one control, a themed icon or a slot its surface paints (`{key
 `{key}/new` when new. `nk::assemblies::panel_layout` places a panel of them under a floating search: at most
 `grid.columns` × `grid.rows`, fewer on a smaller output, the same panel on any larger one; the
 grid sits inside the search's rounded ends. Measures in `toolkit/tokens/icon-grid.json`
-(`Tokens::icon_grid`). Apps lifts the search pane onto a layer of its own (`ViewState::lift`; a window's sidebar goes through `Host::lift_pane`, the same mechanism held by the host)
+(`Tokens::icon_grid`). Apps lifts the search pane onto a layer of its own (`Host::lift_pane`, as a window's sidebar)
 with a graded blur layer under it, so rows scroll under the glass and leave through the panel's
 top blurred; `nk::Scroll::floating_top` starts the scroll bar and keyboard reveals below it.
 A slider row is a list row ending in `nk::SliderEnd`

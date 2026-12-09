@@ -281,8 +281,9 @@ pub struct Window {
     /// Where the pointer is on the window's own surface.
     pointer: Option<(f64, f64)>,
     raster: nk_render::RetainedFrame,
-    /// The last frames of the lifted content, the band and its blur: each layer is
-    /// committed only when something on it changed, with only that damaged (#1262).
+    /// The last frames of the band and its blur: each layer is painted again only when a
+    /// pixel on it changed, with only that damaged (#1262); its place or material may still
+    /// need a commit.
     band_raster: nk_render::RetainedFrame,
     blur_raster: nk_render::RetainedFrame,
     /// Whether the last turn laid the sidebar out mid-slide: the turn after its end lays it
@@ -1702,6 +1703,7 @@ impl Window {
         let painted = self.views.sync_pane(
             window,
             self.page_view,
+            true,
             &mut self.last,
             |f| look.glass(f),
             |c, state| state.paint_with_glyphs(c, tokens.with_types(types), glyphs, None, true),
