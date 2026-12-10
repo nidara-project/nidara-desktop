@@ -122,8 +122,9 @@ pub enum Outcome {
     Chosen(Command, Option<u32>),
 }
 
+/// A menu of rows open on a host (`nk::Host::hold`): the kit's menu is the host's, this is
+/// what its rows do and the item it belongs to.
 pub struct Popup {
-    menu: PopupMenu,
     commands: Commands,
     /// The item it belongs to (None: the dock's own menu), to follow or close with it.
     pub anchor: Option<String>,
@@ -172,7 +173,8 @@ impl Commands {
 }
 
 impl Popup {
-    pub fn open(w: &mut Surface, look: &mut Look, r: Request) -> Result<Self, String> {
+    /// Opens the kit's menu of `r.rows`, for the surface's host to hold.
+    pub fn open(w: &mut Surface, look: &mut Look, r: Request) -> Result<(Self, PopupMenu), String> {
         let rows = r
             .rows
             .iter()
@@ -212,136 +214,125 @@ impl Popup {
             &look.window,
             &mut look.text,
         )?;
-        Ok(Self {
+        Ok((
+            Self {
+                commands: Commands(r.rows.iter().map(|row| row.command.clone()).collect()),
+                anchor: r.anchor,
+            },
             menu,
-            commands: Commands(r.rows.iter().map(|row| row.command.clone()).collect()),
-            anchor: r.anchor,
-        })
+        ))
     }
 
-    pub fn id(&self) -> PopupId {
-        self.menu
-            .id()
-            .expect("the shell's menus open on popups of its own surfaces")
-    }
-
-    /// Follow its item to a new place (a layout change), at the same size.
-    pub fn follow(
-        &mut self,
-        w: &mut Surface,
-        rect: [i32; 4],
-        side: PopupSide,
-    ) -> Result<(), String> {
-        self.menu.follow(w, rect, side)
-    }
-
-    pub fn close(self, w: &mut Surface) {
-        self.menu.close(w);
-    }
-
-    /// The kit's menu and what its rows do, apart: for a surface whose host holds its menu
-    /// (`nk::Host::hold_menu`, the bar's).
-    pub fn into_parts(self) -> (PopupMenu, Commands) {
-        (self.menu, self.commands)
-    }
-
-    fn outcome(&self, outcome: MenuOutcome) -> Outcome {
+    /// What a menu outcome comes to.
+    pub fn outcome(&self, outcome: MenuOutcome) -> Outcome {
         self.commands.outcome(outcome)
-    }
-
-    pub fn event(&mut self, event: PopupEvent) -> Result<Outcome, String> {
-        let outcome = self.menu.event(event);
-        Ok(self.outcome(outcome))
-    }
-
-    /// An assistive technology's request on one of its nodes.
-    pub fn request(&mut self, id: NodeId, activate: bool) -> Result<Outcome, String> {
-        let outcome = self.menu.request(id, activate);
-        Ok(self.outcome(outcome))
-    }
-
-    pub fn owns(&self, id: NodeId) -> bool {
-        self.menu.owns(id)
-    }
-
-    /// Whether a row is still moving (its scroll bar fading, a press): the host keeps
-    /// calling `sync` until it is not.
-    pub fn animating(&self) -> bool {
-        self.menu.animating()
-    }
-
-    /// Lay out and draw for the size Hyalo configured, when anything changed. True when a
-    /// new frame went out (the semantics follow it).
-    pub fn sync(&mut self, w: &mut Surface, look: &mut Look) -> Result<bool, String> {
-        self.menu.sync(w, &look.window, &mut look.text)
-    }
-
-    /// Its nodes for the dock's tree, at the popup's configured place in dock coordinates:
-    /// one provider, no second window (#971).
-    pub fn semantics(&mut self, w: &Surface) -> Option<nk_a11y::Tree> {
-        self.menu.semantics(w)
     }
 }
 
-/// The dock's one popup: a menu, or the window chooser.
+/// The menu a host holds, if that is what it holds.
+pub fn held_menu(host: &mut nk::Host) -> Option<&mut PopupMenu> {
+    match host.held_mut()? {
+        nk::Held::Menu(m) => Some(m),
+        nk::Held::Popover(_) => None,
+    }
+}
+
+/// The popover a host holds, if that is what it holds.
+pub fn held_popover(host: &mut nk::Host) -> Option<&mut nk::Popover> {
+    match host.held_mut()? {
+        nk::Held::Popover(p) => Some(p),
+        nk::Held::Menu(_) => None,
+    }
+}
+
+/// The dock's one popup, held by its host: a menu, or the window chooser. Each method
+/// reaches the kit's widget through the host; with none held it does nothing.
 pub enum Overlay {
     Menu(Box<Popup>),
     Chooser(Box<crate::chooser::Chooser>),
 }
 
-macro_rules! each {
-    ($self:expr, $p:ident => $e:expr) => {
-        match $self {
-            Overlay::Menu($p) => $e,
-            Overlay::Chooser($p) => $e,
-        }
-    };
-}
-
 impl Overlay {
-    pub fn id(&self) -> PopupId {
-        match self {
-            Overlay::Menu(p) => p.id(),
-            Overlay::Chooser(p) => p.id(),
+    pub fn id(&self, host: &nk::Host) -> Option<PopupId> {
+        match host.held()? {
+            nk::Held::Menu(m) => m.id(),
+            nk::Held::Popover(p) => Some(p.id()),
         }
     }
     pub fn anchor(&self) -> Option<&String> {
-        each!(self, p => p.anchor.as_ref())
+        match self {
+            Overlay::Menu(p) => p.anchor.as_ref(),
+            Overlay::Chooser(c) => c.anchor.as_ref(),
+        }
     }
     pub fn follow(
         &mut self,
+        host: &mut nk::Host,
         w: &mut Surface,
         rect: [i32; 4],
         side: PopupSide,
     ) -> Result<(), String> {
-        each!(self, p => p.follow(w, rect, side))
-    }
-    pub fn close(self, w: &mut Surface) {
-        each!(self, p => p.close(w))
-    }
-    pub fn event(&mut self, event: PopupEvent) -> Result<Outcome, String> {
         match self {
-            Overlay::Menu(p) => p.event(event),
-            Overlay::Chooser(p) => p.event(event),
+            Overlay::Menu(_) => held_menu(host).map_or(Ok(()), |m| m.follow(w, rect, side)),
+            Overlay::Chooser(c) => {
+                held_popover(host).map_or(Ok(()), |p| c.follow(p, w, rect, side))
+            }
         }
     }
-    pub fn request(&mut self, id: NodeId, activate: bool) -> Result<Outcome, String> {
-        each!(self, p => p.request(id, activate))
+    pub fn close(self, host: &mut nk::Host, w: &mut Surface) {
+        host.close_held(w);
     }
-    pub fn owns(&self, id: NodeId) -> bool {
-        each!(self, p => p.owns(id))
+    pub fn event(&mut self, host: &mut nk::Host, event: PopupEvent) -> Result<Outcome, String> {
+        Ok(match self {
+            Overlay::Menu(p) => {
+                held_menu(host).map_or(Outcome::None, |m| p.outcome(m.event(event)))
+            }
+            Overlay::Chooser(c) => held_popover(host).map_or(Outcome::None, |p| c.event(p, event)),
+        })
+    }
+    pub fn request(
+        &mut self,
+        host: &mut nk::Host,
+        id: NodeId,
+        activate: bool,
+    ) -> Result<Outcome, String> {
+        Ok(match self {
+            Overlay::Menu(p) => {
+                held_menu(host).map_or(Outcome::None, |m| p.outcome(m.request(id, activate)))
+            }
+            Overlay::Chooser(c) => {
+                held_popover(host).map_or(Outcome::None, |p| c.request(p, id, activate))
+            }
+        })
+    }
+    pub fn owns(&self, host: &nk::Host, id: NodeId) -> bool {
+        match host.held() {
+            Some(nk::Held::Menu(m)) => m.owns(id),
+            Some(nk::Held::Popover(p)) => p.owns(id),
+            None => false,
+        }
     }
     /// Something in it still moving (a menu's scroll bar fading, a press).
-    pub fn animating(&self) -> bool {
+    pub fn animating(&self, host: &nk::Host) -> bool {
+        host.held().is_some_and(nk::Held::animating)
+    }
+    pub fn sync(
+        &mut self,
+        host: &mut nk::Host,
+        w: &mut Surface,
+        look: &mut Look,
+    ) -> Result<bool, String> {
         match self {
-            Overlay::Menu(p) => p.animating(),
-            Overlay::Chooser(p) => p.animating(),
+            Overlay::Menu(_) => {
+                held_menu(host).map_or(Ok(false), |m| m.sync(w, &look.window, &mut look.text))
+            }
+            Overlay::Chooser(c) => held_popover(host).map_or(Ok(false), |p| c.sync(p, w, look)),
         }
     }
-    pub fn sync(&mut self, w: &mut Surface, look: &mut Look) -> Result<bool, String> {
-        each!(self, p => p.sync(w, look))
-    }
-    pub fn semantics(&mut self, w: &Surface) -> Option<nk_a11y::Tree> {
-        each!(self, p => p.semantics(w))
+    pub fn semantics(&mut self, host: &mut nk::Host, w: &Surface) -> Option<nk_a11y::Tree> {
+        match host.held_mut()? {
+            nk::Held::Menu(m) => m.semantics(w),
+            nk::Held::Popover(p) => p.semantics(w),
+        }
     }
 }

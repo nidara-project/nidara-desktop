@@ -92,6 +92,9 @@ pub struct Dock {
     waker: Waker,
     /// The one popup (a menu), and what draws it: loaded with the first one.
     popup: Option<Overlay>,
+    /// Holds the open popup's widget, the kit's menu or popover (`nk::Host::hold`); the dock
+    /// draws itself and has no views of its own.
+    host: nk::Host,
     look: Option<Look>,
     /// Popups opened so far: each takes its own semantic ID range.
     popups: u64,
@@ -266,6 +269,7 @@ impl Dock {
             shape: vec![],
             waker,
             popup: None,
+            host: nk::Host::new(),
             look: None,
             popups: 0,
             swallow: false,
@@ -591,7 +595,7 @@ impl Dock {
         if let Some(n) = at {
             let (rect, side) = (self.anchor_rect(n), self.side());
             let popup = self.popup.as_mut().unwrap();
-            if let Err(e) = popup.follow(w, rect, side) {
+            if let Err(e) = popup.follow(&mut self.host, w, rect, side) {
                 eprintln!("nidara-shell: the menu cannot follow its item ({e}); closing it");
                 self.close_popup(w);
             }
@@ -752,7 +756,7 @@ impl Dock {
             // Sample before close clears the transport's popup focus. Modal
             // filtering can have hidden the parent's enter/motion/leave from us.
             let pointer = w.root_pointer_position();
-            p.close(w);
+            p.close(&mut self.host, w);
             self.popup_pointer(pointer);
             if pointer.is_some() && !self.frame.hidden {
                 self.hover(w);
@@ -888,7 +892,10 @@ impl Dock {
             },
         );
         match opened {
-            Ok(p) => self.popup = Some(Overlay::Menu(Box::new(p))),
+            Ok((p, menu)) => {
+                self.host.hold(w, nk::Held::Menu(menu));
+                self.popup = Some(Overlay::Menu(Box::new(p)));
+            }
             Err(e) => eprintln!("nidara-shell: the menu did not open: {e}"),
         }
     }
@@ -944,7 +951,10 @@ impl Dock {
         let look = self.look.as_mut().unwrap();
         look.refresh();
         match Chooser::open(w, look, request) {
-            Ok(c) => self.popup = Some(Overlay::Chooser(Box::new(c))),
+            Ok((c, popover)) => {
+                self.host.hold(w, nk::Held::Popover(popover));
+                self.popup = Some(Overlay::Chooser(Box::new(c)));
+            }
             Err(e) => eprintln!("nidara-shell: the chooser did not open: {e}"),
         }
     }
@@ -1148,7 +1158,11 @@ impl Dock {
         );
         // An open popup's rows join the dock's tree, under its root: the dock's own items
         // keep their place but lose the focus and their actions while it is open (#971).
-        if let Some(menu) = self.popup.as_mut().and_then(|p| p.semantics(w)) {
+        if let Some(menu) = self
+            .popup
+            .as_mut()
+            .and_then(|p| p.semantics(&mut self.host, w))
+        {
             for node in tree.nodes.values_mut() {
                 node.actions.clear();
                 node.states.focused = false;
@@ -1233,8 +1247,8 @@ impl Dock {
                 continue;
             };
             let activate = matches!(request, nk_a11y::Request::Activate(_));
-            if let Some(popup) = self.popup.as_mut().filter(|p| p.owns(id)) {
-                let outcome = popup.request(id, activate);
+            if let Some(popup) = self.popup.as_mut().filter(|p| p.owns(&self.host, id)) {
+                let outcome = popup.request(&mut self.host, id, activate);
                 self.popup_event(w, outcome)?;
                 self.sync_popup(w);
                 continue;
@@ -1261,7 +1275,7 @@ impl Dock {
         let (Some(popup), Some(look)) = (self.popup.as_mut(), self.look.as_mut()) else {
             return;
         };
-        match popup.sync(w, look) {
+        match popup.sync(&mut self.host, w, look) {
             Ok(true) => self.publish_semantics(w),
             Ok(false) => {}
             Err(e) => {
@@ -2516,7 +2530,7 @@ impl Application for Dock {
         if self
             .attention
             .wants_frames(Instant::now(), self.frame.prefs.reduce_motion)
-            || self.popup.as_ref().is_some_and(|p| p.animating())
+            || self.popup.as_ref().is_some_and(|p| p.animating(&self.host))
         {
             return crate::attention::FRAME.as_millis() as u32;
         }
@@ -2583,7 +2597,7 @@ impl Application for Dock {
         if self.thumbs.waiting() {
             self.capture(w);
         }
-        if self.popup.as_ref().is_some_and(|p| p.animating()) {
+        if self.popup.as_ref().is_some_and(|p| p.animating(&self.host)) {
             self.sync_popup(w);
         }
         if self
@@ -2767,8 +2781,8 @@ impl Application for Dock {
                 }
             }
             Event::PopupOverlay { id, event } => {
-                if let Some(popup) = self.popup.as_mut().filter(|p| p.id() == id) {
-                    let outcome = popup.event(event);
+                if let Some(popup) = self.popup.as_mut().filter(|p| p.id(&self.host) == Some(id)) {
+                    let outcome = popup.event(&mut self.host, event);
                     self.popup_event(w, outcome)?;
                 }
             }
