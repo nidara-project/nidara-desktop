@@ -848,6 +848,14 @@ impl Host {
         self.reader.requests()
     }
 
+    /// Every request the reader made, each with whether it was made against the tree
+    /// published last: for a surface whose controls keep their ids while its tree is
+    /// renewed around them (the notification centre's, as cards arrive), which decides
+    /// for itself which older requests still hold.
+    pub fn reader_requests_all(&mut self) -> Vec<(nk_a11y::Request, bool)> {
+        self.reader.requests_all()
+    }
+
     /// A reader's request answered by the view whose control it names: focus, activate, or
     /// set a text, a selection or a value. None when no shown view has that id; else the view
     /// and what the request activated, if anything.

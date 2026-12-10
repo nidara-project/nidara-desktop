@@ -70,18 +70,18 @@ impl Reader {
             return;
         }
         self.retry_at = None;
+        // The shape is kept whichever way this tree is numbered, so a surface that renews
+        // one tree (`Every`) and keeps the next (`Shape`) compares it with the one before.
+        let shape: Vec<_> = tree
+            .nodes
+            .values()
+            .map(|n| (n.id, n.role, n.actions.clone()))
+            .collect();
+        let changed = shape != self.shape;
+        self.shape = shape;
         let next = match revision {
             ReaderRevision::Every => true,
-            ReaderRevision::Shape => {
-                let shape: Vec<_> = tree
-                    .nodes
-                    .values()
-                    .map(|n| (n.id, n.role, n.actions.clone()))
-                    .collect();
-                let changed = shape != self.shape;
-                self.shape = shape;
-                changed
-            }
+            ReaderRevision::Shape => changed,
         };
         if next || self.revision == 0 {
             self.revision += 1;
@@ -118,6 +118,14 @@ impl Reader {
 
     /// The requests made against the tree published last; older ones are dropped.
     pub(crate) fn requests(&mut self) -> Vec<Request> {
+        self.requests_all()
+            .into_iter()
+            .filter_map(|(request, current)| current.then_some(request))
+            .collect()
+    }
+
+    /// Every request, each with whether it was made against the tree published last.
+    pub(crate) fn requests_all(&mut self) -> Vec<(Request, bool)> {
         let now = Instant::now();
         if let Some(bridge) = &self.bridge
             && let Err(error) = bridge.check()
@@ -130,8 +138,7 @@ impl Reader {
         let from = self.forwarded.as_ref().unwrap_or(&bridge.requests);
         let revision = self.revision;
         from.try_iter()
-            .filter(|(r, _)| *r == revision)
-            .map(|(_, request)| request)
+            .map(|(r, request)| (request, r == revision))
             .collect()
     }
 }
