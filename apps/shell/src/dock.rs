@@ -79,15 +79,9 @@ pub struct Dock {
     /// The focused window when the dock took the keyboard: once another window is focused
     /// (a click on it), the dock lets go, since an exclusive layer keeps the keys otherwise.
     focus_window: Option<u64>,
-    /// The screen reader's view (DOCK.md §7), published after every change it can see.
-    a11y: Option<nk_a11y::bridge::Bridge>,
-    a11y_requests: Option<Receiver<(u64, nk_a11y::Request)>>,
-    ids: crate::semantics::Ids,
-    revision: u64,
-    /// What a request is checked against: every node with its role and actions. The
-    /// revision moves only when this does (a popup opened or closed, items came or went),
-    /// not on every repaint, so an action a reader took is not lost to a frame drawn after.
-    shape: Vec<(nk_a11y::NodeId, nk_a11y::Role, Vec<nk_a11y::Action>)>,
+    /// Whether the reader's link has been woken through this dock's waker (set before the
+    /// first tree, DOCK.md §7).
+    reader_woken: bool,
     waker: Waker,
     /// The one popup (a menu), and what draws it: loaded with the first one.
     popup: Option<Overlay>,
@@ -101,6 +95,10 @@ pub struct Dock {
     strip: nk::ViewId,
     /// The strip's view has the look's style (false again when the look changes).
     strip_styled: bool,
+    /// The scale the strip was last laid out at, for a tree built between frames.
+    strip_scale: f64,
+    /// The size the strip was last laid out at.
+    strip_laid: Option<(u32, u32)>,
     /// The pictures the strip's icons name: each item's art, a minimized window's picture.
     strip_glyphs: Option<nk::Glyphs>,
     look: Option<Look>,
@@ -163,6 +161,17 @@ pub struct Dock {
 pub const THUMB_SIDE: u32 = 256;
 /// The reader's bounds follow magnification at most this often while it moves.
 const SEMANTICS_EVERY: std::time::Duration = std::time::Duration::from_millis(100);
+/// The reader's node for the dock itself; its items' controls are numbered after it.
+const DOCK_NODE: nk_a11y::NodeId = 1;
+/// What an item's key is followed by in its control's (`item_control`).
+const ITEM_CONTROL: &str = "/item";
+/// What a reader's activation of an item reports.
+const ITEM_ACTION: &str = "dock-item";
+
+/// The key of item `key`'s control in the strip: what a reader and the keyboard reach.
+fn item_control(key: &str) -> String {
+    format!("{key}{ITEM_CONTROL}")
+}
 /// The app's icon on a minimized window's picture, as a share of the slot (DockIcon.ts).
 const BADGE: f64 = 0.45;
 /// How far attention lifts an icon, as a share of the capsule's padding: the icon and its
@@ -270,17 +279,15 @@ impl Dock {
             keyboard_seen: 0,
             focus: None,
             focus_window: None,
-            a11y: None,
-            a11y_requests: None,
-            ids: Default::default(),
-            revision: 0,
-            shape: vec![],
+            reader_woken: false,
             waker,
             popup: None,
             raster: nk_render::RetainedFrame::default(),
             host,
             strip,
             strip_styled: false,
+            strip_scale: 1.,
+            strip_laid: None,
             strip_glyphs: None,
             look: None,
             popups: 0,
@@ -1121,9 +1128,14 @@ impl Dock {
                 }
             }
             crate::keys::Nav::Act => {
-                // A repeat has no serial, so no token: only a real press acts.
+                // A repeat has no serial, so no token: only a real press acts. The focused
+                // control answers it, so a disabled item does nothing.
                 if let Some(serial) = key.serial {
-                    self.click(slot, Some(serial), w);
+                    self.sync_focus();
+                    let view = self.host.view_mut(self.strip);
+                    if view.key(nk::KeyInput::Activate).is_some() {
+                        self.click(slot, Some(serial), w);
+                    }
                     self.leave_keyboard(w)?;
                 }
             }
@@ -1152,22 +1164,39 @@ impl Dock {
         Ok(())
     }
 
+    /// The reader's tree (DOCK.md §7): a window named Dock holding the strip's items, the
+    /// kit's controls, in the order drawn, published through the host.
     fn publish_semantics(&mut self, w: &Surface) {
-        let focus = self.focused_slot();
-        let mut tree = crate::semantics::tree(
-            &mut self.ids,
-            &crate::semantics::Input {
-                items: &self.frame.view.items,
-                rects: &self.shown.rects,
-                size: self.shown.size,
-                focus,
-                focused_window: self.frame.focused,
-                can_launch: self.frame.can_launch,
-                hidden: self.frame.hidden,
-                trash: self.frame.trash,
-                icon_size: self.frame.prefs.icon_size,
-            },
+        if !self.reader_woken {
+            self.host.wake_on_reader(self.waker.clone());
+            self.reader_woken = true;
+        }
+        // Between frames the strip is laid out again, so the tree is the dock as it is now;
+        // not while the surface waits for a new size, whose frames show the strip as it was.
+        if self.look.is_some() && w.size() == self.layout.size {
+            self.lay_strip(self.strip_scale, Instant::now());
+        }
+        self.sync_focus();
+        let mut root = nk_a11y::Node::new(
+            DOCK_NODE,
+            nk_a11y::Role::Window,
+            crate::i18n::text("settings.dock.title"),
         );
+        root.states.active = self.focus.is_some();
+        root.bounds = nk_a11y::Bounds {
+            x: 0.,
+            y: 0.,
+            width: f64::from(self.layout.size.0),
+            height: f64::from(self.layout.size.1),
+        };
+        let mut tree = self
+            .host
+            .view_mut(self.strip)
+            .semantics(root, DOCK_NODE + 1);
+        let hidden = self.frame.hidden;
+        for node in tree.nodes.values_mut() {
+            node.states.hidden = hidden;
+        }
         // An open popup's rows join the dock's tree, under its root: the dock's own items
         // keep their place but lose the focus and their actions while it is open (#971).
         if let Some(menu) = self
@@ -1191,65 +1220,42 @@ impl Dock {
                 }
             }
         }
-        let shape: Vec<_> = tree
-            .nodes
-            .values()
-            .map(|n| (n.id, n.role, n.actions.clone()))
-            .collect();
-        if shape != self.shape || self.revision == 0 {
-            self.shape = shape;
-            self.revision += 1;
-        }
-        match &self.a11y {
-            Some(bridge) => {
-                // Publication receipts are only for checks that wait on them.
-                while bridge.published.try_recv().is_ok() {}
-                if let Err(e) = bridge.update(self.revision, tree) {
-                    eprintln!("nidara-shell: accessibility stopped: {e}");
+        // A request stays good while the tree keeps its shape (a popup opened or closed,
+        // items came or went renews it), not on every repaint, so an action a reader took is
+        // not lost to a frame drawn after.
+        self.host.publish(tree, nk::ReaderRevision::Shape);
+    }
+
+    /// The kit holds the dock's roving focus: its item's control is the focused one.
+    fn sync_focus(&mut self) {
+        let state = self.host.view_mut(self.strip).state_mut();
+        match &self.focus {
+            Some(key) => {
+                let control = nk::Key(item_control(key));
+                if state.focus() != Some(&control) {
+                    state.request(&control, false);
                 }
             }
             None => {
-                let mut bridge = nk_a11y::bridge::Bridge::new(self.revision, tree);
-                // The bridge queues requests on a channel nobody wakes for: forward them
-                // with this dock's waker, so a request is handled at once without polling.
-                let (requests, rx) = std::sync::mpsc::channel();
-                let from = std::mem::replace(&mut bridge.requests, std::sync::mpsc::channel().1);
-                let waker = self.waker.clone();
-                let _ = std::thread::Builder::new()
-                    .name("dock-a11y".into())
-                    .spawn(move || {
-                        for r in from {
-                            if requests.send(r).is_err() {
-                                return;
-                            }
-                            let _ = waker.wake();
-                        }
-                    });
-                self.a11y = Some(bridge);
-                self.a11y_requests = Some(rx);
+                if state.focus().is_some() {
+                    self.host.view_mut(self.strip).blur();
+                }
             }
         }
     }
 
     /// Requests made against an older tree are dropped: the item may be another by now.
     fn a11y(&mut self, w: &mut Surface) -> nk_wayland::Result<()> {
-        let Some(rx) = &self.a11y_requests else {
-            return Ok(());
-        };
-        let requests: Vec<_> = rx.try_iter().collect();
-        for (revision, request) in requests {
-            if revision != self.revision {
-                continue;
-            }
+        if self.host.reader_retry_due() {
+            // The link was lost and its wait is over: the tree goes out again.
+            self.publish_semantics(w);
+        }
+        for request in self.host.reader_requests() {
             if let nk_a11y::Request::SetValue(id, value) = request {
                 // A reader sets the size adjuster: clamped, sent like a key's step.
-                let separator = self.ids.key(id).is_some_and(|key| {
-                    self.frame
-                        .view
-                        .items
-                        .iter()
-                        .any(|i| i.key == key && i.kind == Kind::Separator)
-                });
+                let separator = self
+                    .item_of(id)
+                    .is_some_and(|slot| self.frame.view.items[slot].kind == Kind::Separator);
                 if separator && value.is_finite() {
                     self.ask_icon_size(crate::resize::clamp(value));
                 }
@@ -1265,22 +1271,29 @@ impl Dock {
                 self.sync_popup(w);
                 continue;
             }
-            let Some(key) = self.ids.key(id).map(str::to_string) else {
+            let Some(slot) = self.item_of(id) else {
                 continue;
             };
-            let Some(slot) = self.frame.view.items.iter().position(|i| i.key == key) else {
-                continue;
-            };
-            if matches!(request, nk_a11y::Request::Activate(_)) {
+            let answer = self.host.view_mut(self.strip).request(id, activate);
+            if activate {
                 // No input event behind it, so no activation token.
-                self.click(slot, None, w);
+                if matches!(answer, Some(Some(_))) {
+                    self.click(slot, None, w);
+                }
             } else if self.focus.is_some() {
-                self.focus = Some(key);
+                self.focus = Some(self.frame.view.items[slot].key.clone());
                 w.redraw();
                 self.publish_semantics(w);
             }
         }
         Ok(())
+    }
+
+    /// The item a reader's id names: its control in the strip.
+    fn item_of(&self, id: nk_a11y::NodeId) -> Option<usize> {
+        let key = self.host.view(self.strip).key_of(id)?;
+        let item = key.0.strip_suffix(ITEM_CONTROL)?;
+        self.frame.view.items.iter().position(|i| i.key == item)
     }
 
     fn sync_popup(&mut self, w: &mut Surface) {
@@ -2310,6 +2323,17 @@ impl Dock {
         for (key, pill, count) in counts {
             strip = strip.layer_in(pill, count.node(format!("{key}/count")));
         }
+        // What a reader and the keyboard reach: one control over each item, where it is now.
+        for (n, item) in frame.view.items.iter().enumerate() {
+            let Some(rect) = self.shown.rects.get(n).copied() else {
+                continue;
+            };
+            strip = strip.layer_in(
+                rect,
+                self.reader_item(item)
+                    .node(item_control(&item.key), ITEM_ACTION),
+            );
+        }
         (strip.into(), pictures)
     }
 
@@ -2526,6 +2550,13 @@ impl Dock {
         let now = Instant::now();
         self.settle_rules(scale, now);
         self.ease_slides(now);
+        self.strip_scale = scale;
+        self.lay_strip(scale, now)
+    }
+
+    /// The strip's view, laid out as the dock is at `now`: what is painted, and what the
+    /// reader is told between frames.
+    fn lay_strip(&mut self, scale: f64, now: Instant) -> bool {
         if self.strip_glyphs.is_none() {
             match nk_icons::Icons::new("", &[], &crate::paths::icon_reference()) {
                 Ok(icons) => self.strip_glyphs = Some(nk::Glyphs::new(icons)),
@@ -2549,12 +2580,54 @@ impl Dock {
             self.strip_styled = true;
         }
         let (w, h) = self.layout.size;
-        view.show(
+        let laid = view.show(
             &tree,
             [0., 0., f64::from(w), f64::from(h)],
             scale,
             &mut look.text,
-        )
+        );
+        self.strip_laid = laid.then_some((w, h));
+        laid
+    }
+
+    /// What a reader hears of `item` (DOCK.md §7): its name, then its state; the separator is
+    /// the dock's size adjuster, a slider.
+    fn reader_item(&self, item: &Item) -> nk::assemblies::DockItem {
+        if item.kind == Kind::Separator {
+            let size = self.frame.prefs.icon_size;
+            return nk::assemblies::DockItem {
+                name: crate::i18n::text("settings.dock.icon-size"),
+                description: String::new(),
+                enabled: true,
+                size: Some(nk::assemblies::DockSize {
+                    min: f64::from(crate::resize::MIN),
+                    max: f64::from(crate::resize::MAX),
+                    current: f64::from(size.clamp(crate::resize::MIN, crate::resize::MAX)),
+                    step: f64::from(crate::resize::STEP),
+                    text: crate::i18n::format("shell.dock.size-px", &[("size", &size.to_string())]),
+                }),
+            };
+        }
+        let name = if item.kind == Kind::Trash {
+            crate::i18n::text("dock.special.trash.name")
+        } else {
+            item.label.clone()
+        };
+        let mut click = primary(item, self.frame.focused, self.frame.can_launch);
+        // The Trash and folders open through the launch service too.
+        if matches!(
+            click,
+            Some(Action::OpenTrash | Action::OpenFolder(_) | Action::OpenFile(_))
+        ) && !self.frame.can_launch
+        {
+            click = Some(Action::Unavailable);
+        }
+        nk::assemblies::DockItem {
+            name,
+            description: reader_state(item, click.as_ref(), self.frame.trash),
+            enabled: !matches!(click, None | Some(Action::Unavailable)),
+            size: None,
+        }
     }
 
     /// Each count's item key, pill and figure: a pill in the icon's top-right corner, inside
@@ -3039,10 +3112,18 @@ impl Application for Dock {
                 .into());
         }
         self.icons_presented = true;
-        let shown =
-            !self.frame.hidden && f.width == self.layout.size.0 && f.height == self.layout.size.1;
-        // The strip, laid out by the kit where the dock's geometry puts it.
-        let strip = shown && self.ensure_look("the dock's strip") && self.show_strip(f.scale);
+        let fits = f.width == self.layout.size.0 && f.height == self.layout.size.1;
+        // The strip, laid out by the kit where the dock's geometry puts it. A frame of the size
+        // asked for before the last change (a resize, its configure still on the way) shows the
+        // strip as it was laid out at that size: the frame before again, never a blank one.
+        let strip = !self.frame.hidden
+            && self.ensure_look("the dock's strip")
+            && if fits {
+                self.show_strip(f.scale)
+            } else {
+                self.strip_laid == Some((f.width, f.height))
+            };
+        let shown = !self.frame.hidden && (fits || strip);
         // Kept from frame to frame: a change repaints only what it changed (#1200 point 3).
         let mut raster = std::mem::take(&mut self.raster);
         let (host, view, look, glyphs) = (
@@ -3303,6 +3384,50 @@ fn centred_span(start: f64, len: f64) -> (i32, i32) {
     ((start + len / 2.).round() as i32 - span / 2, span)
 }
 
+/// An item's state, as a reader hears it after its name.
+fn reader_state(
+    item: &Item,
+    click: Option<&Action>,
+    trash: Option<crate::trash::TrashState>,
+) -> String {
+    let mut words: Vec<String> = vec![];
+    match &item.kind {
+        Kind::Trash => words.push(match trash {
+            Some(t) if t.full => crate::i18n::text("shell.dock.trash.full"),
+            Some(t) if t.partial => crate::i18n::text("shell.dock.trash.partial"),
+            Some(_) => crate::i18n::text("shell.dock.trash.empty"),
+            None => crate::i18n::text("shell.dock.trash.unknown"),
+        }),
+        Kind::Minimized { .. } => words.push(crate::i18n::text("shell.dock.minimized")),
+        Kind::MissingApp { .. } => words.push(crate::i18n::text("shell.dock.missing")),
+        _ => {
+            if item.running() {
+                words.push(crate::i18n::text("shell.dock.running"));
+            }
+            if !item.minimized.is_empty() {
+                words.push(crate::i18n::text("shell.dock.has-minimized"));
+            }
+        }
+    }
+    // What the app signals (DOCK.md §6): said, not only painted.
+    if let Some(n) = item.signal.count {
+        words.push(crate::i18n::count("shell.dock.pending", n));
+    }
+    if let Some(p) = item.signal.progress {
+        words.push(crate::i18n::format(
+            "shell.dock.progress",
+            &[("percent", &(p * 100.).round().to_string())],
+        ));
+    }
+    if item.signal.attention {
+        words.push(crate::i18n::text("shell.dock.attention"));
+    }
+    if matches!(click, Some(Action::Unavailable)) {
+        words.push(crate::i18n::text("shell.dock.unavailable"));
+    }
+    words.join(", ")
+}
+
 #[cfg(test)]
 mod anchor_tests {
     #[test]
@@ -3436,6 +3561,84 @@ mod hold_expiry_tests {
             Arc::new(frame),
             waker,
         )
+    }
+
+    /// What a reader hears of each item, in the order drawn (DOCK.md §7): a button by its
+    /// name with its state after it, disabled when it cannot act; the separator a slider
+    /// holding the icon size.
+    #[test]
+    fn a_reader_hears_each_item_by_its_name_and_state_and_the_separator_as_the_size() {
+        let mut dock = dock();
+        let app = |key: &str, windows| Item {
+            key: key.into(),
+            kind: Kind::App {
+                id: format!("{key}.desktop"),
+                generation: 1,
+                launchable: false,
+                pinned: true,
+            },
+            label: key.into(),
+            windows,
+            minimized: vec![],
+            signal: Default::default(),
+        };
+        let bare = |key: &str, kind| Item {
+            key: key.into(),
+            kind,
+            label: key.into(),
+            windows: vec![],
+            minimized: vec![],
+            signal: Default::default(),
+        };
+        let mut frame = (*dock.frame).clone();
+        frame.view.items = vec![
+            app("files", vec![]),
+            bare("separator:0", Kind::Separator),
+            app("term", vec![7]),
+            bare("trash", Kind::Trash),
+        ];
+        frame.can_launch = false;
+        frame.trash = Some(crate::trash::TrashState {
+            full: true,
+            partial: false,
+        });
+        frame.prefs.icon_size = 64;
+        dock.frame = Arc::new(frame);
+        let said: Vec<_> = dock
+            .frame
+            .view
+            .items
+            .iter()
+            .map(|i| dock.reader_item(i))
+            .collect();
+        let trash = &said[3];
+        assert_eq!(trash.name, "Trash");
+        assert!(trash.description.starts_with("contains items"));
+        assert!(
+            !trash.enabled,
+            "no launch service: the Trash cannot open either"
+        );
+        // No launch service: a closed app is said to be unavailable and is disabled; a
+        // running one still focuses its window.
+        assert!(!said[0].enabled && said[0].description.contains("cannot be opened now"));
+        assert!(said[2].enabled && said[2].description == "running");
+        let size = said[1]
+            .size
+            .as_ref()
+            .expect("the separator is the size adjuster");
+        assert_eq!(
+            (size.min, size.max, size.current),
+            (
+                f64::from(crate::resize::MIN),
+                f64::from(crate::resize::MAX),
+                64.
+            )
+        );
+        assert!(
+            said.iter()
+                .enumerate()
+                .all(|(n, i)| i.size.is_some() == (n == 1))
+        );
     }
 
     #[test]

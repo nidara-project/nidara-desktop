@@ -87,7 +87,7 @@ impl Chooser {
                 self.chosen = Some(n);
                 true
             }
-            ("chooser-window" | "chooser-bare", _) => true,
+            ("chooser-window" | "chooser-bare" | "chooser-marks", _) => true,
             _ => false,
         }
     }
@@ -159,7 +159,9 @@ pub fn page(m: &Chooser, t: &TypeScale) -> Vec<Node> {
                          count in its corner. Each is placed exactly where the dock puts it, \
                          off the pixel grid, as the dock's icons glide when they magnify. The \
                          one-pixel line between the dock's sections, DockMark::Rule, is not \
-                         shown: it is placed in pixels of the dock's own surface.",
+                         shown: it is placed in pixels of the dock's own surface. Each icon is \
+                         a DockItem a reader hears by the app's name and its state; it paints \
+                         nothing, and the dock's ring shows its focus.",
                     ),
                 ],
             )
@@ -192,7 +194,7 @@ pub fn page(m: &Chooser, t: &TypeScale) -> Vec<Node> {
 /// work and with a count; the second running.
 fn marks(t: &TypeScale) -> Node {
     use nk::Widget;
-    use nk::assemblies::{DockCount, DockMark};
+    use nk::assemblies::{DockCount, DockItem, DockMark};
     let white = |a: u8| [255, 255, 255, a];
     let icon = |key: &str| nk::Image::new(format!("chooser/marks/{key}"), ICON_ID, 64.).picture();
     let mut figure = t.style(Type::Caption, Weight::Medium);
@@ -239,6 +241,16 @@ fn marks(t: &TypeScale) -> Node {
         }
         .node("chooser/marks/count"),
     )
+    .layer_in(
+        [20., 10., 64., 64.],
+        DockItem {
+            name: "Text Editor".into(),
+            description: "running, 3 waiting, 60%".into(),
+            enabled: true,
+            size: None,
+        }
+        .node("chooser/marks/item-one", "chooser-marks"),
+    )
     .layer_in([136., 10., 64., 64.], icon("two"))
     .layer_in(
         [165.5, 80., 5., 5.],
@@ -247,6 +259,16 @@ fn marks(t: &TypeScale) -> Node {
             ink: white(230),
         }
         .node("chooser/marks/dot-two"),
+    )
+    .layer_in(
+        [136., 10., 64., 64.],
+        DockItem {
+            name: "Text Editor".into(),
+            description: "running".into(),
+            enabled: true,
+            size: None,
+        }
+        .node("chooser/marks/item-two", "chooser-marks"),
     )
     .into()
 }

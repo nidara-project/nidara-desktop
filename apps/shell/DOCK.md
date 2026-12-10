@@ -481,13 +481,15 @@ As built:
 - Hyalo gives an `exclusive` top/overlay layer the keyboard at once and keeps it there
   (as sway, KDE and niri do), so the dock gives it back itself: Escape, acting, losing
   the focus, or the focused window changing under it (a click on another window).
-- The tree (`semantics.rs`): a `Window` named Dock, one `Button` per item in drawn order
+- The tree (built by the kit from the strip's `nk::assemblies::DockItem` controls, published
+  through `nk::Host`, #1296 step 3b): a `Window` named Dock, one `Button` per item in drawn order
   (separators as a `Slider` named Icon size, the size adjuster: its value is the
   committed size in px, `SetValue` asks Config1 for a new one), the state in the description (running, minimized window,
   has minimized windows, not installed, cannot be opened now), disabled when a click
   would do nothing, the roving focus as `focused`. Activate does what a click does, with
-  no activation token (there is no input event behind it). Requests made against an
-  older tree are dropped. The dock uses the shared settings-data translation catalogue.
+  no activation token (there is no input event behind it). The roving focus is the kit's
+  focus on that control, and Enter is answered by it (a disabled item does nothing).
+  Requests made against an older tree are dropped. The dock uses the shared settings-data translation catalogue.
 - The skin stays dark whatever the system mode (owner's decision). Reduce transparency
   (`org.nidara.appearance`) picks the tokens' solid variant.
 - Once the dock has a valid look, menu opening can use it while the kit's reader

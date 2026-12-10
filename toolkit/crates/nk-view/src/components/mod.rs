@@ -85,7 +85,7 @@ pub use badge::Badge;
 pub use button::{Button, ButtonAppearance};
 pub use check::Check;
 pub use cropper::{Crop, CropArea, Cropper};
-pub use dock_marks::{DockCount, DockMark, hand_over};
+pub use dock_marks::{DockCount, DockItem, DockMark, DockSize, hand_over};
 pub use painted::{Painted, Painter, SlotFrame};
 pub use picture::Picture;
 pub use picture_grid::{PictureGrid, PictureTile};
@@ -510,6 +510,7 @@ pub enum Part {
     PictureTile(PictureTile),
     DockMark(DockMark),
     DockCount(DockCount),
+    DockItem(DockItem),
 }
 impl Part {
     pub fn configured(&self, property: Configure) -> Self {
@@ -571,6 +572,7 @@ impl Part {
             Self::PictureTile(c) => c,
             Self::DockMark(c) => c,
             Self::DockCount(c) => c,
+            Self::DockItem(c) => c,
         }
     }
 }
