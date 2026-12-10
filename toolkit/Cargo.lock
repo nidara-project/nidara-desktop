@@ -1303,6 +1303,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "nidara-settings"
+version = "0.1.0"
+dependencies = [
+ "async-channel",
+ "async-io",
+ "futures-lite",
+ "image",
+ "jpeg-decoder",
+ "libc",
+ "nidara-kit",
+ "nk-a11y",
+ "nk-icons",
+ "nk-platform",
+ "nk-render",
+ "nk-text",
+ "nk-wayland",
+ "serde",
+ "serde_json",
+ "unicode-normalization",
+ "zbus",
+]
+
+[[package]]
 name = "nidara-shell"
 version = "0.1.0"
 dependencies = [
@@ -1420,29 +1443,6 @@ dependencies = [
  "nk-icons",
  "nk-text",
  "vello_cpu",
-]
-
-[[package]]
-name = "nidara-settings"
-version = "0.1.0"
-dependencies = [
- "async-channel",
- "async-io",
- "futures-lite",
- "image",
- "jpeg-decoder",
- "libc",
- "nidara-kit",
- "nk-a11y",
- "nk-icons",
- "nk-platform",
- "nk-render",
- "nk-text",
- "nk-wayland",
- "serde",
- "serde_json",
- "unicode-normalization",
- "zbus",
 ]
 
 [[package]]

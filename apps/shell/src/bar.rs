@@ -245,10 +245,8 @@ pub struct Bar {
     /// A chosen row waiting for its activation token.
     pending: Option<(nk_wayland::TokenRequest, Command)>,
     waker: nk_wayland::Waker,
-    a11y: Option<nk_a11y::bridge::Bridge>,
-    a11y_failed: bool,
-    a11y_requests: Option<Receiver<(u64, nk_a11y::Request)>>,
-    revision: u64,
+    /// The reader's tree as last published, names included: a name or a banner changing
+    /// renews the tree (the host keeps the link, `Host::publish`).
     shape: Vec<(NodeId, Role, Vec<Action>, String)>,
     /// This output's logical origin: tray calls take global points.
     origin: (i32, i32),
@@ -329,6 +327,8 @@ impl Bar {
             .and_then(|d| d.format("%x").ok())
             .map_or(m::Order::DayFirst, |s| m::order_of(&s));
         let mut host = nk::Host::new();
+        // A reader's request wakes the bar, so it is answered at once.
+        host.wake_on_reader(waker.clone());
         // First, so every panel and banner is over it.
         let row_id = host.add(crate::bar_row::view(), nk::Takes::Panes);
         let cc_id = host.add(crate::cc::grid_view(), nk::Takes::Bounds);
@@ -396,10 +396,6 @@ impl Bar {
             popups: 0,
             pending: None,
             waker,
-            a11y: None,
-            a11y_failed: false,
-            a11y_requests: None,
-            revision: 0,
             shape: vec![],
             origin,
             tray_menu: None,
@@ -2186,47 +2182,19 @@ impl Bar {
             .iter()
             .map(|b| (b.instance, b.content))
             .collect();
-        if shape != self.shape || cards != self.card_shape || self.revision == 0 {
-            self.card_shape = cards;
-            self.shape = shape;
-            self.revision += 1;
-        }
-        match &self.a11y {
-            Some(bridge) => {
-                if !self.a11y_failed
-                    && let Err(error) = bridge.check()
-                {
-                    eprintln!("nidara-shell: the bar's accessibility failed: {error}");
-                    self.a11y_failed = true;
-                }
-                if self.a11y_failed {
-                    return;
-                }
-                while bridge.published.try_recv().is_ok() {}
-                if let Err(e) = bridge.update(self.revision, tree) {
-                    eprintln!("nidara-shell: the bar's accessibility stopped: {e}");
-                }
-            }
-            None => {
-                let mut bridge = nk_a11y::bridge::Bridge::new(self.revision, tree);
-                // Forwarded with this bar's waker, so a request is handled at once.
-                let (requests, rx) = std::sync::mpsc::channel();
-                let from = std::mem::replace(&mut bridge.requests, std::sync::mpsc::channel().1);
-                let waker = self.waker.clone();
-                let _ = std::thread::Builder::new()
-                    .name("bar-a11y".into())
-                    .spawn(move || {
-                        for r in from {
-                            if requests.send(r).is_err() {
-                                return;
-                            }
-                            let _ = waker.wake();
-                        }
-                    });
-                self.a11y = Some(bridge);
-                self.a11y_requests = Some(rx);
-            }
-        }
+        // A name or a banner changing outdates what the reader asked about the tree before;
+        // otherwise only a change of shape does, so a frame that only moves keeps it.
+        let renew = shape != self.shape || cards != self.card_shape;
+        self.card_shape = cards;
+        self.shape = shape;
+        self.host.publish(
+            tree,
+            if renew {
+                nk::ReaderRevision::Every
+            } else {
+                nk::ReaderRevision::Shape
+            },
+        );
     }
 
     /// The reader id the row last published for `item`.
@@ -2255,12 +2223,12 @@ impl Bar {
 
     /// Requests made against an older tree are dropped.
     fn a11y(&mut self, w: &mut Surface) {
-        let Some(rx) = &self.a11y_requests else {
-            return;
-        };
-        let requests: Vec<_> = rx.try_iter().collect();
-        for (revision, request) in requests {
-            if revision != self.revision {
+        if self.host.reader_retry_due() {
+            // The link was lost and its wait is over: the tree goes out again.
+            self.publish_semantics(w);
+        }
+        for (request, current) in self.host.reader_requests_all() {
+            if !current {
                 // A centre's control keeps its id while cards arrive (ids stay with their
                 // keys), so a request made against an older tree still names it.
                 let current_nc = match &request {
