@@ -679,6 +679,12 @@ impl Overlay {
     pub fn layer_at(self, x: f64, y: f64, child: impl Into<Node>) -> Self {
         Self(self.0.layer_at(x, y, child.into()))
     }
+    /// A layer placed exactly at `frame` (x, y from the base's top-left, then its size), off
+    /// the device-pixel grid, it and all it holds: for what moves continuously, as a dock's
+    /// magnified icons do. Anything that rests stays on the grid (`layer`, `layer_at`).
+    pub fn layer_in(self, frame: crate::Rect, child: impl Into<Node>) -> Self {
+        Self(self.0.layer_in(frame, child.into()))
+    }
 }
 widget!(
     /// Tiles on a grid of square cells: `columns` cells of `unit`, `gap` apart (`Gtk.Grid`).

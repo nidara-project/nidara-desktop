@@ -2988,7 +2988,11 @@ impl ViewState {
                         .unwrap_or_else(|| tokens.look.ink(icon.ink));
                     let c = c.with_alpha(c.components[3] * icon.alpha as f32);
                     if let Some(art) = art {
-                        canvas.clip(rect(&visible));
+                        // Cut by what holds it, not by its own rectangle: a picture placed
+                        // between pixels (`Layer::frame`) keeps its edges' antialiasing.
+                        if let Some(cut) = p.clip {
+                            canvas.clip(rect(&cut));
+                        }
                         let alpha = p.alpha * icon.alpha;
                         if alpha < 1. {
                             canvas.push_opacity(alpha);
@@ -3007,7 +3011,9 @@ impl ViewState {
                         if icon.mark {
                             avatar_mark(canvas, &p.rect, content(c), content(tokens.look.surface));
                         }
-                        canvas.pop_clip();
+                        if p.clip.is_some() {
+                            canvas.pop_clip();
+                        }
                         continue;
                     }
                     // A picture with no glyph to stand in for it draws nothing; an avatar

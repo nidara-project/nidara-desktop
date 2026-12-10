@@ -4029,6 +4029,10 @@ mod catalogue_tests {
             "when a surface that is no app window (the dock) shows the tooltip it opens",
         ),
         ("assemblies::WindowEntry", "a window a WindowChooser offers"),
+        (
+            "assemblies::hand_over",
+            "how a DockMark::Rule moves from one pixel to the next",
+        ),
         ("assemblies::FontChoice", "what a FontDialog chose"),
         ("assemblies::FontDialogLabels", "a FontDialog's words"),
         ("assemblies::FontSize", "a FontDialog's size"),

@@ -69,7 +69,6 @@ pub struct Dock {
     cycle: crate::cycle::Cycle,
     /// Token requests in flight, and what each will start once it has its token.
     pending: HashMap<TokenRequest, Request>,
-    trash_icon: Option<Arc<nk_icons::Icon>>,
     /// The minimized windows' pictures this dock shows (thumbs.rs).
     thumbs: crate::thumbs::Thumbs,
     published: BTreeMap<u64, [f64; 4]>,
@@ -97,6 +96,13 @@ pub struct Dock {
     /// Holds the open popup's widget, the kit's menu or popover (`nk::Host::hold`); the dock
     /// draws itself and has no views of its own.
     host: nk::Host,
+    /// The strip's view in `host`: the icons and their marks, laid out where the dock's
+    /// geometry puts them and painted by the kit (#1296 step 3a).
+    strip: nk::ViewId,
+    /// The strip's view has the look's style (false again when the look changes).
+    strip_styled: bool,
+    /// The pictures the strip's icons name: each item's art, a minimized window's picture.
+    strip_glyphs: Option<nk::Glyphs>,
     look: Option<Look>,
     /// Popups opened so far: each takes its own semantic ID range.
     popups: u64,
@@ -209,10 +215,11 @@ impl Dock {
         output_name: String,
         output_size: (u32, u32),
         frame: Arc<Frame>,
-        trash_icon: Option<Arc<nk_icons::Icon>>,
         waker: Waker,
     ) -> Self {
         let layout = Self::lay(&frame, output_size);
+        let mut host = nk::Host::new();
+        let strip = host.add(nk::HostView::new(1), nk::Takes::Bounds);
         let hide = crate::autohide::Hide::new(frame.prefs.auto_hide);
         Self {
             locale_generation: crate::i18n::generation(),
@@ -258,7 +265,6 @@ impl Dock {
             middle: None,
             cycle: Default::default(),
             pending: HashMap::new(),
-            trash_icon,
             thumbs: Default::default(),
             published: BTreeMap::new(),
             keyboard_seen: 0,
@@ -272,7 +278,10 @@ impl Dock {
             waker,
             popup: None,
             raster: nk_render::RetainedFrame::default(),
-            host: nk::Host::new(),
+            host,
+            strip,
+            strip_styled: false,
+            strip_glyphs: None,
             look: None,
             popups: 0,
             swallow: false,
@@ -2278,12 +2287,49 @@ impl Dock {
         self.settling = settling;
     }
 
-    fn paint_item(&self, c: &mut Canvas, n: usize, item: &Item, now: Instant) {
+    /// The strip as the kit's view (#1296 step 3a): each item's art an `nk::Image` picture and
+    /// its marks the kit's dock marks (`nk::assemblies::DockMark`), each placed exactly where
+    /// the dock's geometry draws it, off the pixel grid, since magnification and slides move
+    /// them continuously; the counts last, over every icon. With it, the pictures its images
+    /// name.
+    fn strip(&mut self, now: Instant, scale: f64) -> (nk::Node, HashMap<String, Arc<Raster>>) {
+        use nk::Widget;
+        let counts = self.count_figures(now);
+        let (w, h) = self.layout.size;
+        let mut strip = nk::Overlay::new(
+            "dock",
+            nk::Spacer::new("dock/room")
+                .width(f64::from(w))
+                .height(f64::from(h)),
+        );
+        let mut pictures = HashMap::new();
+        let frame = self.frame.clone();
+        for (n, item) in frame.view.items.iter().enumerate() {
+            strip = self.strip_item(strip, &mut pictures, n, item, now, scale);
+        }
+        for (key, pill, count) in counts {
+            strip = strip.layer_in(pill, count.node(format!("{key}/count")));
+        }
+        (strip.into(), pictures)
+    }
+
+    /// Item `n`'s art and marks, in the order they are drawn: an accepted drop's highlight
+    /// under the art, then the art, then the focus ring, the progress and the running dot.
+    fn strip_item(
+        &self,
+        mut strip: nk::Overlay,
+        pictures: &mut HashMap<String, Arc<Raster>>,
+        n: usize,
+        item: &Item,
+        now: Instant,
+        scale: f64,
+    ) -> nk::Overlay {
+        use nk::assemblies::DockMark;
         if self.away(&item.key) {
-            return;
+            return strip;
         }
         let Some([x, y, w, h]) = self.placed(n, item, now) else {
-            return;
+            return strip;
         };
         let r = Rect {
             x: x as f32,
@@ -2291,15 +2337,24 @@ impl Dock {
             width: w as f32,
             height: h as f32,
         };
+        let at = |r: Rect| {
+            [
+                f64::from(r.x),
+                f64::from(r.y),
+                f64::from(r.width),
+                f64::from(r.height),
+            ]
+        };
+        let key = &item.key;
         let ink = if self.frame.dark {
-            rgba(255, 255, 255, 255)
+            [255, 255, 255, 255]
         } else {
-            rgba(0, 0, 0, 255)
+            [0, 0, 0, 255]
         };
         let faint = if self.frame.dark {
-            rgba(255, 255, 255, 64)
+            [255, 255, 255, 64]
         } else {
-            rgba(0, 0, 0, 56)
+            [0, 0, 0, 56]
         };
         if matches!((&self.dropping, &item.kind),
             (Some(crate::drops::Target::Open { id, generation }), Kind::App { id: app, generation: current, .. })
@@ -2307,72 +2362,69 @@ impl Dock {
         {
             // Accepted drop target: the ordinary selection ink, around the full icon.
             let pad = (w * 0.06) as f32;
-            c.rounded_rect(
-                Rect {
-                    x: r.x - pad,
-                    y: r.y - pad,
-                    width: r.width + 2. * pad,
-                    height: r.height + 2. * pad,
-                },
-                w * 0.26,
-                faint,
+            let around = Rect {
+                x: r.x - pad,
+                y: r.y - pad,
+                width: r.width + 2. * pad,
+                height: r.height + 2. * pad,
+            };
+            strip = strip.layer_in(
+                at(around),
+                DockMark::Fill {
+                    radius: w * 0.26,
+                    ink: faint,
+                }
+                .node(format!("{key}/drop")),
             );
         }
+        let mut picture = |strip: nk::Overlay, part: &str, art: &Arc<Raster>, rect: Rect| {
+            let id = format!("{key}/{part}");
+            pictures.insert(id.clone(), art.clone());
+            strip.layer_in(
+                at(rect),
+                nk::Image::new(id.clone(), id, f64::from(rect.width)).picture(),
+            )
+        };
         match &item.kind {
-            // One physical pixel, on the grid where it rests (a hairline between pixels reads
-            // as a thick blurred one) and carried from there as its neighbours move, handed
-            // from pixel to pixel by `hand_over`. Its ink is the TS dock's
+            // One physical pixel, on the grid where it rests and carried from there as its
+            // neighbours move (`nk::assemblies::DockMark::Rule`). Its ink is the TS dock's
             // `--nidara-text-disabled` (white at 0.3).
             Kind::Separator => {
-                let (v, alpha) = (if self.frame.dark { 255 } else { 0 }, 77.);
-                let s = c.scale();
-                let horizontal = self.layout.position.horizontal();
-                let Some(at) = self.rule_at(n, (x, y), s) else {
-                    return;
+                let Some(along) = self.rule_at(n, (x, y), scale) else {
+                    return strip;
                 };
-                let at = at + self.rules.get(&n).copied().unwrap_or(0.);
-                let (pixel, next) = hand_over(at);
-                for (k, share) in [(pixel, 1. - next), (pixel + 1., next)] {
-                    if share <= 0. {
-                        continue;
+                let v = if self.frame.dark { 255 } else { 0 };
+                strip = strip.layer_in(
+                    at(r),
+                    DockMark::Rule {
+                        at: along + self.rules.get(&n).copied().unwrap_or(0.),
+                        horizontal: self.layout.position.horizontal(),
+                        ink: [v, v, v, 77],
                     }
-                    let along = (k / s) as f32;
-                    let px = (1. / s) as f32;
-                    let line = if horizontal {
-                        Rect {
-                            x: along,
-                            width: px,
-                            ..r
-                        }
-                    } else {
-                        Rect {
-                            y: along,
-                            height: px,
-                            ..r
-                        }
-                    };
-                    c.rect(line, rgba(v, v, v, (alpha * share).round() as u8));
-                }
+                    .node(format!("{key}/rule")),
+                );
             }
             Kind::Trash => {
                 // The theme's Trash, full or empty as it is; Nidara's own symbol on a faint
                 // tile only when the theme has none (or Applications1 cannot say).
                 let full = self.frame.trash.is_some_and(|t| t.full);
-                let key = if full { TRASH_FULL } else { TRASH_EMPTY };
-                if let Some(art) = self.art(key, w) {
-                    c.image(art, r, ImageFit::Contain);
+                let name = if full { TRASH_FULL } else { TRASH_EMPTY };
+                if let Some(art) = self.art(name, w) {
+                    strip = picture(strip, "art", art, r);
                 } else {
-                    c.rounded_rect(r, w * 0.22, faint);
-                    if let Some(icon) = &self.trash_icon {
-                        let inset = w * 0.22;
-                        let i = Rect {
-                            x: (x + inset) as f32,
-                            y: (y + inset) as f32,
-                            width: (w - 2. * inset) as f32,
-                            height: (h - 2. * inset) as f32,
-                        };
-                        c.icon(icon, i, ink);
-                    }
+                    strip = strip.layer_in(
+                        at(r),
+                        DockMark::Fill {
+                            radius: w * 0.22,
+                            ink: faint,
+                        }
+                        .node(format!("{key}/tile")),
+                    );
+                    let inset = w * 0.22;
+                    strip = strip.layer_in(
+                        [x + inset, y + inset, w - 2. * inset, h - 2. * inset],
+                        nk::Image::new(format!("{key}/glyph"), "nd-user-trash", w - 2. * inset),
+                    );
                 }
             }
             // A minimized window still on its way: nothing yet. Hyalo draws it shrinking into
@@ -2383,8 +2435,8 @@ impl Dock {
             // the bottom-right corner (the TS dock's BADGE share), so two windows of one app
             // tell which app and which window. The app's icon alone until the picture comes.
             Kind::Minimized { window, app } if self.thumbs.get(*window).is_some() => {
-                if let Some(picture) = self.thumbs.get(*window) {
-                    c.image(picture, r, ImageFit::Contain);
+                if let Some(thumb) = self.thumbs.get(*window) {
+                    strip = picture(strip, "window", thumb, r);
                 }
                 if let Some(icon) = app.as_deref().and_then(|a| self.frame.icons.get(a)) {
                     let b = (w.min(h) * BADGE) as f32;
@@ -2394,7 +2446,7 @@ impl Dock {
                         width: b,
                         height: b,
                     };
-                    c.image(icon, badge, ImageFit::Contain);
+                    strip = picture(strip, "badge", icon, badge);
                 }
             }
             kind => {
@@ -2405,10 +2457,9 @@ impl Dock {
                     Kind::Folder { .. } | Kind::File { .. } => Some(item.key.as_str()),
                     _ => None,
                 };
-                match id.and_then(|id| self.art(id, w)) {
-                    Some(icon) => c.image(icon, r, ImageFit::Contain),
-                    None => c.image(&crate::icon_memory::generic().raster, r, ImageFit::Contain),
-                }
+                let generic = crate::icon_memory::generic();
+                let art = id.and_then(|id| self.art(id, w)).unwrap_or(&generic.raster);
+                strip = picture(strip, "art", art, r);
             }
         }
         if self.focused_slot() == Some(n) {
@@ -2420,11 +2471,18 @@ impl Dock {
                 width: r.width + 2. * grow,
                 height: r.height + 2. * grow,
             };
-            c.rounded_ring(ring, w * 0.22 + grow as f64, 2., ink);
+            strip = strip.layer_in(
+                at(ring),
+                DockMark::Ring {
+                    radius: w * 0.22 + grow as f64,
+                    width: 2.,
+                    ink,
+                }
+                .node(format!("{key}/focus")),
+            );
         }
         if let Some(p) = item.signal.progress {
-            // Along the icon's foot: a dark rim, so it reads over light art, around a faint
-            // ink track, so it reads over dark art; an ink fill.
+            // Along the icon's foot.
             let bar = (h * 0.09).max(2.);
             let track = Rect {
                 x: (x + w * 0.12) as f32,
@@ -2432,91 +2490,131 @@ impl Dock {
                 width: (w * 0.76) as f32,
                 height: bar as f32,
             };
-            let rim = (bar * 0.3) as f32;
-            let outer = Rect {
-                x: track.x - rim,
-                y: track.y - rim,
-                width: track.width + 2. * rim,
-                height: track.height + 2. * rim,
-            };
-            c.rounded_rect(outer, bar / 2. + rim as f64, rgba(0, 0, 0, 150));
-            c.rounded_rect(track, bar / 2., rgba(255, 255, 255, 70));
-            if p > 0. {
-                let fill = Rect {
-                    width: (track.width as f64 * p).max(bar) as f32,
-                    ..track
-                };
-                c.rounded_rect(fill, bar / 2., ink);
-            }
+            strip = strip.layer_in(
+                at(track),
+                DockMark::Progress { value: p, bar, ink }.node(format!("{key}/progress")),
+            );
         }
         // The kit's `INK.solid` (0.9), as the TS dock's running dot.
         let mark = if self.frame.dark {
-            rgba(255, 255, 255, 230)
+            [255, 255, 255, 230]
         } else {
-            rgba(0, 0, 0, 230)
+            [0, 0, 0, 230]
         };
         let d = DOT * self.layout.scale.max(0.4);
         // Attention never changes the dot (owner, 2026-11-02): it only lifts the icon.
         if self.frame.prefs.indicators
             && item.running()
             && !matches!(item.kind, Kind::Minimized { .. })
-            && let Some(dot) = self.dot(n, d, c.scale())
+            && let Some(dot) = self.dot(n, d, scale)
         {
-            c.rounded_rect(dot, f64::from(dot.width) / 2., mark);
+            strip = strip.layer_in(
+                at(dot),
+                DockMark::Fill {
+                    radius: f64::from(dot.width) / 2.,
+                    ink: mark,
+                }
+                .node(format!("{key}/dot")),
+            );
         }
+        strip
     }
 
-    /// A count: a pill in the icon's top-right corner, inside its square (a long figure
-    /// grows it to the left), the danger colour with a white figure (ink with a dark one
-    /// when the tokens lack it). Drawn after every icon, over its own icon's art.
-    fn paint_count(&mut self, c: &mut Canvas, n: usize, item: &Item, count: u64, now: Instant) {
-        let Some([x, y, w, _]) = self.placed(n, item, now) else {
-            return;
+    /// Lays the strip out for this frame: its tree, the pictures it names, and the look's
+    /// style the first time. False when it cannot be shown (no interface glyphs).
+    fn show_strip(&mut self, scale: f64) -> bool {
+        let now = Instant::now();
+        self.settle_rules(scale, now);
+        self.ease_slides(now);
+        if self.strip_glyphs.is_none() {
+            match nk_icons::Icons::new("", &[], &crate::paths::icon_reference()) {
+                Ok(icons) => self.strip_glyphs = Some(nk::Glyphs::new(icons)),
+                Err(e) => {
+                    eprintln!("nidara-shell: the dock's strip has no glyphs: {e}");
+                    return false;
+                }
+            }
+        }
+        let (tree, pictures) = self.strip(now, scale);
+        if let Some(glyphs) = self.strip_glyphs.as_mut() {
+            glyphs.set_pictures(pictures);
+        }
+        let Some(look) = self.look.as_mut() else {
+            return false;
         };
-        let pill = w * COUNT;
-        let (back, figure) = match self.frame.tokens.as_ref().and_then(|t| {
-            let c = t["danger"].as_array()?;
-            let b = |n: usize| c.get(n)?.as_u64().map(|v| v as u8);
-            Some([b(0)?, b(1)?, b(2)?])
-        }) {
-            Some([r, g, b]) => (rgba(r, g, b, 255), rgba(255, 255, 255, 255)),
-            None => (rgba(255, 255, 255, 235), rgba(0, 0, 0, 255)),
-        };
-        let text = if count > 999 {
-            "999+".to_string()
-        } else {
-            count.to_string()
-        };
-        let layout = self.look.as_mut().and_then(|look| {
+        let view = self.host.view_mut(self.strip);
+        if !self.strip_styled {
+            view.set_style(look.window.tokens.clone(), look.window.types.clone(), true);
+            view.state_mut().set_slides(false);
+            self.strip_styled = true;
+        }
+        let (w, h) = self.layout.size;
+        view.show(
+            &tree,
+            [0., 0., f64::from(w), f64::from(h)],
+            scale,
+            &mut look.text,
+        )
+    }
+
+    /// Each count's item key, pill and figure: a pill in the icon's top-right corner, inside
+    /// its square (a long figure grows it to the left), the danger colour with the figure in
+    /// the primary ink, drawn after every icon, over its own icon's art.
+    fn count_figures(
+        &mut self,
+        now: Instant,
+    ) -> Vec<(String, [f64; 4], nk::assemblies::DockCount)> {
+        let mut out = Vec::new();
+        let frame = self.frame.clone();
+        for (n, item) in frame.view.items.iter().enumerate() {
+            let Some(count) = item.signal.count else {
+                continue;
+            };
+            if self.away(&item.key) {
+                continue;
+            }
+            let Some([x, y, w, _]) = self.placed(n, item, now) else {
+                continue;
+            };
+            let Some(look) = self.look.as_mut() else {
+                continue;
+            };
+            let pill = w * COUNT;
+            let text = if count > 999 {
+                "999+".to_string()
+            } else {
+                count.to_string()
+            };
             let mut style = look.base.clone();
             style.size = (pill * 0.62) as f32;
             // The menus' weight: the fonts have no bold of their own to reach for, and the
             // text engine refuses to fake one.
             style.weight = look.menu_text().weight;
-            look.text
-                .layout(&text, &style, 4096.)
-                .map_err(|e| eprintln!("nidara-shell: a count's figure: {e}"))
-                .ok()
-        });
-        let size = layout.as_ref().map(|l| l.measured_size());
-        let [bx, by, width, _] =
-            count_rect([x, y, w], pill, size.map_or(0., |s| f64::from(s.width)));
-        let r = Rect {
-            x: bx as f32,
-            y: by as f32,
-            width: width as f32,
-            height: pill as f32,
-        };
-        c.rounded_rect(r, pill / 2., back);
-        if let (Some(layout), Some(size)) = (layout, size) {
-            let origin = (
-                (bx + (width - size.width as f64) / 2.) as f32,
-                (by + (pill - size.height as f64) / 2.) as f32,
-            );
-            if let Err(e) = c.layout(&layout, origin, figure) {
-                eprintln!("nidara-shell: a count's figure: {e}");
-            }
+            let size = match look.text.layout(&text, &style, 4096.) {
+                Ok(layout) => layout.measured_size(),
+                Err(e) => {
+                    eprintln!("nidara-shell: a count's figure: {e}");
+                    continue;
+                }
+            };
+            let [bx, by, width, _] = count_rect([x, y, w], pill, f64::from(size.width));
+            let figure = [
+                (width - f64::from(size.width)) / 2.,
+                (pill - f64::from(size.height)) / 2.,
+                width,
+                pill,
+            ];
+            out.push((
+                item.key.clone(),
+                [bx, by, width, pill],
+                nk::assemblies::DockCount {
+                    text,
+                    style,
+                    figure,
+                },
+            ));
         }
+        out
     }
 }
 
@@ -2581,6 +2679,7 @@ impl Application for Dock {
             && self.remove_tip.is_none()
             && self.look.as_mut().is_some_and(Look::refresh)
         {
+            self.strip_styled = false;
             w.redraw();
         }
         if !self.icons_presented && !self.waiting_for_icons() {
@@ -2939,46 +3038,50 @@ impl Application for Dock {
                 .finish()
                 .into());
         }
+        self.icons_presented = true;
+        let shown =
+            !self.frame.hidden && f.width == self.layout.size.0 && f.height == self.layout.size.1;
+        // The strip, laid out by the kit where the dock's geometry puts it.
+        let strip = shown && self.ensure_look("the dock's strip") && self.show_strip(f.scale);
         // Kept from frame to frame: a change repaints only what it changed (#1200 point 3).
         let mut raster = std::mem::take(&mut self.raster);
+        let (host, view, look, glyphs) = (
+            &self.host,
+            self.strip,
+            self.look.as_ref(),
+            self.strip_glyphs.as_mut(),
+        );
+        let (dark, glass) = (self.frame.dark, self.shown.glass);
         let kept = raster.paint((f.pixel_width, f.pixel_height), f.scale, 0, |c| {
-            self.icons_presented = true;
-            if !self.frame.hidden && f.width == self.layout.size.0 && f.height == self.layout.size.1
-            {
-                if !f.material {
-                    // No compositor glass (another compositor): an opaque base of our own (D5).
-                    let [x, y, w, h] = self.shown.glass;
-                    let (x, y, w, h) = (x as f32, y as f32, w as f32, h as f32);
-                    let base = if self.frame.dark {
-                        rgba(40, 40, 44, 235)
-                    } else {
-                        rgba(236, 236, 240, 235)
-                    };
-                    c.rounded_rect(
-                        Rect {
-                            x,
-                            y,
-                            width: w,
-                            height: h,
-                        },
-                        (w.min(h) / 2.) as f64,
-                        base,
-                    );
-                }
-                let now = Instant::now();
-                self.settle_rules(f.scale, now);
-                self.ease_slides(now);
-                let frame = self.frame.clone();
-                for (n, item) in frame.view.items.iter().enumerate() {
-                    self.paint_item(c, n, item, now);
-                }
-                for (n, item) in frame.view.items.iter().enumerate() {
-                    if let Some(count) = item.signal.count
-                        && !self.away(&item.key)
-                    {
-                        self.paint_count(c, n, item, count, now);
-                    }
-                }
+            if !shown {
+                return Ok(());
+            }
+            if !f.material {
+                // No compositor glass (another compositor): an opaque base of our own (D5).
+                let [x, y, w, h] = glass;
+                let (x, y, w, h) = (x as f32, y as f32, w as f32, h as f32);
+                let base = if dark {
+                    rgba(40, 40, 44, 235)
+                } else {
+                    rgba(236, 236, 240, 235)
+                };
+                c.rounded_rect(
+                    Rect {
+                        x,
+                        y,
+                        width: w,
+                        height: h,
+                    },
+                    (w.min(h) / 2.) as f64,
+                    base,
+                );
+            }
+            if let (true, Some(look), Some(glyphs)) = (strip, look, glyphs) {
+                let view = host.view(view);
+                let types = view.types().unwrap_or(&look.window.types);
+                let tokens = view.tokens().unwrap_or(&look.window.tokens);
+                view.state()
+                    .paint_with_glyphs(c, tokens.with_types(types), glyphs, None, false)?;
             }
             Ok(())
         });
@@ -3075,19 +3178,6 @@ pub fn run(dock: Dock, output: LayerOutput, wake: WakeSource) -> nk_wayland::Res
 /// instead of stepping a pixel at a time, and keeps the same sub-pixel offset from it.
 fn follow(snapped: f32, rest: f64, now: f64) -> f32 {
     (f64::from(snapped) + now - rest) as f32
-}
-
-/// A one-pixel line at device coordinate `at`: the pixel it starts in and the share of its
-/// ink that the next pixel takes. Split evenly by coverage, a line between two pixels is
-/// two faint ones, which reads blurred while it moves; instead it stays whole in one pixel
-/// near either edge and crosses to the next over the middle `HAND_OVER` of a pixel, easing
-/// in and out of the crossing so it never visibly kicks off or lands: it moves continuously,
-/// never jumps, and a line that stops split settles onto a pixel (`settle`).
-fn hand_over(at: f64) -> (f64, f64) {
-    const HAND_OVER: f64 = 0.6;
-    let pixel = at.floor();
-    let t = ((at - pixel - 0.5) / HAND_OVER + 0.5).clamp(0., 1.);
-    (pixel, t * t * (3. - 2. * t))
 }
 
 /// One item on its way to its slot: how far from it it is drawn, on each axis.
@@ -3236,7 +3326,7 @@ mod anchor_tests {
 
     #[test]
     fn the_separator_moves_whole_most_of_the_way() {
-        use super::hand_over;
+        use nk::assemblies::hand_over;
         // On a pixel and up to just before the middle, all of it in one pixel.
         assert_eq!(hand_over(10.), (10., 0.));
         assert_eq!(hand_over(10.2), (10., 0.));
@@ -3262,7 +3352,8 @@ mod anchor_tests {
 
     #[test]
     fn a_separator_stopped_between_pixels_settles_onto_one() {
-        use super::{hand_over, settle};
+        use super::settle;
+        use nk::assemblies::hand_over;
         // Stopped mid hand-over: split between two pixels.
         let at = 10.5;
         assert_eq!(hand_over(at), (10., 0.5));
@@ -3343,7 +3434,6 @@ mod hold_expiry_tests {
             "test".into(),
             (1920, 1080),
             Arc::new(frame),
-            None,
             waker,
         )
     }
@@ -3362,9 +3452,8 @@ mod hold_expiry_tests {
         assert!(dock.gone.is_none());
         assert_eq!(dock.frame.view.items.len(), 13);
         // A stale drawing snapshot must never kill the output's dock thread.
-        let mut canvas = Canvas::new(1920, 256, 1.);
         for (n, item) in dock.frame.view.items.iter().enumerate() {
-            dock.paint_item(&mut canvas, n, item, Instant::now());
+            strip_of(&dock, n, item, Instant::now());
         }
     }
 
@@ -3418,10 +3507,9 @@ mod hold_expiry_tests {
                     if !magnification {
                         assert!(if dropped { along < 0. } else { along > 0. });
                     }
-                    let mut canvas = Canvas::new(1920, 1080, 1.);
                     for (n, item) in dock.frame.view.items.iter().enumerate() {
                         assert!(dock.placed(n, item, Instant::now()).is_some());
-                        dock.paint_item(&mut canvas, n, item, Instant::now());
+                        strip_of(&dock, n, item, Instant::now());
                     }
                 }
             }
@@ -3433,8 +3521,11 @@ mod hold_expiry_tests {
         let mut dock = dock();
         let item = dock.frame.view.items[12].clone();
         dock.shown.rects.truncate(12);
-        let mut canvas = Canvas::new(1920, 256, 1.);
-        dock.paint_count(&mut canvas, 12, &item, 1, Instant::now());
+        let mut frame = (*dock.frame).clone();
+        frame.view.items[12].signal.count = Some(1);
+        dock.frame = Arc::new(frame);
+        assert!(dock.count_figures(Instant::now()).is_empty());
+        let _ = item;
         assert!(dock.dot(12, DOT, 1.).is_none());
         dock.shown = dock.layout.clone();
         dock.layout.rects.truncate(12);
@@ -3444,9 +3535,23 @@ mod hold_expiry_tests {
         frame.view.items[12].kind = Kind::Separator;
         dock.frame = Arc::new(frame);
         dock.settle_rules(1., Instant::now());
-        dock.paint_item(&mut canvas, 12, &dock.frame.view.items[12], Instant::now());
+        strip_of(&dock, 12, &dock.frame.view.items[12], Instant::now());
         assert!(!dock.rules.contains_key(&12));
     }
+}
+
+/// Item `n` of the strip, as the kit's view would be given it.
+#[cfg(test)]
+fn strip_of(dock: &Dock, n: usize, item: &Item, now: Instant) -> nk::Node {
+    dock.strip_item(
+        nk::Overlay::new("test", nk::Spacer::new("test/room")),
+        &mut HashMap::new(),
+        n,
+        item,
+        now,
+        1.,
+    )
+    .into()
 }
 
 #[cfg(test)]
@@ -3676,11 +3781,7 @@ mod drop_highlight_tests {
         dock.layout = Dock::lay(&dock.frame, dock.output_size);
         dock.shown = dock.layout.clone();
         let now = Instant::now();
-        let paint = |dock: &Dock| {
-            let mut canvas = Canvas::new(1920, 256, 1.);
-            dock.paint_item(&mut canvas, 0, &dock.frame.view.items[0], now);
-            canvas.finish()
-        };
+        let paint = |dock: &Dock| strip_of(dock, 0, &dock.frame.view.items[0], now);
         let plain = paint(&dock);
         dock.dropping = Some(crate::drops::Target::Open {
             id: "pdf.desktop".into(),

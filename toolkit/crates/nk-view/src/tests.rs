@@ -2339,6 +2339,31 @@ fn a_layer_at_a_point_is_placed_there_at_its_natural_size_outside_its_base_too()
 }
 
 #[test]
+fn a_layer_in_a_frame_stays_where_it_is_put_off_the_pixel_grid_with_what_it_holds() {
+    let icon = Node::icon("icon", "nd-window-close", 16.);
+    let inner = Node::overlay("inner", Node::spacer("room")).layer_in([0.25, 0.5, 4.5, 2.5], icon);
+    let view = Node::overlay("over", Node::spacer("base"))
+        .layer_in([10.3, 20.7, 33.4, 31.9], inner)
+        .layer_at(5.3, 5.3, Node::icon("snapped", "nd-window-close", 16.));
+    let s = laid(&view, (200., 100.), 1.);
+    assert_eq!(
+        rect(&s, "inner"),
+        [10.3, 20.7, 33.4, 31.9],
+        "exactly the frame"
+    );
+    assert_eq!(
+        rect(&s, "icon"),
+        [10.3 + 0.25, 20.7 + 0.5, 4.5, 2.5],
+        "what it holds is off the grid too"
+    );
+    assert_eq!(
+        rect(&s, "snapped")[0],
+        5.,
+        "a layer at a point stays on the grid"
+    );
+}
+
+#[test]
 fn a_pane_at_an_opacity_forms_its_glass_and_content_at_it_times_a_reveal() {
     let cell = |k: &str, o: f64| {
         Node::pane(
