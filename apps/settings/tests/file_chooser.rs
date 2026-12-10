@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Actual private D-Bus OpenFile/Response/Close; synthetic portal and parent string, no native UI.
-use nk_settings::file_chooser::{Chooser, Open, Operation, StartError};
+use nidara_settings::file_chooser::{Chooser, Open, Operation, StartError};
 use std::{
     collections::HashMap,
     io::{BufRead, BufReader},
@@ -188,7 +188,7 @@ fn start_for(chooser: &mut Chooser, connection: &Connection, request: u64, direc
                 parent: "wayland:synthetic-parent".into(),
                 title: "Choose wallpaper".into(),
                 images_label: "Images".into(),
-                mimes: nk_settings::file_chooser::WALLPAPER_IMAGES,
+                mimes: nidara_settings::file_chooser::WALLPAPER_IMAGES,
                 current_folder: Some("/home/test".into()),
                 directory,
             },

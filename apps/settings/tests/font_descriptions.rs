@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Independent metadata oracle: Pango parses the serialized Config1 boundary;
 //! rendering remains exclusively Parley. No font map or enumeration is created.
-use nk_settings::font_description::Description;
+use nidara_settings::font_description::Description;
 use nk_text::Slant;
 use std::process::Command;
 

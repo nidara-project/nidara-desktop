@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 [package]
 workspace = "../../toolkit"
-name = "nk-settings"
-description = "The native Settings app of toolkit phase 1 (#915)"
+name = "nidara-settings"
+description = "The native Settings app of the desktop (#915)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

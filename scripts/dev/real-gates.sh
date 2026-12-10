@@ -24,7 +24,7 @@ if [ "${REAL_GATES_NO_BUILD:-}" != 1 ]; then
     cargo build --manifest-path "$repo/toolkit/Cargo.toml" --release --locked -q -p nk-phase0
     if [[ " $* " == *" settings-ime "* || " $* " == *" nk-settings-ime-check.py "* ]]; then
         cargo build --manifest-path "$repo/toolkit/Cargo.toml" --release --locked -q \
-            -p nk-settings --features ime-gates --bin nk-settings-ime
+            -p nidara-settings --features ime-gates --bin nk-settings-ime
     fi
     # The checks read what the package installs as settings-data (NK_SETTINGS_DATA): its pages and
     # strings, then the tokens — the PKGBUILD's two exports, in its order.

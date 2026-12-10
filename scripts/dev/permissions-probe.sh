@@ -17,9 +17,9 @@ real_db="${XDG_DATA_HOME:-$HOME/.local/share}/flatpak/db"
 state() { ls -la --time-style=full-iso "$real_overrides" "$real_db" 2>/dev/null || true; }
 before="$(state)"
 
-( cd "$repo/toolkit" && CARGO_TARGET_DIR="$target" cargo test --locked -p nk-settings \
+( cd "$repo/toolkit" && CARGO_TARGET_DIR="$target" cargo test --locked -p nidara-settings \
     --test permissions --no-run ) >/dev/null 2>&1
-test_bin="$(cd "$repo/toolkit" && CARGO_TARGET_DIR="$target" cargo test --locked -p nk-settings \
+test_bin="$(cd "$repo/toolkit" && CARGO_TARGET_DIR="$target" cargo test --locked -p nidara-settings \
     --test permissions --no-run --message-format=json 2>/dev/null \
     | grep -o '"executable":"[^"]*permissions-[^"]*"' | tail -1 | cut -d'"' -f4)"
 [ -x "$test_bin" ] || { echo "FAIL no test binary"; exit 1; }
