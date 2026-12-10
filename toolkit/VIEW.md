@@ -158,7 +158,7 @@ activations it gives back, each tagged with the view it came from.
 
 **A menu, a popover or a tooltip is a widget** (level 2). It asks its host for room over the
 rest. The host gives it a popup where the role has popups and a sublayer where it has none.
-✅ `LayerMenu` has disappeared into `PopupMenu`: one menu, two places. ✅ So has the window's own list: a window's dropdown opens as `PopupMenu::open_list_popup`, an owner's list on a popup below the owner, its options under their owner in the reader's tree. Where the role has popups
+✅ `LayerMenu` has disappeared into `PopupMenu`: one menu, two places. ✅ So has the window's own list: a window's dropdown opens as `PopupMenu::open_list_popup`, an owner's list on a popup below the owner, its options under their owner in the reader's tree. ✅ And the window's tooltip: the host holds it (`Host::sync_tooltip`) for the view it is given, and it gives way while a list or a popover is open. Where the role has popups
 it opens on one (`PopupMenu::open`); where it has none it opens an owner's list on a layer of the
 surface (`PopupMenu::open_list`), placed by the host's rule (`nk::beside`). The rows, keys,
 pointer, reader and glass are the same in both; the app routes the layer's events to it

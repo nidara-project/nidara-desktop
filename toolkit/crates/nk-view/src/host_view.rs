@@ -384,6 +384,9 @@ pub struct Host {
     /// The first reader id the next popover takes: each takes the ids after the last one's,
     /// since a reader refuses an id given back to a node of another role.
     popover_ids: nk_a11y::NodeId,
+    /// The tooltip showing (VIEW.md §27) and the thing it is for, and when the next is due.
+    tip: Option<(crate::Tooltip, Key)>,
+    tip_timing: crate::TooltipTiming<Key>,
 }
 
 impl Host {
@@ -1334,6 +1337,115 @@ impl Host {
         popover.set_content(w, content, look, text)?;
         popover.follow(w, anchor_of(r), nk_wayland::PopupSide::Below)?;
         popover.sync(w, look, text, glyphs)
+    }
+
+    /// A press, a key or a scroll: no tooltip falls due until the pointer rests on something
+    /// again.
+    pub fn quiet_tooltip(&mut self) {
+        self.tip_timing.press();
+    }
+
+    /// How long until a tooltip falls due, if one is waited for.
+    pub fn tooltip_wait(
+        &self,
+        now: Instant,
+        style: &crate::TooltipStyle,
+    ) -> Option<std::time::Duration> {
+        self.tip_timing.wait(now, style)
+    }
+
+    /// An event of the tooltip's popup, handled; false when the popup is not the tooltip's.
+    pub fn tooltip_event(
+        &mut self,
+        id: nk_wayland::PopupId,
+        event: nk_wayland::PopupEvent,
+        style: &crate::TooltipStyle,
+    ) -> bool {
+        let Some((tip, _)) = self.tip.as_mut().filter(|(t, _)| t.id() == id) else {
+            return false;
+        };
+        if !tip.event(event) {
+            self.tip = None;
+            self.tip_timing.hidden(Instant::now(), style);
+        }
+        true
+    }
+
+    /// Opens, moves, paints or closes the tooltip of what the pointer rests on, or the
+    /// keyboard reached, in the view `id` (VIEW.md §27). The tooltip gives way: there is none
+    /// while the view is hidden, a list or a popover is open, or the surface says it may not
+    /// show one (`allowed`, such as a window that is not active).
+    pub fn sync_tooltip(
+        &mut self,
+        w: &mut Surface,
+        id: ViewId,
+        allowed: bool,
+        look: &crate::WindowLook,
+        text: &mut dyn nk_text::TextBackend,
+    ) {
+        let now = Instant::now();
+        let style = look.tokens.tooltip;
+        let room =
+            allowed && self.views[id.0].shown && self.list.is_none() && self.popover.is_none();
+        let target = self.views[id.0].view.state().tooltip().filter(|_| room);
+        self.tip_timing.over(target.as_ref().map(|t| &t.key), now);
+        let due = self.tip_timing.due(now, &style).cloned();
+        // The one showing goes when it is no longer due, or names another thing, text or look.
+        let keep = match (&self.tip, &target) {
+            (Some((tip, key)), Some(t)) => {
+                due.as_ref() == Some(key)
+                    && &t.key == key
+                    && tip.text() == t.text
+                    && tip.pointing() == t.pointing
+            }
+            _ => false,
+        };
+        if !keep && let Some((tip, _)) = self.tip.take() {
+            tip.close(w);
+            self.tip_timing.hidden(now, &style);
+        }
+        let Some(crate::TooltipAt {
+            key,
+            text: words,
+            rect,
+            pointing,
+        }) = target
+        else {
+            return;
+        };
+        if self.tip.is_none() && due.as_ref() == Some(&key) {
+            match crate::Tooltip::open(
+                w,
+                look,
+                text,
+                &words,
+                anchor_of(rect),
+                nk_wayland::PopupSide::Below,
+                pointing,
+            ) {
+                Ok(tip) => {
+                    self.tip = Some((tip, key));
+                    self.tip_timing.shown();
+                }
+                Err(error) => {
+                    crate::diagnostics::warning(format!("open tooltip {}: {error}", key.0));
+                    // Not again on this thing.
+                    self.tip_timing.press();
+                }
+            }
+        }
+        if let Some((tip, _)) = self.tip.as_mut() {
+            let result = tip
+                .follow(w, anchor_of(rect), nk_wayland::PopupSide::Below)
+                .and_then(|()| tip.sync(w, look));
+            if let Err(error) = result {
+                crate::diagnostics::warning(format!("paint tooltip: {error}"));
+                if let Some((tip, _)) = self.tip.take() {
+                    tip.close(w);
+                }
+                self.tip_timing.press();
+            }
+        }
     }
 
     /// The look changed: the open list takes its owner's new style.

@@ -21,8 +21,8 @@ use nk_a11y::{Request, bridge::Bridge};
 use nk_platform::{exports::Exports, material::panel::PanelMaterial, portal::Appearance};
 use nk_text::TextBackend;
 use nk_wayland::{
-    ControlsLayout, Event, Frame, LayerEvent, LayerId, Material, PopupEvent, PopupSide, Result,
-    Surface, WindowAction, WindowBackground,
+    ControlsLayout, Event, Frame, LayerEvent, LayerId, Material, PopupEvent, Result, Surface,
+    WindowAction, WindowBackground,
 };
 use std::time::{Duration, Instant};
 #[path = "dialog.rs"]
@@ -289,10 +289,6 @@ pub struct Window {
     pending: Vec<Activated>,
     rebuilds: Vec<ReplyTarget>,
     convergence: Convergence,
-    /// The tooltip of what the pointer rests on, or the keyboard reached (VIEW.md §27): when
-    /// it may show, and the one showing, with the key of what it names.
-    tip_timing: crate::TooltipTiming<Key>,
-    tip: Option<(crate::Tooltip, Key)>,
     /// What the turn asked of the list, done in `commit`.
     menu_request: Option<MenuRequest>,
     popover_request: Option<PopoverRequest>,
@@ -418,8 +414,6 @@ impl Window {
             pending: vec![],
             rebuilds: vec![],
             convergence: Convergence::default(),
-            tip_timing: crate::TooltipTiming::default(),
-            tip: None,
             menu_request: None,
             popover_request: None,
             grab: None,
@@ -876,8 +870,8 @@ impl Window {
         } else {
             // Awake when a tooltip falls due.
             let tip = self
-                .tip_timing
-                .wait(Instant::now(), &self.look.tokens.tooltip)
+                .views
+                .tooltip_wait(Instant::now(), &self.look.tokens.tooltip)
                 .map_or(100, |d| d.as_millis().clamp(1, 100) as u32);
             tip.min(100)
         }
@@ -1094,16 +1088,13 @@ impl Window {
             event,
             Event::Button { pressed: true, .. } | Event::Key(_) | Event::Scroll(_)
         ) {
-            self.tip_timing.press();
+            self.views.quiet_tooltip();
         }
         if let Event::PopupOverlay { id, event } = &event
-            && let Some((tip, _)) = self.tip.as_mut()
-            && tip.id() == *id
+            && self
+                .views
+                .tooltip_event(*id, event.clone(), &self.look.tokens.tooltip)
         {
-            if !tip.event(event.clone()) {
-                self.tip = None;
-                self.tip_timing.hidden(now, &self.look.tokens.tooltip);
-            }
             return Ok((true, out));
         }
         if let Some(p) = self.views.popover_mut() {
@@ -1773,86 +1764,13 @@ impl Window {
         Ok(())
     }
 
-    /// Closes the list, the focus back on its owner, its ring shown when the list was
-    /// worked from the keyboard.
-    /// Opens, moves, paints or closes the tooltip for what the pointer rests on now
-    /// (VIEW.md §27). None while a list is open, the window is not active, or a press, a key
-    /// or a scroll quieted it.
+    /// The tooltip of what the pointer rests on in the page, or the keyboard reached there
+    /// (VIEW.md §27): none while the window is not active or is suspended.
     fn sync_tooltip(&mut self, window: &mut Surface) {
-        let now = Instant::now();
-        let style = self.look.tokens.tooltip;
-        let target = page!(self).tooltip().filter(|_| {
-            self.active
-                && self.views.list().map(|(_, m)| m).is_none()
-                && self.views.popover().is_none()
-                && !self.suspended
-        });
-        self.tip_timing.over(target.as_ref().map(|t| &t.key), now);
-        let due = self.tip_timing.due(now, &style).cloned();
-        let anchor = |r: crate::layout::Rect| {
-            [
-                r[0].floor() as i32,
-                r[1].floor() as i32,
-                r[2].ceil().max(1.) as i32,
-                r[3].ceil().max(1.) as i32,
-            ]
-        };
-        // The one showing goes when it is no longer due, or names another thing, text or look.
-        let keep = match (&self.tip, &target) {
-            (Some((tip, key)), Some(t)) => {
-                due.as_ref() == Some(key)
-                    && &t.key == key
-                    && tip.text() == t.text
-                    && tip.pointing() == t.pointing
-            }
-            _ => false,
-        };
-        if !keep && let Some((tip, _)) = self.tip.take() {
-            tip.close(window);
-            self.tip_timing.hidden(now, &style);
-        }
-        let Some(crate::TooltipAt {
-            key,
-            text,
-            rect,
-            pointing,
-        }) = target
-        else {
-            return;
-        };
-        if self.tip.is_none() && due.as_ref() == Some(&key) {
-            match crate::Tooltip::open(
-                window,
-                &self.look,
-                self.text.as_mut(),
-                &text,
-                anchor(rect),
-                PopupSide::Below,
-                pointing,
-            ) {
-                Ok(tip) => {
-                    self.tip = Some((tip, key));
-                    self.tip_timing.shown();
-                }
-                Err(error) => {
-                    crate::diagnostics::warning(format!("open tooltip {}: {error}", key.0));
-                    // Not again on this thing.
-                    self.tip_timing.press();
-                }
-            }
-        }
-        if let Some((tip, _)) = self.tip.as_mut() {
-            let result = tip
-                .follow(window, anchor(rect), PopupSide::Below)
-                .and_then(|()| tip.sync(window, &self.look));
-            if let Err(error) = result {
-                crate::diagnostics::warning(format!("paint tooltip: {error}"));
-                if let Some((tip, _)) = self.tip.take() {
-                    tip.close(window);
-                }
-                self.tip_timing.press();
-            }
-        }
+        let page = self.page_view;
+        let allowed = self.active && !self.suspended;
+        self.views
+            .sync_tooltip(window, page, allowed, &self.look, self.text.as_mut());
     }
 
     /// The popover of the button `owner`, opened pointing at it, its content the button's
