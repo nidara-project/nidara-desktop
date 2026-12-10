@@ -2,13 +2,13 @@
 //! The data layer against the session it runs in, read-only: the snapshot, the portal's
 //! appearance, the token set it picks and Appearance's rows with their values. Changes nothing.
 //!
-//!     NK_SETTINGS_DATA=build/settings-data cargo run -p nk-settings --example data-report
+//!     NK_SETTINGS_DATA=build/settings-data cargo run -p nidara-settings --example data-report
 
-use nk_settings::client::Client;
-use nk_settings::exports::Exports;
-use nk_settings::manifest::Item;
-use nk_settings::portal::Portal;
-use nk_settings::session::Notice;
+use nidara_settings::client::Client;
+use nidara_settings::exports::Exports;
+use nidara_settings::manifest::Item;
+use nidara_settings::portal::Portal;
+use nidara_settings::session::Notice;
 use std::time::{Duration, Instant};
 
 fn main() -> Result<(), String> {

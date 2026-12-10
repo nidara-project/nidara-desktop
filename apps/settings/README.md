@@ -8,7 +8,7 @@ own. It is installed as `/usr/bin/nidara-settings` and owns the bus entry
 `org.nidara.Settings` (`src/entry.rs`) since #1103 8z. Development build, from `toolkit/`:
 
 ```sh
-cargo build -p nk-settings --bin nidara-settings-view
+cargo build -p nidara-settings --bin nidara-settings-view
 ```
 
 Settings prefers 1098 × 720 logical pixels with the standard layout export.

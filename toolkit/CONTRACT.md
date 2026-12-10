@@ -39,7 +39,7 @@ toolkit/                     its own Cargo workspace, like hyalo/ and session/ (
     nk-platform/             how a program learns its appearance: tokens, portal, styles, glass
   phase0/                    the test window (a binary, nk-phase0), and its checks
   harness/                   the checks' private headless cage → nested Hyalo, and its portal fixture
-  settings/                  the native Settings (phase 1, #915): nk-settings
+  settings/                  the native Settings (phase 1, #915): nidara-settings
 protocols/
   nidara-layers-v1.xml       NEW, the layers protocol (below) — both ends, like the others
 hyalo/compositor/src/protocols/layers.rs   its server half
@@ -51,7 +51,7 @@ hyalo/compositor/src/protocols/layers.rs   its server half
   the lock screen, the file chooser) on `nidara-kit` (`nk::`, over `nk-view`), `nk-platform` and
   the rest (Settings' data layer depends on nothing of ours: `zbus` and `serde_json` only). An
   app never depends on another app: the shell reaches its appearance through `nk-platform`,
-  never through `nk-settings` (#1072). The phase-1 retained layer, `nk-widgets`, and its demo
+  never through `nidara-settings` (#1072). The phase-1 retained layer, `nk-widgets`, and its demo
   were removed in #1103 8z (d6): everything on them moved onto `nk-view`. `nk-text` and `nk-a11y` never
   import Wayland or each other, so they are built and tested with no compositor.
 - **One workspace for the toolkit, separate from Hyalo's.** Nothing Rust is shared with Hyalo in
@@ -881,7 +881,7 @@ follow the portal.
 own additional styles. Its `poll` takes their validation function and yields
 a replacement when the full appearance is usable.
 
-Settings keeps what only it has on top: its pages (`nk_settings::exports::Exports` = the
+Settings keeps what only it has on top: its pages (`nidara_settings::exports::Exports` = the
 platform's plus `pages`/`page(id)`), which dereferences to the platform's type.
 
 ## The native Settings (`settings/`, #915)
@@ -1223,7 +1223,7 @@ face. A style request can resolve to a synthesized face; it does not promise a s
 
 ### Config1 font descriptions and chooser styles (#915)
 
-nk-platform::font_description (re-exported by nk-settings) interprets the supported Config1 Pango description
+nk-platform::font_description (re-exported by nidara-settings) interprets the supported Config1 Pango description
 attributes (single family, weight/slant/stretch, positive point or px size, explicit
 axis settings) in Rust, without another layout engine or startup enumeration.
 Canonical output is a Pango-compatible point description, with an ambiguity comma
@@ -1537,7 +1537,7 @@ Settings' own search no longer uses it: since #1103 8z its field is the sidebar'
 
 ### Native Display1 page and Super+P consumer (#959)
 
-`nk_settings::display` consumes Display1 and DisplayBrightness1, separately from
+`nidara_settings::display` consumes Display1 and DisplayBrightness1, separately from
 Config1. `page::Page` mounts rows in the host's retained Tree and uses its shared
 Bridge; output LIST selection, spin controls, ordering and the draggable diagram
 share logical coordinates. Edits remain drafts until Validate/Preview. Styles and

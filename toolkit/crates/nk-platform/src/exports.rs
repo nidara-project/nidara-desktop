@@ -5,7 +5,7 @@
 //!
 //! A `version` other than this build's is a start-up error, never read as if it were this one.
 //! The Settings app's pages are its own (`apps/settings/pages.json`, built into it):
-//! `nk_settings::exports` adds them on top of this.
+//! `nidara_settings::exports` adds them on top of this.
 
 use crate::portal::Appearance;
 use serde_json::Value as Json;

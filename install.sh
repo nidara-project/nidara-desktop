@@ -714,7 +714,7 @@ if [ "$MODE" = "dev" ] || [ "$MODE" = "update-apply" ]; then
 fi
 # Settings, About, the Super+P selector, the Rust shell and the kit gallery.
 echo "  Building Settings, About, nidara-display-selector, the Rust shell and the kit gallery..."
-(cd "$REPO_DIR/toolkit" && run_user env CARGO_TARGET_DIR=target RUSTUP_TOOLCHAIN=stable cargo build --release --locked -p nk-settings --bin nidara-settings-view --bin nidara-display-selector --bin nidara-about -p nidara-shell --bin nidara-shell -p nk-gallery --bin nidara-kit-gallery -p nidara-file-chooser --bin nidara-file-chooser -p nidara-lock --bin nidara-lock)
+(cd "$REPO_DIR/toolkit" && run_user env CARGO_TARGET_DIR=target RUSTUP_TOOLCHAIN=stable cargo build --release --locked -p nidara-settings --bin nidara-settings-view --bin nidara-display-selector --bin nidara-about -p nidara-shell --bin nidara-shell -p nk-gallery --bin nidara-kit-gallery -p nidara-file-chooser --bin nidara-file-chooser -p nidara-lock --bin nidara-lock)
 # At the one path Config1 trusts as Settings (nidara-access): the command itself, and what
 # D-Bus activation of org.nidara.Settings starts. It used to sit behind a launcher script, at
 # /usr/lib/nidara/nidara-settings-native; that copy goes.

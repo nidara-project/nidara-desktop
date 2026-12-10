@@ -108,7 +108,7 @@ phase_build() {
     # New Settings fields: real engines only in schedule/manual jobs, no PR build cost.
     if [ "${HYALO_ANIMATION_CHECKS:-false}" = true ]; then
         RUSTFLAGS="$rustflags" cargo build --manifest-path "$REPO/toolkit/Cargo.toml" --release --locked \
-            -p nk-settings --features ime-gates --bin nk-settings-ime
+            -p nidara-settings --features ime-gates --bin nk-settings-ime
     fi
     # The idle-inhibit probe (a shown window holding idle off, hyalo/compositor/src/idle.rs).
     local ii="$REPO/build/ii" xs_xml=/usr/share/wayland-protocols/stable/xdg-shell/xdg-shell.xml \

@@ -3,9 +3,9 @@
 //! session's): what `session.rs`'s unit tests take as given — that the signals, the owner and
 //! the replies arrive as `Raw` — is checked here on a real bus, through a server restart.
 
-use nk_settings::Value;
-use nk_settings::client::Client;
-use nk_settings::session::{ApplyError, Notice};
+use nidara_settings::Value;
+use nidara_settings::client::Client;
+use nidara_settings::session::{ApplyError, Notice};
 use std::io::{BufRead, BufReader};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
