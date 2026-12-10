@@ -377,7 +377,8 @@ pub struct Host {
     pressed: Option<usize>,
     hovered: Option<usize>,
     focused: Option<usize>,
-    /// An owner's list open over the surface, and the view its owner is in.
+    /// The menu open over the surface: an owner's list, or a menu the app opened itself
+    /// (`hold_menu`), and the view it was opened from.
     list: Option<(ViewId, crate::PopupMenu)>,
     /// The popover open (VIEW.md §28): the view its button is in, the button, and it.
     popover: Option<(ViewId, Key, crate::Popover)>,
@@ -1224,8 +1225,22 @@ impl Host {
     /// in, when one was open.
     pub fn close_list(&mut self, w: &mut Surface, keys: bool) -> Option<ViewId> {
         let (id, menu) = self.list.take()?;
-        menu.close_list(w, self.views[id.0].view.state_mut(), keys);
+        if menu.owner().is_some() {
+            menu.close_list(w, self.views[id.0].view.state_mut(), keys);
+        } else {
+            // A menu the app opened itself: no owner to give the focus back to.
+            menu.close(w);
+        }
         Some(id)
+    }
+
+    /// Holds a menu the app opened itself (rows with no owner in a view, such as the bar's
+    /// system menu) as the surface's one menu, opened from the view `id`: any list or menu
+    /// open closes first, and a tooltip gives way to it. The app routes its events through
+    /// `list_mut` and closes it with `close_list`.
+    pub fn hold_menu(&mut self, w: &mut Surface, id: ViewId, menu: crate::PopupMenu) {
+        self.close_list(w, false);
+        self.list = Some((id, menu));
     }
 
     /// Row `row` of the open list chosen: its owner hears it, as the list's choice. What that
