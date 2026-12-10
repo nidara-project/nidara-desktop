@@ -109,11 +109,13 @@ pub use window::{CONTENT, Window, WindowContent, WindowLook};
 mod window_appearance;
 pub use window_appearance::{AppearanceRefresh, WindowAppearance};
 mod host_view;
+mod layer_surface;
 mod reader;
 pub use host_view::{
     Held, Host, HostView, Lifted, ListOpening, PopoverOpening, Routed, Takes, ViewGlass, ViewId,
     splice,
 };
+pub use layer_surface::{LayerSurface, Turned};
 pub use reader::ReaderRevision;
 
 #[cfg(test)]

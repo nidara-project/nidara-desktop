@@ -218,7 +218,16 @@ makes the link on the first tree, brings it back after the reader's registry is 
 trees (`ReaderRevision::Every`, or `Shape` for a surface that publishes every frame) and gives back
 only the requests about the last one; `answer` sends one to the view whose control it names. The
 window and Apps use it; the lock screen, the bar and the dock still keep their own.
-Still to come in 2b: `nk::run_layer_surface`.
+✅ **`nk::LayerSurface`** is to a layer surface what `nk::Window` is to a window: the host and the
+surface's view (laid out in its content, taking the pointer across the whole surface), its style,
+the events of the surface and of its lifted pane's layer routed to the view (`event`), the
+reader's requests answered and the motion advanced (`turn`, `Turned`), the reader's tree
+(`publish`, under a window node with the surface's name), the lifted pane synced with its glass
+(`refresh`), and the paint kept from frame to frame with what the app draws over the view
+(`paint`). The app keeps its model, what an activation means, and anything of its own (Apps: the
+icons, dragging, launching, the grid's arrow keys, its blur layer). Apps runs on it.
+Still to come in 2b: `nk::run_layer_surface`, a loop over `LayerSurface` driven by a model, as
+`run_window` is over `Window`; and the bar and the dock on `LayerSurface`.
 `nk::run_window` stays the way an app runs a window from a model. A layer surface gets the
 same helper, `nk::run_layer_surface`, so a panel or a widget board is written like an app.
 

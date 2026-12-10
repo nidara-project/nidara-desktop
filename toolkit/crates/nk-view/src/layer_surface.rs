@@ -1,0 +1,280 @@
+// SPDX-License-Identifier: LGPL-3.0-or-later
+//! A layer surface's kit (VIEW.md "The host", #1296 step 2b): what `nk::Window` is to a window,
+//! for a surface of the shell (a panel, Apps, a widget board). It keeps the host and the
+//! surface's view, routes the surface's events and its layers' to the view, answers the screen
+//! reader, advances the view's motion, lifts a pane onto its own layer, and paints only what
+//! changed. The app keeps what is its own: its model, what an activation means, and anything it
+//! draws over the view.
+use crate::host_view::{Host, HostView, Routed, Takes, ViewId};
+use crate::{Activated, Frame, Key, Node, ReaderRevision, Rect, TypeScale, ViewState};
+use nk_render::Canvas;
+use nk_wayland::{Event, Material, Surface};
+use std::time::Instant;
+
+type Icons<'a> = &'a mut dyn FnMut(&str, f64) -> Option<std::sync::Arc<nk_icons::Icon>>;
+
+/// One layer surface's view and everything around it (see the module's comment).
+pub struct LayerSurface {
+    host: Host,
+    view: ViewId,
+    /// The reader's name for the surface, its tree's root.
+    name: String,
+    revision: ReaderRevision,
+    /// The compositor gave the surface the keyboard: only then does a reader hear it active.
+    keyboard: bool,
+    /// The view's glass, its lifted pane's taken out while the pane has a layer of its own.
+    last: Frame,
+    raster: nk_render::RetainedFrame,
+    /// The lifted pane showed nothing yet, or its layer's buffers were both in use: it is
+    /// synced again on the next turn.
+    pane_due: bool,
+}
+
+impl LayerSurface {
+    /// A surface whose view's controls take region ids from `regions`, named `name` for the
+    /// reader; its trees are numbered as `revision` says. The view has the keyboard.
+    pub fn new(name: impl Into<String>, regions: u32, revision: ReaderRevision) -> Self {
+        let mut host = Host::new();
+        let view = host.add(HostView::new(regions), Takes::Bounds);
+        host.focus(Some(view));
+        Self {
+            host,
+            view,
+            name: name.into(),
+            revision,
+            keyboard: false,
+            last: Frame::default(),
+            raster: nk_render::RetainedFrame::default(),
+            pane_due: false,
+        }
+    }
+
+    pub fn host(&self) -> &Host {
+        &self.host
+    }
+
+    pub fn host_mut(&mut self) -> &mut Host {
+        &mut self.host
+    }
+
+    /// The surface's view, in its host.
+    pub fn view_id(&self) -> ViewId {
+        self.view
+    }
+
+    pub fn state(&self) -> &ViewState {
+        self.host.view(self.view).state()
+    }
+
+    pub fn state_mut(&mut self) -> &mut ViewState {
+        self.host.view_mut(self.view).state_mut()
+    }
+
+    /// The reader's name for the surface (its language changed).
+    pub fn set_name(&mut self, name: impl Into<String>) {
+        self.name = name.into();
+    }
+
+    /// The style the view is laid out and painted in.
+    pub fn set_style(&mut self, tokens: crate::Tokens, types: TypeScale, reduced_motion: bool) {
+        self.host
+            .view_mut(self.view)
+            .set_style(tokens, types, reduced_motion);
+    }
+
+    pub fn styled(&self) -> bool {
+        self.host.view(self.view).tokens().is_some()
+    }
+
+    /// Lays `tree` out in `content` at `scale`; the view takes the pointer across `bounds`
+    /// (a press beside the content reaches it too). False when the view has no style yet.
+    pub fn show(
+        &mut self,
+        tree: &Node,
+        content: Rect,
+        bounds: Rect,
+        scale: f64,
+        text: &mut dyn nk_text::TextBackend,
+    ) -> bool {
+        let view = self.host.view_mut(self.view);
+        let shown = view.show(tree, content, scale, text);
+        view.set_bounds(bounds);
+        shown
+    }
+
+    /// Puts the view's pane `key` on a layer of its own over the surface (Apps' search over
+    /// the rows scrolling under it). False when the compositor has no layers.
+    pub fn lift_pane(&mut self, w: &mut Surface, key: impl Into<Key>) -> nk_wayland::Result<bool> {
+        let lifted = self.host.lift_pane(w, self.view, key)?;
+        self.pane_due |= lifted;
+        Ok(lifted)
+    }
+
+    /// The pane back on the surface (its layer failed).
+    pub fn lower_pane(&mut self, w: &mut Surface) {
+        self.host.lower_pane(w, self.view);
+    }
+
+    pub fn pane_layer(&self) -> Option<nk_wayland::LayerId> {
+        self.host.pane_layer(self.view)
+    }
+
+    /// A surface event for the view: the pointer on the surface or on its lifted pane's
+    /// layer, the wheel, keys and typed text; the keyboard coming and going. Where typed text
+    /// goes follows, and what changed is drawn again. What it does not take
+    /// (`Routed::taken` false) is the app's.
+    pub fn event(&mut self, event: &Event, w: &mut Surface) -> Routed {
+        let r = match event {
+            Event::Focus(on) => {
+                self.keyboard = *on;
+                Routed {
+                    taken: true,
+                    ..Routed::default()
+                }
+            }
+            Event::Layer { id, event } => match self.host.layer_event(*id, event.clone()) {
+                Some((v, lifted)) => Routed {
+                    taken: true,
+                    changed: lifted.changed,
+                    text_input: lifted.activated.is_some()
+                        || matches!(event, nk_wayland::LayerEvent::Button { .. }),
+                    activated: lifted.activated.map(|a| (v, a)),
+                },
+                None => Routed::default(),
+            },
+            _ => self.host.event(event, Instant::now()),
+        };
+        if r.text_input {
+            w.set_text_input(self.host.text_input());
+        }
+        r
+    }
+
+    /// A turn: the reader's requests answered, and the view's motion advanced. What they
+    /// activated is the app's; where typed text goes follows.
+    pub fn turn(&mut self, w: &mut Surface, text: &mut dyn nk_text::TextBackend) -> Turned {
+        let mut out = Turned::default();
+        let requests = self.host.reader_requests();
+        out.changed = !requests.is_empty();
+        for request in requests {
+            if let Some((_, Some(a))) = self.host.answer(request) {
+                out.answered.push(a);
+            }
+        }
+        if out.changed {
+            w.set_text_input(self.host.text_input());
+        }
+        for (_, ticked) in self.host.tick(text) {
+            out.changed = true;
+            out.ticked.extend(ticked.activated);
+        }
+        out
+    }
+
+    /// Whether anything of the view still moves.
+    pub fn animating(&self) -> bool {
+        self.host.animating()
+    }
+
+    /// How long the surface's loop may sleep: a frame while the view moves.
+    pub fn poll_interval_ms(&self) -> u32 {
+        if self.animating() { 16 } else { 1000 }
+    }
+
+    /// Hands the reader the view's tree, under a window node with the surface's name.
+    pub fn publish(&mut self) {
+        let mut root = nk_a11y::Node::new(ROOT, nk_a11y::Role::Window, self.name.clone());
+        root.states.active = self.keyboard;
+        let tree = self.host.view_mut(self.view).semantics(root, ROOT + 1);
+        self.host.publish(tree, self.revision);
+    }
+
+    /// Wakes the surface's loop when the reader asks something.
+    pub fn wake_on_reader(&mut self, waker: nk_wayland::Waker) {
+        self.host.wake_on_reader(waker);
+    }
+
+    /// This turn's frame: the view's glass taken, its lifted pane placed, given its glass
+    /// (`glass` turns a frame into a material) and painted when it changed (`shown` false
+    /// leaves it empty), and the surface asked to draw again.
+    pub fn refresh(
+        &mut self,
+        w: &mut Surface,
+        shown: bool,
+        glass: impl FnOnce(&Frame) -> Option<Material>,
+        icons: Icons<'_>,
+    ) -> nk_wayland::Result<()> {
+        let view = self.host.view_mut(self.view);
+        let (Some(tokens), Some(types)) = (view.tokens().cloned(), view.types().cloned()) else {
+            return Ok(());
+        };
+        self.last = view.state_mut().frame(&tokens, Instant::now());
+        let look = tokens.with_types(&types);
+        let painted =
+            self.host
+                .sync_pane(w, self.view, shown, &mut self.last, glass, |c, state| {
+                    state.paint_lifted(c, look, icons)
+                });
+        w.redraw();
+        // Both of the pane's buffers in use: painted again on the next turn.
+        self.pane_due = !painted?;
+        Ok(())
+    }
+
+    /// Whether the lifted pane waits to be synced again.
+    pub fn pane_due(&self) -> bool {
+        self.pane_due
+    }
+
+    /// The view's glass this turn, the lifted pane's taken out.
+    pub fn frame(&self) -> &Frame {
+        &self.last
+    }
+
+    /// The surface's frame: the view (its washes too, without the compositor's glass), then
+    /// what the app draws over it (`over`), kept from frame to frame so a change repaints only
+    /// what it changed.
+    pub fn paint(
+        &mut self,
+        f: &nk_wayland::Frame,
+        icons: Icons<'_>,
+        over: impl FnOnce(&mut Canvas, &ViewState) -> Result<(), String>,
+    ) -> nk_wayland::Result<nk_wayland::Painted> {
+        let view = self.host.view(self.view);
+        let (Some(tokens), Some(types)) = (view.tokens(), view.types()) else {
+            return Ok(self.blank(f));
+        };
+        let look = tokens.with_types(types);
+        let state = view.state();
+        let fallback = (!f.material).then_some(&self.last);
+        let (pixels, changed) =
+            self.raster
+                .paint((f.pixel_width, f.pixel_height), f.scale, 0, |c| {
+                    state.paint(c, look, icons, fallback)?;
+                    over(c, state)
+                })?;
+        Ok(nk_wayland::Painted::kept(pixels, changed))
+    }
+
+    /// An empty frame (the surface shows nothing yet, or no longer); the next frame is
+    /// painted whole.
+    pub fn blank(&mut self, f: &nk_wayland::Frame) -> nk_wayland::Painted {
+        self.raster.reset();
+        Canvas::new(f.pixel_width, f.pixel_height, f.scale)
+            .finish()
+            .into()
+    }
+}
+
+const ROOT: nk_a11y::NodeId = 1;
+
+/// What a turn of a layer surface did (`LayerSurface::turn`).
+#[derive(Debug, Default)]
+pub struct Turned {
+    /// What the reader's requests activated: no input event behind them, so no serial.
+    pub answered: Vec<Activated>,
+    /// What the view's motion activated (a toast's time up, a held key repeating).
+    pub ticked: Vec<Activated>,
+    /// Something shows otherwise: draw again.
+    pub changed: bool,
+}
