@@ -155,10 +155,11 @@ pub fn page(m: &Chooser, t: &TypeScale) -> Vec<Node> {
                     note(
                         "chooser/marks-note",
                         "What the dock draws on and around an app's icon: the running dot \
-                         under it, the roving focus around it, progress along its foot, a \
-                         count in its corner, and the one-pixel line between its sections. \
-                         Each is placed exactly where the dock puts it, off the pixel grid, \
-                         as the dock's icons glide when they magnify.",
+                         under it, the roving focus around it, progress along its foot and a \
+                         count in its corner. Each is placed exactly where the dock puts it, \
+                         off the pixel grid, as the dock's icons glide when they magnify. The \
+                         one-pixel line between the dock's sections, DockMark::Rule, is not \
+                         shown: it is placed in pixels of the dock's own surface.",
                     ),
                 ],
             )
@@ -188,7 +189,7 @@ pub fn page(m: &Chooser, t: &TypeScale) -> Vec<Node> {
 }
 
 /// Two of the editor's icons as the dock draws them, with every mark: the first focused, at
-/// work and with a count; a separator; the second running.
+/// work and with a count; the second running.
 fn marks(t: &TypeScale) -> Node {
     use nk::Widget;
     use nk::assemblies::{DockCount, DockMark};
@@ -237,15 +238,6 @@ fn marks(t: &TypeScale) -> Node {
             figure: [7.5, 2., 23., 19.],
         }
         .node("chooser/marks/count"),
-    )
-    .layer_in(
-        [110., 10., 1., 64.],
-        DockMark::Rule {
-            at: 110.,
-            horizontal: true,
-            ink: white(77),
-        }
-        .node("chooser/marks/rule"),
     )
     .layer_in([136., 10., 64., 64.], icon("two"))
     .layer_in(
