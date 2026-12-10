@@ -116,6 +116,8 @@ pub use host_view::{
     splice,
 };
 pub use layer_surface::{LayerSurface, Turned};
+mod layer_loop;
+pub use layer_loop::{LayerModel, LayerOptions, run_layer_surface};
 pub use reader::ReaderRevision;
 
 #[cfg(test)]

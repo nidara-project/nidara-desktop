@@ -226,8 +226,13 @@ reader's requests answered and the motion advanced (`turn`, `Turned`), the reade
 (`refresh`), and the paint kept from frame to frame with what the app draws over the view
 (`paint`). The app keeps its model, what an activation means, and anything of its own (Apps: the
 icons, dragging, launching, the grid's arrow keys, its blur layer). Apps runs on it.
-Still to come in 2b: `nk::run_layer_surface`, a loop over `LayerSurface` driven by a model, as
-`run_window` is over `Window`; and the bar and the dock on `LayerSurface`.
+✅ **`nk::run_layer_surface`** is the loop over `LayerSurface`, as `run_window` is over `Window`:
+the app gives `LayerOptions` (the reader's name, the `LayerSpec` saying where the surface goes,
+whether it stays dark) and a `LayerModel` (its tree, laid across the whole surface; what an
+activation means; `poll` for background results; `done` to close). The kit loads the look and
+follows the appearance, routes the events, answers the reader, and paints. Glass is the model's,
+as anywhere: a `Pane` in its tree. The gallery's window page opens one ("Open a layer panel").
+Still to come in 2b: the bar and the dock on `LayerSurface` (the dock last, rebuilt on the kit).
 `nk::run_window` stays the way an app runs a window from a model. A layer surface gets the
 same helper, `nk::run_layer_surface`, so a panel or a widget board is written like an app.
 

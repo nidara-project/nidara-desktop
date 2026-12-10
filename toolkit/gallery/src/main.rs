@@ -9,6 +9,7 @@ mod dialogs;
 mod drawing_page;
 mod files;
 mod hipstapaper;
+mod layer_panel;
 mod one_page;
 mod pages;
 mod plain_notes;
@@ -238,6 +239,10 @@ impl Gallery {
             }
             "one-page-open" => {
                 self.open_one_page(one_page::run);
+                return;
+            }
+            "layer-panel-open" => {
+                self.open_one_page(layer_panel::run);
                 return;
             }
             "plain-notes-open" => {
