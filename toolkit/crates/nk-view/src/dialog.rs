@@ -986,7 +986,7 @@ impl Window {
         self.views.view_mut(self.band_view).state_mut().blur();
         self.paste_targets.clear();
         window.set_text_input(Default::default());
-        child.reader = std::mem::take(&mut self.reader);
+        *child.views.reader_mut() = std::mem::take(self.views.reader_mut());
         let mut answer = None;
         let options = nk_wayland::Options {
             material: true,
@@ -1018,7 +1018,7 @@ impl Window {
             window,
             options,
         );
-        self.reader = std::mem::take(&mut child.reader);
+        *self.views.reader_mut() = std::mem::take(child.views.reader_mut());
         self.suspended = false;
         let answer = match result {
             Ok(()) => answer.unwrap_or(DialogAnswer::Cancel),

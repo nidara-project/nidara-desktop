@@ -191,10 +191,6 @@ pub struct Launcher {
     /// created; keys pressed before that reach whatever had the keyboard.
     keyboard: bool,
     waker: Option<Waker>,
-    a11y: Option<nk_a11y::bridge::Bridge>,
-    a11y_requests: Option<Receiver<(u64, nk_a11y::Request)>>,
-    revision: u64,
-    shape: Vec<(nk_a11y::NodeId, nk_a11y::Role, Vec<nk_a11y::Action>)>,
 }
 
 impl Launcher {
@@ -260,10 +256,6 @@ impl Launcher {
             closing: false,
             keyboard: false,
             waker: None,
-            a11y: None,
-            a11y_requests: None,
-            revision: 0,
-            shape: vec![],
         }
     }
 
@@ -271,6 +263,7 @@ impl Launcher {
     /// layer with what they bring.
     fn start_workers(&mut self, waker: Waker) {
         self.waker = Some(waker.clone());
+        self.host.wake_on_reader(waker.clone());
         let Some(conn) = self.bus.clone() else {
             return;
         };
@@ -956,67 +949,13 @@ impl Launcher {
         );
         root.states.active = self.keyboard;
         let tree = self.host.view_mut(self.view).semantics(root, ROOT + 1);
-        let shape: Vec<_> = tree
-            .nodes
-            .values()
-            .map(|n| (n.id, n.role, n.actions.clone()))
-            .collect();
-        if shape != self.shape || self.revision == 0 {
-            self.shape = shape;
-            self.revision += 1;
-        }
-        match &self.a11y {
-            Some(bridge) => {
-                while bridge.published.try_recv().is_ok() {}
-                if let Err(e) = bridge.update(self.revision, tree) {
-                    eprintln!("nidara-shell: Apps accessibility stopped: {e}");
-                }
-            }
-            None => {
-                let mut bridge = nk_a11y::bridge::Bridge::new(self.revision, tree);
-                // Forwarded with this layer's waker, so a request is handled at once.
-                let (requests, rx) = channel();
-                let from = std::mem::replace(&mut bridge.requests, channel().1);
-                let waker = self.waker.clone();
-                let _ = std::thread::Builder::new()
-                    .name("apps-a11y".into())
-                    .spawn(move || {
-                        for r in from {
-                            if requests.send(r).is_err() {
-                                return;
-                            }
-                            if let Some(w) = &waker {
-                                let _ = w.wake();
-                            }
-                        }
-                    });
-                self.a11y = Some(bridge);
-                self.a11y_requests = Some(rx);
-            }
-        }
+        self.host.publish(tree, nk::ReaderRevision::Shape);
     }
 
     /// A screen reader's requests; ones made against an older tree are dropped.
     fn a11y(&mut self, w: &mut Surface) {
-        let Some(rx) = &self.a11y_requests else {
-            return;
-        };
-        let requests: Vec<_> = rx.try_iter().collect();
-        for (revision, request) in requests {
-            if revision != self.revision {
-                continue;
-            }
-            let view = self.host.view_mut(self.view);
-            let activated = match request {
-                nk_a11y::Request::SetText(id, text) => view.key_of(id).cloned().and_then(|k| {
-                    view.state_mut()
-                        .respond(&k, nk::components::Request::SetText(text))
-                }),
-                nk_a11y::Request::Activate(id) => view.request(id, true).flatten(),
-                nk_a11y::Request::Focus(id) => view.request(id, false).flatten(),
-                _ => None,
-            };
-            if let Some(a) = activated {
+        for request in self.host.reader_requests() {
+            if let Some((_, Some(a))) = self.host.answer(request) {
                 // No input event behind it, so no activation token.
                 self.serial = None;
                 self.route(a, w);

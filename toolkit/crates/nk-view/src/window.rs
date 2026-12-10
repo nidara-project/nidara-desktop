@@ -17,14 +17,14 @@ use crate::sidebar_layout::{SidebarLabels, SidebarLayout};
 use crate::state::{Activated, Frame as ViewFrame, KeyInput, ScrollBy, ViewState};
 use crate::tokens::{Space, Tokens};
 use crate::view::{Key, Node};
-use nk_a11y::{Request, bridge::Bridge};
+use nk_a11y::Request;
 use nk_platform::{exports::Exports, material::panel::PanelMaterial, portal::Appearance};
 use nk_text::TextBackend;
 use nk_wayland::{
     ControlsLayout, Event, Frame, LayerEvent, LayerId, Material, PopupEvent, Result, Surface,
     WindowAction, WindowBackground,
 };
-use std::time::{Duration, Instant};
+use std::time::Instant;
 #[path = "dialog.rs"]
 mod dialog;
 pub use dialog::{
@@ -201,31 +201,6 @@ pub(crate) fn retain_rebuilds(state: &ViewState, requests: &mut Vec<ReplyTarget>
     !requests.is_empty()
 }
 
-const READER_RETRY_DELAY: Duration = Duration::from_secs(2);
-
-#[derive(Default)]
-struct Reader {
-    bridge: Option<Bridge>,
-    revision: u64,
-    retry_at: Option<Instant>,
-}
-
-impl Reader {
-    fn failed(&mut self, now: Instant, error: String) {
-        crate::diagnostics::warning(format!("AT-SPI publication unavailable: {error}"));
-        self.bridge = None;
-        self.retry_at = Some(now + READER_RETRY_DELAY);
-    }
-
-    fn check(&mut self, now: Instant) {
-        if let Some(bridge) = &self.bridge
-            && let Err(error) = bridge.check()
-        {
-            self.failed(now, error);
-        }
-    }
-}
-
 pub struct Window {
     modal_frame: Option<dialog::ModalFrame>,
     /// Each tab view's page on show at the last layout, by the view's key: a page about to be
@@ -284,7 +259,6 @@ pub struct Window {
     scale: f64,
     reduced: bool,
     controls: Option<ControlsLayout>,
-    reader: Reader,
     /// Activations of a tick taken in `commit`, given to the app on the next turn.
     pending: Vec<Activated>,
     rebuilds: Vec<ReplyTarget>,
@@ -410,7 +384,6 @@ impl Window {
             scale: 1.,
             reduced,
             controls: None,
-            reader: Reader::default(),
             pending: vec![],
             rebuilds: vec![],
             convergence: Convergence::default(),
@@ -884,16 +857,7 @@ impl Window {
         }
         let mut out = self.take_actions();
         let now = Instant::now();
-        self.reader.check(now);
-        while let Some((revision, request)) = self
-            .reader
-            .bridge
-            .as_ref()
-            .and_then(|bridge| bridge.requests.try_recv().ok())
-        {
-            if revision != self.reader.revision {
-                continue;
-            }
+        for request in self.views.reader_requests() {
             let request = if let Some(modal) = &self.modal_frame {
                 let Some(request) = modal.request(request) else {
                     continue;
@@ -1494,7 +1458,7 @@ impl Window {
             }
             self.publish(window);
             self.paint_dirty = true;
-        } else if self.reader.retry_at.is_some_and(|at| Instant::now() >= at) {
+        } else if self.views.reader_retry_due() {
             self.publish(window);
         }
         if self.paint_dirty || self.band_dirty {
@@ -1612,12 +1576,9 @@ impl Window {
         tree
     }
     fn publish(&mut self, window: &Surface) {
-        let now = Instant::now();
-        if self.suspended || self.reader.retry_at.is_some_and(|at| now < at) {
+        if self.suspended || !self.views.reader_due() {
             return;
         }
-        self.reader.retry_at = None;
-        self.reader.revision += 1;
         let mut tree = self.semantic_tree(window);
         if let Some(modal) = &self.modal_frame {
             match modal.publish(tree, self.active) {
@@ -1626,24 +1587,12 @@ impl Window {
                     crate::diagnostics::warning(format!(
                         "AT-SPI modal snapshot discarded: {error}"
                     ));
-                    if self.reader.bridge.is_none() {
-                        self.reader.retry_at = Some(now + READER_RETRY_DELAY);
-                    }
+                    self.views.hold_reader();
                     return;
                 }
             }
         }
-        match &self.reader.bridge {
-            Some(bridge) => {
-                if let Err(error) = bridge.update(self.reader.revision, tree) {
-                    self.reader.failed(now, error);
-                }
-            }
-            None => {
-                self.reader.bridge =
-                    Some(Bridge::new_with_registry_watch(self.reader.revision, tree));
-            }
-        }
+        self.views.publish(tree, crate::ReaderRevision::Every);
     }
 
     /// The window's glass and washes, with the lifted content presented on its own layer.
