@@ -110,7 +110,8 @@ mod window_appearance;
 pub use window_appearance::{AppearanceRefresh, WindowAppearance};
 mod host_view;
 pub use host_view::{
-    Held, Host, HostView, Lifted, ListOpening, PopoverOpening, Takes, ViewGlass, ViewId, splice,
+    Held, Host, HostView, Lifted, ListOpening, PopoverOpening, Routed, Takes, ViewGlass, ViewId,
+    splice,
 };
 
 #[cfg(test)]

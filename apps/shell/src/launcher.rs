@@ -216,6 +216,8 @@ impl Launcher {
         let shown = (0..all.len()).collect();
         let mut host = nk::Host::new();
         let view = host.add(nk::HostView::new(REGIONS), nk::Takes::Bounds);
+        // Its one view has the keyboard: typed text goes to the search.
+        host.focus(Some(view));
         Self {
             locale_generation: crate::i18n::generation(),
             metrics_id,
@@ -1215,12 +1217,12 @@ impl Application for Launcher {
                     self.start_drag(i, serial, w);
                     return Ok(());
                 }
-                if !self.dragging && self.host.motion((x, y)) {
+                if !self.dragging && self.host.event(&event, Instant::now()).changed {
                     self.refresh(w);
                 }
             }
             Event::PointerLeave => {
-                if self.host.leave() {
+                if self.host.event(&event, Instant::now()).changed {
                     self.refresh(w);
                 }
             }
@@ -1240,7 +1242,7 @@ impl Application for Launcher {
                     .hover()
                     .and_then(|k| item_index(&k.0))
                     .map(|i| (i, self.pointer, serial));
-                if let Some((_, Some(a))) = self.host.press(self.pointer, Instant::now()) {
+                if let Some((_, a)) = self.host.event(&event, Instant::now()).activated {
                     self.route(a, w);
                 }
                 if !self.closing {
@@ -1262,7 +1264,7 @@ impl Application for Launcher {
                     return Ok(());
                 }
                 self.outside_press = false;
-                if let Some((_, Some(a))) = self.host.release(Instant::now()) {
+                if let Some((_, a)) = self.host.event(&event, Instant::now()).activated {
                     self.route(a, w);
                 }
                 if !self.closing {
@@ -1279,8 +1281,8 @@ impl Application for Launcher {
                 self.refresh(w);
             }
             Event::Key(key) if !self.dragging => self.key(key, w),
-            Event::Ime(batch) if !self.dragging => {
-                if let Some(a) = self.host.view_mut(self.view).state_mut().ime(&batch) {
+            Event::Ime(_) if !self.dragging => {
+                if let Some((_, a)) = self.host.event(&event, Instant::now()).activated {
                     self.route(a, w);
                 }
                 if !self.closing {

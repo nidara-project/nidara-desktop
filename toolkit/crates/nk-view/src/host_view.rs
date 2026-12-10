@@ -387,8 +387,25 @@ pub struct Host {
     /// The tooltip showing (VIEW.md §27) and the thing it is for, and when the next is due.
     tip: Option<(crate::Tooltip, Key)>,
     tip_timing: crate::TooltipTiming<Key>,
+    /// Where the pointer last was on the surface, for a press (`Host::event`).
+    pointer: (f64, f64),
     /// A popup the app opened itself, with no owner in a view (`Host::hold`).
     held: Option<Held>,
+}
+
+/// What the host did with a surface event (`Host::event`).
+#[derive(Debug, Default)]
+pub struct Routed {
+    /// It was the host's: the pointer, a key it used, the wheel, typed text. False for an
+    /// event no view takes (a configure, a wake, a key no view wanted): the app handles it.
+    pub taken: bool,
+    /// Something drawn changed: the app lays out and draws again.
+    pub changed: bool,
+    /// What a view activated, and which view.
+    pub activated: Option<(ViewId, Activated)>,
+    /// Where typed text goes may have moved (a press, a key, text): the app gives the surface
+    /// `Host::text_input`.
+    pub text_input: bool,
 }
 
 /// A popup a host holds for the app (`Host::hold`): a menu or a popover with no owner in one
@@ -488,6 +505,67 @@ impl Host {
             .rev()
             .find(|&i| self.takes(i, p))
             .map(ViewId)
+    }
+
+    /// Routes a surface event to the views, the way every surface does it: the pointer to
+    /// the view under it (or the one a press is held in), the left button's press and release
+    /// with its modifiers, the wheel to the view under the pointer, keys and typed text to the
+    /// view with the keyboard. What it does not take (`Routed::taken` false) is the app's:
+    /// a configure, a wake, its layers' and popups' events, another button, a key no view
+    /// wanted. An app with something of its own to do first (a drag starting, a press
+    /// outside its panel) does it before calling this.
+    pub fn event(&mut self, event: &nk_wayland::Event, now: Instant) -> Routed {
+        use nk_wayland::Event;
+        const LEFT: u32 = 0x110;
+        let mut r = Routed::default();
+        match event {
+            Event::Motion(x, y) => {
+                self.pointer = (*x, *y);
+                r.taken = true;
+                r.changed = self.motion((*x, *y));
+            }
+            Event::PointerLeave => {
+                r.taken = true;
+                r.changed = self.leave();
+            }
+            Event::Button {
+                button: LEFT,
+                pressed,
+                modifiers,
+                ..
+            } => {
+                r.taken = true;
+                r.changed = true;
+                r.text_input = true;
+                let routed = if *pressed {
+                    self.press_with_modifiers(self.pointer, now, *modifiers)
+                } else {
+                    self.release_with_modifiers(now, *modifiers)
+                };
+                r.activated = routed.and_then(|(v, a)| a.map(|a| (v, a)));
+            }
+            Event::Scroll(amount) => {
+                if let Some(id) = self.pressed.or(self.hovered) {
+                    r.taken = true;
+                    r.changed = self.views[id].view.state_mut().scroll((*amount).into());
+                }
+            }
+            Event::Key(key) => {
+                let (taken, activated) = self.key_event(key);
+                r.taken = taken;
+                r.changed = taken;
+                r.text_input = taken;
+                r.activated = activated;
+            }
+            Event::Ime(batch) => {
+                r.taken = self.focused.is_some();
+                r.changed = r.taken;
+                r.text_input = r.taken;
+                r.activated = self.ime(batch);
+            }
+            _ => {}
+        }
+        r
     }
 
     /// The pointer moved to `p`: to the view pressed while a press lasts, else to the view
@@ -1836,6 +1914,53 @@ mod tests {
         assert_eq!(host.input_region(), vec![[10, 4, 40, 16]]);
         host.show(whole, false);
         assert!(host.input_region().is_empty());
+    }
+
+    #[test]
+    fn a_surface_event_reaches_the_view_under_the_pointer_and_the_rest_is_the_apps() {
+        use super::{Host, Takes};
+        use nk_wayland::{Event, PointerModifiers};
+        let now = std::time::Instant::now();
+        let mut host = Host::new();
+        let left = host.add(laid(panel("p"), [0., 0., 100., 100.]), Takes::Bounds);
+        let right = host.add(laid(panel("q"), [200., 0., 100., 100.]), Takes::Bounds);
+        let r = host.event(&Event::Motion(250., 50.), now);
+        assert!(r.taken);
+        assert_eq!(host.at((250., 50.)), Some(right));
+        // A press goes where the pointer last was, and keeps there.
+        let press = Event::Button {
+            button: 0x110,
+            pressed: true,
+            serial: 1,
+            time: 0,
+            modifiers: PointerModifiers::default(),
+        };
+        let r = host.event(&press, now);
+        assert!(r.taken && r.text_input);
+        assert_eq!(host.pressed(), Some(right));
+        host.event(&Event::Motion(50., 50.), now);
+        assert_eq!(host.pressed(), Some(right), "a press stays in its view");
+        let release = Event::Button {
+            button: 0x110,
+            pressed: false,
+            serial: 2,
+            time: 0,
+            modifiers: PointerModifiers::default(),
+        };
+        host.event(&release, now);
+        assert_eq!(host.pressed(), None);
+        assert_eq!(host.at((50., 50.)), Some(left));
+        // Another button, a configure, a key with no view holding the keyboard: the app's.
+        let middle = Event::Button {
+            button: 0x112,
+            pressed: true,
+            serial: 3,
+            time: 0,
+            modifiers: PointerModifiers::default(),
+        };
+        assert!(!host.event(&middle, now).taken);
+        assert!(!host.event(&Event::Configure, now).taken);
+        assert!(host.event(&Event::PointerLeave, now).taken);
     }
 
     #[test]

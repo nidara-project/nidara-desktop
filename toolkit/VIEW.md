@@ -188,6 +188,7 @@ let cards = host.add(nk::HostView::new(90_000), nk::Takes::Panes);   // only its
 host.show(centre, open);                         // hidden: lets go of pointer, press and focus
 host.clip(grid, Some(viewport));                 // seen only there: takes no pointer outside
 host.view_mut(cards).show(&tree, rect, scale, text);
+host.event(&event, now);                         // pointer, button, wheel, keys, text: nk::Routed
 host.motion(p); host.leave();                    // to the view under p, or the one pressed
 host.press(p, now); host.release(now);           // Some((view, activated)): which view, what it asked
 host.press_with_modifiers(p, now, mods);         // the same, with Shift and the rest held (a window's)
@@ -210,7 +211,7 @@ their glass together in the same order, each moved by its appearing (`Host::set_
 panel's paint and its glass move as one and a panel still going after it was hidden is drawn
 though it takes nothing. Each view still says how it paints and what its glass is (the bar's
 Control Center its veils, the banners their first card's tone). The bar runs on it.
-Still to come in 2b: the run loop (`host.event`, `nk::run_layer_surface`).
+✅ `host.event(&event, now)` routes a surface's events the way every surface did by hand: the pointer to the view under it (or the one a press is held in), the left button with its modifiers, the wheel, keys and typed text to the view with the keyboard; it returns `nk::Routed` (taken, changed, what was activated, whether typed text moved), and what it does not take is the app's. Apps runs on it. Still to come in 2b: `nk::run_layer_surface`.
 `nk::run_window` stays the way an app runs a window from a model. A layer surface gets the
 same helper, `nk::run_layer_surface`, so a panel or a widget board is written like an app.
 
