@@ -391,6 +391,8 @@ pub struct Host {
     pointer: (f64, f64),
     /// A popup the app opened itself, with no owner in a view (`Host::hold`).
     held: Option<Held>,
+    /// The surface's link to the screen reader.
+    reader: crate::reader::Reader,
 }
 
 /// What the host did with a surface event (`Host::event`).
@@ -805,6 +807,67 @@ impl Host {
         let v = self.knows(id)?;
         let answer = self.views[v.0].view.request(id, activate)?;
         Some((v, answer))
+    }
+
+    /// Hands the screen reader the surface's tree (the app builds it from its views'
+    /// `semantics`). The host keeps the link: made on the first tree, brought back after the
+    /// reader's registry is lost (a lost link waits a little before it is made again), and
+    /// numbered as `revision` says, so a request about an older tree is dropped.
+    pub fn publish(&mut self, tree: nk_a11y::Tree, revision: crate::ReaderRevision) {
+        self.reader.publish(tree, revision);
+    }
+
+    /// Whether a tree published now would reach the reader; false while a lost link waits.
+    pub fn reader_due(&self) -> bool {
+        self.reader.due(Instant::now())
+    }
+
+    /// A lost link's wait is over: the app publishes again even if nothing changed.
+    pub fn reader_retry_due(&self) -> bool {
+        self.reader.retry_due(Instant::now())
+    }
+
+    /// Publish nothing for a while, as after a lost link (a tree the app could not build).
+    pub fn hold_reader(&mut self) {
+        self.reader.hold(Instant::now());
+    }
+
+    /// Wakes the surface's loop when the reader asks something, so it is answered at once
+    /// rather than on the next turn. Set before the first tree is published.
+    pub fn wake_on_reader(&mut self, waker: nk_wayland::Waker) {
+        self.reader.set_waker(waker);
+    }
+
+    /// The link itself, handed between a window and its dialog's while the dialog is up.
+    pub(crate) fn reader_mut(&mut self) -> &mut crate::reader::Reader {
+        &mut self.reader
+    }
+
+    /// The reader's requests about the tree published last.
+    pub fn reader_requests(&mut self) -> Vec<nk_a11y::Request> {
+        self.reader.requests()
+    }
+
+    /// A reader's request answered by the view whose control it names: focus, activate, or
+    /// set a text, a selection or a value. None when no shown view has that id; else the view
+    /// and what the request activated, if anything.
+    pub fn answer(&mut self, request: nk_a11y::Request) -> Option<(ViewId, Option<Activated>)> {
+        use crate::components::Request as Ask;
+        let (id, ask) = match request {
+            nk_a11y::Request::Focus(id) => return self.request(id, false),
+            nk_a11y::Request::Activate(id) => return self.request(id, true),
+            nk_a11y::Request::SetText(id, text) => (id, Ask::SetText(text)),
+            nk_a11y::Request::SetSelection(id, range) => (id, Ask::SetSelection(range)),
+            nk_a11y::Request::SetValue(id, value) => {
+                let v = self.knows(id)?;
+                let key = self.views[v.0].view.key_of(id)?.clone();
+                return Some((v, self.views[v.0].view.state.request_value(&key, value)));
+            }
+            _ => return None,
+        };
+        let v = self.knows(id)?;
+        let key = self.views[v.0].view.key_of(id)?.clone();
+        Some((v, self.views[v.0].view.state.respond(&key, ask)))
     }
 }
 
@@ -1961,6 +2024,35 @@ mod tests {
         assert!(!host.event(&middle, now).taken);
         assert!(!host.event(&Event::Configure, now).taken);
         assert!(host.event(&Event::PointerLeave, now).taken);
+    }
+
+    #[test]
+    fn a_reader_s_request_is_answered_by_the_view_whose_control_it_names() {
+        use super::{Host, Takes};
+        let mut host = Host::new();
+        let left = host.add(laid(panel("p"), [0., 0., 100., 100.]), Takes::Bounds);
+        let right = host.add(laid(panel("q"), [200., 0., 100., 100.]), Takes::Bounds);
+        let root = || nk_a11y::Node::new(1, nk_a11y::Role::Window, "");
+        let first = host.view_mut(left).semantics(root(), 2);
+        let second = host.view_mut(right).semantics(root(), 100);
+        let id = |tree: &nk_a11y::Tree, name: &str| {
+            tree.nodes
+                .values()
+                .find(|n| n.role == nk_a11y::Role::Button && n.name == name)
+                .map(|n| n.id)
+                .unwrap()
+        };
+        let (p, q) = (id(&first, "OK"), id(&second, "OK"));
+        assert_ne!(p, q);
+        let (v, a) = host.answer(nk_a11y::Request::Activate(q)).unwrap();
+        assert_eq!(v, right);
+        assert_eq!(a.unwrap().key, "q/ok".into());
+        let (v, a) = host.answer(nk_a11y::Request::Focus(p)).unwrap();
+        assert_eq!((v, a), (left, None));
+        assert!(host.answer(nk_a11y::Request::Activate(999)).is_none());
+        // A hidden view answers nothing.
+        host.show(right, false);
+        assert!(host.answer(nk_a11y::Request::Activate(q)).is_none());
     }
 
     #[test]
