@@ -133,11 +133,16 @@ try:
         until('a press outside closes it', lambda: not expanded(power))
         time.sleep(1)
         shot(LOG / 'lock-closed.png')
+        # A reader's action opens it too, answered at once (the surface wakes for it).
+        power.get_action_iface().do_action(0)
+        until('a reader opens it', lambda: expanded(power), timeout=5)
+        pipe.write('key 1\n')  # Escape
+        until('Escape closes what the reader opened', lambda: not expanded(power))
     lock_log = (LOG / 'lock.log').read_text()
     assert 'the menu did not open' not in lock_log, lock_log
     assert 'panicked' not in lock_log, lock_log
     result['ok'] = True
-    print('PASS lock menus: opened by click, Escape, reopened, closed by a press outside', flush=True)
+    print('PASS lock menus: opened by click, Escape, reopened, closed by a press outside, opened by a reader', flush=True)
 finally:
     (LOG / 'result.json').write_text(json.dumps(result))
     for p in procs:

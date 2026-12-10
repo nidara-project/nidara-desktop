@@ -267,8 +267,8 @@ pub fn spawn(
         .name(format!("lock-{}", id.global()))
         .spawn(move || {
             let tx = world.tx.clone();
-            let _ = tx.send(Msg::Surface(id, waker));
-            let surface = match LockView::new(id, world, kit) {
+            let _ = tx.send(Msg::Surface(id, waker.clone()));
+            let surface = match LockView::new(id, world, kit, waker) {
                 Ok(s) => s,
                 Err(e) => {
                     let _ = tx.send(Msg::Failed(format!("output {}: {e}", id.global())));
@@ -327,16 +327,16 @@ struct LockView {
     keys: bool,
     /// A press outside the open menu closed it; its release goes nowhere.
     swallow: bool,
-    a11y: Option<nk_a11y::bridge::Bridge>,
-    a11y_revision: u64,
-    a11y_stopped: bool,
-    shape: Vec<(nk_a11y::NodeId, nk_a11y::Role, Vec<nk_a11y::Action>)>,
-    ids: std::collections::HashMap<nk_a11y::NodeId, Key>,
     closing: bool,
 }
 
 impl LockView {
-    fn new(id: OutputId, world: Arc<World>, kit: Arc<Kit>) -> Result<Self, String> {
+    fn new(
+        id: OutputId,
+        world: Arc<World>,
+        kit: Arc<Kit>,
+        waker: nk_wayland::Waker,
+    ) -> Result<Self, String> {
         let text = ParleyBackend::new(kit.fonts.clone())?;
         let glyphs = nk_icons::Icons::new("", &[], &icon_reference())
             .map_err(|e| eprintln!("nidara-lock: no interface glyphs: {e}"))
@@ -351,6 +351,8 @@ impl LockView {
         screen.state_mut().set_reduced_motion(false);
         screen.state_mut().set_caret_blink(true);
         let screen = host.add(screen, nk::Takes::Bounds);
+        // A reader's request wakes the surface, so it is answered at once.
+        host.wake_on_reader(waker);
         Ok(Self {
             id,
             world,
@@ -375,11 +377,6 @@ impl LockView {
             pointer: (0., 0.),
             keys: false,
             swallow: false,
-            a11y: None,
-            a11y_revision: 0,
-            a11y_stopped: false,
-            shape: Vec::new(),
-            ids: Default::default(),
             closing: false,
         })
     }
@@ -826,73 +823,24 @@ impl LockView {
         let _ = self.world.tx.send(Msg::Submit(s));
     }
 
+    /// The screen's tree for a reader; the host keeps the link, and a tree of another shape
+    /// outdates what was asked about the one before.
     fn publish_semantics(&mut self) {
         let mut root = nk_a11y::Node::new(ROOT, nk_a11y::Role::Window, text("lock.title"));
         root.states.active = self.active;
-        let tree = self
-            .host
-            .view_mut(self.screen)
-            .state_mut()
-            .semantics(root, ROOT + 1);
-        self.ids = self.host.view_mut(self.screen).state_mut().semantic_keys();
-        let shape: Vec<_> = tree
-            .nodes
-            .values()
-            .map(|n| (n.id, n.role, n.actions.clone()))
-            .collect();
-        if shape != self.shape || self.a11y_revision == 0 {
-            self.shape = shape;
-            self.a11y_revision += 1;
-        }
-        if self.a11y_stopped {
-            return;
-        }
-        match &self.a11y {
-            Some(bridge) => {
-                while bridge.published.try_recv().is_ok() {}
-                if let Err(e) = bridge.update(self.a11y_revision, tree) {
-                    // Said once; without a reader's bus the bridge stays stopped.
-                    eprintln!("nidara-lock: accessibility stopped: {e}");
-                    self.a11y_stopped = true;
-                }
-            }
-            None => self.a11y = Some(nk_a11y::bridge::Bridge::new(self.a11y_revision, tree)),
-        }
+        let tree = self.host.view_mut(self.screen).semantics(root, ROOT + 1);
+        self.host.publish(tree, nk::ReaderRevision::Shape);
     }
 
-    /// A screen reader's requests; ones made against an older tree are dropped.
+    /// A screen reader's requests, answered by the screen's controls (the host keeps only
+    /// those made against the tree published last).
     fn a11y(&mut self) {
-        let Some(bridge) = &self.a11y else {
-            return;
-        };
-        let requests: Vec<_> = bridge.requests.try_iter().collect();
-        for (revision, request) in requests {
-            if revision != self.a11y_revision {
-                continue;
-            }
-            let key = |id| self.ids.get(&id).cloned();
-            let activated = match request {
-                nk_a11y::Request::SetText(id, text) => key(id).and_then(|k| {
-                    self.host
-                        .view_mut(self.screen)
-                        .state_mut()
-                        .respond(&k, nk::components::Request::SetText(text))
-                }),
-                nk_a11y::Request::Activate(id) => key(id).and_then(|k| {
-                    self.host
-                        .view_mut(self.screen)
-                        .state_mut()
-                        .request(&k, true)
-                }),
-                nk_a11y::Request::Focus(id) => key(id).and_then(|k| {
-                    self.host
-                        .view_mut(self.screen)
-                        .state_mut()
-                        .request(&k, false)
-                }),
-                _ => None,
-            };
-            if let Some(a) = activated {
+        if self.host.reader_retry_due() {
+            // The link was lost and its wait is over: the tree goes out again.
+            self.publish_semantics();
+        }
+        for request in self.host.reader_requests() {
+            if let Some((_, Some(a))) = self.host.answer(request) {
                 self.route(a);
             }
         }
@@ -932,6 +880,9 @@ impl Application for LockView {
     fn idle(&mut self, w: &mut Surface) -> nk_wayland::Result<()> {
         if self.closing {
             return Ok(());
+        }
+        if self.host.reader_retry_due() {
+            self.publish_semantics();
         }
         if self.host.view_mut(self.screen).state_mut().animating() {
             let kit = self.kit.clone();
@@ -981,6 +932,8 @@ impl Application for LockView {
                     return Ok(());
                 }
                 self.a11y();
+                // What the reader pressed may ask for a list (the power menu).
+                self.host(w);
                 if self.world.shared.lock().unwrap().revision != self.seen {
                     self.relayout();
                 }
