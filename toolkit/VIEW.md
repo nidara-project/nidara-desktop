@@ -1886,6 +1886,38 @@ Results describe this machine and scene, not physical presentation or a throughp
 Partial damage, retained layout and the GPU path remain decisions for the owner after the
 measurements; this step does not choose one of them.
 
+**What one change costs to draw (#1200 point 3).** `cargo run --release -p nk-view --example
+render-cost` lays out and paints a settings page (a text field, two buttons, three groups of rows
+with switches) and the 5,000-row list whole, as every surface paints today, at four sizes. For
+each turn it records the layout, the raster of the whole frame, one copy of the whole buffer (the
+least that handing it to the compositor costs), and how much of the frame changed: the pixels that
+differ from the frame before and the box around them. Medians, release build, a Ryzen 5 5600X:
+
+| Scene, turn | 1272×688 @1 | 1280×720 @1.25 | 1920×1080 @2 (4K) | 3840×2160 @1 |
+|---|---|---|---|---|
+| Page, one character typed: layout / raster / copy | 0.17 / 3.8 / 0.06 ms | 0.22 / 5.3 / 0.11 ms | 0.29 / 18.4 / 5.7 ms | 0.30 / 16.1 / 5.7 ms |
+| Page, typed: share of the frame in the changed box | 0.02 % | 0.02 % | 0.01 % | under 0.01 % |
+| List, scrolled by most of a row: layout / raster / copy | 0.15 / 1.4 / 0.06 ms | 0.17 / 2.4 / 0.11 ms | 0.37 / 12.2 / 5.5 ms | 0.49 / 12.2 / 5.5 ms |
+| List, scrolled: share of the frame in the changed box | 5.3 % | 5.3 % | 3.5 % | 1.8 % |
+| Page, first frame (cold): layout | 68 ms | 51 ms | 50 ms | 52 ms |
+
+What it says:
+- **The cost is the whole frame, not the layout.** After the first frame, laying out again takes
+  under half a millisecond at every size; the raster and the copy of the whole frame take the
+  rest. At 4K one typed character costs about 22 ms, past a 60 Hz frame (16.7 ms), for a change
+  that covers a hundredth of a percent of it.
+- **Partial damage would remove most of it.** A change touches between 0.01 % and 5 % of the
+  frame here. Painting only that box and sending only it as damage scales the cost with the
+  change, not with the output.
+- **Retained layout gains little now.** Layout is already cheap after the first frame. The first
+  frame's 50–70 ms is the text being shaped for the first time, a separate cost.
+- **A hover changes no pixel here.** Washes are Hyalo's (state regions); the kit paints them
+  only as the fallback without the compositor's glass.
+- **The GPU** would make each whole raster cheaper but would not stop the copy and the
+  compositing of a whole frame for each change, so it comes after partial damage either way.
+
+The probe runs by hand; it is not in CI.
+
 
 The versioned gallery check includes the long-list page and its targeted inert control.
 CI executes it in the existing Hyalo job for the scheduled nightly and explicit
