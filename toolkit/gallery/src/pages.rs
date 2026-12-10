@@ -603,6 +603,18 @@ fn window(m: &Model, t: &TypeScale, k: &Measures) -> Vec<Node> {
             .into(),
         ),
         section(
+            "win-layer",
+            "A panel on a layer surface, above the windows, as the shell's panels are",
+            t,
+            nk::Button::new(
+                "win/layer",
+                "Open a layer panel",
+                "layer-panel-open",
+                body(),
+            )
+            .into(),
+        ),
+        section(
             "win-side",
             "A sidebar list, with a search field and sections",
             t,
