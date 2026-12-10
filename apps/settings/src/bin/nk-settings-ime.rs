@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Opt-in Wayland acceptance client for the toolkit's Settings search fields.
+use nidara_settings::{exports::Exports, portal::Portal};
 use nk::ime_gate::{Observer, Snapshot};
 use nk::{Glyphs, Labels, Page, Window, WindowLook};
-use nk_settings::{exports::Exports, portal::Portal};
 use nk_text::{FontSet, ParleyBackend};
 use nk_wayland::{Application, Event, Frame, Material, Options, Result, Surface, WindowBackground};
 use std::collections::BTreeSet;
@@ -177,7 +177,7 @@ fn run() -> Result<()> {
         Glyphs::new(nk_icons::Icons::new(
             "",
             &[],
-            &nk_settings::exports::icon_reference(),
+            &nidara_settings::exports::icon_reference(),
         )?),
         appearance.reduced_motion,
     );

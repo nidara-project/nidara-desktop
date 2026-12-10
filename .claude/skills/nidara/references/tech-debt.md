@@ -150,7 +150,7 @@ separate portal transport fixture do not establish native Window parenting, dial
 focus return, AT-SPI/Orca or owner live acceptance. The actual application caller
 must consume Rendered::idle's returned notices for non-row dependencies, stage its
 external changes, and use external_modal_active to reject parent accessibility
-actions/publish inactivity during the portal request. The local nk-settings application now provides that caller and has CPU causal
+actions/publish inactivity during the portal request. The local nidara-settings application now provides that caller and has CPU causal
 checks for suspension/retirement; native acceptance remains pending. The flag alone is neither working parent modality nor
 an adaptive polling/idle-CPU proof. Preserve these gaps until actual caller and
 causal/native evidence close them; local clean cuts are not shipped acceptance.

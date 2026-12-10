@@ -2,14 +2,14 @@
 //! Settings, the application (#1103 8z): installed as `/usr/bin/nidara-settings`, the one
 //! path Config1 trusts as Settings, and started as that command or by D-Bus activation of
 //! `org.nidara.Settings` (`entry`).
-use nk::{Glyphs, SidebarLabels, Window, WindowAppearance};
-use nk_settings::{
+use nidara_settings::{
     client::Client,
     entry::{self, Asked},
     exports::Exports,
     file_chooser::{Open, Operation, StartError, WALLPAPER_IMAGES},
     view_settings::{IconFor, Model, listed},
 };
+use nk::{Glyphs, SidebarLabels, Window, WindowAppearance};
 use nk_text::{FontSet, ParleyBackend};
 use nk_wayland::{
     Activation, Application, Event, Frame, Material, Options, Result, Surface, WindowBackground,
@@ -40,7 +40,7 @@ struct Settings {
     shown: Option<String>,
     bus: zbus::blocking::Connection,
     /// An icon being chosen in the portal's file chooser: the system menu's, or an app's.
-    chooser: nk_settings::file_chooser::Chooser,
+    chooser: nidara_settings::file_chooser::Chooser,
     choosing: u64,
     /// Whose icon the chooser is open for.
     icon_for: Option<IconFor>,
@@ -91,7 +91,7 @@ impl Settings {
         let first = match self.first.take() {
             Some(Asked::Page(id)) => self.show(&id)?,
             Some(Asked::App(id)) => {
-                self.show(&format!("{}/{id}", nk_settings::applications::ICONS))?
+                self.show(&format!("{}/{id}", nidara_settings::applications::ICONS))?
             }
             _ => None,
         };
@@ -103,7 +103,7 @@ impl Settings {
                 Asked::Open => None,
                 Asked::Page(id) => self.show(id)?,
                 Asked::App(id) => {
-                    self.show(&format!("{}/{id}", nk_settings::applications::ICONS))?
+                    self.show(&format!("{}/{id}", nidara_settings::applications::ICONS))?
                 }
                 Asked::Query => {
                     request.respond(
@@ -149,7 +149,7 @@ impl Settings {
                 // Closing this dedicated Display1 connection also releases any preview.
                 self.model.display = Default::default();
             }
-            if self.shown.as_deref() == Some(nk_settings::audio::PAGE) {
+            if self.shown.as_deref() == Some(nidara_settings::audio::PAGE) {
                 self.model.audio = Default::default();
             }
             if self.shown.as_deref() == Some("display") {
@@ -159,20 +159,20 @@ impl Settings {
             }
             if matches!(
                 self.shown.as_deref(),
-                Some(nk_settings::network::PAGE | nk_settings::bluetooth::PAGE)
+                Some(nidara_settings::network::PAGE | nidara_settings::bluetooth::PAGE)
             ) {
                 for (request, _) in self.prompt_tokens.drain() {
                     window.cancel_activation_token(request);
                 }
             }
-            if self.shown.as_deref() == Some(nk_settings::network::PAGE) {
+            if self.shown.as_deref() == Some(nidara_settings::network::PAGE) {
                 self.model.network = Default::default();
             }
-            if self.shown.as_deref() == Some(nk_settings::bluetooth::PAGE) {
+            if self.shown.as_deref() == Some(nidara_settings::bluetooth::PAGE) {
                 // Closing its connection ends the discovery and visibility leases.
                 self.model.bluetooth = Default::default();
             }
-            let catalogue = nk_settings::applications::reads_catalogue;
+            let catalogue = nidara_settings::applications::reads_catalogue;
             if catalogue(self.shown.as_deref()) && !catalogue(selected.as_deref()) {
                 // Startup apps and its picker share one connection, closed when both are left.
                 self.model.applications = Default::default();
@@ -181,24 +181,24 @@ impl Settings {
                 self.model.applications.visit();
             }
             // Users and its people's pages share one worker, ended when both are left.
-            let users = nk_settings::users::shown;
+            let users = nidara_settings::users::shown;
             if users(self.shown.as_deref()) && !users(selected.as_deref()) {
                 self.model.users = Default::default();
             }
             if users(selected.as_deref()) && !users(self.shown.as_deref()) {
                 self.model.users.visit();
             }
-            if self.shown.as_deref() == Some(nk_settings::wallpaper_page::PAGE) {
+            if self.shown.as_deref() == Some(nidara_settings::wallpaper_page::PAGE) {
                 // Ends its Display1 connection and lets its pictures go.
                 self.model.wallpaper = Default::default();
             }
             match selected.as_deref() {
-                Some(nk_settings::network::PAGE) => self.model.network.visit(),
-                Some(nk_settings::bluetooth::PAGE) => self.model.bluetooth.visit(),
-                Some(nk_settings::audio::PAGE) => self.model.audio.visit(),
+                Some(nidara_settings::network::PAGE) => self.model.network.visit(),
+                Some(nidara_settings::bluetooth::PAGE) => self.model.bluetooth.visit(),
+                Some(nidara_settings::audio::PAGE) => self.model.audio.visit(),
                 Some("display") => self.model.display.visit(),
                 Some("about") => self.model.about.visit(),
-                Some(nk_settings::wallpaper_page::PAGE) => self.model.wallpaper.visit(),
+                Some(nidara_settings::wallpaper_page::PAGE) => self.model.wallpaper.visit(),
                 _ => {}
             }
             self.shown = selected;
@@ -209,16 +209,16 @@ impl Settings {
             if let Some(theme) = s.shown("appearance.iconTheme").and_then(|v| v.as_text()) {
                 self.host.set_app_icon_theme(theme);
             }
-            if self.model.selected() == Some(nk_settings::bar::PAGE) {
+            if self.model.selected() == Some(nidara_settings::bar::PAGE) {
                 self.host.set_pictures(self.model.bar_pictures.current(s));
             }
-            if nk_settings::applications::reads_catalogue(self.model.selected()) {
+            if nidara_settings::applications::reads_catalogue(self.model.selected()) {
                 self.host.set_pictures(self.model.applications.pictures());
             }
-            if nk_settings::users::shown(self.model.selected()) {
+            if nidara_settings::users::shown(self.model.selected()) {
                 self.host.set_pictures(self.model.users.pictures());
             }
-            if self.model.selected() == Some(nk_settings::wallpaper_page::PAGE) {
+            if self.model.selected() == Some(nidara_settings::wallpaper_page::PAGE) {
                 let tile = self.host.look().tokens.picture.grid.decode;
                 self.host
                     .set_pictures(self.model.wallpaper.pictures(s, tile));
@@ -255,13 +255,13 @@ impl Settings {
                 }
             }
             if self.model.display_action(&a, dragging, &self.host, None)
-                || self.model.selected() == Some(nk_settings::audio::PAGE)
+                || self.model.selected() == Some(nidara_settings::audio::PAGE)
                     && self.model.audio.activate(&a, dragging)
             {
                 continue;
             }
-            if self.model.selected() == Some(nk_settings::network::PAGE) {
-                if nk_settings::network::Network::may_prompt(&a)
+            if self.model.selected() == Some(nidara_settings::network::PAGE) {
+                if nidara_settings::network::Network::may_prompt(&a)
                     && let Some(serial) = serial
                     && let Ok(request) = window
                         .request_activation_token(serial, Some(nk_platform::SESSION_PROMPT_APP_ID))
@@ -273,8 +273,8 @@ impl Settings {
                     continue;
                 }
             }
-            if self.model.selected() == Some(nk_settings::bluetooth::PAGE) {
-                if nk_settings::bluetooth::Bluetooth::may_prompt(&a)
+            if self.model.selected() == Some(nidara_settings::bluetooth::PAGE) {
+                if nidara_settings::bluetooth::Bluetooth::may_prompt(&a)
                     && let Some(serial) = serial
                     && let Ok(request) = window
                         .request_activation_token(serial, Some(nk_platform::SESSION_PROMPT_APP_ID))
@@ -315,10 +315,10 @@ impl Settings {
         &mut self,
         window: &mut Surface,
         launcher: &nk::Key,
-        request: nk_settings::users::Request,
+        request: nidara_settings::users::Request,
     ) -> Result<()> {
+        use nidara_settings::users::{Request, dialogs};
         use nk::assemblies::DialogAnswer;
-        use nk_settings::users::{Request, dialogs};
         if let Request::Photo = request {
             self.choose_icon(IconFor::Photo);
             return Ok(());
@@ -434,17 +434,17 @@ impl Settings {
             IconFor::Bar => (
                 "settings.bar.change-icon",
                 "settings.bar.icon-custom",
-                nk_settings::bar::ICON_IMAGES,
+                nidara_settings::bar::ICON_IMAGES,
             ),
             IconFor::Photo => (
                 "settings.users.avatar.pick",
                 "settings.users.avatar.filter",
-                nk_settings::users::PHOTO_IMAGES,
+                nidara_settings::users::PHOTO_IMAGES,
             ),
             IconFor::App(_) => (
                 "settings.apps.dialog.select-icon",
                 "settings.apps.filter.images",
-                nk_settings::applications::ICON_IMAGES,
+                nidara_settings::applications::ICON_IMAGES,
             ),
             IconFor::Wallpaper => (
                 "settings.appearance.dialog.wallpaper",
@@ -596,17 +596,17 @@ impl Application for Settings {
             .model
             .poll_interval_ms(Instant::now(), self.host.poll_interval_ms());
         if self.chooser.pending()
-            || self.shown.as_deref() == Some(nk_settings::wallpaper_page::PAGE)
+            || self.shown.as_deref() == Some(nidara_settings::wallpaper_page::PAGE)
                 && self.model.wallpaper.busy()
-            || nk_settings::applications::reads_catalogue(self.shown.as_deref())
-            || nk_settings::users::shown(self.shown.as_deref())
+            || nidara_settings::applications::reads_catalogue(self.shown.as_deref())
+            || nidara_settings::users::shown(self.shown.as_deref())
             || matches!(
                 self.shown.as_deref(),
                 Some(
                     "display"
-                        | nk_settings::audio::PAGE
-                        | nk_settings::network::PAGE
-                        | nk_settings::bluetooth::PAGE
+                        | nidara_settings::audio::PAGE
+                        | nidara_settings::network::PAGE
+                        | nidara_settings::bluetooth::PAGE
                 )
             )
         {
@@ -700,10 +700,10 @@ impl Application for Settings {
             && let Some(action) = self.prompt_tokens.remove(request)
         {
             match self.model.selected() {
-                Some(nk_settings::network::PAGE) => {
+                Some(nidara_settings::network::PAGE) => {
                     self.dirty |= self.model.network.activate(&action, &self.exports, token);
                 }
-                Some(nk_settings::bluetooth::PAGE) => {
+                Some(nidara_settings::bluetooth::PAGE) => {
                     self.dirty |= self.model.bluetooth.activate(&action, token);
                 }
                 _ => {}
@@ -754,7 +754,10 @@ fn run(activation: Option<String>) -> Result<()> {
     if token.is_none()
         && let Some(t) = &activation
     {
-        handed.extend([nk_settings::routing::ACTIVATION_ARG.to_owned(), t.clone()]);
+        handed.extend([
+            nidara_settings::routing::ACTIVATION_ARG.to_owned(),
+            t.clone(),
+        ]);
     }
     let (waker, wake) = nk_wayland::wake_channel()?;
     let (bus, requests) = match entry::start(
@@ -768,12 +771,12 @@ fn run(activation: Option<String>) -> Result<()> {
     };
     let exports = Exports::load(&Exports::root())?;
     let catalogue = Exports::load(&Exports::root())?;
-    nk_settings::session::set_translator(Box::new(move |key| {
+    nidara_settings::session::set_translator(Box::new(move |key| {
         catalogue.text(key).ok().map(str::to_owned)
     }));
     let (appearance, look, reduced_motion) = WindowAppearance::start(&bus, &exports)?;
     let client = Client::start(bus.clone())?;
-    let reference = nk_settings::exports::icon_reference();
+    let reference = nidara_settings::exports::icon_reference();
     let title = exports.text("settings.native.application")?.to_owned();
     let labels = SidebarLabels {
         show_sidebar: exports.text("settings.window.sidebar-toggle")?.to_owned(),
@@ -789,9 +792,9 @@ fn run(activation: Option<String>) -> Result<()> {
         ))?),
         {
             let mut glyphs = Glyphs::new(nk_icons::Icons::new("", &[], &reference)?);
-            let mark = nk_settings::bar::mark_path();
+            let mark = nidara_settings::bar::mark_path();
             match std::fs::read(&mark) {
-                Ok(svg) => glyphs.add(nk_settings::bar::MARK, &svg)?,
+                Ok(svg) => glyphs.add(nidara_settings::bar::MARK, &svg)?,
                 Err(e) => eprintln!(
                     "nidara-settings-view: no Nidara mark at {}: {e}",
                     mark.display()
@@ -802,7 +805,7 @@ fn run(activation: Option<String>) -> Result<()> {
         reduced_motion,
     )
     .with_layout(nk::assemblies::SidebarLayout::new(labels));
-    let size = nk_settings::exports::open_size(&exports)?;
+    let size = nidara_settings::exports::open_size(&exports)?;
     let mut settings = Settings {
         exports,
         appearance,

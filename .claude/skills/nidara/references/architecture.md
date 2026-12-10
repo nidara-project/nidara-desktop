@@ -3321,7 +3321,7 @@ An in-flight backend update completes, then the newest snapshot is consumed.
 Requests remain bound to the actual published revision. The app never blocks
 on a full notification channel, and superseded full trees are released promptly.
 
-FontChooser's metadata catalogue lives in nk-settings::font_catalog. Do not call
+FontChooser's metadata catalogue lives in nidara-settings::font_catalog. Do not call
 Fontconfig while building a page: default Load is idle and start is for opening
 the chooser only. It uses one worker and at most one queued enumeration, with no
 font file/renderer/provider access. Carry BOTH mount and per-open request tokens;
@@ -3429,7 +3429,7 @@ Never advertise exact-face selection from a family/style request. Synthetic
 emboldening currently returns an export error instead of silently painting upright
 regular outlines. Exact catalogue face/named-instance selection remains pending.
 
-Config1 font descriptions now share nk-settings::font_description with Styles.
+Config1 font descriptions now share nidara-settings::font_description with Styles.
 It parses a single family, standard weight/slant/stretch words, positive point or
 absolute px size and explicit axes; canonical output is an unambiguous Pango point
 description (1/1024-point precision), not a byte-for-byte copy of Pango to_string.

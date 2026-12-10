@@ -43,7 +43,7 @@ impl Exports {
             if let Ok(mut warned) = WARNED.lock()
                 && warned.insert(key.to_owned())
             {
-                eprintln!("nk-settings: {error}");
+                eprintln!("nidara-settings: {error}");
             }
             fallback
         })

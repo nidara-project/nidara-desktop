@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The ordinary renderer's Config1 binding and all-or-nothing page admission.
-use nk::Activated;
-use nk_settings::{
+use nidara_settings::{
     Value,
     client::Editor,
     exports::Exports,
@@ -9,6 +8,7 @@ use nk_settings::{
     session::{ApplyError, Command, Raw, Session},
     view_settings::{IconFor, Model, SEARCH, listed, ordinary},
 };
+use nk::Activated;
 use serde_json::json;
 use std::{
     path::PathBuf,
@@ -890,7 +890,7 @@ fn the_ai_page_writes_the_gates_and_leaves_the_assistant_s_settings_to_it() {
         "key/ai.allowComputerUse",
         "key/ai.allowComputerControl",
         "key/ai.allowMcp",
-        nk_settings::ai::CONNECT,
+        nidara_settings::ai::CONNECT,
         e.text("settings.ai.exposed-settings").unwrap(),
         e.text("settings.ai.state-read.value").unwrap(),
         e.text("settings.ai.group.other-apps.scope").unwrap(),

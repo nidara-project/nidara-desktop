@@ -308,7 +308,7 @@ build() {
 
   # Settings (#1103 8z) and the standalone Super+P client.
   cd "$srcdir/nidara-desktop-$pkgver/toolkit"
-  cargo build --release --locked --offline -p nk-settings \
+  cargo build --release --locked --offline -p nidara-settings \
     --bin nidara-settings-view --bin nidara-display-selector --bin nidara-about
 
   # The Hyalo session owns the Rust bar/dock/panels (#1017).

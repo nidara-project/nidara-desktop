@@ -2,7 +2,7 @@
 //! The permissions worker against the real `xdg-permission-store` and the real `flatpak
 //! override`, never the user's own: `scripts/dev/permissions-probe.sh` runs it on a private
 //! bus, with private store files and a scratch Flatpak installation holding one fake app.
-use nk_settings::permissions::{Change, Decision, Event, Facts, Install, Portal, Watch};
+use nidara_settings::permissions::{Change, Decision, Event, Facts, Install, Portal, Watch};
 use std::{
     path::PathBuf,
     process::Command,

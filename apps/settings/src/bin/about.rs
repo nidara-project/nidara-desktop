@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+use nidara_settings::{bar, routing::ACTIVATION_ARG, system_info};
 use nk::{
     Activated, ActivationRequest, Align, Button, Column, Image, Label, MenuSeparator, Node,
     Padding, Row, Space, Type, Weight, WindowLook, WindowModel, WindowOptions,
 };
 use nk_platform::exports::Exports;
-use nk_settings::{bar, routing::ACTIVATION_ARG, system_info};
 use std::sync::mpsc;
 use zbus::blocking::Connection;
 
@@ -283,7 +283,7 @@ mod tests {
             TITLE,
             Box::new(ParleyBackend::with_system_fonts(fonts).unwrap()),
             Glyphs::new(
-                nk_icons::Icons::new("", &[], &nk_settings::exports::icon_reference()).unwrap(),
+                nk_icons::Icons::new("", &[], &nidara_settings::exports::icon_reference()).unwrap(),
             ),
             true,
         );
