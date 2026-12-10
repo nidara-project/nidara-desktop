@@ -124,8 +124,7 @@ pub enum Outcome {
 
 pub struct Popup {
     menu: PopupMenu,
-    /// Each row's command, by its index (its key is `menu/<index>`).
-    commands: Vec<Command>,
+    commands: Commands,
     /// The item it belongs to (None: the dock's own menu), to follow or close with it.
     pub anchor: Option<String>,
 }
@@ -150,6 +149,26 @@ pub struct Request<'a> {
     pub align_end: bool,
     /// The span it is kept inside, left to right (`nk::PopoverPlacement::room`).
     pub room: Option<(i32, i32)>,
+}
+
+/// Each row's command, by its index (its key is `menu/<index>`).
+pub struct Commands(Vec<Command>);
+
+impl Commands {
+    /// The command of the row a menu outcome names.
+    pub fn outcome(&self, outcome: MenuOutcome) -> Outcome {
+        match outcome {
+            // Tab is an owner's list's, on a layer; the shell's menus are on popups.
+            MenuOutcome::None | MenuOutcome::Tab(_) => Outcome::None,
+            MenuOutcome::Closed => Outcome::Closed,
+            MenuOutcome::Chosen(key, serial) => key
+                .0
+                .strip_prefix("menu/")
+                .and_then(|i| i.parse::<usize>().ok())
+                .and_then(|i| self.0.get(i))
+                .map_or(Outcome::None, |c| Outcome::Chosen(c.clone(), serial)),
+        }
+    }
 }
 
 impl Popup {
@@ -195,7 +214,7 @@ impl Popup {
         )?;
         Ok(Self {
             menu,
-            commands: r.rows.iter().map(|row| row.command.clone()).collect(),
+            commands: Commands(r.rows.iter().map(|row| row.command.clone()).collect()),
             anchor: r.anchor,
         })
     }
@@ -220,19 +239,14 @@ impl Popup {
         self.menu.close(w);
     }
 
-    /// The command of the row a menu outcome names.
+    /// The kit's menu and what its rows do, apart: for a surface whose host holds its menu
+    /// (`nk::Host::hold_menu`, the bar's).
+    pub fn into_parts(self) -> (PopupMenu, Commands) {
+        (self.menu, self.commands)
+    }
+
     fn outcome(&self, outcome: MenuOutcome) -> Outcome {
-        match outcome {
-            // Tab is an owner's list's, on a layer; the shell's menus are on popups.
-            MenuOutcome::None | MenuOutcome::Tab(_) => Outcome::None,
-            MenuOutcome::Closed => Outcome::Closed,
-            MenuOutcome::Chosen(key, serial) => key
-                .0
-                .strip_prefix("menu/")
-                .and_then(|i| i.parse::<usize>().ok())
-                .and_then(|i| self.commands.get(i))
-                .map_or(Outcome::None, |c| Outcome::Chosen(c.clone(), serial)),
-        }
+        self.commands.outcome(outcome)
     }
 
     pub fn event(&mut self, event: PopupEvent) -> Result<Outcome, String> {
