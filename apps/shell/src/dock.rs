@@ -92,6 +92,8 @@ pub struct Dock {
     waker: Waker,
     /// The one popup (a menu), and what draws it: loaded with the first one.
     popup: Option<Overlay>,
+    /// The last frame, kept so the next repaints only what changed.
+    raster: nk_render::RetainedFrame,
     look: Option<Look>,
     /// Popups opened so far: each takes its own semantic ID range.
     popups: u64,
@@ -266,6 +268,7 @@ impl Dock {
             shape: vec![],
             waker,
             popup: None,
+            raster: nk_render::RetainedFrame::default(),
             look: None,
             popups: 0,
             swallow: false,
@@ -2916,48 +2919,58 @@ impl Application for Dock {
         Ok(())
     }
     fn paint(&mut self, f: nk_wayland::Frame) -> nk_wayland::Result<nk_wayland::Painted> {
-        let mut c = Canvas::new(f.pixel_width, f.pixel_height, f.scale);
         if self.waiting_for_icons() {
-            return Ok(c.finish().into());
+            self.raster.reset();
+            return Ok(Canvas::new(f.pixel_width, f.pixel_height, f.scale)
+                .finish()
+                .into());
         }
-        self.icons_presented = true;
-        if !self.frame.hidden && f.width == self.layout.size.0 && f.height == self.layout.size.1 {
-            if !f.material {
-                // No compositor glass (another compositor): an opaque base of our own (D5).
-                let [x, y, w, h] = self.shown.glass;
-                let (x, y, w, h) = (x as f32, y as f32, w as f32, h as f32);
-                let base = if self.frame.dark {
-                    rgba(40, 40, 44, 235)
-                } else {
-                    rgba(236, 236, 240, 235)
-                };
-                c.rounded_rect(
-                    Rect {
-                        x,
-                        y,
-                        width: w,
-                        height: h,
-                    },
-                    (w.min(h) / 2.) as f64,
-                    base,
-                );
-            }
-            let now = Instant::now();
-            self.settle_rules(f.scale, now);
-            self.ease_slides(now);
-            let frame = self.frame.clone();
-            for (n, item) in frame.view.items.iter().enumerate() {
-                self.paint_item(&mut c, n, item, now);
-            }
-            for (n, item) in frame.view.items.iter().enumerate() {
-                if let Some(count) = item.signal.count
-                    && !self.away(&item.key)
-                {
-                    self.paint_count(&mut c, n, item, count, now);
+        // Kept from frame to frame: a change repaints only what it changed (#1200 point 3).
+        let mut raster = std::mem::take(&mut self.raster);
+        let kept = raster.paint((f.pixel_width, f.pixel_height), f.scale, 0, |c| {
+            self.icons_presented = true;
+            if !self.frame.hidden && f.width == self.layout.size.0 && f.height == self.layout.size.1
+            {
+                if !f.material {
+                    // No compositor glass (another compositor): an opaque base of our own (D5).
+                    let [x, y, w, h] = self.shown.glass;
+                    let (x, y, w, h) = (x as f32, y as f32, w as f32, h as f32);
+                    let base = if self.frame.dark {
+                        rgba(40, 40, 44, 235)
+                    } else {
+                        rgba(236, 236, 240, 235)
+                    };
+                    c.rounded_rect(
+                        Rect {
+                            x,
+                            y,
+                            width: w,
+                            height: h,
+                        },
+                        (w.min(h) / 2.) as f64,
+                        base,
+                    );
+                }
+                let now = Instant::now();
+                self.settle_rules(f.scale, now);
+                self.ease_slides(now);
+                let frame = self.frame.clone();
+                for (n, item) in frame.view.items.iter().enumerate() {
+                    self.paint_item(c, n, item, now);
+                }
+                for (n, item) in frame.view.items.iter().enumerate() {
+                    if let Some(count) = item.signal.count
+                        && !self.away(&item.key)
+                    {
+                        self.paint_count(c, n, item, count, now);
+                    }
                 }
             }
-        }
-        Ok(c.finish().into())
+            Ok(())
+        });
+        self.raster = raster;
+        let (pixels, changed) = kept?;
+        Ok(nk_wayland::Painted::kept(pixels, changed))
     }
     fn committed(&mut self, commit: u64) {
         self.metrics_commit = commit;

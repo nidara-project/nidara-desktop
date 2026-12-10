@@ -184,6 +184,8 @@ pub struct Bar {
     /// pointer to the one under it and answers a reader for each. The notification centre
     /// sits under the banners, so a banner over the open centre takes the press.
     host: nk::Host,
+    /// The last frame, kept so the next repaints only what changed.
+    raster: nk_render::RetainedFrame,
     /// The row of capsules (`bar_row.rs`), under every panel.
     row_id: nk::ViewId,
     /// The appearance the row's style was read for.
@@ -350,6 +352,7 @@ impl Bar {
         Self {
             locale_generation: crate::i18n::generation(),
             host,
+            raster: nk_render::RetainedFrame::default(),
             row_id,
             row_look: None,
             row_glyphs,
@@ -3200,12 +3203,14 @@ impl Application for Bar {
     }
 
     fn paint(&mut self, f: nk_wayland::Frame) -> nk_wayland::Result<nk_wayland::Painted> {
-        let mut c = Canvas::new(f.pixel_width, f.pixel_height, f.scale);
         // What the bar painted, its panel's layer paints next (`idle`).
         self.panel_due |= self.host.float_layer(self.panel_id).is_some();
         self.root_material = f.material;
         if self.frame.locked || self.look.is_none() {
-            return Ok(c.finish().into());
+            self.raster.reset();
+            return Ok(Canvas::new(f.pixel_width, f.pixel_height, f.scale)
+                .finish()
+                .into());
         }
         // Each panel as it appears or goes (the host moves its paint and its glass alike).
         let now = std::time::Instant::now();
@@ -3252,42 +3257,50 @@ impl Application for Bar {
             namespace: name,
             scale: f.scale,
         };
-        let failed = self.host.paint(&mut c, |id, view, c| {
-            let mut glyph = |name: &str, size: f64| {
-                if name.is_empty() {
-                    return None;
-                }
-                icons.as_mut()?.get(name, size.round() as u32).ok()
-            };
-            if id == row_id {
-                if frame.hidden {
-                    return Ok(());
-                }
-                if let Some(base) = fallback {
-                    for g in &layout.glass {
-                        c.rounded_rect(rect(*g), g[3] / 2., base);
-                    }
-                }
-                // The row: the kit's view, its pictures as they are ready.
-                return match row_glyphs.as_mut() {
-                    Some(glyphs) => view.paint_with_glyphs(c, glyphs, f.material),
-                    None => Ok(()),
-                };
-            }
-            if id == cc_id {
-                cc_model.paint(view, c, look, &frame.status, fallback);
-                Ok(())
-            } else if id == panel_id {
-                if let Some(p) = widget_panel.as_mut() {
-                    p.paint(view, c, look, &mut glyph, fallback);
-                }
-                Ok(())
-            } else if id == nc_id {
-                nc_view.paint(view, c, &mut glyph, &art, f.material)
-            } else {
-                banners.paint(view, c, &mut glyph, &art, f.material)
-            }
-        });
+        let host = &mut self.host;
+        let mut failed = vec![];
+        // Kept from frame to frame: a change repaints only what it changed (#1200 point 3).
+        let (pixels, changed) =
+            self.raster
+                .paint((f.pixel_width, f.pixel_height), f.scale, 0, |c| {
+                    failed = host.paint(c, |id, view, c| {
+                        let mut glyph = |name: &str, size: f64| {
+                            if name.is_empty() {
+                                return None;
+                            }
+                            icons.as_mut()?.get(name, size.round() as u32).ok()
+                        };
+                        if id == row_id {
+                            if frame.hidden {
+                                return Ok(());
+                            }
+                            if let Some(base) = fallback {
+                                for g in &layout.glass {
+                                    c.rounded_rect(rect(*g), g[3] / 2., base);
+                                }
+                            }
+                            // The row: the kit's view, its pictures as they are ready.
+                            return match row_glyphs.as_mut() {
+                                Some(glyphs) => view.paint_with_glyphs(c, glyphs, f.material),
+                                None => Ok(()),
+                            };
+                        }
+                        if id == cc_id {
+                            cc_model.paint(view, c, look, &frame.status, fallback);
+                            Ok(())
+                        } else if id == panel_id {
+                            if let Some(p) = widget_panel.as_mut() {
+                                p.paint(view, c, look, &mut glyph, fallback);
+                            }
+                            Ok(())
+                        } else if id == nc_id {
+                            nc_view.paint(view, c, &mut glyph, &art, f.material)
+                        } else {
+                            banners.paint(view, c, &mut glyph, &art, f.material)
+                        }
+                    });
+                    Ok(())
+                })?;
         for (id, e) in failed {
             let what = if id == self.row_id {
                 "the bar row"
@@ -3298,7 +3311,7 @@ impl Application for Bar {
             };
             eprintln!("nidara-shell: {what} cannot be drawn: {e}");
         }
-        Ok(c.finish().into())
+        Ok(nk_wayland::Painted::kept(pixels, changed))
     }
 
     fn material(&self) -> Option<Material> {

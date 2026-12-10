@@ -302,6 +302,8 @@ struct LockView {
     glyphs: Option<nk::Glyphs>,
     /// The surface's view: the screen.
     host: nk::Host,
+    /// The last frame, kept so the next repaints only what changed.
+    raster: nk_render::RetainedFrame,
     screen: nk::ViewId,
     last: nk::Frame,
     size: (u32, u32),
@@ -356,6 +358,7 @@ impl LockView {
             text,
             glyphs,
             host,
+            raster: nk_render::RetainedFrame::default(),
             screen,
             last: nk::Frame::default(),
             size: (0, 0),
@@ -1109,29 +1112,35 @@ impl Application for LockView {
     }
 
     fn paint(&mut self, f: nk_wayland::Frame) -> nk_wayland::Result<nk_wayland::Painted> {
-        let mut c = Canvas::new(f.pixel_width, f.pixel_height, f.scale);
         if self.closing {
-            return Ok(c.finish().into());
+            self.raster.reset();
+            return Ok(Canvas::new(f.pixel_width, f.pixel_height, f.scale)
+                .finish()
+                .into());
         }
         let kit = self.kit.clone();
         let look = kit.look().tokens.with_types(&kit.look().types);
         // Without the compositor's glass (another compositor), the kit paints the field's
         // own surface from the same frame (D5).
         let fallback = (!f.material).then_some(&self.last);
-        match &mut self.glyphs {
-            Some(glyphs) => self
-                .host
-                .view(self.screen)
-                .state()
-                .paint_with_glyphs(&mut c, look, glyphs, fallback, false)?,
-            None => self.host.view(self.screen).state().paint(
-                &mut c,
-                look,
-                &mut |_, _| None,
-                fallback,
-            )?,
-        }
-        Ok(c.finish().into())
+        let (host, screen, glyphs) = (&self.host, self.screen, &mut self.glyphs);
+        // Kept from frame to frame: a key repaints only what it changed (#1200 point 3).
+        let (pixels, changed) = self.raster.paint(
+            (f.pixel_width, f.pixel_height),
+            f.scale,
+            0,
+            |c| match glyphs {
+                Some(glyphs) => host
+                    .view(screen)
+                    .state()
+                    .paint_with_glyphs(c, look, glyphs, fallback, false),
+                None => host
+                    .view(screen)
+                    .state()
+                    .paint(c, look, &mut |_, _| None, fallback),
+            },
+        )?;
+        Ok(nk_wayland::Painted::kept(pixels, changed))
     }
 
     fn material(&self) -> Option<Material> {
