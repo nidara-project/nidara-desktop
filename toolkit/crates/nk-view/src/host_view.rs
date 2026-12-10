@@ -377,8 +377,7 @@ pub struct Host {
     pressed: Option<usize>,
     hovered: Option<usize>,
     focused: Option<usize>,
-    /// The menu open over the surface: an owner's list, or a menu the app opened itself
-    /// (`hold_menu`), and the view it was opened from.
+    /// An owner's list open over the surface, and the view its owner is in.
     list: Option<(ViewId, crate::PopupMenu)>,
     /// The popover open (VIEW.md §28): the view its button is in, the button, and it.
     popover: Option<(ViewId, Key, crate::Popover)>,
@@ -388,6 +387,25 @@ pub struct Host {
     /// The tooltip showing (VIEW.md §27) and the thing it is for, and when the next is due.
     tip: Option<(crate::Tooltip, Key)>,
     tip_timing: crate::TooltipTiming<Key>,
+    /// A popup the app opened itself, with no owner in a view (`Host::hold`).
+    held: Option<Held>,
+}
+
+/// A popup a host holds for the app (`Host::hold`): a menu or a popover with no owner in one
+/// of its views.
+pub enum Held {
+    Menu(crate::PopupMenu),
+    Popover(crate::Popover),
+}
+
+impl Held {
+    /// Something in it still moving (a press fading, a scroll bar).
+    pub fn animating(&self) -> bool {
+        match self {
+            Held::Menu(m) => m.animating(),
+            Held::Popover(p) => p.animating(),
+        }
+    }
 }
 
 impl Host {
@@ -1225,22 +1243,42 @@ impl Host {
     /// in, when one was open.
     pub fn close_list(&mut self, w: &mut Surface, keys: bool) -> Option<ViewId> {
         let (id, menu) = self.list.take()?;
-        if menu.owner().is_some() {
-            menu.close_list(w, self.views[id.0].view.state_mut(), keys);
-        } else {
-            // A menu the app opened itself: no owner to give the focus back to.
-            menu.close(w);
-        }
+        menu.close_list(w, self.views[id.0].view.state_mut(), keys);
         Some(id)
     }
 
-    /// Holds a menu the app opened itself (rows with no owner in a view, such as the bar's
-    /// system menu) as the surface's one menu, opened from the view `id`: any list or menu
-    /// open closes first, and a tooltip gives way to it. The app routes its events through
-    /// `list_mut` and closes it with `close_list`.
-    pub fn hold_menu(&mut self, w: &mut Surface, id: ViewId, menu: crate::PopupMenu) {
+    /// Holds a menu or a popover the app opened itself, with no owner in a view (the bar's
+    /// system menu, the dock's menus and window chooser), as the surface's one popup: whatever
+    /// is open (a list, a popover, another one held) closes first, and a tooltip gives way to
+    /// it. Works on a surface with no views at all. The app routes its events through
+    /// `held_mut` and closes it with `close_held`.
+    pub fn hold(&mut self, w: &mut Surface, popup: Held) {
+        self.close_held(w);
         self.close_list(w, false);
-        self.list = Some((id, menu));
+        self.close_popover(w, false);
+        if let Some((tip, _)) = self.tip.take() {
+            tip.close(w);
+        }
+        self.held = Some(popup);
+    }
+
+    /// The popup held, if one is.
+    pub fn held(&self) -> Option<&Held> {
+        self.held.as_ref()
+    }
+
+    pub fn held_mut(&mut self) -> Option<&mut Held> {
+        self.held.as_mut()
+    }
+
+    /// Closes the popup held; true when one was.
+    pub fn close_held(&mut self, w: &mut Surface) -> bool {
+        match self.held.take() {
+            Some(Held::Menu(m)) => m.close(w),
+            Some(Held::Popover(p)) => p.close(w),
+            None => return false,
+        }
+        true
     }
 
     /// Row `row` of the open list chosen: its owner hears it, as the list's choice. What that
@@ -1400,8 +1438,11 @@ impl Host {
     ) {
         let now = Instant::now();
         let style = look.tokens.tooltip;
-        let room =
-            allowed && self.views[id.0].shown && self.list.is_none() && self.popover.is_none();
+        let room = allowed
+            && self.views[id.0].shown
+            && self.list.is_none()
+            && self.popover.is_none()
+            && self.held.is_none();
         let target = self.views[id.0].view.state().tooltip().filter(|_| room);
         self.tip_timing.over(target.as_ref().map(|t| &t.key), now);
         let due = self.tip_timing.due(now, &style).cloned();

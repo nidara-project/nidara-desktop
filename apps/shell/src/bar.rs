@@ -17,7 +17,7 @@
 use crate::barmodel::{self as m, Content, Dot};
 use crate::menu::{Command, System};
 use crate::popup::Look;
-use crate::popup::{Commands, Outcome, Popup};
+use crate::popup::{Outcome, Popup, held_menu};
 use nk_a11y::{Action, Bounds, Node, NodeId, Role, Tree};
 use nk_render::{Canvas, Color};
 use nk_text::{Rect, TextBackend, TextStyle};
@@ -237,8 +237,8 @@ pub struct Bar {
     input: Vec<[i32; 4]>,
     transients: nk::TransientGroup<BarPanel>,
     /// A menu of the bar or the tray, while open.
-    /// What the rows of the menu open do; the menu itself is the host's (`Host::hold_menu`).
-    menu: Option<Commands>,
+    /// What the rows of the menu open do; the menu itself is the host's (`Host::hold`).
+    menu: Option<Popup>,
     popups: u64,
     /// A chosen row waiting for its activation token.
     pending: Option<(nk_wayland::TokenRequest, Command)>,
@@ -964,7 +964,7 @@ impl Bar {
 
     /// Draw the open menu for what Hyalo configured, when anything changed.
     fn sync_popup(&mut self, w: &mut Surface) {
-        let (Some(menu), Some(look)) = (self.host.list_mut(), self.look.as_mut()) else {
+        let (Some(menu), Some(look)) = (held_menu(&mut self.host), self.look.as_mut()) else {
             return;
         };
         match menu.sync(w, &look.window, &mut look.text) {
@@ -979,7 +979,7 @@ impl Bar {
 
     fn close_popup(&mut self, w: &mut Surface) {
         if self.menu.take().is_some() {
-            self.host.close_list(w, false);
+            self.host.close_held(w);
             w.redraw();
         }
     }
@@ -1203,10 +1203,9 @@ impl Bar {
             },
         );
         match opened {
-            Ok(p) => {
-                let (menu, commands) = p.into_parts();
-                self.host.hold_menu(w, self.row_id, menu);
-                self.menu = Some(commands);
+            Ok((p, menu)) => {
+                self.host.hold(w, nk::Held::Menu(menu));
+                self.menu = Some(p);
                 self.activate_panel(BarPanel::Menu, w);
                 self.refresh(w);
                 true
@@ -2169,7 +2168,7 @@ impl Bar {
                 n.states.active = true;
             }
         }
-        if let Some(menu) = self.host.list_mut().and_then(|m| m.semantics(w)) {
+        if let Some(menu) = held_menu(&mut self.host).and_then(|m| m.semantics(w)) {
             let items = &self.row_items;
             append_menu_semantics(&mut tree, menu, |id| items.contains_key(&id));
         }
@@ -2380,7 +2379,7 @@ impl Bar {
                 self.refresh(w);
                 continue;
             }
-            if let (Some(commands), Some(menu)) = (self.menu.as_ref(), self.host.list_mut())
+            if let (Some(commands), Some(menu)) = (self.menu.as_ref(), held_menu(&mut self.host))
                 && menu.owns(id)
             {
                 let outcome = Ok(commands.outcome(menu.request(id, activate)));
@@ -2531,7 +2530,7 @@ impl Application for Bar {
                     .widget_panel
                     .as_ref()
                     .is_some_and(|p| p.animating(self.host.view(self.panel_id))))
-            || self.host.list().is_some_and(|(_, m)| m.animating())
+            || self.host.held().is_some_and(nk::Held::animating)
             || self.cc_appear.moving(std::time::Instant::now())
             || self.nc_appear.moving(std::time::Instant::now())
             || self.panel_appear.moving(std::time::Instant::now())
@@ -2963,7 +2962,8 @@ impl Application for Bar {
                 self.dismiss_active_panel(w);
             }
             Event::PopupOverlay { id, event } => {
-                if let (Some(commands), Some(menu)) = (self.menu.as_ref(), self.host.list_mut())
+                if let (Some(commands), Some(menu)) =
+                    (self.menu.as_ref(), held_menu(&mut self.host))
                     && menu.id() == Some(id)
                 {
                     let outcome = Ok(commands.outcome(menu.event(event)));
@@ -3096,7 +3096,7 @@ impl Application for Bar {
         if self.menu.is_none() && self.look.as_mut().is_some_and(Look::refresh) {
             self.refresh(w);
         }
-        if self.host.list().is_some_and(|(_, m)| m.animating()) {
+        if self.host.held().is_some_and(nk::Held::animating) {
             self.sync_popup(w);
         }
         if self.cc_appear.moving(std::time::Instant::now()) {

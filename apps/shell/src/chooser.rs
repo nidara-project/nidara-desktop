@@ -12,9 +12,9 @@
 //! picture shows its app's icon, never an older frame.
 use crate::popup::{Look, Outcome};
 use nk::{Popover, PopoverOutcome, PopoverPlacement, Value};
-use nk_a11y::{NodeId, Tree};
+use nk_a11y::NodeId;
 use nk_render::Raster;
-use nk_wayland::{PopupEvent, PopupId, PopupSide, Surface};
+use nk_wayland::{PopupEvent, PopupSide, Surface};
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -29,8 +29,8 @@ pub struct Candidate {
     pub title: String,
 }
 
+/// The chooser's windows and pictures; its popover is the dock host's (`nk::Host::hold`).
 pub struct Chooser {
-    popover: Popover,
     pub anchor: Option<String>,
     rect: [i32; 4],
     side: PopupSide,
@@ -88,7 +88,7 @@ fn content(
 }
 
 impl Chooser {
-    pub fn open(w: &mut Surface, look: &mut Look, r: Request) -> Result<Self, String> {
+    pub fn open(w: &mut Surface, look: &mut Look, r: Request) -> Result<(Self, Popover), String> {
         let content = content(&r.app, &r.candidates, &HashMap::new(), r.icon.is_some());
         let popover = Popover::open(
             w,
@@ -114,7 +114,6 @@ impl Chooser {
         )
         .map_err(|e| e.to_string())?;
         let mut c = Self {
-            popover,
             anchor: Some(r.anchor),
             rect: r.rect,
             side: r.side,
@@ -125,15 +124,7 @@ impl Chooser {
             icon: r.icon,
         };
         c.capture(w);
-        Ok(c)
-    }
-
-    pub fn id(&self) -> PopupId {
-        self.popover.id()
-    }
-
-    pub fn animating(&self) -> bool {
-        self.popover.animating()
+        Ok((c, popover))
     }
 
     fn content(&self) -> nk::Node {
@@ -205,6 +196,7 @@ impl Chooser {
 
     pub fn follow(
         &mut self,
+        popover: &mut Popover,
         w: &mut Surface,
         rect: [i32; 4],
         side: PopupSide,
@@ -213,13 +205,7 @@ impl Chooser {
             return Ok(());
         }
         (self.rect, self.side) = (rect, side);
-        self.popover
-            .follow(w, rect, side)
-            .map_err(|e| e.to_string())
-    }
-
-    pub fn close(self, w: &mut Surface) {
-        self.popover.close(w);
+        popover.follow(w, rect, side).map_err(|e| e.to_string())
     }
 
     /// What the kit's chooser reported: window `n` chosen focuses it.
@@ -244,39 +230,36 @@ impl Chooser {
         }
     }
 
-    pub fn event(&mut self, event: PopupEvent) -> Result<Outcome, String> {
-        let outcome = self.popover.event(event);
-        Ok(self.outcome(outcome))
+    pub fn event(&mut self, popover: &mut Popover, event: PopupEvent) -> Outcome {
+        let outcome = popover.event(event);
+        self.outcome(outcome)
     }
 
-    pub fn owns(&self, id: NodeId) -> bool {
-        self.popover.owns(id)
-    }
-
-    pub fn request(&mut self, id: NodeId, activate: bool) -> Result<Outcome, String> {
+    pub fn request(&mut self, popover: &mut Popover, id: NodeId, activate: bool) -> Outcome {
         let request = if activate {
             nk_a11y::Request::Activate(id)
         } else {
             nk_a11y::Request::Focus(id)
         };
-        Ok(match self.popover.reader(request) {
+        match popover.reader(request) {
             Some(a) => self.outcome(PopoverOutcome::Activated(a)),
             None => Outcome::None,
-        })
+        }
     }
 
-    pub fn sync(&mut self, w: &mut Surface, look: &mut Look) -> Result<bool, String> {
+    pub fn sync(
+        &mut self,
+        popover: &mut Popover,
+        w: &mut Surface,
+        look: &mut Look,
+    ) -> Result<bool, String> {
         look.glyphs.set_pictures(self.pictures());
-        self.popover
+        popover
             .set_content(w, self.content(), &look.window, &mut look.text)
             .map_err(|e| e.to_string())?;
-        self.popover
+        popover
             .sync(w, &look.window, &mut look.text, &mut look.glyphs)
             .map_err(|e| e.to_string())
-    }
-
-    pub fn semantics(&mut self, w: &Surface) -> Option<Tree> {
-        self.popover.semantics(w)
     }
 }
 
