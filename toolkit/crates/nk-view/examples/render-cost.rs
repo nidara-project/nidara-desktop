@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! What one change costs to draw (#1200 point 3): a CPU probe, not a compositor FPS test.
 //!
-//! Each scene is laid out and painted whole, as every surface of the kit paints today, at
-//! several sizes and scales (a 4K output among them). For each turn it records the layout,
-//! the raster of the whole frame, a copy of the whole buffer (what handing it to the compositor
-//! costs at least), and how much of the frame actually changed: the pixels that differ from the
-//! frame before, and the box around them. What partial damage could save is the whole frame
-//! against that box.
+//! Each scene is laid out and painted at several sizes and scales (a 4K output among them),
+//! two ways, as the kit's surfaces paint today:
+//! - **whole**, as the shell's surfaces and the lock screen do (`Canvas::finish`): the raster
+//!   of the whole frame, and a copy of the whole buffer (the least handing it over costs);
+//! - **retained**, as `nk::Window` does (`RetainedFrame`): the commands recorded and compared
+//!   with the last frame's, only the box that changed rastered again, and only that box copied.
+//!
+//! For each turn it also records how much of the frame actually changed: the pixels that differ
+//! from the frame before, and the box around them.
 //!
 //! cargo run --release -p nk-view --example render-cost > cost.jsonl
 //! One JSON record per turn on stdout; the medians per scene, size and turn on stderr.
@@ -149,6 +152,8 @@ struct Sample {
     copy: f64,
     changed: f64,
     boxed: f64,
+    retained: f64,
+    retained_box: f64,
 }
 
 fn median(v: &mut [f64]) -> f64 {
@@ -214,6 +219,7 @@ fn main() -> Result<(), String> {
             let height = look.tokens.row_height;
             let mut name = String::new();
             let mut last: Option<Vec<u8>> = None;
+            let mut kept = nk_render::RetainedFrame::default();
             let turns: Vec<Turn> = std::iter::once(Turn::Cold)
                 .chain(match scene {
                     "page" => [Turn::Type, Turn::Hover]
@@ -288,12 +294,33 @@ fn main() -> Result<(), String> {
                 let (px, boxed) = last
                     .as_deref()
                     .map_or((1., 1.), |b| changed(b, &frame, pw as usize));
+                // The same frame kept: compared, the changed box rastered and copied alone.
+                let k = Instant::now();
+                let (pixels, box_) = kept.paint((pw, ph), scale, 0, |c| {
+                    state.paint(c, tokens, &mut |_, _| None, None)
+                })?;
+                let mut sent = 0;
+                if let Some([x, y, bw, bh]) = box_ {
+                    let stride = usize::from(pw) * 4;
+                    for row in usize::from(y)..usize::from(y + bh) {
+                        let at = row * stride + usize::from(x) * 4;
+                        sent += std::hint::black_box(pixels[at..at + usize::from(bw) * 4].to_vec())
+                            .len();
+                    }
+                }
+                let retained = k.elapsed();
+                if *pixels != frame {
+                    return Err(format!(
+                        "{scene} {size}: the kept frame differs from the whole one"
+                    ));
+                }
+                let retained_box = sent as f64 / frame.len() as f64;
                 last = Some(frame);
                 println!(
                     "{}",
                     serde_json::json!({"scene":scene,"size":size,"pixels":[pw,ph],"turn":turn.name(),
                         "layout_ms":ms(layout),"raster_ms":ms(raster),"copy_ms":ms(copied),
-                        "changed":px,"box":boxed})
+                        "changed":px,"box":boxed,"retained_ms":ms(retained),"retained_box":retained_box})
                 );
                 summary
                     .entry((scene.to_owned(), size.clone(), turn.name()))
@@ -304,18 +331,29 @@ fn main() -> Result<(), String> {
                         copy: ms(copied),
                         changed: px,
                         boxed,
+                        retained: ms(retained),
+                        retained_box,
                     });
             }
         }
     }
     eprintln!(
-        "{:<5} {:<16} {:<6} {:>9} {:>9} {:>8} {:>9} {:>8}",
-        "scene", "size", "turn", "layout", "raster", "copy", "changed", "box"
+        "{:<5} {:<16} {:<6} {:>9} {:>9} {:>8} {:>9} {:>8} {:>10} {:>8}",
+        "scene",
+        "size",
+        "turn",
+        "layout",
+        "raster",
+        "copy",
+        "changed",
+        "box",
+        "retained",
+        "kept box"
     );
     for ((scene, size, turn), samples) in &summary {
         let col = |f: fn(&Sample) -> f64| median(&mut samples.iter().map(f).collect::<Vec<_>>());
         eprintln!(
-            "{:<5} {:<16} {:<6} {:>7.2}ms {:>7.2}ms {:>6.2}ms {:>8.2}% {:>7.2}%",
+            "{:<5} {:<16} {:<6} {:>7.2}ms {:>7.2}ms {:>6.2}ms {:>8.2}% {:>7.2}% {:>8.2}ms {:>7.2}%",
             scene,
             size,
             turn,
@@ -324,6 +362,8 @@ fn main() -> Result<(), String> {
             col(|s| s.copy),
             col(|s| s.changed) * 100.,
             col(|s| s.boxed) * 100.,
+            col(|s| s.retained),
+            col(|s| s.retained_box) * 100.,
         );
     }
     Ok(())
