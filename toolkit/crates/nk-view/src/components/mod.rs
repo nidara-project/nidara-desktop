@@ -55,6 +55,7 @@ mod context;
 pub use context::*;
 mod adaptive;
 mod badge;
+mod dock_marks;
 mod empty_state;
 mod shortcut_hint;
 mod toast;
@@ -84,6 +85,7 @@ pub use badge::Badge;
 pub use button::{Button, ButtonAppearance};
 pub use check::Check;
 pub use cropper::{Crop, CropArea, Cropper};
+pub use dock_marks::{DockCount, DockMark, hand_over};
 pub use painted::{Painted, Painter, SlotFrame};
 pub use picture::Picture;
 pub use picture_grid::{PictureGrid, PictureTile};
@@ -506,6 +508,8 @@ pub enum Part {
     Picture(Picture),
     PictureGrid(PictureGrid),
     PictureTile(PictureTile),
+    DockMark(DockMark),
+    DockCount(DockCount),
 }
 impl Part {
     pub fn configured(&self, property: Configure) -> Self {
@@ -565,6 +569,8 @@ impl Part {
             Self::Picture(c) => c,
             Self::PictureGrid(c) => c,
             Self::PictureTile(c) => c,
+            Self::DockMark(c) => c,
+            Self::DockCount(c) => c,
         }
     }
 }

@@ -91,13 +91,6 @@ fn spawn<T: Send + 'static>(name: &str, f: impl FnOnce() -> T + Send + 'static) 
         .expect("a thread")
 }
 
-fn trash_icon() -> Option<Arc<nk_icons::Icon>> {
-    nk_icons::Icons::new("", &[], &nidara_shell::paths::icon_reference())
-        .and_then(|mut i| i.get("nd-user-trash", 64))
-        .map_err(|e| eprintln!("nidara-shell: no Trash icon: {e}"))
-        .ok()
-}
-
 /// Settings answers `Request` on the session bus: running now, or activatable.
 fn settings_reachable(conn: &zbus::blocking::Connection) -> bool {
     const NAME: &str = "org.nidara.Settings";
@@ -120,7 +113,6 @@ fn start(
     hub: &Sender<hub::HubEvent>,
     requests: &Sender<hub::Request>,
     tokens: &Option<Arc<serde_json::Value>>,
-    trash: &Option<Arc<nk_icons::Icon>>,
     bus: &Option<zbus::blocking::Connection>,
 ) -> Option<Running> {
     // The bar first: the dock's room depends on the strip the bar reserves.
@@ -143,18 +135,10 @@ fn start(
     let size = size_of(info);
     let first = Arc::new(hub::Frame::empty(prefs::Prefs::default(), tokens.clone()));
     let name = info.name.clone();
-    let (requests, trash, dock_waker) = (requests.clone(), trash.clone(), waker.clone());
+    let (requests, dock_waker) = (requests.clone(), waker.clone());
     // Made on its own thread: what draws its popups (text shaping) stays there.
     let thread = spawn(&format!("dock-{name}"), move || {
-        let d = dock::Dock::new(
-            frames_rx,
-            requests,
-            name.clone(),
-            size,
-            first,
-            trash,
-            dock_waker,
-        );
+        let d = dock::Dock::new(frames_rx, requests, name.clone(), size, first, dock_waker);
         if let Err(e) = dock::run(d, output, source) {
             eprintln!("nidara-shell: the dock on {name} ended: {e}");
         }
@@ -351,7 +335,6 @@ fn main() {
         }
     });
 
-    let trash = trash_icon();
     let mut watch = match nk_wayland::outputs(Duration::from_secs(5)) {
         Ok(w) => w,
         Err(e) => {
@@ -373,9 +356,7 @@ fn main() {
         for event in events {
             match event {
                 OutputEvent::Added(info) => {
-                    if let Some(r) =
-                        start(&mut watch, &info, &hub_tx, &req_tx, &tokens, &trash, &bus)
-                    {
+                    if let Some(r) = start(&mut watch, &info, &hub_tx, &req_tx, &tokens, &bus) {
                         docks.insert(info.id, r);
                     }
                 }

@@ -467,6 +467,8 @@ struct Ctx {
     alpha: f64,
     formed: f64,
     scroll: Option<usize>,
+    /// Placed off the device-pixel grid (`Layer::frame`).
+    exact: bool,
 }
 
 impl Placed {
@@ -574,6 +576,7 @@ impl Layouter<'_> {
             alpha: 1.,
             formed: 1.,
             scroll: None,
+            exact: false,
         };
         self.place(root, &m, bounds, ctx, &mut out);
         let live: std::collections::HashSet<Key> = out.iter().map(|p| p.key.clone()).collect();
@@ -829,7 +832,9 @@ impl Layouter<'_> {
                     let sp = self.spacing;
                     let room =
                         (base.w.max(width) - sp.of(l.inset.left) - sp.of(l.inset.right)).max(0.);
-                    let w = if l.at.is_some() {
+                    let w = if let Some(f) = l.frame {
+                        f[2]
+                    } else if l.at.is_some() {
                         self.natural(&l.child)
                     } else if l.child.place.across.unwrap_or(l.across) == Align::Stretch {
                         room
@@ -1083,7 +1088,7 @@ impl Layouter<'_> {
                 floating: s.floating,
             },
         };
-        let rect = self.snap(r);
+        let rect = if ctx.exact { r } else { self.snap(r) };
         out.push(Placed {
             key: n.key.clone(),
             presentation: n.presentation,
@@ -1195,6 +1200,14 @@ impl Layouter<'_> {
                         r[1] + sp.of(l.inset.top),
                         r[1] + r[3] - sp.of(l.inset.bottom),
                     );
+                    if let Some([x, y, w, h]) = l.frame {
+                        let exact = Ctx {
+                            exact: true,
+                            ..inner
+                        };
+                        self.place(&l.child, lm, [r[0] + x, r[1] + y, w, h], exact, out);
+                        continue;
+                    }
                     let (x, w, y, h) = match l.at {
                         Some((x, y)) => (r[0] + x, lm.w, r[1] + y, lm.h),
                         None => {

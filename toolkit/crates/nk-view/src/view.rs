@@ -207,6 +207,12 @@ pub struct Layer {
     /// `down` and `inset` then do not apply.
     #[serde(default)]
     pub at: Option<(f64, f64)>,
+    /// Placed exactly here, at this size, from the base's top-left, and off the device-pixel
+    /// grid, it and all it holds (GTK's snapshot translation): for what moves continuously, a
+    /// dock's magnified icons, which on the grid would step a pixel at a time. `across`,
+    /// `down`, `inset` and `at` then do not apply.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frame: Option<crate::Rect>,
     pub child: Node,
 }
 
@@ -1500,6 +1506,7 @@ impl Node {
                 down,
                 inset,
                 at: None,
+                frame: None,
                 child,
             });
         }
@@ -1513,6 +1520,21 @@ impl Node {
                 down: Align::Start,
                 inset: Padding::default(),
                 at: Some((x, y)),
+                frame: None,
+                child,
+            });
+        }
+        self
+    }
+    /// A layer placed exactly at `frame`, off the device-pixel grid (`Layer::frame`).
+    pub(crate) fn layer_in(mut self, frame: crate::Rect, child: Node) -> Self {
+        if let Kind::Overlay(o) = &mut self.kind {
+            o.layers.push(Layer {
+                across: Align::Start,
+                down: Align::Start,
+                inset: Padding::default(),
+                at: None,
+                frame: Some(frame),
                 child,
             });
         }

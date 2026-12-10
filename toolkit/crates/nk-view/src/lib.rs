@@ -57,7 +57,7 @@ pub use sidebar_layout::{BACK, Band, FORWARD, SIDEBAR, Sidebar, SidebarLabels};
 /// sidebar and its navigation, the standard dialogs, the file views, and the shell's cards,
 /// tiles, icon grid and choosers.
 pub mod assemblies {
-    pub use crate::components::WindowEntry;
+    pub use crate::components::{DockCount, DockMark, WindowEntry, hand_over};
     pub use crate::file_views::{FileList, PathBar, PlacesSidebar};
     pub use crate::font_dialog::{FontChoice, FontDialog, FontDialogLabels, FontSize};
     pub use crate::icon_grid::{IconItem, PanelLayout, panel_layout};

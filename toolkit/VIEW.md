@@ -232,7 +232,7 @@ whether it stays dark) and a `LayerModel` (its tree, laid across the whole surfa
 activation means; `poll` for background results; `done` to close). The kit loads the look and
 follows the appearance, routes the events, answers the reader, and paints. Glass is the model's,
 as anywhere: a `Pane` in its tree. The gallery's window page opens one ("Open a layer panel").
-Still to come in 2b: the bar and the dock on `LayerSurface` (the dock last, rebuilt on the kit).
+Still to come: the dock rebuilt on the kit, in steps (#1296 step 3; §34 is the first).
 `nk::run_window` stays the way an app runs a window from a model. A layer surface gets the
 same helper, `nk::run_layer_surface`, so a panel or a widget board is written like an app.
 
@@ -822,6 +822,14 @@ top-left corner `(x, y)` from the base's, for what the surface puts beside somet
 whose place it already knows: the CC's remove badge at a tile's corner, a size menu under
 the tile that opened it, kept inside the viewport (§12.7). The point is the surface's, as a
 grid's cells are; size, order and everything else are as for any layer.
+
+**A layer in a frame, off the pixel grid.** `.layer_in([x, y, width, height], child)` places a
+layer exactly there, at that size, and leaves it and everything it holds off the device-pixel
+grid that every other node is snapped to. It is for what moves continuously: the dock's icons
+glide by fractions of a pixel as magnification and slides move them, and on the grid they would
+step a pixel at a time (GTK's snapshot translation does the same). Anything that rests belongs
+on the grid (`layer`, `layer_at`). A picture in such a layer is cut only by what holds it, never
+by its own rectangle, so its antialiased edges survive a fractional position.
 
 ### Arrangement
 
@@ -2525,3 +2533,24 @@ The kit's window names say what each piece is, not who used it first (owner, 202
 | `nk::ActivationRequest` | A request to hand focus to another app (an xdg-activation token) | `AppActivation` |
 | `nk::assemblies::WindowEntry` | Someone else's window as the dock's chooser shows it | `ChooserWindow` |
 | `nk_wayland::Surface` | The Wayland surface under a window, a layer surface or a lock surface; not for apps | `nk_wayland::Window`, then `Toplevel` (#1295) |
+
+## 34. The dock's marks (#1296 step 3a)
+
+Level 3, `nk::assemblies`: what the dock draws on and around an app's icon, each a drawing that
+fills the rectangle it is placed in (with `Overlay::layer_in`), never a control, so a reader
+hears none of them; the icon they belong to says what they mean.
+
+- `DockMark::Fill`: filled and rounded. The running dot, an accepted drop's highlight, the tile
+  under a Trash the icon theme has no picture for.
+- `DockMark::Ring`: the roving focus, a ring just inside its rectangle.
+- `DockMark::Progress`: progress along the icon's foot, its rectangle the track: a dark rim, a
+  faint track, a fill.
+- `DockMark::Rule`: a separator, one device pixel wide, handed from one pixel to the next
+  (`hand_over`) as it moves rather than split across two, which reads as a blurred line.
+- `DockCount`: a count in the icon's corner, a pill in `--nidara-danger` (`Look::danger`) with
+  the figure in the primary ink.
+
+The dock (`apps/shell/src/dock.rs`) builds its strip from these and `nk::Image` pictures, one
+`layer_in` each where its geometry puts them, and the kit lays it out and paints it. The geometry,
+magnification, bounce and input are still the dock's; #1296's later steps move them into an
+`nk::Dock` assembly.

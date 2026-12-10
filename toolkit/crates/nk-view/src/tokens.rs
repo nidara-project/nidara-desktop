@@ -217,6 +217,9 @@ pub struct Look {
     pub selected: Color,
     /// A disabled control's text and glyphs (`--nidara-text-disabled`).
     pub disabled: Color,
+    /// What calls for attention or warns (`--nidara-danger`): a count on an app's icon, a
+    /// destructive action.
+    pub danger: Color,
 }
 impl Look {
     /// From one set of `tokens/colors.json` (the caller picks it: accent, mode, reduce
@@ -238,6 +241,7 @@ impl Look {
             accent_fg: token("--nidara-accent-fg")?,
             selected: token("--nidara-state-selected")?,
             disabled: token("--nidara-text-disabled")?,
+            danger: token("--nidara-danger")?,
         })
     }
     pub fn ink(&self, ink: crate::Ink) -> Color {
