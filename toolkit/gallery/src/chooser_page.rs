@@ -145,6 +145,27 @@ pub fn page(m: &Chooser, t: &TypeScale) -> Vec<Node> {
             .into(),
         ),
         crate::pages::section(
+            "chooser-marks",
+            "The dock's marks",
+            t,
+            nk::Column::new(
+                "chooser/marks-col",
+                vec![
+                    nk::Group::new("chooser/marks-group", marks(t)).into(),
+                    note(
+                        "chooser/marks-note",
+                        "What the dock draws on and around an app's icon: the running dot \
+                         under it, the roving focus around it, progress along its foot, a \
+                         count in its corner, and the one-pixel line between its sections. \
+                         Each is placed exactly where the dock puts it, off the pixel grid, \
+                         as the dock's icons glide when they magnify.",
+                    ),
+                ],
+            )
+            .gap(Space::S3)
+            .into(),
+        ),
+        crate::pages::section(
             "chooser-bare",
             "No pictures, no icon",
             t,
@@ -164,6 +185,78 @@ pub fn page(m: &Chooser, t: &TypeScale) -> Vec<Node> {
             .into(),
         ),
     ]
+}
+
+/// Two of the editor's icons as the dock draws them, with every mark: the first focused, at
+/// work and with a count; a separator; the second running.
+fn marks(t: &TypeScale) -> Node {
+    use nk::Widget;
+    use nk::assemblies::{DockCount, DockMark};
+    let white = |a: u8| [255, 255, 255, a];
+    let icon = |key: &str| nk::Image::new(format!("chooser/marks/{key}"), ICON_ID, 64.).picture();
+    let mut figure = t.style(Type::Caption, Weight::Medium);
+    figure.size = 14.;
+    nk::Overlay::new(
+        "chooser/marks",
+        nk::Spacer::new("chooser/marks/room")
+            .width(240.)
+            .height(100.),
+    )
+    .layer_in(
+        [17., 7., 70., 70.],
+        DockMark::Ring {
+            radius: 17.08,
+            width: 2.,
+            ink: white(255),
+        }
+        .node("chooser/marks/focus"),
+    )
+    .layer_in([20., 10., 64., 64.], icon("one"))
+    .layer_in(
+        [27.68, 60.6, 48.64, 5.76],
+        DockMark::Progress {
+            value: 0.6,
+            bar: 5.76,
+            ink: white(255),
+        }
+        .node("chooser/marks/progress"),
+    )
+    .layer_in(
+        [49.5, 80., 5., 5.],
+        DockMark::Fill {
+            radius: 2.5,
+            ink: white(230),
+        }
+        .node("chooser/marks/dot-one"),
+    )
+    .layer_in(
+        [61., 10., 23., 23.],
+        DockCount {
+            text: "3".into(),
+            style: figure,
+            figure: [7.5, 2., 23., 19.],
+        }
+        .node("chooser/marks/count"),
+    )
+    .layer_in(
+        [110., 10., 1., 64.],
+        DockMark::Rule {
+            at: 110.,
+            horizontal: true,
+            ink: white(77),
+        }
+        .node("chooser/marks/rule"),
+    )
+    .layer_in([136., 10., 64., 64.], icon("two"))
+    .layer_in(
+        [165.5, 80., 5., 5.],
+        DockMark::Fill {
+            radius: 2.5,
+            ink: white(230),
+        }
+        .node("chooser/marks/dot-two"),
+    )
+    .into()
 }
 
 #[cfg(test)]
