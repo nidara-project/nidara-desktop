@@ -152,6 +152,8 @@ pub struct Launcher {
     answered: Option<String>,
     /// The surface's views (VIEW.md "The host"): the panel, its search lifted onto a layer.
     host: nk::Host,
+    /// The last frame, kept so the next repaints only what changed.
+    raster: nk_render::RetainedFrame,
     view: nk::ViewId,
     kit: Option<Kit>,
     layout: Option<PanelLayout>,
@@ -224,6 +226,7 @@ impl Launcher {
             query: String::new(),
             answered: None,
             host,
+            raster: nk_render::RetainedFrame::default(),
             view,
             kit: None,
             layout: None,
@@ -1262,14 +1265,16 @@ impl Application for Launcher {
             "apps-stage",
             serde_json::json!({"instance":self.metrics_id,"stage":"paint","held":self.waiting_for_icons()}),
         );
-        let mut c = Canvas::new(f.pixel_width, f.pixel_height, f.scale);
         if self.dragging
             || self.closing
             || self.look.is_none()
             || self.kit.is_none()
             || self.waiting_for_icons()
         {
-            return Ok(c.finish().into());
+            self.raster.reset();
+            return Ok(Canvas::new(f.pixel_width, f.pixel_height, f.scale)
+                .finish()
+                .into());
         }
         let first = !self.icons_presented;
         self.icons_presented = true;
@@ -1277,61 +1282,68 @@ impl Application for Launcher {
             .look
             .as_ref()
             .map(|l| l.window.tokens.dropdown.menu.accent);
-        let Some(kit) = self.kit.as_mut() else {
-            return Ok(c.finish().into());
-        };
-        let look = kit.tokens.with_types(&kit.types);
-        // Without the compositor's glass (another compositor), the kit paints the panel's
-        // washes and an opaque base from the same frame (D5).
-        let fallback = (!f.material).then_some(&self.last);
-        let icons = &mut kit.icons;
-        self.host.view_mut(self.view).state_mut().paint(
-            &mut c,
-            look,
-            &mut |n, size| glyph(icons, n, size),
-            fallback,
-        )?;
-        // The app icons and the "new" dots, in their slots, faded and cut as their tiles.
-        let rect = |r: [f64; 4]| Rect {
-            x: r[0] as f32,
-            y: r[1] as f32,
-            width: r[2] as f32,
-            height: r[3] as f32,
-        };
-        for p in self.host.view(self.view).state().placed() {
-            let Some(visible) = p.visible() else {
-                continue;
+        // Kept from frame to frame: a change repaints only what it changed (#1200 point 3).
+        let mut raster = std::mem::take(&mut self.raster);
+        let kept = raster.paint((f.pixel_width, f.pixel_height), f.scale, 0, |c| {
+            let Some(kit) = self.kit.as_mut() else {
+                return Ok(());
             };
-            let Some(i) = item_index(&p.key.0) else {
-                continue;
+            let look = kit.tokens.with_types(&kit.types);
+            // Without the compositor's glass (another compositor), the kit paints the panel's
+            // washes and an opaque base from the same frame (D5).
+            let fallback = (!f.material).then_some(&self.last);
+            let icons = &mut kit.icons;
+            self.host.view_mut(self.view).state_mut().paint(
+                c,
+                look,
+                &mut |n, size| glyph(icons, n, size),
+                fallback,
+            )?;
+            // The app icons and the "new" dots, in their slots, faded and cut as their tiles.
+            let rect = |r: [f64; 4]| Rect {
+                x: r[0] as f32,
+                y: r[1] as f32,
+                width: r[2] as f32,
+                height: r[3] as f32,
             };
-            let slot = p.key.0.rsplit('/').next().unwrap_or("");
-            if !matches!(slot, "icon" | "new") || p.alpha <= 0. {
-                continue;
+            for p in self.host.view(self.view).state().placed() {
+                let Some(visible) = p.visible() else {
+                    continue;
+                };
+                let Some(i) = item_index(&p.key.0) else {
+                    continue;
+                };
+                let slot = p.key.0.rsplit('/').next().unwrap_or("");
+                if !matches!(slot, "icon" | "new") || p.alpha <= 0. {
+                    continue;
+                }
+                let fading = p.alpha < 1.;
+                if fading {
+                    c.push_opacity(p.alpha);
+                }
+                c.clip(rect(visible));
+                if slot == "icon" {
+                    let asset = self
+                        .asset(&self.all[i])
+                        .unwrap_or_else(crate::icon_memory::generic);
+                    c.image(&asset.raster, rect(p.rect), ImageFit::Contain);
+                } else if let Some(accent) = accent {
+                    c.rounded_rect(rect(p.rect), p.rect[2] / 2., accent);
+                }
+                c.pop_clip();
+                if fading {
+                    c.pop_opacity();
+                }
             }
-            let fading = p.alpha < 1.;
-            if fading {
-                c.push_opacity(p.alpha);
-            }
-            c.clip(rect(visible));
-            if slot == "icon" {
-                let asset = self
-                    .asset(&self.all[i])
-                    .unwrap_or_else(crate::icon_memory::generic);
-                c.image(&asset.raster, rect(p.rect), ImageFit::Contain);
-            } else if let Some(accent) = accent {
-                c.rounded_rect(rect(p.rect), p.rect[2] / 2., accent);
-            }
-            c.pop_clip();
-            if fading {
-                c.pop_opacity();
-            }
-        }
+            Ok(())
+        });
+        self.raster = raster;
+        let (pixels, changed) = kept?;
         if first {
             // The search's layer waited for the panel's first frame, so both show together.
             self.refresh_pending = true;
         }
-        Ok(c.finish().into())
+        Ok(nk_wayland::Painted::kept(pixels, changed))
     }
 
     fn committed(&mut self, commit: u64) {
