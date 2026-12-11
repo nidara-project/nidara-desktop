@@ -148,6 +148,7 @@ impl Component for TimeField {
     }
     fn body(&self, cx: &Build<'_>) -> Node {
         let (h, m) = self.current(cx.state);
+        let s = &cx.look.tokens.entry;
         Node::row(
             cx.key("parts"),
             vec![
@@ -156,13 +157,14 @@ impl Component for TimeField {
                 Node::text(cx.key("minute"), format!("{m:02}"), self.style.clone()),
             ],
         )
+        .across(crate::Align::Center)
+        .down(crate::Align::Center)
+        .margin_px(s.border, s.padding_x + s.border)
     }
     fn frame(&self, look: ComponentLook<'_>) -> FrameSpec {
-        let s = &look.tokens.entry;
         FrameSpec {
-            inset: (s.padding_x + s.border, s.border),
-            least: (0., s.min_height),
-            body: BodyPlacement::NaturalCentered,
+            least: (0., look.tokens.entry.min_height),
+            ..FrameSpec::default()
         }
     }
     fn focus_outline(&self, cx: &Read<'_>) -> Option<FocusOutline> {

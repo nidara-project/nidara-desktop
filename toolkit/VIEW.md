@@ -441,9 +441,12 @@ whose input is truly its own. Using them is a choice, and a review asks why.
    its copied input.
    **In part:** ✅ `Badge`, `ShortcutHint`, `Spinner` and the menu's row place their body with
    `Place` alone: every gallery page and a menu of every kind of row laid out identically
-   before and after. ✅ The window chooser's tile, the long list and the tab overview's button
-   too, every gallery page laid out identically. Still on `BodyPlacement`: the password,
-   search, time and text fields.
+   before and after. ✅ The text field, `Search`, `PasswordEntry`, the password field with
+   buttons and `TimeField` too, and the round wash of a button inside a field (Search's clear,
+   a password's peek and submit) is a node of its body, no longer a rect computed in the
+   widget: every gallery page laid out identically, each wash where the old computation put
+   it. ✅ The window chooser's tile, the long list and the tab overview's button too, every
+   gallery page laid out identically. No widget is left on `BodyPlacement`.
 5. **The old names leave the API** when nothing uses them: `BodyPlacement`, `FrameSpec::inset`,
    and `Stack::align` and `Layer::across`/`down` as anything but a default.
 

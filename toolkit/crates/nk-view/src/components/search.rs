@@ -72,14 +72,15 @@ impl Component for Search {
             }
             nodes.push(clear);
         }
-        Node::row(cx.key("body"), nodes).align(crate::Align::Center)
+        Node::row(cx.key("body"), nodes)
+            .align(crate::Align::Center)
+            .down(crate::Align::Center)
+            .margin_px(t.border, t.padding_x + t.border)
     }
     fn frame(&self, look: ComponentLook<'_>) -> FrameSpec {
-        let t = &look.tokens.entry;
         FrameSpec {
-            inset: (t.padding_x + t.border, t.border),
-            least: (0., t.min_height),
-            body: BodyPlacement::FillWidth,
+            least: (0., look.tokens.entry.min_height),
+            ..FrameSpec::default()
         }
     }
     fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
@@ -104,21 +105,9 @@ impl Clear {
         });
     }
 }
-impl Clear {
-    fn visible(&self, cx: &Read<'_>) -> Rect {
-        let r = cx.rect;
-        let side = cx.look.tokens.entry.clear_button.min(r[2]).min(r[3]);
-        [
-            r[0] + (r[2] - side) / 2.,
-            r[1] + (r[3] - side) / 2.,
-            side,
-            side,
-        ]
-    }
-}
 impl Component for Clear {
     fn silhouette(&self, cx: &Read<'_>) -> Rect {
-        self.visible(cx)
+        round_wash(cx)
     }
     fn focus_outline(&self, cx: &Read<'_>) -> Option<FocusOutline> {
         let bounds = self.silhouette(cx);
@@ -126,16 +115,13 @@ impl Component for Clear {
     }
     fn body(&self, cx: &Build<'_>) -> Node {
         let t = &cx.look.tokens.entry;
-        Node::icon(cx.key("glyph"), t.clear_icon.clone(), t.icon_size).ink(crate::Ink::Dim)
+        round_wash_body(
+            cx,
+            Node::icon(cx.key("glyph"), t.clear_icon.clone(), t.icon_size).ink(crate::Ink::Dim),
+        )
     }
     fn frame(&self, look: ComponentLook<'_>) -> FrameSpec {
-        let t = &look.tokens.entry;
-        let side = (t.min_height - 2. * t.border).max(t.icon_size);
-        FrameSpec {
-            inset: (0., 0.),
-            least: (side, side),
-            body: BodyPlacement::NaturalCentered,
-        }
+        round_wash_frame(look)
     }
     fn release(&self, cx: &mut Input<'_>, _at: (f64, f64)) {
         self.clear(cx)
@@ -149,10 +135,36 @@ impl Component for Clear {
         if phase != PaintPhase::Under {
             return;
         }
-        let r = self.visible(&cx.read);
+        let r = round_wash(&cx.read);
         if cx.interaction.enabled && (cx.interaction.hover || cx.interaction.pressed) {
             cx.canvas
                 .rounded_rect(rect(&r), r[3] / 2., cx.ink(cx.look.tokens.button.hover));
         }
     }
+}
+
+/// The round wash a button inside a field (Search's clear, a password's peek and submit) shows
+/// on hover: the field's clear-button size, centred in the button, its glyph centred in it.
+pub(super) fn round_wash_body(cx: &Build<'_>, glyph: Node) -> Node {
+    let side = cx.look.tokens.entry.clear_button;
+    Node::row(cx.key("wash"), vec![glyph])
+        .align(crate::Align::Center)
+        .justify(crate::Justify::Center)
+        .width(side)
+        .height(side)
+        .across(crate::Align::Center)
+        .down(crate::Align::Center)
+}
+/// Such a button's room: the field's inner height, square, and never less than its glyph.
+pub(super) fn round_wash_frame(look: ComponentLook<'_>) -> FrameSpec {
+    let t = &look.tokens.entry;
+    let side = (t.min_height - 2. * t.border).max(t.icon_size);
+    FrameSpec {
+        least: (side, side),
+        ..FrameSpec::default()
+    }
+}
+/// Where the wash was placed.
+pub(super) fn round_wash(cx: &Read<'_>) -> Rect {
+    cx.part("wash").map_or(cx.rect, |p| p.rect)
 }
