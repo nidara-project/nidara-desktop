@@ -7259,6 +7259,47 @@ fn arrangement_reports_logical_drag_and_can_cancel_it() {
 }
 
 #[test]
+fn an_offset_drag_stays_anchored_to_the_press_outside_the_control() {
+    let size = (220., 120.);
+    let items = vec![crate::ArrangementItem {
+        key: "monitor".into(),
+        label: "Output 1".into(),
+        name: "Output 1: eDP-1".into(),
+        action: "select-output".into(),
+        bounds: [0., 0., 400., 200.],
+        selected: true,
+        movable: true,
+    }];
+    let projection = crate::ArrangementProjection::fit(&items, size, 10.);
+    let node =
+        crate::Arrangement::view("arrangement", size, projection, items, TextStyle::default());
+    let mut state = laid(&node, size, 1.);
+    let now = Instant::now();
+    state.pointer_motion(50., 40.);
+    state.button(true, now).unwrap();
+    assert_eq!(state.captured(), Some(&Key::from("monitor")));
+    state.pointer_motion(100., 90.);
+    state.pointer_motion(240., -10.);
+    assert_eq!(
+        state.take_drag_change().unwrap().value,
+        Some(Value::Displacement(380., -100.))
+    );
+    assert_eq!(
+        state.button(false, now).unwrap().value,
+        Some(Value::Displacement(380., -100.))
+    );
+    assert!(state.captured().is_none());
+
+    state.pointer_motion(60., 55.);
+    state.button(true, now).unwrap();
+    state.pointer_motion(70., 60.);
+    assert_eq!(
+        state.button(false, now).unwrap().value,
+        Some(Value::Displacement(20., 10.))
+    );
+}
+
+#[test]
 fn arrangement_has_pointer_states_and_a_keyboard_choice_group() {
     let size = (220., 120.);
     let items = (0..2)
