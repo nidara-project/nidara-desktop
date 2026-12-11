@@ -145,14 +145,7 @@ impl Component for WindowTile {
                 .width(t.picture.0),
             ],
         )
-    }
-    fn frame(&self, look: ComponentLook<'_>) -> FrameSpec {
-        let pad = look.tokens.chooser.padding;
-        FrameSpec {
-            inset: (pad, pad),
-            least: (0., 0.),
-            body: BodyPlacement::Inset,
-        }
+        .margin_px(t.padding, t.padding)
     }
     fn picture(&self) -> Option<&str> {
         self.picture.as_deref().or(self.icon.as_deref())
