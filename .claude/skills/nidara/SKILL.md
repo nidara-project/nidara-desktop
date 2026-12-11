@@ -447,7 +447,8 @@ field (the owner edits it, and a secret reaches the view as bullets, never its t
 second consumer: `ccdetail.rs` keeps the detail model, and its rows act on
 release, like every nk-view control (`apps/shell/CC.md`). The CC's grid is the third:
 `nk::Grid::new` places tiles on cells the editor computes; a control can be `on` (white, content
-in the accent), a `surface` well, or `keys_only` (Tab and readers, no pointer); `Slider::fill`
+in the accent), a `surface` well, or `keys_only` (Tab and readers, no pointer; `pointer_only`
+is the opposite, a tab's close button); `Slider::fill`
 is the 1×2 tile slider. Edit mode is the fourth: `ccedit.rs` builds the panel and the size menu as two
 views of one `nk::Host` (the menu lifted onto a layer in Hyalo; the bar hands its `Event::Layer` to
 `Editor::menu_event`) (`nk::Overlay::layer_at` places a badge or the menu at a point, `nk::Pane::opacity` dims a free cell)

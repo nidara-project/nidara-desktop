@@ -460,7 +460,9 @@ impl ViewState {
         };
         let key = self
             .controls()
-            .find(|&i| self.enabled(i) && self.shown(i) && self.under(i, root))
+            .find(|&i| {
+                self.enabled(i) && self.control(i).keys && self.shown(i) && self.under(i, root)
+            })
             .map(|i| self.placed[i].key.clone());
         if let Some(key) = key {
             self.request(&key, false);
@@ -1787,6 +1789,9 @@ impl ViewState {
                 if let Some(press) = c.press_behavior() {
                     press.arm(cx);
                     cx.effects.focus = c.press_focus();
+                    if c.activates_on_press() {
+                        c.activate(cx);
+                    }
                 } else {
                     c.press_with_modifiers(cx, at, modifiers);
                 }
@@ -1825,7 +1830,10 @@ impl ViewState {
         let at = self.pointer.unwrap_or_default();
         let effects = self.component_input(i, |c, cx| {
             if c.press_behavior().is_some() {
-                c.activate(cx);
+                // One that activated on the press has nothing left for the release.
+                if !c.activates_on_press() {
+                    c.activate(cx);
+                }
             } else {
                 c.release(cx, at);
             }
@@ -1860,6 +1868,9 @@ impl ViewState {
             self.focus_visible |= effects.keyboard_focus;
             return self.activated(i, effects);
         }
+        if let Some(chosen) = self.strip_end(k) {
+            return chosen;
+        }
         if matches!(
             k,
             KeyInput::PageUp | KeyInput::PageDown | KeyInput::Home | KeyInput::End
@@ -1875,7 +1886,12 @@ impl ViewState {
             self.scroll_by(s, delta);
             return None;
         }
-        let order: Vec<usize> = self.controls().filter(|&i| self.enabled(i)).collect();
+        // A control the keys pass by (`pointer_only`) is not in the order: a group on either
+        // side of it stays one.
+        let order: Vec<usize> = self
+            .controls()
+            .filter(|&i| self.enabled(i) && self.control(i).keys)
+            .collect();
         if order.is_empty() {
             return None;
         }
@@ -1889,7 +1905,8 @@ impl ViewState {
             (Membership::Adjacent { .. }, Membership::Adjacent { .. }) => true,
             (Membership::Named { key: a, .. }, Membership::Named { key: b, .. })
             | (Membership::List { key: a, .. }, Membership::List { key: b, .. })
-            | (Membership::Grid { key: a, .. }, Membership::Grid { key: b, .. }) => a == b,
+            | (Membership::Grid { key: a, .. }, Membership::Grid { key: b, .. })
+            | (Membership::Strip { key: a, .. }, Membership::Strip { key: b, .. }) => a == b,
             _ => false,
         };
         let run = |j: usize| {
@@ -1943,6 +1960,15 @@ impl ViewState {
                     self.scroll_to_focus(i);
                     return None;
                 }
+                // A strip stops at its ends.
+                if matches!(self.membership(order[a]), Membership::Strip { .. }) {
+                    let next = match k {
+                        KeyInput::Left | KeyInput::Up if a > *g.start() => a - 1,
+                        KeyInput::Right | KeyInput::Down if a < *g.end() => a + 1,
+                        _ => return None,
+                    };
+                    return self.choose_member(order[next]);
+                }
                 let (first, n) = (*g.start(), g.end() - g.start() + 1);
                 let step = if matches!(k, KeyInput::Left | KeyInput::Up) {
                     n - 1
@@ -1974,6 +2000,7 @@ impl ViewState {
                                     | Membership::Named { selected: true, .. }
                                     | Membership::List { selected: true, .. }
                                     | Membership::Grid { selected: true, .. }
+                                    | Membership::Strip { selected: true, .. }
                             )
                         }) {
                             Some(chosen) => chosen == j,
@@ -2008,6 +2035,48 @@ impl ViewState {
             }
             _ => None,
         }
+    }
+
+    /// Focus moves to a choice of a group and chooses it, as an arrow does.
+    fn choose_member(&mut self, i: usize) -> Option<Activated> {
+        self.focus = Some(self.placed[i].key.clone());
+        self.focus_visible = true;
+        self.scroll_to_focus(i);
+        Some(Activated {
+            key: self.placed[i].key.clone(),
+            action: self.control(i).action.clone(),
+            value: self.typed_value(&self.placed[i].key),
+        })
+    }
+    /// Home and End (or the line's ends) on a strip's choice choose its first and last. None:
+    /// the key is not that, or the focus is on no strip. Some(None): already at that end.
+    fn strip_end(&mut self, k: KeyInput) -> Option<Option<Activated>> {
+        let first = match k {
+            KeyInput::Home | KeyInput::LineStart => true,
+            KeyInput::End | KeyInput::LineEnd => false,
+            _ => return None,
+        };
+        let order: Vec<usize> = self
+            .controls()
+            .filter(|&i| self.enabled(i) && self.control(i).keys)
+            .collect();
+        let focus = self.focus.as_ref()?;
+        let a = order.iter().position(|&i| &self.placed[i].key == focus)?;
+        let Membership::Strip { key, .. } = self.membership(order[a]) else {
+            return None;
+        };
+        let same = |j: usize| matches!(self.membership(order[j]), Membership::Strip { key: k, .. } if k == key);
+        let mut end = a;
+        if first {
+            while end > 0 && same(end - 1) {
+                end -= 1;
+            }
+        } else {
+            while end + 1 < order.len() && same(end + 1) {
+                end += 1;
+            }
+        }
+        Some((end != a).then(|| self.choose_member(order[end])).flatten())
     }
 
     /// The wheel or the touchpad scrolled the innermost region under the pointer. False when
@@ -2489,11 +2558,12 @@ impl ViewState {
                 height: p.rect[3],
             };
             let parent = std::iter::successors(p.parent, |&q| self.placed[q].parent)
-                .filter(|&q| {
-                    matches!(
-                        self.placed[q].what,
-                        What::Pane(_) | What::Scroll { .. } | What::ListBox(_)
-                    )
+                .filter(|&q| match &self.placed[q].what {
+                    What::Pane(_) | What::Scroll { .. } | What::ListBox(_) => true,
+                    What::Control(_) => self.placed[q]
+                        .part()
+                        .is_some_and(|part| part.component().holds_controls()),
+                    _ => false,
                 })
                 .find_map(|q| ids.get(&q).copied())
                 .unwrap_or(root_id);

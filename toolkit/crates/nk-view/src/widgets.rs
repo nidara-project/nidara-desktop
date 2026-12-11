@@ -553,7 +553,12 @@ impl From<TabView> for Node {
                 choose: v.choose.clone(),
                 close: close.clone(),
                 close_label: close_label.clone(),
+                enabled: v.enabled,
             })));
+            // Its tabs and close buttons take the pointer and the keys; the strip is a reader's
+            // tab list only.
+            c.pointer = false;
+            c.keys = false;
         }
         let pages_key = format!("{}/pages", v.key.0);
         let overview = v.overview.filter(|o| o.open).map(|o| {

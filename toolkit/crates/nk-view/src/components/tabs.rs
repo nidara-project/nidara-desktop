@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! The tab strip of `nk::TabView` (`Adw.TabBar`, `Gtk.Notebook`'s tabs, VIEW.md §26): one tab
 //! per page, the shown one filled, each with its title and, when the app closes tabs, a close
-//! button. One focus stop: the arrows choose the tab beside, Home and End the first and the
-//! last, Delete closes the chosen one. The app holds which tab shows and which tabs there are;
-//! the strip reports a choice and a close with the tab's key.
+//! button. The strip only puts pieces together (#1200): each tab is a control that attaches
+//! `Press` and is chosen as it is pressed, the tabs are one `Strip` group (one focus stop, the
+//! arrows choose the tab beside and stop at the ends, Home and End the first and the last), and
+//! each close button is a control of its own that the keys pass by, as GTK's, since Delete
+//! closes the chosen tab. The app holds which tab shows and which tabs there are; the strip
+//! reports a choice and a close with the tab's key.
 use super::*;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -25,14 +28,8 @@ pub struct TabStrip {
     pub close: Option<String>,
     /// What a reader calls a close button, before the tab's title ("Close"): the app's text.
     pub close_label: String,
-}
-
-#[derive(Default)]
-struct State {
-    /// The tab under the pointer, and whether the pointer is on its close button.
-    hover: Option<(usize, bool)>,
-    /// The close button pressed, closed if released on it.
-    armed: Option<usize>,
+    /// False: no tab and no close button can be pressed.
+    pub enabled: bool,
 }
 
 const DELETE: u32 = 0xffff;
@@ -43,63 +40,37 @@ impl TabStrip {
     fn closes(&self, i: usize) -> bool {
         self.close.is_some() && self.tabs.get(i).is_some_and(|t| t.closable)
     }
-    /// The tab, and whether on its close button, at `at`.
-    fn at(&self, cx: &Read<'_>, at: (f64, f64)) -> Option<(usize, bool)> {
-        let inside =
-            |r: Rect| at.0 >= r[0] && at.0 < r[0] + r[2] && at.1 >= r[1] && at.1 < r[1] + r[3];
-        (0..self.tabs.len()).find_map(|i| {
-            let tab = cx.part(&format!("tab/{i}"))?.rect;
-            if !inside(tab) {
-                return None;
-            }
-            let close = self.closes(i)
-                && cx
-                    .part(&format!("tab/{i}/close"))
-                    .is_some_and(|p| inside(p.rect));
-            Some((i, close))
-        })
-    }
-    fn choose(&self, cx: &mut Input<'_>, i: usize) {
-        cx.effects.handled = true;
-        let Some(tab) = self.tabs.get(i) else {
-            return;
-        };
-        if i == self.selected {
-            return;
-        }
-        cx.effects.activate = true;
-        cx.effects.redraw = true;
-        cx.effects.action = Some(self.choose.clone());
-        cx.effects.value = Some(Value::Text(tab.key.0.clone()));
-    }
-    fn close(&self, cx: &mut Input<'_>, i: usize) {
-        cx.effects.handled = true;
-        let (Some(action), true) = (&self.close, self.closes(i)) else {
-            return;
-        };
-        cx.effects.activate = true;
-        cx.effects.redraw = true;
-        cx.effects.action = Some(action.clone());
-        cx.effects.value = Some(Value::Text(self.tabs[i].key.0.clone()));
-    }
-    fn state<'a>(cx: &'a mut Input<'_>) -> Option<&'a mut State> {
-        cx.state.as_deref_mut()?.downcast_mut::<State>()
-    }
 }
 
 impl Component for TabStrip {
+    fn contains_controls(&self) -> bool {
+        true
+    }
+    fn holds_controls(&self) -> bool {
+        true
+    }
     fn body(&self, cx: &Build<'_>) -> Node {
         let style = cx.look.tokens.tabs;
         let text = cx
             .look
             .types
             .style(crate::Type::Body, crate::Weight::Medium);
+        let node_key = |i: usize| -> Key { cx.key(&format!("tab/{i}")) };
+        // What the keys on any tab act on: the chosen tab, and the tabs beside it.
+        let chosen = self.tabs.get(self.selected).map(|t| t.key.clone());
+        let beside =
+            |i: Option<usize>| i.and_then(|i| Some((node_key(i), self.tabs.get(i)?.key.clone())));
+        let keys = TabKeys {
+            close: chosen.clone().filter(|_| self.closes(self.selected)),
+            before: beside(self.selected.checked_sub(1)),
+            after: beside(Some(self.selected + 1)),
+        };
         let tabs = self
             .tabs
             .iter()
             .enumerate()
             .map(|(i, tab)| {
-                let key = cx.key(&format!("tab/{i}"));
+                let key = node_key(i);
                 let mut parts = vec![];
                 if let Some(icon) = &tab.icon {
                     parts.push(Node::icon(
@@ -118,27 +89,56 @@ impl Component for TabStrip {
                         })
                         .grow(),
                 );
-                if self.closes(i) {
-                    parts.push(
+                if let (Some(action), true) = (&self.close, self.closes(i)) {
+                    let close_key: Key = format!("{}/close", key.0).into();
+                    let mut close = Node::control(
+                        close_key.clone(),
+                        format!("{} {}", self.close_label, tab.title),
+                        action.clone(),
                         Node::row(
-                            format!("{}/close", key.0),
+                            format!("{}/body", close_key.0),
                             vec![Node::icon(
-                                format!("{}/close/glyph", key.0),
+                                format!("{}/glyph", close_key.0),
                                 "nd-window-close",
                                 style.close_glyph,
                             )],
                         )
                         .justify(crate::Justify::Center)
-                        .align(crate::Align::Center)
-                        .width(style.close)
-                        .height(style.close),
-                    );
+                        .align(crate::Align::Center),
+                    )
+                    .width(style.close)
+                    .height(style.close)
+                    .enabled(self.enabled)
+                    .pointer_only();
+                    if let Kind::Control(c) = &mut close.kind {
+                        c.part = Some(Box::new(Part::TabClose(TabClose {
+                            tab: tab.key.clone(),
+                        })));
+                    }
+                    parts.push(close);
                 }
-                Node::row(key, parts)
-                    .gap(crate::Space::S1)
-                    .align(crate::Align::Center)
-                    .padding(crate::Padding::all(style.padding))
-                    .height(style.height)
+                let mut node = Node::control(
+                    key.clone(),
+                    tab.title.clone(),
+                    self.choose.clone(),
+                    Node::row(format!("{}/body", key.0), parts)
+                        .gap(crate::Space::S1)
+                        .align(crate::Align::Center)
+                        .padding(crate::Padding::all(style.padding)),
+                )
+                .height(style.height)
+                .enabled(self.enabled);
+                if let Kind::Control(c) = &mut node.kind {
+                    c.part = Some(Box::new(Part::TabItem(TabItem {
+                        tab: tab.key.clone(),
+                        strip: cx.key.clone(),
+                        selected: i == self.selected,
+                        keys: keys.clone(),
+                        choose: self.choose.clone(),
+                        close: self.close.clone(),
+                    })));
+                }
+                node
             })
             .collect();
         // An equal row: every tab gets the same share of the strip whatever its title
@@ -149,102 +149,110 @@ impl Component for TabStrip {
             .align(crate::Align::Center)
             .height(style.height)
     }
-    fn state(&self) -> Option<Box<dyn Any>> {
-        Some(Box::new(State::default()))
+    fn focus_outline(&self, _cx: &Read<'_>) -> Option<FocusOutline> {
+        None
     }
-    fn pointer_motion(&self, cx: &mut Input<'_>, at: (f64, f64)) {
-        let hover = cx.context.and_then(|read| self.at(&read, at));
-        if let Some(s) = Self::state(cx)
-            && s.hover != hover
-        {
-            s.hover = hover;
-            cx.effects.redraw = true;
-        }
+    /// The strip itself takes nothing: its tabs and close buttons do.
+    fn request(&self, cx: &mut Input<'_>, _request: Request) {
+        cx.effects.handled = true;
     }
-    fn pointer_leave(&self, cx: &mut Input<'_>) {
-        if let Some(s) = Self::state(cx)
-            && s.hover.is_some()
-        {
-            s.hover = None;
-            cx.effects.redraw = true;
-        }
+    fn semantics(&self, _cx: &Read<'_>, node: &mut nk_a11y::Node, _: &mut Vec<SemanticChild>) {
+        node.role = nk_a11y::Role::TabList;
+        node.name = self.name.clone();
+        node.actions.clear();
     }
-    fn press(&self, cx: &mut Input<'_>, at: (f64, f64)) {
+}
+
+/// What the keys on any tab of a strip act on: Delete closes the chosen tab, and Ctrl+Page Up
+/// and Down choose the tab before and after it (each with its control's key, to move the focus).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct TabKeys {
+    close: Option<Key>,
+    before: Option<(Key, Key)>,
+    after: Option<(Key, Key)>,
+}
+
+/// One tab of a strip: chosen as it is pressed, filled while it is the one shown.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct TabItem {
+    tab: Key,
+    strip: Key,
+    selected: bool,
+    keys: TabKeys,
+    choose: String,
+    close: Option<String>,
+}
+
+impl TabItem {
+    fn report(cx: &mut Input<'_>, action: &str, tab: &Key) {
+        cx.effects.handled = true;
+        cx.effects.activate = true;
+        cx.effects.redraw = true;
+        cx.effects.action = Some(action.to_owned());
+        cx.effects.value = Some(Value::Text(tab.0.clone()));
+    }
+}
+
+impl Component for TabItem {
+    fn body(&self, cx: &Build<'_>) -> Node {
+        cx.child.clone()
+    }
+    fn press_behavior(&self) -> Option<Press> {
+        Some(Press)
+    }
+    fn activates_on_press(&self) -> bool {
+        true
+    }
+    /// Chosen, it takes the focus; the tab already shown says nothing.
+    fn activate(&self, cx: &mut Input<'_>) {
         cx.effects.handled = true;
         cx.effects.focus = true;
-        let hit = cx.context.and_then(|read| self.at(&read, at));
-        match hit {
-            Some((i, true)) => {
-                if let Some(s) = Self::state(cx) {
-                    s.armed = Some(i);
-                }
-                cx.effects.arm = true;
-                cx.effects.redraw = true;
-            }
-            // A tab is chosen as it is pressed, as GTK's are.
-            Some((i, false)) => self.choose(cx, i),
-            None => {}
+        if !self.selected {
+            Self::report(cx, &self.choose, &self.tab);
         }
     }
-    fn release(&self, cx: &mut Input<'_>, at: (f64, f64)) {
-        let armed = Self::state(cx).and_then(|s| s.armed.take());
-        let hit = cx.context.and_then(|read| self.at(&read, at));
-        if let Some(i) = armed {
-            cx.effects.redraw = true;
-            if hit == Some((i, true)) {
-                self.close(cx, i);
-            }
-        }
+    fn value(&self, _state: Option<&dyn Any>) -> Option<Value> {
+        Some(Value::Text(self.tab.0.clone()))
     }
-    fn key(&self, cx: &mut Input<'_>, key: crate::KeyInput) {
-        use crate::KeyInput::*;
-        let last = self.tabs.len().saturating_sub(1);
-        let next = match key {
-            Left | Up => self.selected.checked_sub(1),
-            Right | Down => (self.selected < last).then_some(self.selected + 1),
-            LineStart | Home => Some(0),
-            LineEnd | End => Some(last),
-            Activate => None,
-            _ => return,
-        };
-        cx.effects.handled = true;
-        cx.effects.keyboard_focus = true;
-        if let Some(i) = next {
-            self.choose(cx, i);
+    fn selected(&self) -> bool {
+        self.selected
+    }
+    fn group(&self, _cx: &Read<'_>) -> Membership {
+        Membership::Strip {
+            key: self.strip.clone(),
+            selected: self.selected,
         }
     }
     fn key_event(&self, cx: &mut Input<'_>, key: &nk_wayland::Key) {
         match key.sym {
             DELETE if !key.ctrl && !key.alt && !key.shift => {
-                self.close(cx, self.selected);
-                cx.effects.keyboard_focus = true;
-            }
-            PAGE_UP | PAGE_DOWN if key.ctrl && !key.alt && !key.shift => {
-                let i = if key.sym == PAGE_UP {
-                    self.selected.checked_sub(1)
-                } else {
-                    (self.selected + 1 < self.tabs.len()).then_some(self.selected + 1)
-                };
                 cx.effects.handled = true;
                 cx.effects.keyboard_focus = true;
-                if let Some(i) = i {
-                    self.choose(cx, i);
+                if let (Some(action), Some(tab)) = (&self.close, &self.keys.close) {
+                    Self::report(cx, action, tab);
+                }
+            }
+            PAGE_UP | PAGE_DOWN if key.ctrl && !key.alt && !key.shift => {
+                cx.effects.handled = true;
+                cx.effects.keyboard_focus = true;
+                let beside = if key.sym == PAGE_UP {
+                    &self.keys.before
+                } else {
+                    &self.keys.after
+                };
+                if let Some((owner, tab)) = beside {
+                    Self::report(cx, &self.choose, tab);
+                    cx.effects.host.push(HostRequest::Focus {
+                        owner: owner.clone(),
+                    });
                 }
             }
             _ => {}
         }
     }
-    fn request(&self, cx: &mut Input<'_>, request: Request) {
-        match request {
-            Request::Set(Value::Tab(i)) => self.choose(cx, i),
-            Request::Set(Value::CloseTab(i)) => self.close(cx, i),
-            _ => cx.effects.handled = true,
-        }
-    }
     fn focus_outline(&self, cx: &Read<'_>) -> Option<FocusOutline> {
-        let r = cx.part(&format!("tab/{}", self.selected))?.rect;
         Some(FocusOutline::rounded(
-            r,
+            cx.rect,
             cx.look.tokens.radii.px(crate::Radius::Sm),
         ))
     }
@@ -254,92 +262,63 @@ impl Component for TabStrip {
         }
         let tokens = cx.look.tokens;
         let radius = tokens.radii.px(crate::Radius::Sm);
-        let state = cx.state.and_then(|s| s.downcast_ref::<State>());
-        let (hover, armed) = (state.and_then(|s| s.hover), state.and_then(|s| s.armed));
-        let enabled = cx.interaction.enabled;
-        let tint = |cx: &Paint<'_>, share: f32| {
-            let ink = tokens.look.primary;
-            cx.ink(ink.with_alpha(ink.components[3] * share))
-        };
+        let r = cx.rect;
         cx.canvas.clip(rect(&cx.visible));
-        for i in 0..self.tabs.len() {
-            let Some(tab) = cx.read.part(&format!("tab/{i}")).map(|p| p.rect) else {
-                continue;
-            };
-            if i == self.selected {
-                let fill = cx.ink(tokens.look.surface);
-                cx.canvas.rounded_rect(rect(&tab), radius, fill);
-            } else if enabled && hover.is_some_and(|(h, _)| h == i) {
-                let fill = tint(cx, tokens.list.hover_opacity);
-                cx.canvas.rounded_rect(rect(&tab), radius, fill);
-            }
-            let on_close = hover == Some((i, true)) || armed == Some(i);
-            if enabled
-                && on_close
-                && let Some(close) = cx.read.part(&format!("tab/{i}/close")).map(|p| p.rect)
-            {
-                let share = if armed == Some(i) {
-                    2. * tokens.list.hover_opacity
-                } else {
-                    tokens.list.hover_opacity
-                };
-                let fill = tint(cx, share);
-                cx.canvas
-                    .rounded_rect(rect(&close), close[2].min(close[3]) / 2., fill);
-            }
+        if self.selected {
+            let fill = cx.ink(tokens.look.surface);
+            cx.canvas.rounded_rect(rect(&r), radius, fill);
+        } else if cx.interaction.enabled && (cx.interaction.hover || cx.interaction.pressed) {
+            let ink = tokens.look.primary;
+            let fill = cx.ink(ink.with_alpha(ink.components[3] * tokens.list.hover_opacity));
+            cx.canvas.rounded_rect(rect(&r), radius, fill);
         }
         cx.canvas.pop_clip();
     }
-    fn semantics(
-        &self,
-        cx: &Read<'_>,
-        node: &mut nk_a11y::Node,
-        children: &mut Vec<SemanticChild>,
-    ) {
-        node.role = nk_a11y::Role::TabList;
-        node.name = self.name.clone();
-        node.actions.retain(|a| *a == nk_a11y::Action::Focus);
-        let bounds = |r: Rect| nk_a11y::Bounds {
-            x: r[0],
-            y: r[1],
-            width: r[2],
-            height: r[3],
-        };
-        let disabled = !cx.interaction.enabled;
-        for (i, tab) in self.tabs.iter().enumerate() {
-            let key = cx.key(&format!("tab/{i}"));
-            let mut n = nk_a11y::Node::new(0, nk_a11y::Role::Tab, tab.title.clone());
-            n.states.selected = i == self.selected;
-            n.states.disabled = disabled;
-            n.actions = vec![nk_a11y::Action::Activate];
-            if let Some(p) = cx.part(&format!("tab/{i}")) {
-                n.bounds = bounds(p.rect);
-            }
-            let mut inside = vec![];
-            if self.closes(i) {
-                let mut close = nk_a11y::Node::new(
-                    0,
-                    nk_a11y::Role::Button,
-                    format!("{} {}", self.close_label, tab.title),
-                );
-                close.states.disabled = disabled;
-                close.actions = vec![nk_a11y::Action::Activate];
-                if let Some(p) = cx.part(&format!("tab/{i}/close")) {
-                    close.bounds = bounds(p.rect);
-                }
-                inside.push(SemanticChild {
-                    key: format!("{}/close", key.0).into(),
-                    node: close,
-                    value: Some(Value::CloseTab(i)),
-                    children: vec![],
-                });
-            }
-            children.push(SemanticChild {
-                key,
-                node: n,
-                value: Some(Value::Tab(i)),
-                children: inside,
-            });
+    fn semantics(&self, _cx: &Read<'_>, n: &mut nk_a11y::Node, _: &mut Vec<SemanticChild>) {
+        n.role = nk_a11y::Role::Tab;
+        n.states.selected = self.selected;
+    }
+    fn holds_controls(&self) -> bool {
+        true
+    }
+}
+
+/// A tab's close button: closes on a release over it. The keys pass it by.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct TabClose {
+    tab: Key,
+}
+
+impl Component for TabClose {
+    fn body(&self, cx: &Build<'_>) -> Node {
+        cx.child.clone()
+    }
+    fn press_behavior(&self) -> Option<Press> {
+        Some(Press)
+    }
+    fn value(&self, _state: Option<&dyn Any>) -> Option<Value> {
+        Some(Value::Text(self.tab.0.clone()))
+    }
+    fn focus_outline(&self, _cx: &Read<'_>) -> Option<FocusOutline> {
+        None
+    }
+    fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
+        if phase != PaintPhase::Under || !cx.interaction.enabled {
+            return;
         }
+        let tokens = cx.look.tokens;
+        let share = if cx.interaction.pressed {
+            2. * tokens.list.hover_opacity
+        } else if cx.interaction.hover {
+            tokens.list.hover_opacity
+        } else {
+            return;
+        };
+        let ink = tokens.look.primary;
+        let fill = cx.ink(ink.with_alpha(ink.components[3] * share));
+        let r = cx.rect;
+        cx.canvas.clip(rect(&cx.visible));
+        cx.canvas.rounded_rect(rect(&r), r[2].min(r[3]) / 2., fill);
+        cx.canvas.pop_clip();
     }
 }

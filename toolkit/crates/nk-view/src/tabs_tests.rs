@@ -144,20 +144,40 @@ fn a_tab_is_chosen_by_a_press_and_closed_by_its_button_on_release() {
     );
 }
 
+fn tab(i: usize) -> Key {
+    format!("{STRIP}/tab/{i}").into()
+}
+
 #[test]
 fn the_keys_choose_the_tab_beside_and_delete_closes_the_chosen_one() {
     let mut s = ViewState::new(100);
     lay(&mut s, &view(&ALL, "docs", true));
-    s.request(&STRIP.into(), false);
-    assert_eq!(s.focus(), Some(&Key::from(STRIP)));
+    s.request(&tab(1), false);
     let a = s.key(KeyInput::Right).unwrap();
     assert_eq!(a.value, Some(Value::Text("music".into())));
+    assert_eq!(s.focus(), Some(&tab(2)), "the focus goes with the choice");
+    lay(&mut s, &view(&ALL, "music", true));
+    // The last tab is the end: Right says nothing more.
+    assert!(s.key(KeyInput::Right).is_none());
     let a = s.key(KeyInput::Left).unwrap();
-    assert_eq!(a.value, Some(Value::Text("home".into())));
+    assert_eq!(a.value, Some(Value::Text("docs".into())));
+    lay(&mut s, &view(&ALL, "docs", true));
+    assert_eq!(
+        s.key(KeyInput::Home).unwrap().value,
+        Some(Value::Text("home".into()))
+    );
+    lay(&mut s, &view(&ALL, "home", true));
+    assert!(
+        s.key(KeyInput::Left).is_none(),
+        "the first tab is the other end"
+    );
+    assert!(s.key(KeyInput::Home).is_none(), "already the first");
     assert_eq!(
         s.key(KeyInput::LineEnd).unwrap().value,
         Some(Value::Text("music".into()))
     );
+    lay(&mut s, &view(&ALL, "docs", true));
+    s.request(&tab(1), false);
     let delete = nk_wayland::Key {
         serial: None,
         sym: 0xffff,
@@ -171,19 +191,37 @@ fn the_keys_choose_the_tab_beside_and_delete_closes_the_chosen_one() {
         a.map(|a| (a.action, a.value)),
         Some(("close".into(), Some(Value::Text("docs".into()))))
     );
-    // Ctrl+Page Down: the next tab.
+    // Ctrl+Page Down: the next tab, and the focus with it.
     let (_, a) = s.key_event(&nk_wayland::Key {
         sym: 0xff56,
         ctrl: true,
         ..delete.clone()
     });
     assert_eq!(a.unwrap().value, Some(Value::Text("music".into())));
-    // Home is fixed: Delete on it closes nothing.
+    assert!(
+        s.take_host_requests()
+            .iter()
+            .any(|r| matches!(r, HostRequest::Focus { owner } if *owner == tab(2)))
+    );
+    // Home is fixed: Delete closes nothing while it is the chosen one, whichever tab has
+    // the focus.
     lay(&mut s, &view(&ALL, "home", true));
     let (_, a) = s.key_event(&delete);
     assert!(a.is_none());
-    // The ends say nothing more.
-    assert!(s.key(KeyInput::Left).is_none());
+}
+
+#[test]
+fn the_tabs_are_one_tab_stop_and_the_keys_pass_their_close_buttons_by() {
+    let mut s = ViewState::new(100);
+    lay(&mut s, &view(&ALL, "docs", true));
+    // From before the strip, Tab lands on the chosen tab.
+    s.key(KeyInput::Tab);
+    assert_eq!(s.focus(), Some(&tab(1)));
+    // The next stop is the page's field: not another tab, and no close button.
+    s.key(KeyInput::Tab);
+    assert_eq!(s.focus(), Some(&Key::from("field/docs")));
+    s.key(KeyInput::ShiftTab);
+    assert_eq!(s.focus(), Some(&tab(1)));
 }
 
 #[test]
@@ -217,14 +255,13 @@ fn a_reader_sees_a_tab_list_chooses_a_tab_and_presses_its_close_button() {
         (close.role, close.name.as_str()),
         (nk_a11y::Role::Button, "Close Music")
     );
-    let (owner, value) = s.option_value(tabs[0].id).unwrap();
-    let a = s.respond(&owner, Request::Set(value)).unwrap();
+    let keys = s.semantic_keys();
+    let a = s.request(&keys[&tabs[0].id].clone(), true).unwrap();
     assert_eq!(
         (a.action.as_str(), a.value),
         ("choose", Some(Value::Text("home".into())))
     );
-    let (owner, value) = s.option_value(close.id).unwrap();
-    let a = s.respond(&owner, Request::Set(value)).unwrap();
+    let a = s.request(&keys[&close.id].clone(), true).unwrap();
     assert_eq!(
         (a.action.as_str(), a.value),
         ("close", Some(Value::Text("music".into())))
