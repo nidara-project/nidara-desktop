@@ -23,15 +23,11 @@ impl Component for Badge {
             nodes.push(Node::row(cx.key("gap"), vec![]).width(t.gap));
         }
         nodes.push(Node::text(cx.key("text"), self.text.clone(), self.style.clone()).ink(Ink::Dim));
-        Node::row(cx.key("content"), nodes).align(crate::Align::Center)
-    }
-    fn frame(&self, look: ComponentLook<'_>) -> FrameSpec {
-        let t = &look.tokens.badge;
-        FrameSpec {
-            inset: (t.padding_x + t.border, t.padding_y + t.border),
-            least: (0., 0.),
-            body: BodyPlacement::NaturalCentered,
-        }
+        Node::row(cx.key("content"), nodes)
+            .align(crate::Align::Center)
+            .across(crate::Align::Center)
+            .down(crate::Align::Center)
+            .margin_px(t.padding_y + t.border, t.padding_x + t.border)
     }
     fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
         if phase != PaintPhase::Under {

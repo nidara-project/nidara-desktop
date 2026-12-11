@@ -21,12 +21,13 @@ impl Component for Spinner {
         Node::row(cx.key("room"), vec![])
             .width(self.size)
             .height(self.size)
+            .across(crate::Align::Center)
+            .down(crate::Align::Center)
     }
     fn frame(&self, _look: ComponentLook<'_>) -> FrameSpec {
         FrameSpec {
-            inset: (0., 0.),
             least: (self.size, self.size),
-            body: BodyPlacement::NaturalCentered,
+            ..FrameSpec::default()
         }
     }
     fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
