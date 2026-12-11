@@ -366,6 +366,11 @@ def popup_presence():
             return x, y
 
         magnified_menu()
+        # The menu is kitty's (VIEW.md §34): kitty is heard expanded, its rows under it.
+        kitty = next(n for n in children(dock_node()) if n.get_name() == 'kitty')
+        assert kitty.get_state_set().contains(Atspi.StateType.EXPANDED), 'kitty not expanded'
+        assert any('menu item' in c.get_role_name() for c in children(kitty)), \
+            'the menu rows are not under kitty'
         # (10,10) is the bar's System menu button, not background. Its new
         # grab correctly prevents dock re-entry and was the false #1040 failure.
         pipe.write(f'move {outside[0]} {outside[1]}\nclick {outside[0]} {outside[1]}\n')
@@ -1334,9 +1339,9 @@ try:
                      if 'twin' in (n.get_name() or '').lower()), None)
 
     def chooser():
-        # The kit's chooser (VIEW.md §31) joins the dock's tree as a scroll pane holding a
-        # list box (named by the app) of one button per window.
-        for c in children(dock_node()):
+        # The kit's chooser (VIEW.md §31) is heard under the item it opened over (§34) as a
+        # scroll pane holding a list box (named by the app) of one button per window.
+        for c in (c for item in children(dock_node()) for c in children(item)):
             if c.get_role_name() != 'scroll pane':
                 continue
             for box in children(c):

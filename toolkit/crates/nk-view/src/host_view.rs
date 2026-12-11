@@ -389,8 +389,11 @@ pub struct Host {
     tip_timing: crate::TooltipTiming<Key>,
     /// Where the pointer last was on the surface, for a press (`Host::event`).
     pointer: (f64, f64),
-    /// A popup the app opened itself, with no owner in a view (`Host::hold`).
+    /// A popup the app opened itself (`Host::hold`, `Host::hold_for`).
     held: Option<Held>,
+    /// The control a held popup belongs to (`Host::hold_for`): the view it is in, its key,
+    /// and whether the popup was opened from the keyboard.
+    held_owner: Option<(ViewId, Key, bool)>,
     /// The surface's link to the screen reader.
     reader: crate::reader::Reader,
 }
@@ -1411,6 +1414,62 @@ impl Host {
         self.held = Some(popup);
     }
 
+    /// Holds a menu or a popover the app opened itself for the control `owner` laid out in
+    /// the view `id` (the dock's menu or window chooser for one of its items), as `hold` does:
+    /// while it is open the control is heard expanded and the popup's rows are heard under it
+    /// (`place_held`); closed, the control is no longer expanded and, when the popup was
+    /// opened from the keyboard (`keys`), the focus is back on it with its ring.
+    pub fn hold_for(&mut self, w: &mut Surface, popup: Held, id: ViewId, owner: Key, keys: bool) {
+        self.hold(w, popup);
+        self.views[id.0]
+            .view
+            .state_mut()
+            .set_expanded(Some(owner.clone()));
+        self.held_owner = Some((id, owner, keys));
+    }
+
+    /// The control the held popup belongs to, and the view it is in.
+    pub fn held_owner(&self) -> Option<(ViewId, &Key)> {
+        self.held_owner.as_ref().map(|(v, k, _)| (*v, k))
+    }
+
+    /// The held popup's reader tree joined to `tree`: its rows under the control it belongs
+    /// to, or under `tree`'s root when it belongs to none. False when nothing is held or the
+    /// popup has no tree yet.
+    pub fn place_held(&mut self, tree: &mut nk_a11y::Tree, w: &Surface) -> bool {
+        let popup = match self.held.as_mut() {
+            Some(Held::Menu(m)) => m.semantics(w),
+            Some(Held::Popover(p)) => p.semantics(w),
+            None => None,
+        };
+        let Some(popup) = popup else {
+            return false;
+        };
+        let parent = self
+            .held_owner
+            .as_ref()
+            .and_then(|(id, owner, _)| {
+                self.views[id.0]
+                    .view
+                    .state()
+                    .semantic_keys()
+                    .into_iter()
+                    .find_map(|(n, k)| (&k == owner).then_some(n))
+            })
+            .filter(|n| tree.nodes.contains_key(n))
+            .unwrap_or(tree.root);
+        let children = popup.nodes[&popup.root].children.clone();
+        if let Some(p) = tree.nodes.get_mut(&parent) {
+            p.children.extend(children);
+        }
+        for (id, node) in popup.nodes {
+            if id != popup.root {
+                tree.nodes.insert(id, node);
+            }
+        }
+        true
+    }
+
     /// The popup held, if one is.
     pub fn held(&self) -> Option<&Held> {
         self.held.as_ref()
@@ -1422,6 +1481,13 @@ impl Host {
 
     /// Closes the popup held; true when one was.
     pub fn close_held(&mut self, w: &mut Surface) -> bool {
+        if let Some((id, owner, keys)) = self.held_owner.take() {
+            let state = self.views[id.0].view.state_mut();
+            state.set_expanded(None);
+            if keys {
+                state.request(&owner, false);
+            }
+        }
         match self.held.take() {
             Some(Held::Menu(m)) => m.close(w),
             Some(Held::Popover(p)) => p.close(w),

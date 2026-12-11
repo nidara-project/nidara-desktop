@@ -2415,6 +2415,27 @@ fn a_dock_item_is_heard_focused_without_a_ring_and_lets_the_pointer_through() {
     assert_eq!(said[0].description, "running");
     assert_eq!(said[1].value.as_ref().map(|v| v.current), Some(64.));
     assert!(said[1].actions.contains(&nk_a11y::Action::SetValue));
+    // At rest no item is heard expandable; its menu open (`Host::hold_for`), it is expanded.
+    assert!(
+        said.iter()
+            .all(|n| !n.states.expandable && !n.states.expanded)
+    );
+    let heard = |s: &mut ViewState| {
+        let root = nk_a11y::Node::new(1, nk_a11y::Role::Window, "Dock");
+        let t = s.semantics(root, 2);
+        t.nodes[&1]
+            .children
+            .iter()
+            .map(|c| (t.nodes[c].states.expandable, t.nodes[c].states.expanded))
+            .collect::<Vec<_>>()
+    };
+    s.set_expanded(Some(Key::from("files")));
+    assert_eq!(
+        heard(&mut s),
+        [(true, true), (false, false), (false, false)]
+    );
+    s.set_expanded(None);
+    assert_eq!(heard(&mut s), [(false, false); 3]);
     // The pointer passes through: no hover, no press, nothing activated.
     s.pointer_motion(20., 20.);
     assert!(s.hover().is_none());

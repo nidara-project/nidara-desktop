@@ -184,9 +184,39 @@ pub struct DockItem {
     pub size: Option<DockSize>,
 }
 
+/// Whether the item's menu or window chooser is open (`Host::hold_for`).
+#[derive(Default)]
+struct ItemState {
+    expanded: bool,
+}
+
 impl Component for DockItem {
     fn body(&self, cx: &Build<'_>) -> Node {
         Node::spacer(cx.key("body"))
+    }
+    fn state(&self) -> Option<Box<dyn Any>> {
+        Some(Box::<ItemState>::default())
+    }
+    fn request(&self, cx: &mut Input<'_>, request: Request) {
+        match request {
+            Request::Expanded(on) => {
+                if let Some(s) = cx
+                    .state
+                    .as_deref_mut()
+                    .and_then(|s| s.downcast_mut::<ItemState>())
+                {
+                    s.expanded = on;
+                }
+                cx.effects.handled = true;
+            }
+            // Activated as any pressable control is.
+            Request::Activate => {
+                if let Some(press) = self.press_behavior() {
+                    press.key(cx, crate::KeyInput::Activate, |cx| self.activate(cx));
+                }
+            }
+            _ => {}
+        }
     }
     fn press_behavior(&self) -> Option<Press> {
         self.size.is_none().then_some(Press)
@@ -194,7 +224,14 @@ impl Component for DockItem {
     fn focus_outline(&self, _cx: &Read<'_>) -> Option<FocusOutline> {
         None
     }
-    fn semantics(&self, _cx: &Read<'_>, n: &mut nk_a11y::Node, _: &mut Vec<SemanticChild>) {
+    fn semantics(&self, cx: &Read<'_>, n: &mut nk_a11y::Node, _: &mut Vec<SemanticChild>) {
+        // Every item has a menu, the separator included, so none is heard "collapsed" at
+        // rest (a dock that said it of each icon would be noise): only open, expanded.
+        n.states.expanded = cx
+            .state
+            .and_then(|s| s.downcast_ref::<ItemState>())
+            .is_some_and(|s| s.expanded);
+        n.states.expandable = n.states.expanded;
         if let Some(s) = &self.size {
             n.value = Some(nk_a11y::ValueInfo {
                 min: s.min,

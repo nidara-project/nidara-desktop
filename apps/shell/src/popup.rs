@@ -329,10 +329,4 @@ impl Overlay {
             Overlay::Chooser(c) => held_popover(host).map_or(Ok(false), |p| c.sync(p, w, look)),
         }
     }
-    pub fn semantics(&mut self, host: &mut nk::Host, w: &Surface) -> Option<nk_a11y::Tree> {
-        match host.held_mut()? {
-            nk::Held::Menu(m) => m.semantics(w),
-            nk::Held::Popover(p) => p.semantics(w),
-        }
-    }
 }
