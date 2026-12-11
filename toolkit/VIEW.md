@@ -439,6 +439,11 @@ whose input is truly its own. Using them is a choice, and a review asks why.
 4. **The widgets, one at a time**, each moved to `Place` and to attached behaviours, renamed per
    #1294, and checked in the gallery. Each one removes its `BodyPlacement`, its hand rects and
    its copied input.
+   **In part:** ✅ the text field, `Search`, `PasswordEntry`, the password field with buttons
+   and `TimeField` place their body with `Place` alone, and the round wash of a button inside a
+   field (Search's clear, a password's peek and submit) is a node of its body, no longer a
+   rect computed in the widget: every gallery page laid out identically before and after, each
+   wash where the old computation put it.
 5. **The old names leave the API** when nothing uses them: `BodyPlacement`, `FrameSpec::inset`,
    and `Stack::align` and `Layer::across`/`down` as anything but a default.
 

@@ -183,7 +183,15 @@ impl Component for PasswordEntry {
             .types
             .style(crate::Type::Body, crate::Weight::Regular);
         style.alignment = nk_text::Alignment::Left;
-        Node::text(cx.key("text"), text, style).lines(1)
+        let t = &cx.look.tokens.entry;
+        let text = Node::text(cx.key("text"), text, style)
+            .lines(1)
+            .down(crate::Align::Center);
+        if self.bare {
+            text
+        } else {
+            text.margin_px(t.border, t.padding_x + t.border)
+        }
     }
 
     fn focus_outline(&self, cx: &Read<'_>) -> Option<FocusOutline> {
@@ -203,21 +211,19 @@ impl Component for PasswordEntry {
         let style = &look.tokens.entry;
         if self.bare {
             return FrameSpec {
-                inset: (0., 0.),
                 least: (
                     style.min_height * 4.,
                     (style.min_height - 2. * style.border).max(0.),
                 ),
-                body: BodyPlacement::FillWidth,
+                ..FrameSpec::default()
             };
         }
         FrameSpec {
-            inset: (style.padding_x + style.border, style.border),
             least: (
                 style.min_height * super::editable::FIELD_LEAST,
                 style.min_height,
             ),
-            body: BodyPlacement::FillWidth,
+            ..FrameSpec::default()
         }
     }
 
@@ -497,15 +503,17 @@ impl Component for PasswordSubmit {
             c.part = Some(Box::new(Part::SubmitButton(SubmitButton::default())));
         }
         let children = std::iter::once(input).chain(peek).chain([submit]).collect();
-        Node::row(cx.key("body"), children).align(crate::Align::Center)
+        let t = &cx.look.tokens.entry;
+        // The button sits at the end, as close to the edge as Search's clear button.
+        Node::row(cx.key("body"), children)
+            .align(crate::Align::Center)
+            .down(crate::Align::Center)
+            .margin_px(t.border, t.padding_x + t.border)
     }
     fn frame(&self, look: ComponentLook<'_>) -> FrameSpec {
-        let t = &look.tokens.entry;
         FrameSpec {
-            // The button sits at the end, as close to the edge as Search's clear button.
-            inset: (t.padding_x + t.border, t.border),
-            least: (0., t.min_height),
-            body: BodyPlacement::FillWidth,
+            least: (0., look.tokens.entry.min_height),
+            ..FrameSpec::default()
         }
     }
     fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
@@ -533,21 +541,9 @@ pub enum Glyph {
     /// Hide them again.
     Conceal,
 }
-impl SubmitButton {
-    fn visible(&self, cx: &Read<'_>) -> Rect {
-        let r = cx.rect;
-        let side = cx.look.tokens.entry.clear_button.min(r[2]).min(r[3]);
-        [
-            r[0] + (r[2] - side) / 2.,
-            r[1] + (r[3] - side) / 2.,
-            side,
-            side,
-        ]
-    }
-}
 impl Component for SubmitButton {
     fn silhouette(&self, cx: &Read<'_>) -> Rect {
-        self.visible(cx)
+        super::search::round_wash(cx)
     }
     /// On glass (its field made of glass, or in a pane) its hover and press are Hyalo's.
     fn glass(&self, cx: &Read<'_>) -> Glass {
@@ -580,16 +576,10 @@ impl Component for SubmitButton {
             Glyph::Reveal => &t.reveal_icon,
             Glyph::Conceal => &t.conceal_icon,
         };
-        Node::icon(cx.key("glyph"), icon.clone(), t.icon_size)
+        super::search::round_wash_body(cx, Node::icon(cx.key("glyph"), icon.clone(), t.icon_size))
     }
     fn frame(&self, look: ComponentLook<'_>) -> FrameSpec {
-        let t = &look.tokens.entry;
-        let side = (t.min_height - 2. * t.border).max(t.icon_size);
-        FrameSpec {
-            inset: (0., 0.),
-            least: (side, side),
-            body: BodyPlacement::NaturalCentered,
-        }
+        super::search::round_wash_frame(look)
     }
     fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
         if phase != PaintPhase::Under {
@@ -598,7 +588,7 @@ impl Component for SubmitButton {
         if cx.read.over_glass() {
             return;
         }
-        let r = self.visible(&cx.read);
+        let r = super::search::round_wash(&cx.read);
         if cx.interaction.enabled && (cx.interaction.hover || cx.interaction.pressed) {
             cx.canvas
                 .rounded_rect(rect(&r), r[3] / 2., cx.ink(cx.look.tokens.button.hover));
