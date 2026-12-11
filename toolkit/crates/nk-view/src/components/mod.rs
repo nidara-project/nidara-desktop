@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! Components answer questions; the view owns traversal, motion and input routing.
-pub use crate::state::Press;
+pub use crate::state::{Press, Select};
 use crate::{Corner, Key, Kind, Node, Rect, Tokens, TypeScale};
 use nk_render::{Canvas, Color};
 
@@ -16,8 +16,8 @@ use arrangement::ArrangementRect;
 pub use arrangement::{Arrangement, ArrangementItem, ArrangementProjection};
 mod long_list;
 pub use long_list::{
-    ListSource, LongList, MultipleSelection, RowInfo, SortOrder, TableColumn, TableRow, TableSort,
-    TableSource,
+    ListSource, ListViewRow, LongList, MultipleSelection, RowInfo, SortOrder, TableColumn,
+    TableRow, TableSort, TableSource,
 };
 pub(crate) use long_list::{TableMode, item_key as list_item_key};
 mod edit;
@@ -345,6 +345,20 @@ pub trait Component: Any {
     fn press_behavior(&self) -> Option<Press> {
         None
     }
+    /// The member of another control's selection this is (`Select`): a list's row.
+    fn select_behavior(&self) -> Option<Select> {
+        None
+    }
+    /// A member that attaches `Select` was pressed at `at`: its `item`, with the pointer's
+    /// modifiers, the clicks in `cx`'s context. The owner chooses, takes the focus and reports.
+    fn pick(
+        &self,
+        _cx: &mut Input<'_>,
+        _item: usize,
+        _at: (f64, f64),
+        _modifiers: nk_wayland::PointerModifiers,
+    ) {
+    }
     /// Whether an attached Press takes focus when armed.
     fn press_focus(&self) -> bool {
         false
@@ -494,6 +508,7 @@ pub trait Component: Any {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Part {
     LongList(LongList),
+    ListViewRow(ListViewRow),
     ArrangementRect(ArrangementRect),
     Button(Button),
     Segment(Segment),
@@ -559,6 +574,7 @@ impl Part {
     pub fn component(&self) -> &dyn Component {
         match self {
             Self::LongList(c) => c,
+            Self::ListViewRow(c) => c,
             Self::ArrangementRect(c) => c,
             Self::Button(c) => c,
             Self::Segment(c) => c,
