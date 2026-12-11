@@ -248,17 +248,19 @@ impl Component for EditableField {
             .and_then(|s| s.downcast_ref::<State>())
             .and_then(|s| s.editor.as_ref())
             .map_or(0., |e| e.layout().measured_size().height as f64);
-        Node::row(cx.key("viewport"), vec![]).height(h)
+        let viewport = Node::row(cx.key("viewport"), vec![])
+            .height(h)
+            .down(crate::Align::Center);
+        if self.chrome {
+            let s = &cx.look.tokens.entry;
+            viewport.margin_px(s.border, s.padding_x + s.border)
+        } else {
+            viewport
+        }
     }
     fn frame(&self, look: ComponentLook<'_>) -> FrameSpec {
         let s = &look.tokens.entry;
-        let pad = if self.chrome {
-            s.padding_x + s.border
-        } else {
-            0.
-        };
         FrameSpec {
-            inset: (pad, if self.chrome { s.border } else { 0. }),
             least: (
                 if self.chrome {
                     s.min_height * FIELD_LEAST
@@ -271,7 +273,7 @@ impl Component for EditableField {
                     (s.min_height - 2. * s.border).max(0.)
                 },
             ),
-            body: BodyPlacement::FillWidth,
+            ..FrameSpec::default()
         }
     }
     fn arrange(&self, cx: &mut Input<'_>) {
