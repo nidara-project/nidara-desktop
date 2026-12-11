@@ -34,6 +34,7 @@ impl Component for MenuRow {
 
     fn body(&self, cx: &Build<'_>) -> Node {
         let m = &cx.look.tokens.dropdown.menu;
+        let (x, y, _) = m.row_inset();
         Node::row(
             cx.key("row"),
             vec![
@@ -48,13 +49,13 @@ impl Component for MenuRow {
             ],
         )
         .align(crate::Align::Center)
+        .down(crate::Align::Center)
+        .margin_px(y, x)
     }
     fn frame(&self, look: ComponentLook<'_>) -> FrameSpec {
-        let (x, y, h) = look.tokens.dropdown.menu.row_inset();
         FrameSpec {
-            inset: (x, y),
-            least: (0., h),
-            body: BodyPlacement::FillWidth,
+            least: (0., look.tokens.dropdown.menu.row_inset().2),
+            ..FrameSpec::default()
         }
     }
     fn selected(&self) -> bool {
