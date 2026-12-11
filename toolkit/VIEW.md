@@ -398,10 +398,13 @@ once, in level 1, as GTK's event controllers do:
 | `Scroll` | the wheel and kinetic scrolling for a region | `Kind::Scroll` already is this | `GtkEventControllerScroll` | `ScrollView` |
 | `Focus` | takes the keyboard focus and shows the ring | `ViewState`'s focus, unchanged | focus controller | `.focusable` |
 
-Button, CheckButton, Switch, Expander and Segmented's options attach `Press` through
-`Component::press_behavior`.
-The view arms their keyed target on pointer-down and calls `Component::activate` only if release
-hits the same target. Enter, Space and assistive activation report through the same callback.
+Button, CheckButton, Switch, Expander, Segmented's options, DropDown, MenuButton,
+PopoverButton and the search field's clear button attach `Press` through
+`Component::press_behavior`. The view arms their keyed target on pointer-down and calls
+`Component::activate` only if release hits the same target. Enter, Space and assistive
+activation report through the same callback. A key `Press` leaves goes on to the widget's
+`key`, as a second GTK controller would get it: DropDown, MenuButton and PopoverButton open on
+Up and Down there.
 Raw input defaults remain during migration so the other widgets keep their existing behaviour.
 
 Four pieces sit beside the behaviours, for a widget made of several controls. The tab strip is
@@ -455,11 +458,12 @@ whose input is truly its own. Using them is a choice, and a review asks why.
 4. **The widgets, one at a time**, each moved to `Place` and to attached behaviours, renamed per
    #1294, and checked in the gallery. Each one removes its `BodyPlacement`, its hand rects and
    its copied input.
-   **In part:** ✅ The tab strip is made of pieces: each tab a control that attaches `Press`,
-   chosen on the press, the tabs one `Strip` group, each close button a control of its own the
-   keys pass by. The strip computes no rect, paints no hover and builds no reader node of its
-   own. ✅ `Badge`, `ShortcutHint`, `Spinner` and the menu's row place their body with
-   `Place` alone: every gallery page and a menu of every kind of row laid out identically
+   **In part:** ✅ DropDown, MenuButton, PopoverButton and the search field's clear button
+   attach `Press` instead of their own `press`, `release` and `key`. ✅ The tab strip is made
+   of pieces: each tab a control that attaches `Press`, chosen on the press, the tabs one
+   `Strip` group, each close button a control of its own the keys pass by. The strip computes
+   no rect, paints no hover and builds no reader node of its own. ✅ `Badge`, `ShortcutHint`,
+   `Spinner` and the menu's row place their body with `Place` alone: every gallery page and a menu of every kind of row laid out identically
    before and after. ✅ The text field, `Search`, `PasswordEntry`, the password field with
    buttons and `TimeField` too, and the round wash of a button inside a field (Search's clear,
    a password's peek and submit) is a node of its body, no longer a rect computed in the

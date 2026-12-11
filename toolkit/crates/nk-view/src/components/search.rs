@@ -123,13 +123,11 @@ impl Component for Clear {
     fn frame(&self, look: ComponentLook<'_>) -> FrameSpec {
         round_wash_frame(look)
     }
-    fn release(&self, cx: &mut Input<'_>, _at: (f64, f64)) {
-        self.clear(cx)
+    fn press_behavior(&self) -> Option<Press> {
+        Some(Press)
     }
-    fn key(&self, cx: &mut Input<'_>, key: crate::KeyInput) {
-        if key == crate::KeyInput::Activate {
-            self.clear(cx)
-        }
+    fn activate(&self, cx: &mut Input<'_>) {
+        self.clear(cx)
     }
     fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
         if phase != PaintPhase::Under {
