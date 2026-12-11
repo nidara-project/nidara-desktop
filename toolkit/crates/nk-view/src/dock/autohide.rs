@@ -1,11 +1,11 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: LGPL-3.0-or-later
 //! Auto-hide (D2, DOCK.md §5): with `auto-hide` on the dock reserves no room, slides out
 //! past its screen edge once the pointer has been gone `hide-delay` ms, and comes back
 //! when the pointer reaches that edge along it. It slides the way the TS dock did, by the
 //! layer's margin on its anchored edge, so the surface and everything laid out in it stay
 //! as they are; while it is out a thin band along the screen edge still takes the pointer.
 //! A menu, the chooser or the keyboard keeps it out until they let go.
-use nk::dock::{Layout, Position};
+use super::{Layout, Position};
 use std::time::{Duration, Instant};
 
 /// The slide's easing time constant, seconds: settled in about a third of a second.
@@ -16,7 +16,7 @@ const BAND: i32 = 2;
 const OUT: f64 = 0.8;
 
 /// How far the dock slides to be out of sight: from its glass's inner edge to the screen
-/// edge, which is the surface's anchored edge (`geometry::to_edge`); the room for
+/// edge, which is the surface's anchored edge (`to_edge`); the room for
 /// magnification is on the other side.
 pub fn distance(l: &Layout) -> f64 {
     let [x, y, w, _] = l.glass;
@@ -167,7 +167,7 @@ impl Hide {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use nk::dock::{Slot, envelope, layout, to_edge};
+    use crate::dock::{Slot, envelope, layout, to_edge};
 
     const MS: Duration = Duration::from_millis(1);
 

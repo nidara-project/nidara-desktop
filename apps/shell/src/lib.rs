@@ -3,7 +3,6 @@
 //! the contract it implements is session/design/APPLICATIONS1-DOCK.md.
 pub mod actions;
 pub mod apps;
-pub mod autohide;
 pub mod banner_view;
 pub mod bar;
 pub mod bar_panel;

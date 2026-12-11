@@ -109,8 +109,8 @@ pub struct Dock {
     /// Where the pointer rests, and the tooltip it brought (tooltip.rs).
     hover: crate::tooltip::Hover,
     tooltip: Option<crate::tooltip::Tooltip>,
-    /// Auto-hide's state and slide (autohide.rs), and the placement last sent.
-    hide: crate::autohide::Hide,
+    /// Auto-hide's state and slide (`nk::dock::autohide`), and the placement last sent.
+    hide: nk::dock::autohide::Hide,
     placed: Option<LayerPlacement>,
     /// A separator's drag resizing the dock, while the button is held (resize.rs).
     drag: Option<crate::resize::Drag>,
@@ -190,7 +190,7 @@ pub(crate) fn slots(view: &View) -> Vec<Slot> {
 /// The keyboard is the dock's only while it holds the roving focus (Shell1 `focus:dock`);
 /// a click never takes it from the app. `gap` is the margin on the anchored edge: 0 in
 /// place (the surface reaches the screen edge, `geometry::to_edge`), negative by however far
-/// auto-hide has slid the dock out (autohide.rs).
+/// auto-hide has slid the dock out (`nk::dock::autohide`).
 pub fn placement(l: &Layout, keyboard: bool, gap: i32) -> LayerPlacement {
     let (anchor, margin) = match l.position {
         Position::Bottom => (Edges::BOTTOM, [0, 0, gap, 0]),
@@ -222,7 +222,7 @@ impl Dock {
         let layout = Self::lay(&frame, output_size);
         let mut host = nk::Host::new();
         let strip = host.add(nk::HostView::new(1), nk::Takes::Bounds);
-        let hide = crate::autohide::Hide::new(frame.prefs.auto_hide);
+        let hide = nk::dock::autohide::Hide::new(frame.prefs.auto_hide);
         Self {
             locale_generation: crate::i18n::generation(),
             icon_start: Instant::now(),
@@ -318,7 +318,7 @@ impl Dock {
         let p = placement(
             &self.layout,
             self.focus.is_some(),
-            crate::autohide::margin(&self.layout, self.hide.slide),
+            nk::dock::autohide::margin(&self.layout, self.hide.slide),
         );
         if self.placed.as_ref() != Some(&p) {
             w.set_layer_placement(p)?;
@@ -402,8 +402,8 @@ impl Dock {
             vec![]
         } else if self.hide.out() {
             // Out of sight: only the strip along the screen edge calls it back.
-            let m = crate::autohide::margin(&self.layout, self.hide.slide);
-            vec![crate::autohide::band(&self.layout, m)]
+            let m = nk::dock::autohide::margin(&self.layout, self.hide.slide);
+            vec![nk::dock::autohide::band(&self.layout, m)]
         } else {
             // One band: what is drawn, the reach beside the resting glass that magnifies
             // first, and everything between them and the screen edge.
@@ -3185,7 +3185,7 @@ pub fn run(dock: Dock, output: LayerOutput, wake: WakeSource) -> nk_wayland::Res
     let p = placement(
         &dock.layout,
         false,
-        crate::autohide::margin(&dock.layout, dock.hide.slide),
+        nk::dock::autohide::margin(&dock.layout, dock.hide.slide),
     );
     nk_wayland::run_layer(
         dock,
@@ -3691,7 +3691,7 @@ mod popup_presence_tests {
         let mut dock = super::hold_expiry_tests::dock();
         dock.motion.snap(1.);
         dock.pointer = (10., 20.);
-        dock.hide = crate::autohide::Hide::new(true);
+        dock.hide = nk::dock::autohide::Hide::new(true);
         dock.hide.enter();
         dock.hide.tick(Instant::now(), false, true);
         let tokens: serde_json::Value =

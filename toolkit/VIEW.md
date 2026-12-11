@@ -2577,5 +2577,7 @@ magnification bell (`Layout::magnify`), the input band and hit test, and `Motion
 magnification has come in (`aim`, `leave`, `ease` on `Spring`, the reference dock's spring, which
 starts from rest and never overshoots; reduced motion jumps), each item sliding to a new slot
 at the speed it already had (`slide`, `ease_slides`), and the attention bounce (`Attention`:
-three lifts in 3 s per new edge, none under reduced motion). All of it is pure: the dock says
+three lifts in 3 s per new edge, none under reduced motion), and auto-hide (`autohide::Hide`: the
+dock sliding out past its screen edge once the pointer has been gone a while, by its layer's
+margin, and back when the pointer reaches the edge). All of it is pure: the dock says
 when it is and draws what it says. The pointer, drags and drops are still the dock's (step 3e).

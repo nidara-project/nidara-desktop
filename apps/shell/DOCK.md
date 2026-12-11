@@ -251,7 +251,7 @@ the dock's, and never wait for another enter/leave or add a timer (#1030).
 
 **Auto-hide (D2).** With `auto-hide` on the dock reserves nothing (exclusive zone 0)
 and slides out past its screen edge once the pointer has been gone `hide-delay` ms
-(`autohide.rs`). It slides as the TS dock did, by the layer's margin on its anchored
+(`nk::dock::autohide`). It slides as the TS dock did, by the layer's margin on its anchored
 edge (0 in place, negative on the way out), eased with an 80 ms time constant (snapped
 under reduced motion), so the surface and its layout never change for it. A slide is
 timed from the tick that finds it started, never from the loop's last wake: the idle loop
