@@ -243,7 +243,9 @@ These are non-negotiable. Violating them produces bugs that are hard to debug be
     **Attach `Press` for standard activation** (#1200). In a migrated `nk-view` component,
     declare it in `Component::press_behavior` and handle `activate` if the default action and value
     need more work. The view handles pointer release over the armed target and Enter/Space.
-    See `toolkit/VIEW.md` → "Input behaviours".
+    See `toolkit/VIEW.md` → "Input behaviours". A member of a selection another control
+    keeps (a long list's row) attaches `Select` instead: the owner's `Component::pick` gets the
+    member, the modifiers and the clicks, and the owner keeps the keys.
     **A transient thing closes on an outside press through the FOCUS GRAB**, never by taking
     the whole output's input: mark the view with `Host::set_transient`, hold the grab with
     `Host::sync_grab`, and close on `Event::FocusGrabCleared` with `Host::grab_cleared` (`VIEW.md`

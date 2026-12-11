@@ -392,6 +392,7 @@ once, in level 1, as GTK's event controllers do:
 | Behaviour | What it does | Replaces | GTK | SwiftUI |
 |---|---|---|---|---|
 | `Press` | arms on press, activates on release over the widget, Enter and Space activate | the default `press`, `release` and `key`, and 14 copies of them | `GtkGestureClick` | `Button`, `.onTapGesture` |
+| `Select` | the pointer going down on a member of another control's selection hands that control the member, the modifiers and the clicks; the owner chooses and keeps the keys | the long list's own row hit-testing and hover | `GtkListItemWidget` under `GtkListView` | `List(selection:)` |
 | `Drag` | a snapped track value or a two-axis offset from the pointer press | `slider.rs`, `cropper.rs`, `arrangement.rs` | `GtkGestureDrag` | `DragGesture` |
 | `Step` | arrows, Page Up and Down, Home and End move a value by its range's steps | the slider's, segmented's and time field's own keys | `GtkEventControllerKey` | `.onMoveCommand` |
 | `Edit` | text editing: caret, selection, the input method | raw input handling in Entry, PasswordEntry, SearchEntry and TimeField | `GtkText` | `TextField` |
@@ -405,6 +406,13 @@ PopoverButton and the search field's clear button attach `Press` through
 activation report through the same callback. A key `Press` leaves goes on to the widget's
 `key`, as a second GTK controller would get it: DropDown, MenuButton and PopoverButton open on
 Up and Down there.
+Each row of a long list (`ListView`, `Table`) attaches `Select` through
+`Component::select_behavior`, naming its list and its index. The view arms the row on
+pointer-down, so the row paints the hover and the press, and calls the list's
+`Component::pick` with the row, the pointer's modifiers and the clicks; the release has nothing
+left. The list keeps its selection model (Ctrl toggles, Shift extends, a second click on the
+same row opens), its keys, which reach rows not built, and its reader options. A row is
+`pointer_only` and silent to a reader, as the list speaks for every row, built or not.
 Raw input defaults remain during migration so the other widgets keep their existing behaviour.
 
 Four pieces sit beside the behaviours, for a widget made of several controls. The tab strip is
@@ -465,7 +473,9 @@ whose input is truly its own. Using them is a choice, and a review asks why.
    no rect, paints no hover and builds no reader node of its own. ✅ The tab overview's card is
    made of the same pieces: a control that attaches `Press`, chosen on the release, its close
    button the strip's own, a control the keys pass by; the card tracks no pointer over its
-   close button and builds no reader node for it. ✅ `Badge`, `ShortcutHint`,
+   close button and builds no reader node for it. ✅ A long list's rows are controls that attach
+   `Select`: the list hit-tests no row and tracks no pointer; every gallery page laid out
+   identically, each row's new body node in its row's box. ✅ `Badge`, `ShortcutHint`,
    `Spinner` and the menu's row place their body with `Place` alone: every gallery page and a menu of every kind of row laid out identically
    before and after. ✅ The text field, `Search`, `PasswordEntry`, the password field with
    buttons and `TimeField` too, and the round wash of a button inside a field (Search's clear,
