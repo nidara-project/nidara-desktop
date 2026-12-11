@@ -481,6 +481,8 @@ impl Component for TabButton {
             .look
             .types
             .style(crate::Type::Caption, crate::Weight::Bold);
+        let (_, _, h) = cx.look.tokens.dropdown.trigger.inset();
+        let side = ((h - t.counter_size) / 2.).max(0.);
         Node::row(
             cx.key("counter"),
             vec![
@@ -493,15 +495,16 @@ impl Component for TabButton {
         .align(crate::Align::Center)
         .width(t.counter_size)
         .height(t.counter_size)
+        .across(crate::Align::Center)
+        .down(crate::Align::Center)
+        .margin_px(side, side)
     }
     fn frame(&self, look: ComponentLook<'_>) -> FrameSpec {
         // Square, as a menu button: the trigger's height, the counter in its middle.
         let (_, _, h) = look.tokens.dropdown.trigger.inset();
-        let side = ((h - look.tokens.tabs.counter_size) / 2.).max(0.);
         FrameSpec {
-            inset: (side, side),
             least: (h, h),
-            body: BodyPlacement::NaturalCentered,
+            ..FrameSpec::default()
         }
     }
     fn corner(&self) -> Corner {

@@ -439,6 +439,10 @@ whose input is truly its own. Using them is a choice, and a review asks why.
 4. **The widgets, one at a time**, each moved to `Place` and to attached behaviours, renamed per
    #1294, and checked in the gallery. Each one removes its `BodyPlacement`, its hand rects and
    its copied input.
+   **In part:** ✅ the window chooser's tile, the long list and the tab overview's button place
+   their body with `Place` alone: every gallery page laid out identically before and after.
+   With the badge, shortcut hint, spinner, menu row and the text fields, no widget is left on
+   `BodyPlacement`; what remains of this step is the copied input.
 5. **The old names leave the API** when nothing uses them: `BodyPlacement`, `FrameSpec::inset`,
    and `Stack::align` and `Layer::across`/`down` as anything but a default.
 
