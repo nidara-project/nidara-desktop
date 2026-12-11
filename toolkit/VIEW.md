@@ -2534,7 +2534,7 @@ The kit's window names say what each piece is, not who used it first (owner, 202
 | `nk::assemblies::WindowEntry` | Someone else's window as the dock's chooser shows it | `ChooserWindow` |
 | `nk_wayland::Surface` | The Wayland surface under a window, a layer surface or a lock surface; not for apps | `nk_wayland::Window`, then `Toplevel` (#1295) |
 
-## 34. The dock's marks and items (#1296 steps 3a to 3c)
+## 34. The dock's marks, items and motion (#1296 steps 3a to 3d)
 
 Level 3, `nk::assemblies`: what the dock draws on and around an app's icon, each a drawing that
 fills the rectangle it is placed in (with `Overlay::layer_in`), never a control, so a reader
@@ -2569,5 +2569,13 @@ The dock (`apps/shell/src/dock.rs`) builds its strip from these and `nk::Image` 
 `layer_in` each where its geometry puts them, and the kit lays it out and paints it. Its reader
 tree is the strip view's `semantics`, published with `Host::publish`; the roving focus is the
 view's focus. A frame that comes at the size asked for before a resize shows the strip as it was
-laid out at that size, never a blank one. The geometry, magnification, bounce and pointer input
-are still the dock's; #1296's later steps move them into an `nk::Dock` assembly.
+laid out at that size, never a blank one.
+
+**What moves is the kit's too (#1296 step 3d): `nk::dock`.** Where each slot goes and how far
+the dock shrinks to fit (`layout`, `Layout`, its envelope for magnification and `to_edge`), the
+magnification bell (`Layout::magnify`), the input band and hit test, and `Motion`: how far
+magnification has come in (`aim`, `leave`, `ease` on `Spring`, the reference dock's spring, which
+starts from rest and never overshoots; reduced motion jumps), each item sliding to a new slot
+at the speed it already had (`slide`, `ease_slides`), and the attention bounce (`Attention`:
+three lifts in 3 s per new edge, none under reduced motion). All of it is pure: the dock says
+when it is and draws what it says. The pointer, drags and drops are still the dock's (step 3e).

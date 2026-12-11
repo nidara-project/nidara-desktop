@@ -6,12 +6,11 @@
 use crate::actions::{Action, primary};
 use crate::apps::{TRASH_EMPTY, TRASH_FULL};
 use crate::chooser::{Candidate, Chooser};
-use crate::geometry::{DOT, Layout, PAD, Position, Slot, capsule_radius, envelope, layout};
 use crate::hub::{Frame, Request};
 use crate::menu::Command;
 use crate::model::{Item, Kind, View};
 use crate::popup::{Look, Outcome, Overlay, Popup};
-use crate::spring::Spring;
+use nk::dock::{DOT, Layout, PAD, Position, Slot, capsule_radius, envelope, layout};
 use nk_render::{Canvas, ImageFit, Raster, rgba};
 use nk_text::{Rect, TextBackend};
 use nk_wayland::{
@@ -45,11 +44,10 @@ pub struct Dock {
     /// magnify in when magnification is on.
     layout: Layout,
     /// What is drawn, hit and given to the screen reader now: `layout` magnified around
-    /// the pointer, `presence` of the way in (geometry.rs `magnify`).
+    /// the pointer, `presence` of the way in (`nk::dock::Layout::magnify`).
     shown: Layout,
-    presence: Spring,
-    presence_target: f64,
-    presence_at: Instant,
+    /// Magnification's presence, the items' slides and the attention bounce (`nk::dock`).
+    motion: nk::dock::Motion,
     /// When `shown` last moved, and each separator's offset (device pixels) from where it
     /// moved to: it settles onto a whole pixel once the strip stands still (`settle`).
     moved_at: Instant,
@@ -106,8 +104,6 @@ pub struct Dock {
     popups: u64,
     /// A press that closed the popup is consumed, its release too: never replayed.
     swallow: bool,
-    /// The attention bounce of each slot (attention.rs).
-    attention: crate::attention::Attention,
     /// The look was asked for once (counts, tooltips), whether or not it came.
     look_tried: bool,
     /// Where the pointer rests, and the tooltip it brought (tooltip.rs).
@@ -151,9 +147,6 @@ pub struct Dock {
     /// A pin dropped off the strip that is not running: it goes up in a puff where it was
     /// let go.
     poof: Option<Poof>,
-    /// Each item's way still to go to its slot, after the order changed under it.
-    slides: HashMap<String, Slide>,
-    slides_at: Instant,
 }
 
 /// A window picture's longest side, in pixels: sharp in a 128 px slot (64 px icons at
@@ -255,13 +248,9 @@ impl Dock {
             remove_tip: None,
             landing: None,
             poof: None,
-            slides: HashMap::new(),
-            slides_at: Instant::now(),
             frame,
             shown: layout.clone(),
-            presence: Spring::default(),
-            presence_target: 0.,
-            presence_at: Instant::now(),
+            motion: nk::dock::Motion::default(),
             moved_at: Instant::now(),
             rules: HashMap::new(),
             rules_at: Instant::now(),
@@ -292,7 +281,6 @@ impl Dock {
             look: None,
             popups: 0,
             swallow: false,
-            attention: Default::default(),
             look_tried: false,
             hover: Default::default(),
             tooltip: None,
@@ -367,7 +355,7 @@ impl Dock {
             output,
             reserved,
         );
-        let mut l = crate::geometry::to_edge(if frame.prefs.magnification {
+        let mut l = nk::dock::to_edge(if frame.prefs.magnification {
             envelope(rest, &slots, frame.prefs.max_icon_size, output, reserved)
         } else {
             rest
@@ -390,7 +378,7 @@ impl Dock {
         let slots = slots(&self.frame.view);
         let shown = self
             .layout
-            .magnify(&slots, self.pointer, self.presence.value.max(0.));
+            .magnify(&slots, self.pointer, self.motion.presence());
         let moved = shown.rects != self.shown.rects;
         if moved {
             self.moved_at = Instant::now();
@@ -404,7 +392,7 @@ impl Dock {
         }
         let now = Instant::now();
         if moved
-            && (self.presence.value == self.presence_target
+            && (self.motion.presence_settled()
                 || now.saturating_duration_since(self.semantics_at) >= SEMANTICS_EVERY)
         {
             self.semantics_at = now;
@@ -436,22 +424,14 @@ impl Dock {
     }
 
     /// Magnification eases in under the pointer and out when it leaves, on the TS dock's
-    /// spring (spring.rs); reduced motion keeps the enlargement as a state change.
+    /// spring (`nk::dock::Spring`); reduced motion keeps the enlargement as a state change.
     fn ease(&mut self, w: &mut Surface) {
-        let now = Instant::now();
-        let dt = now
-            .saturating_duration_since(self.presence_at)
-            .as_secs_f64();
-        self.presence_at = now;
-        if self.presence.value == self.presence_target {
-            return;
+        if self
+            .motion
+            .ease(Instant::now(), self.frame.prefs.reduce_motion)
+        {
+            self.reshape(w);
         }
-        if self.frame.prefs.reduce_motion {
-            self.presence.snap(self.presence_target);
-        } else {
-            self.presence.advance(self.presence_target, dt);
-        }
-        self.reshape(w);
     }
 
     /// The latest frame wins; a closed channel ends the dock.
@@ -514,8 +494,14 @@ impl Dock {
                 let _ = w.destroy_layer(id);
             }
         }
-        self.attention
-            .update(&self.frame.view.items, Instant::now());
+        let on = self
+            .frame
+            .view
+            .items
+            .iter()
+            .filter(|i| i.signal.attention)
+            .map(|i| i.key.clone());
+        self.motion.attention_mut().update(on, Instant::now());
         if self
             .frame
             .view
@@ -587,10 +573,10 @@ impl Dock {
             };
             let way = (bx + dx - x, by + dy - y);
             if way.0.abs() > 0.01 || way.1.abs() > 0.01 {
-                Slide::set(&mut self.slides, &item.key, way);
+                self.motion.slide(&item.key, way);
             }
         }
-        self.slides_at = Instant::now();
+        self.motion.slides_from(Instant::now());
     }
 
     /// The popup follows its item to wherever it is now, or closes with it (gone, hidden).
@@ -790,10 +776,7 @@ impl Dock {
             self.pointer = pointer;
             self.hide.enter();
             let target = if self.layout.mag.is_some() { 1. } else { 0. };
-            if target != self.presence_target {
-                self.presence_target = target;
-                self.presence_at = Instant::now();
-            }
+            self.motion.aim(target, Instant::now());
         } else {
             self.leave_pointer();
         }
@@ -803,8 +786,7 @@ impl Dock {
     fn leave_pointer(&mut self) {
         let now = Instant::now();
         self.hide.leave(self.hide_delay(), now);
-        self.presence_target = 0.;
-        self.presence_at = now;
+        self.motion.leave(now);
         self.hover.over(None, now);
         self.pressed = None;
         self.middle = None;
@@ -1462,7 +1444,8 @@ impl Dock {
     /// Where attention has lifted a slot now, away from the screen edge.
     fn lift(&self, item: &Item, now: Instant) -> (f64, f64) {
         let share = self
-            .attention
+            .motion
+            .attention()
             .lift(&item.key, now, self.frame.prefs.reduce_motion);
         let d = share * LIFT * PAD * self.layout.scale;
         match self.layout.position {
@@ -1581,10 +1564,7 @@ impl Dock {
             self.slide(w)?;
         }
         if self.layout.mag.is_some() {
-            if self.presence_target != 1. {
-                self.presence_target = 1.;
-                self.presence_at = Instant::now();
-            }
+            self.motion.aim(1., Instant::now());
             self.ease(w);
             self.reshape(w);
         }
@@ -1663,8 +1643,7 @@ impl Dock {
                 }
                 None => eprintln!("nidara-shell: an app drop named no app of the catalogue"),
             }
-            self.presence_target = 0.;
-            self.presence_at = Instant::now();
+            self.motion.leave(Instant::now());
             self.reslot(w, None);
             return Ok(());
         }
@@ -1706,8 +1685,7 @@ impl Dock {
             }
             _ => {}
         }
-        self.presence_target = 0.;
-        self.presence_at = Instant::now();
+        self.motion.leave(Instant::now());
         self.reslot(w, None);
         Ok(())
     }
@@ -1735,7 +1713,7 @@ impl Dock {
             .enumerate()
             .filter_map(|(n, i)| {
                 let [x, y, _, _] = *self.shown.rects.get(n)?;
-                let (sx, sy) = self.slides.get(&i.key).map_or((0., 0.), Slide::offset);
+                let (sx, sy) = self.motion.offset(&i.key);
                 Some((i.key.clone(), (x + sx, y + sy)))
             })
             .collect()
@@ -1778,12 +1756,12 @@ impl Dock {
             };
             let way = (bx - x, by - y);
             if way.0.abs() > 0.01 || way.1.abs() > 0.01 {
-                Slide::set(&mut self.slides, &item.key, way);
+                self.motion.slide(&item.key, way);
             } else {
-                self.slides.remove(&item.key);
+                self.motion.stop_slide(&item.key);
             }
         }
-        self.slides_at = Instant::now();
+        self.motion.slides_from(Instant::now());
         w.redraw();
     }
 
@@ -1818,19 +1796,6 @@ impl Dock {
         } else {
             (0., half(now.1, was.1))
         }
-    }
-
-    /// The slides, a frame further on: each eases to its slot on the magnification's
-    /// spring, which starts slowly. The exponential before it (a 60 ms time constant)
-    /// started at full speed and read as a jump.
-    fn ease_slides(&mut self, now: Instant) {
-        let dt = now.saturating_duration_since(self.slides_at).as_secs_f64();
-        self.slides_at = now;
-        self.slides.retain(|_, s| {
-            let x = s.x.advance(0., dt);
-            let y = s.y.advance(0., dt);
-            x || y
-        });
     }
 
     /// The pin at `slot` is picked up: it leaves the strip for a layer of its own that
@@ -2109,10 +2074,7 @@ impl Dock {
     /// would unpin it.
     fn carry(&mut self, w: &mut Surface) {
         if self.layout.mag.is_some() {
-            if self.presence_target != 1. {
-                self.presence_target = 1.;
-                self.presence_at = Instant::now();
-            }
+            self.motion.aim(1., Instant::now());
             self.ease(w);
             self.reshape(w);
         }
@@ -2233,7 +2195,7 @@ impl Dock {
     fn placed(&self, n: usize, item: &Item, now: Instant) -> Option<[f64; 4]> {
         let [x, y, w, h] = *self.shown.rects.get(n)?;
         let (dx, dy) = self.lift(item, now);
-        let (sx, sy) = self.slides.get(&item.key).map_or((0., 0.), Slide::offset);
+        let (sx, sy) = self.motion.offset(&item.key);
         Some([x + dx + sx, y + dy + sy, w, h])
     }
 
@@ -2244,7 +2206,7 @@ impl Dock {
         self.shown.rects.get(n)?;
         let item = self.frame.view.items.get(n)?;
         let rest = self.layout.dot(n);
-        let (sx, sy) = self.slides.get(&item.key).map_or((0., 0.), Slide::offset);
+        let (sx, sy) = self.motion.offset(&item.key);
         let now = self.shown.dot(n);
         let now = (now.0 + sx, now.1 + sy);
         let r = nk_render::snapped_dot(rest, d, scale);
@@ -2544,7 +2506,7 @@ impl Dock {
     fn show_strip(&mut self, scale: f64) -> bool {
         let now = Instant::now();
         self.settle_rules(scale, now);
-        self.ease_slides(now);
+        self.motion.ease_slides(now);
         self.strip_scale = scale;
         self.lay_strip(scale, now)
     }
@@ -2697,19 +2659,20 @@ impl Application for Dock {
         // Everything arrives by Wake; a bounce wants its frames, and so does a menu's
         // motion.
         if self
-            .attention
+            .motion
+            .attention()
             .wants_frames(Instant::now(), self.frame.prefs.reduce_motion)
             || self.popup.as_ref().is_some_and(|p| p.animating(&self.host))
         {
-            return crate::attention::FRAME.as_millis() as u32;
+            return nk::dock::FRAME.as_millis() as u32;
         }
         let base = 60_000;
-        if self.presence.value != self.presence_target
+        if !self.motion.presence_settled()
             || self.settling
-            || !self.slides.is_empty()
+            || self.motion.any_sliding()
             || self.poof.is_some()
         {
-            return crate::attention::FRAME.as_millis() as u32;
+            return nk::dock::FRAME.as_millis() as u32;
         }
         // A press that may become a long press wakes the loop when it would; a held order
         // or a dropped pin is given up on after a while.
@@ -2727,7 +2690,7 @@ impl Application for Dock {
             base
         };
         // Auto-hide: a frame while it slides, else wake when the hide is due.
-        let base = match self.hide.wait(Instant::now(), crate::attention::FRAME) {
+        let base = match self.hide.wait(Instant::now(), nk::dock::FRAME) {
             Some(wait) => base.min(wait.as_millis() as u32 + 1),
             None => base,
         };
@@ -2771,7 +2734,8 @@ impl Application for Dock {
             self.sync_popup(w);
         }
         if self
-            .attention
+            .motion
+            .attention_mut()
             .tick(Instant::now(), self.frame.prefs.reduce_motion)
         {
             w.redraw();
@@ -2805,7 +2769,7 @@ impl Application for Dock {
             }
         }
         self.puff(w);
-        if self.settling || !self.slides.is_empty() {
+        if self.settling || self.motion.any_sliding() {
             w.redraw();
         }
         self.ease(w);
@@ -2868,10 +2832,7 @@ impl Application for Dock {
                     let target = if self.frame.hidden { 0. } else { 1. };
                     // The clock starts with the change: measured from the last settled
                     // frame, the first step spanned the whole pause and landed at once.
-                    if target != self.presence_target {
-                        self.presence_target = target;
-                        self.presence_at = Instant::now();
-                    }
+                    self.motion.aim(target, Instant::now());
                     self.ease(w);
                     self.reshape(w);
                 }
@@ -2917,8 +2878,7 @@ impl Application for Dock {
                     self.reslot(w, None);
                 }
                 self.hide.leave(self.hide_delay(), Instant::now());
-                self.presence_target = 0.;
-                self.presence_at = Instant::now();
+                self.motion.leave(Instant::now());
             }
             Event::Drop { data, serial, .. } => self.drop_in(w, &data, serial)?,
             Event::PointerLeave => {
@@ -3040,8 +3000,7 @@ impl Application for Dock {
                         self.depth(w),
                         self.frame.prefs.icon_size,
                     ));
-                    self.presence_target = 0.;
-                    self.presence_at = Instant::now();
+                    self.motion.leave(Instant::now());
                 }
             }
             Event::Button {
@@ -3256,34 +3215,6 @@ fn follow(snapped: f32, rest: f64, now: f64) -> f32 {
     (f64::from(snapped) + now - rest) as f32
 }
 
-/// One item on its way to its slot: how far from it it is drawn, on each axis.
-#[derive(Clone, Copy, Debug)]
-struct Slide {
-    x: Spring,
-    y: Spring,
-}
-
-impl Slide {
-    fn offset(&self) -> (f64, f64) {
-        (self.x.value, self.y.value)
-    }
-
-    /// `key` is drawn `way` from its slot now: it slides there from wherever it was, at
-    /// the speed it already had, so a slide that changes course never jerks.
-    fn set(slides: &mut HashMap<String, Slide>, key: &str, way: (f64, f64)) {
-        let v = slides
-            .get(key)
-            .map_or((0., 0.), |s| (s.x.velocity, s.y.velocity));
-        let spring = |value, velocity| Spring { value, velocity };
-        slides.insert(
-            key.to_string(),
-            Slide {
-                x: spring(way.0, v.0),
-                y: spring(way.1, v.1),
-            },
-        );
-    }
-}
 /// How long a pin dropped off the strip takes to go up in its puff.
 const POOF: Duration = Duration::from_millis(300);
 
@@ -3758,8 +3689,7 @@ mod popup_presence_tests {
 
     fn magnified() -> Dock {
         let mut dock = super::hold_expiry_tests::dock();
-        dock.presence_target = 1.;
-        dock.presence.snap(1.);
+        dock.motion.snap(1.);
         dock.pointer = (10., 20.);
         dock.hide = crate::autohide::Hide::new(true);
         dock.hide.enter();
@@ -3786,7 +3716,7 @@ mod popup_presence_tests {
         let mut dock = magnified();
         // The modal grab filtered the parent's leave. Only the transport knows it left.
         dock.popup_pointer(None);
-        assert_eq!(dock.presence_target, 0.);
+        assert_eq!(dock.motion.presence_target(), 0.);
         assert!(dock.pressed.is_none() && dock.middle.is_none() && dock.long.is_none());
         assert!(
             dock.hover
@@ -3805,7 +3735,7 @@ mod popup_presence_tests {
     fn popup_dismissed_on_the_root_keeps_presence_at_the_fresh_position() {
         let mut dock = magnified();
         dock.popup_pointer(Some((25., 30.)));
-        assert_eq!(dock.presence_target, 1.);
+        assert_eq!(dock.motion.presence_target(), 1.);
         assert_eq!(dock.pointer, (25., 30.));
         dock.hide.tick(
             Instant::now() + dock.hide_delay() + Duration::from_millis(1),
@@ -3872,7 +3802,7 @@ mod sections_tests {
     fn reshape(d: &mut Dock) {
         d.shown = d
             .layout
-            .magnify(&slots(&d.frame.view), d.pointer, d.presence.value.max(0.));
+            .magnify(&slots(&d.frame.view), d.pointer, d.motion.presence());
     }
     fn assert_sections(d: &Dock, count: usize) {
         let v = &d.frame.view.items;
@@ -3947,15 +3877,15 @@ mod sections_tests {
                 (first.0 - start.0 - shift.0).abs() < 0.001
                     && (first.1 - start.1 - shift.1).abs() < 0.001
             );
-            assert!(d.slides.contains_key(key));
+            assert!(d.motion.sliding(key));
             assert_sections(&d, 1);
-            let mut now = d.slides_at;
+            let mut now = d.motion.slides_at();
             for _ in 0..180 {
                 now += Duration::from_secs_f64(1. / 144.);
-                d.ease_slides(now);
+                d.motion.ease_slides(now);
                 assert_sections(&d, 1);
             }
-            assert!(!d.slides.contains_key(key));
+            assert!(!d.motion.sliding(key));
         }
     }
 }

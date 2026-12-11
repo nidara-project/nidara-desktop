@@ -5,7 +5,7 @@
 //! layer's margin on its anchored edge, so the surface and everything laid out in it stay
 //! as they are; while it is out a thin band along the screen edge still takes the pointer.
 //! A menu, the chooser or the keyboard keeps it out until they let go.
-use crate::geometry::{Layout, Position};
+use nk::dock::{Layout, Position};
 use std::time::{Duration, Instant};
 
 /// The slide's easing time constant, seconds: settled in about a third of a second.
@@ -167,7 +167,7 @@ impl Hide {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::geometry::{Slot, envelope, layout, to_edge};
+    use nk::dock::{Slot, envelope, layout, to_edge};
 
     const MS: Duration = Duration::from_millis(1);
 

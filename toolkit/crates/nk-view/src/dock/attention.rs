@@ -1,10 +1,9 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-//! The attention bounce (APPLICATIONS1-DOCK.md §5): three gentle lifts over at most 3 s for
+// SPDX-License-Identifier: LGPL-3.0-or-later
+//! The attention bounce (the session's APPLICATIONS1-DOCK.md §5): three gentle lifts over at most 3 s for
 //! each new false→true edge of a slot's attention; a slot that stays in attention, however
 //! often it is told so again, does not bounce again. Reduced motion has no bounce at all,
 //! and the dock draws no other mark (owner, 2026-11-02): only a reader still hears it. Pure:
 //! no clock of its own, no Wayland.
-use crate::model::Item;
 use std::collections::{HashMap, HashSet};
 use std::f64::consts::PI;
 use std::time::{Duration, Instant};
@@ -14,7 +13,7 @@ pub const CYCLES: f64 = 3.;
 /// While a bounce runs: about one frame at 60 Hz.
 pub const FRAME: Duration = Duration::from_millis(16);
 
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct Attention {
     /// Slots in attention now, by key.
     on: HashSet<String>,
@@ -25,13 +24,10 @@ pub struct Attention {
 }
 
 impl Attention {
-    /// A new view: edges start bounces, slots out of attention forget theirs.
-    pub fn update(&mut self, items: &[Item], now: Instant) {
-        let on: HashSet<String> = items
-            .iter()
-            .filter(|i| i.signal.attention)
-            .map(|i| i.key.clone())
-            .collect();
+    /// The slots in attention now, by key: edges start bounces, slots out of attention
+    /// forget theirs.
+    pub fn update(&mut self, on: impl IntoIterator<Item = String>, now: Instant) {
+        let on: HashSet<String> = on.into_iter().collect();
         for key in on.difference(&self.on) {
             self.since.insert(key.clone(), now);
         }
@@ -80,20 +76,9 @@ impl Attention {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{Kind, Signal};
 
-    fn item(key: &str, attention: bool) -> Item {
-        Item {
-            key: key.into(),
-            kind: Kind::Trash,
-            label: String::new(),
-            windows: vec![],
-            minimized: vec![],
-            signal: Signal {
-                attention,
-                ..Default::default()
-            },
-        }
+    fn on(keys: &[&str]) -> Vec<String> {
+        keys.iter().map(|k| k.to_string()).collect()
     }
 
     #[test]
@@ -101,7 +86,7 @@ mod tests {
         let mut a = Attention::default();
         let t = Instant::now();
         let at = |ms| t + Duration::from_millis(ms);
-        a.update(&[item("a", true)], t);
+        a.update(on(&["a"]), t);
         // Three lifts: peaks at 1/6, 3/6 and 5/6 of the bounce, at rest between them.
         for peak in [500, 1500, 2500] {
             assert!((a.lift("a", at(peak), false) - 1.).abs() < 1e-9);
@@ -110,13 +95,13 @@ mod tests {
             assert!(a.lift("a", at(rest), false) < 1e-9);
         }
         // Told again while still in attention: the same bounce goes on, then ends.
-        a.update(&[item("a", true)], at(1200));
+        a.update(on(&["a"]), at(1200));
         assert!((a.lift("a", at(2500), false) - 1.).abs() < 1e-9);
         assert_eq!(a.lift("a", at(3000), false), 0.);
         assert_eq!(a.lift("a", at(9000), false), 0.);
         // Out and back in: a new edge, a new bounce.
-        a.update(&[item("a", false)], at(4000));
-        a.update(&[item("a", true)], at(5000));
+        a.update(on(&[]), at(4000));
+        a.update(on(&["a"]), at(5000));
         assert!((a.lift("a", at(5500), false) - 1.).abs() < 1e-9);
     }
 
@@ -124,7 +109,7 @@ mod tests {
     fn reduced_motion_never_moves_and_the_last_frame_comes_to_rest() {
         let mut a = Attention::default();
         let t = Instant::now();
-        a.update(&[item("a", true), item("b", false)], t);
+        a.update(on(&["a"]), t);
         assert_eq!(a.lift("a", t + Duration::from_millis(500), true), 0.);
         assert!(!a.tick(t, true), "reduced motion: no frames");
         assert_eq!(a.lift("b", t + Duration::from_millis(500), false), 0.);

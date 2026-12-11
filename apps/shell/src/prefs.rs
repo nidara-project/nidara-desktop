@@ -5,8 +5,8 @@
 //! is Applications1's). Reduce transparency is `org.nidara.appearance`'s, read the same way;
 //! reduced motion is `org.gnome.desktop.interface` `enable-animations` off, the key the
 //! appearance portal reads for its own `reduced-motion`.
-use crate::geometry::Position;
 use gio::prelude::*;
+use nk::dock::Position;
 
 pub const SCHEMA: &str = "org.nidara.dock";
 pub const APPEARANCE: &str = "org.nidara.appearance";

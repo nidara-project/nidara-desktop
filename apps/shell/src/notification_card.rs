@@ -32,9 +32,9 @@ pub fn right_edge(
     width: f64,
     height: u32,
     prefs: &crate::prefs::Prefs,
-    slots: &[crate::geometry::Slot],
+    slots: &[nk::dock::Slot],
 ) -> f64 {
-    use crate::geometry as g;
+    use nk::dock as g;
     let mut edge = width - g::SCREEN_GAP;
     if prefs.position == g::Position::Right && !prefs.auto_hide && !slots.is_empty() {
         let mut l = g::layout(
@@ -348,9 +348,9 @@ mod tests {
     #[test]
     fn a_dock_on_the_right_moves_the_cards_left_unless_it_hides() {
         let mut p = crate::prefs::Prefs::default();
-        let slots = vec![crate::geometry::Slot::Icon; 4];
+        let slots = vec![nk::dock::Slot::Icon; 4];
         let bottom = right_edge(1280., 720, &p, &slots);
-        p.position = crate::geometry::Position::Right;
+        p.position = nk::dock::Position::Right;
         let right = right_edge(1280., 720, &p, &slots);
         assert!(right < bottom - 64.);
         p.auto_hide = true;

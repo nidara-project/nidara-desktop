@@ -13,6 +13,7 @@ pub use components::{
 };
 pub mod appear;
 pub mod diagnostics;
+pub mod dock;
 pub use appear::{Appear, Look as AppearLook, Style as AppearStyle};
 pub mod bubble;
 mod host;

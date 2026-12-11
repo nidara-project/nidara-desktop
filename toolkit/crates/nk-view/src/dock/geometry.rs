@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: LGPL-3.0-or-later
 //! Where every slot goes, and how far the dock shrinks to fit (DOCK.md §5,
 //! APPLICATIONS1-DOCK.md §8 "Fit"). Measures are the TS dock's (DockPhysics.ts), so
 //! the two look alike: a fixed padding of 10 and gap of 4 at every icon size, a capsule

@@ -5,7 +5,7 @@
 //! flight and the latest value waiting (`Coalesce`), and Escape restores the size the
 //! gesture started from through the same checked path. A separator is also the
 //! accessible equivalent: a named size adjuster, stepped by keys or set by a reader.
-use crate::geometry::Position;
+use nk::dock::Position;
 
 /// Config1's bounds for `dock.iconSize`, and a key's step.
 pub const MIN: u32 = 32;

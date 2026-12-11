@@ -54,7 +54,7 @@ pub struct BarFrame {
     pub notification_theme: String,
     pub catalogue: Arc<std::collections::HashMap<String, crate::model::App>>,
     pub dock_prefs: crate::prefs::Prefs,
-    pub dock_slots: Vec<crate::geometry::Slot>,
+    pub dock_slots: Vec<nk::dock::Slot>,
     pub locked: bool,
     pub output_size: (u32, u32),
     /// The focused window's app, when that window is on this output.

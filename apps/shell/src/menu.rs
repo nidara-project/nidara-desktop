@@ -3,9 +3,9 @@
 //! DOCK.md §8): the rows and what each one asks for. Pure: the dock draws the rows with
 //! the kit's action menu and sends the chosen command to the hub, which re-reads the
 //! window or app before acting. Every capability shown is one a service confirmed.
-use crate::geometry::Position;
 use crate::model::{App, Item, Kind};
 use crate::prefs::Prefs;
+use nk::dock::Position;
 use std::collections::HashMap;
 
 /// A row's text: a catalogue key, or the app's or window's own words.

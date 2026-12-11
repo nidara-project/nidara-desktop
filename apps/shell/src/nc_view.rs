@@ -1179,7 +1179,7 @@ pub(crate) fn paint_artwork(
         let (corner, fit) = match slot {
             "app" => (0., ImageFit::Contain),
             "thumb" => (
-                tokens.notification.art * crate::geometry::ICON_CORNER,
+                tokens.notification.art * nk::dock::ICON_CORNER,
                 ImageFit::Contain,
             ),
             _ => (

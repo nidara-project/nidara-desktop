@@ -173,7 +173,7 @@ the gap and touched the separator; a long figure grows it leftward), its figure 
 bold, and the text engine refuses to fake one); the progress is a bar along the icon's
 foot, a dark rim around a faint ink track so it reads over light and dark art. Attention
 never changes the running dot (owner, 2026-11-02: the dash it used to draw broke the
-dock's look; the reference dock only bounces); each new false→true edge lifts the icon three times in 3 s (`attention.rs`), by at most half the capsule's
+dock's look; the reference dock only bounces); each new false→true edge lifts the icon three times in 3 s (`nk::dock::Attention`), by at most half the capsule's
 padding so the icon and its count stay inside the surface; repeated `true` restarts
 nothing. Reduced motion (`org.gnome.desktop.interface` `enable-animations` off, the key
 the appearance portal reads) drops the lift, and with it the only visible sign. A reader hears the
@@ -189,7 +189,7 @@ From the existing TS dock, so the two look alike: padding 10 and gap 4 at every 
 radius concentric with the icons (`capsule_radius`, 24 at icon 64, the one continuous
 corner); screen gap
 `DOCK_SCREEN_GAP` = 4 logical px, dot 5 px. The gap is INSIDE the surface
-(`geometry::to_edge`): the surface reaches the screen edge, its layer margin is 0 at rest
+(`nk::dock::to_edge`): the surface reaches the screen edge, its layer margin is 0 at rest
 and the exclusive zone carries the gap. It was the layer's margin, so the four rows before
 the edge were outside the dock: a pointer thrown to the edge lost the magnification, and
 with auto-hide started the hide clock (#1127). The glass is Hyalo's: one `Pane` per dock
@@ -211,7 +211,7 @@ frames, and back as soon as the strip moves again (`settle`).
 **Magnification (D2).** With `magnification` on, resting the pointer on the strip grows
 the icons under it on the TS dock's bell: a gaussian of sigma 1.1 slots, icons toward
 `max-icon-size` (absolute logical px), separators growing 0.4 of that. The surface is an
-**envelope** laid out once per configure (`geometry::envelope`): headroom across the
+**envelope** laid out once per configure (`nk::dock::envelope`): headroom across the
 dock (at most a third of the output) and slack at both ends of the main axis, so a grown
 icon never needs a new surface size; the exclusive zone stays the rest capsule's. Input is
 ONE band (`Layout::input`): at rest the glass, out to the screen edge, so the envelope's
@@ -231,7 +231,7 @@ anchored at the pointer until then: it grew only away from it, followed the poin
 by a side and jumped back to the middle once the magnification eased out. Centred, the
 item under the pointer still stays under it (the bell grows it more than its neighbours
 push it), which the unit tests check at both ends and in the middle. Presence eases in on entry and out on leave on
-the TS dock's spring (`spring.rs`: stiffness 320, damping 38, from rest, no overshoot;
+the TS dock's spring (`nk::dock::Spring`: stiffness 320, damping 38, from rest, no overshoot;
 snapped under reduced motion) at the TS dock's speed, 2.4× wall time (`SIM_SPEED`, so
 mostly there in 125 ms), its clock started with the change and a frame advancing at most
 1/25 s of it (`MAX_DT`). At the nested session's 25–30 frames a second that cap slows it

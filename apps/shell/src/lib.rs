@@ -3,7 +3,6 @@
 //! the contract it implements is session/design/APPLICATIONS1-DOCK.md.
 pub mod actions;
 pub mod apps;
-pub mod attention;
 pub mod autohide;
 pub mod banner_view;
 pub mod bar;
@@ -21,7 +20,6 @@ pub mod cycle;
 pub mod dock;
 mod dropfiles;
 pub mod drops;
-pub mod geometry;
 pub mod hub;
 pub mod hyalo;
 pub mod keys;
@@ -42,7 +40,6 @@ pub mod reorder;
 pub mod resize;
 mod session_alert;
 pub mod shell1;
-pub mod spring;
 pub mod status;
 pub mod thumbs;
 pub mod tooltip;

@@ -748,7 +748,7 @@ widget — has the same corner, defined ONCE in `crates/nidara-corner`. A shape 
   flattens the tip — the old dock squircle, rejected for capsules.
 - **Containers are concentric**: radius = what is inside's radius + the padding between. The
   dock: icon corner (14/64 of the icon, not measured) + its air `PAD` 10 → 24 at icon 64
-  (`capsule_radius` in `apps/shell/src/geometry.rs`, option "C" chosen by the owner).
+  (`capsule_radius` in `toolkit/crates/nk-view/src/dock/geometry.rs`, `nk::dock`, option "C" chosen by the owner).
 - **Circles** are a square with `r ≥ half its side` — exact.
 - **Radii read 1.5× larger than the same number on a circular arc.** Windows and menus are 16,
   which covers what 24 did before (owner, 2026-11-02: "16, as before"); a radius carried over
@@ -3615,7 +3615,7 @@ Control Center keeps the rule.
 2026-10-08, at the same icon size each time, it is 84 tall at icon 64 and its radius stops near
 24. Ours were 22 % and 16 % of the icon until then. That matched at 48, but the dock grew 8 px
 taller at 64 and 20 px at 96. The two docks share the numbers: TS `DockPhysics.deriveConstants`
-(`PILL_PAD`, `GAP_TOTAL`) and Rust `apps/shell/src/geometry.rs` (`PAD`, `GAP`). Change them
+(`PILL_PAD`, `GAP_TOTAL`) and Rust `toolkit/crates/nk-view/src/dock/geometry.rs` (`nk::dock::PAD`, `GAP`). Change them
 together. The capsule (radius half the cross size, exponent 3.2) is still ours, not the
 reference's. That one is left as it is for now.
 

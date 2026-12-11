@@ -534,8 +534,8 @@ mod tests {
 
     /// The strip as the dock draws `view` with the pointer at `p`: 64 px icons, magnified
     /// to 128 when `mag`.
-    fn strip(view: &View, mag: bool, p: f64) -> crate::geometry::Layout {
-        use crate::geometry::{Position, Slot, envelope, layout};
+    fn strip(view: &View, mag: bool, p: f64) -> nk::dock::Layout {
+        use nk::dock::{Position, Slot, envelope, layout};
         let slots: Vec<_> = view
             .items
             .iter()
@@ -756,20 +756,13 @@ mod section_tests {
             .iter()
             .map(|i| {
                 if i.kind == Kind::Separator {
-                    crate::geometry::Slot::Separator
+                    nk::dock::Slot::Separator
                 } else {
-                    crate::geometry::Slot::Icon
+                    nk::dock::Slot::Icon
                 }
             })
             .collect();
-        crate::geometry::layout(
-            &slots,
-            64,
-            crate::geometry::Position::Bottom,
-            (1920, 1080),
-            0.,
-        )
-        .hits
+        nk::dock::layout(&slots, 64, nk::dock::Position::Bottom, (1920, 1080), 0.).hits
     }
     #[test]
     fn lone_running_preview_and_service_hold_have_one_boundary() {

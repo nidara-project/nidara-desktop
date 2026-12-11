@@ -3,12 +3,12 @@
 //! change and hands it to every dock, and carries out what the docks ask for. Service calls
 //! run on short-lived workers so a slow one never holds the frames back.
 use crate::apps::{AppsState, AppsUpdate, TRASH_EMPTY, TRASH_FULL};
-use crate::geometry::BAR_RESERVATION;
 use crate::hyalo::{HyaloUpdate, HyaloWindow};
 use crate::menu::{Command, Launch};
 use crate::model::{App, Inputs, Model, View, Window};
 use crate::prefs::Prefs;
 use crate::shell1::{self, Status};
+use nk::dock::BAR_RESERVATION;
 use nk_render::Raster;
 use nk_wayland::{OutputId, Waker};
 use serde_json::{Value, json};

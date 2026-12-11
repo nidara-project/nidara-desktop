@@ -4,8 +4,8 @@
 //! from the edge open the item's menu, Escape leaves. A separator takes the focus as the
 //! dock's size adjuster (resize.rs): there the arrow away from the edge grows the icons
 //! and the arrow toward it shrinks them. The focus starts on the first item, never on one.
-use crate::geometry::Position;
 use crate::model::{Item, Kind};
+use nk::dock::Position;
 
 const TAB: u32 = 0xff09;
 const LEFT_TAB: u32 = 0xfe20;

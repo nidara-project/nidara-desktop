@@ -279,7 +279,7 @@ pub fn path(uri: &str) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::geometry::{Position, Slot, layout};
+    use nk::dock::{Position, Slot, layout};
 
     fn app(key: &str, pinned: bool) -> Item {
         item(

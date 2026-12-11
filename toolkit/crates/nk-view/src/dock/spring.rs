@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LGPL-3.0-or-later
 //! The TS dock's magnification spring (DockPhysics.ts `springStep`): it starts from rest and
 //! is nearly there in 300 ms of its time (125 ms of wall time), without overshoot, so the growth is seen as it happens.
 //! An exponential ease starts at full speed instead, and read as a jump (owner, 2026-11-01).
