@@ -185,15 +185,11 @@ impl Component for ShortcutHint {
                 nodes.push(space(format!("k{a}.{i}/r"), t.padding_x + t.border));
             }
         }
-        Node::row(cx.key("content"), nodes).align(crate::Align::Center)
-    }
-    fn frame(&self, look: ComponentLook<'_>) -> FrameSpec {
-        let t = &look.tokens.shortcut;
-        FrameSpec {
-            inset: (0., t.padding_y + t.border),
-            least: (0., 0.),
-            body: BodyPlacement::NaturalCentered,
-        }
+        Node::row(cx.key("content"), nodes)
+            .align(crate::Align::Center)
+            .across(crate::Align::Center)
+            .down(crate::Align::Center)
+            .margin_px(t.padding_y + t.border, 0.)
     }
     fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
         if phase != PaintPhase::Under {
