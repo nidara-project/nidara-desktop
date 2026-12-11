@@ -243,13 +243,14 @@ pub struct Input<'a> {
     pub state: Option<&'a mut (dyn Any + 'static)>,
     pub effects: &'a mut Outcome,
     pub context: Option<Read<'a>>,
+    pub(crate) capture_origin: Option<(f64, f64)>,
 }
 pub trait Component: Any {
     fn prepare(&self, _cx: &mut Prepare<'_>) -> Result<(), String> {
         Ok(())
     }
     fn arrange(&self, _cx: &mut Input<'_>) {}
-    /// Attach a captured track to report snapped values while the pointer moves.
+    /// Attach a captured track or pointer displacement.
     fn drag_behavior(&self, _cx: &Input<'_>) -> Option<Drag> {
         None
     }
@@ -343,6 +344,10 @@ pub trait Component: Any {
     /// Attach activation by a pointer press and release, Enter, Space or an assistive request.
     fn press_behavior(&self) -> Option<Press> {
         None
+    }
+    /// Whether an attached Press takes focus when armed.
+    fn press_focus(&self) -> bool {
+        false
     }
     /// Whether its attached `Press` activates as the pointer goes down, and not on the release
     /// over it: a tab is chosen as it is pressed, as GTK's are. Keys and readers are unchanged.
@@ -690,6 +695,7 @@ impl StateStore {
             state,
             effects,
             context: None,
+            capture_origin: None,
         });
     }
     pub fn input_context(
@@ -697,6 +703,7 @@ impl StateStore {
         key: &Key,
         effects: &mut Outcome,
         context: Read<'_>,
+        capture_origin: Option<(f64, f64)>,
         f: impl FnOnce(&mut Input<'_>),
     ) {
         let state = self
@@ -707,6 +714,7 @@ impl StateStore {
             state,
             effects,
             context: Some(context),
+            capture_origin,
         });
     }
     pub fn cancel(&mut self, key: &Key) {

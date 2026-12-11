@@ -392,7 +392,7 @@ once, in level 1, as GTK's event controllers do:
 | Behaviour | What it does | Replaces | GTK | SwiftUI |
 |---|---|---|---|---|
 | `Press` | arms on press, activates on release over the widget, Enter and Space activate | the default `press`, `release` and `key`, and 14 copies of them | `GtkGestureClick` | `Button`, `.onTapGesture` |
-| `Drag` | a value or an offset from the pointer's movement since the press, with the step and the clamp | `slider.rs`, `cropper.rs`, `arrangement.rs` and the swipe | `GtkGestureDrag` | `DragGesture` |
+| `Drag` | a snapped track value or a two-axis offset from the pointer press | `slider.rs`, `cropper.rs`, `arrangement.rs` | `GtkGestureDrag` | `DragGesture` |
 | `Step` | arrows, Page Up and Down, Home and End move a value by its range's steps | the slider's, segmented's and time field's own keys | `GtkEventControllerKey` | `.onMoveCommand` |
 | `Edit` | text editing: caret, selection, the input method | raw input handling in Entry, PasswordEntry, SearchEntry and TimeField | `GtkText` | `TextField` |
 | `Scroll` | the wheel and kinetic scrolling for a region | `Kind::Scroll` already is this | `GtkEventControllerScroll` | `ScrollView` |
@@ -465,7 +465,8 @@ whose input is truly its own. Using them is a choice, and a review asks why.
    a password's peek and submit) is a node of its body, no longer a rect computed in the
    widget: every gallery page laid out identically, each wash where the old computation put
    it. ✅ The window chooser's tile, the long list and the tab overview's button too, every
-   gallery page laid out identically. No widget is left on `BodyPlacement`.
+   gallery page laid out identically. Arrangement and ImageCropper attach the two-axis
+   `Drag::offset` behaviour. No widget is left on `BodyPlacement`.
 5. **The old names leave the API** when nothing uses them: `BodyPlacement`, `FrameSpec::inset`,
    and `Stack::align` and `Layer::across`/`down` as anything but a default.
 

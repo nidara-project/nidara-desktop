@@ -158,6 +158,13 @@ pub struct Ticked {
     pub activated: Vec<Activated>,
 }
 
+/// The component holding a pointer sequence and where it began.
+struct PointerCapture {
+    key: Key,
+    kind: std::any::TypeId,
+    origin: (f64, f64),
+}
+
 /// A press on a swipeable control, until it is released.
 struct Drag {
     key: Key,
@@ -277,8 +284,7 @@ pub struct ViewState {
     /// A pane drawn on a layer of its own over the surface (`lift`): a window's sidebar,
     /// whose glass must show the page under it.
     lifted: Option<Key>,
-    /// Pointer sequence owner and component identity, independent of hover.
-    capture: Option<(Key, std::any::TypeId)>,
+    capture: Option<PointerCapture>,
     host_requests: Vec<HostRequest>,
     clicks: u8,
     last_click: Option<(Key, Instant, (f64, f64))>,
@@ -658,7 +664,7 @@ impl ViewState {
         if self.drag.as_ref().is_some_and(|d| !live.contains(&d.key)) {
             self.drag = None;
         }
-        if let Some((key, kind)) = &self.capture {
+        if let Some(PointerCapture { key, kind, .. }) = &self.capture {
             let valid = self.index(key).is_some_and(|i| {
                 self.enabled(i)
                     && self.placed[i]
@@ -1032,7 +1038,7 @@ impl ViewState {
     }
     /// The control holding the current pointer sequence, including outside its bounds.
     pub fn captured(&self) -> Option<&Key> {
-        self.capture.as_ref().map(|(key, _)| key)
+        self.capture.as_ref().map(|capture| &capture.key)
     }
     pub fn value(&self, key: &Key) -> Option<f64> {
         self.typed_value(key)?.number()
@@ -1132,11 +1138,24 @@ impl ViewState {
             text: &self.text,
         };
         let mut effects = Outcome::default();
+        let capture_origin = self
+            .capture
+            .as_ref()
+            .filter(|capture| capture.key == key)
+            .map(|capture| capture.origin);
         self.components
-            .input_context(&key, &mut effects, read, |cx| event(part.component(), cx));
+            .input_context(&key, &mut effects, read, capture_origin, |cx| {
+                event(part.component(), cx);
+            });
         self.pending |= effects.redraw;
         match effects.capture {
-            Capture::Take => self.capture = Some((key.clone(), part.component().type_id())),
+            Capture::Take => {
+                self.capture = Some(PointerCapture {
+                    key: key.clone(),
+                    kind: part.component().type_id(),
+                    origin: self.pointer.unwrap_or_default(),
+                });
+            }
             Capture::Release => self.capture = None,
             Capture::Keep => {}
         }
@@ -1292,7 +1311,7 @@ impl ViewState {
         })
     }
     fn reported_drag(&self) -> Option<Key> {
-        let (key, _) = self.capture.as_ref()?;
+        let key = self.captured()?;
         let part = self.placed[self.index(key)?].part()?;
         part.component().reports_drag().then(|| key.clone())
     }
@@ -1310,9 +1329,8 @@ impl ViewState {
 
     pub(crate) fn cancel_drag_on_exit(&mut self) {
         if self
-            .capture
-            .as_ref()
-            .and_then(|(key, _)| self.index(key))
+            .captured()
+            .and_then(|key| self.index(key))
             .and_then(|index| self.placed[index].part())
             .is_some_and(|part| part.component().cancels_drag_on_exit())
         {
@@ -1575,9 +1593,7 @@ impl ViewState {
             self.rehover();
             return true;
         }
-        if let Some((key, _)) = self.capture.clone()
-            && let Some(i) = self.index(&key)
-        {
+        if let Some(i) = self.captured().and_then(|key| self.index(key)) {
             let effects = self.component_input(i, |c, cx| c.drag(cx, (x, y)));
             return self.rehover() | effects.is_some_and(|e| e.redraw);
         }
@@ -1744,7 +1760,7 @@ impl ViewState {
             self.bars_busy = true;
             return None;
         }
-        if !pressed && let Some((key, _)) = self.capture.clone() {
+        if !pressed && let Some(key) = self.captured().cloned() {
             self.press = None;
             self.drag = None;
             let i = self.index(&key)?;
@@ -1772,6 +1788,7 @@ impl ViewState {
             let effects = self.component_input(i, |c, cx| {
                 if let Some(press) = c.press_behavior() {
                     press.arm(cx);
+                    cx.effects.focus = c.press_focus();
                     if c.activates_on_press() {
                         c.activate(cx);
                     }
