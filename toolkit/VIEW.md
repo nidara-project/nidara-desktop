@@ -404,6 +404,22 @@ The view arms their keyed target on pointer-down and calls `Component::activate`
 hits the same target. Enter, Space and assistive activation report through the same callback.
 Raw input defaults remain during migration so the other widgets keep their existing behaviour.
 
+Four pieces sit beside the behaviours, for a widget made of several controls. The tab strip is
+the first made from them (§26). Their names are provisional until #1294.
+
+- **`Component::activates_on_press`.** An attached `Press` activates as the pointer goes down,
+  and the release has nothing left. GTK's `pressed` against `released`: a tab is chosen as it
+  is pressed.
+- **`Node::pointer_only`.** Tab and the arrows pass the control by, as GTK's `focusable` false;
+  the pointer and readers still reach it. A tab's close button, which Delete stands in for.
+  `keys_only` is the opposite.
+- **`Membership::Strip`.** A choice group whose arrows stop at its ends, and whose Home and End
+  (or the line's ends) choose the first and the last. One Tab stop, as every group. A radio
+  group (`Named`) goes round instead.
+- **`Component::holds_controls`.** A reader finds the controls inside it under its node, as
+  GTK's accessible tree follows its widgets: the tab list holds its tabs, a tab its close
+  button. Every other control's node sits under the nearest pane, scroll region or list.
+
 A widget lists the behaviours it attaches and handles **what they report**: activated, value
 changed, text changed. A widget with no attached behaviour receives nothing.
 
@@ -439,7 +455,10 @@ whose input is truly its own. Using them is a choice, and a review asks why.
 4. **The widgets, one at a time**, each moved to `Place` and to attached behaviours, renamed per
    #1294, and checked in the gallery. Each one removes its `BodyPlacement`, its hand rects and
    its copied input.
-   **In part:** ✅ `Badge`, `ShortcutHint`, `Spinner` and the menu's row place their body with
+   **In part:** ✅ The tab strip is made of pieces: each tab a control that attaches `Press`,
+   chosen on the press, the tabs one `Strip` group, each close button a control of its own the
+   keys pass by. The strip computes no rect, paints no hover and builds no reader node of its
+   own. ✅ `Badge`, `ShortcutHint`, `Spinner` and the menu's row place their body with
    `Place` alone: every gallery page and a menu of every kind of row laid out identically
    before and after. ✅ The text field, `Search`, `PasswordEntry`, the password field with
    buttons and `TimeField` too, and the round wash of a button inside a field (Search's clear,
@@ -2295,14 +2314,18 @@ What a field says is the app's, as everywhere (§17): the app keeps each page's 
 - **The tabs share the strip.** Every tab is as wide as the others, whatever its title (a long
   one is cut with an ellipsis), as `Adw.TabBar`'s `expand-tabs`. Heights, gaps, padding and the
   close button come from `toolkit/tokens/tabs.json`. The chosen tab is filled with the surface;
-  the one under the pointer and its close button are tinted.
-- **Keys.** The strip is one focus stop. Left and Right (Up, Down) choose the tab beside, Home
-  and End the first and the last, Ctrl+Page Up and Ctrl+Page Down the one before and after,
-  Delete closes the chosen one.
+  the one under the pointer is tinted, or its close button while the pointer is on that.
+- **Keys.** The tabs are one focus stop, the chosen one. Left and Right (Up, Down) choose the
+  tab beside and stop at the ends, Home and End the first and the last, Ctrl+Page Up and
+  Ctrl+Page Down the one before and after, Delete closes the chosen one. The keys pass the
+  close buttons by, as GTK's: Delete is their way in.
 - **What a reader sees.** A `PageTabList` named `name`, whose children are `PageTab`s with
-  `selected` on the chosen one; a reader's selection chooses a tab (`Value::Tab(i)` to the
-  strip). Each closable tab holds a `Button` ("Close Music"), activated through
-  `Value::CloseTab(i)`. The page on show follows the strip.
+  `selected` on the chosen one. Each closable tab holds a `Button` ("Close Music"). A reader
+  activates a tab or a close button as any control. The page on show follows the strip.
+- **Made of pieces (#1200).** Each tab is a control that attaches `Press` and is chosen on the
+  press, the tabs are one `Membership::Strip` group, and each close button is a
+  `pointer_only` control that attaches `Press`. The strip and each tab hold their controls for a
+  reader.
 
 Not carried yet: dragging a tab to reorder it or into another window, a tab's menu, pinned
 tabs drawn narrow, a strip that scrolls when the tabs no longer fit, and an indicator (audio

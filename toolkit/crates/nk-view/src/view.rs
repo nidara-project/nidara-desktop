@@ -516,6 +516,10 @@ pub struct Control {
     /// it (a tile's second way in, its detail, under the tile's own control).
     #[serde(default = "yes")]
     pub pointer: bool,
+    /// False: Tab and the arrows pass it by, as GTK's `focusable` false; the pointer and readers
+    /// still reach it (a tab's close button, which Delete stands in for on the keyboard).
+    #[serde(default = "yes")]
+    pub keys: bool,
     /// A state it shows whatever the pointer and the focus do (VIEW.md §13.3). Only the
     /// gallery sets it, to show a component's states side by side; a live control has none.
     #[serde(default)]
@@ -1196,6 +1200,7 @@ impl Node {
                 revealed_with: None,
                 swipe: None,
                 pointer: true,
+                keys: true,
                 shown: None,
                 part: Some(Box::new(crate::Part::Surface(
                     crate::components::Surface::default(),
@@ -1695,6 +1700,13 @@ impl Node {
     pub(crate) fn keys_only(mut self) -> Self {
         if let Kind::Control(c) = &mut self.kind {
             c.pointer = false;
+        }
+        self
+    }
+    /// Tab and the arrows pass it by; the pointer and readers reach it.
+    pub(crate) fn pointer_only(mut self) -> Self {
+        if let Kind::Control(c) = &mut self.kind {
+            c.keys = false;
         }
         self
     }

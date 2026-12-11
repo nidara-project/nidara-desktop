@@ -101,7 +101,7 @@ pub use spinner::Spinner;
 pub use swatch::Swatch;
 pub use switch::Switch;
 pub use tab_overview::{TabButton, TabCard, TabCardSpec, TabGrid, thumbnail_id};
-pub use tabs::{TabSpec, TabStrip};
+pub use tabs::{TabClose, TabItem, TabKeys, TabSpec, TabStrip};
 pub use window_chooser::{WindowChooser, WindowEntry, WindowTile};
 
 /// Tokens and type scale belong to the same window appearance. Never infer a font scale
@@ -200,6 +200,12 @@ pub enum Membership {
         selected: bool,
     },
     List {
+        key: Key,
+        selected: bool,
+    },
+    /// One of a row of choices whose arrows stop at its ends, and whose Home and End choose
+    /// the first and the last: a strip's tabs (GTK's notebook). One Tab stop, as a radio group.
+    Strip {
         key: Key,
         selected: bool,
     },
@@ -338,6 +344,11 @@ pub trait Component: Any {
     fn press_behavior(&self) -> Option<Press> {
         None
     }
+    /// Whether its attached `Press` activates as the pointer goes down, and not on the release
+    /// over it: a tab is chosen as it is pressed, as GTK's are. Keys and readers are unchanged.
+    fn activates_on_press(&self) -> bool {
+        false
+    }
     /// The action reported by the attached `Press`. The control supplies the action and value
     /// by default. A widget can update retained state before it reports them.
     fn activate(&self, cx: &mut Input<'_>) {
@@ -399,6 +410,12 @@ pub trait Component: Any {
         false
     }
     fn contains_controls(&self) -> bool {
+        false
+    }
+    /// Whether a reader finds the controls inside it under its own node, as GTK's accessible
+    /// tree follows its widgets: a tab list holds its tabs, a tab its close button. Otherwise
+    /// a control's node sits under the nearest pane, scroll region or list, as every other.
+    fn holds_controls(&self) -> bool {
         false
     }
     fn selected(&self) -> bool {
@@ -501,6 +518,8 @@ pub enum Part {
     Spinner(Spinner),
     Painted(Painted),
     TabStrip(TabStrip),
+    TabItem(TabItem),
+    TabClose(TabClose),
     TabGrid(TabGrid),
     TabCard(TabCard),
     TabButton(TabButton),
@@ -564,6 +583,8 @@ impl Part {
             Self::Spinner(c) => c,
             Self::Painted(c) => c,
             Self::TabStrip(c) => c,
+            Self::TabItem(c) => c,
+            Self::TabClose(c) => c,
             Self::TabGrid(c) => c,
             Self::TabCard(c) => c,
             Self::TabButton(c) => c,
