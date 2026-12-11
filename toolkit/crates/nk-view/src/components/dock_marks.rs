@@ -2,8 +2,8 @@
 //! The dock's marks (`nk::assemblies::DockMark`, `DockCount`), #1296 step 3: what the dock
 //! draws on and around an app's icon. The running dot, the highlight of an accepted drop, the
 //! roving focus, the progress along the icon's foot, the separator's line and the count in
-//! the icon's corner. Drawn, never controls: a reader hears none of them, since the icon they
-//! belong to says what they mean.
+//! the icon's corner. Drawn, never controls: a reader hears none of them, since the item they
+//! belong to (`DockItem`) says what they mean.
 use super::*;
 
 /// One of the dock's marks, filling the rectangle it is placed in.
@@ -155,5 +155,78 @@ impl DockCount {
     /// The count as a node, to place where its pill is drawn (`Overlay::layer_in`).
     pub fn node(self, key: impl Into<Key>) -> Node {
         Node::drawing(key, Part::DockCount(self))
+    }
+}
+
+/// The separator's size, the dock's icon size, as a slider holds it: what a reader hears and
+/// sets.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct DockSize {
+    pub min: f64,
+    pub max: f64,
+    pub current: f64,
+    pub step: f64,
+    /// What the size says: "48 pixels".
+    pub text: String,
+}
+
+/// One of the dock's items as a reader and the keyboard know it: a button heard by the
+/// item's name, its state after it (running, a count, progress), or with `size` the
+/// separator, the dock's size adjuster, a slider. Placed over the item's art, it paints
+/// nothing and lets the pointer through: the art and the marks are drawn beside it, and its
+/// focus is shown by the dock's own ring (`DockMark::Ring`), never the kit's.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct DockItem {
+    pub name: String,
+    pub description: String,
+    /// False: a reader hears it unavailable and it does not activate.
+    pub enabled: bool,
+    pub size: Option<DockSize>,
+}
+
+impl Component for DockItem {
+    fn body(&self, cx: &Build<'_>) -> Node {
+        Node::spacer(cx.key("body"))
+    }
+    fn press_behavior(&self) -> Option<Press> {
+        self.size.is_none().then_some(Press)
+    }
+    fn focus_outline(&self, _cx: &Read<'_>) -> Option<FocusOutline> {
+        None
+    }
+    fn semantics(&self, _cx: &Read<'_>, n: &mut nk_a11y::Node, _: &mut Vec<SemanticChild>) {
+        if let Some(s) = &self.size {
+            n.value = Some(nk_a11y::ValueInfo {
+                min: s.min,
+                max: s.max,
+                current: s.current,
+                step: s.step,
+                text: s.text.clone(),
+            });
+            n.actions = vec![nk_a11y::Action::Focus, nk_a11y::Action::SetValue];
+        }
+    }
+}
+
+impl DockItem {
+    /// The item as a node, to place over its art (`Overlay::layer_in`). A reader's activation
+    /// reports `action`; its value set on the separator arrives as `ReaderRequest::SetValue`
+    /// on the node's id, which the dock clamps and sends as a size.
+    pub fn node(self, key: impl Into<Key>, action: impl Into<String>) -> Node {
+        let role = if self.size.is_some() {
+            crate::Role::Slider
+        } else {
+            crate::Role::Button
+        };
+        let key: Key = key.into();
+        let body = Node::spacer(format!("{}/body", key.0));
+        let mut n = Node::control(key, self.name.clone(), action, body).role(role);
+        if let Kind::Control(c) = &mut n.kind {
+            c.description = self.description.clone();
+            c.enabled = self.enabled;
+            c.pointer = false;
+            c.part = Some(Box::new(Part::DockItem(self)));
+        }
+        n
     }
 }

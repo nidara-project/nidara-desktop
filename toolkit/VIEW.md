@@ -2534,7 +2534,7 @@ The kit's window names say what each piece is, not who used it first (owner, 202
 | `nk::assemblies::WindowEntry` | Someone else's window as the dock's chooser shows it | `ChooserWindow` |
 | `nk_wayland::Surface` | The Wayland surface under a window, a layer surface or a lock surface; not for apps | `nk_wayland::Window`, then `Toplevel` (#1295) |
 
-## 34. The dock's marks (#1296 step 3a)
+## 34. The dock's marks and items (#1296 steps 3a and 3b)
 
 Level 3, `nk::assemblies`: what the dock draws on and around an app's icon, each a drawing that
 fills the rectangle it is placed in (with `Overlay::layer_in`), never a control, so a reader
@@ -2550,7 +2550,16 @@ hears none of them; the icon they belong to says what they mean.
 - `DockCount`: a count in the icon's corner, a pill in `--nidara-danger` (`Look::danger`) with
   the figure in the primary ink.
 
+- `DockItem`: one of the dock's items as a reader and the keyboard know it, placed over its art.
+  A button heard by the item's name with its state as the description, disabled when a click
+  would do nothing; with `size` (`DockSize`), the separator, the dock's size adjuster, a slider.
+  It paints nothing, lets the pointer through, and draws no focus ring of the kit's: the dock's
+  focus is `DockMark::Ring`. Enter and a reader's activation report its action; a value a reader
+  sets arrives as `SetValue` on its id.
+
 The dock (`apps/shell/src/dock.rs`) builds its strip from these and `nk::Image` pictures, one
-`layer_in` each where its geometry puts them, and the kit lays it out and paints it. The geometry,
-magnification, bounce and input are still the dock's; #1296's later steps move them into an
-`nk::Dock` assembly.
+`layer_in` each where its geometry puts them, and the kit lays it out and paints it. Its reader
+tree is the strip view's `semantics`, published with `Host::publish`; the roving focus is the
+view's focus. A frame that comes at the size asked for before a resize shows the strip as it was
+laid out at that size, never a blank one. The geometry, magnification, bounce and pointer input
+are still the dock's; #1296's later steps move them into an `nk::Dock` assembly.

@@ -2363,6 +2363,88 @@ fn a_layer_in_a_frame_stays_where_it_is_put_off_the_pixel_grid_with_what_it_hold
     );
 }
 
+/// The dock's items (#1296 step 3b): a button and the size slider, heard with their state,
+/// focused without a ring of the kit's, activated by the keys and by a reader, never by the
+/// pointer, which passes through to the dock.
+#[test]
+fn a_dock_item_is_heard_focused_without_a_ring_and_lets_the_pointer_through() {
+    use crate::assemblies::{DockItem, DockSize};
+    let item = |name: &str, enabled| DockItem {
+        name: name.into(),
+        description: "running".into(),
+        enabled,
+        size: None,
+    };
+    let size = DockItem {
+        name: "Icon size".into(),
+        description: String::new(),
+        enabled: true,
+        size: Some(DockSize {
+            min: 32.,
+            max: 96.,
+            current: 64.,
+            step: 4.,
+            text: "64 pixels".into(),
+        }),
+    };
+    let view = Node::overlay("dock", Node::spacer("room"))
+        .layer_in(
+            [0., 0., 40., 40.],
+            item("Files", true).node("files", "open"),
+        )
+        .layer_in([40., 0., 4., 40.], size.node("size", "open"))
+        .layer_in(
+            [44., 0., 40., 40.],
+            item("Mail", false).node("mail", "open"),
+        );
+    let mut s = laid(&view, (84., 40.), 1.);
+    let root = nk_a11y::Node::new(1, nk_a11y::Role::Window, "Dock");
+    let t = s.semantics(root, 2);
+    t.validate().unwrap();
+    let said: Vec<_> = t.nodes[&1].children.iter().map(|c| &t.nodes[c]).collect();
+    assert_eq!(
+        said.iter()
+            .map(|n| (n.role, n.name.as_str(), n.states.disabled))
+            .collect::<Vec<_>>(),
+        [
+            (nk_a11y::Role::Button, "Files", false),
+            (nk_a11y::Role::Slider, "Icon size", false),
+            (nk_a11y::Role::Button, "Mail", true),
+        ]
+    );
+    assert_eq!(said[0].description, "running");
+    assert_eq!(said[1].value.as_ref().map(|v| v.current), Some(64.));
+    assert!(said[1].actions.contains(&nk_a11y::Action::SetValue));
+    // The pointer passes through: no hover, no press, nothing activated.
+    s.pointer_motion(20., 20.);
+    assert!(s.hover().is_none());
+    assert!(s.button(true, Instant::now()).is_none() && s.button(false, Instant::now()).is_none());
+    // Focused by the dock's keys or a reader: focused, with no ring drawn.
+    assert!(s.request(&Key::from("files"), false).is_none());
+    assert_eq!(s.focus(), Some(&Key::from("files")));
+    let t = tokens();
+    let mut c = nk_render::Canvas::new(84, 40, 1.);
+    s.paint(
+        &mut c,
+        t.with_types(&types()),
+        &mut |_: &str, _: f64| None,
+        None,
+    )
+    .unwrap();
+    assert_eq!(
+        c.finish().chunks(4).filter(|p| p[3] > 0).count(),
+        0,
+        "no ring"
+    );
+    // Enter, and a reader, activate it; a disabled one does nothing.
+    assert_eq!(
+        s.key(KeyInput::Activate).map(|a| a.action),
+        Some("open".into())
+    );
+    assert!(s.request(&Key::from("mail"), true).is_none());
+    assert!(s.request(&Key::from("files"), true).is_some());
+}
+
 #[test]
 fn a_pane_at_an_opacity_forms_its_glass_and_content_at_it_times_a_reveal() {
     let cell = |k: &str, o: f64| {

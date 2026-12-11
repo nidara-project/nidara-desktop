@@ -4030,6 +4030,10 @@ mod catalogue_tests {
         ),
         ("assemblies::WindowEntry", "a window a WindowChooser offers"),
         (
+            "assemblies::DockSize",
+            "the size a DockItem separator holds",
+        ),
+        (
             "assemblies::hand_over",
             "how a DockMark::Rule moves from one pixel to the next",
         ),
