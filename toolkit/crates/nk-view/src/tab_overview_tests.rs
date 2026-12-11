@@ -171,6 +171,25 @@ fn from_the_keys_the_arrows_walk_the_grid_enter_chooses_delete_closes_escape_lea
 }
 
 #[test]
+fn the_cards_are_one_tab_stop_and_the_keys_pass_their_close_buttons_by() {
+    let mut s = ViewState::new(100);
+    lay(&mut s, &view(true, ""));
+    // From the new-tab button, Tab lands on the card on show.
+    s.request(&"tv/overview/grid/new".into(), false);
+    s.key(KeyInput::Tab);
+    assert_eq!(s.focus(), Some(&card(1)));
+    // The next stop is neither another card nor a close button.
+    s.key(KeyInput::Tab);
+    let next = s.focus().cloned().unwrap();
+    assert!(
+        !next.0.starts_with("tv/overview/grid/card/"),
+        "{next:?} is a card or its close button"
+    );
+    s.key(KeyInput::ShiftTab);
+    assert_eq!(s.focus(), Some(&card(1)));
+}
+
+#[test]
 fn a_reader_hears_a_list_of_tabs_the_shown_one_selected_each_with_its_close_button() {
     let mut s = ViewState::new(100);
     lay(&mut s, &view(true, ""));
@@ -198,8 +217,8 @@ fn a_reader_hears_a_list_of_tabs_the_shown_one_selected_each_with_its_close_butt
         (close.role, close.name.as_str()),
         (nk_a11y::Role::Button, "Close Music")
     );
-    let (owner, value) = s.option_value(close.id).unwrap();
-    let a = s.respond(&owner, Request::Set(value)).unwrap();
+    let keys = s.semantic_keys();
+    let a = s.request(&keys[&close.id].clone(), true).unwrap();
     assert_eq!(
         (a.action.as_str(), a.value),
         ("close", Some(Value::Text("music".into())))
