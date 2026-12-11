@@ -462,7 +462,10 @@ whose input is truly its own. Using them is a choice, and a review asks why.
    attach `Press` instead of their own `press`, `release` and `key`. ✅ The tab strip is made
    of pieces: each tab a control that attaches `Press`, chosen on the press, the tabs one
    `Strip` group, each close button a control of its own the keys pass by. The strip computes
-   no rect, paints no hover and builds no reader node of its own. ✅ `Badge`, `ShortcutHint`,
+   no rect, paints no hover and builds no reader node of its own. ✅ The tab overview's card is
+   made of the same pieces: a control that attaches `Press`, chosen on the release, its close
+   button the strip's own, a control the keys pass by; the card tracks no pointer over its
+   close button and builds no reader node for it. ✅ `Badge`, `ShortcutHint`,
    `Spinner` and the menu's row place their body with `Place` alone: every gallery page and a menu of every kind of row laid out identically
    before and after. ✅ The text field, `Search`, `PasswordEntry`, the password field with
    buttons and `TimeField` too, and the round wash of a button inside a field (Search's clear,
@@ -2479,8 +2482,8 @@ that opens it (`Adw.TabButton`): the number of tabs in a rounded square, `∞` p
   page that changed while hidden shows how it was when it was left.
 - **The grid.** As many cards across as the view's width takes at the tokens' card width,
   each row sharing the room evenly so the cards line up in columns; the picture as wide as its
-  card, from the page's top. The tab on show is ringed in the accent; the pointer tints a card
-  and its close button. Measures are `toolkit/tokens/tabs.json`'s (`cardWidth`,
+  card, from the page's top. The tab on show is ringed in the accent; the pointer tints a card,
+  or its close button while the pointer is on that. Measures are `toolkit/tokens/tabs.json`'s (`cardWidth`,
   `thumbnailRatio`, `cardGap`, `cardPadding`, `cardGlyph`, and the counter's `counterSize`,
   `counterBorder`, `counterRadius`); the card's fill and ring are the picture grid's (§12.3).
 - **The strip is out of the way.** While the overview is open the strip closes in a reveal and
@@ -2492,7 +2495,8 @@ that opens it (`Adw.TabButton`): the number of tabs in a rounded square, `∞` p
 - **Keys.** Each card is a focus stop of one grid: the arrows walk across the rows and down the
   columns, Enter or Space chooses, Delete closes, Escape leaves.
 - **What a reader sees.** A list named `name` of options, the tab on show `selected`; each
-  closable card holds a `Button` ("Close Music"), activated through `Value::CloseTab`. The tab
+  closable card holds its close button, a control named "Close Music" that the keys pass by, as
+  the strip's tabs hold theirs. The tab
   button is a button named `name`; its number is drawn, not read.
 
 Not carried yet: the overview growing out of the tab that was on show and back into the chosen

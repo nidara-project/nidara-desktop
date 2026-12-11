@@ -90,32 +90,14 @@ impl Component for TabStrip {
                         .grow(),
                 );
                 if let (Some(action), true) = (&self.close, self.closes(i)) {
-                    let close_key: Key = format!("{}/close", key.0).into();
-                    let mut close = Node::control(
-                        close_key.clone(),
+                    parts.push(tab_close(
+                        format!("{}/close", key.0).into(),
                         format!("{} {}", self.close_label, tab.title),
                         action.clone(),
-                        Node::row(
-                            format!("{}/body", close_key.0),
-                            vec![Node::icon(
-                                format!("{}/glyph", close_key.0),
-                                "nd-window-close",
-                                style.close_glyph,
-                            )],
-                        )
-                        .justify(crate::Justify::Center)
-                        .align(crate::Align::Center),
-                    )
-                    .width(style.close)
-                    .height(style.close)
-                    .enabled(self.enabled)
-                    .pointer_only();
-                    if let Kind::Control(c) = &mut close.kind {
-                        c.part = Some(Box::new(Part::TabClose(TabClose {
-                            tab: tab.key.clone(),
-                        })));
-                    }
-                    parts.push(close);
+                        &tab.key,
+                        cx.look,
+                        self.enabled,
+                    ));
                 }
                 let mut node = Node::control(
                     key.clone(),
@@ -281,6 +263,42 @@ impl Component for TabItem {
     fn holds_controls(&self) -> bool {
         true
     }
+}
+
+/// A tab's close button, in the strip or on an overview's card: a control of its own,
+/// `label` its name, closing `tab` on a release over it. The keys pass it by.
+pub(crate) fn tab_close(
+    key: Key,
+    label: String,
+    action: String,
+    tab: &Key,
+    look: ComponentLook<'_>,
+    enabled: bool,
+) -> Node {
+    let style = look.tokens.tabs;
+    let mut close = Node::control(
+        key.clone(),
+        label,
+        action,
+        Node::row(
+            format!("{}/body", key.0),
+            vec![Node::icon(
+                format!("{}/glyph", key.0),
+                "nd-window-close",
+                style.close_glyph,
+            )],
+        )
+        .justify(crate::Justify::Center)
+        .align(crate::Align::Center),
+    )
+    .width(style.close)
+    .height(style.close)
+    .enabled(enabled)
+    .pointer_only();
+    if let Kind::Control(c) = &mut close.kind {
+        c.part = Some(Box::new(Part::TabClose(TabClose { tab: tab.clone() })));
+    }
+    close
 }
 
 /// A tab's close button: closes on a release over it. The keys pass it by.

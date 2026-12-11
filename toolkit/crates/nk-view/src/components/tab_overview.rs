@@ -163,8 +163,8 @@ impl TabGrid {
     }
 }
 
-/// A tab's card: a control a reader hears as an option of the list, with its close button
-/// inside it.
+/// A tab's card: a control that attaches `Press`, chosen on a release over it, a reader hearing
+/// it as an option of the list; its close button a control of its own inside it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct TabCard {
     pub card: TabCardSpec,
@@ -175,36 +175,17 @@ pub struct TabCard {
     pub toggle: String,
 }
 
-#[derive(Default)]
-struct CardState {
-    /// The pointer on the close button, and the close button pressed.
-    over_close: bool,
-    armed: bool,
-}
-
 const DELETE: u32 = 0xffff;
 const ESCAPE: u32 = 0xff1b;
 
 impl TabCard {
-    fn on_close(&self, cx: &Read<'_>, at: (f64, f64)) -> bool {
-        self.close.is_some()
-            && cx.part("close").is_some_and(|p| {
-                let r = p.rect;
-                at.0 >= r[0] && at.0 < r[0] + r[2] && at.1 >= r[1] && at.1 < r[1] + r[3]
-            })
-    }
-    fn close(&self, cx: &mut Input<'_>) {
+    /// Reports `action` with this card's tab.
+    fn report(&self, cx: &mut Input<'_>, action: &str, value: Value) {
         cx.effects.handled = true;
-        let Some(action) = &self.close else {
-            return;
-        };
         cx.effects.activate = true;
         cx.effects.redraw = true;
-        cx.effects.action = Some(action.clone());
-        cx.effects.value = Some(Value::Text(self.card.key.0.clone()));
-    }
-    fn state<'a>(cx: &'a mut Input<'_>) -> Option<&'a mut CardState> {
-        cx.state.as_deref_mut()?.downcast_mut::<CardState>()
+        cx.effects.action = Some(action.to_owned());
+        cx.effects.value = Some(value);
     }
 }
 
@@ -241,21 +222,15 @@ impl Component for TabCard {
                 })
                 .grow(),
         );
-        if self.close.is_some() {
-            title.push(
-                Node::row(
-                    cx.key("close"),
-                    vec![Node::icon(
-                        cx.key("close/glyph"),
-                        "nd-window-close",
-                        t.close_glyph,
-                    )],
-                )
-                .justify(crate::Justify::Center)
-                .align(crate::Align::Center)
-                .width(t.close)
-                .height(t.close),
-            );
+        if let Some(action) = &self.close {
+            title.push(super::tabs::tab_close(
+                cx.key("close"),
+                format!("{} {}", self.close_label, self.card.title),
+                action.clone(),
+                &self.card.key,
+                cx.look,
+                true,
+            ));
         }
         Node::column(
             cx.key("content"),
@@ -275,8 +250,11 @@ impl Component for TabCard {
     fn corner(&self) -> Corner {
         Corner::Token(crate::Radius::Md)
     }
-    fn state(&self) -> Option<Box<dyn Any>> {
-        Some(Box::new(CardState::default()))
+    fn press_behavior(&self) -> Option<Press> {
+        Some(Press)
+    }
+    fn holds_controls(&self) -> bool {
+        true
     }
     fn selected(&self) -> bool {
         self.card.current
@@ -297,64 +275,19 @@ impl Component for TabCard {
             cx.look.tokens.radii.px(crate::Radius::Md),
         ))
     }
-    fn pointer_motion(&self, cx: &mut Input<'_>, at: (f64, f64)) {
-        let over = cx.context.is_some_and(|read| self.on_close(&read, at));
-        if let Some(s) = Self::state(cx)
-            && s.over_close != over
-        {
-            s.over_close = over;
-            cx.effects.redraw = true;
-        }
-    }
-    fn pointer_leave(&self, cx: &mut Input<'_>) {
-        if let Some(s) = Self::state(cx)
-            && s.over_close
-        {
-            s.over_close = false;
-            cx.effects.redraw = true;
-        }
-    }
-    fn press(&self, cx: &mut Input<'_>, at: (f64, f64)) {
-        let on_close = cx.context.is_some_and(|read| self.on_close(&read, at));
-        if let Some(s) = Self::state(cx) {
-            s.armed = on_close;
-        }
-        cx.effects.arm = true;
-        cx.effects.redraw = true;
-    }
-    fn release(&self, cx: &mut Input<'_>, at: (f64, f64)) {
-        let armed = Self::state(cx).is_some_and(|s| std::mem::take(&mut s.armed));
-        if armed {
-            cx.effects.redraw = true;
-            if cx.context.is_some_and(|read| self.on_close(&read, at)) {
-                self.close(cx);
-            }
-        } else {
-            cx.effects.activate = true;
-        }
-    }
     fn key_event(&self, cx: &mut Input<'_>, key: &nk_wayland::Key) {
         if key.ctrl || key.alt || key.shift {
             return;
         }
         match key.sym {
             DELETE => {
-                self.close(cx);
-                cx.effects.keyboard_focus = true;
-            }
-            ESCAPE => {
                 cx.effects.handled = true;
-                cx.effects.activate = true;
-                cx.effects.action = Some(self.toggle.clone());
-                cx.effects.value = Some(Value::Bool(false));
+                cx.effects.keyboard_focus = true;
+                if let Some(action) = &self.close {
+                    self.report(cx, action, Value::Text(self.card.key.0.clone()));
+                }
             }
-            _ => {}
-        }
-    }
-    fn request(&self, cx: &mut Input<'_>, request: Request) {
-        match request {
-            Request::Set(Value::CloseTab(_)) => self.close(cx),
-            Request::Activate => self.key(cx, crate::KeyInput::Activate),
+            ESCAPE => self.report(cx, &self.toggle, Value::Bool(false)),
             _ => {}
         }
     }
@@ -365,8 +298,6 @@ impl Component for TabCard {
         let radius = tokens.radii.px(crate::Radius::Md).min(r[2].min(r[3]) / 2.);
         let pad = tokens.spacing.px(tokens.tabs.card_padding);
         let interaction = cx.interaction;
-        let state = cx.state.and_then(|s| s.downcast_ref::<CardState>());
-        let (over_close, armed) = state.map_or((false, false), |s| (s.over_close, s.armed));
         let art = cx.read.part("art").map(|p| p.rect);
         let inner = (radius - pad).max(0.);
         cx.canvas.clip(rect(&cx.visible));
@@ -374,22 +305,12 @@ impl Component for TabCard {
             PaintPhase::Under => {
                 let fill = cx.ink(g.background);
                 cx.canvas.rounded_rect(rect(&r), radius, fill);
-                if interaction.enabled && (interaction.hover || interaction.pressed) && !armed {
+                if interaction.enabled && (interaction.hover || interaction.pressed) {
                     let ink = tokens.look.primary;
                     let share =
                         if interaction.pressed { 2. } else { 1. } * tokens.list.hover_opacity;
                     let tint = cx.ink(ink.with_alpha(ink.components[3] * share));
                     cx.canvas.rounded_rect(rect(&r), radius, tint);
-                }
-                if interaction.enabled
-                    && (over_close || armed)
-                    && let Some(close) = cx.read.part("close").map(|p| p.rect)
-                {
-                    let ink = tokens.look.primary;
-                    let share = if armed { 2. } else { 1. } * tokens.list.hover_opacity;
-                    let tint = cx.ink(ink.with_alpha(ink.components[3] * share));
-                    cx.canvas
-                        .rounded_rect(rect(&close), close[2].min(close[3]) / 2., tint);
                 }
             }
             PaintPhase::Over => {
@@ -407,36 +328,8 @@ impl Component for TabCard {
         }
         cx.canvas.pop_clip();
     }
-    fn semantics(
-        &self,
-        cx: &Read<'_>,
-        node: &mut nk_a11y::Node,
-        children: &mut Vec<SemanticChild>,
-    ) {
+    fn semantics(&self, _cx: &Read<'_>, node: &mut nk_a11y::Node, _: &mut Vec<SemanticChild>) {
         node.states.selected = self.card.current;
-        if self.close.is_some() {
-            let mut close = nk_a11y::Node::new(
-                0,
-                nk_a11y::Role::Button,
-                format!("{} {}", self.close_label, self.card.title),
-            );
-            close.states.disabled = !cx.interaction.enabled;
-            close.actions = vec![nk_a11y::Action::Activate];
-            if let Some(p) = cx.part("close") {
-                close.bounds = nk_a11y::Bounds {
-                    x: p.rect[0],
-                    y: p.rect[1],
-                    width: p.rect[2],
-                    height: p.rect[3],
-                };
-            }
-            children.push(SemanticChild {
-                key: cx.key("close"),
-                node: close,
-                value: Some(Value::CloseTab(0)),
-                children: vec![],
-            });
-        }
     }
 }
 
