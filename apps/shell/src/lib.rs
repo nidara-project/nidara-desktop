@@ -36,7 +36,6 @@ pub mod popup;
 pub mod prefs;
 pub mod prompts;
 pub mod reorder;
-pub mod resize;
 mod session_alert;
 pub mod shell1;
 pub mod status;

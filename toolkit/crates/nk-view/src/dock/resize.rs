@@ -1,11 +1,11 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: LGPL-3.0-or-later
 //! Resizing the dock (D2, APPLICATIONS1-DOCK.md §9): dragging a separator away from the
 //! screen edge or toward it changes the icon-size preference continuously, within
 //! Config1's bounds. The dock shows only what Config1 committed: the hub keeps one Apply in
 //! flight and the latest value waiting (`Coalesce`), and Escape restores the size the
 //! gesture started from through the same checked path. A separator is also the
 //! accessible equivalent: a named size adjuster, stepped by keys or set by a reader.
-use nk::dock::Position;
+use super::Position;
 
 /// Config1's bounds for `dock.iconSize`, and a key's step.
 pub const MIN: u32 = 32;

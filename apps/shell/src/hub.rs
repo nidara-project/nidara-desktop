@@ -299,7 +299,7 @@ pub struct Hub {
     /// The hub's own inbox, for a worker to say its Apply answered; and the icon-size
     /// Applies, one in flight and the latest waiting (resize.rs).
     inbox: Option<Sender<HubEvent>>,
-    resize: crate::resize::Coalesce,
+    resize: nk::dock::resize::Coalesce,
     launcher: Option<OpenApps>,
     launchers: u64,
     workspaces: Arc<Vec<crate::hyalo::Workspace>>,

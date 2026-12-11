@@ -113,7 +113,7 @@ pub struct Dock {
     hide: nk::dock::autohide::Hide,
     placed: Option<LayerPlacement>,
     /// A separator's drag resizing the dock, while the button is held (resize.rs).
-    drag: Option<crate::resize::Drag>,
+    drag: Option<nk::dock::resize::Drag>,
     /// The latest frame from the hub; `frame` is it with a pin in the air or a dropped
     /// order still held over it (reorder.rs).
     source: Arc<Frame>,
@@ -292,7 +292,7 @@ impl Dock {
 
     /// The pointer's distance from the dock's screen edge (resize.rs `depth`).
     fn depth(&self, w: &Surface) -> f64 {
-        crate::resize::depth(self.layout.position, w.size(), self.pointer)
+        nk::dock::resize::depth(self.layout.position, w.size(), self.pointer)
     }
 
     /// Ask for an icon size; the hub sends it through Config1, one Apply at a time.
@@ -1109,7 +1109,7 @@ impl Dock {
             // them, from the committed size (repeats included: it is a stepper).
             crate::keys::Nav::Outward | crate::keys::Nav::Inward if on_separator => {
                 let up = nav == crate::keys::Nav::Outward;
-                self.ask_icon_size(crate::resize::step(self.frame.prefs.icon_size, up));
+                self.ask_icon_size(nk::dock::resize::step(self.frame.prefs.icon_size, up));
             }
             crate::keys::Nav::Inward => {}
             // A repeat has no serial: only a real press opens it, with its grab.
@@ -1234,7 +1234,7 @@ impl Dock {
                     .item_of(id)
                     .is_some_and(|slot| self.frame.view.items[slot].kind == Kind::Separator);
                 if separator && value.is_finite() {
-                    self.ask_icon_size(crate::resize::clamp(value));
+                    self.ask_icon_size(nk::dock::resize::clamp(value));
                 }
                 continue;
             }
@@ -2557,10 +2557,10 @@ impl Dock {
                 description: String::new(),
                 enabled: true,
                 size: Some(nk::assemblies::DockSize {
-                    min: f64::from(crate::resize::MIN),
-                    max: f64::from(crate::resize::MAX),
-                    current: f64::from(size.clamp(crate::resize::MIN, crate::resize::MAX)),
-                    step: f64::from(crate::resize::STEP),
+                    min: f64::from(nk::dock::resize::MIN),
+                    max: f64::from(nk::dock::resize::MAX),
+                    current: f64::from(size.clamp(nk::dock::resize::MIN, nk::dock::resize::MAX)),
+                    step: f64::from(nk::dock::resize::STEP),
                     text: crate::i18n::format("shell.dock.size-px", &[("size", &size.to_string())]),
                 }),
             };
@@ -2996,7 +2996,7 @@ impl Application for Dock {
                     && self.frame.view.items[n].kind == Kind::Separator
                 {
                     self.pressed = None;
-                    self.drag = Some(crate::resize::Drag::new(
+                    self.drag = Some(nk::dock::resize::Drag::new(
                         self.depth(w),
                         self.frame.prefs.icon_size,
                     ));
@@ -3555,8 +3555,8 @@ mod hold_expiry_tests {
         assert_eq!(
             (size.min, size.max, size.current),
             (
-                f64::from(crate::resize::MIN),
-                f64::from(crate::resize::MAX),
+                f64::from(nk::dock::resize::MIN),
+                f64::from(nk::dock::resize::MAX),
                 64.
             )
         );

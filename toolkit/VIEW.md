@@ -2580,4 +2580,11 @@ at the speed it already had (`slide`, `ease_slides`), and the attention bounce (
 three lifts in 3 s per new edge, none under reduced motion), and auto-hide (`autohide::Hide`: the
 dock sliding out past its screen edge once the pointer has been gone a while, by its layer's
 margin, and back when the pointer reaches the edge). All of it is pure: the dock says
-when it is and draws what it says. The pointer, drags and drops are still the dock's (step 3e).
+when it is and draws what it says.
+
+**Drags (#1296 step 3e).** `resize` is the separator's size drag: the size follows the pointer's
+distance from the screen edge one logical pixel for one, within the dock's bounds, a key steps it,
+and `Coalesce` keeps one request in flight and the latest waiting. `drop` takes a
+`text/uri-list`: its local paths in order, or none at all if any is not a local file or the
+list passes its bounds, never one silently lost. Reordering by drag and where a drop lands
+are still the dock's.

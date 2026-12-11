@@ -262,7 +262,7 @@ brings it back. An open menu, the chooser or the keyboard (Shell1 `focus:dock`) 
 it out until they let go, and the delay starts again from then. Turning the
 preference off brings it back. A fullscreen window hides it either way.
 
-**Resize (D2).** A separator is the dock's size adjuster (`resize.rs`). Pressed and
+**Resize (D2).** A separator is the dock's size adjuster (`nk::dock::resize`). Pressed and
 dragged away from the screen edge or toward it, it changes the `icon-size` preference
 one logical pixel for one, within Config1's 32..96, measured from the anchored edge so
 the surface resizing under the pointer does not feed back. The dock shows only what
@@ -288,7 +288,7 @@ the theme's icon for them, by layout key (`GetLayoutIcon`: a special folder's ow
 file's content type).
 
 **Drops (D3).** Files and folders dragged from a file manager (`text/uri-list`, local
-`file:` URIs only, at most 128) are taken by the strip (`drops.rs`). From the separator
+`file:` URIs only, at most 128) are taken by the strip (`drops.rs`; the paths, `nk::dock::drop`). From the separator
 after the last app, running app or minimized window on, a slot opens among the folders and files
 where they would land, and the drop pins them there (`insert-folder`/`insert-file`, one after
 another, each against the revision the previous one made). Over an app with a real Exec file field

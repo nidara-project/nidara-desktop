@@ -1,13 +1,18 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! The dock's assembly (VIEW.md §34, #1296): where its slots go and how far it shrinks to fit
 //! (`geometry`), magnification under the pointer, items sliding to a new slot, the
-//! attention bounce (`Motion`), and auto-hide's slide out past the screen edge (`autohide`). Pure: no clock of its own and no Wayland; the dock app says
+//! attention bounce (`Motion`), auto-hide's slide out past the screen edge (`autohide`), the
+//! separator's resize drag (`resize`) and what a drop of files carries (`drop`). Pure: no clock of its own and no Wayland; the dock app says
 //! when it is, and draws what these say. Its pieces (`DockItem`, `DockMark`, `DockCount`) are
 //! in `nk::assemblies`.
 mod attention;
 /// Auto-hide: the dock sliding out past its screen edge and back (`Hide`).
 pub mod autohide;
+/// Files and folders dropped on the dock: their local paths.
+pub mod drop;
 mod geometry;
+/// Resizing the dock from its separator: the size the drag and the keys ask for.
+pub mod resize;
 mod spring;
 
 pub use attention::{Attention, BOUNCE, CYCLES, FRAME};
