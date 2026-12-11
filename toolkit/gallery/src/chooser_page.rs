@@ -146,7 +146,7 @@ pub fn page(m: &Chooser, t: &TypeScale) -> Vec<Node> {
         ),
         crate::pages::section(
             "chooser-marks",
-            "The dock's marks",
+            "Shapes, progress and counts over a picture",
             t,
             nk::Column::new(
                 "chooser/marks-col",
@@ -154,14 +154,14 @@ pub fn page(m: &Chooser, t: &TypeScale) -> Vec<Node> {
                     nk::Group::new("chooser/marks-group", marks(t)).into(),
                     note(
                         "chooser/marks-note",
-                        "What the dock draws on and around an app's icon: the running dot \
-                         under it, the roving focus around it, progress along its foot and a \
-                         count in its corner. Each is placed exactly where the dock puts it, \
-                         off the pixel grid, as the dock's icons glide when they magnify. The \
-                         one-pixel line between the dock's sections, DockMark::Rule, is not \
-                         shown: it is placed in pixels of the dock's own surface. Each icon is \
-                         a DockItem a reader hears by the app's name and its state; it paints \
-                         nothing, and the dock's ring shows its focus.",
+                        "Pieces placed over a picture the app draws, as the dock does on its \
+                         icons: a dot under it and a ring around it (nk::Shape), a progress bar \
+                         along its foot (nk::ProgressBar) and a count in its corner \
+                         (nk::CountBadge). Each is placed exactly where the app puts it, off \
+                         the pixel grid if it must glide. nk::Shape::Line, a one-pixel line, is \
+                         not shown: it is placed in pixels of the app's own surface. Each icon \
+                         is an nk::ControlArea a reader hears by its name and state; it paints \
+                         nothing, and the ring shows its focus.",
                     ),
                 ],
             )
@@ -194,7 +194,7 @@ pub fn page(m: &Chooser, t: &TypeScale) -> Vec<Node> {
 /// work and with a count; the second running.
 fn marks(t: &TypeScale) -> Node {
     use nk::Widget;
-    use nk::assemblies::{DockCount, DockItem, DockMark};
+    use nk::{ControlArea, CountBadge};
     let white = |a: u8| [255, 255, 255, a];
     let icon = |key: &str| nk::Image::new(format!("chooser/marks/{key}"), ICON_ID, 64.).picture();
     let mut figure = t.style(Type::Caption, Weight::Medium);
@@ -207,7 +207,7 @@ fn marks(t: &TypeScale) -> Node {
     )
     .layer_in(
         [17., 7., 70., 70.],
-        DockMark::Ring {
+        nk::Shape::Ring {
             radius: 17.08,
             width: 2.,
             ink: white(255),
@@ -217,16 +217,16 @@ fn marks(t: &TypeScale) -> Node {
     .layer_in([20., 10., 64., 64.], icon("one"))
     .layer_in(
         [27.68, 60.6, 48.64, 5.76],
-        DockMark::Progress {
+        nk::ProgressBar {
             value: 0.6,
-            bar: 5.76,
+            thickness: 5.76,
             ink: white(255),
         }
         .node("chooser/marks/progress"),
     )
     .layer_in(
         [49.5, 80., 5., 5.],
-        DockMark::Fill {
+        nk::Shape::Fill {
             radius: 2.5,
             ink: white(230),
         }
@@ -234,7 +234,7 @@ fn marks(t: &TypeScale) -> Node {
     )
     .layer_in(
         [61., 10., 23., 23.],
-        DockCount {
+        CountBadge {
             text: "3".into(),
             style: figure,
             figure: [7.5, 2., 23., 19.],
@@ -243,18 +243,18 @@ fn marks(t: &TypeScale) -> Node {
     )
     .layer_in(
         [20., 10., 64., 64.],
-        DockItem {
+        ControlArea {
             name: "Text Editor".into(),
             description: "running, 3 waiting, 60%".into(),
             enabled: true,
-            size: None,
+            range: None,
         }
         .node("chooser/marks/item-one", "chooser-marks"),
     )
     .layer_in([136., 10., 64., 64.], icon("two"))
     .layer_in(
         [165.5, 80., 5., 5.],
-        DockMark::Fill {
+        nk::Shape::Fill {
             radius: 2.5,
             ink: white(230),
         }
@@ -262,11 +262,11 @@ fn marks(t: &TypeScale) -> Node {
     )
     .layer_in(
         [136., 10., 64., 64.],
-        DockItem {
+        ControlArea {
             name: "Text Editor".into(),
             description: "running".into(),
             enabled: true,
-            size: None,
+            range: None,
         }
         .node("chooser/marks/item-two", "chooser-marks"),
     )

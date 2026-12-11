@@ -2367,19 +2367,19 @@ fn a_layer_in_a_frame_stays_where_it_is_put_off_the_pixel_grid_with_what_it_hold
 /// focused without a ring of the kit's, activated by the keys and by a reader, never by the
 /// pointer, which passes through to the dock.
 #[test]
-fn a_dock_item_is_heard_focused_without_a_ring_and_lets_the_pointer_through() {
-    use crate::assemblies::{DockItem, DockSize};
-    let item = |name: &str, enabled| DockItem {
+fn a_control_area_is_heard_focused_without_a_ring_and_lets_the_pointer_through() {
+    use crate::{ControlArea, ControlRange};
+    let item = |name: &str, enabled| ControlArea {
         name: name.into(),
         description: "running".into(),
         enabled,
-        size: None,
+        range: None,
     };
-    let size = DockItem {
+    let size = ControlArea {
         name: "Icon size".into(),
         description: String::new(),
         enabled: true,
-        size: Some(DockSize {
+        range: Some(ControlRange {
             min: 32.,
             max: 96.,
             current: 64.,

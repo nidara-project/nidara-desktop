@@ -2296,8 +2296,8 @@ impl Dock {
     }
 
     /// The strip as the kit's view (#1296 step 3a): each item's art an `nk::Image` picture and
-    /// its marks the kit's dock marks (`nk::assemblies::DockMark`), each placed exactly where
-    /// the dock's geometry draws it, off the pixel grid, since magnification and slides move
+    /// its marks the kit's shapes, progress bar and count badge (`nk::Shape`, `nk::ProgressBar`,
+    /// `nk::CountBadge`), each placed exactly where the dock's geometry draws it, off the pixel grid, since magnification and slides move
     /// them continuously; the counts last, over every icon. With it, the pictures its images
     /// name.
     fn strip(&mut self, now: Instant, scale: f64) -> (nk::Node, HashMap<String, Arc<Raster>>) {
@@ -2343,7 +2343,6 @@ impl Dock {
         now: Instant,
         scale: f64,
     ) -> nk::Overlay {
-        use nk::assemblies::DockMark;
         if self.away(&item.key) {
             return strip;
         }
@@ -2389,7 +2388,7 @@ impl Dock {
             };
             strip = strip.layer_in(
                 at(around),
-                DockMark::Fill {
+                nk::Shape::Fill {
                     radius: w * 0.26,
                     ink: faint,
                 }
@@ -2406,7 +2405,7 @@ impl Dock {
         };
         match &item.kind {
             // One physical pixel, on the grid where it rests and carried from there as its
-            // neighbours move (`nk::assemblies::DockMark::Rule`). Its ink is the TS dock's
+            // neighbours move (`nk::assemblies::nk::Shape::Rule`). Its ink is the TS dock's
             // `--nidara-text-disabled` (white at 0.3).
             Kind::Separator => {
                 let Some(along) = self.rule_at(n, (x, y), scale) else {
@@ -2415,7 +2414,7 @@ impl Dock {
                 let v = if self.frame.dark { 255 } else { 0 };
                 strip = strip.layer_in(
                     at(r),
-                    DockMark::Rule {
+                    nk::Shape::Line {
                         at: along + self.rules.get(&n).copied().unwrap_or(0.),
                         horizontal: self.layout.position.horizontal(),
                         ink: [v, v, v, 77],
@@ -2433,7 +2432,7 @@ impl Dock {
                 } else {
                     strip = strip.layer_in(
                         at(r),
-                        DockMark::Fill {
+                        nk::Shape::Fill {
                             radius: w * 0.22,
                             ink: faint,
                         }
@@ -2492,7 +2491,7 @@ impl Dock {
             };
             strip = strip.layer_in(
                 at(ring),
-                DockMark::Ring {
+                nk::Shape::Ring {
                     radius: w * 0.22 + grow as f64,
                     width: 2.,
                     ink,
@@ -2511,7 +2510,12 @@ impl Dock {
             };
             strip = strip.layer_in(
                 at(track),
-                DockMark::Progress { value: p, bar, ink }.node(format!("{key}/progress")),
+                nk::ProgressBar {
+                    value: p,
+                    thickness: bar,
+                    ink,
+                }
+                .node(format!("{key}/progress")),
             );
         }
         // The kit's `INK.solid` (0.9), as the TS dock's running dot.
@@ -2529,7 +2533,7 @@ impl Dock {
         {
             strip = strip.layer_in(
                 at(dot),
-                DockMark::Fill {
+                nk::Shape::Fill {
                     radius: f64::from(dot.width) / 2.,
                     ink: mark,
                 }
@@ -2587,14 +2591,14 @@ impl Dock {
 
     /// What a reader hears of `item` (DOCK.md §7): its name, then its state; the separator is
     /// the dock's size adjuster, a slider.
-    fn reader_item(&self, item: &Item) -> nk::assemblies::DockItem {
+    fn reader_item(&self, item: &Item) -> nk::ControlArea {
         if item.kind == Kind::Separator {
             let size = self.frame.prefs.icon_size;
-            return nk::assemblies::DockItem {
+            return nk::ControlArea {
                 name: crate::i18n::text("settings.dock.icon-size"),
                 description: String::new(),
                 enabled: true,
-                size: Some(nk::assemblies::DockSize {
+                range: Some(nk::ControlRange {
                     min: f64::from(crate::resize::MIN),
                     max: f64::from(crate::resize::MAX),
                     current: f64::from(size.clamp(crate::resize::MIN, crate::resize::MAX)),
@@ -2617,21 +2621,18 @@ impl Dock {
         {
             click = Some(Action::Unavailable);
         }
-        nk::assemblies::DockItem {
+        nk::ControlArea {
             name,
             description: reader_state(item, click.as_ref(), self.frame.trash),
             enabled: !matches!(click, None | Some(Action::Unavailable)),
-            size: None,
+            range: None,
         }
     }
 
     /// Each count's item key, pill and figure: a pill in the icon's top-right corner, inside
     /// its square (a long figure grows it to the left), the danger colour with the figure in
     /// the primary ink, drawn after every icon, over its own icon's art.
-    fn count_figures(
-        &mut self,
-        now: Instant,
-    ) -> Vec<(String, [f64; 4], nk::assemblies::DockCount)> {
+    fn count_figures(&mut self, now: Instant) -> Vec<(String, [f64; 4], nk::CountBadge)> {
         let mut out = Vec::new();
         let frame = self.frame.clone();
         for (n, item) in frame.view.items.iter().enumerate() {
@@ -2675,7 +2676,7 @@ impl Dock {
             out.push((
                 item.key.clone(),
                 [bx, by, width, pill],
-                nk::assemblies::DockCount {
+                nk::CountBadge {
                     text,
                     style,
                     figure,
@@ -3446,7 +3447,7 @@ mod anchor_tests {
 
     #[test]
     fn the_separator_moves_whole_most_of_the_way() {
-        use nk::assemblies::hand_over;
+        use nk::hand_over;
         // On a pixel and up to just before the middle, all of it in one pixel.
         assert_eq!(hand_over(10.), (10., 0.));
         assert_eq!(hand_over(10.2), (10., 0.));
@@ -3473,7 +3474,7 @@ mod anchor_tests {
     #[test]
     fn a_separator_stopped_between_pixels_settles_onto_one() {
         use super::settle;
-        use nk::assemblies::hand_over;
+        use nk::hand_over;
         // Stopped mid hand-over: split between two pixels.
         let at = 10.5;
         assert_eq!(hand_over(at), (10., 0.5));
@@ -3618,7 +3619,7 @@ mod hold_expiry_tests {
         assert!(!said[0].enabled && said[0].description.contains("cannot be opened now"));
         assert!(said[2].enabled && said[2].description == "running");
         let size = said[1]
-            .size
+            .range
             .as_ref()
             .expect("the separator is the size adjuster");
         assert_eq!(
@@ -3632,7 +3633,7 @@ mod hold_expiry_tests {
         assert!(
             said.iter()
                 .enumerate()
-                .all(|(n, i)| i.size.is_some() == (n == 1))
+                .all(|(n, i)| i.range.is_some() == (n == 1))
         );
     }
 

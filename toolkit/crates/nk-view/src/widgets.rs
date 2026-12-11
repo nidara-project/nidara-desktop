@@ -13,6 +13,7 @@ use crate::components::{
     ButtonAppearance, Disclosure, EditableField, ListSource, LongList, RowMark, Search,
     TableColumn, TableMode, TableSort, TableSource,
 };
+pub use crate::components::{ControlArea, ControlRange, CountBadge, ProgressBar, Shape, hand_over};
 use crate::tokens::Space;
 use crate::view::{
     Align, Cell, Corner, Ink, Justify, Key, Kind, Node, Padding, Role, Shown, SliderEnd as EndSpec,
