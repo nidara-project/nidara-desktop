@@ -110,16 +110,9 @@ pub struct ArrangementRect {
 }
 
 #[derive(Default)]
-struct Drag {
-    start: Option<((f64, f64), f64)>,
+struct DragState {
+    scale: Option<f64>,
     change: Option<Value>,
-}
-
-impl Drag {
-    fn displacement(&self, at: (f64, f64)) -> Option<Value> {
-        let ((x, y), scale) = self.start?;
-        Some(Value::Displacement((at.0 - x) / scale, (at.1 - y) / scale))
-    }
 }
 
 impl Component for ArrangementRect {
@@ -189,47 +182,51 @@ impl Component for ArrangementRect {
     }
 
     fn state(&self) -> Option<Box<dyn Any>> {
-        Some(Box::<Drag>::default())
+        Some(Box::<DragState>::default())
     }
 
-    fn press(&self, cx: &mut Input<'_>, at: (f64, f64)) {
-        cx.effects.arm = true;
-        cx.effects.focus = true;
-        if self.movable
-            && let Some(state) = cx
-                .state
-                .as_deref_mut()
-                .and_then(|s| s.downcast_mut::<Drag>())
-        {
-            state.start = Some((at, self.scale));
-            cx.effects.capture = Capture::Take;
-            cx.effects.activate = true;
-            cx.effects.value = Some(Value::Displacement(0., 0.));
-        }
+    fn press_behavior(&self) -> Option<Press> {
+        (!self.movable).then_some(Press)
     }
 
-    fn drag(&self, cx: &mut Input<'_>, at: (f64, f64)) {
-        if let Some(state) = cx
+    fn press_focus(&self) -> bool {
+        true
+    }
+
+    fn drag_behavior(&self, cx: &Input<'_>) -> Option<Drag> {
+        // Finish a captured drag even if a rebuild made the item immovable.
+        (self.movable || cx.capture_origin.is_some()).then(Drag::offset)
+    }
+
+    fn drag_value(&self, cx: &mut Input<'_>, value: DragValue) {
+        let Some(state) = cx
             .state
             .as_deref_mut()
-            .and_then(|s| s.downcast_mut::<Drag>())
-        {
-            state.change = state.displacement(at);
-            cx.effects.redraw = true;
+            .and_then(|s| s.downcast_mut::<DragState>())
+        else {
+            return;
+        };
+        match value {
+            DragValue::OffsetStarted => {
+                state.scale = Some(self.scale);
+                cx.effects.activate = true;
+                cx.effects.value = Some(Value::Displacement(0., 0.));
+            }
+            DragValue::OffsetChanged(dx, dy) => {
+                state.change = state
+                    .scale
+                    .map(|scale| Value::Displacement(dx / scale, dy / scale));
+                cx.effects.redraw = true;
+            }
+            DragValue::OffsetFinished(dx, dy) => {
+                cx.effects.value = state
+                    .scale
+                    .map(|scale| Value::Displacement(dx / scale, dy / scale));
+                *state = DragState::default();
+                cx.effects.activate = true;
+            }
+            _ => {}
         }
-    }
-
-    fn release(&self, cx: &mut Input<'_>, at: (f64, f64)) {
-        if let Some(state) = cx
-            .state
-            .as_deref_mut()
-            .and_then(|s| s.downcast_mut::<Drag>())
-        {
-            cx.effects.value = state.displacement(at);
-            *state = Drag::default();
-        }
-        cx.effects.capture = Capture::Release;
-        cx.effects.activate = true;
     }
 
     fn reports_drag(&self) -> bool {
@@ -241,12 +238,12 @@ impl Component for ArrangementRect {
     }
 
     fn take_changed(&self, state: Option<&mut dyn Any>) -> Option<Value> {
-        state?.downcast_mut::<Drag>()?.change.take()
+        state?.downcast_mut::<DragState>()?.change.take()
     }
 
     fn cancel(&self, state: Option<&mut dyn Any>) {
-        if let Some(state) = state.and_then(|s| s.downcast_mut::<Drag>()) {
-            *state = Drag::default();
+        if let Some(state) = state.and_then(|s| s.downcast_mut::<DragState>()) {
+            *state = DragState::default();
         }
     }
 }

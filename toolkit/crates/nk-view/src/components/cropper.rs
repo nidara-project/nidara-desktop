@@ -107,7 +107,7 @@ pub struct CropArea {
 #[derive(Default)]
 struct State {
     /// Where the pointer went down, and the square then.
-    start: Option<((f64, f64), Crop)>,
+    start: Option<Crop>,
     /// The square while the pointer holds it.
     held: Option<Crop>,
     /// The square a change left, until the app shows its own.
@@ -116,6 +116,31 @@ struct State {
 }
 
 impl CropArea {
+    fn move_crop(&self, cx: &mut Input<'_>, dx: f64, dy: f64) {
+        let Some(read) = cx.context else {
+            return;
+        };
+        let before = self.current(cx.state.as_deref());
+        let Some(s) = cx
+            .state
+            .as_deref_mut()
+            .and_then(|s| s.downcast_mut::<State>())
+        else {
+            return;
+        };
+        let Some(from) = s.start else {
+            return;
+        };
+        // The picture follows the pointer: the square goes the other way, in picture pixels.
+        let scale = Self::square(read.rect)[2] / from.side;
+        let crop = from.moved(self.size, -dx / scale, -dy / scale);
+        s.held = Some(crop);
+        if crop != before {
+            s.moved = Some(Value::Crop(crop));
+            cx.effects.redraw = true;
+        }
+    }
+
     fn current(&self, state: Option<&dyn Any>) -> Crop {
         state
             .and_then(|s| s.downcast_ref::<State>())
@@ -195,58 +220,39 @@ impl Component for CropArea {
     fn value(&self, state: Option<&dyn Any>) -> Option<Value> {
         Some(Value::Crop(self.current(state)))
     }
-    fn press(&self, cx: &mut Input<'_>, at: (f64, f64)) {
-        let crop = self.current(cx.state.as_deref());
-        if let Some(s) = cx
-            .state
-            .as_deref_mut()
-            .and_then(|s| s.downcast_mut::<State>())
-        {
-            s.start = Some((at, crop));
-        }
-        cx.effects.capture = Capture::Take;
-        cx.effects.arm = true;
-        cx.effects.focus = true;
+    fn drag_behavior(&self, _cx: &Input<'_>) -> Option<Drag> {
+        Some(Drag::offset())
     }
-    fn drag(&self, cx: &mut Input<'_>, at: (f64, f64)) {
-        let Some(read) = cx.context else {
-            return;
-        };
-        let before = self.current(cx.state.as_deref());
-        let Some(s) = cx
-            .state
-            .as_deref_mut()
-            .and_then(|s| s.downcast_mut::<State>())
-        else {
-            return;
-        };
-        let Some(((x, y), from)) = s.start else {
-            return;
-        };
-        // The picture follows the pointer: the square goes the other way, in picture pixels.
-        let scale = Self::square(read.rect)[2] / from.side;
-        let crop = from.moved(self.size, -(at.0 - x) / scale, -(at.1 - y) / scale);
-        s.held = Some(crop);
-        if crop != before {
-            s.moved = Some(Value::Crop(crop));
-            cx.effects.redraw = true;
+    fn drag_value(&self, cx: &mut Input<'_>, value: DragValue) {
+        match value {
+            DragValue::OffsetStarted => {
+                let crop = self.current(cx.state.as_deref());
+                if let Some(s) = cx
+                    .state
+                    .as_deref_mut()
+                    .and_then(|s| s.downcast_mut::<State>())
+                {
+                    s.start = Some(crop);
+                }
+            }
+            DragValue::OffsetChanged(dx, dy) => self.move_crop(cx, dx, dy),
+            DragValue::OffsetFinished(..) => {
+                let crop = self.current(cx.state.as_deref());
+                if let Some(s) = cx
+                    .state
+                    .as_deref_mut()
+                    .and_then(|s| s.downcast_mut::<State>())
+                {
+                    *s = State {
+                        set: Some(crop),
+                        ..State::default()
+                    };
+                }
+                cx.effects.activate = true;
+                cx.effects.value = Some(Value::Crop(crop));
+            }
+            _ => {}
         }
-    }
-    fn release(&self, cx: &mut Input<'_>, _at: (f64, f64)) {
-        let crop = self.current(cx.state.as_deref());
-        if let Some(s) = cx
-            .state
-            .as_deref_mut()
-            .and_then(|s| s.downcast_mut::<State>())
-        {
-            *s = State {
-                set: Some(crop),
-                ..State::default()
-            };
-        }
-        cx.effects.capture = Capture::Release;
-        cx.effects.activate = true;
-        cx.effects.value = Some(Value::Crop(crop));
     }
     fn key(&self, cx: &mut Input<'_>, key: crate::KeyInput) {
         use crate::KeyInput::*;

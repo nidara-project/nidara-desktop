@@ -178,6 +178,7 @@ impl Component for SliderControl {
                 cx.effects.activate = true;
                 cx.effects.value = Some(Value::Number(value));
             }
+            _ => {}
         }
     }
     fn step_behavior(&self, cx: &Input<'_>) -> Option<Step> {

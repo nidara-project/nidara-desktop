@@ -5,20 +5,27 @@
 use crate::components::{Capture, Component, Input};
 use crate::{Axis, KeyInput, SliderRange};
 
-/// A captured drag along a track. The track tells the behaviour where the minimum sits and
-/// how far away the maximum is. A negative span puts the maximum before the minimum.
-pub struct Drag {
-    axis: Axis,
-    start: f64,
-    span: f64,
-    range: ValueRange,
+/// Pointer capture for a stepped track or a displacement from the press.
+pub struct Drag(DragMode);
+
+enum DragMode {
+    Track {
+        axis: Axis,
+        start: f64,
+        span: f64,
+        range: ValueRange,
+    },
+    Offset,
 }
 
-/// What a captured track drag reports to the widget.
+/// What a captured drag reports to the widget.
 pub enum DragValue {
     Started(f64),
     Changed(f64),
     Finished,
+    OffsetStarted,
+    OffsetChanged(f64, f64),
+    OffsetFinished(f64, f64),
 }
 
 #[derive(Clone, Copy)]
@@ -29,46 +36,71 @@ pub(crate) enum DragPhase {
 }
 
 impl Drag {
+    /// A track whose signed span runs from the minimum to the maximum.
     pub fn track(range: &SliderRange, axis: Axis, start: f64, span: f64) -> Self {
-        Self {
+        Self(DragMode::Track {
             axis,
             start,
             span,
             range: range.range(),
-        }
+        })
     }
 
-    fn at(&self, (x, y): (f64, f64)) -> f64 {
-        let along = match self.axis {
-            Axis::Horizontal => x,
-            Axis::Vertical => y,
-        };
-        let fraction = (along - self.start) / self.span;
-        f64::from(self.range.at(fraction as f32))
+    /// The pointer displacement in input coordinates since the initial press.
+    pub fn offset() -> Self {
+        Self(DragMode::Offset)
     }
 
     pub(crate) fn dispatch(
         part: &(impl Component + ?Sized),
         cx: &mut Input<'_>,
-        at: (f64, f64),
+        (x, y): (f64, f64),
         phase: DragPhase,
     ) -> bool {
-        let Some(drag) = part.drag_behavior(cx) else {
+        let Some(Self(mode)) = part.drag_behavior(cx) else {
             return false;
         };
-        let value = match phase {
+        let value = match mode {
+            DragMode::Track {
+                axis,
+                start,
+                span,
+                range,
+            } => {
+                let along = match axis {
+                    Axis::Horizontal => x,
+                    Axis::Vertical => y,
+                };
+                let at = || f64::from(range.at(((along - start) / span) as f32));
+                match phase {
+                    DragPhase::Press => DragValue::Started(at()),
+                    DragPhase::Motion => DragValue::Changed(at()),
+                    DragPhase::Release => DragValue::Finished,
+                }
+            }
+            DragMode::Offset => match phase {
+                DragPhase::Press => DragValue::OffsetStarted,
+                DragPhase::Motion | DragPhase::Release => {
+                    let Some((origin_x, origin_y)) = cx.capture_origin else {
+                        return false;
+                    };
+                    let (dx, dy) = (x - origin_x, y - origin_y);
+                    match phase {
+                        DragPhase::Release => DragValue::OffsetFinished(dx, dy),
+                        _ => DragValue::OffsetChanged(dx, dy),
+                    }
+                }
+            },
+        };
+        match phase {
             DragPhase::Press => {
                 cx.effects.capture = Capture::Take;
                 cx.effects.arm = true;
                 cx.effects.focus = true;
-                DragValue::Started(drag.at(at))
             }
-            DragPhase::Motion => DragValue::Changed(drag.at(at)),
-            DragPhase::Release => {
-                cx.effects.capture = Capture::Release;
-                DragValue::Finished
-            }
-        };
+            DragPhase::Release => cx.effects.capture = Capture::Release,
+            DragPhase::Motion => {}
+        }
         part.drag_value(cx, value);
         true
     }
