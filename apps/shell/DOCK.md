@@ -274,6 +274,11 @@ focus never starts on one); there the arrow away from the edge grows the icons b
 and the arrow toward it shrinks them, and a reader's `SetValue` is clamped and sent the
 same way. No resize cursor yet: the toolkit has no cursor shapes.
 
+A menu or the chooser belongs to the item it opened over (`Host::hold_for`, VIEW.md §34):
+a reader hears that item expanded and the popup's rows under it, and a popup opened from
+the keyboard gives the focus back to its item when it closes. The menu opened on the dock's
+empty part belongs to no item and is heard under the dock's window.
+
 **Folders and files (D3).** Pinned folders and files share the right-hand section with
 minimized windows and Trash (#1026). They follow minimized windows and stay beside
 Trash, with no separator inside that group. The stored layout is one list; `model.rs` puts

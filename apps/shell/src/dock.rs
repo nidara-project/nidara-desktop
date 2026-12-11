@@ -889,6 +889,9 @@ impl Dock {
             |i| i.label.clone(),
         );
         let anchor = item.map(|i| i.key.clone());
+        // The menu belongs to the item it opened over, the separator's (the dock's own menu)
+        // included; from the empty dock it belongs to none.
+        let owner = slot.map(|n| nk::Key(item_control(&self.frame.view.items[n].key)));
         let side = self.side();
         self.popups += 1;
         let look = self.look.as_mut().unwrap();
@@ -912,7 +915,11 @@ impl Dock {
         );
         match opened {
             Ok((p, menu)) => {
-                self.host.hold(w, nk::Held::Menu(menu));
+                let menu = nk::Held::Menu(menu);
+                match owner {
+                    Some(key) => self.host.hold_for(w, menu, self.strip, key, keyboard),
+                    None => self.host.hold(w, menu),
+                }
                 self.popup = Some(Overlay::Menu(Box::new(p)));
             }
             Err(e) => eprintln!("nidara-shell: the menu did not open: {e}"),
@@ -971,7 +978,9 @@ impl Dock {
         look.refresh();
         match Chooser::open(w, look, request) {
             Ok((c, popover)) => {
-                self.host.hold(w, nk::Held::Popover(popover));
+                let owner = nk::Key(item_control(&self.frame.view.items[slot].key));
+                self.host
+                    .hold_for(w, nk::Held::Popover(popover), self.strip, owner, keyboard);
                 self.popup = Some(Overlay::Chooser(Box::new(c)));
             }
             Err(e) => eprintln!("nidara-shell: the chooser did not open: {e}"),
@@ -1197,28 +1206,14 @@ impl Dock {
         for node in tree.nodes.values_mut() {
             node.states.hidden = hidden;
         }
-        // An open popup's rows join the dock's tree, under its root: the dock's own items
+        // An open popup's rows are heard under the item it belongs to: the dock's own items
         // keep their place but lose the focus and their actions while it is open (#971).
-        if let Some(menu) = self
-            .popup
-            .as_mut()
-            .and_then(|p| p.semantics(&mut self.host, w))
-        {
+        if self.popup.is_some() && self.host.held().is_some() {
             for node in tree.nodes.values_mut() {
                 node.actions.clear();
                 node.states.focused = false;
             }
-            let children = menu.nodes[&menu.root].children.clone();
-            tree.nodes
-                .get_mut(&tree.root)
-                .unwrap()
-                .children
-                .extend(children);
-            for (id, node) in menu.nodes {
-                if id != menu.root {
-                    tree.nodes.insert(id, node);
-                }
-            }
+            self.host.place_held(&mut tree, w);
         }
         // A request stays good while the tree keeps its shape (a popup opened or closed,
         // items came or went renews it), not on every repaint, so an action a reader took is
