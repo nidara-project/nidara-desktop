@@ -766,3 +766,98 @@ fn grid_tiles_keep_their_width_and_a_header_stays_over_the_rows() {
         "{header:?} over {first:?}"
     );
 }
+
+/// A multiple-selection list of 100 rows, `selected` chosen, `cursor` the current row.
+fn lay_multiple(s: &mut ViewState, source: &Source, selected: &[usize], cursor: usize) {
+    for _ in 0..5 {
+        let mut list = LongList::new(100, cursor, 32.);
+        list.multiple = Some(MultipleSelection {
+            selected: selected.iter().copied().collect(),
+            anchor: Some(cursor),
+            changed: "selection".into(),
+        });
+        let n = list.node(
+            "list",
+            "Records",
+            "select",
+            s.window(&LongList::scroll_key(&"list".into())),
+            source,
+        );
+        s.layout(
+            &n,
+            (320., 256.),
+            1.,
+            crate::tests::tokens().with_types(&crate::tests::types()),
+            &mut crate::tests::backend(),
+            Instant::now(),
+        );
+        assert!(
+            s.component_errors().is_empty(),
+            "{:?}",
+            s.component_errors()
+        );
+        if s.take_host_requests().is_empty() {
+            return;
+        }
+    }
+    panic!("range rebuild did not converge");
+}
+
+#[test]
+fn a_row_is_picked_through_select_with_ctrl_and_shift_and_the_list_keeps_the_focus() {
+    let mut s = ViewState::new(100);
+    let source = Source::default();
+    lay_multiple(&mut s, &source, &[1], 1);
+    let at = |s: &mut ViewState, row: f64| s.pointer_motion(30., 16. + 32. * row);
+    let ctrl = nk_wayland::PointerModifiers {
+        ctrl: true,
+        ..Default::default()
+    };
+    let shift = nk_wayland::PointerModifiers {
+        shift: true,
+        ..Default::default()
+    };
+    // Ctrl adds row 3; the list reports it, and has the focus, not the row.
+    at(&mut s, 3.);
+    let a = s
+        .button_with_modifiers(true, Instant::now(), ctrl)
+        .expect("picked on the press");
+    assert_eq!(a.key, Key::from("list"));
+    assert_eq!(a.action, "selection");
+    assert_eq!(
+        a.value,
+        Some(Value::Selection {
+            cursor: 3,
+            anchor: 3,
+            indices: [1, 3].into_iter().collect(),
+        })
+    );
+    assert_eq!(s.focus(), Some(&Key::from("list")));
+    assert!(
+        s.button(false, Instant::now()).is_none(),
+        "nothing on the release"
+    );
+    lay_multiple(&mut s, &source, &[1, 3], 3);
+    // Shift extends from the anchor to row 5.
+    at(&mut s, 5.);
+    let a = s
+        .button_with_modifiers(true, Instant::now(), shift)
+        .unwrap();
+    assert_eq!(
+        a.value,
+        Some(Value::Selection {
+            cursor: 5,
+            anchor: 3,
+            indices: [3, 4, 5].into_iter().collect(),
+        })
+    );
+    s.button(false, Instant::now());
+    // The rows are no stops of their own: Tab leaves the list.
+    s.request(&"list".into(), false);
+    s.key(KeyInput::Tab);
+    assert!(
+        s.focus().is_none_or(|k| !k.0.starts_with("list/")),
+        "{:?}",
+        s.focus()
+    );
+}

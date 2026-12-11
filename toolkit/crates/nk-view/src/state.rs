@@ -65,6 +65,17 @@ pub enum KeyInput {
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Press;
 
+/// Input behaviour for a member of a selection another control keeps: a list's row, as GTK's
+/// list item is to its list view. The pointer going down on it hands `owner` the member's
+/// `item` with the modifiers and the clicks it came with (`Component::pick`); the owner
+/// decides what is chosen and has the keys and the reader. The member shows the pointer over
+/// it and the press, as any control.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Select {
+    pub owner: Key,
+    pub item: usize,
+}
+
 impl Press {
     fn arm(self, cx: &mut Input<'_>) {
         cx.effects.arm = true;
@@ -1785,6 +1796,17 @@ impl ViewState {
                 1
             };
             self.last_click = Some((key.clone(), now, at));
+            if let Some(select) = self.placed[i]
+                .part()
+                .and_then(|p| p.component().select_behavior())
+            {
+                let owner = self.index(&select.owner)?;
+                self.press = Some(key);
+                self.focus_visible = false;
+                let effects =
+                    self.component_input(owner, |c, cx| c.pick(cx, select.item, at, modifiers))?;
+                return self.activated(owner, effects);
+            }
             let effects = self.component_input(i, |c, cx| {
                 if let Some(press) = c.press_behavior() {
                     press.arm(cx);
@@ -1825,6 +1847,14 @@ impl ViewState {
         let pressed = self.press.take()?;
         let i = self.pointer.and_then(|pt| self.hit(pt))?;
         if self.placed[i].key != pressed {
+            return None;
+        }
+        if self.placed[i]
+            .part()
+            .is_some_and(|p| p.component().select_behavior().is_some())
+        {
+            // The owner had it all on the press.
+            self.pending = true;
             return None;
         }
         let at = self.pointer.unwrap_or_default();

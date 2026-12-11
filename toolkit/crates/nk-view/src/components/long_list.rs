@@ -76,7 +76,6 @@ enum Select {
 struct State {
     model: Option<(usize, Option<Key>)>,
     pending: Option<usize>,
-    hover: Option<usize>,
     last_clicked: Option<Key>,
     reveal: bool,
     requested: Option<Range<usize>>,
@@ -256,19 +255,6 @@ impl LongList {
     }
     fn clip(&self, read: &Read<'_>) -> Option<Rect> {
         crate::layout::intersect(self.viewport(read)?.0, read.visible)
-    }
-    fn hit(&self, read: &Read<'_>, at: (f64, f64)) -> Option<usize> {
-        let viewport = self.clip(read)?;
-        if !inside(viewport, at) {
-            return None;
-        }
-        self.rows
-            .iter()
-            .find(|row| {
-                self.row_rect(read, &row.item)
-                    .is_some_and(|r| inside(r, at))
-            })
-            .map(|r| r.index)
     }
     fn choose(&self, cx: &mut Input<'_>, index: usize) {
         cx.effects.handled = true;
@@ -500,20 +486,36 @@ impl Component for LongList {
                 } else {
                     inset
                 };
-                let cell = Node::row(
+                // The row is a control the pointer picks (`Select`): the keys pass it by and
+                // a reader hears it through the list, as an option.
+                let mut cell = Node::control(
                     key.clone(),
-                    vec![
-                        Node::row(format!("{}/leading", key.0), vec![]).width(inset),
-                        match &self.table {
-                            Some(t) => self.table_cells(t, cx, row.index, &key),
-                            None => row.content.clone(),
-                        }
-                        .grow(),
-                        Node::row(format!("{}/trailing", key.0), vec![]).width(inset),
-                    ],
+                    row.item.name.clone(),
+                    String::new(),
+                    Node::row(
+                        format!("{}/body", key.0),
+                        vec![
+                            Node::row(format!("{}/leading", key.0), vec![]).width(inset),
+                            match &self.table {
+                                Some(t) => self.table_cells(t, cx, row.index, &key),
+                                None => row.content.clone(),
+                            }
+                            .grow(),
+                            Node::row(format!("{}/trailing", key.0), vec![]).width(inset),
+                        ],
+                    )
+                    .align(crate::Align::Center),
                 )
-                .align(crate::Align::Center)
-                .height(self.row_height);
+                .height(self.row_height)
+                .pointer_only()
+                .presentational();
+                if let Kind::Control(c) = &mut cell.kind {
+                    c.part = Some(Box::new(Part::ListViewRow(ListViewRow {
+                        owner: cx.key.clone(),
+                        item: row.index,
+                        selected: self.is_selected(row.index, cx.state),
+                    })));
+                }
                 cells.push(match self.tile_width.filter(|_| self.columns > 1) {
                     // A tile of its own size, whatever the window's: its wash and its hit are
                     // the tile's, never the column's (#1148: a selected tile stretched with
@@ -580,11 +582,9 @@ impl Component for LongList {
                 .state
                 .as_deref_mut()
                 .and_then(|s| s.downcast_mut::<State>())
+                && s.requested.take().is_some()
             {
-                if s.requested.take().is_some() {
-                    s.advance();
-                }
-                s.hover = None;
+                s.advance();
             }
             return;
         }
@@ -628,49 +628,46 @@ impl Component for LongList {
     fn value(&self, state: Option<&dyn Any>) -> Option<Value> {
         self.current(state).map(|index| self.selection_value(index))
     }
+    fn contains_controls(&self) -> bool {
+        true
+    }
     fn pointer_motion(&self, cx: &mut Input<'_>, at: (f64, f64)) {
         if let Some(t) = &self.table {
             self.table_motion(t, cx, Some(at));
-        }
-        let hover = cx.context.as_ref().and_then(|r| self.hit(r, at));
-        if let Some(s) = cx
-            .state
-            .as_deref_mut()
-            .and_then(|s| s.downcast_mut::<State>())
-            && s.hover != hover
-        {
-            s.hover = hover;
-            cx.effects.redraw = true;
         }
     }
     fn pointer_leave(&self, cx: &mut Input<'_>) {
         if let Some(t) = &self.table {
             self.table_motion(t, cx, None);
         }
-        if let Some(s) = cx
-            .state
-            .as_deref_mut()
-            .and_then(|s| s.downcast_mut::<State>())
-            && s.hover.take().is_some()
-        {
-            cx.effects.redraw = true;
-        }
     }
+    /// The pointer on the list but on no row: a table's header.
     fn press_with_modifiers(
         &self,
         cx: &mut Input<'_>,
         at: (f64, f64),
+        _modifiers: nk_wayland::PointerModifiers,
+    ) {
+        if let Some(t) = &self.table {
+            self.table_press(t, cx, at);
+        }
+    }
+    /// A row was pressed (`Select`): chosen, or with Ctrl and Shift added to the selection;
+    /// a second click on the same row activates it.
+    fn pick(
+        &self,
+        cx: &mut Input<'_>,
+        index: usize,
+        at: (f64, f64),
         modifiers: nk_wayland::PointerModifiers,
     ) {
+        cx.effects.handled = true;
         if let Some(t) = &self.table
             && self.table_press(t, cx, at)
         {
             return;
         }
         let Some(read) = cx.context else {
-            return;
-        };
-        let Some(index) = self.hit(&read, at) else {
             return;
         };
         let Some(info) = self.info(index) else {
@@ -839,10 +836,6 @@ impl Component for LongList {
         let Some(viewport) = self.clip(&cx.read) else {
             return;
         };
-        let hover = cx
-            .state
-            .and_then(|s| s.downcast_ref::<State>())
-            .and_then(|s| s.hover);
         let style = &cx.look.tokens.list;
         let radius = cx.look.tokens.radii.px(crate::Radius::Sm);
         cx.canvas.clip(rect(&viewport));
@@ -865,11 +858,6 @@ impl Component for LongList {
                             cx.look.tokens.button.disabled_opacity as f32
                         },
                 );
-                cx.canvas.rounded_rect(rect(&bounds), radius, color);
-            } else if cx.interaction.enabled && cx.interaction.hover && hover == Some(row.index) {
-                let color = cx
-                    .ink(cx.look.tokens.look.primary)
-                    .with_alpha(style.hover_opacity * cx.alpha as f32);
                 cx.canvas.rounded_rect(rect(&bounds), radius, color);
             }
         }
@@ -932,5 +920,53 @@ impl Component for LongList {
                 children: vec![],
             });
         }
+    }
+}
+
+/// A row of a long list: a control the pointer picks, its list choosing (`Select`). It paints
+/// the pointer over it and the press; the list paints the selection.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ListViewRow {
+    owner: Key,
+    item: usize,
+    selected: bool,
+}
+
+impl Component for ListViewRow {
+    fn body(&self, cx: &Build<'_>) -> Node {
+        cx.child.clone()
+    }
+    fn select_behavior(&self) -> Option<crate::state::Select> {
+        Some(crate::state::Select {
+            owner: self.owner.clone(),
+            item: self.item,
+        })
+    }
+    fn focus_outline(&self, _cx: &Read<'_>) -> Option<FocusOutline> {
+        None
+    }
+    fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
+        let i = cx.interaction;
+        if phase != PaintPhase::Under || self.selected || !i.enabled || !(i.hover || i.pressed) {
+            return;
+        }
+        let style = &cx.look.tokens.list;
+        let r = cx.rect;
+        let bounds = [
+            r[0] + style.inset,
+            r[1] + style.inset,
+            (r[2] - 2. * style.inset).max(0.),
+            (r[3] - 2. * style.inset).max(0.),
+        ];
+        let color = cx
+            .ink(cx.look.tokens.look.primary)
+            .with_alpha(style.hover_opacity * cx.alpha as f32);
+        cx.canvas.clip(rect(&cx.visible));
+        cx.canvas.rounded_rect(
+            rect(&bounds),
+            cx.look.tokens.radii.px(crate::Radius::Sm),
+            color,
+        );
+        cx.canvas.pop_clip();
     }
 }
