@@ -57,7 +57,7 @@ pub use sidebar_layout::{BACK, Band, FORWARD, SIDEBAR, Sidebar, SidebarLabels};
 /// sidebar and its navigation, the standard dialogs, the file views, and the shell's cards,
 /// tiles, icon grid and choosers.
 pub mod assemblies {
-    pub use crate::components::{DockCount, DockItem, DockMark, DockSize, WindowEntry, hand_over};
+    pub use crate::components::WindowEntry;
     pub use crate::file_views::{FileList, PathBar, PlacesSidebar};
     pub use crate::font_dialog::{FontChoice, FontDialog, FontDialogLabels, FontSize};
     pub use crate::icon_grid::{IconItem, PanelLayout, panel_layout};
@@ -97,13 +97,14 @@ pub mod node {
 }
 mod widgets;
 pub use widgets::{
-    Adaptive, Arrangement, Avatar, Badge, Button, CheckButton, Column, Crop, DeckPage, DropDown,
-    EmptyState, Entry, Expander, Field, FieldState, FontButton, Grid, Group, Image, ImageCropper,
-    Label, ListBox, ListBoxOption, ListRow, ListView, MenuButton, MenuItem, MenuSeparator, NavPage,
-    NavigationStack, Overlay, PageDeck, Pane, PasswordEntry, Picture, PictureGrid, Placeholder,
-    PopoverButton, Revealer, Row, Scroll, SearchEntry, Segmented, ShortcutHint, SidebarEntry,
-    SidebarList, Slider, SliderEnd, SliderRange, Slot, Spacer, Spinner, Swatches, Switch, Tab,
-    TabButton, TabView, Table, TimeField, Toast, ToastOverlay, Widget, prelude,
+    Adaptive, Arrangement, Avatar, Badge, Button, CheckButton, Column, ControlArea, ControlRange,
+    CountBadge, Crop, DeckPage, DropDown, EmptyState, Entry, Expander, Field, FieldState,
+    FontButton, Grid, Group, Image, ImageCropper, Label, ListBox, ListBoxOption, ListRow, ListView,
+    MenuButton, MenuItem, MenuSeparator, NavPage, NavigationStack, Overlay, PageDeck, Pane,
+    PasswordEntry, Picture, PictureGrid, Placeholder, PopoverButton, ProgressBar, Revealer, Row,
+    Scroll, SearchEntry, Segmented, Shape, ShortcutHint, SidebarEntry, SidebarList, Slider,
+    SliderEnd, SliderRange, Slot, Spacer, Spinner, Swatches, Switch, Tab, TabButton, TabView,
+    Table, TimeField, Toast, ToastOverlay, Widget, hand_over, prelude,
 };
 pub use window::{CONTENT, Window, WindowContent, WindowLook};
 mod window_appearance;

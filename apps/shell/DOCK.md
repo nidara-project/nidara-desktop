@@ -486,7 +486,7 @@ As built:
 - Hyalo gives an `exclusive` top/overlay layer the keyboard at once and keeps it there
   (as sway, KDE and niri do), so the dock gives it back itself: Escape, acting, losing
   the focus, or the focused window changing under it (a click on another window).
-- The tree (built by the kit from the strip's `nk::assemblies::DockItem` controls, published
+- The tree (built by the kit from the strip's `nk::ControlArea` controls, published
   through `nk::Host`, #1296 step 3b): a `Window` named Dock, one `Button` per item in drawn order
   (separators as a `Slider` named Icon size, the size adjuster: its value is the
   committed size in px, `SetValue` asks Config1 for a new one), the state in the description (running, minimized window,

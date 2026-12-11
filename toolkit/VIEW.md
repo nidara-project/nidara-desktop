@@ -232,7 +232,7 @@ whether it stays dark) and a `LayerModel` (its tree, laid across the whole surfa
 activation means; `poll` for background results; `done` to close). The kit loads the look and
 follows the appearance, routes the events, answers the reader, and paints. Glass is the model's,
 as anywhere: a `Pane` in its tree. The gallery's window page opens one ("Open a layer panel").
-Still to come: the dock rebuilt on the kit, in steps (#1296 step 3; §34 is the first).
+The dock is the shell's, built from the kit's pieces (#1296 step 3; §34 has the pieces it uses).
 `nk::run_window` stays the way an app runs a window from a model. A layer surface gets the
 same helper, `nk::run_layer_surface`, so a panel or a widget board is written like an app.
 
@@ -300,7 +300,7 @@ which has the most behaviour to keep, moves once the host carries its menus and 
 |---|---|---|
 | 2a | `nk_wayland::Toplevel` → `Surface`. **`nk::HostView`**: one view on a surface (layout in a rect, motion, input, panes that take the pointer, reader nodes and requests, glass, paint). The banners and the notification centre drop their glue onto it | Nothing changes. **Done** |
 | 2b | **`nk::Host`**: a surface's views together. It routes the pointer to the view whose pane is under it, moves the keyboard focus between views, splices the reader tree, merges the glass and derives the input region. The bar's surface runs on it, and the control centre with its pages, the launcher and the bar row move to `HostView` | Nothing should change; each view is checked in the harness. **In part:** `Host` is built; the bar's banners, notification centre and control centre take the pointer through it. The control centre is one view whose tree is the page that shows, the grid (clipped to the editor's viewport) or a detail page, swapped like a navigation stack. ✅ The launcher (Apps) runs on a `Host` too: its panel is a view that takes the surface's pointer through the host and answers the reader through `HostView`. ✅ The control centre's edit mode runs on a `Host` of its own: its panel and its size menu are two views, the menu lifted onto a layer over the tiles' in Hyalo, the host routing the layer's pointer to it (no pointer translated by hand). ✅ The bar row is a view too (`apps/shell/src/bar_row.rs`, `Takes::Panes`): one `Pane` per capsule placed by an `Overlay` at barmodel's points, each item a kit `Button` holding an `Image` (a glyph, or a picture through `HostView::paint_with_glyphs`), a `Label` or a painted `Slot` (the battery, the workspace dots); the kit hit-tests, washes (Hyalo's state regions) and reads it, and an item acts on release. ✅ The bar's input region is its host's (`Host::input_region`: the row's capsules, the banners' cards, an open panel; plus the CC's panel, which is the editor's). ✅ Merged paint and glass: the bar paints its views and declares their glass through the host (`Host::paint`, `Host::glass`), each panel moved by its appearing (`Host::set_appear`). The run loop is left |
-| 2c | Menus, popovers and tooltips as widgets that ask their host for room; ✅ `LayerMenu` removed (one `PopupMenu`, on a popup or a layer). **The host holds the focus grab** (above; ✅ the bar holds it for its panels; ✅ it is `nk::Host`'s, `set_transient` / `sync_grab` / `grab_cleared`): the bar stops growing to the output (✅ it reaches its lowest glass, `Bar::reach`), and its panels, the launcher and its menus move to it. **In part:** a view asks for room under a point with `HostView::show_under` (its natural size, centred, kept inside a span), first used by the bar's volume panel (#1305), and the bar's Wi-Fi and battery panels are their own views too; ✅ a bar panel is a surface of its own: each floats on a layer of the bar's (`Host::float`), so the bar's surface stays its strip while one is open; a popup keeps inside a span with `PopoverPlacement::room` / `MenuPlacement::room` (the bar's menus keep the capsules' gap); ✅ one popup for all three: the tooltip stands on the `Shell` menus and popovers share (passive, its gap from the anchor), so placement, sizing, glass and the D5 ground are one code; ✅ the host holds an owner's list and popover, the window's tooltip (which gives way to any of them), and a popup the app opened itself with no owner in a view (`Host::hold`, `nk::Held`: the bar's system and tray menus), or one it opened for a control of a view (`Host::hold_for`: the dock's item menus and window chooser, §34). It works on a surface with no views. The dock is rebuilt on the kit once the rest of the toolkit is done (owner, 2026-12-10): its icons become pieces, and its menus and tooltips then belong to them | A click outside a panel also reaches the window under it; a panel takes the keyboard as it opens; a bar panel can be a surface of its own |
+| 2c | Menus, popovers and tooltips as widgets that ask their host for room; ✅ `LayerMenu` removed (one `PopupMenu`, on a popup or a layer). **The host holds the focus grab** (above; ✅ the bar holds it for its panels; ✅ it is `nk::Host`'s, `set_transient` / `sync_grab` / `grab_cleared`): the bar stops growing to the output (✅ it reaches its lowest glass, `Bar::reach`), and its panels, the launcher and its menus move to it. **In part:** a view asks for room under a point with `HostView::show_under` (its natural size, centred, kept inside a span), first used by the bar's volume panel (#1305), and the bar's Wi-Fi and battery panels are their own views too; ✅ a bar panel is a surface of its own: each floats on a layer of the bar's (`Host::float`), so the bar's surface stays its strip while one is open; a popup keeps inside a span with `PopoverPlacement::room` / `MenuPlacement::room` (the bar's menus keep the capsules' gap); ✅ one popup for all three: the tooltip stands on the `Shell` menus and popovers share (passive, its gap from the anchor), so placement, sizing, glass and the D5 ground are one code; ✅ the host holds an owner's list and popover, the window's tooltip (which gives way to any of them), and a popup the app opened itself with no owner in a view (`Host::hold`, `nk::Held`: the bar's system and tray menus), or one it opened for a control of a view (`Host::hold_for`: the dock's item menus and window chooser, §34). It works on a surface with no views. The dock's icons are kit pieces (`nk::ControlArea`, §34), and its menus and chooser belong to them | A click outside a panel also reaches the window under it; a panel takes the keyboard as it opens; a bar panel can be a surface of its own |
 | 2d | The lock screen on `Host`; `nk::Window` on `Host`, keeping only window controls, the title band and dialogs. **Done.** ✅ the lock screen is two views of a `Host`, the screen and its menu's list, lifted onto a layer. ✅ `nk::Window` runs on a `Host` of two views, the page and the title band: the host routes the window surface's pointer to the view under it (the band, while it is not on a layer), lifts the band onto its layer (`Host::lift`) and gives it that layer's pointer, and sends a reader's request to the view whose control it names (`Host::knows`). The window keeps its own rules over that: a press on the band where no button is moves the window, the wheel over the band scrolls the page. ✅ The sidebar's pane is lifted by the host too (`Host::lift_pane`, `sync_pane`): the layer follows where the pane is laid out, takes its glass and washes out of the view's frame, and its pointer reaches the view in the surface's coordinates. ✅ The keyboard goes through the host too: the window gives it to the page (`Host::focus`), and keys, the input method, the text field it serves and the loss of focus reach the view with it (`Host::key_event`, `ime`, `text_input`, `blur`); Escape and the history keys stay the window's rules over that. ✅ Its dropdowns' lists are `PopupMenu`'s (`open_list_popup`), no menu code of its own, and the host holds the open one (`Host::open_list`: on a popup where the surface has popups, on a layer where it has none; `close_list`, `choose`, `place_options`), as it does the lock screen's; and the open popover too (`Host::open_popover`, `close_popover`, `sync_popover`: pointing at its button, its content what the button holds now). Nothing of 2d is left in the window. Apps' search pane is lifted the same way (`sync_pane` with `shown` false while an icon is dragged). | Nothing changes |
 | 2e | The sidebar, its navigation and narrow mode live in the level 3 `SidebarLayout` assembly. **Done** (#1325): the window keeps an optional `SidebarLayout` and asks it | Nothing changes |
 
@@ -2532,30 +2532,35 @@ The kit's window names say what each piece is, not who used it first (owner, 202
 | `nk::run_window`, `WindowModel`, `WindowOptions` | The loop that runs a window from an app's model | `run_single_page`, `SinglePage…` |
 | `nk::ActivationRequest` | A request to hand focus to another app (an xdg-activation token) | `AppActivation` |
 | `nk::assemblies::WindowEntry` | Someone else's window as the dock's chooser shows it | `ChooserWindow` |
+| `nk::Shape`, `nk::ProgressBar`, `nk::CountBadge`, `nk::ControlArea` | Pieces over an app's own drawing (§34) | `nk::assemblies::DockMark`, `DockCount`, `DockItem` |
 | `nk_wayland::Surface` | The Wayland surface under a window, a layer surface or a lock surface; not for apps | `nk_wayland::Window`, then `Toplevel` (#1295) |
 
-## 34. The dock's marks and items (#1296 steps 3a to 3c)
+## 34. Pieces over a drawing: shapes, progress, counts and control areas (#1296)
 
-Level 3, `nk::assemblies`: what the dock draws on and around an app's icon, each a drawing that
-fills the rectangle it is placed in (with `Overlay::layer_in`), never a control, so a reader
-hears none of them; the icon they belong to says what they mean.
+Basic pieces for an app that paints its own picture (a dock's icons, a map, a chart) and needs
+the kit's marks on it and the kit's controls over it. Each fills the rectangle it is placed in
+with `Overlay::layer_in`, off the pixel grid if it must glide. The first four are drawings,
+never controls, so a reader hears none of them; the control they belong to says what they mean.
 
-- `DockMark::Fill`: filled and rounded. The running dot, an accepted drop's highlight, the tile
-  under a Trash the icon theme has no picture for.
-- `DockMark::Ring`: the roving focus, a ring just inside its rectangle.
-- `DockMark::Progress`: progress along the icon's foot, its rectangle the track: a dark rim, a
-  faint track, a fill.
-- `DockMark::Rule`: a separator, one device pixel wide, handed from one pixel to the next
-  (`hand_over`) as it moves rather than split across two, which reads as a blurred line.
-- `DockCount`: a count in the icon's corner, a pill in `--nidara-danger` (`Look::danger`) with
-  the figure in the primary ink.
+- `nk::Shape::Fill`: filled and rounded (a dot that says something runs, a drop's highlight).
+- `nk::Shape::Ring`: a ring just inside its rectangle (the focus, where the control under it
+  draws none of its own).
+- `nk::Shape::Line`: one device pixel across its rectangle, handed from one pixel to the next
+  (`nk::hand_over`) as it moves rather than split across two, which reads as a blurred line.
+- `nk::ProgressBar` (`Gtk.ProgressBar`): how far something has come, filling along its width: a
+  dark rim and a faint track, so it reads over any picture, and the fill.
+- `nk::CountBadge` (SwiftUI's `.badge(n)`): how many wait, a pill in `--nidara-danger`
+  (`Look::danger`) with the figure in the primary ink. Not `nk::Badge`, which states a fact.
+- `nk::ControlArea`: a control with no look, placed over what the drawing shows, so the keyboard
+  and a reader reach it. A button heard by its name with its state as the description, or with a
+  `range` (`nk::ControlRange`) an adjuster heard as a slider. It paints nothing, lets the pointer
+  through to the app's drawing, and draws no focus ring of the kit's (the app draws one, as
+  `Shape::Ring`). Enter and a reader's activation report its action; a value a reader sets
+  arrives as `SetValue` on its id.
 
-- `DockItem`: one of the dock's items as a reader and the keyboard know it, placed over its art.
-  A button heard by the item's name with its state as the description, disabled when a click
-  would do nothing; with `size` (`DockSize`), the separator, the dock's size adjuster, a slider.
-  It paints nothing, lets the pointer through, and draws no focus ring of the kit's: the dock's
-  focus is `DockMark::Ring`. Enter and a reader's activation report its action; a value a reader
-  sets arrives as `SetValue` on its id.
+The dock (`apps/shell/src/dock.rs`) is not a kit piece: it is the shell's, built from these and
+`nk::Image` pictures (owner, 2026-12-11: the public kit is for making apps). Its geometry,
+magnification, bounce, auto-hide, drags and drops are its own.
 
 **A popup an item opened is the item's (#1296 step 3c).** The dock opens its menus and window
 chooser itself, where its geometry says, and gives them to the host with `Host::hold_for`
@@ -2569,5 +2574,4 @@ The dock (`apps/shell/src/dock.rs`) builds its strip from these and `nk::Image` 
 `layer_in` each where its geometry puts them, and the kit lays it out and paints it. Its reader
 tree is the strip view's `semantics`, published with `Host::publish`; the roving focus is the
 view's focus. A frame that comes at the size asked for before a resize shows the strip as it was
-laid out at that size, never a blank one. The geometry, magnification, bounce and pointer input
-are still the dock's; #1296's later steps move them into an `nk::Dock` assembly.
+laid out at that size, never a blank one.

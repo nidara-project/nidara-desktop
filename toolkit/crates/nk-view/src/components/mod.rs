@@ -55,8 +55,11 @@ mod context;
 pub use context::*;
 mod adaptive;
 mod badge;
-mod dock_marks;
+mod control_area;
+mod count_badge;
 mod empty_state;
+mod progress_bar;
+mod shape;
 mod shortcut_hint;
 mod toast;
 pub use adaptive::{Adaptive, WidthClass};
@@ -84,12 +87,15 @@ mod window_chooser;
 pub use badge::Badge;
 pub use button::{Button, ButtonAppearance};
 pub use check::Check;
+pub use control_area::{ControlArea, ControlRange};
+pub use count_badge::CountBadge;
 pub use cropper::{Crop, CropArea, Cropper};
-pub use dock_marks::{DockCount, DockItem, DockMark, DockSize, hand_over};
 pub use painted::{Painted, Painter, SlotFrame};
 pub use picture::Picture;
 pub use picture_grid::{PictureGrid, PictureTile};
+pub use progress_bar::ProgressBar;
 pub use segment::Segment;
+pub use shape::{Shape, hand_over};
 pub use shortcut_hint::ShortcutHint;
 pub use spinner::Spinner;
 pub use swatch::Swatch;
@@ -508,9 +514,10 @@ pub enum Part {
     Picture(Picture),
     PictureGrid(PictureGrid),
     PictureTile(PictureTile),
-    DockMark(DockMark),
-    DockCount(DockCount),
-    DockItem(DockItem),
+    Shape(Shape),
+    ProgressBar(ProgressBar),
+    CountBadge(CountBadge),
+    ControlArea(ControlArea),
 }
 impl Part {
     pub fn configured(&self, property: Configure) -> Self {
@@ -570,9 +577,10 @@ impl Part {
             Self::Picture(c) => c,
             Self::PictureGrid(c) => c,
             Self::PictureTile(c) => c,
-            Self::DockMark(c) => c,
-            Self::DockCount(c) => c,
-            Self::DockItem(c) => c,
+            Self::Shape(c) => c,
+            Self::ProgressBar(c) => c,
+            Self::CountBadge(c) => c,
+            Self::ControlArea(c) => c,
         }
     }
 }

@@ -25,7 +25,8 @@
         {"name": "Tabs", "nk": ["nk::TabView", "nk::Tab"], "gtk": "Gtk.Notebook / Adw.TabView + Adw.TabBar", "appkit": "NSTabView", "swiftui": "TabView", "status": "view", "users": "this gallery; a file manager's windows (#1275)", "page": "tabs"},
         {"name": "Tab overview", "nk": ["nk::assemblies::TabOverview", "nk::TabButton"], "gtk": "Adw.TabOverview + Adw.TabButton", "appkit": "NSWindow tab overview (Show All Tabs)", "swiftui": "no equivalent", "status": "view", "users": "this gallery; a file manager's windows (#1275)", "page": "tabs"},
         {"name": "Window chooser", "nk": ["nk::assemblies::WindowChooser"], "gtk": "no equivalent (GNOME Shell's window previews of an app)", "appkit": "no equivalent (App Exposé)", "swiftui": "no equivalent", "status": "view", "users": "the dock (#1186), this gallery", "page": "chooser"},
-        {"name": "Dock marks", "nk": ["nk::assemblies::DockMark", "nk::assemblies::DockCount", "nk::assemblies::DockItem"], "gtk": "no equivalent (GNOME Shell's dash draws its own)", "appkit": "NSDockTile (badge, progress)", "swiftui": "no equivalent", "status": "view", "users": "the dock (#1296), this gallery", "page": "chooser"},
+        {"name": "Shape", "nk": ["nk::Shape"], "gtk": "no equivalent (drawn in a Gtk.DrawingArea)", "appkit": "no equivalent (drawn in an NSView)", "swiftui": "Shape (Circle, RoundedRectangle)", "status": "view", "users": "the dock (#1296), this gallery", "page": "chooser"},
+        {"name": "Control area", "nk": ["nk::ControlArea"], "gtk": "no equivalent", "appkit": "NSAccessibilityElement", "swiftui": ".accessibilityElement() over a drawing", "status": "view", "users": "the dock (#1296), this gallery", "page": "chooser"},
         {"name": "Segmented choice", "nk": ["nk::Segmented"], "gtk": "Gtk.ToggleButton (grouped)", "appkit": "NSSegmentedControl", "swiftui": "Picker with .pickerStyle(.segmented)", "status": "view", "users": "Settings", "page": "segmented"},
         {"name": "Disclosure", "nk": ["nk::Expander"], "gtk": "Gtk.Expander", "appkit": "NSDisclosureButton", "swiftui": "DisclosureGroup", "status": "view", "users": "Settings, this gallery", "page": "disclosure"},
         {"name": "Back and forward", "nk": [], "gtk": "no equivalent", "appkit": "NSPageController", "swiftui": "NavigationStack (path)", "status": "view", "users": "Settings, this gallery (the frame's band)", "page": "window"},
@@ -98,10 +99,10 @@
     {
       "name": "Feedback and dialogs",
       "items": [
-        {"name": "Progress bar", "nk": [], "gtk": "Gtk.ProgressBar", "appkit": "NSProgressIndicator (bar)", "swiftui": "ProgressView(value:)", "status": "missing", "users": ""},
+        {"name": "Progress bar", "nk": ["nk::ProgressBar"], "gtk": "Gtk.ProgressBar", "appkit": "NSProgressIndicator (bar)", "swiftui": "ProgressView(value:)", "status": "view", "users": "the dock (#1296), this gallery", "page": "chooser"},
         {"name": "Spinner", "nk": ["nk::Spinner"], "gtk": "Gtk.Spinner / Adw.Spinner", "appkit": "NSProgressIndicator (spinning)", "swiftui": "ProgressView()", "status": "view", "users": "this gallery", "page": "waiting"},
         {"name": "Level bar", "nk": [], "gtk": "Gtk.LevelBar", "appkit": "NSLevelIndicator", "swiftui": "Gauge", "status": "missing", "users": ""},
-        {"name": "Badge", "nk": [], "gtk": "no equivalent", "appkit": "badge", "swiftui": ".badge(_:)", "status": "hand", "users": "dock, CC"},
+        {"name": "Count badge", "nk": ["nk::CountBadge"], "gtk": "no equivalent", "appkit": "badge", "swiftui": ".badge(_:)", "status": "view", "users": "the dock (#1296), this gallery; CC by hand", "page": "chooser"},
         {"name": "Status badge", "nk": ["nk::Badge"], "gtk": "Gtk.Label (composed)", "appkit": "NSTextField (composed)", "swiftui": "Text in a capsule", "status": "view", "users": "Settings → Apps (#1103 8h)", "page": "text"},
         {"name": "Inline feedback", "nk": [], "gtk": "Adw.Banner (not used)", "appkit": "inline alert", "swiftui": "no equivalent", "status": "missing", "users": ""},
         {"name": "Toast", "nk": ["nk::ToastOverlay", "nk::Toast"], "gtk": "Adw.Toast / Adw.ToastOverlay", "appkit": "no equivalent", "swiftui": "no equivalent", "status": "view", "users": "this gallery", "page": "waiting"},
