@@ -84,6 +84,26 @@ fn a_click_or_enter_on_its_button_asks_for_the_popover_and_reports_nothing() {
     assert!(opens(&mut s).is_empty());
 }
 
+/// Its button attaches `Press`: Enter and Space are the behaviour's, and the keys it leaves
+/// reach the button, whose arrows open the popover too. A press released off it opens nothing.
+#[test]
+fn its_arrows_open_it_beside_press_and_a_release_off_it_does_not() {
+    let mut s = ViewState::new(100);
+    lay(&mut s, &view(true, 40.));
+    s.request(&"vol".into(), false);
+    s.key(KeyInput::Down);
+    assert_eq!(opens(&mut s), [Key::from("vol")], "Down opens it");
+    s.key(KeyInput::Left);
+    assert!(opens(&mut s).is_empty(), "Left is not one of its keys");
+    let r = s.rect(&"vol".into()).unwrap();
+    s.pointer_motion(r[0] + r[2] / 2., r[1] + r[3] / 2.);
+    s.button(true, Instant::now());
+    let o = s.rect(&"other".into()).unwrap();
+    s.pointer_motion(o[0] + o[2] / 2., o[1] + o[3] / 2.);
+    s.button(false, Instant::now());
+    assert!(opens(&mut s).is_empty(), "released off its button");
+}
+
 #[test]
 fn the_window_reads_what_the_popover_holds_now_and_nothing_while_disabled() {
     let mut s = ViewState::new(100);

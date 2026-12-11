@@ -1832,7 +1832,9 @@ impl ViewState {
             && let Some(effects) = self.component_input(i, |c, cx| {
                 if let Some(press) = c.press_behavior() {
                     press.key(cx, k, |cx| c.activate(cx));
-                } else {
+                }
+                // A key the attached `Press` leaves is the widget's: a combo box's arrows.
+                if !cx.effects.handled {
                     c.key(cx, k);
                 }
             })

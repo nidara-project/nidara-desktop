@@ -45,14 +45,15 @@ impl Component for PopoverButton {
     fn state(&self) -> Option<Box<dyn Any>> {
         Some(Box::<State>::default())
     }
-    fn release(&self, cx: &mut Input<'_>, _at: (f64, f64)) {
+    fn press_behavior(&self) -> Option<Press> {
+        Some(Press)
+    }
+    fn activate(&self, cx: &mut Input<'_>) {
         self.open(cx);
     }
+    /// Up and Down open it too, as a combo box does; Enter and Space are `Press`'s.
     fn key(&self, cx: &mut Input<'_>, key: crate::KeyInput) {
-        if matches!(
-            key,
-            crate::KeyInput::Activate | crate::KeyInput::Up | crate::KeyInput::Down
-        ) {
+        if matches!(key, crate::KeyInput::Up | crate::KeyInput::Down) {
             cx.effects.keyboard_focus = true;
             self.open(cx);
         }
