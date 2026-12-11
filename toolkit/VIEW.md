@@ -445,7 +445,8 @@ whose input is truly its own. Using them is a choice, and a review asks why.
    buttons and `TimeField` too, and the round wash of a button inside a field (Search's clear,
    a password's peek and submit) is a node of its body, no longer a rect computed in the
    widget: every gallery page laid out identically, each wash where the old computation put
-   it. Still on `BodyPlacement`: the window chooser, the long list and the tab overview.
+   it. ✅ The window chooser's tile, the long list and the tab overview's button too, every
+   gallery page laid out identically. No widget is left on `BodyPlacement`.
 5. **The old names leave the API** when nothing uses them: `BodyPlacement`, `FrameSpec::inset`,
    and `Stack::align` and `Layer::across`/`down` as anything but a default.
 

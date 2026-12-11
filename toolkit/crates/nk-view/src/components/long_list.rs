@@ -547,7 +547,7 @@ impl Component for LongList {
         let (header, gap) = match (&self.table, &self.header) {
             (Some(t), _) => (self.table_header(t, cx), cx.look.tokens.table.header_gap),
             (None, Some(header)) => ((**header).clone(), crate::Space::S1),
-            (None, None) => return rows,
+            (None, None) => return rows.across(crate::Align::Stretch),
         };
         let key = cx.key("header");
         let header = Node::row(
@@ -563,11 +563,11 @@ impl Component for LongList {
         Node::column(cx.key("with-header"), vec![header, rows])
             .gap(gap)
             .grow()
+            .across(crate::Align::Stretch)
     }
     fn frame(&self, _look: ComponentLook<'_>) -> FrameSpec {
         FrameSpec {
             least: (0., self.row_height),
-            body: BodyPlacement::Inset,
             ..Default::default()
         }
     }
