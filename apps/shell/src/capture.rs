@@ -344,19 +344,12 @@ fn screenshot(mode: &str, copy: bool, output: &str) -> Result<String, String> {
                 cmd.args(["-g", &select_region()?]);
             }
             "window" => {
-                let windows = crate::hyalo::request(serde_json::json!({"request":"windows"}))?;
-                let w = windows["windows"]
-                    .as_array()
-                    .and_then(|ws| ws.iter().find(|w| w["focused"] == true))
+                let windows = nidara_hyalo_ipc::client::windows().map_err(|e| e.to_string())?;
+                let w = windows
+                    .iter()
+                    .find(|w| w.focused)
                     .ok_or("no focused window")?;
-                let number = |k: &str| w[k].as_i64().ok_or("missing window geometry");
-                let geometry = format!(
-                    "{},{} {}x{}",
-                    number("x")?,
-                    number("y")?,
-                    number("width")?,
-                    number("height")?
-                );
+                let geometry = format!("{},{} {}x{}", w.x, w.y, w.width, w.height);
                 validate_geometry(&geometry)?;
                 cmd.args(["-g", &geometry]);
             }

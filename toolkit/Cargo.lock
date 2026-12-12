@@ -1275,6 +1275,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "nidara-hyalo-ipc"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "nidara-kit"
 version = "0.1.0"
 dependencies = [
@@ -1339,6 +1347,7 @@ dependencies = [
  "libc",
  "libloading",
  "nidara-access",
+ "nidara-hyalo-ipc",
  "nidara-kit",
  "nidara-shell-ipc",
  "nk-a11y",

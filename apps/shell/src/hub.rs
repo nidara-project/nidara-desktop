@@ -11,7 +11,7 @@ use crate::prefs::Prefs;
 use crate::shell1::{self, Status};
 use nk_render::Raster;
 use nk_wayland::{OutputId, Waker};
-use serde_json::{Value, json};
+use serde_json::Value;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -1450,9 +1450,10 @@ impl Hub {
                 worker(move || crate::hyalo::act(verb, id));
             }
             Request::Targets { output, targets } => {
-                let targets: serde_json::Map<String, Value> = targets
+                // By window id as a string: a JSON key is one (nidara-hyalo-ipc `MinimizeTargets`).
+                let targets = targets
                     .into_iter()
-                    .map(|(id, r)| (id.to_string(), json!(r)))
+                    .map(|(id, r)| (id.to_string(), r))
                     .collect();
                 send_targets(output, targets);
             }
@@ -1802,9 +1803,9 @@ fn launch(
 /// magnification moves the strip, and a window on its way follows them, so an older list
 /// must never land after a newer one (a `worker` each could). One thread sends them, only
 /// the newest of each output when several are waiting.
-fn send_targets(output: String, targets: serde_json::Map<String, Value>) {
+fn send_targets(output: String, targets: BTreeMap<String, [f64; 4]>) {
     use std::sync::{Mutex, OnceLock, mpsc};
-    type Targets = (String, serde_json::Map<String, Value>);
+    type Targets = (String, BTreeMap<String, [f64; 4]>);
     static QUEUE: OnceLock<Mutex<mpsc::Sender<Targets>>> = OnceLock::new();
     let queue = QUEUE.get_or_init(|| {
         let (tx, rx) = mpsc::channel::<Targets>();
@@ -1815,7 +1816,12 @@ fn send_targets(output: String, targets: serde_json::Map<String, Value>) {
                     let mut newest = BTreeMap::from([first]);
                     newest.extend(rx.try_iter());
                     for (output, targets) in newest {
-                        let sent = crate::hyalo::request(json!({"request": "minimize_targets", "output": output, "namespace": crate::dock::NAMESPACE, "targets": targets}));
+                        let sent =
+                            crate::hyalo::request(&nidara_hyalo_ipc::Request::MinimizeTargets {
+                                output,
+                                namespace: crate::dock::NAMESPACE.into(),
+                                targets,
+                            });
                         if let Err(e) = sent {
                             eprintln!("nidara-shell: request failed: {e}");
                         }

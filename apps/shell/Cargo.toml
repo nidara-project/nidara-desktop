@@ -26,6 +26,8 @@ png = "0.18"
 resvg = { version = "0.45", default-features = false }
 nidara-access = { path = "../../crates/nidara-access" }
 nidara-shell-ipc = { path = "../../crates/nidara-shell-ipc" }
+# Hyalo's IPC types and client, shared with Hyalo and sessiond (#1071).
+nidara-hyalo-ipc = { path = "../../crates/nidara-hyalo-ipc" }
 nk-a11y = { path = "../../toolkit/crates/nk-a11y" }
 nk-icons = { path = "../../toolkit/crates/nk-icons" }
 nk-render = { path = "../../toolkit/crates/nk-render" }
