@@ -234,10 +234,27 @@ struct Key {
     written: Option<SystemTime>,
 }
 
-/// A decoded picture for one output, or `None` when neither the file nor the default decoded.
-struct Decoded {
+/// What a picture is decoded for on one output: its key, its size in output pixels and, where
+/// the picture depends on it, the output's scale. A centred picture keeps its own size in
+/// logical pixels, so a change of scale alone (1 to 2 at the same mode) decodes it again; a
+/// fill, a fit and a colour cover the same output pixels whatever the scale, and are kept.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Target {
     key: Key,
     size: (i32, i32),
+    scale: Option<u64>,
+}
+
+impl Target {
+    fn new(key: Key, size: (i32, i32), scale: f64) -> Self {
+        let scale = (key.choice.fit == Fitting::Center).then_some(scale.to_bits());
+        Self { key, size, scale }
+    }
+}
+
+/// A decoded picture for one output, or `None` when neither the file nor the default decoded.
+struct Decoded {
+    target: Target,
     bgra: Option<Vec<u8>>,
 }
 
@@ -258,8 +275,9 @@ static SHARED: LazyLock<Mutex<Shared>> = LazyLock::new(Default::default);
 
 struct Layer {
     buffer: MemoryRenderBuffer,
-    key: Key,
-    size: (i32, i32),
+    target: Target,
+    /// The output's scale it was made at: a change runs only between pictures of one size and scale.
+    at_scale: f64,
 }
 
 /// What one output shows, kept in its user data.
@@ -269,8 +287,8 @@ struct Shown {
     /// The picture `now` is replacing, while it does.
     before: Option<Layer>,
     running: Option<Running>,
-    /// A picture and size nothing could be decoded for: not tried again each frame.
-    failed: Option<(Key, (i32, i32))>,
+    /// A picture, size and scale nothing could be decoded for: not tried again each frame.
+    failed: Option<Target>,
 }
 
 struct ShownData(Mutex<Shown>);
@@ -363,8 +381,11 @@ fn decode(choice: &Choice, default: &Path, (w, h): (i32, i32), scale: f64) -> Op
         Ok(picture)
     };
     let [r, g, b] = choice.color;
-    let mut canvas = image::RgbaImage::from_pixel(w as u32, h as u32, image::Rgba([r, g, b, 255]));
-    if choice.fit != Fitting::Color {
+    // The colour around the picture; a fill covers it all and never needs it.
+    let backdrop = || image::RgbaImage::from_pixel(w as u32, h as u32, image::Rgba([r, g, b, 255]));
+    let canvas = if choice.fit == Fitting::Color {
+        backdrop()
+    } else {
         let picture = match read(&choice.path) {
             Ok(p) => p,
             Err(err) => {
@@ -392,12 +413,14 @@ fn decode(choice: &Choice, default: &Path, (w, h): (i32, i32), scale: f64) -> Op
         };
         if choice.fit == Fitting::Fill {
             // Covers it all: drawn as it is, opaque whatever the file says.
-            canvas = placed.into_rgba8();
+            placed.into_rgba8()
         } else {
+            let mut canvas = backdrop();
             let (x, y) = ((w as i64 - placed.width() as i64) / 2, (h as i64 - placed.height() as i64) / 2);
             image::imageops::overlay(&mut canvas, &placed.into_rgba8(), x, y);
+            canvas
         }
-    }
+    };
     let mut bytes = canvas.into_raw();
     // RGBA in the file's order to little-endian ARGB, and opaque whatever the file says.
     for px in bytes.as_chunks_mut::<4>().0 {
@@ -407,9 +430,10 @@ fn decode(choice: &Choice, default: &Path, (w, h): (i32, i32), scale: f64) -> Op
     Some(bytes)
 }
 
-fn layer(bgra: &[u8], key: Key, size: (i32, i32)) -> Layer {
+fn layer(bgra: &[u8], target: Target, at_scale: f64) -> Layer {
+    let size = target.size;
     let opaque = vec![Rectangle::from_size(Size::from(size))];
-    Layer { buffer: MemoryRenderBuffer::from_slice(bgra, Fourcc::Argb8888, size, 1, Transform::Normal, Some(opaque)), key, size }
+    Layer { buffer: MemoryRenderBuffer::from_slice(bgra, Fourcc::Argb8888, size, 1, Transform::Normal, Some(opaque)), target, at_scale }
 }
 
 /// The wallpaper on `output`, front to back: the picture, and under it the one it is
@@ -445,26 +469,26 @@ pub fn elements<R: HyaloRenderer>(
         };
         let choice = want.wallpaper.of(shared.identities.get(&name)).clone();
         let key = Key { written: want.written.get(&choice.path).copied().flatten(), choice };
+        let target = Target::new(key, size, scale);
         let change = want.change;
-        // What a thread brought for an older choice or another size is dropped.
-        if let Some(d) = shared.ready.remove(&name).filter(|d| d.key == key && d.size == size) {
+        // What a thread brought for an older choice, another size or another scale is dropped.
+        if let Some(d) = shared.ready.remove(&name).filter(|d| d.target == target) {
             arrived = Some((d, change));
         }
-        let have = shown.now.as_ref().map(|l| (&l.key, l.size));
-        let wanted = Some((&key, size));
-        let failed = shown.failed.as_ref().map(|(k, s)| (k, *s));
-        if arrived.is_none() && have != wanted && failed != wanted && !shared.pending.contains(&name) {
+        let have = shown.now.as_ref().map(|l| &l.target);
+        let wanted = Some(&target);
+        if arrived.is_none() && have != wanted && shown.failed.as_ref() != wanted && !shared.pending.contains(&name) {
             if shown.now.is_none() {
-                first = Some(key);
+                first = Some(target);
             } else {
                 shared.pending.insert(name.clone());
                 let wake = shared.wake.clone();
                 let output = name.clone();
                 std::thread::spawn(move || {
-                    let bgra = decode(&key.choice, Path::new(DEFAULT), size, scale);
+                    let bgra = decode(&target.key.choice, Path::new(DEFAULT), target.size, scale);
                     let mut shared = SHARED.lock().unwrap();
                     shared.pending.remove(&output);
-                    shared.ready.insert(output, Decoded { key, size, bgra });
+                    shared.ready.insert(output, Decoded { target, bgra });
                     if let Some(wake) = wake {
                         wake.ping();
                     }
@@ -473,19 +497,21 @@ pub fn elements<R: HyaloRenderer>(
         }
     }
     // An output's first picture, decoded here: the frame being built is the one that shows it.
-    if let Some(key) = first {
-        let bgra = decode(&key.choice, Path::new(DEFAULT), size, scale);
-        arrived = Some((Decoded { key, size, bgra }, None));
+    if let Some(target) = first {
+        let bgra = decode(&target.key.choice, Path::new(DEFAULT), target.size, scale);
+        arrived = Some((Decoded { target, bgra }, None));
     }
     if let Some((decoded, change)) = arrived {
         match decoded.bgra {
             Some(bgra) => {
-                let old = shown.now.replace(layer(&bgra, decoded.key, size));
+                let old = shown.now.replace(layer(&bgra, decoded.target, scale));
                 shown.failed = None;
                 // A change is between two pictures of one size: after a change of mode or scale
                 // the new one is simply shown.
                 match (old, change.filter(|_| !reduce_motion)) {
-                    (Some(old), Some((effect, duration))) if old.size == size && !duration.is_zero() => {
+                    (Some(old), Some((effect, duration)))
+                        if old.target.size == size && old.at_scale.to_bits() == scale.to_bits() && !duration.is_zero() =>
+                    {
                         shown.before = Some(old);
                         shown.running = Some(Running {
                             effect,
@@ -502,7 +528,7 @@ pub fn elements<R: HyaloRenderer>(
                     }
                 }
             }
-            None => shown.failed = Some((decoded.key, size)),
+            None => shown.failed = Some(decoded.target),
         }
     }
 
@@ -891,6 +917,15 @@ mod tests {
         assert_eq!(px(&bytes, 100, 68, 50)[0], 128, "its blue half");
         assert_eq!(px(&bytes, 100, 71, 50), [0, 0, 0, 255], "the colour, right of it");
         assert_eq!(px(&bytes, 100, 50, 38), [0, 0, 0, 255], "above it");
+    }
+
+    #[test]
+    fn a_change_of_scale_alone_decodes_again_only_a_centred_picture() {
+        let key = |fit| Key { choice: choice(Path::new("/nowhere/picture.png"), fit, [0, 0, 0]), written: None };
+        assert_ne!(Target::new(key(Fitting::Center), (100, 100), 1.0), Target::new(key(Fitting::Center), (100, 100), 2.0));
+        for fit in [Fitting::Fill, Fitting::Fit, Fitting::Color] {
+            assert_eq!(Target::new(key(fit), (100, 100), 1.0), Target::new(key(fit), (100, 100), 2.0), "{fit:?}");
+        }
     }
 
     #[test]
