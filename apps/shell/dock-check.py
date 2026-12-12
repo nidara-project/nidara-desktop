@@ -607,6 +607,24 @@ def apps_check():
         root.clear_cache()
         return root.get_state_set().contains(Atspi.StateType.ACTIVE)
 
+    def search_control(name):
+        root = apps_node()
+        level = [root] if root else []
+        while level:
+            next_level = []
+            for node in level:
+                if node.get_name() == name:
+                    return node
+                if node.get_role_name() not in ('list', 'scroll pane'):
+                    next_level.extend(children(node))
+            level = next_level
+        return None
+
+    def query_is(value):
+        entry = search_control('Search')
+        return (entry and entry.get_state_set().contains(Atspi.StateType.FOCUSED)
+                and Atspi.Text.get_text(entry.get_text_iface(), 0, -1) == value)
+
     # Hyalo gives the layer the keyboard once it is mapped, a beat after the reader sees
     # it (software Hyalo: ~200 ms); keys sent before then reach whatever had it.
     until('Apps has the keyboard', apps_active)
@@ -619,6 +637,27 @@ def apps_check():
         assert narrowed[0] == 'kitty', narrowed
         time.sleep(1.5)  # software Hyalo draws the answer late
         shot(LOG / 'apps-search.png')
+        # Exercise the layer's real data device and the search's lifted clear button.
+        # Both the reader's field and the app model (the list) must change.
+        def ctrl(code):
+            pipe.write(f'keydown 29\nkey {code}\nkeyup 29\n')
+
+        until('focused Apps query', lambda: query_is('kit'))
+        ctrl(30)  # A
+        until('Apps query selected', lambda: (n := search_control('Search')) and
+              Atspi.Text.get_n_selections(n.get_text_iface()) == 1)
+        ctrl(45)  # X
+        until('Cut clears Apps', lambda: query_is('') and apps_shown() == every)
+        ctrl(47)  # V
+        until('Paste restores the cut query', lambda: query_is('kit') and apps_shown() == narrowed)
+        clear = until('Apps clear button', lambda: search_control('Clear search'))
+        rect = clear.get_component_iface().get_extents(Atspi.CoordType.WINDOW)
+        layer = apps_layers()[0]
+        x, y = layer['x'] + rect.x + rect.width // 2, layer['y'] + rect.y + rect.height // 2
+        pipe.write(f'move {x} {y}\nmove {x + 1} {y}\nclick {x} {y}\n')
+        until('clear returns focus to Apps search', lambda: query_is('') and apps_shown() == every)
+        pipe.write('key 37\nkey 23\nkey 20\n')
+        until('typing after clear filters again', lambda: query_is('kit') and apps_shown() == narrowed)
         pipe.write('key 1\n')  # Escape: clears the search
         until('Escape clears the search', lambda: apps_shown() == every)
         pipe.write('key 1\n')  # Escape again: closes
@@ -761,10 +800,16 @@ try:
         icon_check(globals())
         raise SystemExit(0)
     if os.environ.get('NK_APPS_ONLY') == '1':
+        # A cold dock can publish an empty frame before its strip is laid out.
+        # Give it a pointer turn, then leave before opening the launcher.
+        d = docks()[0]
+        with open(os.environ['HYALO_CONTROL'], 'w', buffering=1) as pipe:
+            pipe.write(f"move {d['x'] + d['width'] // 2} {d['y'] + d['height'] - 35}\n")
+            pipe.write('move 10 150\n')
         until('the dock ready', lambda: (items := walk()) and any(i['name'] == 'kitty' for i in items))
         apps_check()
         (LOG / 'layers.json').write_text(json.dumps(result, indent=2))
-        print('PASS Apps: listed, search, Escape, a click outside closes, toggle', flush=True)
+        print('PASS Apps: listed, search, Cut, Paste, clear and refocus, Escape, outside click, toggle', flush=True)
         raise SystemExit(0)
     if os.environ.get('NK_DOCK_POPUP_ONLY') == '1':
         until('the dock ready for popup checks', lambda: (items := walk()) and any(i['name'] == 'kitty' for i in items))

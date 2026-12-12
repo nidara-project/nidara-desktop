@@ -796,14 +796,39 @@ impl Surface {
         self.sync_ime();
     }
     pub fn copy(&mut self, text: String) {
+        let _ = self.try_copy(text);
+    }
+
+    /// Admit a selection offer before its caller commits a destructive cut. Wayland
+    /// acknowledges neither selection ownership nor a future read by another client.
+    pub fn try_copy(&mut self, text: String) -> Result<()> {
+        if self.closed
+            || self.lock_surface.is_some()
+            || !self.has_keyboard_focus()
+            || self.serial == 0
+        {
+            return Err("no focused clipboard source".into());
+        }
         let (Some(m), Some(d)) = (&self.data_manager, &self.data) else {
-            return;
+            return Err("clipboard unavailable".into());
         };
         let source = m.create_data_source(&self.qh, ());
+        if !source.is_alive() {
+            return Err("clipboard source unavailable".into());
+        }
         source.offer(MIME.into());
         source.offer("text/plain".into());
-        d.set_selection(Some(&source), self.serial);
+        if d.send_request(wl_data_device::Request::SetSelection {
+            source: Some(source.clone()),
+            serial: self.serial,
+        })
+        .is_err()
+        {
+            source.destroy();
+            return Err("clipboard offer failed".into());
+        }
         self.sources.push((source, text));
+        Ok(())
     }
     /// Whether a drop now would be taken, and as which of the drag's types: `Some(mime)`
     /// accepts it as a copy, `None` refuses it (the source shows that). Said again at

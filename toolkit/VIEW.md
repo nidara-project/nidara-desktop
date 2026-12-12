@@ -1753,7 +1753,7 @@ or asking `window.value`. A plain/surface control can attach an application payl
 without per-component state on ViewState. Semantic item targets also retain component type,
 so an old item ID cannot address a new component at the same key.
 
-`Host::request` currently receives `OpenList`, with a `ListSpec` built by the requester:
+`Host::dispatch` receives `OpenList`, with a `ListSpec` built by the requester:
 node, item keys/values, selected item, scroll key and resolved frame presentation. Window
 revalidates the owner and item identities before opening; disabled, missing or changed owners
 are rejected. A look change rebuilds the open list too. Reader selection and list response
@@ -1852,11 +1852,27 @@ so retiring an editor's composition does not discard another control's pending i
 Disabling, hiding or removing the focused field ends its IME context and makes stale replies
 ineligible.
 
-The host fulfils Copy, Paste and TextInput requests. A ReplyTarget contains the owner key,
+Window (including dialogs) and LayerSurface finish input through the same host. After
+input, reader actions, ticks and layout, `Host::dispatch` drains each shown view, including
+requests produced by a response, with a limit of eight passes. Respond and Focus act in the
+originating view. A successful focus request also moves the host's keyboard to that view.
+Actions and overlay requests carry the view ID. Window presents its page's lists and
+popovers. A LayerSurface without a presenter declines those requests with a warning and
+suppresses the trigger's selection action. The lock role uses `dispatch_locked`, presents
+lists on a sublayer and refuses clipboard access. Its field still requests a rebuild.
+After rebuilding the lock surface, call `dispatch_locked` again until it returns
+`rebuild == false`. The host bounds the turn and retires stalled requests before
+the next cursor blink. Window and the layer model loop use the same limit (§18).
+
+Route keys, pointer events and PasteReply through `LayerSurface::event` and apply every
+`Routed::actions()` item. Cut snapshots the selection and waits for `Surface::try_copy`
+before the editor makes one undoable change. Refusal leaves text, selection and undo intact.
+This confirms local submission to the data device. Wayland has no success event for ownership.
+Copy and Cut with an empty selection leave the clipboard alone. A ReplyTarget contains the owner key,
 component TypeId, a process-unique instance and the editor revision. The latest paste intent
 reserves a fresh revision; replies after editing, cursor movement, blur, replacement or a
 newer request are ignored. Instances cannot alias across ViewState lifetimes. The native
-Window allocates clipboard request IDs, so replacing a host cannot recycle a pending wire
+Surface allocates clipboard request IDs, so replacing a host cannot recycle a pending wire
 ID. request_paste returns that ID, with one PasteReply for success/cancel/invalid data or a
 five-second timeout; reads remain bounded by the existing 16 MiB cap. Legacy paste/Event::Paste
 stays available to existing applications. Local Respond/Focus host intents compose a clear
@@ -1879,8 +1895,7 @@ header.navigation.button (24) with header.navigation.edge (4), so its external f
 fits within the 32 px field. State, keyboard, semantics and painting are shared, not a second editor.
 
 Secrets keep the owner-edited display field and the CC's existing bounded/paste/no-copy
-rules. No secret is migrated into Editor or IME. Multiline and numeric entry, Settings'
-actual migration, and a host for shell layer surfaces remain out of this step. Private
+rules. No secret is migrated into Editor or IME. Multiline and numeric entry remain out of this step. Private
 headless/AT-SPI/scripted-IME checks do not establish physical-session or Orca acceptance.
 
 ## 18. Long list and cost measurement (#1103, step 5)

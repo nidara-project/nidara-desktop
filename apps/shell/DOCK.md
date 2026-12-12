@@ -32,7 +32,10 @@ click or key and closes; Escape clears the search, then closes; a click outside 
 locking closes it. A tile held and moved becomes a drag of that app: the panel steps aside
 (no input, nothing drawn) so the dock can take it, and closes when the drag ends. Its own
 AT-SPI tree: a window "Apps", the search field, a list of the apps shown. The nested check
-(§8) opens it, finds the apps, types, clears and closes it.
+(§8, `NK_APPS_ONLY=1`) opens it, finds the apps, types, cuts and pastes through Wayland,
+clicks the clear button, verifies focus by typing again, then clears and closes with Escape.
+The launcher handles its grid shortcuts and passes other keys and paste replies to
+`LayerSurface::event`. The host returns the query changes through `Routed::actions()`.
 If the search or graded blur layer fails to initialise or paint, Apps retires
 both and draws the search on its root until it closes. The search keeps its
 query and keyboard focus.
