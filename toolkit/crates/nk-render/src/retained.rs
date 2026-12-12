@@ -142,9 +142,10 @@ fn damage(old: &[Entry], new: &[Entry], full: BoxRect) -> BoxRect {
 /// Pixel size, scale, left crop and origin: a change of any repaints everything.
 type Geometry = (u16, u16, f64, u16, (f64, f64));
 
-/// A whole frame's pixels with the device-pixel rectangle `[x, y, width, height]` that
-/// changed since the last one.
-pub type Repainted = (Vec<u8>, [u16; 4]);
+/// A whole frame's pixels, shared with the surface that copies them, with the device-pixel
+/// rectangle `[x, y, width, height]` that changed since the last one. The surface lets go
+/// of them before the next repaint, so that one writes them again without a copy.
+pub type Repainted = (Arc<Vec<u8>>, [u16; 4]);
 
 /// A whole frame's pixels, shared with whoever submits them, with the device-pixel
 /// rectangle that changed since the last one (`None`: no pixel did).
@@ -190,7 +191,7 @@ impl RetainedFrame {
         let mut canvas = Self::canvas(size.0, size.1, scale, origin);
         draw(&mut canvas)?;
         self.finish(canvas, 0)?;
-        Ok(self.repainted.map(|r| (self.pixels.to_vec(), r)))
+        Ok(self.repainted.map(|r| (Arc::clone(&self.pixels), r)))
     }
 
     /// Forget the last frame: the next paint is a full one (its surface lost its buffers).
@@ -343,7 +344,7 @@ mod tests {
                 if let Some((pixels, _)) = painted {
                     let mut full = Canvas::at(w, h, scale, origin);
                     scene(&mut full, shift, alpha);
-                    assert!(pixels == full.finish());
+                    assert!(*pixels == full.finish());
                 }
             }
             retained.reset();
@@ -357,6 +358,32 @@ mod tests {
                     .is_some_and(|(_, r)| r == [0, 0, w, h])
             );
         }
+    }
+
+    /// A layer's pixels are lent, not copied: the surface copies what changed into its
+    /// buffer, lets go, and the next repaint writes the same storage again (E1).
+    #[test]
+    fn a_layer_shares_its_pixels_and_the_next_repaint_writes_them_in_place() {
+        let mut retained = RetainedFrame::default();
+        let mut repaint = |shift| {
+            retained
+                .repaint_at((150, 70), 1.25, (0., 0.), |c| {
+                    scene(c, shift, 0.8);
+                    Ok(())
+                })
+                .unwrap()
+                .map(|(pixels, _)| pixels)
+        };
+        let first = repaint(0.).unwrap();
+        let storage = Arc::as_ptr(&first);
+        drop(first);
+        let second = repaint(19.).unwrap();
+        assert!(std::ptr::eq(Arc::as_ptr(&second), storage));
+        assert_eq!(
+            Arc::strong_count(&second),
+            2,
+            "shared with the frame, not a copy"
+        );
     }
 
     #[test]

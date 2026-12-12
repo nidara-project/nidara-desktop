@@ -10,8 +10,9 @@ static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 pub struct LayerId(u64);
 
 /// A layer's whole frame, with the buffer-pixel rectangle `[x, y, width, height]` that
-/// changed since the frame before (`Surface::repaint_layer`).
-pub type LayerPixels = (Vec<u8>, [u16; 4]);
+/// changed since the frame before (`Surface::repaint_layer`). Shared, not copied: the
+/// layer copies into its buffer only what changed and what that buffer had missed.
+pub type LayerPixels = (std::sync::Arc<Vec<u8>>, [u16; 4]);
 #[derive(Clone, Copy, Debug)]
 pub enum Property {
     Position,
@@ -239,7 +240,10 @@ impl Surface {
     ) -> Result<bool> {
         self.repaint_layer(id, |frame| {
             let bytes = paint(frame)?;
-            Ok(Some((bytes, [0, 0, frame.pixel_width, frame.pixel_height])))
+            Ok(Some((
+                std::sync::Arc::new(bytes),
+                [0, 0, frame.pixel_width, frame.pixel_height],
+            )))
         })
     }
     /// `paint_layer` for a painter that keeps its last frame (`nk_render::RetainedFrame`):
@@ -247,7 +251,9 @@ impl Surface {
     /// with the rectangle that changed since the frame it gave last, in buffer pixels; or
     /// `None` when nothing did, and the layer keeps the buffer it shows without a commit.
     /// The damage is relative to the last frame the painter gave, so each one it gives must
-    /// reach the layer: the painter is only called once a buffer is free for it.
+    /// reach the layer: the painter is only called once a buffer is free for it. As on the
+    /// root surface, a buffer takes only what changed and what it missed while the other
+    /// one was in use (its `stale`), never the whole frame again (E1).
     pub fn repaint_layer(
         &mut self,
         id: LayerId,
@@ -283,8 +289,21 @@ impl Surface {
         if bytes.len() != b.map.len() {
             return Err("layer renderer returned the wrong buffer length".into());
         }
-        b.map.copy_from_slice(&bytes);
+        let inside = u32::from(x) + u32::from(width) <= u32::from(frame.pixel_width)
+            && u32::from(y) + u32::from(height) <= u32::from(frame.pixel_height);
+        if !inside {
+            return Err("layer renderer reported a change outside its buffer".into());
+        }
         let proxy = b.proxy.clone();
+        let size = (frame.pixel_width, frame.pixel_height);
+        write_pool(
+            &mut l.buffers,
+            slot,
+            size,
+            &bytes,
+            Some([x, y, width, height]),
+        );
+        drop(bytes);
         // Before commit the buffer is only pending on this client. Several
         // invalidations can replace it; no release is sent for an attachment
         // that was superseded before its first commit.
