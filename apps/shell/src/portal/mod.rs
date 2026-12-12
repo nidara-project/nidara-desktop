@@ -318,6 +318,9 @@ impl ScreenShare {
 }
 
 #[cfg(test)]
+mod bus_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
