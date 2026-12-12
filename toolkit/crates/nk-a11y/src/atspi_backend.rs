@@ -1011,13 +1011,22 @@ impl Backend {
         Self::new_versioned(tree, 0, Arc::new(move |_, request| callback(request)))
     }
     pub fn new_versioned(tree: Tree, revision: u64, callback: VersionedCallback) -> Result<Self> {
-        let mut snapshot = Snapshot::default();
-        let tree = snapshot.accept(tree)?;
         let session = Connection::session().map_err(error)?;
         let bus =
             Proxy::new(&session, "org.a11y.Bus", "/org/a11y/bus", "org.a11y.Bus").map_err(error)?;
         let address: String = bus.call("GetAddress", &()).map_err(error)?;
-        let connection = Builder::address(address.as_str())
+        Self::on_bus(&address, tree, revision, callback)
+    }
+    /// The backend on the accessibility bus at `address`, embedded in its registry.
+    fn on_bus(
+        address: &str,
+        tree: Tree,
+        revision: u64,
+        callback: VersionedCallback,
+    ) -> Result<Self> {
+        let mut snapshot = Snapshot::default();
+        let tree = snapshot.accept(tree)?;
+        let connection = Builder::address(address)
             .map_err(error)?
             .build()
             .map_err(error)?;
@@ -1128,6 +1137,31 @@ impl Backend {
             }
         }
         Ok(())
+    }
+    /// Withdraw a node that left the tree: its object and every interface it was given.
+    /// Only its id and role stay (`Snapshot`), so it can come back as the same thing, and
+    /// a reader that still holds it is told it no longer exists (E3).
+    fn unregister(&mut self, id: NodeId) -> Result<()> {
+        if id == 0 || !self.registered.remove(&id) {
+            return Ok(());
+        }
+        fn gone(removed: zbus::Result<bool>) -> Result<()> {
+            match removed {
+                Ok(_) | Err(zbus::Error::InterfaceNotFound) => Ok(()),
+                Err(e) => Err(error(e)),
+            }
+        }
+        let p = path(id);
+        let s = self.connection.object_server();
+        gone(s.remove::<Component, _>(p.as_str()))?;
+        gone(s.remove::<Actions, _>(p.as_str()))?;
+        gone(s.remove::<Text, _>(p.as_str()))?;
+        gone(s.remove::<Selection, _>(p.as_str()))?;
+        gone(s.remove::<ValueIface, _>(p.as_str()))?;
+        gone(s.remove::<TableIface, _>(p.as_str()))?;
+        gone(s.remove::<TableCellIface, _>(p.as_str()))?;
+        gone(s.remove::<Editable, _>(p.as_str()))?;
+        gone(s.remove::<Object, _>(p.as_str()))
     }
     fn emit(
         &self,
@@ -1334,6 +1368,16 @@ impl Backend {
                 }
             }
         }
+        // After the removals are said, so a reader is told before the object goes.
+        let left: Vec<NodeId> = self
+            .registered
+            .iter()
+            .copied()
+            .filter(|id| !tree.nodes.contains_key(id))
+            .collect();
+        for id in left {
+            self.unregister(id)?;
+        }
         self.snapshot.tree = Some(tree);
         Ok(())
     }
@@ -1346,6 +1390,132 @@ impl A11yBackend for Backend {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A private session bus (never the live one) with a registry that embeds anything.
+    struct PrivateBus {
+        child: std::process::Child,
+        dir: std::path::PathBuf,
+        address: String,
+        _registry: Connection,
+    }
+    struct Registry;
+    #[interface(name = "org.a11y.atspi.Socket")]
+    impl Registry {
+        fn embed(&self, _plug: Address) -> Address {
+            (REGISTRY.into(), OwnedObjectPath::try_from(ROOT).unwrap())
+        }
+    }
+    impl PrivateBus {
+        fn new() -> Self {
+            use std::io::BufRead;
+            let dir = std::env::temp_dir().join(format!(
+                "nk-a11y-bus-{}-{}",
+                std::process::id(),
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap()
+                    .as_nanos()
+            ));
+            std::fs::create_dir(&dir).unwrap();
+            let mut child = std::process::Command::new("dbus-daemon")
+                .args([
+                    "--session",
+                    "--nofork",
+                    "--print-address=1",
+                    &format!("--address=unix:path={}/bus", dir.display()),
+                ])
+                .stdout(std::process::Stdio::piped())
+                .stderr(std::process::Stdio::null())
+                .spawn()
+                .unwrap();
+            let mut address = String::new();
+            std::io::BufReader::new(child.stdout.take().unwrap())
+                .read_line(&mut address)
+                .unwrap();
+            let address = address.trim().to_owned();
+            let registry = Builder::address(address.as_str())
+                .unwrap()
+                .name(REGISTRY)
+                .unwrap()
+                .serve_at(ROOT, Registry)
+                .unwrap()
+                .build()
+                .unwrap();
+            Self {
+                child,
+                dir,
+                address,
+                _registry: registry,
+            }
+        }
+    }
+    impl Drop for PrivateBus {
+        fn drop(&mut self) {
+            let _ = self.child.kill();
+            let _ = self.child.wait();
+            let _ = std::fs::remove_dir_all(&self.dir);
+        }
+    }
+
+    /// A long list builds only the rows in view: rows `first..first + 30` of a list.
+    fn window(first: u64) -> Tree {
+        let rows: Vec<NodeId> = (first..first + 30).map(|i| 2 + i).collect();
+        let mut list = Node::new(1, Role::List, "Files");
+        list.children = rows.clone();
+        let mut nodes: std::collections::BTreeMap<NodeId, Node> = rows
+            .iter()
+            .map(|id| (*id, Node::new(*id, Role::Label, format!("Row {}", id - 2))))
+            .collect();
+        nodes.insert(1, list);
+        Tree { root: 1, nodes }
+    }
+
+    /// Scrolling a long list through its rows and back keeps only the built rows' objects
+    /// on the bus; a row that scrolled out is gone for a reader, and comes back as itself
+    /// (E3: before, every row ever built kept its objects for the window's life).
+    #[test]
+    fn a_row_that_scrolls_out_is_withdrawn_and_comes_back_as_itself() {
+        let bus = PrivateBus::new();
+        let mut backend = Backend::on_bus(&bus.address, window(0), 0, Arc::new(|_, _| {})).unwrap();
+        let reader = Builder::address(bus.address.as_str())
+            .unwrap()
+            .build()
+            .unwrap();
+        let owner = backend.connection.unique_name().unwrap().to_string();
+        let name = |id: NodeId| -> Option<String> {
+            Proxy::new(
+                &reader,
+                owner.as_str(),
+                path(id),
+                "org.a11y.atspi.Accessible",
+            )
+            .unwrap()
+            .get_property::<String>("Name")
+            .ok()
+        };
+        assert_eq!(name(2).as_deref(), Some("Row 0"));
+        let rows = 3_000;
+        for first in (0..rows).step_by(7).chain((0..rows).rev().step_by(11)) {
+            backend.update(window(first)).unwrap();
+            assert!(
+                backend.registered.len() <= 1 + 1 + 30,
+                "only the built rows"
+            );
+        }
+        backend.update(window(rows)).unwrap();
+        assert_eq!(name(2), None, "a row out of view is not an object any more");
+        assert_eq!(
+            name(2 + rows).as_deref(),
+            Some(format!("Row {rows}").as_str())
+        );
+        backend.update(window(0)).unwrap();
+        assert_eq!(
+            name(2).as_deref(),
+            Some("Row 0"),
+            "and comes back as itself"
+        );
+        assert_eq!(name(2 + rows), None);
+    }
     #[test]
     fn named_actions_keep_declared_order_and_reject_disabled_or_retired_nodes() {
         let mut node = Node::new(1, Role::Button, "Tile");
