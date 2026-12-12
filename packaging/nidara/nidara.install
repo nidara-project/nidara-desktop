@@ -16,9 +16,10 @@ EOF
 
 post_upgrade() {
   cat <<'EOF'
-  Nidara upgraded. If a Nidara session is running, reload the shell
-  with Super+Shift+R (nidara-update does it for you; the compositor, the
-  login and lock screens update at the next login).
+  Nidara upgraded. A running Nidara session still runs the old services
+  until they restart: run `nidara-update` (it restarts the ones whose
+  program was replaced and says so), or log out and back in. The
+  compositor, the login and lock screens update at the next login.
 EOF
   chinese_engine_note "$2"
   login_manager_switch
