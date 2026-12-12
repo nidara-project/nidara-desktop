@@ -380,10 +380,11 @@ async fn logind(
 }
 async fn hyalo(p: &Power, objects: &mut BTreeMap<String, Object>, root: &mut Json) -> Json {
     let result =
-        tokio::task::spawn_blocking(|| crate::hyalo::request(json!({"request": "power_info"})))
+        tokio::task::spawn_blocking(|| crate::hyalo::request(&crate::hyalo::Request::PowerInfo))
             .await;
-    let value = match result {
-        Ok(Ok(v)) => v,
+    // Free-form in the contract: Hyalo's power state, read field by field below.
+    let info = match result {
+        Ok(Ok(crate::hyalo::Response::PowerInfo { power })) => power,
         _ => return Json::Null,
     };
     if let Some(socket) = crate::hyalo::socket()
@@ -401,9 +402,6 @@ async fn hyalo(p: &Power, objects: &mut BTreeMap<String, Object>, root: &mut Jso
             state.last_docked = None;
         }
     }
-    let Some(info) = value.get("power") else {
-        return Json::Null;
-    };
     if info["docked_known"].as_bool().unwrap_or(false) {
         root["DockedKnown"] = json!(true);
         root["Docked"] = json!(
@@ -1059,23 +1057,34 @@ pub async fn watch(p: Power) -> zbus::Result<oneshot::Receiver<()>> {
     let compositor = p.clone();
     tokio::spawn(async move {
         loop {
-            if let Some(socket) = crate::hyalo::socket()
-                && let Ok(mut stream) = tokio::net::UnixStream::connect(socket).await
+            use nidara_hyalo_ipc::{Event, Request, Stamped, tokio_client};
+            let subscribed = async {
+                let mut stream = tokio_client::connect().await?;
+                tokio_client::send(&mut stream, &[&Request::EventStream { snapshot: false }])
+                    .await?;
+                let mut reader = tokio::io::BufReader::new(stream);
+                tokio_client::reply(&mut reader).await?;
+                Ok::<_, tokio_client::Error>(reader)
+            };
+            if let Ok(Ok(mut reader)) =
+                tokio::time::timeout(Duration::from_secs(2), subscribed).await
             {
-                use tokio::io::{AsyncBufReadExt, AsyncWriteExt};
-                let _ = stream.write_all(b"{\"request\":\"event_stream\"}\n").await;
-                let mut lines = tokio::io::BufReader::new(stream).lines();
-                while let Ok(Some(line)) = lines.next_line().await {
-                    if [
-                        "config_reloaded",
-                        "outputs_changed",
-                        "lock_changed",
-                        "power_state_changed",
-                        "idle_inhibitors_changed",
-                    ]
-                    .iter()
-                    .any(|event| line.contains(event))
-                    {
+                loop {
+                    let changed = match tokio_client::read::<Stamped>(&mut reader).await {
+                        Ok(stamped) => matches!(
+                            stamped.event,
+                            Event::ConfigReloaded
+                                | Event::OutputsChanged { .. }
+                                | Event::LockChanged { .. }
+                                | Event::PowerStateChanged
+                                | Event::IdleInhibitorsChanged
+                        ),
+                        // A line this daemon cannot read may have been one of those: reading
+                        // the power state again is harmless, missing a change is not.
+                        Err(tokio_client::Error::Malformed(_)) => true,
+                        Err(_) => break,
+                    };
+                    if changed {
                         let _ = compositor.refresh().await;
                     }
                 }

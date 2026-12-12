@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 use crate::{Client, Fault};
 use gio::prelude::*;
-use serde_json::{Value, json};
-use std::{
-    io::{BufRead, BufReader, Read, Write},
-    os::unix::net::UnixStream,
-    path::PathBuf,
-    time::Duration,
+use nidara_hyalo_ipc::{
+    Fullscreen, OutputInfo, Request, Response, WindowInfo, WorkspaceInfo, client,
 };
+use serde_json::{Value, json};
+use std::time::Duration;
 use zbus::zvariant::{OwnedValue, Value as Variant};
 
 const CONFIG: (&str, &str, &str) = (
@@ -139,69 +137,42 @@ fn variant_json(value: &OwnedValue) -> Result<Value, Fault> {
     Err(Fault::new("Failed", "unsupported Config1 value type"))
 }
 
-fn socket() -> Result<PathBuf, Fault> {
-    if let Some(s) = std::env::var_os("HYALO_SOCKET") {
-        return Ok(s.into());
-    }
-    let rt = std::env::var_os("XDG_RUNTIME_DIR")
-        .ok_or_else(|| Fault::unavailable("XDG_RUNTIME_DIR is unset"))?;
-    let d = std::env::var_os("WAYLAND_DISPLAY")
-        .ok_or_else(|| Fault::unavailable("WAYLAND_DISPLAY is unset"))?;
-    let name = std::path::Path::new(&d)
-        .file_name()
-        .ok_or_else(|| Fault::invalid("invalid WAYLAND_DISPLAY"))?
-        .to_string_lossy();
-    Ok(PathBuf::from(rt).join(format!("nidara-hyalo.{name}.sock")))
+/// One request to Hyalo (nidara-hyalo-ipc), each read and write within 15 s: a screenshot on
+/// a software renderer can take seconds.
+fn hyalo(request: &Request) -> Result<Response, Fault> {
+    client::request_within(request, Duration::from_secs(15)).map_err(|e| match e {
+        client::Error::Unavailable | client::Error::Connect(_) => Fault::unavailable(e.to_string()),
+        client::Error::Denied { error, .. } => Fault::new("AccessDenied", error),
+        e => Fault::new("Failed", e.to_string()),
+    })
 }
-fn hyalo(request: Value) -> Result<Value, Fault> {
-    let path = socket()?;
-    let mut stream = UnixStream::connect(&path)
-        .map_err(|e| Fault::unavailable(format!("Hyalo {}: {e}", path.display())))?;
-    stream
-        .set_read_timeout(Some(Duration::from_secs(15)))
-        .map_err(io_error)?;
-    stream
-        .set_write_timeout(Some(Duration::from_secs(15)))
-        .map_err(io_error)?;
-    serde_json::to_writer(&mut stream, &request)
-        .map_err(|e| Fault::new("Failed", e.to_string()))?;
-    stream.write_all(b"\n").map_err(io_error)?;
-    let mut bytes = vec![];
-    BufReader::new(stream)
-        .take(4 * 1024 * 1024)
-        .read_until(b'\n', &mut bytes)
-        .map_err(io_error)?;
-    if bytes.last() != Some(&b'\n') {
-        return Err(Fault::new("Failed", "incomplete or oversized Hyalo reply"));
-    }
-    let reply: Value =
-        serde_json::from_slice(&bytes).map_err(|e| Fault::new("Failed", e.to_string()))?;
-    if let Some(e) = reply.get("error") {
-        return Err(Fault::new(
-            if reply["code"] == "AccessDenied" {
-                "AccessDenied"
-            } else {
-                "Failed"
-            },
-            e.as_str().unwrap_or("Hyalo refused"),
-        ));
-    }
-    reply
-        .get("ok")
-        .cloned()
-        .ok_or_else(|| Fault::new("Failed", "missing Hyalo result"))
+/// What the command prints for a reply: the reply's own JSON (`{"kind": …}`).
+fn printed(response: Response) -> Value {
+    serde_json::to_value(response).unwrap_or(Value::Null)
 }
 fn io_error(e: std::io::Error) -> Fault {
     Fault::new("Failed", e.to_string())
 }
-fn read(kind: &str, field: &str) -> Result<Value, Fault> {
-    hyalo(json!({"request":kind}))?
-        .get(field)
-        .cloned()
-        .ok_or_else(|| Fault::new("Failed", format!("missing Hyalo {field}")))
+fn windows() -> Result<Vec<WindowInfo>, Fault> {
+    match hyalo(&Request::Windows)? {
+        Response::Windows { windows } => Ok(windows),
+        _ => Err(Fault::new("Failed", "missing Hyalo windows")),
+    }
+}
+fn workspaces() -> Result<Vec<WorkspaceInfo>, Fault> {
+    match hyalo(&Request::Workspaces)? {
+        Response::Workspaces { workspaces } => Ok(workspaces),
+        _ => Err(Fault::new("Failed", "missing Hyalo workspaces")),
+    }
+}
+fn outputs() -> Result<Vec<OutputInfo>, Fault> {
+    match hyalo(&Request::Outputs)? {
+        Response::Outputs { outputs } => Ok(outputs),
+        _ => Err(Fault::new("Failed", "missing Hyalo outputs")),
+    }
 }
 fn action(command: String) -> Result<Value, Fault> {
-    hyalo(json!({"request":"do", "command":command}))
+    hyalo(&Request::Do { command }).map(printed)
 }
 fn words(value: &str) -> Result<&str, Fault> {
     if value.is_empty() || value.chars().any(char::is_whitespace) {
@@ -210,11 +181,8 @@ fn words(value: &str) -> Result<&str, Fault> {
         Ok(value)
     }
 }
-fn window(query: &str) -> Result<Value, Fault> {
-    let windows = read("windows", "windows")?;
-    let all = windows
-        .as_array()
-        .ok_or_else(|| Fault::new("Failed", "invalid window list"))?;
+fn window(query: &str) -> Result<WindowInfo, Fault> {
+    let all = windows()?;
     // Exact ids/addresses are stable. A name must resolve unambiguously; never
     // choose an arbitrary window when several apps/titles match.
     let id = query
@@ -223,47 +191,37 @@ fn window(query: &str) -> Result<Value, Fault> {
         .or_else(|| query.parse().ok());
     if let Some(id) = id {
         return all
-            .iter()
-            .find(|w| w["id"].as_u64() == Some(id))
-            .cloned()
+            .into_iter()
+            .find(|w| w.id == id)
             .ok_or_else(|| Fault::invalid("window id no longer exists"));
     }
     let q = query.to_lowercase();
     if q.is_empty() {
         return Err(Fault::invalid("window target is empty"));
     }
-    let hits: Vec<_> = all
-        .iter()
+    let mut hits: Vec<_> = all
+        .into_iter()
         .filter(|w| {
-            ["app_id", "title"]
+            [&w.app_id, &w.title]
                 .iter()
-                .any(|k| w[k].as_str().unwrap_or("").to_lowercase().contains(&q))
+                .any(|s| s.to_lowercase().contains(&q))
         })
         .collect();
     match hits.as_slice() {
-        [w] => Ok((*w).clone()),
+        [_] => Ok(hits.remove(0)),
         [] => Err(Fault::invalid(format!("no window matching {query:?}"))),
         _ => Err(Fault::invalid(format!(
             "ambiguous window {query:?}; use an address from listWindows"
         ))),
     }
 }
-fn window_id(w: &Value) -> Result<u64, Fault> {
-    w["id"]
-        .as_u64()
-        .ok_or_else(|| Fault::new("Failed", "invalid Hyalo window id"))
-}
 fn compat_windows() -> Result<Value, Fault> {
-    let windows = read("windows", "windows")?;
-    let windows = windows
-        .as_array()
-        .ok_or_else(|| Fault::new("Failed", "invalid window list"))?;
-    Ok(Value::Array(windows.iter().map(|w| json!({
-        "address": format!("0x{:x}", w["id"].as_u64().unwrap_or(0)), "class": w["app_id"], "title": w["title"],
-        "workspace": {"id": w["workspace"], "name": w["workspace"].to_string()},
-        "at": [w["x"], w["y"]], "size": [w["width"], w["height"]],
-        "floating": w["floating"], "fullscreen": w["fullscreen"] == "fullscreen", "pinned": w["pinned"],
-        "grouped": false, "focused": w["focused"]
+    Ok(Value::Array(windows()?.iter().map(|w| json!({
+        "address": format!("0x{:x}", w.id), "class": w.app_id, "title": w.title,
+        "workspace": {"id": w.workspace, "name": w.workspace.to_string()},
+        "at": [w.x, w.y], "size": [w.width, w.height],
+        "floating": w.floating, "fullscreen": w.fullscreen == Fullscreen::Fullscreen, "pinned": w.pinned,
+        "grouped": false, "focused": w.focused
     })).collect()))
 }
 fn revoke() -> Result<(), Fault> {
@@ -298,13 +256,9 @@ pub fn run(client: &Client, argv: &[String]) -> Result<String, Fault> {
     if let Some((_, verb)) = WINDOWS.iter().find(|(n, _)| *n == cmd) {
         count(a, 1, 1)?;
         let w = window(&a[0])?;
-        let id = window_id(&w)?;
+        let id = w.id;
         action(format!("{verb} {id}"))?;
-        if cmd == "focusWindow"
-            && !window(&format!("0x{id:x}"))?["focused"]
-                .as_bool()
-                .unwrap_or(false)
-        {
+        if cmd == "focusWindow" && !window(&format!("0x{id:x}"))?.focused {
             return Err(Fault::new(
                 "Failed",
                 "Hyalo did not focus the requested window",
@@ -416,12 +370,11 @@ pub fn run(client: &Client, argv: &[String]) -> Result<String, Fault> {
         }
         "listWorkspaces" => {
             count(a, 0, 0)?;
-            let w = read("workspaces", "workspaces")?;
-            Value::Array(w.as_array().ok_or_else(|| Fault::new("Failed", "invalid workspace list"))?.iter().map(|w| json!({"id":w["id"],"name":w["name"],"monitor":w["output"],"windows":w["windows"],"active":w["focused"],"special":w["special"]})).collect())
+            Value::Array(workspaces()?.iter().map(|w| json!({"id":w.id,"name":w.name,"monitor":w.output,"windows":w.windows,"active":w.focused,"special":w.special})).collect())
         }
         "reloadCompositor" | "reloadHyprland" => {
             count(a, 0, 0)?;
-            hyalo(json!({"request":"reload_config"}))?
+            printed(hyalo(&Request::ReloadConfig)?)
         }
         "focusDirection" => {
             count(a, 1, 1)?;
@@ -447,7 +400,7 @@ pub fn run(client: &Client, argv: &[String]) -> Result<String, Fault> {
             count(a, 2, 2)?;
             let w = window(&a[0])?;
             let ws = words(&a[1])?;
-            action(format!("move-to-workspace-silent {ws} {}", window_id(&w)?))?
+            action(format!("move-to-workspace-silent {ws} {}", w.id))?
         }
         "sendWindowToSpecial" => {
             count(a, 0, 2)?;
@@ -455,7 +408,7 @@ pub fn run(client: &Client, argv: &[String]) -> Result<String, Fault> {
                 .trim_start_matches("special:");
             let name = words(name)?;
             let id = if let Some(q) = a.get(1) {
-                window_id(&window(q)?)?.to_string()
+                window(q)?.id.to_string()
             } else {
                 String::new()
             };
@@ -466,11 +419,10 @@ pub fn run(client: &Client, argv: &[String]) -> Result<String, Fault> {
             let id = a[0]
                 .parse::<i64>()
                 .map_err(|_| Fault::invalid("expected workspace id"))?;
-            let ws = read("workspaces", "workspaces")?;
-            let mode = ws
-                .as_array()
-                .and_then(|w| w.iter().find(|w| w["id"].as_i64() == Some(id)))
-                .and_then(|w| w["mode"].as_str())
+            let mode = workspaces()?
+                .iter()
+                .find(|w| i64::from(w.id) == id)
+                .map(|w| w.mode.as_str())
                 .ok_or_else(|| Fault::invalid("workspace not found"))?;
             return Ok(mode.into());
         }
@@ -509,12 +461,18 @@ pub fn run(client: &Client, argv: &[String]) -> Result<String, Fault> {
                 )
             }))
             .map_err(io_error)?;
-            let ws = read("workspaces", "workspaces")?;
-            let output = ws
-                .as_array()
-                .and_then(|all| all.iter().find(|w| w["focused"] == true))
-                .and_then(|w| w["output"].as_str());
-            hyalo(json!({"request":"screenshot", "path":path, "output":output}))?;
+            let output = workspaces()?
+                .into_iter()
+                .find(|w| w.focused)
+                .map(|w| w.output);
+            let asked = Request::Screenshot {
+                path: path
+                    .to_str()
+                    .ok_or_else(|| Fault::invalid("screenshot path is not UTF-8"))?
+                    .into(),
+                output,
+            };
+            hyalo(&asked)?;
             return Ok(path.to_string_lossy().into());
         }
         "dumpState" => {
@@ -539,7 +497,7 @@ pub fn run(client: &Client, argv: &[String]) -> Result<String, Fault> {
                 }
                 Err(e) => return Err(e),
             };
-            json!({"session":"rust","shell":shell,"compositor":"hyalo", "windows":read("windows","windows")?, "workspaces":read("workspaces","workspaces")?, "monitors":read("outputs","outputs")?})
+            json!({"session":"rust","shell":shell,"compositor":"hyalo", "windows":windows()?, "workspaces":workspaces()?, "monitors":outputs()?})
         }
         c if DEFERRED.contains(&c) => {
             return Err(Fault::unavailable(format!(

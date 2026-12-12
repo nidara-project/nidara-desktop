@@ -487,12 +487,12 @@ impl Power {
             return Ok(());
         }
         if ["lock", "wake"].contains(&action) {
-            let value = if action == "lock" {
-                json!({"request":"power_lock"})
+            let asked = if action == "lock" {
+                crate::hyalo::Request::PowerLock
             } else {
-                json!({"request":"power_wake"})
+                crate::hyalo::Request::PowerWake
             };
-            return tokio::task::spawn_blocking(move || crate::hyalo::request(value))
+            return tokio::task::spawn_blocking(move || crate::hyalo::request(&asked))
                 .await
                 .map_err(|e| Error::Failed(e.to_string()))?
                 .map(|_| ())

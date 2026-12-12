@@ -874,10 +874,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "nidara-hyalo-ipc"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "nidara-ipc"
 version = "0.1.0"
 dependencies = [
  "gio",
+ "nidara-hyalo-ipc",
  "nidara-shell-ipc",
  "serde_json",
  "tokio",
@@ -908,6 +918,7 @@ dependencies = [
  "lewton",
  "libc",
  "nidara-access",
+ "nidara-hyalo-ipc",
  "pipewire",
  "png 0.18.1",
  "resvg",

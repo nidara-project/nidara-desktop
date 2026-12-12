@@ -67,6 +67,14 @@ impl WorkspaceMode {
             _ => None,
         }
     }
+
+    /// The name `parse` reads, as the wire writes it.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Floating => "floating",
+            Self::Tiling => "tiling",
+        }
+    }
 }
 
 /// What one window looks like: whether it is rounded and blurred behind, and why not.
@@ -551,7 +559,7 @@ pub enum Request {
         fit: Option<String>,
         #[serde(default)]
         color: Option<String>,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         monitors: Option<BTreeMap<String, MonitorWallpaper>>,
     },
     /// Night light: the screens warmed to `temperature` kelvin, or neutral with none.

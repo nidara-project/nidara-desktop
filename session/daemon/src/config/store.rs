@@ -227,6 +227,7 @@ pub fn spawn(changes: Arc<Changes>) -> Handle {
                         loop {
                             let serial = idle_serial.load(std::sync::atomic::Ordering::SeqCst);
                             let compositor = registry::read_compositor();
+                            let idle = registry::read_idle();
                             let updates = updates.clone();
                             context.invoke(move || {
                                 STORE.with(|s| {
@@ -236,15 +237,15 @@ pub fn spawn(changes: Arc<Changes>) -> Handle {
                                         {
                                             return;
                                         }
-                                        let before = st.idle.replace(compositor["idle"].clone());
+                                        let before = st.idle.replace(idle);
                                         let previous_input =
                                             st.input.replace(compositor["input"].clone());
                                         let previous_workspaces =
                                             st.workspaces.replace(compositor["workspaces"].clone());
                                         for key in registry::keys() {
                                             let changed = registry::idle_field(key.name)
-                                                .is_some_and(|field| {
-                                                    before[field] != st.idle.borrow()[field]
+                                                .is_some_and(|step| {
+                                                    step.of(&before) != step.of(&st.idle.borrow())
                                                 })
                                                 || registry::input_changed(
                                                     key.name,

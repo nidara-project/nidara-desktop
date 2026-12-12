@@ -1,7 +1,8 @@
 //! The client on Tokio, for a process whose streams live in its runtime (sessiond).
+pub use crate::client::{DEADLINE, Error};
 use crate::{
     Request, Response,
-    client::{DEADLINE, Error, MAX_LINE, line},
+    client::{MAX_LINE, line},
 };
 use serde::de::DeserializeOwned;
 use tokio::{
@@ -14,8 +15,8 @@ pub async fn connect() -> Result<UnixStream, Error> {
     let path = crate::socket().ok_or(Error::Unavailable)?;
     tokio::time::timeout(DEADLINE, UnixStream::connect(path))
         .await
-        .map_err(|_| Error::Io("connect deadline".into()))?
-        .map_err(|e| Error::Io(e.to_string()))
+        .map_err(|_| Error::Connect("connect deadline".into()))?
+        .map_err(|e| Error::Connect(e.to_string()))
 }
 
 /// Writes requests as lines, in order (a stream subscription may follow another request on the

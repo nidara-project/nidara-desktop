@@ -78,7 +78,9 @@ fn input_patch(name: &str, value: &Value) -> Json {
 }
 fn put_input(st: &Store, name: &str, value: &Value) -> Result<(), String> {
     let patch = input_patch(name, value);
-    let result = crate::hyalo::request(json!({"request":"settings","patch":{"input":patch}}));
+    let result = crate::hyalo::handled(&crate::hyalo::Request::Settings {
+        patch: json!({"input": patch}),
+    });
     *st.input.borrow_mut() = read_compositor()["input"].clone();
     // The existing monitor may have captured its request before this write.
     st.idle_serial

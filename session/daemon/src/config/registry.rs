@@ -127,7 +127,7 @@ pub struct Store {
     schemas: HashMap<&'static str, gio::SettingsSchema>,
     home: PathBuf,
     config: PathBuf,
-    pub idle: std::cell::RefCell<Json>,
+    pub idle: std::cell::RefCell<crate::hyalo::IdleInfo>,
     pub input: std::cell::RefCell<Json>,
     pub workspaces: std::cell::RefCell<Json>,
     pub profile: std::cell::RefCell<Json>,
@@ -167,7 +167,7 @@ impl Store {
             schemas,
             home: glib::home_dir(),
             config: glib::user_config_dir(),
-            idle: std::cell::RefCell::new(compositor["idle"].clone()),
+            idle: std::cell::RefCell::new(read_idle()),
             input: std::cell::RefCell::new(compositor["input"].clone()),
             workspaces: std::cell::RefCell::new(compositor["workspaces"].clone()),
             profile: std::cell::RefCell::new(profile::read()),
@@ -818,8 +818,8 @@ pub fn available(st: &Store, key: &Key) -> bool {
     if region::is_key(key.name) {
         return region::available(key.name);
     }
-    if let Some(field) = idle_field(key.name) {
-        return st.idle.borrow()[field].is_u64();
+    if let Some(step) = idle_field(key.name) {
+        return step.of(&st.idle.borrow()).is_some();
     }
     key.needs.iter().all(|s| st.settings(s).is_some())
         && key.watch.iter().all(|(schema, k)| st.has(schema, k))
@@ -1344,13 +1344,11 @@ fn write_wallpaper(st: &Store, edit: impl FnOnce(&mut Json)) -> Result<(), Strin
 
 // Effective merged compositor values; Hyalo is the only TOML writer.
 pub fn read_compositor() -> Json {
-    crate::hyalo::request(json!({"request":"config"}))
-        .ok()
-        .map(|v| v["config"].clone())
-        .unwrap_or(Json::Null)
+    crate::hyalo::config().unwrap_or(Json::Null)
 }
-pub fn read_idle() -> Json {
-    read_compositor()["idle"].clone()
+/// The idle steps in force; without Hyalo, none (each key unavailable).
+pub fn read_idle() -> crate::hyalo::IdleInfo {
+    crate::hyalo::idle().unwrap_or_default()
 }
 pub fn compositor_key(name: &str) -> bool {
     idle_field(name).is_some() || ordinary::input_paths(name).is_some() || desktop::is_key(name)
@@ -1384,13 +1382,14 @@ pub fn refresh_profile(st: &Store) {
 pub fn workspaces_changed(name: &str, before: &Json, after: &Json) -> bool {
     desktop::changed(name, before, after)
 }
-pub fn idle_field(name: &str) -> Option<&'static str> {
+pub fn idle_field(name: &str) -> Option<crate::hyalo::IdleStep> {
+    use crate::hyalo::IdleStep;
     match name {
-        "power.screen-off-seconds" => Some("screen_off"),
-        "power.lock-seconds" => Some("lock"),
-        "power.suspend-battery-seconds" => Some("suspend_battery"),
-        "power.suspend-ac-seconds" => Some("suspend_ac"),
-        "power.dim-before-off-seconds" => Some("dim_before_off"),
+        "power.screen-off-seconds" => Some(IdleStep::ScreenOff),
+        "power.lock-seconds" => Some(IdleStep::Lock),
+        "power.suspend-battery-seconds" => Some(IdleStep::SuspendBattery),
+        "power.suspend-ac-seconds" => Some(IdleStep::SuspendAc),
+        "power.dim-before-off-seconds" => Some(IdleStep::DimBeforeOff),
         _ => None,
     }
 }
@@ -1414,7 +1413,13 @@ fn power_keys() -> Vec<Key> {
             values: None,
             catalogue: None,
             validate: None,
-            get: |st| Value::Number(st.idle.borrow()["screen_off"].as_u64().unwrap_or(0) as f64),
+            get: |st| {
+                Value::Number(
+                    crate::hyalo::IdleStep::ScreenOff
+                        .of(&st.idle.borrow())
+                        .unwrap_or(0) as f64,
+                )
+            },
             set: Some(|st, v| {
                 let Value::Number(n) = v else {
                     return Err("expected seconds".into());
@@ -1422,7 +1427,7 @@ fn power_keys() -> Vec<Key> {
                 if n.fract() != 0. {
                     return Err("expected whole seconds".into());
                 }
-                let result = crate::hyalo::set_idle("screen_off", *n as u32);
+                let result = crate::hyalo::set_idle(crate::hyalo::IdleStep::ScreenOff, *n as u32);
                 *st.idle.borrow_mut() = read_idle();
                 st.idle_serial
                     .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
@@ -1444,7 +1449,13 @@ fn power_keys() -> Vec<Key> {
             values: None,
             catalogue: None,
             validate: None,
-            get: |st| Value::Number(st.idle.borrow()["lock"].as_u64().unwrap_or(0) as f64),
+            get: |st| {
+                Value::Number(
+                    crate::hyalo::IdleStep::Lock
+                        .of(&st.idle.borrow())
+                        .unwrap_or(0) as f64,
+                )
+            },
             set: Some(|st, v| {
                 let Value::Number(n) = v else {
                     return Err("expected seconds".into());
@@ -1452,7 +1463,7 @@ fn power_keys() -> Vec<Key> {
                 if n.fract() != 0. {
                     return Err("expected whole seconds".into());
                 }
-                let result = crate::hyalo::set_idle("lock", *n as u32);
+                let result = crate::hyalo::set_idle(crate::hyalo::IdleStep::Lock, *n as u32);
                 *st.idle.borrow_mut() = read_idle();
                 st.idle_serial
                     .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
@@ -1475,7 +1486,11 @@ fn power_keys() -> Vec<Key> {
             catalogue: None,
             validate: None,
             get: |st| {
-                Value::Number(st.idle.borrow()["suspend_battery"].as_u64().unwrap_or(0) as f64)
+                Value::Number(
+                    crate::hyalo::IdleStep::SuspendBattery
+                        .of(&st.idle.borrow())
+                        .unwrap_or(0) as f64,
+                )
             },
             set: Some(|st, v| {
                 let Value::Number(n) = v else {
@@ -1484,7 +1499,8 @@ fn power_keys() -> Vec<Key> {
                 if n.fract() != 0. {
                     return Err("expected whole seconds".into());
                 }
-                let result = crate::hyalo::set_idle("suspend_battery", *n as u32);
+                let result =
+                    crate::hyalo::set_idle(crate::hyalo::IdleStep::SuspendBattery, *n as u32);
                 *st.idle.borrow_mut() = read_idle();
                 st.idle_serial
                     .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
@@ -1511,7 +1527,13 @@ fn power_keys() -> Vec<Key> {
             values: None,
             catalogue: None,
             validate: None,
-            get: |st| Value::Number(st.idle.borrow()["suspend_ac"].as_u64().unwrap_or(0) as f64),
+            get: |st| {
+                Value::Number(
+                    crate::hyalo::IdleStep::SuspendAc
+                        .of(&st.idle.borrow())
+                        .unwrap_or(0) as f64,
+                )
+            },
             set: Some(|st, v| {
                 let Value::Number(n) = v else {
                     return Err("expected seconds".into());
@@ -1519,7 +1541,7 @@ fn power_keys() -> Vec<Key> {
                 if n.fract() != 0. {
                     return Err("expected whole seconds".into());
                 }
-                let result = crate::hyalo::set_idle("suspend_ac", *n as u32);
+                let result = crate::hyalo::set_idle(crate::hyalo::IdleStep::SuspendAc, *n as u32);
                 *st.idle.borrow_mut() = read_idle();
                 st.idle_serial
                     .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
@@ -1546,7 +1568,13 @@ fn power_keys() -> Vec<Key> {
             values: None,
             catalogue: None,
             validate: None,
-            get: |st| Value::Number(st.idle.borrow()["dim_before_off"].as_u64().unwrap_or(0) as f64),
+            get: |st| {
+                Value::Number(
+                    crate::hyalo::IdleStep::DimBeforeOff
+                        .of(&st.idle.borrow())
+                        .unwrap_or(0) as f64,
+                )
+            },
             set: Some(|st, v| {
                 let Value::Number(n) = v else {
                     return Err("expected seconds".into());
@@ -1554,7 +1582,8 @@ fn power_keys() -> Vec<Key> {
                 if n.fract() != 0. {
                     return Err("expected whole seconds".into());
                 }
-                let result = crate::hyalo::set_idle("dim_before_off", *n as u32);
+                let result =
+                    crate::hyalo::set_idle(crate::hyalo::IdleStep::DimBeforeOff, *n as u32);
                 *st.idle.borrow_mut() = read_idle();
                 st.idle_serial
                     .fetch_add(1, std::sync::atomic::Ordering::SeqCst);

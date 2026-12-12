@@ -10,15 +10,18 @@ use std::{
 
 /// How long a connect, a write or a read may take.
 pub const DEADLINE: Duration = Duration::from_secs(2);
-/// The longest line read: a window list of thousands fits many times over.
-pub const MAX_LINE: u64 = 4 << 20;
+/// The longest line read, 8 MiB: the applications observer's budget of 4096 windows, each
+/// with names of up to 1 KiB, and room for their titles.
+pub const MAX_LINE: u64 = 8 << 20;
 
 /// Why a request got no answer it could use.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Error {
     /// No socket: not in a Hyalo session, or its environment did not reach this process.
     Unavailable,
-    /// The socket would not connect, or a read or write failed or ran out of time.
+    /// The socket would not connect: Hyalo is not running, or not yet.
+    Connect(String),
+    /// A read or write failed or ran out of time.
     Io(String),
     /// The connection ended before a whole line.
     Incomplete,
@@ -36,6 +39,7 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Error::Unavailable => f.write_str("Hyalo socket unavailable"),
+            Error::Connect(e) => write!(f, "Hyalo not reachable: {e}"),
             Error::Io(e) => write!(f, "Hyalo: {e}"),
             Error::Incomplete => f.write_str("incomplete compositor reply"),
             Error::Malformed(e) => write!(f, "invalid compositor reply: {e}"),
@@ -67,13 +71,18 @@ pub fn line(value: &impl serde::Serialize) -> Result<Vec<u8>, Error> {
 
 /// A connection to this session's Hyalo, with the deadline on every read and write.
 pub fn connect() -> Result<UnixStream, Error> {
+    connect_within(DEADLINE)
+}
+
+/// The same with a deadline of the caller's: a screenshot may take longer than a list.
+pub fn connect_within(deadline: Duration) -> Result<UnixStream, Error> {
     let path = crate::socket().ok_or(Error::Unavailable)?;
-    let stream = UnixStream::connect(path).map_err(|e| Error::Io(e.to_string()))?;
+    let stream = UnixStream::connect(path).map_err(|e| Error::Connect(e.to_string()))?;
     stream
-        .set_read_timeout(Some(DEADLINE))
+        .set_read_timeout(Some(deadline))
         .map_err(|e| Error::Io(e.to_string()))?;
     stream
-        .set_write_timeout(Some(DEADLINE))
+        .set_write_timeout(Some(deadline))
         .map_err(|e| Error::Io(e.to_string()))?;
     Ok(stream)
 }
@@ -104,7 +113,12 @@ pub fn reply(reader: &mut impl BufRead) -> Result<Response, Error> {
 
 /// One request, one reply, within the deadline.
 pub fn request(request: &Request) -> Result<Response, Error> {
-    let mut stream = connect()?;
+    request_within(request, DEADLINE)
+}
+
+/// One request, one reply, each read and write within `deadline`.
+pub fn request_within(request: &Request, deadline: Duration) -> Result<Response, Error> {
+    let mut stream = connect_within(deadline)?;
     send(&mut stream, request)?;
     reply(&mut BufReader::new(stream))
 }

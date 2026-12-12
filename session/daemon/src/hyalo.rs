@@ -1,64 +1,98 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The existing compositor IPC; Hyalo alone persists its settings layer.
+//! Hyalo's IPC, read and written with the types Hyalo itself writes (nidara-hyalo-ipc, #1071).
+//! Hyalo alone persists its settings layer.
+pub use nidara_hyalo_ipc::{IdleInfo, Request, Response, socket};
 use serde_json::{Value, json};
-use std::{
-    io::{BufRead, BufReader, Read, Write},
-    os::unix::net::UnixStream,
-    path::PathBuf,
-    time::Duration,
-};
-pub fn socket() -> Option<PathBuf> {
-    std::env::var_os("HYALO_SOCKET")
-        .map(PathBuf::from)
-        .or_else(|| {
-            let rt = std::env::var_os("XDG_RUNTIME_DIR")?;
-            let display = std::env::var("WAYLAND_DISPLAY").ok()?;
-            let name = std::path::Path::new(&display).file_name()?.to_str()?;
-            Some(PathBuf::from(rt).join(format!("nidara-hyalo.{name}.sock")))
-        })
+
+/// One request, one reply, within the deadline.
+pub fn request(asked: &Request) -> Result<Response, String> {
+    nidara_hyalo_ipc::client::request(asked).map_err(|e| e.to_string())
 }
-pub fn request(value: Value) -> Result<Value, String> {
-    let sock = socket().ok_or("Hyalo socket unavailable")?;
-    let mut stream = UnixStream::connect(sock).map_err(|e| e.to_string())?;
-    stream
-        .set_read_timeout(Some(Duration::from_secs(2)))
-        .map_err(|e| e.to_string())?;
-    stream
-        .set_write_timeout(Some(Duration::from_secs(2)))
-        .map_err(|e| e.to_string())?;
-    serde_json::to_writer(&mut stream, &value).map_err(|e| e.to_string())?;
-    stream.write_all(b"\n").map_err(|e| e.to_string())?;
-    let mut bytes = vec![];
-    let n = BufReader::new(stream)
-        .take(4 * 1024 * 1024)
-        .read_until(b'\n', &mut bytes)
-        .map_err(|e| e.to_string())?;
-    if n == 0 || bytes.last() != Some(&b'\n') {
-        return Err("incomplete compositor reply".into());
+
+/// A settings patch or a command: its only answer is that it was done.
+pub fn handled(asked: &Request) -> Result<(), String> {
+    nidara_hyalo_ipc::client::handled(asked).map_err(|e| e.to_string())
+}
+
+/// What is in force, merged from every layer: free-form, the configuration file's own shape.
+pub fn config() -> Result<Value, String> {
+    match request(&Request::Config)? {
+        Response::Config { config } => Ok(config),
+        _ => Err("unexpected compositor reply to config".into()),
     }
-    let reply: Value = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
-    if let Some(error) = reply.get("error") {
-        return Err(error
-            .as_str()
-            .or_else(|| error.get("message").and_then(Value::as_str))
-            .unwrap_or("compositor refused")
-            .into());
+}
+
+/// The idle steps in force. A step this Hyalo does not report is `None`, never 0, which
+/// would read as "never".
+pub fn idle() -> Result<IdleInfo, String> {
+    match request(&Request::Idle)? {
+        Response::Idle { config, .. } => Ok(config),
+        _ => Err("unexpected compositor reply to idle".into()),
     }
-    reply
-        .get("ok")
-        .cloned()
-        .ok_or("missing compositor result".into())
 }
-pub fn idle(field: &str) -> Result<u32, String> {
-    request(json!({"request":"config"}))?["config"]["idle"][field]
-        .as_u64()
-        .and_then(|n| n.try_into().ok())
-        .ok_or("idle capability unavailable".into())
+
+/// One of the idle steps Settings shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IdleStep {
+    ScreenOff,
+    Lock,
+    SuspendBattery,
+    SuspendAc,
+    DimBeforeOff,
 }
-pub fn set_idle(field: &str, seconds: u32) -> Result<(), String> {
-    request(json!({"request":"settings","patch":{"idle":{field:seconds}}}))?;
-    if idle(field)? != seconds {
+
+impl IdleStep {
+    pub fn of(self, idle: &IdleInfo) -> Option<u32> {
+        match self {
+            Self::ScreenOff => idle.screen_off,
+            Self::Lock => idle.lock,
+            Self::SuspendBattery => idle.suspend_battery,
+            Self::SuspendAc => idle.suspend_ac,
+            Self::DimBeforeOff => idle.dim_before_off,
+        }
+    }
+
+    /// The step alone, as a settings patch carries it: the other steps left out are kept.
+    fn only(self, seconds: u32) -> IdleInfo {
+        let mut idle = IdleInfo::default();
+        *match self {
+            Self::ScreenOff => &mut idle.screen_off,
+            Self::Lock => &mut idle.lock,
+            Self::SuspendBattery => &mut idle.suspend_battery,
+            Self::SuspendAc => &mut idle.suspend_ac,
+            Self::DimBeforeOff => &mut idle.dim_before_off,
+        } = Some(seconds);
+        idle
+    }
+}
+
+/// Writes one idle step to Hyalo's settings layer, then reads back what is in force: the
+/// user's own file wins over that layer.
+pub fn set_idle(step: IdleStep, seconds: u32) -> Result<(), String> {
+    handled(&Request::Settings {
+        patch: json!({ "idle": step.only(seconds) }),
+    })?;
+    if step.of(&idle()?) != Some(seconds) {
         return Err("idle setting is overridden by user configuration".into());
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_step_patches_only_itself() {
+        let patch = json!({ "idle": IdleStep::Lock.only(0) });
+        assert_eq!(patch, json!({"idle": {"lock": 0}}));
+        let idle = IdleInfo {
+            lock: Some(0),
+            ..Default::default()
+        };
+        assert_eq!(
+            (IdleStep::Lock.of(&idle), IdleStep::ScreenOff.of(&idle)),
+            (Some(0), None)
+        );
+    }
 }

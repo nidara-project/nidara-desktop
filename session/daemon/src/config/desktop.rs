@@ -57,7 +57,9 @@ fn put(st: &Store, name: &str, v: &Value) -> Result<(), String> {
             json!({"modes": {n.to_string(): if mode == "default" { Json::Null } else { json!(mode) }}})
         }
     };
-    let result = crate::hyalo::request(json!({"request":"settings","patch":{"workspaces":patch}}));
+    let result = crate::hyalo::handled(&crate::hyalo::Request::Settings {
+        patch: json!({"workspaces": patch}),
+    });
     *st.workspaces.borrow_mut() = read_compositor()["workspaces"].clone();
     // The existing monitor may have captured its request before this write.
     st.idle_serial
@@ -75,9 +77,9 @@ fn put(st: &Store, name: &str, v: &Value) -> Result<(), String> {
             .collect(),
     };
     for n in affected {
-        crate::hyalo::request(
-            json!({"request":"do","command":format!("set-workspace-mode {n} default")}),
-        )?;
+        crate::hyalo::handled(&crate::hyalo::Request::Do {
+            command: format!("set-workspace-mode {n} default"),
+        })?;
     }
     Ok(())
 }

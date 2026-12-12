@@ -7,6 +7,7 @@ use super::{
     store::{Changes, Handle},
 };
 use gio::prelude::*;
+use nidara_hyalo_ipc::{Event, Request, Stamped, tokio_client};
 use serde_json::{Value as Json, json};
 use std::{
     future::Future,
@@ -14,11 +15,7 @@ use std::{
     sync::Arc,
     time::Duration,
 };
-use tokio::{
-    io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
-    net::UnixStream,
-    sync::watch,
-};
+use tokio::{io::BufReader, net::UnixStream, sync::watch};
 
 const INTERFACE: &str = "org.gnome.desktop.interface";
 const NIGHT: &str = "org.nidara.night-light";
@@ -293,52 +290,30 @@ fn xcursor_default(path: &Path, theme: &str) -> Result<(), String> {
     result.map_err(|e| e.to_string())
 }
 
-fn socket() -> Option<PathBuf> {
-    std::env::var_os("HYALO_SOCKET")
-        .map(PathBuf::from)
-        .or_else(|| {
-            let display = std::env::var("WAYLAND_DISPLAY").ok()?;
-            let runtime = std::env::var_os("XDG_RUNTIME_DIR")?;
-            let display = Path::new(&display).file_name()?.to_str()?;
-            Some(PathBuf::from(runtime).join(format!("nidara-hyalo.{display}.sock")))
-        })
-}
-async fn request(path: &Path, value: Json) -> Result<(), String> {
-    tokio::time::timeout(DEADLINE, async {
-        let mut stream = UnixStream::connect(path).await.map_err(|e| e.to_string())?;
-        stream
-            .write_all(format!("{value}\n").as_bytes())
-            .await
-            .map_err(|e| e.to_string())?;
-        let mut line = String::new();
-        // A bounded response: never accumulate an unbounded line from a broken peer.
-        use tokio::io::AsyncReadExt;
-        BufReader::new(stream.take(64 * 1024))
-            .read_line(&mut line)
-            .await
-            .map_err(|e| e.to_string())?;
-        let reply: Json = serde_json::from_str(&line).map_err(|e| e.to_string())?;
-        if let Some(e) = reply.get("error") {
-            return Err(e.to_string());
-        }
-        if reply.get("ok").is_none() {
-            return Err("Hyalo reply has no ok".into());
-        }
-        Ok(())
-    })
-    .await
-    .map_err(|_| "Hyalo request timed out".to_owned())?
+/// One request to Hyalo, answered within its deadline (nidara-hyalo-ipc).
+async fn request(asked: Request) -> Result<(), String> {
+    tokio_client::request(&asked)
+        .await
+        .map(|_| ())
+        .map_err(|e| e.to_string())
 }
 /// On Hyalo the compositor draws the wallpaper and is told of it (#1044); on the frozen
 /// Hyprland session a separate program still does.
 async fn wallpaper(w: Wallpaper) -> Result<(), String> {
-    if let Some(hyalo) = socket().filter(|p| p.exists()) {
-        let mut asked = json!({"request":"wallpaper", "path":w.path, "transition":w.transition,
-            "fit":w.fit, "color":w.color});
-        if let Some(monitors) = w.monitors {
-            asked["monitors"] = monitors;
-        }
-        return request(&hyalo, asked).await;
+    if nidara_hyalo_ipc::socket().is_some_and(|p| p.exists()) {
+        let monitors = w
+            .monitors
+            .map(serde_json::from_value)
+            .transpose()
+            .map_err(|e| format!("wallpaper.monitors: {e}"))?;
+        return request(Request::Wallpaper {
+            path: w.path,
+            transition: Some(w.transition),
+            fit: Some(w.fit),
+            color: Some(w.color),
+            monitors,
+        })
+        .await;
     }
     let (path, transition) = (w.path, w.transition);
     if path.is_empty() {
@@ -574,21 +549,29 @@ async fn rotate(store: &Handle, folder: PathBuf) {
 /// config reloads. Cursor and window preferences only need to be restated on reconnect.
 async fn events(path: PathBuf, reset: watch::Sender<u64>, connection_reset: watch::Sender<u64>) {
     loop {
-        if let Ok(mut stream) = UnixStream::connect(&path).await
-            && stream
-                .write_all(b"{\"request\":\"event_stream\"}\n")
+        let subscribed = async {
+            let mut stream = UnixStream::connect(&path)
                 .await
-                .is_ok()
-        {
+                .map_err(|e| tokio_client::Error::Io(e.to_string()))?;
+            tokio_client::send(&mut stream, &[&Request::EventStream { snapshot: false }]).await?;
+            let mut reader = BufReader::new(stream);
+            tokio_client::reply(&mut reader).await?;
+            Ok::<_, tokio_client::Error>(reader)
+        };
+        if let Ok(Ok(mut reader)) = tokio::time::timeout(RETRY, subscribed).await {
             connection_reset.send_modify(|n| *n += 1);
             reset.send_modify(|n| *n += 1);
-            let mut lines = BufReader::new(stream).lines();
-            while let Ok(Some(line)) = lines.next_line().await {
-                if serde_json::from_str::<Json>(&line)
-                    .ok()
-                    .is_some_and(|v| v["event"] == "outputs_changed")
-                {
-                    reset.send_modify(|n| *n += 1);
+            loop {
+                match tokio_client::read::<Stamped>(&mut reader).await {
+                    Ok(Stamped {
+                        event: Event::OutputsChanged { .. },
+                        ..
+                    }) => reset.send_modify(|n| *n += 1),
+                    Ok(_) => {}
+                    // A line this daemon cannot read may have been a change of outputs:
+                    // applying the effects again is harmless, missing one is not.
+                    Err(tokio_client::Error::Malformed(_)) => reset.send_modify(|n| *n += 1),
+                    Err(_) => break,
                 }
             }
         }
@@ -633,58 +616,43 @@ pub(super) fn start(store: Handle, changes: Arc<Changes>) {
     ));
     tokio::spawn(schedule(store.clone(), rx.clone()));
     tokio::spawn(rotation(store, rx.clone()));
-    if let Some(path) = socket() {
-        let p = path.clone();
+    if let Some(path) = nidara_hyalo_ipc::socket() {
         tokio::spawn(lane(
             "cursor",
             rx.clone(),
             connection_reset_rx.clone(),
             |s| s.gtk.as_ref().map(|g| (g.cursor.clone(), g.size)),
-            move |(theme, size)| {
-                let p = p.clone();
-                async move {
-                    request(&p, json!({"request":"settings", "patch":{"cursor":{"theme":theme,"size":size}}})).await
-                }
+            |(theme, size)| {
+                request(Request::Settings {
+                    patch: json!({"cursor": {"theme": theme, "size": size}}),
+                })
             },
         ));
-        let p = path.clone();
         tokio::spawn(lane(
             "window-preferences",
             rx.clone(),
             connection_reset_rx,
             |s| s.windows.clone(),
-            move |windows| {
-                let p = p.clone();
-                async move {
-                    request(
-                        &p,
-                        json!({"request":"settings","patch":{"windows":windows}}),
-                    )
-                    .await
-                }
+            |windows| {
+                request(Request::Settings {
+                    patch: json!({"windows": windows}),
+                })
             },
         ));
-        let p = path.clone();
         tokio::spawn(lane(
             "reduce-motion",
             rx.clone(),
             reset_rx.clone(),
             |s| s.animations,
-            move |enabled| {
-                let p = p.clone();
-                async move {
-                    // Restoring motion removes our override: lower/user layers decide,
-                    // never force true. Hyalo's no-op merge prevents reload feedback.
-                    let enabled = if enabled { Json::Null } else { json!(false) };
-                    request(
-                        &p,
-                        json!({"request":"settings", "patch":{"animations":{"enabled":enabled}}}),
-                    )
-                    .await
-                }
+            |enabled| {
+                // Restoring motion removes our override: lower/user layers decide,
+                // never force true. Hyalo's no-op merge prevents reload feedback.
+                let enabled = if enabled { Json::Null } else { json!(false) };
+                request(Request::Settings {
+                    patch: json!({"animations": {"enabled": enabled}}),
+                })
             },
         ));
-        let p = path.clone();
         tokio::spawn(lane(
             "night-light",
             rx.clone(),
@@ -698,15 +666,11 @@ pub(super) fn start(store: Handle, changes: Arc<Changes>) {
                     }
                 })
             },
-            move |temperature| {
-                let p = p.clone();
-                async move {
-                    request(
-                        &p,
-                        json!({"request":"night_light", "temperature":temperature}),
-                    )
-                    .await
-                }
+            |temperature: Option<i32>| {
+                request(Request::NightLight {
+                    // Clamped to 2700–6500 above: never negative.
+                    temperature: temperature.map(|t| t.unsigned_abs()),
+                })
             },
         ));
         tokio::spawn(events(path, reset, connection_reset));
@@ -753,6 +717,7 @@ mod tests {
     }
 
     use super::*;
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt};
     #[test]
     fn default_cursor_theme_does_not_need_a_file_path() {
         xcursor_default(Path::new(""), "default").unwrap();
@@ -777,13 +742,21 @@ mod tests {
             serde_json::from_str::<Json>(&line).unwrap()["request"],
             "event_stream"
         );
+        // Subscribed only once Hyalo says so.
+        stream
+            .get_mut()
+            .write_all(b"{\"ok\":{\"kind\":\"handled\"}}\n")
+            .await
+            .unwrap();
         effects.changed().await.unwrap();
         cursor.changed().await.unwrap();
         effects.borrow_and_update();
         cursor.borrow_and_update();
         stream
             .get_mut()
-            .write_all(b"{\"event\":\"outputs_changed\",\"outputs\":[]}\n")
+            .write_all(
+                b"{\"event\":\"outputs_changed\",\"outputs\":[],\"epoch\":1,\"serial\":1,\"time_us\":1}\n",
+            )
             .await
             .unwrap();
         tokio::time::timeout(Duration::from_secs(2), effects.changed())

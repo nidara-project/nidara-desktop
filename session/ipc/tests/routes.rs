@@ -321,7 +321,7 @@ fn hyalo_denial_and_ambiguous_windows_never_turn_into_success() {
             let v: serde_json::Value = serde_json::from_str(&s).unwrap();
             observed.lock().unwrap().push(v.clone());
             let reply = if v["request"] == "windows" {
-                r#"{"ok":{"windows":[{"id":1,"app_id":"same","title":"one"},{"id":2,"app_id":"same","title":"two"}]}}"#
+                r#"{"ok":{"kind":"windows","windows":[{"id":1,"app_id":"same","title":"one"},{"id":2,"app_id":"same","title":"two"}]}}"#
             } else {
                 r#"{"error":"AccessDenied: computer control disabled","code":"AccessDenied"}"#
             };
