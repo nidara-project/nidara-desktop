@@ -233,9 +233,10 @@ pub fn page(m: &Chooser, t: &TypeScale) -> Vec<Node> {
                     note(
                         "chooser/marking-note",
                         "A chooser that marks its choice before it is taken, as the share \
-                         dialog's: a click, Enter or a reader marks a window, ringed in the \
-                         accent, and the dialog's own button takes it. A reader hears a list \
-                         box of options, the marked one selected.",
+                         dialog's: a click, Enter or a reader marks a window, filled in the \
+                         accent, and the dialog's own button takes it. The tile under the \
+                         pointer is ringed and the focus outlined, so only the mark is filled. \
+                         A reader hears a list box of options, the marked one selected.",
                     ),
                 ],
             )

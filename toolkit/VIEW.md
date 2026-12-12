@@ -2582,9 +2582,21 @@ gallery's does).
   it (§28).
 - **What a reader sees.** A list box named by the app, of buttons named by the windows'
   titles.
+- **Marked, then taken** (#1194). `.marking(chosen)` makes it mark its choice instead of
+  taking it, for a dialog whose own button takes it: the share dialog's screens and windows.
+  Choosing still reports `action` with `Value::Index(n)`; the app marks `n` by building it
+  again with `chosen = Some(n)`. Then the menu's fill is the mark alone, so nothing else can
+  look chosen: the tile under the pointer is ringed on its edge, inward (`hoverBorder` wide, in
+  `hoverColor`, as a wallpaper tile's), and the focus has the kit's shared outline (§13.4).
+  Seen in the share dialog (#1194): with the focus's fill, the first screen looked chosen
+  while Share was still off. A reader hears a list box of options, the marked one
+  `selected`. The gallery's page shows one with a Share button.
 - **In the dock.** `apps/shell/src/chooser.rs` holds the windows, their pictures (taken once,
   when it opens: owner, 2026-11-19) and the app's icon, and hands the chooser to an
   `nk::Popover`; a window chosen focuses it. It draws nothing of its own.
+- **In the share dialog.** `apps/shell/src/portal/share.rs`: two marking choosers, the
+  screens and the windows xdg-desktop-portal-wlr offers, one choice across both, taken by
+  Share.
 
 Not carried yet: closing a window from its tile, a live picture (Hyalo drawing the real
 windows, not captures), and the chooser growing out of the app's icon.

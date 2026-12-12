@@ -816,7 +816,7 @@ pub(crate) fn popover_from(component: &Value) -> Result<PopoverStyle, String> {
     Ok(style)
 }
 /// `nk::WindowChooser` (VIEW.md §31, `toolkit/tokens/chooser.json`): an app's windows, each its
-/// picture over its title. The lit tile is a menu's row; a marked choice is ringed.
+/// picture over its title. The lit tile is a menu's row; one that marks its choice rings hover.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ChooserStyle {
     /// The box a window's picture is fitted in.
@@ -830,9 +830,10 @@ pub struct ChooserStyle {
     pub icon_share: f64,
     /// The corner of the quiet box drawn when there is neither picture nor icon.
     pub placeholder_radius: f64,
-    /// The ring round the chosen tile of a chooser that marks its choice: its width and colour.
-    pub selected_border: f64,
-    pub selected: Color,
+    /// The ring round the tile under the pointer in a chooser that marks its choice: its width
+    /// and colour.
+    pub hover_border: f64,
+    pub hover: Color,
 }
 pub fn chooser_from(component: &Value, set: &Value) -> Result<ChooserStyle, String> {
     let n = |k: &str| {
@@ -848,11 +849,11 @@ pub fn chooser_from(component: &Value, set: &Value) -> Result<ChooserStyle, Stri
         title_gap: n("titleGap")?,
         icon_share: n("iconShare")?,
         placeholder_radius: n("placeholderRadius")?,
-        selected_border: n("selectedBorder")?,
-        selected: {
-            let name = component["selectedColor"]
+        hover_border: n("hoverBorder")?,
+        hover: {
+            let name = component["hoverColor"]
                 .as_str()
-                .ok_or("chooser: no selectedColor")?;
+                .ok_or("chooser: no hoverColor")?;
             set["tokens"][name]
                 .as_str()
                 .ok_or_else(|| format!("colors.json: no {name}"))
@@ -863,7 +864,7 @@ pub fn chooser_from(component: &Value, set: &Value) -> Result<ChooserStyle, Stri
         || style.icon_share > 1.
         || style.picture.0 < 1.
         || style.picture.1 < 1.
-        || style.selected_border > style.padding
+        || style.hover_border > style.padding
     {
         return Err(
             "chooser: at least one column, a picture box, an icon inside it, a ring inside the padding"

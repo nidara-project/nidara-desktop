@@ -209,7 +209,8 @@ impl Consent {
     async fn access_dialog(
         &self,
         handle: String,
-        _app_id: String,
+        app_id: String,
+        // A system dialog has no parent (#1185): Hyalo centres it, above every window.
         _parent_window: String,
         title: String,
         subtitle: String,
@@ -221,7 +222,7 @@ impl Consent {
         let sender = sender(&header)?;
         let dbus = DBusProxy::new(connection).await?;
         from_backend(&dbus, &sender).await?;
-        let question = consent::Question::read(title, subtitle, body, &options);
+        let question = consent::Question::read(app_id, title, subtitle, body, &options);
         let fixed = question.fixed.clone();
         let (withdraw, withdrawn) = async_channel::bounded::<()>(1);
         if let Some(old) = self
@@ -380,3 +381,4 @@ mod tests {
         assert!(!started_by(14, Path::new(XDPW), 1000, deep));
     }
 }
+

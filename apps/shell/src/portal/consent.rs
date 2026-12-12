@@ -1,14 +1,27 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The consent question: may this app use what it asked for? A system dialog of the kit, in
-//! the shared prompt slot. The portal frontend words the title and subtitle in the user's
-//! language and names the app; `body` is the reason the app gave, when it gave one.
-//! Remembering the answer is xdg-desktop-portal's (its permission store), not ours.
+//! the shared prompt slot, with the asking app's icon when the catalogue knows it. The portal
+//! frontend words the title and subtitle in the user's language and names the app; `body` is
+//! the reason the app gave, when it gave one. Remembering the answer is xdg-desktop-portal's
+//! (its permission store), not ours.
 use super::run::{Prompt, ask};
 use nk::assemblies::{Dialog, DialogAnswer, DialogButton};
-use nk::{Activated, CheckButton, Column, Label, Node, Space, Type, Value, Weight, Window};
+use nk::{
+    Activated, Align, CheckButton, Column, Image, Label, Node, Row, Space, Type, Value, Weight,
+    Widget, Window,
+};
 use nk_platform::exports::Exports;
-use std::collections::HashMap;
+use std::{
+    collections::HashMap,
+    time::{Duration, Instant},
+};
 use zbus::zvariant::OwnedValue;
+
+/// The app's icon, at the size the alerts show theirs.
+const ICON: f64 = 48.;
+const ICON_ID: &str = "consent/app";
+/// How long the icon may keep the question waiting, when it is not in memory yet.
+const ICON_WAIT: Duration = Duration::from_millis(400);
 
 /// A check box the app asked about: the only kind of choice Access prompts use in practice.
 #[derive(Clone, Debug, PartialEq)]
@@ -20,6 +33,8 @@ pub(crate) struct Choice {
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Question {
+    /// Who asks, as the portal names it: a desktop id, or empty for a host app it cannot name.
+    pub app_id: String,
     pub title: String,
     pub subtitle: String,
     pub body: String,
@@ -44,6 +59,7 @@ impl Question {
     /// What the portal backend sent, with the spec's `choices` (`a(ssa(ss)s)`), `deny_label`
     /// and `grant_label`. Anything else in `options` is not ours to read.
     pub(crate) fn read(
+        app_id: String,
         title: String,
         subtitle: String,
         body: String,
@@ -56,6 +72,7 @@ impl Question {
                 .filter(|s| !s.trim().is_empty())
         };
         let mut question = Self {
+            app_id,
             title,
             subtitle,
             body,
@@ -95,7 +112,31 @@ impl Question {
 
 struct Model {
     question: Question,
+    icon: bool,
     changed: bool,
+}
+
+/// The app's icon from the shell's one icon memory: its id as given, or with `.desktop`
+/// (catalogue ids carry the suffix), as the notifications find their sender's.
+fn app_icon(app_id: &str) -> Option<std::sync::Arc<nk_render::Raster>> {
+    if app_id.is_empty() {
+        return None;
+    }
+    let memory = crate::icon_memory::global()?;
+    let key = [app_id.to_owned(), format!("{app_id}.desktop")]
+        .iter()
+        .find_map(|id| memory.current_app(id, ICON as u32, 2.))?;
+    memory.request(key.clone());
+    let until = Instant::now() + ICON_WAIT;
+    loop {
+        if let Some(asset) = memory.get(&key) {
+            return Some(asset.raster.clone());
+        }
+        if memory.unavailable(&key) || Instant::now() >= until {
+            return None;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
 }
 
 impl Prompt for Model {
@@ -104,6 +145,9 @@ impl Prompt for Model {
     fn content(&mut self, host: &Window, _exports: &Exports) -> Node {
         let body = host.look().types.style(Type::Body, Weight::Regular);
         let mut rows: Vec<Node> = Vec::new();
+        if self.icon {
+            rows.push(Image::new("consent/icon", ICON_ID, ICON).picture().into());
+        }
         if !self.question.subtitle.is_empty() {
             rows.push(
                 Label::new(
@@ -117,14 +161,32 @@ impl Prompt for Model {
         }
         if !self.question.body.is_empty() {
             rows.push(
-                Label::new("consent/body", self.question.body.clone(), body)
+                Label::new("consent/body", self.question.body.clone(), body.clone())
                     .lines(6)
                     .into(),
             );
         }
         for (i, choice) in self.question.choices.iter().enumerate() {
+            // The box is the control and its label beside it, as a settings page's (§13.5).
             let key = format!("consent/choice/{i}");
-            rows.push(CheckButton::new(key.clone(), choice.label.clone(), key, choice.on).into());
+            rows.push(
+                Row::new(
+                    format!("consent/choice-row/{i}"),
+                    vec![
+                        CheckButton::new(key.clone(), choice.label.clone(), key, choice.on).into(),
+                        Label::new(
+                            format!("consent/choice-label/{i}"),
+                            choice.label.clone(),
+                            body.clone(),
+                        )
+                        .grow()
+                        .into(),
+                    ],
+                )
+                .gap(Space::S2)
+                .align(Align::Center)
+                .into(),
+            );
         }
         Column::new("consent", rows).gap(Space::S3).into()
     }
@@ -193,6 +255,13 @@ impl Prompt for Model {
     fn ended(&self) -> Answer {
         Answer::Ended
     }
+
+    fn prepare(&mut self, host: &mut Window) {
+        if let Some(icon) = app_icon(&self.question.app_id) {
+            host.set_pictures(HashMap::from([(ICON_ID.to_owned(), icon)]));
+            self.icon = true;
+        }
+    }
 }
 
 /// Ask; the answer arrives once, `Ended` whenever the user did not answer.
@@ -208,6 +277,7 @@ pub(crate) fn open(
         withdrawn,
         Model {
             question,
+            icon: false,
             changed: false,
         },
         move |exports| Dialog {
@@ -240,6 +310,7 @@ mod tests {
     #[test]
     fn check_boxes_are_drawn_and_choices_with_options_keep_their_initial_value() {
         let q = Question::read(
+            "org.gnome.Cheese".into(),
             "Use the camera?".into(),
             "Cheese asks".into(),
             String::new(),
@@ -280,6 +351,7 @@ mod tests {
                 }],
                 ..Question::default()
             },
+            icon: false,
             changed: false,
         };
         let remember = vec![("remember".to_owned(), "false".to_owned())];

@@ -12,8 +12,9 @@
 //!
 //! A chooser can instead MARK its choice before it is taken, as a share dialog's first step
 //! (#1194): activating a tile reports it the same way, the app marks it (`chosen`) and takes
-//! it with a button of its own. The marked tile is ringed in the accent, apart from the fill
-//! under the pointer, and a reader hears a list box of options, the marked one selected.
+//! it with a button of its own. Then the fill is the mark alone: the tile under the pointer is
+//! ringed, the focus outlined as every control's, and a reader hears a list box of options,
+//! the marked one selected.
 use super::*;
 
 /// One window of a chooser: its title and the identifier of its picture
@@ -99,6 +100,7 @@ impl Component for WindowChooser {
                                 icon: self.icon.clone(),
                                 group: cx.key.clone(),
                                 columns,
+                                marks: self.marks,
                                 selected: self.marks && self.chosen == Some(index),
                             })));
                         }
@@ -111,6 +113,11 @@ impl Component for WindowChooser {
         let mut list = Node::column(cx.key("windows"), rows);
         if let Kind::Stack(stack) = &mut list.kind {
             stack.list_name = Some(self.name.clone());
+        }
+        if self.marks {
+            // Room inside the scroll for the focus's outline, drawn outside the tile.
+            let f = &cx.look.tokens.focus;
+            list = list.margin_px(f.gap + f.width, f.gap + f.width);
         }
         // Given less height than its rows need, it scrolls, never growing past its room.
         Node::scroll(cx.key("scroll"), list)
@@ -126,14 +133,23 @@ pub struct WindowTile {
     pub icon: Option<String>,
     pub group: Key,
     pub columns: usize,
+    /// Its chooser marks its choice: the fill is the mark, not the pointer's or the focus's.
+    #[serde(default)]
+    pub marks: bool,
     /// The marked choice of a chooser that marks it.
     #[serde(default)]
     pub selected: bool,
 }
 
 impl WindowTile {
-    fn lit(i: Interaction) -> bool {
-        i.enabled && (i.hover || i.focus_ring || i.pressed)
+    /// Filled as a menu's row: under the pointer or the focus in a menu of windows, marked in
+    /// a chooser that marks.
+    fn lit(&self, i: Interaction) -> bool {
+        if self.marks {
+            i.marked
+        } else {
+            i.enabled && (i.hover || i.focus_ring || i.pressed)
+        }
     }
 }
 
@@ -168,9 +184,11 @@ impl Component for WindowTile {
     fn picture(&self) -> Option<&str> {
         self.picture.as_deref().or(self.icon.as_deref())
     }
-    fn focus_outline(&self, _cx: &Read<'_>) -> Option<FocusOutline> {
-        // The fill is the focus's mark, as a menu row's.
-        None
+    fn focus_outline(&self, cx: &Read<'_>) -> Option<FocusOutline> {
+        // In a menu of windows the fill is the focus's mark, as a menu row's; where the fill
+        // is the choice, the focus has the outline every control has.
+        self.marks
+            .then(|| FocusOutline::rounded(cx.rect, cx.look.tokens.dropdown.menu.row_radius))
     }
     fn value(&self, _state: Option<&dyn Any>) -> Option<Value> {
         Some(Value::Index(self.index))
@@ -201,7 +219,7 @@ impl Component for WindowTile {
         let m = &look.tokens.dropdown.menu;
         Some(if !i.enabled {
             look.tokens.look.disabled
-        } else if Self::lit(i) {
+        } else if self.lit(i) {
             m.accent_text
         } else {
             m.text
@@ -213,7 +231,7 @@ impl Component for WindowTile {
         cx.canvas.clip(rect(&cx.visible));
         match phase {
             PaintPhase::Under => {
-                if Self::lit(cx.interaction) {
+                if self.lit(cx.interaction) {
                     let mut bg = m.accent;
                     if cx.interaction.pressed {
                         for v in &mut bg.components[..3] {
@@ -223,19 +241,15 @@ impl Component for WindowTile {
                     cx.canvas
                         .rounded_rect(rect(&cx.rect), m.row_radius, cx.ink(bg));
                 }
-                // The marked choice: a ring on the tile's edge, inward, inside its padding, as
-                // a chosen wallpaper's.
-                if cx.interaction.marked {
-                    let colour = if cx.interaction.enabled {
-                        t.selected
-                    } else {
-                        cx.look.tokens.look.disabled
-                    };
+                // Under the pointer, in a chooser that marks: a ring on the tile's edge,
+                // inward, as a wallpaper tile's, never the fill that marks the choice.
+                let i = cx.interaction;
+                if self.marks && !i.marked && i.enabled && (i.hover || i.pressed) {
                     cx.canvas.rounded_ring(
                         rect(&cx.rect),
                         m.row_radius,
-                        t.selected_border,
-                        cx.ink(colour),
+                        t.hover_border,
+                        cx.ink(t.hover),
                     );
                 }
             }

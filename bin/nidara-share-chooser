@@ -8,7 +8,7 @@
 // xdpw writes one line per screen or window it may share on stdin and takes back the
 // line the user picked; anything else, or nothing, is "declined".
 //
-// The question is drawn by the shell (ui/shell/surfaces/screenshare/), which this
+// The question is drawn by the shell (apps/shell/src/portal/share.rs, #1194), which this
 // asks over org.nidara.Shell.ScreenShare and which answers with the index of the
 // line picked. Shell down, or the picker closed: nothing is printed, nothing shared.
 // ─────────────────────────────────────────────────────────────────────────────
