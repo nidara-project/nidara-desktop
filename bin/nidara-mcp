@@ -107,11 +107,15 @@ function run(argv) {
     return { ok: proc.get_successful(), out: (out ?? "").trim(), err: (err ?? "").trim() }
 }
 
+// A refusal is an error to the client, never text inside a success: nidara-ipc exits
+// non-zero on every native error (its own help says so), with or without output.
 function agsRequest(args) {
     const r = run(["nidara-ipc", ...args])
-    if (!r.ok && !r.out)
+    if (!r.ok)
         throw new Error(
-            `nidara-ipc failed (is the shell running?): ${r.err || "no output"}`,
+            r.out || r.err
+                ? `nidara-ipc ${args[0]} failed: ${[r.out, r.err].filter(Boolean).join("\n")}`
+                : "nidara-ipc failed with no output (is the session running?)",
         )
     return r.out
 }
@@ -119,6 +123,23 @@ function agsRequest(args) {
 const text = (s) => [{ type: "text", text: s }]
 const okResult = (s) => ({ content: text(s) })
 const errResult = (s) => ({ content: text(s), isError: true })
+
+// The computer-use helpers (nidara-a11y/act/type/click) answer in JSON and report a
+// refusal or a failure INSIDE it — `{error: …}` or `ok: false` — with a zero exit. The
+// same rule as the Assistant's helperResult (bin/nidara-agent): such an answer is a
+// failed call, so the client sees isError and a plan does not go on without its step.
+function helperResult(tool, r) {
+    if (!r.out) return errResult(`${tool} failed: ${r.err || "no output"}`)
+    let failed = !r.ok
+    try {
+        const parsed = JSON.parse(r.out)
+        failed ||= parsed?.error != null || parsed?.ok === false
+    } catch {
+        // Not JSON at all: the helper is broken or something else answered.
+        failed = true
+    }
+    return failed ? errResult(r.out) : okResult(r.out)
+}
 
 // Agent-friendly direction + notch count → the signed (dx, dy) wheel notches that
 // nidara-click/nidara-input expect (dy>0 = down, dx>0 = right).
@@ -182,7 +203,7 @@ const TOOLS = [
     {
         name: "launch_app",
         description:
-            "Launch an installed app by NAME or id — \"calculator\" works, so does \"org.gnome.Nautilus\". A name matching several apps comes back with the candidates, so there is no need to list_apps first. Origin-aware (flatpak vs gtk-launch) and scoped exactly like a dock click. Waits for the window and focuses it, then reports that; it does NOT drive the app (use the computer-use tools for that).",
+            "Launch an installed app by NAME or id — \"calculator\" works, so does \"org.gnome.Nautilus\". A name matching several apps comes back with the candidates, so there is no need to list_apps first. Scoped exactly like a dock click. It waits only until the launch is DISPATCHED, never for a window or focus: the JSON answer says `state` and whether a window and focus were confirmed (`windowConfirmed`, `focusConfirmed`), and either may still be false. Before typing into the app, find its window with list_windows and focus it with focus_window. A timeout means the result is UNKNOWN: check list_windows before launching again, or you may open it twice. It does NOT drive the app (use the computer-use tools for that).",
         inputSchema: {
             type: "object",
             properties: {
@@ -199,7 +220,7 @@ const TOOLS = [
     {
         name: "dump_state",
         description:
-            "Live shell state as JSON: version, locale, dark mode, monitors, open overlays, effective Hyprland config (gaps/rounding/border incl. user overrides) and AI-governance flags. Read state → act → re-read to verify.",
+            "Live session state as JSON: the compositor's and the shell's state as this session serves them; a part with no renderer is marked unavailable rather than invented. Read state → act → re-read to verify.",
         inputSchema: { type: "object", properties: {}, additionalProperties: false },
         handler: () => okResult(agsRequest(["dumpState"])),
     },
@@ -254,7 +275,7 @@ const TOOLS = [
             const a11y = findTool("nidara-a11y")
             if (!a11y) return errResult("nidara-a11y not found — re-run install.sh")
             const r = run(app ? [a11y, app] : [a11y])
-            return r.out ? okResult(r.out) : errResult(`query_app failed: ${r.err || "no output"}`)
+            return helperResult("query_app", r)
         },
     },
     {
@@ -291,7 +312,7 @@ const TOOLS = [
             if (role || occurrence != null) argv.push(role || "")
             if (occurrence != null) argv.push(String(occurrence))
             const r = run(argv)
-            return r.out ? okResult(r.out) : errResult(`do_app_action failed: ${r.err || "no output"}`)
+            return helperResult("do_app_action", r)
         },
     },
     {
@@ -314,7 +335,7 @@ const TOOLS = [
             const t = findTool("nidara-type")
             if (!t) return errResult("nidara-type not found — re-run install.sh")
             const r = run([t, "text", app, String(text)])
-            return r.out ? okResult(r.out) : errResult(`type_text failed: ${r.err || "no output"}`)
+            return helperResult("type_text", r)
         },
     },
     {
@@ -337,13 +358,13 @@ const TOOLS = [
             const t = findTool("nidara-type")
             if (!t) return errResult("nidara-type not found — re-run install.sh")
             const r = run([t, "key", app, String(key)])
-            return r.out ? okResult(r.out) : errResult(`press_key failed: ${r.err || "no output"}`)
+            return helperResult("press_key", r)
         },
     },
     {
         name: "focus_window",
         description:
-            "Raise and focus a window by address (from list_windows) or class/title (e.g. \"telegram\") — a window-manager op on THIS session via the shell's Hyprland control (the dock's focus path). UNGATED, like launch_app: focusing a window reaches into no app. It is also the PRECONDITION for the synthetic keyboard — type_text/press_key require the target to be the focused window (those stay gated).",
+            "Ask the compositor (Hyalo) to raise and focus a window by address (from list_windows) or an unambiguous class/title (e.g. \"telegram\"). Hyalo decides: for an agent it needs Settings → AI → Allow Agents to Control Other Apps, and a refusal comes back as an error. Success means the request was accepted, not that focus stayed there; check `focused` in list_windows before typing. It is the PRECONDITION for the synthetic keyboard: type_text/press_key require the target to be the focused window.",
         inputSchema: {
             type: "object",
             properties: { app: { type: "string", description: "Window address (0x…) from list_windows, or app name/class" } },
@@ -381,7 +402,7 @@ const TOOLS = [
             if (role || occurrence != null) argv.push(role || "")
             if (occurrence != null) argv.push(String(occurrence))
             const r = run(argv)
-            return r.out ? okResult(r.out) : errResult(`click_app failed: ${r.err || "no output"}`)
+            return helperResult("click_app", r)
         },
     },
     {
@@ -406,7 +427,7 @@ const TOOLS = [
             const c = findTool("nidara-click")
             if (!c) return errResult("nidara-click not found — re-run install.sh")
             const r = run([c, button === "right" ? "rclick-at" : "at", app, String(x), String(y)])
-            return r.out ? okResult(r.out) : errResult(`click_at failed: ${r.err || "no output"}`)
+            return helperResult("click_at", r)
         },
     },
     {
@@ -434,7 +455,7 @@ const TOOLS = [
             if (role || occurrence != null) argv.push(role || "")
             if (occurrence != null) argv.push(String(occurrence))
             const r = run(argv)
-            return r.out ? okResult(r.out) : errResult(`hover_app failed: ${r.err || "no output"}`)
+            return helperResult("hover_app", r)
         },
     },
     {
@@ -458,7 +479,7 @@ const TOOLS = [
             const c = findTool("nidara-click")
             if (!c) return errResult("nidara-click not found — re-run install.sh")
             const r = run([c, "hover-at", app, String(x), String(y)])
-            return r.out ? okResult(r.out) : errResult(`hover_at failed: ${r.err || "no output"}`)
+            return helperResult("hover_at", r)
         },
     },
     {
@@ -485,7 +506,7 @@ const TOOLS = [
             if (!c) return errResult("nidara-click not found — re-run install.sh")
             const [dx, dy] = scrollDeltas(direction, amount)
             const r = run([c, "scroll-at", app, String(x), String(y), String(dx), String(dy)])
-            return r.out ? okResult(r.out) : errResult(`scroll_at failed: ${r.err || "no output"}`)
+            return helperResult("scroll_at", r)
         },
     },
     {
@@ -516,7 +537,7 @@ const TOOLS = [
             if (role || occurrence != null) argv.push(role || "")
             if (occurrence != null) argv.push(String(occurrence))
             const r = run(argv)
-            return r.out ? okResult(r.out) : errResult(`scroll_app failed: ${r.err || "no output"}`)
+            return helperResult("scroll_app", r)
         },
     },
     {
@@ -553,7 +574,7 @@ const TOOLS = [
             tail.forEach((v, i) => { if (v !== "") last = i })
             if (last >= 0) argv.push(...tail.slice(0, last + 1))
             const r = run(argv)
-            return r.out ? okResult(r.out) : errResult(`drag_app failed: ${r.err || "no output"}`)
+            return helperResult("drag_app", r)
         },
     },
     {
@@ -580,7 +601,7 @@ const TOOLS = [
             const c = findTool("nidara-click")
             if (!c) return errResult("nidara-click not found — re-run install.sh")
             const r = run([c, "drag-at", app, String(from_x), String(from_y), String(to_x), String(to_y)])
-            return r.out ? okResult(r.out) : errResult(`drag_at failed: ${r.err || "no output"}`)
+            return helperResult("drag_at", r)
         },
     },
     {
