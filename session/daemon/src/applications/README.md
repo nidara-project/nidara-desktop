@@ -18,6 +18,18 @@ authenticated persistent mutation. There is no dock, second WM or TS bridge.
 `LauncherAvailable` refers to Unity, not app launching: use `LaunchAvailable`
 and the `launch` capability; neither implies observed window/focus success.
 
+## Not part of the session's readiness
+
+The name is claimed only after the first catalogue and icon read (store.rs waits up
+to ten seconds for it). In the full daemon that read runs beside the other services
+and is not part of `org.nidara.Session`'s readiness: systemd starts the bar and the
+dock without waiting for it, and a read that times out is logged
+(`[applications] not serving: …`) instead of ending the daemon. Clients hydrate on the
+name's NameOwnerChanged and retry with backoff (`nk_platform::applications`), so the
+dock fills in when the catalogue arrives; a client never takes the missing name as an
+empty catalogue that may unpin. `scripts/dev/rust-startup-check.py` waits for the name
+after readiness.
+
 ## Data and lifecycle
 
 The GLib worker owns GSettings and directory monitors. It reads bounded desktop

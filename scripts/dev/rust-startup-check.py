@@ -54,7 +54,15 @@ with tempfile.TemporaryDirectory(prefix='nidara-rust-startup-') as tmp:
                     assert daemon.poll() is None, 'default daemon exited'
                     assert time.monotonic() < deadline, 'default daemon readiness'
                     time.sleep(.025)
-                # Once systemd readiness is announced, every selected interface must exist.
+                # Applications1 may register after readiness: its first catalogue read is
+                # not on the session's critical path (F8). It must still come.
+                while not call('org.freedesktop.DBus', '/org/freedesktop/DBus',
+                               'org.freedesktop.DBus', 'NameHasOwner',
+                               GLib.Variant('(s)', ('org.nidara.Applications',)))[0]:
+                    assert daemon.poll() is None, 'default daemon exited'
+                    assert time.monotonic() < deadline, 'Applications1 after readiness'
+                    time.sleep(.025)
+                # Then every selected interface must exist.
                 for service, owner in [('Config', 'Config'), ('Applications', 'Applications'),
                                        ('Network', 'Network'), ('Bluetooth', 'Bluetooth'),
                                        ('Audio', 'Session'), ('Media', 'Session'),
