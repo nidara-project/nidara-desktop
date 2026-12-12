@@ -162,6 +162,11 @@ pub enum Request {
     },
     /// Open Apps, or close it when it is open (Shell1 `surface:app-grid`).
     ToggleApps,
+    /// Open or close the Control Center of the bar on the focused window's output
+    /// (Shell1 `surface:cc`, the Super+C shortcut). The bar owns the panel.
+    ToggleCc {
+        keyboard: bool,
+    },
     /// A tray item's left click, at a global logical point: its owner's window comes
     /// forward, or the app is asked (tray.rs).
     TrayActivate {
@@ -291,6 +296,9 @@ pub struct Hub {
     tokens: Option<Arc<Value>>,
     /// The latest keyboard-focus request: its number and the dock it went to.
     keyboard: (u64, String),
+    /// The latest Control Center toggle request: its number, the bar it went to and
+    /// whether it came from the keyboard.
+    cc_toggle: (u64, String, bool),
     /// What Shell1 answers from, and its connection for StateChanged.
     status: Arc<Status>,
     shell1: Option<zbus::blocking::Connection>,
@@ -378,6 +386,7 @@ impl Hub {
             apps_conn,
             tokens,
             keyboard: (0, String::new()),
+            cc_toggle: (0, String::new(), false),
             status,
             shell1,
             can_settings: false,
@@ -879,6 +888,16 @@ impl Hub {
                 self.docks.remove(&id);
                 self.status.docks.store(self.docks.len(), Ordering::Release);
             }
+            HubEvent::Request(Request::ToggleCc { keyboard }) => {
+                if self.locked {
+                    return false;
+                }
+                let names: Vec<String> = self.bars.values().map(|b| b.name.clone()).collect();
+                let Some(output) = focus_output(&self.windows, &names) else {
+                    return false;
+                };
+                self.cc_toggle = (self.cc_toggle.0 + 1, output.to_string(), keyboard);
+            }
             HubEvent::Request(Request::FocusDock) => {
                 let names: Vec<String> = self.docks.values().map(|d| d.name.clone()).collect();
                 let Some(output) = focus_output(&self.windows, &names) else {
@@ -1345,6 +1364,12 @@ impl Hub {
                     self.history.entries.clone()
                 },
                 nc_open: self.nc_output.as_ref() == Some(&bar.name),
+                cc_toggle: if self.cc_toggle.1 == bar.name {
+                    self.cc_toggle.0
+                } else {
+                    0
+                },
+                cc_keyboard: self.cc_toggle.2,
                 nc_active: self.nc_output.is_some(),
                 nc_generation: self.nc_generation,
                 nc_error: self.nc_error.clone(),
@@ -1412,6 +1437,7 @@ impl Hub {
             | Request::NotificationError { .. }
             | Request::NotificationBulk { .. }
             | Request::ToggleNc { .. }
+            | Request::ToggleCc { .. }
             | Request::CloseNc => {}
             Request::Window { verb, id, epoch } => {
                 // A window from an older connection, or gone since: never act on its number.

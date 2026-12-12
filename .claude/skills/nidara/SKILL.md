@@ -1088,7 +1088,8 @@ root's keyboard and releases it on dismissal.
 Manually drawn bar, notification and Control Center labels report render
 errors through `nk::diagnostics::warning`. Restore any clip and opacity for the
 affected text before drawing further content.
-Its Control Center (B2) is `apps/shell/CC.md`. Only its own icon opens it. **A bar
+Its Control Center (B2) is `apps/shell/CC.md`. Its own icon and Super+C (Shell1
+`surface:cc`, CC.md → "What opens it") open it; no other bar control does. **A bar
 control's panel is its own, never the Control Center** (owner, #1305): volume opens
 `bar_panel.rs`, a view of the bar's host made only of kit widgets and placed by the
 host (`HostView::show_under`), as TS's `buildBarExpanded`; Wi-Fi and battery open
