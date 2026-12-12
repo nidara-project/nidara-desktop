@@ -356,6 +356,7 @@ def withdraw(target):
     if target == "app":
         client.close_sync(None)
         closed()
+        assert shell.poll() is None and xdpw.poll() is None
         print("PASS SelectSources app disconnected", flush=True)
         return
     if target == "chooser":
@@ -385,17 +386,24 @@ def withdraw(target):
     while GLib.MainContext.default().pending():
         GLib.MainContext.default().iteration(False)
     print("SelectSources after withdrawal:", replies.get(answer), flush=True)
-    if stale:
-        try:
-            code, results = result(request("Start", "(osa{sv})", (session, "", {})))
-            print("Start after withdrawal:", code, results, flush=True)
-            if code == 0:
-                call(DESKTOP, session, "org.freedesktop.portal.Session", "Close")
-                raise AssertionError("Start succeeded after a late confirmation")
-        except GLib.Error as ex:
-            print("Start after withdrawal:", ex, flush=True)
+    try:
+        code, results = result(request("Start", "(osa{sv})", (session, "", {})))
+    except GLib.Error as ex:
+        # A timeout, backend crash or missing method is not a refusal.
+        print("Start after withdrawal:", ex, flush=True)
+        assert Gio.DBusError.get_remote_error(ex) == "org.freedesktop.DBus.Error.AccessDenied"
+    else:
+        print("Start after withdrawal:", code, results, flush=True)
+        if code == 0:
+            call(DESKTOP, session, "org.freedesktop.portal.Session", "Close")
+            raise AssertionError("Start succeeded after withdrawal")
+        assert code in (1, 2) and "streams" not in results
     assert not error and not stale, "withdrawal should dismiss the chooser"
-    assert answer not in replies or replies[answer][0] != 0
+    if target == "request":
+        assert answer not in replies, "Request.Close must suppress Response"
+    else:
+        assert answer not in replies or replies[answer][0] != 0
+    assert shell.poll() is None and xdpw.poll() is None
     print(f"PASS SelectSources {interface}.Close", flush=True)
 
 

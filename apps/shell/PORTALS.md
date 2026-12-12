@@ -95,8 +95,8 @@ See `check.log`, `shell.log`, `frontend.log` and `xdpw.log` in each log director
 
 Run these separately. Each should close the picker. **All three fail with
 xdg-desktop-portal 1.22.1 and xdg-desktop-portal-wlr 0.8.4.** The first two
-deliberately confirm a stale picker on the synthetic output to check whether
-Start still succeeds.
+attempt Start after withdrawal. If the picker is still present after two
+seconds, they deliberately confirm it on the synthetic output first.
 
 ```bash
 NK_PORTAL_WITHDRAW=request check_portals request
@@ -117,3 +117,20 @@ The helper receives source lines only. `Choose(as)` has neither the application
 identity nor a request handle. The shell cannot infer these withdrawals while
 both backend and chooser remain connected. A backend fix must propagate
 cancellation and discard a late choice. No permission is granted by timeout.
+
+### Comparison with the asynchronous chooser
+
+The same probes passed with [xdpw PR #415](https://github.com/emersion/xdg-desktop-portal-wlr/pull/415)
+at [2e1f487e](https://github.com/emersion/xdg-desktop-portal-wlr/commit/2e1f487e3f033797b53bb58aa166df3da5d77c2c).
+The candidate was built separately and exposed read-only at the backend's
+normal path inside a private mount namespace. The installed package, caller
+checks and GJS helpers were unchanged.
+
+- Request.Close dismissed the picker without a Response signal.
+- Session.Close dismissed it and SelectSources answered 2.
+- Start failed with AccessDenied (invalid session) after either close.
+- Disconnecting the app dismissed the picker while the shell and backend
+  stayed alive. The ordinary screen and window paths still returned streams.
+
+These results apply to the tested revision. Repeat all three probes on the
+backend shipped in a release candidate before accepting withdrawal support.

@@ -2418,7 +2418,9 @@ picks in NIDARA's picker:
   chooser. An app's Request.Close or disappearance can leave both processes alive and
   the dialog open. A late Share after Request.Close can still start a stream.
   `Choose(as)` receives only source lines. See the separate failing probes in
-  `apps/shell/PORTALS.md` before accepting the installed path.
+  `apps/shell/PORTALS.md` before accepting the installed path. Those probes passed
+  with xdpw PR #415 at 2e1f487e in an isolated root. Check the actual package
+  on the release candidate.
 - **Verified live, 2026-10-13** (the TS picker), xdpw 0.8.4 run from its package against the
   owner's session with the repo's chooser: Share → a PipeWire stream of DP-1; Cancel → SelectSources
   answers 1.
