@@ -1275,8 +1275,11 @@ impl ViewState {
                 .index(&target.owner)
                 .is_some_and(|i| self.enabled(i) && self.shown(i))
     }
+    pub(crate) fn can_reply(&self, target: &ReplyTarget) -> bool {
+        self.focus.as_ref() == Some(&target.owner) && self.accepts_target(target)
+    }
     pub fn reply(&mut self, target: &ReplyTarget, request: Request) -> Option<Activated> {
-        if self.focus.as_ref() != Some(&target.owner) || !self.accepts_target(target) {
+        if !self.can_reply(target) {
             return None;
         }
         self.respond(&target.owner, request)
@@ -1310,6 +1313,14 @@ impl ViewState {
     }
     pub fn take_host_requests(&mut self) -> Vec<HostRequest> {
         std::mem::take(&mut self.host_requests)
+    }
+    pub(crate) fn queue_host_request(&mut self, request: HostRequest) {
+        self.host_requests.push(request);
+    }
+    pub(crate) fn opening_overlay(&self, key: &Key) -> bool {
+        self.host_requests.iter().any(|request| matches!(request,
+            HostRequest::OpenList { owner, .. } | HostRequest::OpenPopover { owner } if owner == key
+        ))
     }
     fn holds_mark(&self, i: usize) -> bool {
         self.control_marks[i]

@@ -321,15 +321,38 @@ fn editor_ime_preedit_cancel_commit_delete_and_invalid_batch_keep_committed_stat
     assert_eq!(text(&s), "alpha");
 }
 #[test]
+fn editor_cut_without_copy_admission_preserves_text_and_selection() {
+    let mut s = fixture("alpha");
+    key(&mut s, 0x61, "", true, false);
+    let before = editor_node(&mut s).text.unwrap();
+    let action = key(&mut s, 0x78, "", true, false);
+    // A surface without clipboard access must be able to refuse the request.
+    assert_eq!(text(&s), "alpha");
+    let after = editor_node(&mut s).text.unwrap();
+    assert_eq!((after.caret, after.anchor), (before.caret, before.anchor));
+    assert!(action.is_none());
+}
+#[test]
 fn editor_copy_cut_paste_are_host_requests_with_the_current_selection() {
     let mut s = fixture("alpha");
     key(&mut s, 0x61, "", true, false);
     assert!(key(&mut s, 0x63, "", true, false).is_none());
     assert!(matches!(s.take_host_requests().as_slice(),[HostRequest::Copy{text}] if text=="alpha"));
-    let a = key(&mut s, 0x78, "", true, false).unwrap();
+    assert!(key(&mut s, 0x78, "", true, false).is_none());
+    let [
+        HostRequest::Cut {
+            text: offered,
+            target,
+        },
+    ] = &s.take_host_requests()[..]
+    else {
+        panic!("missing cut offer");
+    };
+    assert_eq!(offered, "alpha");
+    let a = s.reply(target, Request::CutAccepted).unwrap();
     assert_eq!(a.value, Some(Value::Text(String::new())));
     assert_eq!(text(&s), "");
-    s.take_host_requests();
+    assert!(s.reply(target, Request::CutAccepted).is_none());
     let target = paste_target(&mut s);
     let a = s.reply(&target, Request::Paste("beta".into())).unwrap();
     assert_eq!(a.value, Some(Value::Text("beta".into())));
@@ -781,9 +804,15 @@ fn password_retains_only_bullets_in_the_view_and_keeps_the_secret_out_of_externa
             _ => None,
         })
         .collect();
-    assert!(crate::window::retain_rebuilds(&state, &mut rebuilds));
+    assert!(crate::host_view::requests::retain_rebuilds(
+        &state,
+        &mut rebuilds
+    ));
     lay(&mut state, &password, 260.);
-    assert!(!crate::window::retain_rebuilds(&state, &mut rebuilds));
+    assert!(!crate::host_view::requests::retain_rebuilds(
+        &state,
+        &mut rebuilds
+    ));
     let ime = state.text_input();
     assert!(ime.password);
     assert!(ime.text.is_empty());

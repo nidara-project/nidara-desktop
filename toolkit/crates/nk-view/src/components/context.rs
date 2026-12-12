@@ -87,6 +87,8 @@ pub enum Request {
     Activate,
     Set(Value),
     Expanded(bool),
+    /// The host admitted the offer for this exact selection.
+    CutAccepted,
     Paste(String),
     SetText(String),
     SetSelection(std::ops::Range<usize>),
@@ -223,6 +225,10 @@ pub enum HostRequest {
     },
     Copy {
         text: String,
+    },
+    Cut {
+        text: String,
+        target: ReplyTarget,
     },
     Paste {
         target: ReplyTarget,

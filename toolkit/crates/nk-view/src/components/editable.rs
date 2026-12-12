@@ -412,9 +412,21 @@ impl Component for EditableField {
         };
         let Some(e) = &s.editor else { return };
         match command {
-            Paste => {
+            Copy | Cut if e.selection().is_empty() => {
+                cx.effects.handled = true;
+                return;
+            }
+            Copy => {
+                cx.effects.handled = true;
+                cx.effects.host.push(HostRequest::Copy {
+                    text: e.selected_text().to_owned(),
+                });
+                return;
+            }
+            Paste | Cut => {
                 cx.effects.handled = true;
                 if let Some(read) = cx.context {
+                    let cut = matches!(command, Cut).then(|| e.selected_text().to_owned());
                     let s = cx
                         .state
                         .as_deref_mut()
@@ -424,18 +436,11 @@ impl Component for EditableField {
                         .revision
                         .checked_add(1)
                         .expect("editor revision exhausted");
-                    cx.effects.host.push(HostRequest::Paste {
-                        target: read.reply_target(self.type_id(), s.revision),
+                    let target = read.reply_target(self.type_id(), s.revision);
+                    cx.effects.host.push(match cut {
+                        Some(text) => HostRequest::Cut { text, target },
+                        None => HostRequest::Paste { target },
                     });
-                }
-                return;
-            }
-            Copy | Cut => {
-                cx.effects.handled = true;
-                let text = e.selected_text().to_owned();
-                cx.effects.host.push(HostRequest::Copy { text });
-                if matches!(command, Cut) {
-                    self.edit(cx, |s| s.editor.as_mut().unwrap().cut().map(|_| ()));
                 }
                 return;
             }
@@ -504,6 +509,7 @@ impl Component for EditableField {
     }
     fn request(&self, cx: &mut Input<'_>, request: Request) {
         match request {
+            Request::CutAccepted => self.edit(cx, |s| s.editor.as_mut().unwrap().cut().map(|_| ())),
             Request::Paste(text) => self.edit(cx, |s| {
                 s.editor
                     .as_mut()

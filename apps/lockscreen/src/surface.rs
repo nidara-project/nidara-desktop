@@ -16,7 +16,7 @@
 use crate::power::Power;
 use crate::{Msg, World};
 use nk::{
-    Activated, Align, Corner, HostRequest, Ink, Key, MenuOutcome, Node, Padding, Space, Type,
+    Activated, Align, Corner, Ink, Key, MenuOutcome, Node, OverlayRequest, Padding, Space, Type,
     Weight, Widget, WindowLook,
 };
 use nk_platform::clock::{self, Order, Region};
@@ -351,6 +351,7 @@ impl LockView {
         screen.state_mut().set_reduced_motion(false);
         screen.state_mut().set_caret_blink(true);
         let screen = host.add(screen, nk::Takes::Bounds);
+        host.focus(Some(screen));
         // A reader's request wakes the surface, so it is answered at once.
         host.wake_on_reader(waker);
         Ok(Self {
@@ -622,6 +623,7 @@ impl LockView {
         if self.closing {
             return;
         }
+        self.dispatch(w);
         let now = Instant::now();
         self.last = self
             .host
@@ -717,17 +719,25 @@ impl LockView {
         }
     }
 
-    /// What the kit asked of this surface: a menu button's list, opened on a layer (a lock
-    /// surface has no popups); the same button again closes it.
-    fn host(&mut self, w: &mut Surface) {
-        for request in self
-            .host
-            .view_mut(self.screen)
-            .state_mut()
-            .take_host_requests()
-        {
+    /// The host applies local requests and refuses clipboard operations. The
+    /// lock screen supplies the model and the placement of its menu.
+    fn dispatch(&mut self, w: &mut Surface) {
+        // Check the acknowledgement in this turn, before the next cursor blink.
+        // The host bounds the number of requested layouts.
+        while self.dispatch_pass(w) {}
+    }
+
+    fn dispatch_pass(&mut self, w: &mut Surface) -> bool {
+        let effects = self.host.dispatch_locked();
+        for (_, a) in effects.activated {
+            self.route(a);
+        }
+        if effects.rebuild {
+            self.relayout();
+        }
+        for (view, request) in effects.overlays {
             match request {
-                HostRequest::OpenList { owner, list } => {
+                OverlayRequest::List { owner, list } => {
                     // The bar's menus open on a layer of the surface: a lock surface has no
                     // popups, and the host knows it.
                     let again = self
@@ -748,26 +758,19 @@ impl LockView {
                         first_id: MENU_IDS,
                         look: kit.look(),
                     };
-                    if let Err(e) =
-                        self.host
-                            .open_list(w, self.screen, owner, &list, at, &mut self.text)
+                    if let Err(e) = self
+                        .host
+                        .open_list(w, view, owner, &list, at, &mut self.text)
                     {
                         eprintln!("nidara-lock: the menu did not open: {e}");
                     }
                 }
-                HostRequest::Respond { owner, request } => {
-                    if let Some(a) = self
-                        .host
-                        .view_mut(self.screen)
-                        .state_mut()
-                        .respond(&owner, request)
-                    {
-                        self.route(a);
-                    }
+                OverlayRequest::Popover { .. } => {
+                    nk::diagnostics::warning("popover disabled on lock surfaces".into());
                 }
-                _ => {}
             }
         }
+        effects.rebuild
     }
 
     /// Closes the open menu. Worked from the keyboard, the focus stays on its button, ring
@@ -932,8 +935,6 @@ impl Application for LockView {
                     return Ok(());
                 }
                 self.a11y();
-                // What the reader pressed may ask for a list (the power menu).
-                self.host(w);
                 if self.world.shared.lock().unwrap().revision != self.seen {
                     self.relayout();
                 }
@@ -992,7 +993,6 @@ impl Application for LockView {
                     if let Some((_, Some(a))) = routed {
                         self.route(a);
                     }
-                    self.host(w);
                 }
                 self.refresh(w);
             }
@@ -1034,17 +1034,12 @@ impl Application for LockView {
                 {
                     self.route(a);
                 }
-                self.host(w);
-                // What a key changed (the field's dots) is laid out anew,
-                // as the kit's window host does after every key it handles.
-                self.relayout();
                 self.refresh(w);
             }
             Event::Ime(batch) => {
                 if let Some(a) = self.host.view_mut(self.screen).state_mut().ime(&batch) {
                     self.route(a);
                 }
-                self.relayout();
                 self.refresh(w);
             }
             Event::Modifiers | Event::Focus(_) => {

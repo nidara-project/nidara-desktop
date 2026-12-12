@@ -641,14 +641,21 @@ partial damage or retained layout. Do not infer physical frame rate from CPU tim
 Read.part and Inset frame placement use actual body geometry, not repeated position arithmetic.
 Raw key/IME/arrange/blur questions stay generic; blur must not cancel another control's pending
 input. Changes carry Text, Enter has an optional distinct action, and no-op requests do not activate.
-The clipboard host uses key/type/process-unique instance/revision plus Window request IDs;
-a newer paste intent invalidates an older reply. Never reuse a wire ID after replacing a host.
+Finish component turns through `Host::dispatch` (#1296, VIEW.md §17). Window and dialog
+share this path with LayerSurface. Pass the layer its keys and PasteReply events and route
+all `Routed::actions()`. Sending keys straight to ViewState can consume a shortcut and leave
+its requests queued. `Host::dispatch_locked` refuses clipboard access. Repeat it after
+each requested layout until the host reports no rebuild. The host stops after eight
+passes so a stalled request cannot keep rebuilding on cursor blinks.
+Cut mutates the field only after `Surface::try_copy` admits its selection offer.
+The host binds a paste to its view, key/type/process-unique instance/revision and Surface
+request ID. A newer intent invalidates an older reply. Never reuse a wire ID after replacing a host.
 Both Wayland paste paths discard invalid UTF-8, text over 16 MiB and stalled reads after five
 seconds. An identified request that ends without text releases its host target.
 Search composes the same editor, glyph and clear control with one chrome, returning focus;
 Escape finishes composition, then clears, then leaves. Use freshly exported search.clearIcon.
 Display/secret fields keep their owner's editing, never this editor or its IME context.
-See VIEW.md §17 before extending the field; layer hosts/multiline/numeric remain later work.
+See VIEW.md §17 before extending the field. Multiline and numeric editing remain later work.
 Settings' `nidara-settings-view` (#1103 7a; THE installed Settings since 8z) is the
 Window entry; the old `nk-settings` window is gone (8z (c)). Its recursive admission rule reads
 its OWN page list (`apps/settings/pages.json`, built in; owner 18-11: the exported

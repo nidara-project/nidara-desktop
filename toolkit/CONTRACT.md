@@ -1597,10 +1597,27 @@ nk-view's EditableField owns the existing nk-text Editor in typed keyed state; S
 it with the token glyph and clear control. Data echoes preserve selection/composition/undo;
 external model text replaces the buffer. Raw keys, IME, placement, preparation and blur are
 component questions; the host knows no field. Clipboard answers require the original
-key/type/process-unique instance/revision plus a native Window-owned request ID. No-op value
+key/type/process-unique instance/revision plus the native surface's request ID. No-op value
 requests do not activate. The view's existing display/secret field remains owner edited and
 never enters the new editor/IME path. See VIEW.md §17 for API, token provenance, wire lifetime
 and explicit private-vs-physical acceptance limits.
+
+### Component requests on a surface (#1296)
+
+The host runs the request queue of each shown view, including requests produced by a
+reply. The originating view owns local responses, focus, rebuild acknowledgements and
+any resulting actions. A hidden view loses pending input. The surface role supplies
+transport and decides which overlays it can present. Unsupported effects are refused
+explicitly. A lock host has no clipboard access. It checks rebuild acknowledgements
+within the same turn, with the same eight-pass limit as a window. An unanswered
+request retires at the limit so a cursor blink cannot restart it. A new edit can
+still request a fresh rebuild.
+
+Cut offers the selected text before editing. `Surface::try_copy` reports local admission
+to the Wayland data device. Wayland has no acknowledgement of a successful selection
+transfer. A refused offer leaves selection, text and undo history intact. Only the same
+focused component at the same revision can complete the cut or receive a paste. At most
+one identified paste is outstanding on a surface. A late reply cannot consume a newer one.
 
 ### nk-view long list (#1103 step 5)
 

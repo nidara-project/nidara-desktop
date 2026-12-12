@@ -5,7 +5,7 @@
 //! reader, advances the view's motion, lifts a pane onto its own layer, and paints only what
 //! changed. The app keeps what is its own: its model, what an activation means, and anything it
 //! draws over the view.
-use crate::host_view::{Host, HostView, Routed, Takes, ViewId};
+use crate::host_view::{Host, HostView, Routed, Takes, ViewId, requests::Transport};
 use crate::{Activated, Frame, Key, Node, ReaderRevision, Rect, TypeScale, ViewState};
 use nk_render::Canvas;
 use nk_wayland::{Event, Material, Surface};
@@ -124,9 +124,16 @@ impl LayerSurface {
     /// goes follows, and what changed is drawn again. What it does not take
     /// (`Routed::taken` false) is the app's.
     pub fn event(&mut self, event: &Event, w: &mut Surface) -> Routed {
-        let r = match event {
+        self.route(event, w)
+    }
+
+    pub(crate) fn route(&mut self, event: &Event, w: &mut dyn Transport) -> Routed {
+        let mut r = match event {
             Event::Focus(on) => {
                 self.keyboard = *on;
+                if !on {
+                    self.host.cancel_paste();
+                }
                 Routed {
                     taken: true,
                     ..Routed::default()
@@ -139,15 +146,46 @@ impl LayerSurface {
                     text_input: lifted.activated.is_some()
                         || matches!(event, nk_wayland::LayerEvent::Button { .. }),
                     activated: lifted.activated.map(|a| (v, a)),
+                    ..Routed::default()
                 },
                 None => Routed::default(),
             },
             _ => self.host.event(event, Instant::now()),
         };
+        if r.activated
+            .as_ref()
+            .is_some_and(|(id, a)| self.host.view(*id).state().opening_overlay(&a.key))
+        {
+            r.activated = None;
+        }
+        let effects = self.dispatch(w);
+        r.changed |= effects.changed || effects.rebuild;
+        r.text_input |= effects.changed;
+        for action in effects.activated {
+            if r.activated.is_none() {
+                r.activated = Some(action);
+            } else {
+                r.following.push(action);
+            }
+        }
         if r.text_input {
-            w.set_text_input(self.host.text_input());
+            w.text_input(self.host.text_input());
         }
         r
+    }
+
+    pub(crate) fn dispatch(&mut self, w: &mut dyn Transport) -> crate::Dispatched {
+        let mut effects = self.host.dispatch_with(w);
+        // This single-view role has no popup presenter or grab. A trigger must
+        // never look like the model selected one of its rows.
+        for (_, request) in effects.overlays.drain(..) {
+            let kind = match request {
+                crate::OverlayRequest::List { .. } => "list",
+                crate::OverlayRequest::Popover { .. } => "popover",
+            };
+            crate::diagnostics::warning(format!("{kind} unavailable on this layer surface"));
+        }
+        effects
     }
 
     /// A turn: the reader's requests answered, and the view's motion advanced. What they
@@ -157,16 +195,25 @@ impl LayerSurface {
         let requests = self.host.reader_requests();
         out.changed = !requests.is_empty();
         for request in requests {
-            if let Some((_, Some(a))) = self.host.answer(request) {
+            if let Some((id, Some(a))) = self.host.answer(request)
+                && !self.host.view(id).state().opening_overlay(&a.key)
+            {
                 out.answered.push(a);
             }
-        }
-        if out.changed {
-            w.set_text_input(self.host.text_input());
+            let effects = self.dispatch(w);
+            out.answered
+                .extend(effects.activated.into_iter().map(|(_, a)| a));
         }
         for (_, ticked) in self.host.tick(text) {
             out.changed = true;
             out.ticked.extend(ticked.activated);
+        }
+        let effects = self.dispatch(w);
+        out.changed |= effects.changed || effects.rebuild;
+        out.ticked
+            .extend(effects.activated.into_iter().map(|(_, a)| a));
+        if out.changed {
+            w.set_text_input(self.host.text_input());
         }
         out
     }

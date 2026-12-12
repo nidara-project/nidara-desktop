@@ -9,9 +9,10 @@
 //!
 //! An owner in the page is the window's to open (VIEW.md §13.9): its list is a popup over the
 //! window, and the app hears only the selection.
-use crate::components::{HostRequest, ListSpec, ReplyTarget, Request as ComponentRequest};
+use crate::components::{HostRequest, ListSpec, Request as ComponentRequest};
 use crate::frame::FrameStyle;
 use crate::host::{Glyphs, Type, TypeScale, Weight};
+use crate::host_view::requests::{Convergence, OverlayRequest};
 use crate::host_view::{Host, HostView, Takes, ViewId};
 use crate::sidebar_layout::{SidebarLabels, SidebarLayout};
 use crate::state::{Activated, Frame as ViewFrame, KeyInput, ScrollBy, ViewState};
@@ -158,49 +159,6 @@ pub struct WindowContent {
     pub can_forward: bool,
 }
 
-/// Bounded owner work. A stalled builder keeps the last committed view and logs once.
-#[derive(Default)]
-struct Convergence {
-    warned: bool,
-}
-impl Convergence {
-    fn run(&mut self, pass: impl FnMut(bool) -> Result<bool>) -> Result<()> {
-        self.drive(pass, || {
-            eprintln!("nk-view: component rebuild did not converge; keeping the last built view")
-        })
-    }
-    fn drive(
-        &mut self,
-        mut pass: impl FnMut(bool) -> Result<bool>,
-        mut warn: impl FnMut(),
-    ) -> Result<()> {
-        const LIMIT: usize = 8;
-        for turn in 0..LIMIT {
-            if !pass(turn + 1 < LIMIT)? {
-                return Ok(());
-            }
-        }
-        if !self.warned {
-            warn();
-            self.warned = true;
-        }
-        Ok(())
-    }
-}
-
-// A callback is acknowledged only when reconciliation retires its exact target.
-// Taking it out of the host queue alone is not evidence that the builder handled it.
-pub(crate) fn retain_rebuilds(state: &ViewState, requests: &mut Vec<ReplyTarget>) -> bool {
-    let mut live = Vec::new();
-    for target in std::mem::take(requests) {
-        if state.pending_rebuild(&target) && !live.contains(&target) {
-            live.push(target);
-        }
-    }
-    *requests = live;
-    !requests.is_empty()
-}
-
 pub struct Window {
     modal_frame: Option<dialog::ModalFrame>,
     /// Each tab view's page on show at the last layout, by the view's key: a page about to be
@@ -261,7 +219,6 @@ pub struct Window {
     controls: Option<ControlsLayout>,
     /// Activations of a tick taken in `commit`, given to the app on the next turn.
     pending: Vec<Activated>,
-    rebuilds: Vec<ReplyTarget>,
     convergence: Convergence,
     /// What the turn asked of the list, done in `commit`.
     menu_request: Option<MenuRequest>,
@@ -271,62 +228,66 @@ pub struct Window {
     grab: Option<u32>,
     /// The last activation came from the keyboard or a reader, not the pointer.
     keys: bool,
-    host: Vec<HostRequest>,
-    paste_targets: std::collections::HashMap<u64, ReplyTarget>,
     #[cfg(feature = "ime-gates")]
     ime_gate: Option<Box<dyn crate::ime_gate::Observer>>,
 }
 
 impl crate::components::RequestSink for Window {
     fn request(&mut self, request: HostRequest) {
-        match request {
-            HostRequest::Rebuild { target } => self.rebuilds.push(target),
-            HostRequest::OpenList { owner, list } => {
-                self.menu_request = Some(
-                    if self
-                        .views
-                        .list()
-                        .is_some_and(|(_, m)| m.owner() == Some(&owner))
-                    {
-                        MenuRequest::Close
-                    } else {
-                        MenuRequest::Open {
-                            owner,
-                            list,
-                            keys: self.keys,
-                        }
-                    },
-                );
-            }
-            HostRequest::OpenPopover { owner } => {
-                self.popover_request = Some(
-                    if self.views.popover().is_some_and(|(_, o, _)| o == &owner) {
-                        PopoverRequest::Close
-                    } else {
-                        PopoverRequest::Open {
-                            owner,
-                            keys: self.keys,
-                        }
-                    },
-                );
-            }
-            HostRequest::Respond { owner, request } => {
-                if let Some(a) = page!(self).respond(&owner, request) {
-                    self.pending.push(a);
-                }
-                self.changed = true;
-                self.paint_dirty = true;
-            }
-            HostRequest::Focus { owner } => {
-                page!(self).request(&owner, false);
-                self.changed = true;
-                self.paint_dirty = true;
-            }
-            request => self.host.push(request),
-        }
+        page!(self).queue_host_request(request);
     }
 }
 impl Window {
+    /// Structural effects stay with the surface. The host already resolved the
+    /// originating view's local actions, clipboard and rebuild acknowledgements.
+    fn dispatch(&mut self, window: &mut Surface) -> Vec<Activated> {
+        let dispatched = self.views.dispatch(window);
+        self.changed |= dispatched.changed;
+        self.paint_dirty |= dispatched.changed;
+        for (view, overlay) in dispatched.overlays {
+            if view != self.page_view {
+                crate::diagnostics::warning("overlays unavailable in the title band".into());
+                continue;
+            }
+            match overlay {
+                OverlayRequest::List { owner, list } => {
+                    self.menu_request = Some(
+                        if self
+                            .views
+                            .list()
+                            .is_some_and(|(_, m)| m.owner() == Some(&owner))
+                        {
+                            MenuRequest::Close
+                        } else {
+                            MenuRequest::Open {
+                                owner,
+                                list,
+                                keys: self.keys,
+                            }
+                        },
+                    );
+                }
+                OverlayRequest::Popover { owner } => {
+                    self.popover_request = Some(
+                        if self.views.popover().is_some_and(|(_, o, _)| o == &owner) {
+                            PopoverRequest::Close
+                        } else {
+                            PopoverRequest::Open {
+                                owner,
+                                keys: self.keys,
+                            }
+                        },
+                    );
+                }
+            }
+        }
+        dispatched
+            .activated
+            .into_iter()
+            .map(|(_, action)| action)
+            .collect()
+    }
+
     /// `name` is the window's for readers.
     pub fn new(
         look: WindowLook,
@@ -385,14 +346,11 @@ impl Window {
             reduced,
             controls: None,
             pending: vec![],
-            rebuilds: vec![],
             convergence: Convergence::default(),
             menu_request: None,
             popover_request: None,
             grab: None,
             keys: false,
-            host: vec![],
-            paste_targets: std::collections::HashMap::new(),
             #[cfg(feature = "ime-gates")]
             ime_gate: None,
         }
@@ -542,9 +500,6 @@ impl Window {
             self.route(action, &mut out);
         }
         out
-    }
-    fn needs_rebuild(&mut self) -> bool {
-        retain_rebuilds(page_ref!(self), &mut self.rebuilds)
     }
     pub fn sidebar_open(&self) -> bool {
         self.layout.as_ref().is_some_and(SidebarLayout::open)
@@ -795,17 +750,7 @@ impl Window {
         {
             return self.set_layout_visibility(true);
         }
-        let requests = page!(self).take_host_requests();
-        let hosted = requests.iter().any(|r| match r {
-            HostRequest::OpenList { owner, .. } | HostRequest::OpenPopover { owner } => {
-                owner == &a.key
-            }
-            _ => false,
-        });
-        for request in requests {
-            crate::components::RequestSink::request(self, request);
-        }
-        if hosted {
+        if page_ref!(self).opening_overlay(&a.key) {
             return;
         }
         if self
@@ -828,7 +773,7 @@ impl Window {
         if self.ime_gate.is_some() {
             return 16;
         }
-        if !self.pending.is_empty() || !self.rebuilds.is_empty() {
+        if !self.pending.is_empty() || self.views.has_rebuilds() {
             return 0;
         }
         let sliding = self.layout_animating(Instant::now());
@@ -1007,6 +952,18 @@ impl Window {
     /// An event for the window. What it does not take (a key no control wants) comes back as
     /// `false`, for the app's own shortcuts; activations come back for the app to act on.
     pub fn event(&mut self, event: Event, window: &mut Surface) -> Result<(bool, Vec<Activated>)> {
+        let (taken, mut actions) = self.route_event(event, window)?;
+        for action in self.dispatch(window) {
+            self.route(action, &mut actions);
+        }
+        Ok((taken, actions))
+    }
+
+    fn route_event(
+        &mut self,
+        event: Event,
+        window: &mut Surface,
+    ) -> Result<(bool, Vec<Activated>)> {
         if matches!(event, Event::PreparePaint) {
             self.prepare_paint(window);
             return Ok((true, vec![]));
@@ -1287,15 +1244,11 @@ impl Window {
                 true
             }
             Event::PasteReply { request, text } => {
-                if let Some(target) = self.paste_targets.remove(&request)
-                    && let Some(text) = text
-                {
-                    if let Some(a) = page!(self).reply(&target, ComponentRequest::Paste(text)) {
-                        self.route(a, &mut out);
-                    }
-                    self.changed = true;
-                    self.paint_dirty = true;
+                if let Some((_, a)) = self.views.paste_reply(request, text.as_deref()) {
+                    self.route(a, &mut out);
                 }
+                self.changed = true;
+                self.paint_dirty = true;
                 true
             }
             Event::Focus(false) => {
@@ -1322,7 +1275,7 @@ impl Window {
         let mut convergence = std::mem::take(&mut self.convergence);
         let result = convergence.run(|again| {
             self.commit_once(window)?;
-            if !self.needs_rebuild() {
+            if !self.views.has_rebuilds() {
                 return Ok(false);
             }
             if again {
@@ -1331,7 +1284,7 @@ impl Window {
             } else {
                 // No busy idle loop after the bounded fallback. A future model/input turn
                 // may ask again, but this malformed build keeps its committed data.
-                self.rebuilds.clear();
+                self.views.clear_rebuilds();
             }
             Ok(true)
         });
@@ -1347,22 +1300,8 @@ impl Window {
             self.changed = true;
             self.paint_dirty = true;
         }
-        for request in page!(self).take_host_requests() {
-            crate::components::RequestSink::request(self, request);
-        }
-        for request in std::mem::take(&mut self.host) {
-            match request {
-                HostRequest::Copy { text } => window.copy(text),
-                HostRequest::Paste { target } => match window.request_paste() {
-                    Ok(id) => {
-                        self.paste_targets.insert(id, target);
-                    }
-                    Err(e) => eprintln!("clipboard request failed: {e}"),
-                },
-                HostRequest::TextInput { input } => window.set_text_input(input),
-                _ => unreachable!("host request already routed"),
-            }
-        }
+        let actions = self.dispatch(window);
+        self.pending.extend(actions);
         // First the tooltip: a press that opens a list has quieted it, and the list's popup
         // opens only when no other is open.
         self.sync_tooltip(window);
@@ -1421,12 +1360,7 @@ impl Window {
             }
             input
         };
-        crate::components::RequestSink::request(self, HostRequest::TextInput { input });
-        for request in std::mem::take(&mut self.host) {
-            if let HostRequest::TextInput { input } = request {
-                window.set_text_input(input);
-            }
-        }
+        window.set_text_input(input);
         if self.changed {
             self.changed = false;
             if page!(self).animating() {
@@ -1453,9 +1387,8 @@ impl Window {
                     crate::diagnostics::warning(format!("place window controls: {error}"));
                 }
             }
-            for request in page!(self).take_host_requests() {
-                crate::components::RequestSink::request(self, request);
-            }
+            let actions = self.dispatch(window);
+            self.pending.extend(actions);
             self.publish(window);
             self.paint_dirty = true;
         } else if self.views.reader_retry_due() {
@@ -2037,73 +1970,5 @@ impl Window {
             color: self.look.background,
             level: None,
         })
-    }
-}
-
-#[cfg(test)]
-mod convergence_tests {
-    use super::*;
-    #[test]
-    fn settled_turn_does_not_rebuild_and_converging_turn_stops_at_once() {
-        let mut c = Convergence::default();
-        let mut commits = 0;
-        let mut builds = 0;
-        c.run(|again| {
-            commits += 1;
-            if commits == 1 {
-                assert!(again);
-                builds += 1;
-                Ok(true)
-            } else {
-                Ok(false)
-            }
-        })
-        .unwrap();
-        assert_eq!((commits, builds), (2, 1));
-        assert!(!c.warned);
-        c.run(|_| Ok(false)).unwrap();
-        assert!(!c.warned);
-    }
-    #[test]
-    fn nonconvergence_keeps_last_commit_without_rebuilding_an_uncommitted_page() {
-        let mut c = Convergence::default();
-        let mut commits = 0;
-        let mut builds = 0;
-        let mut painted = 0;
-        c.run(|again| {
-            commits += 1;
-            painted = builds;
-            if again {
-                builds += 1;
-            }
-            Ok(true)
-        })
-        .unwrap();
-        assert_eq!((commits, builds, painted), (8, 7, 7));
-        assert!(c.warned);
-        let mut warnings = 0;
-        let mut once = Convergence::default();
-        for _ in 0..3 {
-            once.drive(|_| Ok(true), || warnings += 1).unwrap();
-        }
-        once.drive(|_| Ok(false), || warnings += 1).unwrap();
-        once.drive(|_| Ok(true), || warnings += 1).unwrap();
-        assert_eq!(warnings, 1);
-        c.run(|_| Ok(false)).unwrap();
-        assert!(c.warned, "do not log every stalled episode");
-    }
-    #[test]
-    fn transport_error_is_preserved() {
-        let mut c = Convergence::default();
-        let mut calls = 0;
-        let error = c
-            .run(|_| {
-                calls += 1;
-                Err("transport failed".into())
-            })
-            .unwrap_err();
-        assert_eq!(calls, 1);
-        assert_eq!(error.to_string(), "transport failed");
-        assert!(!c.warned);
     }
 }

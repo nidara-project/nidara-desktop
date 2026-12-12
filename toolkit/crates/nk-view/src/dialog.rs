@@ -984,7 +984,7 @@ impl Window {
         self.band_dirty = true;
         self.views.view_mut(self.page_view).state_mut().blur();
         self.views.view_mut(self.band_view).state_mut().blur();
-        self.paste_targets.clear();
+        self.views.cancel_paste();
         window.set_text_input(Default::default());
         *child.views.reader_mut() = std::mem::take(self.views.reader_mut());
         let mut answer = None;

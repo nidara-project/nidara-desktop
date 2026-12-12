@@ -688,6 +688,19 @@ impl Launcher {
         }
     }
 
+    /// Give the kit the whole input turn, including any component replies.
+    fn view_event(&mut self, event: &Event, w: &mut Surface) -> bool {
+        let routed = self.surface.event(event, w);
+        let changed = routed.changed;
+        for (_, a) in routed.actions() {
+            self.route(a, w);
+            if self.closing {
+                break;
+            }
+        }
+        changed
+    }
+
     fn key(&mut self, key: nk_wayland::Key, w: &mut Surface) {
         if key.serial.is_some() {
             self.serial = key.serial;
@@ -729,10 +742,7 @@ impl Launcher {
                         .state_mut()
                         .request(&SEARCH_INPUT.into(), false);
                 }
-                let (_, activated) = self.surface.state_mut().key_event(&key);
-                if let Some(a) = activated {
-                    self.route(a, w);
-                }
+                self.view_event(&Event::Key(key), w);
             }
         }
         if !self.closing {
@@ -1052,10 +1062,7 @@ impl Application for Launcher {
                     self.serial = Some(*serial);
                 }
                 let scrolled = matches!(layer, nk_wayland::LayerEvent::Scroll(_));
-                let routed = self.surface.event(&event, w);
-                if let Some((_, a)) = routed.activated {
-                    self.route(a, w);
-                }
+                let changed = self.view_event(&event, w);
                 if self.closing {
                     return Ok(());
                 }
@@ -1063,7 +1070,7 @@ impl Application for Launcher {
                     // The rows scroll under the search, so the wheel over it scrolls them.
                     self.want_icons();
                 }
-                if routed.changed {
+                if changed {
                     self.refresh(w);
                 }
             }
@@ -1076,12 +1083,12 @@ impl Application for Launcher {
                     self.start_drag(i, serial, w);
                     return Ok(());
                 }
-                if !self.dragging && self.surface.event(&event, w).changed {
+                if !self.dragging && self.view_event(&event, w) {
                     self.refresh(w);
                 }
             }
             Event::PointerLeave => {
-                if self.surface.event(&event, w).changed {
+                if self.view_event(&event, w) {
                     self.refresh(w);
                 }
             }
@@ -1100,9 +1107,7 @@ impl Application for Launcher {
                     .hover()
                     .and_then(|k| item_index(&k.0))
                     .map(|i| (i, self.pointer, serial));
-                if let Some((_, a)) = self.surface.event(&event, w).activated {
-                    self.route(a, w);
-                }
+                self.view_event(&event, w);
                 if !self.closing {
                     w.set_text_input(self.surface.state().text_input());
                     self.refresh(w);
@@ -1122,9 +1127,7 @@ impl Application for Launcher {
                     return Ok(());
                 }
                 self.outside_press = false;
-                if let Some((_, a)) = self.surface.event(&event, w).activated {
-                    self.route(a, w);
-                }
+                self.view_event(&event, w);
                 if !self.closing {
                     w.set_text_input(self.surface.state().text_input());
                     self.refresh(w);
@@ -1136,10 +1139,8 @@ impl Application for Launcher {
                 self.refresh(w);
             }
             Event::Key(key) if !self.dragging => self.key(key, w),
-            Event::Ime(_) if !self.dragging => {
-                if let Some((_, a)) = self.surface.event(&event, w).activated {
-                    self.route(a, w);
-                }
+            Event::Ime(_) | Event::PasteReply { .. } if !self.dragging => {
+                self.view_event(&event, w);
                 if !self.closing {
                     w.set_text_input(self.surface.state().text_input());
                     self.refresh(w);
@@ -1156,7 +1157,7 @@ impl Application for Launcher {
                 }
             }
             Event::Focus(_) => {
-                self.surface.event(&event, w);
+                self.view_event(&event, w);
             }
             Event::ActivationTokenFailed { request, reason } => {
                 if let Some((id, generation)) = self.pending.remove(&request) {

@@ -681,7 +681,10 @@ fn long_list_host_keeps_unacknowledged_requests_and_retires_acknowledged_or_stal
     let source = Source::default();
     let target = lay(&mut s, &source, 5000, 0, true).pop().unwrap();
     let mut requests = vec![target.clone(), target.clone()];
-    assert!(crate::window::retain_rebuilds(&s, &mut requests));
+    assert!(crate::host_view::requests::retain_rebuilds(
+        &s,
+        &mut requests
+    ));
     assert_eq!(
         requests.len(),
         1,
@@ -698,13 +701,19 @@ fn long_list_host_keeps_unacknowledged_requests_and_retires_acknowledged_or_stal
         Instant::now(),
     );
     assert!(
-        crate::window::retain_rebuilds(&s, &mut requests),
+        crate::host_view::requests::retain_rebuilds(&s, &mut requests),
         "unhandled callback must retry, not disappear"
     );
     settle(&mut s, &source, 5000, 0, true);
-    assert!(!crate::window::retain_rebuilds(&s, &mut requests));
+    assert!(!crate::host_view::requests::retain_rebuilds(
+        &s,
+        &mut requests
+    ));
     requests.push(target);
-    assert!(!crate::window::retain_rebuilds(&s, &mut requests));
+    assert!(!crate::host_view::requests::retain_rebuilds(
+        &s,
+        &mut requests
+    ));
 }
 #[test]
 fn reveal_offset_is_minimal_for_visible_taller_and_outside_rows() {

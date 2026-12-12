@@ -4,6 +4,7 @@
 //! look and follows the appearance, lays the model's tree out across the surface, routes its
 //! events, answers the screen reader and paints; the model gives its tree and says what an
 //! activation means.
+use crate::host_view::requests::Convergence;
 use crate::{Activated, Glyphs, LayerSurface, Node, ReaderRevision, WindowAppearance, WindowLook};
 use nk_platform::exports::Exports;
 use nk_text::{FontSet, ParleyBackend, TextBackend};
@@ -73,6 +74,7 @@ pub fn run_layer_surface<Model: LayerModel>(
             size: (0., 0.),
             scale: 1.,
             dirty: true,
+            convergence: Convergence::default(),
         },
         Options {
             app_id: options.layer.namespace,
@@ -101,6 +103,7 @@ struct LayerLoop<Model> {
     scale: f64,
     /// The model changed: its tree is laid out again on this turn.
     dirty: bool,
+    convergence: Convergence,
 }
 
 impl<Model: LayerModel> LayerLoop<Model> {
@@ -120,11 +123,28 @@ impl<Model: LayerModel> LayerLoop<Model> {
         if !changed && !self.dirty {
             return Ok(());
         }
-        if std::mem::take(&mut self.dirty) && self.size.0 > 0. {
-            let tree = self.model.content(&self.look);
-            let whole = [0., 0., self.size.0, self.size.1];
-            self.surface
-                .show(&tree, whole, whole, self.scale, self.text.as_mut());
+        if self.size.0 > 0. && (self.dirty || self.surface.host().has_rebuilds()) {
+            let mut convergence = std::mem::take(&mut self.convergence);
+            let result = convergence.run(|again| {
+                self.dirty = false;
+                let tree = self.model.content(&self.look);
+                let whole = [0., 0., self.size.0, self.size.1];
+                self.surface
+                    .show(&tree, whole, whole, self.scale, self.text.as_mut());
+                let effects = self.surface.dispatch(w);
+                for (_, action) in effects.activated {
+                    self.dirty |= self.model.activate(action);
+                }
+                let retry = self.dirty || effects.rebuild;
+                if !again {
+                    self.dirty = false;
+                    self.surface.host_mut().clear_rebuilds();
+                }
+                Ok(retry)
+            });
+            self.convergence = convergence;
+            result?;
+            w.set_text_input(self.surface.host().text_input());
         }
         let (look, glyphs) = (&self.look, &mut self.glyphs);
         self.surface
@@ -169,10 +189,11 @@ impl<Model: LayerModel> Application for LayerLoop<Model> {
             Event::Error(e) => return Err(e.clone()),
             _ => {
                 let routed = self.surface.event(&event, w);
-                if let Some((_, a)) = routed.activated {
-                    self.actions(vec![a]);
+                let changed = routed.changed;
+                for (_, action) in routed.actions() {
+                    self.dirty |= self.model.activate(action);
                 }
-                routed.changed
+                changed
             }
         };
         self.commit(w, changed)

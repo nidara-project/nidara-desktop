@@ -59,6 +59,9 @@ impl PasteRead {
 impl Surface {
     /// Legacy text paste. Only a complete, valid read emits Event::Paste.
     pub fn paste(&mut self) -> Result<()> {
+        if self.lock_surface.is_some() {
+            return Err("clipboard disabled on lock surfaces".into());
+        }
         if !self.closed {
             self.start_paste(None);
         }
@@ -68,6 +71,9 @@ impl Surface {
     /// Starts a bounded read whose answer retains this exact request identity.
     /// Once assigned, the request receives one reply, including on setup failure.
     pub fn request_paste(&mut self) -> Result<u64> {
+        if self.lock_surface.is_some() {
+            return Err("clipboard disabled on lock surfaces".into());
+        }
         if self.closed {
             return Err("clipboard request on a closed window".into());
         }

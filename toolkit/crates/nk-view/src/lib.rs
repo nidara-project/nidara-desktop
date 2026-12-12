@@ -110,6 +110,7 @@ pub use window::{CONTENT, Window, WindowContent, WindowLook};
 mod window_appearance;
 pub use window_appearance::{AppearanceRefresh, WindowAppearance};
 mod host_view;
+pub use host_view::requests::{Dispatched, OverlayRequest};
 mod layer_surface;
 mod reader;
 pub use host_view::{
@@ -130,6 +131,8 @@ pub use components::{HostRequest, RequestSink, Secret, Value};
 
 #[cfg(test)]
 mod editable_tests;
+#[cfg(test)]
+mod host_dispatch_tests;
 
 #[cfg(test)]
 mod long_list_tests;
