@@ -1,5 +1,12 @@
 # Writing a widget
 
+> ⚠️ **This page describes the old TypeScript shell**, whose source stays in `ui/shell/` but is no
+> longer built or installed. A file added to `ui/shell/widgets/` changes nothing on a running
+> desktop. In the Rust shell a bar item is a `bar::Widget` with its source in `status.rs`
+> (`apps/shell/BAR.md` → "Sources"), and a Control Center tile is an entry of `cclayout.rs`'s
+> registry (`apps/shell/CC.md`). The rule below, a widget never names where it is drawn, still
+> holds there.
+
 A widget is **one file in `ui/shell/widgets/`** that default-exports an `AtomicWidget`.
 Dropping it there registers it: `scripts/gen-widget-index.mjs` regenerates the committed
 `widgets.gen.ts`, and it runs on `npm run build`/`dev` and in the dev launcher, so in practice
