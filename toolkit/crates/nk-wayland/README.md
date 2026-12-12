@@ -103,7 +103,10 @@ band's gradient. `Application::window_controls()` opts into the existing
 nidara-window-controls-v1 before configure. Its layout arrives as
 `Event::ControlsLayout`, queried through `window_controls_layout`; the app places
 the box in root coordinates with `place_window_controls`, atomically with its next
-root commit. `window_action` supplies standard xdg fallback actions. No visual
+root commit. Without that protocol (a sandboxed client, another compositor) it asks
+for `xdg-decoration`'s server-side mode instead: the compositor draws its own title
+bar and buttons, and a close-only window gets its whole set. The decoration is
+destroyed before its toplevel. `window_action` supplies standard xdg fallback actions. No visual
 geometry, text or colour defaults live in the transport.
 
 ## The pointer's shape

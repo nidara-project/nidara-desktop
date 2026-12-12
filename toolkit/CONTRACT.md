@@ -651,8 +651,11 @@ it means for the toolkit:
   `capsule_fallback` paints washes in the client ONLY when layers are absent (D5).
 - With `nidara-window-controls-v1`, an app's window controls are Hyalo's: the tree reserves the
   layout Hyalo sends (`set_server_controls`) and places it (`place_window_controls`); it creates
-  no buttons of its own for them (the native Settings still do: #936). Client-drawn controls
-  are the D5 fallback.
+  no buttons of its own for them (the native Settings still do: #936). Without the protocol (a
+  sandboxed client, which Hyalo does not show it to, or another compositor) `nk-wayland` asks
+  for `xdg-decoration`'s server-side mode instead, and the compositor draws its own title bar
+  and buttons; the kit draws none. A compositor offering neither leaves the window without
+  buttons, said once on stderr.
 - Rows, lists, menus' rows, selection, the scroll bar and the focus ring are content: the app
   draws them, over glass or not.
 - No widget paints a blur, tone, rim or shadow imitating glass while the protocol is offered. A

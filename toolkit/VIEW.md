@@ -1251,7 +1251,8 @@ reference. What it does:
 - **Input goes to the view**: pointer motion, buttons, scroll, and keys through
   `KeyInput::from_key`. An activated control comes back as its named action.
 - **Readers** get `ViewState::semantics` through `nk_a11y::bridge::Bridge`.
-- **Window controls are Hyalo's** (`nidara-window-controls-v1`, commandment 12).
+- **Window controls are Hyalo's** (`nidara-window-controls-v1`, commandment 12). Without the
+  protocol, the compositor's own title bar (`xdg-decoration`, server-side); never buttons of the kit's.
 - **The window's frame is the kit's** (`nk_view::FrameStyle`), the format Settings defined, so
   every app has the same window: the glass sidebar floating at the header's inset, the content
   in the scroll region `frame/content`, reaching the window's edges and starting below the
