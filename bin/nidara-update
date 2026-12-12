@@ -71,6 +71,55 @@ _installed_desktop_pkg() {
     return 1
 }
 
+# Whether a process of ours runs an executable that has since been replaced or removed.
+_runs_replaced_file() {
+    local exe
+    exe="$(readlink "/proc/$1/exe" 2>/dev/null)" || return 1
+    case "$exe" in *" (deleted)") return 0 ;; esac
+    return 1
+}
+
+# The session's services that may run a replaced binary. The shell Requires= sessiond,
+# so restarting sessiond restarts the shell with it. try-restart touches only what is
+# active; afterwards each one is checked, and a failure is said, never "reloaded".
+restart_stale_services() {
+    local u pid stale=() failed=()
+    for u in nidara-sessiond.service nidara-rust-shell.service; do
+        pid="$(systemctl --user show -p MainPID --value "$u" 2>/dev/null)" || continue
+        [ -n "$pid" ] && [ "$pid" != 0 ] && _runs_replaced_file "$pid" && stale+=("$u")
+    done
+    if [ "${#stale[@]}" -eq 0 ]; then
+        echo "nidara-update: running: the session's services already run the installed version."
+        return 0
+    fi
+    systemctl --user try-restart "${stale[@]}" || true
+    for u in "${stale[@]}"; do
+        pid="$(systemctl --user show -p MainPID --value "$u" 2>/dev/null)" || pid=""
+        if ! systemctl --user is-active --quiet "$u" 2>/dev/null \
+            || [ -z "$pid" ] || [ "$pid" = 0 ] || _runs_replaced_file "$pid"; then
+            failed+=("$u")
+        fi
+    done
+    if [ "${#failed[@]}" -eq 0 ]; then
+        echo "nidara-update: running: restarted ${stale[*]} on the installed version."
+    else
+        echo "nidara-update: NOT running the installed version: ${failed[*]}." >&2
+        echo "  Restart them with: systemctl --user restart ${failed[*]}" >&2
+        echo "  (or log out and back in); until then Hyalo may refuse their calls." >&2
+    fi
+}
+
+# The compositor cannot be restarted under a running session: say when it is behind.
+report_pending_compositor() {
+    local pid
+    for pid in $(pgrep -u "$(id -u)" -x nidara-hyalo 2>/dev/null); do
+        if _runs_replaced_file "$pid"; then
+            echo "nidara-update: pending: the compositor (Hyalo), the login and the lock screen take the new version at the next login."
+            return 0
+        fi
+    done
+}
+
 if _pkg="$(_installed_desktop_pkg)"; then
     old_v="$(pacman -Q "$_pkg" | awk '{print $2}')"
     echo "nidara-update: the desktop is pacman-managed ($_pkg $old_v) — running a full system upgrade…"
@@ -82,15 +131,18 @@ if _pkg="$(_installed_desktop_pkg)"; then
     new_v="$(pacman -Q "$_pkg" | awk '{print $2}')"
     nidara-setup
     if [ "$old_v" = "$new_v" ]; then
-        echo "nidara-update: already up to date ($_pkg $new_v)."
+        echo "nidara-update: installed: already up to date ($_pkg $new_v)."
     else
-        echo "nidara-update: $_pkg $old_v → $new_v."
-        # Reload the running shell so the new bundle takes effect now; greeter
-        # and lockscreen pick theirs up on next use.
-        if systemctl --user is-active --quiet nidara-rust-shell.service 2>/dev/null; then
-            systemctl --user restart nidara-rust-shell.service || true
-            echo "nidara-update: shell reloaded."
-        fi
+        echo "nidara-update: installed: $_pkg $old_v → $new_v."
+    fi
+    # Installed is not running. A process keeps executing the file it started from, and
+    # once pacman replaces that file Hyalo can no longer identify it and denies its
+    # protected calls (nidara-access; seen live 2026-11-12). So the question is not
+    # whether the version moved, but which of our services runs a replaced executable;
+    # that also catches an earlier `pacman -Syu` that did not go through here.
+    restart_stale_services
+    report_pending_compositor
+    if [ "$old_v" != "$new_v" ]; then
         # Hyalo polls its files and sees a new one land; the reload makes it immediate.
         # No-op outside a graphical session.
         if [ -n "${HYALO_SOCKET:-}" ]; then
