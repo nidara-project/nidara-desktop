@@ -794,11 +794,14 @@ impl Service {
             device.clone()
         } else {
             let cursor = tokio::task::spawn_blocking(|| {
-                crate::hyalo::request(serde_json::json!({"request":"cursor_position"}))
+                crate::hyalo::request(&crate::hyalo::Request::CursorPosition)
             })
             .await
             .map_err(|e| Error::Unavailable(e.to_string()))?
             .map_err(Error::Unavailable)?;
+            let crate::hyalo::Response::CursorPosition { x, y } = cursor else {
+                return Err(Error::Unavailable("pointer output unknown".into()));
+            };
             let (owner, current) = self.hardware().await?;
             if owner != self.state.lock().unwrap().owner
                 || current.epoch != hardware.epoch
@@ -808,12 +811,6 @@ impl Service {
                     "layout changed while selecting pointer output".into(),
                 ));
             }
-            let x = cursor["x"]
-                .as_f64()
-                .ok_or_else(|| Error::Unavailable("pointer output unknown".into()))?;
-            let y = cursor["y"]
-                .as_f64()
-                .ok_or_else(|| Error::Unavailable("pointer output unknown".into()))?;
             let outputs: Vec<_> = hardware
                 .outputs
                 .iter()

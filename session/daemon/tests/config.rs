@@ -598,6 +598,8 @@ impl HyaloPeer {
                             .unwrap();
                         let value: serde_json::Value = serde_json::from_str(&line).unwrap();
                         if value["request"] == "event_stream" {
+                            // Hyalo acknowledges the subscription before any event.
+                            let _ = stream.write_all(b"{\"ok\":{\"kind\":\"handled\"}}\n");
                             let _ = events_tx.send(stream);
                             continue;
                         }
@@ -606,7 +608,7 @@ impl HyaloPeer {
                         } else {
                             let mut config = cfg.lock().unwrap();
                             if value["request"] == "config" && !config.is_null() {
-                                serde_json::json!({"ok":{"config":*config}})
+                                serde_json::json!({"ok":{"kind":"config","config":*config}})
                             } else {
                                 if !ignore.load(Ordering::Relaxed)
                                     && let Some(sections) = value["patch"]["input"].as_object()
@@ -1150,7 +1152,7 @@ if os.path.exists(os.path.join(os.environ['HOME'], 'awww-refuse')):
     // Hotplug restates output-dependent effects; reconnect also restores the cursor.
     let mut stream = peer.events.recv_timeout(Duration::from_secs(2)).unwrap();
     stream
-        .write_all(b"{\"event\":\"outputs_changed\",\"outputs\":[]}\n")
+        .write_all(b"{\"event\":\"outputs_changed\",\"outputs\":[],\"epoch\":1,\"serial\":1,\"time_us\":1}\n")
         .unwrap();
     peer.expect(json!({"request":"night_light","temperature":null}))
         .await;
@@ -1159,7 +1161,7 @@ if os.path.exists(os.path.join(os.environ['HOME'], 'awww-refuse')):
     peer.expect(reduce.clone()).await;
     clear_motion();
     stream
-        .write_all(b"{\"event\":\"outputs_changed\",\"outputs\":[]}\n")
+        .write_all(b"{\"event\":\"outputs_changed\",\"outputs\":[],\"epoch\":1,\"serial\":2,\"time_us\":2}\n")
         .unwrap();
     peer.expect(reduce.clone()).await;
     clear_motion();
@@ -1327,9 +1329,11 @@ async fn power_homes_and_effective_compositor_settings() {
                                 }
                             }
                         }
-                        serde_json::json!({"ok":{}})
+                        serde_json::json!({"ok":{"kind":"handled"}})
+                    } else if request["request"] == "idle" {
+                        serde_json::json!({"ok":{"kind":"idle","idle_secs":0,"inhibited":false,"config":*idle}})
                     } else {
-                        serde_json::json!({"ok":{"config":{"idle":*idle}}})
+                        serde_json::json!({"ok":{"kind":"config","config":{"idle":*idle}}})
                     }
                 };
                 write

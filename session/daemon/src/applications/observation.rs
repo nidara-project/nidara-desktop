@@ -1,37 +1,30 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! H1 is the only source of window truth; Applications1 owns presentation identity.
 use super::{catalogue::App, store::Handle};
-use serde::Deserialize;
+use nidara_hyalo_ipc::{
+    Event, Outcome, Request, Response, Stamped, WindowInfo,
+    tokio_client::{self, DEADLINE},
+};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::io::BufReader;
 use tokio::net::UnixStream;
-#[derive(Clone, Debug, Default, Deserialize)]
+/// A window as identity reads it: what H1 says of it (nidara-hyalo-ipc `WindowInfo`, read
+/// strictly) and what this daemon learned.
+#[derive(Clone, Debug, Default)]
 pub struct Window {
     pub id: u64,
-    #[serde(default)]
     pub app_id: String,
-    #[serde(default)]
     pub initial_app_id: String,
-    #[serde(default)]
     pub minimized: bool,
-    #[serde(default)]
     pub visible: bool,
-    #[serde(default)]
     pub focused: bool,
-    #[serde(default)]
     pub pid: Option<u32>,
-    #[serde(default)]
     pub parent: Option<u64>,
-    #[serde(default)]
     pub xwayland: bool,
-    #[serde(default)]
     pub steam_app: Option<u32>,
-    #[serde(skip)]
     pub token_app: String,
-    #[serde(skip)]
     pub evidence: super::identity::Evidence,
-    #[serde(skip)]
     pub evidence_ready: bool,
 }
 impl Window {
@@ -277,41 +270,31 @@ pub struct Effect {
     pub stop: bool,
     pub outcome: Option<(u64, Value)>,
 }
-fn parse_outcome(v: &Value) -> Result<Value, String> {
-    match v["outcome"].as_str() {
-        Some("expired") => Ok(json!({"outcome":"expired"})),
-        Some(kind @ ("window" | "activated" | "refused")) => {
-            let id = number(v, "window")?;
-            let mut out = json!({"outcome":kind,"window":id});
-            if kind == "window" {
-                out["honoured"] = json!(boolean(v, "honoured")?);
-            }
-            Ok(out)
-        }
-        _ => Err("invalid launch outcome".into()),
+/// A launch's outcome as Applications1 reports it: `{"outcome": kind, "window": id}`, and
+/// `honoured` for a new window.
+fn outcome(o: Outcome) -> Value {
+    serde_json::to_value(o).unwrap_or(Value::Null)
+}
+fn windows(list: Vec<WindowInfo>) -> Result<BTreeMap<u64, Window>, String> {
+    if list.len() > 4096 {
+        return Err("window budget".into());
     }
-}
-fn number(v: &Value, k: &str) -> Result<u64, String> {
-    v[k].as_u64().ok_or_else(|| format!("missing {k}"))
-}
-fn boolean(v: &Value, k: &str) -> Result<bool, String> {
-    v[k].as_bool().ok_or_else(|| format!("missing {k}"))
-}
-fn focus(v: &Value) -> Result<Option<u64>, String> {
-    if v.is_null() {
-        Ok(None)
-    } else {
-        v.as_u64().map(Some).ok_or("invalid focus".into())
-    }
-}
-fn windows(v: &Value) -> Result<BTreeMap<u64, Window>, String> {
-    let a = v
-        .as_array()
-        .filter(|a| a.len() <= 4096)
-        .ok_or("window budget")?;
     let mut out = BTreeMap::new();
-    for w in a {
-        let w: Window = serde_json::from_value(w.clone()).map_err(|_| "invalid window")?;
+    for w in list {
+        let w = Window {
+            id: w.id,
+            app_id: w.app_id,
+            initial_app_id: w.initial_app_id,
+            minimized: w.minimized,
+            visible: w.visible,
+            focused: w.focused,
+            // A process id is positive; anything else is no process known.
+            pid: w.pid.and_then(|p| u32::try_from(p).ok()).filter(|p| *p > 0),
+            parent: w.parent,
+            xwayland: w.xwayland,
+            steam_app: w.steam_app,
+            ..Window::default()
+        };
         if w.app_id.len() > 1024 || w.initial_app_id.len() > 1024 || out.insert(w.id, w).is_some() {
             return Err("window identity budget/duplicate".into());
         }
@@ -319,36 +302,41 @@ fn windows(v: &Value) -> Result<BTreeMap<u64, Window>, String> {
     Ok(out)
 }
 impl Model {
-    pub fn bootstrap(&mut self, v: Value) -> Result<(), String> {
-        if v["event"] != "snapshot" {
+    pub fn bootstrap(&mut self, v: Stamped) -> Result<(), String> {
+        let Event::Snapshot {
+            windows: list,
+            focus,
+            locked,
+            idle,
+            session_active,
+            sleeping,
+            ..
+        } = v.event
+        else {
             return Err("H1 snapshot unavailable".into());
-        }
-        let run = number(&v, "epoch")?;
+        };
+        let run = v.epoch;
         if run == 0 {
             return Err("invalid epoch".into());
         }
-        let ws = windows(&v["windows"])?;
-        let f = focus(&v["focus"])?;
         *self = Self {
             live: true,
             epoch: format!("{run}:{}", super::unique()),
             run,
-            serial: number(&v, "serial")?,
-            time: number(&v, "time_us")?,
-            windows: ws,
-            focus: f,
+            serial: v.serial,
+            time: v.time_us,
+            windows: windows(list)?,
+            focus,
             fallback: String::new(),
-            locked: boolean(&v, "locked")?,
-            idle: boolean(&v, "idle")?,
-            session_active: boolean(&v, "session_active")?,
-            sleeping: boolean(&v, "sleeping")?,
+            locked,
+            idle,
+            session_active,
+            sleeping,
         };
         Ok(())
     }
-    pub fn event(&mut self, v: Value) -> Result<Effect, String> {
-        let run = number(&v, "epoch")?;
-        let serial = number(&v, "serial")?;
-        let time = number(&v, "time_us")?;
+    pub fn event(&mut self, v: Stamped) -> Result<Effect, String> {
+        let (run, serial, time) = (v.epoch, v.serial, v.time_us);
         let mut effect = Effect {
             boundary: false,
             force: false,
@@ -365,10 +353,10 @@ impl Model {
         if serial != self.serial.checked_add(1).ok_or("serial overflow")? {
             return Err("H1 serial gap".into());
         }
-        match v["event"].as_str().ok_or("missing event")? {
-            "snapshot" => return Err("unexpected snapshot".into()),
-            "windows_changed" => {
-                let mut ws = windows(&v["windows"])?;
+        match v.event {
+            Event::Snapshot { .. } => return Err("unexpected snapshot".into()),
+            Event::WindowsChanged { windows: list } => {
+                let mut ws = windows(list)?;
                 for (id, w) in &mut ws {
                     if let Some(old) = self.windows.get(id) {
                         w.token_app = old.token_app.clone();
@@ -393,17 +381,11 @@ impl Model {
                 self.fallback.clear();
                 effect.boundary = true;
             }
-            "focus_transition" => {
-                let id = focus(&v["id"])?;
-                let app = if v["app_id"].is_null() {
-                    String::new()
-                } else {
-                    v["app_id"]
-                        .as_str()
-                        .filter(|s| s.len() <= 1024)
-                        .ok_or("invalid focus identity")?
-                        .to_owned()
-                };
+            Event::FocusTransition { id, app_id } => {
+                let app = app_id.unwrap_or_default();
+                if app.len() > 1024 {
+                    return Err("invalid focus identity".into());
+                }
                 effect.force = id != self.focus;
                 self.focus = id;
                 self.fallback = app.clone();
@@ -418,34 +400,33 @@ impl Model {
                 }
                 effect.boundary = true;
             }
-            "lock_changed" => {
-                let b = boolean(&v, "locked")?;
+            Event::LockChanged { locked: b } => {
                 effect.force = b != self.locked;
                 self.locked = b;
                 effect.boundary = effect.force;
                 effect.stop = b;
             }
-            "idle_changed" => {
-                let b = boolean(&v, "idle")?;
+            Event::IdleChanged { idle: b, .. } => {
                 effect.force = b != self.idle;
                 self.idle = b;
                 effect.boundary = effect.force;
                 effect.idle_cap = b;
             }
-            "session_active_changed" => {
-                let b = boolean(&v, "active")?;
+            Event::SessionActiveChanged { active: b } => {
                 effect.force = b != self.session_active;
                 self.session_active = b;
                 effect.boundary = effect.force;
             }
-            "sleep_changed" => {
-                let b = boolean(&v, "sleeping")?;
+            Event::SleepChanged { sleeping: b } => {
                 effect.force = b != self.sleeping;
                 self.sleeping = b;
                 effect.boundary = effect.force;
                 effect.stop = b;
             }
-            "launch_outcome" => effect.outcome = Some((number(&v, "launch")?, parse_outcome(&v)?)),
+            Event::LaunchOutcome { launch, outcome: o } => {
+                effect.outcome = Some((launch, outcome(o)))
+            }
+            // Every other event, and one from a newer Hyalo, takes its serial and nothing else.
             _ => {}
         }
         self.serial = serial;
@@ -513,35 +494,13 @@ impl Model {
         self.fallback.clear();
     }
 }
-const MAX_LINE: usize = 8 * 1024 * 1024;
-pub async fn line(r: &mut BufReader<UnixStream>) -> Result<Value, String> {
-    let mut out = Vec::new();
-    loop {
-        let b = r.fill_buf().await.map_err(|_| "Hyalo read failed")?;
-        if b.is_empty() {
-            return Err("Hyalo EOF".into());
-        }
-        let n = b
-            .iter()
-            .position(|b| *b == b'\n')
-            .map_or(b.len(), |i| i + 1);
-        if out.len() + n > MAX_LINE {
-            return Err("Hyalo line budget".into());
-        }
-        let done = b[n - 1] == b'\n';
-        out.extend_from_slice(&b[..n]);
-        r.consume(n);
-        if done {
-            return serde_json::from_slice(&out).map_err(|_| "invalid Hyalo JSON".into());
-        }
-    }
-}
-async fn connect() -> Result<UnixStream, String> {
-    let path = crate::hyalo::socket().ok_or("Hyalo socket unavailable")?;
-    tokio::time::timeout(std::time::Duration::from_secs(2), UnixStream::connect(path))
-        .await
-        .map_err(|_| "Hyalo connect deadline")?
-        .map_err(|_| "Hyalo connect failed".into())
+/// The next H1 event, read whole: a line that is not one ends the stream, which reconnects.
+async fn event(r: &mut BufReader<UnixStream>) -> Result<Stamped, String> {
+    tokio_client::read(r).await.map_err(|e| match e {
+        tokio_client::Error::Incomplete => "Hyalo EOF or line budget".into(),
+        tokio_client::Error::Malformed(_) => "invalid H1 event".into(),
+        e => e.to_string(),
+    })
 }
 pub fn spawn(store: Handle) {
     tokio::spawn(async move {
@@ -560,18 +519,16 @@ pub fn spawn(store: Handle) {
     });
 }
 async fn listen(store: &Handle) -> Result<(), String> {
-    let mut stream = connect().await?;
-    stream
-        .write_all(b"{\"request\":\"event_stream\",\"snapshot\":true}\n")
+    let mut stream = tokio_client::connect().await.map_err(|e| e.to_string())?;
+    tokio_client::send(&mut stream, &[&Request::EventStream { snapshot: true }])
         .await
         .map_err(|_| "Hyalo subscribe failed")?;
     let mut r = BufReader::new(stream);
-    let bootstrap = tokio::time::timeout(std::time::Duration::from_secs(2), async {
-        let ack = line(&mut r).await?;
-        if ack.get("ok").is_none() {
-            return Err("Hyalo refused stream".into());
-        }
-        line(&mut r).await
+    let bootstrap = tokio::time::timeout(DEADLINE, async {
+        tokio_client::reply(&mut r)
+            .await
+            .map_err(|_| "Hyalo refused stream")?;
+        event(&mut r).await
     })
     .await
     .map_err(|_| "Hyalo snapshot deadline")??;
@@ -580,7 +537,7 @@ async fn listen(store: &Handle) -> Result<(), String> {
         .await
         .map_err(|_| "invalid H1 snapshot/store unavailable")?;
     loop {
-        let event = line(&mut r).await?;
+        let event = event(&mut r).await?;
         store
             .call(move |s| s.observation_event(event))
             .await
@@ -589,31 +546,30 @@ async fn listen(store: &Handle) -> Result<(), String> {
 }
 /// Observe and sample the epoch on ONE request connection, which cannot span a restart.
 pub async fn launch(token: &str) -> Result<(u64, u64, Option<Value>), String> {
-    tokio::time::timeout(std::time::Duration::from_secs(2), async {
-        let mut s = connect().await?;
-        let first = json!({"request":"observe_launch","token":token}).to_string()
-            + "\n{\"request\":\"event_stream\",\"snapshot\":true}\n";
-        s.write_all(first.as_bytes())
-            .await
-            .map_err(|_| "observe launch write")?;
+    tokio::time::timeout(DEADLINE, async {
+        let mut s = tokio_client::connect().await.map_err(|e| e.to_string())?;
+        let observe = Request::ObserveLaunch {
+            token: token.into(),
+        };
+        tokio_client::send(
+            &mut s,
+            &[&observe, &Request::EventStream { snapshot: true }],
+        )
+        .await
+        .map_err(|_| "observe launch write")?;
         let mut r = BufReader::new(s);
-        let reply = line(&mut r).await?;
-        let ok = reply.get("ok").ok_or("launch observation refused")?;
-        let n = number(ok, "launch")?;
-        let already = ok
-            .get("already")
-            .filter(|v| !v.is_null())
-            .map(parse_outcome)
-            .transpose()?;
-        let ack = line(&mut r).await?;
-        if ack.get("ok").is_none() {
+        let Ok(Response::LaunchObserved { launch, already }) = tokio_client::reply(&mut r).await
+        else {
+            return Err("launch observation refused".into());
+        };
+        if tokio_client::reply(&mut r).await.is_err() {
             return Err("launch epoch barrier failed".into());
         }
-        let snapshot = line(&mut r).await?;
-        if snapshot["event"] != "snapshot" {
+        let snapshot = event(&mut r).await?;
+        if !matches!(snapshot.event, Event::Snapshot { .. }) {
             return Err("launch epoch barrier unavailable".into());
         }
-        Ok((number(&snapshot, "epoch")?, n, already))
+        Ok((snapshot.epoch, launch, already.map(outcome)))
     })
     .await
     .map_err(|_| "launch observation deadline".to_string())?
@@ -621,32 +577,42 @@ pub async fn launch(token: &str) -> Result<(u64, u64, Option<Value>), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn snapshot() -> Value {
-        json!({"event":"snapshot","epoch":7,"serial":3,"time_us":100,"windows":[],"focus":null,"locked":false,"idle":false,"session_active":true,"sleeping":false})
+    /// An H1 line as Hyalo writes it, read as the stream reads it.
+    pub(super) fn h1(v: Value) -> Stamped {
+        serde_json::from_value(v).expect("an H1 event")
+    }
+    pub(super) fn snapshot() -> Value {
+        json!({"event":"snapshot","epoch":7,"serial":3,"time_us":100,"windows":[],"workspaces":[],"focus":null,"locked":false,"idle":false,"idle_since_us":0,"session_active":true,"sleeping":false})
     }
     #[test]
     fn gaps_restarts_and_time_reversal_are_not_observation() {
         let mut m = Model::default();
-        m.bootstrap(snapshot()).unwrap();
+        m.bootstrap(h1(snapshot())).unwrap();
         assert!(
-            m.event(json!({"event":"anything","epoch":7,"serial":5,"time_us":101}))
-                .is_err()
+            m.event(h1(
+                json!({"event":"anything","epoch":7,"serial":5,"time_us":101})
+            ))
+            .is_err()
         );
         assert!(
-            m.event(json!({"event":"anything","epoch":8,"serial":4,"time_us":101}))
-                .is_err()
+            m.event(h1(
+                json!({"event":"anything","epoch":8,"serial":4,"time_us":101})
+            ))
+            .is_err()
         );
         assert!(
-            m.event(json!({"event":"anything","epoch":7,"serial":4,"time_us":99}))
-                .is_err()
+            m.event(h1(
+                json!({"event":"anything","epoch":7,"serial":4,"time_us":99})
+            ))
+            .is_err()
         );
     }
     #[test]
     fn reconnect_has_a_fresh_connection_identity_even_for_same_run() {
         let mut m = Model::default();
-        m.bootstrap(snapshot()).unwrap();
+        m.bootstrap(h1(snapshot())).unwrap();
         let old = m.epoch.clone();
-        m.bootstrap(snapshot()).unwrap();
+        m.bootstrap(h1(snapshot())).unwrap();
         assert_ne!(old, m.epoch);
     }
     #[test]
@@ -657,7 +623,7 @@ mod tests {
         let mut v = snapshot();
         v["focus"] = json!(1);
         v["windows"] = json!([{"id":1,"app_id":"A","visible":true,"focused":true}]);
-        m.bootstrap(v).unwrap();
+        m.bootstrap(h1(v)).unwrap();
         assert_eq!(m.eligible(&index), Some("A.desktop".into()));
         let mut serial = 4;
         for (event, key) in [
@@ -665,13 +631,13 @@ mod tests {
             ("sleep_changed", "sleeping"),
             ("idle_changed", "idle"),
         ] {
-            m.event(json!({"event":event,"epoch":7,"serial":serial,"time_us":100+serial,key:true}))
+            m.event(h1(json!({"event":event,"epoch":7,"serial":serial,"time_us":100+serial,key:true,"since_us":1})))
                 .unwrap();
             serial += 1;
             assert_eq!(m.eligible(&index), None);
-            m.event(
-                json!({"event":event,"epoch":7,"serial":serial,"time_us":100+serial,key:false}),
-            )
+            m.event(h1(
+                json!({"event":event,"epoch":7,"serial":serial,"time_us":100+serial,key:false,"since_us":1}),
+            ))
             .unwrap();
             serial += 1;
             assert!(m.eligible(&index).is_some());
@@ -706,17 +672,75 @@ mod tests {
     }
     #[test]
     fn buffered_outcomes_exclude_unknown_private_payloads() {
-        let clean = parse_outcome(
-            &json!({"outcome":"activated","window":1,"unknown":"private-token-or-uri"}),
-        )
-        .unwrap();
-        assert_eq!(clean, json!({"outcome":"activated","window":1}));
-        assert!(parse_outcome(&json!({"outcome":"made-up","window":1})).is_err());
+        let line = |o: Value| {
+            let mut v =
+                json!({"event":"launch_outcome","epoch":7,"serial":4,"time_us":1,"launch":3});
+            v.as_object_mut()
+                .unwrap()
+                .extend(o.as_object().unwrap().clone());
+            v
+        };
+        let Event::LaunchOutcome { outcome: o, .. } = h1(line(
+            json!({"outcome":"activated","window":1,"unknown":"private-token-or-uri"}),
+        ))
+        .event
+        else {
+            panic!("not a launch outcome")
+        };
+        assert_eq!(outcome(o), json!({"outcome":"activated","window":1}));
+        assert!(
+            serde_json::from_value::<Stamped>(line(json!({"outcome":"made-up","window":1})))
+                .is_err()
+        );
+    }
+    #[test]
+    fn an_unreadable_window_or_a_known_event_missing_a_field_is_not_observation() {
+        // Each of these used to be read field by field; now they fail as a whole line, and the
+        // stream reconnects instead of reading a window or a lock state as nothing.
+        let mut v = snapshot();
+        v["windows"] = json!([{"id":1}, {"app_id":"no id"}]);
+        assert!(serde_json::from_value::<Stamped>(v).is_err());
+        let mut v = snapshot();
+        v.as_object_mut().unwrap().remove("locked");
+        assert!(serde_json::from_value::<Stamped>(v).is_err());
+        assert!(
+            serde_json::from_value::<Stamped>(
+                json!({"event":"lock_changed","epoch":7,"serial":4,"time_us":101})
+            )
+            .is_err()
+        );
+        let mut m = Model::default();
+        let mut v = snapshot();
+        v["windows"] = json!([{"id":1}, {"id":1}]);
+        assert!(m.bootstrap(h1(v)).is_err(), "a duplicate window");
+    }
+    #[test]
+    fn a_launch_outcome_reads_as_applications1_reports_it() {
+        let mut m = Model::default();
+        m.bootstrap(h1(snapshot())).unwrap();
+        let effect = m
+            .event(h1(
+                json!({"event":"launch_outcome","epoch":7,"serial":4,"time_us":101,
+                "launch":3,"outcome":"window","window":9,"honoured":true}),
+            ))
+            .unwrap();
+        assert_eq!(
+            effect.outcome,
+            Some((3, json!({"outcome":"window","window":9,"honoured":true})))
+        );
+        let effect = m
+            .event(h1(
+                json!({"event":"launch_outcome","epoch":7,"serial":5,"time_us":102,
+                "launch":4,"outcome":"expired"}),
+            ))
+            .unwrap();
+        assert_eq!(effect.outcome, Some((4, json!({"outcome":"expired"}))));
     }
 }
 
 #[cfg(test)]
 mod identity_tests {
+    use super::tests::{h1, snapshot};
     use super::*;
     fn app(id: &str, extra: Value) -> App {
         let mut record =
@@ -887,13 +911,17 @@ mod identity_tests {
     #[test]
     fn token_identity_survives_snapshots_but_not_window_close_or_connection_loss() {
         let mut m = Model::default();
-        m.bootstrap(json!({"event":"snapshot","epoch":7,"serial":1,"time_us":1,"windows":[{"id":1}],"focus":null,"locked":false,"idle":false,"session_active":true,"sleeping":false})).unwrap();
+        let mut v = snapshot();
+        (v["serial"], v["time_us"], v["windows"]) = (json!(1), json!(1), json!([{"id":1}]));
+        m.bootstrap(h1(v)).unwrap();
         m.windows.get_mut(&1).unwrap().token_app = "chatgpt.desktop".into();
-        m.event(json!({"event":"windows_changed","epoch":7,"serial":2,"time_us":2,"windows":[{"id":1,"app_id":"new-name"}]})).unwrap();
+        m.event(h1(json!({"event":"windows_changed","epoch":7,"serial":2,"time_us":2,"windows":[{"id":1,"app_id":"new-name"}]}))).unwrap();
         assert_eq!(m.resolve(&index(), 1)["MatchKind"], "activation-token");
-        m.event(json!({"event":"windows_changed","epoch":7,"serial":3,"time_us":3,"windows":[]}))
-            .unwrap();
-        m.event(json!({"event":"windows_changed","epoch":7,"serial":4,"time_us":4,"windows":[{"id":1}]})).unwrap();
+        m.event(h1(
+            json!({"event":"windows_changed","epoch":7,"serial":3,"time_us":3,"windows":[]}),
+        ))
+        .unwrap();
+        m.event(h1(json!({"event":"windows_changed","epoch":7,"serial":4,"time_us":4,"windows":[{"id":1}]}))).unwrap();
         assert_eq!(m.resolve(&index(), 1)["DesktopId"], "");
         m.disconnect();
         assert!(m.windows.is_empty());

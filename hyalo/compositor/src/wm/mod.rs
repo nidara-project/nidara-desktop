@@ -25,7 +25,6 @@ pub mod rules;
 
 use std::collections::{BTreeMap, HashMap};
 
-use serde::{Deserialize, Serialize};
 use smithay::{
     desktop::Window,
     output::Output,
@@ -47,37 +46,9 @@ use crate::{
 };
 use layout::{Layout, Rect};
 
-pub type WindowId = u64;
-
-/// How much of the screen a window takes, over its tiled or floating box. (Named for the
-/// question the shell asks — "is it fullscreen?" — hence a variant of the same name.)
-#[allow(clippy::enum_variant_names)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Fullscreen {
-    None,
-    /// The usable area, inside the gaps: bar and dock stay.
-    Maximized,
-    /// The whole output, over the bar.
-    Fullscreen,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum WorkspaceMode {
-    Floating,
-    Tiling,
-}
-
-impl WorkspaceMode {
-    pub fn parse(s: &str) -> Option<Self> {
-        match s {
-            "floating" => Some(Self::Floating),
-            "tiling" => Some(Self::Tiling),
-            _ => None,
-        }
-    }
-}
+// A window's id, how much of the screen it takes and a workspace's mode go over the IPC, so
+// they are nidara-hyalo-ipc's (#1071).
+pub use nidara_hyalo_ipc::{Fullscreen, WindowId, WorkspaceMode};
 
 /// A window and everything the window manager knows about it.
 #[derive(Debug)]

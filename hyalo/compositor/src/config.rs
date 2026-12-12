@@ -201,15 +201,9 @@ impl BackgroundConfig {
     }
 }
 
-/// How a window's background shows (`[windows.background]`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum BackgroundLevel {
-    #[default]
-    Opaque,
-    Tinted,
-    Translucent,
-}
+// How a window's background shows (`[windows.background]`) goes over the IPC too, so it is
+// nidara-hyalo-ipc's (#1071).
+pub use nidara_hyalo_ipc::BackgroundLevel;
 
 /// One level of window background: how much of the window's colour (`opacity`, 0..1) and the
 /// blur under it — the kawase offset (logical px) and passes, as `GLASS_BLUR`'s numbers.
@@ -393,6 +387,22 @@ pub struct IdleConfig {
 impl Default for IdleConfig {
     fn default() -> Self {
         Self { screen_off: 300, lock: 600, suspend: 0, suspend_battery: 0, suspend_ac: 0, dim_before_off: 10 }
+    }
+}
+
+impl IdleConfig {
+    /// The steps as the IPC reports them (`idle`). Every field is named: a new one does not
+    /// compile until it is reported too.
+    pub fn info(&self) -> crate::ipc::IdleInfo {
+        let Self { screen_off, lock, suspend, suspend_battery, suspend_ac, dim_before_off } = *self;
+        crate::ipc::IdleInfo {
+            screen_off: Some(screen_off),
+            lock: Some(lock),
+            suspend: Some(suspend),
+            suspend_battery: Some(suspend_battery),
+            suspend_ac: Some(suspend_ac),
+            dim_before_off: Some(dim_before_off),
+        }
     }
 }
 
@@ -625,39 +635,7 @@ pub struct OutputConfig {
 /// fullscreen on it (niri's on-demand VRR, Hyprland's `misc:vrr = 3`). A bool as before, so the
 /// layers already written keep their meaning. `"games"` is decided every frame in the tty
 /// backend (`backend/tty.rs` → `vrr_for_games`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Vrr {
-    #[default]
-    Off,
-    On,
-    Games,
-}
-
-impl Serialize for Vrr {
-    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        match self {
-            Vrr::Off => s.serialize_bool(false),
-            Vrr::On => s.serialize_bool(true),
-            Vrr::Games => s.serialize_str("games"),
-        }
-    }
-}
-
-impl<'de> Deserialize<'de> for Vrr {
-    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        #[derive(Deserialize)]
-        #[serde(untagged)]
-        enum V {
-            B(bool),
-            S(String),
-        }
-        match V::deserialize(d)? {
-            V::B(b) => Ok(if b { Vrr::On } else { Vrr::Off }),
-            V::S(s) if s == "games" => Ok(Vrr::Games),
-            V::S(s) => Err(serde::de::Error::custom(format!("vrr is false, true or \"games\", not {s:?}"))),
-        }
-    }
-}
+pub use nidara_hyalo_ipc::Vrr;
 
 fn optional_number<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<f64>, D::Error> {
     number(d).map(Some)

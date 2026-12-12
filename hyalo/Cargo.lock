@@ -1417,6 +1417,7 @@ dependencies = [
  "image",
  "nidara-access",
  "nidara-corner",
+ "nidara-hyalo-ipc",
  "pangocairo",
  "png",
  "regex-automata",
@@ -1433,6 +1434,14 @@ dependencies = [
  "wayland-server",
  "xcursor",
  "zbus",
+]
+
+[[package]]
+name = "nidara-hyalo-ipc"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

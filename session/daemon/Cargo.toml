@@ -9,6 +9,8 @@ rust-version.workspace = true
 
 [dependencies]
 nidara-access = { path = "../../crates/nidara-access" }
+# Hyalo's IPC types and client, shared with Hyalo and the shell (#1071).
+nidara-hyalo-ipc = { path = "../../crates/nidara-hyalo-ipc", features = ["tokio"] }
 zbus = { version = "5", default-features = false, features = ["tokio"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "time", "net", "io-util", "process"] }
 serde = { version = "1", features = ["derive"] }

@@ -902,7 +902,7 @@ impl Store {
         }
         false
     }
-    pub fn observation_start(&mut self, snapshot: Value) -> Result<(), Error> {
+    pub fn observation_start(&mut self, snapshot: nidara_hyalo_ipc::Stamped) -> Result<(), Error> {
         self.usage.disconnect();
         self.early_outcomes.clear();
         self.identity_launches.clear();
@@ -926,10 +926,11 @@ impl Store {
         self.project_usage();
         Ok(())
     }
-    pub fn observation_event(&mut self, event: Value) -> Result<(), Error> {
+    pub fn observation_event(&mut self, event: nidara_hyalo_ipc::Stamped) -> Result<(), Error> {
+        use nidara_hyalo_ipc::Event;
         let identity_changed = matches!(
-            event["event"].as_str(),
-            Some("windows_changed" | "focus_transition")
+            event.event,
+            Event::WindowsChanged { .. } | Event::FocusTransition { .. }
         );
         let effect = self.observation.event(event).map_err(Error::Unavailable)?;
         if identity_changed {

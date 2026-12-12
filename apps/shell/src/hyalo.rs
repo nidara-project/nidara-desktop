@@ -5,13 +5,13 @@
 //! pause, so an event that crossed the first reply can never leave an older list behind.
 //! Requests (focus, minimize, targets) use the same socket protocol with a deadline.
 use crate::model::Window;
-use serde_json::{Value, json};
-use std::io::{BufRead, BufReader, Read, Write};
-use std::os::unix::net::UnixStream;
-use std::path::PathBuf;
+use nidara_hyalo_ipc::{
+    Event, Fullscreen, Request, Response, Stamped, WindowInfo, WorkspaceInfo, client,
+};
+use std::io::{BufRead, BufReader};
 use std::time::Duration;
 
-pub const DEADLINE: Duration = Duration::from_secs(2);
+pub use nidara_hyalo_ipc::client::DEADLINE;
 /// Events closer together than this are one invalidation.
 const COALESCE: Duration = Duration::from_millis(30);
 /// A read that failed while the event stream lives is asked again after this long.
@@ -60,115 +60,48 @@ pub enum HyaloUpdate {
     Unavailable(String),
 }
 
-pub fn socket() -> Option<PathBuf> {
-    std::env::var_os("HYALO_SOCKET")
-        .map(PathBuf::from)
-        .or_else(|| {
-            let rt = std::env::var_os("XDG_RUNTIME_DIR")?;
-            let display = std::env::var("WAYLAND_DISPLAY").ok()?;
-            let name = std::path::Path::new(&display).file_name()?.to_str()?;
-            Some(PathBuf::from(rt).join(format!("nidara-hyalo.{name}.sock")))
-        })
+/// One request, one reply, within the deadline (nidara-hyalo-ipc).
+pub fn request(asked: &Request) -> Result<Response, String> {
+    client::request(asked).map_err(|e| e.to_string())
 }
 
-fn connect() -> Result<UnixStream, String> {
-    let stream =
-        UnixStream::connect(socket().ok_or("Hyalo socket unknown")?).map_err(|e| e.to_string())?;
-    stream
-        .set_read_timeout(Some(DEADLINE))
-        .map_err(|e| e.to_string())?;
-    stream
-        .set_write_timeout(Some(DEADLINE))
-        .map_err(|e| e.to_string())?;
-    Ok(stream)
-}
-
-fn send(stream: &mut UnixStream, value: &Value) -> Result<(), String> {
-    let mut line = value.to_string();
-    line.push('\n');
-    stream.write_all(line.as_bytes()).map_err(|e| e.to_string())
-}
-
-fn message(reader: &mut impl BufRead) -> Result<Value, String> {
-    let mut bytes = vec![];
-    let n = reader
-        .take(4 << 20)
-        .read_until(b'\n', &mut bytes)
-        .map_err(|e| e.to_string())?;
-    if n == 0 || bytes.last() != Some(&b'\n') {
-        return Err("incomplete compositor reply".into());
-    }
-    let reply: Value = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
-    Ok(reply)
-}
-fn reply(reader: &mut impl BufRead) -> Result<Value, String> {
-    let reply = message(reader)?;
-    if let Some(error) = reply.get("error") {
-        return Err(error.as_str().unwrap_or("compositor refused").to_string());
-    }
-    reply
-        .get("ok")
-        .cloned()
-        .ok_or_else(|| "missing compositor result".to_string())
-}
-
-/// One request, one reply, within the deadline.
-pub fn request(value: Value) -> Result<Value, String> {
-    let mut stream = connect()?;
-    send(&mut stream, &value)?;
-    reply(&mut BufReader::new(stream))
-}
-
-pub fn parse_windows(ok: &Value) -> Vec<HyaloWindow> {
-    let s = |w: &Value, k: &str| w[k].as_str().unwrap_or_default().to_string();
-    let n = |w: &Value, k: &str| w[k].as_u64().unwrap_or_default();
-    let b = |w: &Value, k: &str| w[k].as_bool().unwrap_or_default();
-    ok["windows"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|w| {
-            Some(HyaloWindow {
-                window: Window {
-                    id: w["id"].as_u64()?,
-                    app_id: s(w, "app_id"),
-                    initial_app_id: s(w, "initial_app_id"),
-                    desktop_id: String::new(),
-                    title: s(w, "title"),
-                    parent: w["parent"].as_u64(),
-                    minimized: b(w, "minimized"),
-                    minimized_order: n(w, "minimized_order"),
-                    focus_order: n(w, "focus_order"),
-                    focused: b(w, "focused"),
-                    attention: b(w, "demands_attention"),
-                },
-                output: s(w, "output"),
-                fullscreen: w["fullscreen"].as_str() == Some("fullscreen"),
-                pid: w["pid"]
-                    .as_i64()
-                    .and_then(|p| i32::try_from(p).ok())
-                    .filter(|p| *p > 0),
-                moving: !w["drawn"].is_null(),
-            })
+/// Hyalo's windows as the dock and the bar hold them.
+pub fn parse_windows(windows: &[WindowInfo]) -> Vec<HyaloWindow> {
+    windows
+        .iter()
+        .map(|w| HyaloWindow {
+            window: Window {
+                id: w.id,
+                app_id: w.app_id.clone(),
+                initial_app_id: w.initial_app_id.clone(),
+                desktop_id: String::new(),
+                title: w.title.clone(),
+                parent: w.parent,
+                minimized: w.minimized,
+                minimized_order: w.minimized_order,
+                focus_order: w.focus_order,
+                focused: w.focused,
+                attention: w.demands_attention,
+            },
+            output: w.output.clone(),
+            fullscreen: w.fullscreen == Fullscreen::Fullscreen,
+            pid: w.pid.filter(|p| *p > 0),
+            moving: w.drawn.is_some(),
         })
         .collect()
 }
 
-pub fn parse_workspaces(ok: &Value) -> Vec<Workspace> {
-    ok["workspaces"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|w| {
-            Some(Workspace {
-                id: i32::try_from(w["id"].as_i64()?).ok()?,
-                name: w["name"].as_str().unwrap_or_default().to_string(),
-                output: w["output"].as_str().unwrap_or_default().to_string(),
-                special: w["special"].as_bool().unwrap_or_default(),
-                windows: w["windows"].as_u64().unwrap_or_default() as usize,
-                active: w["active"].as_bool().unwrap_or_default(),
-                focused: w["focused"].as_bool().unwrap_or_default(),
-            })
+pub fn parse_workspaces(workspaces: &[WorkspaceInfo]) -> Vec<Workspace> {
+    workspaces
+        .iter()
+        .map(|w| Workspace {
+            id: w.id,
+            name: w.name.clone(),
+            output: w.output.clone(),
+            special: w.special,
+            windows: w.windows,
+            active: w.active,
+            focused: w.focused,
         })
         .collect()
 }
@@ -178,8 +111,8 @@ fn read(epoch: u64, run: u64) -> Result<HyaloUpdate, String> {
     Ok(HyaloUpdate::Windows {
         epoch,
         run,
-        windows: parse_windows(&request(json!({"request": "windows"}))?),
-        workspaces: parse_workspaces(&request(json!({"request": "workspaces"}))?),
+        windows: parse_windows(&client::windows().map_err(|e| e.to_string())?),
+        workspaces: parse_workspaces(&client::workspaces().map_err(|e| e.to_string())?),
     })
 }
 
@@ -202,21 +135,18 @@ pub fn watch(emit: impl Fn(HyaloUpdate)) {
 }
 
 fn stream(epoch: u64, emit: &impl Fn(HyaloUpdate)) -> Result<(), String> {
-    let mut events = connect()?;
-    send(
-        &mut events,
-        &json!({"request": "event_stream","snapshot":true}),
-    )?;
+    let mut events = client::connect().map_err(|e| e.to_string())?;
+    client::send(&mut events, &Request::EventStream { snapshot: true })
+        .map_err(|e| e.to_string())?;
     let mut reader = BufReader::new(events.try_clone().map_err(|e| e.to_string())?);
-    reply(&mut reader)?;
-    let snapshot = message(&mut reader)?;
-    let run = snapshot["epoch"]
-        .as_u64()
-        .filter(|run| *run > 0)
-        .ok_or("missing compositor run")?;
-    if snapshot["event"] != "snapshot" {
+    client::reply(&mut reader).map_err(|e| e.to_string())?;
+    let snapshot: Stamped = client::read(&mut reader).map_err(|e| e.to_string())?;
+    if !matches!(snapshot.event, Event::Snapshot { .. }) {
         return Err("missing H1 snapshot barrier".into());
     }
+    let run = Some(snapshot.epoch)
+        .filter(|run| *run > 0)
+        .ok_or("missing compositor run")?;
     // Subscribed and acknowledged: only now the first reads. A read that fails (a slow
     // software-rendered Hyalo lets the request's DEADLINE run out) does not end the stream:
     // the stream is still Hyalo's word that its run goes on, and dropping it would clear
@@ -260,20 +190,24 @@ fn stream(epoch: u64, emit: &impl Fn(HyaloUpdate)) -> Result<(), String> {
                 }
                 Err(e) => return Err(e.to_string()),
             }
-            let event: Value = serde_json::from_str(&line).unwrap_or_default();
-            if event["epoch"].as_u64().is_some_and(|epoch| epoch != run) {
+            // A line this shell cannot read may have been a change: read the lists again.
+            let Ok(event) = serde_json::from_str::<Stamped>(&line) else {
+                stale = true;
+                continue;
+            };
+            if event.epoch != run {
                 return Err("compositor run changed".into());
             }
-            match event["event"].as_str() {
-                Some("lock_changed") => {
-                    let now = event["locked"].as_bool().unwrap_or(false);
+            match event.event {
+                Event::LockChanged { locked: now } => {
                     locked = Some(now);
                     emit(HyaloUpdate::Lock(now));
                 }
-                Some(
-                    "windows_changed" | "focus_changed" | "outputs_changed" | "workspaces_changed"
-                    | "attention_changed",
-                ) => stale = true,
+                Event::WindowsChanged { .. }
+                | Event::FocusChanged { .. }
+                | Event::OutputsChanged { .. }
+                | Event::WorkspacesChanged { .. }
+                | Event::AttentionChanged { .. } => stale = true,
                 _ => {}
             }
             events
@@ -291,9 +225,9 @@ fn refresh(
     emit: &impl Fn(HyaloUpdate),
 ) -> Result<(), String> {
     if locked.is_none() {
-        let now = request(json!({"request": "lock"}))?["locked"]
-            .as_bool()
-            .unwrap_or(false);
+        let Response::Lock { locked: now, .. } = request(&Request::Lock)? else {
+            return Err("unexpected compositor reply to lock".into());
+        };
         *locked = Some(now);
         emit(HyaloUpdate::Lock(now));
     }
@@ -303,12 +237,18 @@ fn refresh(
 
 /// Window commands the dock sends, by stable ID; Hyalo answers each.
 pub fn act(verb: &str, id: u64) -> Result<(), String> {
-    request(json!({"request": "do", "command": format!("{verb} {id}")})).map(|_| ())
+    request(&Request::Do {
+        command: format!("{verb} {id}"),
+    })
+    .map(|_| ())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use nidara_hyalo_ipc::{StampedRef, WorkspaceMode};
+    use serde_json::{Value, json};
+    use std::io::Write;
 
     #[test]
     fn windows_parse_from_the_reply_shape() {
@@ -319,7 +259,10 @@ mod tests {
             {"id": 8, "app_id": "mpv", "parent": 7, "fullscreen": "fullscreen", "output": "DP-1", "drawn": null},
             {"app_id": "no id"}
         ]});
-        let w = parse_windows(&ok);
+        let Response::Windows { windows } = serde_json::from_value(ok).unwrap() else {
+            panic!("not a window list")
+        };
+        let w = parse_windows(&windows);
         assert_eq!(w.len(), 2);
         assert_eq!(
             (
@@ -373,22 +316,22 @@ mod tests {
                         }
                     }
                     "workspaces" => json!({"ok": {"kind": "workspaces", "workspaces": [
-                        {"id": 1, "output": "A", "windows": reads, "active": true}
+                        {"id": 1, "output": "A", "windows": reads, "active": true, "mode": WorkspaceMode::Tiling}
                     ]}}),
                     _ => unreachable!(),
                 };
                 writeln!(conn, "{answer}").unwrap();
                 match req["request"].as_str().unwrap() {
                     "event_stream" => {
-                        writeln!(conn, "{}", json!({"event":"snapshot","epoch":77})).unwrap();
+                        writeln!(conn, "{}", stamped(&snapshot(), 1)).unwrap();
                         stream_conn = Some(conn);
                     }
                     // Each read is windows then workspaces: act once both are answered.
                     "workspaces" if reads == 2 => {
                         let s = stream_conn.as_mut().unwrap();
-                        for _ in 0..3 {
-                            writeln!(s, "{}", json!({"event": "windows_changed", "windows": []}))
-                                .unwrap();
+                        for serial in 2..5 {
+                            let changed = Event::WindowsChanged { windows: vec![] };
+                            writeln!(s, "{}", stamped(&changed, serial)).unwrap();
                         }
                     }
                     "workspaces" => {
@@ -424,5 +367,29 @@ mod tests {
         );
         assert_eq!(ids, [vec![2], vec![3]]);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    fn snapshot() -> Event {
+        Event::Snapshot {
+            windows: vec![],
+            workspaces: vec![],
+            focus: None,
+            locked: false,
+            idle: false,
+            idle_since_us: 0,
+            session_active: true,
+            sleeping: false,
+        }
+    }
+
+    /// An event as Hyalo writes it, in run 77.
+    fn stamped(event: &Event, serial: u64) -> Value {
+        serde_json::to_value(StampedRef {
+            event,
+            epoch: 77,
+            serial,
+            time_us: serial,
+        })
+        .unwrap()
     }
 }

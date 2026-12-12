@@ -1,0 +1,25 @@
+[package]
+name = "nidara-hyalo-ipc"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.90"
+license = "GPL-3.0-or-later"
+publish = false
+description = "Hyalo's IPC: its wire types, its socket, and one client of it (#1071)"
+# A member of the session workspace, so that CI's sessiond job formats, lints and tests it like
+# its own crates. Hyalo and the shell use it as a path dependency. Not in Hyalo's workspace: the
+# other workspaces' `cargo fmt --all` would follow it there, and Hyalo is formatted by hand.
+workspace = "../../session"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", default-features = false, features = ["net", "io-util", "time"], optional = true }
+
+[features]
+# Hyalo, the shell and nidara-ipc use the blocking client; sessiond's streams also want
+# the one on Tokio.
+tokio = ["dep:tokio"]
+
+[dev-dependencies]
+tokio = { version = "1", default-features = false, features = ["net", "io-util", "time", "rt", "macros"] }

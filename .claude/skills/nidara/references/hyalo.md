@@ -38,8 +38,27 @@ match the file you are in by hand.
 | `protocols/` | OUR protocols' XML, for both ends: Hyalo builds the server half, `lib/nidara-wl` the client half |
 | `config/hyalo/hyalo.toml` | the shipped defaults, autostart included |
 | `bin/nidara-hyalo-session`, `config/wayland-sessions/nidara-hyalo.desktop` | the preview session |
+| `crates/nidara-hyalo-ipc` | the IPC's types, socket and client, shared by Hyalo and every Rust client (below) |
 | `ui/shell/core/hyalo-ipc.ts`, `ui/shell/core/Displays.ts` | the shell's side (below) |
 | `ui/lib/nidara-kit/platform/material.ts`, `ui/lib/nidara-kit/platform/glass-material.ts` | the glass's client half: the shapes, and THE material's numbers — one for every bundle; the shell's `core/CompositorGlass.ts` and the lock's `app.ts` only say Reduce transparency and the panels' blur (below) |
+
+## The IPC's types are one crate (#1071)
+
+Every request, reply and event on the JSON socket is a type of `crates/nidara-hyalo-ipc`,
+which Hyalo writes and the shell, sessiond and `nidara-ipc` read through its client (blocking,
+or `tokio_client`). Hyalo re-exports the types at their old paths. A Rust client never builds a
+request with `json!` or reads a reply by field name: a field renamed in Hyalo then fails to
+compile in every reader instead of reading as empty in one. What a reader tolerates (unknown
+fields, a missing one, an unreadable item of a reply's list, an unknown event) is the crate
+README's table. An event's list is read whole or not at all, because the applications observer
+must never go on without a window. `config`, `stats` and `power_info` stay free-form JSON.
+Sessiond reads the idle steps from the `idle` request, never from `config`: a step not reported
+is unknown, where `config["idle"]["lock"]` read as 0 meant "never".
+
+A test's fake Hyalo must answer as Hyalo does (a reply with its `kind`, the stream's
+acknowledgement, stamped events); the crate's types refuse anything else. The crate is a member
+of the SESSION workspace, where CI tests it; never of Hyalo's, or the other workspaces'
+`cargo fmt --all` follows it into `hyalo/` (README → "Where it is built and tested").
 
 ## Rust IPC consent (#959 A)
 
@@ -2131,9 +2150,9 @@ alone could not give:
   idle_since_us, session_active, sleeping) BEFORE the connection joins the subscribers, in the
   same dispatch: nothing can be broadcast in between (one thread). Every windows/workspaces/focus
   event is full state, so a snapshot taken mid-round followed by that round's events is still
-  right. Without `snapshot` the stream is as before; every consumer parses events loosely, so the
-  added fields and events break none (checked: apps/shell/src/hyalo.rs, sessiond's followers
-  and power provider, ui/shell/core/hyalo-ipc.ts).
+  right. Without `snapshot` the stream is as before. The Rust consumers read it as
+  `nidara-hyalo-ipc` `Stamped` events (#1071): an added field is ignored and an unknown event is
+  `Event::Unknown`, so neither breaks a reader; ui/shell/core/hyalo-ipc.ts parses loosely.
 - **Launch correlation without the token.** `{"request":"observe_launch","token":…}` → `{kind:
   launch_observed, launch, already}`; then `launch_outcome {launch, outcome}` with outcome
   `window {window, honoured}` (a window NOT YET SHOWN asked with it — GTK does, from

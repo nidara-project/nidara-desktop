@@ -772,7 +772,8 @@ async fn run() {
                 let (read, mut write) = stream.into_split();
                 let mut lines = tokio::io::BufReader::new(read).lines();
                 let _ = lines.next_line().await;
-                let reply = json!({"ok":{"power":snapshot.read().unwrap().clone()}});
+                let reply =
+                    json!({"ok":{"kind":"power_info","power":snapshot.read().unwrap().clone()}});
                 let _ = write.write_all(format!("{reply}\n").as_bytes()).await;
             });
         }

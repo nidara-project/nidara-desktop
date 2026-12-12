@@ -8,7 +8,6 @@
 //! it returns under the same connector name (`wm::outputs_changed`), each floating window
 //! where it was — their boxes are kept relative to their output.
 
-use serde::Serialize;
 use smithay::{
     output::{Output, Scale},
     reexports::input as libinput,
@@ -141,38 +140,8 @@ pub fn set_power(state: &mut Hyalo, name: Option<&str>, on: bool) -> Result<(), 
     Ok(())
 }
 
-#[derive(Debug, Clone, Serialize)]
-pub struct ModeInfo {
-    pub width: i32,
-    pub height: i32,
-    /// mHz.
-    pub refresh: i32,
-    pub preferred: bool,
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct OutputInfo {
-    pub name: String,
-    pub make: String,
-    pub model: String,
-    pub serial: String,
-    /// Millimetres.
-    pub physical_size: (i32, i32),
-    pub enabled: bool,
-    pub powered: bool,
-    pub modes: Vec<ModeInfo>,
-    pub current_mode: Option<ModeInfo>,
-    pub scale: f64,
-    pub transform: String,
-    /// Logical pixels.
-    pub position: Option<(i32, i32)>,
-    pub logical_size: Option<(i32, i32)>,
-    pub vrr_supported: bool,
-    /// On now — with `vrr = "games"`, only while a game is fullscreen here.
-    pub vrr_enabled: bool,
-    /// What the configuration asks: `false`, `true` or `"games"`.
-    pub vrr: Vrr,
-}
+// What `outputs` answers is nidara-hyalo-ipc's (#1071).
+pub use nidara_hyalo_ipc::{ModeInfo, OutputInfo};
 
 pub fn info(state: &Hyalo) -> Vec<OutputInfo> {
     let mode_info = |m: smithay::output::Mode, preferred: bool| ModeInfo {

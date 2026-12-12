@@ -23,7 +23,6 @@
 
 use std::time::{Duration, Instant};
 
-use serde::Serialize;
 
 use crate::wm::WindowId;
 
@@ -51,20 +50,8 @@ pub fn usage_idle_after() -> Duration {
     *AFTER
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
-#[serde(tag = "outcome", rename_all = "snake_case")]
-pub enum Outcome {
-    /// A window that had not been shown yet came with the token. `honoured`: the token came
-    /// from what the user did (a click on the dock), not from a background request.
-    Window { window: WindowId, honoured: bool },
-    /// A window already shown asked to come to the front with it, and did.
-    Activated { window: WindowId },
-    /// A window already shown asked with it and was refused: it was not from the user, or it
-    /// came too late. That window now demands attention instead of taking the focus.
-    Refused { window: WindowId },
-    /// Nobody used it within LAUNCH_TIMEOUT.
-    Expired,
-}
+// What became of a launch goes over the IPC, so it is nidara-hyalo-ipc's (#1071).
+pub use nidara_hyalo_ipc::Outcome;
 
 // Every record lives until its TOKEN's deadline (made + ACTIVATION_TIMEOUT), never longer:
 // asking about a token late, or using it late, does not extend it, and no secret or answer is
@@ -272,13 +259,8 @@ impl Hyalo {
 
     /// `event` as the stream sends it: with its epoch, serial and time.
     pub fn stamped(&self, event: &Event, serial: u64) -> serde_json::Value {
-        let mut value = serde_json::to_value(event).unwrap_or_default();
-        if let Some(o) = value.as_object_mut() {
-            o.insert("epoch".into(), self.ipc.observe.epoch.into());
-            o.insert("serial".into(), serial.into());
-            o.insert("time_us".into(), self.now_us().into());
-        }
-        value
+        let stamped = super::StampedRef { event, epoch: self.ipc.observe.epoch, serial, time_us: self.now_us() };
+        serde_json::to_value(stamped).unwrap_or_default()
     }
 
     pub fn snapshot_event(&mut self) -> Event {

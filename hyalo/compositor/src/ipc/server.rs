@@ -159,7 +159,7 @@ fn accept(state: &mut Hyalo, stream: UnixStream) {
                             tracing::warn!(%message, "IPC denied: development clients need an exact root-owned grant in /etc/nidara/access.d; register this checkout with install.sh --dev");
                             warned = true;
                         }
-                        Reply::AccessDenied { error: message, code: "AccessDenied" }
+                        Reply::AccessDenied { error: message, code: "AccessDenied".into() }
                     },
                 },
                 Err(err) => Reply::Error(format!("cannot read the request: {err}")),
@@ -288,7 +288,8 @@ fn handle(state: &mut Hyalo, req: Request) -> Reply {
         Request::Windows => Reply::Ok(Response::Windows { windows: state.window_infos() }),
         Request::Workspaces => Reply::Ok(Response::Workspaces { workspaces: state.workspace_infos() }),
         Request::Layers => Reply::Ok(Response::Layers { layers: state.layer_infos() }),
-        Request::Stats => Reply::Ok(Response::Stats { stats: crate::render::stats::snapshot() }),
+        // Free-form in the contract: the renderer's counters, as they come.
+        Request::Stats => Reply::Ok(Response::Stats { stats: serde_json::to_value(crate::render::stats::snapshot()).unwrap_or_default() }),
         Request::Frames { id } => match state.wm.get(id) {
             Some(m) => Reply::Ok(Response::Frames { id, times_ms: m.frames.iter().copied().collect() }),
             None => Reply::Error(format!("no window {id}")),
@@ -333,7 +334,7 @@ fn handle(state: &mut Hyalo, req: Request) -> Reply {
         },
         Request::Idle => {
             let (idle_secs, inhibited) = state.idle_info();
-            Reply::Ok(Response::Idle { idle_secs, inhibited, config: state.config.idle.clone() })
+            Reply::Ok(Response::Idle { idle_secs, inhibited, config: state.config.idle.info() })
         }
         Request::Lock => Reply::Ok(Response::Lock {
             locked: state.lock.is_locked(),
@@ -370,7 +371,8 @@ fn handle(state: &mut Hyalo, req: Request) -> Reply {
             // What is in force: an unset layout is the system's (localectl), as applied.
             let mut config = state.config.clone();
             config.input.keyboard = config.input.keyboard.with_system_defaults();
-            Reply::Ok(Response::Config { config: Box::new(config) })
+            // Free-form in the contract: the configuration file's own shape.
+            Reply::Ok(Response::Config { config: serde_json::to_value(&config).unwrap_or_default() })
         }
         Request::Settings { patch } => match config::apply_settings(state, patch) {
             Ok(changed) => Reply::Ok(Response::Settings { changed }),
@@ -542,7 +544,7 @@ impl Hyalo {
                     let g = crate::shell::layer::layer_geometry(&map, l).unwrap_or_default();
                     out.push(super::LayerInfo {
                         output: output.name(),
-                        layer: name,
+                        layer: name.into(),
                         namespace: l.namespace().to_string(),
                         x: og.loc.x + g.loc.x,
                         y: og.loc.y + g.loc.y,
@@ -578,7 +580,7 @@ impl Hyalo {
                                 .veil_units()
                                 .into_iter()
                                 .map(|u| super::ScrimInfo {
-                                    kind: "veil",
+                                    kind: "veil".into(),
                                     shapes: u.members.len(),
                                     strength: (u.veil.strength * 1000.0).round() / 1000.0,
                                 })
@@ -683,7 +685,7 @@ mod policy_tests {
         assert!(authorize(&req, Ok(&peer), Consent::default()).is_err());
         assert!(authorize(&req, Ok(&peer), Consent { control: true, ..Consent::default() }).is_ok());
         assert!(authorize(&req, Ok(&peer), Consent::default()).is_err(), "revocation is read per request");
-        let json = serde_json::to_value(Reply::AccessDenied { error: "enable computer control".into(), code: "AccessDenied" }).unwrap();
+        let json = serde_json::to_value(Reply::AccessDenied { error: "enable computer control".into(), code: "AccessDenied".into() }).unwrap();
         assert_eq!(json["code"], "AccessDenied");
         assert_eq!(json["error"], "enable computer control");
     }
