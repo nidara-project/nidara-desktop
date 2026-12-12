@@ -8,7 +8,7 @@ mod fonts;
 #[cfg(feature = "parley")]
 mod parley_backend;
 
-pub use editor::{Editor, Movement, Preedit};
+pub use editor::{Editor, HISTORY_BUDGET, Movement, Preedit};
 pub use fonts::{FontFile, FontSet};
 use linebender_resource_handle::Blob;
 #[cfg(feature = "parley")]
