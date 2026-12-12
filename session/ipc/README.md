@@ -115,3 +115,5 @@ No installed/live-session acceptance is claimed by these private tests.
 
 B3.2: `nc` is the direct alias of `toggleNC`/`toggleNotificationCenter` and requires
 Shell1 `surface:nc`. It never falls back to TS. GetState reports NC visibility.
+`toggleCC`/`toggleControlCenter` require Shell1 `surface:cc` (`apps/shell/CC.md` →
+"What opens it"); GetState does not report the Control Center's visibility yet.

@@ -19,6 +19,7 @@ pub const CAPABILITIES: &[&str] = &[
     "surface:app-grid",
     "notifications:banners",
     "surface:nc",
+    "surface:cc",
     "settings",
 ];
 const SURFACES: &[&str] = &[
@@ -96,8 +97,10 @@ pub fn state(locked: bool, apps: bool, nc: bool) -> State {
 /// Whether a toggle request can be carried out now.
 pub fn toggle(surface: &str, locked: bool) -> Result<(), Error> {
     match surface {
-        "app-grid" | "nc" if locked => Err(Error::Unavailable("the session is locked".into())),
-        "app-grid" | "nc" => Ok(()),
+        "app-grid" | "nc" | "cc" if locked => {
+            Err(Error::Unavailable("the session is locked".into()))
+        }
+        "app-grid" | "nc" | "cc" => Ok(()),
         s if SURFACES.contains(&s) => Err(Error::Unavailable(format!("this shell has no {s} yet"))),
         other => Err(Error::Invalid(format!("unknown surface {other:?}"))),
     }
@@ -267,16 +270,16 @@ impl Shell1 {
             .send(HubEvent::Request(Request::FocusDock))
             .map_err(|_| Error::Failed("the shell is shutting down".into()))
     }
-    fn toggle_surface(&self, surface: &str, _keyboard: bool) -> Result<(), Error> {
+    fn toggle_surface(&self, surface: &str, keyboard: bool) -> Result<(), Error> {
         toggle(surface, self.status.locked.load(Ordering::Acquire))?;
         self.hub
-            .send(HubEvent::Request(if surface == "nc" {
-                if self.status.bars.load(Ordering::Acquire) == 0 {
+            .send(HubEvent::Request(match surface {
+                "nc" | "cc" if self.status.bars.load(Ordering::Acquire) == 0 => {
                     return Err(Error::Unavailable("no bar is shown".into()));
                 }
-                Request::ToggleNc { output: None }
-            } else {
-                Request::ToggleApps
+                "nc" => Request::ToggleNc { output: None },
+                "cc" => Request::ToggleCc { keyboard },
+                _ => Request::ToggleApps,
             }))
             .map_err(|_| Error::Failed("the shell is shutting down".into()))
     }
@@ -455,7 +458,9 @@ mod tests {
         ));
         assert!(toggle("nc", false).is_ok());
         assert!(matches!(toggle("nc", true), Err(Error::Unavailable(_))));
-        assert!(matches!(toggle("cc", false), Err(Error::Unavailable(_))));
+        assert!(toggle("cc", false).is_ok());
+        assert!(matches!(toggle("cc", true), Err(Error::Unavailable(_))));
+        assert!(matches!(toggle("prism", false), Err(Error::Unavailable(_))));
         assert!(matches!(toggle("grid", false), Err(Error::Invalid(_))));
     }
 }

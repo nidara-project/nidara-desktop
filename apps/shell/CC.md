@@ -17,6 +17,16 @@ Physical-session acceptance remains separate. Activation does not imply their co
 edit mode** (the TS gets this wrong); outside edit mode a tile's menu offers only its own
 things (its detail, its panel, its control), never editing.
 
+## What opens it
+
+The bar's Control Center button, and Super+C (`nidara-ipc toggleCC keyboard`). The
+shortcut reaches the shell as Shell1 `ToggleSurface("cc")` (capability `surface:cc`).
+The hub numbers each request and names the bar on the focused window's output
+(`BarFrame::cc_toggle`); that bar opens or closes its own panel when it sees a number it
+has not acted on, and one started later never replays an old request. Opened from the
+keyboard, the panel holds the keyboard while it is open (Tab reaches its controls,
+Escape closes it); opened by the pointer, the bar keeps the on-demand keyboard.
+
 ## Where it lives
 
 | File | What |

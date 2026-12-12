@@ -47,6 +47,11 @@ const TEXT_SIZE: f32 = 12.;
 pub struct BarFrame {
     pub history: Arc<Vec<crate::notifications::Banner>>,
     pub nc_open: bool,
+    /// Raised by each Control Center toggle request aimed at THIS bar (0: none); the bar
+    /// opens or closes it when it sees a number it has not seen (Super+C).
+    pub cc_toggle: u64,
+    /// That request came from the keyboard: the open Control Center takes it.
+    pub cc_keyboard: bool,
     pub nc_active: bool,
     pub nc_generation: u64,
     pub nc_error: String,
@@ -226,6 +231,12 @@ pub struct Bar {
     name: String,
     frames: Receiver<Arc<BarFrame>>,
     frame: Arc<BarFrame>,
+    /// The last Control Center toggle request this bar acted on; None until the first
+    /// frame, so a bar started after a request never replays it.
+    cc_toggle_seen: Option<u64>,
+    /// The Control Center was opened from the keyboard (Super+C): while it is open the bar
+    /// holds the keyboard, so Tab reaches its controls and Escape closes it.
+    cc_keyboard: bool,
     requests: Sender<crate::hub::Request>,
     bus: Option<zbus::blocking::Connection>,
     look: Option<Look>,
@@ -380,6 +391,8 @@ impl Bar {
             name,
             frames,
             frame: Arc::new(BarFrame::default()),
+            cc_toggle_seen: None,
+            cc_keyboard: false,
             requests,
             bus,
             look: None,
@@ -898,7 +911,8 @@ impl Bar {
             HEIGHT
         };
         let mut placement = placement(height, open);
-        if focus || self.nc_open() || self.cc.editor.active {
+        if focus || self.nc_open() || self.cc.editor.active || (self.cc_keyboard && self.cc_open())
+        {
             placement.keyboard = KeyboardMode::Exclusive;
         }
         let level = if banners || self.nc_open() {
@@ -1520,6 +1534,7 @@ impl Bar {
         // Closing under a held pointer: nothing the grid held acts.
         self.host.show(self.cc_id, false);
         if !open {
+            self.cc_keyboard = false;
             self.cc.back_by(self.host.view_mut(self.cc_id), false);
             self.cc.editor.close();
         }
@@ -2600,6 +2615,18 @@ impl Application for Bar {
                     if self.frame.hidden {
                         self.transients.cancel_open();
                         self.dismiss_panel(BarPanel::ControlCenter, w);
+                    }
+                    // Super+C, through Shell1: the hub numbers each request and names the bar.
+                    let asked = self.frame.cc_toggle;
+                    match self.cc_toggle_seen {
+                        Some(seen) if asked > seen => {
+                            self.cc_toggle_seen = Some(asked);
+                            let keyboard = self.frame.cc_keyboard && !self.cc_open();
+                            self.toggle_cc(w);
+                            self.cc_keyboard = keyboard && self.cc_open();
+                        }
+                        Some(_) => {}
+                        None => self.cc_toggle_seen = Some(asked),
                     }
                     self.clock = self.now();
                     self.refresh(w);
