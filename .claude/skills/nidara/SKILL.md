@@ -270,8 +270,9 @@ accepts IME commits and consumes copy and cut locally. See `toolkit/VIEW.md` →
 
 Before doing anything that touches code:
 
-- **Writing or changing a WIDGET** (a bar pill / CC tile) → `references/writing-a-widget.md` is the
-  whole thing on one page: the file, the vocabulary, and the boundary CI enforces.
+- **Writing or changing a WIDGET** (a bar item / CC tile) → in the Rust shell, `apps/shell/BAR.md`
+  → "Sources" and `apps/shell/CC.md` (the tile registry). `references/writing-a-widget.md` is the
+  old TS shell's page; its rule still holds.
 - **Working on independent Settings** → `references/architecture.md` → "Settings is its own application" (the bus entry, process role, IPC, rollback). It is the Rust app since #1103 8z; `bin/nidara-settings` starts it.
 - **Editing TSX widgets, adding overlays, changing dock/bar/CC behaviour** → read `references/architecture.md` first, then `references/state-and-ipc.md`.
 - **Editing SCSS, restyling anything, working on the design tokens** → read `references/design-system.md`.
@@ -304,7 +305,7 @@ cd ui/shell && npm run build            # SCSS compile + scripts/bundle.sh (need
 nidara-ipc listActions                  # discover the shell's IPC surface (JSON)
 nidara-ipc dumpState                    # live shell state as JSON (overlays, version, effective compositor layout `compositorLayout`…)
 nidara-ipc describeConfig               # agent-facing settings: schema + current values (JSON)
-nidara-ipc setConfig <key> <value>      # change a setting officially (validated; gated by Settings → AI)
+nidara-ipc setConfig <key> <value>      # change a setting officially through Config1 (validated; refused unless Settings → AI allows agents to change settings, a switch only the installed Settings can flip)
 nidara-ipc screenshot [path]            # capture the focused monitor → PNG path (visual verification; gated)
 nidara-a11y [app]                       # computer-use perception: a THIRD-PARTY app's UI via AT-SPI, same shape as queryUI (read-only; gated by allowComputerUse, default OFF)
 nidara-act <app> <node> <action>        # computer-use action: invoke a named AT-SPI action on a named control (deterministic, no synthetic input; gated by allowComputerControl, default OFF, requires perception)

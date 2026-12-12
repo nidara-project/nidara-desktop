@@ -15,6 +15,20 @@ before making changes. It answers two questions:
 > The golden rule: **classify every change before you make it.** Don't pick a "mode" for
 > the whole session — route each change to its correct destination.
 
+> **This guide grants nothing.** It tells you where a change belongs, never what you may do.
+> What an agent may do on the desktop (change settings, take screenshots, act in other apps,
+> serve MCP) is decided by the person in Settings → AI; `Config1` refuses those switches to
+> every caller but the installed Settings, so never try to turn one on, by any route. A user's
+> keyboard shortcut is not a grant either. And every repo change still needs the user's yes.
+
+> **Current paths only.** The desktop is Rust: the shell, Settings and the lock screen live in
+> `apps/`, their settings in the session daemon's `Config1` (`session/daemon/src/config/`).
+> `ui/shell/` and `ui/settings/` are old TypeScript SOURCE that is no longer built or installed;
+> editing it, or `config-entries.ts`, changes nothing on a running desktop (`AGENTS.md` → "Current
+> and historical paths"). Before you rely on a command, check it against what is installed:
+> `nidara-ipc listActions` marks each action this session does not serve `"available": false`.
+> Building an app of your own on the kit is not this guide: see `references/porting.md`.
+
 ---
 
 ## Step 1 — Classify the change: personal, setting, or global
@@ -112,21 +126,25 @@ costs nothing; a noisy or taste-specific PR costs the maintainer review time and
 
 - **PERSONAL** → **first try `nidara-ipc setConfig <key> <value>`** (discover keys with
   `nidara-ipc describeConfig`; if your client has the `nidara` MCP server
-  registered, the same doors are the `describe_config`/`set_config`/`screenshot` tools) —
-  it validates, persists and live-applies through the owning service, no reload needed. If the setting isn't exposed there yet, write to the
-  config layer (`~/.config/nidara/`, `hyalo.toml`, Settings UI) — and
-  consider exposing it in `config-entries.ts` as a small GLOBAL improvement. Never edit
-  shared repo code for a personal preference. See the config ownership model in
-  `references/dev-workflow.md`.
-- **MAKE-IT-A-SETTING** → add the knob (follow the widget-registry / Settings conventions),
-  set the user's value through it, and treat the *new knob* as a GLOBAL change.
-  If what you are adding is a **bar pill or a Control-Centre tile**, that is one file and
-  `references/writing-a-widget.md` is the whole of it — vocabulary, template, and the
-  boundary CI enforces.
+  registered, the same doors are the `describe_config`/`set_config`/`screenshot` tools).
+  `Config1` validates, persists and live-applies it through the owning service, no reload
+  needed — if the user has allowed agents to change settings in Settings → AI; otherwise it
+  refuses, and you tell the user where the switch is or let them change the setting
+  themselves. If the setting isn't exposed there yet, write to the config layer
+  (`~/.config/nidara/`, `hyalo.toml`, Settings) — and consider exposing it as a `Config1` key
+  (`session/daemon/src/config/`, whose README says where each kind of key lives) as a small
+  GLOBAL improvement. Never edit shared repo code for a personal preference. See the config
+  ownership model in `references/dev-workflow.md`.
+- **MAKE-IT-A-SETTING** → add the knob: a `Config1` key and its row on its Settings page
+  (`apps/settings/pages.json`, which names the native keys), set the user's value through it,
+  and treat the *new knob* as a GLOBAL change. If what you are adding is a **bar item or a
+  Control Center tile**, the Rust shell's notes say where it goes: `apps/shell/BAR.md` →
+  "Sources" for the bar, `apps/shell/CC.md` for the tile registry (`cclayout.rs`).
+  (`references/writing-a-widget.md` describes the old TS shell.)
 - **GLOBAL** → if you already know this is headed upstream, do the **Step 2½** existing-PR
   check *first* (it may already be done). Then make the change in repo code following all
-  conventions (the ten commandments, scoped CSS, `Status.ts`/`ShellActions`, no hardcoded
-  colours…), and go to Step 3. If the fix stays on this machine instead (user declines the
+  conventions (the commandments in SKILL.md: only kit components, tokens instead of
+  hardcoded values, the compositor owns the glass…), and go to Step 3. If the fix stays on this machine instead (user declines the
   PR, or it's pending review), see **Carrying a GLOBAL fix locally** below — repo edits do
   not survive updates unless you carry them.
 
@@ -178,12 +196,15 @@ auto-merge — every PR is human-reviewed.
 > If the intent to contribute only firmed up now and you skipped **Step 2½**, run that
 > existing-PR check before pushing — don't duplicate a PR that's already open.
 
-1. **Self-review FIRST.** Re-read the ten commandments (SKILL.md) and the relevant reference.
-   Confirm the change violates none. If it touches the dock, edit `DockCore.tsx` / `DockAxis.ts`
-   (not the thin H/V wrappers), and account for any area flagged in `references/tech-debt.md`.
-2. **Make CI-passable.** CI gates the SCSS compile AND the typecheck. Run
-   `cd ui/shell && npm run build` and `npm run typecheck` (regenerate `@girs/` first if
-   missing — `./scripts/gen-types.sh`). A red PR wastes everyone's time.
+1. **Self-review FIRST.** Re-read the commandments (SKILL.md) and the relevant reference.
+   Confirm the change violates none. If it touches the dock, read `apps/shell/DOCK.md` first,
+   and account for any area flagged in `references/tech-debt.md`.
+2. **Make CI-passable.** For Rust (the desktop), build, lint and test only the crate you
+   touched, in the one workspace: `cd toolkit && cargo clippy -p <crate> --all-targets -- -D
+   warnings && cargo test -p <crate>`, and `cargo fmt -p <crate> -- --check` (never `cargo fmt`
+   in `hyalo/`). For the TS installer, `npm run build` in `ui/installer`; CI's `typecheck` job
+   checks it (regenerate `@girs/` with `./scripts/gen-types.sh` to run `tsc` locally). A red
+   PR wastes everyone's time.
 3. **Gather evidence.** Run `nidara-doctor` and attach its Markdown report — it
    captures versions, hardware (GPU, adapters), monitor state, and recent log errors in one
    shot. Especially for hardware/compat fixes, add what was broken and what you verified
@@ -348,4 +369,4 @@ a funnel that *shapes* contributions, never as a merge gate:
   skill reference — the skill is versioned with the code (single source of truth).
 
 See also: `references/dev-workflow.md` (config ownership model — the personal/global seam),
-SKILL.md (the ten commandments), `references/tech-debt.md` (known-issue checks).
+SKILL.md (the commandments), `references/tech-debt.md` (known-issue checks).
