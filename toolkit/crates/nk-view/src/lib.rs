@@ -31,6 +31,7 @@ mod range;
 mod scrollbar;
 pub use scrollbar::ScrollbarStyle;
 mod window_loop;
+pub use nk_wayland::CloseRequest;
 pub use window_loop::{ActivationRequest, WindowModel, WindowOptions, run_window};
 mod transient;
 pub use transient::{TransientGroup, TransientRequest};

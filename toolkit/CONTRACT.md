@@ -1165,6 +1165,25 @@ Arrow/Home/End focus does not commit. Empty lists and no selection support filte
 is no second text renderer, tree or provider. This primitive is not font-dialog
 or Orca acceptance; modal lifecycle and family catalogue are application consumers.
 
+### Requests to close a toplevel
+
+A compositor close request and an unhandled Escape in `run_window` ask the owner
+once. The default accepts immediately. A model can keep the one-use `CloseRequest`
+while it confirms or saves, then accept or cancel. Dropping the request cancels.
+The host coalesces repeated requests to the same surface while the owner decides.
+Input, background results and presentation continue. A reply from a worker
+thread does not wake the surface. The loop observes it on the next event or
+idle poll. A client using `run_woken` can wake the loop after sending the reply.
+
+The same rule applies while a modal child pumps the parent. The child has its own
+close decision. Its close invokes the dialog's Cancel response and respects a
+refusal. If the first parent request arrives in an unrelated dialog, the host
+asks that dialog to cancel once and delivers the parent's request to its owner
+when the dialog returns. A confirmation already answering a parent request stays
+in place on repeats. Closing the parent definitively ends the child too. `Surface::close` and
+`Event::Closed` are final. Shared transport failure is fatal even during a pending
+decision. A late reply cannot close another surface.
+
 ### Retained modal dialog namespace (#882/#915)
 
 `DialogTree` borrows the parent Tree and creates a separate retained view whose IDs

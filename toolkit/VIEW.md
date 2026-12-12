@@ -1179,10 +1179,10 @@ here first, then used. `nk-widgets` served Settings until each of its components
 here, and was deleted in #1103 8z (d6). Nothing in §1–§12 changes for the surfaces already built on
 this contract.
 
-A shell toplevel that presents a session prompt can call
-`Window::set_standalone_dialog` before mapping. The page owns the full surface
-and its response buttons, while the host provides the modal reader role and the
-same retained input, IME and clipboard routing as an application page.
+For a session prompt without a parent use `Dialog::run_parentless` or
+`Alert::run_parentless`. The host supplies the modal reader role, response
+handling and the same retained input, IME and clipboard routing as an
+application page. The dialog model can defer a response (see “Modal dialog and alert”).
 
 ### 13.1 What a component is
 
@@ -1207,7 +1207,15 @@ Use `nk::run_window` (#1265) with `WindowOptions` and an initializer
 for a `WindowModel`. The app builds its content from the current
 `WindowLook`, handles activations, and can poll for ready background results.
 The Kit supplies the window loop, fonts, glyphs, appearance refresh and recovery.
-Escape closes the window if its controls leave the key unhandled.
+The compositor's close button and an Escape left unhandled by the controls
+both call `WindowModel::close_requested`. The default accepts immediately.
+An editor can keep the `nk::CloseRequest` in its model, show a confirmation in
+its content, then call `request.cancel()` to continue editing or `request.accept()`
+when its draft is safe. Dropping it cancels. Repeated requests coalesce until
+the decision arrives. The Kit continues to dispatch input, poll and paint.
+If a worker saves the draft, the model can check its result in `poll` and
+answer there. Answering on the worker itself does not wake the window.
+The next event or idle poll delivers that decision.
 
 `WindowOptions::new` starts a resizable window, as in
 `toolkit/gallery/src/one_page.rs`. `fit_content` gives a close-only window
@@ -2060,6 +2068,14 @@ Child semantic IDs and relations have a process-unique lifetime namespace; stale
 cannot address the parent or a later modal. A child setup or runtime error reports cancellation
 and restores parent publication and eligible launcher focus. A parent-loop or connection error
 propagates to the caller.
+When an application asks for confirmation inside `Application::close_requested`,
+keep the parent's request until the dialog answers. Repeated closes of that
+parent leave the question in place. If the first parent close arrives during
+an unrelated dialog, the host asks the child to cancel once. The parent's
+owner gets the close request when the modal call returns. A close of the child goes through
+`DialogContent::respond` with `DialogAnswer::Cancel` and no button id, just
+like a parentless dialog. Returning false keeps the dialog open. A definitive
+parent close still ends the child.
 There is no additional modal nesting or agent-risk/consent mechanism in this step (owner
 explicitly deferred risk). Default/destructive button paints use the exported `button`
 primary/destructive records; ordinary button and shared focus recipes are preserved.

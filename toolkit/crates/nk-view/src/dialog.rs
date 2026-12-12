@@ -716,6 +716,21 @@ impl Runner<'_> {
     }
 }
 impl nk_wayland::Application for Runner<'_> {
+    fn close_requested(
+        &mut self,
+        request: nk_wayland::CloseRequest,
+        window: &mut Surface,
+    ) -> Result<()> {
+        // The dialog owns completion. Its Cancel handler may decline while a
+        // response is in flight, both standalone and with a suspended parent.
+        request.cancel();
+        self.interrupt_countdown();
+        if self.parent.is_none() {
+            self.refresh(window)?;
+        }
+        self.respond(DialogAnswer::Cancel, None, window)
+    }
+
     fn modal_parent(&mut self) -> Option<&mut dyn nk_wayland::Application> {
         self.parent
             .as_mut()
@@ -763,9 +778,6 @@ impl nk_wayland::Application for Runner<'_> {
             self.refresh(window)?;
             if window.is_closed() || matches!(event, Event::Closed) {
                 return Ok(());
-            }
-            if matches!(event, Event::CloseRequested) {
-                return self.respond(DialogAnswer::Cancel, None, window);
             }
         }
         if matches!(&event, Event::Configure) && self.parent.is_some() {

@@ -878,6 +878,15 @@ For a single-page window, use `nk::run_window` (#1265) with
 standard glyphs and fonts, appearance refresh and recovery, sizing and focus
 handoff. The Gallery shows a resizable page. About uses `fit_content` to size the
 same window from its content and `ActivationRequest` to launch Settings from an action.
+For unsaved edits, keep the `nk::CloseRequest` in `WindowModel::close_requested`
+until the decision is ready. Accept it to close or cancel it to continue editing.
+An answer from another thread waits for the next event or idle poll. A client
+using `run_woken` can call `Waker::wake` after sending the answer.
+The default accepts both a compositor close and an unhandled Escape. In a
+lower-level application, keep the request across a confirmation dialog so
+repeated parent requests coalesce. A first request during an unrelated dialog
+returns to the owner after that dialog. A final close or lost connection still
+ends the modal loop. See `toolkit/VIEW.md` §13.2 and `toolkit/DIALOGS.md`.
 An application window belongs to the kit's `nk_view::Window` (§13.2). At the lower level, the app keeps
 its model, gives the window a `WindowContent` (sidebar, content, title, back/forward) on each change,
 acts on the activations `event`/`idle` give back, and calls `commit` with its Page builder

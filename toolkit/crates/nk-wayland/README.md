@@ -179,6 +179,30 @@ has not been executed on this head. Native baseline/control execution remains
 pending outside this local source split.
 
 
+## Closing a toplevel
+
+`Application::close_requested` receives a single-use `CloseRequest`. Its default
+delivers `Event::CloseRequested` and accepts on return. A client may keep the
+request while asking a question or saving, including across a nested dialog.
+`accept()` ends the loop, `cancel()` or dropping the request keeps it running.
+The loop checks answers on its thread. Calling `accept()` or `cancel()` from
+another thread does not wake a sleeping loop. It observes the reply on the
+next event or idle poll. For prompt delivery with `run_woken`, call
+`Waker::wake` after sending the answer. A repeated request to the same
+surface while one is pending opens no second prompt.
+`Surface::request_close` lets an app action use the same path.
+
+`Surface::close` and a compositor's `Event::Closed` are definitive. Failure of
+the shared connection propagates through `ModalRunError::Fatal` even with a
+decision outstanding. An answer after teardown has no recipient.
+
+## Modal toplevels
+
+The restricted parent adapter never accepts a new close on the owner's behalf.
+The first request during an unrelated dialog asks the child to cancel once.
+The owner receives that request on return from its callback. A pending
+confirmation keeps its child open on repeats.
+
 `run_dialog_with_options(app, parent, options)` opens the same modal xdg toplevel
 as `run_dialog`, with caller title/size and the parent's connection/app-id. Empty
 sizes fail before opening. It shares the existing child teardown and queued-input
