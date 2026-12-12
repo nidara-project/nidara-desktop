@@ -32,6 +32,13 @@ so another provider can be measured against the same walk:
   values and emits focus/property/state/text/caret/selection/children events.
   The optional Cache endpoint returns an empty initial cache: consumers use
   Accessible queries. This prototype does not implement a cache optimization.
+  Only the nodes in the current tree are objects on the bus: a node that leaves
+  it (a long list's row scrolled out, a closed menu) has its object and every
+  interface withdrawn once its removal has been said, and a reader that still
+  holds it is told it no longer exists. Its id and role stay in the `Snapshot`,
+  a few bytes each, so it comes back as the same control and never as another
+  (E3: crossing 100,000 rows and back kept 100,031 objects and 160 MB before,
+  32 objects and 10.5 MB after).
 
 The tree redacts a password's `TextInfo` **before** the provider retains a
 snapshot or computes events. The password has no value, runs, boundaries, caret,

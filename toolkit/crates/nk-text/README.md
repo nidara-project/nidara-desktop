@@ -72,7 +72,13 @@ does. This does not enumerate the chooser catalogue or parse a Pango description
 Settings owns the description format and the existing chooser/modal consumer.
 
 `Editor` owns its backend, committed text, logical caret/selection, undo/redo and
-one displayed layout. It exposes grapheme and visual word movement, up/down with
+one displayed layout. Undo keeps each edit as what it changed (where, what was
+removed, what was inserted, trimmed to what differs, with the caret and anchor
+before and after), never a copy of the text, under `HISTORY_BUDGET` bytes for
+undo and redo together: past it the oldest edits are forgotten, the latest always
+stays (E3). Typing (`insert`) is grouped as GTK and AppKit group it: a word and
+the spaces after it are one step; a paste, a replacement, an IME commit, a moved
+caret, a new line and typing after an undo or redo start their own. It exposes grapheme and visual word movement, up/down with
 preferred x, logical line start/end, insert/replace, paste/cut, point and word
 selection. The engines supply bidi movement and geometry; there is no independent
 paragraph layout implementation. `set_max_width` reflows the displayed object.
