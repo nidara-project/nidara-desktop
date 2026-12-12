@@ -816,7 +816,7 @@ pub(crate) fn popover_from(component: &Value) -> Result<PopoverStyle, String> {
     Ok(style)
 }
 /// `nk::WindowChooser` (VIEW.md §31, `toolkit/tokens/chooser.json`): an app's windows, each its
-/// picture over its title. The lit tile is a menu's row.
+/// picture over its title. The lit tile is a menu's row; a marked choice is ringed.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ChooserStyle {
     /// The box a window's picture is fitted in.
@@ -830,8 +830,11 @@ pub struct ChooserStyle {
     pub icon_share: f64,
     /// The corner of the quiet box drawn when there is neither picture nor icon.
     pub placeholder_radius: f64,
+    /// The ring round the chosen tile of a chooser that marks its choice: its width and colour.
+    pub selected_border: f64,
+    pub selected: Color,
 }
-pub fn chooser_from(component: &Value) -> Result<ChooserStyle, String> {
+pub fn chooser_from(component: &Value, set: &Value) -> Result<ChooserStyle, String> {
     let n = |k: &str| {
         component[k]
             .as_f64()
@@ -845,9 +848,27 @@ pub fn chooser_from(component: &Value) -> Result<ChooserStyle, String> {
         title_gap: n("titleGap")?,
         icon_share: n("iconShare")?,
         placeholder_radius: n("placeholderRadius")?,
+        selected_border: n("selectedBorder")?,
+        selected: {
+            let name = component["selectedColor"]
+                .as_str()
+                .ok_or("chooser: no selectedColor")?;
+            set["tokens"][name]
+                .as_str()
+                .ok_or_else(|| format!("colors.json: no {name}"))
+                .and_then(parse_color)?
+        },
     };
-    if style.columns == 0 || style.icon_share > 1. || style.picture.0 < 1. || style.picture.1 < 1. {
-        return Err("chooser: at least one column, a picture box, an icon inside it".into());
+    if style.columns == 0
+        || style.icon_share > 1.
+        || style.picture.0 < 1.
+        || style.picture.1 < 1.
+        || style.selected_border > style.padding
+    {
+        return Err(
+            "chooser: at least one column, a picture box, an icon inside it, a ring inside the padding"
+                .into(),
+        );
     }
     Ok(style)
 }

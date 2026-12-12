@@ -371,6 +371,18 @@ fn preview_deadline(reply: &zbus::Message, lease: &str) -> Result<Option<u64>, E
 /// the preview, and the TS shell answers for everything but the dock.
 pub fn serve(status: Arc<Status>, hub: Sender<HubEvent>) -> Result<Connection, String> {
     zbus::blocking::connection::Builder::session()
+        .and_then(|b| {
+            b.serve_at(
+                crate::portal::CONSENT_PATH,
+                crate::portal::Consent::new(status.clone()),
+            )
+        })
+        .and_then(|b| {
+            b.serve_at(
+                crate::portal::SHARE_PATH,
+                crate::portal::ScreenShare::new(status.clone()),
+            )
+        })
         .and_then(|b| b.serve_at(PATH, Shell1 { status, hub }))
         .and_then(|b| b.allow_name_replacements(true).name(NAME))
         .and_then(|b| b.build())

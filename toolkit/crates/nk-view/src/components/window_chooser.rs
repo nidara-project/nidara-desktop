@@ -9,6 +9,11 @@
 //! rows and columns, Enter or Space chooses, and choosing window `n` reports `action` with
 //! `Value::Index(n)`. A reader hears a list, named by the app, of buttons named by the windows'
 //! titles; a window without one is named, and captioned, by the app.
+//!
+//! A chooser can instead MARK its choice before it is taken, as a share dialog's first step
+//! (#1194): activating a tile reports it the same way, the app marks it (`chosen`) and takes
+//! it with a button of its own. The marked tile is ringed in the accent, apart from the fill
+//! under the pointer, and a reader hears a list box of options, the marked one selected.
 use super::*;
 
 /// One window of a chooser: its title and the identifier of its picture
@@ -35,6 +40,11 @@ pub struct WindowChooser {
     pub windows: Vec<WindowEntry>,
     /// The app's icon's picture identifier, for a window with no picture of its own.
     pub icon: Option<String>,
+    /// It marks its choice (`chosen`) instead of taking it: a share dialog's, not the dock's.
+    #[serde(default)]
+    pub marks: bool,
+    #[serde(default)]
+    pub chosen: Option<usize>,
 }
 
 impl WindowChooser {
@@ -76,7 +86,11 @@ impl Component for WindowChooser {
                             self.action.clone(),
                             Node::spacer(cx.key(&format!("window/{index}/body"))),
                         )
-                        .role(crate::Role::Button);
+                        .role(if self.marks {
+                            crate::Role::Option
+                        } else {
+                            crate::Role::Button
+                        });
                         if let Kind::Control(ctl) = &mut n.kind {
                             ctl.part = Some(Box::new(Part::WindowTile(WindowTile {
                                 index,
@@ -85,6 +99,7 @@ impl Component for WindowChooser {
                                 icon: self.icon.clone(),
                                 group: cx.key.clone(),
                                 columns,
+                                selected: self.marks && self.chosen == Some(index),
                             })));
                         }
                         n
@@ -111,6 +126,9 @@ pub struct WindowTile {
     pub icon: Option<String>,
     pub group: Key,
     pub columns: usize,
+    /// The marked choice of a chooser that marks it.
+    #[serde(default)]
+    pub selected: bool,
 }
 
 impl WindowTile {
@@ -157,10 +175,25 @@ impl Component for WindowTile {
     fn value(&self, _state: Option<&dyn Any>) -> Option<Value> {
         Some(Value::Index(self.index))
     }
-    fn group(&self, _cx: &Read<'_>) -> Membership {
+    fn selected(&self) -> bool {
+        self.selected
+    }
+    fn configure(&self, p: Configure) -> Option<Part> {
+        if let Configure::Marked(selected) = p {
+            let mut next = self.clone();
+            next.selected = selected;
+            Some(Part::WindowTile(next))
+        } else {
+            None
+        }
+    }
+    fn semantics(&self, _cx: &Read<'_>, n: &mut nk_a11y::Node, _: &mut Vec<SemanticChild>) {
+        n.states.selected = self.selected;
+    }
+    fn group(&self, cx: &Read<'_>) -> Membership {
         Membership::Grid {
             key: self.group.clone(),
-            selected: false,
+            selected: cx.interaction.marked,
             columns: self.columns,
         }
     }
@@ -189,6 +222,21 @@ impl Component for WindowTile {
                     }
                     cx.canvas
                         .rounded_rect(rect(&cx.rect), m.row_radius, cx.ink(bg));
+                }
+                // The marked choice: a ring on the tile's edge, inward, inside its padding, as
+                // a chosen wallpaper's.
+                if cx.interaction.marked {
+                    let colour = if cx.interaction.enabled {
+                        t.selected
+                    } else {
+                        cx.look.tokens.look.disabled
+                    };
+                    cx.canvas.rounded_ring(
+                        rect(&cx.rect),
+                        m.row_radius,
+                        t.selected_border,
+                        cx.ink(colour),
+                    );
                 }
             }
             PaintPhase::Over => {

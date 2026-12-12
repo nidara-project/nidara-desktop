@@ -2,7 +2,8 @@
 //! The window chooser's page (#1186): a text editor's windows, each its picture over its
 //! title, as the dock shows them in a popover pointing at the app. Three have their picture;
 //! two are still waiting for theirs and show the app's icon. A second chooser has neither
-//! pictures nor an icon. Fictional windows.
+//! pictures nor an icon; a third marks its choice before a button takes it, as the share
+//! dialog does (#1194). Fictional windows.
 use nk::{Ink, Node, Space, Type, TypeScale, Value, Weight};
 
 /// The editor's windows: their titles, and the tint of their picture when they have one.
@@ -74,10 +75,13 @@ pub fn pictures() -> Vec<(String, std::sync::Arc<nk_render::Raster>)> {
     all
 }
 
-/// The app's side: the window last chosen.
+/// The app's side: the window last chosen, and the one marked and the one shared in the
+/// chooser that marks.
 #[derive(Default)]
 pub struct Chooser {
     chosen: Option<usize>,
+    marked: Option<usize>,
+    shared: Option<usize>,
 }
 impl Chooser {
     /// What an action of the page does; false when it is not the page's.
@@ -87,7 +91,15 @@ impl Chooser {
                 self.chosen = Some(n);
                 true
             }
-            ("chooser-window" | "chooser-bare" | "chooser-marks", _) => true,
+            ("chooser-mark", Some(Value::Index(n))) => {
+                self.marked = Some(n);
+                true
+            }
+            ("chooser-share", _) => {
+                self.shared = self.marked;
+                true
+            }
+            ("chooser-window" | "chooser-bare" | "chooser-marks" | "chooser-mark", _) => true,
             _ => false,
         }
     }
@@ -162,6 +174,68 @@ pub fn page(m: &Chooser, t: &TypeScale) -> Vec<Node> {
                          not shown: it is placed in pixels of the app's own surface. Each icon \
                          is an nk::ControlArea a reader hears by its name and state; it paints \
                          nothing, and the ring shows its focus.",
+                    ),
+                ],
+            )
+            .gap(Space::S3)
+            .into(),
+        ),
+        crate::pages::section(
+            "chooser-marking",
+            "Marked, then taken",
+            t,
+            nk::Column::new(
+                "chooser/marking-col",
+                vec![
+                    nk::Group::new(
+                        "chooser/marking-group",
+                        nk::assemblies::WindowChooser::new(
+                            "chooser/marking",
+                            "Windows",
+                            "chooser-mark",
+                            WINDOWS
+                                .iter()
+                                .take(3)
+                                .enumerate()
+                                .map(|(n, (title, _))| {
+                                    nk::assemblies::WindowEntry::new(*title, Some(picture_id(n)))
+                                })
+                                .collect(),
+                            None,
+                        )
+                        .marking(m.marked),
+                    )
+                    .into(),
+                    nk::Row::new(
+                        "chooser/marking-row",
+                        vec![
+                            nk::Button::new(
+                                "chooser/share",
+                                "Share",
+                                "chooser-share",
+                                body.clone(),
+                            )
+                            .appearance(nk::ButtonAppearance::Default)
+                            .enabled(m.marked.is_some())
+                            .into(),
+                            nk::Label::new(
+                                "chooser/shared",
+                                m.shared.map_or("Nothing shared yet".to_owned(), |n| {
+                                    format!("Shared {}", WINDOWS[n].0)
+                                }),
+                                body.clone(),
+                            )
+                            .into(),
+                        ],
+                    )
+                    .gap(Space::S3)
+                    .into(),
+                    note(
+                        "chooser/marking-note",
+                        "A chooser that marks its choice before it is taken, as the share \
+                         dialog's: a click, Enter or a reader marks a window, ringed in the \
+                         accent, and the dialog's own button takes it. A reader hears a list \
+                         box of options, the marked one selected.",
                     ),
                 ],
             )
