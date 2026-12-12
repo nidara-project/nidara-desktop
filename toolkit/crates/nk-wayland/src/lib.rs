@@ -404,6 +404,37 @@ fn write_slot(
     }
 }
 
+/// A buffer of a pool (the root surface's, or a layer's): its pixels, what of them is
+/// stale, and its size in pixels.
+trait Pooled {
+    fn parts(&mut self) -> (&mut [u8], &mut Option<[u16; 4]>, (u16, u16));
+}
+impl Pooled for Buffer {
+    fn parts(&mut self) -> (&mut [u8], &mut Option<[u16; 4]>, (u16, u16)) {
+        (&mut self.map, &mut self.stale, (self.width, self.height))
+    }
+}
+
+/// Bring the free buffer `slot` up to the frame `bytes` (`size` pixels): it takes what it
+/// missed and what `changed`, and the change is then missing from every other buffer of
+/// that size, which takes it when it is next written.
+fn write_pool(
+    pool: &mut [impl Pooled],
+    slot: usize,
+    size: (u16, u16),
+    bytes: &[u8],
+    changed: Option<[u16; 4]>,
+) {
+    for (i, b) in pool.iter_mut().enumerate() {
+        let (map, stale, its) = b.parts();
+        if i == slot {
+            write_slot(bytes, size.0, changed, map, stale);
+        } else if its == size {
+            *stale = union(*stale, changed);
+        }
+    }
+}
+
 /// Copy the rectangle `[x, y, width, height]` of a full frame `width_px` wide.
 fn copy_rect(src: &[u8], dst: &mut [u8], width_px: u16, [x, y, w, h]: [u16; 4]) {
     let stride = usize::from(width_px) * 4;
@@ -1222,13 +1253,8 @@ impl Surface {
             (Some(buffer), _) => damage::changed(&buffer.map, bytes, frame.pixel_width),
             (None, _) => Some([0, 0, frame.pixel_width, frame.pixel_height]),
         };
-        let b = &mut self.buffers[slot];
-        write_slot(bytes, frame.pixel_width, damage, &mut b.map, &mut b.stale);
-        for (i, b) in self.buffers.iter_mut().enumerate() {
-            if i != slot && matching(b) {
-                b.stale = union(b.stale, damage);
-            }
-        }
+        let size = (frame.pixel_width, frame.pixel_height);
+        write_pool(&mut self.buffers, slot, size, bytes, damage);
         self.kept_chain = painted.changed.is_some();
         Ok(PreparedRootBuffer {
             frame,
@@ -3243,8 +3269,18 @@ mod tests {
 mod kept_frame_tests {
     use super::*;
 
+    struct Plain(Vec<u8>, Option<[u16; 4]>, (u16, u16));
+    impl Pooled for Plain {
+        fn parts(&mut self) -> (&mut [u8], &mut Option<[u16; 4]>, (u16, u16)) {
+            (&mut self.0, &mut self.1, self.2)
+        }
+    }
+
+    /// The root surface and every layer write their pool this way: whichever buffer is free
+    /// (the same one several times while the other is held), each copying only what it
+    /// missed and what changed, must still hold the whole frame (E1).
     #[test]
-    fn alternating_buffers_copy_only_what_is_stale_and_still_hold_the_whole_frame() {
+    fn a_pool_copies_only_what_is_stale_and_each_buffer_still_holds_the_whole_frame() {
         let (w, h) = (23u16, 17u16);
         let len = usize::from(w) * usize::from(h) * 4;
         let mut seed = 7u64;
@@ -3255,10 +3291,13 @@ mod kept_frame_tests {
             ((seed >> 33) % u64::from(n)) as u16
         };
         let mut frame = vec![0u8; len];
-        // Two buffers, as the root pool has; a new one is stale everywhere.
-        let mut buffers = [
-            (vec![9u8; len], Some([0, 0, w, h])),
-            (vec![9u8; len], Some([0, 0, w, h])),
+        // Two buffers, as each pool has, and a third of another size the pool still holds
+        // until its release; a new one is stale everywhere.
+        let full = Some([0, 0, w, h]);
+        let mut pool = [
+            Plain(vec![9u8; len], full, (w, h)),
+            Plain(vec![9u8; len], full, (w, h)),
+            Plain(vec![9u8; 4], None, (1, 1)),
         ];
         for turn in 0..400 {
             // The next frame differs from the last one only inside `changed`.
@@ -3274,12 +3313,11 @@ mod kept_frame_tests {
                     }
                 }
             }
-            let slot = turn % 2;
-            let (map, stale) = &mut buffers[slot];
-            write_slot(&frame, w, changed, map, stale);
-            assert!(*map == frame, "turn {turn}");
-            let (_, other) = &mut buffers[1 - slot];
-            *other = union(*other, changed);
+            let slot = usize::from(next(2));
+            write_pool(&mut pool, slot, (w, h), &frame, changed);
+            assert!(pool[slot].0 == frame, "turn {turn}");
+            assert_eq!(pool[slot].1, None);
+            assert_eq!(pool[2].1, None, "another size is never written");
         }
     }
 
