@@ -187,15 +187,30 @@ Nidara agent contract or speak Hyalo's protocols.
    node IDs gain app-scoped, developer-declared identifiers that survive view recycling and
    page reconstruction? Which lifetime, uniqueness and stale-target rejection rules should
    a porting agent rely on? No persistence across launches is decided here.
-   **Owner, 2026-10-17: open.** The options still need weighing; nothing is decided.
+   **Owner, 2026-12-12: decided** (it was open on 2026-10-17).
+   - Each action an app offers has a fixed internal name. The app declares it, it is unique in
+     its scope, it does not depend on the language or the screen, and it survives view
+     recycling and page reconstruction.
+   - The menu, the shortcut, search and an agent call that same name.
+   - An order also names what it acts on: an object, at a revision. That reference expires when
+     the object changes or its instance goes away. An order on an expired reference is
+     refused, never redirected to another object.
+   - Nothing persists across launches.
+   - This is settled before menu and keyboard commands get public names. Recorded in #1069.
 2. **Owner question — declared effects and consent:** should every agent action declare typed
    arguments, preconditions, effect, risk, undo behavior and completion/error outcome? Who
    assigns and verifies risk, and how is a user's consent bound to the exact destructive
    target/action/value without reuse after the UI changes?
-   **Owner, 2026-10-17: probably yes, not final.** The owner's direction: bind `destructive`
-   actions to the permissions the user already grants in Settings → AI (the
-   `allowComputerControl` family of gates), so consent has one home. How it binds to an
-   exact target and value is still open.
+   **Owner, 2026-12-12: yes, final** (it was "probably yes" on 2026-10-17).
+   - Every action an agent may be given declares its typed arguments, its preconditions, what
+     it changes, its risk, whether it can be undone, and its outcome: done, failed or unknown.
+   - Settings → AI is the one home of the policy, and a broker out of the agent's reach
+     enforces it (#1069).
+   - When the policy asks the user, the prompt names the exact object and value, and offers
+     once, always or never. "Always" covers that kind of action in that app, never a blank
+     permission.
+   - A confirmation given for an object that has changed since is refused.
+   - Still open: who assigns the risk, and who verifies it.
 3. **Owner question — one tree, different readers:** how should screen-reader semantics be
    projected to agents while preserving the contract's password redaction, stable identity
    and event ordering? Should secret insertion require a separate user-mediated path, and
