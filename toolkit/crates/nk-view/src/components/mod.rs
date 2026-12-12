@@ -101,7 +101,7 @@ pub use spinner::Spinner;
 pub use swatch::Swatch;
 pub use switch::Switch;
 pub use tab_overview::{TabButton, TabCard, TabCardSpec, TabGrid, thumbnail_id};
-pub use tabs::{TabClose, TabItem, TabKeys, TabSpec, TabStrip};
+pub use tabs::{TabClose, TabItem, TabKeys, TabPreviews, TabSpec, TabStrip};
 pub use window_chooser::{WindowChooser, WindowEntry, WindowTile};
 
 /// Tokens and type scale belong to the same window appearance. Never infer a font scale
@@ -245,7 +245,23 @@ pub struct Input<'a> {
     pub context: Option<Read<'a>>,
     pub(crate) capture_origin: Option<(f64, f64)>,
 }
+/// What a group needs from the previous layout, before bodies are expanded.
+/// The group and page keys survive changes to the source and focus node keys.
+pub struct PreviewGroup<'a> {
+    pub group: &'a Key,
+    pub source: &'a Key,
+    /// None while the overview itself is on show.
+    pub visible: Option<&'a Key>,
+    pub pictures: Vec<(&'a Key, String)>,
+    pub size: (f64, f64),
+    pub focus: Option<&'a Key>,
+}
+
 pub trait Component: Any {
+    fn previews(&self, _tokens: &Tokens) -> Option<PreviewGroup<'_>> {
+        None
+    }
+
     fn prepare(&self, _cx: &mut Prepare<'_>) -> Result<(), String> {
         Ok(())
     }

@@ -1074,6 +1074,28 @@ impl Node {
             Kind::Text(_) | Kind::Icon(_) | Kind::Spacer | Kind::Placeholder(_) => {}
         }
     }
+    /// What the groups in this tree declare before layout, in tree order.
+    pub(crate) fn preview_groups(
+        &self,
+        tokens: &crate::Tokens,
+    ) -> Vec<crate::components::PreviewGroup<'_>> {
+        fn walk<'a>(
+            n: &'a Node,
+            tokens: &crate::Tokens,
+            out: &mut Vec<crate::components::PreviewGroup<'a>>,
+        ) {
+            if let Some(group) =
+                crate::components::part(n).and_then(|part| part.component().previews(tokens))
+            {
+                out.push(group);
+            }
+            n.each_child(&mut |c| walk(c, tokens, out));
+        }
+        let mut out = Vec::new();
+        walk(self, tokens, &mut out);
+        out
+    }
+
     /// Every page deck in this tree, and the deck pages each scroll region lies in.
     pub(crate) fn decks(&self) -> Decks {
         fn walk(n: &Node, chain: &mut Vec<(Key, Key)>, out: &mut Decks) {

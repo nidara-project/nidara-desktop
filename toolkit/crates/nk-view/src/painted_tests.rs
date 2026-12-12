@@ -56,7 +56,7 @@ fn laid(view: &Node, size: (f64, f64), scale: f64) -> ViewState {
     s
 }
 
-fn glyphs() -> Glyphs {
+pub(crate) fn glyphs() -> Glyphs {
     let reference =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../assets/icons/nidara");
     Glyphs::new(nk_icons::Icons::new("", &[], &reference).unwrap())

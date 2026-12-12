@@ -55,6 +55,10 @@ macro_rules! band_ref {
     };
 }
 
+#[cfg(test)]
+#[path = "window_tests.rs"]
+mod tests;
+
 /// The content's scroll region.
 pub const CONTENT: &str = "frame/content";
 /// The window's node in the reader's tree; the view's ids follow it.
@@ -159,11 +163,15 @@ pub struct WindowContent {
     pub can_forward: bool,
 }
 
+/// Which page the last layout showed, and where to take its picture.
+struct Preview {
+    source: Key,
+    visible: Option<Key>,
+}
+
 pub struct Window {
     modal_frame: Option<dialog::ModalFrame>,
-    /// Each tab view's page on show at the last layout, by the view's key: a page about to be
-    /// hidden has its picture taken for the overview (VIEW.md §30).
-    tab_shown: std::collections::HashMap<Key, Key>,
+    previews: std::collections::HashMap<Key, Preview>,
     layout: Option<SidebarLayout>,
     page_fills_window: bool,
     suspended: bool,
@@ -311,7 +319,7 @@ impl Window {
         views.focus(Some(page_view));
         Self {
             modal_frame: None,
-            tab_shown: std::collections::HashMap::new(),
+            previews: std::collections::HashMap::new(),
             layout: None,
             page_fills_window: false,
             suspended: false,
@@ -562,7 +570,7 @@ impl Window {
         page!(self).set_slides(!framed);
         page!(self).set_double_click_ms(f.double_click_ms);
         self.laid_size = self.size;
-        let opened = self.take_tab_pictures(&main);
+        let opened = self.take_previews(&main);
         let f = &self.look.frame;
         page!(self).layout(
             &main,
@@ -572,9 +580,11 @@ impl Window {
             self.text.as_mut(),
             now,
         );
-        // An overview just opened takes the focus to the card of the tab that was on show.
-        if let Some(card) = opened {
-            page!(self).focus_first_under(&card);
+        for (root, target) in opened {
+            if page_ref!(self).is_in_subtree(target, root) && page!(self).focus_first_under(target)
+            {
+                break;
+            }
         }
         band!(self).layout(
             &band,
@@ -605,77 +615,65 @@ impl Window {
         }
     }
 
-    /// Before a layout: the picture of each tab page the layout hides, as it was last drawn,
-    /// for the overview's cards; the pictures of closed tabs dropped. The card to focus when
-    /// an overview opens.
-    fn take_tab_pictures(&mut self, main: &Node) -> Option<Key> {
-        use crate::components::{TabGrid, thumbnail_id};
-        use crate::{Kind, Part};
-        // Every tab view in the page, by its strip, with its tabs; and an overview's card of
-        // the tab on show.
-        fn walk(n: &Node, views: &mut Vec<(Key, Vec<Key>)>, current: &mut Option<Key>) {
-            let part = match &n.kind {
-                Kind::Control(c) => c.part.as_deref(),
-                Kind::Drawing(d) => Some(d.part.as_ref()),
-                _ => None,
-            };
-            match part {
-                Some(Part::TabStrip(s)) => {
-                    if let Some(view) = n.key.0.strip_suffix("/tabs") {
-                        views.push((view.into(), s.tabs.iter().map(|t| t.key.clone()).collect()));
-                    }
-                }
-                Some(Part::TabGrid(TabGrid { cards, .. })) => {
-                    if let Some(i) = cards.iter().position(|c| c.current) {
-                        *current = Some(format!("{}/card/{i}", n.key.0).into());
-                    }
-                }
-                _ => {}
-            }
-            n.each_child(&mut |c| walk(c, views, current));
-        }
-        let (mut views, mut current) = (vec![], None);
-        walk(main, &mut views, &mut current);
-        let decks = main.decks();
-        let mut opened = None;
+    /// Capture departing pages through their *old* source nodes. Opening groups
+    /// offer their own focus targets in tree order, the previously focused group first.
+    fn take_previews<'a>(&mut self, main: &'a Node) -> Vec<(&'a Key, &'a Key)> {
+        let mut next = std::collections::HashMap::new();
         let mut keep = std::collections::HashSet::new();
-        for (view, tabs) in &views {
-            keep.extend(tabs.iter().map(|t| thumbnail_id(view, t)));
-            let deck: Key = format!("{}/pages", view.0).into();
-            let Some(shown) = decks.decks.get(&deck).map(|d| d.visible.clone()) else {
-                continue;
-            };
-            let overview = crate::TabView::overview_key(view);
-            let before = self.tab_shown.insert(view.clone(), shown.clone());
-            if shown == overview && before.as_ref() != Some(&overview) {
-                opened.clone_from(&current);
-            }
-            if let Some(before) = before
-                && before != shown
-                && tabs.contains(&before)
+        let mut opened = Vec::new();
+        for group in main.preview_groups(&self.look.tokens) {
+            let previous = self.previews.get(group.group);
+            if group.visible.is_none()
+                && previous.is_none_or(|p| p.visible.is_some())
+                && let Some(target) = group.focus
             {
-                self.take_tab_picture(&thumbnail_id(view, &before), &deck);
+                let state = page_ref!(self);
+                let focused = state
+                    .focus()
+                    .is_some_and(|k| state.is_in_subtree(k, group.group));
+                let candidate = (group.group, target);
+                if focused {
+                    opened.insert(0, candidate);
+                } else {
+                    opened.push(candidate);
+                }
             }
+            if let Some(Preview {
+                source,
+                visible: Some(page),
+            }) = self.previews.remove(group.group)
+                && group.visible != Some(&page)
+                && let Some((_, id)) = group.pictures.iter().find(|(key, _)| **key == page)
+                && page_ref!(self).is_in_subtree(&source, group.group)
+            {
+                self.capture_preview(id, &source, group.size);
+            }
+            keep.extend(group.pictures.into_iter().map(|(_, id)| id));
+            next.insert(
+                group.group.clone(),
+                Preview {
+                    source: group.source.clone(),
+                    visible: group.visible.cloned(),
+                },
+            );
         }
-        self.tab_shown
-            .retain(|v, _| views.iter().any(|(view, _)| view == v));
-        self.glyphs
-            .retain_thumbnails(|id| !id.starts_with("nk:tab/") || keep.contains(id));
+        self.previews = next;
+        self.glyphs.retain_thumbnails(|id| keep.contains(id));
         opened
     }
 
-    /// The top of what `deck` shows now, at a card's picture size, under `id`.
-    fn take_tab_picture(&mut self, id: &str, deck: &Key) {
-        let Some(r) = page!(self).rect(deck).filter(|r| r[2] >= 1. && r[3] >= 1.) else {
+    /// The top of this view's source at the requested logical size and surface scale.
+    fn capture_preview(&mut self, id: &str, source: &Key, size: (f64, f64)) {
+        let Some(r) = page!(self)
+            .rect(source)
+            .filter(|r| r[2] >= 1. && r[3] >= 1.)
+        else {
             return;
         };
-        let t = &self.look.tokens.tabs;
-        let w = (t.card_width * self.scale).round().clamp(1., 4096.) as u16;
+        let pixels = |length: f64| (length * self.scale).round().clamp(1., 4096.) as u16;
+        let (w, h) = (pixels(size.0), pixels(size.1));
         // Pixels per logical pixel: the page's width fills the picture's.
         let k = f64::from(w) / r[2];
-        let h = (t.card_width * t.thumbnail_ratio * self.scale)
-            .round()
-            .clamp(1., 4096.) as u16;
         // The rows the page fills; under a shorter page its last row goes on to the foot.
         let rows = ((r[3] * k).round() as usize).clamp(1, usize::from(h));
         let mut c = nk_render::Canvas::at(w, h, k, (r[0], r[1]));
@@ -698,7 +696,7 @@ impl Window {
         let painted = page!(self).paint_with_glyphs(&mut c, look, &mut self.glyphs, None, false);
         c.pop_clip();
         if let Err(e) = painted {
-            crate::diagnostics::warning(format!("tab picture {id}: {e}"));
+            crate::diagnostics::warning(format!("preview {id}: {e}"));
             return;
         }
         // The canvas gives wl_shm's ARGB8888, little-endian (B, G, R, A); a raster is R, G, B, A.
@@ -716,7 +714,7 @@ impl Window {
             Ok(raster) => self
                 .glyphs
                 .set_thumbnail(id.to_owned(), std::sync::Arc::new(raster)),
-            Err(e) => crate::diagnostics::warning(format!("tab picture {id}: {e}")),
+            Err(e) => crate::diagnostics::warning(format!("preview {id}: {e}")),
         }
     }
 

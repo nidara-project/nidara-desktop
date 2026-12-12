@@ -19,8 +19,19 @@ pub struct TabSpec {
     pub closable: bool,
 }
 
+/// The tab view supplies the identities it chose when building the strip and its pages.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct TabPreviews {
+    pub group: Key,
+    pub source: Key,
+    pub open: bool,
+    pub focus: Option<Key>,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct TabStrip {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub previews: Option<Box<TabPreviews>>,
     pub name: String,
     pub tabs: Vec<TabSpec>,
     pub selected: usize,
@@ -43,6 +54,27 @@ impl TabStrip {
 }
 
 impl Component for TabStrip {
+    fn previews(&self, tokens: &Tokens) -> Option<PreviewGroup<'_>> {
+        let p = self.previews.as_deref()?;
+        let width = tokens.tabs.card_width;
+        Some(PreviewGroup {
+            group: &p.group,
+            source: &p.source,
+            visible: if p.open {
+                None
+            } else {
+                Some(&self.tabs.get(self.selected)?.key)
+            },
+            pictures: self
+                .tabs
+                .iter()
+                .map(|t| (&t.key, thumbnail_id(&p.group, &t.key)))
+                .collect(),
+            size: (width, width * tokens.tabs.thumbnail_ratio),
+            focus: p.focus.as_ref(),
+        })
+    }
+
     fn contains_controls(&self) -> bool {
         true
     }
