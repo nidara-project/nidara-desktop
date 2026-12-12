@@ -1619,6 +1619,15 @@ transfer. A refused offer leaves selection, text and undo history intact. Only t
 focused component at the same revision can complete the cut or receive a paste. At most
 one identified paste is outstanding on a surface. A late reply cannot consume a newer one.
 
+### Page previews and focus (#1296)
+
+Each group declares its stable identity, the source node of its visible page, the
+picture identifiers it still needs, their logical size and the focus target when
+its overview opens. The host captures the previous source before replacing the
+layout, at the surface scale and within the raster limits. It drops pictures whose
+owners have gone. After layout only a newly opened group can request focus, on
+its own target. The window need not know the widget type or its key conventions.
+
 ### nk-view long list (#1103 step 5)
 
 `LongList::new(count, selected_index, uniform_row_height).node(key, name, changed,

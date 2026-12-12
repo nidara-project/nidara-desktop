@@ -22,7 +22,8 @@ pub struct TabCardSpec {
 
 /// The identifier a tab's page is kept under once seen: the view's key and the tab's.
 pub fn thumbnail_id(view: &Key, tab: &Key) -> String {
-    format!("nk:tab/{}/{}", view.0, tab.0)
+    let part = |key: &Key| key.0.replace('%', "%25").replace('/', "%2F");
+    format!("nk:tab/{}/{}", part(view), part(tab))
 }
 
 /// The cards in rows, as many across as the view's width takes at the tokens' card width,
@@ -46,6 +47,10 @@ pub struct TabGrid {
 }
 
 impl TabGrid {
+    pub(crate) fn card_key(grid: &Key, index: usize) -> Key {
+        format!("{}/card/{index}", grid.0).into()
+    }
+
     pub(crate) fn columns(&self, look: ComponentLook<'_>, width: f64) -> usize {
         let t = &look.tokens.tabs;
         let gap = look.tokens.spacing.px(t.card_gap);
@@ -124,7 +129,7 @@ impl TabGrid {
                 .map(|(c, card)| {
                     let index = r * columns + c;
                     let mut n = Node::control(
-                        cx.key(&format!("card/{index}")),
+                        Self::card_key(cx.key, index),
                         card.title.clone(),
                         self.choose.clone(),
                         Node::spacer(cx.key(&format!("card/{index}/body"))),
@@ -447,6 +452,14 @@ mod tests {
         assert_eq!(
             thumbnail_id(&Key::from("docs"), &Key::from("readme")),
             "nk:tab/docs/readme"
+        );
+        assert_ne!(
+            thumbnail_id(&"a/b".into(), &"c".into()),
+            thumbnail_id(&"a".into(), &"b/c".into())
+        );
+        assert_ne!(
+            thumbnail_id(&"a/b".into(), &"c".into()),
+            thumbnail_id(&"a%2Fb".into(), &"c".into())
         );
     }
 }

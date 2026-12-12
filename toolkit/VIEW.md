@@ -2497,14 +2497,15 @@ that opens it (`Adw.TabButton`): the number of tabs in a rounded square, `∞` p
   and the app shows the tab and closes the overview; Escape on a card reports `toggle` with
   `Value::Bool(false)`. `.new_tab(action, label)` puts a button over the grid; a new tab is the
   app's, as everywhere, and the app closes the overview when it opens one.
-- **The picture is the Kit's.** Before each layout the window looks at every tab view in the
-  page: a page about to be hidden (another tab chosen, or the overview opening) has the top of
-  it, a card's shape, painted once into a picture of the card's size at the window's scale,
-  kept under `components::thumbnail_id(view, tab)` apart from the app's pictures (`set_pictures`
-  never drops it). A page shorter than the card goes on in its last row. A tab never shown, or
-  shown only before the window started, has its glyph instead (`nd-file` without one). A closed
-  tab's picture is dropped at the next layout. The picture is the page as it was, not live: a
-  page that changed while hidden shows how it was when it was left.
+- **The picture is the Kit's.** `TabView` declares each group's source, visible page,
+  picture identifiers and opening focus through `Component::previews`. The strip supplies
+  the card size from its tokens. Before layout the window paints the top of a departing
+  page once, from its previous source at the window's scale. It keeps the result under
+  `components::thumbnail_id(view, tab)` apart from the app's pictures. Slashes and percent
+  signs in either key are escaped. A page shorter than the card continues in its last row.
+  An unseen tab shows its glyph (`nd-file` without one). A hidden page keeps its last
+  picture until shown again and recaptured. Closing a tab or removing a group retires
+  its pictures at the next layout.
 - **The grid.** As many cards across as the view's width takes at the tokens' card width,
   each row sharing the room evenly so the cards line up in columns; the picture as wide as its
   card, from the page's top. The tab on show is ringed in the accent; the pointer tints a card,
@@ -2513,7 +2514,10 @@ that opens it (`Adw.TabButton`): the number of tabs in a rounded square, `∞` p
   `counterBorder`, `counterRadius`); the card's fill and ring are the picture grid's (§12.3).
 - **The strip is out of the way.** While the overview is open the strip closes in a reveal and
   the overview takes the page's place at once, with no fade, so the focus can go straight to
-  the card of the tab that was on show.
+  the card of the tab that was on show. Only a group that just opened supplies a target,
+  computed after filtering its cards. A filtered-out card supplies none. If several groups
+  open together, the previously focused group has priority, then tree order. The host checks
+  that the target belongs to that group and can take focus in the new layout.
 - **Search.** `.search(action, query, label, clear_label)` puts a search over the grid; the app
   hands back what is typed as `query`, and the grid keeps the tabs whose title has every word,
   in any order and case. With none, `.no_matches(text)` says so.

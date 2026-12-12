@@ -3571,7 +3571,7 @@ fn the_switch_tokens_are_read_from_their_export_with_nothing_defaulted() {
     assert!(switch_from(&c, &set).is_err(), "no room for the thumb");
 }
 
-fn frame_style() -> crate::FrameStyle {
+pub(crate) fn frame_style() -> crate::FrameStyle {
     crate::FrameStyle {
         band: 48.,
         inset: 8.,

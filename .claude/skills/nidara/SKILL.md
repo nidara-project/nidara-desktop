@@ -227,6 +227,10 @@ These are non-negotiable. Violating them produces bugs that are hard to debug be
     surface. A new piece states its level before it is written; a widget never opens a
     surface, places its own content or loads its own style. The table, and where each piece
     stands today, are `toolkit/VIEW.md` → "The kit's levels".
+    A widget that needs pictures of its pages declares each group through
+    `Component::previews` (VIEW.md §30). The host captures the old source and
+    validates the opening focus after layout. Keep widget types and private key
+    conventions out of the window.
     A level 3 assembly lives in `nk::assemblies` (the dialogs, the file views, the tiles, the
     icon grid, the notification card, the choosers, `SidebarLayout`), never at the root of
     `nk::` beside `Button`; the gallery's catalogue test reads that module.

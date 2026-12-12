@@ -528,6 +528,45 @@ impl From<TabView> for Node {
             }
         };
         let (close, close_label) = v.close.map_or((None, String::new()), |(a, l)| (Some(a), l));
+        let pages_key: Key = format!("{}/pages", v.key.0).into();
+        let mut focus = None;
+        let overview = v.overview.filter(|o| o.open).map(|o| {
+            let query = o.search.as_ref().map_or("", |s| s.1.as_str());
+            let cards: Vec<_> = v
+                .tabs
+                .iter()
+                .enumerate()
+                .filter(|(_, t)| TabOverview::matches(query, &t.title))
+                .map(|(i, t)| crate::components::TabCardSpec {
+                    key: t.key.clone(),
+                    title: t.title.clone(),
+                    icon: t.icon.clone(),
+                    closable: t.closable,
+                    current: i == selected,
+                    picture: crate::components::thumbnail_id(&v.key, &t.key),
+                })
+                .collect();
+            let grid: Key = format!("{}/grid", TabView::overview_key(&v.key).0).into();
+            focus = cards
+                .iter()
+                .position(|c| c.current)
+                .map(|i| crate::components::TabGrid::card_key(&grid, i));
+            Node::drawing(
+                grid,
+                Part::TabGrid(crate::components::TabGrid {
+                    name: o.name.clone(),
+                    cards,
+                    choose: v.choose.clone(),
+                    close: close.clone(),
+                    close_label: close_label.clone(),
+                    toggle: o.toggle.clone(),
+                    search: o.search.clone(),
+                    new_tab: o.new_tab.clone(),
+                    no_matches: o.no_matches.clone(),
+                }),
+            )
+        });
+        let open = overview.is_some();
         let strip_key = TabView::strip_key(&v.key);
         let mut strip = Node::control(
             strip_key.clone(),
@@ -538,6 +577,12 @@ impl From<TabView> for Node {
         .enabled(v.enabled);
         if let Kind::Control(c) = &mut strip.kind {
             c.part = Some(Box::new(Part::TabStrip(crate::components::TabStrip {
+                previews: Some(Box::new(crate::components::TabPreviews {
+                    group: v.key.clone(),
+                    source: pages_key.clone(),
+                    open,
+                    focus,
+                })),
                 name: v.name,
                 tabs: v
                     .tabs
@@ -560,39 +605,6 @@ impl From<TabView> for Node {
             c.pointer = false;
             c.keys = false;
         }
-        let pages_key = format!("{}/pages", v.key.0);
-        let overview = v.overview.filter(|o| o.open).map(|o| {
-            let query = o.search.as_ref().map_or("", |s| s.1.as_str());
-            let cards: Vec<_> = v
-                .tabs
-                .iter()
-                .enumerate()
-                .filter(|(_, t)| TabOverview::matches(query, &t.title))
-                .map(|(i, t)| crate::components::TabCardSpec {
-                    key: t.key.clone(),
-                    title: t.title.clone(),
-                    icon: t.icon.clone(),
-                    closable: t.closable,
-                    current: i == selected,
-                    picture: crate::components::thumbnail_id(&v.key, &t.key),
-                })
-                .collect();
-            Node::drawing(
-                format!("{}/grid", TabView::overview_key(&v.key).0),
-                Part::TabGrid(crate::components::TabGrid {
-                    name: o.name.clone(),
-                    cards,
-                    choose: v.choose.clone(),
-                    close: close.clone(),
-                    close_label: close_label.clone(),
-                    toggle: o.toggle.clone(),
-                    search: o.search.clone(),
-                    new_tab: o.new_tab.clone(),
-                    no_matches: o.no_matches.clone(),
-                }),
-            )
-        });
-        let open = overview.is_some();
         let pages = if v.tabs.is_empty() && overview.is_none() {
             Node::spacer(pages_key)
         } else {
