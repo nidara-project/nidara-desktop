@@ -1786,6 +1786,13 @@ fn run_inner(
         controls::nidara_window_controls_manager_v1::NidaraWindowControlsManagerV1,
         1
     );
+    // Only the fallback needs it (controls.rs, `request_server_decoration`).
+    if w.controls.manager.is_none() {
+        w.controls.decorations = bind!(
+            controls::zxdg_decoration_manager_v1::ZxdgDecorationManagerV1,
+            1
+        );
+    }
     w.wm = Some(base.clone());
     w.fractional_manager = fraction.clone();
     w.compositor = Some(compositor.clone());
@@ -1944,8 +1951,11 @@ fn run_inner(
         w.fractional = Some(fraction.get_fractional_scale(&surface, &qh, ()));
     }
     if w.toplevel.is_some() && app.window_controls() {
-        w.request_window_controls();
-        w.set_window_control_buttons(app.window_control_buttons());
+        if w.request_window_controls() {
+            w.set_window_control_buttons(app.window_control_buttons());
+        } else {
+            w.request_server_decoration();
+        }
     }
     // Seat and manager order in registry is unspecified.
     if let (Some(m), Some(s)) = (&w.text_manager, &w.seat) {
@@ -2191,6 +2201,7 @@ impl Surface {
         // The window first, whole: the compositor takes the picture it fades out from when its
         // toplevel goes. Its layers and glass destroyed before it, it faded out without its
         // sidebar (Hyalo, #764).
+        self.controls.destroy_decoration();
         if let Some(t) = self.toplevel.take() {
             t.destroy();
         }

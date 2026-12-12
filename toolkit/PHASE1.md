@@ -222,7 +222,7 @@ run):
 | `wp_viewporter` + `wp_fractional_scale_v1` | integer `wl_surface.set_buffer_scale` (`nk-wayland`, since the slice moved onto it) |
 | `nidara_material_v1` | **opaque base material** — the window and pane backgrounds forced to alpha 1 from the same tokens; hover/selection overlays keep their alpha; the user's transparency preference is not written back |
 | `nidara_layers_v1` | the client animates, with ONE timeline shared by paint, hit-testing, focus bounds and the IME cursor rectangle |
-| server-side window controls (Hyalo's) | client-drawn controls (close/minimise/maximise), keyboard reachable |
+| server-side window controls (Hyalo's, `nidara-window-controls-v1`) | the compositor's own title bar and buttons, asked for with `xdg-decoration` in server-side mode (a sandboxed client, which Hyalo does not show our protocol to, or another compositor); the kit draws no buttons of its own. A compositor offering neither leaves the window without buttons, said once in the log (#1296, F3) |
 | `zwp_text_input_v3` | no input method: typing works, composition does not — said in the docs, not hidden |
 | `wp_presentation` | frame callbacks only; the gate's numbers are taken on Hyalo |
 | `zxdg_exporter_v2` | the file chooser opens unparented (`parent_window` empty) |

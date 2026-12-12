@@ -4,6 +4,9 @@ use super::*;
 pub(super) use crate::protocol::controls::{
     nidara_window_controls_manager_v1, nidara_window_controls_v1,
 };
+pub(super) use wayland_protocols::xdg::decoration::zv1::client::{
+    zxdg_decoration_manager_v1, zxdg_toplevel_decoration_v1,
+};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ControlsSide {
     Left,
@@ -34,6 +37,12 @@ pub(super) struct Controls {
     layout: Option<ControlsLayout>,
     last_bad_layout: Option<&'static str>,
     sent: Option<(f64, f64, bool)>,
+    /// The standard decoration, bound only when the manager above is absent: a sandboxed
+    /// client (Hyalo shows our protocol only to unrestricted ones) or another compositor.
+    pub decorations: Option<zxdg_decoration_manager_v1::ZxdgDecorationManagerV1>,
+    decoration: Option<zxdg_toplevel_decoration_v1::ZxdgToplevelDecorationV1>,
+    /// Whether "no window controls" was already said: once per window.
+    told: bool,
 }
 impl Controls {
     fn update_layout(
@@ -58,6 +67,26 @@ impl Controls {
         }
         self.layout = Some(layout);
         Some(layout)
+    }
+
+    /// The decoration goes before its toplevel, or the compositor ends the connection
+    /// (xdg-decoration's `orphaned`); its manager with it, each window binding its own.
+    pub(super) fn destroy_decoration(&mut self) {
+        if let Some(decoration) = self.decoration.take() {
+            decoration.destroy();
+        }
+        if let Some(manager) = self.decorations.take() {
+            manager.destroy();
+        }
+    }
+
+    fn no_controls(&mut self, why: &str) {
+        if !self.told {
+            self.told = true;
+            eprintln!(
+                "nk-wayland: this window has no buttons to close, minimize or maximize it: {why}"
+            );
+        }
     }
 }
 
@@ -104,6 +133,23 @@ impl Surface {
             self.redraw();
         }
         true
+    }
+    /// Without our controls, the compositor's own title bar and buttons, as any other app
+    /// gets them. Hyalo draws them for a window that asks and carries none of ours
+    /// (wm/mod.rs `wants_title_bar`). The choice of buttons cannot be expressed there: a
+    /// close-only window gets the compositor's whole set.
+    pub(super) fn request_server_decoration(&mut self) {
+        if self.controls.decoration.is_some() {
+            return;
+        }
+        let (Some(manager), Some(top)) = (&self.controls.decorations, &self.toplevel) else {
+            self.controls
+                .no_controls("the compositor offers neither our controls nor its own decoration");
+            return;
+        };
+        let decoration = manager.get_toplevel_decoration(top, &self.qh, ());
+        decoration.set_mode(zxdg_toplevel_decoration_v1::Mode::ServerSide);
+        self.controls.decoration = Some(decoration);
     }
     pub fn set_window_control_buttons(&mut self, buttons: ControlsButtons) {
         if let Some(proxy) = &self.controls.proxy {
@@ -182,6 +228,24 @@ impl Dispatch<nidara_window_controls_v1::NidaraWindowControlsV1, ()> for Surface
     }
 }
 delegate_noop!(Surface: ignore nidara_window_controls_manager_v1::NidaraWindowControlsManagerV1);
+impl Dispatch<zxdg_toplevel_decoration_v1::ZxdgToplevelDecorationV1, ()> for Surface {
+    fn event(
+        w: &mut Self,
+        _: &zxdg_toplevel_decoration_v1::ZxdgToplevelDecorationV1,
+        event: zxdg_toplevel_decoration_v1::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        if let zxdg_toplevel_decoration_v1::Event::Configure { mode } = event
+            && mode != WEnum::Value(zxdg_toplevel_decoration_v1::Mode::ServerSide)
+        {
+            w.controls
+                .no_controls("the compositor left the decoration to the client");
+        }
+    }
+}
+delegate_noop!(Surface: ignore zxdg_decoration_manager_v1::ZxdgDecorationManagerV1);
 
 #[cfg(test)]
 mod tests {
