@@ -540,6 +540,12 @@ impl ShellNotifications {
         reason: u32,
     ) -> zbus::Result<()>;
 }
+/// A service the session can run without: its failure to register is logged, never fatal.
+fn optional<T, E: std::fmt::Display>(name: &str, result: Result<T, E>) {
+    if let Err(e) = result {
+        eprintln!("[sessiond] {name} not serving: {e}");
+    }
+}
 fn failed(e: impl std::fmt::Display) -> zbus::fdo::Error {
     zbus::fdo::Error::Failed(e.to_string())
 }
@@ -595,31 +601,45 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     if options.has("--config") {
         config::serve(&conn).await?;
     }
+    // Applications1 registers only once its first catalogue and icon read is done (up to
+    // ten seconds, store.rs). The bar and the dock must not wait for that read, and a slow
+    // one must not take the session down: it runs beside the rest and is not part of
+    // readiness. Its clients hydrate when its name appears (nk_platform::applications).
     if options.has("--applications") {
-        applications::serve(&conn).await?;
+        let conn = conn.clone();
+        tokio::spawn(async move {
+            if let Err(e) = applications::serve(&conn).await {
+                eprintln!("[applications] not serving: {e}");
+            }
+        });
     }
+    // The other services answer for one domain each. One that cannot register (no
+    // NetworkManager, no BlueZ…) is logged and left out: its clients already show it
+    // unavailable. Failing here would end notifications and Config1 too, and after
+    // systemd's restart limit the shell that requires this unit.
     let read_only = options.has("--network-read-only");
     if read_only || options.has("--network") {
-        network::serve(&conn, read_only).await?;
+        optional("network", network::serve(&conn, read_only).await);
     }
     let read_only = options.has("--bluetooth-read-only");
     if read_only || options.has("--bluetooth") {
-        bluetooth::serve(&conn, read_only).await?;
+        optional("bluetooth", bluetooth::serve(&conn, read_only).await);
     }
     if options.has("--audio") {
-        audio::serve(&conn).await?;
+        optional("audio", audio::serve(&conn).await);
     }
     if options.has("--media") {
-        media::serve(&conn).await?;
+        optional("media", media::serve(&conn).await);
     }
     if options.has("--tray") {
-        tray::serve(&conn).await?;
+        optional("tray", tray::serve(&conn).await);
     }
     let power_read_only = options.has("--power-read-only");
     if power_read_only || options.has("--power") {
-        power::serve(&conn, power_read_only).await?;
+        optional("power", power::serve(&conn, power_read_only).await);
     }
-    // Type=dbus readiness means every selected service has finished registering.
+    // Type=dbus readiness: notifications and Config1 are served, every other selected
+    // service has registered or been logged as absent, and Applications1 may follow.
     conn.request_name_with_flags(
         "org.nidara.Session",
         zbus::fdo::RequestNameFlags::DoNotQueue.into(),

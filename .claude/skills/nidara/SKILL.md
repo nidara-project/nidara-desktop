@@ -991,7 +991,10 @@ the screenshots, not only the PASS lines.
 ### Applications1 catalogue and native dock pins
 
 `nidara-sessiond --applications` opts into A1's catalogue, search, full-colour app
-icons/overrides and typed app/folder pin layout. Start at
+icons/overrides and typed app/folder pin layout. Its first catalogue read is not part of
+sessiond's readiness, and a service other than notifications and Config1 that fails to
+register is logged, never fatal: the shell must not wait for, or die with, one domain
+(`applications/README.md` → "Not part of the session's readiness"). Start at
 `session/daemon/src/applications/README.md` and `session/design/APPLICATIONS1-DOCK.md`.
 A2 adds launch/actions/open/default-directory and XDG autostart preferences;
 read `session/daemon/src/applications/A2.md`. Exec uses systemd transient services
