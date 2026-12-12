@@ -8,7 +8,9 @@ mod focus_grab;
 pub use activation::Activation;
 mod control_material;
 pub use control_material::{ControlMaterial, InkCoverage, MaterialRect, Response, StateRegion};
+mod close;
 mod controls;
+pub use close::CloseRequest;
 mod modal;
 pub use controls::{ControlsButtons, ControlsLayout, ControlsSide, WindowAction};
 pub use modal::ModalRunError;
@@ -121,7 +123,7 @@ pub enum Event {
     /// A layer root was closed by the compositor (its output went away). The run
     /// loop ends after the app has seen this; a new output gets a new surface.
     Closed,
-    /// The compositor requested that this toplevel close. The loop ends after delivery.
+    /// Delivered by the default `Application::close_requested` before it accepts.
     CloseRequested,
     /// A `Waker` of this loop was woken (a root started with a `WakeSource`: a layer root,
     /// a lock surface, or a toplevel through `run_woken`).
@@ -249,6 +251,14 @@ impl DragFeedback {
 
 /// App callbacks run on the connection's thread; no callbacks survive run().
 pub trait Application {
+    /// A toplevel wants to close. Legacy clients receive the event and close on return.
+    /// Override this to keep the request while asking, then accept or cancel it.
+    fn close_requested(&mut self, request: CloseRequest, window: &mut Surface) -> Result<()> {
+        self.event(Event::CloseRequested, window)?;
+        request.accept();
+        Ok(())
+    }
+
     /// The restricted parent adapter of a nested modal host. Ordinary applications
     /// and legacy dialogs return None; the adapter never receives parent input.
     fn modal_parent(&mut self) -> Option<&mut dyn Application> {
@@ -574,6 +584,7 @@ pub struct Surface {
     /// one's rectangle is relative to it.
     kept_chain: bool,
     closed: bool,
+    close_requests: close::CloseRequests,
     serial: u32,
     ime_serial: u32,
     ime_entered: bool,
@@ -607,6 +618,7 @@ impl Surface {
     /// their terminal event before it ends.
     pub fn close(&mut self) {
         self.closed = true;
+        self.close_requests = Default::default();
     }
     /// Turn outstanding or undelivered results into one terminal event per request.
     fn end_requests(&mut self, rest: Vec<Event>, app: &mut impl Application) -> Result<()> {
@@ -1128,6 +1140,7 @@ impl Surface {
 
     fn finish_turn(&mut self, app: &mut (impl Application + ?Sized)) -> RunResult<()> {
         app.idle(self)?;
+        self.poll_close();
         if self.closed {
             return Ok(());
         }
@@ -1722,6 +1735,7 @@ fn run_inner(
         prepare_paint: false,
         root_paint: RootPaintRecovery::default(),
         closed: false,
+        close_requests: Default::default(),
         serial: 0,
         ime_serial: 0,
         ime_entered: false,
@@ -1977,6 +1991,10 @@ fn run_loop(
     // What a batch still held when the app closed: its requests' terminals still count.
     let mut rest = Vec::new();
     while !w.closed {
+        w.poll_close();
+        if w.closed {
+            break;
+        }
         queue
             .borrow_mut()
             .dispatch_pending(w)
@@ -1984,9 +2002,14 @@ fn run_loop(
         if let Some(parent) = parent.as_deref_mut()
             && let Some(adapter) = app.modal_parent()
         {
-            modal::pump_parent(parent, adapter).map_err(ModalRunError::Fatal)?;
+            let ask_child = modal::pump_parent(parent, adapter).map_err(ModalRunError::Fatal)?;
             if parent.closed {
                 w.close();
+            } else if ask_child {
+                w.request_close(app)?;
+            }
+            if w.closed {
+                break;
             }
         }
         w.transfers();
@@ -2079,12 +2102,9 @@ fn run_loop(
             // An IME's own edit/caret echo must not look like an external
             // change: fcitx5 uses this cause to decide whether to reset preedit.
             w.input_from_ime = matches!(&event, Event::Ime(_));
-            let closed = matches!(event, Event::Closed | Event::CloseRequested);
-            app.event(event, w)?;
+            w.deliver(event, app)?;
             w.input_from_ime = false;
-            if closed {
-                w.closed = true;
-            }
+            w.resume_close(app)?;
             if w.closed {
                 rest.extend(batch.by_ref());
                 break;
@@ -2094,6 +2114,7 @@ fn run_loop(
             break;
         }
         w.finish_turn(app)?;
+        w.resume_close(app)?;
         if w.closed {
             break;
         }
@@ -2328,7 +2349,7 @@ impl Dispatch<xdg_toplevel::XdgToplevel, ()> for Surface {
             xdg_toplevel::Event::ConfigureBounds { width, height } => {
                 w.configure_bounds = (width.max(0) as u32, height.max(0) as u32);
             }
-            xdg_toplevel::Event::Close => w.events.push(Event::CloseRequested),
+            xdg_toplevel::Event::Close => w.close_requests.enqueue(&mut w.events),
             _ => {}
         }
     }

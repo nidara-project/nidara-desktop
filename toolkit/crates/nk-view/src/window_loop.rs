@@ -83,6 +83,15 @@ pub trait WindowModel {
     fn content(&self, look: &WindowLook) -> Node;
     fn activate(&mut self, action: Activated, activation: &mut ActivationRequest<'_>) -> bool;
 
+    /// The compositor or an unhandled Escape asked to close. Keep the request to
+    /// ask for confirmation, then accept or cancel it from an action or `poll`.
+    /// Further requests wait for that answer. Dropping it cancels.
+    /// An answer from a worker thread does not wake the window. The loop sees
+    /// it on the next event or idle poll.
+    fn close_requested(&mut self, request: crate::CloseRequest) {
+        request.accept();
+    }
+
     /// Read any ready background results without blocking.
     fn poll(&mut self) -> bool {
         false
@@ -125,8 +134,8 @@ impl ActivationRequest<'_> {
     }
 }
 
-/// Run a single-page window with the Kit's appearance and window lifecycle. Escape
-/// closes the window if its controls leave the key unhandled.
+/// Run a single-page window with the Kit's appearance and window lifecycle.
+/// Unhandled Escape asks the model to close, accepted by default.
 pub fn run_window<Model: WindowModel>(
     options: WindowOptions<'_>,
     init: impl FnOnce(&Exports) -> Result<Model>,
@@ -266,6 +275,12 @@ impl<Model: WindowModel> WindowLoop<'_, Model> {
 }
 
 impl<Model: WindowModel> Application for WindowLoop<'_, Model> {
+    fn close_requested(&mut self, request: crate::CloseRequest, _: &mut Surface) -> Result<()> {
+        self.model.close_requested(request);
+        self.dirty = true;
+        Ok(())
+    }
+
     fn window_controls(&self) -> bool {
         true
     }
@@ -334,8 +349,7 @@ impl<Model: WindowModel> Application for WindowLoop<'_, Model> {
         }
         let (taken, actions) = self.host.event(event, window)?;
         if escape && !taken {
-            window.close();
-            return Ok(());
+            return window.request_close(self);
         }
         self.actions(actions, serial, window);
         self.commit(window)

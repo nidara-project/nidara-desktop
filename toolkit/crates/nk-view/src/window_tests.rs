@@ -3,6 +3,9 @@
 use super::*;
 use crate::{Column, Tab, TabView, Widget, assemblies::TabOverview, components::thumbnail_id};
 
+#[path = "close_tests.rs"]
+mod close;
+
 fn window() -> Window {
     let glass =
         serde_json::from_str(include_str!("../../nk-platform/tests/fixtures/glass.json")).unwrap();

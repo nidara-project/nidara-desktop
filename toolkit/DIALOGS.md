@@ -160,6 +160,15 @@ owner approval before changing CI. The shared focus outline from5b stays unchang
 
 ## Acceptance
 
+For a local close check, build the `nk-view` library tests with `cargo test
+--locked -p nk-view --lib --no-run` from `toolkit/`. Set `NK_HARNESS_BIN` to
+the reported test executable and `NK_HARNESS_CHECK` to
+`../../toolkit/harness/close-check.py` when running `harness/check-headless.sh`.
+The private driver checks a refused then accepted Cancel with and without a
+parent, repeated parent requests, a first close during an unrelated dialog,
+a final parent close, loss of the test
+client's connection and editing through a cancelled close in `run_window`.
+
 CPU tests cover response validation/order, ownership, namespace retirement, eligibility,
 size constraints, Enter/Escape policy and destructive-default rejection. Hyalo gets a
 centering regression. Private graphics at1/1.25 exercise field+list dialog, two-response

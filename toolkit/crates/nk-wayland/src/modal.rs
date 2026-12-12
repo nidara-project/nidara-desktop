@@ -46,26 +46,32 @@ fn parent_event(event: &Event) -> bool {
             | Event::ProtocolBarrier(_)
     )
 }
-pub(super) fn pump_parent(parent: &mut Surface, adapter: &mut dyn Application) -> Result<()> {
+/// True for the first parent close received during an unrelated dialog. Ask the
+/// child to cancel once so the real owner can answer when its callback returns.
+pub(super) fn pump_parent(parent: &mut Surface, adapter: &mut dyn Application) -> Result<bool> {
     let queue = parent
         .protocol_queue
         .upgrade()
         .ok_or("modal parent's event queue retired")?;
     queue.borrow_mut().dispatch_pending(parent).map_err(err)?;
+    parent.poll_close();
+    let mut ask_child = false;
     for event in std::mem::take(&mut parent.events) {
         if let Event::Error(error) = event {
             return Err(error);
         }
-        if parent_event(&event) {
-            let closed = matches!(event, Event::Closed | Event::CloseRequested);
-            adapter.event(event, parent)?;
-            parent.closed |= closed;
+        if !parent.is_closed() && parent_event(&event) {
+            if matches!(event, Event::CloseRequested) {
+                ask_child |= parent.close_requests.defer_to_owner();
+            } else {
+                parent.deliver(event, adapter)?;
+            }
         }
     }
-    if !parent.closed {
+    if !parent.is_closed() {
         parent.finish_turn(adapter).map_err(String::from)?;
     }
-    Ok(())
+    Ok(ask_child)
 }
 
 delegate_noop!(Surface: ignore XdgWmDialogV1);
