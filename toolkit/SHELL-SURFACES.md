@@ -196,10 +196,11 @@ window.cancel_activation_token(request)
 - Hyalo decides validity (provenance + 10 s); a token is not a promise of focus. The
   dock passes it to Applications1 Launch untouched (contract §4).
 
-## 5. Per-window capture client
+## 5. Window and output capture client
 
 ```rust
 window.capture_window(identifier: &str, max: (u32, u32)) -> Result<CaptureId, CaptureFailure>
+window.capture_output(name: &str, max: (u32, u32)) -> Result<CaptureId, CaptureFailure>
 // later: Event::Capture { id, result: Result<Image, CaptureFailure> }
 window.cancel_capture(id)
 ```
@@ -210,7 +211,11 @@ window list and the capture managers: an app's window never sees the compositor'
 
 - Binds `ext_foreign_toplevel_list_v1` and keeps the live handle set (identifier, app_id,
   title). An identifier that is not in the list fails `NotFound` without a request.
-- Source from `ext_foreign_toplevel_image_capture_source_manager_v1`, one
+- For a screen, match the connector offered by the portal against a live
+  `wl_output.name`. A missing name fails `NotFound`. Removing the output stops
+  its pending frames even if the connector is immediately reused.
+- Source from `ext_foreign_toplevel_image_capture_source_manager_v1` or
+  `ext_output_image_capture_source_manager_v1`, one
   `ext_image_copy_capture_session_v1` per request, one frame, then destroyed. shm only in
   T1 (argb8888/xrgb8888 from the session's advertised formats); dmabuf later if measured
   necessary.
@@ -238,7 +243,7 @@ window list and the capture managers: an app's window never sees the compositor'
   success it never saw included) before the loop returns. An error return from the loop
   invalidates everything instead. The frame, session and shm buffer are destroyed at that moment; a late `ready`
   for a finished capture is dropped, never published as pixels.
-- Failure reasons map the protocol's: `Stopped` (window gone), `BufferConstraints`,
+- Failure reasons map the protocol's: `Stopped` (window or output gone), `BufferConstraints`,
   `Unknown`, plus `NotFound`, `Busy`, `TooLarge`, `Unsupported` (globals absent). A
   failed capture never returns stale pixels.
 - Lock: Hyalo stops sessions under ext-session-lock; the dock still zeroes its own cache

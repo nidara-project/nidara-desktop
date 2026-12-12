@@ -168,3 +168,34 @@ fn a_menu_of_windows_marks_nothing() {
     let t = s.semantics(nk_a11y::Node::new(1, nk_a11y::Role::Window, "Test"), 2);
     assert!(t.nodes.values().all(|n| !n.states.selected));
 }
+
+#[test]
+fn a_dialog_wraps_the_marking_grid_and_scrolls_to_the_last_row() {
+    let mut s = ViewState::new(100);
+    let windows = (0..10)
+        .map(|i| WindowEntry::new(format!("Window {i}"), None))
+        .collect();
+    let chooser = WindowChooser::new("wc", "Windows", "select", windows, None).marking(None);
+    let root = Node::scroll("dialog/scroll", chooser.into());
+    s.layout(
+        &root,
+        (800., 320.),
+        1.,
+        crate::tests::tokens().with_types(&crate::tests::types()),
+        &mut crate::tests::backend(),
+        Instant::now(),
+    );
+    // The dialog caps the view at 800 px. Four 208 px tiles cannot fit.
+    assert!(s.rect(&tile(3)).unwrap()[1] > s.rect(&tile(0)).unwrap()[1]);
+    s.request(&tile(0), false);
+    for i in [3, 6, 9] {
+        assert!(s.key(KeyInput::Down).is_none());
+        assert_eq!(s.focus(), Some(&tile(i)));
+    }
+    assert!(s.scroll_offset(&"dialog/scroll".into()).unwrap() > 0.);
+    let tree = s.semantics(nk_a11y::Node::new(1, nk_a11y::Role::Dialog, "Test"), 2);
+    assert!(tree.nodes.values().all(|n| !n.states.selected));
+    let (handled, action) = s.enter();
+    assert!(handled);
+    assert_eq!(action.unwrap().value, Some(Value::Index(9)));
+}

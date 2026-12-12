@@ -69,7 +69,17 @@ impl Component for WindowChooser {
         true
     }
     fn body(&self, cx: &Build<'_>) -> Node {
-        let columns = self.columns(cx.look);
+        let mut columns = self.columns(cx.look);
+        let f = &cx.look.tokens.focus;
+        let outline = f.gap + f.width;
+        if self.marks {
+            // A dialog can be narrower than the dock's popover. Reflow the
+            // tiles and use that same column count for keyboard navigation.
+            let t = cx.look.tokens.chooser;
+            let room = (cx.width - 2. * outline).max(0.);
+            let fit = (room / (t.picture.0 + 2. * t.padding)).floor() as usize;
+            columns = columns.min(fit.max(1));
+        }
         let rows = self
             .windows
             .chunks(columns)
@@ -115,9 +125,9 @@ impl Component for WindowChooser {
             stack.list_name = Some(self.name.clone());
         }
         if self.marks {
-            // Room inside the scroll for the focus's outline, drawn outside the tile.
-            let f = &cx.look.tokens.focus;
-            list = list.margin_px(f.gap + f.width, f.gap + f.width);
+            // The dialog or page already scrolls. A second viewport would
+            // catch scroll-to-focus even when this entire list is offscreen.
+            return list.margin_px(outline, outline);
         }
         // Given less height than its rows need, it scrolls, never growing past its room.
         Node::scroll(cx.key("scroll"), list)

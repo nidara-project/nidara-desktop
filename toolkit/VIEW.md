@@ -2590,7 +2590,9 @@ gallery's does).
   `hoverColor`, as a wallpaper tile's), and the focus has the kit's shared outline (§13.4).
   Seen in the share dialog (#1194): with the focus's fill, the first screen looked chosen
   while Share was still off. A reader hears a list box of options, the marked one
-  `selected`. The gallery's page shows one with a Share button.
+  `selected`. A marking chooser reduces the column count to fit a narrow view.
+  The page or dialog scrolls the whole group to reveal keyboard focus, so
+  neighbouring lists share one viewport. The gallery's page shows one with a Share button.
 - **In the dock.** `apps/shell/src/chooser.rs` holds the windows, their pictures (taken once,
   when it opens: owner, 2026-11-19) and the app's icon, and hands the chooser to an
   `nk::Popover`; a window chosen focuses it. It draws nothing of its own.
