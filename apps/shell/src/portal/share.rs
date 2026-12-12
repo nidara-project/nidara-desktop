@@ -6,11 +6,9 @@
 //! takes it with Share; the answer is the index of its line, and the chooser prints that line
 //! back (xdpw accepts only a line it offered).
 //!
-//! The pictures are taken before the dialog maps, or it would show itself: a screen through
-//! `grim`, as the shell's own screenshots are; a window through Hyalo's capture of it (its
-//! identifier is Hyalo's, the one the dock captures by), which only a layer surface may ask
-//! for, so a 1×1 transparent one lives on the background for as long as that takes. A
-//! picture that does not come leaves a quiet box; it never delays the question for long.
+//! Both pictures come from Hyalo's image-copy protocol, before the dialog maps.
+//! Only layer roots bind it. A transparent background layer lives for one
+//! bounded batch. No screenshot goes to a file or another process.
 use super::run::{Prompt, ask};
 use nk::assemblies::{Dialog, DialogAnswer, DialogButton, WindowChooser, WindowEntry};
 use nk::{Activated, Column, Label, Node, Space, Type, Value, Weight, Window};
@@ -22,17 +20,17 @@ use nk_wayland::{
 };
 use std::{
     collections::HashMap,
-    process::{Command, Stdio},
-    sync::{Arc, mpsc},
+    sync::Arc,
     time::{Duration, Instant},
 };
 
 /// A picture's size: twice the chooser's box, for a scale-2 screen.
 const PICTURE: (u32, u32) = (384, 240);
-/// grim's own downscale before ours: a 4K screen comes back 960 px wide.
-const GRIM_SCALE: &str = "0.25";
-const GRIM_DEADLINE: Duration = Duration::from_secs(4);
-/// How long the window pictures may take, all of them.
+/// At most two full-sized shm buffers and 32 MiB of finished thumbnails.
+/// Every source remains selectable if its picture is missing.
+const IN_FLIGHT: usize = 2;
+const MAX_PICTURES: usize = (32 << 20) / (PICTURE.0 as usize * PICTURE.1 as usize * 4);
+/// One budget for all screens and windows together.
 const CAPTURE_DEADLINE: Duration = Duration::from_millis(2500);
 /// Hyalo's list of windows reaches a new connection just after it maps.
 const LIST_GRACE: Duration = Duration::from_millis(500);
@@ -52,6 +50,17 @@ pub(crate) enum Source {
 }
 
 impl Source {
+    /// Identical monitors can have the same description. Keep the
+    /// connector at the front even when the caption must be ellipsized.
+    fn caption(&self, window: &str, position: usize) -> String {
+        match self {
+            Self::Screen { name, label, .. } if label != name => format!("{name} · {label}"),
+            Self::Screen { name, .. } => name.clone(),
+            Self::Window { title, .. } if title.trim().is_empty() => format!("{window} {position}"),
+            Self::Window { title, .. } => title.clone(),
+        }
+    }
+
     fn line(&self) -> usize {
         match self {
             Self::Screen { line, .. } | Self::Window { line, .. } => *line,
@@ -86,7 +95,7 @@ pub(crate) fn parse(lines: &[String]) -> Vec<Source> {
             let Some(title) = body[..open].strip_suffix(' ') else {
                 continue;
             };
-            if id.contains([')', '(']) {
+            if id.is_empty() || id.contains([')', '(']) {
                 continue;
             }
             out.push(Source::Window {
@@ -105,9 +114,19 @@ struct Model {
     screens: Vec<usize>,
     windows: Vec<usize>,
     chosen: Option<usize>,
-    /// Sources with a picture, set on the host under `picture_id`.
-    pictured: Vec<bool>,
+    pictures: HashMap<usize, Arc<Raster>>,
     changed: bool,
+}
+
+impl Drop for Model {
+    fn drop(&mut self) {
+        // The parentless host has released its references by now.
+        for (_, picture) in self.pictures.drain() {
+            if let Ok(picture) = Arc::try_unwrap(picture) {
+                picture.wipe();
+            }
+        }
+    }
 }
 
 fn picture_id(source: usize) -> String {
@@ -123,7 +142,7 @@ impl Model {
             .filter(|&i| matches!(sources[i], Source::Window { .. }))
             .collect();
         Self {
-            pictured: vec![false; sources.len()],
+            pictures: HashMap::new(),
             sources,
             screens,
             windows,
@@ -132,15 +151,13 @@ impl Model {
         }
     }
 
-    fn chooser(&self, key: &str, name: String, action: &str, of: &[usize]) -> Node {
+    fn chooser(&self, key: &str, name: String, action: &str, of: &[usize], window: &str) -> Node {
         let entries = of
             .iter()
-            .map(|&i| {
-                let title = match &self.sources[i] {
-                    Source::Screen { label, .. } => label.clone(),
-                    Source::Window { title, .. } => title.clone(),
-                };
-                WindowEntry::new(title, self.pictured[i].then(|| picture_id(i)))
+            .enumerate()
+            .map(|(n, &i)| {
+                let title = self.sources[i].caption(window, n + 1);
+                WindowEntry::new(title, self.pictures.contains_key(&i).then(|| picture_id(i)))
             })
             .collect();
         let marked = self.chosen.and_then(|c| of.iter().position(|&i| i == c));
@@ -176,7 +193,13 @@ impl Prompt for Model {
                     vec![
                         Label::new(format!("share/{kind}/heading"), text(key), heading.clone())
                             .into(),
-                        self.chooser(&format!("share/{kind}/chooser"), text(key), action, of),
+                        self.chooser(
+                            &format!("share/{kind}/chooser"),
+                            text(key),
+                            action,
+                            of,
+                            &text("widget.screenshot.mode.window"),
+                        ),
                     ],
                 )
                 .gap(Space::S2)
@@ -239,33 +262,21 @@ impl Prompt for Model {
         None
     }
 
-    fn prepare(&mut self, host: &mut Window) {
-        let mut pictures: HashMap<String, Arc<Raster>> = HashMap::new();
-        for &i in &self.screens {
-            if let Source::Screen { name, .. } = &self.sources[i] {
-                match screen_picture(name, i) {
-                    Ok(p) => {
-                        pictures.insert(picture_id(i), Arc::new(p));
-                    }
-                    Err(e) => eprintln!("nidara-shell: no picture of screen {name}: {e}"),
-                }
-            }
+    fn prepare(&mut self, host: &mut Window, current: &dyn Fn() -> bool) {
+        capture(&self.sources, &mut self.pictures, current);
+        if current() {
+            host.set_pictures(
+                self.pictures
+                    .iter()
+                    .map(|(&i, p)| (picture_id(i), p.clone()))
+                    .collect(),
+            );
         }
-        let windows: Vec<(usize, String)> = self
-            .windows
-            .iter()
-            .filter_map(|&i| match &self.sources[i] {
-                Source::Window { id, .. } => Some((i, id.clone())),
-                _ => None,
-            })
-            .collect();
-        for (i, p) in window_pictures(windows) {
-            pictures.insert(picture_id(i), Arc::new(p));
-        }
-        for (i, pictured) in self.pictured.iter_mut().enumerate() {
-            *pictured = pictures.contains_key(&picture_id(i));
-        }
-        host.set_pictures(pictures);
+    }
+
+    fn size_limit(&self, host: &Window) -> (u32, u32) {
+        // Let the kit measure its own columns, outline and dialog margins.
+        (host.look().frame.content.ceil() as u32, 640)
     }
 
     fn title(&self, exports: &Exports) -> Option<String> {
@@ -273,70 +284,22 @@ impl Prompt for Model {
     }
 }
 
-/// An output's name as Hyalo gives it (`DP-1`, `eDP-1`, `HDMI-A-1`): never an option of grim.
-fn output_name(name: &str) -> bool {
-    !name.starts_with('-')
-        && name.len() <= 64
-        && name
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
-}
-
-/// A screen as it is now, small. The file is ours alone (`$XDG_RUNTIME_DIR`) and goes at once.
-fn screen_picture(name: &str, n: usize) -> Result<Raster, String> {
-    if !output_name(name) {
-        return Err("not an output name".into());
+fn capture(
+    sources: &[Source],
+    pictures: &mut HashMap<usize, Arc<Raster>>,
+    current: &dyn Fn() -> bool,
+) {
+    if !current() || sources.is_empty() {
+        return;
     }
-    let dir = std::env::var_os("XDG_RUNTIME_DIR").ok_or("no runtime directory")?;
-    let path =
-        std::path::Path::new(&dir).join(format!("nidara-share-{}-{n}.png", std::process::id()));
-    let taken = (|| {
-        let mut child = Command::new("grim")
-            .args(["-o", name, "-s", GRIM_SCALE, "-t", "png", "-l", "0"])
-            .arg(&path)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .map_err(|e| format!("grim: {e}"))?;
-        let until = Instant::now() + GRIM_DEADLINE;
-        loop {
-            if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {
-                if !status.success() {
-                    return Err(format!("grim: {status}"));
-                }
-                break;
-            }
-            if Instant::now() >= until {
-                let _ = child.kill();
-                let _ = child.wait();
-                return Err("grim took too long".into());
-            }
-            std::thread::sleep(Duration::from_millis(20));
-        }
-        std::fs::read(&path).map_err(|e| e.to_string())
-    })();
-    let _ = std::fs::remove_file(&path);
-    let image = image::load_from_memory_with_format(&taken?, image::ImageFormat::Png)
-        .map_err(|e| e.to_string())?
-        .thumbnail(PICTURE.0, PICTURE.1)
-        .to_rgba8();
-    let (w, h) = image.dimensions();
-    Raster::from_rgba(w as u16, h as u16, image.into_raw())
-}
-
-/// The windows' pictures that came, by source, within CAPTURE_DEADLINE.
-fn window_pictures(windows: Vec<(usize, String)>) -> Vec<(usize, Raster)> {
-    if windows.is_empty() {
-        return Vec::new();
-    }
-    let (tx, rx) = mpsc::channel();
     let grab = Grab {
-        wanted: windows,
+        sources,
+        wanted: (0..sources.len()).collect(),
         pending: HashMap::new(),
         configured: None,
         deadline: Instant::now() + CAPTURE_DEADLINE,
-        done: tx,
+        pictures,
+        current,
     };
     let run = nk_wayland::run_layer(
         grab,
@@ -364,29 +327,28 @@ fn window_pictures(windows: Vec<(usize, String)>) -> Vec<(usize, Raster)> {
         Instant::now(),
     );
     if let Err(e) = run {
-        eprintln!("nidara-shell: no window pictures: {e}");
+        eprintln!("nidara-shell: no share pictures: {e}");
     }
-    rx.try_iter().collect()
 }
 
-/// The layer that asks for the windows' pictures: transparent, one pixel, on the background.
-struct Grab {
-    /// Not asked for yet: the source and Hyalo's identifier.
-    wanted: Vec<(usize, String)>,
+struct Grab<'a> {
+    sources: &'a [Source],
+    wanted: Vec<usize>,
     pending: HashMap<CaptureId, usize>,
     configured: Option<Instant>,
     deadline: Instant,
-    done: mpsc::Sender<(usize, Raster)>,
+    pictures: &'a mut HashMap<usize, Arc<Raster>>,
+    current: &'a dyn Fn() -> bool,
 }
 
-impl Application for Grab {
+impl Application for Grab<'_> {
     fn poll_interval_ms(&self) -> u32 {
         20
     }
 
     fn idle(&mut self, w: &mut Surface) -> nk_wayland::Result<()> {
         let now = Instant::now();
-        if now >= self.deadline {
+        if now >= self.deadline || !(self.current)() || self.pictures.len() >= MAX_PICTURES {
             w.close();
             return Ok(());
         }
@@ -394,19 +356,25 @@ impl Application for Grab {
             return Ok(());
         };
         let mut i = 0;
-        // The kit takes a few at a time and answers Busy past that: the rest wait a turn.
-        while i < self.wanted.len() {
-            let (source, id) = &self.wanted[i];
-            match w.capture_window(id, PICTURE) {
+        while i < self.wanted.len()
+            && self.pending.len() < IN_FLIGHT
+            && self.pending.len() + self.pictures.len() < MAX_PICTURES
+        {
+            let source = self.wanted[i];
+            let request = match &self.sources[source] {
+                Source::Screen { name, .. } => w.capture_output(name, PICTURE),
+                Source::Window { id, .. } => w.capture_window(id, PICTURE),
+            };
+            match request {
                 Ok(c) => {
-                    self.pending.insert(c, *source);
+                    self.pending.insert(c, source);
                     self.wanted.remove(i);
                 }
                 // Not listed yet: asked again on the next turn, for a moment.
                 Err(CaptureFailure::NotFound) if now < configured + LIST_GRACE => i += 1,
                 Err(CaptureFailure::Busy) => break,
                 Err(e) => {
-                    eprintln!("nidara-shell: no picture of window {id}: {e:?}");
+                    eprintln!("nidara-shell: no picture of source {source}: {e:?}");
                     self.wanted.remove(i);
                 }
             }
@@ -423,20 +391,27 @@ impl Application for Grab {
                 self.configured.get_or_insert_with(Instant::now);
             }
             Event::Capture { id, result } => {
-                if let Some(source) = self.pending.remove(&id) {
+                if let Some(source) = self.pending.remove(&id)
+                    && (self.current)()
+                    && Instant::now() < self.deadline
+                {
+                    #[cfg(test)]
+                    if let Ok(image) = &result {
+                        super::headless::observe_preview(&self.sources[source], image);
+                    }
                     match result
                         .map_err(|e| format!("{e:?}"))
                         .and_then(|i| Raster::from_rgba(i.width as u16, i.height as u16, i.rgba))
                     {
                         Ok(p) => {
-                            let _ = self.done.send((source, p));
+                            self.pictures.insert(source, Arc::new(p));
                         }
-                        Err(e) => eprintln!("nidara-shell: a window picture failed: {e}"),
+                        Err(e) => eprintln!("nidara-shell: a share picture failed: {e}"),
                     }
                 }
             }
             Event::Error(e) => {
-                eprintln!("nidara-shell: window pictures: {e}");
+                eprintln!("nidara-shell: share pictures: {e}");
                 w.close();
             }
             Event::CloseRequested => w.close(),
@@ -455,10 +430,9 @@ impl Application for Grab {
 }
 
 /// Ask which of `lines` to share; the answer is the index of a line, once, or `None`.
-pub(crate) fn open(
-    status: Arc<crate::shell1::Status>,
+pub(super) fn open(
+    request: super::Request,
     lines: Vec<String>,
-    withdrawn: async_channel::Receiver<()>,
 ) -> async_channel::Receiver<Option<usize>> {
     let sources = parse(&lines);
     if sources.is_empty() {
@@ -468,21 +442,11 @@ pub(crate) fn open(
         return rx;
     }
     let model = Model::new(sources);
-    // As wide as the widest chooser wants; Hyalo keeps it on the screen.
-    let most = model.screens.len().max(model.windows.len());
-    let width = (most.clamp(2, 4) as u32) * 208 + 64;
-    ask(
-        status,
-        "share",
-        withdrawn,
-        model,
-        |exports| Dialog {
-            title: crate::i18n::text_for(exports, "share.title"),
-            close_label: crate::i18n::text_for(exports, "settings.window.close"),
-            buttons: Vec::new(),
-        },
-        (width, 640),
-    )
+    ask(request, "share", model, |exports| Dialog {
+        title: crate::i18n::text_for(exports, "share.title"),
+        close_label: crate::i18n::text_for(exports, "settings.window.close"),
+        buttons: Vec::new(),
+    })
 }
 
 #[cfg(test)]
@@ -501,6 +465,7 @@ mod tests {
             "Window: notes (draft) — Editor (1a2b)",
             "Window:  (ff)",
             "Window: no identifier",
+            "Window: unnamed ()",
             "Window: a (b) c)",
             "Monitor:  DP-2",
             "Region: 0,0 10x10",
@@ -534,6 +499,22 @@ mod tests {
     }
 
     #[test]
+    fn captions_disambiguate_identical_monitor_models_and_untitled_windows() {
+        let sources = parse(&lines(&[
+            "Monitor: DP-1 Studio",
+            "Monitor: DP-2 Studio",
+            "Monitor: HDMI-1",
+            "Window:  (a)",
+            "Window:   (b)",
+        ]));
+        assert_eq!(sources[0].caption("Window", 1), "DP-1 · Studio");
+        assert_eq!(sources[1].caption("Window", 2), "DP-2 · Studio");
+        assert_eq!(sources[2].caption("Window", 3), "HDMI-1");
+        assert_eq!(sources[3].caption("Ventana", 1), "Ventana 1");
+        assert_eq!(sources[4].caption("Ventana", 2), "Ventana 2");
+    }
+
+    #[test]
     fn share_answers_the_marked_line_and_nothing_before_a_mark() {
         let mut m = Model::new(parse(&lines(&[
             "Region: ignored",
@@ -563,8 +544,10 @@ mod tests {
     }
 
     #[test]
-    fn only_output_names_reach_grim() {
-        assert!(output_name("DP-1") && output_name("HDMI-A-1") && output_name("eDP-1"));
-        assert!(!output_name("-o") && !output_name("a b") && !output_name("../x"));
+    fn withdrawn_preview_needs_no_display_and_never_opens_a_connection() {
+        let sources = parse(&lines(&["Monitor: DP-1", "Window: A (3)"]));
+        let mut pictures = HashMap::new();
+        capture(&sources, &mut pictures, &|| false);
+        assert!(pictures.is_empty());
     }
 }

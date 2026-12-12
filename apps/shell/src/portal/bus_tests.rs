@@ -86,6 +86,29 @@ fn denied(e: &zbus::Error) -> bool {
     matches!(e, zbus::Error::MethodError(name, _, _) if name.as_str() == "org.freedesktop.DBus.Error.AccessDenied")
 }
 
+async fn wait_open(shell: &Connection, handle: &str) {
+    let consent = shell
+        .object_server()
+        .interface::<_, Consent>(CONSENT_PATH)
+        .await
+        .unwrap();
+    let until = Instant::now() + Duration::from_secs(3);
+    while !consent
+        .get()
+        .await
+        .open
+        .lock()
+        .unwrap()
+        .contains_key(handle)
+    {
+        assert!(
+            Instant::now() < until,
+            "the question never opened: {handle}"
+        );
+        async_io::Timer::after(Duration::from_millis(10)).await;
+    }
+}
+
 /// Waits, a little, for the shell to forget every open question.
 async fn settled(shell: &Connection) -> bool {
     let until = Instant::now() + Duration::from_secs(3);
@@ -172,24 +195,7 @@ fn the_portals_close_and_the_caller_leaving_both_withdraw_the_question() {
 
         let waiting = ask(&backend, &shell, "/r/close");
         let close = async {
-            // Once it is open, the portal takes it back.
-            let consent = shell
-                .object_server()
-                .interface::<_, Consent>(CONSENT_PATH)
-                .await
-                .unwrap();
-            let until = Instant::now() + Duration::from_secs(3);
-            while !consent
-                .get()
-                .await
-                .open
-                .lock()
-                .unwrap()
-                .contains_key("/r/close")
-            {
-                assert!(Instant::now() < until, "the question never opened");
-                async_io::Timer::after(Duration::from_millis(20)).await;
-            }
+            wait_open(&shell, "/r/close").await;
             backend
                 .call_method(
                     shell.unique_name().map(|n| n.as_str()),
@@ -219,23 +225,7 @@ fn the_portals_close_and_the_caller_leaving_both_withdraw_the_question() {
             let _ = ask(&caller, &shell, "/r/gone").await;
         };
         let leave = async {
-            let consent = shell
-                .object_server()
-                .interface::<_, Consent>(CONSENT_PATH)
-                .await
-                .unwrap();
-            let until = Instant::now() + Duration::from_secs(3);
-            while !consent
-                .get()
-                .await
-                .open
-                .lock()
-                .unwrap()
-                .contains_key("/r/gone")
-            {
-                assert!(Instant::now() < until, "the question never opened");
-                async_io::Timer::after(Duration::from_millis(20)).await;
-            }
+            wait_open(&shell, "/r/gone").await;
             leaving.close().await.unwrap();
         };
         future::race(gone, leave).await;
@@ -244,5 +234,122 @@ fn the_portals_close_and_the_caller_leaving_both_withdraw_the_question() {
             "the caller gone, its question went too"
         );
         drop(held);
+    });
+}
+
+#[test]
+fn losing_the_backend_name_or_locking_retires_even_a_queued_question() {
+    let (_bus, address) = private_bus("retire");
+    future::block_on(async {
+        let status = Arc::new(Status::default());
+        status.update_alert_lock(false);
+        let _held = Slot::take(&status, SlotKind::Other).unwrap();
+        let shell = shell(&address, &status).await;
+        let backend = builder(&address)
+            .name(BACKEND)
+            .unwrap()
+            .build()
+            .await
+            .unwrap();
+        let (reply, ()) = future::zip(ask(&backend, &shell, "/r/lock"), async {
+            wait_open(&shell, "/r/lock").await;
+            status.update_alert_lock(true);
+            status.update_alert_lock(false);
+        })
+        .await;
+        assert_eq!(reply.unwrap().0, ENDED);
+        assert!(settled(&shell).await);
+
+        // The D-Bus connection stays up when a backend gives up its well-known name.
+        let (reply, ()) = future::zip(ask(&backend, &shell, "/r/change"), async {
+            wait_open(&shell, "/r/change").await;
+            backend.release_name(BACKEND).await.unwrap();
+        })
+        .await;
+        assert_eq!(reply.unwrap().0, ENDED);
+        assert!(settled(&shell).await);
+    });
+}
+
+#[test]
+fn a_ready_answer_cannot_outlive_a_close_a_lock_or_the_backend() {
+    let (_bus, address) = private_bus("late");
+    future::block_on(async {
+        let status = Arc::new(Status::default());
+        status.update_alert_lock(false);
+        let shell = shell(&address, &status).await;
+        let dbus = DBusProxy::new(&shell).await.unwrap();
+        let backend = builder(&address)
+            .name(BACKEND)
+            .unwrap()
+            .build()
+            .await
+            .unwrap();
+        let sender = backend.unique_name().unwrap();
+        for end in ["live", "withdraw", "lock", "lost owner"] {
+            let (withdraw, request) = Request::new(&status);
+            let (answer, result) = async_channel::bounded(1);
+            let (opened, ready) = async_channel::bounded(1);
+            let wait = request.wait(&dbus, sender, BACKEND, |_| {
+                opened.try_send(()).unwrap();
+                result
+            });
+            let reply = async {
+                ready.recv().await.unwrap();
+                if end == "lost owner" {
+                    backend.release_name(BACKEND).await.unwrap();
+                }
+                // The worker has answered. Invalidate the question in this
+                // same poll, before the service can deliver that answer.
+                let _ = answer.try_send(GRANTED);
+                match end {
+                    "withdraw" => {
+                        withdraw.close();
+                    }
+                    "lock" => {
+                        status.update_alert_lock(true);
+                        status.update_alert_lock(false);
+                    }
+                    _ => {}
+                }
+            };
+            let (got, ()) = future::zip(wait, reply).await;
+            assert_eq!(got.unwrap(), (end == "live").then_some(GRANTED), "{end}");
+        }
+    });
+}
+
+#[test]
+fn a_close_sent_immediately_after_access_cannot_leave_a_prompt_queued() {
+    let (_bus, address) = private_bus("immediate");
+    future::block_on(async {
+        let status = Arc::new(Status::default());
+        status.update_alert_lock(false);
+        let _held = Slot::take(&status, SlotKind::Other).unwrap();
+        let shell = shell(&address, &status).await;
+        let backend = builder(&address)
+            .name(BACKEND)
+            .unwrap()
+            .build()
+            .await
+            .unwrap();
+        for i in 0..10 {
+            let handle = format!("/r/fast{i}");
+            let close = async {
+                backend
+                    .call_method(
+                        shell.unique_name().map(|n| n.as_str()),
+                        CONSENT_PATH,
+                        Some("org.nidara.Shell.Consent"),
+                        "Close",
+                        &(handle.as_str(),),
+                    )
+                    .await
+                    .unwrap();
+            };
+            let (reply, ()) = future::zip(ask(&backend, &shell, &handle), close).await;
+            assert_eq!(reply.unwrap().0, ENDED);
+        }
+        assert!(settled(&shell).await);
     });
 }

@@ -2354,16 +2354,16 @@ goes back), and Deny / Allow (or the `deny_label` / `grant_label` the backend se
 
 Rules, all load-bearing:
 - **`org.nidara.Shell.Consent` is NOT an IPC command.** It is not a `Shell1` capability, a
-  `nidara-ipc` route or an MCP tool: nothing the agent drives can answer a consent prompt. It serves
+  `nidara-ipc` route or an MCP tool. It serves
   exactly one caller — the current owner of `org.freedesktop.impl.portal.desktop.nidara`, looked up
   at call time, with our UID — and answers anyone else `AccessDenied`. Owning the name lets a
   process ASK, never answer.
 - **Never grants by default** (tech-debt #89): Deny, Escape, closing the dialog, the app's
-  `Request.Close` (forwarded as `Close(handle)`), the backend leaving the bus, the session locking
+  `Request.Close` (forwarded as `Close(handle)`), the backend losing its name, the session locking
   (or being locked when it asks), a dialog that could not open and the shell missing all answer
   denied (1 or 2). Only the user pressing Allow answers 0.
 - **One question on screen at a time**: it waits in the prompt slot polkit's, Wi-Fi's and the
-  alerts' dialogs share (`prompts::Slot`, `SlotKind::Other`), behind polkit.
+  alerts' dialogs share (`prompts::Slot`, `SlotKind::Exclusive`), just like polkit.
 - **An agent with control of other apps pressing Allow** is not stopped here: that is one rule for
   every system dialog, part of the AI permissions' containment (#1069; owner, 2026-12-12).
 - **Remembering is the frontend's job**, not ours: for the interfaces that persist a decision,
@@ -2373,10 +2373,11 @@ Rules, all load-bearing:
   re-packing an existing `a{sv}` Variant with `new GLib.Variant("(ua{sv})", …)` throws inside the
   reply callback, the invocation is never answered, and the app hangs until its D-Bus timeout.
 
-Tested on a private bus (`apps/shell/src/portal/bus_tests.rs`, never a window): a stranger is
-refused, a locked session answers 2, `Close` and the caller leaving both withdraw. The two older
-probes, `scripts/dev/consent-portal-probe.sh` (the forwarding, with a fake shell) and
-`consent-dialog-probe.sh` (the TS ConsentService in a nested Hyprland), are the TS shell's record.
+Private bus tests in `apps/shell/src/portal/bus_tests.rs` check ownership, immediate withdrawal,
+lock cycles and late replies. For both dialogs, see `apps/shell/PORTALS.md` and
+`apps/shell/portal-check.py` for the private Hyalo run with the actual desktop portal, GJS helpers,
+AT-SPI and PipeWire. The older probes `scripts/dev/consent-portal-probe.sh` (fake shell) and
+`consent-dialog-probe.sh` (nested Hyprland) cover the TS path.
 
 ### Sharing the screen: xdpw asks, the shell draws the picker (2026-10-13, #683; Rust #1194)
 
@@ -2401,20 +2402,26 @@ picks in NIDARA's picker:
   (`.marking(chosen)`, VIEW.md §31): Screens and Windows, one choice across both. Share, the
   default button, stays disabled until a tile is marked; Cancel, Escape or closing answer -1 and
   the portal returns 1 (cancelled by the user).
-- **Pictures are taken before it maps**, or a picture would contain the picker: a screen through
-  `grim -o <output> -s 0.25` into `$XDG_RUNTIME_DIR`, read and deleted at once; a window through
-  Hyalo's capture of it, which only a LAYER surface may ask for (nk-wayland binds the window list
-  for layer roots alone), so a transparent 1×1 layer on the background lives for as long as the
-  captures take (2.5 s at most). A picture that does not come leaves a quiet box.
+- **Pictures are taken before it maps** so the picker cannot appear in its own preview.
+  A transparent 1×1 background layer asks Hyalo for both kinds through nk-wayland's
+  `capture_output` (exact connector) and `capture_window` (toplevel identifier).
+  Both use `ext-image-copy-capture`, without external helpers or screenshot files.
+  They share one 2.5 s budget with two frames in flight and 32 MiB for thumbnails.
+  Lock or withdrawal stops the batch. A missing frame leaves a quiet box.
 - **Not an IPC command, never shares by default** — the consent prompt's rules. The chooser has no
   bus name of its own to compare, so the caller is checked by its process ANCESTRY: a process up to
   four levels above it must run `/usr/lib/xdg-desktop-portal-wlr` (`/proc/<pid>/exe`, the full
   path), all with our UID; anyone else gets `AccessDenied` (tested on a private bus). The caller
-  leaving, the session locking or a picker that could not open answer -1.
+  leaving, loss of the wlr backend, the session locking or a picker that could not open
+  answer -1. Watching the backend name can only withdraw the question.
+- **Upstream limit** (xdpw 0.8.4). During SelectSources, xdpw waits synchronously for the
+  chooser. An app's Request.Close or disappearance can leave both processes alive and
+  the dialog open. A late Share after Request.Close can still start a stream.
+  `Choose(as)` receives only source lines. See the separate failing probes in
+  `apps/shell/PORTALS.md` before accepting the installed path.
 - **Verified live, 2026-10-13** (the TS picker), xdpw 0.8.4 run from its package against the
   owner's session with the repo's chooser: Share → a PipeWire stream of DP-1; Cancel → SelectSources
   answers 1.
-  the repo's chooser: Share → a PipeWire stream of DP-1; Cancel → SelectSources answers 1.
 
 **Settings → Apps edits those decisions** through `ui/shell/core/PermissionStore.ts` (a D-Bus client of
 `org.freedesktop.impl.portal.PermissionStore`, no UI): three states as the store has them — no entry =

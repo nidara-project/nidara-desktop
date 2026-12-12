@@ -227,7 +227,7 @@ mod tests {
     fn polkit_declines_display_preview_and_defers_power_until_lock() {
         let status = Arc::new(Status::default());
         status.update_alert_lock(false);
-        let _polkit = crate::prompts::Slot::take(&status, SlotKind::Polkit).unwrap();
+        let _polkit = crate::prompts::Slot::take(&status, SlotKind::Exclusive).unwrap();
 
         let display = open(
             status.clone(),

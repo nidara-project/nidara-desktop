@@ -93,7 +93,7 @@ impl Question {
                 });
             } else {
                 eprintln!(
-                    "nidara-shell: consent choice {id:?} has {} options, not drawn; answering its initial {initial:?}",
+                    "nidara-shell: keeping the initial value for a consent choice with {} options",
                     values.len()
                 );
                 question.fixed.push((id, initial));
@@ -118,8 +118,8 @@ struct Model {
 
 /// The app's icon from the shell's one icon memory: its id as given, or with `.desktop`
 /// (catalogue ids carry the suffix), as the notifications find their sender's.
-fn app_icon(app_id: &str) -> Option<std::sync::Arc<nk_render::Raster>> {
-    if app_id.is_empty() {
+fn app_icon(app_id: &str, current: &dyn Fn() -> bool) -> Option<std::sync::Arc<nk_render::Raster>> {
+    if app_id.is_empty() || !current() {
         return None;
     }
     let memory = crate::icon_memory::global()?;
@@ -132,7 +132,7 @@ fn app_icon(app_id: &str) -> Option<std::sync::Arc<nk_render::Raster>> {
         if let Some(asset) = memory.get(&key) {
             return Some(asset.raster.clone());
         }
-        if memory.unavailable(&key) || Instant::now() >= until {
+        if !current() || memory.unavailable(&key) || Instant::now() >= until {
             return None;
         }
         std::thread::sleep(Duration::from_millis(20));
@@ -256,8 +256,8 @@ impl Prompt for Model {
         Answer::Ended
     }
 
-    fn prepare(&mut self, host: &mut Window) {
-        if let Some(icon) = app_icon(&self.question.app_id) {
+    fn prepare(&mut self, host: &mut Window, current: &dyn Fn() -> bool) {
+        if let Some(icon) = app_icon(&self.question.app_id, current) {
             host.set_pictures(HashMap::from([(ICON_ID.to_owned(), icon)]));
             self.icon = true;
         }
@@ -265,16 +265,11 @@ impl Prompt for Model {
 }
 
 /// Ask; the answer arrives once, `Ended` whenever the user did not answer.
-pub(crate) fn open(
-    status: std::sync::Arc<crate::shell1::Status>,
-    question: Question,
-    withdrawn: async_channel::Receiver<()>,
-) -> async_channel::Receiver<Answer> {
+pub(super) fn open(request: super::Request, question: Question) -> async_channel::Receiver<Answer> {
     let title = question.title.clone();
     ask(
-        status,
+        request,
         "consent",
-        withdrawn,
         Model {
             question,
             icon: false,
@@ -285,7 +280,6 @@ pub(crate) fn open(
             close_label: crate::i18n::text_for(exports, "settings.window.close"),
             buttons: Vec::new(),
         },
-        (440, 385),
     )
 }
 

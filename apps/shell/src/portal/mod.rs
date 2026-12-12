@@ -10,15 +10,14 @@
 //! ```
 //!
 //! The trust boundary is polkit's kind:
-//! - Neither is a Shell1 capability or an IPC command: nothing `nidara-ipc`, the agent or MCP
-//!   can reach answers them.
+//! - No Shell1 capability, IPC command or MCP verb answers a question.
 //! - Each serves one caller, checked on every call: Consent the current owner of the portal
 //!   backend's name, ScreenShare a chooser started by xdg-desktop-portal-wlr (its process
 //!   ancestry, by full path). Both with our UID.
 //! - Owning the backend's name, or starting a chooser, lets a process ASK, never answer.
-//! - Nothing is granted by default. A refusal, Escape, closing the dialog, the portal's
-//!   `Close`, the caller leaving the bus, the session locking or a dialog that could not open
-//!   all answer "denied".
+//! - A refusal, Escape, window close, Consent.Close, loss of a caller, session lock or
+//!   failure to open cannot grant access. ScreenShare receives no request handle:
+//!   see apps/shell/PORTALS.md for the xdpw 0.8.4 withdrawal limitation.
 //!
 //! Keeping an agent with control of other apps from pressing Allow is not here: it is one rule
 //! for every system dialog, made with the AI permissions' containment (#1069, owner 12-12).
@@ -46,6 +45,7 @@ pub const SHARE_PATH: &str = "/org/nidara/Shell/ScreenShare";
 const BACKEND: &str = "org.freedesktop.impl.portal.desktop.nidara";
 /// xdpw runs the chooser (`config/portal/xdpw-nidara.conf`) under `sh -c`.
 const XDPW: &str = "/usr/lib/xdg-desktop-portal-wlr";
+const WLR_BACKEND: &str = "org.freedesktop.impl.portal.desktop.wlr";
 /// How far up from the chooser xdpw may be: the chooser, its `sh`, xdpw.
 const ANCESTRY: usize = 4;
 
@@ -152,39 +152,77 @@ async fn from_xdpw(dbus: &DBusProxy<'_>, sender: &UniqueName<'_>) -> Result<(), 
     }
 }
 
-/// Waits for `answer` unless the caller leaves the bus, or the question is taken back,
-/// first; `None` then.
-async fn unless_gone<T>(
-    dbus: &DBusProxy<'_>,
-    sender: &UniqueName<'_>,
-    answer: async_channel::Receiver<T>,
+/// Captured at receipt, before the first bus round trip. A lock followed by
+/// an unlock cannot revive a question, even while checking its caller.
+#[derive(Clone)]
+struct Request {
+    status: Arc<Status>,
+    generation: Option<usize>,
     withdrawn: async_channel::Receiver<()>,
-) -> Result<Option<T>, Error> {
-    let mut gone = dbus
-        .receive_name_owner_changed_with_args(&[(0, sender.as_str())])
-        .await?;
-    if !dbus
-        .name_has_owner(sender.clone().into())
-        .await
-        .unwrap_or(false)
-    {
-        return Ok(None);
-    }
-    let ended = async {
-        // Any change of owner of a unique name is its end; nothing is ever sent on
-        // `withdrawn`, so its `recv` returns only when it is closed.
-        future::race(
-            async {
-                let _ = gone.next().await;
-            },
-            async {
-                let _ = withdrawn.recv().await;
+}
+
+impl Request {
+    fn new(status: &Arc<Status>) -> (async_channel::Sender<()>, Self) {
+        let (withdraw, withdrawn) = async_channel::bounded(1);
+        (
+            withdraw,
+            Self {
+                status: status.clone(),
+                generation: status.unlocked_generation(),
+                withdrawn,
             },
         )
-        .await;
-        None
-    };
-    Ok(future::race(async { answer.recv().await.ok() }, ended).await)
+    }
+
+    fn current(&self) -> bool {
+        self.generation.is_some()
+            && self.status.unlocked_generation() == self.generation
+            && !self.withdrawn.is_closed()
+    }
+
+    /// Subscribe before opening a window. The consent backend can lose its
+    /// well-known name without leaving the bus. The chooser has only its
+    /// unique name. In either case recheck after subscribing and before
+    /// returning an answer, giving withdrawal priority over a ready reply.
+    async fn wait<T>(
+        &self,
+        dbus: &DBusProxy<'_>,
+        sender: &UniqueName<'_>,
+        watched: &str,
+        open: impl FnOnce(Self) -> async_channel::Receiver<T>,
+    ) -> Result<Option<T>, Error> {
+        if !self.current() {
+            return Ok(None);
+        }
+        let mut gone = dbus
+            .receive_name_owner_changed_with_args(&[(0, watched)])
+            .await?;
+        let owns_name = || async {
+            dbus.get_name_owner(watched.try_into().expect("validated bus name"))
+                .await
+                .is_ok_and(|owner| owner.as_str() == sender.as_str())
+        };
+        if !owns_name().await || !self.current() {
+            return Ok(None);
+        }
+        let ended = async {
+            future::or(
+                async {
+                    let _ = gone.next().await;
+                },
+                async {
+                    let _ = self.withdrawn.recv().await;
+                },
+            )
+            .await;
+            None
+        };
+        let answer = async {
+            let answer = open(self.clone()).recv().await.ok()?;
+            (owns_name().await && self.current()).then_some(answer)
+        };
+        Ok(future::or(ended, answer).await)
+    }
 }
 
 /// `org.nidara.Shell.Consent`: an app may, or may not, use something only the user grants.
@@ -219,12 +257,12 @@ impl Consent {
         #[zbus(header)] header: Header<'_>,
         #[zbus(connection)] connection: &zbus::Connection,
     ) -> Result<(u32, HashMap<String, OwnedValue>), Error> {
+        let (withdraw, request) = Request::new(&self.status);
         let sender = sender(&header)?;
         let dbus = DBusProxy::new(connection).await?;
         from_backend(&dbus, &sender).await?;
         let question = consent::Question::read(app_id, title, subtitle, body, &options);
         let fixed = question.fixed.clone();
-        let (withdraw, withdrawn) = async_channel::bounded::<()>(1);
         if let Some(old) = self
             .open
             .lock()
@@ -232,19 +270,24 @@ impl Consent {
             .insert(handle.clone(), withdraw.clone())
         {
             old.close();
+            self.status.wake_prompt_waiters();
         }
-        let answer = consent::open(self.status.clone(), question, withdrawn.clone());
-        let result = unless_gone(&dbus, &sender, answer, withdrawn).await;
-        // Taken back: a question still waiting for the slot stops waiting.
-        withdraw.close();
-        self.status.wake_prompt_waiters();
-        {
+        let result = request
+            .wait(&dbus, &sender, BACKEND, |r| consent::open(r, question))
+            .await;
+        // A Close or replacement that won the handle also wins over a late answer.
+        let current = {
             let mut open = self.open.lock().unwrap();
             if open.get(&handle).is_some_and(|s| s.same_channel(&withdraw)) {
                 open.remove(&handle);
+                request.current()
+            } else {
+                false
             }
-        }
-        let (code, mut choices) = match result? {
+        };
+        withdraw.close();
+        self.status.wake_prompt_waiters();
+        let (code, mut choices) = match result?.filter(|_| current) {
             Some(consent::Answer::Granted(choices)) => (GRANTED, choices),
             Some(consent::Answer::Refused(choices)) => (REFUSED, choices),
             Some(consent::Answer::Ended) | None => (ENDED, Vec::new()),
@@ -302,12 +345,24 @@ impl ScreenShare {
         #[zbus(header)] header: Header<'_>,
         #[zbus(connection)] connection: &zbus::Connection,
     ) -> Result<i32, Error> {
+        let (withdraw, request) = Request::new(&self.status);
         let sender = sender(&header)?;
         let dbus = DBusProxy::new(connection).await?;
+        // xdpw can die with its GJS child still waiting on Choose. Watch
+        // its name before checking ancestry. The name can only withdraw
+        // a question, never authorize one.
+        let mut backend = dbus
+            .receive_name_owner_changed_with_args(&[(0, WLR_BACKEND)])
+            .await?;
         from_xdpw(&dbus, &sender).await?;
-        let (withdraw, withdrawn) = async_channel::bounded::<()>(1);
-        let answer = share::open(self.status.clone(), lines, withdrawn.clone());
-        let result = unless_gone(&dbus, &sender, answer, withdrawn).await;
+        let result = future::or(
+            async {
+                let _ = backend.next().await;
+                Ok(None)
+            },
+            request.wait(&dbus, &sender, sender.as_str(), |r| share::open(r, lines)),
+        )
+        .await;
         // The chooser gone: a question still waiting for the slot stops waiting.
         withdraw.close();
         self.status.wake_prompt_waiters();
@@ -320,6 +375,8 @@ impl ScreenShare {
 
 #[cfg(test)]
 mod bus_tests;
+#[cfg(test)]
+mod headless;
 
 #[cfg(test)]
 mod tests {
@@ -381,4 +438,3 @@ mod tests {
         assert!(!started_by(14, Path::new(XDPW), 1000, deep));
     }
 }
-
