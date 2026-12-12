@@ -555,14 +555,9 @@ pub fn translucent(surface: &WlSurface, geo: Rectangle<i32, Logical>, radius: f6
     Rectangle::subtract_rects_many([geo], opaque).iter().any(|u| u.size.w > 0 && u.size.h > 0 && !in_a_corner(u))
 }
 
-/// What one window looks like: whether it is rounded and blurred behind, and why not.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize)]
-pub struct Look {
-    pub rounded: bool,
-    pub backdrop: bool,
-    /// Translucent without a declared background, it blurs at the user's level (a rule).
-    pub follow_level: bool,
-}
+// What one window looks like (whether it is rounded and blurred behind) goes over the IPC in
+// each window, so it is nidara-hyalo-ipc's (#1071).
+pub use nidara_hyalo_ipc::Look;
 
 /// The size of a surface's buffer as it is shown, logical.
 fn surface_size(surface: &WlSurface) -> Option<Size<i32, Logical>> {

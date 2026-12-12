@@ -1428,6 +1428,7 @@ dependencies = [
  "image",
  "nidara-access",
  "nidara-corner",
+ "nidara-hyalo-ipc",
  "pangocairo",
  "png",
  "regex-automata",

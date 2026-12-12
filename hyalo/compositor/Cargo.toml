@@ -23,6 +23,8 @@ png = "0.18"
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# Hyalo's IPC types, shared with every client of the socket (#1071).
+nidara-hyalo-ipc = { path = "../../crates/nidara-hyalo-ipc" }
 thiserror = "2"
 toml = "0.9"
 tracing = "0.1.37"
