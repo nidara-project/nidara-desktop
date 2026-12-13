@@ -20,9 +20,10 @@
 // core of the protocol.
 //
 // Governance: Settings → AI. `org.nidara.ai allow-mcp` is re-read on every call, so
-// flipping the toggle takes effect live (off = every tool refuses). The
-// finer gates (allowConfigWrite, allowScreenshot) are enforced downstream by
-// the shell itself — this is a consent layer, not a security boundary.
+// flipping the toggle takes effect live (off = every tool refuses). It starts OFF,
+// like every gate, and a policy this server cannot read is a refusal (F7). The
+// finer gates (allowConfigWrite, allowScreenshot) are enforced downstream, by the
+// session's own access check — this is a consent layer, not a security boundary.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import GLib from "gi://GLib"
@@ -82,11 +83,12 @@ function textFile(path) {
     return new TextDecoder().decode(bytes)
 }
 
+// Off unless the user turned it on: no schema, no key or an unreadable value is OFF.
 function mcpEnabled() {
-    return aiSetting("allow-mcp") !== false
+    return aiSetting("allow-mcp") === true
 }
 
-// Computer-use (third-party perception) defaults OFF — opposite of the others.
+// Computer-use (third-party perception) defaults OFF, like every gate.
 function computerUseEnabled() {
     return aiSetting("allow-computer-use") === true
 }

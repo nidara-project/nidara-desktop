@@ -52,9 +52,12 @@ disclosure. Thank you for helping keep Nidara users safe.
 
 ## Scope notes
 
-Nidara's most security-relevant surface is the **AI agent**. Computer-use and the
-MCP server are **off by default** and gated behind explicit consent in
-Settings → AI. Reports are especially valuable when they concern:
+Nidara's most security-relevant surface is the **AI agent**. Every permission in
+Settings → AI is **off by default**: the MCP server, changing settings, screenshots,
+closing windows, the Assistant reading or writing its files, and seeing or acting in
+other applications. Each is granted there explicitly. A program that cannot read
+those settings treats every permission as off. Reports are especially valuable when
+they concern:
 
 - the agent acting without its corresponding consent gate,
 - the installer (`install.sh`) or the update mechanism (`nidara-update`),

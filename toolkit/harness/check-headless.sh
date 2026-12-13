@@ -15,6 +15,12 @@ case "${1:-}" in
         exit "$rc"
         ;;
     --inner)
+        # Every gate starts off (F7). The private checks capture the screen, close their
+        # windows and change settings, written when those three started on: grant them in
+        # this disposable keyfile. Control stays off; a check that needs it turns it on.
+        for gate in allow-screenshot allow-window-close allow-config-write; do
+            gsettings set org.nidara.ai "$gate" true
+        done
         export HYALO_CONTROL="$NK_HARNESS_RUN/control"
         mkfifo "$HYALO_CONTROL"
         export HYALO_CONFIG=${NK_HARNESS_HYALO_CONFIG:-/dev/null} HYALO_SETTINGS="$NK_HARNESS_RUN/settings.toml" HYALO_A11Y_MANAGER=1

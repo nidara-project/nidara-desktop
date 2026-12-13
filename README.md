@@ -301,8 +301,9 @@ so you pick from what actually exists. Prefer to keep everything on your machine
 API key is stored in the desktop **keyring** (libsecret), never in a config file.
 
 What it is allowed to do is yours to set. Out of the box it can read Nidara's own state and
-change settings; reaching *outside* Nidara — perceiving or controlling other applications — is
-**off by default**, and so is letting it write the config files that can schedule commands. While
+nothing more: changing settings, screenshots, closing windows, reading or writing its files and
+reaching *outside* Nidara — perceiving or controlling other applications — are all **off by
+default**, each one yours to grant in **Settings → AI**. While
 it is granted control of your apps the bar shows a live indicator, and `Super + Shift + Escape`
 revokes it instantly.
 
@@ -317,9 +318,10 @@ connect an agent, just tell it:
 
 That manifest is installed for you (and kept up to date — it's the one file in the config dir
 the installer manages). Claude Code users who open a session inside `~/.config/nidara/`
-get it auto-discovered. Everything an agent can do is governed by the consent toggles in
-**Settings → AI** — config writes, screenshots and the MCP server itself can each be switched
-off at any time, taking effect immediately.
+get it auto-discovered. The MCP server starts **off**: turn it on in **Settings → AI** first.
+Everything an agent can do is governed by the consent toggles there — the MCP server itself,
+config writes, screenshots and the rest start off, and each can be switched on or off at any
+time, taking effect immediately.
 
 ---
 

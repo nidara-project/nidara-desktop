@@ -65,7 +65,7 @@ const MAX_DEPTH = 40        // a11y trees can be deep; guard runaway recursion
 const DEADLINE_MS = 4000    // soft budget: bail out of a slow/huge tree gracefully
 
 // ── gate ─────────────────────────────────────────────────────────────────────
-// Defaults OFF: no schema → disabled (opposite of allowMcp).
+// Defaults OFF: no schema → disabled, like every gate.
 function computerUseEnabled() {
     return aiSetting("allow-computer-use") === true
 }
