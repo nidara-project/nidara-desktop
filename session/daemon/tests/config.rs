@@ -207,6 +207,50 @@ fn error_name(e: zbus::Error) -> String {
 type Updated = (u64, u64, HashMap<String, OwnedValue>);
 
 #[tokio::test(flavor = "multi_thread")]
+async fn anyone_can_stop_control_but_neither_write_path_can_grant_it() {
+    let mut env = setup();
+    env.gsettings_set("org.nidara.ai", "allow-computer-use", "true");
+    env.start();
+    let conn = connect(&env.address).await;
+    wait_for_config(&conn).await;
+    // The test client is external even if both ordinary gates are open. Check the
+    // legacy string spelling as well as a native boolean.
+    for gate in GATES {
+        let denied = call::<()>(&conn, "Set", &(gate, Value::from("YES")))
+            .await
+            .unwrap_err();
+        assert_eq!(error_name(denied), "org.nidara.Config1.Error.AccessDenied");
+    }
+    for _ in 0..2 {
+        call::<()>(&conn, "RevokeComputerControl", &())
+            .await
+            .unwrap();
+        let state: HashMap<String, OwnedValue> = call(
+            &conn,
+            "Get",
+            &(vec![
+                "ai.allowComputerUse",
+                "ai.allowComputerControl",
+                "ai.allowConfigWrite",
+            ],),
+        )
+        .await
+        .unwrap();
+        assert!(!bool::try_from(state["ai.allowComputerControl"].clone()).unwrap());
+        assert!(bool::try_from(state["ai.allowComputerUse"].clone()).unwrap());
+        assert!(bool::try_from(state["ai.allowConfigWrite"].clone()).unwrap());
+    }
+    let denied = call::<(u64, OwnedValue)>(
+        &conn,
+        "Apply",
+        &("ai.allowComputerControl", Value::from(true)),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(error_name(denied), "org.nidara.Config1.Error.AccessDenied");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn config1_snapshot_apply_gate_and_other_writers() {
     let mut env = setup();
     // Both gates are closed here, so an external writer is refused.

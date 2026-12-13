@@ -946,6 +946,15 @@ client and carries no setting logic (`toolkit/PHASE1.md`, D1). Members, only eve
   provider/model/key) come with the Assistant's port (owner, 2026-11-29): nothing they guard
   runs in the Rust session. A Settings built from the tree is not the installed one, so it is
   refused the gates — that is the check working.
+- **Permission activation (#1069)**. Both Config1 setters check the caller before
+  prompting and at the write. A grant also needs a fresh `auth_self` challenge on the
+  system bus for that exact schema key. The shell's polkit agent handles the secret.
+  Never grant on an implicit yes or a reusable answer. Keep the GLib store free while
+  waiting and the Hyalo activity watch alive through the effect. Settings shows the
+  effective value while waiting. An `Unconfirmed` error ends the request without replay.
+  Revocation is immediate. `disableComputerControl` sets false locally, then calls
+  `RevokeComputerControl()` to invalidate even a pending grant with no value change.
+  Never infer process isolation from MCP membership or from GSettings.
 - Checked in the Hyalo smoke by `scripts/ci/config-service-check.py` (13 assertions).
 - 🔴 `Get` takes a LIST (`as`) and answers `a{sv}`. A fixture or client written from memory as
   `Get(s) → v` passes against itself and fails against the shell (#862's first fixture did).

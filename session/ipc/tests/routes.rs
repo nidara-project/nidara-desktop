@@ -240,6 +240,9 @@ fn absent_or_wrong_interface_is_failure_and_no_activation() {
 struct Config(Arc<Mutex<Vec<String>>>);
 #[zbus::interface(name = "org.nidara.Config1")]
 impl Config {
+    fn revoke_computer_control(&self) {
+        self.0.lock().unwrap().push("revoke".into());
+    }
     fn describe(&self) -> String {
         r#"{"test.bool":{"type":"boolean","available":true},"test.number":{"type":"number","available":true},"test.string":{"type":"string","available":true},"wallpaper.transition":{"type":"enum","available":true},"wallpaper.current":{"type":"string","available":true}}"#.into()
     }
@@ -256,6 +259,78 @@ impl Config {
         Ok((42, value))
     }
 }
+#[test]
+fn the_kill_switch_also_withdraws_an_unanswered_request() {
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(1)
+        .enable_all()
+        .build()
+        .unwrap();
+    let _entered = runtime.enter();
+    let bus = Bus::new();
+    let calls = Arc::new(Mutex::new(vec![]));
+    let c = conn(&bus);
+    c.object_server()
+        .at("/org/nidara/Config", Config(calls.clone()))
+        .unwrap();
+    c.request_name("org.nidara.Config").unwrap();
+    // In CI there may be no installed Nidara schemas. Give this private client
+    // the checkout schema and a fresh, private keyfile with control OFF.
+    let schemas = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("stop-{}", std::process::id()));
+    std::fs::create_dir_all(&schemas).unwrap();
+    let compile = Command::new("glib-compile-schemas")
+        .arg("--targetdir")
+        .arg(&schemas)
+        .arg(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../config/gsettings"))
+        .status()
+        .unwrap();
+    assert!(compile.success());
+    let stop = |address: &str| {
+        Command::new(env!("CARGO_BIN_EXE_nidara-ipc"))
+            .env("DBUS_SESSION_BUS_ADDRESS", address)
+            .env("GSETTINGS_SCHEMA_DIR", &schemas)
+            .env("GSETTINGS_BACKEND", "keyfile")
+            .env("XDG_CONFIG_HOME", &schemas)
+            .args(["--session=rust", "disableComputerControl"])
+            .output()
+            .unwrap()
+    };
+    let out = stop(&bus.address);
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert_eq!(*calls.lock().unwrap(), ["revoke"]);
+    c.release_name("org.nidara.Config").unwrap();
+    let out = stop(&bus.address);
+    assert!(
+        out.status.success(),
+        "revocation must still work without sessiond: {}",
+        stderr(&out)
+    );
+    let old = conn(&bus);
+    old.object_server()
+        .at("/org/nidara/Config", Legacy(Arc::default()))
+        .unwrap();
+    old.request_name("org.nidara.Config").unwrap();
+    let out = stop(&bus.address);
+    assert!(
+        !out.status.success(),
+        "a live service must acknowledge the stop"
+    );
+    assert!(stderr(&out).contains("Unavailable"));
+    let stored = schemas.join("glib-2.0/settings/keyfile");
+    std::fs::create_dir_all(stored.parent().unwrap()).unwrap();
+    std::fs::write(&stored, "[org/nidara/ai]\nallow-computer-control=true\n").unwrap();
+    let out = stop("unix:path=/no-such-bus-here");
+    let after = std::fs::read_to_string(stored).unwrap();
+    assert!(after.contains("allow-computer-control=false"), "{after}");
+    assert!(
+        out.status.success(),
+        "local stop without a bus: {}",
+        stderr(&out)
+    );
+    std::fs::remove_dir_all(schemas).unwrap();
+}
+
 #[test]
 fn config_uses_typed_values_and_owner_denial() {
     let runtime = tokio::runtime::Builder::new_multi_thread()

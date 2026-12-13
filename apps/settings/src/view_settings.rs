@@ -656,9 +656,9 @@ impl Model {
             })
         }
         s.available()
-            && s.store()
-                .and_then(|s| s.key(key))
-                .is_some_and(|k| k.available && k.writable())
+            && s.store().and_then(|s| s.key(key)).is_some_and(|k| {
+                k.available && k.writable() && !(k.settings_only() && s.pending(key))
+            })
             && (self.selected() == Some(crate::bar::CLOCK_PAGE)
                 && crate::bar::CLOCK_KEYS.contains(&key)
                 || self.selected().and_then(|id| e.page(id)).is_some_and(|p| {
@@ -1307,7 +1307,9 @@ impl Model {
                         continue;
                     }
                     let language = key == crate::region::LANGUAGE;
+                    let pending = entry.settings_only() && s.pending(key);
                     let disabled = !s.available()
+                        || pending
                         || !entry.writable()
                         || language && (self.region.waiting() || s.pending(key))
                         || sensitive_when.as_ref().is_some_and(|p| !p.holds(s));
@@ -1318,7 +1320,15 @@ impl Model {
                             .ok_or_else(|| format!("{key}: no title"))?;
                         let language_status =
                             language.then(|| self.region.language_status(e)).flatten();
-                        let subtitle = language_status
+                        let authenticating = pending && entry.value == Some(Value::Bool(false));
+                        let subtitle = authenticating
+                            .then(|| {
+                                e.optional_text(
+                                    "settings.ai.auth-pending",
+                                    "Waiting for authentication…",
+                                )
+                            })
+                            .or(language_status)
                             .or_else(|| self.errors.get(key).map(String::as_str))
                             .or(ui["subtitle"].as_str());
                         let shown = self
@@ -1526,6 +1536,10 @@ fn failure(error: &ApplyError, e: &Exports) -> String {
         ApplyError::Denied(_) => e.optional_text(
             "settings.native.denied",
             "Not allowed from this copy of Settings. Reopen Settings to change it.",
+        ),
+        ApplyError::Unconfirmed => e.optional_text(
+            "settings.ai.unconfirmed",
+            "Permission not confirmed. Try again to enable it.",
         ),
         ApplyError::NoReply | ApplyError::Unavailable => config_unavailable(e),
     }

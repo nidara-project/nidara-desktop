@@ -848,6 +848,11 @@ fn the_ai_page_writes_the_gates_and_leaves_the_assistant_s_settings_to_it() {
     act(&mut m, &mut f, "page:ai");
     assert_eq!(m.selected(), Some("ai"));
     act(&mut m, &mut f, "set:ai.allowComputerControl");
+    assert_eq!(
+        f.session.shown("ai.allowComputerControl"),
+        Some(&Value::Bool(false))
+    );
+    act(&mut m, &mut f, "set:ai.allowComputerControl");
     act(&mut m, &mut f, "set:ai.assistantGlow");
     act(&mut m, &mut f, "set:ai.allowFileRead");
     assert_eq!(
@@ -891,6 +896,8 @@ fn the_ai_page_writes_the_gates_and_leaves_the_assistant_s_settings_to_it() {
         "key/ai.allowComputerControl",
         "key/ai.allowMcp",
         nidara_settings::ai::CONNECT,
+        e.text("settings.ai.auth-pending").unwrap(),
+        e.text("settings.ai.group.access.scope").unwrap(),
         e.text("settings.ai.exposed-settings").unwrap(),
         e.text("settings.ai.state-read.value").unwrap(),
         e.text("settings.ai.group.other-apps.scope").unwrap(),
@@ -900,6 +907,21 @@ fn the_ai_page_writes_the_gates_and_leaves_the_assistant_s_settings_to_it() {
     for absent in ["key/ai.assistantGlow", "key/ai.allowFileRead"] {
         assert!(!page.contains(absent), "{absent}");
     }
+    let (notices, retries) = f.session.handle(Raw::Reply {
+        key: "ai.allowComputerControl".into(),
+        epoch: 7,
+        result: Err(ApplyError::Unconfirmed),
+    });
+    assert!(retries.is_empty());
+    m.notices(&notices, &e);
+    let page = format!("{:?}", m.page(&host, &f.session, &e).unwrap().content);
+    assert!(page.contains(e.text("settings.ai.unconfirmed").unwrap()));
+    assert!(!page.contains(e.text("settings.ai.auth-pending").unwrap()));
+    assert_eq!(
+        f.session.shown("ai.allowComputerControl"),
+        Some(&Value::Bool(false))
+    );
+    act(&mut m, &mut f, "set:ai.allowComputerControl");
     // A copy of Settings that is not the installed one is refused: the row says so in words,
     // not in the daemon's, and the switch goes back.
     let (notices, _) = f.session.handle(Raw::Reply {

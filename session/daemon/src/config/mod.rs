@@ -15,6 +15,7 @@
 //! Served only on request (`nidara-sessiond --config`): in a session where the TypeScript
 //! shell serves the name, this does not compete for it.
 
+mod consent;
 mod followers;
 pub mod registry;
 mod store;
@@ -39,8 +40,19 @@ pub enum ConfigError {
     #[zbus(error)]
     ZBus(zbus::Error),
     AccessDenied(String),
+    Unconfirmed(String),
     Invalid(String),
     Failed(String),
+}
+
+impl From<Refusal> for ConfigError {
+    fn from(error: Refusal) -> Self {
+        match error {
+            Refusal::Invalid(e) => Self::Invalid(e),
+            Refusal::Failed(e) => Self::Failed(e),
+            Refusal::Unconfirmed => consent::unconfirmed(),
+        }
+    }
 }
 
 struct Announced {
@@ -163,15 +175,43 @@ impl Config1 {
             peer
         };
         let raw = raw(value);
+        let gate = registry::find(&key).filter(|k| registry::settings_only(k));
+        let door = if let Some(gate) = gate {
+            // Refuse unknown writers before showing any UI. Parse exactly as the registry
+            // does, including old Set callers that send strings such as "on" or "1".
+            peer.authorize(Operation::ChangeConsent, Default::default())
+                .map_err(ConfigError::AccessDenied)?;
+            let requested = raw.clone();
+            let enable = self
+                .store
+                .call(move |st| {
+                    if !registry::available(st, gate) {
+                        return Err(ConfigError::Invalid("permission unavailable".into()));
+                    }
+                    match registry::parse(st, gate, &requested) {
+                        Ok(Value::Bool(enable)) => Ok(enable),
+                        _ => Err(ConfigError::Invalid("expected a boolean permission".into())),
+                    }
+                })
+                .await?;
+            if enable {
+                registry::Door::Grant(self.changes.prompts.ask(gate, connection, sender).await?)
+            } else {
+                registry::Door::Revoke
+            }
+        } else {
+            registry::Door::Ordinary
+        };
         let changes = self.changes.clone();
         self.store
             .call(move |st| {
                 let consent = registry::consent(st);
-                // A gate is written only by Settings, never through the consent it changes.
-                let door = if registry::find(&key).is_some_and(registry::settings_only) {
+                if gate.is_some() {
                     peer.authorize(Operation::ChangeConsent, consent)
                         .map_err(ConfigError::AccessDenied)?;
-                    registry::Door::Settings
+                    if matches!(door, registry::Door::Revoke) {
+                        changes.prompts.changed(&key);
+                    }
                 } else {
                     // The shell may write the dock's own keys (its dock menu), never the rest.
                     peer.authorize(Operation::Configure, consent)
@@ -183,8 +223,7 @@ impl Config1 {
                             }
                         })
                         .map_err(ConfigError::AccessDenied)?;
-                    registry::Door::Ordinary
-                };
+                }
                 let before = registry::find(&key)
                     .filter(|k| registry::available(st, k))
                     .map(|k| registry::get(st, k));
@@ -199,10 +238,7 @@ impl Config1 {
                         changes.push(&key, after);
                     }
                 }
-                result.map_err(|r| match r {
-                    Refusal::Invalid(e) => ConfigError::Invalid(e),
-                    Refusal::Failed(e) => ConfigError::Failed(e),
-                })
+                result.map_err(ConfigError::from)
             })
             .await
     }
@@ -210,6 +246,18 @@ impl Config1 {
 
 #[zbus::interface(name = "org.nidara.Config1")]
 impl Config1 {
+    /// The public kill switch can only revoke control. Invalidate the open
+    /// question even when control is already off and GSettings emits no change.
+    async fn revoke_computer_control(&self) -> Result<(), ConfigError> {
+        let changes = self.changes.clone();
+        self.store
+            .call(move |st| {
+                changes.prompts.changed(consent::CONTROL);
+                registry::revoke_control(st).map_err(ConfigError::from)
+            })
+            .await
+    }
+
     async fn describe(&self) -> String {
         self.store
             .call(|st| registry::describe(st).to_string())
@@ -364,6 +412,7 @@ pub async fn serve(conn: &Connection) -> zbus::Result<bool> {
     // Drop entries as unique names disappear. authorize() rechecks local identity per write.
     let dbus = zbus::fdo::DBusProxy::new(conn).await?;
     let mut owners = dbus.receive_name_owner_changed().await?;
+    let clients = changes.clone();
     tokio::spawn(async move {
         use futures_util::StreamExt;
         while let Some(signal) = owners.next().await {
@@ -371,6 +420,7 @@ pub async fn serve(conn: &Connection) -> zbus::Result<bool> {
                 && args.name().as_str().starts_with(':')
                 && args.new_owner().is_none()
             {
+                clients.prompts.disconnected(args.name().as_str());
                 peers.lock().await.remove(args.name().as_str());
             }
         }

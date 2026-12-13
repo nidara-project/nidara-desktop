@@ -2,7 +2,7 @@
 //! What agents may do: the gates in `org.nidara.ai` (#1103 8k), with config-entries.ts's
 //! names and descriptions. Every one is read-only through Config1 (`writable: false`),
 //! because a gate an agent could flip through the door it guards is no gate: only the
-//! installed native Settings writes them (`Door::Settings`, `Operation::ChangeConsent`).
+//! installed native Settings can request grants (`Operation::ChangeConsent` and polkit).
 //! sessiond and Hyalo read four of them through `nidara_access::Consent`; the MCP server
 //! and the computer-use helpers read the rest from GSettings themselves.
 use super::*;
@@ -89,8 +89,21 @@ fn on(v: &Value) -> bool {
 fn sight(on: bool, control_now: bool) -> (bool, bool) {
     (on, on && control_now)
 }
+
 fn control(on: bool, sight_now: bool) -> (bool, bool) {
     (on || sight_now, on)
+}
+
+/// A public kill switch must never write the sight or accessibility keys.
+pub(in crate::config) fn revoke_control(st: &Store) -> Result<(), Refusal> {
+    if !st.has(AI, CONTROL) {
+        return Err(Refusal::Failed("control policy unavailable".into()));
+    }
+    put_bool(st, AI, CONTROL, &Value::Bool(false)).map_err(Refusal::Failed)?;
+    if st.s(AI).boolean(CONTROL) {
+        return Err(Refusal::Failed("control revocation failed".into()));
+    }
+    Ok(())
 }
 
 /// Both in ONE write: never control without the perception it requires, not even

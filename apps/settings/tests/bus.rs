@@ -84,6 +84,7 @@ fn schema(s: &State) -> String {
             "appearance.darkMode": {"type": "boolean", "value": s.dark, "writable": true, "available": true},
             "nightlight.temperature": {"type": "number", "value": s.temperature, "writable": true, "available": true},
             "slow.key": {"type": "boolean", "value": false, "writable": true, "available": true},
+            "ai.allowMcp": {"type":"boolean","value":false,"writable":false,"settingsOnly":true,"available":true},
         }
     })
     .to_string()
@@ -150,6 +151,7 @@ impl Config {
 enum ConfigError {
     Invalid(String),
     AccessDenied(String),
+    Unconfirmed(String),
 }
 
 struct Strict;
@@ -169,6 +171,8 @@ impl Strict {
     fn apply(&self, key: String, _value: OwnedValue) -> Result<(u64, OwnedValue), ConfigError> {
         Err(if key == "appearance.darkMode" {
             ConfigError::AccessDenied("AccessDenied: ChangeConsent: not here".into())
+        } else if key == "ai.allowMcp" {
+            ConfigError::Unconfirmed("private details".into())
         } else {
             ConfigError::Invalid("out of range".into())
         })
@@ -314,6 +318,20 @@ fn a_refusal_comes_back_by_its_name() {
             error: ApplyError::Invalid("out of range".into())
         }),
         "{told:?}"
+    );
+    client.apply("ai.allowMcp", Value::Bool(true)).unwrap();
+    let told = until(
+        &mut client,
+        "the cancelled request",
+        |n| matches!(n, Notice::Failed { key, .. } if key == "ai.allowMcp"),
+    );
+    assert!(told.contains(&Notice::Failed {
+        key: "ai.allowMcp".into(),
+        error: ApplyError::Unconfirmed
+    }));
+    assert_eq!(
+        client.session().shown("ai.allowMcp"),
+        Some(&Value::Bool(false))
     );
     // Not allowed for this caller: Config1's AccessDenied.
     client

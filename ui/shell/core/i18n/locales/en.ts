@@ -591,11 +591,13 @@ export default {
     // Some of these permissions apply to every agent, some only to the built-in
     // Assistant, and nothing on the page said which was which.
     "settings.ai.group.access": "Desktop access",
-    "settings.ai.group.access.scope": "Applies to every agent — the built-in Assistant and any client connected over MCP.",
+    "settings.ai.group.access.scope": "Turning on a permission requires your password. Nidara can isolate only agents it starts in a sandbox. Clients you start yourself stay outside it, even over MCP.",
+    "settings.ai.auth-pending": "Waiting for authentication…",
+    "settings.ai.unconfirmed": "Permission not confirmed. Try again to enable it.",
     "settings.ai.group.other-apps": "Other apps",
-    "settings.ai.group.other-apps.scope": "Applies to every agent. Unlike the permissions above, these reach outside Nidara and into whichever app you have focused.",
+    "settings.ai.group.other-apps.scope": "These permissions let agents read or control other apps. Control includes reading.",
     "settings.ai.group.mcp": "MCP server",
-    "settings.ai.group.mcp.scope": "The channel connected clients arrive through. Turning it off disconnects them and changes nothing for the built-in Assistant.",
+    "settings.ai.group.mcp.scope": "Turning off MCP stops access through this server. It does not restrict a client's own tools.",
     "settings.ai.allow-config-write": "Allow agents to change settings",
     "settings.ai.allow-config-write.desc": "Local agents and scripts can modify shell settings through the official interface. Reading state is always available.",
     "settings.ai.allow-screenshot": "Allow agents to capture the screen",

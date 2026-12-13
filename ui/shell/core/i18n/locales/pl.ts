@@ -826,9 +826,11 @@ export default {
 
     // Assistant, Island & Screenrecord additions
     "settings.display.group.all": "Wszystkie ekrany",
-    "settings.ai.group.access.scope": "Dotyczy każdego agenta — wbudowanego Asystenta oraz każdego klienta połączonego przez MCP.",
-    "settings.ai.group.other-apps.scope": "Dotyczy każdego agenta. W przeciwieństwie do powyższych uprawnień, te wykraczają poza Nidara i wpływają na aktualnie aktywną aplikację.",
-    "settings.ai.group.mcp.scope": "Kanał, przez który łączą się klienci. Wyłączenie go rozłącza ich i niczego nie zmienia dla wbudowanego Asystenta.",
+    "settings.ai.group.access.scope": "Włączenie uprawnienia wymaga hasła. Nidara może izolować tylko agentów, których uruchamia w piaskownicy. Samodzielnie uruchomione klienty pozostają poza nią, nawet przez MCP.",
+    "settings.ai.auth-pending": "Oczekiwanie na uwierzytelnienie…",
+    "settings.ai.unconfirmed": "Nie potwierdzono uprawnienia. Spróbuj włączyć je ponownie.",
+    "settings.ai.group.other-apps.scope": "Agenci mogą odczytywać zawartość innych aplikacji lub nimi sterować. Sterowanie obejmuje też odczyt.",
+    "settings.ai.group.mcp.scope": "Wyłączenie MCP blokuje dostęp przez ten serwer. Klient zachowuje własne narzędzia.",
     "settings.ai.allow-window-close": "Zamykanie okien",
     "settings.ai.allow-window-close.desc": "Zezwalaj asystentowi na zamykanie okien na Twoją prośbę. Asystent prosi okno o zamknięcie, dzięki czemu aplikacje mogą nadal zapytać o zapisanie zmian.",
     "settings.ai.group.files": "Pliki",

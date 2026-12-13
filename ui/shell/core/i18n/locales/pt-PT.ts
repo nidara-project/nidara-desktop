@@ -826,9 +826,11 @@ export default {
 
     // Assistant, Island & Screenrecord additions
     "settings.display.group.all": "Todos os ecrãs",
-    "settings.ai.group.access.scope": "Aplica-se a todos os agentes — o Assistente integrado e qualquer cliente ligado via MCP.",
-    "settings.ai.group.other-apps.scope": "Aplica-se a todos os agentes. Ao contrário das permissões acima, estas alcançam fora do Nidara a aplicação em foco.",
-    "settings.ai.group.mcp.scope": "O canal pelo qual os clientes ligados chegam. Desativá-lo desliga-os e não altera nada para o Assistente integrado.",
+    "settings.ai.group.access.scope": "Ativar uma permissão requer a sua palavra-passe. O Nidara só pode isolar os agentes que inicia num ambiente restrito. Os clientes que iniciar por conta própria ficam de fora, mesmo através de MCP.",
+    "settings.ai.auth-pending": "A aguardar autenticação…",
+    "settings.ai.unconfirmed": "Permissão não confirmada. Tente ativá-la novamente.",
+    "settings.ai.group.other-apps.scope": "Os agentes podem ler ou controlar outras aplicações. O controlo inclui a leitura.",
+    "settings.ai.group.mcp.scope": "Desativar o MCP bloqueia o acesso através deste servidor. O cliente mantém as suas próprias ferramentas.",
     "settings.ai.allow-window-close": "Fechar janelas",
     "settings.ai.allow-window-close.desc": "Permite ao assistente fechar janelas quando solicitado. Pede o fecho à janela, permitindo que as aplicações ainda peçam para guardar.",
     "settings.ai.group.files": "Ficheiros",

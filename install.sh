@@ -703,6 +703,7 @@ rm -rf "$AUTH_BUILD"
 # the end, does).
 echo "  Building nidara-sessiond..."
 (cd "$REPO_DIR/session" && run_user env CARGO_TARGET_DIR=target RUSTUP_TOOLCHAIN=stable cargo build --release --locked --workspace --features audio-native)
+sudo install -Dm644 "$REPO_DIR/config/polkit/org.nidara.ai.policy" /usr/share/polkit-1/actions/org.nidara.ai.policy
 sudo install -Dm755 "$REPO_DIR/session/target/release/nidara-sessiond" /usr/bin/nidara-sessiond
 sudo install -Dm755 "$REPO_DIR/session/target/release/nidara-ipc" /usr/bin/nidara-ipc
 # Register only this user's exact development executables, after an explicit dev

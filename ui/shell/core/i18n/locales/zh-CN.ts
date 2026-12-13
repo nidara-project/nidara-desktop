@@ -826,9 +826,11 @@ export default {
 
     // Assistant, Island & Screenrecord additions
     "settings.display.group.all": "所有显示器",
-    "settings.ai.group.access.scope": "适用于所有智能体 — 内置助手以及通过 MCP 连接的任何客户端。",
-    "settings.ai.group.other-apps.scope": "适用于所有智能体。与上述权限不同，这些操作会延伸至 Nidara 外部并作用于当前聚焦的应用。",
-    "settings.ai.group.mcp.scope": "已连接客户端访问的通道。将其关闭会断开客户端连接，对内置助手无任何影响。",
+    "settings.ai.group.access.scope": "启用权限需要输入密码。Nidara 只能隔离由它在沙盒中启动的智能体。自行启动的客户端即使使用 MCP 也不受此隔离保护。",
+    "settings.ai.auth-pending": "正在等待身份验证…",
+    "settings.ai.unconfirmed": "权限未确认。请重新尝试启用。",
+    "settings.ai.group.other-apps.scope": "这些权限允许智能体读取或控制其他应用。控制权限包含读取权限。",
+    "settings.ai.group.mcp.scope": "关闭 MCP 会阻止通过此服务器的访问。客户端仍可使用自己的工具。",
     "settings.ai.allow-window-close": "关闭窗口",
     "settings.ai.allow-window-close.desc": "允许助手在收到指令时关闭窗口。它会向窗口请求关闭，因此应用程序仍可提示保存更改。",
     "settings.ai.group.files": "文件",

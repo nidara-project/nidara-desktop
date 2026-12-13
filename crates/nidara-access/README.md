@@ -64,7 +64,10 @@ connection usable, and has CLI exit status 1. Other legacy errors remain strings
 Config1 returns `org.nidara.Config1.Error.AccessDenied`; reads stay public.
 Writing a gate itself (`ChangeConsent`, the keys Config1 marks `settingsOnly`) is
 the installed Settings' alone and is never granted through the consent it
-changes: an agent cannot open its own door, whatever is already open.
+changes. A grant also requires a fresh authentication for the particular gate,
+handled in `session/daemon/src/config/consent.rs` (#1069). An agent cannot use
+these interfaces to grant itself a permission. The public kill switch can only
+withdraw control.
 
 This is cooperative consent within one Unix user, not a sandbox against hostile
 same-UID programs (which can launch/inject into another program, edit their own

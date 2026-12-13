@@ -13,6 +13,7 @@ use tokio::sync::{Notify, oneshot};
 /// Changes heard on the GLib thread, waiting to be announced. Pushed BEFORE that thread
 /// answers the call that caused them, so `Apply` finds its own change here.
 pub struct Changes {
+    pub(super) prompts: super::consent::Prompts,
     pending: Mutex<Vec<(String, Value)>>,
     pub notify: Notify,
     pub followers: tokio::sync::watch::Sender<Snapshot>,
@@ -21,6 +22,7 @@ impl Default for Changes {
     fn default() -> Self {
         Self {
             pending: Mutex::new(Vec::new()),
+            prompts: Default::default(),
             notify: Notify::new(),
             followers: tokio::sync::watch::channel(Snapshot::default()).0,
         }
@@ -42,6 +44,9 @@ impl Changes {
         });
     }
     pub(super) fn push(&self, name: &str, value: Value) {
+        if registry::find(name).is_some_and(registry::settings_only) {
+            self.prompts.changed(name);
+        }
         self.pending.lock().unwrap().push((name.to_owned(), value));
         self.notify.notify_one();
     }

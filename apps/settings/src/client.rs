@@ -210,6 +210,7 @@ fn apply_error(e: zbus::Error) -> ApplyError {
         match name.as_str().strip_prefix(ERROR) {
             Some("Invalid") => return ApplyError::Invalid(message),
             Some("AccessDenied") => return ApplyError::Denied(message),
+            Some("Unconfirmed") => return ApplyError::Unconfirmed,
             Some("Failed") => return ApplyError::Failed(message),
             _ => {}
         }
