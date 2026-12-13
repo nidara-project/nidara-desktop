@@ -16,12 +16,17 @@ connection while selected. The shell presents the active preview as a system ale
 Its output list publishes selection and the compositor's snapshot numbers/names;
 the diagram uses the same logical coordinates. Select an output, drag it beside
 another, or use the X/Y fields and before/after controls with keyboard or AT-SPI.
-Changing a mode, scale, transform, VRR, enablement or primary updates a draft.
-Internal-only, external-only, extend and duplicate presets are drafts in Settings;
-the selector previews the chosen one directly. Unsupported presets are disabled.
-No preview is made on discovery, selection, styling or a draft edit.
+A change is applied as it is made, as the TS Settings did (owner, 2026-12-13; there
+is no Apply button): a mode, scale, transform, VRR, enablement, primary, preset or
+before/after chosen, an output dropped in the arrangement, or Enter in X or Y. Typing in
+X or Y and a drag that has not been dropped only change the page's draft. Unsupported
+presets are disabled. No preview is made on discovery, selection or styling. A change
+refused shows the outputs as they are again (`poll` replaces the draft), since no draft
+waits to be applied. Each change asks for its own alert; while one is up the page takes
+no other change. `Display::previews` names the actions that apply, and the window asks
+an activation token for each of them first, so the alert takes the focus.
 
-Apply sends Validate and then Preview using the captured unique owner, epoch and
+A change sends Validate and then Preview using the captured unique owner, epoch and
 revision. Geometry/resource validation and durable profiles remain Hyalo's job.
 Observed layout changes replace stale drafts. The native Settings page asks Shell1
 to present a system alert and returns Revert or Keep to the connection that owns
@@ -49,8 +54,8 @@ timeout retries a mutation. There is no OSD or software brightness.
 sidebar (`nk::Window`, #1103 8z step d), drawn by `view::Display::selector_rows`
 from the same model as the page. It lists the monitors and the projections; the
 keyboard starts on the projection in use, Up and Down skip one the outputs cannot
-take, and Enter or a click previews the one chosen with the same system alert as
-Apply (an activation token is asked for the alert only). Escape closes the window
+take, and Enter or a click previews the one chosen with the same system alert as a
+change on the page (an activation token is asked for the alert only). Escape closes the window
 and its Display1 connection, which ends a preview still waiting. Hyalo's
 `display-selector` action refuses while locked and focuses an existing mapped
 instance, otherwise starting the selector; a second start finds

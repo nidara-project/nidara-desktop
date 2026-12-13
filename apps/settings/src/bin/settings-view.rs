@@ -243,7 +243,9 @@ impl Settings {
         for a in actions {
             let launcher = a.key.clone();
             let dragging = self.pointer_down && self.host.captured() == Some(&a.key);
-            if self.model.selected() == Some("display") && a.action == "display:apply" {
+            if self.model.selected() == Some("display")
+                && nidara_settings::display::view::Display::previews(&a, dragging)
+            {
                 let target = Some(nk_platform::SESSION_PROMPT_APP_ID);
                 let token = match serial {
                     Some(serial) => window.request_activation_token(serial, target),

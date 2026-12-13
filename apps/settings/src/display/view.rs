@@ -144,7 +144,11 @@ impl Display {
                                 .eq(new.outputs.iter().map(output_identity))
                     }
                     None => true,
-                };
+                }
+                // A change refused shows what is on screen again: nothing waits to be applied.
+                || (state.error.is_some()
+                    && state.completed != self.state.completed
+                    && state.owned.is_none());
             if replace_draft {
                 self.draft = new.map(|snapshot| snapshot.layout.clone());
                 self.coordinates = Default::default();
@@ -297,6 +301,17 @@ impl Display {
                 }
                 if !held && self.drag.take().is_some() && (dx != 0. || dy != 0.) {
                     snap(layout, &snapshot.outputs, id);
+                    // Dropped: the arrangement is applied as it lands, like any other change.
+                    if *layout != snapshot.layout {
+                        let command = Command::PreviewWithAlert {
+                            owner: self.state.owner.clone(),
+                            epoch: snapshot.epoch,
+                            revision: snapshot.revision,
+                            layout: layout.clone(),
+                            activation,
+                        };
+                        self.send(command);
+                    }
                 }
             }
             return true;
@@ -306,21 +321,18 @@ impl Display {
         }
         self.drag = None;
         match action_name {
-            "apply" if valid_coordinates(&self.coordinates) && *layout != snapshot.layout => {
-                let command = Command::PreviewWithAlert {
-                    owner: self.state.owner.clone(),
-                    epoch: snapshot.epoch,
-                    revision: snapshot.revision,
-                    layout: layout.clone(),
-                    activation,
-                };
-                self.send(command);
+            "identify" => {
+                if has(snapshot, "identify") {
+                    self.send(Command::Identify {
+                        owner: self.state.owner.clone(),
+                        epoch: snapshot.epoch,
+                        revision: snapshot.revision,
+                    });
+                }
+                return true;
             }
-            "identify" if has(snapshot, "identify") => self.send(Command::Identify {
-                owner: self.state.owner.clone(),
-                epoch: snapshot.epoch,
-                revision: snapshot.revision,
-            }),
+            // Enter in X or Y: what was typed there is applied below.
+            "position" => {}
             action_name if action_name.starts_with("preset:") => {
                 if let Some((_, choice, _)) = PRESETS
                     .iter()
@@ -341,10 +353,38 @@ impl Display {
                     &mut self.coordinates,
                 ) {
                     self.state.error = Some(error);
+                    return true;
                 }
             }
         }
+        // A change is applied as it is made, and the session's alert asks to keep it, as the
+        // TS Settings did: there is no Apply. Only typing in X or Y waits, for Enter.
+        if applies(action_name) && valid_coordinates(&self.coordinates) && *layout != snapshot.layout
+        {
+            let command = Command::PreviewWithAlert {
+                owner: self.state.owner.clone(),
+                epoch: snapshot.epoch,
+                revision: snapshot.revision,
+                layout: layout.clone(),
+                activation,
+            };
+            self.send(command);
+        }
         true
+    }
+
+    /// Whether `action` applies a change at once, so the window asks for an activation token
+    /// before handing it over: the alert that asks to keep the change takes the focus with it.
+    /// A drag applies when it is dropped, not while it moves.
+    pub fn previews(action: &Activated, held: bool) -> bool {
+        let Some(name) = action.action.strip_prefix(PREFIX) else {
+            return false;
+        };
+        if name.starts_with("diagram:") {
+            return !held
+                && matches!(action.value, Some(Value::Displacement(dx, dy)) if dx != 0. || dy != 0.);
+        }
+        applies(name)
     }
 
     /// The projection the outputs are in now, as the selector's list counts them: what its
@@ -368,6 +408,16 @@ impl Display {
         }
         true
     }
+}
+
+/// The page's actions that change the layout and are applied at once: all of them but typing
+/// in X or Y (applied on Enter, `position`), the drag (applied on drop) and Identify.
+fn applies(action: &str) -> bool {
+    matches!(
+        action,
+        "mode" | "scale" | "rotation" | "vrr" | "enabled" | "primary" | "before" | "after"
+            | "position"
+    ) || action.starts_with("preset:")
 }
 
 fn valid_coordinates(coordinates: &[Option<String>; 2]) -> bool {
@@ -771,6 +821,7 @@ impl Display {
                             .clone()
                             .unwrap_or_else(|| coordinate.to_string()),
                     )
+                    .submit(format!("{PREFIX}position"))
                     .enabled(position)
                     .into(),
                 ));
@@ -818,13 +869,6 @@ impl Display {
                         "identify",
                         "native.identify",
                         !locked && has(snapshot, "identify"),
-                    )?,
-                    button(
-                        "apply",
-                        "native.apply",
-                        !locked
-                            && valid_coordinates(&self.coordinates)
-                            && *layout != snapshot.layout,
                     )?,
                 ],
             )
@@ -997,7 +1041,65 @@ mod tests {
     }
 
     #[test]
-    fn appwindow_draft_preview_and_page_lifetime_share_the_display_lease() {
+    fn a_change_applies_at_once_but_typing_and_a_moving_drag_wait() {
+        let action = |name: &str, value| Activated {
+            key: name.into(),
+            action: format!("display:{name}"),
+            value,
+        };
+        for name in [
+            "mode", "scale", "rotation", "vrr", "enabled", "primary", "before", "after",
+            "position", "preset:extend",
+        ] {
+            assert!(Display::previews(&action(name, None), false), "{name}");
+        }
+        for name in ["x", "y", "identify", "output", "refresh", "brightness"] {
+            assert!(!Display::previews(&action(name, None), false), "{name}");
+        }
+        let moved = || Some(Value::Displacement(-10., 12.));
+        assert!(!Display::previews(&action("diagram:external", moved()), true));
+        assert!(Display::previews(&action("diagram:external", moved()), false));
+        let still = Some(Value::Displacement(0., 0.));
+        assert!(!Display::previews(&action("diagram:external", still), false));
+    }
+
+    #[test]
+    fn a_refused_change_shows_the_screen_as_it_is() {
+        let fixture = Fixture::new();
+        fixture
+            .fake
+            .preview_error
+            .store(1, std::sync::atomic::Ordering::Release);
+        let mut page = Display {
+            client: Some(fixture.client()),
+            ..Display::default()
+        };
+        wait(|| {
+            page.poll();
+            page.state.snapshot.is_some()
+        });
+        for (name, value) in [("output", 1), ("mode", 1)] {
+            let action = Activated {
+                key: name.into(),
+                action: format!("display:{name}"),
+                value: Some(Value::Index(value)),
+            };
+            assert!(page.activate(&action, false, (300., 150.), 12., None));
+        }
+        assert!(page.busy, "the chosen mode was not sent");
+        wait(|| {
+            page.poll();
+            !page.busy && page.state.error.is_some()
+        });
+        assert_eq!(
+            page.draft.as_ref(),
+            page.state.snapshot.as_ref().map(|s| &s.layout),
+            "the refused mode is still shown as if chosen"
+        );
+    }
+
+    #[test]
+    fn a_change_previews_at_once_and_page_lifetime_shares_the_display_lease() {
         let fixture = Fixture::new();
         let mut page = Display {
             client: Some(fixture.client()),
@@ -1007,46 +1109,24 @@ mod tests {
             page.poll();
             page.state.snapshot.is_some()
         });
-        let activate = |page: &mut Display, name: &str, value, dragging| {
+        let activate = |page: &mut Display, name: &str, value| {
             let action = Activated {
                 key: name.into(),
                 action: format!("display:{name}"),
                 value,
             };
-            assert!(page.activate(&action, dragging, (300., 150.), 12., None));
+            assert!(page.activate(&action, false, (300., 150.), 12., None));
         };
-        activate(&mut page, "output", Some(Value::Index(1)), false);
-        activate(&mut page, "mode", Some(Value::Index(1)), false);
-        activate(&mut page, "scale", Some(Value::Index(4)), false);
-        activate(&mut page, "rotation", Some(Value::Index(1)), false);
-        activate(&mut page, "vrr", Some(Value::Index(1)), false);
-        activate(
-            &mut page,
-            "diagram:external",
-            Some(Value::Displacement(0., 0.)),
-            true,
-        );
-        activate(
-            &mut page,
-            "diagram:external",
-            Some(Value::Displacement(-10., 12.)),
-            false,
-        );
-        let draft = page.draft.as_ref().unwrap();
-        let external = &draft.outputs[1];
-        assert_eq!((external.x, external.y), (1200, 12));
-        assert_eq!(
-            (
-                &*external.mode,
-                external.scale,
-                &*external.transform,
-                &*external.vrr
-            ),
-            ("second", 1.25, "90", "on")
-        );
+        activate(&mut page, "output", Some(Value::Index(1)));
+        // Typing in X waits for Enter: nothing is sent yet.
+        activate(&mut page, "x", Some(Value::Text("1300".into())));
+        assert_eq!(page.draft.as_ref().unwrap().outputs[1].x, 1300);
+        assert!(!page.busy);
         assert!(fixture.fake.calls.lock().unwrap().is_empty());
 
-        activate(&mut page, "apply", None, false);
+        // A mode chosen is applied at once, with what was typed.
+        activate(&mut page, "mode", Some(Value::Index(1)));
+        assert!(page.busy, "the chosen mode was not sent");
         wait(|| {
             page.poll();
             !page.busy
