@@ -353,8 +353,18 @@ impl Store {
                         .file_name()
                         .and_then(|n| n.to_str())
                         .and_then(|n| {
-                            n.strip_suffix(".png")
-                                .or_else(|| n.strip_suffix(".png.tmp"))
+                            n.strip_suffix(".png").or_else(|| {
+                                // A writer's own temporary file: `<hash>.<writer>.png.tmp`.
+                                let n = n.strip_suffix(".png.tmp")?;
+                                Some(match n.split_once('.') {
+                                    Some((stem, writer))
+                                        if writer.bytes().all(|b| b.is_ascii_digit()) =>
+                                    {
+                                        stem
+                                    }
+                                    _ => n,
+                                })
+                            })
                         })
                         .is_some_and(|stem| {
                             stem.len() == 32 && stem.bytes().all(|b| b.is_ascii_hexdigit())
@@ -471,9 +481,18 @@ fn publish_image(
     path: &Path,
     encode: impl FnOnce(&mut fs::File) -> Result<(), Box<dyn std::error::Error>>,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let tmp = path.with_extension("png.tmp");
+    // Each writer has a temporary file of its own: two notifications with the same picture
+    // may be written at once (E6), and a shared name would let one truncate the other's.
+    static WRITER: AtomicU64 = AtomicU64::new(0);
+    let tmp = path.with_extension(format!(
+        "{}.png.tmp",
+        WRITER.fetch_add(1, Ordering::Relaxed)
+    ));
     let result = (|| {
-        let mut file = fs::File::create(&tmp)?;
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&tmp)?;
         encode(&mut file)?;
         file.sync_all()?;
         drop(file);
@@ -541,6 +560,37 @@ mod tests {
         assert_eq!(kept, path, "named by its content");
         assert!(Path::new(&kept).exists(), "written again under the lock");
         assert_eq!(store.image_kept(None, &hints), None);
+        fs::remove_dir_all(store.dir).unwrap();
+    }
+
+    /// Two writers of the same picture each publish a whole file (E6): one starting
+    /// while the other is still writing must not truncate or rename the other's.
+    #[test]
+    fn two_writers_of_one_image_never_share_a_temporary_file() {
+        let store = scratch("image-writers");
+        let images = store.dir.join("images");
+        private_dir(&images).unwrap();
+        let path = images.join(format!("{}.png", "a".repeat(32)));
+        publish_image(&path, |outer| {
+            outer.write_all(b"AAAA")?;
+            publish_image(&path, |inner| Ok(inner.write_all(b"BBBBBBBB")?))?;
+            Ok(outer.write_all(b"AAAA")?)
+        })
+        .unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"AAAAAAAA");
+        let left: Vec<_> = fs::read_dir(&images).unwrap().collect();
+        assert_eq!(left.len(), 1, "no temporary file left behind");
+        // One left by a writer that died is collected like the old single name.
+        fs::write(images.join(format!("{}.7.png.tmp", "b".repeat(32))), b"x").unwrap();
+        fs::write(images.join(format!("{}.png.tmp", "c".repeat(32))), b"x").unwrap();
+        fs::write(images.join("notes.7.png.tmp"), b"x").unwrap();
+        store.clean_images(&[]).unwrap();
+        let mut left: Vec<_> = fs::read_dir(&images)
+            .unwrap()
+            .map(|f| f.unwrap().file_name().into_string().unwrap())
+            .collect();
+        left.sort();
+        assert_eq!(left, ["notes.7.png.tmp"], "only what is ours is collected");
         fs::remove_dir_all(store.dir).unwrap();
     }
 
