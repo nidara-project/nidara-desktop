@@ -1,9 +1,11 @@
 //! The client on Tokio, for a process whose streams live in its runtime (sessiond).
+mod active;
 pub use crate::client::{DEADLINE, Error};
 use crate::{
     Request, Response,
     client::{MAX_LINE, line},
 };
+pub use active::ActiveSession;
 use serde::de::DeserializeOwned;
 use tokio::{
     io::{AsyncBufRead, AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
