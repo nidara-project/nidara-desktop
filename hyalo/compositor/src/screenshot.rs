@@ -75,14 +75,32 @@ pub fn capture(
     Ok((w, h, rgba))
 }
 
-/// `area` of one output (physical, upright; the whole output if None) drawn straight into a
-/// client's dmabuf of `size`, in the OUTPUT's orientation — what a recorder on the GPU asks
-/// screencopy for (screencopy.rs): no read-back, the frame never touches the CPU.
+/// A recording's picture of its output (E5): the whole output, in the output's orientation,
+/// and the damage tracker that drew it. Kept between the recording's frames, so each frame
+/// draws only what changed since the last one; a frame of an output of another size, scale
+/// or transform starts a new one.
+pub struct RecordedOutput {
+    texture: GlesTexture,
+    tracker: OutputDamageTracker,
+    size: Size<i32, Physical>,
+    scale: f64,
+    transform: Transform,
+}
+
+/// `area` of one output (physical, upright; the whole output if None) drawn into a client's
+/// dmabuf of `size`, in the OUTPUT's orientation — what a recorder on the GPU asks screencopy
+/// for (screencopy.rs): no read-back, the frame never touches the CPU.
 ///
-/// A region is drawn as the whole output and copied out on the GPU (`blit`), never by drawing
-/// the scene shifted: the windows' corners (render/window.rs) and the glass place themselves in
-/// OUTPUT pixels, so a shifted scene cut every window away — a region recorded on the GPU was
-/// black from #722 until 2026-10-04 (measured nested: the build before #722 recorded it).
+/// The output is drawn whole into `kept`, the recording's own picture of it, and the area is
+/// copied out on the GPU (`blit`), never by drawing the scene shifted: the windows' corners
+/// (render/window.rs) and the glass place themselves in OUTPUT pixels, so a shifted scene cut
+/// every window away — a region recorded on the GPU was black from #722 until 2026-10-04
+/// (measured nested: the build before #722 recorded it). A recorder asks for a region even
+/// for the whole screen (wf-recorder: `selected region 0,0 …`), and drawing the whole output
+/// afresh for every frame cost a 320×240 region as much as the screen: 1.54 ms against 1.68 ms
+/// of the compositor's time a frame on a 3840-wide output, where the screen's own frame took
+/// 0.45 ms. Kept, each frame draws only its damage: 0.74 and 0.89 ms (E5, 2026-12-13).
+#[allow(clippy::too_many_arguments)]
 pub fn draw_into(
     renderer: &mut GlesRenderer,
     scene: &render::Scene<'_>,
@@ -91,6 +109,7 @@ pub fn draw_into(
     size: Size<i32, Physical>,
     dmabuf: &mut Dmabuf,
     cursor: Option<&crate::cursor::CursorImage>,
+    kept: &mut Option<RecordedOutput>,
 ) -> Result<(), String> {
     let scale = output.current_scale().fractional_scale();
     let transform = output.current_transform();
@@ -98,15 +117,6 @@ pub fn draw_into(
     if !render::mirror::ok(output) {
         return Err("mirror composition failed".into());
     }
-    let Some(area) = area else {
-        let mut tracker = OutputDamageTracker::new(size, scale, transform);
-        let mut fb = renderer.bind(dmabuf).map_err(|e| e.to_string())?;
-        let result = tracker
-            .render_output(renderer, &mut fb, 0, &elements, render::CLEAR_COLOR)
-            .map_err(|e| format!("{e:?}"))?;
-        // The client reads the buffer as soon as `ready` is sent.
-        return result.sync.wait().map_err(|e| format!("{e:?}"));
-    };
     let geo = scene
         .space
         .output_geometry(output)
@@ -117,22 +127,40 @@ pub fn draw_into(
     } else {
         geo.size.to_f64().to_physical_precise_round(scale)
     };
+    let area = area.unwrap_or(Rectangle::from_size(upright));
     let full = transform.transform_size(upright);
-    let mut texture: GlesTexture = renderer.create_buffer(Fourcc::Abgr8888, (full.w, full.h).into()).map_err(|e| e.to_string())?;
+    // Drawn into before (age 1: only what changed since), unless the output changed under it.
+    let reused = kept.take().filter(|k| k.size == full && k.scale == scale && k.transform == transform);
+    let age = if reused.is_some() { 1 } else { 0 };
+    let mut target = match reused {
+        Some(target) => target,
+        None => RecordedOutput {
+            texture: renderer.create_buffer(Fourcc::Abgr8888, (full.w, full.h).into()).map_err(|e| e.to_string())?,
+            tracker: OutputDamageTracker::new(full, scale, transform),
+            size: full,
+            scale,
+            transform,
+        },
+    };
     {
-        let mut tracker = OutputDamageTracker::new(full, scale, transform);
-        let mut fb = renderer.bind(&mut texture).map_err(|e| e.to_string())?;
-        tracker
-            .render_output(renderer, &mut fb, 0, &elements, render::CLEAR_COLOR)
+        // A draw that fails leaves the picture half-drawn: it is not kept (`kept` stays None).
+        let mut fb = renderer.bind(&mut target.texture).map_err(|e| e.to_string())?;
+        target
+            .tracker
+            .render_output(renderer, &mut fb, age, &elements, render::CLEAR_COLOR)
             .map_err(|e| format!("{e:?}"))?;
     }
     // The region where the output's buffer holds it.
     let src = transform.transform_rect_in(area, &upright);
-    let from = renderer.bind(&mut texture).map_err(|e| e.to_string())?;
-    let mut to = renderer.bind(dmabuf).map_err(|e| e.to_string())?;
-    let sync = renderer
-        .blit(&from, &mut to, src, Rectangle::from_size(size), TextureFilter::Nearest)
-        .map_err(|e| format!("{e:?}"))?;
+    let sync = {
+        let from = renderer.bind(&mut target.texture).map_err(|e| e.to_string())?;
+        let mut to = renderer.bind(dmabuf).map_err(|e| e.to_string())?;
+        renderer
+            .blit(&from, &mut to, src, Rectangle::from_size(size), TextureFilter::Nearest)
+            .map_err(|e| format!("{e:?}"))?
+    };
+    *kept = Some(target);
+    // The client reads the buffer as soon as `ready` is sent.
     sync.wait().map_err(|e| format!("{e:?}"))
 }
 

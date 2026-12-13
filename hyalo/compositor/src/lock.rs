@@ -360,6 +360,8 @@ impl Hyalo {
             .collect();
         self.lock.mode = Mode::Guard { waiting };
         self.lock.flag.store(true, Ordering::Release);
+        // No recording keeps a picture of the session while it is locked (E5).
+        self.screencopy_kept.clear();
         self.let_go_of_input();
         self.spawn_login_client();
         self.queue_redraw(None);
@@ -399,6 +401,8 @@ impl Hyalo {
         let nothing_to_show = waiting.is_empty();
         self.lock.mode = Mode::Guard { waiting };
         self.lock.flag.store(true, Ordering::Release);
+        // No recording keeps a picture of the session while it is locked (E5).
+        self.screencopy_kept.clear();
         self.let_go_of_input();
         self.ipc_broadcast_lock(true);
         if nothing_to_show {
@@ -522,6 +526,8 @@ impl SessionLockHandler for Hyalo {
         let hold_until = (!relock).then(|| Instant::now() + HOLD_SESSION);
         self.lock.mode = Mode::Pending { locker: confirmation, waiting, hold_until };
         self.lock.flag.store(true, Ordering::Release);
+        // No recording keeps a picture of the session while it is locked (E5).
+        self.screencopy_kept.clear();
 
         if !relock {
             self.let_go_of_input();
