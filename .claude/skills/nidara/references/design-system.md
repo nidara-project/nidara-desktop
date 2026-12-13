@@ -3621,6 +3621,10 @@ reference's. That one is left as it is for now.
 
 ## The bar launcher mark — plain geometry, no SVG filter
 
+The offline motion studies live in [scripts/dev/brand-motion](../../../../scripts/dev/brand-motion/README.md).
+Run `bash scripts/dev/brand-motion/render.sh boot` for the Gota preview. The installed Plymouth
+theme uses the static watermark from nidara-repo. Keep the archived v15 artwork out of the kit.
+
 The Nidara “Ni” lives in `assets/brand/`. The three SVGs share one body path. Edit
 `nidara-logo.svg` (the tight master), then copy that path into both square icons.
 Keep their `29.83 29.39 140.28 140.28` viewBox so the mark occupies 79% of a slot.
