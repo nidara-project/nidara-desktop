@@ -2334,47 +2334,52 @@ property sidesteps the Flatpak activation trap described on `getLaunchCommand`. 
 ⚠️ Apps a user starts some other way (a terminal, `xdg-open`, D-Bus activation by another app) can
 still be anonymous; Chrome escapes it by creating its own `app-com.google.Chrome-<pid>.scope`. Check a
 running app with `cat /proc/<pid>/cgroup`.
-### Consent prompts: the portal asks, the shell draws (2026-09-13, #535)
+### Consent prompts: the portal asks, the shell draws (2026-09-13, #535; Rust #1194)
 
 When an app asks for the camera, the microphone, location… `xdg-desktop-portal` calls
 `org.freedesktop.impl.portal.Access` on its backend. Nidara's backend is `bin/nidara-portal`, a GJS
-script with NO GTK — so it forwards the prompt to the shell, which draws it:
+script with NO toolkit, so it forwards the prompt to the shell, which draws it:
 
-    app ─portal─▶ xdg-desktop-portal ─impl.Access─▶ bin/nidara-portal ─org.nidara.Shell.Consent─▶ ui/shell/surfaces/consent/ConsentService.ts
+    app ─portal─▶ xdg-desktop-portal ─impl.Access─▶ bin/nidara-portal ─org.nidara.Shell.Consent─▶ apps/shell/src/portal/consent.rs
 
 Same split as GNOME (xdg-desktop-portal-gnome hands Access to gnome-shell), and for the same reason:
-the shell already has the kit, the glass, the twelve catalogs, and — for Settings → Apps — the same
-decisions. The prompt is `showNidaraAlert` with options added for this case: `icon` (who is asking,
-resolved from the app id), `choices` (check boxes; the spec's `a(ssa(ss)s)` with an empty option
-list), `parentWindow` (the portal's `wayland:<handle>`, applied with `nidara-kit/wayland-parent.ts`
-→ `set_transient_for_exported`) and `appId`. It declares app-id `nidara-consent` and uses the heading
-as its window title.
+the shell already has the kit, the glass and the twelve catalogs. Since #1194 the Rust shell serves
+it on its own bus name (`org.nidara.Shell`, beside `Shell1`); the TS `ConsentService.ts` is source
+only. The prompt is a SYSTEM dialog of the kit (`nk::assemblies::Dialog::run_parentless` with the
+session prompt's app-id, #1185): no parent, so the portal's `parent_window` is not used and Hyalo
+centres it above every window. It shows the asking app's icon (the shell's one icon memory, the id
+as given or with `.desktop`), the frontend's title, subtitle and the app's reason, a check box per
+boolean choice of the spec's `a(ssa(ss)s)` (a choice with options is not drawn: its initial value
+goes back), and Deny / Allow (or the `deny_label` / `grant_label` the backend sent).
 
 Rules, all load-bearing:
-- **`org.nidara.Shell.Consent` is NOT an IPC command.** `IPC_COMMANDS` are listed by
-  `nidara-ipc listActions` and driven by the agent and the MCP server; nothing that can answer a
-  consent prompt may be reachable from there. The interface serves exactly one caller — the current
-  owner of `org.freedesktop.impl.portal.desktop.nidara`, looked up at call time — and answers anyone
-  else `AccessDenied`.
-- **Never grants by default** (tech-debt #89): closing the dialog, the app's `Request.Close`, the
-  shell missing or failing all answer denied (1 or 2). Only the user pressing Allow answers 0.
+- **`org.nidara.Shell.Consent` is NOT an IPC command.** It is not a `Shell1` capability, a
+  `nidara-ipc` route or an MCP tool. It serves
+  exactly one caller — the current owner of `org.freedesktop.impl.portal.desktop.nidara`, looked up
+  at call time, with our UID — and answers anyone else `AccessDenied`. Owning the name lets a
+  process ASK, never answer.
+- **Never grants by default** (tech-debt #89): Deny, Escape, closing the dialog, the app's
+  `Request.Close` (forwarded as `Close(handle)`), the backend losing its name, the session locking
+  (or being locked when it asks), a dialog that could not open and the shell missing all answer
+  denied (1 or 2). Only the user pressing Allow answers 0.
+- **One question on screen at a time**: it waits in the prompt slot polkit's, Wi-Fi's and the
+  alerts' dialogs share (`prompts::Slot`, `SlotKind::Exclusive`), just like polkit.
+- **An agent with control of other apps pressing Allow** is not stopped here: that is one rule for
+  every system dialog, part of the AI permissions' containment (#1069; owner, 2026-12-12).
 - **Remembering is the frontend's job**, not ours: for the interfaces that persist a decision,
   xdg-desktop-portal reads the PermissionStore before calling the backend and writes the answer
   after. Settings → Apps edits that same store.
-- **Pack a reply tuple from its children** (`GLib.Variant.new_tuple`): re-packing an existing
-  `a{sv}` Variant with `new GLib.Variant("(ua{sv})", …)` throws inside the reply callback, the
-  invocation is never answered, and the app hangs until its D-Bus timeout. Found by the probe below.
+- **Pack a reply tuple from its children** (`GLib.Variant.new_tuple`, in `bin/nidara-portal`):
+  re-packing an existing `a{sv}` Variant with `new GLib.Variant("(ua{sv})", …)` throws inside the
+  reply callback, the invocation is never answered, and the app hangs until its D-Bus timeout.
 
-Two probes, both isolated (private bus with env on the daemon line + dconf canary; nested Hyprland
-without the session bus and with `sync_gsettings_theme = false`), both asserting:
-- `scripts/dev/consent-portal-probe.sh` — the forwarding, with a fake shell: grant → `(0, {choices})`,
-  the app closing the request → `1`, no shell → `2` without hanging. Proven able to fail: with the
-  packing bug reintroduced, case (a) fails.
-- `scripts/dev/consent-dialog-probe.sh` — the REAL ConsentService drawn in a nested Hyprland: the
-  prompt maps centred on the requesting window (xdg-foreign), a foreign caller is refused, Close
-  dismisses it; leaves `consent-dialog.png`.
+Private bus tests in `apps/shell/src/portal/bus_tests.rs` check ownership, immediate withdrawal,
+lock cycles and late replies. For both dialogs, see `apps/shell/PORTALS.md` and
+`apps/shell/portal-check.py` for the private Hyalo run with the actual desktop portal, GJS helpers,
+AT-SPI and PipeWire. The older probes `scripts/dev/consent-portal-probe.sh` (fake shell) and
+`consent-dialog-probe.sh` (nested Hyprland) cover the TS path.
 
-### Sharing the screen: xdpw asks, the shell draws the picker (2026-10-13, #683)
+### Sharing the screen: xdpw asks, the shell draws the picker (2026-10-13, #683; Rust #1194)
 
 A call that shares the screen asks the portal's ScreenCast. In the Nidara session (Hyalo,
 `XDG_CURRENT_DESKTOP=Nidara`) `config/portal/nidara-portals.conf` routes it, and Screenshot, to
@@ -2383,31 +2388,42 @@ A call that shares the screen asks the portal's ScreenCast. In the Nidara sessio
 picks in NIDARA's picker:
 
     app ─portal─▶ xdg-desktop-portal ─impl.ScreenCast─▶ xdpw ─chooser─▶ bin/nidara-share-chooser
-        ─org.nidara.Shell.ScreenShare─▶ ui/shell/surfaces/screenshare/ScreenShareService.ts
+        ─org.nidara.Shell.ScreenShare─▶ apps/shell/src/portal/share.rs
 
 - **xdpw's own chooser contract** (`config/portal/xdpw-nidara.conf`, installed as
   `/etc/xdg/xdg-desktop-portal-wlr/Nidara` — xdpw's per-desktop file, so it applies to this session
   alone): `chooser_type = dmenu`, so xdpw writes one line per source it may share on stdin —
   `Monitor: <connector> <description>`, `Window: <title> (<identifier>)`, only the kinds the app asked
   for — and accepts back only one of those lines; nothing printed = declined. The window identifier
-  is Hyalo's, i.e. the shell's ADDRESS for the window, so a tile gets the overview's thumbnail
-  (`captureWindow`). The title can hold parentheses: the identifier is the LAST group.
-- **The picker** is `showNidaraAlert` with `content` (the tiles), `width` and `cssClasses`
-  (`nidara-share-picker`, its rules in `ui/shell/styles/_screenshare.scss`). Tiles are grouped
-  `ToggleButton`s, the first screen selected; each picture sits in an `AspectFrame` at the
-  capture's own proportions (`WindowThumbnail` paints whatever bounds it is given, so without it
-  every window came out stretched to 160×100). A screen's picture is a grim capture taken BEFORE
-  the picker is shown, or the picture would contain the picker. The window list scrolls, and the
-  selected tile takes the focus: left to GTK, focus went to the LAST tile and scrolled the list to
-  its bottom (owner-seen). It declares app-id `nidara-share`; `[rules.share-picker]` in
-  `config/hyalo/hyalo.toml` centres it (it has no parent window: the chooser is its own process).
+  is Hyalo's (the one the dock captures by). The title can hold parentheses: the identifier is the
+  LAST group. A line not understood is not offered.
+- **The picker** (owner, 2026-12-12: choose, then Share) is a system dialog of the kit, in the
+  prompt slot, with two `nk::assemblies::WindowChooser`s that MARK their choice
+  (`.marking(chosen)`, VIEW.md §31): Screens and Windows, one choice across both. Share, the
+  default button, stays disabled until a tile is marked; Cancel, Escape or closing answer -1 and
+  the portal returns 1 (cancelled by the user).
+- **Pictures are taken before it maps** so the picker cannot appear in its own preview.
+  A transparent 1×1 background layer asks Hyalo for both kinds through nk-wayland's
+  `capture_output` (exact connector) and `capture_window` (toplevel identifier).
+  Both use `ext-image-copy-capture`, without external helpers or screenshot files.
+  They share one 2.5 s budget with two frames in flight and 32 MiB for thumbnails.
+  Lock or withdrawal stops the batch. A missing frame leaves a quiet box.
 - **Not an IPC command, never shares by default** — the consent prompt's rules. The chooser has no
   bus name of its own to compare, so the caller is checked by its process ANCESTRY: a process up to
-  four levels above it must be `xdg-desktop-portal-wlr` (`/proc/<pid>/exe`); anyone else gets
-  `AccessDenied` (checked: the chooser run by hand is refused). Closing or Cancel answer -1 and the
-  portal returns 1 (cancelled by the user).
-- **Verified live, 2026-10-13**, xdpw 0.8.4 run from its package against the owner's session with
-  the repo's chooser: Share → a PipeWire stream of DP-1; Cancel → SelectSources answers 1.
+  four levels above it must run `/usr/lib/xdg-desktop-portal-wlr` (`/proc/<pid>/exe`, the full
+  path), all with our UID; anyone else gets `AccessDenied` (tested on a private bus). The caller
+  leaving, loss of the wlr backend, the session locking or a picker that could not open
+  answer -1. Watching the backend name can only withdraw the question.
+- **Upstream limit** (xdpw 0.8.4). During SelectSources, xdpw waits synchronously for the
+  chooser. An app's Request.Close or disappearance can leave both processes alive and
+  the dialog open. A late Share after Request.Close can still start a stream.
+  `Choose(as)` receives only source lines. See the separate failing probes in
+  `apps/shell/PORTALS.md` before accepting the installed path. Those probes passed
+  with xdpw PR #415 at 2e1f487e in an isolated root. Check the actual package
+  on the release candidate.
+- **Verified live, 2026-10-13** (the TS picker), xdpw 0.8.4 run from its package against the
+  owner's session with the repo's chooser: Share → a PipeWire stream of DP-1; Cancel → SelectSources
+  answers 1.
 
 **Settings → Apps edits those decisions** through `ui/shell/core/PermissionStore.ts` (a D-Bus client of
 `org.freedesktop.impl.portal.PermissionStore`, no UI): three states as the store has them — no entry =

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
-//! One still image of one window, for the dock's thumbnails (SHELL-SURFACES.md §5): a
-//! toplevel source, one copy-capture session, one frame into an shm buffer, then all of it
-//! destroyed. Only layer roots (the shell) list toplevels; an app's window never does.
+//! One still image for the dock or the portal share dialog. One window or
+//! output source, one copy-capture session, one frame into an shm buffer.
+//! Only layer roots bind the capture managers and list toplevels.
 use crate::{Event, Surface, err};
 use memmap2::MmapMut;
 use std::fs::File;
@@ -9,7 +9,7 @@ use std::os::fd::AsFd;
 use std::time::{Duration, Instant};
 use wayland_client::{
     Connection, Dispatch, QueueHandle, delegate_noop,
-    protocol::{wl_buffer, wl_shm},
+    protocol::{wl_buffer, wl_output, wl_shm},
 };
 use wayland_protocols::ext::foreign_toplevel_list::v1::client::{
     ext_foreign_toplevel_handle_v1 as handle_v1, ext_foreign_toplevel_list_v1 as list_v1,
@@ -17,6 +17,7 @@ use wayland_protocols::ext::foreign_toplevel_list::v1::client::{
 use wayland_protocols::ext::image_capture_source::v1::client::{
     ext_foreign_toplevel_image_capture_source_manager_v1 as source_manager_v1,
     ext_image_capture_source_v1 as source_v1,
+    ext_output_image_capture_source_manager_v1 as output_manager_v1,
 };
 use wayland_protocols::ext::image_copy_capture::v1::client::{
     ext_image_copy_capture_frame_v1 as frame_v1, ext_image_copy_capture_manager_v1 as manager_v1,
@@ -41,15 +42,15 @@ pub struct CaptureId(pub u64);
 pub enum CaptureFailure {
     /// The compositor lacks the protocols, or this is not a layer root.
     Unsupported,
-    /// No listed window has that identifier.
+    /// No listed window has that identifier or no live output has that name.
     NotFound,
     /// MAX_PENDING captures are already waiting.
     Busy,
-    /// The window is larger than MAX_SOURCE_SIDE or MAX_SOURCE_BYTES.
+    /// The source is larger than MAX_SOURCE_SIDE or MAX_SOURCE_BYTES.
     TooLarge,
     /// No usable shm format, or the window changed size during the capture.
     BufferConstraints,
-    /// The window went away.
+    /// The window or output went away.
     Stopped,
     Unknown,
     /// No frame within DEADLINE.
@@ -175,9 +176,15 @@ pub(crate) struct Target {
     stride: usize,
     format: wl_shm::Format,
 }
+#[derive(PartialEq)]
+enum Subject {
+    Window(handle_v1::ExtForeignToplevelHandleV1),
+    Output(wl_output::WlOutput),
+}
+
 pub(crate) struct Wire {
-    /// The listed window this capture is of: when it closes, the capture is Stopped.
-    handle: handle_v1::ExtForeignToplevelHandleV1,
+    /// Removal stops the particular instance, even if its name is reused.
+    subject: Subject,
     /// The frame's `transform`, sent before `ready`.
     transform: Option<wayland_client::WEnum<wayland_client::protocol::wl_output::Transform>>,
     source: source_v1::ExtImageCaptureSourceV1,
@@ -317,16 +324,17 @@ impl<P: Handle> Captures<P> {
     }
 }
 
-/// The compositor's window list, kept for identifier lookups.
+/// Layer-only capture managers and the compositor's live window list.
 #[derive(Default)]
-pub(crate) struct Toplevels {
+pub(crate) struct Sources {
     pub(crate) list: Option<list_v1::ExtForeignToplevelListV1>,
-    pub(crate) sources: Option<source_manager_v1::ExtForeignToplevelImageCaptureSourceManagerV1>,
+    pub(crate) windows: Option<source_manager_v1::ExtForeignToplevelImageCaptureSourceManagerV1>,
+    pub(crate) outputs: Option<output_manager_v1::ExtOutputImageCaptureSourceManagerV1>,
     pub(crate) copy: Option<manager_v1::ExtImageCopyCaptureManagerV1>,
     /// Handle, identifier (empty until sent), announced (`done` seen).
     handles: Vec<(handle_v1::ExtForeignToplevelHandleV1, String, bool)>,
 }
-impl Toplevels {
+impl Sources {
     pub(crate) fn destroy(&mut self) {
         for (h, _, _) in self.handles.drain(..) {
             h.destroy();
@@ -335,7 +343,10 @@ impl Toplevels {
             l.stop();
             l.destroy();
         }
-        if let Some(s) = self.sources.take() {
+        if let Some(s) = self.outputs.take() {
+            s.destroy();
+        }
+        if let Some(s) = self.windows.take() {
             s.destroy();
         }
         if let Some(c) = self.copy.take() {
@@ -356,25 +367,69 @@ impl Surface {
         if self.closed {
             return Err(CaptureFailure::Closed);
         }
-        let t = &self.toplevels;
-        let (Some(sources), Some(copy)) = (&t.sources, &t.copy) else {
+        let t = &self.capture_sources;
+        let (Some(sources), Some(copy)) = (&t.windows, &t.copy) else {
             return Err(CaptureFailure::Unsupported);
         };
         let Some((handle, _, _)) = t
             .handles
             .iter()
-            .find(|(_, id, done)| *done && id == identifier)
+            .find(|(_, id, done)| *done && !id.is_empty() && id == identifier)
         else {
             return Err(CaptureFailure::NotFound);
         };
         let id = self.captures.admit()?;
         let source = sources.create_source(handle, &self.qh, ());
         let session = copy.create_session(&source, manager_v1::Options::empty(), &self.qh, id);
+        self.begin_capture(id, max, Subject::Window(handle.clone()), source, session);
+        Ok(id)
+    }
+
+    /// One frame of exactly this wl_output, scaled like a window thumbnail.
+    /// Layer roots only. Never substitute another monitor when a name is lost.
+    pub fn capture_output(
+        &mut self,
+        name: &str,
+        max: (u32, u32),
+    ) -> Result<CaptureId, CaptureFailure> {
+        if self.closed {
+            return Err(CaptureFailure::Closed);
+        }
+        let t = &self.capture_sources;
+        let (Some(sources), Some(copy)) = (&t.outputs, &t.copy) else {
+            return Err(CaptureFailure::Unsupported);
+        };
+        let output = self
+            .outputs
+            .values()
+            .find(|o| !name.is_empty() && o.name.as_deref() == Some(name))
+            .ok_or(CaptureFailure::NotFound)?;
+        let id = self.captures.admit()?;
+        let source = sources.create_source(&output.proxy, &self.qh, ());
+        let session = copy.create_session(&source, manager_v1::Options::empty(), &self.qh, id);
+        self.begin_capture(
+            id,
+            max,
+            Subject::Output(output.proxy.clone()),
+            source,
+            session,
+        );
+        Ok(id)
+    }
+
+    fn begin_capture(
+        &mut self,
+        id: CaptureId,
+        max: (u32, u32),
+        subject: Subject,
+        source: source_v1::ExtImageCaptureSourceV1,
+        session: session_v1::ExtImageCopyCaptureSessionV1,
+    ) {
         self.captures.insert(
             id,
             max,
             Wire {
-                handle: handle.clone(),
+                subject,
                 transform: None,
                 source,
                 session,
@@ -386,8 +441,19 @@ impl Surface {
             Instant::now() + DEADLINE,
         );
         let _ = crate::flush::connection(&self.connection);
-        Ok(id)
     }
+
+    fn stop_captures(&mut self, subject: Subject) {
+        for id in self.captures.ids_where(|wire| wire.subject == subject) {
+            self.captures
+                .fail(id, CaptureFailure::Stopped, &mut self.events);
+        }
+    }
+
+    pub(crate) fn stop_output_captures(&mut self, output: &wl_output::WlOutput) {
+        self.stop_captures(Subject::Output(output.clone()));
+    }
+
     /// Cancel a pending capture; its one terminal event is `Cancelled`.
     pub fn cancel_capture(&mut self, id: CaptureId) {
         self.captures
@@ -474,11 +540,13 @@ impl Dispatch<list_v1::ExtForeignToplevelListV1, ()> for Surface {
     ) {
         match e {
             list_v1::Event::Toplevel { toplevel } => {
-                w.toplevels.handles.push((toplevel, String::new(), false))
+                w.capture_sources
+                    .handles
+                    .push((toplevel, String::new(), false))
             }
             list_v1::Event::Finished => {
                 list.destroy();
-                w.toplevels.list = None;
+                w.capture_sources.list = None;
             }
             _ => {}
         }
@@ -496,7 +564,7 @@ impl Dispatch<handle_v1::ExtForeignToplevelHandleV1, ()> for Surface {
         _: &Connection,
         _: &QueueHandle<Self>,
     ) {
-        let handles = &mut w.toplevels.handles;
+        let handles = &mut w.capture_sources.handles;
         let Some(at) = handles.iter().position(|(p, _, _)| p == h) else {
             return;
         };
@@ -506,9 +574,7 @@ impl Dispatch<handle_v1::ExtForeignToplevelHandleV1, ()> for Surface {
             handle_v1::Event::Closed => {
                 let (p, _, _) = handles.swap_remove(at);
                 // Before any later `ready` in this batch: no pixels of a closed window.
-                for id in w.captures.ids_where(|wire| wire.handle == p) {
-                    w.captures.fail(id, CaptureFailure::Stopped, &mut w.events);
-                }
+                w.stop_captures(Subject::Window(p.clone()));
                 p.destroy();
             }
             _ => {}
@@ -595,6 +661,7 @@ impl Dispatch<wl_buffer::WlBuffer, CaptureId> for Surface {
 }
 delegate_noop!(Surface: ignore source_v1::ExtImageCaptureSourceV1);
 delegate_noop!(Surface: ignore source_manager_v1::ExtForeignToplevelImageCaptureSourceManagerV1);
+delegate_noop!(Surface: ignore output_manager_v1::ExtOutputImageCaptureSourceManagerV1);
 delegate_noop!(Surface: ignore manager_v1::ExtImageCopyCaptureManagerV1);
 
 #[cfg(test)]

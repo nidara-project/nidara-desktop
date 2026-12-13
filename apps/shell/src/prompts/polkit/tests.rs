@@ -155,9 +155,9 @@ fn other_dialogs_block_polkit_and_lock_retires_pending_tickets() {
     status.update_alert_lock(false);
     let generation = status.unlocked_generation().unwrap();
     let other = Slot::take(&status, SlotKind::Other).unwrap();
-    assert!(Slot::take(&status, SlotKind::Polkit).is_none());
+    assert!(Slot::take(&status, SlotKind::Exclusive).is_none());
     drop(other);
-    let polkit = Slot::take(&status, SlotKind::Polkit).unwrap();
+    let polkit = Slot::take(&status, SlotKind::Exclusive).unwrap();
     assert!(Slot::take(&status, SlotKind::Other).is_none());
     drop(polkit);
     assert!(Slot::take(&status, SlotKind::Other).is_some());

@@ -210,6 +210,13 @@ The [window error inventory](WINDOW-ERRORS.md) records where startup and runtime
 errors leave the native window loop and which failures are handled locally.
 
 - `wayland-client`; our protocols generated from `../../protocols/*.xml`.
+- A layer root can request one still image with `Surface::capture_output(name, max)`
+  or `Surface::capture_window(identifier, max)` (SHELL-SURFACES.md §5). The output
+  name must match a live `wl_output.name` on this connection. The request belongs
+  to that instance, even if a replacement reuses the name. Both sources use the
+  compositor's image-copy protocol, the same pending limit, deadline and shm
+  bounds, and one terminal `Event::Capture` per accepted request. No fallback to
+  a different screen, external program or file.
 - Explicit client flushes share one bounded write wait. A full socket waits for
   `POLLOUT` and retries after a signal or a partial flush. The ordinary deadline
   is three seconds. The raw output handshake uses its existing deadline.
@@ -668,6 +675,14 @@ Apps and shell surfaces share the view vocabulary, layout, interaction, semantic
 `nk::Button`, `nk::Row`, `nk::ListRow`… (VIEW.md, "How an app writes it"). `Node`'s
 constructors are the kit's own and not public. `Window` hosts application views; the notification centre and Control Center
 host `ViewState` on shell surfaces. Built in `crates/nk-view` (its README).
+
+`nk::assemblies::WindowChooser::marking(chosen)` separates selection from
+confirmation (VIEW.md §31). Each activation reports its local `Value::Index`.
+The owner supplies the selected index on rebuild and decides whether to enable
+confirmation. Focus and hover never select. Readers hear a list box of options
+with the marked option selected. A marking chooser wraps its rows to the
+view width and lets the surrounding page or dialog scroll to its focused tile.
+Without marking the tiles remain buttons in the chooser's own scroll viewport.
 
 Steps 1–2 of #1103 put content buttons, range controls, dropdown/menu rows, display fields,
 surface/glass controls and drawn marks behind Component and the one Part::component dispatch

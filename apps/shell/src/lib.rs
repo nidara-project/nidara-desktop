@@ -36,6 +36,7 @@ pub mod notification_wire;
 pub mod notifications;
 pub mod paths;
 pub mod popup;
+pub mod portal;
 pub mod prefs;
 pub mod prompts;
 pub mod reorder;

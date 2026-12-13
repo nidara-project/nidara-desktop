@@ -70,17 +70,17 @@ enum Event {
 }
 
 /// Independent alerts and service prompts keep their existing policy with one another.
-/// Polkit needs exclusive use of their shared dialog slot.
+/// Polkit and each portal question need exclusive use of the shared slot.
 #[derive(Default)]
 pub(crate) struct Slots {
     other: usize,
-    polkit: bool,
+    exclusive: bool,
     service_waiter: Option<Sender<Event>>,
 }
 
 #[derive(Clone, Copy)]
 pub(crate) enum SlotKind {
-    Polkit,
+    Exclusive,
     Other,
 }
 
@@ -91,11 +91,11 @@ pub(crate) struct Slot {
 
 impl Slot {
     fn acquire(status: &Arc<Status>, slots: &mut Slots, kind: SlotKind) -> Option<Self> {
-        if slots.polkit || (matches!(kind, SlotKind::Polkit) && slots.other != 0) {
+        if slots.exclusive || (matches!(kind, SlotKind::Exclusive) && slots.other != 0) {
             return None;
         }
         match kind {
-            SlotKind::Polkit => slots.polkit = true,
+            SlotKind::Exclusive => slots.exclusive = true,
             SlotKind::Other => slots.other += 1,
         }
         Some(Self {
@@ -110,7 +110,7 @@ impl Slot {
 
     fn take_service(status: &Arc<Status>, events: &Sender<Event>) -> Option<Self> {
         let mut slots = status.prompt_slots.lock().unwrap();
-        if slots.polkit {
+        if slots.exclusive {
             slots.service_waiter = Some(events.clone());
             return None;
         }
@@ -137,8 +137,8 @@ impl Drop for Slot {
     fn drop(&mut self) {
         let mut slots = self.status.prompt_slots.lock().unwrap();
         match self.kind {
-            SlotKind::Polkit => {
-                slots.polkit = false;
+            SlotKind::Exclusive => {
+                slots.exclusive = false;
                 if let Some(waiter) = slots.service_waiter.take() {
                     let _ = waiter.send(Event::SlotAvailable);
                 }
@@ -267,7 +267,7 @@ mod tests {
         let (send, acquired) = mpsc::channel();
         let waiter = status.clone();
         let thread = std::thread::spawn(move || {
-            send.send(Slot::wait(&waiter, SlotKind::Polkit, || true).unwrap())
+            send.send(Slot::wait(&waiter, SlotKind::Exclusive, || true).unwrap())
                 .unwrap();
         });
 

@@ -142,7 +142,7 @@ const SETTINGS_IFACE_XML = `
 // ── Access: consent prompts, DRAWN BY THE SHELL ──────────────────────────────
 // This script has no GTK, and a consent prompt has to look like the desktop and
 // speak its languages — so the prompt is forwarded to the shell's
-// `org.nidara.Shell.Consent` (ui/shell/surfaces/consent/ConsentService.ts), which
+// `org.nidara.Shell.Consent` (apps/shell/src/portal/consent.rs, #1194), which
 // only answers this process. Remembering the answer is xdg-desktop-portal's own job
 // (it reads the PermissionStore before calling us and writes after).
 // 🔴 Never grants by default: shell missing, shell error, app closing the request —

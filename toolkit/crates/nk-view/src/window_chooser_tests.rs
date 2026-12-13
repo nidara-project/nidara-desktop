@@ -123,3 +123,79 @@ fn a_window_without_a_title_is_named_by_its_app() {
     names.sort();
     assert_eq!(names, ["Downloads", "Files"]);
 }
+
+#[test]
+fn a_chooser_that_marks_is_a_list_of_options_its_mark_selected() {
+    let mut s = ViewState::new(100);
+    let windows = (0..3)
+        .map(|i| WindowEntry::new(format!("Window {i}"), None))
+        .collect();
+    lay(
+        &mut s,
+        &WindowChooser::new("wc", "Screens", "screen", windows, None)
+            .marking(Some(1))
+            .into(),
+    );
+    let t = s.semantics(nk_a11y::Node::new(1, nk_a11y::Role::Window, "Test"), 2);
+    let mut options: Vec<(&str, bool)> = t
+        .nodes
+        .values()
+        .filter(|n| n.role == nk_a11y::Role::Option)
+        .map(|n| (n.name.as_str(), n.states.selected))
+        .collect();
+    options.sort();
+    assert_eq!(
+        options,
+        [("Window 0", false), ("Window 1", true), ("Window 2", false)]
+    );
+    assert!(
+        !t.nodes.values().any(|n| n.role == nk_a11y::Role::Button),
+        "no tile is a button that takes its window"
+    );
+    // Choosing reports the window, as the menu does: the app marks it.
+    s.request(&tile(2), false);
+    let a = s.key(KeyInput::Activate).unwrap();
+    assert_eq!(
+        (a.action.as_str(), a.value),
+        ("screen", Some(Value::Index(2)))
+    );
+}
+
+#[test]
+fn a_menu_of_windows_marks_nothing() {
+    let mut s = ViewState::new(100);
+    lay(&mut s, &view(3));
+    let t = s.semantics(nk_a11y::Node::new(1, nk_a11y::Role::Window, "Test"), 2);
+    assert!(t.nodes.values().all(|n| !n.states.selected));
+}
+
+#[test]
+fn a_dialog_wraps_the_marking_grid_and_scrolls_to_the_last_row() {
+    let mut s = ViewState::new(100);
+    let windows = (0..10)
+        .map(|i| WindowEntry::new(format!("Window {i}"), None))
+        .collect();
+    let chooser = WindowChooser::new("wc", "Windows", "select", windows, None).marking(None);
+    let root = Node::scroll("dialog/scroll", chooser.into());
+    s.layout(
+        &root,
+        (800., 320.),
+        1.,
+        crate::tests::tokens().with_types(&crate::tests::types()),
+        &mut crate::tests::backend(),
+        Instant::now(),
+    );
+    // The dialog caps the view at 800 px. Four 208 px tiles cannot fit.
+    assert!(s.rect(&tile(3)).unwrap()[1] > s.rect(&tile(0)).unwrap()[1]);
+    s.request(&tile(0), false);
+    for i in [3, 6, 9] {
+        assert!(s.key(KeyInput::Down).is_none());
+        assert_eq!(s.focus(), Some(&tile(i)));
+    }
+    assert!(s.scroll_offset(&"dialog/scroll".into()).unwrap() > 0.);
+    let tree = s.semantics(nk_a11y::Node::new(1, nk_a11y::Role::Dialog, "Test"), 2);
+    assert!(tree.nodes.values().all(|n| !n.states.selected));
+    let (handled, action) = s.enter();
+    assert!(handled);
+    assert_eq!(action.unwrap().value, Some(Value::Index(9)));
+}

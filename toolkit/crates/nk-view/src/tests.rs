@@ -105,6 +105,7 @@ pub(crate) fn tokens() -> Tokens {
                 "../../../tokens/chooser.json"
             ))
             .unwrap()["default"],
+            &set,
         )
         .unwrap(),
         cropper: crate::tokens::cropper_from(&json!({"size": 320, "veil": "rgba(0, 0, 0, 0.55)",

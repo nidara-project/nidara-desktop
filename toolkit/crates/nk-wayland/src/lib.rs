@@ -151,7 +151,7 @@ pub enum Event {
         request: TokenRequest,
         reason: TokenFailure,
     },
-    /// The answer to `capture_window`: exactly one per capture.
+    /// The answer to `capture_window` or `capture_output`: exactly one per capture.
     Capture {
         id: CaptureId,
         result: std::result::Result<Image, CaptureFailure>,
@@ -517,6 +517,26 @@ struct DragOut {
     /// The compositor said the drop was made; `dnd_finished` or `cancelled` ends it.
     dropped: bool,
 }
+/// The particular wl_output bound on this connection. The registry number
+/// identifies a removal, the connector name a request, and the proxy a frame.
+struct BoundOutput {
+    global: u32,
+    proxy: wl_output::WlOutput,
+    name: Option<String>,
+    scale: i32,
+}
+
+impl BoundOutput {
+    fn new(global: u32, proxy: wl_output::WlOutput) -> Self {
+        Self {
+            global,
+            proxy,
+            name: None,
+            scale: 1,
+        }
+    }
+}
+
 /// Small phase-0 window host, not a general widget library.
 pub struct Surface {
     protocol_queue: std::rc::Weak<std::cell::RefCell<wayland_client::EventQueue<Surface>>>,
@@ -527,7 +547,7 @@ pub struct Surface {
     focus_grab: focus_grab::FocusGrab,
     startup_activation: Option<String>,
     tokens: token::Tokens,
-    toplevels: capture::Toplevels,
+    capture_sources: capture::Sources,
     captures: capture::Captures,
     wake: Option<WakeSource>,
     controls: controls::Controls,
@@ -578,7 +598,7 @@ pub struct Surface {
     fractional: Option<wp_fractional_scale_v1::WpFractionalScaleV1>,
     /// Integer scale (without viewporter + fractional-scale): preferred_buffer_scale,
     /// else the largest scale of the outputs the surface is on.
-    outputs: std::collections::HashMap<wayland_client::backend::ObjectId, i32>,
+    outputs: std::collections::HashMap<wayland_client::backend::ObjectId, BoundOutput>,
     entered: std::collections::HashSet<wayland_client::backend::ObjectId>,
     commits: u64,
     app_id: &'static str,
@@ -1163,7 +1183,7 @@ impl Surface {
             .entered
             .iter()
             .filter_map(|id| self.outputs.get(id))
-            .copied()
+            .map(|output| output.scale)
             .max()
             .unwrap_or(1);
         self.preferred_scale((scale as u32).saturating_mul(120));
@@ -1683,7 +1703,7 @@ fn run_inner(
         focus_grab: Default::default(),
         startup_activation: app.take_startup_activation(),
         tokens: Default::default(),
-        toplevels: Default::default(),
+        capture_sources: Default::default(),
         captures: Default::default(),
         wake: None,
         controls: controls::Controls::default(),
@@ -1828,19 +1848,22 @@ fn run_inner(
     w.seat = bind!(wl_seat::WlSeat, 8);
     for (id, _, v) in w.globals.iter().filter(|(_, n, _)| n == "wl_output") {
         let output: wl_output::WlOutput = registry.bind(*id, (*v).min(4), &qh, ());
-        w.outputs.insert(output.id(), 1);
+        w.outputs.insert(output.id(), BoundOutput::new(*id, output));
     }
     if matches!(root, Some(Root::Layer(..))) {
-        // Window capture is the shell's: only layer roots list the compositor's windows.
+        // Only layer roots bind the capture managers and list the compositor's windows.
         use wayland_protocols::ext::{
             foreign_toplevel_list::v1::client::ext_foreign_toplevel_list_v1 as list,
             image_capture_source::v1::client::ext_foreign_toplevel_image_capture_source_manager_v1 as sources,
+            image_capture_source::v1::client::ext_output_image_capture_source_manager_v1 as screens,
             image_copy_capture::v1::client::ext_image_copy_capture_manager_v1 as copy,
         };
-        w.toplevels.sources = bind!(sources::ExtForeignToplevelImageCaptureSourceManagerV1, 1);
-        w.toplevels.copy = bind!(copy::ExtImageCopyCaptureManagerV1, 1);
-        if w.toplevels.sources.is_some() && w.toplevels.copy.is_some() {
-            w.toplevels.list = bind!(list::ExtForeignToplevelListV1, 1);
+        w.capture_sources.windows =
+            bind!(sources::ExtForeignToplevelImageCaptureSourceManagerV1, 1);
+        w.capture_sources.outputs = bind!(screens::ExtOutputImageCaptureSourceManagerV1, 1);
+        w.capture_sources.copy = bind!(copy::ExtImageCopyCaptureManagerV1, 1);
+        if w.capture_sources.windows.is_some() && w.capture_sources.copy.is_some() {
+            w.capture_sources.list = bind!(list::ExtForeignToplevelListV1, 1);
         }
         w.layer_shell = bind!(layer_shell::zwlr_layer_shell_v1::ZwlrLayerShellV1, 4);
         if w.layer_shell.is_none() {
@@ -2238,7 +2261,7 @@ impl Surface {
         self.foreign.destroy();
         self.tokens.destroy();
         self.captures.destroy();
-        self.toplevels.destroy();
+        self.capture_sources.destroy();
         if let Some(activation) = self.activation.take() {
             activation.destroy();
         }
@@ -2318,9 +2341,26 @@ impl Dispatch<wl_registry::WlRegistry, ()> for Surface {
             // An output plugged in later still counts for the integer scale.
             if interface == "wl_output" && w.surface.is_some() {
                 let output: wl_output::WlOutput = r.bind(name, version.min(4), q, ());
-                w.outputs.insert(output.id(), 1);
+                w.outputs
+                    .insert(output.id(), BoundOutput::new(name, output));
             }
             w.globals.push((name, interface, version));
+        } else if let wl_registry::Event::GlobalRemove { name } = event {
+            w.globals.retain(|(global, _, _)| *global != name);
+            if let Some(id) = w
+                .outputs
+                .iter()
+                .find_map(|(id, o)| (o.global == name).then(|| id.clone()))
+                && let Some(output) = w.outputs.remove(&id)
+            {
+                w.stop_output_captures(&output.proxy);
+                if w.entered.remove(&id) {
+                    w.output_scale();
+                }
+                if output.proxy.version() >= 3 {
+                    output.proxy.release();
+                }
+            }
         }
     }
 }
@@ -3117,9 +3157,16 @@ impl Dispatch<wl_output::WlOutput, ()> for Surface {
         _: &Connection,
         _: &QueueHandle<Self>,
     ) {
-        if let wl_output::Event::Scale { factor } = e {
-            w.outputs.insert(output.id(), factor.max(1));
-            w.output_scale();
+        let Some(binding) = w.outputs.get_mut(&output.id()) else {
+            return;
+        };
+        match e {
+            wl_output::Event::Name { name } => binding.name = Some(name),
+            wl_output::Event::Scale { factor } => {
+                binding.scale = factor.max(1);
+                w.output_scale();
+            }
+            _ => {}
         }
     }
 }

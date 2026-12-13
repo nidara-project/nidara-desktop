@@ -661,8 +661,22 @@ impl WindowChooser {
                 action: action.into(),
                 windows,
                 icon,
+                marks: false,
+                chosen: None,
             }),
         ))
+    }
+    /// It marks its choice instead of taking it, `chosen` the marked window: a share
+    /// dialog's first step, whose own button takes it (#1194). Choosing still reports
+    /// `action` with `Value::Index(n)`; the app marks `n`.
+    pub fn marking(mut self, chosen: Option<usize>) -> Self {
+        if let Kind::Drawing(d) = &mut self.0.kind
+            && let Part::WindowChooser(c) = d.part.as_mut()
+        {
+            c.marks = true;
+            c.chosen = chosen;
+        }
+        self
     }
     /// How wide it asks to be with `windows` windows: for a popover's `widest`.
     pub fn width(tokens: &crate::Tokens, windows: usize) -> f64 {

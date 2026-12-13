@@ -365,7 +365,7 @@ fn show_when_ready(
     pam: &conversation::Library,
     request: Request,
 ) -> Result<(), Error> {
-    let _slot = Slot::wait(status, SlotKind::Polkit, || {
+    let _slot = Slot::wait(status, SlotKind::Exclusive, || {
         request.ticket.valid(status, request.generation)
     })
     .ok_or_else(cancelled)?;

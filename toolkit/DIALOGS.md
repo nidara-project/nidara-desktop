@@ -33,6 +33,11 @@ takes priority.
 
 The shell uses Dialog for Wi-Fi secrets and Bluetooth PIN/passkey input or
 display, and Alert for Bluetooth confirmation, authorization and file consent.
+Portal consent and screen sharing use Dialog in this same slot. The share
+picker marks a single source across both lists. Only a separate Share response
+confirms it. Window close, a withdrawal received by the shell and session
+lock never confirm either dialog. See apps/shell/PORTALS.md for the limit
+on ScreenCast withdrawal in xdg-desktop-portal-wlr 0.8.4.
 The kit supplies the header, responses, focus and keyboard policy. The service
 model supplies body content and response eligibility. An asynchronous response
 can keep the window open while the service decides. Failed replies re-enable

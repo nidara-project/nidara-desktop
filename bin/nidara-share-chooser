@@ -8,7 +8,7 @@
 // xdpw writes one line per screen or window it may share on stdin and takes back the
 // line the user picked; anything else, or nothing, is "declined".
 //
-// The question is drawn by the shell (ui/shell/surfaces/screenshare/), which this
+// The question is drawn by the shell (apps/shell/src/portal/share.rs, #1194), which this
 // asks over org.nidara.Shell.ScreenShare and which answers with the index of the
 // line picked. Shell down, or the picker closed: nothing is printed, nothing shared.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -29,8 +29,8 @@ try {
     const reply = Gio.DBus.session.call_sync(
         "org.nidara.Shell", "/org/nidara/Shell/ScreenShare", "org.nidara.Shell.ScreenShare",
         "Choose", new GLib.Variant("(as)", [lines]), new GLib.VariantType("(i)"),
-        // The user takes as long as they take: no timeout of ours. xdpw ends the
-        // request, and with it this process, if the app gives up first.
+        // No timeout of ours. The shell can observe this chooser leaving.
+        // For withdrawals while xdpw is waiting, see apps/shell/PORTALS.md.
         Gio.DBusCallFlags.NONE, GLib.MAXINT32, null,
     )
     index = reply.deepUnpack()[0]
