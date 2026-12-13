@@ -1247,7 +1247,8 @@ fn arm_lease_timer(state: &mut Hyalo) {
 mod tests {
     use super::*;
     fn mode_only_fixture() -> (Vec<Output>, Layout, BTreeMap<String, OutputConfig>) {
-        let mut outputs = vec![model::tests::output("Virtual-1", false, 1920, 1080), model::tests::output("Virtual-2", false, 1920, 1080)];
+        // Real ports: a virtual connector has no physical size, so only these take the DPI default.
+        let mut outputs = vec![model::tests::output("DP-1", false, 1920, 1080), model::tests::output("DP-2", false, 1920, 1080)];
         for o in &mut outputs { o.physical_width_mm = 310; o.vrr_supported = true; }
         let layout = default_layout(&outputs);
         let configs = outputs.iter().map(|o| (o.connector.clone(), toml::from_str("mode = '1920x1080@60'").unwrap())).collect();
@@ -1294,7 +1295,7 @@ mod tests {
         let (outputs, initial, _) = mode_only_fixture();
         for (field, value) in [("enabled", "true"), ("transform", "'normal'"), ("vrr", "false")] {
             let config = toml::from_str(&format!("{field} = {value}")).unwrap();
-            let configs = BTreeMap::from([("Virtual-1".into(), config)]);
+            let configs = BTreeMap::from([("DP-1".into(), config)]);
             assert!(check_config_overrides(&outputs, &initial, &configs).is_ok());
             let mut changed = initial.clone();
             match field {
@@ -1312,7 +1313,9 @@ mod tests {
             let mut output = model::tests::output(name, false, 1920, 1080);
             output.physical_width_mm = 310;
             let outputs = vec![output];
-            assert_eq!(default_layout(&outputs).outputs[0].scale, 1.5, "DPI default must survive too");
+            // A virtual connector's declared size is not measured (QEMU: 160×120 mm), so its
+            // default is 1 whatever millimetres it claims.
+            assert_eq!(default_layout(&outputs).outputs[0].scale, 1.0, "a virtual screen has no density");
             let cfg: OutputConfig = toml::from_str("mode = '1920x1080@60'").unwrap();
             let configs = BTreeMap::from([(name.into(), cfg)]);
             for scale in [1.0, 1.25, 1.5] {

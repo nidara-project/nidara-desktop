@@ -77,6 +77,24 @@ pub struct Snapshot {
 pub fn internal(connector: &str) -> bool {
     ["eDP-", "LVDS-", "DSI-"].iter().any(|p| connector.starts_with(p))
 }
+/// Whether an output's declared size in millimetres can be trusted for its density.
+///
+/// A virtual connector (a virtual machine's screen, vkms) has no physical size: QEMU declares
+/// 160×120 mm whatever its window measures, which read as 305 dpi and a scale of 3. And pixels
+/// are square on every screen we meet, so a real size keeps the picture's proportions: one of
+/// another shape (4:3 millimetres under a 16:9 mode) is a placeholder in the EDID, not a
+/// measurement. A missing height cannot be compared and is not held against the width.
+fn size_is_measured(o: &Output, mode: &Mode) -> bool {
+    if o.connector.starts_with("Virtual-") {
+        return false;
+    }
+    if o.physical_height_mm <= 0 || mode.width <= 0 || mode.height <= 0 {
+        return true;
+    }
+    let declared = o.physical_width_mm as f64 / o.physical_height_mm as f64;
+    let picture = mode.width as f64 / mode.height as f64;
+    (declared / picture - 1.0).abs() <= 0.10
+}
 pub fn observed(outputs: &[Output], primary: &str) -> Layout {
     Layout {
         primary: outputs
@@ -268,7 +286,10 @@ pub fn default_layout(outputs: &[Output]) -> Layout {
             });
             continue;
         };
-        let dpi = if o.physical_width_mm >= 100 && o.physical_width_mm <= 3000 {
+        let dpi = if o.physical_width_mm >= 100
+            && o.physical_width_mm <= 3000
+            && size_is_measured(o, mode)
+        {
             mode.width as f64 * 25.4 / o.physical_width_mm as f64
         } else {
             96.0
@@ -574,6 +595,39 @@ pub(super) mod tests {
         assert_eq!(default_layout(&outputs).outputs[0].scale, 1.0);
         outputs[0].physical_width_mm = 330;
         assert_eq!(default_layout(&outputs).outputs[0].scale, 3.0);
+    }
+    #[test]
+    fn a_size_that_is_not_measured_gives_scale_one() {
+        // What QEMU's virtio-gpu declared on 2026-12-13: 160×120 mm under 1920×1080, which
+        // read as 305 dpi and came up at 3×; and the same size under a 4:3 window, whose
+        // shape matches but whose connector is still virtual.
+        for (name, connector, w, h, mm) in [
+            ("QEMU, 16:9 picture", "Virtual-1", 1920, 1080, (160, 120)),
+            ("QEMU, 4:3 window", "Virtual-1", 1280, 960, (160, 120)),
+            ("4:3 placeholder on a real port", "HDMI-A-1", 1920, 1080, (160, 120)),
+            ("portrait size under a landscape mode", "DP-1", 3840, 2160, (336, 597)),
+        ] {
+            let mut outputs = vec![output(connector, false, w, h)];
+            outputs[0].physical_width_mm = mm.0;
+            outputs[0].physical_height_mm = mm.1;
+            assert_eq!(default_layout(&outputs).outputs[0].scale, 1.0, "{name}");
+        }
+    }
+    #[test]
+    fn a_measured_size_keeps_its_density() {
+        // (panel, width px, height px, mm, scale): real panels declare their picture's shape,
+        // a 16:10 laptop included, and keep the density the width gives.
+        for (name, w, h, mm, want) in [
+            ("27in 4K", 3840, 2160, (597, 336), 1.5),
+            ("14in 1080p laptop", 1920, 1080, (310, 174), 1.5),
+            ("13in 16:10 laptop", 2560, 1600, (286, 179), 2.25),
+            ("34in ultrawide", 3440, 1440, (800, 335), 1.0),
+        ] {
+            let mut outputs = vec![output("a", false, w, h)];
+            outputs[0].physical_width_mm = mm.0;
+            outputs[0].physical_height_mm = mm.1;
+            assert_eq!(default_layout(&outputs).outputs[0].scale, want, "{name}");
+        }
     }
     #[test]
     fn dpi_scale_rounds_down_to_the_quarter_step() {

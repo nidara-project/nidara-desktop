@@ -124,6 +124,13 @@ must not pin any of them. Written defaults (scale=1, enabled=true, transform="no
 vrr=false) are explicit constraints too. Preserve absence in serialization and partial
 runtime/config merges; resolved layouts passed to the backend carry explicit values.
 Only a new output's startup uses enabled=true, normal transform and VRR off, at DPI scale.
+That scale trusts the declared millimetres only when they are a measurement: never on a
+`Virtual-*` connector (QEMU declares 160×120 mm whatever its window measures, which read as
+305 dpi and a VM came up at 3×, 2026-12-13), and never when their shape differs from the
+mode's by more than 10 % (pixels are square, so 4:3 millimetres under a 16:9 mode are an EDID
+placeholder). Either case starts at 1 (`size_is_measured` in `display/model.rs`).
+The factory config pins no output: a `[outputs.*]` table there is an override Settings can
+never change, which is how a VM's resolution was locked until 2026-12-13.
 Runtime omissions keep the current/profile value; validation still refuses invalid layouts,
 unsupported capabilities and disabling the last output. See DISPLAY1.md.
 
@@ -3003,7 +3010,8 @@ an unapplied mutation, infrastructure failure or previous utterance as evidence.
   🔴 It boots with the shipped config MINUS its `[outputs.*]` tables (#1116): vkms is
   `Virtual-1` or `Virtual-2` as the runner numbers its cards, and the shipped
   `[outputs.Virtual-1]` gave one tree two results (another mode, and an explicit output
-  refuses `msg output … scale=`, which five toolkit checks send). A check that needs a
+  refuses `msg output … scale=`, which five toolkit checks send). The shipped config has had
+  no such table since 2026-12-13; the strip stays so a future one cannot bring this back. A check that needs a
   per-output setting sets it itself; a failure that names the connector is this, not the change.
 
 ## Fixed animated viewport clipping (#1016)

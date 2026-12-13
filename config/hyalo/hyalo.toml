@@ -303,11 +303,6 @@ tap = true
 natural_scroll = true
 disable_while_typing = true
 
-# Virtual machines: QEMU advertises a small or high-refresh preferred mode; the same default
-# the Hyprland session had.
-[outputs.Virtual-1]
-mode = "1920x1080@60"
-
 # Outputs, by connector name (`nidara-hyalo msg outputs` lists them):
 # Only fields written here constrain Settings/IPC; a mode-only entry does not pin scale,
 # enabled, transform or VRR. Written defaults (enabled=true, transform="normal", vrr=false)
