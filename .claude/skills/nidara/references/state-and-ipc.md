@@ -198,13 +198,14 @@ cluster (see below): `listWindows`, `listWorkspaces`, `focusWorkspace <id|±1|na
 `moveWindowOutOfGroup <window>`, `sendWindowToSpecial [name] [window]`, `setLayout <dwindle|master>`.
 Aliases are intentional — Hyprland keybinds were renamed at one point and old names are kept.
 
-**One member of that cluster is GATED: `closeWindow`** (`ai.allowWindowClose`, default **true**).
+**One member of that cluster is GATED: `closeWindow`** (`ai.allowWindowClose`, default **false**
+since F7, 2026-12-13, like every gate).
 The rest stay ungated on purpose — focus, move, float, fullscreen, pin, group and layout are all
 reversible, so they are the shell driving its own compositor. Closing is the one that can destroy
 unsaved work, and "the model misread a sentence" is a realistic way to reach it (user's call
-2026-07-21). Default true because it *asks* the window to close rather than killing it, so an app
-with unsaved work still gets to prompt, and "close the browser" is a reasonable thing to ask an
-assistant. The gate is enforced in the SHELL's IPC handler like every other gate — never in the
+2026-07-21). It started true, because it *asks* the window to close rather than killing it, so an
+app with unsaved work still gets to prompt; F7 of the architecture review (owner, 2026-12-12) turned
+every gate off by default, this one included — the user grants it in Settings → AI. The gate is enforced in the SHELL's IPC handler like every other gate — never in the
 daemon.
 
 
@@ -996,7 +997,9 @@ shell-self-control and must not live in the shell process. See "The computer-use
 
 Governance: `org.nidara.ai allow-mcp` (Settings → AI → "Enable MCP Server") is re-read on **every**
 tool call, so the toggle applies live with no restarts; when off, every tool refuses with a
-pointer to the page. The finer gates (`allowConfigWrite`, `allowScreenshot`, `allowComputerUse`,
+pointer to the page. It starts **off** (F7, owner 2026-12-12: every gate does), and it is read as
+`=== true`: no schema, no key or an unreadable value refuses — a policy the server cannot read is
+not a grant. The finer gates (`allowConfigWrite`, `allowScreenshot`, `allowComputerUse`,
 `allowComputerControl`) are enforced downstream (by the shell, or by
 `nidara-a11y`/`nidara-act`/`nidara-type` for the computer-use tools) — never duplicate them in
 the MCP layer beyond the live re-read the tool already does. Like the rest of `ai.*`, `allowMcp`
@@ -1328,8 +1331,9 @@ resolves and is refused rather than sneaking past.
 `hyprland-user.lua` exists to hold `hl.exec_cmd(…)`, `hypridle.conf` holds `on-timeout` commands. That
 is inherent to "add me a keybind", not a hole, but it means tier 1's property is **"nothing
 invisible"**, not "cannot execute": everything scheduled is legible plain text, gated, and revertible.
-Hence `allowFileWrite` defaults **OFF** (like computer-use) while `allowFileRead` defaults **ON** (like
-screenshot — Nidara reading Nidara). Write implies read; revoking read revokes write.
+Hence `allowFileWrite` defaults **OFF** (like computer-use). `allowFileRead` defaulted **ON** (Nidara
+reading Nidara) until F7 (owner, 2026-12-12) turned every gate off by default; it is now granted in
+Settings → AI like the rest. Write implies read; revoking read revokes write.
 **`~/.config/uwsm/env` is readable and deliberately NOT writable**: `LD_PRELOAD` there is straight
 privilege escalation.
 

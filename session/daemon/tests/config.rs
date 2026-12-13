@@ -113,7 +113,9 @@ fn setup_without(without: Option<&str>) -> Env {
 
 fn setup() -> Env {
     let env = setup_without(None);
+    // An agent writes only with both gates granted; every gate starts off (F7).
     env.gsettings_set("org.nidara.ai", "allow-computer-control", "true");
+    env.gsettings_set("org.nidara.ai", "allow-config-write", "true");
     env
 }
 
@@ -528,10 +530,31 @@ async fn a_second_server_leaves_the_name_alone() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn every_gate_starts_off() {
+    // A clean session with nothing granted, as on a new install: every gate reads off,
+    // the Assistant's file reading included (F7; SECURITY.md).
+    let mut env = setup_without(None);
+    env.start();
+    let conn = connect(&env.address).await;
+    wait_for_config(&conn).await;
+    let (_, _, schema): (u64, u64, String) = call(&conn, "Snapshot", &()).await.unwrap();
+    let schema: serde_json::Value = serde_json::from_str(&schema).unwrap();
+    for gate in GATES {
+        assert_eq!(schema["keys"][gate]["value"], false, "{gate}");
+    }
+    let mut cmd = Command::new("gsettings");
+    cmd.args(["get", "org.nidara.ai", "allow-file-read"]);
+    env.vars(&mut cmd);
+    let out = cmd.output().unwrap();
+    assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "false");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_key_its_schema_lacks_is_unavailable_not_fatal() {
     // GLib aborts the process on a key the schema lacks; an older GNOME has no accent-color.
     let mut env = setup_without(Some("accent-color"));
     env.gsettings_set("org.nidara.ai", "allow-computer-control", "true");
+    env.gsettings_set("org.nidara.ai", "allow-config-write", "true");
     env.start();
     let conn = connect(&env.address).await;
     wait_for_config(&conn).await;

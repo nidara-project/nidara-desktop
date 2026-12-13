@@ -143,7 +143,8 @@ const LEGACY_FIXTURE = {
     // is replaced by the harness with the run's HOME.
     "recording.json": { framerate: 60, saveDir: "SCRATCH_HOME/Videos", hardware: existsSync("/dev/dri/renderD128") },
     // ai-and-gaming: a gate turned on, a default gate, a per-provider map.
-    "ai.json": { allowComputerUse: true, allowMcp: true, brainModels: { anthropic: "claude-opus-5" } },
+    // allowMcp is the schema's default (every gate starts off: F7).
+    "ai.json": { allowComputerUse: true, allowMcp: false, brainModels: { anthropic: "claude-opus-5" } },
     "gaming.json": { wallpaperMode: "none", transition: "grow" },
 }
 try {

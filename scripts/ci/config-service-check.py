@@ -216,6 +216,10 @@ native_proxy = Gio.DBusProxy.new_sync(native, Gio.DBusProxyFlags.NONE, None,
                                       'org.nidara.Config', '/org/nidara/Config', 'org.nidara.Config1')
 GLib.usleep(300_000)
 
+# Put back what the run granted, not the schema's default: every gate starts off (F7),
+# and the checks after this one write settings through the same door.
+granted = subprocess.run(['gsettings', 'get', 'org.nidara.ai', 'allow-config-write'],
+                         check=True, capture_output=True, text=True).stdout.strip()
 subprocess.run(['gsettings', 'set', 'org.nidara.ai', 'allow-config-write', 'false'], check=True)
 try:
     GLib.usleep(500_000)
@@ -227,7 +231,7 @@ try:
                            Gio.DBusCallFlags.NONE, 5000, None)
     print('ok the owner of org.nidara.SettingsNative writes with agent writes off')
 finally:
-    subprocess.run(['gsettings', 'reset', 'org.nidara.ai', 'allow-config-write'], check=True)
+    subprocess.run(['gsettings', 'set', 'org.nidara.ai', 'allow-config-write', granted], check=True)
     GLib.usleep(500_000)
     call('Set', GLib.Variant('(sv)', ['appearance.accent', GLib.Variant('s', accent)]))
 print('CONFIG SERVICE OK')

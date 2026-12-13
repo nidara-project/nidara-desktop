@@ -371,6 +371,12 @@ phase_run() {
     jq -e '.code == "AccessDenied" and (.error | type == "string")' /tmp/hyalo/ipc-denied.json >/dev/null \
         || { log "FAIL: missing structured IPC permission denial"; exit 1; }
     gsettings set org.nidara.ai allow-computer-control true
+    # The checks below capture the screen, close their windows and change settings over
+    # the same IPC. Every gate starts off (F7), so grant those three as well; a check
+    # that tests a gate sets it itself.
+    gsettings set org.nidara.ai allow-screenshot true
+    gsettings set org.nidara.ai allow-window-close true
+    gsettings set org.nidara.ai allow-config-write true
     # Wait for the settings notification, using an invalid command that cannot
     # produce an effect. Never retry an actual workspace/window mutation.
     local permitted=false
