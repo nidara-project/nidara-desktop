@@ -287,6 +287,33 @@ pub fn draw_output_into(
     }
 }
 
+/// One output (or `area` of it) read back for a client's shm buffer (screencopy.rs), with the
+/// pointer when `pointer`, through `kept`: `screenshot::read_into`, which hands `write` the rows.
+pub fn read_output_into(
+    state: &mut Hyalo,
+    output: &Output,
+    area: Option<smithay::utils::Rectangle<i32, smithay::utils::Physical>>,
+    pointer: bool,
+    kept: &mut Option<crate::screenshot::RecordedOutput>,
+    write: &mut crate::screenshot::WriteRows<'_>,
+) -> Result<(), String> {
+    let cursor = if pointer { pointer_for(state, output) } else { None };
+    let Hyalo { backend, space, seat, cursor_status, dnd_icon, wm, lock, config, .. } = state;
+    let scene = crate::render::Scene::new(space, wm, seat, cursor_status, dnd_icon.as_ref(), lock, &config.windows, config.animations.enabled, std::time::Instant::now(), false);
+    let read = match backend {
+        Backend::Winit(w) => crate::screenshot::read_into(w.renderer(), &scene, output, area, cursor.as_ref(), kept, write),
+        Backend::Tty(t) => {
+            let mut renderer = t.primary_renderer()?;
+            crate::screenshot::read_into(renderer.as_mut(), &scene, output, area, cursor.as_ref(), kept, write)
+        }
+    };
+    // As `capture_output_at`: the glass drawn may have measured its ink.
+    if crate::render::glass_gl::take_ink_issued() {
+        arm_ink_poll(state);
+    }
+    read
+}
+
 /// One output upright, as the screen shows it, drawn straight into a client's dmabuf
 /// (capture.rs, a screen being shared) — with the pointer when `pointer`.
 pub fn draw_upright_into(state: &mut Hyalo, output: &Output, dmabuf: &mut Dmabuf, pointer: bool) -> Result<(), String> {

@@ -2512,8 +2512,8 @@ the screen capture protocol": the screenshot tile and Print put nothing on the c
   ⚠️ ffmpeg's `vflip` does nothing to a VA-API frame (measured), so wf-recorder cannot turn a
   GPU recording upright on a flipped output: nested (`flipped-180`) it comes out upside down —
   wf-recorder's, not ours; the buffer is in the output's orientation like the shm one.
-  The buffer is in the OUTPUT's orientation (`to_buffer`: flip, then rotate counter-clockwise),
-  top row first, no `Y_INVERT` — the client turns it upright with the output's transform
+  The buffer is in the OUTPUT's orientation (the kept picture below is drawn in it), top row
+  first, no `Y_INVERT` — the client turns it upright with the output's transform
   (wf-recorder: a `vflip`/`transpose` filter). ⚠️ Nested, the winit output is `flipped-180`: an
   upright buffer WITH `Y_INVERT` looked right there (two flips cancelling) and recorded upside
   down on a real output. Never settle an orientation on the nested output alone; CI's vkms is a
@@ -2524,7 +2524,7 @@ the screen capture protocol": the screenshot tile and Print put nothing on the c
   themselves in OUTPUT pixels (`geo`, `clip`, `fb_to_out`), so a shifted scene cut every
   window away and a region recorded on the GPU was BLACK from #722 to 2026-10-04 — CI never
   saw it (vkms has no VA-API); a nested bisection did (#718's build recorded it, #722's did
-  not). The shm path never had it: it draws the whole output and crops on the CPU.
+  not). The shm path reads the region back from that same picture (`read_into`).
   🔑 **Each recording KEEPS that picture between its frames** (E5, 2026-12-13): one
   `screenshot::RecordedOutput` (texture + its own `OutputDamageTracker`) per client and output
   in `state.screencopy_kept`, drawn at age 1, so a frame draws only what changed since its last
@@ -2535,8 +2535,13 @@ the screen capture protocol": the screenshot tile and Print put nothing on the c
   picture. Started afresh on a new size/scale/transform or a failed draw; let go after 2 s
   unused (`KEPT_FOR`), at most four (`KEPT_PICTURES`, LRU), and all of them at lock
   (`lock.rs`, every `flag.store(true)`). Kept against fresh was pixel-identical over ~1000
-  nested frames. ⚠️ The shm path (libx264, webm, no VA-API) still reads the WHOLE output back
-  every frame: 73% of a core for the 3840-wide screen, 16% for a small region (same run).
+  nested frames. 🔑 **The shm path (libx264, webm, no VA-API) uses it too** (2026-12-13):
+  only the area is read back (`copy_framebuffer` of that rectangle, BGRA so the bytes are
+  already the client's; RGBA and a swap where the driver lacks it), and its rows land in the
+  buffer as they are (`write_shm`). Until then every frame drew the output afresh, read ALL of
+  it back and turned it pixel by pixel on the CPU: 78% of a core for the 3840-wide screen at
+  half the frames (244 of 496), 32% for a 320×240 region; now 22% and 8%, every frame. Against
+  the old path, ~750 frames: regions identical, the whole output never off by more than 1.
   **The pointer** goes into a frame when the client asks (`overlay_cursor`; wf-recorder always
   does) and `[cursor] recorded` lets it (default on; the recording widget's "Show the pointer",
   `recording.showPointer`, `caps.recordedPointer` — Hyprland has no such switch). Its image is
