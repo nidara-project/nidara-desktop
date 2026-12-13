@@ -29,13 +29,24 @@ const ICON: f64 = 18.;
 /// Pictures are decoded at twice their size, for a scale-2 output.
 const PICTURE_PX: u32 = 36;
 
-/// The mark's drawing, where the shell reads it (`apps/shell/src/paths.rs`).
+/// The full-size mark for About.
 pub fn mark_path() -> PathBuf {
-    let installed = PathBuf::from("/usr/share/nidara/assets/brand/nidara-symbolic.svg");
+    brand_asset("nidara-symbolic.svg")
+}
+
+/// The same optical size as the shell's 18 px system-menu glyph.
+pub fn small_mark_path() -> PathBuf {
+    brand_asset("nidara-small-symbolic.svg")
+}
+
+fn brand_asset(name: &str) -> PathBuf {
+    let installed = PathBuf::from("/usr/share/nidara/assets/brand").join(name);
     if installed.is_file() {
         installed
     } else {
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/brand/nidara-symbolic.svg")
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../assets/brand")
+            .join(name)
     }
 }
 
