@@ -359,7 +359,9 @@ impl Display {
         }
         // A change is applied as it is made, and the session's alert asks to keep it, as the
         // TS Settings did: there is no Apply. Only typing in X or Y waits, for Enter.
-        if applies(action_name) && valid_coordinates(&self.coordinates) && *layout != snapshot.layout
+        if applies(action_name)
+            && valid_coordinates(&self.coordinates)
+            && *layout != snapshot.layout
         {
             let command = Command::PreviewWithAlert {
                 owner: self.state.owner.clone(),
@@ -415,7 +417,14 @@ impl Display {
 fn applies(action: &str) -> bool {
     matches!(
         action,
-        "mode" | "scale" | "rotation" | "vrr" | "enabled" | "primary" | "before" | "after"
+        "mode"
+            | "scale"
+            | "rotation"
+            | "vrr"
+            | "enabled"
+            | "primary"
+            | "before"
+            | "after"
             | "position"
     ) || action.starts_with("preset:")
 }
@@ -864,13 +873,11 @@ impl Display {
         rows.push(
             nk::Row::new(
                 "display/actions",
-                vec![
-                    button(
-                        "identify",
-                        "native.identify",
-                        !locked && has(snapshot, "identify"),
-                    )?,
-                ],
+                vec![button(
+                    "identify",
+                    "native.identify",
+                    !locked && has(snapshot, "identify"),
+                )?],
             )
             .gap(Space::S2)
             .into(),
@@ -1048,8 +1055,16 @@ mod tests {
             value,
         };
         for name in [
-            "mode", "scale", "rotation", "vrr", "enabled", "primary", "before", "after",
-            "position", "preset:extend",
+            "mode",
+            "scale",
+            "rotation",
+            "vrr",
+            "enabled",
+            "primary",
+            "before",
+            "after",
+            "position",
+            "preset:extend",
         ] {
             assert!(Display::previews(&action(name, None), false), "{name}");
         }
@@ -1057,10 +1072,19 @@ mod tests {
             assert!(!Display::previews(&action(name, None), false), "{name}");
         }
         let moved = || Some(Value::Displacement(-10., 12.));
-        assert!(!Display::previews(&action("diagram:external", moved()), true));
-        assert!(Display::previews(&action("diagram:external", moved()), false));
+        assert!(!Display::previews(
+            &action("diagram:external", moved()),
+            true
+        ));
+        assert!(Display::previews(
+            &action("diagram:external", moved()),
+            false
+        ));
         let still = Some(Value::Displacement(0., 0.));
-        assert!(!Display::previews(&action("diagram:external", still), false));
+        assert!(!Display::previews(
+            &action("diagram:external", still),
+            false
+        ));
     }
 
     #[test]
