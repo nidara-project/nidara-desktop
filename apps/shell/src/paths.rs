@@ -18,10 +18,11 @@ pub fn icon_reference() -> PathBuf {
 
 /// Nidara's mark, the bar's system-menu icon (the TS bar's `nidara` launcher preset).
 pub fn logo() -> PathBuf {
-    let installed = PathBuf::from("/usr/share/nidara/assets/brand/nidara-symbolic.svg");
+    let installed = PathBuf::from("/usr/share/nidara/assets/brand/nidara-small-symbolic.svg");
     if installed.is_file() {
         installed
     } else {
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/brand/nidara-symbolic.svg")
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../assets/brand/nidara-small-symbolic.svg")
     }
 }

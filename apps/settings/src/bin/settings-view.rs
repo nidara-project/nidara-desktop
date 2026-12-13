@@ -792,7 +792,7 @@ fn run(activation: Option<String>) -> Result<()> {
         ))?),
         {
             let mut glyphs = Glyphs::new(nk_icons::Icons::new("", &[], &reference)?);
-            let mark = nidara_settings::bar::mark_path();
+            let mark = nidara_settings::bar::small_mark_path();
             match std::fs::read(&mark) {
                 Ok(svg) => glyphs.add(nidara_settings::bar::MARK, &svg)?,
                 Err(e) => eprintln!(

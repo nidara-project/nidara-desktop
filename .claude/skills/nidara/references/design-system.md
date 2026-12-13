@@ -3621,37 +3621,29 @@ reference's. That one is left as it is for now.
 
 ## The bar launcher mark — plain geometry, no SVG filter
 
-The bar launcher (system-menu) icon is the **Nidara mark**, `assets/nidara/assets/nidara-symbolic.svg`,
-loaded as a `Gio.FileIcon`. It adapts to dark/light because (a) the filename ends in `-symbolic`,
-so GTK4 recolours it, and (b) `.bar-distro-icon { color: var(--nidara-text) }` drives that colour.
-The SVG must use `fill="currentColor"` — **never a hardcoded colour** (commandment #10), or it
-goes invisible on the opposite theme.
+The Nidara “Ni” lives in `assets/brand/`. The three SVGs share one body path. Edit
+`nidara-logo.svg` (the tight master), then copy that path into both square icons.
+Keep their `29.83 29.39 140.28 140.28` viewBox so the mark occupies 79% of a slot.
 
-**The mark is the "Ni"** (since 2026-09-27; it was a goo "N" before). Two files, one geometry:
-`nidara-logo.svg` is the design **source** — tight viewBox, exactly as the designer delivered it —
-and `nidara-symbolic.svg` is the ICON: the same path + the dot of the i in a **square** viewBox where
-the mark takes 79 % of the width. That number is not arbitrary: it is the footprint the previous
-"N" had (measured by trimming both renders: 16×14 at 18 px, 58×51 at 72 px), so swapping the mark
-moved no layout in the bar, About or the installer. An icon slot is square; a non-square SVG gets
-fitted to its width and silently changes the optical size. Replacing the mark again = replace the
-path in BOTH files and keep the symbolic's box at the same footprint — and regenerate the two
-copies that live in nidara-repo's `nidara-system` (Plymouth `watermark.png`, 192 px from the
-symbolic; fastfetch `nidara.txt`, 24 half-block columns from the source), which is the product
-layer, not this repo.
+- `nidara-symbolic.svg` keeps the master's dot. About uses it at 72 px
+  (`bar::mark_path`), the installer at 64 px (`nidaraLogoIcon()`).
+- `nidara-small-symbolic.svg` is the 16–18 px optical variant for the Rust bar
+  (`paths::logo`) and its Settings preview (`bar::small_mark_path`). At 16 px its dot
+  has radius 1.5 px and centre y = 3.5 px, leaving a clear row above the stem.
+  Keep the dot on the same x axis. Do not copy the large dot over this one.
+- Both icons use plain geometry and `currentColor`. The kit loads them as glyphs.
+  GTK recolours `-symbolic` files but drops SVG filters, including metaball rounding.
 
-Non-obvious gotcha (cost a wrong first attempt, verified live): **GTK's symbolic recolour does NOT
-render SVG `<filter>`s.** The old "N" got its round terminals from a goo/metaball `feGaussianBlur`;
-loaded as a symbolic icon the filter was dropped and at 18px the bare rects read as **square
-terminals**. So the mark must be **plain geometry, no filter** — the "Ni" was delivered that way,
-and any future mark drawn with a filter has to be flattened into a path before it ships. The same
-`nidara-symbolic.svg` is reused at **72px** in the About window header
-(`AboutWindow.tsx`, recoloured via `.about-logo`) and at **64px** on the installer's welcome page
-(`nidaraLogoIcon()` in the kit) — it replaced a `distributor-logo-<os-id>` theme
-icon that rendered **broken on a clean machine** (no distro logo in the icon pack); our own mark
-always resolves and is mode-aware. (Two SVG hygiene gotchas, both real: a `--`
-anywhere in an XML comment — e.g. writing a `var(--token)` name — makes strict librsvg reject the
+When the master changes, also update the two hicolor SVGs in nidara-repo's
+`nidara-release/PKGBUILD`, preserving the tile, and regenerate `nidara-system`'s
+Plymouth `watermark.png` (white on transparent, regular square icon at 192 px)
+and fastfetch `nidara.txt` (24 columns of half-blocks, dot centred on column
+boundary 21). The Plymouth animation frames are the spinner. Bump affected package counters.
+
+Keep `--` out of XML comments. A double hyphen
+anywhere in one makes strict librsvg reject the
 file even though GTK tolerates it; and `fill="currentColor"` is mandatory, never a hardcoded colour,
-commandment #10.) The bar icon is configurable (`barSettings.launcherIcon`: preset key or absolute
+commandment #10. The bar icon is configurable (`bar.launcherIcon`: preset key or absolute
 path); unknown/stale keys fall back to `DEFAULT_LAUNCHER_ICON`. Arch's logo is deliberately **not
 bundled** (trademark — restricted, not under the OS's free licence; we ship our own mark and let users
 point `launcherIcon` at any file).
