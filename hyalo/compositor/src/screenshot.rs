@@ -111,6 +111,80 @@ pub fn draw_into(
     cursor: Option<&crate::cursor::CursorImage>,
     kept: &mut Option<RecordedOutput>,
 ) -> Result<(), String> {
+    let (mut target, upright) = draw_kept(renderer, scene, output, cursor, kept)?;
+    // The region where the output's buffer holds it.
+    let area = area.unwrap_or(Rectangle::from_size(upright));
+    let src = target.transform.transform_rect_in(area, &upright);
+    let sync = {
+        let from = renderer.bind(&mut target.texture).map_err(|e| e.to_string())?;
+        let mut to = renderer.bind(dmabuf).map_err(|e| e.to_string())?;
+        renderer
+            .blit(&from, &mut to, src, Rectangle::from_size(size), TextureFilter::Nearest)
+            .map_err(|e| format!("{e:?}"))?
+    };
+    *kept = Some(target);
+    // The client reads the buffer as soon as `ready` is sent.
+    sync.wait().map_err(|e| format!("{e:?}"))
+}
+
+/// What `read_into` hands the rows it read to: the rows (top first, `row` bytes apart, 4 bytes a
+/// pixel), the rectangle of the client's buffer they fill (the part of the area that is on the
+/// output), and whether red and blue still need swapping (a driver that reads only RGBA).
+pub type WriteRows<'a> = dyn FnMut(&[u8], usize, Rectangle<i32, Physical>, bool) + 'a;
+
+/// `area` of one output (physical, upright; the whole output if None) read back for a client's
+/// shm buffer (screencopy.rs), in the OUTPUT's orientation, through `kept` as `draw_into` does:
+/// only the area leaves the GPU, already in the client's byte order where the driver reads BGRA,
+/// and goes to `write`.
+///
+/// Until 2026-12-13 a frame drew the whole output afresh, read ALL of it back and turned it
+/// pixel by pixel on the CPU: recording a 3840-wide output this way (libx264, webm, or no
+/// VA-API) took 73% of a core in Hyalo, and a 320×240 region 16%.
+pub fn read_into(
+    renderer: &mut GlesRenderer,
+    scene: &render::Scene<'_>,
+    output: &Output,
+    area: Option<Rectangle<i32, Physical>>,
+    cursor: Option<&crate::cursor::CursorImage>,
+    kept: &mut Option<RecordedOutput>,
+    write: &mut WriteRows<'_>,
+) -> Result<(), String> {
+    let (mut target, upright) = draw_kept(renderer, scene, output, cursor, kept)?;
+    let area = area.unwrap_or(Rectangle::from_size(upright));
+    let src = target.transform.transform_rect_in(area, &upright);
+    let Some(read) = src.intersection(Rectangle::from_size(target.size)) else {
+        // None of the area is on the output.
+        *kept = Some(target);
+        write(&[], 0, Rectangle::default(), false);
+        return Ok(());
+    };
+    let region = Rectangle::new((read.loc.x, read.loc.y).into(), (read.size.w, read.size.h).into());
+    let (mapping, swap) = {
+        let fb = renderer.bind(&mut target.texture).map_err(|e| e.to_string())?;
+        // An offscreen texture's mapping holds the top row first (`flipped`, as `capture`
+        // reads it), so the area's rows come out in the client buffer's order.
+        match renderer.copy_framebuffer(&fb, region, Fourcc::Argb8888) {
+            Ok(m) => (m, false),
+            Err(_) => (renderer.copy_framebuffer(&fb, region, Fourcc::Abgr8888).map_err(|e| e.to_string())?, true),
+        }
+    };
+    *kept = Some(target);
+    let bytes = renderer.map_texture(&mapping).map_err(|e| e.to_string())?;
+    write(bytes, read.size.w as usize * 4, Rectangle::new(read.loc - src.loc, read.size), swap);
+    Ok(())
+}
+
+/// The recording's picture of `output` brought up to date, and the output's upright size: drawn
+/// into before at age 1 (only what changed since), unless the output's size, scale or transform
+/// changed under it. Taken out of `kept`; the caller puts it back once it is read. A draw that
+/// fails leaves it half-drawn, so it is not given back and the next frame starts afresh.
+fn draw_kept(
+    renderer: &mut GlesRenderer,
+    scene: &render::Scene<'_>,
+    output: &Output,
+    cursor: Option<&crate::cursor::CursorImage>,
+    kept: &mut Option<RecordedOutput>,
+) -> Result<(RecordedOutput, Size<i32, Physical>), String> {
     let scale = output.current_scale().fractional_scale();
     let transform = output.current_transform();
     let elements = render::picture_elements(scene, renderer, output, cursor);
@@ -127,7 +201,6 @@ pub fn draw_into(
     } else {
         geo.size.to_f64().to_physical_precise_round(scale)
     };
-    let area = area.unwrap_or(Rectangle::from_size(upright));
     let full = transform.transform_size(upright);
     // Drawn into before (age 1: only what changed since), unless the output changed under it.
     let reused = kept.take().filter(|k| k.size == full && k.scale == scale && k.transform == transform);
@@ -143,25 +216,13 @@ pub fn draw_into(
         },
     };
     {
-        // A draw that fails leaves the picture half-drawn: it is not kept (`kept` stays None).
         let mut fb = renderer.bind(&mut target.texture).map_err(|e| e.to_string())?;
         target
             .tracker
             .render_output(renderer, &mut fb, age, &elements, render::CLEAR_COLOR)
             .map_err(|e| format!("{e:?}"))?;
     }
-    // The region where the output's buffer holds it.
-    let src = transform.transform_rect_in(area, &upright);
-    let sync = {
-        let from = renderer.bind(&mut target.texture).map_err(|e| e.to_string())?;
-        let mut to = renderer.bind(dmabuf).map_err(|e| e.to_string())?;
-        renderer
-            .blit(&from, &mut to, src, Rectangle::from_size(size), TextureFilter::Nearest)
-            .map_err(|e| format!("{e:?}"))?
-    };
-    *kept = Some(target);
-    // The client reads the buffer as soon as `ready` is sent.
-    sync.wait().map_err(|e| format!("{e:?}"))
+    Ok((target, upright))
 }
 
 /// The output upright, as `capture` draws it, straight into a client's dmabuf of the upright

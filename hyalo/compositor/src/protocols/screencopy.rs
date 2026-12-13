@@ -44,7 +44,7 @@ use smithay::{
             protocol::{wl_buffer::WlBuffer, wl_shm},
         },
     },
-    utils::{Logical, Rectangle, Transform},
+    utils::{Logical, Physical, Rectangle, Transform},
     wayland::{Dispatch2, GlobalDispatch2, dmabuf::get_dmabuf, shm::with_buffer_contents_mut},
 };
 
@@ -56,8 +56,6 @@ pub struct ScreencopyGlobal;
 pub struct ScreencopyFrame {
     /// None: the output was gone when the capture was asked for (the frame has failed).
     output: Option<Output>,
-    /// The output's transform when the frame was made: the buffer is in ITS orientation.
-    transform: Transform,
     /// Logical, relative to the output; None = all of it.
     region: Option<Rectangle<i32, Logical>>,
     size: Mutex<(i32, i32)>,
@@ -166,14 +164,13 @@ impl Dispatch2<ZwlrScreencopyManagerV1, Hyalo> for ScreencopyGlobal {
         let Some(output) = Output::from_resource(&output) else {
             let frame = data_init.init(
                 frame,
-                ScreencopyFrame { output: None, transform: Transform::Normal, region: None, size: Mutex::new((0, 0)), overlay_cursor },
+                ScreencopyFrame { output: None, region: None, size: Mutex::new((0, 0)), overlay_cursor },
             );
             frame.failed();
             return;
         };
-        let transform = output.current_transform();
         let size = buffer_size(state, &output, region);
-        let frame = data_init.init(frame, ScreencopyFrame { output: Some(output), transform, region, size: Mutex::new(size), overlay_cursor });
+        let frame = data_init.init(frame, ScreencopyFrame { output: Some(output), region, size: Mutex::new(size), overlay_cursor });
         let Some((w, h)) = Some(size).filter(|(w, h)| *w > 0 && *h > 0) else {
             frame.failed();
             return;
@@ -241,22 +238,6 @@ fn quarter_turn(t: Transform) -> bool {
     matches!(t, Transform::_90 | Transform::_270 | Transform::Flipped90 | Transform::Flipped270)
 }
 
-/// Where the upright pixel (x, y) of a `w`×`h` image lands in the buffer of an output with
-/// transform `t` — the buffer is in the OUTPUT's orientation, as wlr-screencopy defines it, and
-/// the client turns it upright by applying the output's transform (wf-recorder: a `transpose` /
-/// `vflip` filter). A wl_output transform is: flip around the vertical axis if FLIPPED, then
-/// rotate counter-clockwise.
-pub fn to_buffer(t: Transform, x: usize, y: usize, w: usize, h: usize) -> (usize, usize) {
-    let flipped = matches!(t, Transform::Flipped | Transform::Flipped90 | Transform::Flipped180 | Transform::Flipped270);
-    let x = if flipped { w - 1 - x } else { x };
-    match t {
-        Transform::Normal | Transform::Flipped => (x, y),
-        Transform::_90 | Transform::Flipped90 => (y, w - 1 - x),
-        Transform::_180 | Transform::Flipped180 => (w - 1 - x, h - 1 - y),
-        Transform::_270 | Transform::Flipped270 => (h - 1 - y, x),
-    }
-}
-
 fn copy_now(state: &mut Hyalo, frame: &ZwlrScreencopyFrameV1, buffer: &WlBuffer, damage: bool) {
     let Some(data) = frame.data::<ScreencopyFrame>() else { return };
     if state.lock.is_locked() {
@@ -276,84 +257,102 @@ fn copy_now(state: &mut Hyalo, frame: &ZwlrScreencopyFrameV1, buffer: &WlBuffer,
         let p = r.loc.to_f64().to_physical_precise_round::<_, i32>(scale);
         (p.x.max(0), p.y.max(0))
     });
-    if let Ok(dmabuf) = get_dmabuf(buffer) {
-        let mut dmabuf = dmabuf.clone();
-        let size = dmabuf.size();
-        if (size.w, size.h) != (w, h) || dmabuf.format().code != Fourcc::Xrgb8888 && dmabuf.format().code != Fourcc::Argb8888 {
+    let dmabuf = get_dmabuf(buffer).ok().cloned();
+    if let Some(d) = &dmabuf {
+        let size = d.size();
+        if (size.w, size.h) != (w, h) || d.format().code != Fourcc::Xrgb8888 && d.format().code != Fourcc::Argb8888 {
             frame.failed();
             return;
         }
-        let (uw, uh) = upright_size(state, &output, data.region);
-        let area = origin.map(|(x, y)| Rectangle::new((x, y).into(), (uw, uh).into()));
-        let key = frame.client().map(|c| (c.id(), output.name()));
-        let mut kept = key.as_ref().and_then(|k| state.screencopy_kept.take(k));
-        let drawn = crate::backend::draw_output_into(state, &output, area, (w, h).into(), &mut dmabuf, pointer, &mut kept);
-        if let (Some(key), Some(kept)) = (key, kept) {
-            state.screencopy_kept.put(key, Instant::now(), kept);
-            if state.screencopy_kept.arm() {
-                let _ = state.loop_handle.insert_source(Timer::from_duration(KEPT_FOR), |_, _, state| {
-                    if state.screencopy_kept.expire(Instant::now()) {
-                        TimeoutAction::ToDuration(KEPT_FOR)
-                    } else {
-                        state.screencopy_kept.armed = false;
-                        TimeoutAction::Drop
-                    }
-                });
-            }
-        }
-        if let Err(err) = drawn {
-            tracing::warn!(%err, "screencopy into a dmabuf failed");
-            frame.failed();
-            return;
-        }
-        send_ready(state, frame, damage, w, h);
-        return;
     }
-    let Ok((ow, oh, rgba)) = crate::backend::capture_output(state, &output, pointer) else {
-        frame.failed();
-        return;
+    let (uw, uh) = upright_size(state, &output, data.region);
+    let area = origin.map(|(x, y)| Rectangle::new((x, y).into(), (uw, uh).into()));
+    // Both kinds of buffer draw through the recording's own picture of the output (E5), and
+    // take from it only the area asked for: on the GPU into a dmabuf, read back for shm.
+    let key = frame.client().map(|c| (c.id(), output.name()));
+    let mut kept = key.as_ref().and_then(|k| state.screencopy_kept.take(k));
+    let done = match dmabuf {
+        Some(mut dmabuf) => crate::backend::draw_output_into(state, &output, area, (w, h).into(), &mut dmabuf, pointer, &mut kept).map(|()| true),
+        None => {
+            let mut written = false;
+            let mut write = |rows: &[u8], row: usize, at: Rectangle<i32, Physical>, swap: bool| {
+                written = matches!(with_buffer_contents_mut(buffer, |ptr, len, info| write_shm(ptr, len, &info, w, h, rows, row, at, swap)), Ok(true));
+            };
+            crate::backend::read_output_into(state, &output, area, pointer, &mut kept, &mut write).map(|()| written)
+        }
     };
-    let (x0, y0) = origin.map(|(x, y)| (x as usize, y as usize)).unwrap_or((0, 0));
-    let written = with_buffer_contents_mut(buffer, |ptr, len, info| {
-        if info.width != w || info.height != h || info.format != wl_shm::Format::Xrgb8888 && info.format != wl_shm::Format::Argb8888 {
-            return false;
-        }
-        let stride = info.stride as usize;
-        let offset = info.offset as usize;
-        if offset + stride * h as usize > len {
-            return false;
-        }
-        // SAFETY: the pool's mapping, `len` bytes, valid for this closure; writes checked above.
-        let dst = unsafe { std::slice::from_raw_parts_mut(ptr, len) };
-        // Top row first, no Y_INVERT, in the OUTPUT's orientation (`to_buffer`). Until this was
-        // understood the copy was upright with Y_INVERT, which looked right nested only because the
-        // winit output is Flipped180 and wf-recorder applies that as a second flip — on a real
-        // (Normal) output, CI's vkms, it recorded upside down (2026-10-02).
-        let (uw, uh) = if quarter_turn(data.transform) { (h as usize, w as usize) } else { (w as usize, h as usize) };
-        for uy in 0..uh {
-            for ux in 0..uw {
-                let (sx, sy) = (x0 + ux, y0 + uy);
-                let (bx, by) = to_buffer(data.transform, ux, uy, uw, uh);
-                let o = offset + by * stride + bx * 4;
-                if sx >= ow as usize || sy >= oh as usize {
-                    dst[o..o + 4].copy_from_slice(&[0, 0, 0, 255]);
-                    continue;
+    if let (Some(key), Some(kept)) = (key, kept) {
+        state.screencopy_kept.put(key, Instant::now(), kept);
+        if state.screencopy_kept.arm() {
+            let _ = state.loop_handle.insert_source(Timer::from_duration(KEPT_FOR), |_, _, state| {
+                if state.screencopy_kept.expire(Instant::now()) {
+                    TimeoutAction::ToDuration(KEPT_FOR)
+                } else {
+                    state.screencopy_kept.armed = false;
+                    TimeoutAction::Drop
                 }
-                let s = (sy * ow as usize + sx) * 4;
-                // RGBA in, little-endian XRGB8888 out: B, G, R, X in memory.
-                dst[o] = rgba[s + 2];
-                dst[o + 1] = rgba[s + 1];
-                dst[o + 2] = rgba[s];
-                dst[o + 3] = 255;
-            }
+            });
         }
-        true
-    });
-    if !matches!(written, Ok(true)) {
-        frame.failed();
-        return;
     }
-    send_ready(state, frame, damage, w, h);
+    match done {
+        Ok(true) => send_ready(state, frame, damage, w, h),
+        Ok(false) => frame.failed(),
+        Err(err) => {
+            tracing::warn!(%err, "screencopy failed");
+            frame.failed();
+        }
+    }
+}
+
+/// The rows `read_into` read (`row` bytes apart) written into a client's shm buffer of `w`×`h`
+/// (its pool's mapping: `ptr`, `len` bytes), at `at`; the rest of the buffer, outside the output,
+/// black. Top row first, no Y_INVERT, in the OUTPUT's orientation: the rows come from the
+/// recording's picture, which is in it. Until that was understood the copy was upright with
+/// Y_INVERT, which looked right nested only because the winit output is Flipped180 and
+/// wf-recorder applies that as a second flip — on a real (Normal) output, CI's vkms, it recorded
+/// upside down (2026-10-02). False, and nothing written, for a buffer that is not what was asked.
+#[allow(clippy::too_many_arguments)]
+fn write_shm(
+    ptr: *mut u8,
+    len: usize,
+    info: &smithay::wayland::shm::BufferData,
+    w: i32,
+    h: i32,
+    rows: &[u8],
+    row: usize,
+    at: Rectangle<i32, Physical>,
+    swap: bool,
+) -> bool {
+    if info.width != w || info.height != h || info.format != wl_shm::Format::Xrgb8888 && info.format != wl_shm::Format::Argb8888 {
+        return false;
+    }
+    let (w, h) = (w as usize, h as usize);
+    let (stride, offset) = (info.stride as usize, info.offset as usize);
+    if stride < w * 4 || offset + stride * h > len {
+        return false;
+    }
+    // SAFETY: the pool's mapping, `len` bytes, valid for this call; writes checked above.
+    let dst = unsafe { std::slice::from_raw_parts_mut(ptr, len) };
+    let (ax, ay) = (at.loc.x.max(0) as usize, at.loc.y.max(0) as usize);
+    let aw = (at.size.w.max(0) as usize).min(w.saturating_sub(ax));
+    let ah = (at.size.h.max(0) as usize).min(h.saturating_sub(ay));
+    const BLACK: [u8; 4] = [0, 0, 0, 255];
+    for y in 0..h {
+        let line = &mut dst[offset + y * stride..offset + y * stride + w * 4];
+        if aw == 0 || y < ay || y >= ay + ah {
+            line.as_chunks_mut::<4>().0.fill(BLACK);
+            continue;
+        }
+        line[..ax * 4].as_chunks_mut::<4>().0.fill(BLACK);
+        line[(ax + aw) * 4..].as_chunks_mut::<4>().0.fill(BLACK);
+        let to = &mut line[ax * 4..(ax + aw) * 4];
+        to.copy_from_slice(&rows[(y - ay) * row..][..aw * 4]);
+        if swap {
+            // RGBA read, little-endian XRGB8888 written: B, G, R, X in memory.
+            to.as_chunks_mut::<4>().0.iter_mut().for_each(|px| px.swap(0, 2));
+        }
+    }
+    true
 }
 
 fn send_ready(state: &Hyalo, frame: &ZwlrScreencopyFrameV1, damage: bool, w: i32, h: i32) {
@@ -414,28 +413,73 @@ mod tests {
         assert!(!kept.arm(), "and only one");
     }
 
-    #[test]
-    fn normal_is_upright_and_flipped180_is_a_vertical_flip() {
-        assert_eq!(to_buffer(Transform::Normal, 3, 1, 10, 4), (3, 1));
-        // The winit output: what wf-recorder's `vflip` undoes.
-        assert_eq!(to_buffer(Transform::Flipped180, 3, 1, 10, 4), (3, 2));
+    /// A pool with `before` bytes ahead of a `w`×`h` buffer whose rows are `stride` apart,
+    /// every byte 7, and the buffer's description.
+    fn pool(before: usize, w: i32, h: i32, stride: i32) -> (Vec<u8>, smithay::wayland::shm::BufferData) {
+        let info = smithay::wayland::shm::BufferData { offset: before as i32, width: w, height: h, stride, format: wl_shm::Format::Xrgb8888 };
+        (vec![7; before + (stride * h) as usize + 5], info)
+    }
+
+    fn px(pool: &[u8], info: &smithay::wayland::shm::BufferData, x: usize, y: usize) -> [u8; 4] {
+        let o = info.offset as usize + y * info.stride as usize + x * 4;
+        pool[o..o + 4].try_into().unwrap()
     }
 
     #[test]
-    fn a_quarter_turn_swaps_and_lands_every_corner_once() {
-        let (w, h) = (4usize, 3usize);
-        for t in [Transform::_90, Transform::_270, Transform::Flipped90, Transform::Flipped270] {
-            let mut seen = std::collections::HashSet::new();
-            for y in 0..h {
-                for x in 0..w {
-                    let (bx, by) = to_buffer(t, x, y, w, h);
-                    assert!(bx < h && by < w, "{t:?} put ({x},{y}) outside the {h}x{w} buffer");
-                    seen.insert((bx, by));
-                }
-            }
-            assert_eq!(seen.len(), w * h, "{t:?} is not a permutation");
+    fn the_rows_read_land_where_the_area_is_on_the_output_and_the_rest_is_black() {
+        // A 4×3 buffer whose rows are 20 bytes apart, 3 bytes into its pool; 2×2 pixels read,
+        // in rows 12 bytes apart (the read was wider than what lands), for (1, 1).
+        let (mut pool, info) = pool(3, 4, 3, 20);
+        let rows: Vec<u8> = (0..24).collect();
+        let at = Rectangle::new((1, 1).into(), (2, 2).into());
+        let len = pool.len();
+        assert!(write_shm(pool.as_mut_ptr(), len, &info, 4, 3, &rows, 12, at, false));
+        assert_eq!(px(&pool, &info, 1, 1), [0, 1, 2, 3]);
+        assert_eq!(px(&pool, &info, 2, 1), [4, 5, 6, 7]);
+        assert_eq!(px(&pool, &info, 1, 2), [12, 13, 14, 15]);
+        assert_eq!(px(&pool, &info, 2, 2), [16, 17, 18, 19]);
+        for (x, y) in [(0, 0), (3, 0), (0, 1), (3, 1), (0, 2), (3, 2), (1, 0), (2, 0)] {
+            assert_eq!(px(&pool, &info, x, y), [0, 0, 0, 255], "({x}, {y}) is outside the area");
         }
-        // 90 counter-clockwise: the upright top-right corner is the buffer's top-left.
-        assert_eq!(to_buffer(Transform::_90, w - 1, 0, w, h), (0, 0));
+        // Nothing outside the buffer: the pool ahead of it, each row's padding, the pool after.
+        assert_eq!(&pool[..3], &[7, 7, 7]);
+        for y in 0..3 {
+            let pad = 3 + y * 20 + 16;
+            assert_eq!(&pool[pad..pad + 4], &[7, 7, 7, 7], "row {y}'s padding");
+        }
+        assert_eq!(&pool[3 + 60..], &[7; 5]);
+    }
+
+    #[test]
+    fn rows_read_as_rgba_are_written_as_bgrx() {
+        let (mut pool, info) = pool(0, 1, 1, 4);
+        let len = pool.len();
+        assert!(write_shm(pool.as_mut_ptr(), len, &info, 1, 1, &[10, 20, 30, 255], 4, Rectangle::new((0, 0).into(), (1, 1).into()), true));
+        assert_eq!(px(&pool, &info, 0, 0), [30, 20, 10, 255]);
+    }
+
+    #[test]
+    fn an_area_off_the_output_is_all_black() {
+        let (mut pool, info) = pool(0, 2, 2, 8);
+        let len = pool.len();
+        assert!(write_shm(pool.as_mut_ptr(), len, &info, 2, 2, &[], 0, Rectangle::default(), false));
+        assert!(pool[..16].chunks(4).all(|p| p == [0, 0, 0, 255]));
+    }
+
+    #[test]
+    fn a_buffer_that_is_not_what_was_asked_is_left_alone() {
+        let rows = [1u8; 16];
+        let at = Rectangle::new((0, 0).into(), (2, 2).into());
+        let check = |w: i32, h: i32, stride: i32, format: wl_shm::Format, len_less: usize, why: &str| {
+            let (mut pool, mut info) = pool(0, w, h, stride);
+            info.format = format;
+            let len = pool.len() - 5 - len_less;
+            assert!(!write_shm(pool.as_mut_ptr(), len, &info, 2, 2, &rows, 8, at, false), "{why}");
+            assert!(pool.iter().all(|b| *b == 7), "{why}: nothing written");
+        };
+        check(3, 2, 12, wl_shm::Format::Xrgb8888, 0, "another width");
+        check(2, 2, 8, wl_shm::Format::Rgb565, 0, "another format");
+        check(2, 2, 4, wl_shm::Format::Xrgb8888, 0, "rows narrower than a row");
+        check(2, 2, 8, wl_shm::Format::Xrgb8888, 1, "a pool too short");
     }
 }
