@@ -23,6 +23,8 @@ use zbus::{Connection, zvariant::OwnedValue};
 const PUBLIC_PATH: &str = "/org/freedesktop/Notifications";
 const PUBLIC_IFACE: &str = "org.freedesktop.Notifications";
 const PRIVATE_PATH: &str = "/org/nidara/Notifications";
+/// Notifications whose image is written at once; more wait for a permit, not the state.
+const IMAGE_WORKERS: usize = 2;
 const PRIVATE_IFACE: &str = "org.nidara.Notifications1";
 
 type Shared = Arc<Mutex<State>>;
@@ -205,7 +207,9 @@ async fn maintain(locked: &mut State, conn: &Connection) -> zbus::fdo::Result<()
     remove_ids(locked, conn, ids, 1, true).await
 }
 
-struct Notifications(Shared);
+/// The state, a clone of its store (its journal is made durable and its images written
+/// outside the state's lock) and the permits for writing images, at most two at a time.
+struct Notifications(Shared, store::Store, Arc<tokio::sync::Semaphore>);
 #[zbus::interface(name = "org.freedesktop.Notifications")]
 impl Notifications {
     fn get_capabilities(&self) -> Vec<&str> {
@@ -229,9 +233,14 @@ impl Notifications {
         #[zbus(connection)] conn: &Connection,
         #[zbus(header)] header: zbus::message::Header<'_>,
     ) -> zbus::fdo::Result<u32> {
+        // The image is written before the state is locked (E6): its PNG takes tens of
+        // milliseconds, which a list, a dismissal or another notification must not wait
+        // for. Its file is named by its content; a retirement (only ever under the lock)
+        // may have removed it meanwhile, so it is looked for again under the lock.
+        let image = self.1.write_image(&self.2, &hints).await;
         let mut state = self.0.lock().await;
         let mut unpacked = scalar_hints(&hints);
-        if let Some(path) = state.store.image(&hints) {
+        if let Some(path) = state.store.image_kept(image, &hints) {
             unpacked.insert("image-path".into(), path.into());
         }
         let replaced = replaces_id > 0 && state.notifications.iter().any(|n| n.id == replaces_id);
@@ -306,6 +315,9 @@ impl Notifications {
         .await
         .map_err(failed)?;
         maintain(&mut state, conn).await?;
+        drop(state);
+        // Durable before the reply, but after the state is unlocked (E6).
+        self.1.settle().await;
         Ok(id)
     }
     async fn close_notification(
@@ -313,9 +325,15 @@ impl Notifications {
         id: u32,
         #[zbus(connection)] conn: &Connection,
     ) -> zbus::fdo::Result<()> {
-        resolve(&self.0, &mut *self.0.lock().await, conn, id, 3)
-            .await
-            .map_err(failed)
+        let result: zbus::fdo::Result<()> = async {
+            resolve(&self.0, &mut *self.0.lock().await, conn, id, 3)
+                .await
+                .map_err(failed)
+        }
+        .await;
+        // Durable before the reply, but after the state is unlocked (E6).
+        self.1.settle().await;
+        result
     }
     #[zbus(signal)]
     async fn activation_token(
@@ -336,7 +354,8 @@ impl Notifications {
         action_key: &str,
     ) -> zbus::Result<()>;
 }
-struct ShellNotifications(Shared);
+/// The state and a clone of its store, to make the journal durable outside the lock.
+struct ShellNotifications(Shared, store::Store);
 #[zbus::interface(name = "org.nidara.Notifications1")]
 impl ShellNotifications {
     /// Additive to InvokeAction: the token is directed only to the original sender.
@@ -348,56 +367,65 @@ impl ShellNotifications {
         revision: u64,
         #[zbus(connection)] conn: &Connection,
     ) -> zbus::fdo::Result<()> {
-        let mut state = self.0.lock().await;
-        if state.revisions.get(&id) != Some(&revision) {
-            return Err(failed("notification was replaced"));
-        }
-        let n = state
-            .notifications
-            .iter()
-            .find(|n| n.id == id)
-            .ok_or_else(|| failed("notification no longer exists"))?;
-        if !n.actions.iter().any(|a| a.id == action_key) || token.is_empty() || token.len() > 4096 {
-            return Err(failed("invalid action or activation token"));
-        }
-        let resident = truthy(n.hints.get("resident"));
-        let sender = state.senders.get(&id).cloned();
-        let alive = if let Some(sender) = &sender {
-            let bus = zbus::fdo::DBusProxy::new(conn).await.map_err(failed)?;
-            bus.name_has_owner(zbus::names::BusName::try_from(sender.as_str()).map_err(failed)?)
-                .await
-                .map_err(failed)?
-        } else {
-            false
-        };
-        if alive {
-            conn.emit_signal(
-                sender.as_deref(),
-                PUBLIC_PATH,
-                PUBLIC_IFACE,
-                "ActivationToken",
-                &(id, token),
-            )
-            .await
-            .map_err(failed)?;
-            conn.emit_signal(
-                sender.as_deref(),
-                PUBLIC_PATH,
-                PUBLIC_IFACE,
-                "ActionInvoked",
-                &(id, action_key),
-            )
-            .await
-            .map_err(failed)?;
-        } else if state.gone_logged.insert(id) {
-            eprintln!("[notifd] action {id}: notification sender unknown or disconnected");
-        }
-        if !resident || !alive {
-            resolve(&self.0, &mut state, conn, id, 3)
+        let result: zbus::fdo::Result<()> = async {
+            let mut state = self.0.lock().await;
+            if state.revisions.get(&id) != Some(&revision) {
+                return Err(failed("notification was replaced"));
+            }
+            let n = state
+                .notifications
+                .iter()
+                .find(|n| n.id == id)
+                .ok_or_else(|| failed("notification no longer exists"))?;
+            if !n.actions.iter().any(|a| a.id == action_key)
+                || token.is_empty()
+                || token.len() > 4096
+            {
+                return Err(failed("invalid action or activation token"));
+            }
+            let resident = truthy(n.hints.get("resident"));
+            let sender = state.senders.get(&id).cloned();
+            let alive = if let Some(sender) = &sender {
+                let bus = zbus::fdo::DBusProxy::new(conn).await.map_err(failed)?;
+                bus.name_has_owner(zbus::names::BusName::try_from(sender.as_str()).map_err(failed)?)
+                    .await
+                    .map_err(failed)?
+            } else {
+                false
+            };
+            if alive {
+                conn.emit_signal(
+                    sender.as_deref(),
+                    PUBLIC_PATH,
+                    PUBLIC_IFACE,
+                    "ActivationToken",
+                    &(id, token),
+                )
                 .await
                 .map_err(failed)?;
+                conn.emit_signal(
+                    sender.as_deref(),
+                    PUBLIC_PATH,
+                    PUBLIC_IFACE,
+                    "ActionInvoked",
+                    &(id, action_key),
+                )
+                .await
+                .map_err(failed)?;
+            } else if state.gone_logged.insert(id) {
+                eprintln!("[notifd] action {id}: notification sender unknown or disconnected");
+            }
+            if !resident || !alive {
+                resolve(&self.0, &mut state, conn, id, 3)
+                    .await
+                    .map_err(failed)?;
+            }
+            Ok(())
         }
-        Ok(())
+        .await;
+        // Durable before the reply, but after the state is unlocked (E6).
+        self.1.settle().await;
+        result
     }
     /// Revision-checked equivalent of Dismiss for a freshly rendered banner.
     async fn dismiss_banner(
@@ -406,13 +434,19 @@ impl ShellNotifications {
         revision: u64,
         #[zbus(connection)] conn: &Connection,
     ) -> zbus::fdo::Result<()> {
-        let mut state = self.0.lock().await;
-        if state.revisions.get(&id) != Some(&revision) {
-            return Err(failed("notification was replaced"));
+        let result: zbus::fdo::Result<()> = async {
+            let mut state = self.0.lock().await;
+            if state.revisions.get(&id) != Some(&revision) {
+                return Err(failed("notification was replaced"));
+            }
+            resolve(&self.0, &mut state, conn, id, 2)
+                .await
+                .map_err(failed)
         }
-        resolve(&self.0, &mut state, conn, id, 2)
-            .await
-            .map_err(failed)
+        .await;
+        // Durable before the reply, but after the state is unlocked (E6).
+        self.1.settle().await;
+        result
     }
     /// Only a current transient record can expire with its presentation.
     async fn expire_transient(
@@ -421,20 +455,26 @@ impl ShellNotifications {
         revision: u64,
         #[zbus(connection)] conn: &Connection,
     ) -> zbus::fdo::Result<()> {
-        let mut state = self.0.lock().await;
-        if state.revisions.get(&id) != Some(&revision) {
-            return Err(failed("notification was replaced"));
+        let result: zbus::fdo::Result<()> = async {
+            let mut state = self.0.lock().await;
+            if state.revisions.get(&id) != Some(&revision) {
+                return Err(failed("notification was replaced"));
+            }
+            if !state
+                .notifications
+                .iter()
+                .any(|n| n.id == id && truthy(n.hints.get("transient")))
+            {
+                return Err(failed("notification is not transient"));
+            }
+            resolve(&self.0, &mut state, conn, id, 1)
+                .await
+                .map_err(failed)
         }
-        if !state
-            .notifications
-            .iter()
-            .any(|n| n.id == id && truthy(n.hints.get("transient")))
-        {
-            return Err(failed("notification is not transient"));
-        }
-        resolve(&self.0, &mut state, conn, id, 1)
-            .await
-            .map_err(failed)
+        .await;
+        // Durable before the reply, but after the state is unlocked (E6).
+        self.1.settle().await;
+        result
     }
     async fn list(&self) -> zbus::fdo::Result<String> {
         self.0
@@ -459,33 +499,51 @@ impl ShellNotifications {
         group: String,
         #[zbus(connection)] conn: &Connection,
     ) -> zbus::fdo::Result<()> {
-        let mut state = self.0.lock().await;
-        let ids = state
-            .notifications
-            .iter()
-            .filter(|n| model::app_group(n) == group && !truthy(n.hints.get("transient")))
-            .map(|n| n.id)
-            .collect();
-        remove_ids(&mut state, conn, ids, 2, true).await
+        let result: zbus::fdo::Result<()> = async {
+            let mut state = self.0.lock().await;
+            let ids = state
+                .notifications
+                .iter()
+                .filter(|n| model::app_group(n) == group && !truthy(n.hints.get("transient")))
+                .map(|n| n.id)
+                .collect();
+            remove_ids(&mut state, conn, ids, 2, true).await
+        }
+        .await;
+        // Durable before the reply, but after the state is unlocked (E6).
+        self.1.settle().await;
+        result
     }
     async fn dismiss_all(&self, #[zbus(connection)] conn: &Connection) -> zbus::fdo::Result<()> {
-        let mut state = self.0.lock().await;
-        let ids = state
-            .notifications
-            .iter()
-            .filter(|n| !truthy(n.hints.get("transient")))
-            .map(|n| n.id)
-            .collect();
-        remove_ids(&mut state, conn, ids, 2, true).await
+        let result: zbus::fdo::Result<()> = async {
+            let mut state = self.0.lock().await;
+            let ids = state
+                .notifications
+                .iter()
+                .filter(|n| !truthy(n.hints.get("transient")))
+                .map(|n| n.id)
+                .collect();
+            remove_ids(&mut state, conn, ids, 2, true).await
+        }
+        .await;
+        // Durable before the reply, but after the state is unlocked (E6).
+        self.1.settle().await;
+        result
     }
     async fn dismiss(
         &self,
         id: u32,
         #[zbus(connection)] conn: &Connection,
     ) -> zbus::fdo::Result<()> {
-        resolve(&self.0, &mut *self.0.lock().await, conn, id, 2)
-            .await
-            .map_err(failed)
+        let result: zbus::fdo::Result<()> = async {
+            resolve(&self.0, &mut *self.0.lock().await, conn, id, 2)
+                .await
+                .map_err(failed)
+        }
+        .await;
+        // Durable before the reply, but after the state is unlocked (E6).
+        self.1.settle().await;
+        result
     }
     async fn invoke_action(
         &self,
@@ -493,26 +551,32 @@ impl ShellNotifications {
         action_key: String,
         #[zbus(connection)] conn: &Connection,
     ) -> zbus::fdo::Result<()> {
-        let mut state = self.0.lock().await;
-        let Some(n) = state.notifications.iter().find(|n| n.id == id) else {
-            return Ok(());
-        };
-        let resident = truthy(n.hints.get("resident"));
-        conn.emit_signal(
-            None::<&str>,
-            PUBLIC_PATH,
-            PUBLIC_IFACE,
-            "ActionInvoked",
-            &(id, action_key),
-        )
-        .await
-        .map_err(failed)?;
-        if !resident {
-            resolve(&self.0, &mut state, conn, id, 3)
-                .await
-                .map_err(failed)?;
+        let result: zbus::fdo::Result<()> = async {
+            let mut state = self.0.lock().await;
+            let Some(n) = state.notifications.iter().find(|n| n.id == id) else {
+                return Ok(());
+            };
+            let resident = truthy(n.hints.get("resident"));
+            conn.emit_signal(
+                None::<&str>,
+                PUBLIC_PATH,
+                PUBLIC_IFACE,
+                "ActionInvoked",
+                &(id, action_key),
+            )
+            .await
+            .map_err(failed)?;
+            if !resident {
+                resolve(&self.0, &mut state, conn, id, 3)
+                    .await
+                    .map_err(failed)?;
+            }
+            Ok(())
         }
-        Ok(())
+        .await;
+        // Durable before the reply, but after the state is unlocked (E6).
+        self.1.settle().await;
+        result
     }
     #[zbus(signal)]
     async fn changed(
@@ -574,6 +638,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .filter(|n| *n < MAX_ID)
         .map_or(1, |n| n + 1);
     let maintenance_wake = Arc::new(tokio::sync::Notify::new());
+    let journal = store.clone();
     let shared = Arc::new(Mutex::new(State {
         notifications,
         next,
@@ -589,8 +654,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Install both objects before claiming names. Never queue behind somebody
     // else's notification server or replace it. No D-Bus activation in other DEs.
     let conn = zbus::connection::Builder::session()?
-        .serve_at(PUBLIC_PATH, Notifications(shared.clone()))?
-        .serve_at(PRIVATE_PATH, ShellNotifications(shared.clone()))?
+        .serve_at(
+            PUBLIC_PATH,
+            Notifications(
+                shared.clone(),
+                journal.clone(),
+                Arc::new(tokio::sync::Semaphore::new(IMAGE_WORKERS)),
+            ),
+        )?
+        .serve_at(
+            PRIVATE_PATH,
+            ShellNotifications(shared.clone(), journal.clone()),
+        )?
         .build()
         .await?;
     // Refuse a second notification server before initializing other services.
@@ -668,6 +743,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             {
                 eprintln!("[notifd] retention: {e}");
             }
+            journal.settle().await;
         }
     });
     let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;

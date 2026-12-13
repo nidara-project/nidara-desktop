@@ -11,7 +11,7 @@ use std::{
     path::{Path, PathBuf},
     sync::{
         Arc, Mutex,
-        atomic::{AtomicUsize, Ordering},
+        atomic::{AtomicU64, AtomicUsize, Ordering},
     },
 };
 use zbus::zvariant::OwnedValue;
@@ -21,6 +21,16 @@ pub struct Store {
     pub dir: PathBuf,
     lines: Arc<AtomicUsize>,
     health: Arc<Mutex<Health>>,
+    journal: Arc<Journal>,
+}
+/// Lines are appended in order under the notification state's lock, and made durable after
+/// it is released (`settle`): one fsync for every caller waiting together (E6).
+#[derive(Default)]
+struct Journal {
+    /// Lines appended since startup.
+    written: AtomicU64,
+    /// Lines known durable; held while one fsync runs for all of them.
+    synced: tokio::sync::Mutex<u64>,
 }
 #[derive(Default)]
 struct Health {
@@ -52,6 +62,7 @@ impl Store {
             dir,
             lines: Arc::new(AtomicUsize::new(0)),
             health: Default::default(),
+            journal: Default::default(),
         }
     }
     pub fn new() -> io::Result<Self> {
@@ -252,14 +263,38 @@ impl Store {
             .mode(0o600)
             .open(self.dir.join("history.jsonl"))?;
         let before = file.metadata()?.len();
-        if let Err(e) = file.write_all(&bytes).and_then(|_| file.sync_data()) {
+        if let Err(e) = file.write_all(&bytes) {
             // Preserve the original disk error even if rollback also fails.
             // record() then requires a full recovery before any later append.
-            let _ = file.set_len(before).and_then(|()| file.sync_data());
+            let _ = file.set_len(before);
             return Err(e);
         }
         self.lines.fetch_add(1, Ordering::Relaxed);
+        self.journal.written.fetch_add(1, Ordering::Release);
         Ok(())
+    }
+    /// Make every line appended so far durable. Called once the state is unlocked and
+    /// before the reply: callers that arrive together share one fsync. A failure is
+    /// recovered as a failed append is, by compacting the live set on the next record.
+    pub async fn settle(&self) {
+        let target = self.journal.written.load(Ordering::Acquire);
+        let mut synced = self.journal.synced.lock().await;
+        if *synced >= target {
+            return;
+        }
+        let upto = self.journal.written.load(Ordering::Acquire);
+        let path = self.dir.join("history.jsonl");
+        let result = tokio::task::spawn_blocking(move || {
+            fs::OpenOptions::new().append(true).open(path)?.sync_data()
+        })
+        .await
+        .unwrap_or_else(|e| Err(io::Error::other(e)));
+        if let Err(e) = result {
+            let mut health = self.health.lock().unwrap();
+            health.dirty = true;
+            Self::warn(&mut health, e);
+        }
+        *synced = upto;
     }
     pub fn compact(&self, live: &[Notification]) -> io::Result<()> {
         private_dir(&self.dir)?;
@@ -318,8 +353,18 @@ impl Store {
                         .file_name()
                         .and_then(|n| n.to_str())
                         .and_then(|n| {
-                            n.strip_suffix(".png")
-                                .or_else(|| n.strip_suffix(".png.tmp"))
+                            n.strip_suffix(".png").or_else(|| {
+                                // A writer's own temporary file: `<hash>.<writer>.png.tmp`.
+                                let n = n.strip_suffix(".png.tmp")?;
+                                Some(match n.split_once('.') {
+                                    Some((stem, writer))
+                                        if writer.bytes().all(|b| b.is_ascii_digit()) =>
+                                    {
+                                        stem
+                                    }
+                                    _ => n,
+                                })
+                            })
                         })
                         .is_some_and(|stem| {
                             stem.len() == 32 && stem.bytes().all(|b| b.is_ascii_hexdigit())
@@ -334,11 +379,45 @@ impl Store {
         }
         Ok(())
     }
+    /// Write a notification's image before its state is locked (E6): its PNG takes tens
+    /// of milliseconds, which a list, a dismissal or another notification must not wait
+    /// for. At most `permits` are written at once.
+    pub async fn write_image(
+        &self,
+        permits: &tokio::sync::Semaphore,
+        hints: &HashMap<String, OwnedValue>,
+    ) -> Option<String> {
+        let raw = hints.get("image-data")?.try_clone().ok()?;
+        let _permit = permits.acquire().await.ok()?;
+        let store = self.clone();
+        tokio::task::spawn_blocking(move || store.image_from(&raw))
+            .await
+            .unwrap_or_else(|e| {
+                eprintln!("[notifd] image writer: {e}");
+                None
+            })
+    }
+    /// Under the state's lock: the image `write_image` wrote, if it is still there. Its file
+    /// is named by its content and only a retirement removes one, under that same lock, so
+    /// one retired in between is written again here and then held.
+    pub fn image_kept(
+        &self,
+        written: Option<String>,
+        hints: &HashMap<String, OwnedValue>,
+    ) -> Option<String> {
+        match written {
+            Some(path) if Path::new(&path).exists() => Some(path),
+            Some(_) => self.image(hints),
+            None => None,
+        }
+    }
     pub fn image(&self, hints: &HashMap<String, OwnedValue>) -> Option<String> {
+        self.image_from(hints.get("image-data")?)
+    }
+    fn image_from(&self, raw: &OwnedValue) -> Option<String> {
         if !self.dir.is_absolute() {
             return None;
         }
-        let raw = hints.get("image-data")?;
         match self.decode_image(raw) {
             Ok(path) => Some(path.to_string_lossy().into_owned()),
             Err(e) => {
@@ -402,9 +481,18 @@ fn publish_image(
     path: &Path,
     encode: impl FnOnce(&mut fs::File) -> Result<(), Box<dyn std::error::Error>>,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let tmp = path.with_extension("png.tmp");
+    // Each writer has a temporary file of its own: two notifications with the same picture
+    // may be written at once (E6), and a shared name would let one truncate the other's.
+    static WRITER: AtomicU64 = AtomicU64::new(0);
+    let tmp = path.with_extension(format!(
+        "{}.png.tmp",
+        WRITER.fetch_add(1, Ordering::Relaxed)
+    ));
     let result = (|| {
-        let mut file = fs::File::create(&tmp)?;
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&tmp)?;
         encode(&mut file)?;
         file.sync_all()?;
         drop(file);
@@ -439,6 +527,88 @@ mod tests {
     fn n(id: u32) -> Notification {
         serde_json::from_value(serde_json::json!({"id":id,"summary":"bounded record","time":123}))
             .unwrap()
+    }
+    fn small_image() -> HashMap<String, OwnedValue> {
+        let data: Vec<u8> = (0..4 * 4 * 4).map(|i| i as u8).collect();
+        let value = Variant::from((4i32, 4i32, 16i32, true, 8i32, 4i32, data));
+        [(
+            "image-data".to_string(),
+            OwnedValue::try_from(value).unwrap(),
+        )]
+        .into()
+    }
+
+    /// The image is written with no state at hand, at most as many at once as there are
+    /// permits; under the lock, one retired in between is written again (E6).
+    #[tokio::test]
+    async fn an_image_is_written_before_the_lock_and_again_if_retired_meanwhile() {
+        let store = scratch("image-kept");
+        let hints = small_image();
+        let permits = tokio::sync::Semaphore::new(1);
+        let held = permits.acquire().await.unwrap();
+        let waiting = tokio::time::timeout(
+            std::time::Duration::from_millis(100),
+            store.write_image(&permits, &hints),
+        );
+        assert!(waiting.await.is_err(), "no permit, no image written");
+        drop(held);
+        let path = store.write_image(&permits, &hints).await.unwrap();
+        assert!(Path::new(&path).exists());
+        // A retirement removes it before the notification holds it.
+        fs::remove_file(&path).unwrap();
+        let kept = store.image_kept(Some(path.clone()), &hints).unwrap();
+        assert_eq!(kept, path, "named by its content");
+        assert!(Path::new(&kept).exists(), "written again under the lock");
+        assert_eq!(store.image_kept(None, &hints), None);
+        fs::remove_dir_all(store.dir).unwrap();
+    }
+
+    /// Two writers of the same picture each publish a whole file (E6): one starting
+    /// while the other is still writing must not truncate or rename the other's.
+    #[test]
+    fn two_writers_of_one_image_never_share_a_temporary_file() {
+        let store = scratch("image-writers");
+        let images = store.dir.join("images");
+        private_dir(&images).unwrap();
+        let path = images.join(format!("{}.png", "a".repeat(32)));
+        publish_image(&path, |outer| {
+            outer.write_all(b"AAAA")?;
+            publish_image(&path, |inner| Ok(inner.write_all(b"BBBBBBBB")?))?;
+            Ok(outer.write_all(b"AAAA")?)
+        })
+        .unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"AAAAAAAA");
+        let left: Vec<_> = fs::read_dir(&images).unwrap().collect();
+        assert_eq!(left.len(), 1, "no temporary file left behind");
+        // One left by a writer that died is collected like the old single name.
+        fs::write(images.join(format!("{}.7.png.tmp", "b".repeat(32))), b"x").unwrap();
+        fs::write(images.join(format!("{}.png.tmp", "c".repeat(32))), b"x").unwrap();
+        fs::write(images.join("notes.7.png.tmp"), b"x").unwrap();
+        store.clean_images(&[]).unwrap();
+        let mut left: Vec<_> = fs::read_dir(&images)
+            .unwrap()
+            .map(|f| f.unwrap().file_name().into_string().unwrap())
+            .collect();
+        left.sort();
+        assert_eq!(left, ["notes.7.png.tmp"], "only what is ours is collected");
+        fs::remove_dir_all(store.dir).unwrap();
+    }
+
+    /// Lines are made durable after the lock (`settle`); one that never was is recovered as
+    /// a failed append is: the next record writes the live set again (E6).
+    #[tokio::test]
+    async fn a_line_that_never_became_durable_is_recovered_by_the_next_record() {
+        let store = scratch("settle-lost");
+        store.compact(&[n(1)]).unwrap();
+        store.record(&Change::Put { notification: n(2) }, &[n(1)]);
+        // Lost before it reached the disk.
+        fs::remove_file(store.dir.join("history.jsonl")).unwrap();
+        store.settle().await;
+        store.record(&Change::Put { notification: n(3) }, &[n(1), n(2)]);
+        store.settle().await;
+        let ids: Vec<u32> = store.restore().unwrap().iter().map(|n| n.id).collect();
+        assert_eq!(ids, [1, 2, 3]);
+        fs::remove_dir_all(store.dir).unwrap();
     }
     #[test]
     fn startup_preserves_corrupt_input_and_can_continue_with_live_notifications() {
