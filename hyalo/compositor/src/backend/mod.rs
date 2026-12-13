@@ -264,7 +264,8 @@ fn capture_output_at(state: &mut Hyalo, output: &Output, pointer: bool, when: st
 }
 
 /// One output (or `area` of it) drawn into a client's dmabuf of `size` (screencopy.rs), with the
-/// pointer when `pointer`.
+/// pointer when `pointer`, through `kept`: the recording's own picture of the output.
+#[allow(clippy::too_many_arguments)]
 pub fn draw_output_into(
     state: &mut Hyalo,
     output: &Output,
@@ -272,15 +273,16 @@ pub fn draw_output_into(
     size: smithay::utils::Size<i32, smithay::utils::Physical>,
     dmabuf: &mut Dmabuf,
     pointer: bool,
+    kept: &mut Option<crate::screenshot::RecordedOutput>,
 ) -> Result<(), String> {
     let cursor = if pointer { pointer_for(state, output) } else { None };
     let Hyalo { backend, space, seat, cursor_status, dnd_icon, wm, lock, config, .. } = state;
     let scene = crate::render::Scene::new(space, wm, seat, cursor_status, dnd_icon.as_ref(), lock, &config.windows, config.animations.enabled, std::time::Instant::now(), false);
     match backend {
-        Backend::Winit(w) => crate::screenshot::draw_into(w.renderer(), &scene, output, area, size, dmabuf, cursor.as_ref()),
+        Backend::Winit(w) => crate::screenshot::draw_into(w.renderer(), &scene, output, area, size, dmabuf, cursor.as_ref(), kept),
         Backend::Tty(t) => {
             let mut renderer = t.primary_renderer()?;
-            crate::screenshot::draw_into(renderer.as_mut(), &scene, output, area, size, dmabuf, cursor.as_ref())
+            crate::screenshot::draw_into(renderer.as_mut(), &scene, output, area, size, dmabuf, cursor.as_ref(), kept)
         }
     }
 }

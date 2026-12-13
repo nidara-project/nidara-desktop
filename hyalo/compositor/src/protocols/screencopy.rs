@@ -14,9 +14,20 @@
 //! - The pointer is drawn into the frame when the client asks (`overlay_cursor` — wf-recorder
 //!   always does) and `[cursor] recorded` lets it: the recording widget's "Show the pointer".
 //!   Until 2026-10-04 it was never drawn, and a tutorial recorded on Hyalo had no pointer.
+//! - On the GPU each recording keeps its own picture of the output (screenshot.rs,
+//!   `RecordedOutput`), so a frame draws only what changed since its last one; a recorder asks
+//!   for a region even for the whole screen, and drawing the output afresh for every frame
+//!   cost a small region as much as the screen (E5). One per client and output, at most
+//!   `KEPT_PICTURES`; one not drawn into for `KEPT_FOR` is let go, and all of them when the
+//!   session locks.
 //! - Locked: every frame fails (lock.rs). Not offered to sandboxed clients (sandbox.rs).
 
-use std::sync::Mutex;
+use std::{
+    collections::HashMap,
+    hash::Hash,
+    sync::Mutex,
+    time::{Duration, Instant},
+};
 
 use smithay::{
     backend::allocator::{Buffer as _, Fourcc},
@@ -26,8 +37,10 @@ use smithay::{
             zwlr_screencopy_frame_v1::{self, ZwlrScreencopyFrameV1},
             zwlr_screencopy_manager_v1::{self, ZwlrScreencopyManagerV1},
         },
+        calloop::timer::{TimeoutAction, Timer},
         wayland_server::{
             Client, DataInit, DisplayHandle, New, Resource,
+            backend::ClientId,
             protocol::{wl_buffer::WlBuffer, wl_shm},
         },
     },
@@ -55,6 +68,59 @@ pub struct ScreencopyFrame {
 /// `copy_with_damage` requests waiting for their output's next frame.
 #[derive(Default)]
 pub struct PendingCopies(pub Vec<(ZwlrScreencopyFrameV1, WlBuffer)>);
+
+/// A picture not drawn into for this long is let go: the recording stopped, or its screen is
+/// still (`copy_with_damage` waits for a frame), and the next one starts from a fresh one.
+const KEPT_FOR: Duration = Duration::from_secs(2);
+/// At most this many at once, the least recently drawn into let go first: a full-size picture
+/// of a 4K output is 33 MB of the GPU's memory.
+const KEPT_PICTURES: usize = 4;
+
+/// The recordings' pictures of their outputs (E5), by client and output name.
+pub type KeptPictures = Kept<(ClientId, String), crate::screenshot::RecordedOutput>;
+
+/// What recordings keep between their frames, each with when it was last drawn into.
+pub struct Kept<K, T> {
+    entries: HashMap<K, (Instant, T)>,
+    /// The timer that lets go of the unused ones is running.
+    armed: bool,
+}
+
+impl<K, T> Default for Kept<K, T> {
+    fn default() -> Self {
+        Self { entries: HashMap::new(), armed: false }
+    }
+}
+
+impl<K: Hash + Eq + Clone, T> Kept<K, T> {
+    /// Taken out to be drawn into; given back with `put`.
+    pub fn take(&mut self, key: &K) -> Option<T> {
+        self.entries.remove(key).map(|(_, kept)| kept)
+    }
+
+    pub fn put(&mut self, key: K, now: Instant, kept: T) {
+        self.entries.insert(key, (now, kept));
+        while self.entries.len() > KEPT_PICTURES {
+            let Some(oldest) = self.entries.iter().min_by_key(|(_, (used, _))| *used).map(|(k, _)| k.clone()) else { break };
+            self.entries.remove(&oldest);
+        }
+    }
+
+    /// Lets go of what was not drawn into for `KEPT_FOR`; whether anything is left.
+    pub fn expire(&mut self, now: Instant) -> bool {
+        self.entries.retain(|_, (used, _)| now.saturating_duration_since(*used) < KEPT_FOR);
+        !self.entries.is_empty()
+    }
+
+    pub fn clear(&mut self) {
+        self.entries.clear();
+    }
+
+    /// Whether a timer must be started to let go of what is kept (and now one is).
+    fn arm(&mut self) -> bool {
+        !std::mem::replace(&mut self.armed, true)
+    }
+}
 
 pub fn init(dh: &DisplayHandle) {
     dh.create_global::<Hyalo, ZwlrScreencopyManagerV1, _>(3, ScreencopyGlobal);
@@ -194,6 +260,7 @@ pub fn to_buffer(t: Transform, x: usize, y: usize, w: usize, h: usize) -> (usize
 fn copy_now(state: &mut Hyalo, frame: &ZwlrScreencopyFrameV1, buffer: &WlBuffer, damage: bool) {
     let Some(data) = frame.data::<ScreencopyFrame>() else { return };
     if state.lock.is_locked() {
+        state.screencopy_kept.clear();
         frame.failed();
         return;
     }
@@ -218,7 +285,23 @@ fn copy_now(state: &mut Hyalo, frame: &ZwlrScreencopyFrameV1, buffer: &WlBuffer,
         }
         let (uw, uh) = upright_size(state, &output, data.region);
         let area = origin.map(|(x, y)| Rectangle::new((x, y).into(), (uw, uh).into()));
-        if let Err(err) = crate::backend::draw_output_into(state, &output, area, (w, h).into(), &mut dmabuf, pointer) {
+        let key = frame.client().map(|c| (c.id(), output.name()));
+        let mut kept = key.as_ref().and_then(|k| state.screencopy_kept.take(k));
+        let drawn = crate::backend::draw_output_into(state, &output, area, (w, h).into(), &mut dmabuf, pointer, &mut kept);
+        if let (Some(key), Some(kept)) = (key, kept) {
+            state.screencopy_kept.put(key, Instant::now(), kept);
+            if state.screencopy_kept.arm() {
+                let _ = state.loop_handle.insert_source(Timer::from_duration(KEPT_FOR), |_, _, state| {
+                    if state.screencopy_kept.expire(Instant::now()) {
+                        TimeoutAction::ToDuration(KEPT_FOR)
+                    } else {
+                        state.screencopy_kept.armed = false;
+                        TimeoutAction::Drop
+                    }
+                });
+            }
+        }
+        if let Err(err) = drawn {
             tracing::warn!(%err, "screencopy into a dmabuf failed");
             frame.failed();
             return;
@@ -303,6 +386,33 @@ impl Hyalo {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A recording's picture is given back after each frame and found again by the next one;
+    /// one unused for `KEPT_FOR` is let go, as is the least recently drawn into past the cap.
+    #[test]
+    fn a_kept_picture_lives_while_its_recording_draws_into_it() {
+        let start = Instant::now();
+        let at = |ms: u64| start + Duration::from_millis(ms);
+        let mut kept: Kept<(u32, &str), u32> = Kept::default();
+        kept.put((1, "DP-1"), at(0), 10);
+        assert_eq!(kept.take(&(1, "DP-1")), Some(10), "the next frame finds it");
+        assert_eq!(kept.take(&(1, "DP-1")), None, "taken while it is drawn into");
+        kept.put((1, "DP-1"), at(1000), 11);
+        kept.put((2, "DP-1"), at(1500), 20);
+        assert!(kept.expire(at(2500)), "both drawn into within KEPT_FOR");
+        assert!(kept.expire(at(3200)), "the second one is still recent");
+        assert_eq!(kept.take(&(1, "DP-1")), None, "the first was let go after KEPT_FOR unused");
+        assert!(!kept.expire(at(3600)), "nothing left: the timer stops");
+        for (i, output) in ["A", "B", "C", "D", "E"].into_iter().enumerate() {
+            kept.put((1, output), at(4000 + i as u64), i as u32);
+        }
+        assert_eq!(kept.take(&(1, "A")), None, "past the cap, the least recently drawn into goes");
+        assert_eq!(kept.take(&(1, "E")), Some(4));
+        kept.clear();
+        assert_eq!(kept.take(&(1, "B")), None, "a lock lets go of all of them");
+        assert!(kept.arm(), "the first picture starts the timer");
+        assert!(!kept.arm(), "and only one");
+    }
 
     #[test]
     fn normal_is_upright_and_flipped180_is_a_vertical_flip() {

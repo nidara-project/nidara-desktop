@@ -2525,6 +2525,18 @@ the screen capture protocol": the screenshot tile and Print put nothing on the c
   window away and a region recorded on the GPU was BLACK from #722 to 2026-10-04 — CI never
   saw it (vkms has no VA-API); a nested bisection did (#718's build recorded it, #722's did
   not). The shm path never had it: it draws the whole output and crops on the CPU.
+  🔑 **Each recording KEEPS that picture between its frames** (E5, 2026-12-13): one
+  `screenshot::RecordedOutput` (texture + its own `OutputDamageTracker`) per client and output
+  in `state.screencopy_kept`, drawn at age 1, so a frame draws only what changed since its last
+  one. wf-recorder asks for a REGION even for the whole screen (`selected region 0,0 …`), and
+  drawing the output afresh every frame cost a 320×240 region as much as the screen (1.54 vs
+  1.68 ms of the compositor thread a frame, 3840-wide nested on an RX 5700 XT; kept: 0.74 /
+  0.89 ms, Hyalo's CPU 11–12% → 7%, idle 4–5%). The whole-output request goes through the same
+  picture. Started afresh on a new size/scale/transform or a failed draw; let go after 2 s
+  unused (`KEPT_FOR`), at most four (`KEPT_PICTURES`, LRU), and all of them at lock
+  (`lock.rs`, every `flag.store(true)`). Kept against fresh was pixel-identical over ~1000
+  nested frames. ⚠️ The shm path (libx264, webm, no VA-API) still reads the WHOLE output back
+  every frame: 73% of a core for the 3840-wide screen, 16% for a small region (same run).
   **The pointer** goes into a frame when the client asks (`overlay_cursor`; wf-recorder always
   does) and `[cursor] recorded` lets it (default on; the recording widget's "Show the pointer",
   `recording.showPointer`, `caps.recordedPointer` — Hyprland has no such switch). Its image is

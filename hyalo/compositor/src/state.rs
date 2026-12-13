@@ -105,6 +105,8 @@ pub struct Hyalo {
     pub wlr_data_control: smithay::wayland::selection::wlr_data_control::DataControlState,
     /// Screen recording (protocols/screencopy.rs): copies waiting for their output's next frame.
     pub screencopy_pending: crate::protocols::screencopy::PendingCopies,
+    /// Each recording's picture of the outputs it records, kept between its frames (E5).
+    pub screencopy_kept: crate::protocols::screencopy::KeptPictures,
     /// Capture sessions a client holds open (capture.rs: dropping one stops it).
     pub capture_sessions: Vec<smithay::wayland::image_copy_capture::Session>,
     /// Their frames waiting for something new to show: the output's next frame, the window's
@@ -304,6 +306,7 @@ impl Hyalo {
             ext_data_control,
             wlr_data_control,
             screencopy_pending: Default::default(),
+            screencopy_kept: Default::default(),
             capture_sessions: Vec::new(),
             capture_pending: Vec::new(),
             activation_state,
