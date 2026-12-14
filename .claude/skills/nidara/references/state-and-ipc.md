@@ -962,6 +962,19 @@ client and carries no setting logic (`toolkit/PHASE1.md`, D1). Members, only eve
   against the real Config1 and portal, with `windowControls` seeded to `left` through
   `button-layout` so the default-values control can be told apart.
 
+### Contained tasks (#1069)
+
+The private `session/agent-broker` executable runs one native worker and its descendants
+in a separate Bubblewrap PID namespace. It has no installed entry point. Keep the
+trusted host's inherited socket separate from the worker's two pipes. A worker can
+request only a one-use slot. The broker subscribes to Config1 and Hyalo before use
+and rechecks both before effects. The app must compare the exact object, revision
+and instance when committing. Never pass through a session bus, Wayland socket,
+home, credentials, or unrestricted network connection to solve a missing action.
+See `session/agent-broker/README.md` for the private fixture, resource limits,
+opt-in OS check and remaining integration work. Launching an MCP client elsewhere
+gives it none of this containment.
+
 ### The MCP server: `nidara-mcp`
 
 The whole surface above is also served over MCP by `bin/nidara-mcp` (installed to

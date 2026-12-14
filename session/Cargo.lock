@@ -874,6 +874,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "nidara-agent-broker"
+version = "0.1.0"
+dependencies = [
+ "futures-util",
+ "libc",
+ "nidara-hyalo-ipc",
+ "serde",
+ "serde_json",
+ "tokio",
+ "zbus",
+]
+
+[[package]]
 name = "nidara-hyalo-ipc"
 version = "0.1.0"
 dependencies = [
