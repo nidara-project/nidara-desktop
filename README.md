@@ -20,19 +20,6 @@ coding agent at your own install, have it fix or extend something, and send that
 upstream as a pull request. The agent knowledge and the contribution rules live **inside the repo**,
 so every clone is ready to be worked on by an agent out of the box.
 
-![Nidara desktop — Files and Settings over the default wallpaper](https://raw.githubusercontent.com/nidara-project/nidara-desktop/assets/screenshots/hero.webp)
-
-| | |
-|:---:|:---:|
-| ![Control Center](https://raw.githubusercontent.com/nidara-project/nidara-desktop/assets/screenshots/cc.webp) | ![App launcher](https://raw.githubusercontent.com/nidara-project/nidara-desktop/assets/screenshots/appgrid.webp) |
-| Control Center | App launcher |
-| ![Dock magnification](https://raw.githubusercontent.com/nidara-project/nidara-desktop/assets/screenshots/dock.webp) | |
-| Dock with magnification | |
-
-*These screenshots were taken on 0.13, before the desktop moved to Rust, and are due to be
-retaken. They live on the [`assets`](https://github.com/nidara-project/nidara-desktop/tree/assets)
-branch to keep code clones lean.*
-
 ---
 
 ## Hyalo, a compositor of its own
@@ -45,7 +32,7 @@ Hyprland carried Nidara a long way, but it is a compositor made for everybody, a
 kept running into what it allows: one blur for every surface, decided by alpha thresholds; no way
 for a surface to see what lies behind it; window animations that cannot start from a point we
 choose. A compositor of our own lets the glass **modify the backdrop** instead of painting over it —
-refraction at the edge, a blur and a tone measured for each kind of pane, a light on the rim — and
+refraction at the edge, a blur and a tone suited to each kind of pane, a light on the rim — and
 lets every surface have its own material, cut to its exact shape.
 
 The study is [#679](https://github.com/nidara-project/nidara-desktop/issues/679); the plan, with

@@ -64,7 +64,7 @@ companions) so you can remove them.
 
 ### Changed
 
-- **One glass**, measured from the reference: each pane forms its glass, then its content, and
+- **One glass** for the whole desktop: each pane forms its glass, then its content, and
   casts a shadow by its size. The Clear / Standard / Frosted choice of 0.13 is retired.
 - **AI permissions are off from the start**, an unreadable policy refuses, and only the installed
   Settings can change them (#1069). A refused MCP call reaches the client as an error.
