@@ -2163,8 +2163,10 @@ is refused knowingly (attention), not ignored like a made-up one.
 `nidara-session-prompt` while unlocked. The kit asks with that token BEFORE the first buffer,
 when activation can only be noted (`launch_waits_for`), so `window_mapped` asks
 `window_shown_with_token` whether the noted token was the user's and focuses the prompt then.
-Until then a log out/restart/shut down alert never had the keyboard, and the kit's countdown,
-which accepts only while focused, ended as a cancel. Before its first commit a prompt is not
+Until then a log out/restart/shut down alert never had the keyboard (Enter and Escape did not
+reach it), and the kit's countdown, which then accepted only while focused, ended as a cancel.
+The countdown no longer looks at focus (`toolkit/DIALOGS.md`); the focus is for the keys, as
+#1185 decided: a dialog the user caused takes the focus. Before its first commit a prompt is not
 flagged `system_dialog` yet: `is_prompt_app_id` applies the same token rule from its app id.
 
 **A drop counts as the user too** (`DropGrant`, #959 D3). During a drag the source's grab holds

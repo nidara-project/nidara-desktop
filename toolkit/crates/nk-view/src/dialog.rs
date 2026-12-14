@@ -160,6 +160,12 @@ pub struct AlertCountdown {
     pub response: Option<String>,
 }
 
+/// What stops an alert's own countdown: the person acting IN the alert (a key, a press).
+/// Going elsewhere is not an answer: the alert said what happens at zero, and it happens.
+fn stops_countdown(event: &Event) -> bool {
+    matches!(event, Event::Key(_) | Event::Button { pressed: true, .. })
+}
+
 struct Countdown {
     config: AlertCountdown,
     seconds: Option<u64>,
@@ -569,9 +575,9 @@ impl Runner<'_> {
         let (changed, expired) = timer.tick(Instant::now());
         self.dirty |= changed;
         if expired {
+            // The alert said what would happen at zero, so it happens: focus is no condition.
             let timer = modal.countdown.take().expect("expired countdown");
-            if self.child.active
-                && let Some(id) = timer.config.response
+            if let Some(id) = timer.config.response
                 && let Some(answer) = modal.spec.answer(&id)
             {
                 self.respond(answer, Some(&id), window)?;
@@ -769,9 +775,7 @@ impl nk_wayland::Application for Runner<'_> {
         self.commit(window)
     }
     fn event(&mut self, event: Event, window: &mut Surface) -> Result<()> {
-        if matches!(event, Event::Key(_) | Event::Button { pressed: true, .. })
-            || (self.child.active && matches!(event, Event::Focus(false)))
-        {
+        if stops_countdown(&event) {
             self.interrupt_countdown();
         }
         if self.parent.is_none() {
@@ -1432,6 +1436,19 @@ mod tests {
         timer.tick(now + std::time::Duration::from_secs(31));
         assert_eq!(timer.announcement.as_deref(), Some("In 29 seconds"));
         assert_eq!(timer.tick(deadline), (true, true));
+    }
+
+    #[test]
+    fn only_acting_in_the_alert_stops_its_countdown_not_leaving_it() {
+        assert!(!stops_countdown(&Event::Focus(false)));
+        assert!(!stops_countdown(&Event::Focus(true)));
+        assert!(stops_countdown(&Event::Button {
+            button: 0x110,
+            pressed: true,
+            serial: 1,
+            time: 0,
+            modifiers: Default::default(),
+        }));
     }
 
     #[test]
