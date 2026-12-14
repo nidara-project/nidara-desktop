@@ -257,7 +257,8 @@ impl Hyalo {
         self.wm.openings.retain(|o| !o.motion.done(now));
         self.wm.closing.retain(|c| !c.motion.done(now));
         self.wm.slides.retain(|s| s.progress(now).is_some());
-        count(self) > 0 || count(self) < before || crate::render::forming::moving(now)
+        let overview = self.step_overview();
+        count(self) > 0 || count(self) < before || crate::render::forming::moving(now) || overview
     }
 }
 

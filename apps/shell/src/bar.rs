@@ -1488,8 +1488,8 @@ impl Bar {
                     self.open_menu(w, rows, serial, Item::Logo);
                 }
             }
-            // The dots open the desktops' overview, which the Rust shell does not have yet.
-            Item::Island => {}
+            // The dots open the desktops' overview, which Hyalo draws (#1105).
+            Item::Island => crate::hyalo::toggle_overview(),
             Item::Tray(i) => self.tray_click(i, LEFT_BUTTON, serial, w),
             Item::Widget(Widget::Focus) => {
                 let on = !self.frame.status.dnd;

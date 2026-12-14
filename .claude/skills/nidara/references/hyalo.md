@@ -1566,6 +1566,43 @@ the `wp_presentation` feedback we send; this is the same rule for ours.
 - A frame begun too close to the next vblank to make it shows a refresh later than predicted —
   the error sampling at the build always had. `msg stats` counts those (below).
 
+## The overview: the desktop zoomed out (#1105, first version 2026-12-14)
+
+`wm/overview.rs`. Hyalo draws it whole; the shell only asks for it. **Super+W** is Hyalo's own
+binding (`overview toggle`), the bar's dots and `nidara-ipc toggleOverview` reach it through the
+shell (`surface:overview` in Shell1 → `msg do overview toggle`). Over IPC, `overview` is
+`Operation::OpenSurface`: anyone may open it, as the display selector.
+
+- **What it shows.** The output's desktop shrinks to a card in what the bar and the dock leave
+  free (`non_exclusive_zone`), its wallpaper drawn small from the SAME decoded picture
+  (`wallpaper::elements_sized`, no second decode), a near-black backdrop around it. The bar and
+  the dock stay over it. Bottom and background layers are not drawn meanwhile.
+- **Where windows go** (`layout`, pure, unit-tested): scaled in place with the card when no two
+  overlap; spread in a grid when some do or one is minimized (minimized windows are shown like
+  the others, owner 2026-11-15). Spread order is by where each window's middle is, ties by id:
+  a window never swaps places because it came to the front. A window never grows past the
+  card's scale. Dialogs ride with their window.
+- **Drawing**: each window through `push_window` with a `Placement` (the minimize path), so its
+  corners, title bar, glass and shadow scale with it. A minimized window is drawn from its
+  surface as it was, growing out of its middle.
+- **Input**: `anything_under` sees only the overlay and top layers while it is shown, so no app
+  gets the pointer where its window is not. A press anywhere else is the overview's (with its
+  release): a window is focused (restored if minimized), anything else closes. The pointer
+  selects only when it really moves (`Overview::pointer`): Hyalo re-sends the pointer where it
+  is after a change, and that took the selection from the arrows. Escape, the arrows,
+  Enter/Space; bindings still run; every other key is kept from the apps; modifiers pass.
+- **Motion**: one progress 0→1, `retarget` from where it is, `DURATION` 350 ms on the default
+  curve; reduce motion → no movement. Closed and finished → `None` (`step_overview`, in
+  `step_motions`). A lock drops it.
+- ⚠️ `overview::frame` locks the output's layer map: `scene_elements` reads it BEFORE taking
+  its own `layer_map_for_output` (the lock is not reentrant; the first version froze Hyalo).
+- Not yet: the neighbouring desktops, the strip in the capsule, titles and icons, moving
+  windows between desktops, the close button, rounded corners on the card.
+- Check headless: `hyalo/scripts/headless-shot.sh` with a RELEASE build (a debug one decodes the
+  wallpaper too slowly to answer anything), kitty windows, `msg do overview open`, `key`/`click`
+  on `$HYALO_CONTROL`. `msg screenshot` is refused by default (allow-screenshot off since F7):
+  take pictures with the cage's `grim` (`HYALO_ACTIONS`).
+
 ## Layers an app hands Hyalo to animate (nidara-layers-v1, #818)
 
 `protocols/layers.rs`, protocol `protocols/nidara-layers-v1.xml`. Test 5 of the toolkit's phase 0

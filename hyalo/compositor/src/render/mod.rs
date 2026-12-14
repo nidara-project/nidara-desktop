@@ -463,6 +463,10 @@ fn scene_elements<R: HyaloRenderer>(
         push_cursor(&mut out, state, renderer, output_geo.loc, scale, image);
     }
 
+    // The desktop zoomed out (wm/overview.rs): its windows drawn where it puts them, its
+    // wallpaper in the card; no slide meanwhile. Read before the layer map is held below:
+    // it reads the map too, and the map's lock is not reentrant.
+    let overview = crate::wm::overview::frame(state.wm, state.space, output, state.when);
     let map = layer_map_for_output(output);
     let layer_loc = |l: &smithay::desktop::LayerSurface| {
         crate::shell::layer::layer_geometry(&map, l).unwrap_or_default().loc.to_f64().to_physical_precise_round(scale)
@@ -505,7 +509,7 @@ fn scene_elements<R: HyaloRenderer>(
     let placement = |m: &crate::wm::Managed| state.wm.placement(m, now);
     // Going to another workspace (wm/motion.rs `Slide`): its windows and the ones left behind
     // drawn moved sideways by a share of the output's width — not a pinned one.
-    let slide = state.wm.slide(&output.name(), now);
+    let slide = if overview.is_some() { None } else { state.wm.slide(&output.name(), now) };
     let slid = |m: &crate::wm::Managed| -> Option<crate::wm::minimize::Placement> {
         let (s, p) = slide?;
         let shift = s.shift(m.workspace, p).filter(|_| !m.pinned)?;
@@ -635,6 +639,13 @@ fn scene_elements<R: HyaloRenderer>(
         windows.into_iter().filter(|w| !moving.contains(w)).collect()
     };
     let (above, below) = (still(above), still(below));
+    let (above, below) = match &overview {
+        Some(ov) => {
+            let ours = |w: &Window| state.wm.by_window(w).is_some_and(|m| ov.windows.iter().any(|(id, _)| *id == m.id));
+            (above.into_iter().filter(|w| !ours(w)).collect::<Vec<_>>(), below.into_iter().filter(|w| !ours(w)).collect::<Vec<_>>())
+        }
+        None => (above, below),
+    };
     // The dock's layer here: Top, or Overlay over a fullscreen window and with the app grid.
     let dock = state
         .wm
@@ -681,6 +692,32 @@ fn scene_elements<R: HyaloRenderer>(
     out.extend(ScrimElement::new(output.user_data(), floor, output_size).map(OutputElement::Scrim));
     push_closing(&mut out, renderer, false);
     push_windows(&mut out, renderer, &below);
+    if let Some(ov) = &overview {
+        // Front to back: the last in stacking order first.
+        for (id, place) in ov.windows.iter().rev() {
+            if let Some(m) = state.wm.get(*id) {
+                push_window(&mut out, renderer, state, &m.window, Some(*place), output_geo.loc, scale, output_size);
+            }
+        }
+        // The wallpaper in the card, and a dark backdrop around it. Not the layers under the
+        // windows: they belong to the desktop as it is.
+        let card = ov.card;
+        let at = (card.loc - output_geo.loc.to_f64()).to_physical(scale);
+        let drawn = card.size.to_i32_round();
+        let pixels = output_geo.size.to_f64().to_physical_precise_round(scale);
+        out.extend(
+            wallpaper::elements_sized(renderer, output, output_geo.size, pixels, at, drawn, state.when, state.reduce_motion)
+                .into_iter()
+                .map(OutputElement::Wallpaper),
+        );
+        use smithay::backend::renderer::element::{Kind, solid::{SolidColorBuffer, SolidColorRenderElement}};
+        struct Backdrop(std::sync::Mutex<SolidColorBuffer>);
+        output.user_data().insert_if_missing(|| Backdrop(std::sync::Mutex::new(SolidColorBuffer::new(output_geo.size, crate::wm::overview::BACKDROP))));
+        let mut buffer = output.user_data().get::<Backdrop>().unwrap().0.lock().unwrap();
+        buffer.resize(output_geo.size);
+        out.push(OutputElement::Debug(SolidColorRenderElement::from_buffer(&buffer, (0, 0), scale, 1.0, Kind::Unspecified)));
+        return with_overlay(out, output);
+    }
     // The workspace left behind, sliding out: hidden, so out of the space — drawn from the
     // model, front to back, behind the one coming in.
     if let Some((s, _)) = slide {

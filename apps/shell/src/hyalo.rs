@@ -235,6 +235,20 @@ fn refresh(
     Ok(())
 }
 
+/// Opens or closes the desktops' overview, which Hyalo draws (#1105). Off the caller's
+/// thread: a bar click never waits for Hyalo.
+pub fn toggle_overview() {
+    let _ = std::thread::Builder::new()
+        .name("overview".into())
+        .spawn(|| {
+            if let Err(e) = request(&Request::Do {
+                command: "overview toggle".into(),
+            }) {
+                eprintln!("nidara-shell: overview: {e}");
+            }
+        });
+}
+
 /// Window commands the dock sends, by stable ID; Hyalo answers each.
 pub fn act(verb: &str, id: u64) -> Result<(), String> {
     request(&Request::Do {

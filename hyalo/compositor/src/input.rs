@@ -42,6 +42,8 @@ enum KeyAction {
     Run { action: Action, repeat: bool },
     /// Swallowed: the release of a key whose press ran a binding.
     Swallow,
+    /// A key for the open overview (wm/overview.rs).
+    Overview(crate::wm::overview::Key),
 }
 
 /// Keys between their press and their release, as far as bindings care.
@@ -49,6 +51,8 @@ enum KeyAction {
 pub struct KeyTracking {
     /// Keys whose press ran a binding: their release does not reach the client either.
     swallowed: Vec<u32>,
+    /// A button whose press the overview took: its release is the overview's too.
+    overview_button: Option<u32>,
     absolute_band: bool,
     band_origin: Option<Point<f64, Logical>>,
     band_buttons: Vec<u32>,
@@ -256,6 +260,25 @@ impl Hyalo {
                 data.keys.swallowed.push(raw);
                 return FilterResult::Intercept(a);
             }
+            // The overview open (wm/overview.rs): its keys, then the bindings (Super+W closes
+            // it); nothing else reaches the apps. Modifiers go on, for the bindings' sake.
+            if data.overview_open() {
+                use crate::wm::overview::Key;
+                let key = Key::of(handle.modified_sym());
+                if key != Key::Nothing && !mods.logo && !mods.ctrl && !mods.alt {
+                    data.keys.swallowed.push(raw);
+                    return FilterResult::Intercept(KeyAction::Overview(key));
+                }
+                if let Some(b) = binds::find_key(&data.binds, Mods::from(mods), sym).filter(|b| !locked || b.locked) {
+                    data.keys.swallowed.push(raw);
+                    return FilterResult::Intercept(KeyAction::Run { action: b.action.clone(), repeat: b.repeat });
+                }
+                let modifier = (keysyms::KEY_Shift_L..=keysyms::KEY_Hyper_R).contains(&handle.modified_sym().raw());
+                if !modifier {
+                    data.keys.swallowed.push(raw);
+                    return FilterResult::Intercept(KeyAction::Swallow);
+                }
+            }
             // The focused app holds the shortcuts (shortcuts.rs): only `dont_inhibit` bindings run.
             if let Some(b) = binds::find_key(&data.binds, Mods::from(mods), sym).filter(|b| (!inhibited || b.dont_inhibit) && (!locked || b.locked)) {
                 data.keys.swallowed.push(raw);
@@ -278,6 +301,7 @@ impl Hyalo {
                 }
                 self.run_bound(action);
             }
+            Some(KeyAction::Overview(key)) => self.overview_key(key),
             Some(KeyAction::Swallow) | None => {}
         }
     }
@@ -365,6 +389,9 @@ impl Hyalo {
         self.note_activity();
         let pos = self.clamp_to_outputs(pos);
         self.pointer_on_output(pos);
+        if self.overview_open() {
+            self.overview_hover(pos);
+        }
         let under = self.surface_under(pos);
         let pointer = self.seat.get_pointer().unwrap();
         let serial = SERIAL_COUNTER.next_serial();
@@ -544,6 +571,23 @@ impl Hyalo {
             pointer.button(self, &ButtonEvent { button, state: button_state, serial, time });
             pointer.frame(self);
             return;
+        }
+        // The overview (wm/overview.rs): a press anywhere but the bar and the dock is its own,
+        // and so is that button's release.
+        if button_state == ButtonState::Released && self.keys.overview_button == Some(button) {
+            self.keys.overview_button = None;
+            pointer.frame(self);
+            return;
+        }
+        if button_state == ButtonState::Pressed && self.overview_open() {
+            let pos = pointer.current_location();
+            if self.overview_under(pos) && self.layer_under(&[Layer::Overlay, Layer::Top], pos).is_none() {
+                self.keys.release_candidate = None;
+                self.keys.overview_button = Some(button);
+                self.overview_press(pos);
+                pointer.frame(self);
+                return;
+            }
         }
         if button_state == ButtonState::Pressed {
             // A click while Super is held is not "Super alone".
