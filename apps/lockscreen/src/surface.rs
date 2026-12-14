@@ -197,29 +197,42 @@ impl Kit {
 
 /// The portal's appearance; without one (it may not be up yet), the first accent of the
 /// palette with the shipped defaults, so the lock screen always comes up.
+///
+/// The login screen does not ask. It runs as the `greeter` user, whose session has no one's
+/// appearance to give and no Nidara portal configuration: the request fell back to the GTK
+/// backend, which cannot open a display there, and systemd started it twelve times before the
+/// screen came up with the defaults anyway.
 fn appearance(exports: &Exports) -> nk_platform::portal::Appearance {
+    if crate::login::socket().is_some() {
+        return default_appearance(exports);
+    }
     let read = || -> Result<_, String> {
         let bus = zbus::blocking::Connection::session().map_err(|e| e.to_string())?;
         nk_platform::portal::Portal::watch(&bus)?.read()
     };
     read().unwrap_or_else(|e| {
         eprintln!("nidara-lock: no appearance portal ({e}); the default look");
-        let accent = exports.colors["accents"]
-            .as_object()
-            .and_then(|a| a.values().next())
-            .and_then(|h| h.as_str())
-            .and_then(hex)
-            .unwrap_or([0., 0., 0.]);
-        nk_platform::portal::Appearance {
-            accent,
-            dark: true,
-            reduce_transparency: false,
-            window_background: "opaque".into(),
-            reduced_motion: false,
-            font: "Inter 11".into(),
-            text_scale: 1.,
-        }
+        default_appearance(exports)
     })
+}
+
+/// The first accent of the palette with the shipped defaults.
+fn default_appearance(exports: &Exports) -> nk_platform::portal::Appearance {
+    let accent = exports.colors["accents"]
+        .as_object()
+        .and_then(|a| a.values().next())
+        .and_then(|h| h.as_str())
+        .and_then(hex)
+        .unwrap_or([0., 0., 0.]);
+    nk_platform::portal::Appearance {
+        accent,
+        dark: true,
+        reduce_transparency: false,
+        window_background: "opaque".into(),
+        reduced_motion: false,
+        font: "Inter 11".into(),
+        text_scale: 1.,
+    }
 }
 
 fn hex(s: &str) -> Option<[f64; 3]> {

@@ -298,6 +298,12 @@ greetd. The pieces:
   manager's own test, L3) and says "Log in". The avatars are the kit's `nk::Avatar`; a
   surface that is not an `Window` hands it pictures through `nk::Glyphs::set_pictures`
   and paints with `ViewState::paint_with_glyphs`.
+- **The login screen never asks the appearance portal** (`surface.rs` → `appearance`,
+  2026-12-14). It runs as `greeter`, whose session has no one's appearance and no Nidara
+  portal configuration: the request fell back to `xdg-desktop-portal-gtk`, which cannot open a
+  display there, and systemd started it 12 times before the screen came up with the defaults
+  anyway. In login mode it takes the defaults (the palette's first accent) at once. The lock
+  screen, inside a person's session, still follows their portal.
 - **The login screen's bar** (top right, one `nk::Pane` capsule): the language, the keyboard,
   Wi-Fi, accessibility, the battery
   (UPower's display device, `power.rs`) and power (Suspend, Restart, Shut down from logind,
