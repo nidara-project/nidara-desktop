@@ -413,6 +413,14 @@ shell and loses the greeter — which is the line you are looking for.
 Note the asymmetry this creates in a review: every greeter-visible change ships whether or not
 anyone looked at it.
 
+⚠️ **`nidara-login` starts its workers from `/proc/self/exe`, never `current_exe()`** (2026-12-15).
+The daemon runs for the whole boot, and an update replaces its file under it; `current_exe()`
+then names `… (deleted)`, and after the next log out no login screen could start ("the login
+screen could not start (No such file or directory)" every 10 s, a black screen until a
+reboot). `/proc/self/exe` still opens the running file, so the worker is the daemon's own
+version. A daemon started before this fix still has the old code: after installing it,
+reboot before the next log out.
+
 ### ⛔ The `assets` branch is a published URL, not stale work — never merge or delete it
 
 `assets` is an ORPHAN branch (no merge base with `main`) holding the README's eight screenshots and

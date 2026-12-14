@@ -105,7 +105,9 @@ impl XdgActivationHandler for Hyalo {
     }
 
     fn request_activation(&mut self, token: XdgActivationToken, token_data: XdgActivationTokenData, surface: WlSurface) {
-        let Some((id, mapped, x11, system_dialog)) = self.wm.by_surface(&surface).map(|m| (m.id, m.mapped, m.window.x11_surface().is_some(), m.system_dialog)) else { return };
+        let Some((id, mapped, x11, system_dialog)) = self.wm.by_surface(&surface).map(|m| (m.id, m.mapped, m.window.x11_surface().is_some(), m.system_dialog || crate::wm::is_prompt_app_id(&m.window))) else { return };
+        // A prompt that asks before its first commit is not known as a system dialog yet:
+        // its app id says what it would be, and the same rule holds for it.
         if system_dialog && (self.lock.is_locked() || token_data.app_id.as_deref() != Some("nidara-session-prompt")) {
             return;
         }
