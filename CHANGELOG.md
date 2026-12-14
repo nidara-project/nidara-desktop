@@ -5,6 +5,99 @@ All notable changes to Nidara are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.14.0] — 2026-12-14
+
+**A new desktop: Nidara on its own compositor, Hyalo, with the shell, Settings and the login
+and lock screens rewritten in Rust on Nidara's own toolkit. Hyprland is gone.**
+
+Everything you see is new code: the bar, the dock, the Control Center, notifications, the app
+grid, Settings, the file dialogs, the password prompts, the lock screen and the login screen. All
+of it is built on **Nidara Kit**, our toolkit in Rust, and runs on **Hyalo**, our Wayland
+compositor on Smithay, which draws the glass itself. The TypeScript shell, the Hyprland session
+and greetd are no longer part of the desktop.
+
+**Updating from 0.13 is not a migration.** The package switches the login screen from greetd to
+Nidara's own, `nidara-login`, from the next boot, when greetd was running Nidara's greeter; a
+greetd set up with another greeter is left alone. Settings stored in GSettings that the new
+desktop knows are kept; anything else starts from its default. Hyprland's configuration is no
+longer read. The upgrade message lists the packages that nothing uses any more (Hyprland and its
+companions) so you can remove them.
+
+**Every AI agent permission starts off** and is turned on only in Settings → AI.
+
+### Added
+
+- **Hyalo, Nidara's own compositor**, now the only session (#680, #685):
+  - floating and tiling per workspace, rounded corners, window controls drawn by Hyalo as glass
+    buttons, and a title bar for apps that leave theirs to it;
+  - animations: windows open, close and minimize into the dock; workspaces slide;
+  - the lock screen, idle (the screens go dark, then the session locks; a video holds it off),
+    and night light;
+  - X11 apps through Xwayland, VRR while a game is fullscreen, input methods (fcitx5), screen
+    recording and screen sharing;
+  - displays: layouts with a 15-second rollback, mirroring, a Super+P selector;
+  - the wallpaper drawn by Hyalo: how it fits, a colour, one per monitor, transitions, and a
+    slideshow from a folder.
+- **Nidara's own login manager**, `nidara-login`, on logind, in place of greetd (#1195). The login
+  and lock screens are one program in Rust.
+- **The shell in Rust**:
+  - the bar: system menu, the app's name and menu, workspace dots, tray, clock, and panels of
+    their own for volume, Wi-Fi and battery;
+  - the dock: drag to reorder, pin and unpin; a section for files and folders before the Trash;
+    minimized windows as pictures; magnification and auto-hide;
+  - the Control Center, with detail pages and an edit mode (Super+C);
+  - notification banners and a notification centre with history;
+  - the app grid, and an About Nidara window.
+- **Settings, rebuilt natively**, with search: Network, Bluetooth, Appearance, Wallpaper, Displays,
+  Sound, Top bar and clock, Dock, Desktop, Gaming, Notifications, Accessibility, Apps (default
+  apps, startup apps, each app's page and a Flatpak's permissions), Devices, Power, Language &
+  region (the time zone chosen by city), Users (with an avatar cropper), AI and About.
+- **System dialogs of our own**: the polkit password prompt (#1192), Wi-Fi and Bluetooth prompts,
+  the file chooser for Open and Save (#1148), permission requests, the screen-share picker with a
+  preview of each screen and window (#1194), and alerts that count down before they act.
+- **Nidara Kit**, the toolkit (LGPL-3.0-or-later), with a gallery app that shows every component,
+  and a guide for porting GTK and SwiftUI apps to it.
+- **The session's own services** in `nidara-sessiond`: settings, the app catalogue, network,
+  Bluetooth (pairing and file transfer), audio, media keys, power, displays and brightness
+  (including DDC monitors), the tray and notifications.
+- **The desktop language is a per-user setting**, and the native surfaces are translated.
+
+### Changed
+
+- **One glass** for the whole desktop: each pane forms its glass, then its content, and
+  casts a shadow by its size. The Clear / Standard / Frosted choice of 0.13 is retired.
+- **AI permissions are off from the start**, an unreadable policy refuses, and only the installed
+  Settings can change them (#1069). A refused MCP call reaches the client as an error.
+- **`nidara-update` restarts what is running a replaced program** and says what still waits for
+  the next login.
+- **Settings is `/usr/bin/nidara-settings`**, an ordinary application.
+- **Nautilus opens folders** by default in the Nidara session.
+- Packaging: Hyalo is part of `nidara-desktop`. Hyprland, hypridle, hyprsunset,
+  xdg-desktop-portal-hyprland, greetd, polkit-gnome, pamixer, gtk-layer-shell and libpeas-2 are
+  no longer dependencies; xdg-desktop-portal-wlr, Xwayland and seatd are. The Chinese input engine
+  comes with the Chinese language, not with the desktop (#703).
+
+### Removed
+
+- **The Hyprland session**, its configuration and hypridle's hooks (#685).
+- **greetd and the TypeScript greeter** (#1195).
+- **The TypeScript shell and Settings** as shipped programs. Their source stays in the repository
+  for now; the live medium's installer is still TypeScript.
+
+### Fixed
+
+- **A virtual screen starts at scale 1**, and Settings can change its mode (#1392).
+- **Displays applies each change as it is made**, with the alert to keep it (#1393).
+- **A window that stops reading** for a while keeps its connection instead of being dropped.
+- **A full disk** is reported as a full disk by the installer, not as a lost connection.
+
+### Known issues
+
+- **The screen-share picker does not say which app is asking** (#1194).
+- **The first screen-share picker can open without some previews** on slow graphics (#1194).
+- **On the live medium, choosing a keyboard in the installer turns the idle lock back on** for the
+  live session (#1123). It is fixed by the installer's move to Rust.
+
 ## [0.13.0] — 2026-10-01
 
 **Settings that every process agrees on, an installer that asks the hard questions, glass that
