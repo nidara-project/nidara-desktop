@@ -476,6 +476,7 @@ package_nidara-desktop() {
   # Only OPP asks our agent before receiving EACH file; FTP/PCSuite bypass it.
   install -Dm644 config/bluetooth/obex-opp-only.conf \
     "$pkgdir/usr/lib/systemd/user/obex.service.d/50-nidara-opp-only.conf"
+  install -Dm644 config/polkit/org.nidara.ai.policy "$pkgdir/usr/share/polkit-1/actions/org.nidara.ai.policy"
   install -Dm755 session/target/release/nidara-sessiond "$pkgdir/usr/bin/nidara-sessiond"
   install -Dm755 toolkit/target/release/nidara-display-selector "$pkgdir/usr/bin/nidara-display-selector"
   install -Dm755 toolkit/target/release/nidara-about "$pkgdir/usr/bin/nidara-about"

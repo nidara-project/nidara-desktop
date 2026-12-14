@@ -826,9 +826,11 @@ export default {
 
     // Assistant, Island & Screenrecord additions
     "settings.display.group.all": "すべてのディスプレイ",
-    "settings.ai.group.access.scope": "すべて cottagesのエージェントに適用されます（組み込みのアシスタントおよびMCP経由で接続されたクライアント）。",
-    "settings.ai.group.other-apps.scope": "すべてのエージェントに適用されます。上記の権限とは異なり、Nidaraの外部に出て現在フォーカスされているアプリを操作します。",
-    "settings.ai.group.mcp.scope": "接続されたクライアントが接続するチャネルです。無効にするとそれらが切断されますが、組み込みアシスタントには影響しません。",
+    "settings.ai.group.access.scope": "権限の有効化にはパスワードが必要です。Nidara が隔離できるのは、自らサンドボックス内で起動したエージェントのみです。自分で起動したクライアントは、MCP 経由でも対象外です。",
+    "settings.ai.auth-pending": "認証を待っています…",
+    "settings.ai.unconfirmed": "権限が確認されませんでした。もう一度有効にしてください。",
+    "settings.ai.group.other-apps.scope": "エージェントに他のアプリの読み取りや操作を許可します。操作の権限には読み取りも含まれます。",
+    "settings.ai.group.mcp.scope": "MCP を無効にすると、このサーバー経由のアクセスが停止します。クライアント独自のツールは引き続き使用できます。",
     "settings.ai.allow-window-close": "ウィンドウを閉じる",
     "settings.ai.allow-window-close.desc": "指示したときにアシスタントがウィンドウを閉じることを許可します。ウィンドウに閉じるよう要求するため、アプリは保存の確認を促すことができます。",
     "settings.ai.group.files": "ファイル",

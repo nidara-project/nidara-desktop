@@ -45,8 +45,10 @@ impl Key {
     /// Whether this window may write it: any writable key, and the ones only Settings
     /// writes (`settingsOnly`, the agent gates), which an agent may not.
     pub fn writable(&self) -> bool {
-        self.entry["writable"].as_bool().unwrap_or(false)
-            || self.entry["settingsOnly"].as_bool().unwrap_or(false)
+        self.entry["writable"].as_bool().unwrap_or(false) || self.settings_only()
+    }
+    pub fn settings_only(&self) -> bool {
+        self.entry["settingsOnly"].as_bool().unwrap_or(false)
     }
 }
 
@@ -193,6 +195,8 @@ pub enum ApplyError {
     /// The gate refused the writer (`…AccessDenied`): this process is not the installed
     /// Settings, or the consent it needs is off.
     Denied(String),
+    /// The person cancelled, the request expired, or authentication was unavailable.
+    Unconfirmed,
     /// The service threw while applying it (`…Failed`), or the call failed on the bus.
     Failed(String),
     /// No reply came: the owner went away, or the call timed out. Never retried.
@@ -296,9 +300,14 @@ impl Session {
         self.current && self.store.is_some()
     }
 
-    /// What a key's control shows: the value asked and not yet answered, else the value in
-    /// force.
+    /// A permission only changes on screen when the service confirms it. Ordinary
+    /// controls still show the latest requested value while waiting for the reply.
     pub fn shown(&self, key: &str) -> Option<&Value> {
+        if let Some(k) = self.store.as_ref()?.key(key)
+            && k.settings_only()
+        {
+            return k.value.as_ref();
+        }
         match self.writes.get(key) {
             Some(w) => Some(w.waiting.as_ref().unwrap_or(&w.sent)),
             None => self.store.as_ref()?.value(key),
@@ -322,6 +331,10 @@ impl Session {
             _ => return Err(ApplyError::Unavailable),
         }
         if let Some(w) = self.writes.get_mut(key) {
+            // A second activation must never replay a human decision.
+            if store.key(key).is_some_and(Key::settings_only) {
+                return Err(ApplyError::Unconfirmed);
+            }
             w.waiting = Some(value);
             return Ok(None);
         }

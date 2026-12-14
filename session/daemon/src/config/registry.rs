@@ -15,6 +15,7 @@
 
 #[path = "ai.rs"]
 mod ai;
+pub(super) use ai::revoke_control;
 #[path = "bar.rs"]
 mod bar;
 #[path = "desktop.rs"]
@@ -80,6 +81,7 @@ impl Kind {
 /// Why a write was refused: the D-Bus error each maps to (`config/mod.rs`).
 #[derive(Debug, PartialEq)]
 pub enum Refusal {
+    Unconfirmed,
     Invalid(String),
     Failed(String),
 }
@@ -806,6 +808,9 @@ pub fn find(name: &str) -> Option<&'static Key> {
     keys().iter().find(|k| k.name == name)
 }
 pub fn available(st: &Store, key: &Key) -> bool {
+    if matches!(key.name, "ai.allowComputerUse" | "ai.allowComputerControl") {
+        return st.has(AI, "allow-computer-use") && st.has(AI, "allow-computer-control");
+    }
     if let Some(paths) = ordinary::input_paths(key.name) {
         return ordinary::input_available(st, key, paths);
     }
@@ -834,12 +839,11 @@ fn writable(key: &Key) -> bool {
 pub fn settings_only(key: &Key) -> bool {
     !key.writable && key.set.is_some()
 }
-/// Who is writing, as `Config1::set` authorized it: a key that is `settings_only` is
-/// written only through `Door::Settings`, which takes `Operation::ChangeConsent`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Door {
+/// A grant is consumed by one write. Revoking needs no authentication.
+pub(super) enum Door {
     Ordinary,
-    Settings,
+    Revoke,
+    Grant(super::consent::Grant),
 }
 /// Read consent at the point of effect on the GLib thread; no cached bus-name trust.
 pub fn consent(st: &Store) -> nidara_access::Consent {
@@ -907,17 +911,31 @@ pub fn parse(st: &Store, key: &Key, raw: &str) -> Result<Value, String> {
 }
 
 /// Validated and written; the value in force after it.
-pub fn set(st: &Store, name: &str, raw: &str, door: Door) -> Result<Value, Refusal> {
+pub(super) fn set(st: &Store, name: &str, raw: &str, door: Door) -> Result<Value, Refusal> {
     let key = find(name)
         .filter(|k| available(st, k))
         .ok_or_else(|| Refusal::Invalid(format!("unknown key: {name} — try `describeConfig`")))?;
-    if !writable(key) && !(door == Door::Settings && settings_only(key)) {
+    let accessible = match &door {
+        Door::Ordinary => writable(key),
+        Door::Revoke | Door::Grant(_) => settings_only(key),
+    };
+    if !accessible {
         return Err(Refusal::Invalid(format!(
             "read-only key: {name} (changeable only from the Settings window)"
         )));
     }
     let value = parse(st, key, raw)
         .map_err(|e| Refusal::Invalid(format!("invalid value for {name}: {e}")))?;
+    if settings_only(key) {
+        let allowed = match (&door, &value) {
+            (Door::Revoke, Value::Bool(false)) => true,
+            (Door::Grant(grant), Value::Bool(true)) => grant.allows(key.name),
+            _ => false,
+        };
+        if !allowed {
+            return Err(Refusal::Unconfirmed);
+        }
+    }
     (key.set.expect("writable"))(st, &value)
         .map_err(|e| Refusal::Failed(format!("error applying {name}: {e}")))?;
     Ok(get(st, key))
@@ -1276,6 +1294,7 @@ pub fn adopt_gnome_wallpaper(st: &Store, uri: &str) -> Result<bool, String> {
     match set(st, "wallpaper.current", &path, Door::Ordinary) {
         Ok(_) => Ok(true),
         Err(Refusal::Invalid(e)) | Err(Refusal::Failed(e)) => Err(e),
+        Err(Refusal::Unconfirmed) => Err("unexpected permission check for wallpaper".into()),
     }
 }
 /// The bundled wallpapers (the greeter's excluded): a checkout's own in dev mode, then the

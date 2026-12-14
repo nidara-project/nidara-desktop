@@ -60,6 +60,11 @@ acknowledgement, stamped events); the crate's types refuse anything else. The cr
 of the SESSION workspace, where CI tests it; never of Hyalo's, or the other workspaces'
 `cargo fmt --all` follows it into `hyalo/` (README → "Where it is built and tested").
 
+For a grant or a contained task (#1069), use `tokio_client::ActiveSession`. The initial
+snapshot must be active, awake and unlocked. Keep the stream through the effect and race
+pending work against `revoked()`. Check `current()` after a human answer so a quick lock
+and unlock cannot be missed. Never resume the operation on a replacement stream.
+
 ## Rust IPC consent (#959 A)
 
 The JSON socket checks `crates/nidara-access` before effects, using SO_PEERCRED,

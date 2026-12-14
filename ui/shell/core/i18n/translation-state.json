@@ -547,11 +547,13 @@
     "settings.notif.dnd.desc": "47be9c50",
     "settings.ai.title": "560040c5",
     "settings.ai.group.access": "125d0697",
-    "settings.ai.group.access.scope": "c2bb79c9",
+    "settings.ai.group.access.scope": "fce5eeee",
+    "settings.ai.auth-pending": "72d296de",
+    "settings.ai.unconfirmed": "c4645f54",
     "settings.ai.group.other-apps": "977376a2",
-    "settings.ai.group.other-apps.scope": "e33228ff",
+    "settings.ai.group.other-apps.scope": "620a2f35",
     "settings.ai.group.mcp": "94cbffb2",
-    "settings.ai.group.mcp.scope": "082e9541",
+    "settings.ai.group.mcp.scope": "e3a38a4f",
     "settings.ai.allow-config-write": "330b7a71",
     "settings.ai.allow-config-write.desc": "9ec34a02",
     "settings.ai.allow-screenshot": "5c082f6b",
@@ -1194,8 +1196,8 @@
   },
   "locales": {
     "de": {
-      "translated": 865,
-      "of": 1190,
+      "translated": 867,
+      "of": 1192,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -1526,14 +1528,14 @@
       "stale": []
     },
     "es": {
-      "translated": 1190,
-      "of": 1190,
+      "translated": 1192,
+      "of": 1192,
       "untranslated": [],
       "stale": []
     },
     "fr": {
-      "translated": 865,
-      "of": 1190,
+      "translated": 867,
+      "of": 1192,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -1864,8 +1866,8 @@
       "stale": []
     },
     "it": {
-      "translated": 865,
-      "of": 1190,
+      "translated": 867,
+      "of": 1192,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -2196,8 +2198,8 @@
       "stale": []
     },
     "ja": {
-      "translated": 865,
-      "of": 1190,
+      "translated": 867,
+      "of": 1192,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -2528,8 +2530,8 @@
       "stale": []
     },
     "nl": {
-      "translated": 865,
-      "of": 1190,
+      "translated": 867,
+      "of": 1192,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -2860,8 +2862,8 @@
       "stale": []
     },
     "pl": {
-      "translated": 865,
-      "of": 1190,
+      "translated": 867,
+      "of": 1192,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -3192,8 +3194,8 @@
       "stale": []
     },
     "pt-BR": {
-      "translated": 865,
-      "of": 1190,
+      "translated": 867,
+      "of": 1192,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -3524,8 +3526,8 @@
       "stale": []
     },
     "pt-PT": {
-      "translated": 865,
-      "of": 1190,
+      "translated": 867,
+      "of": 1192,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -3856,8 +3858,8 @@
       "stale": []
     },
     "ru": {
-      "translated": 865,
-      "of": 1190,
+      "translated": 867,
+      "of": 1192,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -4188,8 +4190,8 @@
       "stale": []
     },
     "zh-CN": {
-      "translated": 865,
-      "of": 1190,
+      "translated": 867,
+      "of": 1192,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",

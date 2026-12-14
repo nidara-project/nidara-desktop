@@ -826,9 +826,11 @@ export default {
 
     // Assistant, Island & Screenrecord additions
     "settings.display.group.all": "Alle Bildschirme",
-    "settings.ai.group.access.scope": "Gilt für jeden Agenten — den integrierten Assistenten und jeden über MCP verbundenen Client.",
-    "settings.ai.group.other-apps.scope": "Gilt für jeden Agenten. Im Gegensatz zu den obigen Berechtigungen greifen diese außerhalb von Nidara auf die gerade fokussierte App zu.",
-    "settings.ai.group.mcp.scope": "Der Kanal, über den verbundene Clients ankommen. Das Deaktivieren trennt sie und ändert nichts am integrierten Assistenten.",
+    "settings.ai.group.access.scope": "Für jede Freigabe ist dein Passwort erforderlich. Nidara kann nur Agenten isolieren, die es in einer Sandbox startet. Selbst gestartete Clients bleiben außerhalb, auch mit MCP.",
+    "settings.ai.auth-pending": "Warten auf Authentifizierung…",
+    "settings.ai.unconfirmed": "Berechtigung nicht bestätigt. Versuche erneut, sie zu aktivieren.",
+    "settings.ai.group.other-apps.scope": "Agenten können andere Anwendungen lesen oder steuern. Die Steuerung schließt das Lesen ein.",
+    "settings.ai.group.mcp.scope": "Das Abschalten von MCP sperrt den Zugriff über diesen Server. Eigene Werkzeuge des Clients bleiben verfügbar.",
     "settings.ai.allow-window-close": "Fenster schließen",
     "settings.ai.allow-window-close.desc": "Dem Assistenten erlauben, Fenster zu schließen, wenn Sie ihn darum bitten. Er fordert das Schließen an, sodass Apps weiterhin zum Speichern auffordern können.",
     "settings.ai.group.files": "Dateien",

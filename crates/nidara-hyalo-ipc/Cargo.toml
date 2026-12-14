@@ -14,7 +14,7 @@ workspace = "../../session"
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-tokio = { version = "1", default-features = false, features = ["net", "io-util", "time"], optional = true }
+tokio = { version = "1", default-features = false, features = ["net", "io-util", "time", "sync", "rt"], optional = true }
 
 [features]
 # Hyalo, the shell and nidara-ipc use the blocking client; sessiond's streams also want

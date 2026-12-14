@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD polkit Policy Configuration 1.0//EN"
+    "http://www.freedesktop.org/software/polkit/policyconfig-1.dtd">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<policyconfig>
+  <vendor>Nidara</vendor>
+  <action id="org.nidara.ai.allow-config-write">
+    <description>Allow agents to change desktop settings</description>
+    <description xml:lang="es">Permitir a los agentes cambiar los ajustes del escritorio</description>
+    <message>Enter your password to allow agents to change desktop settings.</message>
+    <message xml:lang="es">Introduce tu contraseña para permitir a los agentes cambiar los ajustes del escritorio.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
+  <action id="org.nidara.ai.allow-screenshot">
+    <description>Allow agents to take screenshots</description>
+    <description xml:lang="es">Permitir a los agentes capturar la pantalla</description>
+    <message>Enter your password to allow agents to take screenshots.</message>
+    <message xml:lang="es">Introduce tu contraseña para permitir a los agentes capturar la pantalla.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
+  <action id="org.nidara.ai.allow-window-close">
+    <description>Allow agents to close windows</description>
+    <description xml:lang="es">Permitir a los agentes cerrar ventanas</description>
+    <message>Enter your password to allow agents to close windows.</message>
+    <message xml:lang="es">Introduce tu contraseña para permitir a los agentes cerrar ventanas.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
+  <action id="org.nidara.ai.allow-computer-use">
+    <description>Allow agents to read other applications through accessibility</description>
+    <description xml:lang="es">Permitir a los agentes leer otras aplicaciones mediante accesibilidad</description>
+    <message>Enter your password to allow agents to read other applications through accessibility.</message>
+    <message xml:lang="es">Introduce tu contraseña para permitir a los agentes leer otras aplicaciones mediante accesibilidad.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
+  <action id="org.nidara.ai.allow-computer-control">
+    <description>Allow agents to see and control other applications</description>
+    <description xml:lang="es">Permitir a los agentes ver y controlar otras aplicaciones</description>
+    <message>Enter your password to allow agents to see and control other applications.</message>
+    <message xml:lang="es">Introduce tu contraseña para permitir a los agentes ver y controlar otras aplicaciones.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
+  <action id="org.nidara.ai.allow-mcp">
+    <description>Enable the Nidara MCP server for external clients</description>
+    <description xml:lang="es">Activar el servidor MCP de Nidara para clientes externos</description>
+    <message>Enter your password to enable the Nidara MCP server for external clients.</message>
+    <message xml:lang="es">Introduce tu contraseña para activar el servidor MCP de Nidara para clientes externos.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
+</policyconfig>

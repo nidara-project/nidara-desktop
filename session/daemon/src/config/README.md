@@ -177,8 +177,31 @@ A gate an agent could flip through the door it guards is no gate. Each is
 `writable: false`, so `Describe` says `"writable": false, "settingsOnly": true`, and
 `Config1::set` writes it only after `Operation::ChangeConsent`, which only the
 installed native Settings holds (`nidara-access`): never an agent, whatever else
-it is allowed. The registry takes the same rule as `Door::Settings`, so no other
-caller writes one by accident.
+it is allowed. Both `Set` and `Apply` parse the value before asking. On activation
+they require a fresh system polkit challenge for that exact key (#1069). The policy
+in `config/polkit/org.nidara.ai.policy` uses `auth_self` only for local active
+sessions. The system agent handles authentication. Config1 checks for a challenge
+before enabling interaction and rejects implicit, retained and dismissed answers.
+It addresses the same authority on a dedicated system bus connection throughout.
+Only the installed Settings process can start a request. No D-Bus argument
+supplies a user, an action ID or a proof of authentication.
+
+One question can be open at a time. While the user answers, the GLib thread keeps
+serving writes. The answer expires in 90 seconds, on caller loss, on a change to
+that permission or its linked permission, and when Hyalo reports a session boundary
+or loses continuity. The store rechecks the process and consumes the grant once.
+An unconfirmed grant returns `org.nidara.Config1.Error.Unconfirmed`. Settings shows
+the value in force until confirmation and never replays a pending permission.
+
+Settings can turn a permission off without authentication. The public
+`RevokeComputerControl()` takes no input and can only clear control and withdraw
+a pending request for control or sight. It works even when the value is already
+false. The CLI writes false locally first so stopping control also works when the
+daemon is absent. Neither path turns off the accessibility channel for human readers.
+
+These switches govern Nidara's own interfaces. Other same-user programs outside
+containment can write GSettings directly. Connecting through MCP does not put a
+client inside a sandbox.
 
 Acting needs sight: granting control grants sight, and taking sight away takes
 control with it, in one GSettings write on a `gio::Settings` of its own (a delayed

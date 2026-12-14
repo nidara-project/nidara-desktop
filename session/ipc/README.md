@@ -30,7 +30,7 @@ stay on stdout. CLI usage errors exit 2.
 | setWallpaper (set-wallpaper), settingsWallpaper set/transition | Config1 wallpaper.current/transition; existing follower applies awww |
 | listWindows/listWorkspaces, window/workspace actions, modes, reloadCompositor/reloadHyprland, screenshot | Hyalo socket; owner authenticates this CLI as External |
 | toggleCC/NC/Prism/AppGrid/Overview/Player/Agent/About/BarOverlay and aliases, focusBar/Dock, setIsland, openSettings/toggleSettings/settingsPage/settingsApp | Typed Shell1, only with matching available capability |
-| disableComputerControl | Local GSettings revocation only, always allowed; writes only false and syncs |
+| disableComputerControl | Always allowed. Writes false locally and syncs, then calls Config1 RevokeComputerControl to cancel pending control even when already off |
 | listApps, launchApp | Applications1 catalogue/Search/Launch/GetLaunch; External caller, dispatch confirmation only |
 | listActions | Native route catalogue, no service needed |
 | dumpState | Live Hyalo state and Shell1 state/capabilities; absent renderer is available=false/state=null |

@@ -32,6 +32,17 @@ and each test has been checked to fail without its rule.
 `config`, `stats` and `power_info` stay free-form JSON (`serde_json::Value`): their shape is
 the configuration file's or the renderer's own, and they are read field by field where used.
 
+## One uninterrupted session (#1069)
+
+A permission request can outlive a lock and unlock. Two reads of the current lock state
+would accept the old answer. The Tokio client's `ActiveSession` subscribes with a snapshot
+and ends at the first lock, sleep, seat change, missing event, unknown event or stream loss.
+For a delayed decision, `current()` obtains a second snapshot and waits for the original
+stream to reach its serial in the same epoch. A failed check ends the request. Keep the
+watch alive through the effect and test `valid()` on the thread applying it.
+This checks continuity of the trusted caller's compositor connection. Process identity
+and the permission for a particular action need separate checks.
+
 ## Changing it
 
 - A new field, request or event goes here, in Hyalo and in the readers that need it, in the
@@ -46,10 +57,13 @@ the configuration file's or the renderer's own, and they are read field by field
 ## Where it is built and tested
 
 The crate is a member of the **session** workspace: CI's sessiond job formats, lints and tests
-it with sessiond's own crates.
+it with sessiond's own crates. Also check the optional Tokio client by itself. Workspace and
+test dependencies can otherwise mask missing runtime features.
 
 ```bash
-cargo test --manifest-path session/Cargo.toml -p nidara-hyalo-ipc
+cargo check --manifest-path session/Cargo.toml -p nidara-hyalo-ipc --lib
+cargo check --manifest-path session/Cargo.toml -p nidara-hyalo-ipc --lib --features tokio
+cargo test --manifest-path session/Cargo.toml -p nidara-hyalo-ipc --features tokio
 ```
 
 Hyalo and the shell use it as a path dependency. ⚠️ Never make it a member of Hyalo's

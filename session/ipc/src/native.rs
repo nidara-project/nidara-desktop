@@ -276,7 +276,21 @@ pub fn run(client: &Client, argv: &[String]) -> Result<String, Fault> {
         }
         "disableComputerControl" => {
             count(a, 0, 0)?;
-            revoke()?;
+            // Stop locally even when the daemon is gone. Also withdraw a pending
+            // grant on the running daemon, even if the local write was a no-op.
+            let local = revoke();
+            if client.bus().is_ok() {
+                match client.proxy(CONFIG.0, CONFIG.1, CONFIG.2) {
+                    // Once an owner exists, a missing method or an uncertain
+                    // response cannot prove it dropped the outstanding grant.
+                    Ok(p) => p.call::<_, _, ()>("RevokeComputerControl", &())?,
+                    Err(e) if e.code == "Unavailable" => (),
+                    Err(e) => return Err(e),
+                }
+            } else {
+                eprintln!("nidara-ipc: no session bus, only the local stop could be checked");
+            }
+            local?;
             return Ok("computer-control disabled".into());
         }
         "openSettings" | "toggleSettings" | "settingsPage" | "settingsApp" => {

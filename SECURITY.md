@@ -56,8 +56,17 @@ Nidara's most security-relevant surface is the **AI agent**. Every permission in
 Settings → AI is **off by default**: the MCP server, changing settings, screenshots,
 closing windows, the Assistant reading or writing its files, and seeing or acting in
 other applications. Each is granted there explicitly. A program that cannot read
-those settings treats every permission as off. Reports are especially valuable when
-they concern:
+those settings treats every permission as off.
+
+The six permissions exposed by native Settings require fresh user authentication
+through polkit when enabled. Switching them off requires no password. Authentication
+protects grants through Config1. It does not isolate a process that can directly
+write the user's settings. An external client started from a terminal or another
+launcher remains outside Nidara's containment guarantee, including when it uses
+MCP. Turning off MCP affects this server only. A client's independent tools and
+access to files are outside its scope.
+
+Reports are especially valuable when they concern the following areas.
 
 - the agent acting without its corresponding consent gate,
 - the installer (`install.sh`) or the update mechanism (`nidara-update`),
