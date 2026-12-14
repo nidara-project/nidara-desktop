@@ -2922,7 +2922,10 @@ container (`scripts/dev/real-gates/Containerfile`: Orca, speech-dispatcher, fcit
 Pinyin and Hangul, cage, `libao` null) runs the same cage harness on the repo's binaries —
 nothing installed on the host, no vkms loaded (it would show up in the live session as a
 monitor). Settings' IME gate takes the shared harness (`toolkit/harness/check-headless.sh`),
-which serves the Settings portal the probe reads its look from; the others phase 0's.
+which serves the Settings portal the probe reads its look from. Other checks use phase 0's
+harness. The shared harness compiles the checkout's schemas in its private run directory.
+Only the Settings IME check gets window control at startup in that disposable keyfile.
+Its probe switches workspace before starting the first engine (#1142).
 `HYALO_BIN=` reuses a Hyalo built in another worktree. Measured 2026-10-25: the radio groups'
 Orca walk (deleted in #1103 8z d6 with nk-widgets) with its six controls, 94 s, the same speech
 and verdicts as CI's hyalo job. The image is ~3.4 GB (CJK fonts): extend it with

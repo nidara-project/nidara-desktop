@@ -2,7 +2,7 @@
 //! Opt-in Wayland acceptance client for the toolkit's Settings search fields.
 use nidara_settings::{exports::Exports, portal::Portal};
 use nk::ime_gate::{Observer, Snapshot};
-use nk::{Glyphs, Labels, Page, Window, WindowLook};
+use nk::{Glyphs, Window, WindowContent, WindowLook};
 use nk_text::{FontSet, ParleyBackend};
 use nk_wayland::{Application, Event, Frame, Material, Options, Result, Surface, WindowBackground};
 use std::collections::BTreeSet;
@@ -94,10 +94,10 @@ struct SearchProbe {
 }
 
 impl SearchProbe {
-    fn page(query: &str, label: &str, clear: &str) -> Page {
+    fn page(query: &str, label: &str, clear: &str) -> WindowContent {
         let search = nk::SearchEntry::new("settings-search", label, "search", query, clear)
             .placeholder(label);
-        Page {
+        WindowContent {
             sidebar: nk::Spacer::new("unused-sidebar").into(),
             content: nk::Column::new("search-probe", vec![search.into()])
                 .padding(nk::Padding::all(nk::Space::S3))
