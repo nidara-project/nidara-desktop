@@ -26,27 +26,27 @@ so every clone is ready to be worked on by an agent out of the box.
 |:---:|:---:|
 | ![Control Center](https://raw.githubusercontent.com/nidara-project/nidara-desktop/assets/screenshots/cc.webp) | ![App launcher](https://raw.githubusercontent.com/nidara-project/nidara-desktop/assets/screenshots/appgrid.webp) |
 | Control Center | App launcher |
-| ![Dock magnification](https://raw.githubusercontent.com/nidara-project/nidara-desktop/assets/screenshots/dock.webp) | ![Search overlay](https://raw.githubusercontent.com/nidara-project/nidara-desktop/assets/screenshots/prism.webp) |
-| Dock with magnification | Search |
-| ![Workspace overview](https://raw.githubusercontent.com/nidara-project/nidara-desktop/assets/screenshots/overview.webp) | ![Greeter](https://raw.githubusercontent.com/nidara-project/nidara-desktop/assets/screenshots/greeter.webp) |
-| Workspace overview | Login greeter |
+| ![Dock magnification](https://raw.githubusercontent.com/nidara-project/nidara-desktop/assets/screenshots/dock.webp) | |
+| Dock with magnification | |
 
-*Screenshots live on the [`assets`](https://github.com/nidara-project/nidara-desktop/tree/assets) branch to keep code clones lean.*
+*These screenshots were taken on 0.13, before the desktop moved to Rust, and are due to be
+retaken. They live on the [`assets`](https://github.com/nidara-project/nidara-desktop/tree/assets)
+branch to keep code clones lean.*
 
 ---
 
 ## Hyalo, a compositor of its own
 
 Nidara runs on its own Wayland compositor, **Hyalo** (from the Greek *hyalos*, "glass"), built on
-[Smithay](https://github.com/Smithay/smithay). Releases up to 0.13 ran on Hyprland; the next one is
-Hyalo only.
+[Smithay](https://github.com/Smithay/smithay). Releases up to 0.13 ran on Hyprland; since 0.14,
+Hyalo is the only session.
 
 Hyprland carried Nidara a long way, but it is a compositor made for everybody, and the desktop
 kept running into what it allows: one blur for every surface, decided by alpha thresholds; no way
 for a surface to see what lies behind it; window animations that cannot start from a point we
 choose. A compositor of our own lets the glass **modify the backdrop** instead of painting over it —
-refraction at the edge, a tint that adapts pixel by pixel so text stays legible, a light on the rim
-— and lets every surface have its own material, cut to its exact shape.
+refraction at the edge, a blur and a tone measured for each kind of pane, a light on the rim — and
+lets every surface have its own material, cut to its exact shape.
 
 The study is [#679](https://github.com/nidara-project/nidara-desktop/issues/679); the plan, with
 everything Hyprland did for us and where each piece went, is
@@ -56,25 +56,26 @@ everything Hyprland did for us and where each piece went, is
 
 ## Features
 
-- **Compositor**: Hyalo, Nidara's own ([see above](#hyalo-a-compositor-of-its-own)) — floating and tiling window management, refractive glass, its own idle, night light and lock.
-- **Shell**: TypeScript on GTK4, bundled with esbuild — modular UI, custom-painted with Cairo.
-- **Bar**: Live clock, workspaces, system tray, resource indicators, system menu with inline power actions.
-- **Activity Island**: A capsule at the center of the bar that morphs into whatever is happening — workspace dots at rest, then media playback, screen recording, a low-battery warning, or the built-in Assistant — and expands into a panel for it.
-- **Assistant**: A built-in AI assistant that lives in the Activity Island (`Super + A`). Bring your own key — Anthropic, OpenAI, Google or SpaceXAI — or run it fully local against Ollama or any OpenAI-compatible endpoint, no key needed. It can read and change Nidara's own settings for you; everything it is allowed to touch is a switch in **Settings → AI**.
-- **Dock**: Hover magnification with spring physics. Supports bottom, left, and right positions.
-- **App Launcher**: App grid with instant fuzzy search.
-- **Search**: Type-to-find overlay for apps and recent files (`Super + Space`).
-- **Control Center**: Volume (WirePlumber), brightness, Wi-Fi, Bluetooth, battery, MPRIS media.
-- **Notification Center**: Grouped notifications with inline actions.
-- **Clipboard history**: Recent copies — text *and* images — kept in a browsable panel, with per-entry delete.
-- **Screen recording**: Full screen or a region, MP4/MKV/WebM, with optional audio from desktop output or any microphone; a live indicator in the Activity Island while it runs.
-- **Settings**: Independent application — a Settings crash leaves the bar and dock running. Multi-page panel — Network, Bluetooth, Appearance, Display, Audio, Top Bar, Dock, Control Center, Gaming, Notifications, Accessibility, Apps, Devices, Power, Language & Region, Autostart, Users, AI, and About.
-- **Nidara Design System**: Dynamic accent colors, glassmorphism tokens, dark/light mode.
-- **AI-native**: A built-in Assistant ships with the desktop, and an MCP server (`nidara-mcp`) lets any external coding agent perceive and drive the live desktop through the same official interface; an in-repo agent skill and a PR-based contribution model are built for AI-authored improvements. Built with AI, operable by AI, improved by AI — see [Using an AI agent](#using-an-ai-agent-with-your-desktop) and [Contributing](#contributing).
-- **Game Mode**: games (Steam's, or any that says it is one) move to a dedicated `gamespace` workspace (no blur/shadow/animations, `immediate` mode), with optional library-art wallpaper, performance power profile and notifications held back while you play; `Super + B` floats the bar above any fullscreen window.
+- **Compositor**: Hyalo, Nidara's own ([see above](#hyalo-a-compositor-of-its-own)) — floating and tiling per workspace, refractive glass, window controls of its own, animated windows and workspaces, its own idle, night light and lock, and X11 apps through Xwayland.
+- **Shell**: Rust, on **Nidara Kit**, the project's own toolkit — the bar, the dock, the panels, Settings and the system dialogs are all built from the same components.
+- **Bar**: System menu with power actions, the app's name and menu, workspace dots, system tray and clock; volume, Wi-Fi and battery open panels of their own.
+- **Dock**: Hover magnification with spring physics, at the bottom, left or right. Drag to reorder, pin and unpin; files and folders in a section of their own before the Trash; minimized windows shown as pictures.
+- **App Launcher**: Apps, an app grid with search (tap `Super`).
+- **Control Center** (`Super + C`): volume (WirePlumber), brightness, Wi-Fi, Bluetooth, battery, media, clipboard history (text *and* images), screenshots and screen recording, with an edit mode to arrange it.
+- **Notification Center** (`Super + N`): notifications as separate cards, with inline actions and a history.
+- **Settings**: Independent application — a Settings crash leaves the bar and dock running. Pages for Network, Bluetooth, Appearance, Wallpaper, Display, Sound, Top bar, Dock, Desktop, Control center, Gaming, Notifications, Accessibility, Apps (default apps, installed apps, autostart), Devices, Power, Language & region, Users, AI and About, with search.
+- **System dialogs of its own**: the password prompt (polkit), the file chooser for Open and Save, permission requests, the screen-share picker, and Wi-Fi and Bluetooth prompts.
+- **Nidara Kit**: the toolkit (LGPL-3.0-or-later) — accent colours, dark and light mode, the glass, keyboard focus and screen-reader support in every component — with a gallery app that shows them all.
+- **AI-native**: an MCP server (`nidara-mcp`) lets any external coding agent perceive and drive the live desktop through the same official interface, under the switches in **Settings → AI**, all off by default; an in-repo agent skill and a PR-based contribution model are built for AI-authored improvements. Built with AI, operable by AI, improved by AI — see [Using an AI agent](#using-an-ai-agent-with-your-desktop) and [Contributing](#contributing).
+- **Game Mode**: a game (Steam's, or any that says it is one) gets a workspace of its own, notifications are held back while you play (Settings → Gaming), and VRR is on only while a game is fullscreen.
 - **Login & Lock**: Nidara's own login manager (`nidara-login`) and lock screen (`nidara-lock`), the same screen in both, on Hyalo. Switch user from the lock screen.
 - **Idle management**: screen-off, lock and suspend timers, kept by Hyalo (Settings → Power).
-- **Internationalization**: The shell ships in 12 languages — English, Spanish, French, German, Italian, Brazilian Portuguese, European Portuguese, Polish, Dutch, Russian, Simplified Chinese, and Japanese (Settings → Language & Region). Clocks and dates follow the system regional format (`LC_TIME`), including on the login and lock screens.
+- **Internationalization**: The desktop ships in 12 languages — English, Spanish, French, German, Italian, Brazilian Portuguese, European Portuguese, Polish, Dutch, Russian, Simplified Chinese, and Japanese — chosen per user in Settings → Language & region.
+
+**Not in the Rust desktop yet**, though 0.13 had them: the built-in Assistant (`Super + A`), search
+(`Super + Space`), the workspace overview (`Super + W`), the Activity Island's other modes (media,
+recording, low battery; today it shows the workspaces), and the bar over a fullscreen window
+(`Super + B`).
 
 ---
 
@@ -97,9 +98,9 @@ yet. Reports (and fixes) are the most valuable contribution you can make right n
   your card and driver and configures the environment for you, but upstream NVIDIA support
   is newer and less battle-tested than AMD/Intel, and we haven't verified it on real NVIDIA
   hardware. Nouveau is untested.
-- **Multi-monitor**: the bar and dock spawn on every display and per-monitor
-  scale/mode/VRR live in Settings → Display, but hotplugging a display currently needs a
-  UI reload (`Super + Shift + R`).
+- **Multi-monitor**: the bar and dock spawn on every display; mode, scale, position,
+  rotation, VRR and mirroring live in Settings → Display, and Hyalo keeps each layout. Few
+  real multi-monitor setups have been tried yet.
 - **Laptops**: battery, brightness keys and idle/suspend timers work; lid-switch
   behaviour and suspend/resume cycles are untested.
 - Other Arch derivatives that track Arch's repos closely.
@@ -109,7 +110,7 @@ yet. Reports (and fixes) are the most valuable contribution you can make right n
 - Derivatives with delayed or held-back packages (e.g. **Manjaro**) — Nidara builds its
   compositor and UI stack against current Arch libraries
 - **VirtualBox** (no usable 3D acceleration for Wayland compositors)
-- X11 (Wayland-only by design), ARM
+- An X11 session (Wayland-only by design; X11 apps run through Xwayland), ARM
 
 Hardware-compatibility fixes are explicitly a "global" contribution — see
 [Contributing](#contributing).
@@ -198,9 +199,9 @@ cd ~/Dev/nidara
 ./install.sh --dev
 ```
 
-`install.sh` installs a **development copy**: the shell runs from your working tree instead of
-from an installed bundle, so editing a `.tsx` and pressing `Super+Shift+R` shows the change. That
-is the path for contributing, and the [Developer Guide](#developer-guide) picks up from here.
+`install.sh` installs a **development copy** from your working tree instead of the package, and
+`nidara-update` then follows your branch. That is the path for contributing, and the
+[Developer Guide](#developer-guide) picks up from here.
 
 ⚠️ **It is not another way to install the desktop.** It used to be — a bare `./install.sh` did a
 system install — and it no longer is: run without arguments it prints the package commands above
@@ -239,6 +240,12 @@ changed. A plain `pacman -Syu` delivers the same release (it's just a package); 
 is the wrapper that also handles setup and the live reload. Updates take a minute, not an hour:
 prebuilt packages, no local builds.
 
+**Coming from 0.13**, the update installs the Rust desktop; nothing is migrated. If greetd was
+running Nidara's greeter, the login screen becomes Nidara's own (`nidara-login`) from the next
+boot. Settings the new desktop knows are kept, the rest start from their defaults, and Hyprland's
+configuration is no longer read. The update lists the Hyprland packages that nothing uses any more,
+so you can remove them.
+
 An install that predates the package model has no package for `nidara-update` to upgrade, so it
 prints the three commands above and stops. Installing the package once is the migration: pacman
 takes ownership of the files the old install wrote, and every later update takes the package path.
@@ -247,7 +254,7 @@ is never touched either way. **Settings → About** also tells you when a new re
 
 > **Status:** this page is the *existing Arch* path, and it is stable. The other path — a live
 > image that installs a complete system on a blank disk — now exists as **Nidara**, with its own
-> GTK4 installer built from this repository's toolkit; it is early, and it lives in
+> GTK4 installer from this repository (`ui/installer/`); it is early, and it lives in
 > [nidara-iso](https://github.com/nidara-project/nidara-iso). (An earlier note here promised a
 > Calamares installer. That was reconsidered and dropped — the reasoning is in that repo's
 > `INSTALLER.md`.)
@@ -277,6 +284,9 @@ scale = 1.25
 "Super+F1" = "spawn firefox"
 ```
 
+What you set for a screen under `[outputs]` wins over Settings → Display, which can no longer
+change it. Leave screens to Settings unless you need to pin one.
+
 Programs to start at login go in `~/.config/autostart/` as `.desktop` entries (the XDG
 standard; the session starts them), not here: `autostart` in this file replaces the shipped
 list (a list is replaced, not merged), and that list is what starts the session.
@@ -285,29 +295,6 @@ list (a list is replaced, not merged), and that list is what starts the session.
 > `~/.config/uwsm/env` (created on first install), not in Hyalo's config.
 
 ### Using an AI agent with your desktop
-
-There are two ways in, and they share the same permission switches in **Settings → AI**.
-
-#### The built-in Assistant
-
-Press `Super + A` and the Activity Island turns into an assistant that already knows the
-desktop it lives in — ask it to change a setting, explain what something does, or find where an
-option lives, in plain language.
-
-It is **bring-your-own-key**. In **Settings → AI**, pick a provider — **Anthropic**, **OpenAI**,
-**Google** or **SpaceXAI** — and paste a key; Settings can fetch that provider's real model list
-so you pick from what actually exists. Prefer to keep everything on your machine? Choose
-**Ollama** or point it at any **OpenAI-compatible endpoint** and no key is needed at all. Your
-API key is stored in the desktop **keyring** (libsecret), never in a config file.
-
-What it is allowed to do is yours to set. Out of the box it can read Nidara's own state and
-nothing more: changing settings, screenshots, closing windows, reading or writing its files and
-reaching *outside* Nidara — perceiving or controlling other applications — are all **off by
-default**, each one yours to grant in **Settings → AI**. While
-it is granted control of your apps the bar shows a live indicator, and `Super + Shift + Escape`
-revokes it instantly.
-
-#### Bringing your own agent
 
 Nidara ships an **MCP server** (`nidara-mcp`, installed system-wide) that lets
 an AI agent see and control your running desktop through the official interface: discover and
@@ -318,14 +305,22 @@ connect an agent, just tell it:
 
 That manifest is installed for you (and kept up to date — it's the one file in the config dir
 the installer manages). Claude Code users who open a session inside `~/.config/nidara/`
-get it auto-discovered. The MCP server starts **off**: turn it on in **Settings → AI** first.
-Everything an agent can do is governed by the consent toggles there — the MCP server itself,
-config writes, screenshots and the rest start off, and each can be switched on or off at any
-time, taking effect immediately.
+get it auto-discovered.
+
+What an agent may do is yours to set, in **Settings → AI**, and only there: the MCP server itself,
+changing settings, screenshots, closing windows, and perceiving or controlling other applications
+all start **off**, each one yours to grant, taking effect immediately. `Super + Shift + Escape`
+revokes control of your apps at once.
+
+The built-in Assistant of 0.13 (bring your own key, or a local model) is not in the Rust desktop
+yet.
 
 ---
 
 ## Keybindings
+
+The shipped bindings are in `/usr/share/nidara/hyalo/hyalo.toml`; yours go in
+`~/.config/nidara/hyalo.toml` (see [User Configuration](#user-configuration)).
 
 ### Window Management
 
@@ -335,12 +330,13 @@ time, taking effect immediately.
 | `Super + F` | Toggle floating |
 | `Super + M` | Toggle maximize (keeps the bar visible) |
 | `Super + Shift + F` | Toggle fullscreen |
-| `Super + P` | Toggle pseudo-tiling (dwindle) |
+| `Super + Shift + P` | Toggle pseudo-tiling |
 | `Super + Left / Right / Up / Down` | Move focus |
 | `Alt + Tab` / `Alt + Shift + Tab` | Cycle windows on the workspace |
 | `Super + Shift + Arrow` | Resize active window |
 | `Super + Mouse drag (left button)` | Move window |
 | `Super + Mouse drag (right button)` | Resize window |
+| `Super + Escape` | Take the shortcuts back from an app that holds them (a virtual machine, a remote desktop) |
 
 ### Workspaces
 
@@ -348,7 +344,6 @@ time, taking effect immediately.
 | :--- | :--- |
 | `Super + 1–5` | Switch to workspace |
 | `Super + Shift + 1–5` | Move window to workspace |
-| `Super + W` | Workspace overview (`← / →` to navigate, `Enter` to switch) |
 | `Super + Scroll` | Cycle workspaces |
 | `Super + Ctrl + ← / →` | Previous / next workspace |
 | `Super + Ctrl + Shift + ← / →` | Move window to previous / next workspace |
@@ -357,17 +352,18 @@ time, taking effect immediately.
 
 | Shortcut | Action |
 | :--- | :--- |
-| `Super + A` | Assistant (Activity Island) |
+| `Super` (tap) | Apps |
+| `Super + C` | Control Center |
+| `Super + N` | Notification Center |
 | `Super + S` | Open Settings |
-| `Super + Space` | Search (apps & recent files) |
+| `Super + P` | Choose how the screens are used (display selector) |
 | `Super + T` | Terminal (Kitty) |
 | `Super + E` | Files (Nautilus) |
 | `Super + L` | Lock screen |
-| `Super + B` | Bar overlay (bar above fullscreen windows) |
+| `Super + Ctrl + D` | Move the keyboard to the dock |
 | `Super + Shift + G` | Toggle game mode |
 | `Super + Shift + Escape` | Revoke AI computer-control instantly (kill switch) |
-| `Super + Shift + R` | Reload Nidara UI |
-| `Super` (tap) | Toggle App Launcher |
+| `Super + Shift + R` | Restart the shell |
 
 ### Screenshots
 
@@ -378,8 +374,8 @@ time, taking effect immediately.
 
 ### Media & hardware keys
 
-Volume, microphone mute, brightness and media-transport keys (`XF86*`) work out of
-the box — including on the lock screen. Brightness never steps down to fully black.
+Volume, microphone mute, screen and keyboard brightness, media-transport and power keys (`XF86*`)
+work out of the box — including on the lock screen.
 
 ---
 
@@ -393,53 +389,42 @@ cd ~/Dev/nidara
 ./install.sh --dev
 ```
 
-`--dev` installs system binaries normally but writes `~/.config/nidara/.dev` pointing to your repo. The `nidara-ui` launcher detects this file and runs `scripts/run.sh app.ts` from source — no full rebuild needed to see changes.
-
-```bash
-cd ui/shell
-npm install   # IDE support (TypeScript autocomplete)
-```
+`--dev` installs the desktop from your clone instead of the package and writes
+`~/.config/nidara/.dev` pointing at it, so `nidara-update` follows your branch.
 
 ### Project Structure
 
-Nidara is a compositor (Hyalo), a shell, a login manager and lock screen, and Settings, plus
-the provisioning and their config:
+Nidara is a compositor (Hyalo), a session daemon, a shell, a login manager and lock screen,
+Settings and the toolkit they are all built on, plus the provisioning and their config:
 
 ```
 nidara/
-├── config/
-│   ├── hyalo/                 # Hyalo's shipped config (→ /usr/share/nidara/hyalo/)
-│   └── applications/          # .desktop entries
-├── defaults/                  # Seed user configs (copied once on first install; never overwritten)
-│   ├── uwsm/                  # env template (toolkit & NVIDIA vars)
-│   └── wallpaper/             # Default wallpaper (shipped asset)
-├── bin/                       # Installed binaries/launchers (→ /usr/bin, /usr/lib/systemd)
-│   ├── nidara-hyalo-session   # Wayland session entry → /usr/bin/nidara-hyalo-session
-│   ├── nidara-lock            # Lock screen launcher (Super+L)
-│   ├── nidara-game-mode       # Game mode toggle (Super+Shift+G)
-│   ├── nidara-setup           # Idempotent first-time setup
-│   ├── nidara-update          # Update wrapper (pacman -Syu + setup + reload)
-│   ├── nidara-agent           # The built-in Assistant's daemon (Super+A)
-│   ├── nidara-mcp             # MCP server for external agents
-│   ├── nidara-a11y/-act       # AT-SPI perceive / act (computer use, opt-in)
-│   └── …                      # + portal, doctor, input
-├── scripts/                   # Repo tooling (not installed): i18n extract/apply, dev helpers
 ├── hyalo/                     # Hyalo, the compositor (Rust, on Smithay)
-├── session/                   # Session daemon, nidara-ipc, the login manager (Rust)
-├── toolkit/                   # The Rust shell, lock/login screen and the kit (Rust)
+├── session/                   # nidara-sessiond (settings, apps, network, audio…), nidara-ipc, nidara-login
+├── toolkit/                   # Nidara Kit, the toolkit (Rust, LGPL): its crates, tokens and gallery
+├── apps/                      # The desktop's applications on the kit (Rust, GPL)
+│   ├── shell/                 # Bar, dock, Control Center, notifications, Apps, system dialogs
+│   ├── settings/              # Settings
+│   ├── lockscreen/            # The lock and login screen (nidara-lock)
+│   └── file-chooser/          # The file chooser behind the portal
+├── lib/                       # C libraries (PAM authentication, Wayland protocols)
+├── bin/                       # Installed launchers and helpers (→ /usr/bin, /usr/lib/systemd)
+│   ├── nidara-hyalo-session   # Wayland session entry
+│   ├── nidara-setup           # Idempotent first-time setup
+│   ├── nidara-update          # Update wrapper (pacman -Syu + setup + restarts)
+│   ├── nidara-mcp             # MCP server for external agents
+│   ├── nidara-a11y/-act/…     # AT-SPI perceive / act (computer use, opt-in)
+│   └── …                      # + portal, doctor, game mode, media and brightness keys
+├── config/                    # Hyalo's shipped config (→ /usr/share/nidara/hyalo/), portals, .desktop entries
+├── defaults/                  # Seed user configs (copied once on first install; never overwritten)
+├── packaging/nidara/          # The PKGBUILD: nidara-desktop, nidara-kit, nidara-installer
+├── scripts/                   # Repo tooling (not installed): CI checks, i18n, dev helpers
+├── ui/
+│   ├── installer/             # The live medium's installer (TypeScript on GTK4, not shipped with the desktop)
+│   ├── lib/nidara-kit/        # The TypeScript kit the installer uses (frozen)
+│   └── shell/, settings/      # The 0.13 desktop's TypeScript sources; Settings' strings still live here
 ├── VERSION                    # Current version (semver)
-├── install.sh                 # Provisioning script (system / --dev)
-└── ui/
-    ├── shell/                 # The TS shell's sources, which Settings is still built from
-    │   ├── app.ts             # Entry point + IPC request handler
-    │   ├── core/              # State (Status), theme engine (NidaraTheme), services
-    │   ├── surfaces/          # Shell surfaces + shared Settings page sources
-    │   ├── widgets/           # Auto-registered atomic widgets (battery, wifi, media…)
-    │   ├── common/            # Shared UI pieces (Slider, SquircleContainer, fade…)
-    │   ├── styles/            # Modular SCSS (tokens, glass mixin, per-component)
-    │   ├── style.css          # Compiled CSS — generated from styles/ (gitignored)
-    ├── settings/              # Independent Settings entry point, styles and build
-    └── lib/nidara-kit/        # GTK4 primitive widgets (no Adwaita): SplitView, Scrolled, Button…
+└── install.sh                 # Development install (--dev)
 ```
 
 The runtime architecture, IPC contract, persistence layout and design-system rules are documented in
@@ -449,16 +434,17 @@ with the code on purpose — see [Contributing](#contributing).
 ### Development Workflow
 
 - **Restart the shell:** `Super + Shift + R` (`systemctl --user restart nidara-rust-shell.service`)
-- **Logs:** `journalctl --user -u nidara-rust-shell -u 'wayland-wm@*' -f`
-- **Compile SCSS (Settings):** `cd ui/shell && sass --no-charset style.scss style.css && sed -i '/@charset/d' style.css`
-- **Type-check (Settings):** `cd ui/shell && npm run typecheck`
+- **Logs:** `journalctl --user -u nidara-rust-shell -u nidara-sessiond -u 'wayland-wm@*' -f`
+- **Build and test only what you touched**, e.g.
+  `cargo test --manifest-path toolkit/Cargo.toml -p nidara-shell` (the shell, Settings and the kit
+  share one workspace in `toolkit/`; Hyalo and the session daemon have their own, in `hyalo/` and
+  `session/`).
 
 Optionally, you can drive the running shell from the CLI to test a specific surface — e.g.
-`nidara-ipc toggleAppGrid` (`nidara-ipc --help` lists the commands).
+`nidara-ipc toggleCC` (`nidara-ipc listActions` lists the commands, and says which ones the Rust
+session does not serve yet).
 
-Before opening a PR, make sure the SCSS build passes (`cd ui/shell && npm run build`) and, if you
-have the git-ignored `@girs/` typings, the typecheck too. See [Contributing](#contributing) for the
-personal-vs-global heuristic and the full PR flow.
+See [Contributing](#contributing) for the personal-vs-global heuristic and the full PR flow.
 
 ---
 
@@ -491,7 +477,13 @@ Nidara Desktop stands on the work of some excellent open-source projects:
   along with hypridle, hyprsunset, and xdg-desktop-portal-hyprland from the same ecosystem.
 - **[Smithay](https://github.com/Smithay/smithay)** — the library Hyalo, Nidara's compositor,
   is built on.
-- **[GNOME](https://www.gnome.org)** — GTK4 and GJS, the toolkit and runtime under every Nidara surface.
+- **[GNOME](https://www.gnome.org)** — GTK4 and GJS, the toolkit and runtime of Nidara Desktop up to
+  0.13 and of the live medium's installer today; and GTK's design, which Nidara Kit learns from.
+- **[Linebender](https://linebender.org)** — [Parley](https://github.com/linebender/parley), the
+  text layout, and [Vello](https://github.com/linebender/vello)'s CPU renderer, under every Nidara
+  Kit surface.
+- **[zbus](https://github.com/dbus2/zbus)** — D-Bus for the session daemon, the shell and the
+  screen reader's link.
 - **[Arch Linux](https://archlinux.org)** — the distribution Nidara Desktop is built for, and
   the base the Nidara operating system is built on.
 - **[Lucide](https://lucide.dev)** — the icon set used throughout the shell
@@ -508,16 +500,18 @@ and many more. Thank you.
 Nidara is released under the **GNU General Public License, version 3 or later**
 (GPL-3.0-or-later). See [`LICENSE`](LICENSE) for the full text.
 
-**The kit is the exception:** `ui/lib/nidara-kit/`, the platform library every Nidara
-application loads, is under the **GNU Lesser General Public License, version 3 or later**
-(LGPL-3.0-or-later; [`COPYING.LESSER`](ui/lib/nidara-kit/COPYING.LESSER)). An app built on
-the kit can carry any licence it likes; changes to the kit itself stay open. Same split as
-GTK and libadwaita under GNOME, or KDE Frameworks under Plasma.
+**The kits are the exception:** Nidara Kit (`toolkit/`), the toolkit every Nidara application is
+built on, and the TypeScript kit the installer uses (`ui/lib/nidara-kit/`) are under the **GNU
+Lesser General Public License, version 3 or later** (LGPL-3.0-or-later;
+[`toolkit/COPYING.LESSER`](toolkit/COPYING.LESSER),
+[`ui/lib/nidara-kit/COPYING.LESSER`](ui/lib/nidara-kit/COPYING.LESSER)). An app built on the kit
+can carry any licence it likes; changes to the kit itself stay open. Same split as GTK and
+libadwaita under GNOME, or KDE Frameworks under Plasma.
 
 Copyright (C) 2026 The Nidara Authors.
 
 This is the same license used by AGS, the project Nidara grew out of, and is compatible with the
-LGPL-2.1 libraries it builds on (GTK4, Astal). You're free to use, study, modify, and
+libraries it builds on (MIT, Apache-2.0 and LGPL). You're free to use, study, modify, and
 redistribute it — derivative works must remain open under the same terms.
 
 ## Trademarks
