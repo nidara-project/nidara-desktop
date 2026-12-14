@@ -62,11 +62,13 @@ pub struct Fade {
     moving: bool,
     /// A tick is armed; requests until it fires only leave their target.
     armed: bool,
+    /// An output without a gamma ramp was already reported: said once, not every request.
+    told_no_ramp: bool,
 }
 
 impl Default for Fade {
     fn default() -> Self {
-        Self { shown: (1.0, 1.0, 1.0), from: (1.0, 1.0, 1.0), start: Instant::now(), duration: Duration::ZERO, moving: false, armed: false }
+        Self { shown: (1.0, 1.0, 1.0), from: (1.0, 1.0, 1.0), start: Instant::now(), duration: Duration::ZERO, moving: false, armed: false, told_no_ramp: false }
     }
 }
 
@@ -105,15 +107,23 @@ fn target(kelvin: Option<u32>) -> Rgb {
 impl crate::backend::tty::TtyBackend {
     /// Every CRTC that shows an output gets the ramps shown now, read back to be sure — also
     /// after a modeset, a VT switch or DPMS, which can reset them. Returns how many refused.
+    ///
+    /// An output with no ramp at all (a virtual GPU, some panels) cannot be tinted, now or on a
+    /// retry: it is left as it is and is not a refusal. Counted as one, the session's follower
+    /// asked again every two seconds, forever, and each request logged a warning (544 lines
+    /// in 20 minutes in a VM).
     pub fn apply_gamma(&mut self) -> usize {
         let shown = self.night_light_fade.shown;
-        let mut refused = 0;
+        let mut outcomes = Vec::new();
         for (drm, crtcs) in self.gamma_targets() {
             for crtc in crtcs {
-                if !set_crtc_gamma(drm, crtc, shown) {
-                    refused += 1;
-                }
+                outcomes.push(set_crtc_gamma(drm, crtc, shown));
             }
+        }
+        let (refused, no_ramp) = tally(&outcomes);
+        if no_ramp && !self.night_light_fade.told_no_ramp {
+            tracing::warn!("night light: an output has no gamma ramp; it is left as it is");
+            self.night_light_fade.told_no_ramp = true;
         }
         refused
     }
@@ -126,35 +136,52 @@ impl crate::backend::tty::TtyBackend {
     }
 }
 
-/// Sets one CRTC's ramps and reads them back: true when the hardware holds what was asked.
-fn set_crtc_gamma(drm: &smithay::backend::drm::DrmDevice, crtc: crtc::Handle, m: Rgb) -> bool {
+/// What one CRTC did with the ramps it was given.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Ramp {
+    /// Set, and read back as asked (or set with nothing to read back).
+    Held,
+    /// Could not be read, set, or did not hold: worth trying again.
+    Refused,
+    /// The CRTC has no gamma ramp: nothing to set, now or later.
+    Absent,
+}
+
+/// How many CRTCs refused, and whether any had no ramp. An absent ramp is not a refusal.
+fn tally(outcomes: &[Ramp]) -> (usize, bool) {
+    let refused = outcomes.iter().filter(|o| **o == Ramp::Refused).count();
+    (refused, outcomes.contains(&Ramp::Absent))
+}
+
+/// Sets one CRTC's ramps and reads them back.
+fn set_crtc_gamma(drm: &smithay::backend::drm::DrmDevice, crtc: crtc::Handle, m: Rgb) -> Ramp {
     let size = match drm.get_crtc(crtc) {
         Ok(info) => info.gamma_length() as usize,
         Err(err) => {
             tracing::warn!(?err, "night light: the CRTC could not be read");
-            return false;
+            return Ramp::Refused;
         }
     };
     if size == 0 {
-        tracing::warn!("night light: this output has no gamma ramp");
-        return false;
+        return Ramp::Absent;
     }
     let [r, g, b] = ramps(m, size);
     if let Err(err) = drm.set_gamma(crtc, &r, &g, &b) {
         tracing::warn!(?err, "night light: the gamma ramp was refused");
-        return false;
+        return Ramp::Refused;
     }
     let (mut rr, mut rg, mut rb) = (vec![0u16; size], vec![0u16; size], vec![0u16; size]);
     if drm.get_gamma(crtc, &mut rr, &mut rg, &mut rb).is_err() {
-        return true; // set without error; nothing to compare against
+        return Ramp::Held; // set without error; nothing to compare against
     }
     // The hardware may round: compare the top of each ramp, within 1 %.
     let close = |a: u16, b: u16| (a as i32 - b as i32).abs() <= 655;
     let held = close(rr[size - 1], r[size - 1]) && close(rg[size - 1], g[size - 1]) && close(rb[size - 1], b[size - 1]);
     if !held {
         tracing::warn!("night light: the ramps read back differ from what was set");
+        return Ramp::Refused;
     }
-    held
+    Ramp::Held
 }
 
 impl Hyalo {
@@ -235,6 +262,16 @@ mod tests {
         assert!(b[255] < g[255] && g[255] < r[255]);
         let [ir, _, ib] = ramps((1.0, 1.0, 1.0), 256);
         assert_eq!((ir[0], ir[255], ib[128]), (0, 65535, (128.0 / 255.0 * 65535.0f64).round() as u16));
+    }
+
+    #[test]
+    fn an_output_without_a_ramp_is_not_a_refusal() {
+        use Ramp::*;
+        // A VM's only screen: nothing refused, so nobody retries; it is still reported.
+        assert_eq!(tally(&[Absent]), (0, true));
+        assert_eq!(tally(&[Held, Absent, Refused]), (1, true));
+        assert_eq!(tally(&[Held, Refused, Refused]), (2, false));
+        assert_eq!(tally(&[]), (0, false));
     }
 
     #[test]

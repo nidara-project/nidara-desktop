@@ -2460,6 +2460,10 @@ CRTC's legacy gamma ramps — on an atomic driver the kernel makes that the GAMM
 which Smithay's commits never touch, so it holds across frames — and READS THEM BACK: the request
 answers an error unless the hardware holds them. A modeset, a VT switch or DPMS can reset them, so
 they are applied again when an output comes on, when the session resumes and when an output wakes.
+**A screen with NO ramp is not a refusal** (`Ramp::Absent`, 2026-12-14). A virtual GPU and some
+panels report a gamma length of 0: nothing can be set there, now or on a retry, so it is left as
+it is and logged ONCE. Counted as a refusal, the session daemon's `night-light` follower (a lane
+that retries a failed apply every two seconds) asked forever, and each request logged a warning.
 White point: Tanner Helland's blackbody fit (6500 K neutral; blue goes first, then green). A
 screenshot never shows it: the ramps act after composition, in the display pipeline. Not
 persisted: the shell sends it again when it starts.
