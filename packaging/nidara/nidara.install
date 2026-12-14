@@ -23,6 +23,28 @@ post_upgrade() {
 EOF
   chinese_engine_note "$2"
   login_manager_switch
+  hyprland_leftovers_note "$2"
+}
+
+# 0.14.0 is the first release on Hyalo, Nidara's own compositor (#685): nidara-desktop stops
+# depending on Hyprland and on what came with it, and pacman keeps them as orphans. Name the ones
+# this machine still has, once, on the way up from 0.13.0 or older. The list is what 0.13.0
+# depended on for the Hyprland session alone; a library other packages may share (lz4,
+# libpeas-2, gtk-layer-shell) is left to `pacman -Qdt`, which knows who still needs it.
+hyprland_leftovers_note() {
+  [ "$(vercmp "$1" 0.13.0)" -le 0 ] || return 0
+  local p left=
+  for p in hyprland hypridle hyprsunset xdg-desktop-portal-hyprland polkit-gnome pamixer; do
+    [ -n "$(ls -d /var/lib/pacman/local/"$p"-[0-9]* 2>/dev/null)" ] && left="$left $p"
+  done
+  [ -n "$left" ] || return 0
+  cat <<EOF
+  Nidara now runs on its own compositor, Hyalo, from the next login.
+  Hyprland and what came with it are no longer used. Unless you use
+  them for something else:
+      sudo pacman -Rns$left
+  pacman -Qdt lists anything else nothing needs any more.
+EOF
 }
 
 # Up to the release that brought nidara-login (#1195 step 4) the login was greetd running
