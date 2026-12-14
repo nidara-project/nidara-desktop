@@ -5,6 +5,18 @@ All notable changes to Nidara are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.14.1] — 2026-12-14
+
+**0.14.0 could not be built by the package repository, so it never reached anyone. 0.14.1 is
+0.14.0 with its build dependencies declared.**
+
+The repository builds the package in a clean container that installs only what the PKGBUILD lists
+as needed to build it. 0.14.0 compiles the small launcher its JavaScript helpers start through
+against `gjs`, and links the session's sound against `libwireplumber`, but listed both only as
+needed to run. Both are build dependencies now, with `libpipewire` and `dav1d`, which reached the
+container only because other packages pulled them in. Nothing in the desktop changes: updating
+from 0.13 gets everything 0.14.0 describes below.
+
 ## [0.14.0] — 2026-12-14
 
 **A new desktop: Nidara on its own compositor, Hyalo, with the shell, Settings and the login

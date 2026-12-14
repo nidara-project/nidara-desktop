@@ -402,7 +402,13 @@ Deriving it required first making the PKGBUILDs honest: the 16 `libastal-*` decl
 `scripts/build-deps.sh` prints the union incl. the `NIDARA_REF` tag's own PKGBUILD. **Consequence
 for this repo:** `packaging/nidara/PKGBUILD`'s `makedepends` is load-bearing — whatever `build()`
 reaches for must be named there or it will not exist in the build container (`wayland` and `gtk4`
-were added for exactly that reason). nidara-repo also builds PRs now (unsigned, no publish), so a
+were added for exactly that reason). This repo's CI cannot catch a missing one: its jobs install
+the runtime `depends=()` too, which masks it. v0.14.0 was tagged without `gjs` (lib/nidara-host) and
+`libwireplumber` (sessiond's audio-native) in `makedepends` and failed in nidara-repo; 0.14.1 fixed
+it. Before a tag that adds a C or `-sys` dependency to `build()`, compute what that container gets
+without installing it: `pacman -Sp --print-format %n` over `base-devel git curl gnupg go` plus the
+`makedepends`, with `--root`/`--dbpath` of a scratch dir holding copies of `core.db` and `extra.db`,
+and check that every library's package is in the list. nidara-repo also builds PRs now (unsigned, no publish), so a
 change to the chain is provable before merging. **Still deferred at the repo:** tightening
 `depends=()` + `provides`/`conflicts` (a
 `nidara-keyring` package could later replace the bundled-key import, but the current

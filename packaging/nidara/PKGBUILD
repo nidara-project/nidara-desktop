@@ -49,7 +49,7 @@
 # still doing its job: a package named `nidara` and a package replacing `nidara`
 # in the same repository is a resolution somebody's `-Syu` has to guess at.
 pkgname=(nidara-desktop nidara-kit nidara-installer)
-pkgver=0.14.0
+pkgver=0.14.1
 pkgrel=1
 # The kit's API version (tech-debt #108) — NOT the release's. It must equal
 # ui/lib/nidara-kit/package.json's "version": package_nidara-kit() refuses to
@@ -210,9 +210,17 @@ _hyalo_makedepends=(
 # `clang`, not just `clang-libs`: libspa-sys's bindgen finds the compiler's builtin headers
 # (stdbool.h) by asking the clang BINARY; with only libclang it fails in sessiond's build.
 # The Hyalo smoke job installs clang itself, which is why CI never saw it.
+# The same trap closed 0.14.0's door: nidara-repo's container installs these and nothing else,
+# so a library build() compiles or links against has to be here even when it is a runtime
+# depend too. v0.14.0 failed there on `gjs` (lib/nidara-host includes gjs/gjs.h), and would
+# have failed next on `libwireplumber` (sessiond's audio-native links wireplumber-0.5).
+# `libpipewire` (pipewire-sys, libspa-sys) and `dav1d` (dav1d-sys, through the image crate)
+# reached that container only as dependencies of other packages; they are named so a change
+# upstream cannot take them away.
 makedepends=(
   nodejs npm esbuild wlr-protocols wayland-protocols hyprland-protocols
   wayland gtk4 gobject-introspection pkgconf rust clang
+  gjs libwireplumber libpipewire dav1d
   "${_hyalo_makedepends[@]}"
 )
 # etc/pam.d/nidara-lock is tracked so a local customization survives an upgrade —
