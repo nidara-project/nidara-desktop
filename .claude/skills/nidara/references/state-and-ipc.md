@@ -968,9 +968,14 @@ The private `session/agent-broker` executable runs one native worker and its des
 in a separate Bubblewrap PID namespace. It has no installed entry point. Keep the
 trusted host's inherited socket separate from the worker's two pipes. A worker can
 request only a one-use slot. The broker subscribes to Config1 and Hyalo before use
-and rechecks both before effects. The app must compare the exact object, revision
-and instance when committing. Never pass through a session bus, Wayland socket,
-home, credentials, or unrestricted network connection to solve a missing action.
+and rechecks both before effects. Always and Never apply only to the exact offer
+shown in this task. Only the slot may change. Use the same label, target and
+effect in the prompt and the decision, including the replacement value or
+delivery destination. Cancel queued work on revocation or channel closure.
+At commit the app must verify the live channel, session and policy and atomically
+compare the object, revision and instance. Never pass through a session bus,
+Wayland socket, home, credentials, or unrestricted network connection to solve
+a missing action.
 See `session/agent-broker/README.md` for the private fixture, resource limits,
 opt-in OS check and remaining integration work. Launching an MCP client elsewhere
 gives it none of this containment.

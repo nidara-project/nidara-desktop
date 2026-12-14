@@ -109,6 +109,11 @@ pub fn run() {
             assert!(first == failed || first == json!({"outcome":"unknown"}));
             assert_eq!(call(14), failed);
         }
+        15 => {
+            assert_eq!(call(15), done);
+            assert_eq!(call(16), failed);
+            assert_eq!(call(17), done);
+        }
         20 => write(json!({"call":20, "decision":"always"})),
         21 => {
             assert_eq!(call(21), note);

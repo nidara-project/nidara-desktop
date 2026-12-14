@@ -95,6 +95,30 @@ async fn checks() {
     assert_eq!(f.finish(true).await.matches("decision=always").count(), 2);
     println!("ok - always and never are scoped to one kind of action");
 
+    // Change one field at a time. The second offer must prompt. The third
+    // repeats the original request in a fresh slot and needs no new choice.
+    for (field, value) in [
+        ("/label", json!("PRIVATE_OTHER_LABEL")),
+        ("/target/object", json!(12)),
+        ("/effect/value", json!("PRIVATE_OTHER_VALUE")),
+        ("/target/revision", json!(8)),
+    ] {
+        let first = offer(15, "replace");
+        let mut other = offer(16, "replace");
+        *other.pointer_mut(field).unwrap() = value;
+        let same = offer(17, "replace");
+        let mut f =
+            Fixture::start(vec![first.clone(), other.clone(), same.clone()], 2, 15000).await;
+        f.choose(&first, "always").await;
+        f.apply(&first, "done", None).await;
+        f.choose(&other, "never").await;
+        f.apply(&same, "done", None).await;
+        let log = f.finish(true).await;
+        assert_eq!(log.matches("decision=always result=done").count(), 2);
+        assert_eq!(log.matches("decision=never result=failed").count(), 1);
+        println!("ok - changing {field} prompts again for a replacement");
+    }
+
     for key in ["revision", "object", "instance"] {
         let edit = offer(8, "replace");
         let mut f = Fixture::start(vec![edit.clone()], 2, 15000).await;

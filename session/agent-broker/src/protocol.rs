@@ -74,7 +74,7 @@ pub enum Risk {
     Destructive,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, PartialEq, Eq)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Effect {
     Read,
@@ -124,21 +124,16 @@ impl Task {
 }
 
 impl Offer {
-    // Every preference is local to this principal and task. Even an "always"
-    // cannot cross app, action, risk, instance or the destination of a disclosure.
+    // Remember the same offer sent to the prompt. Only the one-use slot
+    // may differ. The label alone cannot identify the target or the effect.
     pub fn same_scope(&self, other: &Self) -> bool {
         self.app == other.app
             && self.action == other.action
-            && self.target.instance == other.target.instance
+            && self.label == other.label
+            && self.target == other.target
+            && self.effect == other.effect
             && self.risk == other.risk
             && self.undoable == other.undoable
-            && match (&self.effect, &other.effect) {
-                (Effect::Read, Effect::Read) | (Effect::Replace { .. }, Effect::Replace { .. }) => {
-                    true
-                }
-                (Effect::Deliver { destination: a }, Effect::Deliver { destination: b }) => a == b,
-                _ => false,
-            }
     }
 }
 

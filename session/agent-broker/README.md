@@ -31,16 +31,22 @@ client using MCP, stays outside this guarantee.
 4. A prompt travels **only** on the host channel. It carries the precise offer,
    including a new value or named destination where applicable. A choice must
    match the outstanding serial and the observed instance, object and revision.
-   Once is consumed. Always and never are scoped to this task, application
-   instance, action, effect kind, risk, undo policy and delivery destination.
-   An always decision takes effect only after a successful application. No
-   choice or live reference is persisted across launches.
+   Once is consumed. Within this task, Always and Never refer to the exact
+   offer shown by the host. Only its one-use slot may differ. A change to the
+   label, app, action, instance, object, revision, effect (including replacement
+   value or delivery destination), risk or undo policy requires a new prompt.
+   The broker remembers the same offer the host displays. There is no separate
+   scope for the host to widen. Always takes effect only after a successful
+   application. No choice or live reference is persisted across launches.
 5. The broker rechecks Config1, the uninterrupted Hyalo session and the host
    before issuing an apply. **The application must compare and apply atomically**.
-   Reject a stale revision, a different object or instance, a revoked task or a
-   failed precondition at the effect itself. An unacknowledged effect is unknown
-   and never retried. Only an authorized, successful read can return text. The
-   broker rechecks policy before releasing that text.
+   An apply request may already be queued when the task ends. Cancel pending
+   work on revocation or EOF. The original host channel must still be open,
+   the session active and policy valid at the point of effect. Reject a stale
+   revision, a different object or instance, or a failed precondition there.
+   An unacknowledged effect is unknown and never retried. Only an authorized,
+   successful read can return text. The broker rechecks policy before releasing
+   that text.
 6. Each side uses bounded newline-delimited JSON. The host has one request in
    flight and can revoke at any point, including while a worker is stalled.
    Interaction with a real service must preserve the separation between worker

@@ -77,6 +77,9 @@ fn malformed_or_ambiguous_offers_fail_as_a_whole() {
         assert!(!valid(v), "{field}");
     }
     let mut v = task();
+    v["offers"][0]["scope"] = json!("all");
+    assert!(!valid(v));
+    let mut v = task();
     let offer = v["offers"][0].clone();
     v["offers"].as_array_mut().unwrap().push(offer);
     assert!(!valid(v));
@@ -87,25 +90,36 @@ fn a_preference_is_not_a_blanket_grant() {
     let task: Task = serde_json::from_value(task()).unwrap();
     let first = &task.offers[0];
     assert!(task.needs_control());
-    let mut other: Offer = serde_json::from_value(serde_json::to_value(first).unwrap()).unwrap();
-    other.target.object += 1;
-    assert!(first.same_scope(&other));
-    other.target.instance += 1;
-    assert!(!first.same_scope(&other));
-    other.target.instance -= 1;
-    other.app.push('2');
-    assert!(!first.same_scope(&other));
-    other.app.pop();
-    other.action.push('2');
-    assert!(!first.same_scope(&other));
-    other.action.pop();
-    other.risk = Risk::Destructive;
-    assert!(!first.same_scope(&other));
-    other.risk = first.risk;
-    other.effect = Effect::Deliver {
-        destination: "other.test".into(),
-    };
-    assert!(!first.same_scope(&other));
-    other.effect = Effect::Read;
-    assert!(!first.same_scope(&other));
+    let mut other = serde_json::to_value(first).unwrap();
+    other["slot"] = json!(2);
+    assert!(first.same_scope(&serde_json::from_value(other.clone()).unwrap()));
+    for (field, value) in [
+        ("/app", json!("org.example.Other")),
+        ("/action", json!("export")),
+        ("/label", json!("different wording")),
+        ("/target/instance", json!(2)),
+        ("/target/object", json!(2)),
+        ("/target/revision", json!(1)),
+        ("/risk", json!("destructive")),
+        ("/undoable", json!(true)),
+        ("/effect/destination", json!("other.test")),
+        ("/effect", json!({"kind":"read"})),
+    ] {
+        let mut changed = other.clone();
+        *changed.pointer_mut(field).unwrap() = value;
+        let changed: Offer = serde_json::from_value(changed).unwrap();
+        assert!(!first.same_scope(&changed), "{field}");
+    }
+}
+
+#[test]
+fn a_replacement_decision_is_bound_to_the_displayed_value() {
+    let mut offer = task()["offers"][0].clone();
+    offer["action"] = json!("replace");
+    offer["effect"] = json!({"kind":"replace", "value":"Approved"});
+    let first: Offer = serde_json::from_value(offer.clone()).unwrap();
+    offer["slot"] = json!(2);
+    assert!(first.same_scope(&serde_json::from_value(offer.clone()).unwrap()));
+    offer["effect"]["value"] = json!("Unconfirmed");
+    assert!(!first.same_scope(&serde_json::from_value(offer).unwrap()));
 }
