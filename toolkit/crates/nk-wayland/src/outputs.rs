@@ -663,6 +663,13 @@ mod tests {
             self.tx.send(what).unwrap();
             self.done.recv().unwrap();
         }
+        /// Stop the compositor and return once its thread has ended: its display and
+        /// every connection to it are closed, so nothing sent from now on is answered.
+        fn stop(&self) {
+            self.tx.send(Do::Stop).unwrap();
+            // The thread drops this channel's sender after its display, as it returns.
+            assert!(self.done.recv().is_err());
+        }
         /// A connection to nothing, for calls that must refuse before using it.
         fn connection_or_none(&self) -> Connection {
             let (ours, _) = UnixStream::pair().unwrap();
@@ -852,19 +859,22 @@ mod tests {
         );
     }
     /// The watcher's connection dies during a bind: the bind says Lost, and next()
-    /// still reports Lost once, after the events read before it.
+    /// still reports Lost once, after the events read before it (here the initial
+    /// Added, left queued). The compositor has ended before the bind's last sync is
+    /// sent: had it answered that sync, the bind could end Gone or bound instead,
+    /// depending on whether the watcher read the answer before the socket closed.
     #[test]
     fn losing_the_compositor_during_a_bind_is_reported_once() {
         let (mut w, m) = mock(&["DP-1"]);
-        let id = added(&w.next(WAIT).unwrap()[0]).id;
-        let got = w.bind_output_with(m.connection(), id, soon(), || {
-            m.run(Do::Remove(0));
-            m.tx.send(Do::Stop).unwrap();
-        });
+        let id = w.current()[0].id;
+        let got = w.bind_output_with(m.connection(), id, soon(), || m.stop());
         assert_eq!(got.err(), Some(BindFailure::Lost));
         let events = w.next(WAIT).unwrap();
         assert!(
-            matches!(events.last(), Some(OutputEvent::Lost(_))),
+            matches!(
+                events.as_slice(),
+                [OutputEvent::Added(first), OutputEvent::Lost(_)] if first.id == id
+            ),
             "{events:?}"
         );
         assert!(w.next(WAIT).is_err());
