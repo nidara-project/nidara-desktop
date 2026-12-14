@@ -71,6 +71,9 @@ pub enum Action {
     /// Re-decide which surface is under the pointer without moving it: after the surface
     /// that had it went away (a closed popover), nothing holds the pointer until it moves.
     RefocusPointer,
+    /// The desktop zoomed out (wm/overview.rs): `Some(true)` open, `Some(false)` closed,
+    /// `None` the other way.
+    Overview(Option<bool>),
     ReloadConfig,
     Quit,
 }
@@ -174,6 +177,15 @@ impl std::str::FromStr for Action {
                     window: window_arg(a(1))?,
                     follow: verb == "move-to-workspace",
                 }
+            }
+            "overview" => {
+                none_after(1)?;
+                Action::Overview(match a(0).copied() {
+                    None | Some("toggle") => None,
+                    Some("on" | "open") => Some(true),
+                    Some("off" | "close") => Some(false),
+                    Some(x) => return Err(format!("overview: toggle, open or close, not {x:?}")),
+                })
             }
             "toggle-shortcuts-inhibit" => {
                 none_after(0)?;
@@ -343,6 +355,7 @@ impl Hyalo {
                 let next = self.wm.last_focused_on(ws);
                 self.focus_window(next);
             }
+            Action::Overview(open) => self.set_overview(open)?,
             Action::Cycle { forward } => self.cycle(forward),
             Action::Workspace(t) => match self.resolve_workspace(&t) {
                 Some(ws) => self.show_workspace(ws, false),

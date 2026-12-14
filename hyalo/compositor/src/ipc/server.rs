@@ -222,6 +222,8 @@ fn operation(req: &Request) -> Operation {
                 Ok(Action::SetCursor { .. }) => Operation::Configure,
                 Ok(Action::ReloadConfig) => Operation::Reload,
                 Ok(Action::DisplaySelector) => Operation::OpenSurface,
+                // Showing the desktop zoomed out changes nothing: as opening the display selector.
+                Ok(Action::Overview(_)) => Operation::OpenSurface,
                 // Includes spawn, quit and all future action variants: never a free bypass.
                 _ => Operation::WindowControl,
             }

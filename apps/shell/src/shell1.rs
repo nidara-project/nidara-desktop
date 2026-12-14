@@ -20,6 +20,8 @@ pub const CAPABILITIES: &[&str] = &[
     "notifications:banners",
     "surface:nc",
     "surface:cc",
+    // Hyalo draws it (#1105); the shell passes the request on.
+    "surface:overview",
     "settings",
 ];
 const SURFACES: &[&str] = &[
@@ -97,10 +99,10 @@ pub fn state(locked: bool, apps: bool, nc: bool) -> State {
 /// Whether a toggle request can be carried out now.
 pub fn toggle(surface: &str, locked: bool) -> Result<(), Error> {
     match surface {
-        "app-grid" | "nc" | "cc" if locked => {
+        "app-grid" | "nc" | "cc" | "overview" if locked => {
             Err(Error::Unavailable("the session is locked".into()))
         }
-        "app-grid" | "nc" | "cc" => Ok(()),
+        "app-grid" | "nc" | "cc" | "overview" => Ok(()),
         s if SURFACES.contains(&s) => Err(Error::Unavailable(format!("this shell has no {s} yet"))),
         other => Err(Error::Invalid(format!("unknown surface {other:?}"))),
     }
@@ -272,6 +274,11 @@ impl Shell1 {
     }
     fn toggle_surface(&self, surface: &str, keyboard: bool) -> Result<(), Error> {
         toggle(surface, self.status.locked.load(Ordering::Acquire))?;
+        if surface == "overview" {
+            // Hyalo draws it (#1105): the shell only passes the request on.
+            crate::hyalo::toggle_overview();
+            return Ok(());
+        }
         self.hub
             .send(HubEvent::Request(match surface {
                 "nc" | "cc" if self.status.bars.load(Ordering::Acquire) == 0 => {

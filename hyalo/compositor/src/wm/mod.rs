@@ -21,6 +21,7 @@ pub mod grabs;
 pub mod layout;
 pub mod minimize;
 pub mod motion;
+pub mod overview;
 pub mod rules;
 
 use std::collections::{BTreeMap, HashMap};
@@ -268,6 +269,8 @@ pub struct Wm {
     /// never managed — placed where their client says, drawn over the windows and the bar
     /// (xwayland.rs).
     pub x11_overrides: Vec<smithay::xwayland::X11Surface>,
+    /// The desktop zoomed out (wm/overview.rs), open or closing.
+    pub overview: Option<overview::Overview>,
 }
 
 impl Wm {

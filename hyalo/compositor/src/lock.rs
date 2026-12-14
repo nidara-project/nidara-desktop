@@ -503,6 +503,8 @@ impl SessionLockHandler for Hyalo {
     }
 
     fn lock(&mut self, confirmation: SessionLocker) {
+        // Nothing of the overview is left behind the lock, nor open after it (wm/overview.rs).
+        self.wm.overview = None;
         // The client Hyalo was waiting for has asked (or another did): no guard for that ask.
         self.lock.awaiting = None;
         let held_by_live_client = match &self.lock.mode {

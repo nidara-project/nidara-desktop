@@ -451,6 +451,22 @@ pub fn elements<R: HyaloRenderer>(
     when: Instant,
     reduce_motion: bool,
 ) -> Vec<WallpaperElement<R>> {
+    elements_sized(renderer, output, logical, physical, at, logical, when, reduce_motion)
+}
+
+/// `elements`, the picture drawn `drawn` large rather than the output's size: the overview's
+/// card (wm/overview.rs). The picture itself is the output's, decoded once for it.
+#[allow(clippy::too_many_arguments)]
+pub fn elements_sized<R: HyaloRenderer>(
+    renderer: &mut R,
+    output: &Output,
+    logical: Size<i32, Logical>,
+    physical: Size<i32, Physical>,
+    at: smithay::utils::Point<f64, Physical>,
+    drawn: Size<i32, Logical>,
+    when: Instant,
+    reduce_motion: bool,
+) -> Vec<WallpaperElement<R>> {
     let size = (physical.w, physical.h);
     if size.0 <= 0 || size.1 <= 0 {
         return Vec::new();
@@ -549,7 +565,7 @@ pub fn elements<R: HyaloRenderer>(
     let mut out = Vec::new();
     // Drawn at the output's size whatever the buffer's: a picture of the size before a mode
     // change is stretched for the frames its replacement takes to decode.
-    let mut push = |l: &Layer, alpha: Option<f32>, shape: Option<Shape>| match MemoryRenderBufferRenderElement::from_buffer(renderer, at, &l.buffer, alpha, None, Some(logical), Kind::Unspecified) {
+    let mut push = |l: &Layer, alpha: Option<f32>, shape: Option<Shape>| match MemoryRenderBufferRenderElement::from_buffer(renderer, at, &l.buffer, alpha, None, Some(drawn), Kind::Unspecified) {
         Ok(inner) => out.push(WallpaperElement { inner, shape }),
         Err(err) => tracing::warn!(?err, "wallpaper not drawn"),
     };

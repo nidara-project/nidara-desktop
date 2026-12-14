@@ -425,6 +425,11 @@ impl Hyalo {
         if self.lock.is_locked() {
             return self.lock_surface_under(pos);
         }
+        // The overview (wm/overview.rs): no window is where the pointer would find it, so only
+        // the shell's layers over it are reached.
+        if self.overview_under(pos) {
+            return self.layer_under(&[Layer::Overlay, Layer::Top], pos).map(|(_, s, p)| (s, p));
+        }
         // A window's controls and its title bar are Hyalo's: no app gets the pointer there.
         if self.chrome_under(pos).is_some() {
             return None;
