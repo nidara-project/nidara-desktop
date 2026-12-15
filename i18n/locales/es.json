@@ -1,6 +1,4 @@
-export default {
-
-    // Native file chooser.
+{
     "fileChooser.open": "Abrir",
     "fileChooser.files": "Archivos",
     "fileChooser.location": "Ubicación",
@@ -33,8 +31,6 @@ export default {
     "fileChooser.replaceTitle": "¿Reemplazar «{name}»?",
     "fileChooser.replaceMessage": "Ya existe un archivo con ese nombre en «{folder}». Si lo reemplazas, se sobrescribirá su contenido.",
     "fileChooser.replace": "Reemplazar",
-
-    // Native session energy notifications.
     "power1.alert.low": "Batería baja",
     "power1.alert.critical": "Batería crítica",
     "power1.alert.remaining": "Queda un {percent} %",
@@ -48,7 +44,6 @@ export default {
     "power1.device.headphones": "Auriculares",
     "power1.device.phone": "Teléfono",
     "power1.device.peripheral": "Periférico",
-
     "settings.native.application": "Configuración",
     "settings.native.pages": "Páginas de configuración",
     "settings.native.content": "Contenido",
@@ -71,9 +66,7 @@ export default {
     "settings.native.font.loading": "Cargando fuentes…",
     "settings.native.cancel": "Cancelar",
     "settings.native.select": "Seleccionar",
-
     "settings.input.title": "Dispositivos",
-    
     "settings.input.mouse.group": "Ratón",
     "settings.input.mouse.speed": "Velocidad del puntero",
     "settings.input.mouse.speed.desc": "Ajuste de sensibilidad",
@@ -81,13 +74,11 @@ export default {
     "settings.input.mouse.accel.desc": "Comportamiento del puntero",
     "settings.input.mouse.natural": "Desplazamiento natural",
     "settings.input.mouse.natural.desc": "Desplazar en la dirección del movimiento del contenido",
-
     "settings.input.touchpad.group": "Touchpad",
     "settings.input.touchpad.natural": "Desplazamiento natural",
     "settings.input.touchpad.natural.desc": "Mover el contenido con los dedos",
     "settings.input.touchpad.tap": "Tocar para hacer clic",
     "settings.input.touchpad.tap.desc": "Tocar el panel táctil para hacer clic",
-
     "settings.input.keyboard.group": "Teclado",
     "settings.input.keyboard.numlock": "Bloqueo numérico al iniciar",
     "settings.input.keyboard.numlock.desc": "Teclado numérico encendido por defecto",
@@ -97,10 +88,8 @@ export default {
     "settings.input.keyboard.repeat-delay.desc": "Tiempo antes de que una tecla pulsada empiece a repetirse",
     "settings.input.keyboard.repeat-rate": "Velocidad de repetición",
     "settings.input.keyboard.repeat-rate.desc": "Rapidez con la que se repite una tecla pulsada",
-
     "settings.region.title": "Idioma y región",
     "settings.region.preview": "Vista previa en vivo",
-    
     "settings.region.time.group": "Hora",
     "settings.region.time.format": "Formato de hora",
     "settings.region.time.format.desc": "En la barra, la pantalla de bloqueo y el inicio de sesión",
@@ -108,7 +97,6 @@ export default {
     "settings.region.time.12h": "12 horas (AM/PM)",
     "settings.region.time.seconds": "Mostrar segundos",
     "settings.region.time.seconds.desc": "Incluye los segundos en el reloj de la barra",
-
     "settings.region.date.group": "Fecha",
     "settings.region.date.format": "Formato de fecha",
     "settings.region.date.format.desc": "Cómo se muestra la fecha en la barra",
@@ -118,7 +106,6 @@ export default {
     "settings.region.date.long": "Largo — lunes, 6 abril",
     "settings.region.date.numeric": "Numérico — 06/04/2026",
     "settings.region.date.iso": "ISO 8601 — 2026-04-06",
-
     "settings.region.tz.group": "Zona horaria",
     "settings.region.tz.active": "Zona activa",
     "settings.region.tz.active.desc": "Zona horaria del sistema",
@@ -141,7 +128,6 @@ export default {
     "settings.region.tz.area.europe": "Europa",
     "settings.region.tz.area.indian": "Océano Índico",
     "settings.region.tz.area.pacific": "Pacífico",
-
     "settings.region.locale.group": "Idioma y formatos",
     "settings.region.locale.lang": "Idioma (locale)",
     "settings.region.locale.lang.desc": "Para todo el sistema, no solo tu cuenta. Se aplica al volver a entrar.",
@@ -151,94 +137,87 @@ export default {
     "settings.region.locale.regional": "Formato regional",
     "settings.region.locale.regional.desc": "Fechas, números, moneda y unidades. Solo tu cuenta, desde el próximo inicio de sesión.",
     "settings.region.locale.regional.same": "Igual que el idioma",
-
-
-    // Default Apps
     "settings.defaultapps.title": "Apps predeterminadas",
     "settings.defaultapps.subtitle": "Elige qué app abre cada tipo de archivo",
     "settings.defaultapps.group.web": "Web y comunicación",
     "settings.defaultapps.group.media": "Archivos y multimedia",
     "settings.defaultapps.group.text": "Texto y productividad",
-    "settings.defaultapps.browser":        "Navegador web",
-    "settings.defaultapps.browser.desc":   "Abre enlaces y páginas web",
-    "settings.defaultapps.email":          "Cliente de correo",
-    "settings.defaultapps.email.desc":     "Abre enlaces mailto:",
-    "settings.defaultapps.files":          "Gestor de archivos",
-    "settings.defaultapps.files.desc":     "Abre carpetas",
-    "settings.defaultapps.images":         "Visor de imágenes",
-    "settings.defaultapps.images.desc":    "Abre fotos e imágenes",
-    "settings.defaultapps.video":          "Reproductor de vídeo",
-    "settings.defaultapps.video.desc":     "Abre archivos de vídeo",
-    "settings.defaultapps.music":          "Reproductor de música",
-    "settings.defaultapps.music.desc":     "Abre archivos de audio",
-    "settings.defaultapps.pdf":            "Visor de PDF",
-    "settings.defaultapps.pdf.desc":       "Abre documentos PDF",
-    "settings.defaultapps.archive":        "Gestor de archivos comprimidos",
-    "settings.defaultapps.archive.desc":   "Abre archivos zip y comprimidos",
-    "settings.defaultapps.editor":         "Editor de texto",
-    "settings.defaultapps.editor.desc":    "Abre archivos de texto plano",
-    "settings.defaultapps.calendar":       "Calendario",
-    "settings.defaultapps.calendar.desc":  "Abre archivos de calendario (.ics)",
+    "settings.defaultapps.browser": "Navegador web",
+    "settings.defaultapps.browser.desc": "Abre enlaces y páginas web",
+    "settings.defaultapps.email": "Cliente de correo",
+    "settings.defaultapps.email.desc": "Abre enlaces mailto:",
+    "settings.defaultapps.files": "Gestor de archivos",
+    "settings.defaultapps.files.desc": "Abre carpetas",
+    "settings.defaultapps.images": "Visor de imágenes",
+    "settings.defaultapps.images.desc": "Abre fotos e imágenes",
+    "settings.defaultapps.video": "Reproductor de vídeo",
+    "settings.defaultapps.video.desc": "Abre archivos de vídeo",
+    "settings.defaultapps.music": "Reproductor de música",
+    "settings.defaultapps.music.desc": "Abre archivos de audio",
+    "settings.defaultapps.pdf": "Visor de PDF",
+    "settings.defaultapps.pdf.desc": "Abre documentos PDF",
+    "settings.defaultapps.archive": "Gestor de archivos comprimidos",
+    "settings.defaultapps.archive.desc": "Abre archivos zip y comprimidos",
+    "settings.defaultapps.editor": "Editor de texto",
+    "settings.defaultapps.editor.desc": "Abre archivos de texto plano",
+    "settings.defaultapps.calendar": "Calendario",
+    "settings.defaultapps.calendar.desc": "Abre archivos de calendario (.ics)",
     "settings.defaultapps.none": "Ninguna",
     "settings.defaultapps.empty": "Aún no hay ninguna app instalada que abra estos archivos y enlaces",
     "settings.defaultapps.error": "No se pudo cambiar la app predeterminada",
-
-    // Accessibility
     "settings.accessibility.title": "Accesibilidad",
     "settings.accessibility.group.vision": "Visión",
     "settings.accessibility.group.motion": "Movimiento",
-    "settings.accessibility.text-scale":        "Tamaño del texto",
-    "settings.accessibility.text-scale.desc":   "Factor de escala para todo el texto",
-    "settings.accessibility.cursor-size":       "Tamaño del cursor",
-    "settings.accessibility.cursor-size.desc":  "Tamaño del puntero del ratón",
+    "settings.accessibility.text-scale": "Tamaño del texto",
+    "settings.accessibility.text-scale.desc": "Factor de escala para todo el texto",
+    "settings.accessibility.cursor-size": "Tamaño del cursor",
+    "settings.accessibility.cursor-size.desc": "Tamaño del puntero del ratón",
     "settings.accessibility.reduce-transparency": "Reducir la transparencia",
     "settings.accessibility.reduce-transparency.desc": "La barra, el dock, los paneles y las ventanas pasan a ser opacos, sea cual sea el cristal elegido.",
-    "settings.accessibility.reduce-motion":        "Reducir el movimiento",
-    "settings.accessibility.reduce-motion.desc":        "Los paneles aparecen sin su rebote y se desactivan las animaciones de ventanas y escritorios.",
-
-    // Users
+    "settings.accessibility.reduce-motion": "Reducir el movimiento",
+    "settings.accessibility.reduce-motion.desc": "Los paneles aparecen sin su rebote y se desactivan las animaciones de ventanas y escritorios.",
     "settings.users.title": "Usuarios",
     "settings.users.group.profile": "Perfil",
     "settings.users.group.security": "Seguridad",
-    "settings.users.avatar.change":       "Cambiar…",
-    "settings.users.avatar.pick":         "Elige una foto de perfil",
-    "settings.users.avatar.filter":       "Imágenes",
-    "settings.users.avatar.crop.title":   "Ajustar foto",
-    "settings.users.avatar.crop.hint":    "Arrastra para mover · desliza para ampliar",
-    "settings.users.avatar.crop.use":     "Usar foto",
-    "settings.users.name":                "Nombre completo",
-    "settings.users.name.desc":           "Tu nombre visible para otros usuarios",
-    "settings.users.name.apply":          "Aplicar",
-    "settings.users.username":            "Nombre de usuario",
-    "settings.users.password":            "Contraseña",
-    "settings.users.password.desc":       "Abre una terminal para cambiar la contraseña",
-    "settings.users.password.change":     "Cambiar contraseña…",
-    "settings.users.password.done":       "Pulsa Enter para cerrar",
-    "settings.users.group.other":         "Otros usuarios",
-    "settings.users.other.empty":         "No hay otras cuentas de usuario",
-    "settings.users.other.add":           "Añadir usuario…",
-    "settings.users.other.admin":         "Administrador",
-    "settings.users.other.admin.tip":     "Activar/desactivar acceso de administrador (grupo wheel)",
-    "settings.users.other.delete":        "Eliminar usuario",
-    "settings.users.other.cancel":        "Cancelar",
-    "settings.users.other.create":        "Crear",
-    "settings.users.other.fullname":      "Nombre completo",
+    "settings.users.avatar.change": "Cambiar…",
+    "settings.users.avatar.pick": "Elige una foto de perfil",
+    "settings.users.avatar.filter": "Imágenes",
+    "settings.users.avatar.crop.title": "Ajustar foto",
+    "settings.users.avatar.crop.hint": "Arrastra para mover · desliza para ampliar",
+    "settings.users.avatar.crop.use": "Usar foto",
+    "settings.users.name": "Nombre completo",
+    "settings.users.name.desc": "Tu nombre visible para otros usuarios",
+    "settings.users.name.apply": "Aplicar",
+    "settings.users.username": "Nombre de usuario",
+    "settings.users.password": "Contraseña",
+    "settings.users.password.desc": "Abre una terminal para cambiar la contraseña",
+    "settings.users.password.change": "Cambiar contraseña…",
+    "settings.users.password.done": "Pulsa Enter para cerrar",
+    "settings.users.group.other": "Otros usuarios",
+    "settings.users.other.empty": "No hay otras cuentas de usuario",
+    "settings.users.other.add": "Añadir usuario…",
+    "settings.users.other.admin": "Administrador",
+    "settings.users.other.admin.tip": "Activar/desactivar acceso de administrador (grupo wheel)",
+    "settings.users.other.delete": "Eliminar usuario",
+    "settings.users.other.cancel": "Cancelar",
+    "settings.users.other.create": "Crear",
+    "settings.users.other.fullname": "Nombre completo",
     "settings.users.other.fullname.placeholder": "Ej: Ana García",
-    "settings.users.other.username":      "Nombre de usuario",
+    "settings.users.other.username": "Nombre de usuario",
     "settings.users.other.username.placeholder": "Ej: ana",
     "settings.users.other.delete.confirm.title": "Eliminar usuario",
-    "settings.users.other.delete.confirm.body":  "¿Eliminar permanentemente la cuenta y carpeta personal de",
-    "settings.users.other.err.create":    "No se pudo crear el usuario. Comprueba los permisos.",
-    "settings.users.other.err.exists":    "Ese nombre de usuario ya existe.",
-    "settings.users.other.pw":            "Contraseña",
+    "settings.users.other.delete.confirm.body": "¿Eliminar permanentemente la cuenta y carpeta personal de",
+    "settings.users.other.err.create": "No se pudo crear el usuario. Comprueba los permisos.",
+    "settings.users.other.err.exists": "Ese nombre de usuario ya existe.",
+    "settings.users.other.pw": "Contraseña",
     "settings.users.other.pw.placeholder": "Dejar en blanco para cuenta bloqueada",
-    "settings.users.other.pw2":           "Confirmar contraseña",
+    "settings.users.other.pw2": "Confirmar contraseña",
     "settings.users.other.pw2.placeholder": "Repite la contraseña",
-    "settings.users.other.err.pwmatch":   "Las contraseñas no coinciden",
-    "settings.users.other.err.pw":        "No se pudo cambiar la contraseña.",
-    "settings.users.other.err.pw-set":    "Usuario creado, pero no se pudo establecer la contraseña. Vuelve a intentarlo.",
-    "settings.users.other.pw.change":     "Cambiar contraseña",
-    "settings.users.other.pw.apply":      "Aplicar",
+    "settings.users.other.err.pwmatch": "Las contraseñas no coinciden",
+    "settings.users.other.err.pw": "No se pudo cambiar la contraseña.",
+    "settings.users.other.err.pw-set": "Usuario creado, pero no se pudo establecer la contraseña. Vuelve a intentarlo.",
+    "settings.users.other.pw.change": "Cambiar contraseña",
+    "settings.users.other.pw.apply": "Aplicar",
     "settings.users.password.subtitle": "La que usas para iniciar sesión y desbloquear la pantalla",
     "settings.users.password.current": "Contraseña actual",
     "settings.users.password.new": "Contraseña nueva",
@@ -257,8 +236,6 @@ export default {
     "settings.users.other.delete.confirm.message": "¿Eliminar a {0}?",
     "settings.users.other.delete.confirm.detail": "La cuenta «{0}» y su carpeta personal se eliminan para siempre.",
     "settings.users.crop.zoom": "Ampliación",
-
-    // --- extracted by extract-i18n.mjs ---
     "settings.about.group.nidara": "Nidara",
     "settings.about.group.environment": "Entorno",
     "settings.about.group.system": "Sistema",
@@ -348,8 +325,6 @@ export default {
     "settings.appearance.interface-font.desc": "Fuente usada en el shell y apps GTK",
     "settings.appearance.mono-font": "Fuente monoespaciada",
     "settings.appearance.mono-font.desc": "Fuente para terminales y editores de código",
-
-    // Wallpaper transitions
     "wallpaper.transition.random": "Aleatoria",
     "wallpaper.transition.none": "Ninguna",
     "wallpaper.transition.simple": "Fundido suave",
@@ -363,8 +338,6 @@ export default {
     "wallpaper.transition.right": "Desde la derecha",
     "wallpaper.transition.top": "Desde arriba",
     "wallpaper.transition.bottom": "Desde abajo",
-
-    // El fondo más allá de su imagen (#1146)
     "settings.wallpaper.fit": "Ajuste",
     "settings.wallpaper.fit.desc": "Cómo se adapta la imagen a una pantalla de otra forma",
     "settings.wallpaper.fit.fill": "Llenar la pantalla",
@@ -591,7 +564,6 @@ export default {
     "settings.notif.timeout.desc": "Tiempo que una notificación permanece en pantalla antes de ocultarse",
     "settings.notif.dnd": "No molestar",
     "settings.notif.dnd.desc": "Silencia las notificaciones emergentes. Las alertas críticas siguen mostrándose.",
-
     "settings.bar.group.items": "Controles de la barra superior",
     "settings.bar.reorder": "Reordenar en la barra",
     "settings.bar.item.clock": "Reloj",
@@ -609,7 +581,6 @@ export default {
     "settings.bar.icon-preset": "Por defecto",
     "settings.bar.icon-custom": "Icono personalizado",
     "settings.bar.icon-custom.desc": "Elige una imagen SVG o PNG, o restaura el logo de Nidara",
-
     "settings.dock.title": "Dock",
     "settings.dock.position.desc": "Dónde aparece el dock en la pantalla",
     "settings.dock.magnification.desc": "Efecto de zoom al pasar el cursor",
@@ -625,15 +596,11 @@ export default {
     "settings.dock.max-size": "Tamaño máximo",
     "settings.dock.icon-size": "Tamaño de icono",
     "settings.dock.icon-size.desc": "Tamaño base en reposo",
-
-    // Dock item menu labels
     "settings.dock.dockitem.empty-trash": "Vaciar papelera",
     "settings.dock.dockitem.close-all": "Cerrar todas",
     "settings.dock.dockitem.quit": "Salir",
     "settings.dock.dockitem.unpin": "Desanclar del dock",
     "settings.dock.dockitem.keep": "Mantener en el dock",
-
-    // Desktop (#513)
     "settings.desktop.title": "Escritorio",
     "settings.desktop.group.default": "Modo por defecto",
     "settings.desktop.group.workspaces": "Modo por escritorio",
@@ -669,38 +636,28 @@ export default {
     "settings.desktop.workspace-5.opt.default": "Por defecto",
     "settings.desktop.workspace-5.opt.floating": "Flotante",
     "settings.desktop.workspace-5.opt.tiling": "Mosaico",
-
-    // Prism (búsqueda)
     "prism.placeholder": "Buscar apps y archivos recientes…",
     "prism.section.apps": "Aplicaciones",
     "prism.section.files": "Archivos recientes",
-
-    // Workspace Overview
     "workspace.mode.floating": "Flotante",
     "workspace.mode.tiling": "Mosaico",
     "overview.workspace": "Escritorio",
     "overview.empty": "Vacío",
     "overview.window": "ventana",
     "overview.windows": "ventanas",
-
-    // Settings window chrome
     "settings.search.placeholder": "Buscar ajustes…",
-    "settings.nav.back":           "Atrás",
-    "settings.nav.forward":        "Adelante",
-    "settings.nav.menu":           "Menú",
-    "settings.window.close":       "Cerrar",
+    "settings.nav.back": "Atrás",
+    "settings.nav.forward": "Adelante",
+    "settings.nav.menu": "Menú",
+    "settings.window.close": "Cerrar",
     "settings.window.sidebar-toggle": "Mostrar u ocultar la barra lateral",
     "settings.search.view-all": "Ver todos ({count})",
     "settings.search.results": "Resultados de búsqueda",
-    "settings.search.no-results":  "Sin resultados",
-    "settings.page.load-error":    "Error al cargar la página",
-
-    // App Grid
+    "settings.search.no-results": "Sin resultados",
+    "settings.page.load-error": "Error al cargar la página",
     "app-grid.search.placeholder": "Buscar aplicaciones…",
     "app-grid.no-results": "Sin resultados",
     "app-grid.menu.pin": "Anclar en dock",
-
-    // Dock special item names and menu
     "dock.special.launcher.name": "Aplicaciones",
     "dock.special.trash.name": "Papelera",
     "dock.special.home.label": "Archivos",
@@ -714,7 +671,6 @@ export default {
     "dock.menu.minimize": "Minimizar",
     "dock.menu.restore": "Restaurar",
     "dock.menu.dock-settings": "Ajustes del Dock…",
-
     "settings.network.group.ethernet": "Cableada (Ethernet)",
     "settings.network.group.wireless": "Inalámbrica",
     "settings.network.group.access-points": "Puntos de acceso cercanos",
@@ -876,8 +832,6 @@ export default {
     "settings.widgets.category.system": "Sistema",
     "settings.widgets.category.utilities": "Utilidades",
     "settings.widgets.category.media": "Multimedia",
-
-    // AI
     "settings.ai.title": "IA",
     "settings.ai.group.access": "Acceso al escritorio",
     "settings.ai.group.access.scope": "Activar un permiso requiere tu contraseña. Nidara solo puede aislar a los agentes que inicia en un entorno restringido. Los que abres por tu cuenta quedan fuera, aunque usen MCP.",
@@ -913,8 +867,6 @@ export default {
     "settings.ai.state-read.value": "Siempre disponible",
     "settings.ai.connect-agent": "Conecta tu agente",
     "settings.ai.connect-agent.desc": "Dile a tu agente de IA que registre el servidor MCP descrito en este fichero — funciona desde cualquier cliente MCP",
-
-    // Asistente integrado — el cerebro (BYOK); la clave vive en el llavero, nunca en ficheros
     "settings.ai.brain.group": "Asistente",
     "settings.ai.brain.group.scope": "Con qué modelo habla el Asistente de Nidara y qué clave usa. Los clientes conectados traen su propio modelo y su propia clave.",
     "settings.ai.brain.provider": "Proveedor",
@@ -944,17 +896,11 @@ export default {
     "settings.ai.brain.key.replaced": "Clave sustituida: la anterior de este proveedor ya no está.",
     "settings.ai.brain.key.cleared": "Clave olvidada. El asistente no podrá usar este proveedor hasta que guardes otra.",
     "settings.ai.brain.key.failed": "No se pudo escribir en el llavero. La clave no se ha guardado.",
-
-    // Asistente integrado — la señal visual mientras trabaja (core/AgentGlow.ts)
     "settings.ai.group.signal": "Mientras trabaja",
     "settings.ai.group.signal.scope": "Qué te enseña el escritorio mientras el Asistente hace algo, para que distingas su trabajo del tuyo.",
     "settings.ai.assistant-glow": "Iluminar la ventana en la que trabaja",
     "settings.ai.assistant-glow.desc": "El borde de la ventana enfocada se ilumina mientras dura el turno, y da una vuelta cuando el Asistente toma posesión de una ventana. Necesita Hyprland 0.56 o posterior.",
-
-    // Insignia del cursor falso del agente (surfaces/agent-pointer/)
     "agentPointer.badge": "IA",
-
-    // System menu
     "bar.system-menu.about": "Acerca de este equipo",
     "bar.system-menu.settings": "Configuración del sistema…",
     "bar.system-menu.lock": "Bloquear pantalla",
@@ -970,8 +916,6 @@ export default {
     "bar.system-menu.confirm.action.logout": "Cerrar sesión",
     "bar.system-menu.confirm.action.restart": "Reiniciar",
     "bar.system-menu.confirm.action.shutdown": "Apagar",
-
-    // Bar tooltips (every capsule has one; widgets and tray items bring their own)
     "bar.tooltip.system-menu": "Menú del sistema",
     "bar.tooltip.search": "Buscar",
     "bar.tooltip.control-center": "Centro de control",
@@ -979,8 +923,6 @@ export default {
     "bar.tooltip.overflow.hide": "Volver a ocultar iconos",
     "bar.tooltip.notifications.one": "1 notificación",
     "bar.tooltip.notifications.other": "%d notificaciones",
-
-    // Window menu (AppTitle)
     "bar.window-menu.fullscreen": "Pantalla completa",
     "bar.window-menu.minimize": "Minimizar",
     "bar.window-menu.maximize": "Maximizar",
@@ -994,8 +936,6 @@ export default {
     "bar.window-menu.group.create": "Crear grupo",
     "bar.window-menu.group.move-out": "Sacar del grupo",
     "bar.window-menu.group.ungroup": "Deshacer grupo",
-
-    // Widget names (bar + settings panel)
     "widget.bluetooth.name": "Bluetooth",
     "widget.bluetooth.sub.active": "Activo",
     "widget.bluetooth.sub.inactive": "Inactivo",
@@ -1006,26 +946,16 @@ export default {
     "widget.cpu-memory.name": "CPU y memoria",
     "widget.cpu-memory.cpu": "CPU",
     "widget.cpu-memory.ram": "RAM",
-
-    // Ethernet bar popover rows
     "widget.ethernet.row.interface": "Interfaz",
     "widget.ethernet.row.status": "Estado",
     "widget.ethernet.row.speed": "Velocidad",
-
-    // Wi-Fi bar popover rows
     "widget.wifi.no-networks": "No hay redes al alcance",
     "widget.wifi.known": "Redes conocidas",
     "widget.wifi.others": "Otras redes",
     "widget.wifi.settings": "Ajustes de red…",
-
-    // Activity Island — captura de pantalla en curso
     "island.recording.title": "Grabando la pantalla",
-
-    // Battery widget
     "island.battery.critical": "Batería críticamente baja",
     "island.battery.hint": "Conecta el cargador",
-
-    // Activity Island — el asistente integrado
     "island.agent.title": "Asistente",
     "island.agent.status.idle": "Asistente",
     "island.agent.status.thinking": "Pensando…",
@@ -1094,25 +1024,17 @@ export default {
     "widget.brightness.name": "Brillo",
     "widget.night-light.name": "Luz nocturna",
     "widget.night-light.sub.off": "Apagada",
-
-    // Control Center — Ethernet toggle
     "cc.ethernet.name": "Ethernet",
     "cc.ethernet.sub.no-cable": "Sin cable",
     "cc.ethernet.sub.disconnected": "Desconectada",
     "cc.ethernet.sub.connected": "Conectada",
-
-    // Control Center — Wi-Fi toggle
     "cc.wifi.name": "Wi-Fi",
     "cc.wifi.sub.off": "Off",
     "cc.wifi.sub.disconnected": "Sin conexión",
-
-    // Control Center — Focus/DnD toggle
     "cc.focus.name": "Concentración",
     "cc.focus.title.on": "Enfoque",
     "cc.focus.title.off": "Enfoque",
     "cc.focus.sub.on": "No molestar",
-
-    // Control Center — Island grid
     "cc.menu.size.small": "Pequeño",
     "cc.grid.done": "Listo",
     "cc.detail.mute": "Silenciar",
@@ -1131,48 +1053,36 @@ export default {
     "cc.menu.details": "Mostrar detalles",
     "cc.menu.remove": "Quitar",
     "cc.menu.size-full": "Sin espacio",
-
-    // Control Center — Volume widget
     "cc.volume.name": "Volumen",
-
-    // Control Center — Media widget
     "cc.media.name": "Multimedia",
     "cc.media.no-media": "Sin reproducción",
     "cc.media.source": "Origen del audio",
     "cc.media.source.auto": "Automático",
-
-    // Control Center — status banner (REC / AI indicators)
     "cc.status.stop": "Detener",
     "cc.status.recording.label": "Grabación de pantalla",
     "cc.status.recording.detail": "Capturando la pantalla",
     "cc.status.ai.label": "Control por IA",
     "cc.status.ai.armed": "Con permiso para controlar tus aplicaciones",
     "cc.status.ai.active": "Controlando aplicaciones ahora mismo",
-
-    // Notification Center
     "nc.time.now": "ahora",
     "nc.empty": "No hay notificaciones",
     "nc.clear-all": "Borrar notificaciones",
-
-    // Gaming
-    "settings.gaming.title":                     "Gaming",
-    "settings.gaming.group.wallpaper":                       "Fondo de pantalla",
-    "settings.gaming.group.performance":                     "Rendimiento",
-    "settings.gaming.group.notifications":                   "Notificaciones",
-    "settings.gaming.mode.artwork":                          "Arte del juego",
-    "settings.gaming.mode.custom":                           "Personalizado",
-    "settings.gaming.mode.none":                             "Sin cambio",
-    "settings.gaming.wallpaper-mode":              "Fondo de pantalla",
-    "settings.gaming.wallpaper-mode.desc":               "Qué mostrar al lanzar un juego",
-    "settings.gaming.custom-wallpaper":            "Imagen",
-    "settings.gaming.custom-wallpaper.desc":             "Fondo de pantalla para todos los juegos",
-    "settings.gaming.performance-profile":         "Perfil de alto rendimiento",
-    "settings.gaming.performance-profile.desc":          "Activa automáticamente el perfil de rendimiento al lanzar un juego",
-    "settings.gaming.silence-notifications":       "Silenciar notificaciones",
-    "settings.gaming.silence-notifications.desc":        "Mientras juegas. Las alertas críticas se muestran igual",
-    "settings.gaming.dialog.wallpaper":    "Seleccionar fondo de pantalla",
-    // XDG portal consent prompts (surfaces/consent) — fallback button labels only;
-    // the frontend normally supplies its own, already translated.
+    "settings.gaming.title": "Gaming",
+    "settings.gaming.group.wallpaper": "Fondo de pantalla",
+    "settings.gaming.group.performance": "Rendimiento",
+    "settings.gaming.group.notifications": "Notificaciones",
+    "settings.gaming.mode.artwork": "Arte del juego",
+    "settings.gaming.mode.custom": "Personalizado",
+    "settings.gaming.mode.none": "Sin cambio",
+    "settings.gaming.wallpaper-mode": "Fondo de pantalla",
+    "settings.gaming.wallpaper-mode.desc": "Qué mostrar al lanzar un juego",
+    "settings.gaming.custom-wallpaper": "Imagen",
+    "settings.gaming.custom-wallpaper.desc": "Fondo de pantalla para todos los juegos",
+    "settings.gaming.performance-profile": "Perfil de alto rendimiento",
+    "settings.gaming.performance-profile.desc": "Activa automáticamente el perfil de rendimiento al lanzar un juego",
+    "settings.gaming.silence-notifications": "Silenciar notificaciones",
+    "settings.gaming.silence-notifications.desc": "Mientras juegas. Las alertas críticas se muestran igual",
+    "settings.gaming.dialog.wallpaper": "Seleccionar fondo de pantalla",
     "consent.allow": "Permitir",
     "consent.deny": "Denegar",
     "share.title": "Elige qué compartir",
@@ -1181,8 +1091,6 @@ export default {
     "share.windows": "Ventanas",
     "share.cancel": "Cancelar",
     "share.share": "Compartir",
-
-    // Development mode: CRITICALs in the shell log (core/DevLogWatch.ts)
     "dev.log.critical.one": "Un CRITICAL en el log",
     "dev.log.critical.other": "%d tipos de CRITICAL en el log",
     "dev.log.critical.hint": "Modo desarrollo · detalle: nidara-doctor --log",
@@ -1255,8 +1163,6 @@ export default {
     "shell.cc.screenshot-failed": "No se pudo hacer la captura",
     "shell.prompt.pin": "PIN",
     "shell.bar.workspace-short": "Escr.",
-
-    // The lock screen (apps/lockscreen, #1195).
     "lock.title": "Pantalla de bloqueo",
     "lock.password": "Contraseña",
     "lock.unlock": "Desbloquear",
@@ -1284,5 +1190,5 @@ export default {
     "lock.caps-lock": "Bloq Mayús activado",
     "lock.media.previous": "Anterior",
     "lock.media.play-pause": "Reproducir o pausar",
-    "lock.media.next": "Siguiente",
+    "lock.media.next": "Siguiente"
 }

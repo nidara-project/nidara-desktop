@@ -1,6 +1,4 @@
-export default {
-
-    // Native file chooser.
+{
     "fileChooser.open": "開く",
     "fileChooser.files": "ファイル",
     "fileChooser.location": "場所",
@@ -33,8 +31,6 @@ export default {
     "fileChooser.replaceTitle": "「{name}」を置き換えますか？",
     "fileChooser.replaceMessage": "「{folder}」に同じ名前のファイルがすでにあります。置き換えると内容が上書きされます。",
     "fileChooser.replace": "置き換える",
-
-    // Native session energy notifications.
     "power1.alert.low": "バッテリー残量が少なくなっています",
     "power1.alert.critical": "バッテリー残量がわずかです",
     "power1.alert.remaining": "残り {percent}%",
@@ -48,7 +44,6 @@ export default {
     "power1.device.headphones": "ヘッドホン",
     "power1.device.phone": "電話",
     "power1.device.peripheral": "周辺機器",
-
     "settings.native.application": "設定",
     "settings.native.pages": "設定ページ",
     "settings.native.content": "内容",
@@ -68,9 +63,7 @@ export default {
     "settings.native.font.loading": "フォントを読み込み中…",
     "settings.native.cancel": "キャンセル",
     "settings.native.select": "選択",
-
     "settings.input.title": "デバイス",
-
     "settings.input.mouse.group": "マウス",
     "settings.input.mouse.speed": "ポインター速度",
     "settings.input.mouse.speed.desc": "トラッキング感度を調整します",
@@ -78,13 +71,11 @@ export default {
     "settings.input.mouse.accel.desc": "ポインターの加速動作",
     "settings.input.mouse.natural": "ナチュラルスクロール",
     "settings.input.mouse.natural.desc": "コンテンツの移動方向にスクロールします",
-
     "settings.input.touchpad.group": "トラックパッド",
     "settings.input.touchpad.natural": "ナチュラルスクロール",
     "settings.input.touchpad.natural.desc": "指でコンテンツを動かします",
     "settings.input.touchpad.tap": "タップでクリック",
     "settings.input.touchpad.tap.desc": "トラックパッドをタップしてクリックします",
-
     "settings.input.keyboard.group": "キーボード",
     "settings.input.keyboard.numlock": "起動時に NumLock を有効化",
     "settings.input.keyboard.numlock.desc": "テンキーを既定で有効にします",
@@ -94,10 +85,8 @@ export default {
     "settings.input.keyboard.repeat-delay.desc": "キーを押し続けてからリピートが始まるまでの時間",
     "settings.input.keyboard.repeat-rate": "リピート速度",
     "settings.input.keyboard.repeat-rate.desc": "キーを押し続けたときのリピート速度",
-
     "settings.region.title": "言語と地域",
     "settings.region.preview": "リアルタイムプレビュー",
-
     "settings.region.time.group": "時刻",
     "settings.region.time.format": "時刻の形式",
     "settings.region.time.format.desc": "バー、ロック画面、ログイン画面",
@@ -105,7 +94,6 @@ export default {
     "settings.region.time.12h": "12 時間表示(午前/午後)",
     "settings.region.time.seconds": "秒を表示",
     "settings.region.time.seconds.desc": "バーの時計に秒を表示します",
-
     "settings.region.date.group": "日付",
     "settings.region.date.format": "日付の形式",
     "settings.region.date.format.desc": "バーでの日付の表示形式",
@@ -115,7 +103,6 @@ export default {
     "settings.region.date.long": "フル — 4月6日 月曜日",
     "settings.region.date.numeric": "数字 — 2026年04月06日",
     "settings.region.date.iso": "ISO 8601 — 2026-04-06",
-
     "settings.region.tz.group": "タイムゾーン",
     "settings.region.tz.active": "現在のタイムゾーン",
     "settings.region.tz.active.desc": "システムのタイムゾーン",
@@ -123,7 +110,6 @@ export default {
     "settings.region.tz.change.desc": "IANA タイムゾーンを入力または選択します",
     "settings.region.tz.apply": "適用",
     "settings.region.tz.placeholder": "例:Asia/Tokyo",
-
     "settings.region.locale.group": "言語と形式",
     "settings.region.locale.lang": "言語(ロケール)",
     "settings.region.locale.lang.desc": "アカウントだけでなくシステム全体に適用されます。次回ログイン時に反映されます。",
@@ -132,9 +118,6 @@ export default {
     "settings.region.locale.regional": "地域設定の形式",
     "settings.region.locale.regional.desc": "日付、数値、通貨、単位。自分のアカウントのみ、次回ログインから反映されます。",
     "settings.region.locale.regional.same": "言語と同じ",
-
-
-    // Default Apps
     "settings.defaultapps.title": "既定のアプリ",
     "settings.defaultapps.subtitle": "各ファイル形式を開くアプリを選択します",
     "settings.defaultapps.group.web": "ウェブとコミュニケーション",
@@ -160,8 +143,6 @@ export default {
     "settings.defaultapps.editor.desc": "プレーンテキストファイルを開きます",
     "settings.defaultapps.calendar": "カレンダー",
     "settings.defaultapps.calendar.desc": "カレンダーファイル(.ics)を開きます",
-
-    // Accessibility
     "settings.accessibility.title": "アクセシビリティ",
     "settings.accessibility.group.vision": "視覚",
     "settings.accessibility.group.motion": "モーション",
@@ -173,8 +154,6 @@ export default {
     "settings.accessibility.reduce-transparency.desc": "ガラス質感の設定にかかわらず、バー、ドック、パネル、ウィンドウが不透明になります。",
     "settings.accessibility.reduce-motion": "視差効果を減らす",
     "settings.accessibility.reduce-motion.desc": "パネルは効果なしで表示され、ウィンドウとデスクトップのアニメーションが無効になります。",
-
-    // Users
     "settings.users.title": "ユーザー",
     "settings.users.group.profile": "プロフィール",
     "settings.users.group.security": "セキュリティ",
@@ -217,8 +196,6 @@ export default {
     "settings.users.other.err.pw-set": "ユーザーは作成されましたが、パスワードを設定できませんでした。もう一度お試しください。",
     "settings.users.other.pw.change": "パスワードを変更",
     "settings.users.other.pw.apply": "適用",
-
-    // About
     "settings.about.group.nidara": "Nidara",
     "settings.about.group.environment": "環境",
     "settings.about.group.system": "システム",
@@ -248,8 +225,6 @@ export default {
     "settings.about.update": "ソフトウェアアップデート",
     "settings.about.update.up-to-date": "最新バージョンです",
     "settings.about.update.available.desc": "ターミナルで `nidara-update` を実行して更新します",
-
-    // Appearance
     "settings.appearance.group.base-style": "基本スタイル",
     "settings.appearance.group.theme": "テーマ",
     "settings.appearance.group.windows": "ウィンドウ",
@@ -299,8 +274,6 @@ export default {
     "settings.appearance.interface-font.desc": "シェルと GTK アプリで使用するフォント",
     "settings.appearance.mono-font": "等幅フォント",
     "settings.appearance.mono-font.desc": "ターミナルとコードエディター用のフォント",
-
-    // Wallpaper transitions
     "wallpaper.transition.random": "ランダム",
     "wallpaper.transition.none": "なし",
     "wallpaper.transition.simple": "ソフトフェード",
@@ -314,8 +287,6 @@ export default {
     "wallpaper.transition.right": "右から",
     "wallpaper.transition.top": "上から",
     "wallpaper.transition.bottom": "下から",
-
-    // Apps
     "settings.apps.choose-image": "画像を選択…",
     "settings.apps.restore": "元に戻す",
     "settings.apps.subtitle": "インストール済みアプリのアイコンをカスタマイズします",
@@ -352,8 +323,6 @@ export default {
     "settings.apps.filter.images": "SVG / PNG 画像",
     "settings.apps.detail.group.icon": "アイコン",
     "settings.apps.detail.icon.desc": "SVG または PNG 画像を選択するか、テーマアイコンに戻します",
-
-    // Audio
     "settings.audio.group.output": "出力デバイス",
     "settings.audio.group.input": "入力デバイス",
     "settings.audio.error.no-service": "オーディオサービスが利用できません",
@@ -364,8 +333,6 @@ export default {
     "settings.audio.btn.set-default": "既定に設定",
     "settings.audio.group.apps": "アプリの音量",
     "settings.audio.no-apps": "音声を再生中のアプリはありません",
-
-    // Autostart
     "settings.autostart.group.entries": "スタートアップアプリ",
     "settings.autostart.subtitle": "起動時に開始するアプリを選択します",
     "settings.autostart.add": "追加",
@@ -377,8 +344,6 @@ export default {
     "settings.autostart.title": "自動起動",
     "settings.autostart.tooltip.remove": "削除",
     "settings.autostart.entry.placeholder": "コマンド(例:nm-applet)",
-
-    // Bluetooth
     "settings.bluetooth.group.search": "デバイスを検索",
     "settings.bluetooth.group.detected": "検出されたデバイス",
     "settings.bluetooth.group.paired": "ペアリング済みデバイス",
@@ -402,13 +367,9 @@ export default {
     "settings.bluetooth.pairing.enter-passkey": "デバイスに表示されている 6 桁のコードを入力してください:",
     "settings.bluetooth.pairing.enter-pin": "デバイスの PIN コードを入力してください:",
     "settings.bluetooth.pairing.authorize": "このデバイスがこのコンピューターへの接続を要求しています。",
-
-    // Control Center
     "settings.widgets.tooltip.no-space": "スペースが不足しています — 先に項目を削除してください",
     "settings.widgets.tooltip.cc-fixed": "常にコントロールセンターに表示されます — 移動とサイズ変更はできますが、削除はできません",
     "settings.widgets.tooltip.no-hardware": "このデバイスには対応ハードウェアが検出されません",
-
-    // Display
     "settings.display.error.no-monitors": "モニターが検出されません。",
     "settings.display.native.projection": "表示モード",
     "settings.display.native.arrangement": "配置 · 画面をドラッグするか位置の設定を使用",
@@ -452,8 +413,6 @@ export default {
     "settings.display.vrr.off": "無効",
     "settings.display.vrr.always": "常に",
     "settings.display.vrr.fullscreen": "全画面表示時のみ",
-
-    // Dock
     "settings.dock.group.behavior": "動作",
     "settings.dock.group.effects": "エフェクト",
     "settings.dock.group.geometry": "サイズと形状",
@@ -468,7 +427,6 @@ export default {
     "settings.notif.timeout.desc": "ポップアップが非表示になるまで画面に表示され続ける時間",
     "settings.notif.dnd": "サイレント",
     "settings.notif.dnd.desc": "通知のポップアップを表示しません。重要な通知は表示されます。",
-
     "settings.ai.title": "AI",
     "settings.ai.group.access": "デスクトップへのアクセス",
     "settings.ai.group.other-apps": "他のアプリ",
@@ -490,10 +448,7 @@ export default {
     "settings.ai.state-read.desc": "上記の設定に関わらず、`dumpState` と nidara-doctor は常に利用できます",
     "settings.ai.connect-agent": "エージェントを接続",
     "settings.ai.connect-agent.desc": "AI エージェントに、このファイルに記載された MCP サーバーを登録するよう指示してください — どの MCP クライアントからでも利用できます",
-
-    // Badge on the fake AI cursor (surfaces/agent-pointer/)
     "agentPointer.badge": "AI",
-
     "settings.bar.title": "トップバー",
     "settings.bar.group.layout": "レイアウト",
     "settings.bar.app-title": "アクティブなアプリのタイトル",
@@ -502,7 +457,6 @@ export default {
     "settings.bar.icon-preset": "既定",
     "settings.bar.icon-custom": "カスタムアイコン",
     "settings.bar.icon-custom.desc": "SVG または PNG 画像を選択するか、Nidara のロゴにリセットします",
-
     "settings.dock.title": "Dock",
     "settings.dock.position.desc": "画面上で Dock が表示される位置",
     "settings.dock.magnification.desc": "ホバー時の拡大効果",
@@ -518,8 +472,6 @@ export default {
     "settings.dock.max-size": "最大サイズ",
     "settings.dock.icon-size": "アイコンサイズ",
     "settings.dock.icon-size.desc": "通常時の基本サイズ",
-
-    // Network
     "settings.network.group.ethernet": "有線(イーサネット)",
     "settings.network.group.wireless": "ワイヤレス",
     "settings.network.group.access-points": "近くのアクセスポイント",
@@ -591,8 +543,6 @@ export default {
     "settings.network.vpn.btn.connecting": "接続中…",
     "widget.vpn.name": "VPN",
     "widget.vpn.sub.disconnected": "未接続",
-
-    // Power
     "settings.power.group.idle": "アイドルとロック",
     "settings.power.group.profile": "パフォーマンスプロファイル",
     "settings.power.profile.power-saver": "省電力",
@@ -614,8 +564,6 @@ export default {
     "settings.power.screen-off": "画面をオフにする",
     "settings.power.lock": "セッションをロック",
     "settings.power.suspend": "サスペンド",
-
-    // Widgets
     "settings.widgets.show-in-bar": "バーに表示",
     "settings.widgets.show-in-cc": "コントロールセンターに表示",
     "settings.widgets.col.bar": "バー",
@@ -632,51 +580,37 @@ export default {
     "cc.status.ai.label": "AI による操作",
     "cc.status.ai.armed": "アプリの操作が許可されています",
     "cc.status.ai.active": "現在アプリを操作中です",
-
-    // Dock item context menu
     "settings.dock.dockitem.empty-trash": "ゴミ箱を空にする",
     "settings.dock.dockitem.close-all": "すべて閉じる",
     "settings.dock.dockitem.quit": "終了",
     "settings.dock.dockitem.unpin": "Dock から削除",
     "settings.dock.dockitem.keep": "Dock に保持",
-
-    // Prism (search)
     "prism.placeholder": "アプリと最近のファイルを検索…",
     "prism.section.apps": "アプリケーション",
     "prism.section.files": "最近使ったファイル",
-
-    // Workspace Overview
     "overview.workspace": "デスクトップ",
     "overview.empty": "空",
     "overview.window": "個のウィンドウ",
     "overview.windows": "個のウィンドウ",
-
-    // Settings window chrome
     "settings.search.placeholder": "設定を検索…",
-    "settings.nav.back":           "戻る",
-    "settings.nav.forward":        "進む",
-    "settings.nav.menu":           "メニュー",
-    "settings.window.close":       "閉じる",
+    "settings.nav.back": "戻る",
+    "settings.nav.forward": "進む",
+    "settings.nav.menu": "メニュー",
+    "settings.window.close": "閉じる",
     "settings.window.sidebar-toggle": "サイドバーの表示・非表示",
     "settings.search.view-all": "すべて表示（{count}）",
     "settings.search.results": "検索結果",
-    "settings.search.no-results":  "結果なし",
-    "settings.page.load-error":    "ページの読み込みに失敗しました",
-
-    // App Grid
+    "settings.search.no-results": "結果なし",
+    "settings.page.load-error": "ページの読み込みに失敗しました",
     "app-grid.search.placeholder": "アプリを検索…",
     "app-grid.no-results": "結果なし",
     "app-grid.menu.pin": "Dock に追加",
-
-    // Dock special item names and menu
     "dock.special.launcher.name": "アプリケーション",
     "dock.special.trash.name": "ゴミ箱",
     "dock.special.home.label": "ファイル",
     "dock.menu.open": "開く",
     "dock.menu.close-window": "ウィンドウを閉じる",
     "dock.menu.window-of": "ウィンドウ:",
-
-    // System menu
     "bar.system-menu.about": "このコンピューターについて",
     "bar.system-menu.settings": "システム設定…",
     "bar.system-menu.lock": "画面をロック",
@@ -692,8 +626,6 @@ export default {
     "bar.system-menu.confirm.action.logout": "ログアウト",
     "bar.system-menu.confirm.action.restart": "再起動",
     "bar.system-menu.confirm.action.shutdown": "シャットダウン",
-
-    // Window menu (AppTitle)
     "bar.window-menu.fullscreen": "フルスクリーン",
     "bar.window-menu.center": "画面中央に配置",
     "bar.window-menu.pin": "すべてのデスクトップに固定",
@@ -702,8 +634,6 @@ export default {
     "bar.window-menu.group.create": "グループを作成",
     "bar.window-menu.group.move-out": "グループから出す",
     "bar.window-menu.group.ungroup": "グループを解除",
-
-    // Widget names (bar + settings panel)
     "widget.bluetooth.name": "Bluetooth",
     "widget.bluetooth.sub.active": "有効",
     "widget.bluetooth.sub.inactive": "無効",
@@ -714,19 +644,13 @@ export default {
     "widget.cpu-memory.name": "CPU とメモリ",
     "widget.cpu-memory.cpu": "CPU",
     "widget.cpu-memory.ram": "メモリ",
-
-    // Ethernet bar popover rows
     "widget.ethernet.row.interface": "インターフェース",
     "widget.ethernet.row.status": "状態",
     "widget.ethernet.row.speed": "速度",
-
-    // Wi-Fi bar popover rows
     "widget.wifi.no-networks": "範囲内にネットワークがありません",
     "widget.wifi.known": "既知のネットワーク",
     "widget.wifi.others": "その他のネットワーク",
     "widget.wifi.settings": "ネットワーク設定…",
-
-    // Battery widget
     "widget.battery.label.unavailable": "バッテリーが利用できません",
     "widget.battery.name": "バッテリー",
     "widget.battery.state.charged": "満充電",
@@ -757,25 +681,17 @@ export default {
     "widget.brightness.name": "明るさ",
     "widget.night-light.name": "夜間モード",
     "widget.night-light.sub.off": "オフ",
-
-    // Control Center — Ethernet toggle
     "cc.ethernet.name": "イーサネット",
     "cc.ethernet.sub.no-cable": "ケーブル未接続",
     "cc.ethernet.sub.disconnected": "未接続",
     "cc.ethernet.sub.connected": "接続済み",
-
-    // Control Center — Wi-Fi toggle
     "cc.wifi.name": "Wi-Fi",
     "cc.wifi.sub.off": "オフ",
     "cc.wifi.sub.disconnected": "未接続",
-
-    // Control Center — Focus/DnD toggle
     "cc.focus.name": "集中",
     "cc.focus.title.on": "集中",
     "cc.focus.title.off": "集中",
     "cc.focus.sub.on": "サイレント",
-
-    // Control Center — Island grid
     "cc.menu.size.small": "小",
     "cc.grid.done": "完了",
     "cc.detail.mute": "ミュート",
@@ -794,37 +710,27 @@ export default {
     "cc.menu.details": "詳細を表示",
     "cc.menu.remove": "削除",
     "cc.menu.size-full": "グリッドが満杯です",
-
-    // Control Center — Volume widget
     "cc.volume.name": "音量",
-
-    // Control Center — Media widget
     "cc.media.name": "メディア",
     "cc.media.no-media": "メディアなし",
     "cc.media.source": "オーディオソース",
     "cc.media.source.auto": "自動",
-
-    // Notification Center
     "nc.time.now": "たった今",
     "nc.empty": "通知はありません",
     "nc.clear-all": "通知をクリア",
-
-    // Gaming
-    "settings.gaming.title":                     "ゲーム",
-    "settings.gaming.group.wallpaper":                       "壁紙",
-    "settings.gaming.group.performance":                     "パフォーマンス",
-    "settings.gaming.mode.artwork":                          "ゲームアート",
-    "settings.gaming.mode.custom":                           "カスタム",
-    "settings.gaming.mode.none":                             "なし",
-    "settings.gaming.wallpaper-mode":              "壁紙",
-    "settings.gaming.wallpaper-mode.desc":               "ゲーム起動時に表示する内容",
-    "settings.gaming.custom-wallpaper":            "画像",
-    "settings.gaming.custom-wallpaper.desc":             "すべてのゲームで共通の壁紙",
-    "settings.gaming.performance-profile":         "高パフォーマンスプロファイル",
-    "settings.gaming.performance-profile.desc":          "ゲーム起動時に高パフォーマンス電源プロファイルを自動的に有効にします",
-    "settings.gaming.dialog.wallpaper":    "壁紙を選択",
-
-    // Assistant, Island & Screenrecord additions
+    "settings.gaming.title": "ゲーム",
+    "settings.gaming.group.wallpaper": "壁紙",
+    "settings.gaming.group.performance": "パフォーマンス",
+    "settings.gaming.mode.artwork": "ゲームアート",
+    "settings.gaming.mode.custom": "カスタム",
+    "settings.gaming.mode.none": "なし",
+    "settings.gaming.wallpaper-mode": "壁紙",
+    "settings.gaming.wallpaper-mode.desc": "ゲーム起動時に表示する内容",
+    "settings.gaming.custom-wallpaper": "画像",
+    "settings.gaming.custom-wallpaper.desc": "すべてのゲームで共通の壁紙",
+    "settings.gaming.performance-profile": "高パフォーマンスプロファイル",
+    "settings.gaming.performance-profile.desc": "ゲーム起動時に高パフォーマンス電源プロファイルを自動的に有効にします",
+    "settings.gaming.dialog.wallpaper": "壁紙を選択",
     "settings.display.group.all": "すべてのディスプレイ",
     "settings.ai.group.access.scope": "権限の有効化にはパスワードが必要です。Nidara が隔離できるのは、自らサンドボックス内で起動したエージェントのみです。自分で起動したクライアントは、MCP 経由でも対象外です。",
     "settings.ai.auth-pending": "認証を待っています…",
@@ -913,8 +819,6 @@ export default {
     "widget.screenrecord.settings.save-to": "保存先",
     "widget.screenrecord.settings.choose-folder": "選択…",
     "widget.screenrecord.settings.dialog.folder": "録画の保存先フォルダーを選択",
-    // XDG portal consent prompts (surfaces/consent) — fallback button labels only;
-    // the frontend normally supplies its own, already translated.
     "consent.allow": "許可",
     "consent.deny": "拒否",
     "share.title": "共有する内容を選択",
@@ -934,8 +838,6 @@ export default {
     "cc.action.move-left": "左に移動",
     "cc.action.move-right": "右に移動",
     "cc.action.resize": "サイズ変更",
-
-    // The lock screen (apps/lockscreen, #1195).
     "lock.title": "ロック画面",
     "lock.password": "パスワード",
     "lock.unlock": "ロック解除",
@@ -963,5 +865,5 @@ export default {
     "lock.caps-lock": "Caps Lock がオンです",
     "lock.media.previous": "前へ",
     "lock.media.play-pause": "再生または一時停止",
-    "lock.media.next": "次へ",
+    "lock.media.next": "次へ"
 }

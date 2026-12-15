@@ -372,10 +372,8 @@ if (BANNER_KEYS.length < 1 || !BANNER_BTN_KEY) {
 }
 
 // ── The locales ──────────────────────────────────────────────────────────────
-// Flat `"key": "value"` maps. Parsed rather than imported because they are
-// TypeScript modules and this is gjs; the parse is asserted below so a format
-// change cannot quietly turn this into a no-op.
-const LOCALE_DIR = `${REPO}/ui/shell/core/i18n/locales`
+// Flat `"key": "value"` JSON maps (i18n/README.md).
+const LOCALE_DIR = `${REPO}/i18n/locales`
 const localeNames = []
 {
     const dir = Gio.File.new_for_path(LOCALE_DIR)
@@ -383,13 +381,13 @@ const localeNames = []
     let info
     while ((info = en.next_file(null)) !== null) {
         const n = info.get_name()
-        if (n.endsWith(".ts")) localeNames.push(n.slice(0, -3))
+        if (n.endsWith(".json")) localeNames.push(n.slice(0, -5))
     }
     localeNames.sort()
 }
 
 const parseLocale = (name) => {
-    const src = read(`${LOCALE_DIR}/${name}.ts`)
+    const src = read(`${LOCALE_DIR}/${name}.json`)
     const map = {}
     // Key and value are both double-quoted; a value may contain \" and \n.
     for (const m of src.matchAll(/"((?:[^"\\]|\\.)*)"\s*:\s*"((?:[^"\\]|\\.)*)"/g)) {
@@ -400,7 +398,7 @@ const parseLocale = (name) => {
 
 const LOCALES = {}
 for (const name of localeNames) LOCALES[name] = parseLocale(name)
-if (!LOCALES.en) { printerr("no en.ts — that is the canonical key source"); system.exit(2) }
+if (!LOCALES.en) { printerr("no en.json — that is the canonical key source"); system.exit(2) }
 for (const [name, map] of Object.entries(LOCALES)) {
     const n = Object.keys(map).length
     // en.ts has ~700 keys; a parse that collapses to a handful is the failure mode
