@@ -293,7 +293,7 @@ pub struct Hub {
     /// The glyphs drawn for our own entries in the dock's ink (`inked_fallback`), by dock id,
     /// kept with what each was made from, so the same picture is handed out until the theme,
     /// the size or the skin changes.
-    inked: std::cell::RefCell<HashMap<String, (crate::icon_memory::Key, bool, Arc<Raster>)>>,
+    inked: std::cell::RefCell<HashMap<String, Inked>>,
     trash: Option<crate::trash::TrashState>,
     apps_conn: Option<zbus::blocking::Connection>,
     tokens: Option<Arc<Value>>,
@@ -338,6 +338,9 @@ pub fn focus_output<'a>(windows: &[HyaloWindow], outputs: &'a [String]) -> Optio
 }
 
 /// Every window gets ONE publishing dock: its own output's, else the first remaining one.
+/// An inked glyph, with the key and the skin it was painted from.
+type Inked = (crate::icon_memory::Key, bool, Arc<Raster>);
+
 /// A glyph to read: its icon theme, its name and extra theme directories.
 type Glyph = (String, &'static str, Vec<std::path::PathBuf>);
 
