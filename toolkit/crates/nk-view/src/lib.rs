@@ -39,6 +39,7 @@ mod state;
 mod tokens;
 mod view;
 
+mod color_dialog;
 mod file_views;
 mod font_dialog;
 mod icon_grid;
@@ -58,6 +59,7 @@ pub use sidebar_layout::{BACK, Band, FORWARD, SIDEBAR, Sidebar, SidebarLabels};
 /// sidebar and its navigation, the standard dialogs, the file views, and the shell's cards,
 /// tiles, icon grid and choosers.
 pub mod assemblies {
+    pub use crate::color_dialog::{ColorDialog, ColorDialogLabels};
     pub use crate::components::WindowEntry;
     pub use crate::file_views::{FileList, PathBar, PlacesSidebar};
     pub use crate::font_dialog::{FontChoice, FontDialog, FontDialogLabels, FontSize};
@@ -98,7 +100,8 @@ pub mod node {
 }
 mod widgets;
 pub use widgets::{
-    Adaptive, Arrangement, Avatar, Badge, Button, CheckButton, Column, ControlArea, ControlRange,
+    Adaptive, Arrangement, Avatar, Badge, Button, CheckButton, ColorEditor, ColorEditorLabels,
+    Column, ControlArea, ControlRange,
     CountBadge, Crop, DeckPage, DropDown, EmptyState, Entry, Expander, Field, FieldState,
     FontButton, Grid, Group, Image, ImageCropper, Label, ListBox, ListBoxOption, ListRow, ListView,
     MenuButton, MenuItem, MenuSeparator, NavPage, NavigationStack, Overlay, PageDeck, Pane,
@@ -128,7 +131,7 @@ mod tests;
 
 pub use components::{ButtonAppearance, ComponentLook, Drawing, Part};
 
-pub use components::{HostRequest, RequestSink, Secret, Value};
+pub use components::{HostRequest, Hsv, RequestSink, Secret, Value};
 
 #[cfg(test)]
 mod editable_tests;

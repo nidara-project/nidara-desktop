@@ -180,6 +180,8 @@ pub struct Model {
     pub list_opened: u32,
     pub files: crate::files::Browser,
     pub font: nk::assemblies::FontChoice,
+    /// The colour the Swatches page's editor and colour dialog hold.
+    pub color: nk::Hsv,
     /// The entry chosen in the Window page's sample sidebar.
     pub window_side: String,
     /// What the sample sidebar's search field holds.
@@ -243,6 +245,7 @@ impl Default for Model {
                 "Inter Variable",
                 nk::assemblies::FontSize::Points(11.),
             ),
+            color: nk::Hsv::from_rgb([0x00, 0x88, 0xff]),
             window_side: "home".into(),
             window_search: String::new(),
             modal_answers: 0,
@@ -1860,9 +1863,30 @@ fn swatches(m: &Model, t: &TypeScale, colors: &[(String, nk_render::Color)]) -> 
         ],
     )
     .gap(Space::S2);
+    let any = nk::Column::new(
+        "sw/any",
+        vec![
+            nk::ColorEditor::new("sw/any/editor", "color-edit", m.color).into(),
+            nk::Label::new(
+                "sw/any/said",
+                format!("The editor holds {}", m.color.hex()),
+                t.style(Type::Small, Weight::Regular),
+            )
+            .ink(Ink::Secondary)
+            .into(),
+            content_button("sw/any/dialog", "Choose a colour…", "color-open", t).into(),
+        ],
+    )
+    .gap(Space::S2);
     vec![
         section("sw-states", "Swatches in every state", t, states.into()),
         section("sw-live", "Try it", t, live.into()),
+        section(
+            "sw-any",
+            "Any colour: drag the area or the hue, or use the arrows",
+            t,
+            any.into(),
+        ),
     ]
 }
 
@@ -4035,6 +4059,8 @@ mod catalogue_tests {
             "how a Shape::Line moves from one pixel to the next",
         ),
         ("assemblies::FontChoice", "what a FontDialog chose"),
+        ("assemblies::ColorDialogLabels", "a ColorDialog's words"),
+        ("ColorEditorLabels", "a ColorEditor's words"),
         ("assemblies::FontDialogLabels", "a FontDialog's words"),
         ("assemblies::FontSize", "a FontDialog's size"),
         ("assemblies::Shortcut", "one row a ShortcutsDialog lists"),

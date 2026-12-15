@@ -1069,6 +1069,52 @@ pub fn cropper_from(component: &Value) -> Result<CropperStyle, String> {
     })
 }
 
+/// The colour editor's (`components.json` `color`, from `toolkit/tokens/color.json`):
+/// `nk::ColorEditor` and `nk::assemblies::ColorDialog`, the area's height, its thumb and
+/// how far a key moves it, and the side of the chosen colour's sample.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ColorStyle {
+    /// The saturation and brightness area's height; it is as wide as it is given.
+    pub plane: f64,
+    /// The thumb's diameter, on the area and on the hue slider.
+    pub thumb: f64,
+    /// The thumb's ring, over whatever colour is under it.
+    pub edge: Color,
+    pub edge_width: f64,
+    /// A hairline round the ring, so a white ring reads on a pale colour.
+    pub outline: Color,
+    /// The share of the area one arrow press moves the thumb.
+    pub key_step: f64,
+    /// The share a Page Up or Page Down moves it.
+    pub page_step: f64,
+    /// The side of the chosen colour's sample beside its #hex field.
+    pub preview: f64,
+}
+pub fn color_from(component: &Value) -> Result<ColorStyle, String> {
+    let n = |k: &str| {
+        component[k]
+            .as_f64()
+            .filter(|v| v.is_finite() && *v > 0.)
+            .ok_or_else(|| format!("color: no {k}"))
+    };
+    let colour = |k: &str| {
+        component[k]
+            .as_str()
+            .ok_or_else(|| format!("color: no {k}"))
+            .and_then(parse_color)
+    };
+    Ok(ColorStyle {
+        plane: n("plane")?,
+        thumb: n("thumb")?,
+        edge: colour("edge")?,
+        edge_width: n("edgeWidth")?,
+        outline: colour("outline")?,
+        key_step: n("keyStep")?,
+        page_step: n("pageStep")?,
+        preview: n("preview")?,
+    })
+}
+
 /// The checkbox's and the radio's mark (`components.json` `check`, `toolkit/tokens/check.json`):
 /// a CheckButton's, off glass. The view paints its fill, border and states itself.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -1676,6 +1722,8 @@ pub struct Tokens {
     pub chooser: ChooserStyle,
     /// The image cropper's (`toolkit/tokens/cropper.json`).
     pub cropper: CropperStyle,
+    /// The colour editor's (`toolkit/tokens/color.json`).
+    pub color: ColorStyle,
     pub check: CheckStyle,
     pub button: ButtonStyle,
     pub dropdown: DropdownStyle,

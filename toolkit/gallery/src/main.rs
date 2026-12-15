@@ -261,7 +261,7 @@ impl Gallery {
                 return;
             }
             "dialog-open" | "alert-open" | "alert-timed" | "alert-delete" | "dialog-invalid"
-            | "font-open" | "shortcuts-open" => {
+            | "font-open" | "color-open" | "shortcuts-open" => {
                 self.dialog_request = Some((a.key, action.to_owned()));
                 return;
             }
@@ -272,6 +272,11 @@ impl Gallery {
             }
             "list-open" => {
                 self.model.list_opened += 1;
+            }
+            "color-edit" => {
+                if let Some(color) = nk::ColorEditor::apply(self.model.color, a.value.as_ref()) {
+                    self.model.color = color;
+                }
             }
             "toast-show" => {
                 self.model.toasts += 1;

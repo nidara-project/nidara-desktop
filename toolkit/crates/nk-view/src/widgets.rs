@@ -1235,6 +1235,89 @@ impl From<ImageCropper> for Node {
         Node::cropper(c.0)
     }
 }
+/// Localizable words of a colour editor: what a reader calls its area, the area's two axes
+/// and its hue slider.
+#[derive(Clone, Debug)]
+pub struct ColorEditorLabels {
+    pub area: String,
+    pub saturation: String,
+    pub brightness: String,
+    pub hue: String,
+}
+impl Default for ColorEditorLabels {
+    fn default() -> Self {
+        Self {
+            area: "Saturation and brightness".into(),
+            saturation: "Saturation".into(),
+            brightness: "Brightness".into(),
+            hue: "Hue".into(),
+        }
+    }
+}
+/// A colour by its hue, saturation and brightness (`Gtk.ColorChooserWidget`'s editor): an area,
+/// saturation across and brightness up, dragged anywhere or moved with the arrows, over a
+/// slider of every hue. Both report on `action` as they move; `ColorEditor::apply` says what
+/// the colour becomes. The app keeps an `nk::Hsv`, so a grey keeps its hue.
+#[derive(Clone, Debug)]
+#[must_use]
+pub struct ColorEditor {
+    key: Key,
+    action: String,
+    color: crate::Hsv,
+    labels: ColorEditorLabels,
+    disabled: bool,
+}
+impl ColorEditor {
+    pub fn new(key: impl Into<Key>, action: impl Into<String>, color: crate::Hsv) -> Self {
+        Self {
+            key: key.into(),
+            action: action.into(),
+            color,
+            labels: ColorEditorLabels::default(),
+            disabled: false,
+        }
+    }
+    pub fn labels(mut self, labels: ColorEditorLabels) -> Self {
+        self.labels = labels;
+        self
+    }
+    pub fn enabled(mut self, on: bool) -> Self {
+        self.disabled = !on;
+        self
+    }
+    /// The colour an activation of an editor leaves `color` at: the area reports saturation
+    /// and brightness, the slider the hue. `None` for any other value.
+    pub fn apply(color: crate::Hsv, value: Option<&Value>) -> Option<crate::Hsv> {
+        match value? {
+            Value::Color(c) => Some(crate::Hsv::new(color.h, c.s, c.v)),
+            Value::Number(h) => Some(crate::Hsv::new(*h as f32, color.s, color.v)),
+            _ => None,
+        }
+    }
+}
+impl From<ColorEditor> for Node {
+    fn from(e: ColorEditor) -> Node {
+        let key = &e.key.0;
+        let plane = Node::color_plane(
+            format!("{key}/area"),
+            e.labels.area,
+            e.action.clone(),
+            crate::components::ColorPlane {
+                color: e.color,
+                axes: [e.labels.saturation, e.labels.brightness],
+            },
+        )
+        .enabled(!e.disabled);
+        let hue = Node::slider(
+            format!("{key}/hue"),
+            e.labels.hue,
+            e.action,
+            SliderRange::hue(f64::from(e.color.h)),
+        )
+        .enabled(!e.disabled);
+        Node::column(e.key, vec![plane, hue]).gap(crate::Space::S3)
+    }
+}
 widget!(
     /// Room painted by whoever made it, never a control. `new` is a square the surface paints
     /// itself by key (a picture, a mark, a gauge); `painted` is room an app paints from its own

@@ -1,0 +1,19 @@
+{
+  "$comment": [
+    "The colour editor of the native toolkit (nk::ColorEditor, nk::assemblies::ColorDialog, #1204): a saturation and brightness area over a hue slider, with the chosen colour beside its #hex field.",
+    "Default applies to every dark/reduceTransparency variant; variants override whole fields like list.json. Exported once as color in each components.json mode variant.",
+    "The thumb's edge and outline are over the colour being chosen, whatever the appearance: fixed, as the cropper's edge over a photograph is. keyStep is the share of the area one arrow press moves the thumb, pageStep a Page Up or Down's."
+  ],
+  "default": {
+    "plane": 200,
+    "thumb": 20,
+    "edge": "rgba(255, 255, 255, 0.95)",
+    "edgeWidth": 2,
+    "outline": "rgba(0, 0, 0, 0.35)",
+    "keyStep": 0.01,
+    "pageStep": 0.1,
+    "preview": 36,
+    "source": "Gtk.ColorChooserWidget's editor: a plane over a hue scale, a sample beside a hex entry. The plane's height and the thumb are ours; the thumb is the slider's size."
+  },
+  "variants": []
+}

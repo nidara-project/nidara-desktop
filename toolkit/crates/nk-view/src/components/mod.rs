@@ -70,6 +70,7 @@ pub use empty_state::{EmptyArt, EmptyState};
 pub(crate) use spinner::phase as spinner_phase;
 mod button;
 mod check;
+mod color_plane;
 mod cropper;
 mod painted;
 mod picture;
@@ -89,6 +90,7 @@ pub use button::{Button, ButtonAppearance};
 pub use check::Check;
 pub use control_area::{ControlArea, ControlRange};
 pub use count_badge::CountBadge;
+pub use color_plane::{ColorPlane, Hsv};
 pub use cropper::{Crop, CropArea, Cropper};
 pub use painted::{Painted, Painter, SlotFrame};
 pub use picture::Picture;
@@ -529,6 +531,7 @@ pub enum Part {
     Button(Button),
     Segment(Segment),
     Swatch(Swatch),
+    ColorPlane(ColorPlane),
     Switch(Switch),
     Check(Check),
     Segmented(SegmentedRow),
@@ -595,6 +598,7 @@ impl Part {
             Self::Button(c) => c,
             Self::Segment(c) => c,
             Self::Swatch(c) => c,
+            Self::ColorPlane(c) => c,
             Self::Switch(c) => c,
             Self::Check(c) => c,
             Self::Segmented(c) => c,

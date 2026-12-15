@@ -262,7 +262,8 @@ Slider attaches `Drag` and `Step` (#1200). The widget declares its axis, track a
 The kit handles capture, clamping, snapping and range keys, and the widget handles the
 reported values. Arrangement and ImageCropper attach `Drag::offset`; they receive both
 input axes from pointer-down and decide how to project or constrain that displacement.
-See `toolkit/VIEW.md` → "Input behaviours".
+ColorEditor's area attaches `Drag::point`: the pointer's position from the press on, so a
+press jumps the thumb there. See `toolkit/VIEW.md` → "Input behaviours".
 
 ## Editing input in the Rust toolkit
 

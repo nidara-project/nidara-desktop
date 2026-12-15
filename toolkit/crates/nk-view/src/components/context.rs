@@ -65,6 +65,8 @@ pub enum Value {
     Crop(super::Crop),
     /// A table's column by position: a reader activating its header (`nk::Table`).
     Column(usize),
+    /// A colour a colour editor holds (`nk::ColorEditor`).
+    Color(super::Hsv),
 }
 impl Value {
     pub fn number(&self) -> Option<f64> {

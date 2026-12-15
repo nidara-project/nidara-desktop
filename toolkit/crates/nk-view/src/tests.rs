@@ -111,6 +111,11 @@ pub(crate) fn tokens() -> Tokens {
         cropper: crate::tokens::cropper_from(&json!({"size": 320, "veil": "rgba(0, 0, 0, 0.55)",
             "edge": "rgba(255, 255, 255, 0.9)", "edgeWidth": 2, "keyStep": 0.05}))
         .unwrap(),
+        color: crate::tokens::color_from(
+            &serde_json::from_str::<serde_json::Value>(include_str!("../../../tokens/color.json"))
+                .unwrap()["default"],
+        )
+        .unwrap(),
         check: check_from(&check(), &set, &Radii::from_static(&statics()).unwrap()).unwrap(),
         button: button_from(&button(), &set).unwrap(),
         dropdown: dropdown_from(
