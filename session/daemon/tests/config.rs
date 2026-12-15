@@ -180,6 +180,20 @@ async fn wait_for_config(conn: &zbus::Connection) {
     panic!("the daemon never took org.nidara.Config");
 }
 
+/// Waits until the daemon's snapshot shows `key` at `value`. A write by another process
+/// reaches the daemon asynchronously, through dconf's change notification.
+async fn wait_for_value(conn: &zbus::Connection, key: &str, value: serde_json::Value) {
+    for _ in 0..500 {
+        let (_, _, raw): (u64, u64, String) = call(conn, "Snapshot", &()).await.unwrap();
+        let schema: serde_json::Value = serde_json::from_str(&raw).unwrap();
+        if schema["keys"][key]["value"] == value {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    panic!("the daemon never reported {key} = {value}");
+}
+
 async fn call<R: serde::de::DeserializeOwned + zbus::zvariant::Type>(
     conn: &zbus::Connection,
     method: &str,
@@ -366,24 +380,29 @@ async fn config1_snapshot_apply_gate_and_other_writers() {
         "org.nidara.Config1.Error.AccessDenied"
     );
     env.gsettings_set("org.nidara.ai", "allow-computer-control", "true");
-    // Consume permission changes before measuring the next write's revision.
+    // The grant must be counted before the baseline is taken. A snapshot announces only the
+    // changes heard before it reads the values, so the one that first shows the grant may not
+    // count it yet; the next snapshot does.
+    wait_for_value(&conn, "ai.allowComputerControl", serde_json::json!(true)).await;
     let (_, baseline, _): (u64, u64, String) = call(&conn, "Snapshot", &()).await.unwrap();
-    use futures_util::StreamExt;
-    while tokio::time::timeout(Duration::from_millis(100), updated.next())
-        .await
-        .is_ok()
-    {}
     let (rev, value): (u64, OwnedValue) =
         call(&conn, "Apply", &("appearance.darkMode", Value::from(true)))
             .await
             .unwrap();
     assert_eq!(rev, baseline + 1);
     assert!(bool::try_from(value).unwrap());
-    let signal = tokio::time::timeout(Duration::from_secs(5), updated.next())
-        .await
-        .unwrap()
-        .unwrap();
-    let (e, r, values): Updated = signal.body().deserialize().unwrap();
+    // The signals of the permission changes, at or below the baseline, come first.
+    use futures_util::StreamExt;
+    let (e, r, values): Updated = loop {
+        let signal = tokio::time::timeout(Duration::from_secs(5), updated.next())
+            .await
+            .unwrap()
+            .unwrap();
+        let update: Updated = signal.body().deserialize().unwrap();
+        if update.1 > baseline {
+            break update;
+        }
+    };
     assert_eq!((e, r), (epoch, baseline + 1));
     assert!(bool::try_from(values["appearance.darkMode"].clone()).unwrap());
 
