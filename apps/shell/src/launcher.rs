@@ -45,6 +45,9 @@ use std::time::{Duration, Instant};
 pub const NAMESPACE: &str = "nidara-apps";
 /// Apps' own desktop entry: what the dock pins and Applications1 launches.
 pub const DESKTOP_ID: &str = "org.nidara.Apps.desktop";
+/// The symbolic form of its entry's `Icon=view-app-grid`, which the dock draws when the
+/// icon theme has no full-colour one (Papirus has only this).
+pub const ICON_SYMBOLIC: &str = "view-app-grid-symbolic";
 
 /// How far a held tile must move to become a drag.
 const DRAG_SLOP: f64 = 6.;
