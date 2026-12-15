@@ -495,7 +495,7 @@ fn the_appearance_page_writes_its_accent_schedule_and_fonts_and_has_no_wallpaper
         .expect("the built Green swatch exposes its action");
     m.activate(accent, false, &mut f, &e, now).unwrap();
     // The swatch after the three named ones is the custom colour: it asks for the colour
-    // dialog, starting at the accent now, and writes nothing itself.
+    // dialog, starting at the accent now (Green, pressed above), and writes nothing itself.
     let custom = state
         .request(&nk::Key::from("key/appearance.accent/3"), true)
         .expect("the built Custom swatch exposes its action");
@@ -503,9 +503,9 @@ fn the_appearance_page_writes_its_accent_schedule_and_fonts_and_has_no_wallpaper
     let initial = m
         .take_accent_request()
         .expect("the custom swatch asks for its dialog");
-    assert_eq!(initial.hex(), "#0088ff");
+    assert_eq!(initial.hex(), "#79b757");
     // Choose keeps the colour; Cancel puts back what was there, here no custom colour.
-    m.accent_chosen(nk::Hsv::from_hex("#79B757", 0.), "", &mut f, &e);
+    m.accent_chosen(nk::Hsv::from_hex("#3A7BD5", 0.), "", &mut f, &e);
     m.accent_chosen(None, "", &mut f, &e);
     act(
         &mut m,
@@ -551,7 +551,7 @@ fn the_appearance_page_writes_its_accent_schedule_and_fonts_and_has_no_wallpaper
             ("appearance.accent".into(), Value::Text("green".into())),
             (
                 "appearance.customAccent".into(),
-                Value::Text("#79b757".into())
+                Value::Text("#3a7bd5".into())
             ),
             ("appearance.customAccent".into(), Value::Text(String::new())),
             (
