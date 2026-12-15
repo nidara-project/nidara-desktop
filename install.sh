@@ -762,7 +762,15 @@ sudo install -Dm644 "$REPO_DIR/config/wireplumber/60-nidara-audio.conf" /usr/sha
 # of leaving a bare compositor. Started by Hyalo's autostart (start-shell), never enabled.
 sudo mkdir -p /usr/lib/systemd/user
 sudo cp "$REPO_DIR/bin/nidara-sessiond.service" /usr/lib/systemd/user/nidara-sessiond.service
-sudo cp "$REPO_DIR/bin/nidara-rust-shell.service" /usr/lib/systemd/user/nidara-rust-shell.service
+sudo cp "$REPO_DIR/bin/nidara-shell.service" /usr/lib/systemd/user/nidara-shell.service
+# Units by former names, left by an earlier install.sh copy (a package removes its own):
+# the shell's name until 0.14, and the native dock's own process before it joined the shell.
+for old_unit in nidara-rust-shell.service nidara-dock.service; do
+    f="/usr/lib/systemd/user/$old_unit"
+    if [ -e "$f" ] && ! pacman -Qqo "$f" >/dev/null 2>&1; then
+        sudo rm -f "$f"
+    fi
+done
 # Only OPP asks our agent before receiving EACH file; FTP/PCSuite bypass it.
 sudo install -Dm644 "$REPO_DIR/config/bluetooth/obex-opp-only.conf" \
     /usr/lib/systemd/user/obex.service.d/50-nidara-opp-only.conf
@@ -886,8 +894,21 @@ bash /usr/bin/nidara-setup
 restart_session_services() {
     local uid units=() active=()
     uid="$(id -u "$REAL_USER")"
-    units=(nidara-sessiond.service nidara-rust-shell.service)
+    units=(nidara-sessiond.service nidara-shell.service)
     [ -d "/run/user/$uid" ] || return 0
+    # A session whose shell still runs as nidara-rust-shell.service (its name until 0.14):
+    # that unit's file is gone, so restarting it with sessiond would leave no shell. Start
+    # the shell by its name now; its Conflicts= stops the old one.
+    if run_user env XDG_RUNTIME_DIR="/run/user/$uid" \
+        systemctl --user is-active --quiet nidara-rust-shell.service 2>/dev/null; then
+        run_user env XDG_RUNTIME_DIR="/run/user/$uid" systemctl --user daemon-reload || true
+        if run_user env XDG_RUNTIME_DIR="/run/user/$uid" \
+            systemctl --user start nidara-shell.service; then
+            echo "  The shell now runs as nidara-shell.service."
+        else
+            echo "  [WARN] Could not start nidara-shell.service; log out and back in."
+        fi
+    fi
     for u in "${units[@]}"; do
         if run_user env XDG_RUNTIME_DIR="/run/user/$uid" \
             systemctl --user is-active --quiet "$u" 2>/dev/null; then

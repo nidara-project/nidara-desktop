@@ -470,6 +470,6 @@ fn factory_hyalo_shortcuts_never_call_legacy_request() {
         .lines()
         .find(|l| l.starts_with("\"Super+Shift+R\""))
         .unwrap();
-    assert!(reload.contains("restart nidara-rust-shell.service"));
+    assert!(reload.contains("restart nidara-shell.service"));
     assert!(!reload.contains("restart nidara.service"));
 }

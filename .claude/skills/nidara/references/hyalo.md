@@ -3042,7 +3042,7 @@ an unapplied mutation, infrastructure failure or previous utterance as evidence.
   like-for-like numbers #681 asks for. Running Hyalo on the maintainer's own GPU is the owner's
   step: it needs sudo, and the first boot on new hardware is the one most likely to fail.
   Hyalo now starts one Rust shell with `--bar` (#1017, owner 2026-11-05), through
-  `nidara-rust-shell.service`, after all default sessiond services. No native-preview
+  `nidara-shell.service`, after all default sessiond services. No native-preview
   key, TS shell, separate dock or TS fallback. The package ships the Rust shell too.
   `apps/shell/SESSION.md` records pending panels, the installed MCP transition/acceptance
   gap, and removal of only the three temporary rust-only.conf overrides after an

@@ -3,7 +3,7 @@
 Owner decision, 2026-11-05: switch now, before B2.2/B2.3/B3. This is the
 startup switch, not completion of those panels. No TS shell is started in Hyalo.
 
-`hyalo/session/start-shell` starts only `nidara-rust-shell.service`, which runs
+`hyalo/session/start-shell` starts only `nidara-shell.service`, which runs
 `nidara-shell --bar`: bar, dock, Apps and implemented panels in one process.
 It requires and orders after `nidara-sessiond.service`; it conflicts with the TS
 `nidara.service` and old separate `nidara-dock.service`. No preview key is read,

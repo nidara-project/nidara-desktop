@@ -75,7 +75,7 @@ The Rust applications and the kit are one Cargo workspace (`toolkit/Cargo.toml`,
 
 - **"My change didn't apply"** → you edited the old TS source (above), or the running service is
   still the binary from before you installed. Restart the shell with Super+Shift+R
-  (`systemctl --user restart nidara-rust-shell.service`).
+  (`systemctl --user restart nidara-shell.service`).
 - **TS typecheck (installer) floods you with `has no exported member 'Box'`-style errors** → the
   git-ignored GI typings are missing, not your code. Generate them first.
 

@@ -179,7 +179,7 @@ inactive = { range = 12, offset = 2, color = "#00000033" }
 # the preview's way out until it is not a preview.)
 [binds]
 # The shell.
-"Super+Shift+R" = "spawn systemctl --user restart nidara-rust-shell.service"
+"Super+Shift+R" = "spawn systemctl --user restart nidara-shell.service"
 "Super+L" = "spawn nidara-lock"
 "Super+S" = "spawn nidara-ipc openSettings"
 "Super_L" = { action = "spawn nidara-ipc toggleAppGrid", release = true }

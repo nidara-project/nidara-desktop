@@ -1,10 +1,12 @@
 [Unit]
-Description=Nidara Rust shell (bar, dock and panels)
+Description=Nidara shell (bar, dock and panels)
 Documentation=https://github.com/nidara-project/nidara-desktop
 PartOf=graphical-session.target
 Requires=nidara-sessiond.service
 After=graphical-session.target nidara-sessiond.service
-Conflicts=nidara.service nidara-dock.service
+# Its name until 0.14 was nidara-rust-shell.service: starting this one stops a shell still
+# running under it (an update hands over, install.sh and nidara-update).
+Conflicts=nidara.service nidara-dock.service nidara-rust-shell.service
 StartLimitIntervalSec=30
 StartLimitBurst=5
 

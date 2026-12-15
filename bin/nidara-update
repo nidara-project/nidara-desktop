@@ -84,7 +84,16 @@ _runs_replaced_file() {
 # active; afterwards each one is checked, and a failure is said, never "reloaded".
 restart_stale_services() {
     local u pid stale=() failed=()
-    for u in nidara-sessiond.service nidara-rust-shell.service; do
+    # A shell still running as nidara-rust-shell.service (its name until 0.14) has no unit
+    # file any more: restarting it with sessiond would leave no shell. Start it by its
+    # name; its Conflicts= stops the old one.
+    if systemctl --user is-active --quiet nidara-rust-shell.service 2>/dev/null; then
+        systemctl --user daemon-reload || true
+        systemctl --user start nidara-shell.service \
+            && echo "nidara-update: the shell now runs as nidara-shell.service." \
+            || echo "nidara-update: could not start nidara-shell.service; log out and back in." >&2
+    fi
+    for u in nidara-sessiond.service nidara-shell.service; do
         pid="$(systemctl --user show -p MainPID --value "$u" 2>/dev/null)" || continue
         [ -n "$pid" ] && [ "$pid" != 0 ] && _runs_replaced_file "$pid" && stale+=("$u")
     done
