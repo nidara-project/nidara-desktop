@@ -1177,7 +1177,7 @@ impl Bar {
             self.refresh(w);
         }
         // No pointer: a menu hangs under the icon that opened it, centred on it, and keeps the
-        // gap the capsules keep from the output's edges (owner, #1305).
+        // gap the capsules keep from the output's edges (#1305).
         let Some(&(_, r)) = self.layout.items.iter().find(|(i, _)| *i == under) else {
             return false;
         };

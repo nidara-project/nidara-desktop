@@ -33,7 +33,7 @@ use std::sync::Arc;
 pub const PAD: f64 = 16.;
 /// Below the bar's glass (`PANEL_HANG`).
 pub const HANG: f64 = 8.;
-/// The Control Center's corner: a 2×2's (owner, 2026-11-03: it stays 38) — the kit tile's
+/// The Control Center's corner: a 2×2's, 38 — the kit tile's
 /// `cornerSquare` (`toolkit/tokens/tile.json`; a test keeps them one).
 pub const SQUARE_RADIUS: f64 = 38.;
 /// The sizes of a slider's value (the kit tile's title and small sizes; a test keeps them one).
@@ -1730,7 +1730,7 @@ fn pane_of(p: &Placed) -> Pane {
 }
 
 /// A 4×1's corner: not a capsule but the dock's shape, its corner at the dock's default
-/// icon (owner, 2026-11-03). The notification cards take it too (owner, 2026-11-10).
+/// icon. The notification cards take it too.
 pub(crate) fn wide_radius() -> f64 {
     crate::geometry::capsule_radius(64.)
 }

@@ -471,7 +471,7 @@ fn page(id: &str, m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> Ve
         "navigation" => navigation(m, t),
         "waiting" => status_page(m, t),
         "adaptive" => adaptive_page(t),
-        // One text field page (owner, #1156): the kit's field, then the CC's password field
+        // One text field page (#1156): the kit's field, then the CC's password field
         // that still uses the old one.
         "entry" => {
             let mut nodes = entries(m, t);
@@ -724,7 +724,7 @@ fn buttons(m: &Model, t: &TypeScale) -> Vec<Node> {
             in_page("off", "Disabled", &|n| n.enabled(false)),
         ],
     );
-    // The page's own action in the accent, and one that deletes in red (owner, #1156).
+    // The page's own action in the accent, and one that deletes in red (#1156).
     let kind = |k: &str, text: &str, label: &str, a: nk::ButtonAppearance| {
         sample(
             &format!("b/a/{k}"),

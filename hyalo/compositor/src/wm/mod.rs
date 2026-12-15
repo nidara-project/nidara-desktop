@@ -151,7 +151,7 @@ impl Managed {
 
 /// The height of the title bar Hyalo draws for an app that asks for one (render/title_bar.rs),
 /// logical px: the buttons and `window_controls::BAR_MARGIN` above and below them: 24 + 4 + 4 =
-/// 32 (owner, 2026-10-23, #921: keeps the bar thin). Beside them is `BAR_SIDE`, 12 (#1128; it
+/// 32 (#921: keeps the bar thin). Beside them is `BAR_SIDE`, 12 (#1128; it
 /// was the same 4 until then). It was 48 while the capsule was 32.
 pub const TITLE_BAR_H: i32 = 32;
 
@@ -952,7 +952,7 @@ impl Hyalo {
         }
         // A frame drawn before the client read its last configure is not the size it chose:
         // adopted, the size it had maximized became its floating size, and restoring it
-        // restored nothing (Telegram, Chrome's web apps — owner, 2026-10-04).
+        // restored nothing (Telegram, Chrome's web apps).
         if !m.mapped || !m.floating || m.fullscreen != Fullscreen::None || awaits_configure(window) {
             return;
         }
@@ -1750,7 +1750,7 @@ impl Hyalo {
         }
         // Nor a client still answering a configure: Chrome's web apps, told maximized, commit
         // their maximized frame — opaque to the edge — over the old geometry, and counted as
-        // having dropped their frame they got Hyalo's bar over their own (owner, 2026-10-04).
+        // having dropped their frame they got Hyalo's bar over their own.
         // The setting turned on while it runs answers no configure at all.
         if awaits_configure(&m.window) {
             return;

@@ -1,6 +1,6 @@
 //! When nobody touches the computer: the screen goes dark, the session locks, the computer
-//! sleeps — `[idle]` in the config, written by Settings → Power. Hyalo does it itself (owner,
-//! 2026-10-02): no hypridle, no other process that has to be alive for the session to lock.
+//! sleeps — `[idle]` in the config, written by Settings → Power. Hyalo does it itself:
+//! no hypridle, no other process that has to be alive for the session to lock.
 //!
 //! - **Activity** is any input: a device, the control FIFO, the virtual pointer (`note_activity`
 //!   from input.rs). It only moves a timestamp: one timer wakes at the next step's deadline,

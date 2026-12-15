@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Apps (D4, #959): the app grid, a LAYER of the shell that opens like an app (owner,
-//! 2026-11-02). It has its own desktop entry (`org.nidara.Apps.desktop`), so it is listed
+//! Apps (D4, #959): the app grid, a LAYER of the shell that opens like an app.
+//! It has its own desktop entry (`org.nidara.Apps.desktop`), so it is listed
 //! in its own grid, found by search and pinned or unpinned in the dock like any app; it
 //! opens from that entry (D-Bus activation, `activation.rs`), from the dock or from the
 //! launcher shortcut (Shell1 `ToggleSurface("app-grid")`). Opening it again closes it.

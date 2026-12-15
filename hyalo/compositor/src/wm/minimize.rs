@@ -1,4 +1,4 @@
-//! Minimizing (#724), as the owner decided it (2026-10-04):
+//! Minimizing (#724):
 //!
 //! - **Where it goes.** Nowhere: a minimized window stays on its workspace, hidden — a state of
 //!   the window that the workspaces skip (`Wm::is_hidden`), not a special workspace (the Hyprland workaround, which would have to remember where the window

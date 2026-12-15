@@ -281,7 +281,7 @@ impl Model {
 
         let mut items = vec![];
         // Pinned folders and files: their own section, after the minimized windows and
-        // before the Trash (owner, 2026-11-02), in their stored order.
+        // before the Trash, in their stored order.
         let mut places = vec![];
         let mut used: Vec<String> = vec![];
         for pin in i.pins {
@@ -628,7 +628,7 @@ mod tests {
     #[test]
     fn folders_and_files_sit_after_the_minimized_windows() {
         // Pinned apps, running apps, minimized windows, pinned folders and files, Trash
-        // (owner, 2026-11-02): a place pinned among the apps still shows on the right.
+        // — a place pinned among the apps still shows on the right.
         let apps = [app("files.desktop"), app("foot.desktop")];
         let place = |kind: &str, uri: &str| {
             let (key, uri, name) = (format!("{kind}:{uri}"), uri.to_string(), String::new());

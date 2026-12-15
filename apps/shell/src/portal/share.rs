@@ -2,7 +2,7 @@
 //! Which screen or window an app may see (#1194). xdg-desktop-portal-wlr hands its chooser
 //! one line per thing it can share (`chooser_type = dmenu`): `Monitor: <name> …` per screen
 //! and `Window: <title> (<identifier>)` per window, only the kinds the app asked for. The
-//! user marks one (the kit's window chooser, marking: owner 12-12, "choose, then Share") and
+//! user marks one (the kit's window chooser, marking: choose, then Share) and
 //! takes it with Share; the answer is the index of its line, and the chooser prints that line
 //! back (xdpw accepts only a line it offered).
 //!

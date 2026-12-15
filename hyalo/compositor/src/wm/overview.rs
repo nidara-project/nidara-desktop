@@ -5,7 +5,7 @@
 //!   dark backdrop. The bar and the dock stay where they are, over it.
 //! - **Where each window goes.** Where it really is, scaled with the card, when no two windows
 //!   overlap; spread in a grid of the card when some do, or when one is minimized (a minimized
-//!   window is shown like the others, owner 2026-11-15). Its dialogs go with it.
+//!   window is shown like the others). Its dialogs go with it.
 //! - **What it takes.** A click on a window focuses it (restoring it if it was minimized) and
 //!   closes the overview; a click anywhere else that is not the bar or the dock closes it. The
 //!   pointer selects the window under it; the arrows move the selection, Enter chooses,

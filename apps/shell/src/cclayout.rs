@@ -268,7 +268,7 @@ fn overlaps(a: &Tile, b: &Tile) -> bool {
     let (bw, bh) = b.size.cells();
     a.x < b.x + bw && a.x + aw > b.x && a.y < b.y + bh && a.y + ah > b.y
 }
-/// Spatial displacement (owner 2026-06-09): only directly covered tiles move.
+/// Spatial displacement: only directly covered tiles move.
 pub fn in_bounds(x: i32, y: i32, size: Size) -> bool {
     let (w, h) = size.cells();
     x >= 0 && y >= 0 && x <= COLS - w && y <= ROWS - h
@@ -326,7 +326,7 @@ fn resolve(tiles: &[Tile], target: Tile) -> Option<Vec<Tile>> {
     }
     Some(result)
 }
-/// Shrink/remove gravity (owner 2026-09-28): only freed columns, never sideways
+/// Shrink/remove gravity: only freed columns, never sideways
 /// or above the freed top row. A gap higher up remains the person's gap.
 fn lift_into(tiles: &mut [Tile], freed: Tile) {
     let (w, _) = freed.size.cells();
@@ -754,7 +754,7 @@ mod tests {
         });
         use Size::*;
         // The default grid of a desktop without Wi-Fi, Bluetooth or a backlight is the
-        // grid the owner keeps by hand.
+        // grid below, kept by hand.
         assert_eq!(
             cells(&tiles),
             [

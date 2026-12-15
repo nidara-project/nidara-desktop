@@ -149,7 +149,7 @@ pub struct ListRow {
     pub trailing: Option<Node>,
     pub leading: Option<Node>,
     /// The row responds as a whole and reports this action (GNOME's activatable row). Off by
-    /// default: the control in it responds, not the row (owner, 2026-11-12).
+    /// default: the control in it responds, not the row.
     pub action: Option<String>,
     pub disabled: bool,
 }

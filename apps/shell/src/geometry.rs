@@ -12,18 +12,18 @@ pub const SCREEN_GAP: f64 = 4.;
 /// reservation (APPLICATIONS1-DOCK.md §8): the TS bar's exclusive zone (`BAR_H`), which
 /// already holds its own top margin. The hub owns this value and passes it in.
 pub const BAR_RESERVATION: f64 = 36.;
-/// The air round the icons and the gap between two, the same at every icon size (owner,
-/// 2026-11-01, after the reference dock: 84 tall at icon 64). They were 0.22 and 0.16 of
+/// The air round the icons and the gap between two, the same at every icon size
+/// (84 tall at icon 64). They were 0.22 and 0.16 of
 /// the icon until then.
 pub const PAD: f64 = 10.;
 pub const GAP: f64 = 4.;
-/// The room from an icon's canvas to a separator's line, on each side (owner, 2026-11-03:
-/// 14; it was the gap, 4 + 2, once the gap was fixed at 4).
+/// The room from an icon's canvas to a separator's line, on each side
+/// (14; it was the gap, 4 + 2, once the gap was fixed at 4).
 pub const SEPARATOR_AIR: f64 = 14.;
 /// The corner of an app icon's own shape, in icons: 14 at icon 64 (not measured).
 pub const ICON_CORNER: f64 = 14. / 64.;
 /// The capsule's corner radius at `icon`: concentric with the icons' corners, their radius
-/// plus the air round them (owner, 2026-11-02: 24 at icon 64). The corner itself is the
+/// plus the air round them (24 at icon 64). The corner itself is the
 /// desktop's one corner, Hyalo's to draw.
 pub fn capsule_radius(icon: f64) -> f64 {
     icon * ICON_CORNER + PAD
@@ -70,7 +70,7 @@ pub struct Layout {
     pub hits: Vec<[f64; 4]>,
     /// The dock's exclusive zone: its cross size alone. The screen gap is the layer's margin
     /// on that edge, and layer-shell adds the margin to the zone (Hyalo does): counted here
-    /// too, a tiled window sat 8 px from the dock instead of `gaps_out` (owner, 2026-11-02).
+    /// too, a tiled window sat 8 px from the dock instead of `gaps_out`.
     pub exclusive_zone: i32,
     pub icon: f64,
     /// The capsule's glass in surface coordinates: the whole surface at rest, a part of it
@@ -286,7 +286,7 @@ pub fn envelope(
 /// The surface taken out to the screen edge: `SCREEN_GAP` more on its anchored side, with
 /// everything in it where it was on screen. The gap used to be the layer's margin, outside
 /// the surface, so the last rows before the edge belonged to nobody: a pointer thrown to the
-/// edge had left the dock (owner, 2026-11-16). The layer's margin is now 0 at rest and the
+/// edge had left the dock. The layer's margin is now 0 at rest and the
 /// exclusive zone carries the gap itself.
 pub fn to_edge(mut l: Layout) -> Layout {
     let gap = SCREEN_GAP;
@@ -326,7 +326,7 @@ impl Layout {
         let lens: Vec<f64> = self.hits.iter().map(|r| along(r).1).collect();
         let grown: Vec<f64> = lens.iter().zip(&g).map(|(l, g)| l * g).collect();
         // Centred on the resting strip, as on the TS dock: it grows the same on both sides
-        // whichever side the pointer comes from (owner, 2026-11-01). Anchored at the
+        // whichever side the pointer comes from. Anchored at the
         // pointer instead, it grew only away from it, followed it out by a side and jumped
         // back to the middle once the magnification eased out.
         let first_start = along(&self.hits[0]).0;

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The Settings app's data: its OWN pages (`pages.json`, built in) on top of the strings and the
 //! tokens every Nidara program reads (`nk_platform::exports`, #1072), installed under
-//! `/usr/share/nidara/settings-data/`. The page list is this app's, not the TypeScript Settings'
-//! (owner, 18-11): the exported `manifest.json` is that frozen app's and is not read here.
+//! `/usr/share/nidara/settings-data/`. The page list is this app's, not the TypeScript Settings':
+//! the exported `manifest.json` is that frozen app's and is not read here.
 
 use crate::manifest::{self, Page};
 pub use nk_platform::exports::{INSTALLED, Tokens, VERSION, locale, read};

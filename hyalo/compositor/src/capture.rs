@@ -23,7 +23,7 @@
 //!   included, the pointer only when the session asks) — what `grim` asks for, so the screenshot tile, Print and the
 //!   region picker work. Drawn again offscreen like `msg screenshot` (screenshot.rs). Until
 //!   2026-10-02 Hyalo offered windows only, and grim said "compositor doesn't support the screen
-//!   capture protocol": the screenshot never reached the clipboard (owner-caught).
+//!   capture protocol": the screenshot never reached the clipboard.
 
 use std::time::Duration;
 

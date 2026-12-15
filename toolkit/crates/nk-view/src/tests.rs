@@ -3776,7 +3776,7 @@ fn the_band_places_the_toggle_back_forward_and_title_around_the_users_controls()
     let s = band(&f, 250., Some(Right));
     assert_eq!(rect(&s, "band/sidebar/glass"), [258., 8., 32., 32.]);
     assert_eq!(rect(&s, "band/nav/glass"), [298., 8., 72., 32.]);
-    // Back and forward shaped as the bar's items (owner, #1156): pad + glyph + pad wide, the
+    // Back and forward shaped as the bar's items (#1156): pad + glyph + pad wide, the
     // capsule less its edges high, and a rule as tall as the glyph in the gap between them.
     assert_eq!(rect(&s, "band/back"), [302., 12., 30., 24.]);
     assert_eq!(rect(&s, "band/forward"), [336., 12., 30., 24.]);
@@ -5765,7 +5765,7 @@ fn a_segmented_choice_is_painted_off_glass_the_chosen_one_in_the_accent() {
         "the chosen one pressed"
     );
     // The ring round the whole control, never over a neighbour of the focused segment
-    // (owner, #1156): outside its two ends, and nothing new where the segments join.
+    // (#1156): outside its two ends, and nothing new where the segments join.
     let (_, ringed) = painted(&view(&[(1, Shown::Focus)]), 400, 60);
     for at in [mid(a, -3.), mid(c, c[2] + 3.)] {
         assert!(

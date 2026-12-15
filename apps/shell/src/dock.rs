@@ -2447,7 +2447,7 @@ impl Dock {
             }
             // A minimized window still on its way: nothing yet. Hyalo draws it shrinking into
             // this slot, and the picture takes its place as it lands, so one picture travels
-            // and stays (owner, 2026-11-04: two read as a copy appearing).
+            // and stays (two read as a copy appearing).
             Kind::Minimized { window, .. } if self.frame.flying.contains(window) => {}
             // A minimized window: its picture, proportions kept, with the app's icon small at
             // the bottom-right corner (the TS dock's BADGE share), so two windows of one app
@@ -2525,7 +2525,7 @@ impl Dock {
             [0, 0, 0, 230]
         };
         let d = DOT * self.layout.scale.max(0.4);
-        // Attention never changes the dot (owner, 2026-11-02): it only lifts the icon.
+        // Attention never changes the dot: it only lifts the icon.
         if self.frame.prefs.indicators
             && item.running()
             && !matches!(item.kind, Kind::Minimized { .. })

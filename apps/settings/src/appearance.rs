@@ -3,7 +3,7 @@
 //! ordinary rows (`Model::items`); this module draws the rest from the kit: the accent as
 //! `nk::Swatches`, the night light's schedule as two `nk::TimeField`s, and each font as an
 //! `nk::FontButton` that opens `nk::assemblies::FontDialog`. The wallpaper is not here: it has a page
-//! of its own (#1146, owner 23-11), `wallpaper_page`.
+//! of its own (#1146), `wallpaper_page`.
 use crate::{Value, exports::Exports, manifest::Item, session::Session};
 use nk::assemblies::{FontChoice, FontSize};
 use nk::{FontFace, Node, Type, TypeScale, Weight};

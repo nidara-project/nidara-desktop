@@ -65,7 +65,7 @@ impl Look {
         })
     }
 
-    /// The shell always wears the dark skin (owner's decision); the rest is the portal's.
+    /// The shell always wears the dark skin; the rest is the portal's.
     fn styles(
         exports: &Exports,
         appearance: &Appearance,

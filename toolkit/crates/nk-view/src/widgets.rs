@@ -1316,7 +1316,7 @@ impl Button {
     }
     /// In a page's content: `Default` for the action the page is for, in the accent (Save,
     /// Open; `.suggested-action`, AppKit's default button), `Destructive` for one that
-    /// deletes or discards, in red (`.destructive-action`). `Normal` otherwise (owner, #1156).
+    /// deletes or discards, in red (`.destructive-action`). `Normal` otherwise (#1156).
     pub fn appearance(self, appearance: ButtonAppearance) -> Self {
         Self(self.0.button_appearance(appearance))
     }

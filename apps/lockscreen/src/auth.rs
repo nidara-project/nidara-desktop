@@ -7,7 +7,7 @@
 //! The conversation contract (`nidara-auth.h`) holds here: only PROMPTS are answered, each
 //! exactly once; info and error messages are shown, never answered (#200). Every message of
 //! the attempt reaches the screen in order, faillock's "account locked" and its minutes left
-//! included (#1195, owner): there is no attempt limit or countdown of our own.
+//! included (#1195): there is no attempt limit or countdown of our own.
 use std::ffi::{CString, c_char, c_void};
 use std::sync::mpsc::Sender;
 

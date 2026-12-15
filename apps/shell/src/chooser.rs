@@ -6,7 +6,7 @@
 //! Escape or a click elsewhere closes it. Only visible windows are offered: minimized ones
 //! keep their own slots.
 //!
-//! Pictures are taken once, when it opens, and stay still (owner, 2026-11-19): refreshed
+//! Pictures are taken once, when it opens, and stay still: refreshed
 //! every 500 ms, a video played in jerks, and a preview that jumps looks broken. Live
 //! pictures belong to Hyalo drawing the real windows, not to captures. A window with no
 //! picture shows its app's icon, never an older frame.

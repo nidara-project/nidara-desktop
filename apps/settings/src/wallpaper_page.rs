@@ -3,7 +3,7 @@
 //! the accent, the fonts and the glass. What the TS Settings drew for the wallpaper
 //! (`ui/shell/surfaces/settings/custom/appearance.ts`) comes first, as it drew it: the wallpaper
 //! shown, large; Nidara's wallpapers to choose from; the user's own picture through the file
-//! chooser; the transition. Then what the owner added on the issue (29-11): how the picture fits
+//! chooser; the transition. Then what the issue added: how the picture fits
 //! and the colour around it or alone, a wallpaper per screen, and a wallpaper that changes by
 //! itself from a folder.
 //!

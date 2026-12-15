@@ -66,7 +66,7 @@ pub struct Store {
     /// The layout this service last wrote. GSettings tells us of our own write too, and
     /// that is not a change to read again: answered with a full refresh, it held the
     /// `Changed` of every pin, unpin and move back by the refresh, 1.3–1.75 s measured
-    /// (owner, 2026-11-02: pinning felt slow).
+    /// (pinning felt slow).
     written: Arc<std::sync::Mutex<Option<Vec<String>>>>,
     pub settings: super::super::config::registry::Store,
     monitors: BTreeMap<PathBuf, refresh::Monitor>,

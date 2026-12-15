@@ -215,7 +215,7 @@ vec4 tap(vec2 uv) { return tap_of(tex, src_size, src_used, uv); }
 // half-pixel of the destination, as dual kawase has it and as Hyprland's blur2 does. Until
 // 2026-10-02 they sat 1 and 2 texels out — four times as far — and a given size:passes
 // blurred over twice as wide as the same numbers on Hyprland (a step edge, 10-90 %: 2:2 was
-// 28 px against 12), which is what the owner saw: "1:2 here blurs more than Hyprland's 2:2".
+// 28 px against 12): 1:2 here blurred more than Hyprland's 2:2.
 // The numbers are shared with Hyprland (`GLASS_BLUR`), so they must mean the same blur.
 // The up-sample of any of a capture's level-1 copies (the glass mixes three: BlurMix).
 vec4 up_of(sampler2D t, vec2 size, vec2 used, float off, vec2 src_px) {

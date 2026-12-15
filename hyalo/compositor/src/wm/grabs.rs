@@ -70,11 +70,11 @@ pub fn border_edges(rect: Rect, pos: Point<f64, Logical>, inside: f64) -> Resize
 impl ResizeEdge {
     /// The pointer's shape over these edges: a floating window's own edges are resized (the
     /// arrows), a tiled window's are the line it shares with its neighbour, moved (the
-    /// separator) — owner, 2026-10-20. A tiled corner moves two lines: the diagonal.
+    /// separator). A tiled corner moves two lines: the diagonal.
     ///
     /// A floating edge that can only go one way — the window at its smallest or largest on that
     /// axis (`room`) — shows the arrow against a bar, pointing the way it can still go; a corner
-    /// does when both of its axes can (owner, 2026-10-20).
+    /// does when both of its axes can.
     pub fn cursor(self, tiled: bool, room: Room) -> smithay::input::pointer::CursorIcon {
         use smithay::input::pointer::CursorIcon;
         match (self.bits(), tiled) {
@@ -304,7 +304,7 @@ impl Hyalo {
     /// Where a tiled window is drawn while its client catches up with a resize (`resize_anchors`):
     /// its box's far side kept still, wherever its committed size reaches. Placed at its box's
     /// origin instead, a window taken by its left edge grew to the RIGHT, over its neighbour,
-    /// and jumped back on release (owner, 2026-10-20). Only until the client has answered the
+    /// and jumped back on release. Only until the client has answered the
     /// last size it was given: what it draws then is its answer — larger than a small cell, at
     /// GTK's minimum, it is clipped from the origin like any tile; held by its far side it slid
     /// over its neighbour and took its clicks (hyalo-resize-check).

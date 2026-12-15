@@ -3,8 +3,8 @@
 //! every client calls, and `org.nidara.SettingsNative`, and answers `Request(as)` with the
 //! verbs the GJS Settings answered: `open` (or nothing), `page <id>`, `app <desktop-id>`,
 //! `queryUI`. A second start hands its request to the window already open and ends, as a
-//! GApplication's second instance does. No legacy Settings is kept beside it (owner,
-//! 2026-10-26): a page this window does not draw is answered as unknown.
+//! GApplication's second instance does. No legacy Settings is kept beside it: a
+//! page this window does not draw is answered as unknown.
 //!
 //! The interface is served from the connection's builder, so a call that arrives as soon
 //! as the names are taken (a D-Bus activation's) finds it.

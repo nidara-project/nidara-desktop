@@ -122,8 +122,7 @@ impl Default for RenderConfig {
 #[serde(default, deny_unknown_fields)]
 pub struct WindowsConfig {
     /// Corner radius, logical pixels; 0 = square. A fullscreen window is never rounded. 16: the
-    /// continuous corner reaches 1.5 radii, so 16 covers what Hyprland's 24 did (owner,
-    /// 2026-11-02).
+    /// continuous corner reaches 1.5 radii, so 16 covers what Hyprland's 24 did.
     pub rounding: f64,
     /// Hyprland's corner curve, still read so a config that names it loads; it shapes nothing
     /// since 2026-11-02 — every corner is the desktop's one corner (crates/nidara-corner).
@@ -191,8 +190,8 @@ impl BackgroundConfig {
     }
 
     /// The blur under a translucent window that declared no background. Another app's: the
-    /// translucent level's — the tinted blur is for the tint, not for seeing through (owner,
-    /// 2026-10-18). One a rule says `follow_level` of (our GTK apps, which make their window
+    /// translucent level's — the tinted blur is for the tint, not for seeing through.
+    /// One a rule says `follow_level` of (our GTK apps, which make their window
     /// translucent at the level the user chose but cannot declare it): the user's level, so
     /// Tinted blurs them as heavily as a window that declared it — and still the translucent
     /// blur when that level is opaque, as a window that lets anything through is blurred.
@@ -343,7 +342,7 @@ pub enum ControlsSide {
 /// (a window's own translucent background is its tint). How far it blurs is the window
 /// background's level (`[windows.background]`; another app's window: `translucent`). A rule
 /// turns it off for one app; `enabled = false` for all (no longer in Settings: a window that
-/// lets anything through is blurred, owner 2026-10-18).
+/// lets anything through is blurred).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct BackdropConfig {

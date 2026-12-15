@@ -266,7 +266,7 @@ pub fn layer_geometry(map: &LayerMap, layer: &LayerSurface) -> Option<Rectangle<
 /// bar and the dock both cover the whole monitor (the bar for its panels, the dock for its
 /// magnification) and each reserves its own strip: mapped bar-first — as after an unlock,
 /// which shows them again in that order — the dock was placed under the bar's 36 px and hung
-/// off the bottom of the screen (owner-caught 2026-10-02). The shell is written for the rule
+/// off the bottom of the screen. The shell is written for the rule
 /// here (`Bar.tsx` → "Top zone reservation").
 ///
 /// Smithay still arranges by its own rule when a surface is mapped or unmapped (inside

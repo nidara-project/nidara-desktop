@@ -5,7 +5,7 @@
 //!
 //! The built-in Assistant's groups — its model and key, its glow, its file access — are
 //! not drawn: the Assistant runs only under the TypeScript shell, and its settings come
-//! with it when it is ported (owner, 29-11).
+//! with it when it is ported.
 use crate::{exports::Exports, manifest::Group, session::Session};
 use nk::{Ink, Node, Type, TypeScale, Weight};
 

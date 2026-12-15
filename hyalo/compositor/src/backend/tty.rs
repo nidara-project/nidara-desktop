@@ -800,7 +800,7 @@ fn connector_connected(state: &mut Hyalo, node: DrmNode, connector: connector::I
     // blends planes its own way — amdgpu in linear light — and a driver's TEST_ONLY commit says
     // whether it CAN show a plane, never whether it will look like our composition: kitty at 50 %
     // went visibly pale on an overlay plane, and only while the bar and the dock were gone, since
-    // their monitor-sized surfaces kept it in our composition (owner-caught 2026-10-02; screenshots
+    // their monitor-sized surfaces kept it in our composition (screenshots
     // cannot see it, they compose again with GL). NVIDIA's overlay planes also break scan-out
     // (anvil's finding), and the planes passing between surfaces made the scan-out feedback
     // switch (`pick_feedback`). Hyprland and Mutter use no overlay planes for windows either. If

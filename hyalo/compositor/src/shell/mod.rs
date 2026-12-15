@@ -114,7 +114,7 @@ impl XdgShellHandler for Hyalo {
         // Granted, as Hyalo's title bar and the capsule grant it: the maximize button an app
         // draws itself, or a double click on its own header (Chrome's web apps, Telegram), does
         // what the same click does on Hyalo's. Refused, the client laid itself out maximized,
-        // got its old size back and jumped (owner, 2026-10-04). Not before it is mapped — an
+        // got its old size back and jumped. Not before it is mapped — an
         // app restoring its last state opens at the size it is given — nor from fullscreen.
         match self.wm.by_surface(surface.wl_surface()).map(|m| (m.id, m.mapped, m.fullscreen)) {
             Some((id, true, Fullscreen::None)) => self.set_fullscreen(id, Fullscreen::Maximized),

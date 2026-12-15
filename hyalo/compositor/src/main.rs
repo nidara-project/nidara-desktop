@@ -246,7 +246,7 @@ pub fn spawn(cmd: &str) {
     match std::process::Command::new("sh").arg("-c").arg(cmd).spawn() {
         // Waited for, off the event loop: a child nobody waits for stays a zombie once it
         // exits. nidara-lock refuses to start while a process of its name exists (`pgrep -x`),
-        // and the first lock's zombie refused every lock after it (owner-caught 2026-10-02).
+        // and the first lock's zombie refused every lock after it.
         Ok(mut child) => {
             std::thread::spawn(move || {
                 let _ = child.wait();
