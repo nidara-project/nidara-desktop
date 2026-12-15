@@ -139,7 +139,7 @@ impl Row<'_> {
             .map(|v| {
                 let color = colors["accents"][v]
                     .as_str()
-                    .ok_or_else(|| format!("colors.json: no accent colour {v}"))
+                    .ok_or_else(|| format!("the palette has no accent colour {v}"))
                     .and_then(nk::parse_color)?;
                 let name = colors["accentNames"][v].as_str().unwrap_or(v).to_owned();
                 Ok((name, color))
