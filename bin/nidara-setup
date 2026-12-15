@@ -606,7 +606,7 @@ fi  # USER_ONLY
 
 # ── Config migrations ─────────────────────────────────────────────────────────
 # Per-user, once each, marker-guarded. Also wired as ExecStartPre= on
-# nidara-rust-shell.service — that is the load-bearing trigger, because `nidara.install`
+# nidara-shell.service — that is the load-bearing trigger, because `nidara.install`
 # only PRINTS on post_upgrade and a plain `pacman -Syu` never reaches here.
 # Running it in both places is free: the marker makes the second call a no-op.
 #

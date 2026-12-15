@@ -44,7 +44,7 @@ gtk4-layer-shell ⇒ no bar, no dock, nothing in the log). See `references/archi
 "The application host is OURS" and `references/dev-workflow.md` → "The toolchain is ours".
 
 ⚠️ **Hyalo starts the Rust shell by default** (#1017, owner 2026-11-05):
-`nidara-rust-shell.service` runs `nidara-shell --bar` after the full session daemon.
+`nidara-shell.service` runs `nidara-shell --bar` after the full session daemon.
 No TS shell or separate dock in Hyalo; `nidara-ipc` defaults to native routes.
 B2.3 is implemented with private validation; installed MCP transition/acceptance remains a gap. B2.2 details are
 implemented with private validation, not installed acceptance. See
@@ -301,8 +301,8 @@ The references are short and load-on-demand. Don't try to hold the whole project
 # left on a replaced binary runs the DELETED file, and Hyalo denies its calls (#1076)
 # ... edit TSX/SCSS in ui/shell/ ...
 # In a graphical session:
-Super+Shift+R                            # restart the Rust shell (systemctl --user restart nidara-rust-shell.service)
-journalctl --user -u nidara-rust-shell -u 'wayland-wm@*' -f   # the shell's and Hyalo's logs
+Super+Shift+R                            # restart the Rust shell (systemctl --user restart nidara-shell.service)
+journalctl --user -u nidara-shell -u 'wayland-wm@*' -f   # the shell's and Hyalo's logs
 killall nidara-shell                              # nuke a stuck shell when the restart misbehaves
 cd ui/shell && npm run typecheck        # local typecheck (needs the git-ignored @girs/)
 cd ui/shell && npm run build            # SCSS compile + scripts/bundle.sh (needs the `esbuild` package)

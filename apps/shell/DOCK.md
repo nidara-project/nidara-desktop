@@ -51,7 +51,7 @@ layer roots, outputs, tokens, captures), `nk-render`/`nk-text` (pixels, labels),
 `nk-a11y` (the semantic tree), plus `zbus` for Applications1/Config1 and the existing
 JSON socket for Hyalo. No second Wayland host, no TS bridge, no GTK.
 
-**In a real Hyalo session (#1017).** `nidara-rust-shell.service` runs
+**In a real Hyalo session (#1017).** `nidara-shell.service` runs
 `/usr/bin/nidara-shell --bar`, drawing bar, dock and implemented panels together.
 Sessiond supplies Applications1 and Config1 by default. The preview key and the
 separate nidara-dock.service are no longer used by Hyalo. The package and dev

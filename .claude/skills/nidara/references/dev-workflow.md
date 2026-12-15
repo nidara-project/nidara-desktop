@@ -138,8 +138,13 @@ Dev UI reloads do not rebuild or restart the daemon.
 After changing Rust, rebuild/install the binary and restart its unit deliberately.
 
 Hyalo's early Rust-only switch (#1017, 2026-11-05) starts
-`nidara-rust-shell.service` (`nidara-shell --bar`), never the TS nidara.service or
-separate dock. sessiond defaults to all services; explicit flags select a subset
+`nidara-shell.service` (`nidara-shell --bar`), never the TS nidara.service or
+separate dock. Until 0.14 the unit was `nidara-rust-shell.service` (2026-12-15
+rename). Its file is gone after an update while a session may still run it, and
+restarting a unit with no file fails, so `install.sh` and `nidara-update` hand the
+session over: they start `nidara-shell.service`, whose `Conflicts=` stops the old
+one. `install.sh` also deletes the old unit and `nidara-dock.service` where no
+package owns them. sessiond defaults to all services; explicit flags select a subset
 for private harnesses, with --notifications-only for the notification harness.
 The readiness name is acquired after selected services register. IPC defaults to
 Rust; --session=ts is explicit legacy compatibility. The Hyalo package and dev

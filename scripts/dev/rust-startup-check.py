@@ -88,8 +88,8 @@ with tempfile.TemporaryDirectory(prefix='nidara-rust-startup-') as tmp:
         env['STARTUP_CALLS'] = str(root / 'calls')
         subprocess.run(['sh', str(repo / 'hyalo/session/start-shell')], env=env, check=True)
         assert (root / 'calls').read_text().splitlines() == [
-            '--user', 'start', 'nidara-rust-shell.service']
-        unit = (repo / 'bin/nidara-rust-shell.service').read_text()
+            '--user', 'start', 'nidara-shell.service']
+        unit = (repo / 'bin/nidara-shell.service').read_text()
         assert 'ExecStart=/usr/bin/nidara-shell --bar' in unit
         assert 'Requires=nidara-sessiond.service' in unit
         assert 'After=graphical-session.target nidara-sessiond.service' in unit

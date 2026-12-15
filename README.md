@@ -420,8 +420,8 @@ with the code on purpose — see [Contributing](#contributing).
 
 ### Development Workflow
 
-- **Restart the shell:** `Super + Shift + R` (`systemctl --user restart nidara-rust-shell.service`)
-- **Logs:** `journalctl --user -u nidara-rust-shell -u nidara-sessiond -u 'wayland-wm@*' -f`
+- **Restart the shell:** `Super + Shift + R` (`systemctl --user restart nidara-shell.service`)
+- **Logs:** `journalctl --user -u nidara-shell -u nidara-sessiond -u 'wayland-wm@*' -f`
 - **Build and test only what you touched**, e.g.
   `cargo test --manifest-path toolkit/Cargo.toml -p nidara-shell` (the shell, Settings and the kit
   share one workspace in `toolkit/`; Hyalo and the session daemon have their own, in `hyalo/` and

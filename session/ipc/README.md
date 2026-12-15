@@ -106,7 +106,7 @@ Rust 3.270 ms. This checks the keybind client overhead, not live-session latency
 Both installation paths replace the daily C client. Private/fake-service checks
 do not validate that installed transition. After an explicitly authorized installation,
 check the Hyalo session: Super opens Apps; Super+C opens the Rust CC; Super+Ctrl+B/D
-focuses bar/dock; Super+Shift+R restarts only nidara-rust-shell.service. With the
+focuses bar/dock; Super+Shift+R restarts only nidara-shell.service. With the
 environment unset, `nidara-ipc listActions` and `dumpState` use native routes.
 Unsupported panels return Unavailable, without starting or contacting TS.
 Explicit `--session=ts` remains available for the frozen Hyprland shell.
