@@ -2775,10 +2775,11 @@ only when someone boots a VM). The `styles` job now compiles it too.
   value is spelled `nidara` — our own theme, so it is listed once, first, and filtered out of
   what the scan finds) and then in our own
   `assets/icons/nidara/scalable/actions/nd-network-wireless-symbolic.svg` — the same name, two
-  places. `core/Icons.ts` holds `ICON_NAMES`, a flat LIST that exists so the compiler can refuse a
-  name we do not ship. **Adding an icon is three things: the name there, the drawing beside it,
-  and its row in `assets/icons/nidara/SPEC.md`** — CI (`icon-registry-check.mjs`) fails on any
-  one missing.
+  places. **The list is the table in `assets/icons/nidara/SPEC.md`** (since #1204 step 4,
+  2026-12-15; before, the TS shell's `core/Icons.ts` `ICON_NAMES` was a second copy kept equal to
+  it). **Adding an icon is two things: its row in SPEC.md and its drawing** (`scripts/icons/
+  nidara-icons.py add`) — CI (`icon-registry-check.mjs`) fails on either one missing, and the
+  kit's `nk-icons` test draws every row.
   - **why our own names (owner decision, 2026-09-17).** Until then these were freedesktop names,
     asked of whatever theme the user picked, and a name kept drawing a different THING in
     different themes: dark mode asked `system-suspend` (a moon in Adwaita, the suspend button in
@@ -2795,11 +2796,12 @@ only when someone boots a VM). The `styles` job now compiles it too.
     alone — owner's call: it is how a user learns their own theme can go there. Not detected by
     counting `nd-` files: a partial theme is legitimate, so any threshold would be invented. A theme
     chosen by hand without the key is ignored with a log line saying so. The version lives in
-    four places. CI keeps three of them equal: `ICON_SPEC_VERSION` in `Icons.ts`,
-    `**Version N.**` in `SPEC.md`, and `X-Nidara-Icon-Spec` in `assets/icons/nidara/index.theme`
-    (`icon-registry-check.mjs`). No check holds the fourth, nk-icons' `ICON_SPEC_VERSION`, and it
-    was left at 5 through spec 6. Bump all four when the spec gains names (an older theme keeps
-    working, the new names fall back to ours).
+    three places, and CI keeps them equal (`icon-registry-check.mjs`): `**Version N.**` in
+    `SPEC.md`, nk-icons' `ICON_SPEC_VERSION`, and `X-Nidara-Icon-Spec` in
+    `assets/icons/nidara/index.theme`. nk-icons' had no check until #1204 step 4, and was left at
+    5 through spec 6. (The TS shell's `Icons.ts` keeps a fourth copy, unchecked, until `ui/shell`
+    goes.) Bump them together when the spec gains names (an older theme keeps working, the new
+    names fall back to ours).
   - **name by MEANING, one meaning per name.** Every theme made for the spec draws a name once, so
     two uses sharing a name become the same glyph everywhere. The rename split three that did
     double duty (`nd-window-tiling` from the Apps page's `nd-view-grid`, `nd-conversation-reset`

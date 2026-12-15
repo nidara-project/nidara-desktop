@@ -17,8 +17,8 @@ land.
 
 `add` converts a stroke SVG (a Lucide icon, typically: `ui/shell/node_modules/
 lucide-static/icons/<name>.svg`) into both sizes under an `nd-` name. Then add the
-name to `ICON_NAMES` in `ui/shell/core/Icons.ts` and its row to the theme's
-`SPEC.md` — `scripts/ci/icon-registry-check.mjs` fails until all three agree. A
+name's row to the theme's `SPEC.md`, the list —
+`scripts/ci/icon-registry-check.mjs` fails until the row and the drawing agree. A
 drawing can be edited by hand afterwards; `sync` keeps its classes.
 
 ── What the conversion does, and why ───────────────────────────────────────────
@@ -314,7 +314,7 @@ def add(source, name):
         os.makedirs(directory, exist_ok=True)
         with open(os.path.join(directory, f"{name}-symbolic.svg"), "wb") as fp:
             fp.write(convert(source, size))
-    print(f"wrote {name}-symbolic.svg in both sizes — now add it to ICON_NAMES and SPEC.md")
+    print(f"wrote {name}-symbolic.svg in both sizes — now add its row to SPEC.md")
     return 0
 
 

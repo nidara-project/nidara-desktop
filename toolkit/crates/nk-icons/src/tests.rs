@@ -152,14 +152,17 @@ fn the_first_index_along_the_path_counts_and_every_base_is_searched() {
     assert_eq!(icons.get("nd-a", 16).unwrap().size, (16., 16.));
 }
 
-/// The reference theme of this repository has every name `Icons.ts` registers, drawn.
+/// The reference theme of this repository has every name the icon spec lists, drawn.
 #[test]
 fn the_repository_reference_draws_every_registered_name() {
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
-    let names = std::fs::read_to_string(repo.join("ui/shell/core/Icons.ts")).unwrap();
-    let start = names.find("export const ICON_NAMES = [").unwrap();
-    let end = start + names[start..].find("] as const").unwrap();
-    let names: Vec<&str> = names[start..end].split('"').skip(1).step_by(2).collect();
+    let spec = std::fs::read_to_string(repo.join("assets/icons/nidara/SPEC.md")).unwrap();
+    // The spec's table: one row per name, `| \`nd-…\` | …`.
+    let names: Vec<&str> = spec
+        .lines()
+        .filter_map(|line| line.strip_prefix("| `")?.split_once("` |").map(|(n, _)| n))
+        .filter(|name| name.starts_with("nd-"))
+        .collect();
     assert!(names.len() > 50, "parsed {} names", names.len());
     let mut icons = Icons::new("", &[], &repo.join("assets/icons/nidara")).unwrap();
     for name in names {
