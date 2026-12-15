@@ -50,8 +50,7 @@ pub struct Frame {
     pub flying: HashSet<u64>,
     pub output_sizes: HashMap<String, (u32, u32)>,
     pub tokens: Option<Arc<Value>>,
-    /// Always true: the shell wears the dark skin whatever the system mode (owner's
-    /// decision); kept as a field so the paint code says which skin it draws.
+    /// The dock's skin: dark (white ink, dark glass) when the system prefers dark.
     pub dark: bool,
     /// Raised by each keyboard-focus request aimed at THIS dock (0: never); the dock takes
     /// the keyboard when it sees a number it has not seen.
@@ -890,7 +889,14 @@ impl Hub {
                 }
                 self.bar_prefs = Arc::new(prefs);
             }
-            HubEvent::Widgets(u) => self.widgets.apply(u),
+            HubEvent::Widgets(u) => {
+                let dark = self.dark_skin();
+                self.widgets.apply(u);
+                if self.dark_skin() != dark {
+                    // Apps' symbolic art is inked for the skin.
+                    self.request_icons();
+                }
+            }
             HubEvent::CcLayout(l) => self.cc_layout = Arc::new(l),
             HubEvent::Tray(items) => self.tray = items,
             HubEvent::DockDown(id) => {
@@ -1153,11 +1159,10 @@ impl Hub {
         Some(art)
     }
 
-    /// Whether the dock wears the dark skin (white ink). Always, today: the shell wears the
-    /// dark skin whatever the system mode (owner's decision). One place, so the day the dock
-    /// follows the mode, its frame and its inked glyphs follow together.
+    /// Whether the dock wears the dark skin: the system's colour scheme
+    /// (`org.gnome.desktop.interface color-scheme`). Its frame and its inked art read it here.
     fn dark_skin(&self) -> bool {
-        true
+        self.widgets.dark
     }
 
     fn icons_are_ready(&self) -> bool {
