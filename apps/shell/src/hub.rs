@@ -290,9 +290,10 @@ pub struct Hub {
     icons: HashMap<String, Arc<Raster>>,
     large_icons: HashMap<String, Arc<Raster>>,
     memory: Option<Arc<crate::icon_memory::Memory>>,
-    /// Apps' symbolic art in the dock's ink, kept with what it was made from, so the same
-    /// picture is handed out until the theme, the size or the skin changes.
-    apps_inked: std::cell::RefCell<Option<(crate::icon_memory::Key, bool, Arc<Raster>)>>,
+    /// The glyphs drawn for our own entries in the dock's ink (`inked_fallback`), by dock id,
+    /// kept with what each was made from, so the same picture is handed out until the theme,
+    /// the size or the skin changes.
+    inked: std::cell::RefCell<HashMap<String, (crate::icon_memory::Key, bool, Arc<Raster>)>>,
     trash: Option<crate::trash::TrashState>,
     apps_conn: Option<zbus::blocking::Connection>,
     tokens: Option<Arc<Value>>,
@@ -337,6 +338,30 @@ pub fn focus_output<'a>(windows: &[HyaloWindow], outputs: &'a [String]) -> Optio
 }
 
 /// Every window gets ONE publishing dock: its own output's, else the first remaining one.
+/// A glyph to read: its icon theme, its name and extra theme directories.
+type Glyph = (String, &'static str, Vec<std::path::PathBuf>);
+
+/// The glyph the dock draws for one of our own entries when the icon theme has none of its
+/// own icon (Papirus has neither `view-app-grid` nor `help-about` in full colour):
+/// - Apps (the app grid): the theme's symbolic `view-app-grid`, its 3×3 dots.
+/// - About: the information glyph of the Nidara icon theme, as a notification with no
+///   icon of its own.
+fn inked_fallback(id: &str, theme: &str) -> Option<Glyph> {
+    match id {
+        crate::launcher::DESKTOP_ID => {
+            Some((theme.to_string(), crate::launcher::ICON_SYMBOLIC, vec![]))
+        }
+        ABOUT_ID => {
+            let (theme, extra) = crate::paths::nidara_icon_theme();
+            Some((theme, crate::notification_card::UNKNOWN_SENDER, extra))
+        }
+        _ => None,
+    }
+}
+
+/// About's entry (`nidara-about.desktop`, `Icon=help-about`).
+const ABOUT_ID: &str = "nidara-about.desktop";
+
 pub fn target_owners<'a>(windows: &[HyaloWindow], outputs: &'a [String]) -> HashMap<u64, &'a str> {
     let mut sorted: Vec<&String> = outputs.iter().collect();
     sorted.sort();
@@ -385,7 +410,7 @@ impl Hub {
             large_icons: HashMap::new(),
             trash: None,
             memory: crate::icon_memory::global(),
-            apps_inked: Default::default(),
+            inked: Default::default(),
             apps_conn,
             tokens,
             keyboard: (0, String::new()),
@@ -1096,8 +1121,9 @@ impl Hub {
                         if !memory.unavailable(&key) {
                             return None;
                         }
-                        if id == crate::launcher::DESKTOP_ID {
-                            return self.apps_symbolic(&memory, logical, scale);
+                        if let Some(glyph) = inked_fallback(id, &self.notification_prefs.icon_theme)
+                        {
+                            return self.inked_glyph(&memory, id, glyph, logical, scale);
                         }
                         (id != TRASH_EMPTY && id != TRASH_FULL)
                             .then(|| crate::icon_memory::generic().raster.clone())
@@ -1115,26 +1141,21 @@ impl Hub {
         }
     }
 
-    /// Apps (the app grid) when the icon theme has no full-colour `view-app-grid`: the
-    /// theme's symbolic one, as the TS dock did (Papirus has only that: its 3×3 dots), in
-    /// the dock's ink for its skin, as the dock's other glyphs. None while it is being read;
-    /// the generic art when the theme has neither.
-    fn apps_symbolic(
+    /// One of our own entries whose icon the theme lacks, drawn from its glyph
+    /// (`inked_fallback`) in the dock's ink for its skin, as the dock's other glyphs. None
+    /// while it is being read; the generic art when the theme has no such glyph either.
+    fn inked_glyph(
         &self,
         memory: &crate::icon_memory::Memory,
+        id: &str,
+        (theme, name, extra): Glyph,
         logical: u32,
         scale: f64,
     ) -> Option<Arc<Raster>> {
         let (logical, scale) = crate::apps::icon_request(f64::from(logical), scale);
         let side = (f64::from(logical) * scale).ceil() as u32;
         // Read as drawn (`symbolic: false`): the ink is chosen here, not by the memory.
-        let key = memory.named(
-            &self.notification_prefs.icon_theme,
-            crate::launcher::ICON_SYMBOLIC,
-            vec![],
-            side,
-            false,
-        );
+        let key = memory.named(&theme, name, extra, side, false);
         memory.request(key.clone());
         let Some(asset) = memory.get(&key) else {
             return memory
@@ -1142,8 +1163,8 @@ impl Hub {
                 .then(|| crate::icon_memory::generic().raster.clone());
         };
         let dark = self.dark_skin();
-        let mut kept = self.apps_inked.borrow_mut();
-        if let Some((k, d, art)) = kept.as_ref()
+        let mut kept = self.inked.borrow_mut();
+        if let Some((k, d, art)) = kept.get(id)
             && *k == key
             && *d == dark
         {
@@ -1155,7 +1176,7 @@ impl Hub {
             px[..3].fill(ink);
         }
         let art = Arc::new(icon.raster()?);
-        *kept = Some((key, dark, art.clone()));
+        kept.insert(id.to_string(), (key, dark, art.clone()));
         Some(art)
     }
 

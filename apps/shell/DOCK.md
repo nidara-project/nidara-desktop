@@ -125,9 +125,11 @@ an upgrade that briefly removes the entry, or a reinstall, brings it back in its
 
 **An app with no icon** in the theme gets Applications1's generic art. Apps (the app grid,
 `org.nidara.Apps.desktop`, `Icon=view-app-grid`) first tries the theme's symbolic
-`view-app-grid-symbolic`, as the TS dock did: Papirus has only that one, its 3×3 dots. The
-hub paints it in the dock's ink for its skin and keeps the painted copy until the theme, the
-size or the skin changes.
+`view-app-grid-symbolic`, as the TS dock did: Papirus has only that one, its 3×3 dots. About
+(`nidara-about.desktop`, `Icon=help-about`) takes the Nidara icon theme's information glyph,
+the one a notification with no icon of its own shows. The hub paints these glyphs in the
+dock's ink for its skin (`inked_fallback`, `Hub::inked_glyph`) and keeps each painted copy
+until the theme, the size or the skin changes.
 
 **The dock's skin follows the system's colour scheme** (`color-scheme`, `Hub::dark_skin`):
 its glass, its ink, its separators and its inked art are dark or light together.

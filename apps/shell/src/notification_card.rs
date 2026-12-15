@@ -130,7 +130,7 @@ fn sender_icon(b: &Banner) -> &str {
     }
 }
 /// The art of a sender no app or icon names: the information glyph, as the TS card had it.
-const UNKNOWN_SENDER: &str = "nd-dialog-information-symbolic";
+pub(crate) const UNKNOWN_SENDER: &str = "nd-dialog-information-symbolic";
 pub(crate) fn app_asset(art: &Artwork<'_>, b: &Banner) -> Option<Arc<crate::icon_memory::Asset>> {
     let theme = art.theme;
     let apps = art.catalogue;
@@ -180,16 +180,8 @@ pub(crate) fn app_asset(art: &Artwork<'_>, b: &Banner) -> Option<Arc<crate::icon
             return None;
         }
     }
-    let reference = crate::paths::icon_reference();
-    let extra = reference
-        .parent()
-        .map(|p| vec![p.to_path_buf()])
-        .unwrap_or_default();
-    let fallback_theme = reference
-        .file_name()
-        .and_then(|n| n.to_str())
-        .unwrap_or("nidara");
-    let key = m.named(fallback_theme, UNKNOWN_SENDER, extra, side, true);
+    let (fallback_theme, extra) = crate::paths::nidara_icon_theme();
+    let key = m.named(&fallback_theme, UNKNOWN_SENDER, extra, side, true);
     m.request(key.clone());
     m.get(&key)
 }
