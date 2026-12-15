@@ -5,6 +5,7 @@
 //! | module | what |
 //! |---|---|
 //! | `portal` | the four appearance values that pick the token set, plus reduced motion and the font |
+//! | `colors` | the colour tokens derived from the palette, for any accent |
 //! | `exports` | `settings-data`'s strings and token sets |
 //! | `styles` | the exported tokens' readers: a colour, a number, a font |
 //! | `material` | the exported glass of a panel |
@@ -20,6 +21,7 @@ pub mod applications;
 pub mod audio;
 pub mod bluetooth;
 pub mod clock;
+pub mod colors;
 pub mod document;
 pub mod exports;
 pub mod font_description;
