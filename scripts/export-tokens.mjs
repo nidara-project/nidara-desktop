@@ -5,11 +5,6 @@
 //   <out>/tokens/static.json   mode-independent: every variable of the kit's `_tokens.scss`
 //                              (sass enumerates them itself, `meta.module-variables`) and
 //                              every plain-data export of `platform/tokens.ts`
-//   <out>/tokens/colors.json   the colour tokens in force for EVERY input of the token engine:
-//                              accent × dark/light × reduce transparency × window transparency.
-//                              In force = `_base.scss`'s compiled `*` block with the engine's
-//                              `nidaraVars` over it, which is what a GJS process loads.
-//                              A client picks its set from org.nidara.Config1's values.
 //   <out>/tokens/glass.json    the shell's glass as the kit's material answers it (toolkit/PHASE1.md
 //                              D7): each piece's tone, ink tone and shadow by the pane's shorter
 //                              side, dark/light × reduce transparency, its glass parameters and
@@ -81,41 +76,9 @@ const tsTokens = await import(pathToFileURL(join(kit, "platform/tokens.ts")).hre
 const ts = Object.fromEntries(Object.entries(tsTokens).filter(([, v]) => typeof v !== "function"))
 write(join(out, "tokens/static.json"), { scss, ts })
 
-// ── colours ──────────────────────────────────────────────────────────────
-// The starting block COMPILED, not read: its mixins (`radius-vars`) and expressions resolved,
-// exactly what GTK is handed before the engine writes over it.
-const baseCss = execSync(`${sass} --stdin --no-source-map --load-path=${join(repo, "ui/shell/styles")}`, {
-    input: '@use "base";\n', encoding: "utf8",
-})
-const props = text => Object.fromEntries(
-    [...text.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/(--nidara-[\w-]+):\s*([^;]+);/g)].map(m => [m[1], m[2].trim()]))
-const starting = props(baseCss.slice(baseCss.indexOf("* {"), baseCss.indexOf("}", baseCss.indexOf("* {"))))
-
-const engine = await import(pathToFileURL(join(kit, "platform/theme-tokens.ts")).href)
-const accents = Object.keys(engine.ACCENT_PALETTE)
-const sets = []
-for (const accent of accents)
-    for (const dark of [true, false])
-        for (const reduceTransparency of [false, true])
-            for (const windowBackground of ["opaque", "tinted", "translucent"]) {
-                const config = engine.withGlass({ ...engine.DEFAULT_CONFIG, accent, reduceTransparency, windowBackground })
-                const tokens = { ...starting, ...props(engine.nidaraVars(config, dark).join("\n")) }
-                sets.push({ accent, dark, reduceTransparency, windowBackground, tokens })
-            }
-write(join(out, "tokens/colors.json"), {
-    inputs: {
-        accent: "appearance.accent", dark: "appearance.darkMode",
-        reduceTransparency: "accessibility.reduceTransparency", windowBackground: "appearance.windowBackground",
-    },
-    // Product order survives JSON readers whose objects are sorted maps.
-    accentOrder: accents,
-    accents: Object.fromEntries(accents.map(k => [k, engine.ACCENT_PALETTE[k].color])),
-    // What each swatch is called (the current Settings names its buttons so, in English).
-    accentNames: Object.fromEntries(accents.map(k => [k, engine.ACCENT_PALETTE[k].name])),
-    sets,
-})
 // ── glass ────────────────────────────────────────────────────────────────
-// The shell's host in a Hyalo session (ui/shell/core/hyalo-settings.ts `blurBaseline`): the
+const engine = await import(pathToFileURL(join(kit, "platform/theme-tokens.ts")).href)
+// The old shell's host in a Hyalo session (its `blurBaseline`): the
 // material's own blur; the mode and reduce transparency are what each variant says.
 const material = await import(pathToFileURL(join(kit, "platform/glass-material.ts")).href)
 const state = { light: false, reduce: false }
@@ -250,6 +213,5 @@ write(join(out, "tokens/components.json"), {
 })
 
 console.log(`export-tokens: ${Object.keys(scss).length} scss + ${Object.keys(ts).length} ts static, `
-    + `${sets.length} colour sets of ${Object.keys(sets[0].tokens).length}, `
     + `${variants.length} glass variants of ${Object.keys(variants[0].pieces).length} pieces, `
     + `${componentVariants.length} component variants → ${out}/tokens`)

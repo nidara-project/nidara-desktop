@@ -95,7 +95,7 @@ phase_build() {
     # twice in release on every run, ≈ 5 minutes each (measured 2026-11-04).
     local rustflags
     rustflags="$(makepkg_rustflags)"
-    RUSTFLAGS="$rustflags" cargo build --manifest-path "$REPO/toolkit/Cargo.toml" --release --locked -p nk-phase0 -p nk-settings-slice
+    RUSTFLAGS="$rustflags" cargo build --manifest-path "$REPO/toolkit/Cargo.toml" --release --locked -p nk-phase0
 
     # The checks' own clients below; everything of the product comes from the package.
     # The sandbox probe (what a Flatpak app sees, hyalo/compositor/src/sandbox.rs).
@@ -489,30 +489,6 @@ phase_run() {
         || { cat /tmp/hyalo/config-service.log; exit 1; }
     cat /tmp/hyalo/config-service.log
 
-    # The native Settings' start-up slice (#862) against THIS shell's Config1 and portal: the
-    # pixels it commits must be Config1.Get's values, and with --control-default-values they
-    # must not. The check refuses an all-default session, so one value is set first by a
-    # writer outside the shell — the GNOME key every titlebar reads — and awaited on Config1.
-    gsettings set org.gnome.desktop.wm.preferences button-layout 'close,maximize:'
-    python - <<'PY' || { log "FAIL: windowControls never became left on Config1"; exit 1; }
-import time
-from gi.repository import Gio, GLib
-bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
-for _ in range(50):
-    v = bus.call_sync('org.nidara.Config', '/org/nidara/Config', 'org.nidara.Config1', 'Get',
-                      GLib.Variant('(as)', (['appearance.windowControls'],)), None,
-                      Gio.DBusCallFlags.NONE, 3000, None).unpack()[0]
-    if v.get('appearance.windowControls') == 'left':
-        raise SystemExit(0)
-    time.sleep(.1)
-raise SystemExit(1)
-PY
-    NK_SETTINGS_DATA=/usr/share/nidara/settings-data \
-        python "$REPO/toolkit/settings-slice/check.py" "$REPO/toolkit/target/release/nk-settings-slice" \
-        >/tmp/hyalo/settings-slice.log 2>&1 \
-        || { log "FAIL: settings start-up slice"; cat /tmp/hyalo/settings-slice.log; exit 1; }
-    cat /tmp/hyalo/settings-slice.log
-    gsettings reset org.gnome.desktop.wm.preferences button-layout
 
     # Window capture (#682): the overview's thumbnails, through the standard protocols
     # (ext-foreign-toplevel-list + ext-image-copy-capture, hyalo/compositor/src/capture.rs),

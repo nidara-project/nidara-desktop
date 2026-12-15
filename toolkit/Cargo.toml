@@ -6,7 +6,7 @@ resolver = "3"
 members = [
     "crates/nk-a11y", "crates/nk-text", "crates/nk-files", "crates/nk-render", "crates/nk-wayland",
     "crates/nk-icons", "crates/nk-view", "crates/nidara-kit", "crates/nk-platform",
-    "phase0", "settings-slice", "gallery",
+    "phase0", "gallery",
     "../apps/shell", "../apps/settings", "../apps/lockscreen", "../apps/file-chooser",
 ]
 

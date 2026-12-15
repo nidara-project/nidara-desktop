@@ -186,12 +186,12 @@ was built for it.
 
 - **Pages and strings:** `scripts/export-settings-data.mjs` (#855) →
   `build/settings-data/manifest.json` + `i18n/<locale>.json`, from the same `manifest.ts` and
-  `locales/*.ts`; locales stay `.ts`. *(Moved to `i18n/locales/*.json` in #1204 step 1.)*
+  `locales/*.ts`; locales stay `.ts`. *(Moved to `i18n/locales/*.json` in #1204 step 1; no `manifest.json` since step 5: Settings has its own `pages.json`.)*
 - **Tokens:** `scripts/export-tokens.mjs` (#856) → `build/settings-data/tokens/`: the token
   engine itself over its 72 inputs (accent × dark/light × reduce transparency × window
   transparency), on `_base.scss` compiled, plus `_tokens.scss`'s variables and `tokens.ts`'s
   data. **Not extended** to fonts, text scale, output scale or animation state: those are
-  run-time inputs with layout/paint invalidation `[A8]`.
+  run-time inputs with layout/paint invalidation `[A8]`. *(#1204 step 3/5: the colours are now the Rust rules in `nk_platform::colors`; `colors.json` is no longer exported.)*
 - **Glass:** the same script → `tokens/glass.json` (D7): the kit's material asked through its
   own source (`registerGlassMaterial`, a host saying the mode and reduce transparency) — for
   each of dark/light × reduce transparency, its glass parameters (refraction, lensing, rim), the

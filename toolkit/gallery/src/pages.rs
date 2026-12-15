@@ -1767,30 +1767,30 @@ pub fn colors_from(export: &serde_json::Value) -> Result<Vec<(String, nk_render:
     let colors = export["accents"]
         .as_object()
         .filter(|v| !v.is_empty())
-        .ok_or("colors.json: no accents")?;
+        .ok_or("colour tokens: no accents")?;
     let order = export["accentOrder"]
         .as_array()
         .filter(|v| v.len() == colors.len())
-        .ok_or("colors.json: no complete accentOrder")?;
+        .ok_or("colour tokens: no complete accentOrder")?;
     let mut seen = std::collections::BTreeSet::new();
     order
         .iter()
         .map(|key| {
-            let key = key.as_str().ok_or("colors.json: invalid accentOrder key")?;
+            let key = key.as_str().ok_or("colour tokens: invalid accentOrder key")?;
             if !seen.insert(key) {
-                return Err("colors.json: repeated accentOrder key".into());
+                return Err("colour tokens: repeated accentOrder key".into());
             }
             let value = colors
                 .get(key)
-                .ok_or("colors.json: unknown accentOrder key")?;
+                .ok_or("colour tokens: unknown accentOrder key")?;
             let name = export["accentNames"][key]
                 .as_str()
                 .filter(|s| !s.is_empty())
-                .ok_or_else(|| format!("colors.json: no accent name {key}"))?;
+                .ok_or_else(|| format!("colour tokens: no accent name {key}"))?;
             let color = nk::parse_color(
                 value
                     .as_str()
-                    .ok_or_else(|| format!("colors.json: no accent colour {key}"))?,
+                    .ok_or_else(|| format!("colour tokens: no accent colour {key}"))?,
             )?;
             Ok((name.into(), color))
         })

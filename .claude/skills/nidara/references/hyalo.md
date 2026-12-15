@@ -1521,9 +1521,9 @@ expected 1.01 was wrong, not the curve).
   from `initial_configure` and the layer's first configure): the preferred scale otherwise
   follows the primary scanout output, which an opening window (drawn by proxy, above) has only
   once it has opened — its content was drawn at a guessed scale and again ~700 ms later
-  (nk-settings-slice live: commit 4 at 775 ms, 2026-10-18). Smithay re-sends a scale only when
-  it changes. `toolkit/settings-slice/check.py` asserts `PREFERRED_SCALE` arrives before the
-  first content commit; failed against the Hyalo without it, passed nested with it.
+  (the old Settings start-up slice, live: commit 4 at 775 ms, 2026-10-18). Smithay re-sends a
+  scale only when it changes. That slice's check asserted `PREFERRED_SCALE` before the first
+  content commit; it went with the slice in #1204 step 5, and nothing in CI asserts it now.
 - 🔴 **An opening window's glass forms under its picture** (`render/mod.rs`, the opening
   branch): the picture has no glass, blur or veils (`snapshot::take` drops them: they sample the
   screen). They are drawn live under it, at its scale, through `GlassElement::forming` /

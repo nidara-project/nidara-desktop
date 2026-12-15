@@ -1455,22 +1455,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "nk-settings-slice"
-version = "0.1.0"
-dependencies = [
- "fontique",
- "nk-a11y",
- "nk-render",
- "nk-text",
- "nk-wayland",
- "parley",
- "resvg",
- "rustix",
- "serde_json",
- "zbus",
-]
-
-[[package]]
 name = "nk-text"
 version = "0.1.0"
 dependencies = [

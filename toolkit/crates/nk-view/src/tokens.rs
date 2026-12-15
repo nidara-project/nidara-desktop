@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! What a view measures and paints with, read from the exported tokens and never written in a
 //! surface: the kit's spacing scale (`tokens/static.json`), the text and focus colours
-//! (`tokens/colors.json`) and the washes of a control's states (`tokens/glass.json`).
+//! (`nk_platform::colors`) and the washes of a control's states (`tokens/glass.json`).
 use crate::host::{Type, Weight};
 use crate::scrollbar::ScrollbarStyle;
 use nk_render::Color;
@@ -222,13 +222,13 @@ pub struct Look {
     pub danger: Color,
 }
 impl Look {
-    /// From one set of `tokens/colors.json` (the caller picks it: accent, mode, reduce
+    /// From one colour set (`nk_platform::colors`) (the caller picks it: accent, mode, reduce
     /// transparency). The shell's is always the dark skin.
     pub fn from_colors(set: &Value) -> Result<Self, String> {
         let token = |name: &str| {
             set["tokens"][name]
                 .as_str()
-                .ok_or_else(|| format!("colors.json: no {name}"))
+                .ok_or_else(|| format!("colour tokens: no {name}"))
                 .and_then(parse_color)
         };
         Ok(Self {
@@ -377,7 +377,7 @@ impl Washes {
 }
 
 /// The kit's scroll bar (`components.json` `scrollbar`, from `toolkit/tokens/scrollbar.json`),
-/// its colours named by token and resolved in one set of `tokens/colors.json`.
+/// its colours named by token and resolved in one colour set (`nk_platform::colors`).
 pub(crate) fn scrollbar_from(component: &Value, set: &Value) -> Result<ScrollbarStyle, String> {
     let n = |k: &str| {
         component[k]
@@ -391,7 +391,7 @@ pub(crate) fn scrollbar_from(component: &Value, set: &Value) -> Result<Scrollbar
             .ok_or_else(|| format!("scrollbar: no {k}"))?;
         set["tokens"][name]
             .as_str()
-            .ok_or_else(|| format!("colors.json: no {name}"))
+            .ok_or_else(|| format!("colour tokens: no {name}"))
             .and_then(parse_color)
     };
     ScrollbarStyle {
@@ -520,7 +520,7 @@ pub(crate) fn button_from(component: &Value, set: &Value) -> Result<ButtonStyle,
         }
         set["tokens"][name]
             .as_str()
-            .ok_or_else(|| format!("colors.json: no {name}"))
+            .ok_or_else(|| format!("colour tokens: no {name}"))
             .and_then(parse_color)
     };
     let colour_at = |v: &Value, key: &str| -> Result<Color, String> {
@@ -529,7 +529,7 @@ pub(crate) fn button_from(component: &Value, set: &Value) -> Result<ButtonStyle,
             .ok_or_else(|| format!("button appearance: no {key}"))?;
         set["tokens"][name]
             .as_str()
-            .ok_or_else(|| format!("colors.json: no {name}"))
+            .ok_or_else(|| format!("colour tokens: no {name}"))
             .and_then(parse_color)
     };
     let fraction = |v: &Value, key: &str| -> Result<f32, String> {
@@ -581,7 +581,7 @@ pub(crate) fn button_from(component: &Value, set: &Value) -> Result<ButtonStyle,
 }
 
 /// The switch from its component, its colours named by token and resolved in one set of
-/// `tokens/colors.json`, or written out (`checkedBorderColor` is an `rgba()`).
+/// the colour set (`nk_platform::colors`), or written out (`checkedBorderColor` is an `rgba()`).
 pub(crate) fn switch_from(component: &Value, set: &Value) -> Result<SwitchStyle, String> {
     let n = |k: &str| {
         component[k]
@@ -598,7 +598,7 @@ pub(crate) fn switch_from(component: &Value, set: &Value) -> Result<SwitchStyle,
         }
         set["tokens"][name]
             .as_str()
-            .ok_or_else(|| format!("colors.json: no {name}"))
+            .ok_or_else(|| format!("colour tokens: no {name}"))
             .and_then(parse_color)
     };
     let style = SwitchStyle {
@@ -856,7 +856,7 @@ pub fn chooser_from(component: &Value, set: &Value) -> Result<ChooserStyle, Stri
                 .ok_or("chooser: no hoverColor")?;
             set["tokens"][name]
                 .as_str()
-                .ok_or_else(|| format!("colors.json: no {name}"))
+                .ok_or_else(|| format!("colour tokens: no {name}"))
                 .and_then(parse_color)?
         },
     };
@@ -916,7 +916,7 @@ pub fn status_from(component: &Value, set: &Value) -> Result<StatusStyle, String
             .ok_or_else(|| format!("status: no spinner.{k}"))?;
         set["tokens"][name]
             .as_str()
-            .ok_or_else(|| format!("colors.json: no {name}"))
+            .ok_or_else(|| format!("colour tokens: no {name}"))
             .and_then(parse_color)
     };
     let step = |part: &str, k: &str| -> Result<Space, String> {
@@ -981,7 +981,7 @@ pub(crate) fn shortcut_from(component: &Value, set: &Value) -> Result<ShortcutSt
             .ok_or_else(|| format!("shortcut: no {k}"))?;
         set["tokens"][name]
             .as_str()
-            .ok_or_else(|| format!("colors.json: no {name}"))
+            .ok_or_else(|| format!("colour tokens: no {name}"))
             .and_then(parse_color)
     };
     Ok(ShortcutStyle {
@@ -1021,7 +1021,7 @@ pub(crate) fn badge_from(component: &Value, set: &Value) -> Result<BadgeStyle, S
             .ok_or_else(|| format!("badge: no {k}"))?;
         set["tokens"][name]
             .as_str()
-            .ok_or_else(|| format!("colors.json: no {name}"))
+            .ok_or_else(|| format!("colour tokens: no {name}"))
             .and_then(parse_color)
     };
     Ok(BadgeStyle {
@@ -1138,7 +1138,7 @@ pub struct CheckStyle {
 }
 
 /// The mark from its component, its colours named by token and resolved in one set of
-/// `tokens/colors.json`, its corner a step of `radii`.
+/// the colour set (`nk_platform::colors`), its corner a step of `radii`.
 pub(crate) fn check_from(
     component: &Value,
     set: &Value,
@@ -1159,7 +1159,7 @@ pub(crate) fn check_from(
         }
         set["tokens"][name]
             .as_str()
-            .ok_or_else(|| format!("colors.json: no {name}"))
+            .ok_or_else(|| format!("colour tokens: no {name}"))
             .and_then(parse_color)
     };
     let radius = component["radius"]
@@ -1274,7 +1274,7 @@ pub struct DropdownStyle {
 }
 
 /// The dropdown from its component: colours named by token and resolved in one set of
-/// `tokens/colors.json`, corners steps of `radii`, the label's margin a step of `spacing`,
+/// the colour set (`nk_platform::colors`), corners steps of `radii`, the label's margin a step of `spacing`,
 /// the fonts steps of the type scale.
 /// A segmented choice's look (VIEW.md §13.10; `components.json` `choices.segmented`, from
 /// `toolkit/tokens/choices.json`): Settings' linked preset buttons, off glass. The view paints
@@ -1314,7 +1314,7 @@ impl SegmentStyle {
 }
 
 /// The segmented choice's look from the exported `choices.segmented` (`component`), its colours
-/// resolved in `set` (one `colors.json` set) and its corner in `radii`. A field missing or out of
+/// resolved in `set` (one colour set) and its corner in `radii`. A field missing or out of
 /// range is an error: there is no default here.
 pub(crate) fn segmented_from(
     component: &Value,
@@ -1342,7 +1342,7 @@ pub(crate) fn segmented_from(
         }
         set["tokens"][&name]
             .as_str()
-            .ok_or_else(|| format!("colors.json: no {name}"))
+            .ok_or_else(|| format!("colour tokens: no {name}"))
             .and_then(parse_color)
     };
     let corner = word("radius")?;
@@ -1406,7 +1406,7 @@ pub(crate) fn swatch_from(c: &Value, set: &Value) -> Result<SwatchStyle, String>
         let value = if word.starts_with("--") {
             set["tokens"][word]
                 .as_str()
-                .ok_or_else(|| format!("colors.json: no {word}"))?
+                .ok_or_else(|| format!("colour tokens: no {word}"))?
         } else {
             word
         };
@@ -1462,7 +1462,7 @@ pub(crate) fn dropdown_from(
         }
         set["tokens"][&name]
             .as_str()
-            .ok_or_else(|| format!("colors.json: no {name}"))
+            .ok_or_else(|| format!("colour tokens: no {name}"))
             .and_then(parse_color)
     };
     let radius = |c: &Value, k: &str| {
@@ -2051,7 +2051,7 @@ pub(crate) fn picture_from(c: &Value, set: &Value, radii: &Radii) -> Result<Pict
         let value = if word.starts_with("--") {
             set["tokens"][word]
                 .as_str()
-                .ok_or_else(|| format!("colors.json: no {word}"))?
+                .ok_or_else(|| format!("colour tokens: no {word}"))?
         } else {
             word
         };
