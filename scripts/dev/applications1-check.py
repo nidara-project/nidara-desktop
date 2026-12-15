@@ -239,7 +239,7 @@ def inside(binary, out):
         portal.changed('ThemeA',second) # wrong sender cannot select a theme
         time.sleep(.25);assert portal_color(2) and portal.reads==1
         portal.own(False)
-        wait(lambda:call('GetIcon','(tstud)',(e,'Portal.desktop',pg,32,1.0))[0].startswith('fallback-v1:'),'portal loss uses fallback')
+        wait(lambda:call('GetIcon','(tstud)',(e,'Portal.desktop',pg,32,1.0))[0].startswith('generic:'),'portal loss uses the generic icon')
         portal.own(True)
         wait(lambda:portal.reads==2 and portal_color(0),'portal owner return performs one read')
         source={'Kind':GLib.Variant('s','file'),'Value':GLib.Variant('s',(out/'blue.svg').as_uri())}

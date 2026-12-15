@@ -261,7 +261,7 @@ scale; replacement owners and stale in-flight results cannot repopulate a retire
 namespace. A larger texture may satisfy a smaller request of the same identity.
 The resident LRU accounts for straight RGBA plus the renderer's shared allocation
 (64 MiB, 4096 entries); frames hold Arc references, not decoded copies. Active
-frame references, eight in-flight decodes and the shared neutral fallback sit
+frame references, eight in-flight decodes and the shared generic icon sit
 outside that resident budget. Pending/running requests are capped at 256; eight
 workers coalesce requests. Busy is pending and backs off (40 ms up to 1 s), never
 a missing-icon result. Requests without interest pause after 30 s and resume on

@@ -123,13 +123,15 @@ A pinned app the catalogue does not have is not shown: Applications1 keeps the p
 an upgrade that briefly removes the entry, or a reinstall, brings it back in its place
 (#1053). Its windows, if any, show as a running app.
 
-**An app with no icon** in the theme gets Applications1's generic art. Apps (the app grid,
+**An app with no icon** in the theme gets the theme's generic application icon from
+Applications1 (`application-x-executable`; Papirus draws a gear), marked as generic. Apps (the app grid,
 `org.nidara.Apps.desktop`, `Icon=view-app-grid`) first tries the theme's symbolic
 `view-app-grid-symbolic`, as the TS dock did: Papirus has only that one, its 3×3 dots. About
 (`nidara-about.desktop`, `Icon=help-about`) takes the Nidara icon theme's information glyph,
-the one a notification with no icon of its own shows. The hub paints these glyphs in the
-dock's ink for its skin (`inked_fallback`, `Hub::inked_glyph`) and keeps each painted copy
-until the theme, the size or the skin changes.
+the one a notification with no icon of its own shows. They take their glyph wherever the
+answer is that generic icon or there is none (`dock_art`). The hub paints these glyphs in
+the dock's ink for its skin (`inked_fallback`, `Hub::inked_glyph`) and keeps each painted
+copy until the theme, the size or the skin changes.
 
 **The dock's skin follows the system's colour scheme** (`color-scheme`, `Hub::dark_skin`):
 its glass, its ink, its separators and its inked art are dark or light together.

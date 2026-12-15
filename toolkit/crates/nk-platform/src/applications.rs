@@ -341,6 +341,9 @@ pub struct Icon {
     pub width: u32,
     pub height: u32,
     pub rgba: Vec<u8>,
+    /// The theme's generic application icon, sent in place of an app's own when that is
+    /// missing or unreadable (its token starts `generic:`).
+    pub generic: bool,
 }
 
 impl Icon {
@@ -417,7 +420,7 @@ pub fn get_icon(
             &(epoch, id, generation, logical, scale),
         )
         .map_err(icon_error)?;
-    let (_, width, height, rgba): (String, u32, u32, Vec<u8>) = reply
+    let (token, width, height, rgba): (String, u32, u32, Vec<u8>) = reply
         .body()
         .deserialize()
         .map_err(|_| IconError::Unavailable)?;
@@ -425,6 +428,7 @@ pub fn get_icon(
         width,
         height,
         rgba,
+        generic: token.starts_with("generic:"),
     })
 }
 
@@ -544,6 +548,7 @@ mod tests {
             width,
             height,
             rgba: vec![0; bytes],
+            generic: false,
         };
         assert!(icon(2, 2, 16).raster().is_some());
         assert!(icon(2, 2, 15).raster().is_none());

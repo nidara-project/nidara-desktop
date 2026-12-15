@@ -359,6 +359,33 @@ fn inked_fallback(id: &str, theme: &str) -> Option<Glyph> {
     }
 }
 
+/// What the dock draws for one entry.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum DockArt {
+    /// Applications1's answer: the entry's own icon, or the theme's generic one.
+    Answer,
+    /// Its glyph (`inked_fallback`).
+    Glyph,
+    /// The theme's generic icon, read by the shell when Applications1 cannot answer.
+    Generic,
+    /// Nothing yet, or nothing: the Trash keeps its own symbol.
+    Nothing,
+}
+
+/// `answer`: Some(whether it is the theme's generic icon) once Applications1 answered.
+/// One of our own entries (`glyph`) takes its glyph wherever it has no icon of its own.
+fn dock_art(answer: Option<bool>, unavailable: bool, glyph: bool, trash: bool) -> DockArt {
+    match answer {
+        Some(false) => DockArt::Answer,
+        Some(true) if glyph => DockArt::Glyph,
+        Some(true) => DockArt::Answer,
+        None if !unavailable => DockArt::Nothing,
+        None if glyph => DockArt::Glyph,
+        None if trash => DockArt::Nothing,
+        None => DockArt::Generic,
+    }
+}
+
 /// About's entry (`nidara-about.desktop`, `Icon=help-about`).
 const ABOUT_ID: &str = "nidara-about.desktop";
 
@@ -721,8 +748,10 @@ impl Hub {
             }
             HubEvent::NotificationPrefs(p) => {
                 self.widgets.dnd = p.dnd;
-                // Its icon theme is also where Apps' symbolic fallback is read from.
+                // Its icon theme is also where the generic art and our own entries' glyphs
+                // are read from.
                 let theme_changed = p.icon_theme != self.notification_prefs.icon_theme;
+                crate::icon_memory::set_theme(&p.icon_theme);
                 self.notification_prefs = p;
                 if theme_changed {
                     self.request_icons();
@@ -1117,18 +1146,22 @@ impl Hub {
             for (id, generation) in wanted {
                 if let Some(key) = memory.app(&id, generation, logical, scale) {
                     memory.request(key.clone());
-                    let art = memory.get(&key).map(|a| a.raster.clone()).or_else(|| {
-                        if !memory.unavailable(&key) {
-                            return None;
+                    let answer = memory.get(&key);
+                    let glyph = inked_fallback(&id, &self.notification_prefs.icon_theme);
+                    let pick = dock_art(
+                        answer.as_ref().map(|a| a.raw.generic),
+                        memory.unavailable(&key),
+                        glyph.is_some(),
+                        id == TRASH_EMPTY || id == TRASH_FULL,
+                    );
+                    let art = match (pick, glyph) {
+                        (DockArt::Answer, _) => answer.map(|a| a.raster.clone()),
+                        (DockArt::Glyph, Some(glyph)) => {
+                            self.inked_glyph(&memory, &id, glyph, logical, scale)
                         }
-                        if let Some(glyph) =
-                            inked_fallback(&id, &self.notification_prefs.icon_theme)
-                        {
-                            return self.inked_glyph(&memory, &id, glyph, logical, scale);
-                        }
-                        (id != TRASH_EMPTY && id != TRASH_FULL)
-                            .then(|| crate::icon_memory::generic().raster.clone())
-                    });
+                        (DockArt::Generic, _) => Some(crate::icon_memory::generic().raster.clone()),
+                        _ => None,
+                    };
                     if let Some(art) = art {
                         view.insert(id, art);
                     }
@@ -1982,9 +2015,31 @@ mod tests {
                 width: side,
                 height: side,
                 rgba: vec![255; (side * side * 4) as usize],
+                generic: false,
             })
         });
         (memory, rx)
+    }
+    #[test]
+    fn our_entries_take_their_glyph_where_they_have_no_icon_of_their_own() {
+        use super::{DockArt::*, dock_art};
+        // An icon of its own is drawn, ours or not.
+        assert_eq!(dock_art(Some(false), false, true, false), Answer);
+        assert_eq!(dock_art(Some(false), false, false, false), Answer);
+        // The theme's generic answer: our entries draw their glyph, other apps the generic.
+        assert_eq!(dock_art(Some(true), false, true, false), Glyph);
+        assert_eq!(dock_art(Some(true), false, false, false), Answer);
+        // Still being read: nothing yet.
+        assert_eq!(dock_art(None, false, true, false), Nothing);
+        assert_eq!(dock_art(None, false, false, false), Nothing);
+        // No answer at all: the glyph, the shell's generic, or the Trash's own symbol.
+        assert_eq!(dock_art(None, true, true, false), Glyph);
+        assert_eq!(dock_art(None, true, false, false), Generic);
+        assert_eq!(dock_art(None, true, false, true), Nothing);
+        // Apps and About are ours; an ordinary app is not.
+        assert!(super::inked_fallback(crate::launcher::DESKTOP_ID, "Papirus").is_some());
+        assert!(super::inked_fallback(super::ABOUT_ID, "Papirus").is_some());
+        assert!(super::inked_fallback("firefox.desktop", "Papirus").is_none());
     }
     #[test]
     fn a_window_waits_for_its_answer_before_the_dock_shows_it() {

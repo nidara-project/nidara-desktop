@@ -717,15 +717,26 @@ impl Applications {
                 let decode_span = icon_cache::span("decode", &trace_id, side);
                 let (reason, pixels) = match path.as_ref().map(|p| icons::read(p, side)) {
                     Some(Ok(p)) => ("asset", p),
-                    Some(Err(_)) => ("fallback-v1:decode", icons::fallback(side)),
-                    None => ("fallback-v1:missing", icons::fallback(side)),
+                    own => {
+                        let reason = if own.is_some() {
+                            "generic:decode"
+                        } else {
+                            "generic:missing"
+                        };
+                        let pixels = icons::generic(&theme, side)
+                            .and_then(|g| icons::read(&g, side).ok())
+                            .ok_or_else(|| {
+                                Error::NotFound("no icon, and no generic one in the theme".into())
+                            })?;
+                        (reason, pixels)
+                    }
                 };
                 drop(decode_span);
                 let _span = icon_cache::span("hash", &trace_id, side);
-                Arc::new(icon_cache::Rendered::new(path, reason, pixels))
+                Ok(Arc::new(icon_cache::Rendered::new(path, reason, pixels)))
             })
             .await
-            .map_err(|e| Error::Failed(e.to_string()))?
+            .map_err(|e| Error::Failed(e.to_string()))??
         };
         let _span = icon_cache::span("freshness-and-reply", &desktop_id, side);
         let current = self.store.icon_snapshot()?;

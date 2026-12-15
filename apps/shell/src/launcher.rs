@@ -1376,6 +1376,7 @@ mod tests {
                 width: 1,
                 height: 1,
                 rgba: vec![255, 0, 0, 128],
+                generic: false,
             },
             64,
         );

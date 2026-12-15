@@ -721,42 +721,58 @@ fn fetch(conn: &zbus::blocking::Connection, key: &Key) -> Result<Icon, FetchErro
         width: w,
         height: h,
         rgba,
+        generic: false,
     })
 }
-/// Applications1's existing neutral fallback artwork, one shared allocation.
+/// The icon theme's generic application icon, for an app whose art is not there: while it
+/// is being read, or when Applications1 cannot answer. Read once per icon theme (`set_theme`).
 pub fn generic() -> Arc<Asset> {
-    static GENERIC: OnceLock<Arc<Asset>> = OnceLock::new();
-    GENERIC
-        .get_or_init(|| {
-            let tree = resvg::usvg::Tree::from_data(
-                include_bytes!("../../../session/daemon/src/applications/fallback.svg"),
-                &resvg::usvg::Options::default(),
-            )
-            .expect("bundled fallback SVG");
-            let mut pix = resvg::tiny_skia::Pixmap::new(64, 64).expect("fallback allocation");
-            let size = tree.size();
-            let scale = 64. / size.width().max(size.height());
-            resvg::render(
-                &tree,
-                resvg::tiny_skia::Transform::from_scale(scale, scale),
-                &mut pix.as_mut(),
-            );
-            let rgba = pix
-                .pixels()
-                .iter()
-                .flat_map(|p| {
-                    let c = p.demultiply();
-                    [c.red(), c.green(), c.blue(), c.alpha()]
-                })
-                .collect();
+    let theme = THEME.lock().unwrap_or_else(|p| p.into_inner()).clone();
+    let mut kept = GENERIC.lock().unwrap_or_else(|p| p.into_inner());
+    if let Some((t, asset)) = kept.as_ref()
+        && *t == theme
+    {
+        return asset.clone();
+    }
+    let asset = read_generic(&theme);
+    *kept = Some((theme, asset.clone()));
+    asset
+}
+/// The icon theme the generic art is read from.
+pub fn set_theme(theme: &str) {
+    *THEME.lock().unwrap_or_else(|p| p.into_inner()) = theme.to_string();
+}
+static THEME: Mutex<String> = Mutex::new(String::new());
+static GENERIC: Mutex<Option<(String, Arc<Asset>)>> = Mutex::new(None);
+/// Applications1's names for it, in its order: the freedesktop one first, and Adwaita's (a
+/// dependency of the package) when the theme has neither. A transparent tile if none is
+/// readable.
+fn read_generic(theme: &str) -> Arc<Asset> {
+    const SIDE: u32 = 64;
+    let search = nk_icons::search_path();
+    [theme, "Adwaita"]
+        .into_iter()
+        .flat_map(|t| ["application-x-executable", "application-default-icon"].map(|n| (t, n)))
+        .find_map(|(t, n)| {
+            let path = nk_icons::find_app_icon(t, n, SIDE, &search, &[])?;
+            let (width, height, rgba) = nk_icons::read_app_icon(&path, SIDE)?;
             Asset::new(Icon {
-                width: 64,
-                height: 64,
+                width,
+                height,
                 rgba,
+                generic: true,
             })
-            .expect("bundled fallback pixels")
+            .ok()
         })
-        .clone()
+        .unwrap_or_else(|| {
+            Asset::new(Icon {
+                width: SIDE,
+                height: SIDE,
+                rgba: vec![0; (SIDE * SIDE * 4) as usize],
+                generic: true,
+            })
+            .expect("a transparent tile")
+        })
 }
 fn load_named(path: &std::path::Path, side: u32, key: &Key) -> Result<Icon, FetchError> {
     let (w, h, mut rgba) = nk_icons::read_app_icon(path, side).ok_or(FetchError::Unavailable)?;
@@ -769,6 +785,7 @@ fn load_named(path: &std::path::Path, side: u32, key: &Key) -> Result<Icon, Fetc
         width: w,
         height: h,
         rgba,
+        generic: false,
     })
 }
 
@@ -998,6 +1015,7 @@ mod tests {
                 width: 1,
                 height: 1,
                 rgba: vec![255; 4],
+                generic: false,
             })
         });
         memory.update(Some(&state(":test", 24)));
@@ -1050,6 +1068,7 @@ mod tests {
                 } else {
                     vec![0, 0, 255, 255]
                 },
+                generic: false,
             })
         });
         memory.update(Some(&state(":old", 1)));
@@ -1089,6 +1108,7 @@ mod tests {
                 width: 1,
                 height: 1,
                 rgba: vec![255; 4],
+                generic: false,
             })
         });
         memory.update(Some(&state(":test", 3)));
