@@ -1776,7 +1776,9 @@ pub fn colors_from(export: &serde_json::Value) -> Result<Vec<(String, nk_render:
     order
         .iter()
         .map(|key| {
-            let key = key.as_str().ok_or("colour tokens: invalid accentOrder key")?;
+            let key = key
+                .as_str()
+                .ok_or("colour tokens: invalid accentOrder key")?;
             if !seen.insert(key) {
                 return Err("colour tokens: repeated accentOrder key".into());
             }
