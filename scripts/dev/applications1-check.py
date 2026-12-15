@@ -239,7 +239,8 @@ def inside(binary, out):
         portal.changed('ThemeA',second) # wrong sender cannot select a theme
         time.sleep(.25);assert portal_color(2) and portal.reads==1
         portal.own(False)
-        wait(lambda:call('GetIcon','(tstud)',(e,'Portal.desktop',pg,32,1.0))[0].startswith('generic:'),'portal loss uses the generic icon')
+        # Without the portal its theme is gone: the generic icon, the fixture hicolor's lime one.
+        wait(lambda:call('GetIcon','(tstud)',(e,'Portal.desktop',pg,32,1.0))[0].startswith('generic:missing:') and portal_color(1),'portal loss uses the generic icon')
         portal.own(True)
         wait(lambda:portal.reads==2 and portal_color(0),'portal owner return performs one read')
         source={'Kind':GLib.Variant('s','file'),'Value':GLib.Variant('s',(out/'blue.svg').as_uri())}
@@ -362,6 +363,10 @@ def outer(binary, idle_seconds=None, driver=None, setup=None):
         else:(root/'32x32/apps').mkdir(parents=True)
         (root/'index.theme').write_text('[Icon Theme]\nName='+theme+'\nDirectories=32x32/apps\n[32x32/apps]\nSize=32\nType=Fixed\n')
         (root/'32x32/apps/portal-test.svg').write_text(red.replace('red',color))
+    # The generic application icon an app without one of its own is answered with.
+    hicolor=out/'data/icons/hicolor';(hicolor/'32x32/apps').mkdir(parents=True)
+    (hicolor/'index.theme').write_text('[Icon Theme]\nName=hicolor\nDirectories=32x32/apps\n[32x32/apps]\nSize=32\nType=Fixed\n')
+    (hicolor/'32x32/apps/application-x-executable.svg').write_text(red.replace('red','lime'))
     desktop(appdir,'Themed.desktop','Themed','Icon=org.example.Color\n')
     legacy=out/'data/icons/nidara/scalable/apps/org.example.Color.svg';legacy.parent.mkdir(parents=True);legacy.write_text(red)
     desktop(appdir,'Text.desktop','Text');p=appdir/'Text.desktop';p.write_text(p.read_text().replace(str(out/'red.svg'),str(out/'text.svg')))
