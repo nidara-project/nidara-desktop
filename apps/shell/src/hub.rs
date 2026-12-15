@@ -291,6 +291,9 @@ pub struct Hub {
     icons: HashMap<String, Arc<Raster>>,
     large_icons: HashMap<String, Arc<Raster>>,
     memory: Option<Arc<crate::icon_memory::Memory>>,
+    /// Apps' symbolic art in the dock's ink, kept with what it was made from, so the same
+    /// picture is handed out until the theme, the size or the skin changes.
+    apps_inked: std::cell::RefCell<Option<(crate::icon_memory::Key, bool, Arc<Raster>)>>,
     trash: Option<crate::trash::TrashState>,
     apps_conn: Option<zbus::blocking::Connection>,
     tokens: Option<Arc<Value>>,
@@ -383,6 +386,7 @@ impl Hub {
             large_icons: HashMap::new(),
             trash: None,
             memory: crate::icon_memory::global(),
+            apps_inked: Default::default(),
             apps_conn,
             tokens,
             keyboard: (0, String::new()),
@@ -693,7 +697,12 @@ impl Hub {
             }
             HubEvent::NotificationPrefs(p) => {
                 self.widgets.dnd = p.dnd;
+                // Its icon theme is also where Apps' symbolic fallback is read from.
+                let theme_changed = p.icon_theme != self.notification_prefs.icon_theme;
                 self.notification_prefs = p;
+                if theme_changed {
+                    self.request_icons();
+                }
             }
             HubEvent::NotificationDone {
                 instance,
@@ -1077,11 +1086,18 @@ impl Hub {
             for (id, generation) in wanted {
                 if let Some(key) = memory.app(&id, generation, logical, scale) {
                     memory.request(key.clone());
-                    if let Some(asset) = memory.get(&key).or_else(|| {
-                        (memory.unavailable(&key) && id != TRASH_EMPTY && id != TRASH_FULL)
-                            .then(crate::icon_memory::generic)
-                    }) {
-                        view.insert(id, asset.raster.clone());
+                    let art = memory.get(&key).map(|a| a.raster.clone()).or_else(|| {
+                        if !memory.unavailable(&key) {
+                            return None;
+                        }
+                        if id == crate::launcher::DESKTOP_ID {
+                            return self.apps_symbolic(&memory, logical, scale);
+                        }
+                        (id != TRASH_EMPTY && id != TRASH_FULL)
+                            .then(|| crate::icon_memory::generic().raster.clone())
+                    });
+                    if let Some(art) = art {
+                        view.insert(id, art);
                     }
                 }
             }
@@ -1091,6 +1107,57 @@ impl Hub {
                 self.icons = view;
             }
         }
+    }
+
+    /// Apps (the app grid) when the icon theme has no full-colour `view-app-grid`: the
+    /// theme's symbolic one, as the TS dock did (Papirus has only that: its 3×3 dots), in
+    /// the dock's ink for its skin, as the dock's other glyphs. None while it is being read;
+    /// the generic art when the theme has neither.
+    fn apps_symbolic(
+        &self,
+        memory: &crate::icon_memory::Memory,
+        logical: u32,
+        scale: f64,
+    ) -> Option<Arc<Raster>> {
+        let (logical, scale) = crate::apps::icon_request(f64::from(logical), scale);
+        let side = (f64::from(logical) * scale).ceil() as u32;
+        // Read as drawn (`symbolic: false`): the ink is chosen here, not by the memory.
+        let key = memory.named(
+            &self.notification_prefs.icon_theme,
+            crate::launcher::ICON_SYMBOLIC,
+            vec![],
+            side,
+            false,
+        );
+        memory.request(key.clone());
+        let Some(asset) = memory.get(&key) else {
+            return memory
+                .unavailable(&key)
+                .then(|| crate::icon_memory::generic().raster.clone());
+        };
+        let dark = self.dark_skin();
+        let mut kept = self.apps_inked.borrow_mut();
+        if let Some((k, d, art)) = kept.as_ref()
+            && *k == key
+            && *d == dark
+        {
+            return Some(art.clone());
+        }
+        let ink = if dark { 255 } else { 0 };
+        let mut icon = asset.raw.clone();
+        for px in icon.rgba.as_chunks_mut::<4>().0 {
+            px[..3].fill(ink);
+        }
+        let art = Arc::new(icon.raster()?);
+        *kept = Some((key, dark, art.clone()));
+        Some(art)
+    }
+
+    /// Whether the dock wears the dark skin (white ink). Always, today: the shell wears the
+    /// dark skin whatever the system mode (owner's decision). One place, so the day the dock
+    /// follows the mode, its frame and its inked glyphs follow together.
+    fn dark_skin(&self) -> bool {
+        true
     }
 
     fn icons_are_ready(&self) -> bool {
@@ -1296,7 +1363,7 @@ impl Hub {
                     .collect(),
                 output_sizes: sizes.clone(),
                 tokens: self.tokens.clone(),
-                dark: true,
+                dark: self.dark_skin(),
                 keyboard: if self.keyboard.1 == dock.name {
                     self.keyboard.0
                 } else {
