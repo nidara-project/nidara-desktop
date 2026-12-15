@@ -101,14 +101,14 @@ pub mod node {
 mod widgets;
 pub use widgets::{
     Adaptive, Arrangement, Avatar, Badge, Button, CheckButton, ColorEditor, ColorEditorLabels,
-    Column, ControlArea, ControlRange,
-    CountBadge, Crop, DeckPage, DropDown, EmptyState, Entry, Expander, Field, FieldState,
-    FontButton, Grid, Group, Image, ImageCropper, Label, ListBox, ListBoxOption, ListRow, ListView,
-    MenuButton, MenuItem, MenuSeparator, NavPage, NavigationStack, Overlay, PageDeck, Pane,
-    PasswordEntry, Picture, PictureGrid, Placeholder, PopoverButton, ProgressBar, Revealer, Row,
-    Scroll, SearchEntry, Segmented, Shape, ShortcutHint, SidebarEntry, SidebarList, Slider,
-    SliderEnd, SliderRange, Slot, Spacer, Spinner, Swatches, Switch, Tab, TabButton, TabView,
-    Table, TimeField, Toast, ToastOverlay, Widget, hand_over, prelude,
+    Column, ControlArea, ControlRange, CountBadge, Crop, DeckPage, DropDown, EmptyState, Entry,
+    Expander, Field, FieldState, FontButton, Grid, Group, Image, ImageCropper, Label, ListBox,
+    ListBoxOption, ListRow, ListView, MenuButton, MenuItem, MenuSeparator, NavPage,
+    NavigationStack, Overlay, PageDeck, Pane, PasswordEntry, Picture, PictureGrid, Placeholder,
+    PopoverButton, ProgressBar, Revealer, Row, Scroll, SearchEntry, Segmented, Shape, ShortcutHint,
+    SidebarEntry, SidebarList, Slider, SliderEnd, SliderRange, Slot, Spacer, Spinner, Swatches,
+    Switch, Tab, TabButton, TabView, Table, TimeField, Toast, ToastOverlay, Widget, hand_over,
+    prelude,
 };
 pub use window::{CONTENT, Window, WindowContent, WindowLook};
 mod window_appearance;

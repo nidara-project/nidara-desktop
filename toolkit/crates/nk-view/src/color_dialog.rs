@@ -215,10 +215,15 @@ fn a_colour_dialog_previews_each_change_and_cancel_gives_nothing() {
     assert_eq!(draft.hex, "#804040");
     // Half a code is kept in the field and changes nothing; a whole one is the colour.
     draft.edit(act("color-hex", Value::Text("#12".into())));
-    assert_eq!((draft.hex.as_str(), draft.color.hex()), ("#12", "#804040".into()));
+    assert_eq!(
+        (draft.hex.as_str(), draft.color.hex()),
+        ("#12", "#804040".into())
+    );
     draft.edit(act("color-hex", Value::Text("#F3BA4B".into())));
     assert!(draft.answer(&DialogAnswer::Cancel).is_none());
-    let chosen = draft.answer(&DialogAnswer::Button("choose".into())).unwrap();
+    let chosen = draft
+        .answer(&DialogAnswer::Button("choose".into()))
+        .unwrap();
     assert_eq!(chosen.hex(), "#f3ba4b");
     drop(draft);
     assert_eq!(heard, ["#ff0000", "#804040", "#f3ba4b"]);

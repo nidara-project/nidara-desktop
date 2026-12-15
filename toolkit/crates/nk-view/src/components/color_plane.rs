@@ -149,7 +149,8 @@ pub(crate) fn paint_thumb(cx: &mut Paint<'_>, centre: (f64, f64), diameter: f64,
     let d = diameter;
     let r = [centre.0 - d / 2., centre.1 - d / 2., d, d];
     let line = [r[0] - 1., r[1] - 1., d + 2., d + 2.];
-    cx.canvas.rounded_ring(rect(&line), (d + 2.) / 2., 1., outline);
+    cx.canvas
+        .rounded_ring(rect(&line), (d + 2.) / 2., 1., outline);
     cx.canvas.rounded_rect(rect(&r), d / 2., fill);
     cx.canvas
         .rounded_ring(rect(&r), d / 2., style.edge_width, edge);
@@ -349,8 +350,7 @@ impl Component for ColorPlane {
             if cx.alpha < 1. {
                 cx.canvas.push_opacity(cx.alpha);
             }
-            cx.canvas
-                .image(&area, rect(&r), nk_render::ImageFit::Cover);
+            cx.canvas.image(&area, rect(&r), nk_render::ImageFit::Cover);
             if cx.alpha < 1. {
                 cx.canvas.pop_opacity();
             }
