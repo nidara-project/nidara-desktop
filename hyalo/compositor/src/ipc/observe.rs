@@ -333,15 +333,19 @@ impl Hyalo {
         self.announce_expired();
     }
 
-    /// Window `id` was just shown: the launch whose token it came with is answered.
-    pub fn window_shown_with_token(&mut self, id: WindowId, window: &smithay::desktop::Window) {
+    /// Window `id` was just shown: the launch whose token it came with is answered. Says
+    /// whether that token was the user's (`honoured`).
+    pub fn window_shown_with_token(&mut self, id: WindowId, window: &smithay::desktop::Window) -> bool {
         let shown = self.ipc.observe.launches.shown(id, Instant::now());
         self.announce_expired();
+        let mut granted = false;
         if let Some((launch, outcome)) = shown {
+            granted = matches!(outcome, Outcome::Window { honoured: true, .. });
             if let Some(launch) = launch {
                 broadcast(self, &Event::LaunchOutcome { launch, outcome });
             }
         } else if let Some((token, honoured, deadline)) = self.take_x11_startup(window) {
+            granted = honoured;
             self.launch_used(&token, Outcome::Window { window: id, honoured }, deadline);
         }
         if let Some(x) = window.x11_surface()
@@ -350,6 +354,7 @@ impl Hyalo {
         {
             self.set_attention(id, None, Some(true));
         }
+        granted
     }
 
     /// The keyboard goes to `id`: every change of who has it is said at once, with its own

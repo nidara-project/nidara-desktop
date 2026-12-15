@@ -97,9 +97,11 @@ at the start and when the countdown crosses 30, 10 and 5 seconds. Both the
 app-modal and the independent alert use this policy. The gallery has a
 ten-second sample on each dialog page.
 
-A timed response names an enabled default button. A key press, pointer press,
-reader action or focus loss stops automatic selection. Explicit responses
-remain available. Expiry selects the button only while the alert has focus.
+A timed response names an enabled default button. A key press, pointer press
+or reader action in the alert stops automatic selection; explicit responses
+remain available. Going elsewhere does not: losing focus is no answer, and at
+zero the alert selects its button whether it has focus or not, because it said
+it would (owner, 2026-12-15).
 The shell uses this for its 60-second log out, restart and shutdown alerts.
 Locking or losing the compositor withdraws an outstanding system alert.
 

@@ -225,7 +225,10 @@ fn launch(
     let (mut ours, theirs) = std::os::unix::net::UnixStream::pair()?;
     let theirs_fd = theirs.as_raw_fd();
     let mut cmd = tokio::process::Command::new(program);
-    cmd.args(args).stdin(Stdio::null()).kill_on_drop(false);
+    cmd.arg0("nidara-login")
+        .args(args)
+        .stdin(Stdio::null())
+        .kill_on_drop(false);
     // Safety: between fork and exec only dup2, which is async-signal-safe.
     unsafe {
         cmd.pre_exec(move || {
@@ -690,8 +693,11 @@ impl Manager {
     }
 
     fn spawn_worker(&mut self, job: Job) -> std::io::Result<WorkerId> {
-        let exe = std::env::current_exe()?;
-        let (child, stream) = launch(&exe, &["--worker"], &job)?;
+        // Our own program, as it was when we started: an update replaces the file under us,
+        // and `current_exe()` then names a path that is gone ("… (deleted)"), so no login
+        // screen could start after a log out until a reboot. /proc/self/exe still opens the
+        // file we run from, so the worker is always the same version as this daemon.
+        let (child, stream) = launch(std::path::Path::new("/proc/self/exe"), &["--worker"], &job)?;
         let (read, write) = stream.into_split();
         let id = self.next_id;
         self.next_id += 1;

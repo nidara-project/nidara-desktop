@@ -2158,6 +2158,17 @@ instead (until it gets the focus), as GNOME does. A NEW window needs none of thi
 focuses it when it maps. Tokens are remembered unused for 60 s (`TOKEN_KEPT`), so a late request
 is refused knowingly (attention), not ignored like a made-up one.
 
+**A session prompt is not "a new window"** (2026-12-15). Hyalo does not focus a system dialog
+(`nidara-session-prompt`) when it maps; it gets the keyboard only through a token addressed to
+`nidara-session-prompt` while unlocked. The kit asks with that token BEFORE the first buffer,
+when activation can only be noted (`launch_waits_for`), so `window_mapped` asks
+`window_shown_with_token` whether the noted token was the user's and focuses the prompt then.
+Until then a log out/restart/shut down alert never had the keyboard (Enter and Escape did not
+reach it), and the kit's countdown, which then accepted only while focused, ended as a cancel.
+The countdown no longer looks at focus (`toolkit/DIALOGS.md`); the focus is for the keys, as
+#1185 decided: a dialog the user caused takes the focus. Before its first commit a prompt is not
+flagged `system_dialog` yet: `is_prompt_app_id` applies the same token rule from its app id.
+
 **A drop counts as the user too** (`DropGrant`, #959 D3). During a drag the source's grab holds
 the pointer and the target has neither focus, so the rule above refused the dock's launch when
 files were dropped on an app. When a drop is taken (`DndGrabHandler::dropped`, validated), the

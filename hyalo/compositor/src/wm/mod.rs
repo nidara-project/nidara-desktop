@@ -445,6 +445,12 @@ fn awaits_configure(window: &Window) -> bool {
 /// `steam_app_<id>` for a game Steam runs, `Steam` for Steam — its `StartupWMClass`).
 /// An X11 window that declares no class but was started by Steam is `steam_app_<id>` too
 /// (`X11SteamClass`): without it the dock had nothing to show it by.
+/// Whether a window names itself as one of the session's prompts. Only a name: whether it
+/// IS one is `is_system_dialog`, which also checks who drew it.
+pub fn is_prompt_app_id(window: &Window) -> bool {
+    window.x11_surface().is_none() && matches!(app_id(window).as_str(), "nidara-session-prompt" | "nidara-polkit-prompt")
+}
+
 pub fn app_id(window: &Window) -> String {
     if let Some(x) = window.x11_surface() {
         let class = x.class();
@@ -745,9 +751,7 @@ impl Hyalo {
     fn is_system_dialog(&self, window: &Window) -> bool {
         use nidara_access::{Consent, Operation, Peer};
         use smithay::reexports::wayland_server::Resource;
-        if !matches!(app_id(window).as_str(), "nidara-session-prompt" | "nidara-polkit-prompt")
-            || window.x11_surface().is_some()
-        {
+        if !is_prompt_app_id(window) {
             return false;
         }
         let credentials = surface_of(window)
@@ -867,17 +871,23 @@ impl Hyalo {
         self.wm.dirty_workspaces = true;
         // Sent elsewhere `silent`ly: it opens there without taking the user — or the focus.
         if system_dialog {
+            let honoured = self.window_shown_with_token(id, window);
             // Polkit opens in front only from the credential-checked shell. Other
-            // prompts use the normal activation grant or ask for attention.
-            if app_id(window) == "nidara-polkit-prompt" && !self.lock.is_locked() {
+            // prompts use the normal activation grant or ask for attention. That grant
+            // usually comes before the first buffer, when it could only be noted
+            // (activation.rs): a prompt the user asked for (log out, restart) takes the
+            // keyboard now, or its countdown would end unfocused, as a cancel.
+            if !self.lock.is_locked() && (app_id(window) == "nidara-polkit-prompt" || honoured) {
                 self.focus_window(Some(id));
             } else {
                 self.set_attention(id, Some(true), None);
             }
-        } else if !(fx.workspace.is_some() && fx.silent) {
-            self.focus_window(Some(id));
+        } else {
+            if !(fx.workspace.is_some() && fx.silent) {
+                self.focus_window(Some(id));
+            }
+            self.window_shown_with_token(id, window);
         }
-        self.window_shown_with_token(id, window);
         self.arrange_workspace(ws);
         self.sync_space();
         self.start_opening(id);
