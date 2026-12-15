@@ -22,8 +22,9 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-/// The spec version this toolkit implements (`Icons.ts` `ICON_SPEC_VERSION`). A theme for an
-/// older version is still used: the names added since fall back to the reference.
+/// The spec version this toolkit implements (`assets/icons/nidara/SPEC.md`; CI keeps the two
+/// equal). A theme for an older version is still used: the names added since fall back to the
+/// reference.
 pub const ICON_SPEC_VERSION: u32 = 7;
 
 mod app_art;
