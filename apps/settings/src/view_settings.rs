@@ -152,6 +152,9 @@ pub struct Model {
     pub wallpaper: crate::wallpaper_page::Wallpaper,
     /// A font row pressed: its key and current choice, for the window to open the dialog.
     font_request: Option<(String, nk::assemblies::FontChoice)>,
+    /// The custom accent's swatch pressed: the colour it starts at, for the window to open the
+    /// colour dialog.
+    accent_request: Option<nk::Hsv>,
     /// Top bar's pictures, decoded once per file.
     pub bar_pictures: crate::bar::Pictures,
     /// "Change icon" or "Choose image…" pressed: the window opens the file chooser.
@@ -186,6 +189,32 @@ impl Model {
             self.send(key, Value::Text(value), editor, e);
         }
         Ok(())
+    }
+    /// The custom accent's swatch pressed since last asked: the colour the dialog starts at.
+    pub fn take_accent_request(&mut self) -> Option<nk::Hsv> {
+        self.accent_request.take()
+    }
+    /// Whether the custom accent can be written now, for the dialog's preview.
+    pub fn custom_accent_editable(&self, editor: &dyn Editor, e: &Exports) -> bool {
+        self.editable(crate::appearance::CUSTOM_ACCENT, editor.session(), e)
+    }
+    /// The colour dialog closed: `chosen` is kept, or on Cancel (`None`) the custom accent goes
+    /// back to `before`, what it held when the dialog opened (empty for a named accent). The
+    /// preview wrote each colour as it was chosen.
+    pub fn accent_chosen(
+        &mut self,
+        chosen: Option<nk::Hsv>,
+        before: &str,
+        editor: &mut dyn Editor,
+        e: &Exports,
+    ) {
+        let key = crate::appearance::CUSTOM_ACCENT;
+        if !self.editable(key, editor.session(), e) {
+            return;
+        }
+        // Always written: a preview still in flight would otherwise land after it.
+        let value = chosen.map_or_else(|| before.to_owned(), nk::Hsv::hex);
+        self.send(key, Value::Text(value), editor, e);
     }
     /// "Change icon" or "Choose image…" pressed since last asked: whose icon it is.
     pub fn take_icon_request(&mut self) -> Option<IconFor> {
@@ -452,7 +481,23 @@ impl Model {
         }
         if let Some(action) = a.action.strip_prefix("appearance:") {
             let session = editor.session();
+            let named = session
+                .store()
+                .and_then(|s| s.key("appearance.accent"))
+                .and_then(|k| k.entry["values"].as_array().map(Vec::len))
+                .unwrap_or(0);
             let effect = match (action, a.value) {
+                // The swatch after the named ones is the custom colour: it opens the dialog.
+                (swatch, Some(nk::Value::Index(i)))
+                    if i == named
+                        && swatch.strip_prefix("accent:").and_then(|n| n.parse().ok())
+                            == Some(i) =>
+                {
+                    if self.editable(crate::appearance::CUSTOM_ACCENT, session, e) {
+                        self.accent_request = crate::appearance::accent_now(session, e);
+                    }
+                    None
+                }
                 (swatch, Some(nk::Value::Index(i)))
                     if swatch.strip_prefix("accent:").and_then(|n| n.parse().ok()) == Some(i) =>
                 {

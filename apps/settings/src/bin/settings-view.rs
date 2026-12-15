@@ -302,6 +302,9 @@ impl Settings {
             if let Some((key, initial)) = self.model.take_font_request() {
                 self.choose_font(window, &launcher, &key, initial)?;
             }
+            if let Some(initial) = self.model.take_accent_request() {
+                self.choose_accent(window, &launcher, initial)?;
+            }
             if let Some(whose) = self.model.take_icon_request() {
                 self.choose_icon(whose);
             }
@@ -581,6 +584,82 @@ impl Settings {
         {
             eprintln!("nidara-settings-view: could not apply font choice for {key}: {error}");
         }
+        self.dirty = true;
+        Ok(())
+    }
+}
+impl Settings {
+    /// The custom accent's dialog, modal over the window. Each colour chosen in it is written
+    /// as it is chosen, so every window shows it; Cancel writes back what was there before.
+    fn choose_accent(
+        &mut self,
+        window: &mut Surface,
+        launcher: &nk::Key,
+        initial: nk::Hsv,
+    ) -> Result<()> {
+        use nidara_settings::{Value, appearance::CUSTOM_ACCENT};
+        use std::cell::RefCell;
+        let e = &self.exports;
+        let t = |k: &str| e.text(k).map(str::to_owned);
+        let labels = (|| {
+            Ok(nk::assemblies::ColorDialogLabels {
+                title: t("settings.appearance.accent-custom-title")?,
+                close: t("settings.window.close")?,
+                cancel: t("settings.native.cancel")?,
+                choose: t("settings.native.select")?,
+                editor: nk::ColorEditorLabels {
+                    area: t("settings.native.color.area")?,
+                    saturation: t("settings.native.color.saturation")?,
+                    brightness: t("settings.native.color.brightness")?,
+                    hue: t("settings.native.color.hue")?,
+                },
+                hex: t("settings.native.color.hex")?,
+            })
+        })();
+        let Some(labels) = dialog_options("colour chooser", labels) else {
+            return Ok(());
+        };
+        let before = self
+            .client
+            .session()
+            .shown(CUSTOM_ACCENT)
+            .and_then(Value::as_text)
+            .unwrap_or_default()
+            .to_owned();
+        let preview = self.model.custom_accent_editable(&self.client, e);
+        // The dialog's three callbacks share the client: one reads it for the page under the
+        // dialog, one writes the preview, one hands on what Config1 answered. Never at once.
+        let client = RefCell::new(&mut self.client);
+        let notices = RefCell::new(Vec::new());
+        let (appearance, model) = (&mut self.appearance, &self.model);
+        let chosen = nk::assemblies::ColorDialog::new(initial)
+            .labels(labels)
+            .choose(
+                &mut self.host,
+                window,
+                launcher,
+                || {
+                    notices.borrow_mut().extend(client.borrow_mut().poll());
+                    Ok(nk::assemblies::DialogUpdate {
+                        appearance: appearance.poll(e),
+                        ..Default::default()
+                    })
+                },
+                |host| model.page_or_unavailable(host, client.borrow().session(), e),
+                |color| {
+                    if preview
+                        && let Err(error) = client
+                            .borrow_mut()
+                            .apply(CUSTOM_ACCENT, Value::Text(color.hex()))
+                    {
+                        eprintln!("nidara-settings-view: could not preview the accent: {error:?}");
+                    }
+                },
+            )?;
+        let notices = notices.into_inner();
+        self.model.notices(&notices, &self.exports);
+        self.model
+            .accent_chosen(chosen, &before, &mut self.client, &self.exports);
         self.dirty = true;
         Ok(())
     }

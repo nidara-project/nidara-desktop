@@ -432,6 +432,7 @@ fn the_appearance_page_writes_its_accent_schedule_and_fonts_and_has_no_wallpaper
     session.handle(Raw::Snapshot(Ok((7,1,json!({"schemaVersion":1,"keys":{
         "appearance.darkMode":{"type":"boolean","value":true,"available":true,"writable":true,"ui":{"control":"toggle","title":"Dark mode"}},
         "appearance.accent":{"type":"enum","value":"blue","available":true,"writable":true,"values":["blue","teal","green"]},
+        "appearance.customAccent":{"type":"string","value":"","available":true,"writable":true},
         "nightlight.enabled":{"type":"boolean","value":false,"available":true,"writable":true,"ui":{"control":"toggle","title":"Night light"}},
         "nightlight.scheduleEnabled":{"type":"boolean","value":true,"available":true,"writable":true,"ui":{"control":"toggle","title":"Automatic"}},
         "nightlight.scheduleFrom":{"type":"string","value":"20:00","available":true,"writable":true},
@@ -493,6 +494,19 @@ fn the_appearance_page_writes_its_accent_schedule_and_fonts_and_has_no_wallpaper
         .request(&nk::Key::from("key/appearance.accent/2"), true)
         .expect("the built Green swatch exposes its action");
     m.activate(accent, false, &mut f, &e, now).unwrap();
+    // The swatch after the three named ones is the custom colour: it asks for the colour
+    // dialog, starting at the accent now, and writes nothing itself.
+    let custom = state
+        .request(&nk::Key::from("key/appearance.accent/3"), true)
+        .expect("the built Custom swatch exposes its action");
+    m.activate(custom, false, &mut f, &e, now).unwrap();
+    let initial = m
+        .take_accent_request()
+        .expect("the custom swatch asks for its dialog");
+    assert_eq!(initial.hex(), "#0088ff");
+    // Choose keeps the colour; Cancel puts back what was there, here no custom colour.
+    m.accent_chosen(nk::Hsv::from_hex("#79B757", 0.), "", &mut f, &e);
+    m.accent_chosen(None, "", &mut f, &e);
     act(
         &mut m,
         &mut f,
@@ -535,6 +549,11 @@ fn the_appearance_page_writes_its_accent_schedule_and_fonts_and_has_no_wallpaper
         f.sent,
         vec![
             ("appearance.accent".into(), Value::Text("green".into())),
+            (
+                "appearance.customAccent".into(),
+                Value::Text("#79b757".into())
+            ),
+            ("appearance.customAccent".into(), Value::Text(String::new())),
             (
                 "nightlight.scheduleFrom".into(),
                 Value::Text("21:15".into())
