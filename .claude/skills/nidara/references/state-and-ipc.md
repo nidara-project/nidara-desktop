@@ -782,6 +782,10 @@ registered in `config-entries.ts`):
   type/constraints, applies through the owning service (persists + notifies the UI exactly
   like Settings would), and echoes `{key, value}` back. Invalid input returns a
   self-explanatory error, not a crash.
+- A custom accent is its own key: `nidara-ipc setConfig appearance.customAccent '#3a7bd5'`
+  (`""` for none). GNOME's `accent-color` is an enum of the nine named accents, so the colour
+  lives in `org.nidara.appearance` `accent-rgb`, and `bin/nidara-portal` serves it as the
+  standard `accent-color` while it is set. Writing `appearance.accent` clears it.
 
 Rules:
 - Writes are **gated by Settings → AI** (`AgentConfig.allowConfigWrite`, GSettings `org.nidara.ai`). When

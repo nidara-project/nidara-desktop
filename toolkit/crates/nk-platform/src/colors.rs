@@ -78,6 +78,24 @@ pub fn hex_rgb(hex: &str) -> Option<[u8; 3]> {
     Some([byte(0)?, byte(2)?, byte(4)?])
 }
 
+/// WCAG relative luminance of an sRGB colour.
+fn luminance(c: [u8; 3]) -> f64 {
+    let lin = |v: u8| {
+        let v = f64::from(v) / 255.0;
+        if v <= 0.04045 {
+            v / 12.92
+        } else {
+            ((v + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2])
+}
+
+/// The WCAG contrast of white text on `c`.
+fn white_contrast(c: [u8; 3]) -> f64 {
+    1.05 / (luminance(c) + 0.05)
+}
+
 fn rgb_list(c: [u8; 3]) -> String {
     format!("{}, {}, {}", c[0], c[1], c[2])
 }
@@ -201,6 +219,17 @@ impl Palette {
         })
     }
 
+    /// Whether text on `accent` is black: only when white would read worse on it than on any
+    /// accent of the list, so the listed accents all keep white text.
+    pub fn dark_text_on(&self, accent: [u8; 3]) -> bool {
+        let floor = self
+            .accents
+            .iter()
+            .map(|a| white_contrast(a.rgb))
+            .fold(f64::INFINITY, f64::min);
+        white_contrast(accent) < floor
+    }
+
     /// The accent of the list with this colour, if it is one of them.
     pub fn accent_named(&self, rgb: [u8; 3]) -> Option<&Accent> {
         self.accents.iter().find(|a| a.rgb == rgb)
@@ -245,7 +274,15 @@ impl Palette {
         let mut out: Vec<(String, String)> = vec![
             ("accent".into(), accent),
             ("accent-rgb".into(), a.clone()),
-            ("accent-fg".into(), "#ffffff".into()),
+            (
+                "accent-fg".into(),
+                if self.dark_text_on(i.accent) {
+                    "#000000"
+                } else {
+                    "#ffffff"
+                }
+                .into(),
+            ),
             ("accent-30".into(), format!("rgba({a}, 0.3)")),
             ("accent-10".into(), format!("rgba({a}, 0.1)")),
             ("bg".into(), format!("rgba({tint}, {window:.2})")),
@@ -346,6 +383,21 @@ mod tests {
             Some("rgba(18, 52, 86, 0.16)")
         );
         assert_eq!(get("--nidara-text"), Some("#000000"));
+        assert_eq!(get("--nidara-accent-fg"), Some("#ffffff"));
+    }
+
+    /// Text on an accent lighter than every listed one turns black; the listed ones keep white.
+    #[test]
+    fn a_light_accent_takes_dark_text() {
+        let p = Palette::get();
+        for a in &p.accents {
+            assert!(!p.dark_text_on(a.rgb), "{}", a.key);
+        }
+        for pale in [[0xff, 0xf5, 0x9d], [0xf8, 0xbb, 0xd0], [0xff, 0xff, 0xff]] {
+            assert!(p.dark_text_on(pale), "{pale:?}");
+            let t = tokens(&inputs(pale, true));
+            assert!(t.contains(&("--nidara-accent-fg".into(), "#000000".into())));
+        }
     }
 
     /// The rules give, value for value, every set the old engine exported (all 108 inputs).
