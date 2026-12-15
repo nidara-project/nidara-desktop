@@ -6,6 +6,10 @@
     "module": "ES2022",
     "moduleResolution": "node",
     "noEmit": true,
+    // The strings are JSON (i18n/locales, #1204), imported by default. Typing only:
+    // esbuild does not read these two.
+    "resolveJsonModule": true,
+    "allowSyntheticDefaultImports": true,
     "skipLibCheck": true,
     "strict": false,
     "target": "ES2020",

@@ -2849,7 +2849,15 @@ the zero**, and it does that unchanged — it fails when it no longer matches th
 **a PR that adds an untranslated string carries the new count in its own diff** and cannot land
 the debt quietly. That is exactly what was missing when v0.6.0 and v0.7.0 both shipped 82 keys
 short and the number reached 84 with nothing anywhere noting it had moved.
-`ui/shell/core/i18n/translation-state.json` is the record — committed, machine-managed.
+`i18n/translation-state.json` is the record — committed, machine-managed.
+
+**Where the strings live** (since #1204 step 1, 2026-12-15): `i18n/locales/<locale>.json`, a flat
+object with **one pair per line** — the ledger reads the files as lines so a duplicate key is
+caught, which a JSON parser would drop silently. They were TypeScript modules in
+`ui/shell/core/i18n/locales/` until then; JSON has no comments, so the few translator notes those
+carried are a table in `i18n/README.md`. Readers: the export (`scripts/export-settings-data.mjs`,
+byte-identical output after the move), sessiond's `build.rs` (Power1), the ledger, the text
+budget, and the frozen TS loader until `ui/shell` goes.
 
 It tracks the invisible failure too. A key can be present *and* wrong: translated once, then the
 English rewritten underneath it. That renders a confident sentence that no longer matches the

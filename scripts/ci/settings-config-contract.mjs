@@ -26,7 +26,7 @@ import { join } from "node:path"
 import { manifest } from "../../ui/shell/surfaces/settings/manifest.ts"
 import { configLocations } from "../../ui/shell/surfaces/settings/configLocations.ts"
 
-const EN_LOCALE_PATH = "ui/shell/core/i18n/locales/en.ts"
+const EN_LOCALE_PATH = "i18n/locales/en.json"
 const CONFIG_ENTRIES_PATH = "ui/shell/config-entries.ts"
 const MANIFEST_PATH = "ui/shell/surfaces/settings/manifest.ts"
 const SETTINGS_PATH = "ui/shell/surfaces/settings/Settings.tsx"
@@ -35,7 +35,7 @@ const ALLOWLIST_PATH = "scripts/ci/settings-rows-allowlist.txt"
 
 const read = (p) => (existsSync(p) ? readFileSync(p, "utf8") : "")
 
-// 1. Collect all translation keys from en.ts
+// 1. Collect all translation keys from en.json
 const enContent = read(EN_LOCALE_PATH)
 if (!enContent) {
     console.error(`settings-config-contract: cannot read ${EN_LOCALE_PATH}`)

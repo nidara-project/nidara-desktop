@@ -1,6 +1,4 @@
-export default {
-
-    // Native file chooser.
+{
     "fileChooser.open": "Открыть",
     "fileChooser.files": "Файлы",
     "fileChooser.location": "Расположение",
@@ -33,8 +31,6 @@ export default {
     "fileChooser.replaceTitle": "Заменить «{name}»?",
     "fileChooser.replaceMessage": "В «{folder}» уже есть файл с таким именем. При замене его содержимое будет перезаписано.",
     "fileChooser.replace": "Заменить",
-
-    // Native session energy notifications.
     "power1.alert.low": "Низкий заряд батареи",
     "power1.alert.critical": "Критически низкий заряд батареи",
     "power1.alert.remaining": "Осталось {percent}%",
@@ -48,7 +44,6 @@ export default {
     "power1.device.headphones": "Наушники",
     "power1.device.phone": "Телефон",
     "power1.device.peripheral": "Периферийное устройство",
-
     "settings.native.application": "Настройки",
     "settings.native.pages": "Страницы настроек",
     "settings.native.content": "Содержимое",
@@ -68,9 +63,7 @@ export default {
     "settings.native.font.loading": "Загрузка шрифтов…",
     "settings.native.cancel": "Отмена",
     "settings.native.select": "Выбрать",
-
     "settings.input.title": "Устройства",
-
     "settings.input.mouse.group": "Мышь",
     "settings.input.mouse.speed": "Скорость курсора",
     "settings.input.mouse.speed.desc": "Настройте чувствительность отслеживания",
@@ -78,13 +71,11 @@ export default {
     "settings.input.mouse.accel.desc": "Поведение ускорения курсора",
     "settings.input.mouse.natural": "Естественная прокрутка",
     "settings.input.mouse.natural.desc": "Прокрутка в направлении движения содержимого",
-
     "settings.input.touchpad.group": "Тачпад",
     "settings.input.touchpad.natural": "Естественная прокрутка",
     "settings.input.touchpad.natural.desc": "Перемещайте содержимое пальцами",
     "settings.input.touchpad.tap": "Касание для клика",
     "settings.input.touchpad.tap.desc": "Коснитесь тачпада для клика",
-
     "settings.input.keyboard.group": "Клавиатура",
     "settings.input.keyboard.numlock": "NumLock при загрузке",
     "settings.input.keyboard.numlock.desc": "Включать цифровую клавиатуру по умолчанию",
@@ -94,10 +85,8 @@ export default {
     "settings.input.keyboard.repeat-delay.desc": "Время до начала повтора удерживаемой клавиши",
     "settings.input.keyboard.repeat-rate": "Скорость повтора",
     "settings.input.keyboard.repeat-rate.desc": "Как быстро повторяется удерживаемая клавиша",
-
     "settings.region.title": "Язык и регион",
     "settings.region.preview": "Предпросмотр",
-
     "settings.region.time.group": "Время",
     "settings.region.time.format": "Формат времени",
     "settings.region.time.format.desc": "На панели, на экране блокировки и при входе в систему",
@@ -105,7 +94,6 @@ export default {
     "settings.region.time.12h": "12 часов (AM/PM)",
     "settings.region.time.seconds": "Показывать секунды",
     "settings.region.time.seconds.desc": "Показывать секунды на часах панели",
-
     "settings.region.date.group": "Дата",
     "settings.region.date.format": "Формат даты",
     "settings.region.date.format.desc": "Как дата отображается на панели",
@@ -115,7 +103,6 @@ export default {
     "settings.region.date.long": "Длинный — Понедельник, 6 апреля",
     "settings.region.date.numeric": "Числовой — 06.04.2026",
     "settings.region.date.iso": "ISO 8601 — 2026-04-06",
-
     "settings.region.tz.group": "Часовой пояс",
     "settings.region.tz.active": "Текущий часовой пояс",
     "settings.region.tz.active.desc": "Часовой пояс системы",
@@ -123,7 +110,6 @@ export default {
     "settings.region.tz.change.desc": "Введите или выберите часовой пояс IANA",
     "settings.region.tz.apply": "Применить",
     "settings.region.tz.placeholder": "Напр.: Europe/Moscow",
-
     "settings.region.locale.group": "Язык и форматы",
     "settings.region.locale.lang": "Язык (локаль)",
     "settings.region.locale.lang.desc": "Для всей системы, а не только для вашей учётной записи. Вступит в силу при следующем входе.",
@@ -132,9 +118,6 @@ export default {
     "settings.region.locale.regional": "Региональный формат",
     "settings.region.locale.regional.desc": "Даты, числа, валюта и единицы измерения. Только ваша учётная запись, со следующего входа.",
     "settings.region.locale.regional.same": "Как язык интерфейса",
-
-
-    // Default Apps
     "settings.defaultapps.title": "Приложения по умолчанию",
     "settings.defaultapps.subtitle": "Выберите, какое приложение открывает каждый тип файлов",
     "settings.defaultapps.group.web": "Интернет и общение",
@@ -160,15 +143,6 @@ export default {
     "settings.defaultapps.editor.desc": "Открывает текстовые файлы",
     "settings.defaultapps.calendar": "Календарь",
     "settings.defaultapps.calendar.desc": "Открывает файлы календаря (.ics)",
-
-    // Accessibility
-    // Abbreviated on purpose, and the abbreviation is the whole point: the sidebar
-    // is a fixed 250px column with a 170px label budget, and the conventional full
-    // form "Специальные возможности" needs 200px — so it shipped TRUNCATED in this
-    // locale at the default text size. Kept as the term Russian users know from
-    // GNOME/Windows/Android rather than swapped for a shorter synonym; 143px, which
-    // leaves 27px of headroom. `scripts/dev/text-budget.js` is what found it and
-    // what keeps it honest.
     "settings.accessibility.title": "Спец. возможности",
     "settings.accessibility.group.vision": "Зрение",
     "settings.accessibility.group.motion": "Движение",
@@ -180,8 +154,6 @@ export default {
     "settings.accessibility.reduce-transparency.desc": "Панель, док, всплывающие панели и окна становятся непрозрачными при любом выбранном стекле.",
     "settings.accessibility.reduce-motion": "Уменьшить движение",
     "settings.accessibility.reduce-motion.desc": "Панели появляются без эффекта, а анимации окон и рабочих столов отключаются.",
-
-    // Users
     "settings.users.title": "Пользователи",
     "settings.users.group.profile": "Профиль",
     "settings.users.group.security": "Безопасность",
@@ -224,8 +196,6 @@ export default {
     "settings.users.other.err.pw-set": "Пользователь создан, но пароль установить не удалось. Попробуйте снова.",
     "settings.users.other.pw.change": "Изменить пароль",
     "settings.users.other.pw.apply": "Применить",
-
-    // About
     "settings.about.group.nidara": "Nidara",
     "settings.about.group.environment": "Окружение",
     "settings.about.group.system": "Система",
@@ -255,8 +225,6 @@ export default {
     "settings.about.update": "Обновление ПО",
     "settings.about.update.up-to-date": "У вас последняя версия",
     "settings.about.update.available.desc": "Обновите, выполнив `nidara-update` в терминале",
-
-    // Appearance
     "settings.appearance.group.base-style": "Базовый стиль",
     "settings.appearance.group.theme": "Тема",
     "settings.appearance.group.windows": "Окна",
@@ -306,8 +274,6 @@ export default {
     "settings.appearance.interface-font.desc": "Шрифт, используемый в оболочке и приложениях GTK",
     "settings.appearance.mono-font": "Моноширинный шрифт",
     "settings.appearance.mono-font.desc": "Шрифт для терминалов и редакторов кода",
-
-    // Wallpaper transitions
     "wallpaper.transition.random": "Случайный",
     "wallpaper.transition.none": "Нет",
     "wallpaper.transition.simple": "Мягкое затухание",
@@ -321,8 +287,6 @@ export default {
     "wallpaper.transition.right": "Справа",
     "wallpaper.transition.top": "Сверху",
     "wallpaper.transition.bottom": "Снизу",
-
-    // Apps
     "settings.apps.choose-image": "Выбрать изображение…",
     "settings.apps.restore": "Восстановить",
     "settings.apps.subtitle": "Настройте значки установленных приложений",
@@ -359,8 +323,6 @@ export default {
     "settings.apps.filter.images": "Изображения SVG / PNG",
     "settings.apps.detail.group.icon": "Значок",
     "settings.apps.detail.icon.desc": "Выберите изображение SVG или PNG либо восстановите значок темы",
-
-    // Audio
     "settings.audio.group.output": "Устройства вывода",
     "settings.audio.group.input": "Устройства ввода",
     "settings.audio.error.no-service": "Служба звука недоступна",
@@ -371,8 +333,6 @@ export default {
     "settings.audio.btn.set-default": "Сделать по умолчанию",
     "settings.audio.group.apps": "Громкость приложений",
     "settings.audio.no-apps": "Ни одно приложение не воспроизводит звук",
-
-    // Autostart
     "settings.autostart.group.entries": "Автозагрузка приложений",
     "settings.autostart.subtitle": "Выберите, какие приложения запускать при старте",
     "settings.autostart.add": "Добавить",
@@ -384,8 +344,6 @@ export default {
     "settings.autostart.title": "Автозагрузка",
     "settings.autostart.tooltip.remove": "Удалить",
     "settings.autostart.entry.placeholder": "Команда (напр. nm-applet)",
-
-    // Bluetooth
     "settings.bluetooth.group.search": "Поиск устройств",
     "settings.bluetooth.group.detected": "Обнаруженные устройства",
     "settings.bluetooth.group.paired": "Сопряжённые устройства",
@@ -409,13 +367,9 @@ export default {
     "settings.bluetooth.pairing.enter-passkey": "Введите 6-значный код, показанный на устройстве:",
     "settings.bluetooth.pairing.enter-pin": "Введите PIN-код устройства:",
     "settings.bluetooth.pairing.authorize": "Это устройство хочет подключиться к этому компьютеру.",
-
-    // Control Center
     "settings.widgets.tooltip.no-space": "Недостаточно места — сначала удалите элемент",
     "settings.widgets.tooltip.cc-fixed": "Всегда в Центре управления — можно перемещать и менять размер, но не удалять",
     "settings.widgets.tooltip.no-hardware": "На этом устройстве не обнаружено совместимого оборудования",
-
-    // Display
     "settings.display.error.no-monitors": "Мониторы не обнаружены.",
     "settings.display.native.projection": "Режим проекции",
     "settings.display.native.arrangement": "Расположение · перетащите экраны или используйте настройки позиции",
@@ -459,8 +413,6 @@ export default {
     "settings.display.vrr.off": "Отключено",
     "settings.display.vrr.always": "Всегда",
     "settings.display.vrr.fullscreen": "Только в полноэкранном режиме",
-
-    // Dock
     "settings.dock.group.behavior": "Поведение",
     "settings.dock.group.effects": "Эффекты",
     "settings.dock.group.geometry": "Геометрия",
@@ -475,7 +427,6 @@ export default {
     "settings.notif.timeout.desc": "Как долго уведомление остаётся на экране перед скрытием",
     "settings.notif.dnd": "Не беспокоить",
     "settings.notif.dnd.desc": "Скрывает всплывающие уведомления. Критические оповещения по-прежнему показываются.",
-
     "settings.ai.title": "ИИ",
     "settings.ai.group.access": "Доступ к рабочему столу",
     "settings.ai.group.other-apps": "Другие приложения",
@@ -497,10 +448,7 @@ export default {
     "settings.ai.state-read.desc": "`dumpState` и nidara-doctor остаются доступны независимо от переключателей выше",
     "settings.ai.connect-agent": "Подключите своего агента",
     "settings.ai.connect-agent.desc": "Скажите своему ИИ-агенту зарегистрировать сервер MCP, описанный в этом файле — это работает с любым клиентом MCP",
-
-    // Badge on the fake AI cursor (surfaces/agent-pointer/)
     "agentPointer.badge": "ИИ",
-
     "settings.bar.title": "Верхняя панель",
     "settings.bar.group.layout": "Компоновка",
     "settings.bar.app-title": "Название активного приложения",
@@ -509,7 +457,6 @@ export default {
     "settings.bar.icon-preset": "По умолчанию",
     "settings.bar.icon-custom": "Свой значок",
     "settings.bar.icon-custom.desc": "Выберите изображение SVG или PNG либо сбросьте на логотип Nidara",
-
     "settings.dock.title": "Док",
     "settings.dock.position.desc": "Где док появляется на экране",
     "settings.dock.magnification.desc": "Эффект увеличения при наведении",
@@ -525,8 +472,6 @@ export default {
     "settings.dock.max-size": "Максимальный размер",
     "settings.dock.icon-size": "Размер значков",
     "settings.dock.icon-size.desc": "Базовый размер в покое",
-
-    // Network
     "settings.network.group.ethernet": "Проводное (Ethernet)",
     "settings.network.group.wireless": "Беспроводная сеть",
     "settings.network.group.access-points": "Ближайшие точки доступа",
@@ -598,8 +543,6 @@ export default {
     "settings.network.vpn.btn.connecting": "Подключение…",
     "widget.vpn.name": "VPN",
     "widget.vpn.sub.disconnected": "Не подключено",
-
-    // Power
     "settings.power.group.idle": "Простой и блокировка",
     "settings.power.group.profile": "Профиль производительности",
     "settings.power.profile.power-saver": "Энергосбережение",
@@ -621,8 +564,6 @@ export default {
     "settings.power.screen-off": "Выключать экран",
     "settings.power.lock": "Блокировать сеанс",
     "settings.power.suspend": "Спящий режим",
-
-    // Widgets
     "settings.widgets.show-in-bar": "Показывать на панели",
     "settings.widgets.show-in-cc": "Показывать в Центре управления",
     "settings.widgets.col.bar": "Панель",
@@ -639,51 +580,37 @@ export default {
     "cc.status.ai.label": "Управление ИИ",
     "cc.status.ai.armed": "Разрешено управлять вашими приложениями",
     "cc.status.ai.active": "Сейчас управляет приложениями",
-
-    // Dock item context menu
     "settings.dock.dockitem.empty-trash": "Очистить корзину",
     "settings.dock.dockitem.close-all": "Закрыть все",
     "settings.dock.dockitem.quit": "Завершить",
     "settings.dock.dockitem.unpin": "Открепить от дока",
     "settings.dock.dockitem.keep": "Оставить в доке",
-
-    // Prism (search)
     "prism.placeholder": "Поиск приложений и недавних файлов…",
     "prism.section.apps": "Приложения",
     "prism.section.files": "Недавние файлы",
-
-    // Workspace Overview
     "overview.workspace": "Рабочий стол",
     "overview.empty": "Пусто",
     "overview.window": "окно",
     "overview.windows": "окна",
-
-    // Settings window chrome
     "settings.search.placeholder": "Поиск в настройках…",
-    "settings.nav.back":           "Назад",
-    "settings.nav.forward":        "Вперёд",
-    "settings.nav.menu":           "Меню",
-    "settings.window.close":       "Закрыть",
+    "settings.nav.back": "Назад",
+    "settings.nav.forward": "Вперёд",
+    "settings.nav.menu": "Меню",
+    "settings.window.close": "Закрыть",
     "settings.window.sidebar-toggle": "Показать или скрыть боковую панель",
     "settings.search.view-all": "Показать все ({count})",
     "settings.search.results": "Результаты поиска",
-    "settings.search.no-results":  "Нет результатов",
-    "settings.page.load-error":    "Не удалось загрузить страницу",
-
-    // App Grid
+    "settings.search.no-results": "Нет результатов",
+    "settings.page.load-error": "Не удалось загрузить страницу",
     "app-grid.search.placeholder": "Поиск приложений…",
     "app-grid.no-results": "Нет результатов",
     "app-grid.menu.pin": "Закрепить в доке",
-
-    // Dock special item names and menu
     "dock.special.launcher.name": "Приложения",
     "dock.special.trash.name": "Корзина",
     "dock.special.home.label": "Файлы",
     "dock.menu.open": "Открыть",
     "dock.menu.close-window": "Закрыть окно",
     "dock.menu.window-of": "Окно приложения",
-
-    // System menu
     "bar.system-menu.about": "Об этом компьютере",
     "bar.system-menu.settings": "Системные настройки…",
     "bar.system-menu.lock": "Заблокировать экран",
@@ -699,8 +626,6 @@ export default {
     "bar.system-menu.confirm.action.logout": "Выйти",
     "bar.system-menu.confirm.action.restart": "Перезагрузить",
     "bar.system-menu.confirm.action.shutdown": "Выключить",
-
-    // Window menu (AppTitle)
     "bar.window-menu.fullscreen": "Полноэкранный режим",
     "bar.window-menu.center": "Центрировать на экране",
     "bar.window-menu.pin": "Закрепить на всех рабочих столах",
@@ -709,8 +634,6 @@ export default {
     "bar.window-menu.group.create": "Создать группу",
     "bar.window-menu.group.move-out": "Убрать из группы",
     "bar.window-menu.group.ungroup": "Разгруппировать",
-
-    // Widget names (bar + settings panel)
     "widget.bluetooth.name": "Bluetooth",
     "widget.bluetooth.sub.active": "Активен",
     "widget.bluetooth.sub.inactive": "Неактивен",
@@ -721,19 +644,13 @@ export default {
     "widget.cpu-memory.name": "Процессор и память",
     "widget.cpu-memory.cpu": "Процессор",
     "widget.cpu-memory.ram": "Память",
-
-    // Ethernet bar popover rows
     "widget.ethernet.row.interface": "Интерфейс",
     "widget.ethernet.row.status": "Статус",
     "widget.ethernet.row.speed": "Скорость",
-
-    // Wi-Fi bar popover rows
     "widget.wifi.no-networks": "Нет сетей поблизости",
     "widget.wifi.known": "Известные сети",
     "widget.wifi.others": "Другие сети",
     "widget.wifi.settings": "Настройки сети…",
-
-    // Battery widget
     "widget.battery.label.unavailable": "Батарея недоступна",
     "widget.battery.name": "Батарея",
     "widget.battery.state.charged": "Заряжена",
@@ -764,25 +681,17 @@ export default {
     "widget.brightness.name": "Яркость",
     "widget.night-light.name": "Ночной режим",
     "widget.night-light.sub.off": "Выключен",
-
-    // Control Center — Ethernet toggle
     "cc.ethernet.name": "Ethernet",
     "cc.ethernet.sub.no-cable": "Нет кабеля",
     "cc.ethernet.sub.disconnected": "Отключено",
     "cc.ethernet.sub.connected": "Подключено",
-
-    // Control Center — Wi-Fi toggle
     "cc.wifi.name": "Wi-Fi",
     "cc.wifi.sub.off": "Выключен",
     "cc.wifi.sub.disconnected": "Не подключено",
-
-    // Control Center — Focus/DnD toggle
     "cc.focus.name": "Фокус",
     "cc.focus.title.on": "Фокус",
     "cc.focus.title.off": "Фокус",
     "cc.focus.sub.on": "Не беспокоить",
-
-    // Control Center — Island grid
     "cc.menu.size.small": "Маленький",
     "cc.grid.done": "Готово",
     "cc.detail.mute": "Выключить звук",
@@ -801,37 +710,27 @@ export default {
     "cc.menu.details": "Показать подробности",
     "cc.menu.remove": "Удалить",
     "cc.menu.size-full": "Сетка заполнена",
-
-    // Control Center — Volume widget
     "cc.volume.name": "Громкость",
-
-    // Control Center — Media widget
     "cc.media.name": "Медиа",
     "cc.media.no-media": "Нет медиа",
     "cc.media.source": "Источник звука",
     "cc.media.source.auto": "Автоматически",
-
-    // Notification Center
     "nc.time.now": "сейчас",
     "nc.empty": "Нет уведомлений",
     "nc.clear-all": "Очистить уведомления",
-
-    // Gaming
-    "settings.gaming.title":                     "Игры",
-    "settings.gaming.group.wallpaper":                       "Обои",
-    "settings.gaming.group.performance":                     "Производительность",
-    "settings.gaming.mode.artwork":                          "Арт игры",
-    "settings.gaming.mode.custom":                           "Свои",
-    "settings.gaming.mode.none":                             "Нет",
-    "settings.gaming.wallpaper-mode":              "Обои",
-    "settings.gaming.wallpaper-mode.desc":               "Что показывать при запуске игры",
-    "settings.gaming.custom-wallpaper":            "Изображение",
-    "settings.gaming.custom-wallpaper.desc":             "Обои, показываемые для всех игр",
-    "settings.gaming.performance-profile":         "Профиль высокой производительности",
-    "settings.gaming.performance-profile.desc":          "Автоматически активировать профиль производительности при запуске игры",
-    "settings.gaming.dialog.wallpaper":    "Выбрать обои",
-
-    // Assistant, Island & Screenrecord additions
+    "settings.gaming.title": "Игры",
+    "settings.gaming.group.wallpaper": "Обои",
+    "settings.gaming.group.performance": "Производительность",
+    "settings.gaming.mode.artwork": "Арт игры",
+    "settings.gaming.mode.custom": "Свои",
+    "settings.gaming.mode.none": "Нет",
+    "settings.gaming.wallpaper-mode": "Обои",
+    "settings.gaming.wallpaper-mode.desc": "Что показывать при запуске игры",
+    "settings.gaming.custom-wallpaper": "Изображение",
+    "settings.gaming.custom-wallpaper.desc": "Обои, показываемые для всех игр",
+    "settings.gaming.performance-profile": "Профиль высокой производительности",
+    "settings.gaming.performance-profile.desc": "Автоматически активировать профиль производительности при запуске игры",
+    "settings.gaming.dialog.wallpaper": "Выбрать обои",
     "settings.display.group.all": "Все экраны",
     "settings.ai.group.access.scope": "Для включения разрешения нужен пароль. Nidara может изолировать только тех агентов, которых сама запускает в песочнице. Клиенты, запущенные вами, остаются вне её даже при подключении по MCP.",
     "settings.ai.auth-pending": "Ожидание аутентификации…",
@@ -920,8 +819,6 @@ export default {
     "widget.screenrecord.settings.save-to": "Сохранить в",
     "widget.screenrecord.settings.choose-folder": "Выбрать…",
     "widget.screenrecord.settings.dialog.folder": "Выберите папку для записей",
-    // XDG portal consent prompts (surfaces/consent) — fallback button labels only;
-    // the frontend normally supplies its own, already translated.
     "consent.allow": "Разрешить",
     "consent.deny": "Запретить",
     "share.title": "Выберите, чем поделиться",
@@ -941,8 +838,6 @@ export default {
     "cc.action.move-left": "Переместить влево",
     "cc.action.move-right": "Переместить вправо",
     "cc.action.resize": "Изменить размер",
-
-    // The lock screen (apps/lockscreen, #1195).
     "lock.title": "Экран блокировки",
     "lock.password": "Пароль",
     "lock.unlock": "Разблокировать",
@@ -970,5 +865,5 @@ export default {
     "lock.caps-lock": "Включён Caps Lock",
     "lock.media.previous": "Предыдущий",
     "lock.media.play-pause": "Воспроизвести или приостановить",
-    "lock.media.next": "Следующий",
+    "lock.media.next": "Следующий"
 }

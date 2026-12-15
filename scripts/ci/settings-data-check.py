@@ -59,14 +59,14 @@ else:
     if sorted(got) != want:
         fail.append(f'manifest: Appearance items {sorted(got)} != source {want}')
 
-locales = sorted((repo / 'ui/shell/core/i18n/locales').glob('*.ts'))
+locales = sorted((repo / 'i18n/locales').glob('*.json'))
 for ts in locales:
     pairs = re.findall(r'^\s*"([^"]+)"\s*:\s*("(?:[^"\\]|\\.)*")\s*,?\s*(?://.*)?$', ts.read_text(), re.M)
     source = {k: json.loads(v) for k, v in pairs}
     keys = set(source)
     if len(re.findall(r'^\s*"[^"]+"\s*:', ts.read_text(), re.M)) != len(pairs):
         fail.append(f'i18n {ts.stem}: a value the pattern cannot read (not one double-quoted line)')
-    path = out / 'i18n' / (ts.stem + '.json')
+    path = out / 'i18n' / ts.name
     if not path.exists():
         fail.append(f'i18n: {path.name} missing')
         continue

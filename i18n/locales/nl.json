@@ -1,6 +1,4 @@
-export default {
-
-    // Native file chooser.
+{
     "fileChooser.open": "Openen",
     "fileChooser.files": "Bestanden",
     "fileChooser.location": "Locatie",
@@ -33,8 +31,6 @@ export default {
     "fileChooser.replaceTitle": "‘{name}’ vervangen?",
     "fileChooser.replaceMessage": "Er bestaat al een bestand met die naam in ‘{folder}’. Vervangen overschrijft de inhoud.",
     "fileChooser.replace": "Vervangen",
-
-    // Native session energy notifications.
     "power1.alert.low": "Batterij bijna leeg",
     "power1.alert.critical": "Batterij vrijwel leeg",
     "power1.alert.remaining": "Nog {percent}%",
@@ -48,7 +44,6 @@ export default {
     "power1.device.headphones": "Hoofdtelefoon",
     "power1.device.phone": "Telefoon",
     "power1.device.peripheral": "Randapparaat",
-
     "settings.native.application": "Instellingen",
     "settings.native.pages": "Instellingenpagina’s",
     "settings.native.content": "Inhoud",
@@ -68,9 +63,7 @@ export default {
     "settings.native.font.loading": "Lettertypen laden…",
     "settings.native.cancel": "Annuleren",
     "settings.native.select": "Selecteren",
-
     "settings.input.title": "Apparaten",
-
     "settings.input.mouse.group": "Muis",
     "settings.input.mouse.speed": "Aanwijzersnelheid",
     "settings.input.mouse.speed.desc": "Pas de trackgevoeligheid aan",
@@ -78,13 +71,11 @@ export default {
     "settings.input.mouse.accel.desc": "Versnellingsgedrag van de aanwijzer",
     "settings.input.mouse.natural": "Natuurlijk scrollen",
     "settings.input.mouse.natural.desc": "Scroll in de richting van de inhoudsbeweging",
-
     "settings.input.touchpad.group": "Touchpad",
     "settings.input.touchpad.natural": "Natuurlijk scrollen",
     "settings.input.touchpad.natural.desc": "Verplaats inhoud met vingers",
     "settings.input.touchpad.tap": "Tikken om te klikken",
     "settings.input.touchpad.tap.desc": "Tik op de touchpad om te klikken",
-
     "settings.input.keyboard.group": "Toetsenbord",
     "settings.input.keyboard.numlock": "NumLock bij opstarten",
     "settings.input.keyboard.numlock.desc": "Numeriek toetsenblok standaard inschakelen",
@@ -94,10 +85,8 @@ export default {
     "settings.input.keyboard.repeat-delay.desc": "Tijd voordat een ingedrukte toets begint te herhalen",
     "settings.input.keyboard.repeat-rate": "Herhalingssnelheid",
     "settings.input.keyboard.repeat-rate.desc": "Hoe snel een ingedrukte toets herhaalt",
-
     "settings.region.title": "Taal en regio",
     "settings.region.preview": "Live voorbeeld",
-
     "settings.region.time.group": "Tijd",
     "settings.region.time.format": "Tijdnotatie",
     "settings.region.time.format.desc": "Op de balk, op het vergrendelscherm en bij het aanmelden",
@@ -105,7 +94,6 @@ export default {
     "settings.region.time.12h": "12 uur (AM/PM)",
     "settings.region.time.seconds": "Seconden weergeven",
     "settings.region.time.seconds.desc": "Seconden opnemen in de klok op de balk",
-
     "settings.region.date.group": "Datum",
     "settings.region.date.format": "Datumnotatie",
     "settings.region.date.format.desc": "Hoe de datum wordt weergegeven op de balk",
@@ -115,7 +103,6 @@ export default {
     "settings.region.date.long": "Lang — maandag, 6 april",
     "settings.region.date.numeric": "Numeriek — 06-04-2026",
     "settings.region.date.iso": "ISO 8601 — 2026-04-06",
-
     "settings.region.tz.group": "Tijdzone",
     "settings.region.tz.active": "Actieve tijdzone",
     "settings.region.tz.active.desc": "Systeemtijdzone",
@@ -123,7 +110,6 @@ export default {
     "settings.region.tz.change.desc": "Typ of selecteer een IANA-tijdzone",
     "settings.region.tz.apply": "Toepassen",
     "settings.region.tz.placeholder": "Bijv. Europe/Amsterdam",
-
     "settings.region.locale.group": "Taal en notaties",
     "settings.region.locale.lang": "Taal (locale)",
     "settings.region.locale.lang.desc": "Systeembreed, niet alleen je account. Wordt van kracht bij de volgende aanmelding.",
@@ -132,9 +118,6 @@ export default {
     "settings.region.locale.regional": "Regionale notatie",
     "settings.region.locale.regional.desc": "Datums, getallen, valuta en eenheden. Alleen je account, vanaf de volgende aanmelding.",
     "settings.region.locale.regional.same": "Hetzelfde als taal",
-
-
-    // Default Apps
     "settings.defaultapps.title": "Standaardapps",
     "settings.defaultapps.subtitle": "Kies welke app elk bestandstype opent",
     "settings.defaultapps.group.web": "Web en communicatie",
@@ -160,8 +143,6 @@ export default {
     "settings.defaultapps.editor.desc": "Opent platte tekstbestanden",
     "settings.defaultapps.calendar": "Agenda",
     "settings.defaultapps.calendar.desc": "Opent agendabestanden (.ics)",
-
-    // Accessibility
     "settings.accessibility.title": "Toegankelijkheid",
     "settings.accessibility.group.vision": "Zicht",
     "settings.accessibility.group.motion": "Beweging",
@@ -173,8 +154,6 @@ export default {
     "settings.accessibility.reduce-transparency.desc": "Balk, dock, panelen en vensters worden ondoorzichtig, ongeacht de glasinstelling.",
     "settings.accessibility.reduce-motion": "Beweging beperken",
     "settings.accessibility.reduce-motion.desc": "Panelen verschijnen zonder effect en venster- en bureaubladanimaties worden uitgeschakeld.",
-
-    // Users
     "settings.users.title": "Gebruikers",
     "settings.users.group.profile": "Profiel",
     "settings.users.group.security": "Beveiliging",
@@ -217,8 +196,6 @@ export default {
     "settings.users.other.err.pw-set": "Gebruiker aangemaakt, maar het wachtwoord kon niet worden ingesteld. Probeer het opnieuw.",
     "settings.users.other.pw.change": "Wachtwoord wijzigen",
     "settings.users.other.pw.apply": "Toepassen",
-
-    // About
     "settings.about.group.nidara": "Nidara",
     "settings.about.group.environment": "Omgeving",
     "settings.about.group.system": "Systeem",
@@ -248,8 +225,6 @@ export default {
     "settings.about.update": "Software-update",
     "settings.about.update.up-to-date": "Je hebt de nieuwste versie",
     "settings.about.update.available.desc": "Werk bij door `nidara-update` in een terminal uit te voeren",
-
-    // Appearance
     "settings.appearance.group.base-style": "Basisstijl",
     "settings.appearance.group.theme": "Thema",
     "settings.appearance.group.windows": "Vensters",
@@ -299,8 +274,6 @@ export default {
     "settings.appearance.interface-font.desc": "Lettertype gebruikt in de shell en GTK-apps",
     "settings.appearance.mono-font": "Monospace-lettertype",
     "settings.appearance.mono-font.desc": "Lettertype voor terminals en code-editors",
-
-    // Wallpaper transitions
     "wallpaper.transition.random": "Willekeurig",
     "wallpaper.transition.none": "Geen",
     "wallpaper.transition.simple": "Zachte overvloeiing",
@@ -314,8 +287,6 @@ export default {
     "wallpaper.transition.right": "Van rechts",
     "wallpaper.transition.top": "Van boven",
     "wallpaper.transition.bottom": "Van onder",
-
-    // Apps
     "settings.apps.choose-image": "Afbeelding kiezen…",
     "settings.apps.restore": "Herstellen",
     "settings.apps.subtitle": "Pas pictogrammen aan voor geïnstalleerde apps",
@@ -352,8 +323,6 @@ export default {
     "settings.apps.filter.images": "SVG-/PNG-afbeeldingen",
     "settings.apps.detail.group.icon": "Pictogram",
     "settings.apps.detail.icon.desc": "Kies een SVG- of PNG-afbeelding, of herstel het themapictogram",
-
-    // Audio
     "settings.audio.group.output": "Uitvoerapparaten",
     "settings.audio.group.input": "Invoerapparaten",
     "settings.audio.error.no-service": "Audioservice niet beschikbaar",
@@ -364,8 +333,6 @@ export default {
     "settings.audio.btn.set-default": "Als standaard instellen",
     "settings.audio.group.apps": "App-volume",
     "settings.audio.no-apps": "Geen apps spelen audio af",
-
-    // Autostart
     "settings.autostart.group.entries": "Opstartapps",
     "settings.autostart.subtitle": "Kies welke apps starten bij het opstarten",
     "settings.autostart.add": "Toevoegen",
@@ -377,8 +344,6 @@ export default {
     "settings.autostart.title": "Autostart",
     "settings.autostart.tooltip.remove": "Verwijderen",
     "settings.autostart.entry.placeholder": "Commando (bijv. nm-applet)",
-
-    // Bluetooth
     "settings.bluetooth.group.search": "Apparaten zoeken",
     "settings.bluetooth.group.detected": "Gedetecteerde apparaten",
     "settings.bluetooth.group.paired": "Gekoppelde apparaten",
@@ -402,13 +367,9 @@ export default {
     "settings.bluetooth.pairing.enter-passkey": "Voer de 6-cijferige code in die op het apparaat wordt weergegeven:",
     "settings.bluetooth.pairing.enter-pin": "Voer de pincode van het apparaat in:",
     "settings.bluetooth.pairing.authorize": "Dit apparaat wil verbinding maken met deze computer.",
-
-    // Control Center
     "settings.widgets.tooltip.no-space": "Onvoldoende ruimte — verwijder eerst een element",
     "settings.widgets.tooltip.cc-fixed": "Altijd in het Bedieningspaneel — verplaatsen en van grootte veranderen kan, verwijderen niet",
     "settings.widgets.tooltip.no-hardware": "Geen compatibele hardware gedetecteerd op dit apparaat",
-
-    // Display
     "settings.display.error.no-monitors": "Geen monitors gedetecteerd.",
     "settings.display.native.projection": "Projectiemodus",
     "settings.display.native.arrangement": "Indeling · versleep schermen of gebruik de positieregelaars",
@@ -452,8 +413,6 @@ export default {
     "settings.display.vrr.off": "Uitgeschakeld",
     "settings.display.vrr.always": "Altijd",
     "settings.display.vrr.fullscreen": "Alleen volledig scherm",
-
-    // Dock
     "settings.dock.group.behavior": "Gedrag",
     "settings.dock.group.effects": "Effecten",
     "settings.dock.group.geometry": "Geometrie",
@@ -468,7 +427,6 @@ export default {
     "settings.notif.timeout.desc": "Hoe lang een pop-up op het scherm blijft voordat deze verdwijnt",
     "settings.notif.dnd": "Niet storen",
     "settings.notif.dnd.desc": "Verbergt meldingspop-ups. Kritieke meldingen komen wel door.",
-
     "settings.ai.title": "AI",
     "settings.ai.group.access": "Bureaubladtoegang",
     "settings.ai.group.other-apps": "Andere apps",
@@ -490,10 +448,7 @@ export default {
     "settings.ai.state-read.desc": "`dumpState` en nidara-doctor blijven beschikbaar, ongeacht de bovenstaande schakelaars",
     "settings.ai.connect-agent": "Verbind je agent",
     "settings.ai.connect-agent.desc": "Laat je AI-agent de MCP-server registreren die in dit bestand wordt beschreven — dit werkt vanuit elke MCP-client",
-
-    // Badge on the fake AI cursor (surfaces/agent-pointer/)
     "agentPointer.badge": "AI",
-
     "settings.bar.title": "Bovenbalk",
     "settings.bar.group.layout": "Indeling",
     "settings.bar.app-title": "Titel van actieve app",
@@ -502,7 +457,6 @@ export default {
     "settings.bar.icon-preset": "Standaard",
     "settings.bar.icon-custom": "Aangepast pictogram",
     "settings.bar.icon-custom.desc": "Kies een SVG- of PNG-afbeelding, of zet terug naar het Nidara-logo",
-
     "settings.dock.title": "Dock",
     "settings.dock.position.desc": "Waar het dock op het scherm verschijnt",
     "settings.dock.magnification.desc": "Zoomeffect bij aanwijzen",
@@ -518,8 +472,6 @@ export default {
     "settings.dock.max-size": "Maximale grootte",
     "settings.dock.icon-size": "Pictogramgrootte",
     "settings.dock.icon-size.desc": "Basisgrootte in rust",
-
-    // Network
     "settings.network.group.ethernet": "Bekabeld (Ethernet)",
     "settings.network.group.wireless": "Draadloos",
     "settings.network.group.access-points": "Access points in de buurt",
@@ -591,8 +543,6 @@ export default {
     "settings.network.vpn.btn.connecting": "Verbinden…",
     "widget.vpn.name": "VPN",
     "widget.vpn.sub.disconnected": "Niet verbonden",
-
-    // Power
     "settings.power.group.idle": "Inactiviteit en vergrendeling",
     "settings.power.group.profile": "Prestatieprofiel",
     "settings.power.profile.power-saver": "Energiebesparing",
@@ -614,8 +564,6 @@ export default {
     "settings.power.screen-off": "Scherm uitschakelen",
     "settings.power.lock": "Sessie vergrendelen",
     "settings.power.suspend": "Slaapstand",
-
-    // Widgets
     "settings.widgets.show-in-bar": "Tonen op de balk",
     "settings.widgets.show-in-cc": "Tonen in het bedieningscentrum",
     "settings.widgets.col.bar": "Balk",
@@ -632,51 +580,37 @@ export default {
     "cc.status.ai.label": "AI-besturing",
     "cc.status.ai.armed": "Mag je apps bedienen",
     "cc.status.ai.active": "Bedient nu apps",
-
-    // Dock item context menu
     "settings.dock.dockitem.empty-trash": "Prullenbak legen",
     "settings.dock.dockitem.close-all": "Alles sluiten",
     "settings.dock.dockitem.quit": "Afsluiten",
     "settings.dock.dockitem.unpin": "Losmaken van dock",
     "settings.dock.dockitem.keep": "Behouden in dock",
-
-    // Prism (search)
     "prism.placeholder": "Zoek apps en recente bestanden…",
     "prism.section.apps": "Applicaties",
     "prism.section.files": "Recente bestanden",
-
-    // Workspace Overview
     "overview.workspace": "Bureaublad",
     "overview.empty": "Leeg",
     "overview.window": "venster",
     "overview.windows": "vensters",
-
-    // Settings window chrome
     "settings.search.placeholder": "Zoek in instellingen…",
-    "settings.nav.back":           "Terug",
-    "settings.nav.forward":        "Vooruit",
-    "settings.nav.menu":           "Menu",
-    "settings.window.close":       "Sluiten",
+    "settings.nav.back": "Terug",
+    "settings.nav.forward": "Vooruit",
+    "settings.nav.menu": "Menu",
+    "settings.window.close": "Sluiten",
     "settings.window.sidebar-toggle": "Zijbalk tonen of verbergen",
     "settings.search.view-all": "Alles weergeven ({count})",
     "settings.search.results": "Zoekresultaten",
-    "settings.search.no-results":  "Geen resultaten",
-    "settings.page.load-error":    "Laden van pagina mislukt",
-
-    // App Grid
+    "settings.search.no-results": "Geen resultaten",
+    "settings.page.load-error": "Laden van pagina mislukt",
     "app-grid.search.placeholder": "Zoek apps…",
     "app-grid.no-results": "Geen resultaten",
     "app-grid.menu.pin": "Vastmaken aan dock",
-
-    // Dock special item names and menu
     "dock.special.launcher.name": "Applicaties",
     "dock.special.trash.name": "Prullenbak",
     "dock.special.home.label": "Bestanden",
     "dock.menu.open": "Openen",
     "dock.menu.close-window": "Venster sluiten",
     "dock.menu.window-of": "Venster van",
-
-    // System menu
     "bar.system-menu.about": "Over deze computer",
     "bar.system-menu.settings": "Systeeminstellingen…",
     "bar.system-menu.lock": "Scherm vergrendelen",
@@ -692,8 +626,6 @@ export default {
     "bar.system-menu.confirm.action.logout": "Afmelden",
     "bar.system-menu.confirm.action.restart": "Opnieuw opstarten",
     "bar.system-menu.confirm.action.shutdown": "Uitschakelen",
-
-    // Window menu (AppTitle)
     "bar.window-menu.fullscreen": "Volledig scherm",
     "bar.window-menu.center": "Centreren op scherm",
     "bar.window-menu.pin": "Vastmaken aan alle bureaubladen",
@@ -702,8 +634,6 @@ export default {
     "bar.window-menu.group.create": "Groep maken",
     "bar.window-menu.group.move-out": "Uit groep verwijderen",
     "bar.window-menu.group.ungroup": "Groepering opheffen",
-
-    // Widget names (bar + settings panel)
     "widget.bluetooth.name": "Bluetooth",
     "widget.bluetooth.sub.active": "Actief",
     "widget.bluetooth.sub.inactive": "Inactief",
@@ -714,19 +644,13 @@ export default {
     "widget.cpu-memory.name": "CPU en geheugen",
     "widget.cpu-memory.cpu": "CPU",
     "widget.cpu-memory.ram": "RAM",
-
-    // Ethernet bar popover rows
     "widget.ethernet.row.interface": "Interface",
     "widget.ethernet.row.status": "Status",
     "widget.ethernet.row.speed": "Snelheid",
-
-    // Wi-Fi bar popover rows
     "widget.wifi.no-networks": "Geen netwerken binnen bereik",
     "widget.wifi.known": "Bekende netwerken",
     "widget.wifi.others": "Andere netwerken",
     "widget.wifi.settings": "Netwerkinstellingen…",
-
-    // Battery widget
     "widget.battery.label.unavailable": "Batterij niet beschikbaar",
     "widget.battery.name": "Batterij",
     "widget.battery.state.charged": "Opgeladen",
@@ -757,25 +681,17 @@ export default {
     "widget.brightness.name": "Helderheid",
     "widget.night-light.name": "Nachtmodus",
     "widget.night-light.sub.off": "Uit",
-
-    // Control Center — Ethernet toggle
     "cc.ethernet.name": "Ethernet",
     "cc.ethernet.sub.no-cable": "Geen kabel",
     "cc.ethernet.sub.disconnected": "Niet verbonden",
     "cc.ethernet.sub.connected": "Verbonden",
-
-    // Control Center — Wi-Fi toggle
     "cc.wifi.name": "Wifi",
     "cc.wifi.sub.off": "Uit",
     "cc.wifi.sub.disconnected": "Niet verbonden",
-
-    // Control Center — Focus/DnD toggle
     "cc.focus.name": "Focus",
     "cc.focus.title.on": "Focus",
     "cc.focus.title.off": "Focus",
     "cc.focus.sub.on": "Niet storen",
-
-    // Control Center — Island grid
     "cc.menu.size.small": "Klein",
     "cc.grid.done": "Klaar",
     "cc.detail.mute": "Dempen",
@@ -794,37 +710,27 @@ export default {
     "cc.menu.details": "Details tonen",
     "cc.menu.remove": "Verwijderen",
     "cc.menu.size-full": "Raster is vol",
-
-    // Control Center — Volume widget
     "cc.volume.name": "Volume",
-
-    // Control Center — Media widget
     "cc.media.name": "Media",
     "cc.media.no-media": "Geen media",
     "cc.media.source": "Audiobron",
     "cc.media.source.auto": "Automatisch",
-
-    // Notification Center
     "nc.time.now": "nu",
     "nc.empty": "Geen meldingen",
     "nc.clear-all": "Meldingen wissen",
-
-    // Gaming
-    "settings.gaming.title":                     "Gaming",
-    "settings.gaming.group.wallpaper":                       "Achtergrond",
-    "settings.gaming.group.performance":                     "Prestaties",
-    "settings.gaming.mode.artwork":                          "Game-artwork",
-    "settings.gaming.mode.custom":                           "Aangepast",
-    "settings.gaming.mode.none":                             "Geen",
-    "settings.gaming.wallpaper-mode":              "Achtergrond",
-    "settings.gaming.wallpaper-mode.desc":               "Wat weer te geven wanneer een game wordt gestart",
-    "settings.gaming.custom-wallpaper":            "Afbeelding",
-    "settings.gaming.custom-wallpaper.desc":             "Achtergrond weergegeven voor alle games",
-    "settings.gaming.performance-profile":         "Profiel voor hoge prestaties",
-    "settings.gaming.performance-profile.desc":          "Activeer automatisch het prestatieprofiel wanneer een game wordt gestart",
-    "settings.gaming.dialog.wallpaper":    "Achtergrond selecteren",
-
-    // Assistant, Island & Screenrecord additions
+    "settings.gaming.title": "Gaming",
+    "settings.gaming.group.wallpaper": "Achtergrond",
+    "settings.gaming.group.performance": "Prestaties",
+    "settings.gaming.mode.artwork": "Game-artwork",
+    "settings.gaming.mode.custom": "Aangepast",
+    "settings.gaming.mode.none": "Geen",
+    "settings.gaming.wallpaper-mode": "Achtergrond",
+    "settings.gaming.wallpaper-mode.desc": "Wat weer te geven wanneer een game wordt gestart",
+    "settings.gaming.custom-wallpaper": "Afbeelding",
+    "settings.gaming.custom-wallpaper.desc": "Achtergrond weergegeven voor alle games",
+    "settings.gaming.performance-profile": "Profiel voor hoge prestaties",
+    "settings.gaming.performance-profile.desc": "Activeer automatisch het prestatieprofiel wanneer een game wordt gestart",
+    "settings.gaming.dialog.wallpaper": "Achtergrond selecteren",
     "settings.display.group.all": "Alle beeldschermen",
     "settings.ai.group.access.scope": "Voor elke toestemming heb je je wachtwoord nodig. Nidara kan alleen agents isoleren die het zelf in een sandbox start. Zelf gestarte clients vallen daarbuiten, ook via MCP.",
     "settings.ai.auth-pending": "Wachten op authenticatie…",
@@ -913,8 +819,6 @@ export default {
     "widget.screenrecord.settings.save-to": "Opslaan in",
     "widget.screenrecord.settings.choose-folder": "Kiezen…",
     "widget.screenrecord.settings.dialog.folder": "Selecteer een map voor opnames",
-    // XDG portal consent prompts (surfaces/consent) — fallback button labels only;
-    // the frontend normally supplies its own, already translated.
     "consent.allow": "Toestaan",
     "consent.deny": "Weigeren",
     "share.title": "Kies wat je deelt",
@@ -934,8 +838,6 @@ export default {
     "cc.action.move-left": "Naar links verplaatsen",
     "cc.action.move-right": "Naar rechts verplaatsen",
     "cc.action.resize": "Formaat wijzigen",
-
-    // The lock screen (apps/lockscreen, #1195).
     "lock.title": "Vergrendelscherm",
     "lock.password": "Wachtwoord",
     "lock.unlock": "Ontgrendelen",
@@ -963,5 +865,5 @@ export default {
     "lock.caps-lock": "Caps Lock staat aan",
     "lock.media.previous": "Vorige",
     "lock.media.play-pause": "Afspelen of pauzeren",
-    "lock.media.next": "Volgende",
+    "lock.media.next": "Volgende"
 }

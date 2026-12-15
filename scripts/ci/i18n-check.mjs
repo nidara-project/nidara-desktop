@@ -62,8 +62,8 @@
 import { createHash } from "node:crypto"
 import { readFileSync, writeFileSync, readdirSync } from "node:fs"
 
-const LOCALE_DIR = "ui/shell/core/i18n/locales"
-const STATE_PATH = "ui/shell/core/i18n/translation-state.json"
+const LOCALE_DIR = "i18n/locales"
+const STATE_PATH = "i18n/translation-state.json"
 const MINI_CATALOGS = [
     "ui/installer/lib/i18n.ts",
 ]
@@ -91,7 +91,9 @@ function parseCatalog(path) {
     for (const [i, raw] of src.split("\n").entries()) {
         const line = raw.trim()
         if (!line || line.startsWith("//") || line.startsWith("/*") || line.startsWith("*")) continue
-        if (line === "export default {" || line === "}" || line === "};") continue
+        // One pair per line (i18n/README.md): read as lines, not parsed as JSON, so a
+        // duplicate key is caught instead of silently dropped.
+        if (line === "{" || line === "}") continue
         const m = /^"([^"]+)":\s*"(.*)",?$/.exec(line)
         if (!m) {
             fatal.push(`${path}:${i + 1}: not a "key": "value" pair — ${line.slice(0, 60)}`)
@@ -106,8 +108,8 @@ function parseCatalog(path) {
 }
 
 const locales = {}
-for (const file of readdirSync(LOCALE_DIR).filter(f => f.endsWith(".ts")).sort())
-    locales[file.slice(0, -3)] = parseCatalog(`${LOCALE_DIR}/${file}`)
+for (const file of readdirSync(LOCALE_DIR).filter(f => f.endsWith(".json")).sort())
+    locales[file.slice(0, -5)] = parseCatalog(`${LOCALE_DIR}/${file}`)
 
 if (!locales[SOURCE]) {
     console.error(`No ${SOURCE}.ts in ${LOCALE_DIR} — nothing to compare against.`)

@@ -1,6 +1,4 @@
-export default {
-
-    // Native file chooser.
+{
     "fileChooser.open": "Otwórz",
     "fileChooser.files": "Pliki",
     "fileChooser.location": "Położenie",
@@ -33,8 +31,6 @@ export default {
     "fileChooser.replaceTitle": "Zastąpić „{name}”?",
     "fileChooser.replaceMessage": "W „{folder}” istnieje już plik o tej nazwie. Zastąpienie go nadpisze jego zawartość.",
     "fileChooser.replace": "Zastąp",
-
-    // Native session energy notifications.
     "power1.alert.low": "Niski poziom baterii",
     "power1.alert.critical": "Krytycznie niski poziom baterii",
     "power1.alert.remaining": "Pozostało {percent}%",
@@ -48,7 +44,6 @@ export default {
     "power1.device.headphones": "Słuchawki",
     "power1.device.phone": "Telefon",
     "power1.device.peripheral": "Urządzenie peryferyjne",
-
     "settings.native.application": "Ustawienia",
     "settings.native.pages": "Strony ustawień",
     "settings.native.content": "Zawartość",
@@ -68,9 +63,7 @@ export default {
     "settings.native.font.loading": "Wczytywanie czcionek…",
     "settings.native.cancel": "Anuluj",
     "settings.native.select": "Wybierz",
-
     "settings.input.title": "Urządzenia",
-
     "settings.input.mouse.group": "Mysz",
     "settings.input.mouse.speed": "Szybkość wskaźnika",
     "settings.input.mouse.speed.desc": "Dostosuj czułość śledzenia",
@@ -78,13 +71,11 @@ export default {
     "settings.input.mouse.accel.desc": "Zachowanie przyspieszenia wskaźnika",
     "settings.input.mouse.natural": "Naturalne przewijanie",
     "settings.input.mouse.natural.desc": "Przewijaj w kierunku ruchu treści",
-
     "settings.input.touchpad.group": "Touchpad",
     "settings.input.touchpad.natural": "Naturalne przewijanie",
     "settings.input.touchpad.natural.desc": "Przesuwaj treść palcami",
     "settings.input.touchpad.tap": "Stuknięcie jako kliknięcie",
     "settings.input.touchpad.tap.desc": "Stuknij touchpad, aby kliknąć",
-
     "settings.input.keyboard.group": "Klawiatura",
     "settings.input.keyboard.numlock": "NumLock po uruchomieniu",
     "settings.input.keyboard.numlock.desc": "Domyślnie włączaj klawiaturę numeryczną",
@@ -94,10 +85,8 @@ export default {
     "settings.input.keyboard.repeat-delay.desc": "Czas przed rozpoczęciem powtarzania przytrzymanego klawisza",
     "settings.input.keyboard.repeat-rate": "Częstotliwość powtarzania",
     "settings.input.keyboard.repeat-rate.desc": "Jak szybko powtarza się przytrzymany klawisz",
-
     "settings.region.title": "Język i region",
     "settings.region.preview": "Podgląd na żywo",
-
     "settings.region.time.group": "Godzina",
     "settings.region.time.format": "Format godziny",
     "settings.region.time.format.desc": "Na pasku, na ekranie blokady i przy logowaniu",
@@ -105,7 +94,6 @@ export default {
     "settings.region.time.12h": "12-godzinny (AM/PM)",
     "settings.region.time.seconds": "Pokazuj sekundy",
     "settings.region.time.seconds.desc": "Uwzględniaj sekundy w zegarze na pasku",
-
     "settings.region.date.group": "Data",
     "settings.region.date.format": "Format daty",
     "settings.region.date.format.desc": "Jak data jest wyświetlana na pasku",
@@ -115,7 +103,6 @@ export default {
     "settings.region.date.long": "Długi — poniedziałek, 6 kwietnia",
     "settings.region.date.numeric": "Liczbowy — 06.04.2026",
     "settings.region.date.iso": "ISO 8601 — 2026-04-06",
-
     "settings.region.tz.group": "Strefa czasowa",
     "settings.region.tz.active": "Aktywna strefa czasowa",
     "settings.region.tz.active.desc": "Strefa czasowa systemu",
@@ -123,7 +110,6 @@ export default {
     "settings.region.tz.change.desc": "Wpisz lub wybierz strefę czasową IANA",
     "settings.region.tz.apply": "Zastosuj",
     "settings.region.tz.placeholder": "Np. Europe/London",
-
     "settings.region.locale.group": "Język i formaty",
     "settings.region.locale.lang": "Język (locale)",
     "settings.region.locale.lang.desc": "Dla całego systemu, nie tylko dla Twojego konta. Zacznie obowiązywać po następnym zalogowaniu.",
@@ -132,9 +118,6 @@ export default {
     "settings.region.locale.regional": "Format regionalny",
     "settings.region.locale.regional.desc": "Daty, liczby, waluta i jednostki. Tylko Twoje konto, od następnego zalogowania.",
     "settings.region.locale.regional.same": "Taki sam jak język",
-
-
-    // Default Apps
     "settings.defaultapps.title": "Domyślne aplikacje",
     "settings.defaultapps.subtitle": "Wybierz, która aplikacja otwiera dany typ pliku",
     "settings.defaultapps.group.web": "Internet i komunikacja",
@@ -160,8 +143,6 @@ export default {
     "settings.defaultapps.editor.desc": "Otwiera pliki tekstowe",
     "settings.defaultapps.calendar": "Kalendarz",
     "settings.defaultapps.calendar.desc": "Otwiera pliki kalendarza (.ics)",
-
-    // Accessibility
     "settings.accessibility.title": "Dostępność",
     "settings.accessibility.group.vision": "Wzrok",
     "settings.accessibility.group.motion": "Ruch",
@@ -173,8 +154,6 @@ export default {
     "settings.accessibility.reduce-transparency.desc": "Pasek, dok, panele i okna stają się nieprzezroczyste niezależnie od wybranego szkła.",
     "settings.accessibility.reduce-motion": "Ogranicz ruch",
     "settings.accessibility.reduce-motion.desc": "Panele pojawiają się bez efektu, a animacje okien i pulpitów zostają wyłączone.",
-
-    // Users
     "settings.users.title": "Użytkownicy",
     "settings.users.group.profile": "Profil",
     "settings.users.group.security": "Bezpieczeństwo",
@@ -217,8 +196,6 @@ export default {
     "settings.users.other.err.pw-set": "Użytkownik utworzony, ale nie udało się ustawić hasła. Spróbuj ponownie.",
     "settings.users.other.pw.change": "Zmień hasło",
     "settings.users.other.pw.apply": "Zastosuj",
-
-    // About
     "settings.about.group.nidara": "Nidara",
     "settings.about.group.environment": "Środowisko",
     "settings.about.group.system": "System",
@@ -248,8 +225,6 @@ export default {
     "settings.about.update": "Aktualizacja oprogramowania",
     "settings.about.update.up-to-date": "Masz najnowszą wersję",
     "settings.about.update.available.desc": "Zaktualizuj, uruchamiając `nidara-update` w terminalu",
-
-    // Appearance
     "settings.appearance.group.base-style": "Styl podstawowy",
     "settings.appearance.group.theme": "Motyw",
     "settings.appearance.group.windows": "Okna",
@@ -299,8 +274,6 @@ export default {
     "settings.appearance.interface-font.desc": "Czcionka używana w powłoce i aplikacjach GTK",
     "settings.appearance.mono-font": "Czcionka o stałej szerokości",
     "settings.appearance.mono-font.desc": "Czcionka dla terminali i edytorów kodu",
-
-    // Wallpaper transitions
     "wallpaper.transition.random": "Losowy",
     "wallpaper.transition.none": "Brak",
     "wallpaper.transition.simple": "Łagodne przenikanie",
@@ -314,8 +287,6 @@ export default {
     "wallpaper.transition.right": "Od prawej",
     "wallpaper.transition.top": "Od góry",
     "wallpaper.transition.bottom": "Od dołu",
-
-    // Apps
     "settings.apps.choose-image": "Wybierz obraz…",
     "settings.apps.restore": "Przywróć",
     "settings.apps.subtitle": "Dostosuj ikony zainstalowanych aplikacji",
@@ -352,8 +323,6 @@ export default {
     "settings.apps.filter.images": "Obrazy SVG / PNG",
     "settings.apps.detail.group.icon": "Ikona",
     "settings.apps.detail.icon.desc": "Wybierz obraz SVG lub PNG albo przywróć ikonę motywu",
-
-    // Audio
     "settings.audio.group.output": "Urządzenia wyjściowe",
     "settings.audio.group.input": "Urządzenia wejściowe",
     "settings.audio.error.no-service": "Usługa audio niedostępna",
@@ -364,8 +333,6 @@ export default {
     "settings.audio.btn.set-default": "Ustaw jako domyślne",
     "settings.audio.group.apps": "Głośność aplikacji",
     "settings.audio.no-apps": "Żadna aplikacja nie odtwarza dźwięku",
-
-    // Autostart
     "settings.autostart.group.entries": "Aplikacje startowe",
     "settings.autostart.subtitle": "Wybierz, które aplikacje uruchamiają się przy starcie",
     "settings.autostart.add": "Dodaj",
@@ -377,8 +344,6 @@ export default {
     "settings.autostart.title": "Autostart",
     "settings.autostart.tooltip.remove": "Usuń",
     "settings.autostart.entry.placeholder": "Polecenie (np. nm-applet)",
-
-    // Bluetooth
     "settings.bluetooth.group.search": "Wyszukaj urządzenia",
     "settings.bluetooth.group.detected": "Wykryte urządzenia",
     "settings.bluetooth.group.paired": "Sparowane urządzenia",
@@ -402,13 +367,9 @@ export default {
     "settings.bluetooth.pairing.enter-passkey": "Wprowadź 6-cyfrowy kod wyświetlony na urządzeniu:",
     "settings.bluetooth.pairing.enter-pin": "Wprowadź kod PIN urządzenia:",
     "settings.bluetooth.pairing.authorize": "To urządzenie chce się połączyć z tym komputerem.",
-
-    // Control Center
     "settings.widgets.tooltip.no-space": "Za mało miejsca — najpierw usuń jakiś element",
     "settings.widgets.tooltip.cc-fixed": "Zawsze w Centrum sterowania — można go przesuwać i zmieniać rozmiar, ale nie usunąć",
     "settings.widgets.tooltip.no-hardware": "Nie wykryto zgodnego sprzętu na tym urządzeniu",
-
-    // Display
     "settings.display.error.no-monitors": "Nie wykryto monitorów.",
     "settings.display.native.projection": "Tryb wyświetlania",
     "settings.display.native.arrangement": "Układ · przeciągnij ekrany lub użyj ustawień położenia",
@@ -452,8 +413,6 @@ export default {
     "settings.display.vrr.off": "Wyłączone",
     "settings.display.vrr.always": "Zawsze",
     "settings.display.vrr.fullscreen": "Tylko pełny ekran",
-
-    // Dock
     "settings.dock.group.behavior": "Zachowanie",
     "settings.dock.group.effects": "Efekty",
     "settings.dock.group.geometry": "Geometria",
@@ -468,7 +427,6 @@ export default {
     "settings.notif.timeout.desc": "Jak długo powiadomienie pozostaje na ekranie przed ukryciem",
     "settings.notif.dnd": "Nie przeszkadzać",
     "settings.notif.dnd.desc": "Ukrywa popupy powiadomień. Krytyczne alerty nadal się pojawiają.",
-
     "settings.ai.title": "AI",
     "settings.ai.group.access": "Dostęp do pulpitu",
     "settings.ai.group.other-apps": "Inne aplikacje",
@@ -490,10 +448,7 @@ export default {
     "settings.ai.state-read.desc": "`dumpState` i nidara-doctor pozostają dostępne niezależnie od powyższych przełączników",
     "settings.ai.connect-agent": "Połącz swojego agenta",
     "settings.ai.connect-agent.desc": "Poinstruuj swojego agenta AI, aby zarejestrował serwer MCP opisany w tym pliku — działa z dowolnego klienta MCP",
-
-    // Badge on the fake AI cursor (surfaces/agent-pointer/)
     "agentPointer.badge": "AI",
-
     "settings.bar.title": "Górny pasek",
     "settings.bar.group.layout": "Układ",
     "settings.bar.app-title": "Nazwa aktywnej aplikacji",
@@ -502,7 +457,6 @@ export default {
     "settings.bar.icon-preset": "Domyślna",
     "settings.bar.icon-custom": "Własna ikona",
     "settings.bar.icon-custom.desc": "Wybierz obraz SVG lub PNG albo przywróć logo Nidara",
-
     "settings.dock.title": "Dok",
     "settings.dock.position.desc": "Gdzie dok pojawia się na ekranie",
     "settings.dock.magnification.desc": "Efekt powiększenia po najechaniu",
@@ -518,8 +472,6 @@ export default {
     "settings.dock.max-size": "Maksymalny rozmiar",
     "settings.dock.icon-size": "Rozmiar ikon",
     "settings.dock.icon-size.desc": "Rozmiar podstawowy w spoczynku",
-
-    // Network
     "settings.network.group.ethernet": "Przewodowe (Ethernet)",
     "settings.network.group.wireless": "Bezprzewodowe",
     "settings.network.group.access-points": "Pobliskie punkty dostępu",
@@ -591,8 +543,6 @@ export default {
     "settings.network.vpn.btn.connecting": "Łączenie…",
     "widget.vpn.name": "VPN",
     "widget.vpn.sub.disconnected": "Nie połączono",
-
-    // Power
     "settings.power.group.idle": "Bezczynność i blokada",
     "settings.power.group.profile": "Profil wydajności",
     "settings.power.profile.power-saver": "Oszczędzanie energii",
@@ -614,8 +564,6 @@ export default {
     "settings.power.screen-off": "Wyłącz ekran",
     "settings.power.lock": "Zablokuj sesję",
     "settings.power.suspend": "Uśpij",
-
-    // Widgets
     "settings.widgets.show-in-bar": "Pokaż na pasku",
     "settings.widgets.show-in-cc": "Pokaż w centrum sterowania",
     "settings.widgets.col.bar": "Pasek",
@@ -632,51 +580,37 @@ export default {
     "cc.status.ai.label": "Sterowanie AI",
     "cc.status.ai.armed": "Ma zgodę na sterowanie Twoimi aplikacjami",
     "cc.status.ai.active": "Steruje teraz aplikacjami",
-
-    // Dock item context menu
     "settings.dock.dockitem.empty-trash": "Opróżnij kosz",
     "settings.dock.dockitem.close-all": "Zamknij wszystko",
     "settings.dock.dockitem.quit": "Zakończ",
     "settings.dock.dockitem.unpin": "Odepnij z doku",
     "settings.dock.dockitem.keep": "Zachowaj w doku",
-
-    // Prism (search)
     "prism.placeholder": "Szukaj aplikacji i ostatnich plików…",
     "prism.section.apps": "Aplikacje",
     "prism.section.files": "Ostatnie pliki",
-
-    // Workspace Overview
     "overview.workspace": "Pulpit",
     "overview.empty": "Pusty",
     "overview.window": "okno",
     "overview.windows": "okna",
-
-    // Settings window chrome
     "settings.search.placeholder": "Szukaj w ustawieniach…",
-    "settings.nav.back":           "Wstecz",
-    "settings.nav.forward":        "Dalej",
-    "settings.nav.menu":           "Menu",
-    "settings.window.close":       "Zamknij",
+    "settings.nav.back": "Wstecz",
+    "settings.nav.forward": "Dalej",
+    "settings.nav.menu": "Menu",
+    "settings.window.close": "Zamknij",
     "settings.window.sidebar-toggle": "Pokaż lub ukryj panel boczny",
     "settings.search.view-all": "Pokaż wszystkie ({count})",
     "settings.search.results": "Wyniki wyszukiwania",
-    "settings.search.no-results":  "Brak wyników",
-    "settings.page.load-error":    "Nie udało się wczytać strony",
-
-    // App Grid
+    "settings.search.no-results": "Brak wyników",
+    "settings.page.load-error": "Nie udało się wczytać strony",
     "app-grid.search.placeholder": "Szukaj aplikacji…",
     "app-grid.no-results": "Brak wyników",
     "app-grid.menu.pin": "Przypnij do doku",
-
-    // Dock special item names and menu
     "dock.special.launcher.name": "Aplikacje",
     "dock.special.trash.name": "Kosz",
     "dock.special.home.label": "Pliki",
     "dock.menu.open": "Otwórz",
     "dock.menu.close-window": "Zamknij okno",
     "dock.menu.window-of": "Okno programu",
-
-    // System menu
     "bar.system-menu.about": "Informacje o tym komputerze",
     "bar.system-menu.settings": "Ustawienia systemowe…",
     "bar.system-menu.lock": "Zablokuj ekran",
@@ -692,8 +626,6 @@ export default {
     "bar.system-menu.confirm.action.logout": "Wyloguj",
     "bar.system-menu.confirm.action.restart": "Uruchom ponownie",
     "bar.system-menu.confirm.action.shutdown": "Wyłącz",
-
-    // Window menu (AppTitle)
     "bar.window-menu.fullscreen": "Pełny ekran",
     "bar.window-menu.center": "Wyśrodkuj na ekranie",
     "bar.window-menu.pin": "Przypnij do wszystkich pulpitów",
@@ -702,8 +634,6 @@ export default {
     "bar.window-menu.group.create": "Utwórz grupę",
     "bar.window-menu.group.move-out": "Usuń z grupy",
     "bar.window-menu.group.ungroup": "Rozgrupuj",
-
-    // Widget names (bar + settings panel)
     "widget.bluetooth.name": "Bluetooth",
     "widget.bluetooth.sub.active": "Aktywne",
     "widget.bluetooth.sub.inactive": "Nieaktywne",
@@ -714,19 +644,13 @@ export default {
     "widget.cpu-memory.name": "CPU i pamięć",
     "widget.cpu-memory.cpu": "CPU",
     "widget.cpu-memory.ram": "RAM",
-
-    // Ethernet bar popover rows
     "widget.ethernet.row.interface": "Interfejs",
     "widget.ethernet.row.status": "Stan",
     "widget.ethernet.row.speed": "Prędkość",
-
-    // Wi-Fi bar popover rows
     "widget.wifi.no-networks": "Brak sieci w zasięgu",
     "widget.wifi.known": "Znane sieci",
     "widget.wifi.others": "Inne sieci",
     "widget.wifi.settings": "Ustawienia sieci…",
-
-    // Battery widget
     "widget.battery.label.unavailable": "Bateria niedostępna",
     "widget.battery.name": "Bateria",
     "widget.battery.state.charged": "Naładowana",
@@ -757,25 +681,17 @@ export default {
     "widget.brightness.name": "Jasność",
     "widget.night-light.name": "Tryb nocny",
     "widget.night-light.sub.off": "Wyłączony",
-
-    // Control Center — Ethernet toggle
     "cc.ethernet.name": "Ethernet",
     "cc.ethernet.sub.no-cable": "Brak kabla",
     "cc.ethernet.sub.disconnected": "Rozłączono",
     "cc.ethernet.sub.connected": "Połączono",
-
-    // Control Center — Wi-Fi toggle
     "cc.wifi.name": "Wi-Fi",
     "cc.wifi.sub.off": "Wyłączone",
     "cc.wifi.sub.disconnected": "Nie połączono",
-
-    // Control Center — Focus/DnD toggle
     "cc.focus.name": "Skupienie",
     "cc.focus.title.on": "Skupienie",
     "cc.focus.title.off": "Skupienie",
     "cc.focus.sub.on": "Nie przeszkadzać",
-
-    // Control Center — Island grid
     "cc.menu.size.small": "Mały",
     "cc.grid.done": "Gotowe",
     "cc.detail.mute": "Wycisz",
@@ -794,37 +710,27 @@ export default {
     "cc.menu.details": "Pokaż szczegóły",
     "cc.menu.remove": "Usuń",
     "cc.menu.size-full": "Siatka jest pełna",
-
-    // Control Center — Volume widget
     "cc.volume.name": "Głośność",
-
-    // Control Center — Media widget
     "cc.media.name": "Multimedia",
     "cc.media.no-media": "Brak multimediów",
     "cc.media.source": "Źródło audio",
     "cc.media.source.auto": "Automatyczne",
-
-    // Notification Center
     "nc.time.now": "teraz",
     "nc.empty": "Brak powiadomień",
     "nc.clear-all": "Wyczyść powiadomienia",
-
-    // Gaming
-    "settings.gaming.title":                     "Gry",
-    "settings.gaming.group.wallpaper":                       "Tapeta",
-    "settings.gaming.group.performance":                     "Wydajność",
-    "settings.gaming.mode.artwork":                          "Grafika gry",
-    "settings.gaming.mode.custom":                           "Własna",
-    "settings.gaming.mode.none":                             "Brak",
-    "settings.gaming.wallpaper-mode":              "Tapeta",
-    "settings.gaming.wallpaper-mode.desc":               "Co wyświetlać po uruchomieniu gry",
-    "settings.gaming.custom-wallpaper":            "Obraz",
-    "settings.gaming.custom-wallpaper.desc":             "Tapeta wyświetlana dla wszystkich gier",
-    "settings.gaming.performance-profile":         "Profil wysokiej wydajności",
-    "settings.gaming.performance-profile.desc":          "Automatycznie aktywuj profil wydajności po uruchomieniu gry",
-    "settings.gaming.dialog.wallpaper":    "Wybierz tapetę",
-
-    // Assistant, Island & Screenrecord additions
+    "settings.gaming.title": "Gry",
+    "settings.gaming.group.wallpaper": "Tapeta",
+    "settings.gaming.group.performance": "Wydajność",
+    "settings.gaming.mode.artwork": "Grafika gry",
+    "settings.gaming.mode.custom": "Własna",
+    "settings.gaming.mode.none": "Brak",
+    "settings.gaming.wallpaper-mode": "Tapeta",
+    "settings.gaming.wallpaper-mode.desc": "Co wyświetlać po uruchomieniu gry",
+    "settings.gaming.custom-wallpaper": "Obraz",
+    "settings.gaming.custom-wallpaper.desc": "Tapeta wyświetlana dla wszystkich gier",
+    "settings.gaming.performance-profile": "Profil wysokiej wydajności",
+    "settings.gaming.performance-profile.desc": "Automatycznie aktywuj profil wydajności po uruchomieniu gry",
+    "settings.gaming.dialog.wallpaper": "Wybierz tapetę",
     "settings.display.group.all": "Wszystkie ekrany",
     "settings.ai.group.access.scope": "Włączenie uprawnienia wymaga hasła. Nidara może izolować tylko agentów, których uruchamia w piaskownicy. Samodzielnie uruchomione klienty pozostają poza nią, nawet przez MCP.",
     "settings.ai.auth-pending": "Oczekiwanie na uwierzytelnienie…",
@@ -913,8 +819,6 @@ export default {
     "widget.screenrecord.settings.save-to": "Zapisz w",
     "widget.screenrecord.settings.choose-folder": "Wybierz…",
     "widget.screenrecord.settings.dialog.folder": "Wybierz folder na nagrania",
-    // XDG portal consent prompts (surfaces/consent) — fallback button labels only;
-    // the frontend normally supplies its own, already translated.
     "consent.allow": "Zezwól",
     "consent.deny": "Odmów",
     "share.title": "Wybierz, co udostępnić",
@@ -934,8 +838,6 @@ export default {
     "cc.action.move-left": "Przenieś w lewo",
     "cc.action.move-right": "Przenieś w prawo",
     "cc.action.resize": "Zmień rozmiar",
-
-    // The lock screen (apps/lockscreen, #1195).
     "lock.title": "Ekran blokady",
     "lock.password": "Hasło",
     "lock.unlock": "Odblokuj",
@@ -963,5 +865,5 @@ export default {
     "lock.caps-lock": "Caps Lock włączony",
     "lock.media.previous": "Poprzedni",
     "lock.media.play-pause": "Odtwórz lub wstrzymaj",
-    "lock.media.next": "Następny",
+    "lock.media.next": "Następny"
 }

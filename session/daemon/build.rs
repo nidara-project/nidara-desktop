@@ -3,13 +3,13 @@
 // can override them, but a standalone Rust build must have all twelve languages.
 use std::{collections::BTreeSet, env, fs, path::PathBuf};
 fn main() {
-    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ui/shell/core/i18n/locales");
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../i18n/locales");
     let mut locales = Vec::new();
     let mut canonical = None;
     for locale in [
         "en", "es", "de", "fr", "it", "ja", "nl", "pl", "pt-BR", "pt-PT", "ru", "zh-CN",
     ] {
-        let path = dir.join(format!("{locale}.ts"));
+        let path = dir.join(format!("{locale}.json"));
         println!("cargo:rerun-if-changed={}", path.display());
         let src = fs::read_to_string(path).expect("canonical locale");
         let entries = src

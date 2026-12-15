@@ -1,6 +1,4 @@
-export default {
-
-    // Native file chooser.
+{
     "fileChooser.open": "打开",
     "fileChooser.files": "文件",
     "fileChooser.location": "位置",
@@ -33,8 +31,6 @@ export default {
     "fileChooser.replaceTitle": "替换“{name}”？",
     "fileChooser.replaceMessage": "“{folder}”中已存在同名文件。替换将覆盖其内容。",
     "fileChooser.replace": "替换",
-
-    // Native session energy notifications.
     "power1.alert.low": "电池电量低",
     "power1.alert.critical": "电池电量严重不足",
     "power1.alert.remaining": "剩余 {percent}%",
@@ -48,7 +44,6 @@ export default {
     "power1.device.headphones": "耳机",
     "power1.device.phone": "电话",
     "power1.device.peripheral": "外设",
-
     "settings.native.application": "设置",
     "settings.native.pages": "设置页面",
     "settings.native.content": "内容",
@@ -68,9 +63,7 @@ export default {
     "settings.native.font.loading": "正在加载字体…",
     "settings.native.cancel": "取消",
     "settings.native.select": "选择",
-
     "settings.input.title": "设备",
-
     "settings.input.mouse.group": "鼠标",
     "settings.input.mouse.speed": "指针速度",
     "settings.input.mouse.speed.desc": "调整跟踪灵敏度",
@@ -78,13 +71,11 @@ export default {
     "settings.input.mouse.accel.desc": "指针加速行为",
     "settings.input.mouse.natural": "自然滚动",
     "settings.input.mouse.natural.desc": "按内容移动方向滚动",
-
     "settings.input.touchpad.group": "触控板",
     "settings.input.touchpad.natural": "自然滚动",
     "settings.input.touchpad.natural.desc": "用手指移动内容",
     "settings.input.touchpad.tap": "轻触以点击",
     "settings.input.touchpad.tap.desc": "轻触触控板即可点击",
-
     "settings.input.keyboard.group": "键盘",
     "settings.input.keyboard.numlock": "启动时启用小键盘",
     "settings.input.keyboard.numlock.desc": "默认启用数字小键盘",
@@ -94,10 +85,8 @@ export default {
     "settings.input.keyboard.repeat-delay.desc": "按住按键后开始重复输入前的等待时间",
     "settings.input.keyboard.repeat-rate": "重复速率",
     "settings.input.keyboard.repeat-rate.desc": "按住按键时的重复速度",
-
     "settings.region.title": "语言与地区",
     "settings.region.preview": "实时预览",
-
     "settings.region.time.group": "时间",
     "settings.region.time.format": "时间格式",
     "settings.region.time.format.desc": "顶栏、锁屏与登录界面",
@@ -105,7 +94,6 @@ export default {
     "settings.region.time.12h": "12 小时制(上午/下午)",
     "settings.region.time.seconds": "显示秒数",
     "settings.region.time.seconds.desc": "在顶栏时钟中显示秒数",
-
     "settings.region.date.group": "日期",
     "settings.region.date.format": "日期格式",
     "settings.region.date.format.desc": "顶栏中日期的显示方式",
@@ -115,7 +103,6 @@ export default {
     "settings.region.date.long": "完整 — 四月6日 星期一",
     "settings.region.date.numeric": "数字 — 2026年04月06日",
     "settings.region.date.iso": "ISO 8601 — 2026-04-06",
-
     "settings.region.tz.group": "时区",
     "settings.region.tz.active": "当前时区",
     "settings.region.tz.active.desc": "系统时区",
@@ -123,7 +110,6 @@ export default {
     "settings.region.tz.change.desc": "输入或选择一个 IANA 时区",
     "settings.region.tz.apply": "应用",
     "settings.region.tz.placeholder": "例如:Asia/Shanghai",
-
     "settings.region.locale.group": "语言与格式",
     "settings.region.locale.lang": "语言(区域设置)",
     "settings.region.locale.lang.desc": "适用于整个系统，而不仅是当前账户。下次登录时生效。",
@@ -132,9 +118,6 @@ export default {
     "settings.region.locale.regional": "区域格式",
     "settings.region.locale.regional.desc": "日期、数字、货币和单位。仅适用于当前账户，从下次登录开始生效。",
     "settings.region.locale.regional.same": "与界面语言相同",
-
-
-    // Default Apps
     "settings.defaultapps.title": "默认应用",
     "settings.defaultapps.subtitle": "选择打开各类文件的应用",
     "settings.defaultapps.group.web": "网络与通讯",
@@ -160,8 +143,6 @@ export default {
     "settings.defaultapps.editor.desc": "打开纯文本文件",
     "settings.defaultapps.calendar": "日历",
     "settings.defaultapps.calendar.desc": "打开日历文件(.ics)",
-
-    // Accessibility
     "settings.accessibility.title": "辅助功能",
     "settings.accessibility.group.vision": "视觉",
     "settings.accessibility.group.motion": "动效",
@@ -173,8 +154,6 @@ export default {
     "settings.accessibility.reduce-transparency.desc": "无论玻璃质感如何设置，顶栏、程序坞、面板与窗口都将变为不透明。",
     "settings.accessibility.reduce-motion": "减弱动态效果",
     "settings.accessibility.reduce-motion.desc": "面板直接显示，窗口与桌面动画关闭。",
-
-    // Users
     "settings.users.title": "用户",
     "settings.users.group.profile": "个人资料",
     "settings.users.group.security": "安全",
@@ -217,8 +196,6 @@ export default {
     "settings.users.other.err.pw-set": "用户已创建,但密码设置失败,请重试。",
     "settings.users.other.pw.change": "修改密码",
     "settings.users.other.pw.apply": "应用",
-
-    // About
     "settings.about.group.nidara": "Nidara",
     "settings.about.group.environment": "环境",
     "settings.about.group.system": "系统",
@@ -248,8 +225,6 @@ export default {
     "settings.about.update": "软件更新",
     "settings.about.update.up-to-date": "已是最新版本",
     "settings.about.update.available.desc": "在终端中运行 `nidara-update` 以更新",
-
-    // Appearance
     "settings.appearance.group.base-style": "基础样式",
     "settings.appearance.group.theme": "主题",
     "settings.appearance.group.windows": "窗口",
@@ -299,8 +274,6 @@ export default {
     "settings.appearance.interface-font.desc": "外壳和 GTK 应用使用的字体",
     "settings.appearance.mono-font": "等宽字体",
     "settings.appearance.mono-font.desc": "终端和代码编辑器使用的字体",
-
-    // Wallpaper transitions
     "wallpaper.transition.random": "随机",
     "wallpaper.transition.none": "无",
     "wallpaper.transition.simple": "柔和淡入淡出",
@@ -314,8 +287,6 @@ export default {
     "wallpaper.transition.right": "从右侧",
     "wallpaper.transition.top": "从顶部",
     "wallpaper.transition.bottom": "从底部",
-
-    // Apps
     "settings.apps.choose-image": "选择图片…",
     "settings.apps.restore": "恢复",
     "settings.apps.subtitle": "自定义已安装应用的图标",
@@ -352,8 +323,6 @@ export default {
     "settings.apps.filter.images": "SVG / PNG 图片",
     "settings.apps.detail.group.icon": "图标",
     "settings.apps.detail.icon.desc": "选择 SVG 或 PNG 图片,或恢复主题图标",
-
-    // Audio
     "settings.audio.group.output": "输出设备",
     "settings.audio.group.input": "输入设备",
     "settings.audio.error.no-service": "音频服务不可用",
@@ -364,8 +333,6 @@ export default {
     "settings.audio.btn.set-default": "设为默认",
     "settings.audio.group.apps": "应用音量",
     "settings.audio.no-apps": "没有应用正在播放音频",
-
-    // Autostart
     "settings.autostart.group.entries": "启动项",
     "settings.autostart.subtitle": "选择开机启动的应用",
     "settings.autostart.add": "添加",
@@ -377,8 +344,6 @@ export default {
     "settings.autostart.title": "开机自启",
     "settings.autostart.tooltip.remove": "移除",
     "settings.autostart.entry.placeholder": "命令(例如 nm-applet)",
-
-    // Bluetooth
     "settings.bluetooth.group.search": "搜索设备",
     "settings.bluetooth.group.detected": "已发现的设备",
     "settings.bluetooth.group.paired": "已配对的设备",
@@ -402,13 +367,9 @@ export default {
     "settings.bluetooth.pairing.enter-passkey": "输入设备上显示的 6 位数字代码:",
     "settings.bluetooth.pairing.enter-pin": "输入设备的 PIN 码:",
     "settings.bluetooth.pairing.authorize": "此设备想要连接到这台电脑。",
-
-    // Control Center
     "settings.widgets.tooltip.no-space": "空间不足 — 请先移除一个控件",
     "settings.widgets.tooltip.cc-fixed": "始终在控制中心中 — 可以移动和调整大小，但不能移除",
     "settings.widgets.tooltip.no-hardware": "此设备未检测到兼容硬件",
-
-    // Display
     "settings.display.error.no-monitors": "未检测到显示器。",
     "settings.display.native.projection": "投影模式",
     "settings.display.native.arrangement": "排列 · 拖动显示器或使用位置控件",
@@ -452,8 +413,6 @@ export default {
     "settings.display.vrr.off": "已禁用",
     "settings.display.vrr.always": "始终",
     "settings.display.vrr.fullscreen": "仅全屏时",
-
-    // Dock
     "settings.dock.group.behavior": "行为",
     "settings.dock.group.effects": "效果",
     "settings.dock.group.geometry": "尺寸",
@@ -468,7 +427,6 @@ export default {
     "settings.notif.timeout.desc": "弹出通知在隐藏前停留的时间",
     "settings.notif.dnd": "请勿打扰",
     "settings.notif.dnd.desc": "隐藏弹出通知。重要通知仍会显示。",
-
     "settings.ai.title": "AI",
     "settings.ai.group.access": "桌面访问",
     "settings.ai.group.other-apps": "其他应用",
@@ -490,10 +448,7 @@ export default {
     "settings.ai.state-read.desc": "无论上方开关如何,`dumpState` 和 nidara-doctor 始终可用",
     "settings.ai.connect-agent": "连接你的智能体",
     "settings.ai.connect-agent.desc": "让你的 AI 智能体注册此文件中描述的 MCP 服务器 — 适用于任何 MCP 客户端",
-
-    // Badge on the fake AI cursor (surfaces/agent-pointer/)
     "agentPointer.badge": "AI",
-
     "settings.bar.title": "顶栏",
     "settings.bar.group.layout": "布局",
     "settings.bar.app-title": "当前应用标题",
@@ -502,7 +457,6 @@ export default {
     "settings.bar.icon-preset": "默认",
     "settings.bar.icon-custom": "自定义图标",
     "settings.bar.icon-custom.desc": "选择 SVG 或 PNG 图片,或重置为 Nidara 徽标",
-
     "settings.dock.title": "程序坞",
     "settings.dock.position.desc": "程序坞在屏幕上出现的位置",
     "settings.dock.magnification.desc": "悬停时的放大效果",
@@ -518,8 +472,6 @@ export default {
     "settings.dock.max-size": "最大尺寸",
     "settings.dock.icon-size": "图标大小",
     "settings.dock.icon-size.desc": "静止时的基础大小",
-
-    // Network
     "settings.network.group.ethernet": "有线(以太网)",
     "settings.network.group.wireless": "无线网络",
     "settings.network.group.access-points": "附近的接入点",
@@ -591,8 +543,6 @@ export default {
     "settings.network.vpn.btn.connecting": "正在连接…",
     "widget.vpn.name": "VPN",
     "widget.vpn.sub.disconnected": "未连接",
-
-    // Power
     "settings.power.group.idle": "空闲与锁定",
     "settings.power.group.profile": "性能配置",
     "settings.power.profile.power-saver": "节能模式",
@@ -614,8 +564,6 @@ export default {
     "settings.power.screen-off": "关闭屏幕",
     "settings.power.lock": "锁定会话",
     "settings.power.suspend": "睡眠",
-
-    // Widgets
     "settings.widgets.show-in-bar": "在顶栏中显示",
     "settings.widgets.show-in-cc": "在控制中心中显示",
     "settings.widgets.col.bar": "顶栏",
@@ -632,51 +580,37 @@ export default {
     "cc.status.ai.label": "AI 控制",
     "cc.status.ai.armed": "已获准控制你的应用",
     "cc.status.ai.active": "正在控制应用",
-
-    // Dock item context menu
     "settings.dock.dockitem.empty-trash": "清空废纸篓",
     "settings.dock.dockitem.close-all": "全部关闭",
     "settings.dock.dockitem.quit": "退出",
     "settings.dock.dockitem.unpin": "从程序坞取消固定",
     "settings.dock.dockitem.keep": "保留在程序坞中",
-
-    // Prism (search)
     "prism.placeholder": "搜索应用和最近的文件…",
     "prism.section.apps": "应用程序",
     "prism.section.files": "最近的文件",
-
-    // Workspace Overview
     "overview.workspace": "桌面",
     "overview.empty": "空",
     "overview.window": "个窗口",
     "overview.windows": "个窗口",
-
-    // Settings window chrome
     "settings.search.placeholder": "搜索设置…",
-    "settings.nav.back":           "返回",
-    "settings.nav.forward":        "前进",
-    "settings.nav.menu":           "菜单",
-    "settings.window.close":       "关闭",
+    "settings.nav.back": "返回",
+    "settings.nav.forward": "前进",
+    "settings.nav.menu": "菜单",
+    "settings.window.close": "关闭",
     "settings.window.sidebar-toggle": "显示或隐藏侧边栏",
     "settings.search.view-all": "查看全部（{count}）",
     "settings.search.results": "搜索结果",
-    "settings.search.no-results":  "无结果",
-    "settings.page.load-error":    "页面加载失败",
-
-    // App Grid
+    "settings.search.no-results": "无结果",
+    "settings.page.load-error": "页面加载失败",
     "app-grid.search.placeholder": "搜索应用…",
     "app-grid.no-results": "无结果",
     "app-grid.menu.pin": "固定到程序坞",
-
-    // Dock special item names and menu
     "dock.special.launcher.name": "应用程序",
     "dock.special.trash.name": "废纸篓",
     "dock.special.home.label": "文件",
     "dock.menu.open": "打开",
     "dock.menu.close-window": "关闭窗口",
     "dock.menu.window-of": "窗口:",
-
-    // System menu
     "bar.system-menu.about": "关于本机",
     "bar.system-menu.settings": "系统设置…",
     "bar.system-menu.lock": "锁定屏幕",
@@ -692,8 +626,6 @@ export default {
     "bar.system-menu.confirm.action.logout": "注销",
     "bar.system-menu.confirm.action.restart": "重新启动",
     "bar.system-menu.confirm.action.shutdown": "关机",
-
-    // Window menu (AppTitle)
     "bar.window-menu.fullscreen": "全屏",
     "bar.window-menu.center": "在屏幕上居中",
     "bar.window-menu.pin": "固定到所有桌面",
@@ -702,8 +634,6 @@ export default {
     "bar.window-menu.group.create": "创建分组",
     "bar.window-menu.group.move-out": "移出分组",
     "bar.window-menu.group.ungroup": "取消分组",
-
-    // Widget names (bar + settings panel)
     "widget.bluetooth.name": "蓝牙",
     "widget.bluetooth.sub.active": "已启用",
     "widget.bluetooth.sub.inactive": "未启用",
@@ -714,19 +644,13 @@ export default {
     "widget.cpu-memory.name": "处理器与内存",
     "widget.cpu-memory.cpu": "处理器",
     "widget.cpu-memory.ram": "内存",
-
-    // Ethernet bar popover rows
     "widget.ethernet.row.interface": "接口",
     "widget.ethernet.row.status": "状态",
     "widget.ethernet.row.speed": "速度",
-
-    // Wi-Fi bar popover rows
     "widget.wifi.no-networks": "范围内没有网络",
     "widget.wifi.known": "已知网络",
     "widget.wifi.others": "其他网络",
     "widget.wifi.settings": "网络设置…",
-
-    // Battery widget
     "widget.battery.label.unavailable": "电池不可用",
     "widget.battery.name": "电池",
     "widget.battery.state.charged": "已充满",
@@ -757,25 +681,17 @@ export default {
     "widget.brightness.name": "亮度",
     "widget.night-light.name": "夜间模式",
     "widget.night-light.sub.off": "关闭",
-
-    // Control Center — Ethernet toggle
     "cc.ethernet.name": "以太网",
     "cc.ethernet.sub.no-cable": "未插入网线",
     "cc.ethernet.sub.disconnected": "未连接",
     "cc.ethernet.sub.connected": "已连接",
-
-    // Control Center — Wi-Fi toggle
     "cc.wifi.name": "Wi-Fi",
     "cc.wifi.sub.off": "已关闭",
     "cc.wifi.sub.disconnected": "未连接",
-
-    // Control Center — Focus/DnD toggle
     "cc.focus.name": "专注",
     "cc.focus.title.on": "专注",
     "cc.focus.title.off": "专注",
     "cc.focus.sub.on": "请勿打扰",
-
-    // Control Center — Island grid
     "cc.menu.size.small": "小",
     "cc.grid.done": "完成",
     "cc.detail.mute": "静音",
@@ -794,37 +710,27 @@ export default {
     "cc.menu.details": "显示详情",
     "cc.menu.remove": "移除",
     "cc.menu.size-full": "网格已满",
-
-    // Control Center — Volume widget
     "cc.volume.name": "音量",
-
-    // Control Center — Media widget
     "cc.media.name": "媒体",
     "cc.media.no-media": "没有媒体",
     "cc.media.source": "音频来源",
     "cc.media.source.auto": "自动",
-
-    // Notification Center
     "nc.time.now": "刚刚",
     "nc.empty": "没有通知",
     "nc.clear-all": "清除通知",
-
-    // Gaming
-    "settings.gaming.title":                     "游戏",
-    "settings.gaming.group.wallpaper":                       "壁纸",
-    "settings.gaming.group.performance":                     "性能",
-    "settings.gaming.mode.artwork":                          "游戏原画",
-    "settings.gaming.mode.custom":                           "自定义",
-    "settings.gaming.mode.none":                             "无",
-    "settings.gaming.wallpaper-mode":              "壁纸",
-    "settings.gaming.wallpaper-mode.desc":               "游戏启动时显示的内容",
-    "settings.gaming.custom-wallpaper":            "图片",
-    "settings.gaming.custom-wallpaper.desc":             "所有游戏通用的壁纸",
-    "settings.gaming.performance-profile":         "高性能配置",
-    "settings.gaming.performance-profile.desc":          "游戏启动时自动激活高性能电源配置",
-    "settings.gaming.dialog.wallpaper":    "选择壁纸",
-
-    // Assistant, Island & Screenrecord additions
+    "settings.gaming.title": "游戏",
+    "settings.gaming.group.wallpaper": "壁纸",
+    "settings.gaming.group.performance": "性能",
+    "settings.gaming.mode.artwork": "游戏原画",
+    "settings.gaming.mode.custom": "自定义",
+    "settings.gaming.mode.none": "无",
+    "settings.gaming.wallpaper-mode": "壁纸",
+    "settings.gaming.wallpaper-mode.desc": "游戏启动时显示的内容",
+    "settings.gaming.custom-wallpaper": "图片",
+    "settings.gaming.custom-wallpaper.desc": "所有游戏通用的壁纸",
+    "settings.gaming.performance-profile": "高性能配置",
+    "settings.gaming.performance-profile.desc": "游戏启动时自动激活高性能电源配置",
+    "settings.gaming.dialog.wallpaper": "选择壁纸",
     "settings.display.group.all": "所有显示器",
     "settings.ai.group.access.scope": "启用权限需要输入密码。Nidara 只能隔离由它在沙盒中启动的智能体。自行启动的客户端即使使用 MCP 也不受此隔离保护。",
     "settings.ai.auth-pending": "正在等待身份验证…",
@@ -913,8 +819,6 @@ export default {
     "widget.screenrecord.settings.save-to": "保存至",
     "widget.screenrecord.settings.choose-folder": "选择…",
     "widget.screenrecord.settings.dialog.folder": "选择录屏保存文件夹",
-    // XDG portal consent prompts (surfaces/consent) — fallback button labels only;
-    // the frontend normally supplies its own, already translated.
     "consent.allow": "允许",
     "consent.deny": "拒绝",
     "share.title": "选择要共享的内容",
@@ -934,8 +838,6 @@ export default {
     "cc.action.move-left": "左移",
     "cc.action.move-right": "右移",
     "cc.action.resize": "调整大小",
-
-    // The lock screen (apps/lockscreen, #1195).
     "lock.title": "锁屏",
     "lock.password": "密码",
     "lock.unlock": "解锁",
@@ -963,5 +865,5 @@ export default {
     "lock.caps-lock": "大写锁定已打开",
     "lock.media.previous": "上一首",
     "lock.media.play-pause": "播放或暂停",
-    "lock.media.next": "下一首",
+    "lock.media.next": "下一首"
 }
