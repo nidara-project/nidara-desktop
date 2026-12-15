@@ -618,6 +618,10 @@ pub struct Slider {
     /// Publish intermediate changes in Window while the pointer is held.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub live: bool,
+    /// The hue slider of a colour editor (`nk::ColorEditor`): its track every hue, its thumb
+    /// the hue it holds. Its range is 0 to 360, in degrees.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hue: bool,
 }
 impl Slider {
     pub fn new(min: f64, max: f64, step: f64, value: f64) -> Self {
@@ -630,6 +634,17 @@ impl Slider {
             unit: String::new(),
             fill: false,
             live: false,
+            hue: false,
+        }
+    }
+    /// A hue slider from 0 to 360 degrees, a degree a step, at `degrees`, reporting as it is
+    /// dragged.
+    pub fn hue(degrees: f64) -> Self {
+        Self {
+            hue: true,
+            live: true,
+            unit: "°".into(),
+            ..Self::new(0., 360., 1., degrees)
         }
     }
     /// The tile slider: it fills its control from the bottom.
@@ -1437,6 +1452,23 @@ impl Node {
         let mut n = Self::control(key, name, action, Self::spacer(body));
         if let Kind::Control(c) = &mut n.kind {
             c.part = Some(Box::new(crate::Part::CropArea(area)));
+        }
+        n
+    }
+    /// A colour editor's saturation and brightness area (`nk::ColorEditor`): a control a
+    /// reader hears as a slider whose value says both.
+    pub(crate) fn color_plane(
+        key: impl Into<Key>,
+        name: impl Into<String>,
+        action: impl Into<String>,
+        plane: crate::components::ColorPlane,
+    ) -> Self {
+        let key = key.into();
+        let body = Key(format!("{}/area", key.0));
+        let mut n = Self::control(key, name, action, Self::spacer(body));
+        if let Kind::Control(c) = &mut n.kind {
+            c.role = Role::Slider;
+            c.part = Some(Box::new(crate::Part::ColorPlane(plane)));
         }
         n
     }

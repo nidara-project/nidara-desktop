@@ -16,6 +16,7 @@ enum DragMode {
         range: ValueRange,
     },
     Offset,
+    Point,
 }
 
 /// What a captured drag reports to the widget.
@@ -26,6 +27,10 @@ pub enum DragValue {
     OffsetStarted,
     OffsetChanged(f64, f64),
     OffsetFinished(f64, f64),
+    /// Where the pointer is, in input coordinates: from the press on, so a press jumps there.
+    PointStarted(f64, f64),
+    PointChanged(f64, f64),
+    PointFinished(f64, f64),
 }
 
 #[derive(Clone, Copy)]
@@ -49,6 +54,12 @@ impl Drag {
     /// The pointer displacement in input coordinates since the initial press.
     pub fn offset() -> Self {
         Self(DragMode::Offset)
+    }
+
+    /// The pointer's position in input coordinates, from the press on: a plane that
+    /// picks the point under the pointer (a colour area).
+    pub fn point() -> Self {
+        Self(DragMode::Point)
     }
 
     pub(crate) fn dispatch(
@@ -78,6 +89,11 @@ impl Drag {
                     DragPhase::Release => DragValue::Finished,
                 }
             }
+            DragMode::Point => match phase {
+                DragPhase::Press => DragValue::PointStarted(x, y),
+                DragPhase::Motion => DragValue::PointChanged(x, y),
+                DragPhase::Release => DragValue::PointFinished(x, y),
+            },
             DragMode::Offset => match phase {
                 DragPhase::Press => DragValue::OffsetStarted,
                 DragPhase::Motion | DragPhase::Release => {

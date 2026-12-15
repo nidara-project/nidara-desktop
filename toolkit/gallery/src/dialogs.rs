@@ -122,6 +122,7 @@ impl Gallery {
         let parent = |host: &Window| Self::page(host, model, catalogue, colors, at, history_len);
         let cancel = button("cancel", "Cancel", false, true, false);
         let mut font_choice = None;
+        let mut color_choice = None;
         let result = match kind {
             "font-open" => {
                 font_choice = nk::assemblies::FontDialog::new(model.font.clone()).choose(
@@ -133,6 +134,21 @@ impl Gallery {
                 )?;
                 Ok(match &font_choice {
                     Some(font) => DialogAnswer::Button(font.caption()),
+                    None => DialogAnswer::Cancel,
+                })
+            }
+            "color-open" => {
+                let chosen = nk::assemblies::ColorDialog::new(model.color).choose(
+                    &mut self.window,
+                    window,
+                    &launcher,
+                    || appearance(&self.portal, &self.exports),
+                    parent,
+                    |c| eprintln!("COLOR_PREVIEW {}", c.hex()),
+                )?;
+                color_choice = chosen;
+                Ok(match chosen {
+                    Some(color) => DialogAnswer::Button(color.hex()),
                     None => DialogAnswer::Cancel,
                 })
             }
@@ -213,6 +229,9 @@ impl Gallery {
         };
         if let Some(font) = font_choice {
             self.model.font = font;
+        }
+        if let Some(color) = color_choice {
+            self.model.color = color;
         }
         self.model.modal_answers += 1;
         eprintln!("DIALOG_RESULT {}", self.model.modal_result);

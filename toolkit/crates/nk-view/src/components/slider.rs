@@ -241,6 +241,32 @@ impl Component for SliderControl {
             cx.canvas.pop_clip();
             cx.canvas.pop_clip();
         }
+        if self.range.hue
+            && let Some(thumb) = self.thumb(&cx.read)
+        {
+            // Every hue along the track, as tall as the thumb's ring is wide, and the thumb the
+            // hue it holds: the colour editor's (`nk::ColorEditor`).
+            let height = thumb[3];
+            let track = [r[0], r[1] + (r[3] - height) / 2., r[2], height];
+            cx.canvas.clip(rect(&visible));
+            cx.canvas.clip_rounded_rect(rect(&track), height / 2.);
+            if let Some(hues) = super::color_plane::hue_raster() {
+                if alpha < 1. {
+                    cx.canvas.push_opacity(alpha);
+                }
+                cx.canvas
+                    .image(&hues, rect(&track), nk_render::ImageFit::Cover);
+                if alpha < 1. {
+                    cx.canvas.pop_opacity();
+                }
+            }
+            cx.canvas.pop_clip();
+            let hue = super::Hsv::new(self.current(cx.state) as f32, 1., 1.);
+            let centre = (thumb[0] + thumb[2] / 2., thumb[1] + thumb[3] / 2.);
+            super::color_plane::paint_thumb(cx, centre, thumb[2], hue.color());
+            cx.canvas.pop_clip();
+            return;
+        }
         if let Some(thumb) = self.thumb(&cx.read) {
             let s = &tokens.slider;
             let y = r[1] + (r[3] - s.track) / 2.;
