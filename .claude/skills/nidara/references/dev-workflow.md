@@ -2859,6 +2859,14 @@ carried are a table in `i18n/README.md`. Readers: the export (`scripts/export-se
 byte-identical output after the move), sessiond's `build.rs` (Power1), the ledger, the text
 budget, and the frozen TS loader until `ui/shell` goes.
 
+**The Settings page list** (since #1204 step 2): `apps/settings/manifest.json`, the pages, their
+groups and items in order. JSON has no comments, so what a comment explained is a `note` on the
+page, group or item it is about: exported, never drawn. Readers: the export, the data check
+(which compares the export with this file whole), `settings-config-contract`, `text-budget`, and
+the frozen TS Settings through `ui/shell/surfaces/settings/manifest.ts`, which now only holds the
+types. Node cannot import a JSON without an import attribute the typecheck refuses, so the scripts
+`JSON.parse` it and `configLocations()` takes the pages as an argument.
+
 It tracks the invisible failure too. A key can be present *and* wrong: translated once, then the
 English rewritten underneath it. That renders a confident sentence that no longer matches the
 product, which is worse than the English fallback a missing key gives you — and nothing could

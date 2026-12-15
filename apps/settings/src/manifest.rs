@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The manifest, typed: the pages, their groups and their items, as
-//! `scripts/export-settings-data.mjs` writes them from
-//! `ui/shell/surfaces/settings/manifest.ts` — whose `ItemDecl`/`GroupDecl`/`PageDecl` are the
-//! source of these shapes (PHASE1.md D2, D4). The page is the manifest; this file reads it and decides nothing about drawing.
+//! `scripts/export-settings-data.mjs` writes them from `apps/settings/manifest.json` (data
+//! since #1204; it was `ui/shell/surfaces/settings/manifest.ts`, whose `ItemDecl`/`GroupDecl`/
+//! `PageDecl` first described these shapes, PHASE1.md D2, D4). The page is the manifest; this file reads it and decides nothing about drawing.
 //!
 //! A shape this build does not know is an error, not something skipped: an allowlisted page
 //! drawn without one of its items is the parity failure gate 1 exists to catch.

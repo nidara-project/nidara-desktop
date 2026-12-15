@@ -2,8 +2,8 @@
 """The export the native Settings reads (scripts/export-settings-data.mjs) is complete and exact.
 
 usage: settings-data-check.py OUT_DIR
-Compared against an INDEPENDENT reading of the sources — taken from the .ts text by pattern,
-not by importing it: the page ids in order; every key AND value of every locale (each value is
+Compared against the sources: the manifest whole (apps/settings/manifest.json, data since #1204),
+the page ids in order; every key AND value of every locale (each value is
 one double-quoted line, read as a JSON string); Appearance's items, keys and predicates. CI also
 runs it on copies with a key removed, a value changed, a predicate dropped and the version
 file removed: each must fail.
@@ -22,42 +22,19 @@ if got_version != want_version:
     fail.append(f'version: {got_version!r} != {want_version!r} (scripts/settings-data-version.mjs)')
 
 manifest = json.loads((out / 'manifest.json').read_text())
-src = (repo / 'ui/shell/surfaces/settings/manifest.ts').read_text()
-src_ids = re.findall(r'^ {8}id: "([^"]+)"', src, re.M)
+source = json.loads((repo / 'apps/settings/manifest.json').read_text())
+if manifest != source:
+    fail.append('manifest: the export differs from apps/settings/manifest.json')
+src_ids = [p['id'] for p in source]
 ids = [p['id'] for p in manifest]
 if ids != src_ids:
     fail.append(f'manifest: pages {ids} != source {src_ids}')
 
+# Appearance is the page the native Settings draws (PHASE1.md D2); the whole-manifest
+# comparison above already holds every item, key and predicate of it.
 appearance = next((p for p in manifest if p['id'] == 'appearance'), None)
 if not appearance or len(appearance.get('groups', [])) < 1:
     fail.append('manifest: no Appearance page with groups')
-else:
-    # Appearance is the page the native Settings draws (PHASE1.md D2): every item, key and
-    # predicate in the export, as the source spells them.
-    start = src.index('id: "appearance"')
-    nxt = re.search(r'^ {8}id: "', src[start + 1:], re.M)
-    block = src[start:start + 1 + nxt.start()] if nxt else src[start:]
-    want = sorted(re.findall(r'(?:custom|decoration|key): "([^"]+)"', block)
-                  + re.findall(r'^\s*"([a-z]+\.[A-Za-z.]+)",\s*$', block, re.M))
-    got = []
-    def walk(items):
-        for it in items:
-            if isinstance(it, str):
-                got.append(it)
-                continue
-            for field in ('custom', 'decoration', 'key'):
-                if field in it:
-                    got.append(it[field])
-            for when in ('visibleWhen', 'sensitiveWhen'):
-                if when in it:
-                    got.append(it[when]['key'])
-            walk(it.get('items', []))
-    for g in appearance['groups']:
-        walk(g.get('items', []))
-        if 'footerWhen' in g:
-            got.append(g['footerWhen']['key'])
-    if sorted(got) != want:
-        fail.append(f'manifest: Appearance items {sorted(got)} != source {want}')
 
 locales = sorted((repo / 'i18n/locales').glob('*.json'))
 for ts in locales:

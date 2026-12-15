@@ -1,6 +1,6 @@
 // settings-config-contract — every declarative setting row in Settings pages
 // must be backed by a registered ConfigEntry via settingRow(), or declared in
-// the manifest (ui/shell/surfaces/settings/manifest.ts), or explicitly listed
+// the manifest (apps/settings/manifest.json), or explicitly listed
 // in scripts/ci/settings-rows-allowlist.txt with a justification.
 //
 // WHY THIS EXISTS (2026-08-31 #332, 2026-09-01 #341):
@@ -8,9 +8,9 @@
 // and once by hand in Settings pages. The two lists diverged silently.
 //
 // WHAT THIS COVERS (P3 #341):
-// 1. manifest.ts is pure data (no gi:// imports) and importable via TypeScript strip-types;
-// 2. all keys in manifest.ts are registered in config-entries.ts and declare ui:;
-// 3. every registered key with ui: appears in manifest.ts exactly once (universal denominator);
+// 1. the manifest (apps/settings/manifest.json) parses as JSON;
+// 2. all keys in the manifest are registered in config-entries.ts and declare ui:;
+// 3. every registered key with ui: appears in the manifest exactly once (universal denominator);
 // 4. every page declares valid kind and label (exists in en.ts);
 // 5. top-level pages declare icon; subpages do not;
 // 6. browser/info pages declare builder and non-empty reason;
@@ -23,12 +23,11 @@
 
 import { readFileSync, readdirSync, existsSync } from "node:fs"
 import { join } from "node:path"
-import { manifest } from "../../ui/shell/surfaces/settings/manifest.ts"
 import { configLocations } from "../../ui/shell/surfaces/settings/configLocations.ts"
 
 const EN_LOCALE_PATH = "i18n/locales/en.json"
 const CONFIG_ENTRIES_PATH = "ui/shell/config-entries.ts"
-const MANIFEST_PATH = "ui/shell/surfaces/settings/manifest.ts"
+const MANIFEST_PATH = "apps/settings/manifest.json"
 const SETTINGS_PATH = "ui/shell/surfaces/settings/Settings.tsx"
 const PAGES_DIR = "ui/shell/surfaces/settings/pages"
 const ALLOWLIST_PATH = "scripts/ci/settings-rows-allowlist.txt"
@@ -46,18 +45,15 @@ const enKeys = new Set(
     [...enContent.matchAll(/["']([a-zA-Z0-9_.-]+)["']\s*:/g)].map((m) => m[1])
 )
 
-// 2. Verify manifest.ts is pure data (no gi:// imports)
+// 2. The manifest is data: JSON since #1204, so a parse is all it takes.
 const manifestRaw = read(MANIFEST_PATH)
 if (!manifestRaw) {
     console.error(`settings-config-contract: cannot read ${MANIFEST_PATH}`)
     process.exit(1)
 }
+const manifest = JSON.parse(manifestRaw)
 
 let errors = []
-
-if (/import\s+.*["']gi:\/\//.test(manifestRaw)) {
-    errors.push(`  FAIL  ${MANIFEST_PATH}: contains "gi://" import. The manifest must be pure data.`)
-}
 
 // 3. Collect all registered config entries and check their ui/i18n declarations
 const configContent = read(CONFIG_ENTRIES_PATH)
@@ -119,73 +115,73 @@ function validateItem(item, pageId) {
     if (typeof item === "string") {
         totalManifestItems++
         if (!registeredKeys.has(item)) {
-            errors.push(`  FAIL  manifest.ts: page "${pageId}" references unregistered config key "${item}".`)
+            errors.push(`  FAIL  manifest.json: page "${pageId}" references unregistered config key "${item}".`)
         }
         if (!keysWithUi.has(item)) {
-            errors.push(`  FAIL  manifest.ts: page "${pageId}" item "${item}" has no ui: declaration in config-entries.ts.`)
+            errors.push(`  FAIL  manifest.json: page "${pageId}" item "${item}" has no ui: declaration in config-entries.ts.`)
         }
         manifestItemCounts.set(item, (manifestItemCounts.get(item) || 0) + 1)
     } else if (typeof item === "object" && item !== null) {
         if ("custom" in item) {
             if (!item.custom || typeof item.custom !== "string") {
-                errors.push(`  FAIL  manifest.ts: page "${pageId}" custom item must declare a string custom identifier.`)
+                errors.push(`  FAIL  manifest.json: page "${pageId}" custom item must declare a string custom identifier.`)
             }
             if (!item.i18n || !enKeys.has(item.i18n)) {
-                errors.push(`  FAIL  manifest.ts: page "${pageId}" custom item "${item.custom}" declares i18n "${item.i18n}" which does not exist in en.ts.`)
+                errors.push(`  FAIL  manifest.json: page "${pageId}" custom item "${item.custom}" declares i18n "${item.i18n}" which does not exist in en.ts.`)
             }
             const descKey = `${item.i18n}.desc`
             if (!enKeys.has(descKey)) {
-                errors.push(`  FAIL  manifest.ts: page "${pageId}" custom item "${item.custom}" requires description i18n "${descKey}" which does not exist in en.ts.`)
+                errors.push(`  FAIL  manifest.json: page "${pageId}" custom item "${item.custom}" requires description i18n "${descKey}" which does not exist in en.ts.`)
             }
             if (item.key) {
                 if (!registeredKeys.has(item.key)) {
-                    errors.push(`  FAIL  manifest.ts: page "${pageId}" custom item "${item.custom}" references unregistered config key "${item.key}".`)
+                    errors.push(`  FAIL  manifest.json: page "${pageId}" custom item "${item.custom}" references unregistered config key "${item.key}".`)
                 }
             }
             if (item.visibleWhen) {
                 if (!registeredKeys.has(item.visibleWhen.key)) {
-                    errors.push(`  FAIL  manifest.ts: page "${pageId}" custom item "${item.custom}" visibleWhen references unregistered config key "${item.visibleWhen.key}".`)
+                    errors.push(`  FAIL  manifest.json: page "${pageId}" custom item "${item.custom}" visibleWhen references unregistered config key "${item.visibleWhen.key}".`)
                 }
                 if (!Array.isArray(item.visibleWhen.in) || item.visibleWhen.in.length === 0) {
-                    errors.push(`  FAIL  manifest.ts: page "${pageId}" custom item "${item.custom}" visibleWhen.in must be a non-empty array.`)
+                    errors.push(`  FAIL  manifest.json: page "${pageId}" custom item "${item.custom}" visibleWhen.in must be a non-empty array.`)
                 }
             }
             if (item.sensitiveWhen) {
                 if (!registeredKeys.has(item.sensitiveWhen.key)) {
-                    errors.push(`  FAIL  manifest.ts: page "${pageId}" custom item "${item.custom}" sensitiveWhen references unregistered config key "${item.sensitiveWhen.key}".`)
+                    errors.push(`  FAIL  manifest.json: page "${pageId}" custom item "${item.custom}" sensitiveWhen references unregistered config key "${item.sensitiveWhen.key}".`)
                 }
                 if (!Array.isArray(item.sensitiveWhen.in) || item.sensitiveWhen.in.length === 0) {
-                    errors.push(`  FAIL  manifest.ts: page "${pageId}" custom item "${item.custom}" sensitiveWhen.in must be a non-empty array.`)
+                    errors.push(`  FAIL  manifest.json: page "${pageId}" custom item "${item.custom}" sensitiveWhen.in must be a non-empty array.`)
                 }
             }
         } else if ("decoration" in item) {
             if (!item.decoration || typeof item.decoration !== "string") {
-                errors.push(`  FAIL  manifest.ts: page "${pageId}" decoration item must declare a string decoration identifier.`)
+                errors.push(`  FAIL  manifest.json: page "${pageId}" decoration item must declare a string decoration identifier.`)
             }
             if (item.visibleWhen) {
                 if (!registeredKeys.has(item.visibleWhen.key)) {
-                    errors.push(`  FAIL  manifest.ts: page "${pageId}" decoration item "${item.decoration}" visibleWhen references unregistered config key "${item.visibleWhen.key}".`)
+                    errors.push(`  FAIL  manifest.json: page "${pageId}" decoration item "${item.decoration}" visibleWhen references unregistered config key "${item.visibleWhen.key}".`)
                 }
                 if (!Array.isArray(item.visibleWhen.in) || item.visibleWhen.in.length === 0) {
-                    errors.push(`  FAIL  manifest.ts: page "${pageId}" decoration item "${item.decoration}" visibleWhen.in must be a non-empty array.`)
+                    errors.push(`  FAIL  manifest.json: page "${pageId}" decoration item "${item.decoration}" visibleWhen.in must be a non-empty array.`)
                 }
             }
             if (item.sensitiveWhen) {
                 if (!registeredKeys.has(item.sensitiveWhen.key)) {
-                    errors.push(`  FAIL  manifest.ts: page "${pageId}" decoration item "${item.decoration}" sensitiveWhen references unregistered config key "${item.sensitiveWhen.key}".`)
+                    errors.push(`  FAIL  manifest.json: page "${pageId}" decoration item "${item.decoration}" sensitiveWhen references unregistered config key "${item.sensitiveWhen.key}".`)
                 }
                 if (!Array.isArray(item.sensitiveWhen.in) || item.sensitiveWhen.in.length === 0) {
-                    errors.push(`  FAIL  manifest.ts: page "${pageId}" decoration item "${item.decoration}" sensitiveWhen.in must be a non-empty array.`)
+                    errors.push(`  FAIL  manifest.json: page "${pageId}" decoration item "${item.decoration}" sensitiveWhen.in must be a non-empty array.`)
                 }
             }
         } else if ("disclosure" in item) {
             if (!item.disclosure || typeof item.disclosure !== "string") {
-                errors.push(`  FAIL  manifest.ts: page "${pageId}" disclosure must declare a string i18n identifier.`)
+                errors.push(`  FAIL  manifest.json: page "${pageId}" disclosure must declare a string i18n identifier.`)
             } else if (!enKeys.has(item.disclosure)) {
-                errors.push(`  FAIL  manifest.ts: page "${pageId}" disclosure declares i18n "${item.disclosure}" which does not exist in en.ts.`)
+                errors.push(`  FAIL  manifest.json: page "${pageId}" disclosure declares i18n "${item.disclosure}" which does not exist in en.ts.`)
             }
             if (!Array.isArray(item.items)) {
-                errors.push(`  FAIL  manifest.ts: page "${pageId}" disclosure must declare an items array.`)
+                errors.push(`  FAIL  manifest.json: page "${pageId}" disclosure must declare an items array.`)
             } else {
                 for (const subItem of item.items) {
                     validateItem(subItem, pageId)
@@ -194,121 +190,121 @@ function validateItem(item, pageId) {
         } else if ("key" in item) {
             totalManifestItems++
             if (!item.key || typeof item.key !== "string") {
-                errors.push(`  FAIL  manifest.ts: page "${pageId}" key item must declare a string key.`)
+                errors.push(`  FAIL  manifest.json: page "${pageId}" key item must declare a string key.`)
             } else {
                 if (!registeredKeys.has(item.key)) {
-                    errors.push(`  FAIL  manifest.ts: page "${pageId}" references unregistered config key "${item.key}".`)
+                    errors.push(`  FAIL  manifest.json: page "${pageId}" references unregistered config key "${item.key}".`)
                 }
                 if (!keysWithUi.has(item.key)) {
-                    errors.push(`  FAIL  manifest.ts: page "${pageId}" item "${item.key}" has no ui: declaration in config-entries.ts.`)
+                    errors.push(`  FAIL  manifest.json: page "${pageId}" item "${item.key}" has no ui: declaration in config-entries.ts.`)
                 }
                 manifestItemCounts.set(item.key, (manifestItemCounts.get(item.key) || 0) + 1)
             }
             if (item.visibleWhen) {
                 if (!registeredKeys.has(item.visibleWhen.key)) {
-                    errors.push(`  FAIL  manifest.ts: page "${pageId}" item "${item.key}" visibleWhen references unregistered config key "${item.visibleWhen.key}".`)
+                    errors.push(`  FAIL  manifest.json: page "${pageId}" item "${item.key}" visibleWhen references unregistered config key "${item.visibleWhen.key}".`)
                 }
                 if (!Array.isArray(item.visibleWhen.in) || item.visibleWhen.in.length === 0) {
-                    errors.push(`  FAIL  manifest.ts: page "${pageId}" item "${item.key}" visibleWhen.in must be a non-empty array.`)
+                    errors.push(`  FAIL  manifest.json: page "${pageId}" item "${item.key}" visibleWhen.in must be a non-empty array.`)
                 }
             }
             if (item.sensitiveWhen) {
                 if (!registeredKeys.has(item.sensitiveWhen.key)) {
-                    errors.push(`  FAIL  manifest.ts: page "${pageId}" item "${item.key}" sensitiveWhen references unregistered config key "${item.sensitiveWhen.key}".`)
+                    errors.push(`  FAIL  manifest.json: page "${pageId}" item "${item.key}" sensitiveWhen references unregistered config key "${item.sensitiveWhen.key}".`)
                 }
                 if (!Array.isArray(item.sensitiveWhen.in) || item.sensitiveWhen.in.length === 0) {
-                    errors.push(`  FAIL  manifest.ts: page "${pageId}" item "${item.key}" sensitiveWhen.in must be a non-empty array.`)
+                    errors.push(`  FAIL  manifest.json: page "${pageId}" item "${item.key}" sensitiveWhen.in must be a non-empty array.`)
                 }
             }
         } else {
-            errors.push(`  FAIL  manifest.ts: page "${pageId}" contains invalid item: ${JSON.stringify(item)}.`)
+            errors.push(`  FAIL  manifest.json: page "${pageId}" contains invalid item: ${JSON.stringify(item)}.`)
         }
     } else {
-        errors.push(`  FAIL  manifest.ts: page "${pageId}" contains invalid item: ${JSON.stringify(item)}.`)
+        errors.push(`  FAIL  manifest.json: page "${pageId}" contains invalid item: ${JSON.stringify(item)}.`)
     }
 }
 
 for (const page of manifest) {
     // Check 1: kind and label declared, and label exists in en.ts
     if (!page.kind || !["preference", "browser", "info"].includes(page.kind)) {
-        errors.push(`  FAIL  manifest.ts: page "${page.id}" must declare a valid kind ("preference", "browser", or "info").`)
+        errors.push(`  FAIL  manifest.json: page "${page.id}" must declare a valid kind ("preference", "browser", or "info").`)
     }
     if (!page.label || typeof page.label !== "string") {
-        errors.push(`  FAIL  manifest.ts: page "${page.id}" must declare a string label i18n key.`)
+        errors.push(`  FAIL  manifest.json: page "${page.id}" must declare a string label i18n key.`)
     } else if (!enKeys.has(page.label)) {
-        errors.push(`  FAIL  manifest.ts: page "${page.id}" label "${page.label}" does not exist in en.ts.`)
+        errors.push(`  FAIL  manifest.json: page "${page.id}" label "${page.label}" does not exist in en.ts.`)
     }
 
     // Check 2: top-level pages (without parent) must declare icon; subpages must not declare icon
     if (!page.parent) {
         if (!page.icon || typeof page.icon !== "string") {
-            errors.push(`  FAIL  manifest.ts: page "${page.id}" has no parent and must declare an icon.`)
+            errors.push(`  FAIL  manifest.json: page "${page.id}" has no parent and must declare an icon.`)
         }
     } else {
         if (page.icon) {
-            errors.push(`  FAIL  manifest.ts: subpage "${page.id}" (parent "${page.parent}") must not declare an icon.`)
+            errors.push(`  FAIL  manifest.json: subpage "${page.id}" (parent "${page.parent}") must not declare an icon.`)
         }
     }
 
     // Check 3: browser/info must declare builder and non-empty reason
     if (page.kind === "browser" || page.kind === "info") {
         if (!page.builder || typeof page.builder !== "string" || !page.builder.trim()) {
-            errors.push(`  FAIL  manifest.ts: ${page.kind} page "${page.id}" must declare a builder.`)
+            errors.push(`  FAIL  manifest.json: ${page.kind} page "${page.id}" must declare a builder.`)
         }
         if (!page.reason || typeof page.reason !== "string" || !page.reason.trim()) {
-            errors.push(`  FAIL  manifest.ts: ${page.kind} page "${page.id}" must declare a non-empty reason.`)
+            errors.push(`  FAIL  manifest.json: ${page.kind} page "${page.id}" must declare a non-empty reason.`)
         }
     }
 
     // Check 5: preference must declare groups; browser/info must not
     if (page.kind === "preference") {
         if (!Array.isArray(page.groups) || page.groups.length === 0) {
-            errors.push(`  FAIL  manifest.ts: preference page "${page.id}" must declare a non-empty groups array.`)
+            errors.push(`  FAIL  manifest.json: preference page "${page.id}" must declare a non-empty groups array.`)
         }
     } else if (page.kind === "browser" || page.kind === "info") {
         if (page.groups !== undefined) {
-            errors.push(`  FAIL  manifest.ts: ${page.kind} page "${page.id}" must not declare groups.`)
+            errors.push(`  FAIL  manifest.json: ${page.kind} page "${page.id}" must not declare groups.`)
         }
     }
 
     if (page.header) {
         if (!page.header.custom || typeof page.header.custom !== "string") {
-            errors.push(`  FAIL  manifest.ts: page "${page.id}" header must declare a string custom identifier.`)
+            errors.push(`  FAIL  manifest.json: page "${page.id}" header must declare a string custom identifier.`)
         }
     }
     // A subpage declares its second line: it is what the hub listing it paints.
     if (page.parent) {
         if (!page.subtitle) {
-            errors.push(`  FAIL  manifest.ts: subpage "${page.id}" must declare a subtitle — it is the second line of the row its parent lists it with.`)
+            errors.push(`  FAIL  manifest.json: subpage "${page.id}" must declare a subtitle — it is the second line of the row its parent lists it with.`)
         } else if (!enKeys.has(page.subtitle)) {
-            errors.push(`  FAIL  manifest.ts: subpage "${page.id}" declares subtitle "${page.subtitle}" which does not exist in en.ts.`)
+            errors.push(`  FAIL  manifest.json: subpage "${page.id}" declares subtitle "${page.subtitle}" which does not exist in en.ts.`)
         }
         if (!manifest.some((p) => p.id === page.parent)) {
-            errors.push(`  FAIL  manifest.ts: subpage "${page.id}" names parent "${page.parent}", which is not a page in the manifest.`)
+            errors.push(`  FAIL  manifest.json: subpage "${page.id}" names parent "${page.parent}", which is not a page in the manifest.`)
         }
     }
 
     for (const group of (page.groups ?? [])) {
         if (group.i18n && group.i18n !== "" && !enKeys.has(group.i18n)) {
-            errors.push(`  FAIL  manifest.ts: page "${page.id}" group declares i18n "${group.i18n}" which does not exist in en.ts.`)
+            errors.push(`  FAIL  manifest.json: page "${page.id}" group declares i18n "${group.i18n}" which does not exist in en.ts.`)
         }
         if (group.footer && !enKeys.has(group.footer)) {
-            errors.push(`  FAIL  manifest.ts: page "${page.id}" group declares footer "${group.footer}" which does not exist in en.ts.`)
+            errors.push(`  FAIL  manifest.json: page "${page.id}" group declares footer "${group.footer}" which does not exist in en.ts.`)
         }
         if (group.footerWhen) {
             if (!registeredKeys.has(group.footerWhen.key)) {
-                errors.push(`  FAIL  manifest.ts: page "${page.id}" footerWhen references unregistered config key "${group.footerWhen.key}".`)
+                errors.push(`  FAIL  manifest.json: page "${page.id}" footerWhen references unregistered config key "${group.footerWhen.key}".`)
             }
             if (!Array.isArray(group.footerWhen.in) || group.footerWhen.in.length === 0) {
-                errors.push(`  FAIL  manifest.ts: page "${page.id}" footerWhen.in must be a non-empty array.`)
+                errors.push(`  FAIL  manifest.json: page "${page.id}" footerWhen.in must be a non-empty array.`)
             }
         }
         if (group.custom) {
             if (typeof group.custom !== "string") {
-                errors.push(`  FAIL  manifest.ts: page "${page.id}" group custom must be a string.`)
+                errors.push(`  FAIL  manifest.json: page "${page.id}" group custom must be a string.`)
             }
             if (group.items && group.items.length > 0) {
-                errors.push(`  FAIL  manifest.ts: page "${page.id}" group declares both custom and items (they are mutually exclusive).`)
+                errors.push(`  FAIL  manifest.json: page "${page.id}" group declares both custom and items (they are mutually exclusive).`)
             }
         }
         if (group.items) {
@@ -319,11 +315,11 @@ for (const page of manifest) {
         // Keys a custom group draws in a subpage it pushes: declared here, like items.
         if (group.reaches) {
             if (!group.custom) {
-                errors.push(`  FAIL  manifest.ts: page "${page.id}" group declares reaches without custom (only a custom body can push a subpage).`)
+                errors.push(`  FAIL  manifest.json: page "${page.id}" group declares reaches without custom (only a custom body can push a subpage).`)
             }
             for (const key of group.reaches) {
                 if (typeof key !== "string") {
-                    errors.push(`  FAIL  manifest.ts: page "${page.id}" group reaches must list config keys (strings).`)
+                    errors.push(`  FAIL  manifest.json: page "${page.id}" group reaches must list config keys (strings).`)
                 } else validateItem(key, page.id)
             }
         }
@@ -333,7 +329,7 @@ for (const page of manifest) {
 // Check for duplicate items in manifest
 for (const [item, count] of manifestItemCounts.entries()) {
     if (count > 1) {
-        errors.push(`  FAIL  manifest.ts: key "${item}" appears ${count} times in the manifest (must appear exactly once).`)
+        errors.push(`  FAIL  manifest.json: key "${item}" appears ${count} times in the manifest (must appear exactly once).`)
     }
 }
 
@@ -345,7 +341,7 @@ for (const [item, count] of manifestItemCounts.entries()) {
 // would be a setting that silently loses its `page` — the blank this field exists
 // to remove.
 {
-    const located = configLocations()
+    const located = configLocations(manifest)
     const pageIds = new Set(manifest.map((p) => p.id))
     for (const [key] of keysWithUi.entries()) {
         if (!located[key]) {
@@ -354,16 +350,16 @@ for (const [item, count] of manifestItemCounts.entries()) {
     }
     for (const [key, loc] of Object.entries(located)) {
         if (!pageIds.has(loc.page)) {
-            errors.push(`  FAIL  configLocations.ts: key "${key}" is located on page "${loc.page}", which is not in manifest.ts.`)
+            errors.push(`  FAIL  configLocations.ts: key "${key}" is located on page "${loc.page}", which is not in manifest.json.`)
         }
     }
 }
 
-// Universal denominator: every registered key with ui: must appear in manifest.ts exactly once.
+// Universal denominator: every registered key with ui: must appear in the manifest exactly once.
 for (const [key] of keysWithUi.entries()) {
     const count = manifestItemCounts.get(key) || 0
     if (count === 0) {
-        errors.push(`  FAIL  config-entries.ts: key "${key}" declares ui:, but is missing from manifest.ts.`)
+        errors.push(`  FAIL  config-entries.ts: key "${key}" declares ui:, but is missing from the manifest.`)
     }
 }
 
@@ -376,7 +372,7 @@ if (
     /label:\s*t\(\s*["']settings\.[a-z0-9_.-]+\.(title|section)["']\)/.test(settingsRaw)
 ) {
     errors.push(
-        `  FAIL  Settings.tsx: contains page literal 'label: t("settings.'. Page identities must be derived from manifest.ts, not declared inline in Settings.tsx.`
+        `  FAIL  Settings.tsx: contains page literal 'label: t("settings.'. Page identities must be derived from the manifest, not declared inline in Settings.tsx.`
     )
 }
 
@@ -421,7 +417,7 @@ if (maxExemptPages === null) {
     errors.push(`  FAIL  ${ALLOWLIST_PATH}: missing 'exempt-pages:<count>' entry.`)
 } else if (exemptPages.length > maxExemptPages) {
     errors.push(
-        `  FAIL  manifest.ts: contains ${exemptPages.length} exempt non-declarative pages (${exemptPages.map(p => p.id).join(", ")}), which exceeds the allowed maximum of ${maxExemptPages} in ${ALLOWLIST_PATH}. The exempt list can only shrink, never grow.`
+        `  FAIL  manifest.json: contains ${exemptPages.length} exempt non-declarative pages (${exemptPages.map(p => p.id).join(", ")}), which exceeds the allowed maximum of ${maxExemptPages} in ${ALLOWLIST_PATH}. The exempt list can only shrink, never grow.`
     )
 } else if (exemptPages.length < maxExemptPages) {
     errors.push(

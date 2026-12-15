@@ -2,7 +2,7 @@
 // What the native Settings (toolkit phase 1, toolkit/PHASE1.md D2/D4) reads of the current one,
 // exported from the SAME files — never a second copy to keep in step:
 //
-//   <out>/manifest.json        ui/shell/surfaces/settings/manifest.ts — pages, groups, items
+//   <out>/manifest.json        apps/settings/manifest.json — pages, groups, items
 //   <out>/i18n/<locale>.json   i18n/locales/<locale>.json — flat key → string
 //
 // Run with `node --experimental-strip-types` (both sources are pure data for that reason:
@@ -23,7 +23,7 @@ const write = (path, data) => {
 mkdirSync(out, { recursive: true })
 writeFileSync(join(out, "version"), `${SETTINGS_DATA_VERSION}\n`)
 
-const { manifest } = await import(pathToFileURL(join(repo, "ui/shell/surfaces/settings/manifest.ts")).href)
+const manifest = JSON.parse(readFileSync(join(repo, "apps/settings/manifest.json"), "utf8"))
 write(join(out, "manifest.json"), manifest)
 
 const localeDir = join(repo, "i18n/locales")

@@ -51,8 +51,6 @@ const PAGE_COMPONENTS = {
     about: AboutPage,
 } satisfies Record<ManifestBuilder, PageComponent>
 
-type ExtraBuilders = Exclude<keyof typeof PAGE_COMPONENTS, ManifestBuilder>
-const _checkNoExtraBuilders: [ExtraBuilders] extends [never] ? true : { error: "Extra builder in PAGE_COMPONENTS"; extra: ExtraBuilders } = true
 
 /**
  * Settings - System Configuration Panel

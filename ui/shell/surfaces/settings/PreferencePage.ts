@@ -41,60 +41,8 @@ const PAGE_BUILDERS = {
     ai: buildAi,
 } as const
 
-// ── Compile-time type verification ──────────────────────────────────────────
-// Ensures every declared custom/decoration/header in manifest has a matching builder,
-// and that builders do not define unreferenced items.
-type Manifest = typeof manifest
-
-type ExtractItemCustoms<I> =
-    (I extends { custom: infer IC extends string } ? IC : never) |
-    (I extends { decoration: infer DC extends string } ? DC : never) |
-    (I extends { items: readonly (infer SubI)[] } ? ExtractItemCustoms<SubI> : never)
-
-type ExtractCustoms<P> =
-    (P extends { header?: { custom: infer C extends string } } ? C : never) |
-    (P extends { groups: readonly (infer G)[] }
-        ? (G extends { custom?: infer GC extends string } ? GC : never) |
-          (G extends { items?: readonly (infer I)[] }
-              ? ExtractItemCustoms<I>
-              : never)
-        : never)
-
-type PageFromManifest<Id extends string> = Extract<Manifest[number], { id: Id }>
-
-type ValidatePage<Id extends keyof typeof PAGE_BUILDERS> =
-    ExtractCustoms<PageFromManifest<Id>> extends keyof ReturnType<(typeof PAGE_BUILDERS)[Id]>
-        ? true
-        : {
-            error: "Declared custom item has no matching builder"
-            missingBuilders: Exclude<ExtractCustoms<PageFromManifest<Id>>, keyof ReturnType<(typeof PAGE_BUILDERS)[Id]>>
-        }
-
-type ValidateBuilder<Id extends keyof typeof PAGE_BUILDERS> =
-    keyof ReturnType<(typeof PAGE_BUILDERS)[Id]> extends ExtractCustoms<PageFromManifest<Id>>
-        ? true
-        : {
-            error: "Builder has extra unused item"
-            extraBuilders: Exclude<keyof ReturnType<(typeof PAGE_BUILDERS)[Id]>, ExtractCustoms<PageFromManifest<Id>>>
-        }
-
-const _checkBar = (null as unknown as ValidatePage<"bar">) satisfies true
-const _checkBarExtra = (null as unknown as ValidateBuilder<"bar">) satisfies true
-
-const _checkGaming = (null as unknown as ValidatePage<"gaming">) satisfies true
-const _checkGamingExtra = (null as unknown as ValidateBuilder<"gaming">) satisfies true
-
-const _checkPower = (null as unknown as ValidatePage<"power">) satisfies true
-const _checkPowerExtra = (null as unknown as ValidateBuilder<"power">) satisfies true
-
-const _checkRegion = (null as unknown as ValidatePage<"region">) satisfies true
-const _checkRegionExtra = (null as unknown as ValidateBuilder<"region">) satisfies true
-
-const _checkAppearance = (null as unknown as ValidatePage<"appearance">) satisfies true
-const _checkAppearanceExtra = (null as unknown as ValidateBuilder<"appearance">) satisfies true
-
-const _checkAi = (null as unknown as ValidatePage<"ai">) satisfies true
-const _checkAiExtra = (null as unknown as ValidateBuilder<"ai">) satisfies true
+// The compile-time check of builders against the manifest went when the manifest
+// became JSON (#1204): this TS Settings no longer ships.
 
 function bindVisibility(widget: Gtk.Widget, page: Gtk.Widget, when: WhenDecl) {
     const entry = getConfigEntry(when.key)

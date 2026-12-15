@@ -183,14 +183,12 @@ const BANNER_CHROME = 2 * BANNER_PAD + BANNER_DOT + 2 * BANNER_SPACE
  * That refusal is the point: keep the assertion below whatever the source becomes.
  * A page with a `parent` is a subpage and never reaches the sidebar.
  */
-const manifestSrc = read(`${REPO}/ui/shell/surfaces/settings/manifest.ts`)
-const SIDEBAR_KEYS = manifestSrc
-    .split(/\n    \{\n/)
-    .filter(block => /^\s*id:\s*"/.test(block) && !/^\s*parent:\s*"/m.test(block))
-    .map(block => block.match(/^\s*label:\s*"([^"]+)"/m)?.[1])
+const SIDEBAR_KEYS = JSON.parse(read(`${REPO}/apps/settings/manifest.json`))
+    .filter(page => !page.parent)
+    .map(page => page.label)
     .filter(Boolean)
 if (SIDEBAR_KEYS.length < 15) {
-    printerr(`parsed only ${SIDEBAR_KEYS.length} sidebar labels from manifest.ts — the page list moved, fix the parse`)
+    printerr(`parsed only ${SIDEBAR_KEYS.length} sidebar labels from apps/settings/manifest.json — the page list moved, fix the read`)
     system.exit(2)
 }
 

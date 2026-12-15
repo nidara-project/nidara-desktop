@@ -27,6 +27,7 @@ import { exportConsentService } from "./surfaces/consent/ConsentService"
 import { exportScreenShareService } from "./surfaces/screenshare/ScreenShareService"
 import { startWifiSecretsDialogs } from "./common/WifiSecretsAgent"
 import { configLocations } from "./surfaces/settings/configLocations"
+import { manifest } from "./surfaces/settings/manifest"
 import { initReduceMotion } from "./core/ReduceMotion"
 import { fireSessionStartedOnce } from "./core/Hooks"
 import { bindCursorThemeRefresh } from "./common/CursorRefresh"
@@ -1093,7 +1094,7 @@ app.start({
     // …and WHERE each of those settings is seen, derived from the Settings page
     // manifest. Injected here rather than imported by core/, which must not
     // import surfaces/ (the same reason `registerConfigEntries` lives outside it).
-    setConfigLocations(configLocations())
+    setConfigLocations(configLocations(manifest))
     // …and the same registry for other processes: org.nidara.Config1 (core/ConfigService.ts),
     // which the native Settings of toolkit phase 1 is a client of.
     exportConfigService()

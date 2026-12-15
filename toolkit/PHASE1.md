@@ -185,7 +185,7 @@ was built for it.
 ## D4 — one source for strings, pages, icons and tokens
 
 - **Pages and strings:** `scripts/export-settings-data.mjs` (#855) →
-  `build/settings-data/manifest.json` + `i18n/<locale>.json`, from the same `manifest.ts` and
+  `build/settings-data/manifest.json` + `i18n/<locale>.json`, from the same `manifest.ts` *(now `apps/settings/manifest.json`, #1204)* and
   `locales/*.ts`; locales stay `.ts`. *(Moved to `i18n/locales/*.json` in #1204 step 1.)*
 - **Tokens:** `scripts/export-tokens.mjs` (#856) → `build/settings-data/tokens/`: the token
   engine itself over its 72 inputs (accent × dark/light × reduce transparency × window

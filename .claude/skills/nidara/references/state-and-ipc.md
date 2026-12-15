@@ -772,7 +772,7 @@ registered in `config-entries.ts`):
     live on **appearance**, and guessing from the prefix is exactly the plausible lie this
     field replaces.
   - A key drawn in a SUBPAGE (the clock's Configure under Top bar) is declared on the page that
-    pushes it, in its custom group's `reaches` (`manifest.ts`): that gives it its `page`, puts it
+    pushes it, in its custom group's `reaches` (`apps/settings/manifest.json`): that gives it its `page`, puts it
     in the Settings search (which never walks a subpage) and counts it for
     `settings-config-contract`, which otherwise fails a key with `ui:` that no page declares.
   - A key with **no** `page` is one no page draws (`recording.*`, `ai.brainBackend`). The field

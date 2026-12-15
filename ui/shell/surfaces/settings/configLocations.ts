@@ -7,14 +7,16 @@
 // prefix. `nightlight.*` lives on the APPEARANCE page: the prefix was a lie there,
 // and a plausible lie is worse than a blank.
 //
-// ⚠️ Pure data, like `manifest.ts` itself: no `gi://`, so the CI check can import
-// it. It is wired in `app.ts` (never from `core/`, which must not import surfaces).
-import { manifest, type ItemDecl, type PageDecl } from "./manifest.ts"
+// ⚠️ Pure data: no `gi://`, so the CI check can import it. The pages are passed in
+// (the manifest is JSON since #1204, which Node imports only with an attribute the
+// typecheck does not take). It is wired in `app.ts` (never from `core/`, which must
+// not import surfaces).
+import type { ItemDecl, PageDecl } from "./manifest.ts"
 import type { ConfigLocation } from "../../core/ConfigRegistry"
 
 /** key → { page, group } for every setting a page draws, including the ones a
  *  bespoke control owns (`{ custom, key }`) and the ones nested in a disclosure. */
-export function configLocations(): Record<string, ConfigLocation> {
+export function configLocations(manifest: readonly PageDecl[]): Record<string, ConfigLocation> {
     const out: Record<string, ConfigLocation> = {}
 
     const put = (key: string, page: string, group?: string) => {
@@ -32,7 +34,7 @@ export function configLocations(): Record<string, ConfigLocation> {
         }
     }
 
-    for (const page of manifest as readonly PageDecl[]) {
+    for (const page of manifest) {
         for (const g of page.groups ?? []) {
             // A headerless group has no name to give; the page is the whole answer.
             walk(g.items, page.id, g.i18n || undefined)
