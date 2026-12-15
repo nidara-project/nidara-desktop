@@ -14,8 +14,8 @@ pub fn exports_root() -> PathBuf {
 }
 
 /// The glass tokens, with the one colour the dock paints beside its icons carried in as
-/// `danger` (`tokens/colors.json` `--nidara-danger`: a count's badge). Without it the
-/// badge is drawn in ink.
+/// `danger` (`--nidara-danger`, from the platform's colour rules: a count's badge). Without
+/// it the badge is drawn in ink.
 pub fn load() -> Result<Value, String> {
     let read = |name: &str| -> Result<Value, String> {
         let path = exports_root().join(name);
@@ -23,24 +23,25 @@ pub fn load() -> Result<Value, String> {
         serde_json::from_slice(&bytes).map_err(|e| format!("{}: {e}", path.display()))
     };
     let mut glass = read("tokens/glass.json")?;
-    match read("tokens/colors.json").map(|c| danger(&c)) {
-        Ok(Some(rgb)) => glass["danger"] = serde_json::json!(rgb),
-        Ok(None) => eprintln!("nidara-shell: no --nidara-danger in the colour tokens"),
-        Err(e) => eprintln!("nidara-shell: {e}"),
+    match danger() {
+        Some(rgb) => glass["danger"] = serde_json::json!(rgb),
+        None => eprintln!("nidara-shell: no --nidara-danger in the colour tokens"),
     }
     Ok(glass)
 }
 
-/// `--nidara-danger` of the dark skin (the shell's, whatever the mode).
-pub fn danger(colors: &Value) -> Option<[u8; 3]> {
-    let hex = colors["sets"]
-        .as_array()?
-        .iter()
-        .find(|s| s["dark"].as_bool() == Some(true))?["tokens"]["--nidara-danger"]
-        .as_str()?
-        .strip_prefix('#')?;
-    let byte = |n: usize| u8::from_str_radix(hex.get(n..n + 2)?, 16).ok();
-    (hex.len() == 6).then_some([byte(0)?, byte(2)?, byte(4)?])
+/// `--nidara-danger` of the dark skin (the shell's, whatever the mode). It does not depend on
+/// the accent.
+pub fn danger() -> Option<[u8; 3]> {
+    use nk_platform::colors::{ColorInputs, hex_rgb, tokens};
+    let set = tokens(&ColorInputs {
+        accent: [0, 0, 0],
+        dark: true,
+        reduce_transparency: false,
+        window_background: "opaque".into(),
+    });
+    let (_, hex) = set.iter().find(|(k, _)| k == "--nidara-danger")?;
+    hex_rgb(hex)
 }
 
 fn tone(t: &Value) -> Option<Tone> {
@@ -130,17 +131,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_danger_is_the_dark_sets_and_only_a_whole_hex() {
-        let colors = |hex: &str| {
-            serde_json::json!({"sets": [
-                {"dark": false, "tokens": {"--nidara-danger": "#000000"}},
-                {"dark": true, "tokens": {"--nidara-danger": hex}},
-            ]})
-        };
-        assert_eq!(danger(&colors("#ff3b30")), Some([255, 59, 48]));
-        assert_eq!(danger(&colors("#ff3b3")), None);
-        assert_eq!(danger(&colors("ff3b30")), None);
-        assert_eq!(danger(&serde_json::json!({})), None);
+    fn the_badge_takes_the_palettes_danger() {
+        assert_eq!(danger(), Some([255, 59, 48]));
     }
     use serde_json::json;
     fn step(from: f64, saturation: f64) -> Value {

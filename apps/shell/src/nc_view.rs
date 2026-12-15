@@ -1267,21 +1267,14 @@ fn exported_look() -> Option<(Tokens, nk::TypeScale)> {
         return None;
     }
     let e = nk_platform::exports::Exports::load(&root).unwrap();
-    let set = e.colors["sets"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|s| s["dark"] == true && s["reduceTransparency"] == false)
-        .unwrap();
-    let hex = e.colors["accents"][set["accent"].as_str().unwrap()]
-        .as_str()
-        .unwrap();
+    let first = e.colors["accentOrder"][0].as_str().unwrap();
+    let hex = e.colors["accents"][first].as_str().unwrap();
     let c = nk::parse_color(hex).unwrap().components;
     let appearance = nk_platform::portal::Appearance {
         accent: [c[0] as f64, c[1] as f64, c[2] as f64],
         dark: true,
         reduce_transparency: false,
-        window_background: set["windowBackground"].as_str().unwrap().into(),
+        window_background: "opaque".into(),
         reduced_motion: false,
         font: "Sans 11".into(),
         text_scale: 1.,

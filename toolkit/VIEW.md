@@ -1625,8 +1625,8 @@ Not carried yet: segments with icons, and a segment disabled alone; Settings ask
 
 `nk::Swatches::new(key, name, action, colors, chosen)`
 shows named `(String, Color)` samples as circles. The application supplies the palette and
-rebuilds with the chosen index; the gallery reads its palette and names from exported
-`colors.json` (`accentOrder`, `accents` and `accentNames`), retaining the product order.
+rebuilds with the chosen index; the gallery reads its palette and names from
+`Exports::colors` (`accentOrder`, `accents` and `accentNames`, from `toolkit/tokens/palette.json`), retaining the product order.
 
 - Each sample is a `Role::Radio` keyed `"{key}/{n}"`, named by its colour and described by
   the group's `name`. Choosing it reports `"{action}:{n}"`. One Tab stop enters on the chosen

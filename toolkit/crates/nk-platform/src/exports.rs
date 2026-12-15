@@ -18,8 +18,9 @@ pub const INSTALLED: &str = "/usr/share/nidara/settings-data";
 pub struct Exports {
     strings: Json,
     english: Json,
-    /// `tokens/colors.json`: the 108 colour sets (accent × mode × reduce transparency × window
-    /// background) and the accent palette by name.
+    /// The accents Settings offers, from the built-in palette (`crate::colors`): `accents`
+    /// (key → `#rrggbb`), `accentOrder` and `accentNames`. The colour tokens themselves are
+    /// derived by `crate::colors` for any accent, not read from the export.
     pub colors: Json,
     /// `tokens/static.json`: `_tokens.scss`'s variables and `tokens.ts`'s data.
     pub statics: Json,
@@ -40,8 +41,8 @@ pub fn read(root: &Path, file: &str) -> Result<Json, String> {
 
 /// The tokens of one appearance: what the app paints with until the portal says otherwise.
 pub struct Tokens<'a> {
-    /// `--nidara-*` → its CSS value.
-    pub colors: &'a serde_json::Map<String, Json>,
+    /// `--nidara-*` → its CSS value, derived from the palette (`crate::colors`).
+    pub colors: serde_json::Map<String, Json>,
     pub glass: &'a Json,
     pub components: &'a Json,
 }
@@ -77,7 +78,7 @@ impl Exports {
         Ok(Self {
             strings,
             english,
-            colors: read("tokens/colors.json")?,
+            colors: accent_list(),
             statics: read("tokens/static.json")?,
             glass: read("tokens/glass.json")?,
             components: read("tokens/components.json")?,
@@ -111,26 +112,19 @@ impl Exports {
             .ok_or_else(|| format!("no string for {key}.other"))
     }
 
-    /// The set the portal's values pick. None of the sets: an error shown (D4), never the
-    /// nearest one.
+    /// The tokens the portal's values pick: the colours derived for its accent, whatever colour
+    /// it is, and the exported glass and components of its mode. A mode with no variant is an
+    /// error shown (D4), never the nearest one.
     pub fn tokens(&self, a: &Appearance) -> Result<Tokens<'_>, String> {
-        let accent = self.colors["accents"]
-            .as_object()
-            .ok_or("colors.json has no accents")?
-            .iter()
-            .find_map(|(name, hex)| (hex_rgb(hex.as_str()?)? == rgb255(a.accent)).then_some(name))
-            .ok_or_else(|| format!("the portal's accent {:?} is none of the palette", a.accent))?;
-        let set = self.colors["sets"]
-            .as_array()
-            .ok_or("colors.json has no sets")?
-            .iter()
-            .find(|s| {
-                s["accent"] == **accent
-                    && s["dark"] == a.dark
-                    && s["reduceTransparency"] == a.reduce_transparency
-                    && s["windowBackground"] == *a.window_background
-            })
-            .ok_or_else(|| format!("no colour set for {a:?}"))?;
+        let colors = crate::colors::tokens(&crate::colors::ColorInputs {
+            accent: rgb255(a.accent),
+            dark: a.dark,
+            reduce_transparency: a.reduce_transparency,
+            window_background: a.window_background.clone(),
+        })
+        .into_iter()
+        .map(|(k, v)| (k, Json::String(v)))
+        .collect();
         let by_mode = |export: &str, v: &'_ Json| -> Result<usize, String> {
             v["variants"]
                 .as_array()
@@ -144,9 +138,7 @@ impl Exports {
         let glass = by_mode("glass.json", &self.glass)?;
         let components = by_mode("components.json", &self.components)?;
         Ok(Tokens {
-            colors: set["tokens"]
-                .as_object()
-                .ok_or("a colour set without tokens")?,
+            colors,
             glass: &self.glass["variants"][glass],
             components: &self.components["variants"][components],
         })
@@ -219,14 +211,19 @@ pub fn plural(locale: &str, n: u64) -> &'static str {
     }
 }
 
-fn rgb255(c: [f64; 3]) -> [u8; 3] {
-    c.map(|v| (v * 255.0).round().clamp(0.0, 255.0) as u8)
+/// The palette's accents in the shape `Exports::colors` documents.
+fn accent_list() -> Json {
+    let accents = &crate::colors::Palette::get().accents;
+    let hex = |c: [u8; 3]| format!("#{:02X}{:02X}{:02X}", c[0], c[1], c[2]);
+    serde_json::json!({
+        "accents": accents.iter().map(|a| (a.key.clone(), Json::String(hex(a.rgb)))).collect::<serde_json::Map<_, _>>(),
+        "accentOrder": accents.iter().map(|a| a.key.clone()).collect::<Vec<_>>(),
+        "accentNames": accents.iter().map(|a| (a.key.clone(), Json::String(a.name.clone()))).collect::<serde_json::Map<_, _>>(),
+    })
 }
 
-fn hex_rgb(hex: &str) -> Option<[u8; 3]> {
-    let h = hex.strip_prefix('#').filter(|h| h.len() == 6)?;
-    let n = u32::from_str_radix(h, 16).ok()?;
-    Some([(n >> 16) as u8, (n >> 8) as u8, n as u8])
+fn rgb255(c: [f64; 3]) -> [u8; 3] {
+    c.map(|v| (v * 255.0).round().clamp(0.0, 255.0) as u8)
 }
 
 #[cfg(test)]
@@ -259,8 +256,11 @@ mod tests {
 
     #[test]
     fn hex_and_portal_accents_meet() {
-        assert_eq!(hex_rgb("#0088FF"), Some(rgb255([0.0, 136.0 / 255.0, 1.0])));
-        assert_eq!(hex_rgb("rgba(0,0,0,1)"), None);
+        assert_eq!(
+            crate::colors::hex_rgb("#0088FF"),
+            Some(rgb255([0.0, 136.0 / 255.0, 1.0]))
+        );
+        assert_eq!(crate::colors::hex_rgb("rgba(0,0,0,1)"), None);
     }
 
     /// Against the real export, when it has been generated (`node --experimental-strip-types
@@ -282,7 +282,7 @@ mod tests {
             .as_object()
             .unwrap()
             .values()
-            .map(|h| hex_rgb(h.as_str().unwrap()).unwrap())
+            .map(|h| crate::colors::hex_rgb(h.as_str().unwrap()).unwrap())
             .collect();
         let mut n = 0;
         for rgb in &accents {
@@ -315,6 +315,8 @@ mod tests {
             font: "Inter 11".into(),
             text_scale: 1.0,
         };
-        assert!(e.tokens(&unknown).is_err());
+        // An accent outside the list is a colour like any other.
+        let t = e.tokens(&unknown).unwrap();
+        assert_eq!(t.colors["--nidara-accent-rgb"], "31, 116, 201");
     }
 }

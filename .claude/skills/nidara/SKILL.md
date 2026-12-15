@@ -570,7 +570,7 @@ uses the row key), so rows of them may follow one another.
 coloured radios, named by the palette and described by the group, one Tab stop, arrow choices
 reporting `"{action}:{n}"`. It paints off glass; the selected band and outer keyboard focus ring
 are separate. Read every measure, tone and disabled opacity from `choices.swatch`; the gallery
-reads its named palette from exported `colors.json` in `accentOrder` (required, complete and
+reads its named palette from `Exports::colors` (the built-in palette, `toolkit/tokens/palette.json`) in `accentOrder` (required, complete and
 unique), never the object-map order or a second list of accent colours.
 **Components (#1103 steps 1–4, `VIEW.md` §§14–17):** button, range, dropdown/menu row,
 display field, surface/glass and marks live in `nk-view/src/components/`; Part::component is
