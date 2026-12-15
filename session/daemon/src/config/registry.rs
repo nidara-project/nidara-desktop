@@ -293,9 +293,29 @@ fn table() -> Vec<Key> {
                     "blue".into()
                 })
             },
-            set: Some(|st, v| put_string(st, INTERFACE, "accent-color", text(v))),
+            // A named accent replaces a custom one.
+            set: Some(|st, v| {
+                put_string(st, INTERFACE, "accent-color", text(v))?;
+                put_string(st, APPEARANCE, "accent-rgb", "")
+            }),
             ui: None,
             watch: &[(INTERFACE, "accent-color")],
+            file: false,
+        },
+        Key {
+            name: "appearance.customAccent",
+            desc: "An accent colour of the user's own, as #rrggbb, served by the portal as the accent in place of appearance.accent; empty for none. Writing appearance.accent clears it.",
+            kind: Kind::Text,
+            writable: true,
+            needs: &[APPEARANCE],
+            values: None,
+            catalogue: None,
+            validate: Some(valid_accent_hex),
+            // Drawn by Settings' own accentPicker: no `ui`.
+            get: |st| Value::Text(string(st, APPEARANCE, "accent-rgb")),
+            set: Some(|st, v| put_string(st, APPEARANCE, "accent-rgb", text(v))),
+            ui: None,
+            watch: &[(APPEARANCE, "accent-rgb")],
             file: false,
         },
         Key {
@@ -1225,6 +1245,18 @@ fn font_families() -> &'static std::collections::HashSet<String> {
 }
 /// A family fontconfig knows and a positive size; a pixel size is stored in points (at 96
 /// dpi), as the text scale only reaches a size in points.
+/// A custom accent: empty (none) or a whole `#rrggbb`, stored in lower case.
+pub fn valid_accent_hex(raw: &str) -> Result<Value, String> {
+    let raw = raw.trim();
+    let whole =
+        raw.len() == 7 && raw.starts_with('#') && raw[1..].chars().all(|c| c.is_ascii_hexdigit());
+    if raw.is_empty() || whole {
+        Ok(Value::Text(raw.to_ascii_lowercase()))
+    } else {
+        Err(format!("expected #rrggbb or nothing, got: {raw}"))
+    }
+}
+
 pub fn valid_font(raw: &str) -> Result<Value, String> {
     let (family, size, px) =
         font_parts(raw).ok_or_else(|| format!("expected \"Family Size\" (points), got: {raw}"))?;
@@ -1848,6 +1880,18 @@ fn dock_keys() -> Vec<Key> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_custom_accent_is_a_whole_hex_or_nothing() {
+        assert_eq!(valid_accent_hex(""), Ok(Value::Text(String::new())));
+        assert_eq!(
+            valid_accent_hex(" #3A7BD5 "),
+            Ok(Value::Text("#3a7bd5".into()))
+        );
+        for bad in ["3a7bd5", "#3a7bd", "#3a7bd55", "#3a7bdz", "blue"] {
+            assert!(valid_accent_hex(bad).is_err(), "{bad}");
+        }
+    }
 
     #[test]
     fn with_none_chosen_the_wallpaper_reads_the_shipped_one_while_it_is_there() {

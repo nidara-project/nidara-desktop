@@ -323,6 +323,11 @@
       <default>'regular'</default>
       <summary>Retired: glass material of the desktop</summary>
     </key>
+    <key name="accent-rgb" type="s">
+      <default>''</default>
+      <summary>Custom accent colour</summary>
+      <description>An accent colour of the user's own, as #rrggbb; empty means the named accent of org.gnome.desktop.interface accent-color. The portal serves this colour as the accent when it is set. Choosing a named accent clears it.</description>
+    </key>
     <key name="reduce-transparency" type="b">
       <default>false</default>
       <summary>Reduce transparency</summary>

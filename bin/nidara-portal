@@ -316,9 +316,16 @@ function getUserDisplayName() {
     return GLib.get_user_name()
 }
 
+/** The custom accent (`org.nidara.appearance` accent-rgb) when it is a whole #rrggbb, else null. */
+function customAccentHex() {
+    if (!nidaraSettings?.settings_schema.has_key("accent-rgb")) return null
+    const hex = nidaraSettings.get_string("accent-rgb")
+    return /^#[0-9a-fA-F]{6}$/.test(hex) ? hex : null
+}
+
 function accentRgbVariant() {
     const name = interfaceSettings.get_string("accent-color")
-    const hex = ACCENT_HEX[name] ?? ACCENT_HEX.blue
+    const hex = customAccentHex() ?? ACCENT_HEX[name] ?? ACCENT_HEX.blue
     const r = parseInt(hex.slice(1, 3), 16) / 255
     const g = parseInt(hex.slice(3, 5), 16) / 255
     const b = parseInt(hex.slice(5, 7), 16) / 255
@@ -966,6 +973,13 @@ Gio.bus_own_name(
         // writes once per slider GESTURE, so a listener is not asked to rebuild its
         // stylesheet on every frame of a drag.
         if (nidaraSettings) {
+            // The custom accent is served as the standard accent, not as a key of ours.
+            nidaraSettings.connect("changed::accent-rgb", () => {
+                exportedSettings.emit_signal(
+                    "SettingChanged",
+                    new GLib.Variant("(ssv)", [APPEARANCE_NS, "accent-color", accentRgbVariant()]),
+                )
+            })
             nidaraSettings.connect("changed", (_s, key) => {
                 if (!NIDARA_KEYS.includes(key)) return
                 exportedSettings.emit_signal(
