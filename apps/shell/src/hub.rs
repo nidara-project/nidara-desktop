@@ -1121,9 +1121,10 @@ impl Hub {
                         if !memory.unavailable(&key) {
                             return None;
                         }
-                        if let Some(glyph) = inked_fallback(id, &self.notification_prefs.icon_theme)
+                        if let Some(glyph) =
+                            inked_fallback(&id, &self.notification_prefs.icon_theme)
                         {
-                            return self.inked_glyph(&memory, id, glyph, logical, scale);
+                            return self.inked_glyph(&memory, &id, glyph, logical, scale);
                         }
                         (id != TRASH_EMPTY && id != TRASH_FULL)
                             .then(|| crate::icon_memory::generic().raster.clone())
