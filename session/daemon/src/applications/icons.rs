@@ -528,11 +528,18 @@ pub fn read(path: &Path, side: u32) -> Result<Pixels, Error> {
     let bytes = catalogue::bounded(path, 16 * 1024 * 1024).map_err(Error::Failed)?;
     decode(&bytes, side)
 }
-pub fn fallback(side: u32) -> Pixels {
-    // A neutral application tile, source controlled and versioned with this resolver.
-    let bytes = include_bytes!("fallback.svg");
-    decode(bytes, side).expect("bundled fallback is valid")
+/// The generic application icon of the icon theme (the freedesktop name first), for an app
+/// whose own icon is missing or unreadable. Adwaita, which the package depends on, answers
+/// when the user's theme has neither name.
+pub fn generic(theme: &str, size: u32) -> Option<PathBuf> {
+    generic_in(theme, |name, theme| resolve_name(name, theme, size))
 }
+fn generic_in(theme: &str, find: impl Fn(&str, &str) -> Option<PathBuf>) -> Option<PathBuf> {
+    [theme, "Adwaita"]
+        .into_iter()
+        .find_map(|t| GENERIC.iter().find_map(|n| find(n, t)))
+}
+const GENERIC: [&str; 2] = ["application-x-executable", "application-default-icon"];
 pub fn check_override_parent() -> Result<(), Error> {
     let base = catalogue::data_home();
     let mut dir = app_override("check");
@@ -618,6 +625,38 @@ mod tests {
         }
         fs::remove_dir_all(root).unwrap();
     }
+    const TILE: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="gray"/></svg>"#;
+    #[test]
+    fn the_generic_is_the_themes_then_adwaitas() {
+        let has = |known: &'static [(&'static str, &'static str)]| {
+            move |name: &str, theme: &str| {
+                known
+                    .contains(&(name, theme))
+                    .then(|| PathBuf::from(format!("{theme}/{name}")))
+            }
+        };
+        // The freedesktop name before the other one, in the user's theme.
+        let both = has(&[
+            ("application-default-icon", "Papirus"),
+            ("application-x-executable", "Papirus"),
+        ]);
+        assert_eq!(
+            generic_in("Papirus", both),
+            Some(PathBuf::from("Papirus/application-x-executable"))
+        );
+        let other = has(&[("application-default-icon", "Papirus")]);
+        assert_eq!(
+            generic_in("Papirus", other),
+            Some(PathBuf::from("Papirus/application-default-icon"))
+        );
+        // A theme with neither: Adwaita's.
+        let adwaita = has(&[("application-x-executable", "Adwaita")]);
+        assert_eq!(
+            generic_in("Bare", adwaita),
+            Some(PathBuf::from("Adwaita/application-x-executable"))
+        );
+        assert_eq!(generic_in("Bare", has(&[])), None);
+    }
     #[test]
     fn theme_scale_inheritance_and_cycles() {
         let root = std::env::current_dir()
@@ -633,7 +672,7 @@ mod tests {
             "Active/64/apps/app.svg",
             "Parent/apps/inherited.svg",
         ] {
-            fs::write(root.join(name), include_bytes!("fallback.svg")).unwrap();
+            fs::write(root.join(name), TILE).unwrap();
         }
         let lookup = |name, size| {
             themed(

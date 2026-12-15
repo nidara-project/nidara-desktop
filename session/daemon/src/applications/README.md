@@ -213,8 +213,12 @@ output4 MiB. SVG goes through full-colour resvg with system fonts (including
 text), raster formats through the bounded image decoder. Embedded raster data
 has a combined 64 MiB decoded budget per SVG; rejected resources and inkless SVGs
 fall back explicitly. No external SVG file or URL resource is fetched. Output is square, aspect-preserved straight-alpha
-RGBA, not premultiplied GTK icon shapes. Missing/corrupt assets use the bundled
-versioned generic app artwork; tokens start `asset:` or `fallback-v1:` and hash
+RGBA, not premultiplied GTK icon shapes. A missing or corrupt asset is answered
+with the icon theme's generic application icon (`application-x-executable`, else
+`application-default-icon`; Adwaita's, a package dependency, when the theme has
+neither), and NotFound if none is readable. Tokens start `asset:` or `generic:`
+(`generic:missing`, `generic:decode`), so a client can tell an app's own icon from the
+generic one, and hash
 the rendered pixels/size/scale/revision, so changed pixels cannot reuse a token.
 There is no service pixel cache; consumers can cache tokens with their own
 bounded LRU. Asset metadata changes and explicit override/theme updates publish

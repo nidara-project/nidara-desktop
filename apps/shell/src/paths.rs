@@ -16,6 +16,21 @@ pub fn icon_reference() -> PathBuf {
         })
 }
 
+/// The Nidara icon theme as an icon lookup takes it: its name and the directory holding it.
+pub fn nidara_icon_theme() -> (String, Vec<PathBuf>) {
+    let reference = icon_reference();
+    let extra = reference
+        .parent()
+        .map(|p| vec![p.to_path_buf()])
+        .unwrap_or_default();
+    let theme = reference
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("nidara")
+        .to_string();
+    (theme, extra)
+}
+
 /// Nidara's mark, the bar's system-menu icon (the TS bar's `nidara` launcher preset).
 pub fn logo() -> PathBuf {
     let installed = PathBuf::from("/usr/share/nidara/assets/brand/nidara-small-symbolic.svg");

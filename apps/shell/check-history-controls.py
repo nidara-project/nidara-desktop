@@ -33,7 +33,6 @@ for field,value in {'version':'"0.1.0"','edition':'"2024"','rust-version':'"1.90
 manifest=re.sub(r'^workspace = .*\n','',manifest,flags=re.M)  # the copy is a workspace of its own
 manifest=re.sub(r'path = "([^"]+)"',lambda m:'path = '+json.dumps(str((REPO/'apps/shell'/m[1]).resolve())),manifest)
 (shell/'Cargo.toml').write_text(manifest+'\n[workspace]\n')
-p=shell/'src/icon_memory.rs';p.write_text(p.read_text().replace('"../../../session/daemon/src/applications/fallback.svg"',json.dumps(str(REPO/'session/daemon/src/applications/fallback.svg'))))
 # The centre's view tests read the exported tokens; the copy's own path has none.
 os.environ.setdefault('NK_SETTINGS_DATA',str(REPO/'build/settings-data'))
 REPORT={}

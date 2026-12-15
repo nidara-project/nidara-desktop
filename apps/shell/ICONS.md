@@ -27,8 +27,11 @@ shared assets after eviction, and workers temporarily hold decode buffers. Theme
 SVG/raster decoding has the same source/output bounds and rejects external SVG
 resources. UI callbacks never decode or wait on D-Bus. Busy retries remain
 pending; abandoned retries pause and resume when requested. Terminal absence
-and startup timeout use Applications1's existing neutral fallback SVG, shared
-once; Trash retains its existing themed/symbol fallback.
+and startup timeout use the icon theme's generic application icon
+(`icon_memory::generic`, read once per theme, the names Applications1 uses for an
+app without an icon); Trash retains its existing themed/symbol fallback. An answer
+of that generic icon is marked (`Icon::generic`, token `generic:`), so the dock can
+draw its own entries' glyphs instead (`apps/shell/DOCK.md`).
 
 The daemon caches resolved paths and rendered pixels after validated reads, with
 post-decode stale checks. Publication retires obsolete catalogue generations.
@@ -208,7 +211,7 @@ decode permits, and a cold decode, must finish before that barrier is released.
 Putting only the final freshness check back on the queue makes both tests fail.
 
 During startup the current policy keeps content and material transparent until
-the visible batch is ready, bounded at two seconds before neutral fallback.
+the visible batch is ready, bounded at two seconds before the generic icon.
 It does not guarantee immediate visual feedback if icon acquisition stalls;
 the first complete buffer also costs paint/submission time after that deadline.
 No new partial-batch policy or persistent hidden Apps layer is introduced here.
