@@ -1,0 +1,39 @@
+{
+ "about": "The palette: the few base values every colour token is derived from by nk-platform's rules (nk_platform::colors). An accent outside this list is valid too; the list is what Settings offers.",
+ "accents": [
+  { "key": "blue", "name": "Blue", "hex": "#0088FF" },
+  { "key": "teal", "name": "Teal", "hex": "#2190a4" },
+  { "key": "green", "name": "Green", "hex": "#79B757" },
+  { "key": "yellow", "name": "Yellow", "hex": "#F3BA4B" },
+  { "key": "orange", "name": "Orange", "hex": "#E9873A" },
+  { "key": "red", "name": "Red", "hex": "#ED5F5D" },
+  { "key": "pink", "name": "Pink", "hex": "#E55E9C" },
+  { "key": "purple", "name": "Purple", "hex": "#9A57A3" },
+  { "key": "slate", "name": "Slate", "hex": "#6f8396" }
+ ],
+ "danger": "#ff3b30",
+ "warning": "#ff9500",
+ "glassTint": { "dark": [22, 22, 34], "light": [250, 250, 250] },
+ "specular": [255, 255, 255],
+ "textInk": {
+  "dark": { "secondary": 0.8, "dim": 0.6 },
+  "light": { "secondary": 0.85, "dim": 0.72 }
+ },
+ "stateMix": {
+  "hover": { "dark": 0.08, "light": 0.06 },
+  "pressed": { "dark": 0.2, "light": 0.14 }
+ },
+ "shadows": {
+  "dark": {
+   "sm": [{ "dy": 1, "blur": 2, "alpha": 0.2 }, { "dy": 1, "blur": 1, "alpha": 0.16 }],
+   "md": [{ "dy": 2, "blur": 8, "alpha": 0.28 }, { "dy": 1, "blur": 2, "alpha": 0.18 }]
+  },
+  "light": {
+   "sm": [{ "dy": 1, "blur": 2, "alpha": 0.06 }, { "dy": 1, "blur": 1, "alpha": 0.04 }],
+   "md": [{ "dy": 2, "blur": 8, "alpha": 0.08 }, { "dy": 1, "blur": 2, "alpha": 0.05 }]
+  }
+ },
+ "windowOpacity": { "opaque": 1, "tinted": 0.92, "translucent": 0.78 },
+ "popoverFloor": 0.38,
+ "radii": { "xl": 32, "lg": 24, "md": 16, "sm": 10, "xs": 6, "pill": 9999 }
+}
