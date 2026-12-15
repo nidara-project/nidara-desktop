@@ -507,6 +507,12 @@ fn the_appearance_page_writes_its_accent_schedule_and_fonts_and_has_no_wallpaper
     // Choose keeps the colour; Cancel puts back what was there, here no custom colour.
     m.accent_chosen(nk::Hsv::from_hex("#3A7BD5", 0.), "", &mut f, &e);
     m.accent_chosen(None, "", &mut f, &e);
+    // One write of a key in flight at a time: Cancel's value waits behind Choose's, and is
+    // the one that goes when the reply comes.
+    assert_eq!(
+        f.session.shown("appearance.customAccent"),
+        Some(&Value::Text(String::new()))
+    );
     act(
         &mut m,
         &mut f,
@@ -553,7 +559,6 @@ fn the_appearance_page_writes_its_accent_schedule_and_fonts_and_has_no_wallpaper
                 "appearance.customAccent".into(),
                 Value::Text("#3a7bd5".into())
             ),
-            ("appearance.customAccent".into(), Value::Text(String::new())),
             (
                 "nightlight.scheduleFrom".into(),
                 Value::Text("21:15".into())
