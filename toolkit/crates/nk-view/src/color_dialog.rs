@@ -201,7 +201,7 @@ fn a_colour_dialog_previews_each_change_and_cancel_gives_nothing() {
     let mut heard = Vec::new();
     let mut draft = Draft::new(
         ColorDialog::new(initial),
-        || Ok(DialogUpdate::default()),
+        || Ok::<_, String>(DialogUpdate::default()),
         |c: Hsv| heard.push(c.hex()),
     );
     let act = |action: &str, value: Value| Activated {
