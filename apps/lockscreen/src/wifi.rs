@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The login screen's Wi-Fi (#1195, owner 2026-11-28): how it is, and the networks saved for
+//! The login screen's Wi-Fi (#1195): how it is, and the networks saved for
 //! every user, to join one.
 //!
 //! Joining a network the system does not know yet is not offered here. Saved for every user

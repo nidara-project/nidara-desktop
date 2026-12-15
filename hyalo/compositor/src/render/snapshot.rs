@@ -74,7 +74,7 @@ pub fn take(gles: &mut GlesRenderer, scene: &Scene<'_>, window: &Window, scale: 
     });
     // A capture: behind the window, the wallpaper of its output where the window lies on it,
     // so a tinted or translucent background is mixed and blurred with it as on the screen —
-    // and nothing of the other windows behind it (owner, 2026-11-19).
+    // and nothing of the other windows behind it.
     if glass
         && let Some(output) = scene.wm.workspaces.get(&m.workspace).and_then(|w| scene.space.outputs().find(|o| o.name() == w.output))
         && let Some(geo) = scene.space.output_geometry(output)
@@ -95,7 +95,7 @@ pub fn take(gles: &mut GlesRenderer, scene: &Scene<'_>, window: &Window, scale: 
 /// with its glass live between them, each glass where it is in the window. One split at its
 /// lowest glass is not enough: what a sidebar's glass covers of the window behind it (its main
 /// pane's own background) came out in FRONT of that glass, darkening it and hiding what is on
-/// it until the window had opened (owner's session, 2026-11-20).
+/// it until the window had opened.
 pub struct Layers {
     /// What lies in front of each glass, front to back: [i] in front of glass i and behind
     /// glass i − 1.

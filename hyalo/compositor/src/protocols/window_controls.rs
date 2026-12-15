@@ -6,9 +6,9 @@
 //! shell keeps equal to `org.gnome.desktop.wm.preferences button-layout` — the key the apps
 //! that draw their own title bar read), sent to the app as `layout` with the box to reserve.
 //!
-//! - One capsule, the owner's choice: the shape of the back/forward pair in Settings' header,
+//! - One capsule: the shape of the back/forward pair in Settings' header,
 //!   not three coloured circles.
-//! - A button that does nothing for a window is NOT drawn (owner, 2026-10-04: hidden, not
+//! - A button that does nothing for a window is NOT drawn (hidden, not
 //!   disabled — as GNOME and Windows, and as an app's own title bar, which cannot disable one):
 //!   the capsule shrinks by a button. A window shows a button when the user chose it, the window
 //!   asked for it (`set_buttons`; every button until it asks), a rule did not take it away
@@ -38,13 +38,13 @@ use crate::{
 
 /// The buttons' height, and each one's diameter (#1128), logical px — the same over an app's
 /// header and in Hyalo's title bar:
-/// one size of controls in every window (owner, 2026-10-03; the window controls are the
-/// system's, not the app's). As small as it can be (owner, 2026-10-23, #921): the controls are
+/// one size of controls in every window (the window controls are the
+/// system's, not the app's). As small as it can be (#921): the controls are
 /// the classic loose window buttons, not header buttons, so Hyalo's title bar stays thin. From 2026-10-04 to #921 it was 32, a header button's height.
 pub const BUTTON_H: f64 = 24.0;
 
-/// Each button is a glass circle of its own, `BUTTON_H` across, `GAP` from the next (#1128,
-/// owner 2026-11-21): its hover and press tint the whole circle, so a close-only window's one
+/// Each button is a glass circle of its own, `BUTTON_H` across, `GAP` from the next (#1128):
+/// its hover and press tint the whole circle, so a close-only window's one
 /// button turns red entirely. A button takes `PITCH` and the row `PITCH × n − GAP`: 24, 60, 96.
 /// The gap is the air around a button in our apps, and puts the centres 36 apart, the bar's
 /// icon rhythm. From #921 to #1128 the buttons were circles of 16 inside one capsule, 4 from
@@ -207,12 +207,12 @@ pub fn dark_ink(surface: &WlSurface) -> bool {
 
 /// The buttons' air above and below them in Hyalo's own title bar (render/title_bar.rs),
 /// logical px: the bar is their height and twice this (`wm::TITLE_BAR_H`): 24 + 4 + 4 = 32
-/// (owner, 2026-10-23, #921: keeps the bar thin).
+/// (#921: keeps the bar thin).
 pub const BAR_MARGIN: f64 = 4.0;
 const _: () = assert!(crate::wm::TITLE_BAR_H as f64 == BUTTON_H + 2.0 * BAR_MARGIN);
 /// Their distance from the window's side in that bar: the same as in a kit window
 /// (`capsule.windowInset`). Until #1128 it was `BAR_MARGIN`, which pressed the buttons into
-/// the window's rounded corner (owner, 2026-11-21).
+/// the window's rounded corner.
 pub const BAR_SIDE: f64 = 12.0;
 
 /// Where a window's controls are, surface-local logical px, and its buttons: in Hyalo's title

@@ -20,7 +20,7 @@
 //!   see apps/shell/PORTALS.md for the xdpw 0.8.4 withdrawal limitation.
 //!
 //! Keeping an agent with control of other apps from pressing Allow is not here: it is one rule
-//! for every system dialog, made with the AI permissions' containment (#1069, owner 12-12).
+//! for every system dialog, made with the AI permissions' containment (#1069).
 pub(crate) mod consent;
 mod run;
 pub(crate) mod share;

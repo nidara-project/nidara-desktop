@@ -14,7 +14,7 @@ impl Component for Segment {
         Some(Press)
     }
     fn focus_outline(&self, cx: &Read<'_>) -> Option<FocusOutline> {
-        // Round the whole control, its ends rounded, never one segment (owner, #1156): the
+        // Round the whole control, its ends rounded, never one segment (#1156): the
         // focused segment is always the chosen one (one Tab stop, the arrows move the choice),
         // so the ring says no less, and inside it the accent would sit on the accent fill.
         let mut bounds = self.silhouette(cx);

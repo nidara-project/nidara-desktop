@@ -1,6 +1,6 @@
 //! Hyalo's title bar (#708 point 5, its second half): the bar Hyalo draws over a window whose
 //! app left its decorations to the compositor — kitty, Qt apps, Chrome with "Use system title
-//! bar and borders" (shell/decoration.rs). The owner's design, chosen on a mockup (2026-10-03):
+//! bar and borders" (shell/decoration.rs). Its design:
 //!
 //! - **One piece with the window.** No line, no colour of its own: the bar takes the colour of
 //!   the app's top row — averaged on the GPU, alpha included, so a translucent kitty gets a
@@ -243,7 +243,7 @@ impl ClientBox {
 /// the window's box `g` in its own coordinates: those whose view covers the box's top row. Not
 /// only the toplevel: Firefox draws everything into a subsurface and leaves its toplevel an
 /// empty, transparent buffer — sampled, the bar came out clear, the desktop showing through
-/// (owner, 2026-10-04; measured nested with WAYLAND_DEBUG).
+/// (measured nested with WAYLAND_DEBUG).
 pub fn sampled_surfaces(root: &WlSurface, g: Rectangle<i32, Logical>) -> Vec<(WlSurface, Rectangle<i32, Logical>)> {
     use smithay::wayland::compositor::{TraversalAction, with_surface_tree_downward};
     let row = Rectangle::<i32, Logical>::new((g.loc.x, g.loc.y + 1).into(), (g.size.w, 1).into());

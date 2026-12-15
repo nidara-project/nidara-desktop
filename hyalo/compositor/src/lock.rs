@@ -18,7 +18,7 @@
 //! session until ITS lock surface has a buffer (at most HOLD_SESSION), and then cuts straight to
 //! it. Cutting at the request showed the wallpaper alone for the frames the lock client needed
 //! to draw its first one: a flash, lighter than the desktop and than the lock screen's own
-//! veil (owner, 2026-10-02: "kitty lights up for an instant, then the lock screen appears"). A
+//! veil (kitty lit up for an instant, then the lock screen appeared). A
 //! RELOCK — a new client taking over the lock of one that died — holds nothing: the session
 //! was hidden already and stays so.
 //!

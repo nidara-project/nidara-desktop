@@ -198,8 +198,8 @@ impl FrameStyle {
 
     /// The band's buttons and title, across the window's top: in a layer of its own over the
     /// blur, or in the window when there are no layers (D5). The sidebar's toggle, back and
-    /// forward and the title follow one another from the page's edge (owner, 2026-11-12:
-    /// the toggle is the band's, never over the sidebar), clear of the window controls.
+    /// forward and the title follow one another from the page's edge (the
+    /// toggle is the band's, never over the sidebar), clear of the window controls.
     ///
     /// `edge` is the sidebar's (`slid`), not the page's: open over the content in a narrow
     /// window, the sidebar takes no room from the page, and the buttons still start past it.
@@ -217,7 +217,7 @@ impl FrameStyle {
         let (after_controls, right) = self.band_span(size, controls);
         let tx = (edge + self.inset).max(after_controls);
         let nx = tx + self.button + self.inset;
-        // Each navigation button as the bar's items are (owner, #1156): as wide as its glyph and
+        // Each navigation button as the bar's items are (#1156): as wide as its glyph and
         // its pads, as high as the capsule less its edges; a rule between the two.
         let nav_w = self.nav_icon + 2. * self.nav_pad;
         let nw = 2. * self.nav_edge + 2. * nav_w + self.nav_gap;

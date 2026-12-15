@@ -2,10 +2,9 @@
 //! them (protocols/window_controls.rs, #708 point 5): one to three buttons, each a glass circle
 //! of its own (#1128). Painted in one pass by a shader of ours, in output pixels: each circle,
 //! its inset edge, the hovered one tinted whole (close's red), and the glyphs, all anti-aliased
-//! at the output's scale. The colours are the mockup's, the
-//! owner's choice (2026-10-03): white, like the pair beside it — or dark, when the app says its
-//! header is light (`set_ink`: white glyphs were invisible on Settings' light header, owner,
-//! 2026-10-08).
+//! at the output's scale. The colours are the mockup's:
+//! white, like the pair beside it — or dark, when the app says its
+//! header is light (`set_ink`: white glyphs were invisible on Settings' light header).
 
 use std::cell::RefCell;
 
@@ -72,7 +71,7 @@ uniform vec4 geometry;  // the circle's radius, unused, the pitch, the gap — l
 #define BUTTON_R geometry.x
 #define PITCH geometry.z
 // The hover and the press, as the bar's pills (GLASS_STATE_MIX in the kit's tokens.ts: the
-// same numbers there, white ink and dark): one hover across the desktop (owner, 2026-10-06).
+// same numbers there, white ink and dark): one hover across the desktop.
 const vec2 HOVER_A = vec2(0.08, 0.06);
 const vec2 PRESS_A = vec2(0.20, 0.14);
 vec4 controls(vec2 p_out, float dark) {

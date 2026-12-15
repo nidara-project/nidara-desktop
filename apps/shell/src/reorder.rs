@@ -9,8 +9,8 @@
 //! minimized slots cannot. The preview is local until the drop, and after it the strip keeps the dropped
 //! order until the service's view has it (`hold`), so nothing jumps back meanwhile.
 //!
-//! Pinned folders and files are a section of their own, before the Trash (owner,
-//! 2026-11-02): one moves among them the same way, and never into the apps' section.
+//! Pinned folders and files are a section of their own, before the Trash:
+//! one moves among them the same way, and never into the apps' section.
 //!
 //! A running app that is not pinned can be picked up too: over the pinned section it
 //! makes room there and a drop pins it at that place (`insert-app` before the pin that
@@ -350,7 +350,7 @@ impl Reorder {
 /// open slot sits between those and the rest, so the answer holds while the pointer stays
 /// in it, and past the last pin's centre it is the end of the section. The nearest
 /// centre, as it was, could never be the end for a running app coming in from the right,
-/// and with magnification it stuck one short of it (owner, 2026-11-02).
+/// and with magnification it stuck one short of it.
 pub fn aim(
     view: &View,
     places: bool,

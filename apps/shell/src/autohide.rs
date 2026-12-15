@@ -137,8 +137,7 @@ impl Hide {
         }
         if !self.sliding {
             // It starts here. The idle loop may have slept for a minute: measured from its
-            // last wake, the first step covered the whole way and the dock appeared at once
-            // (owner, 2026-11-16).
+            // last wake, the first step covered the whole way and the dock appeared at once.
             self.sliding = true;
             self.at = now;
             return true;

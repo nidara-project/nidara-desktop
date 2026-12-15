@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! A bar widget's own panel (#1305): what a capsule on the bar opens, under itself. It is not
-//! the Control Center and never opens it: the owner's rule is that a bar control's panel is
+//! the Control Center and never opens it: a bar control's panel is
 //! its own, close to the Control Center's page for the same thing or nothing like it. Each is
 //! the TS bar's `buildBarExpanded` for its widget:
 //! - volume: mute, the level, its value, one row (`ui/shell/widgets/volume.ts`), made only of

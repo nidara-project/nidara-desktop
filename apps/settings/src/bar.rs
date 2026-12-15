@@ -3,8 +3,8 @@
 //! right to left as it stands from the screen's edge (`ui/shell/surfaces/settings/custom/
 //! bar.ts`): the clock, whose Configure opens the Clock subpage; the Control Center, fixed;
 //! the window title; the system menu and its icon. Below, the apps' tray icons, each with a
-//! switch. Where each control appears (Wi-Fi, volume…) is the Controls page's (#1144,
-//! owner 23-11), and there is no search item while the shell has no global search (#1109).
+//! switch. Where each control appears (Wi-Fi, volume…) is the Controls page's (#1144),
+//! and there is no search item while the shell has no global search (#1109).
 use crate::{Value, exports::Exports, session::Session};
 use nk::{Align, Node, Type, TypeScale, Weight};
 use std::{collections::HashMap, path::PathBuf, sync::Arc};

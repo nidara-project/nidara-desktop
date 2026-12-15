@@ -4,7 +4,7 @@
 //!
 //! - The time zone is the computer's (Config1 `region.timezone`, timedated behind polkit).
 //!   It is chosen by city: a search with its matches under it, "Madrid — Europe"; choosing
-//!   one applies it, and the system asks for the password (owner, #1103 8b decisions).
+//!   one applies it, and the system asks for the password (#1103).
 //! - Language and regional format are ordinary Config1 rows. A language that needs a
 //!   missing input engine goes through the package install before it is applied (#703).
 use crate::{Value, exports::Exports, session::Session};

@@ -4,7 +4,7 @@
 //! is tested on its own, and a new one is a new file here plus a line in `new`. Floating,
 //! fullscreen and maximized windows are not the layout's business: the window manager takes
 //! a window out of the layout when it stops being tiled and puts it back when it is tiled
-//! again. Dwindle is the only layout today (the owner's call, #682); the trait is how others
+//! again. Dwindle is the only layout today (#682); the trait is how others
 //! join it.
 
 pub mod dwindle;

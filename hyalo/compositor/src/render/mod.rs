@@ -616,8 +616,8 @@ fn scene_elements<R: HyaloRenderer>(
     };
     // Windows going into the dock or coming back out of it, their dialogs in front of them:
     // drawn right in front of the dock's glass — a window lands where its thumbnail is, and
-    // that is over the dock's glass, not under it — but behind its icons (owner, 2026-11-02:
-    // in front of the whole layer, a window growing back out over a magnified dock covered
+    // that is over the dock's glass, not under it — but behind its icons (in
+    // front of the whole layer, a window growing back out over a magnified dock covered
     // its icons, then went under them), and out of the stack while they move. A
     // window going in is out of the space already; one coming back is in it, and goes back to
     // its place in the stack when it gets there.

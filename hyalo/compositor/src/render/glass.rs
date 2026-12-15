@@ -380,7 +380,7 @@ impl GlassElement {
             s.radius *= k;
             s.clip = s.clip.map(r);
             // The pointer toward its item (a dock menu's) goes with it: dropped, a menu lost it
-            // the moment it began to go (owner, 2026-11-21).
+            // the moment it began to go.
             s.pointer = s.pointer.map(|p| glass_gl::PointerPx {
                 a: at(p.a),
                 b: at(p.b),

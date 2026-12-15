@@ -102,7 +102,7 @@ impl From<IconItem<'_>> for Node {
 
 /// Where a panel of icons under a floating search lies on an output, and how many columns
 /// and rows it shows: at most the tokens', fewer on a smaller output, never past its edges.
-/// The panel is the same on any larger output (owner, #1168).
+/// The panel is the same on any larger output (#1168).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PanelLayout {
     pub columns: usize,

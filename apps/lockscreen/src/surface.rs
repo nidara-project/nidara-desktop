@@ -156,7 +156,7 @@ impl Kit {
     pub fn load(users: &[crate::user::User]) -> Result<Self, String> {
         let exports = Exports::load(&Exports::root())?;
         let appearance = appearance(&exports);
-        // The shell's skin: always dark, white ink (owner's decision), over Hyalo's veil.
+        // The shell's skin: always dark, white ink, over Hyalo's veil.
         let skin = nk_platform::portal::Appearance {
             dark: true,
             ..appearance

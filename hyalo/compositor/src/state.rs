@@ -78,7 +78,7 @@ pub struct Hyalo {
     /// the surface that agreed: the pointer shows it (`dnd_cursor`). Smithay takes the
     /// pointer's focus away from every client during a drag, so the source can no longer set
     /// its cursor, and the one it set as the drag began stayed — a "+" over everything, a
-    /// dock that refused the drop included (owner, 2026-11-04).
+    /// dock that refused the drop included.
     pub dnd_feedback: crate::protocols::drag_feedback::Feedback<smithay::reexports::wayland_server::backend::ObjectId>,
     /// The drop just made: the client it landed in may raise what it starts (activation.rs).
     pub drop_grant: Option<crate::activation::DropGrant>,
@@ -627,7 +627,7 @@ impl Hyalo {
         });
         // Hyalo's cursor over its chrome and through a resize; the client's (`client_cursor`)
         // everywhere else. The client under a resize edge still has the pointer and sets its own,
-        // which won: kitty showed its text cursor on its edge (owner, 2026-10-20).
+        // which won: kitty showed its text cursor on its edge.
         // A drag: Hyalo's cursor, from what the client under it agreed to. A new surface under
         // the drag has agreed to nothing yet: its offer starts with no action.
         if self.dnd_started.is_some() {

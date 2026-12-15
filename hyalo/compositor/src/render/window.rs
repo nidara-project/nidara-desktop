@@ -578,8 +578,8 @@ pub fn fits(window: &Window) -> bool {
 pub fn look(window: &Window, fullscreen: bool, rule_rounded: bool, rule_backdrop: bool, follow_level: bool, cfg: &WindowsConfig) -> Look {
     let Some(surface) = crate::wm::surface_of(window) else { return Look::default() };
     let geo = window.geometry();
-    // Every window, its own frame drawn or not (owner, 2026-10-04: "no window keeps square
-    // corners"): one that draws a frame with a shadow margin is cut to its box (`push`).
+    // Every window, its own frame drawn or not, has round corners (none keeps square ones):
+    // one that draws a frame with a shadow margin is cut to its box (`push`).
     let rounded = rule_rounded && !fullscreen && cfg.rounding > 0.0;
     let radius = if rounded { cfg.rounding } else { 0.0 };
     let backdrop = rule_backdrop && cfg.backdrop.enabled && blur_of(&surface, geo, radius, follow_level, cfg).is_some();
@@ -639,7 +639,7 @@ pub fn push<R: HyaloRenderer>(
     // Smithay's own `Window::render_elements` adds `geometry().loc`). Left out, the menus of a
     // window whose geometry starts inside its surface — Firefox drawing its own frame, a 21,19 px
     // shadow margin — were drawn that much up and left of where the pointer reached them
-    // (owner, 2026-10-04: "the hover lights with the pointer below the item").
+    // (the hover lit with the pointer below the item).
     let geometry_loc = window.geometry().loc;
     // Its menus going, in front of those it has (render/forming.rs).
     super::forming::push_closing(out, renderer, &surface, location, when);
@@ -687,13 +687,13 @@ pub fn push<R: HyaloRenderer>(
     }
     // A client-side frame with a shadow margin (Chrome's web apps, Telegram) is cut to its box,
     // the margin dropped, and its corners to the window's — as every desktop rounds a web page
-    // (owner, 2026-10-04, over a ring of Hyalo's own: it stretched the client's edges, and what
+    // (rather than a ring of Hyalo's own: it stretched the client's edges, and what
     // touched them streaked). What lies outside the window's corner (`rounding`) is not shown.
     // A client may keep its minimum-size buffer in a smaller tile. The layout's
     // visible geometry, supplied by push_window, clips that buffer too.
     // A window whose layers Hyalo animates (protocols/layers.rs) shows them only inside its box:
     // a sidebar sliding out of it is cut at its edge, its content as its glass (`Outer`) — the
-    // text went on past the window while the glass stopped (owner, 2026-10-21).
+    // text went on past the window while the glass stopped.
     let layered = crate::protocols::layers::tree_has_layer(&surface);
     let clip = (clip_to_cell || !fits(window)).then_some(geo).or(layered.then_some(frame));
     // The surfaces of its tree whose buffer is partly ink (nidara-material-v1 `add_ink_coverage`):
