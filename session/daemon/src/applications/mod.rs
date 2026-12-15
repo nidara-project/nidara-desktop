@@ -733,7 +733,7 @@ impl Applications {
                 };
                 drop(decode_span);
                 let _span = icon_cache::span("hash", &trace_id, side);
-                Ok(Arc::new(icon_cache::Rendered::new(path, reason, pixels)))
+                Ok::<_, Error>(Arc::new(icon_cache::Rendered::new(path, reason, pixels)))
             })
             .await
             .map_err(|e| Error::Failed(e.to_string()))??
