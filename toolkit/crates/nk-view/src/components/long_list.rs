@@ -570,7 +570,6 @@ impl Component for LongList {
     fn frame(&self, _look: ComponentLook<'_>) -> FrameSpec {
         FrameSpec {
             least: (0., self.row_height),
-            ..Default::default()
         }
     }
     fn arrange(&self, cx: &mut Input<'_>) {

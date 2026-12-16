@@ -400,10 +400,7 @@ impl Component for TabButton {
     fn frame(&self, look: ComponentLook<'_>) -> FrameSpec {
         // Square, as a menu button: the trigger's height, the counter in its middle.
         let (_, _, h) = look.tokens.dropdown.trigger.inset();
-        FrameSpec {
-            least: (h, h),
-            ..FrameSpec::default()
-        }
+        FrameSpec { least: (h, h) }
     }
     fn corner(&self) -> Corner {
         Corner::Pill

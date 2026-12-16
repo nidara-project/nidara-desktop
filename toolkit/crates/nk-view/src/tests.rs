@@ -2369,6 +2369,27 @@ fn a_layer_in_a_frame_stays_where_it_is_put_off_the_pixel_grid_with_what_it_hold
     );
 }
 
+/// A body without a Place fills even an off-grid frame. A placed control body and a
+/// drawing's body start on device pixels, counting the body's margins once.
+#[test]
+fn a_component_body_fills_its_exact_box_or_uses_its_own_place() {
+    let area = [4.25, 20.25, 40., 32.];
+    let fill = Node::control("fill", "Fill", "fill", Node::spacer("body"));
+    let icon = Node::icon("glyph", "nd-window-close", 16.)
+        .across(Align::End)
+        .down(Align::Center)
+        .margin_px(2., 4.);
+    let button = Node::control("button", "Close", "close", icon);
+    let view = Node::overlay("view", Node::spacer("base"))
+        .layer_in(area, fill)
+        .layer_in([52.25, 20.25, 40., 32.], button)
+        .layer_in([100.25, 20.25, 40., 32.], Node::spinner("busy", 16.));
+    let state = laid(&view, (150., 80.), 1.25);
+    assert_eq!(rect(&state, "body"), area);
+    assert_eq!(rect(&state, "glyph"), [72., 28., 16., 16.]);
+    assert_eq!(rect(&state, "busy/room"), [112., 28., 16., 16.]);
+}
+
 /// The dock's items (#1296 step 3b): a button and the size slider, heard with their state,
 /// focused without a ring of the kit's, activated by the keys and by a reader, never by the
 /// pointer, which passes through to the dock.

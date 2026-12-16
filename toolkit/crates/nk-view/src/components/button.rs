@@ -92,7 +92,6 @@ impl Component for Button {
     fn frame(&self, look: ComponentLook<'_>) -> FrameSpec {
         FrameSpec {
             least: (0., look.tokens.button.min_height()),
-            ..FrameSpec::default()
         }
     }
     fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {

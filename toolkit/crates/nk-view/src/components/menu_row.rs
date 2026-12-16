@@ -55,7 +55,6 @@ impl Component for MenuRow {
     fn frame(&self, look: ComponentLook<'_>) -> FrameSpec {
         FrameSpec {
             least: (0., look.tokens.dropdown.menu.row_inset().2),
-            ..FrameSpec::default()
         }
     }
     fn selected(&self) -> bool {

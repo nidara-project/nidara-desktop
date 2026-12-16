@@ -27,7 +27,6 @@ impl Component for Spinner {
     fn frame(&self, _look: ComponentLook<'_>) -> FrameSpec {
         FrameSpec {
             least: (self.size, self.size),
-            ..FrameSpec::default()
         }
     }
     fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {

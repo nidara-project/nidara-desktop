@@ -311,10 +311,10 @@ when 2b reaches it.
 ## The pieces a widget is made from (#1200, #1296 step 3)
 
 Level 1 has to give widgets everything they are made from, so that a widget only puts pieces
-together. Two pieces are missing: **one placement** and **input behaviours**. Where each widget
-already declares its body as a `Node` tree (`Component::body`), that part stays.
+together. Two pieces serve that purpose here, **one placement** and **input behaviours**.
+Each widget declares its body as a `Node` tree (`Component::body`).
 
-### What there is today (measured 2026-12-07)
+### Starting point (measured 2026-12-07)
 
 **Five ways to place something:**
 
@@ -359,18 +359,21 @@ The parent decides the slot. The child's `Place` decides where the child sits in
 - A stack's slot is one band of its main axis.
 - An overlay's slot is the base's box.
 - A grid's slot is the child's cells.
-- A control's slot is its box.
+- A control or drawing gives its body the whole box. The body stretches along each axis
+  unless it chooses another alignment. With the default `Place` it keeps the exact origin
+  of a fractional frame. With explicit alignment or margins the layout rounds its origin
+  to the device pixel grid after alignment.
 
 `Place` is the same rule for every kind of node.
 
-| Today | Becomes |
+| Original rule | Placement with `Place` |
 |---|---|
 | `Stack::align` | The **default** `Place` of that stack's children: a child that sets its own wins. One mechanism, as with SwiftUI's `VStack(alignment:)`. `FirstLine` keeps its name (GTK's baseline) |
 | `Node::grow` | `expand` on the parent's main axis. `Spacer` stays: it is an empty node that expands |
 | `Layer::across`, `down`, `inset` | The layer's child's `Place` (`inset` is its `margin`). `at` stays, as a fixed position (GTK's `Fixed`) |
 | `BodyPlacement::Fill` | the body's default `Place` is `Stretch`, `Stretch` |
 | `BodyPlacement::NaturalCentered` | `Center`, `Center` |
-| `BodyPlacement::FillWidth` | `Fill` across, `Center` down |
+| `BodyPlacement::FillWidth` | `Stretch` across, `Center` down |
 | `BodyPlacement::Inset` and `FrameSpec::inset` | the body's `margin` |
 | `fn visible` rects | the widget's body says where things go with `Place`; the widget computes nothing |
 | `nk_text::Alignment` | unchanged: how lines sit **inside** a text's own box, like `GtkLabel`'s `xalign`. Never where the text's box goes |
@@ -455,9 +458,8 @@ whose input is truly its own. Using them is a choice, and a review asks why.
 ### Order
 
 1. **This page, decided by the owner.**
-2. **`Place` in the layout, with nothing visible changing.** Today's mechanisms are read into
-   `Place` inside the layout, so the stack, the overlay, the grid, the control and the drawing
-   share one function (`settle`), and a frame's `BodyPlacement` is only its body's default.
+2. **`Place` in the layout, with nothing visible changing.** Stacks, overlays, grids, controls
+   and drawings share one function (`settle`).
    **Done:** every gallery page, at two widths, two scales and both colour schemes (64,108
    placed rects), laid out identically before and after. The comparison was checked against a
    deliberately broken centring, which changed 32,176 of those rects.
@@ -485,8 +487,9 @@ whose input is truly its own. Using them is a choice, and a review asks why.
    it. ✅ The window chooser's tile, the long list and the tab overview's button too, every
    gallery page laid out identically. Arrangement and ImageCropper attach the two-axis
    `Drag::offset` behaviour. No widget is left on `BodyPlacement`.
-5. **The old names leave the API** when nothing uses them: `BodyPlacement`, `FrameSpec::inset`,
-   and `Stack::align` and `Layer::across`/`down` as anything but a default.
+5. **Retire the old placement rules.** `BodyPlacement`, `FrameSpec::body` and `FrameSpec::inset`
+   are gone. Only `FrameSpec::least` remains. `Stack::align` and `Layer::across` / `down`
+   supply defaults for children that leave an axis unspecified.
 
 ## Why
 
@@ -1695,8 +1698,8 @@ configuring component data (`Configure`), rather than fields in the view.
   `tokens.with_types(&types)` to layout/tick/paint and rebuild on a look change. Bodies expand
   once per rebuild into a retained tree; ticks and anchor relayout reuse it. `Build` lends
   the stable parent key, look and declarative child; derived child keys stay stable.
-  `FrameSpec` supplies inset, least size and full filling, horizontal filling or natural
-  centred placement. Minimum sizes round up to device pixels before siblings accumulate
+  `FrameSpec` supplies the minimum size. The body's `Place` supplies margins and alignment.
+  Minimum sizes round up to device pixels before siblings accumulate
   their positions. Structure remains in layout. Segmented/swatch/slider-end rows are body
   compositions; gaps resolve from tokens there, and segment joins are geometric booleans,
   independent of their selected index value.
@@ -1847,10 +1850,9 @@ system-font policy; the generic prepare question supplies look and backend. Unsu
 backends/preparation failures are exposed through ViewState::component_errors and checked
 by Window, never silently replaced with a different font source.
 
-Build can read retained state. Read.part(suffix) locates a node of the component's own body;
-focused_part queries its focus. FrameSpec's Inset placement fills both axes within its
-padding (unlike FillWidth's natural-height centering). Disclosure now uses its actual
-chevron slot and this placement; its Settings SVG endpoint comparisons remain exact.
+Build can read retained state. `Read::part(suffix)` locates a node of the component's own body.
+`focused_part` queries its focus. Disclosure uses the actual chevron slot in a body that
+stretches inside its margins. Its Settings SVG endpoint comparisons remain exact.
 The arrange question lets a component update its own viewport state after geometry changes.
 Editable's native Layout drives drawing, hit testing, word selection, caret/selection,
 reader text geometry and horizontal scrolling. No editable-field branches enter the view,

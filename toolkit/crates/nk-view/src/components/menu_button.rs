@@ -61,7 +61,6 @@ impl Component for MenuButton {
         let (_, _, side) = look.tokens.dropdown.trigger.inset();
         FrameSpec {
             least: (side, side),
-            ..FrameSpec::default()
         }
     }
     fn corner(&self) -> Corner {

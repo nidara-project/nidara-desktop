@@ -181,7 +181,6 @@ impl Component for CropArea {
         let side = look.tokens.cropper.size;
         FrameSpec {
             least: (side, side),
-            ..FrameSpec::default()
         }
     }
     fn state(&self) -> Option<Box<dyn Any>> {

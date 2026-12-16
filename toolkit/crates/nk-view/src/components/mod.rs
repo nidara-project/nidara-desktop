@@ -129,20 +129,10 @@ pub struct Interaction {
     pub enabled: bool,
     pub marked: bool,
 }
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub enum BodyPlacement {
-    #[default]
-    Fill,
-    NaturalCentered,
-    FillWidth,
-    /// Fill both axes inside the frame inset, rather than centering natural height.
-    Inset,
-}
+/// Minimum size of a control or drawing in logical pixels. Its body owns alignment and margins.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct FrameSpec {
-    pub inset: (f64, f64),
     pub least: (f64, f64),
-    pub body: BodyPlacement,
 }
 pub struct Build<'a> {
     pub key: &'a Key,
