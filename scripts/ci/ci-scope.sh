@@ -48,7 +48,6 @@ needs_gates() {
         hyalo/compositor/src/handlers.rs|hyalo/compositor/src/shortcuts.rs|hyalo/compositor/src/binds.rs) return 0 ;;
         hyalo/compositor/src/control.rs|hyalo/compositor/src/protocols/layers*|hyalo/compositor/src/protocols/focus_grab.rs) return 0 ;;
         hyalo/Cargo.lock|hyalo/Cargo.toml|hyalo/compositor/Cargo.toml) return 0 ;;
-        toolkit/settings-slice/*) return 1 ;;
         # The native Settings (#915): nothing the matrices drive yet. Its own keyboard and Orca
         # walk (PHASE1.md gate 2) comes with its window; then it joins this list.
         apps/settings/*) return 1 ;;
@@ -126,7 +125,7 @@ if [ "${1:-}" = --self-test ]; then
     check_gates false ui/shell/surfaces/bar/Bar.tsx README.md
     check_gates false bin/nidara-agent config/hypr/hyprland.lua session/daemon/src/model.rs
     check_gates false hyalo/compositor/src/render/decor.rs hyalo/compositor/src/wm/motion.rs hyalo/compositor/src/ipc/server.rs
-    check_gates false toolkit/settings-slice/src/host.rs protocols/nidara-material-v1.xml scripts/ci/nk-layer-motion-check.py
+    check_gates false protocols/nidara-material-v1.xml scripts/ci/nk-layer-motion-check.py
     check_gates false hyalo/compositor/src/protocols/material.rs scripts/ci/hyalo-resize-check.py scripts/export-tokens.mjs
     check_gates false hyalo/compositor/src/backend/mod.rs hyalo/compositor/src/render/controls.rs scripts/ci/hyalo-window-controls-probe.c
     check_gates false scripts/ci/hyalo-smoke.sh .github/workflows/ci.yml .gitignore

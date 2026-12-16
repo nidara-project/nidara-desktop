@@ -1,16 +1,14 @@
 #!/usr/bin/env node
-// What the native Settings (toolkit phase 1, toolkit/PHASE1.md D2/D4) reads of the current one,
-// exported from the SAME files — never a second copy to keep in step:
+// The strings the native programs read (Settings, the shell, the lock), exported from the
+// SAME files — never a second copy to keep in step:
 //
-//   <out>/manifest.json        ui/shell/surfaces/settings/manifest.ts — pages, groups, items
 //   <out>/i18n/<locale>.json   i18n/locales/<locale>.json — flat key → string
 //
-// Run with `node --experimental-strip-types` (both sources are pure data for that reason:
-// the manifest says so in its header; a locale is one `export default {…}`).
+// Settings' pages are its own (apps/settings/pages.json, compiled in); nothing is exported for them.
 // usage: node --experimental-strip-types scripts/export-settings-data.mjs [OUT]   (default build/settings-data)
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
-import { fileURLToPath, pathToFileURL } from "node:url"
+import { fileURLToPath } from "node:url"
 import { SETTINGS_DATA_VERSION, outDir } from "./settings-data-version.mjs"
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..")
@@ -23,9 +21,6 @@ const write = (path, data) => {
 mkdirSync(out, { recursive: true })
 writeFileSync(join(out, "version"), `${SETTINGS_DATA_VERSION}\n`)
 
-const { manifest } = await import(pathToFileURL(join(repo, "ui/shell/surfaces/settings/manifest.ts")).href)
-write(join(out, "manifest.json"), manifest)
-
 const localeDir = join(repo, "i18n/locales")
 const locales = readdirSync(localeDir).filter(f => f.endsWith(".json")).sort()
 for (const file of locales) {
@@ -34,4 +29,4 @@ for (const file of locales) {
         if (typeof value !== "string") throw new Error(`${file}: ${key} is not a string`)
     write(join(out, "i18n", file), strings)
 }
-console.log(`export-settings-data: ${manifest.length} pages, ${locales.length} locales → ${out}`)
+console.log(`export-settings-data: ${locales.length} locales → ${out}`)

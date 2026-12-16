@@ -165,20 +165,14 @@ jobs:
 
       - name: Settings SCSS compiles (must succeed)
         run: npx --yes sass@1.97.3 --no-charset ui/settings/style.scss /tmp/settings.css
-      # The tokens the native Settings paints with (toolkit/PHASE1.md D4), computed by the
-      # same engine and sheets as this desktop: every token the Settings/kit sheets use must
-      # exist in every one of the engine's input sets; a copy with one dropped must fail. The
-      # glass (D7) the same: a copy with `panel` dropped from one variant must fail, and one with
+      # The tokens the native programs paint with (toolkit/PHASE1.md D4): the static half, the
+      # glass and the components; the colours are the Rust rules' (nk-platform), tested there.
+      # The glass (D7): a copy with `panel` dropped from one variant must fail, and one with
       # a control step's `states` dropped (toolkit/tokens/control.json, #889).
       - name: Settings token export is complete (must succeed)
         run: |
           node --experimental-strip-types scripts/export-tokens.mjs build/settings-data
           python3 scripts/ci/settings-tokens-check.py build/settings-data
-          cp -r build/settings-data build/settings-tokens-control
-          python3 -c "import json,sys; p=sys.argv[1]; d=json.load(open(p)); d['sets'][0]['tokens'].pop('--nidara-surface'); json.dump(d, open(p, 'w'))" build/settings-tokens-control/tokens/colors.json
-          if python3 scripts/ci/settings-tokens-check.py build/settings-tokens-control; then
-            echo "::error::settings-tokens-check passed an export with a used token missing"; exit 1
-          fi
           rm -rf build/settings-glass-control && cp -r build/settings-data build/settings-glass-control
           python3 -c "import json,sys; p=sys.argv[1]; d=json.load(open(p)); d['variants'][0]['pieces'].pop('panel'); json.dump(d, open(p, 'w'))" build/settings-glass-control/tokens/glass.json
           if python3 scripts/ci/settings-tokens-check.py build/settings-glass-control; then
@@ -951,8 +945,8 @@ jobs:
       # zero (es out of sync with en, orphan keys, greeter/lock mini-catalogs).
       - name: Translation ledger is fresh + parity holds (must succeed)
         run: node scripts/ci/i18n-check.mjs --check
-      # What the native Settings reads of the current one (toolkit/PHASE1.md D2/D4): the page
-      # manifest and every locale, exported from the same files. Checked against a reading
+      # The strings the native programs read (toolkit/PHASE1.md D4): every locale, exported
+      # from i18n/locales. Checked against a reading
       # of the sources that does not import them; a copy with one key dropped must fail.
       - name: Settings data export is complete (must succeed)
         run: |
@@ -963,23 +957,11 @@ jobs:
           if python3 scripts/ci/settings-data-check.py /tmp/settings-data-control; then
             echo "::error::settings-data-check passed an export with a key missing"; exit 1
           fi
-          # A value changed and an Appearance predicate dropped must fail too (#852 [A7]).
+          # A value changed must fail too (#852 [A7]).
           rm -rf /tmp/settings-data-control && cp -r /tmp/settings-data /tmp/settings-data-control
           python3 -c "import json,sys; p=sys.argv[1]; d=json.load(open(p)); d['settings.appearance.title'] += '!'; json.dump(d, open(p, 'w'))" /tmp/settings-data-control/i18n/es.json
           if python3 scripts/ci/settings-data-check.py /tmp/settings-data-control; then
             echo "::error::settings-data-check passed an export with a value changed"; exit 1
-          fi
-          rm -rf /tmp/settings-data-control && cp -r /tmp/settings-data /tmp/settings-data-control
-          python3 - /tmp/settings-data-control/manifest.json <<'PY'
-          import json, sys
-          m = json.load(open(sys.argv[1]))
-          page = next(p for p in m if p['id'] == 'appearance')
-          item = next(i for g in page['groups'] for i in g.get('items', []) if isinstance(i, dict) and 'sensitiveWhen' in i)
-          del item['sensitiveWhen']
-          json.dump(m, open(sys.argv[1], 'w'))
-          PY
-          if python3 scripts/ci/settings-data-check.py /tmp/settings-data-control; then
-            echo "::error::settings-data-check passed an export with an Appearance predicate dropped"; exit 1
           fi
           rm -rf /tmp/settings-data-control && cp -r /tmp/settings-data /tmp/settings-data-control
           rm /tmp/settings-data-control/version

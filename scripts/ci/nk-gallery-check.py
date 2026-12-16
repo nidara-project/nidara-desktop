@@ -374,12 +374,12 @@ def run(directory, fault=None, shots=True, editor_only=False, list_only=False):
                 elif page == 'list':
                     content_ready()
                     def records(): return find(root,'Records',Atspi.Role.LIST_BOX)
-                    palette=json.loads((Path(os.environ['NK_SETTINGS_DATA'])/'tokens/colors.json').read_text())
+                    palette=json.loads((ROOT/'toolkit/tokens/palette.json').read_text())
                     appearance=session.call_sync('org.freedesktop.portal.Desktop','/org/freedesktop/portal/desktop',
                         'org.freedesktop.portal.Settings','ReadAll',GLib.Variant('(as)',(['org.freedesktop.appearance'],)),
                         GLib.VariantType.new('(a{sa{sv}})'),Gio.DBusCallFlags.NONE,5000,None).unpack()[0]
                     accent=bytes(round(v*255) for v in appearance['org.freedesktop.appearance']['accent-color'])
-                    if accent not in [bytes.fromhex(v.lstrip('#')) for v in palette['accents'].values()]:
+                    if accent not in [bytes.fromhex(v.lstrip('#')) for v in (a['hex'] for a in palette['accents'])]:
                         raise InfrastructureError('portal accent is outside the exported palette')
                     def painted_selection(stage):
                         selected=records().get_selection_iface().get_selected_child(0)

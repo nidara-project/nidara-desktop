@@ -5,7 +5,7 @@
 //! what Settings offers, not a limit.
 //!
 //! Each value is written as the CSS the readers in `styles` already parse, so a set from here
-//! and a set from `tokens/colors.json` are interchangeable.
+//! and a set of the old engine's export (`old_colors.json`, held by a test) are interchangeable.
 
 use serde_json::Value as Json;
 use std::sync::OnceLock;
@@ -350,7 +350,6 @@ pub fn tokens(i: &ColorInputs) -> Vec<(String, String)> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::Path;
 
     fn inputs(accent: [u8; 3], dark: bool) -> ColorInputs {
         ColorInputs {
@@ -400,20 +399,11 @@ mod tests {
         }
     }
 
-    /// The rules give, value for value, every set the old engine exported (all 108 inputs).
+    /// The rules give, value for value, every set the old TS engine exported (all 108 inputs).
+    /// That engine is gone; `old_colors.json` is its last export, written compactly.
     #[test]
     fn the_rules_match_the_old_export() {
-        let root = std::env::var_os("NK_SETTINGS_DATA")
-            .map(std::path::PathBuf::from)
-            .unwrap_or_else(|| {
-                Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../build/settings-data")
-            });
-        let file = root.join("tokens/colors.json");
-        if !file.exists() && std::env::var_os("NK_REQUIRE_EXPORT").is_none() {
-            eprintln!("skipped: no build/settings-data (set NK_REQUIRE_EXPORT to require it)");
-            return;
-        }
-        let colors: Json = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+        let colors: Json = serde_json::from_str(include_str!("old_colors.json")).unwrap();
         let p = Palette::get();
         // The list, its order and its names are the old ones.
         let order: Vec<&str> = colors["accentOrder"]
@@ -435,17 +425,26 @@ mod tests {
             );
             assert_eq!(colors["accentNames"][&a.key], *a.name, "{}", a.key);
         }
+        let names = colors["names"].as_array().unwrap();
+        let values = colors["values"].as_array().unwrap();
         let sets = colors["sets"].as_array().unwrap();
         assert_eq!(sets.len(), 108);
         for set in sets {
-            let key = set["accent"].as_str().unwrap();
+            let key = set[0].as_str().unwrap();
             let i = ColorInputs {
                 accent: p.accents.iter().find(|a| a.key == key).unwrap().rgb,
-                dark: set["dark"].as_bool().unwrap(),
-                reduce_transparency: set["reduceTransparency"].as_bool().unwrap(),
-                window_background: set["windowBackground"].as_str().unwrap().into(),
+                dark: set[1].as_bool().unwrap(),
+                reduce_transparency: set[2].as_bool().unwrap(),
+                window_background: set[3].as_str().unwrap().into(),
             };
-            let old = set["tokens"].as_object().unwrap();
+            let old: serde_json::Map<String, Json> = names
+                .iter()
+                .zip(set[4].as_array().unwrap())
+                .map(|(n, v)| {
+                    let v = &values[v.as_u64().unwrap() as usize];
+                    (n.as_str().unwrap().to_owned(), v.clone())
+                })
+                .collect();
             let new = p.tokens(&i);
             for (name, value) in &new {
                 let was = old
