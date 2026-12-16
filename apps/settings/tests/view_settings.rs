@@ -340,7 +340,7 @@ fn the_region_page_writes_the_zone_of_the_city_chosen_and_its_format() {
     };
     let reference = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara");
     let host = nk::Window::new(
-        nk::WindowLook::load(&e, &appearance).unwrap(),
+        nk::WindowStyle::load(&e, &appearance).unwrap(),
         "Settings",
         Box::new(
             nk_text::ParleyBackend::with_system_fonts(std::sync::Arc::new(
@@ -466,7 +466,7 @@ fn the_appearance_page_writes_its_accent_schedule_and_fonts_and_has_no_wallpaper
     let reference = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara");
     let fonts = std::sync::Arc::new(nk_text::FontSet::discover_required().unwrap());
     let host = nk::Window::new(
-        nk::WindowLook::load(&e, &appearance).unwrap(),
+        nk::WindowStyle::load(&e, &appearance).unwrap(),
         "Settings",
         Box::new(nk_text::ParleyBackend::with_system_fonts(fonts.clone()).unwrap()),
         nk::Glyphs::new(nk_icons::Icons::new("", &[], &reference).unwrap()),
@@ -683,7 +683,7 @@ fn the_top_bar_page_writes_its_items_tray_and_clock() {
     };
     let reference = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara");
     let host = nk::Window::new(
-        nk::WindowLook::load(&e, &appearance).unwrap(),
+        nk::WindowStyle::load(&e, &appearance).unwrap(),
         "Settings",
         Box::new(
             nk_text::ParleyBackend::with_system_fonts(std::sync::Arc::new(
@@ -761,7 +761,7 @@ fn the_apps_hub_leads_only_to_subpages_drawn_here_and_none_is_in_the_sidebar() {
     };
     let reference = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara");
     let host = nk::Window::new(
-        nk::WindowLook::load(&e, &appearance).unwrap(),
+        nk::WindowStyle::load(&e, &appearance).unwrap(),
         "Settings",
         Box::new(
             nk_text::ParleyBackend::with_system_fonts(std::sync::Arc::new(
@@ -894,7 +894,7 @@ fn the_ai_page_writes_the_gates_and_leaves_the_assistant_s_settings_to_it() {
     };
     let reference = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara");
     let host = nk::Window::new(
-        nk::WindowLook::load(&e, &appearance).unwrap(),
+        nk::WindowStyle::load(&e, &appearance).unwrap(),
         "Settings",
         Box::new(
             nk_text::ParleyBackend::with_system_fonts(std::sync::Arc::new(
@@ -1033,7 +1033,7 @@ fn the_wallpaper_page_writes_its_keys_and_asks_for_a_picture_and_a_folder() {
     };
     let reference = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara");
     let host = nk::Window::new(
-        nk::WindowLook::load(&e, &appearance).unwrap(),
+        nk::WindowStyle::load(&e, &appearance).unwrap(),
         "Settings",
         Box::new(
             nk_text::ParleyBackend::with_system_fonts(std::sync::Arc::new(
@@ -1200,7 +1200,7 @@ fn settings_host(e: &Exports) -> nk::Window {
     };
     let reference = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara");
     nk::Window::new(
-        nk::WindowLook::load(e, &appearance).unwrap(),
+        nk::WindowStyle::load(e, &appearance).unwrap(),
         "Settings",
         Box::new(
             nk_text::ParleyBackend::with_system_fonts(std::sync::Arc::new(

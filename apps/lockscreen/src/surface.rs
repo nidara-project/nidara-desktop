@@ -17,7 +17,7 @@ use crate::power::Power;
 use crate::{Msg, World};
 use nk::{
     Activated, Align, Corner, Ink, Key, MenuOutcome, Node, OverlayRequest, Padding, Space, Type,
-    Weight, Widget, WindowLook,
+    Weight, Widget, WindowStyle,
 };
 use nk_platform::clock::{self, Order, Region};
 use nk_platform::exports::Exports;
@@ -128,9 +128,9 @@ pub fn set_large_text(on: bool) {
 
 /// What every surface paints with, loaded once.
 pub struct Kit {
-    look: WindowLook,
+    look: WindowStyle,
     /// The same look with the text a quarter larger (the accessibility menu).
-    large: WindowLook,
+    large: WindowStyle,
     pub measures: Measures,
     pub region: Region,
     pub order: Order,
@@ -146,7 +146,7 @@ pub fn picture_id(login: &str) -> String {
 
 impl Kit {
     /// The look in force: with large text when it is on.
-    pub fn look(&self) -> &WindowLook {
+    pub fn look(&self) -> &WindowStyle {
         if LARGE_TEXT.load(std::sync::atomic::Ordering::Relaxed) {
             &self.large
         } else {
@@ -161,8 +161,8 @@ impl Kit {
             dark: true,
             ..appearance
         };
-        let look = WindowLook::load(&exports, &skin)?;
-        let large = WindowLook::load(
+        let look = WindowStyle::load(&exports, &skin)?;
+        let large = WindowStyle::load(
             &exports,
             &nk_platform::portal::Appearance {
                 text_scale: skin.text_scale * crate::access::LARGE_TEXT,

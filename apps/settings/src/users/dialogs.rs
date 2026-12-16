@@ -7,11 +7,11 @@ use super::accounts::{Change, Crypted, Event, Facts, Failure, Watch};
 use super::passwd::{self, Outcome};
 use crate::exports::Exports;
 use nk::assemblies::{DialogAnswer, DialogButton, DialogContent, DialogUpdate};
-use nk::{Activated, Node, Secret, Space, Type, Value, Weight, Window, WindowLook};
+use nk::{Activated, Node, Secret, Space, Type, Value, Weight, Window, WindowStyle};
 
 pub type Result<T> = std::result::Result<T, String>;
 /// The window's appearance when it changed since last asked.
-pub type Appearance<'a> = &'a mut dyn FnMut() -> Result<Option<(WindowLook, bool)>>;
+pub type Appearance<'a> = &'a mut dyn FnMut() -> Result<Option<(WindowStyle, bool)>>;
 
 fn button(
     e: &Exports,

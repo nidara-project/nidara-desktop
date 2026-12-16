@@ -143,7 +143,7 @@ impl Canvas {
     }
 
     /// Everything painted until `pop_zoom` is scaled by `k` about `pivot` (logical px): a panel
-    /// appearing (`nk::Appear`) grows about the point it hangs from. Paint only: what is hit
+    /// appearing (`nk::Transition`) grows about the point it hangs from. Paint only: what is hit
     /// and laid out stays where it is.
     pub fn push_zoom(&mut self, pivot: (f64, f64), k: f64) {
         let z = self.zoom.last().copied().unwrap_or(Affine::IDENTITY)

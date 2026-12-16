@@ -51,7 +51,7 @@ impl TabGrid {
         format!("{}/card/{index}", grid.0).into()
     }
 
-    pub(crate) fn columns(&self, look: ComponentLook<'_>, width: f64) -> usize {
+    pub(crate) fn columns(&self, look: ComponentContext<'_>, width: f64) -> usize {
         let t = &look.tokens.tabs;
         let gap = look.tokens.spacing.px(t.card_gap);
         (((width + gap) / (t.card_width + gap)).floor() as usize).max(1)
@@ -397,7 +397,7 @@ impl Component for TabButton {
         .down(crate::Align::Center)
         .margin_px(side, side)
     }
-    fn frame(&self, look: ComponentLook<'_>) -> FrameSpec {
+    fn frame(&self, look: ComponentContext<'_>) -> FrameSpec {
         // Square, as a menu button: the trigger's height, the counter in its middle.
         let (_, _, h) = look.tokens.dropdown.trigger.inset();
         FrameSpec { least: (h, h) }

@@ -220,7 +220,7 @@ impl Component for ColorPlane {
     fn body(&self, cx: &Build<'_>) -> Node {
         Node::spacer(cx.key("area"))
     }
-    fn frame(&self, look: ComponentLook<'_>) -> FrameSpec {
+    fn frame(&self, look: ComponentContext<'_>) -> FrameSpec {
         FrameSpec {
             least: (look.tokens.color.plane, look.tokens.color.plane),
         }

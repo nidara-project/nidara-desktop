@@ -25,13 +25,13 @@
 //! above it when there is less room, kept on the surface), and Tab closes it and moves on. The
 //! app routes the layer's events to it (`layer`, `event`), the surface's keys while it is open
 //! (`key`), and closes it on a press elsewhere.
-use crate::components::{ComponentLook, ListSpec, Part, Request as ComponentRequest};
+use crate::components::{ComponentContext, ListSpec, Part, Request as ComponentRequest};
 use crate::host::Glyphs;
 use crate::popover::{PopoverPlacement, Shell};
 use crate::state::Activated;
 use crate::state::ViewState;
 use crate::view::{Key, Kind, Node};
-use crate::window::WindowLook;
+use crate::window::WindowStyle;
 use nk_a11y::{Bounds, NodeId, Role, Tree};
 use nk_text::TextBackend;
 use nk_wayland::{
@@ -113,7 +113,7 @@ impl PopupMenu {
         rows: Vec<Node>,
         at: MenuPlacement,
         first_id: NodeId,
-        look: &WindowLook,
+        look: &WindowStyle,
         text: &mut dyn TextBackend,
     ) -> Result<Self> {
         let (rows, natural) = Rows::new(
@@ -161,7 +161,7 @@ impl PopupMenu {
         reduced: bool,
         surface: (f64, f64),
         first_id: NodeId,
-        look: &WindowLook,
+        look: &WindowStyle,
         text: &mut dyn TextBackend,
     ) -> Result<Option<Self>> {
         let (Some(list), Some(r)) = (from.resolve_list(&owner, list), from.rect(&owner)) else {
@@ -241,7 +241,7 @@ impl PopupMenu {
         keys: bool,
         surface: (f64, f64),
         first_id: NodeId,
-        look: &WindowLook,
+        look: &WindowStyle,
         text: &mut dyn TextBackend,
     ) -> Result<Option<Self>> {
         if !window.supports_layers() {
@@ -373,7 +373,7 @@ impl PopupMenu {
     }
 
     /// A frame of its motion (its scroll bar fading), while `animating`.
-    pub fn tick(&mut self, look: &WindowLook, text: &mut dyn TextBackend) {
+    pub fn tick(&mut self, look: &WindowStyle, text: &mut dyn TextBackend) {
         if self.rows.view.animating() {
             self.rows
                 .view
@@ -467,7 +467,7 @@ impl PopupMenu {
     pub fn sync(
         &mut self,
         window: &mut Surface,
-        look: &WindowLook,
+        look: &WindowStyle,
         text: &mut dyn TextBackend,
     ) -> Result<bool> {
         let tokens = look.tokens.with_types(&look.types);
@@ -523,7 +523,7 @@ impl PopupMenu {
     pub fn paint(
         &mut self,
         window: &mut Surface,
-        look: &WindowLook,
+        look: &WindowStyle,
         text: &mut dyn TextBackend,
         glyphs: Option<&mut Glyphs>,
     ) -> Result<bool> {
@@ -590,7 +590,7 @@ impl PopupMenu {
     fn paint_list(
         &mut self,
         window: &mut Surface,
-        look: &WindowLook,
+        look: &WindowStyle,
         text: &mut dyn TextBackend,
         glyphs: Option<&mut Glyphs>,
     ) -> Result<bool> {
@@ -683,7 +683,7 @@ impl PopupMenu {
         &mut self,
         window: &mut Surface,
         layer: LayerId,
-        look: &WindowLook,
+        look: &WindowStyle,
         text: &mut dyn TextBackend,
         glyphs: Option<&mut Glyphs>,
     ) -> Result<bool> {
@@ -747,7 +747,7 @@ impl Rows {
         at: MenuPlacement,
         first_id: NodeId,
         scale: f64,
-        tokens: ComponentLook<'_>,
+        tokens: ComponentContext<'_>,
         text: &mut dyn TextBackend,
     ) -> (Self, (u32, u32)) {
         let commands: Vec<Key> = rows.iter().filter_map(command).collect();
@@ -793,7 +793,12 @@ impl Rows {
     }
 
     /// The rows laid out in `body`, the popup's place for them.
-    fn lay_out(&mut self, body: [f64; 4], tokens: ComponentLook<'_>, text: &mut dyn TextBackend) {
+    fn lay_out(
+        &mut self,
+        body: [f64; 4],
+        tokens: ComponentContext<'_>,
+        text: &mut dyn TextBackend,
+    ) {
         let edge = self.list.edge;
         self.view.layout_in(
             &self.list.node,
@@ -952,7 +957,7 @@ pub(crate) fn measure(
     width: f64,
     room: (f64, f64),
     scale: f64,
-    tokens: crate::components::ComponentLook<'_>,
+    tokens: crate::components::ComponentContext<'_>,
     text: &mut dyn TextBackend,
 ) -> (f64, f64) {
     let edge = list.edge;

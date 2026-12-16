@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! Optional application split layout, including the sidebar, its navigation and its motion.
-use crate::frame::FrameStyle;
+use crate::frame::WindowChromeStyle;
 use crate::tokens::Motion;
 use crate::view::{Align, Corner, Ink, Justify, Node, Role};
 use crate::{Activated, WindowContent};
@@ -39,7 +39,7 @@ impl SidebarLayout {
         }
     }
 
-    pub(crate) fn adapt(&mut self, width: f64, style: &FrameStyle) {
+    pub(crate) fn adapt(&mut self, width: f64, style: &WindowChromeStyle) {
         self.state.adapt(width, style);
     }
 
@@ -63,13 +63,18 @@ impl SidebarLayout {
         self.state.set(false, now, motion, reduced);
     }
 
-    pub(crate) fn page_room(&self, style: &FrameStyle, now: Instant, motion: &Motion) -> f64 {
+    pub(crate) fn page_room(
+        &self,
+        style: &WindowChromeStyle,
+        now: Instant,
+        motion: &Motion,
+    ) -> f64 {
         style.room(self.state.shown(now, motion), self.state.narrow())
     }
 
     pub(crate) fn content(
         &self,
-        frame: &FrameStyle,
+        frame: &WindowChromeStyle,
         size: (f64, f64),
         now: Instant,
         motion: &Motion,
@@ -87,7 +92,7 @@ impl SidebarLayout {
 
     pub(crate) fn title_band(
         &self,
-        frame: &FrameStyle,
+        frame: &WindowChromeStyle,
         size: (f64, f64),
         controls: Option<ControlsLayout>,
         edge: f64,
@@ -114,7 +119,12 @@ impl SidebarLayout {
         )
     }
 
-    pub(crate) fn band_edge(&self, style: &FrameStyle, now: Instant, motion: &Motion) -> f64 {
+    pub(crate) fn band_edge(
+        &self,
+        style: &WindowChromeStyle,
+        now: Instant,
+        motion: &Motion,
+    ) -> f64 {
         style.slid(self.state.shown(now, motion))
     }
 
@@ -144,7 +154,7 @@ impl SidebarLayout {
     }
 }
 
-impl FrameStyle {
+impl WindowChromeStyle {
     /// What the open sidebar takes from the page: all of its room while the window is wide
     /// enough for both, nothing when it opens over the content.
     pub fn room(&self, shown: f64, narrow: bool) -> f64 {
@@ -323,7 +333,7 @@ pub struct Sidebar {
 impl Sidebar {
     /// Follows the window's width: crossing the layout's width for a sidebar and a page,
     /// it closes (narrower) or opens (wider), at once. True when that changed anything.
-    pub fn adapt(&mut self, width: f64, style: &FrameStyle) -> bool {
+    pub fn adapt(&mut self, width: f64, style: &WindowChromeStyle) -> bool {
         let narrow = width < style.sidebar + style.content;
         if self.narrow == Some(narrow) {
             return false;

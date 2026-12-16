@@ -5,7 +5,7 @@
 //! events, answers the screen reader and paints; the model gives its tree and says what an
 //! activation means.
 use crate::host_view::requests::Convergence;
-use crate::{Activated, Glyphs, LayerSurface, Node, ReaderRevision, WindowAppearance, WindowLook};
+use crate::{Activated, Glyphs, LayerSurface, Node, ReaderRevision, WindowAppearance, WindowStyle};
 use nk_platform::exports::Exports;
 use nk_text::{FontSet, ParleyBackend, TextBackend};
 use nk_wayland::{Application, Event, Frame, LayerSpec, Material, Options, Result, Surface};
@@ -15,7 +15,7 @@ use zbus::blocking::Connection;
 /// Content and actions for a layer surface. Return true from an update to lay it out again.
 pub trait LayerModel {
     /// The surface's tree, laid out across the whole surface.
-    fn content(&self, look: &WindowLook) -> Node;
+    fn content(&self, look: &WindowStyle) -> Node;
     fn activate(&mut self, action: Activated) -> bool;
 
     /// Read any ready background results without blocking.
@@ -92,7 +92,7 @@ pub fn run_layer_surface<Model: LayerModel>(
 
 struct LayerLoop<Model> {
     surface: LayerSurface,
-    look: WindowLook,
+    look: WindowStyle,
     reduced: bool,
     exports: Exports,
     appearance: WindowAppearance,

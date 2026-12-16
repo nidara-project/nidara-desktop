@@ -129,7 +129,7 @@ pub trait DialogContent {
 }
 #[derive(Default)]
 pub struct DialogUpdate {
-    pub appearance: Option<(WindowLook, bool)>,
+    pub appearance: Option<(WindowStyle, bool)>,
     pub title: Option<String>,
     pub close_label: Option<String>,
     pub message: Option<String>,
@@ -357,7 +357,7 @@ impl ModalFrame {
     pub(super) fn content(
         &self,
         page: &WindowContent,
-        look: &WindowLook,
+        look: &WindowStyle,
         controls: Option<ControlsLayout>,
     ) -> Node {
         use crate::{Corner, Padding, Space};

@@ -97,7 +97,7 @@ What this table records:
 | Level | Pieces | Today |
 |---|---|---|
 | 0 | `nk-wayland` (toplevel, layer shell, popups, `nidara-layers-v1` sublayers, session lock), `nk-render`, `nk-text` (`TextStyle`, `FontFace`), `nk-a11y`, `nk-icons`, `nk-platform` (portal appearance, token exports, materials), `nk-files` | In place. → `TextStyle` and `FontFace` are re-exported to apps; they should come through a host or a widget |
-| 1 | Nodes `Stack` (`Row`, `Column`), `Grid`, `Overlay` (with its `Layer`s), `Scroll`, `Reveal`, `Text`, `Icon`, `Spacer`, `Pane` (glass), `Drawing` and `Slot` (`Painter`); `Align`, `Axis`, `Justify`, `Padding`, `Corner`, `Space`, `Ink`, `Wash`; `Key`, `Role`, `Notice`; `ViewState` with its input, focus and motion (`Activated`, `KeyInput`, `ScrollBy`, `Ticked`, `Appear`); `Tokens`, `Radii`, `Motion`, `Bezier` | `view.rs`, `state.rs`, `layout.rs`, `motion.rs`, `appear.rs`, `tokens.rs`. → `Kind::Group` ("Settings' card") is a widget: level 2, made from a level 1 box with a background. → `Kind::Control` grows with every widget: split into #1200's pieces. → `Kind::Placeholder` belongs to `ListView`. → Five ways to place: one (#1200, "The pieces a widget is made from") |
+| 1 | Nodes `Stack` (`Row`, `Column`), `Grid`, `Overlay` (with its `Layer`s), `Scroll`, `Reveal`, `Text`, `Icon`, `Spacer`, `Pane` (glass), `Drawing` and `Slot` (`Painter`); `Align`, `Axis`, `Justify`, `Padding`, `Corner`, `Space`, `Ink`, `Wash`; `Key`, `Role`, `Notice`; `ViewState` with its input, focus and motion (`Activated`, `KeyInput`, `ScrollBy`, `Ticked`, `Transition`); `Tokens`, `Radii`, `Motion`, `Bezier` | `view.rs`, `state.rs`, `layout.rs`, `motion.rs`, `transition.rs`, `tokens.rs`. → `Kind::Group` ("Settings' card") is a widget: level 2, made from a level 1 box with a background. → `Kind::Control` grows with every widget: split into #1200's pieces. → `Kind::Placeholder` belongs to `ListView`. → Five ways to place: one (#1200, "The pieces a widget is made from") |
 | 2 | `Label`, `Image`, `Picture`, `Avatar`, `Spinner`, `Badge`, `ShortcutHint`; `Button`, `CheckButton`, `Switch`, `Slider`, `SliderEnd`, `Segmented`, `Swatches`, `DropDown`, `MenuButton`, `PopoverButton`, `FontButton`, `TimeField`; `Entry`, `PasswordEntry`, `SearchEntry`, `Field`; `Expander`, `Revealer`; `Group`, `ListRow`, `ListBox`, `ListView`, `Table`, `PictureGrid`, `ImageCropper`, `ColorEditor`, `Arrangement`, `Adaptive`; `TabView`, `Tab`, `TabButton`, `PageDeck`, `NavigationStack`, `SidebarList`; `Popover`, `PopupMenu` and `MenuItem`, `Tooltip`, `Toast`, `ToastOverlay`, `EmptyState`; the scroll bar | Made three ways: builders in `widgets.rs`, retained components in `components/`, and modules of their own (`popover.rs`, `popup_menu.rs`, `tooltip.rs`). → One way: #1200's component base. → ✅ `LayerMenu` is `PopupMenu` again for surfaces without popups: one menu, placed by its host. ✅ The `*_from` style loaders (`button_from`…) left the public API: the host's `Tokens` carries every widget's measures, and the six a surface with no kit host reads itself (or a test) are `TooltipStyle::from_tokens`, `TileStyle`, `IconGridStyle`, `NotificationStyle`, `PictureStyle`, `DropdownStyle` alike. → A widget reading its style from its host itself, not passed in, comes with #1200's base |
 | 3 | The floating sidebar and navigation (`nk::assemblies::SidebarLayout`); `Dialog`, `Alert`, `FontDialog`, `ColorDialog`, `ShortcutsDialog`; `FileList`, `PathBar`, `PlacesSidebar`; `TabOverview`; `WindowChooser`; `NotificationCard`; `Tile`, `SliderTile`; `IconItem`, `PanelLayout` | ✅ The sidebar assembly can be placed inside a window (`NavigationSplitView`'s role). ✅ All of them are in `nk::assemblies` (#1296 point 5), off the root beside `Button`, under today's names: #1294 decides the names (`PanelLayout` is proposed as `IconGridLayout`) |
 | Host | The window (`AppWindow` with `run_single_page`; `nk::Window` and `run_window` from #1295); popups opened by a window | → Only a toplevel has one. Every other surface is hosted by hand: the shell's control centre (`cc.rs`, `ccedit.rs`, `ccdetail.rs`), launcher, notification centre and banners, and the lock screen. Each keeps its own `ViewState`, paint, reader tree, pointer and keys, and the catalogue's "Desktop layer" row says "hand". → One host for every surface kind |
@@ -746,15 +746,15 @@ moves so the surface asks for another frame.
 **The glass goes with its content.** A pane is declared at its whole size, with what of it may
 show as a clip (`add_shape_clipped`): a card a reveal cuts is cut straight where the reveal
 ends, not drawn as a shorter card with rounded corners. A swipe fades its glass and its content
-together. A reveal does not (`nk_view::appear`, as TS's `ScaleRevealer`): its glass forms over the
+together. A reveal does not (`nk_view::transition`, as TS's `ScaleRevealer`): its glass forms over the
 whole reveal and its content comes over the second half, so text never floats on glass not yet
 formed; closing, the other way round. A panel that is not a view's reveal (the Control Center and
-the Notification Center, drawn on the bar's surface) appears with an `nk::Appear` in a style
-(`nk::AppearStyle::POP`: TS's `OVERLAY_POP`, 0.97 → 1 in 220 ms eased out, 150 ms eased in out,
-cubic). Its `nk::AppearLook` says how formed the glass is, how shown the content (over the second
+the Notification Center, drawn on the bar's surface) appears with an `nk::Transition` in a style
+(`nk::TransitionStyle::POP`: TS's `OVERLAY_POP`, 0.97 → 1 in 220 ms eased out, 150 ms eased in out,
+cubic). Its `nk::TransitionState` says how formed the glass is, how shown the content (over the second
 half of the TIME, so the glass forms alone for the first half) and its scale; the panel applies it
 to what it paints (`Canvas::push_zoom` about the point it hangs from, `push_opacity`) and to the
-glass it declares (`AppearLook::material`: panes scaled and formed, washes with the content), so
+glass it declares (`TransitionState::material`: panes scaled and formed, washes with the content), so
 both move as one. Its clock starts at the first frame it is drawn, not when it was asked to open:
 a surface that must grow first would otherwise spend the motion before the panel is ever on screen.
 
@@ -1058,7 +1058,7 @@ in an `Window`, in `nk::run_window` and on a shell surface, with no identifier t
 - **What the painter is given.** `paint(canvas, frame)` draws with `nk-render` in surface
   coordinates, from `SlotFrame::origin`, at `SlotFrame::size` as laid out (a slot that
   `.grow()`s, or sits in a column, is wider than asked). `scale` is there for lines that must
-  fall on whole device pixels; `ink` is the window's `nk::Look` (its text inks, accent and
+  fall on whole device pixels; `ink` is the window's `nk::InkStyle` (its text inks, accent and
   surface), so what the app draws follows the mode and the accent. The canvas is already cut to
   `clip`, what of the slot shows, and faded to `opacity`: never multiply it in again.
 - **Repaint.** The painter runs whenever the window paints and must draw the same for the same
@@ -1212,7 +1212,7 @@ The Wayland surface under it is `nk_wayland::Surface`, which apps do not use.
 
 Use `nk::run_window` (#1265) with `WindowOptions` and an initializer
 for a `WindowModel`. The app builds its content from the current
-`WindowLook`, handles activations, and can poll for ready background results.
+`WindowStyle`, handles activations, and can poll for ready background results.
 The Kit supplies the window loop, fonts, glyphs, appearance refresh and recovery.
 The compositor's close button and an Escape left unhandled by the controls
 both call `WindowModel::close_requested`. The default accepts immediately.
@@ -1260,7 +1260,7 @@ reference. What it does:
 - **Readers** get `ViewState::semantics` through `nk_a11y::bridge::Bridge`.
 - **Window controls are Hyalo's** (`nidara-window-controls-v1`, commandment 12). Without the
   protocol, the compositor's own title bar (`xdg-decoration`, server-side); never buttons of the kit's.
-- **The window's frame is the kit's** (`nk_view::FrameStyle`), the format Settings defined, so
+- **The window's frame is the kit's** (`nk_view::WindowChromeStyle`), the format Settings defined, so
   every app has the same window: the glass sidebar floating at the header's inset, the content
   in the scroll region `frame/content`, reaching the window's edges and starting below the
   header band, the band over it in a layer of its own with Hyalo's graded blur and the
@@ -1285,14 +1285,14 @@ reference. What it does:
   views (the window's and the band's) lay out with `set_slides(false)` while that happens, as
   the CC does: an ease of nk-view's own over each step would make the sidebar's glass and the
   content's glass buttons trail behind the page's edge and start again every frame. A change of
-  the model still slides what it moved. The slide is rounded once (`FrameStyle::room`), so the
+  the model still slides what it moved. The slide is rounded once (`WindowChromeStyle::room`), so the
   glass keeps its width and its gap to the page at every step, and a view that is its whole
   surface (`ViewState::layout`) declares no glass past the surface's edge: the sidebar leaving
   the window is cut at it. A panel's view (`layout_in`) is not cut at its bounds, so a card
   swiped off the NC leaves with its glass.
   The band carries Settings' buttons on their own glass, in a layer over the blur (which
   takes no pointer): the sidebar's toggle, then back and forward, from the sidebar's edge
-  (`FrameStyle::slid`; after the window controls when they are on the left and the sidebar
+  (`WindowChromeStyle::slid`; after the window controls when they are on the left and the sidebar
   is closed) — the toggle is the band's, never over the sidebar (owner, 2026-11-12), also
   when the sidebar opens over the page in a narrow window, where it takes no room from the
   page but the band still starts past it (`BACK`, `FORWARD`, `SIDEBAR` are
@@ -1539,7 +1539,7 @@ entries and outside the scroll, so it stays while they move; what it finds is th
 
 `nk::SidebarEntry::new(key, title, glyph, action, style, glyph_size).selected(..)`:
 a page a window's sidebar offers (`Gtk.StackSidebar`'s row), its glyph at the frame's glyph size
-(`FrameStyle::icon`) and its title, in the kit's padding at the `sm` corner.
+(`WindowChromeStyle::icon`) and its title, in the kit's padding at the `sm` corner.
 
 - **The selected entry is the accent** (owner, 2026-11-12, D1, as macOS's source list): its
   wash is `--nidara-accent`, declared to Hyalo on glass and painted by the view off it, and
@@ -1694,7 +1694,7 @@ Control retains only role/name/description/action, enabled, shown, pointer, reve
 swipe, part and its body. Public Node constructors and modifiers keep their meaning by
 configuring component data (`Configure`), rather than fields in the view.
 
-- **Look and body:** `ComponentLook` borrows matching tokens + TypeScale. Pass
+- **Look and body:** `ComponentContext` borrows matching tokens + TypeScale. Pass
   `tokens.with_types(&types)` to layout/tick/paint and rebuild on a look change. Bodies expand
   once per rebuild into a retained tree; ticks and anchor relayout reuse it. `Build` lends
   the stable parent key, look and declarative child; derived child keys stay stable.

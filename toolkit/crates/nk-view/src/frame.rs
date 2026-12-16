@@ -6,7 +6,7 @@ use nk_wayland::{ControlsLayout, ControlsSide};
 
 /// The frame's measures in one appearance.
 #[derive(Clone, Debug)]
-pub struct FrameStyle {
+pub struct WindowChromeStyle {
     /// The header band's height, where the title and the window controls sit.
     pub band: f64,
     /// The sidebar's distance from the window's edges.
@@ -52,7 +52,7 @@ fn number(v: &serde_json::Value, what: &str) -> Result<f64, String> {
         .ok_or_else(|| format!("components.json: no {what}"))
 }
 
-impl FrameStyle {
+impl WindowChromeStyle {
     pub fn load(e: &Exports, a: &Appearance) -> Result<Self, String> {
         let set = e.tokens(a)?;
         let h = &set.components["header"];

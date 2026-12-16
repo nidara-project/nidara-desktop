@@ -12,10 +12,10 @@
 //! alike. A tooltip is not a popover: it takes nothing (§27). It stands on `Shell` too, opened
 //! passive (`Shell::passive`: no grab) and a gap apart from what it names.
 use crate::bubble;
-use crate::components::ComponentLook;
+use crate::components::ComponentContext;
 use crate::state::{Activated, ViewState};
 use crate::view::{Key, Node};
-use crate::window::WindowLook;
+use crate::window::WindowStyle;
 use nk_a11y::{Bounds, NodeId, Role, Tree};
 use nk_text::TextBackend;
 use nk_wayland::{
@@ -238,7 +238,7 @@ impl Shell {
     pub(crate) fn place(
         &mut self,
         window: &Surface,
-        look: &WindowLook,
+        look: &WindowStyle,
         radius: f64,
     ) -> Option<bool> {
         let geometry = window.popup_overlay_geometry(self.id)?;
@@ -392,7 +392,7 @@ impl Popover {
         at: PopoverPlacement,
         keys: bool,
         first_id: NodeId,
-        look: &WindowLook,
+        look: &WindowStyle,
         text: &mut dyn TextBackend,
     ) -> Result<Self> {
         let scale = window.scale().max(1.);
@@ -440,7 +440,7 @@ impl Popover {
         &mut self,
         window: &mut Surface,
         content: Node,
-        look: &WindowLook,
+        look: &WindowStyle,
         text: &mut dyn TextBackend,
     ) -> Result<()> {
         if content == self.content {
@@ -554,7 +554,7 @@ impl Popover {
     }
 
     /// A step of what moves in it; what that activates comes back.
-    pub fn tick(&mut self, look: &WindowLook, text: &mut dyn TextBackend) -> Vec<Activated> {
+    pub fn tick(&mut self, look: &WindowStyle, text: &mut dyn TextBackend) -> Vec<Activated> {
         if !self.view.animating() {
             return vec![];
         }
@@ -564,7 +564,7 @@ impl Popover {
             .activated
     }
 
-    fn lay_out(&mut self, tokens: ComponentLook<'_>, text: &mut dyn TextBackend) {
+    fn lay_out(&mut self, tokens: ComponentContext<'_>, text: &mut dyn TextBackend) {
         let pad = tokens.tokens.popover.padding;
         let body = self.shell.body();
         self.view.layout_in(
@@ -589,7 +589,7 @@ impl Popover {
     pub fn sync(
         &mut self,
         window: &mut Surface,
-        look: &WindowLook,
+        look: &WindowStyle,
         text: &mut dyn TextBackend,
         glyphs: &mut crate::Glyphs,
     ) -> Result<bool> {
@@ -659,7 +659,7 @@ pub(crate) fn measure(
     view: &mut ViewState,
     content: &Node,
     scale: f64,
-    tokens: ComponentLook<'_>,
+    tokens: ComponentContext<'_>,
     text: &mut dyn TextBackend,
     widest: Option<f64>,
 ) -> (u32, u32) {

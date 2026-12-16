@@ -24,7 +24,7 @@ fn appearance(portal: &Portal, exports: &Exports) -> Result<DialogUpdate> {
     Ok(if portal.changed() {
         let a = portal.read()?;
         DialogUpdate {
-            appearance: Some((WindowLook::load(exports, &a)?, a.reduced_motion)),
+            appearance: Some((WindowStyle::load(exports, &a)?, a.reduced_motion)),
             ..Default::default()
         }
     } else {
@@ -290,7 +290,7 @@ fn system_sample(alert: bool, timed: bool) -> Result<DialogAnswer> {
         "System dialog sample"
     };
     let host = Window::new(
-        WindowLook::load(&exports, &a)?,
+        WindowStyle::load(&exports, &a)?,
         title,
         Box::new(ParleyBackend::with_system_fonts(Arc::new(
             FontSet::discover_required()?,

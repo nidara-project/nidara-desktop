@@ -67,13 +67,13 @@ impl Component for Dropdown {
         .down(crate::Align::Center)
         .margin_px(vertical, horizontal)
     }
-    fn frame(&self, look: ComponentLook<'_>) -> FrameSpec {
+    fn frame(&self, look: ComponentContext<'_>) -> FrameSpec {
         let (_, _, height) = look.tokens.dropdown.trigger.inset();
         FrameSpec {
             least: (0., height),
         }
     }
-    fn ink(&self, look: ComponentLook<'_>, _i: Interaction, glyph: bool) -> Option<Color> {
+    fn ink(&self, look: ComponentContext<'_>, _i: Interaction, glyph: bool) -> Option<Color> {
         let t = &look.tokens.dropdown.trigger;
         Some(if glyph { t.arrow_color } else { t.text })
     }

@@ -304,7 +304,7 @@ pub(crate) fn tab_close(
     label: String,
     action: String,
     tab: &Key,
-    look: ComponentLook<'_>,
+    look: ComponentContext<'_>,
     enabled: bool,
 ) -> Node {
     let style = look.tokens.tabs;

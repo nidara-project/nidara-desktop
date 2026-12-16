@@ -208,8 +208,8 @@ pub struct Bar {
     /// A widget's own panel (`bar_panel.rs`, #1305), never the Control Center.
     panel_id: nk::ViewId,
     widget_panel: Option<crate::bar_panel::Panel>,
-    /// It appearing and going, as the Control Center (`nk::Appear`).
-    panel_appear: nk::Appear,
+    /// It appearing and going, as the Control Center (`nk::Transition`).
+    panel_appear: nk::Transition,
     panel_moved: bool,
     /// Each widget panel's number: its writes answer only it.
     panel_generation: u64,
@@ -267,11 +267,11 @@ pub struct Bar {
     tray_replies: (Sender<TrayReply>, Receiver<TrayReply>),
     cc: crate::cc::Cc,
     /// The Control Center appearing and going: its glass forms, its content comes after
-    /// (the kit's `Appear`, #764).
-    cc_appear: nk::Appear,
+    /// (the kit's `Transition`, #764).
+    cc_appear: nk::Transition,
     cc_moved: bool,
-    /// The notification centre appearing and going, as the Control Center (`nk::Appear`).
-    nc_appear: nk::Appear,
+    /// The notification centre appearing and going, as the Control Center (`nk::Transition`).
+    nc_appear: nk::Transition,
     nc_moved: bool,
     cc_layers: std::collections::HashMap<&'static str, CcLayer>,
     cc_layers_failed: bool,
@@ -374,7 +374,7 @@ impl Bar {
             cc_id,
             panel_id,
             widget_panel: None,
-            panel_appear: nk::Appear::new(nk::AppearStyle::POP, false),
+            panel_appear: nk::Transition::new(nk::TransitionStyle::POP, false),
             panel_moved: false,
             panel_generation: 0,
             panel_due: false,
@@ -414,9 +414,9 @@ impl Bar {
             tray_menu: None,
             tray_replies: std::sync::mpsc::channel(),
             cc: crate::cc::Cc::new(),
-            cc_appear: nk::Appear::new(nk::AppearStyle::POP, false),
+            cc_appear: nk::Transition::new(nk::TransitionStyle::POP, false),
             cc_moved: false,
-            nc_appear: nk::Appear::new(nk::AppearStyle::POP, false),
+            nc_appear: nk::Transition::new(nk::TransitionStyle::POP, false),
             nc_moved: false,
             cc_layers: Default::default(),
             cc_layers_failed: false,

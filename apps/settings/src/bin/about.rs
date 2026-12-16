@@ -2,7 +2,7 @@
 use nidara_settings::{bar, routing::ACTIVATION_ARG, system_info};
 use nk::{
     Activated, ActivationRequest, Align, Button, Column, Image, Label, MenuSeparator, Node,
-    Padding, Row, Space, Type, Weight, WindowLook, WindowModel, WindowOptions,
+    Padding, Row, Space, Type, Weight, WindowModel, WindowOptions, WindowStyle,
 };
 use nk_platform::exports::Exports;
 use std::sync::mpsc;
@@ -30,7 +30,7 @@ struct About {
 }
 
 fn content(
-    look: &WindowLook,
+    look: &WindowStyle,
     labels: &[String],
     values: &[String],
     more: &str,
@@ -147,7 +147,7 @@ impl About {
 }
 
 impl WindowModel for About {
-    fn content(&self, look: &WindowLook) -> Node {
+    fn content(&self, look: &WindowStyle) -> Node {
         content(
             look,
             &self.labels,
@@ -242,7 +242,7 @@ mod tests {
     #[test]
     fn about_wraps_complete_values_beside_one_shared_key_column() {
         let exports = Exports::load(&Exports::root()).unwrap();
-        let look = nk::WindowLook::load(
+        let look = nk::WindowStyle::load(
             &exports,
             &Appearance {
                 accent: [0., 136. / 255., 1.],

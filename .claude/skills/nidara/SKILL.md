@@ -425,7 +425,7 @@ structured rejection on stdout). See `toolkit/phase0/README.md`.
 
 Any Rust program of ours learns its appearance from `toolkit/crates/nk-platform` (#1072): the
 portal, the exported tokens and strings, the token readers and the glass readers; the kit's
-`nk::WindowLook` is loaded from them (the shell's in its dark skin, `apps/shell/src/popup.rs`).
+`nk::WindowStyle` is loaded from them (the shell's in its dark skin, `apps/shell/src/popup.rs`).
 Never depend on `nidara-settings` for that — it is an application, and the shell compiled it in
 until #1072. `toolkit/CONTRACT.md` → "The platform".
 
@@ -900,7 +900,7 @@ An application window belongs to the kit's `nk_view::Window` (§13.2). At the lo
 its model, gives the window a `WindowContent` (sidebar, content, title, back/forward) on each change,
 acts on the activations `event`/`idle` give back, and calls `commit` with its Page builder
 at the end of the turn; Window owns retained rebuild scheduling and convergence.
-The window owns the rest — the frame (`FrameStyle`: the sidebar on a layer of its own over the
+The window owns the rest — the frame (`WindowChromeStyle`: the sidebar on a layer of its own over the
 page with Settings' panel glass, the content scrolling under a header band whose graded blur
 and glass buttons are layers, Hyalo's window controls on the user's side), the slide and the
 narrow mode, the band moving the window, Escape, the reader (`nk_a11y::bridge::Bridge`), the

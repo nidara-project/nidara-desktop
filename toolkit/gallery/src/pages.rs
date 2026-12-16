@@ -286,7 +286,7 @@ pub fn view(m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> View {
         )
         .selected(m.page == i)
     });
-    // The kit's sidebar; the window's frame (nk-view FrameStyle) puts it in its glass.
+    // The kit's sidebar; the window's frame (nk-view WindowChromeStyle) puts it in its glass.
     let sidebar = nk::SidebarList::new("side/pages").entries(nav);
     let (id, title, _) = PAGES[m.page.min(PAGES.len() - 1)];
     let mut body = vec![header(id, cat, t)];

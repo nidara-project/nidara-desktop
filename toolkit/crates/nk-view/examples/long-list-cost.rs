@@ -46,7 +46,7 @@ fn main() -> Result<(), String> {
         font: "Noto Sans 11".into(),
         text_scale: 1.,
     };
-    let look = WindowLook::load(&exports, &appearance)?;
+    let look = WindowStyle::load(&exports, &appearance)?;
     let mut backend = ParleyBackend::with_system_fonts(Arc::new(FontSet::discover_required()?))?;
     for scale in [1., 1.25] {
         let mut state = ViewState::new(100);

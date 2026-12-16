@@ -16,7 +16,7 @@
 //! Measures and timing are `toolkit/tokens/tooltip.json`'s.
 use crate::popover::Shell;
 use crate::tokens::TooltipStyle;
-use crate::window::WindowLook;
+use crate::window::WindowStyle;
 use crate::{Type, Weight};
 use nk_text::{Layout, TextBackend};
 use nk_wayland::{PopupEvent, PopupId, PopupSide, Result, Surface};
@@ -110,7 +110,7 @@ impl Tooltip {
     /// `pointing`, with a pointer toward it.
     pub fn open(
         window: &mut Surface,
-        look: &WindowLook,
+        look: &WindowStyle,
         backend: &mut dyn TextBackend,
         text: &str,
         anchor: [i32; 4],
@@ -181,7 +181,7 @@ impl Tooltip {
     }
 
     /// Paints it for the place Hyalo gave it, when anything changed.
-    pub fn sync(&mut self, window: &mut Surface, look: &WindowLook) -> Result<()> {
+    pub fn sync(&mut self, window: &mut Surface, look: &WindowStyle) -> Result<()> {
         let style = look.tokens.tooltip;
         match self.shell.place(window, look, style.radius) {
             None => return Ok(()),

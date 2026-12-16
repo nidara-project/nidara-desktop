@@ -10,7 +10,7 @@
 //! An owner in the page is the window's to open (VIEW.md §13.9): its list is a popup over the
 //! window, and the app hears only the selection.
 use crate::components::{HostRequest, ListSpec, Request as ComponentRequest};
-use crate::frame::FrameStyle;
+use crate::frame::WindowChromeStyle;
 use crate::host::{Glyphs, Type, TypeScale, Weight};
 use crate::host_view::requests::{Convergence, OverlayRequest};
 use crate::host_view::{Host, HostView, Takes, ViewId};
@@ -103,15 +103,15 @@ enum MenuRequest {
 /// What the window paints with in one appearance: the kit's tokens and type, Settings' panel
 /// glass, the frame's measures and the window's background.
 #[derive(Clone)]
-pub struct WindowLook {
+pub struct WindowStyle {
     pub tokens: Tokens,
     pub types: TypeScale,
     pub panel: PanelMaterial,
-    pub frame: FrameStyle,
+    pub frame: WindowChromeStyle,
     pub background: [f64; 3],
     pub dark: bool,
 }
-impl WindowLook {
+impl WindowStyle {
     pub fn load(e: &Exports, a: &Appearance) -> std::result::Result<Self, String> {
         let set = e.tokens(a)?;
         let bg = nk_platform::styles::colour(&set, "--nidara-bg")?.components;
@@ -119,7 +119,7 @@ impl WindowLook {
             tokens: Tokens::load(e, a)?,
             types: TypeScale::load(e, a)?,
             panel: PanelMaterial::load(e.glass.clone(), a.dark, a.reduce_transparency)?,
-            frame: FrameStyle::load(e, a)?,
+            frame: WindowChromeStyle::load(e, a)?,
             background: [bg[0] as f64, bg[1] as f64, bg[2] as f64],
             dark: a.dark,
         })
@@ -177,7 +177,7 @@ pub struct Window {
     suspended: bool,
     active: bool,
     focus_restore: Option<crate::state::FocusLease>,
-    look: WindowLook,
+    look: WindowStyle,
     name: String,
     text: Box<dyn TextBackend>,
     glyphs: Glyphs,
@@ -298,7 +298,7 @@ impl Window {
 
     /// `name` is the window's for readers.
     pub fn new(
-        look: WindowLook,
+        look: WindowStyle,
         name: impl Into<String>,
         text: Box<dyn TextBackend>,
         glyphs: Glyphs,
@@ -417,7 +417,7 @@ impl Window {
     pub(crate) fn font_catalogue(&self) -> Option<Box<dyn nk_text::FontCatalogue>> {
         self.text.font_catalogue()
     }
-    pub fn look(&self) -> &WindowLook {
+    pub fn look(&self) -> &WindowStyle {
         &self.look
     }
     /// Replace the images resolved by picture identifiers in the current page.
@@ -433,7 +433,7 @@ impl Window {
         self.paint_dirty = true;
     }
     /// A new appearance from the portal.
-    pub fn set_look(&mut self, look: WindowLook, reduced: bool) {
+    pub fn set_look(&mut self, look: WindowStyle, reduced: bool) {
         self.look = look;
         self.reduced = reduced;
         for id in [self.page_view, self.band_view] {
@@ -1939,7 +1939,7 @@ impl Window {
                 if has_band && self.band_layer.is_none() {
                     // No layers (D5): the band in the window itself, opaque, over the content.
                     let f = &self.look.frame;
-                    let opaque = FrameStyle {
+                    let opaque = WindowChromeStyle {
                         opaque: true,
                         ..f.clone()
                     };

@@ -2,7 +2,7 @@
 //! Source-port pilot for Plain's note-list selection. See ../PLAIN-NOTES.md.
 use nk::{
     Activated, ActivationRequest, Key, Node, Padding, Space, Type, TypeScale, Value, Weight,
-    WindowLook, WindowModel, WindowOptions,
+    WindowModel, WindowOptions, WindowStyle,
 };
 
 struct Note {
@@ -74,7 +74,7 @@ impl Notes {
 }
 
 impl WindowModel for Notes {
-    fn content(&self, look: &WindowLook) -> Node {
+    fn content(&self, look: &WindowStyle) -> Node {
         let body = look.types.style(Type::Body, Weight::Regular);
         let search = nk::SearchEntry::new(
             "notes/search",

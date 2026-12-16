@@ -52,7 +52,7 @@ impl Component for MenuRow {
         .down(crate::Align::Center)
         .margin_px(y, x)
     }
-    fn frame(&self, look: ComponentLook<'_>) -> FrameSpec {
+    fn frame(&self, look: ComponentContext<'_>) -> FrameSpec {
         FrameSpec {
             least: (0., look.tokens.dropdown.menu.row_inset().2),
         }
@@ -71,7 +71,7 @@ impl Component for MenuRow {
         };
         n.states.checked = self.mark != RowMark::Option && self.selected;
     }
-    fn ink(&self, look: ComponentLook<'_>, i: Interaction, _glyph: bool) -> Option<Color> {
+    fn ink(&self, look: ComponentContext<'_>, i: Interaction, _glyph: bool) -> Option<Color> {
         let m = &look.tokens.dropdown.menu;
         Some(if !i.enabled {
             look.tokens.look.disabled

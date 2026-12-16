@@ -24,7 +24,7 @@ impl Component for Spinner {
             .across(crate::Align::Center)
             .down(crate::Align::Center)
     }
-    fn frame(&self, _look: ComponentLook<'_>) -> FrameSpec {
+    fn frame(&self, _look: ComponentContext<'_>) -> FrameSpec {
         FrameSpec {
             least: (self.size, self.size),
         }

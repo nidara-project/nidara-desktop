@@ -4,7 +4,7 @@ use super::window;
 use crate::assemblies::{Dialog, DialogAnswer, DialogContent};
 use crate::{
     Activated, ActivationRequest, CloseRequest, Entry, Node, Spacer, Value, Window, WindowContent,
-    WindowLook, WindowModel, WindowOptions,
+    WindowModel, WindowOptions, WindowStyle,
 };
 use nk_wayland::{Application, Event, Frame, Material, Options, Painted, Result, Surface};
 use std::time::Instant;
@@ -127,7 +127,7 @@ struct Note {
 }
 
 impl WindowModel for Note {
-    fn content(&self, _: &WindowLook) -> Node {
+    fn content(&self, _: &WindowStyle) -> Node {
         Entry::new("note", "Note", "edit", &self.draft)
             .submit("keep")
             .into()

@@ -161,7 +161,7 @@ impl Component for TimeField {
         .down(crate::Align::Center)
         .margin_px(s.border, s.padding_x + s.border)
     }
-    fn frame(&self, look: ComponentLook<'_>) -> FrameSpec {
+    fn frame(&self, look: ComponentContext<'_>) -> FrameSpec {
         FrameSpec {
             least: (0., look.tokens.entry.min_height),
         }

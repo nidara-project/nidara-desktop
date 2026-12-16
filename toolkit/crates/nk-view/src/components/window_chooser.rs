@@ -50,7 +50,7 @@ pub struct WindowChooser {
 
 impl WindowChooser {
     /// How many across: the windows, up to the tokens' columns.
-    pub fn columns(&self, look: ComponentLook<'_>) -> usize {
+    pub fn columns(&self, look: ComponentContext<'_>) -> usize {
         self.windows.len().clamp(1, look.tokens.chooser.columns)
     }
 
@@ -225,7 +225,7 @@ impl Component for WindowTile {
             columns: self.columns,
         }
     }
-    fn ink(&self, look: ComponentLook<'_>, i: Interaction, _glyph: bool) -> Option<Color> {
+    fn ink(&self, look: ComponentContext<'_>, i: Interaction, _glyph: bool) -> Option<Color> {
         let m = &look.tokens.dropdown.menu;
         Some(if !i.enabled {
             look.tokens.look.disabled

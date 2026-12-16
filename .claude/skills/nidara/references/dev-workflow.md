@@ -342,7 +342,7 @@ greetd. The pieces:
   for the login screen are added in Settings, "for all users". The installer's copied Wi-Fi
   is restricted to the new user, so it connects after login, not on the login screen.
   Pre-login joining is for domain accounts, if Nidara ever has them.
-- **Accessibility (`access.rs`):** large text (a second `WindowLook` at 1.25× the text scale,
+- **Accessibility (`access.rs`):** large text (a second `WindowStyle` at 1.25× the text scale,
   `Kit::look()` picks it; the other people's buttons widen with it) and the screen reader
   (Orca, offered only when installed — an optdepend here, installed by default by nidara-iso's
   base.json, because a blind person cannot install it without it; started for

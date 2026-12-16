@@ -258,7 +258,7 @@ impl Component for EditableField {
             viewport
         }
     }
-    fn frame(&self, look: ComponentLook<'_>) -> FrameSpec {
+    fn frame(&self, look: ComponentContext<'_>) -> FrameSpec {
         let s = &look.tokens.entry;
         FrameSpec {
             least: (
