@@ -20,15 +20,14 @@ The explicit native executable roles are:
 | Executable | Operations without external consent |
 | --- | --- |
 | `/usr/bin/nidara-settings` | configuration, native pin layout, app icons, app autostart and new-marker acknowledgement |
-| `/usr/lib/nidara/nidara-settings` (dedicated TS host; not installed since #1103 8z) | activate only a mapped native Wayland window belonging to its authenticated PID |
 | `/usr/bin/nidara-sessiond` | configuration, power, night light |
 | `/usr/bin/nidara-shell` (future Rust) | windows, close requests, minimize target rectangles, native pin layout, app icons, app launch, autostart and new-marker acknowledgement |
 | `/usr/bin/nidara-apps` (future native launcher) | native pin layout, app launch and new-marker acknowledgement (A3); no autostart/capture/windows/general config/spawn |
-| `/usr/lib/nidara/nidara-shell` (existing dedicated TS host) | windows, close, minimize targets, configuration, capture, output layout, night light |
 
-The installed dedicated TS shell and Settings hosts are explicit compatibility
-exceptions; their existing Request/agent gates remain unchanged. Generic interpreters, other
-GJS hosts and computer-use helpers do not gain this role.
+The TS shell's and TS Settings' hosts (`/usr/lib/nidara/nidara-shell`,
+`/usr/lib/nidara/nidara-settings`) held roles of their own until #1204; they are no
+longer installed and their paths are no role. Generic interpreters, GJS hosts and
+computer-use helpers gain no role.
 A known path must match the running inode/device, and the file and every parent
 must be root-owned, without group/world write permission or symlinks. Missing,
 deleted or replaced executables cannot acquire trust. Checkout builds are external
@@ -82,8 +81,9 @@ installed-session check; checkout/headless tests alone do not prove it.
 
 Development grants live only in `/etc/nidara/access.d/*.conf`. Format is one
 `role<TAB>uid<TAB>/absolute/executable/path` per line; blank lines and lines
-starting with `#` are ignored. Roles are `legacy-shell`, `legacy-settings`, `shell`, `settings` and `session`,
-with exactly the permissions above. UID is decimal and applies only
+starting with `#` are ignored. Roles are `shell`, `settings`, `session` and `launcher`,
+with exactly the permissions above; a `legacy-shell` or `legacy-settings` line, from a
+file written before #1204, parses and grants nothing. UID is decimal and applies only
 to that Unix user. Paths are exact, with spaces allowed, no glob/alias/dot/dotdot
 components, and no interpreter/script inference. The directory and its parents
 must be root-owned, not group/world writable and not symlinks. Files must be
@@ -134,19 +134,17 @@ Current client inventory (source review, no live-session inspection):
 
 | Client/source | IPC it sends | Required role |
 | --- | --- | --- |
-| TS `HyaloState.ts` | windows/workspaces/version/cursor reads; Do focus/workspace/move/minimize/float/tile/pseudo/pin/fullscreen/maximize/center/float-all/tile-all/set-workspace-mode/special/refocus-pointer/cursor-visible/set-cursor; minimize_targets; reload_config; screenshot | LegacyShell |
-| TS `hyalo-settings.ts`, `hyalo-ipc.ts` | config/outputs/event_stream reads; settings patches (cursor/input/effects/etc.), night_light, set_output | LegacyShell (these modules execute in the shell) |
 | sessiond `config/followers.rs`, `hyalo.rs` | config/events reads; cursor and idle settings patches; night_light | Session |
 | sessiond Power1/brightness | power_info/events/cursor reads; power_lock, power_wake | Session |
 | native Settings | Config1 Set/Apply; Display1 bus transaction methods (no direct JSON socket requests) | Settings for Config1 |
 | display selector | Display1 bus Validate/Preview/Confirm/Cancel; no direct JSON socket requests | existing Display1 lease/transaction rules |
-| legacy TS Settings (`ui/settings/app.ts`) | Do focus-window of its own mapped native Wayland window on relaunch | LegacySettings; PID from Wayland credentials must match IPC peer, never app-id/title/X11 PID |
 | nidara-wm/nidara-update | ReloadConfig (or Do reload-config); manual DPMS | reload public as file watcher already reloads; DPMS needs consent |
 | CLI, GJS helpers, MCP | any public entry they call | External (read or explicit consent) |
 
 No client in this inventory needs public quit or Do spawn without consent.
-The TS host is trusted only at its dedicated installed executable path, never
-by the JS entry file, SettingsNative owner name or generic interpreter identity.
+The TS shell and TS Settings, with their rows here, went in #1204. No executable is
+trusted by a JS entry file, a SettingsNative owner name or a generic interpreter
+identity.
 
 Applications1 A1 adds EditPins and AppIcon operations. External callers require
 computer-control plus config-write for both, checked at the effect. The native

@@ -534,6 +534,8 @@ sudo rm -rf /usr/share/nidara/ui/ags-v3
 # The GJS Settings is gone (#1103 8z): its bundle and its runner leave with it.
 sudo rm -rf /usr/share/nidara/ui/settings
 sudo rm -f /usr/lib/nidara/nidara-settings
+# The TS shell's runner (#1204): a GJS host that ran any script it was given.
+sudo rm -f /usr/lib/nidara/nidara-shell
 # Replaced whole, so a file the export no longer writes does not linger.
 sudo rm -rf /usr/share/nidara/settings-data
 sudo cp -r "$REPO_DIR/build/settings-data" /usr/share/nidara/settings-data
@@ -620,14 +622,11 @@ HOST_BUILD="$(mktemp -d)"
 "$REPO_DIR/lib/nidara-host/build.sh" "$HOST_BUILD"
 for host in "$HOST_BUILD"/nidara-*; do
     [ "${host##*/}" = nidara-installer ] && continue
-    # Settings is the native application since #1103 8z.
-    [ "${host##*/}" = nidara-settings ] && continue
     sudo install -Dm755 "$host" "/usr/lib/nidara/${host##*/}"
 done
 rm -rf "$HOST_BUILD"
 
-# The native nidara-ipc client is built with sessiond below. Its default TS
-# Request(as) compatibility route stays unchanged; Rust sessions opt in explicitly.
+# The native nidara-ipc client is built with sessiond below.
 
 # Compile the synthetic-pointer backend (nidara-input): a tiny zwlr_virtual_pointer_v1
 # Wayland client. wayland-scanner generates the protocol glue from wlr-protocols, then cc

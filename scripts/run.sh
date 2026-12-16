@@ -4,15 +4,13 @@
 #
 #   scripts/run.sh <entry.ts> [application args…]
 #
-# The dev loop's engine: bin/nidara-ui calls this when ~/.config/nidara/.dev
-# exists, and `npm run dev` is the same thing by hand. It bundles the entry with
-# scripts/bundle.sh (same flags as a release build — dev and prod must not
-# diverge in the transform), drops the JS in $XDG_RUNTIME_DIR and runs it.
-# The shell embeds libgjs in its private native host; other entries use gjs.
+# It bundles the entry with scripts/bundle.sh (same flags as a release build —
+# dev and prod must not diverge in the transform), drops the JS in
+# $XDG_RUNTIME_DIR and runs it with gjs.
 #
 # ⚠️ LD_PRELOAD is set HERE for the same reason bundle.sh writes it into the
-# wrapper: without libgtk4-layer-shell the shell boots with no bar and no dock,
-# and says nothing about why.
+# wrapper: a layer surface without libgtk4-layer-shell does not appear, and
+# nothing says why.
 # ⚠️ The kit is loaded at RUNTIME, as the release does (#108 phase 3): the kit's
 # modules are compiled into ui/lib/nidara-kit/build/js on every run and the
 # bundle imports them from there — the checkout's kit, never the installed one.
@@ -46,8 +44,4 @@ if [ -z "$layer_shell" ]; then
 fi
 
 cd "$entry_dir"
-if [ "$entry_abs" = "$(dirname "$here")/ui/shell/app.ts" ]; then
-    "$(dirname "$here")/lib/nidara-host/build.sh"
-    exec env LD_PRELOAD="$layer_shell" "$(dirname "$here")/lib/nidara-host/build/nidara-shell" "$out" "$@"
-fi
 exec env LD_PRELOAD="$layer_shell" gjs -m "$out" "$@"

@@ -16,8 +16,6 @@ DIRECTORY = '/etc/nidara/access.d'
 def grants(repo, uid):
     repo = Path(repo).resolve(strict=True)
     paths = [
-        ('legacy-shell', 'lib/nidara-host/build/nidara-shell'),
-        ('legacy-settings', 'lib/nidara-host/build/nidara-settings'),
         ('settings', 'toolkit/target/release/nidara-settings-view'),
         ('session', 'session/target/release/nidara-sessiond'),
     ]

@@ -69,19 +69,15 @@ busctl --user call org.nidara.Shell /org/nidara/Shell \
 ```
 
 **Use `nidara-ipc <cmd>`.** The installed client is Rust (`session/ipc/`), built
-with the session workspace by install.sh and PKGBUILD. Rust is the default (#1017).
-Explicit TS compatibility sends exact argv to `org.nidara.Shell.Request(as) → s`,
-with verbatim reply plus newline. One leading `--`
-is still accepted. `bin/nidara-ipc.c` remains only for the unchanged TS headless smoke fixture;
-installation no longer compiles it.
+with the session workspace by install.sh and PKGBUILD. Its routes are native only: the
+TS shell's `org.nidara.Shell.Request(as) → s` route and the C client `bin/nidara-ipc.c`
+went with the TS shell in #1204. One leading `--` is still accepted.
 
 ### The native Rust routes (#959 B)
 
-Native owners are selected by default, including with no environment variable (#1017).
-`NIDARA_SESSION=ts` or `--session=ts` explicitly selects compatibility; unknown
-environment values warn and use Rust. An explicit --session option overrides the environment. An invalid explicit --session value still exits 2.
-Never infer the session from HYALO_SOCKET (TS also runs on Hyalo),
-and never retry or fall back between TS and Rust after a failure. The Rust session launcher
+Native owners are the only route since #1204. `--session=rust` is accepted for old
+scripts; `--session=ts` or any other value exits 2; a `NIDARA_SESSION` other than `rust`
+only warns. Never retry or fall back after a failure. The Rust session launcher
 sets the mode and selects this checkout's built client on its private PATH. Missing services
 are not auto-activated: the client pins each D-Bus call to the resolved unique owner.
 

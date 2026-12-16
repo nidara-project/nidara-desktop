@@ -37,7 +37,8 @@ def denied(reply):
     assert reply['error'], reply
 
 if '--legacy-settings' in sys.argv:
-    # Two real Wayland clients: only one belongs to the registered Settings peer.
+    # A dev file may still name the TS Settings' role (#1204): it parses and grants
+    # nothing, so even the caller's OWN window cannot be activated through it.
     os.environ['WAYLAND_DISPLAY'] = paths[0].name.removeprefix('nidara-hyalo.').removesuffix('.sock')
     os.environ['GDK_BACKEND'] = 'wayland'
     os.environ['GTK_A11Y'] = 'none'  # focus/ownership fixture, no accessibility claim
@@ -45,7 +46,7 @@ if '--legacy-settings' in sys.argv:
     gi.require_version('Gtk', '4.0')
     from gi.repository import Gtk, GLib
     Gtk.init()
-    window = Gtk.Window(title='Legacy Settings IPC fixture')
+    window = Gtk.Window(title='Removed legacy role IPC fixture')
     window.set_default_size(140, 100)
     window.present()
     other_code = "import gi; gi.require_version('Gtk','4.0'); from gi.repository import Gtk,GLib; Gtk.init(); w=Gtk.Window(title='Other process IPC fixture'); w.present(); GLib.MainLoop().run()"
@@ -62,13 +63,11 @@ if '--legacy-settings' in sys.argv:
                 break
             assert time.monotonic() < until, windows
             time.sleep(.02)
-        assert 'ok' in call({'request': 'do', 'command': f"focus-window {own['id']}"})
-        assert next(w for w in call({'request': 'windows'})['ok']['windows'] if w['id'] == own['id'])['focused']
+        denied(call({'request': 'do', 'command': f"focus-window {own['id']}"}))
         denied(call({'request': 'do', 'command': f"focus-window {foreign['id']}"}))
         denied(call({'request': 'do', 'command': f"close-window {own['id']}"}))
         denied(call({'request': 'settings', 'patch': {'idle': {'screen_off': 0}}}))
-        assert next(w for w in call({'request': 'windows'})['ok']['windows'] if w['id'] == own['id'])['focused']
-        print('PASS: LegacySettings activates its own real Wayland window with control off; foreign-window focus, own close and configuration remain denied')
+        print('PASS: a legacy-settings grant holds nothing: own and foreign focus, close and configuration denied')
     finally:
         window.destroy()
         other.terminate()
@@ -112,16 +111,11 @@ if '--trusted-settings' in sys.argv or '--config-denied' in sys.argv:
     sys.exit(0)
 
 if '--trusted-shell' in sys.argv:
-    # The namespace-only fixture grants this copied executable LegacyShell.
-    # These are the actual request families sent by the existing TS shell.
+    # The namespace-only fixture grants this copied executable the shell role.
     for req in [
         {'request': 'do', 'command': 'focus-window 4294967295'},
         {'request': 'minimize_targets', 'output': 'nonexistent', 'namespace': 'test', 'targets': {}},
         {'request': 'reload_config'},
-        {'request': 'settings', 'patch': {'idle': {'screen_off': 0}}},
-        {'request': 'night_light', 'temperature': None},
-        {'request': 'set_output', 'name': 'nonexistent'},
-        {'request': 'screenshot', 'path': str(out / 'trusted-shell.png')},
     ]:
         reply = call(req)
         assert reply.get('code') != 'AccessDenied', (req, reply)
@@ -130,7 +124,7 @@ if '--trusted-shell' in sys.argv:
     config = Path('/etc/nidara/access.d/dev-0.conf')
     original = config.read_text()
     req = {'request': 'do', 'command': 'focus-window 4294967295'}
-    config.write_text('legacy-shell\t1\t/work/fixture/python\n')
+    config.write_text('shell\t1\t/work/fixture/python\n')
     denied(call(req))
     config.write_text(original)
     assert call(req).get('code') != 'AccessDenied'
@@ -149,7 +143,7 @@ if '--trusted-shell' in sys.argv:
     replacement.chmod(0o755)
     replacement.replace(executable)
     denied(call(req))  # the old running executable is now deleted; no cached privilege
-    print('PASS: explicitly registered LegacyShell can send every existing TS request family with control disabled; UID mismatch, revocation, unsafe mode and executable replacement deny on the same socket; quit/spawn remain denied')
+    print('PASS: an explicitly registered shell can control windows with control disabled; UID mismatch, revocation, unsafe mode and executable replacement deny on the same socket; quit/spawn remain denied')
     sys.exit(0)
 
 for req in [

@@ -8,9 +8,9 @@ default features and selects `tokio`, then enters its own runtime. Do not force
 Tokio on the toolkit's existing blocking zbus clients.
 
 Bus name `org.nidara.Shell`, path `/org/nidara/Shell`, interface
-`org.nidara.Shell1`. This replaces neither the TS `org.nidara.Shell.Request(as)`
-interface nor any service inside sessiond. The CLI selects the session explicitly;
-it never tries the TS method when Shell1 is missing or refuses a request.
+`org.nidara.Shell1`. It replaces no service inside sessiond. The TS shell's `org.nidara.Shell.Request(as)`
+went with it (#1204); the CLI never calls it, even when Shell1 is missing or refuses
+a request.
 
 | Member | Signature / meaning |
 | --- | --- |

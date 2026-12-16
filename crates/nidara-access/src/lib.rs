@@ -55,8 +55,6 @@ enum Role {
     Settings,
     Session,
     Shell,
-    LegacyShell,
-    LegacySettings,
     Launcher,
 }
 
@@ -87,7 +85,6 @@ fn permitted(role: Role, op: Operation, consent: Consent) -> bool {
         return role == Role::Shell;
     }
     let own = match role {
-        Role::LegacySettings => matches!(op, ActivateOwnWindow),
         Role::Settings => matches!(
             op,
             Configure
@@ -111,18 +108,6 @@ fn permitted(role: Role, op: Operation, consent: Consent) -> bool {
                 | AppLaunch
                 | AppAutostart
                 | AppAcknowledge
-        ),
-        // Compatibility for the dedicated installed TS shell host. Generic GJS hosts
-        // and computer-use helpers never receive this role.
-        Role::LegacyShell => matches!(
-            op,
-            WindowControl
-                | CloseWindow
-                | MinimizeTargets
-                | Configure
-                | Capture
-                | Outputs
-                | NightLight
         ),
         Role::External => false,
     };
@@ -219,8 +204,6 @@ impl Peer {
             Some("/usr/bin/nidara-sessiond") => Some(Role::Session),
             Some("/usr/bin/nidara-shell") => Some(Role::Shell),
             Some("/usr/bin/nidara-apps") => Some(Role::Launcher),
-            Some("/usr/lib/nidara/nidara-shell") => Some(Role::LegacyShell),
-            Some("/usr/lib/nidara/nidara-settings") => Some(Role::LegacySettings),
             _ => None,
         };
         let role = if let Some(role) = installed_role {
@@ -253,7 +236,7 @@ impl Peer {
         Ok(role)
     }
     /// The compositor supplies a PID from the Wayland connection, never app-id/title
-    /// or an X11 _NET_WM_PID. Legacy Settings may activate only its own native window.
+    /// or an X11 _NET_WM_PID. No role holds own-window activation since the TS Settings went (#1204).
     /// The process, pinned for the connection.
     pub fn pid(&self) -> u32 {
         self.pid
@@ -380,8 +363,6 @@ mod tests {
             Role::External,
             Role::Settings,
             Role::Session,
-            Role::LegacyShell,
-            Role::LegacySettings,
             Role::Launcher,
         ] {
             assert!(!permitted(role, Operation::SessionPrompt, control));
@@ -401,14 +382,7 @@ mod tests {
             capture: true,
             close: true,
         };
-        for role in [
-            Role::External,
-            Role::Session,
-            Role::Shell,
-            Role::LegacyShell,
-            Role::LegacySettings,
-            Role::Launcher,
-        ] {
+        for role in [Role::External, Role::Session, Role::Shell, Role::Launcher] {
             assert!(
                 !permitted(role, Operation::ChangeConsent, all),
                 "{role:?} with every gate open"
@@ -538,56 +512,20 @@ mod tests {
         ));
     }
     #[test]
-    fn legacy_shell_inventory_requires_exact_role_not_the_cli_or_generic_interpreter() {
+    fn removed_ts_hosts_hold_nothing() {
+        // The TS shell's runner ran any script it was given; its path is no role.
         for op in [
             Operation::WindowControl,
             Operation::CloseWindow,
-            Operation::MinimizeTargets,
             Operation::Configure,
             Operation::Capture,
             Operation::Outputs,
-            Operation::NightLight,
+            Operation::ActivateOwnWindow,
         ] {
             assert!(
                 !permitted(Role::External, op, Consent::default()),
                 "external caller: {op:?}"
             );
-            assert!(
-                permitted(Role::LegacyShell, op, Consent::default()),
-                "legacy shell needs {op:?}"
-            );
-        }
-        assert!(!permitted(
-            Role::LegacyShell,
-            Operation::Spawn,
-            Consent::default()
-        ));
-        assert!(!permitted(
-            Role::LegacyShell,
-            Operation::EndSession,
-            Consent::default()
-        ));
-        assert!(permitted(
-            Role::Session,
-            Operation::Power,
-            Consent::default()
-        ));
-    }
-    #[test]
-    fn legacy_settings_has_no_general_window_or_config_privilege() {
-        assert!(permitted(
-            Role::LegacySettings,
-            Operation::ActivateOwnWindow,
-            Consent::default()
-        ));
-        for op in [
-            Operation::WindowControl,
-            Operation::CloseWindow,
-            Operation::Configure,
-            Operation::Capture,
-            Operation::Spawn,
-        ] {
-            assert!(!permitted(Role::LegacySettings, op, Consent::default()));
         }
         let peer = Peer::from_credentials(std::process::id(), unsafe { libc::geteuid() }).unwrap();
         assert!(peer.authorize_own_window(None).is_err());
@@ -598,6 +536,11 @@ mod tests {
                 .is_err(),
             "an external executable still needs its role"
         );
+        assert!(permitted(
+            Role::Session,
+            Operation::Power,
+            Consent::default()
+        ));
     }
     #[test]
     fn socket_uses_real_credentials_and_no_cli_trust() {

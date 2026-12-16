@@ -186,8 +186,8 @@ the effect. Claiming SettingsNative or invoking an interpreter grants nothing.
 The A1 operations are EditPins and AppIcon: native Shell/Settings may use
 both; the narrow installed `/usr/bin/nidara-apps` Launcher role may only EditPins.
 External callers need computer-control AND config-write. Launcher does not gain
-window control, capture, close, arbitrary config or spawn. Session/LegacySettings
-also gain none of these operations. No development grants are installed here;
+window control, capture, close, arbitrary config or spawn. Session
+also gains none of these operations. No development grants are installed here;
 the Launcher path becomes active only when D4 ships that native executable;
 actual future launcher dev registration must be explicit. The original A policy
 for Hyalo/Config1 remains unchanged. This is cooperative same-UID consent, not a
