@@ -305,8 +305,8 @@ The references are short and load-on-demand. Don't try to hold the whole project
 Super+Shift+R                            # restart the Rust shell (systemctl --user restart nidara-shell.service)
 journalctl --user -u nidara-shell -u 'wayland-wm@*' -f   # the shell's and Hyalo's logs
 killall nidara-shell                              # nuke a stuck shell when the restart misbehaves
-cd ui/shell && npm run typecheck        # local typecheck (needs the git-ignored @girs/)
-cd ui/shell && npm run build            # SCSS compile + scripts/bundle.sh (needs the `esbuild` package)
+cd ui/shell && npx --yes -p typescript@5.7.3 tsc --noEmit -p tsconfig.json   # local typecheck (needs the git-ignored @girs/)
+cd ui/lib && npm install && npm run build   # the kit's sheet + modules (needs the `esbuild` package)
 nidara-ipc listActions                  # discover the shell's IPC surface (JSON)
 nidara-ipc dumpState                    # live shell state as JSON (overlays, version, effective compositor layout `compositorLayout`…)
 nidara-ipc describeConfig               # agent-facing settings: schema + current values (JSON)

@@ -214,15 +214,13 @@ jobs:
       # load it at runtime ahead of their own, so it is no longer compiled as part
       # of any of them — a break in it would otherwise reach nobody's compile.
       - name: Compile the kit's sheet (must succeed)
-        working-directory: ui/shell
-        run: npx --yes sass@1.97.3 --no-charset ../lib/nidara-kit/styles/kit.scss /tmp/kit.css
+        run: npx --yes sass@1.97.3 --no-charset ui/lib/nidara-kit/styles/kit.scss /tmp/kit.css
 
       # The installer's sheet: that bundle
       # ships only on the live medium, so a break in it is invisible until an ISO
       # is booted — the longest feedback loop in the project.
       - name: Compile the installer SCSS (must succeed)
-        working-directory: ui/shell
-        run: npx --yes sass@1.97.3 --no-charset ../installer/style.scss /tmp/installer.css
+        run: npx --yes sass@1.97.3 --no-charset ui/installer/style.scss /tmp/installer.css
 
       # Compiling is not the same as being PAINTABLE. A bundle that borrows a kit
       # widget also borrows the `--nidara-*` tokens its rules name, and an

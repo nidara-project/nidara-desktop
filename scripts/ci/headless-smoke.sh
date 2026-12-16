@@ -103,21 +103,19 @@ phase_bundle() {
     for host in "$REPO"/build/nidara-host/nidara-*; do
         install -Dm755 "$host" "/usr/lib/nidara/${host##*/}"
     done
-    cd "$REPO/ui/shell"
+    cd "$REPO/ui/lib"
     log "npm install…"
     npm install
     log "sass…"
-    # The kit's sheet first: the shell loads it at runtime from the source tree
-    # (ui/lib/nidara-kit/kit.css, next to NIDARA_SHELL_ROOT) — tech-debt #108 phase 2.
-    npx sass --no-charset ../lib/nidara-kit/styles/kit.scss ../lib/nidara-kit/kit.css && sed -i '/@charset/d' ../lib/nidara-kit/kit.css
-    npx sass --no-charset style.scss style.css && sed -i '/@charset/d' style.css
+    npx sass --no-charset nidara-kit/styles/kit.scss nidara-kit/kit.css && sed -i '/@charset/d' nidara-kit/kit.css
+    cd "$REPO/ui/shell"
     log "bundle…"
     mkdir -p build
     # The kit is loaded at runtime (#108 phase 3), from the checkout here — the
     # same modules a release installs at /usr/share/nidara-kit/js.
     node "$REPO/scripts/bundle.mjs" kit "$REPO/ui/lib/nidara-kit/build/js"
     "$REPO/scripts/bundle.sh" app.ts build/nidara --native-host=nidara-shell --kit-external="$REPO/ui/lib/nidara-kit/build/js"
-    npx sass --no-charset ../settings/style.scss ../settings/style.css
+    "$REPO/ui/lib/node_modules/.bin/sass" --no-charset ../settings/style.scss ../settings/style.css
     ( cd ../settings; mkdir -p build; "$REPO/scripts/bundle.sh" app.ts build/nidara-settings --native-host=nidara-settings --kit-external="$REPO/ui/lib/nidara-kit/build/js" )
     log "bundle OK: $(du -h build/nidara | cut -f1)"
 }
