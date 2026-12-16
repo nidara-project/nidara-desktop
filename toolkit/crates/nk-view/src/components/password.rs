@@ -207,7 +207,7 @@ impl Component for PasswordEntry {
         ))
     }
 
-    fn frame(&self, look: ComponentLook<'_>) -> FrameSpec {
+    fn frame(&self, look: ComponentContext<'_>) -> FrameSpec {
         let style = &look.tokens.entry;
         if self.bare {
             return FrameSpec {
@@ -508,7 +508,7 @@ impl Component for PasswordSubmit {
             .down(crate::Align::Center)
             .margin_px(t.border, t.padding_x + t.border)
     }
-    fn frame(&self, look: ComponentLook<'_>) -> FrameSpec {
+    fn frame(&self, look: ComponentContext<'_>) -> FrameSpec {
         FrameSpec {
             least: (0., look.tokens.entry.min_height),
         }
@@ -575,7 +575,7 @@ impl Component for SubmitButton {
         };
         super::search::round_wash_body(cx, Node::icon(cx.key("glyph"), icon.clone(), t.icon_size))
     }
-    fn frame(&self, look: ComponentLook<'_>) -> FrameSpec {
+    fn frame(&self, look: ComponentContext<'_>) -> FrameSpec {
         super::search::round_wash_frame(look)
     }
     fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {

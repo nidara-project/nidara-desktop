@@ -2,7 +2,7 @@
 //! The window loop for a single page built from an application's model.
 
 use crate::{
-    Activated, Glyphs, Node, Space, Spacer, Window, WindowAppearance, WindowContent, WindowLook,
+    Activated, Glyphs, Node, Space, Spacer, Window, WindowAppearance, WindowContent, WindowStyle,
 };
 use nk_platform::exports::Exports;
 use nk_text::{FontSet, ParleyBackend};
@@ -80,7 +80,7 @@ impl<'a> WindowOptions<'a> {
 
 /// Content and actions for a single-page app. Return true from an update to rebuild the page.
 pub trait WindowModel {
-    fn content(&self, look: &WindowLook) -> Node;
+    fn content(&self, look: &WindowStyle) -> Node;
     fn activate(&mut self, action: Activated, activation: &mut ActivationRequest<'_>) -> bool;
 
     /// The compositor or an unhandled Escape asked to close. Keep the request to

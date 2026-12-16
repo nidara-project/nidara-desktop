@@ -2,7 +2,7 @@
 //! Opt-in Wayland acceptance client for the toolkit's Settings search fields.
 use nidara_settings::{exports::Exports, portal::Portal};
 use nk::ime_gate::{Observer, Snapshot};
-use nk::{Glyphs, Window, WindowContent, WindowLook};
+use nk::{Glyphs, Window, WindowContent, WindowStyle};
 use nk_text::{FontSet, ParleyBackend};
 use nk_wayland::{Application, Event, Frame, Material, Options, Result, Surface, WindowBackground};
 use std::collections::BTreeSet;
@@ -169,7 +169,7 @@ fn run() -> Result<()> {
     let [red, green, blue, _] = nk::parse_color(orange)?.components;
     appearance.accent = [red.into(), green.into(), blue.into()];
     let mut host = Window::new(
-        WindowLook::load(&exports, &appearance)?,
+        WindowStyle::load(&exports, &appearance)?,
         TITLE,
         Box::new(ParleyBackend::with_system_fonts(Arc::new(
             FontSet::discover_required()?,

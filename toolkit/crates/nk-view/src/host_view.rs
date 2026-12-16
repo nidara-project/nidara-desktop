@@ -7,9 +7,9 @@
 //! A surface may carry several views (the bar's carries the row and every panel, commandment
 //! 5): each has its own region range and semantic ids, so they never collide, and its own
 //! rebuilds, so one view's model changing does not lay out the others.
-use crate::appear::Look as AppearLook;
 use crate::state::{Activated, Frame, KeyInput, ScrollBy, Ticked, ViewState};
 use crate::tokens::Tokens;
+use crate::transition::TransitionState;
 use crate::{Key, Node, Rect, TypeScale, What};
 use nk_render::Canvas;
 use nk_wayland::{
@@ -308,7 +308,7 @@ struct Slot {
     float: Option<Float>,
     /// Where it is in its appearing (a panel growing in, or fading out after it was hidden),
     /// about its pivot: what its paint and its glass are moved by.
-    appear: Option<(AppearLook, (f64, f64))>,
+    appear: Option<(TransitionState, (f64, f64))>,
     /// Open as a transient thing (a panel, a menu): the host holds the focus grab for it.
     transient: bool,
 }
@@ -1284,7 +1284,7 @@ impl Host {
                 frame.scale,
                 o,
                 |c| {
-                    let moved = appear.filter(|(look, _)| *look != AppearLook::SHOWN);
+                    let moved = appear.filter(|(look, _)| *look != TransitionState::SHOWN);
                     if let Some((look, pivot)) = moved {
                         c.push_zoom(pivot, look.scale);
                         c.push_opacity(look.content);
@@ -1337,7 +1337,7 @@ pub struct PopoverOpening<'a> {
     pub keys: bool,
     /// Where popovers' reader ids start, clear of the views' and a list's.
     pub first_id: nk_a11y::NodeId,
-    pub look: &'a crate::WindowLook,
+    pub look: &'a crate::WindowStyle,
 }
 
 /// A rectangle of a view in whole pixels, at least one across, to anchor a popup to.
@@ -1361,7 +1361,7 @@ pub struct ListOpening<'a> {
     pub surface: (f64, f64),
     /// Where its reader ids start, clear of the views'.
     pub first_id: nk_a11y::NodeId,
-    pub look: &'a crate::WindowLook,
+    pub look: &'a crate::WindowStyle,
 }
 
 impl Host {
@@ -1618,7 +1618,7 @@ impl Host {
         &mut self,
         w: &mut Surface,
         keys: bool,
-        look: &crate::WindowLook,
+        look: &crate::WindowStyle,
         text: &mut dyn nk_text::TextBackend,
         glyphs: &mut crate::Glyphs,
     ) -> nk_wayland::Result<bool> {
@@ -1679,7 +1679,7 @@ impl Host {
         w: &mut Surface,
         id: ViewId,
         allowed: bool,
-        look: &crate::WindowLook,
+        look: &crate::WindowStyle,
         text: &mut dyn nk_text::TextBackend,
     ) {
         let now = Instant::now();
@@ -1759,10 +1759,10 @@ impl Host {
 }
 
 impl Host {
-    /// Where a view is in its appearing this frame, about `pivot` (`nk::Appear::frame`); None
+    /// Where a view is in its appearing this frame, about `pivot` (`nk::Transition::frame`); None
     /// once it has gone, or for a view that never moves so. A view with a look is drawn even
     /// while hidden: it takes nothing then, but is still seen going.
-    pub fn set_appear(&mut self, id: ViewId, appear: Option<(AppearLook, (f64, f64))>) {
+    pub fn set_appear(&mut self, id: ViewId, appear: Option<(TransitionState, (f64, f64))>) {
         self.views[id.0].appear = appear;
     }
 
@@ -1787,7 +1787,9 @@ impl Host {
                 continue;
             }
             let slot = &mut self.views[i];
-            let moved = slot.appear.filter(|(look, _)| *look != AppearLook::SHOWN);
+            let moved = slot
+                .appear
+                .filter(|(look, _)| *look != TransitionState::SHOWN);
             if let Some((look, pivot)) = moved {
                 c.push_zoom(pivot, look.scale);
                 c.push_opacity(look.content);
@@ -1969,7 +1971,7 @@ mod tests {
     #[test]
     fn the_host_paints_its_views_in_order_and_moves_a_going_view_s_paint_and_glass_alike() {
         use super::{Host, Takes, ViewGlass};
-        use crate::AppearLook;
+        use crate::TransitionState;
         use nk_wayland::{Group, Pane, Shadow, Tone};
         let mut host = Host::new();
         let row = host.add(laid(panel("a"), [0., 0., 100., 30.]), Takes::Panes);
@@ -1977,7 +1979,7 @@ mod tests {
         let cards = host.add(laid(panel("c"), [0., 300., 100., 50.]), Takes::Panes);
         // The centre was hidden (it takes nothing now) and is still going.
         host.show(centre, false);
-        let going = AppearLook {
+        let going = TransitionState {
             formed: 0.5,
             content: 0.25,
             scale: 0.5,

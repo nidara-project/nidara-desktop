@@ -9,7 +9,7 @@ mod close;
 fn window() -> Window {
     let glass =
         serde_json::from_str(include_str!("../../nk-platform/tests/fixtures/glass.json")).unwrap();
-    let look = WindowLook {
+    let look = WindowStyle {
         tokens: crate::tests::tokens(),
         types: crate::tests::types(),
         panel: PanelMaterial::load(glass, true, false).unwrap(),

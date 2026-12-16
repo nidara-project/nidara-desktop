@@ -567,7 +567,7 @@ impl Component for LongList {
             .grow()
             .across(crate::Align::Stretch)
     }
-    fn frame(&self, _look: ComponentLook<'_>) -> FrameSpec {
+    fn frame(&self, _look: ComponentContext<'_>) -> FrameSpec {
         FrameSpec {
             least: (0., self.row_height),
         }

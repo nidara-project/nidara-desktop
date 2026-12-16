@@ -145,7 +145,7 @@ impl Component for ArrangementRect {
 
     fn ink(
         &self,
-        look: ComponentLook<'_>,
+        look: ComponentContext<'_>,
         interaction: Interaction,
         _glyph: bool,
     ) -> Option<Color> {

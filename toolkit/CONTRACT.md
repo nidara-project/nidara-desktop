@@ -687,7 +687,7 @@ Without marking the tiles remain buttons in the chooser's own scroll viewport.
 Steps 1–2 of #1103 put content buttons, range controls, dropdown/menu rows, display fields,
 surface/glass controls and drawn marks behind Component and the one Part::component dispatch
 (`VIEW.md` §§14–15). Choice and slider rows compose their children at body expansion. A view
-retains declarative data and stable keys; ComponentLook borrows tokens + TypeScale together.
+retains declarative data and stable keys; ComponentContext borrows tokens + TypeScale together.
 Bodies expand once per rebuild, reused by ticks and anchor relayout. Per-key typed state is
 reconciled with new model data, retaining disabled keys and cancelling capture before retirement
 or when disabled. Pointer capture, value, activation, redraw and host effects compose.
@@ -888,7 +888,7 @@ every later app (Apps, bar apps). Nothing in it is an app's own, and it carries 
 | `font_description` | a `Config1`/portal Pango font description, parsed |
 
 `nk::WindowAppearance::start(bus, exports)` subscribes to the portal and requires a
-valid first `WindowLook`. Poll it from the window and any open app-modal dialog.
+valid first `WindowStyle`. Poll it from the window and any open app-modal dialog.
 `poll(exports)` yields a complete look and motion preference for `set_look` or
 `DialogUpdate::appearance`. Refresh reads run on a worker with a two-second
 deadline. A failure keeps the applied look and retries after one second.

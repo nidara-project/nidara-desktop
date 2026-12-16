@@ -19,7 +19,7 @@ mod table_page;
 mod tabs_page;
 mod tooltip_page;
 
-use nk::{Activated, BACK, FORWARD, Glyphs, SidebarLabels, Window, WindowContent, WindowLook};
+use nk::{Activated, BACK, FORWARD, Glyphs, SidebarLabels, Window, WindowContent, WindowStyle};
 use nk_platform::{exports::Exports, portal::Portal};
 use nk_text::{FontSet, ParleyBackend};
 use nk_wayland::{Application, Event, Frame, Material, Options, Result, Surface, WindowBackground};
@@ -448,7 +448,7 @@ impl Application for Gallery {
         if self.portal.changed() {
             let a = self.portal.read()?;
             self.window
-                .set_look(WindowLook::load(&self.exports, &a)?, a.reduced_motion);
+                .set_look(WindowStyle::load(&self.exports, &a)?, a.reduced_motion);
             self.rebuild();
         }
         for a in self.window.idle()? {
@@ -566,7 +566,7 @@ fn run() -> Result<()> {
     let portal = Portal::watch(&bus)?;
     let appearance = portal.read()?;
     let exports = Exports::load(&Exports::root())?;
-    let look = WindowLook::load(&exports, &appearance)?;
+    let look = WindowStyle::load(&exports, &appearance)?;
     let fonts = Arc::new(FontSet::discover_required()?);
     let window = Window::new(
         look,

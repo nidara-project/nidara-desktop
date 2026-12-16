@@ -69,7 +69,7 @@ impl Component for Segment {
         .down(crate::Align::Center)
         .margin_px(vertical, horizontal)
     }
-    fn frame(&self, look: ComponentLook<'_>) -> FrameSpec {
+    fn frame(&self, look: ComponentContext<'_>) -> FrameSpec {
         let (_, _, height) = look.tokens.segmented.inset();
         FrameSpec {
             least: (0., height),
@@ -81,7 +81,7 @@ impl Component for Segment {
             selected: cx.interaction.marked,
         }
     }
-    fn ink(&self, look: ComponentLook<'_>, i: Interaction, _glyph: bool) -> Option<Color> {
+    fn ink(&self, look: ComponentContext<'_>, i: Interaction, _glyph: bool) -> Option<Color> {
         let s = &look.tokens.segmented;
         let c = if i.marked { s.selected_text } else { s.text };
         Some(c.with_alpha(

@@ -78,7 +78,7 @@ from its tokens.
 
 
 **Components (#1103 steps 1–2).** `look` is `tokens.with_types(&types)`, a borrowed
-ComponentLook from the same appearance; rebuild on look changes. The button, slider, dropdown,
+ComponentContext from the same appearance; rebuild on look changes. The button, slider, dropdown,
 menu row, display field, surface and marks implement Component, with Part::component as the
 single concrete dispatch. Body compositions own choice/slider rows. State is reconciled by
 key + type, including disabled keys; capture is cancelled when disabled, gone or retyped.

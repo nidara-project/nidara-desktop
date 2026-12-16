@@ -1046,7 +1046,7 @@ impl Node {
         )
     }
     /// An entry of a window's sidebar (VIEW.md §13.8, GTK's `StackSidebar` row): its glyph at
-    /// `glyph_size` (the frame's, `FrameStyle::icon`) and its title, in the kit's padding. The
+    /// `glyph_size` (the frame's, `WindowChromeStyle::icon`) and its title, in the kit's padding. The
     /// selected one is filled with the accent and drawn in the accent's foreground (D1); a
     /// reader hears a toggle, checked when it is the page shown.
     pub(crate) fn sidebar_entry(key: impl Into<Key>, entry: SidebarEntry, glyph_size: f64) -> Self {

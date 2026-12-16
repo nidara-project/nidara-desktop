@@ -4,11 +4,11 @@
 //! own event queue: no nested loop, so the dock keeps drawing and Hyalo keeps answering while
 //! it is open. Hyalo paints its glass; the rows are the kit's.
 //!
-//! Its look is the kit's (`nk::WindowLook`) with the shell's dark skin: the accent, the font
+//! Its look is the kit's (`nk::WindowStyle`) with the shell's dark skin: the accent, the font
 //! and the text scale follow the appearance portal, and no portal is an error said once, never
 //! a guessed palette (PHASE1.md D4).
 use crate::menu::{Command, Label, Mark, Row};
-use nk::{AppearanceRefresh, MenuOutcome, MenuPlacement, PopupMenu, WindowLook};
+use nk::{AppearanceRefresh, MenuOutcome, MenuPlacement, PopupMenu, WindowStyle};
 use nk_a11y::NodeId;
 use nk_platform::exports::Exports;
 use nk_platform::portal::Appearance;
@@ -38,7 +38,7 @@ pub struct Look {
     pub base: TextStyle,
     /// The kit's look in the shell's dark skin: its tokens (the accent, the menus' rows), its
     /// type scale and its panel glass.
-    pub window: WindowLook,
+    pub window: WindowStyle,
     pub appearance: Appearance,
     refresh: AppearanceRefresh,
     /// The interface glyphs, and the pictures the window chooser paints (its windows', its
@@ -69,12 +69,12 @@ impl Look {
     fn styles(
         exports: &Exports,
         appearance: &Appearance,
-    ) -> Result<(TextStyle, WindowLook), String> {
+    ) -> Result<(TextStyle, WindowStyle), String> {
         let skin = Appearance {
             dark: true,
             ..appearance.clone()
         };
-        let mut window = WindowLook::load(exports, &skin)?;
+        let mut window = WindowStyle::load(exports, &skin)?;
         // The shell's menus draw no rim of their own, and keep no room for one: Hyalo draws
         // the glass's edge, around the pointer too.
         window.tokens.dropdown.menu.border = 0.;

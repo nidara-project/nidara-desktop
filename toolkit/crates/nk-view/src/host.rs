@@ -3,7 +3,7 @@
 //! tokens in an appearance, the keys the view understands, and the interface glyphs.
 use crate::state::KeyInput;
 use crate::tokens::{
-    Look, Motion, Radii, Spacing, Tokens, Washes, button_from, check_from, disclosure_from,
+    InkStyle, Motion, Radii, Spacing, Tokens, Washes, button_from, check_from, disclosure_from,
     dropdown_from, entry_from, list_from, scrollbar_from, segmented_from, slider_from, swatch_from,
     switch_from,
 };
@@ -38,7 +38,7 @@ impl Tokens {
             disclosure: disclosure_from(set.components, &e.statics)?,
             radii,
             motion: Motion::from_static(&e.statics)?,
-            look: Look::from_colors(&colors)?,
+            look: InkStyle::from_colors(&colors)?,
             washes: Washes::from_glass(&e.glass, appearance.dark, appearance.reduce_transparency)?,
             scrollbar: scrollbar_from(&set.components["scrollbar"], &colors)?,
             slider: slider_from(&set.components["range"])?,

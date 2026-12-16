@@ -109,13 +109,13 @@ pub use window_chooser::{WindowChooser, WindowEntry, WindowTile};
 /// Tokens and type scale belong to the same window appearance. Never infer a font scale
 /// from geometry tokens or keep an expanded body across a look rebuild.
 #[derive(Clone, Copy)]
-pub struct ComponentLook<'a> {
+pub struct ComponentContext<'a> {
     pub tokens: &'a Tokens,
     pub types: &'a TypeScale,
 }
 impl Tokens {
-    pub fn with_types<'a>(&'a self, types: &'a TypeScale) -> ComponentLook<'a> {
-        ComponentLook {
+    pub fn with_types<'a>(&'a self, types: &'a TypeScale) -> ComponentContext<'a> {
+        ComponentContext {
             tokens: self,
             types,
         }
@@ -136,7 +136,7 @@ pub struct FrameSpec {
 }
 pub struct Build<'a> {
     pub key: &'a Key,
-    pub look: ComponentLook<'a>,
+    pub look: ComponentContext<'a>,
     pub child: &'a Node,
     pub state: Option<&'a dyn Any>,
     /// The width of the view being expanded: what an adaptive form is chosen by (§24).
@@ -148,7 +148,7 @@ impl Build<'_> {
     }
 }
 pub struct Prepare<'a> {
-    pub look: ComponentLook<'a>,
+    pub look: ComponentContext<'a>,
     pub state: Option<&'a mut dyn Any>,
     pub text: &'a mut dyn nk_text::TextBackend,
 }
@@ -159,7 +159,7 @@ pub enum PaintPhase {
 }
 pub struct Paint<'a> {
     pub canvas: &'a mut Canvas,
-    pub look: ComponentLook<'a>,
+    pub look: ComponentContext<'a>,
     pub rect: Rect,
     pub visible: Rect,
     pub alpha: f64,
@@ -302,7 +302,7 @@ pub trait Component: Any {
         true
     }
     fn body(&self, cx: &Build<'_>) -> Node;
-    fn frame(&self, _look: ComponentLook<'_>) -> FrameSpec {
+    fn frame(&self, _look: ComponentContext<'_>) -> FrameSpec {
         FrameSpec::default()
     }
     fn paint(&self, _cx: &mut Paint<'_>, _phase: PaintPhase) {}
@@ -324,7 +324,7 @@ pub trait Component: Any {
     }
     fn ink(
         &self,
-        _look: ComponentLook<'_>,
+        _look: ComponentContext<'_>,
         _interaction: Interaction,
         _glyph: bool,
     ) -> Option<Color> {
@@ -767,14 +767,14 @@ impl StateStore {
     pub fn expand(
         &mut self,
         tree: &Node,
-        look: ComponentLook<'_>,
+        look: ComponentContext<'_>,
         text: &mut dyn nk_text::TextBackend,
     ) -> Node {
         let mut tree = tree.clone();
         let mut live = Live::default();
         fn walk(
             n: &mut Node,
-            look: ComponentLook<'_>,
+            look: ComponentContext<'_>,
             store: &mut StateStore,
             live: &mut Live,
             text: &mut dyn nk_text::TextBackend,

@@ -360,9 +360,9 @@ the sharp backdrop (two images at once, which is what it was until #764).
   progress) and the content fades in over the second half, so text never floats on glass not yet
   formed; on CLOSE the content goes over the first half and the glass dissolves over the whole
   (owner's order). A swipe or a collapse fades both together. In the Rust kit this is
-  `nk_view::appear` (`nk::Appear` + `AppearStyle` + `AppearLook`, with `Canvas::push_zoom` for
+  `nk_view::transition` (`nk::Transition` + `TransitionStyle` + `TransitionState`, with `Canvas::push_zoom` for
   the 0.97 scale): a view's reveal uses its `formation`, and the bar's Control Center and
-  Notification Center an `Appear` each (toolkit/VIEW.md §6). The content follows the TIME, not the
+  Notification Center a `Transition` each (toolkit/VIEW.md §6). The content follows the TIME, not the
   eased progress: tied to the progress it arrived at ~20 % of the motion and the glass was barely
   seen forming.
 - **Windows and menus are formed by Hyalo itself** (`render/forming.rs`), with the same rule: the

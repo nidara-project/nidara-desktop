@@ -23,7 +23,7 @@ pub struct SlotFrame {
     pub opacity: f64,
     /// The window's inks and accent (`--nidara-text`, `--nidara-accent`…), so what the app
     /// draws follows the mode and the accent the person chose, as the kit's own parts do.
-    pub ink: crate::tokens::Look,
+    pub ink: crate::tokens::InkStyle,
 }
 
 impl SlotFrame {

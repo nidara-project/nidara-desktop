@@ -201,7 +201,7 @@ impl Motion {
 
 /// Content inks and selection colours. Keyboard outlines use the shared FocusStyle.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Look {
+pub struct InkStyle {
     pub primary: Color,
     pub secondary: Color,
     pub dim: Color,
@@ -221,7 +221,7 @@ pub struct Look {
     /// destructive action.
     pub danger: Color,
 }
-impl Look {
+impl InkStyle {
     /// From one colour set (`nk_platform::colors`) (the caller picks it: accent, mode, reduce
     /// transparency). The shell's is always the dark skin.
     pub fn from_colors(set: &Value) -> Result<Self, String> {
@@ -1698,7 +1698,7 @@ pub struct Tokens {
     pub spacing: Spacing,
     pub radii: Radii,
     pub motion: Motion,
-    pub look: Look,
+    pub look: InkStyle,
     pub washes: Washes,
     pub scrollbar: ScrollbarStyle,
     pub slider: SliderStyle,

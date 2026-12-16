@@ -488,7 +488,7 @@ impl Editor {
     pub(super) fn lay_out(
         &mut self,
         views: (Node, Option<Node>),
-        look: nk::ComponentLook<'_>,
+        look: nk::ComponentContext<'_>,
         text: &mut dyn TextBackend,
         scale: f64,
     ) {

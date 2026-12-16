@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! Keep the applied window appearance while a portal refresh is incomplete or invalid.
 
-use crate::WindowLook;
+use crate::WindowStyle;
 use nk_platform::{
     exports::Exports,
     portal::{Appearance, Portal},
@@ -22,7 +22,7 @@ pub struct WindowAppearance {
 
 impl WindowAppearance {
     /// The first frame needs a complete, valid appearance.
-    pub fn start(bus: &Connection, exports: &Exports) -> Result<(Self, WindowLook, bool), String> {
+    pub fn start(bus: &Connection, exports: &Exports) -> Result<(Self, WindowStyle, bool), String> {
         Self::start_with_scheme(bus, exports, false)
     }
 
@@ -30,7 +30,7 @@ impl WindowAppearance {
     pub fn start_dark(
         bus: &Connection,
         exports: &Exports,
-    ) -> Result<(Self, WindowLook, bool), String> {
+    ) -> Result<(Self, WindowStyle, bool), String> {
         Self::start_with_scheme(bus, exports, true)
     }
 
@@ -38,7 +38,7 @@ impl WindowAppearance {
         bus: &Connection,
         exports: &Exports,
         force_dark: bool,
-    ) -> Result<(Self, WindowLook, bool), String> {
+    ) -> Result<(Self, WindowStyle, bool), String> {
         let (refresh, appearance) = AppearanceRefresh::start(bus)?;
         let (look, reduced_motion) = load_look(exports, appearance, force_dark)?;
         Ok((
@@ -53,7 +53,7 @@ impl WindowAppearance {
 
     /// Return a complete replacement. Keep signals arriving during a read pending for the
     /// next read, and retry a failed refresh even if the portal sends no further signal.
-    pub fn poll(&mut self, exports: &Exports) -> Option<(WindowLook, bool)> {
+    pub fn poll(&mut self, exports: &Exports) -> Option<(WindowStyle, bool)> {
         let force_dark = self.force_dark;
         self.refresh
             .poll(|appearance| load_look(exports, appearance, force_dark))
@@ -132,10 +132,10 @@ fn load_look(
     exports: &Exports,
     mut appearance: Appearance,
     force_dark: bool,
-) -> Result<(WindowLook, bool), String> {
+) -> Result<(WindowStyle, bool), String> {
     appearance.dark |= force_dark;
     Ok((
-        WindowLook::load(exports, &appearance)?,
+        WindowStyle::load(exports, &appearance)?,
         appearance.reduced_motion,
     ))
 }

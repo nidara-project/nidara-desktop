@@ -57,7 +57,7 @@ impl Component for MenuButton {
     fn body(&self, cx: &Build<'_>) -> Node {
         trigger_glyph(cx, &self.glyph)
     }
-    fn frame(&self, look: ComponentLook<'_>) -> FrameSpec {
+    fn frame(&self, look: ComponentContext<'_>) -> FrameSpec {
         let (_, _, side) = look.tokens.dropdown.trigger.inset();
         FrameSpec {
             least: (side, side),

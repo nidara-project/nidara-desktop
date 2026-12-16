@@ -304,7 +304,7 @@ impl Launcher {
             Ok(Kit {
                 tokens: nk::Tokens::load(&look.exports, &skin)?,
                 types: nk::TypeScale::load(&look.exports, &skin)?,
-                blur: nk::FrameStyle::load(&look.exports, &skin)?.blur,
+                blur: nk::WindowChromeStyle::load(&look.exports, &skin)?.blur,
                 icons: nk_icons::Icons::new("", &[], &crate::paths::icon_reference())
                     .map_err(|e| eprintln!("nidara-shell: Apps has no glyphs: {e}"))
                     .ok(),

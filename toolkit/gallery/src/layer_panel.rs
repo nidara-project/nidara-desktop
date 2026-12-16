@@ -3,7 +3,7 @@
 //! window's page: a glass card at the top right, above the windows, as the shell's panels
 //! are. Its model gives the tree and what a press means; the kit does the rest. On a thread
 //! and a connection of its own, as the one-page window is.
-use nk::{Activated, LayerModel, LayerOptions, Node, Padding, Space, Type, Weight, WindowLook};
+use nk::{Activated, LayerModel, LayerOptions, Node, Padding, Space, Type, Weight, WindowStyle};
 use nk_wayland::{Edges, KeyboardMode, LayerLevel, LayerPlacement, LayerSpec};
 
 struct Panel {
@@ -12,7 +12,7 @@ struct Panel {
 }
 
 impl LayerModel for Panel {
-    fn content(&self, look: &WindowLook) -> Node {
+    fn content(&self, look: &WindowStyle) -> Node {
         let body = look.types.style(Type::Body, Weight::Regular);
         let said = match self.presses {
             0 => "Not pressed yet.".to_string(),

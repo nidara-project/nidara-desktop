@@ -51,7 +51,7 @@ pub(crate) fn tokens() -> Tokens {
         spacing: Spacing::from_static(&statics()).unwrap(),
         radii: Radii::from_static(&statics()).unwrap(),
         motion: Motion::from_static(&statics()).unwrap(),
-        look: Look::from_colors(&set).unwrap(),
+        look: InkStyle::from_colors(&set).unwrap(),
         washes: Washes::from_glass(&glass(), true, false).unwrap(),
         scrollbar: scrollbar_from(&scrollbar(), &set).unwrap(),
         slider: slider_from(
@@ -3598,8 +3598,8 @@ fn the_switch_tokens_are_read_from_their_export_with_nothing_defaulted() {
     assert!(switch_from(&c, &set).is_err(), "no room for the thumb");
 }
 
-pub(crate) fn frame_style() -> crate::FrameStyle {
-    crate::FrameStyle {
+pub(crate) fn frame_style() -> crate::WindowChromeStyle {
+    crate::WindowChromeStyle {
         band: 48.,
         inset: 8.,
         sidebar: 250.,
@@ -3754,12 +3754,16 @@ fn graded_blur_skips_bands_smaller_than_a_device_pixel() {
     }
 }
 
-fn band(f: &crate::FrameStyle, room: f64, side: Option<nk_wayland::ControlsSide>) -> ViewState {
+fn band(
+    f: &crate::WindowChromeStyle,
+    room: f64,
+    side: Option<nk_wayland::ControlsSide>,
+) -> ViewState {
     band_of(f, room, side, true)
 }
 
 fn band_of(
-    f: &crate::FrameStyle,
+    f: &crate::WindowChromeStyle,
     room: f64,
     side: Option<nk_wayland::ControlsSide>,
     navigation: bool,

@@ -3,8 +3,8 @@
 //! across rebuilds; the panes and state regions a frame declares to Hyalo, within its budget;
 //! the semantics; and the content paint (texts, icons, the focus ring, and the D5 washes).
 use crate::components::{
-    Capture, ComponentLook, HostRequest, Input, Interaction, ListSpec, Membership, Outcome, Paint,
-    PaintPhase, Read, ReplyTarget, Request, SemanticChild, StateStore, Value,
+    Capture, ComponentContext, HostRequest, Input, Interaction, ListSpec, Membership, Outcome,
+    Paint, PaintPhase, Read, ReplyTarget, Request, SemanticChild, StateStore, Value,
 };
 use crate::layout::{Layouter, Measured, Placed, Rect, TextCache, What, unique_text_keys};
 use crate::motion::{MotionState, SWIPE_CLAIM};
@@ -574,7 +574,7 @@ impl ViewState {
         view: &Node,
         size: (f64, f64),
         scale: f64,
-        look: ComponentLook<'_>,
+        look: ComponentContext<'_>,
         text: &mut dyn nk_text::TextBackend,
         now: Instant,
     ) {
@@ -625,7 +625,7 @@ impl ViewState {
         view: &Node,
         bounds: Rect,
         scale: f64,
-        look: ComponentLook<'_>,
+        look: ComponentContext<'_>,
         text: &mut dyn nk_text::TextBackend,
         now: Instant,
     ) {
@@ -705,7 +705,7 @@ impl ViewState {
     /// its model, and the panes below slide up.
     pub fn tick(
         &mut self,
-        look: ComponentLook<'_>,
+        look: ComponentContext<'_>,
         text: &mut dyn nk_text::TextBackend,
         now: Instant,
     ) -> Ticked {
@@ -2819,7 +2819,7 @@ impl ViewState {
     pub fn paint(
         &self,
         canvas: &mut Canvas,
-        look: ComponentLook<'_>,
+        look: ComponentContext<'_>,
         icons: &mut dyn FnMut(&str, f64) -> Option<std::sync::Arc<nk_icons::Icon>>,
         fallback: Option<&Frame>,
     ) -> Result<(), String> {
@@ -2830,7 +2830,7 @@ impl ViewState {
     pub fn paint_lifted(
         &self,
         canvas: &mut Canvas,
-        look: ComponentLook<'_>,
+        look: ComponentContext<'_>,
         icons: &mut dyn FnMut(&str, f64) -> Option<std::sync::Arc<nk_icons::Icon>>,
     ) -> Result<(), String> {
         self.paint_part(canvas, look, icons, None, true, None)
@@ -2840,7 +2840,7 @@ impl ViewState {
     pub fn paint_with_glyphs(
         &self,
         canvas: &mut Canvas,
-        look: ComponentLook<'_>,
+        look: ComponentContext<'_>,
         glyphs: &mut crate::Glyphs,
         fallback: Option<&Frame>,
         lifted: bool,
@@ -2858,7 +2858,7 @@ impl ViewState {
     fn paint_focus(
         &self,
         canvas: &mut Canvas,
-        look: ComponentLook<'_>,
+        look: ComponentContext<'_>,
         part: &dyn Fn(usize) -> bool,
     ) {
         let tokens = look.tokens;
@@ -2912,7 +2912,7 @@ impl ViewState {
     fn paint_part(
         &self,
         canvas: &mut Canvas,
-        look: ComponentLook<'_>,
+        look: ComponentContext<'_>,
         icons: &mut dyn FnMut(&str, f64) -> Option<std::sync::Arc<nk_icons::Icon>>,
         fallback: Option<&Frame>,
         lifted: bool,
@@ -3225,7 +3225,7 @@ impl ViewState {
     fn component_ink(
         &self,
         i: usize,
-        look: ComponentLook<'_>,
+        look: ComponentContext<'_>,
         interaction: Interaction,
         glyph: bool,
     ) -> Option<nk_render::Color> {

@@ -3,7 +3,7 @@
 use nk::prelude::*;
 use nk::{
     Activated, ActivationRequest, Align, Ink, Key, ListSource, Node, Padding, RowInfo, Space, Type,
-    TypeScale, Value, Weight, WindowLook, WindowModel, WindowOptions,
+    TypeScale, Value, Weight, WindowModel, WindowOptions, WindowStyle,
 };
 
 pub(crate) struct Bookmark {
@@ -156,7 +156,7 @@ fn cells(key: &str, labels: [&str; 3], types: &TypeScale, header: bool) -> Node 
 }
 
 impl WindowModel for Bookmarks {
-    fn content(&self, look: &WindowLook) -> Node {
+    fn content(&self, look: &WindowStyle) -> Node {
         let types = &look.types;
         let body = types.style(Type::Body, Weight::Regular);
         let visible = self.visible();

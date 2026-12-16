@@ -23,7 +23,7 @@ impl Component for Button {
     fn press_behavior(&self) -> Option<Press> {
         Some(Press)
     }
-    fn ink(&self, look: ComponentLook<'_>, _: Interaction, _: bool) -> Option<Color> {
+    fn ink(&self, look: ComponentContext<'_>, _: Interaction, _: bool) -> Option<Color> {
         match self.appearance {
             ButtonAppearance::Normal => None,
             ButtonAppearance::Default => Some(look.tokens.button.primary.text),
@@ -89,7 +89,7 @@ impl Component for Button {
             .down(crate::Align::Center)
             .margin_px(b.padding_y + b.border, b.padding_x + b.border)
     }
-    fn frame(&self, look: ComponentLook<'_>) -> FrameSpec {
+    fn frame(&self, look: ComponentContext<'_>) -> FrameSpec {
         FrameSpec {
             least: (0., look.tokens.button.min_height()),
         }

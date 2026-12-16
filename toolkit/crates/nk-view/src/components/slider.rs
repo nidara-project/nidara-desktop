@@ -81,7 +81,7 @@ impl Component for SliderControl {
     fn body(&self, cx: &Build<'_>) -> Node {
         Node::spacer(cx.key("track"))
     }
-    fn frame(&self, look: ComponentLook<'_>) -> FrameSpec {
+    fn frame(&self, look: ComponentContext<'_>) -> FrameSpec {
         FrameSpec {
             least: (0., 2. * look.tokens.slider.thumb_radius),
         }

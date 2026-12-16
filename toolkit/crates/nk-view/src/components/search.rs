@@ -77,7 +77,7 @@ impl Component for Search {
             .down(crate::Align::Center)
             .margin_px(t.border, t.padding_x + t.border)
     }
-    fn frame(&self, look: ComponentLook<'_>) -> FrameSpec {
+    fn frame(&self, look: ComponentContext<'_>) -> FrameSpec {
         FrameSpec {
             least: (0., look.tokens.entry.min_height),
         }
@@ -119,7 +119,7 @@ impl Component for Clear {
             Node::icon(cx.key("glyph"), t.clear_icon.clone(), t.icon_size).ink(crate::Ink::Dim),
         )
     }
-    fn frame(&self, look: ComponentLook<'_>) -> FrameSpec {
+    fn frame(&self, look: ComponentContext<'_>) -> FrameSpec {
         round_wash_frame(look)
     }
     fn press_behavior(&self) -> Option<Press> {
@@ -153,7 +153,7 @@ pub(super) fn round_wash_body(cx: &Build<'_>, glyph: Node) -> Node {
         .down(crate::Align::Center)
 }
 /// Such a button's room: the field's inner height, square, and never less than its glyph.
-pub(super) fn round_wash_frame(look: ComponentLook<'_>) -> FrameSpec {
+pub(super) fn round_wash_frame(look: ComponentContext<'_>) -> FrameSpec {
     let t = &look.tokens.entry;
     let side = (t.min_height - 2. * t.border).max(t.icon_size);
     FrameSpec {

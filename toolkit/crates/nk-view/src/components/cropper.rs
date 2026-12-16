@@ -177,7 +177,7 @@ impl Component for CropArea {
     fn body(&self, cx: &Build<'_>) -> Node {
         Node::spacer(cx.key("area"))
     }
-    fn frame(&self, look: ComponentLook<'_>) -> FrameSpec {
+    fn frame(&self, look: ComponentContext<'_>) -> FrameSpec {
         let side = look.tokens.cropper.size;
         FrameSpec {
             least: (side, side),

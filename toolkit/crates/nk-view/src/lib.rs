@@ -11,9 +11,9 @@ pub use components::{
     ListSource, Painter, RowInfo, SlotFrame, SortOrder, TableColumn, TableRow, TableSort,
     TableSource,
 };
-pub mod appear;
 pub mod diagnostics;
-pub use appear::{Appear, Look as AppearLook, Style as AppearStyle};
+pub mod transition;
+pub use transition::{Transition, TransitionState, TransitionStyle};
 pub mod bubble;
 mod host;
 mod layout;
@@ -51,7 +51,7 @@ mod tiles;
 pub use nk_text::FontFace;
 mod frame;
 mod window;
-pub use frame::{FrameStyle, graded_panes};
+pub use frame::{WindowChromeStyle, graded_panes};
 mod sidebar_layout;
 pub use sidebar_layout::{BACK, Band, FORWARD, SIDEBAR, Sidebar, SidebarLabels};
 /// Level 3 (VIEW.md, "The levels"): ready-made assemblies built from the widgets, for the
@@ -82,7 +82,7 @@ pub use state::{
 };
 pub use tokens::{
     BadgeStyle, Bezier, ButtonStyle, CheckStyle, DisclosureStyle, DropdownStyle, EntryStyle,
-    IconGridStyle, ListStyle, Look, MenuStyle, Motion, NotificationStyle, PictureGridStyle,
+    IconGridStyle, InkStyle, ListStyle, MenuStyle, Motion, NotificationStyle, PictureGridStyle,
     PictureStyle, PopoverStyle, Radii, Radius, SegmentStyle, ShortcutStyle, SliderStyle, Space,
     Spacing, SwatchStyle, SwitchStyle, TileStyle, Tokens, TooltipStyle, TriggerStyle, Washes,
     parse_color,
@@ -110,7 +110,7 @@ pub use widgets::{
     Switch, Tab, TabButton, TabView, Table, TimeField, Toast, ToastOverlay, Widget, hand_over,
     prelude,
 };
-pub use window::{CONTENT, Window, WindowContent, WindowLook};
+pub use window::{CONTENT, Window, WindowContent, WindowStyle};
 mod window_appearance;
 pub use window_appearance::{AppearanceRefresh, WindowAppearance};
 mod host_view;
@@ -129,7 +129,7 @@ pub use reader::ReaderRevision;
 #[cfg(test)]
 mod tests;
 
-pub use components::{ButtonAppearance, ComponentLook, Drawing, Part};
+pub use components::{ButtonAppearance, ComponentContext, Drawing, Part};
 
 pub use components::{HostRequest, Hsv, RequestSink, Secret, Value};
 

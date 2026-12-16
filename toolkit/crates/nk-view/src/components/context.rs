@@ -110,7 +110,7 @@ pub enum Configure {
 #[derive(Clone, Copy)]
 pub struct Read<'a> {
     pub key: &'a Key,
-    pub look: ComponentLook<'a>,
+    pub look: ComponentContext<'a>,
     pub rect: Rect,
     pub visible: Rect,
     pub interaction: Interaction,

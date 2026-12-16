@@ -200,7 +200,7 @@ fn main() -> Result<(), String> {
         font: "Noto Sans 11".into(),
         text_scale: 1.,
     };
-    let look = WindowLook::load(&exports, &appearance)?;
+    let look = WindowStyle::load(&exports, &appearance)?;
     let tokens = look.tokens.with_types(&look.types);
     let mut text = ParleyBackend::with_system_fonts(Arc::new(FontSet::discover_required()?))?;
     let mut summary: BTreeMap<(String, String, &'static str), Vec<Sample>> = BTreeMap::new();

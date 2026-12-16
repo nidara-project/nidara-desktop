@@ -2,7 +2,7 @@
 //! Two passes (VIEW.md §3): each node is measured under a width, keeping
 //! the text layout paint will use; then it is placed. The placed rectangles feed paint,
 //! hit-testing, semantics and the material, so nothing computes a position twice.
-use crate::components::{ComponentLook, FrameSpec, Part};
+use crate::components::{ComponentContext, FrameSpec, Part};
 use crate::tokens::Spacing;
 use crate::view::Place;
 use crate::view::{Align, Axis, Control, Corner, Icon, Ink, Justify, Key, Kind, Node, Stack};
@@ -393,7 +393,7 @@ pub struct Placed {
     pub control: Option<usize>,
     /// What of it may show: the reveals it lies in, intersected. None: all of it.
     pub clip: Option<Rect>,
-    /// Its content's opacity: the reveals it lies in (`appear::formation`'s content) and the
+    /// Its content's opacity: the reveals it lies in (`transition::formation`'s content) and the
     /// panes' own opacity.
     pub alpha: f64,
     /// How formed the glass it lies in (or is) is: the reveals' progress — glass forms over the
@@ -489,7 +489,7 @@ pub struct Layouter<'a> {
     pub text: &'a mut dyn TextBackend,
     pub cache: &'a mut TextCache,
     pub scale: f64,
-    pub look: ComponentLook<'a>,
+    pub look: ComponentContext<'a>,
     /// The kit's row height (`row_floor`).
     pub row: f64,
     pub remeasured: usize,
@@ -1124,7 +1124,7 @@ impl Layouter<'_> {
                     Some(c) => intersect(c, rect).unwrap_or([rect[0], rect[1], 0., 0.]),
                     None => rect,
                 });
-                let (formed, content) = crate::appear::formation(p);
+                let (formed, content) = crate::transition::formation(p);
                 inner.alpha *= content;
                 inner.formed *= formed;
                 let child = &m.children[0];
@@ -1219,7 +1219,7 @@ impl Layouter<'_> {
                     // sliding deck's comes in from its side by S10, clipped to the deck.
                     let p = self.progress(&n.key, true);
                     if deck.fade {
-                        let (formed, content) = crate::appear::formation(p);
+                        let (formed, content) = crate::transition::formation(p);
                         inner.alpha *= content;
                         inner.formed *= formed;
                     }

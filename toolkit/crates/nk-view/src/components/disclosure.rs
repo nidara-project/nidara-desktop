@@ -85,7 +85,7 @@ impl Component for Disclosure {
             cx.look.tokens.disclosure.padding,
         )
     }
-    fn frame(&self, look: ComponentLook<'_>) -> FrameSpec {
+    fn frame(&self, look: ComponentContext<'_>) -> FrameSpec {
         FrameSpec {
             least: (0., look.tokens.disclosure.height),
         }

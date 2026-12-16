@@ -8,26 +8,26 @@
 //! content goes over the first half of the time, the glass dissolves over the whole.
 //!
 //! One component for every panel the kit draws on a surface of its own making (the Control
-//! Center and the Notification Center hanging from the bar): `Appear` keeps the clock, `Look`
+//! Center and the Notification Center hanging from the bar): `Transition` keeps the clock, `TransitionState`
 //! is where the motion is, and applies it to what the panel paints (`Canvas::push_zoom` and
-//! `push_opacity`) and to the glass it declares (`Look::material`), so both move as one. A
+//! `push_opacity`) and to the glass it declares (`TransitionState::material`), so both move as one. A
 //! reveal inside a view (`Node::reveal`, an unrolling clip) forms its panes by `formation`.
 use nk_wayland::{Group, MaterialRect, Pane, StateRegion, Veil};
 use std::time::{Duration, Instant};
 
 /// How a panel appears: its durations and how much smaller it starts.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Style {
+pub struct TransitionStyle {
     /// Its scale when it starts appearing (and when it has gone), about its pivot.
     pub scale_from: f64,
     pub duration_in: Duration,
     pub duration_out: Duration,
 }
 
-impl Style {
+impl TransitionStyle {
     /// The big panels (TS's `OVERLAY_POP`): a subtle grow, decelerating in and accelerating
     /// out, the leaving faster than the coming.
-    pub const POP: Style = Style {
+    pub const POP: TransitionStyle = TransitionStyle {
         scale_from: 0.97,
         duration_in: Duration::from_millis(220),
         duration_out: Duration::from_millis(150),
@@ -36,7 +36,7 @@ impl Style {
 
 /// Where a panel is in its motion.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Look {
+pub struct TransitionState {
     /// How formed its glass is, 0..1: the opacity its panes are declared with.
     pub formed: f64,
     /// Its content's opacity, 0..1.
@@ -45,8 +45,8 @@ pub struct Look {
     pub scale: f64,
 }
 
-impl Look {
-    pub const SHOWN: Look = Look {
+impl TransitionState {
+    pub const SHOWN: TransitionState = TransitionState {
         formed: 1.,
         content: 1.,
         scale: 1.,
@@ -97,7 +97,7 @@ impl Look {
         states: &mut [StateRegion],
         veils: &mut [Veil],
     ) {
-        if *self == Look::SHOWN {
+        if *self == TransitionState::SHOWN {
             return;
         }
         for g in groups {
@@ -147,7 +147,7 @@ fn smooth(x: f64) -> f64 {
 
 #[derive(Clone, Copy, Debug)]
 struct Run {
-    /// None until its first frame is drawn (`Appear::frame`).
+    /// None until its first frame is drawn (`Transition::frame`).
     start: Option<Instant>,
     /// Where it was when it turned: its progress and its content.
     from: f64,
@@ -156,14 +156,14 @@ struct Run {
 
 /// A panel's appearing and going.
 #[derive(Clone, Copy, Debug)]
-pub struct Appear {
-    style: Style,
+pub struct Transition {
+    style: TransitionStyle,
     open: bool,
     run: Option<Run>,
 }
 
-impl Appear {
-    pub fn new(style: Style, open: bool) -> Self {
+impl Transition {
+    pub fn new(style: TransitionStyle, open: bool) -> Self {
         Self {
             style,
             open,
@@ -231,16 +231,16 @@ impl Appear {
         }
     }
     /// A frame is being drawn: the motion runs from the first one. Its look now.
-    pub fn frame(&mut self, now: Instant) -> Look {
+    pub fn frame(&mut self, now: Instant) -> TransitionState {
         if let Some(run @ Run { start: None, .. }) = &mut self.run {
             run.start = Some(now);
         }
         self.look(now)
     }
     /// Where it is now.
-    pub fn look(&self, now: Instant) -> Look {
+    pub fn look(&self, now: Instant) -> TransitionState {
         let p = self.progress(now);
-        Look {
+        TransitionState {
             formed: p,
             content: self.content(now),
             scale: self.style.scale_from + (1. - self.style.scale_from) * p,
@@ -261,11 +261,11 @@ mod tests {
     use super::*;
     use nk_wayland::{Shadow, Tone};
 
-    const IN: Duration = Style::POP.duration_in;
-    const OUT: Duration = Style::POP.duration_out;
+    const IN: Duration = TransitionStyle::POP.duration_in;
+    const OUT: Duration = TransitionStyle::POP.duration_out;
 
-    fn opened(t0: Instant) -> Appear {
-        let mut a = Appear::new(Style::POP, false);
+    fn opened(t0: Instant) -> Transition {
+        let mut a = Transition::new(TransitionStyle::POP, false);
         a.set(true, t0, false);
         a.frame(t0);
         a
@@ -295,14 +295,14 @@ mod tests {
         assert!(half.scale > 0.97 && half.scale < 1.);
         let late = a.look(t0 + IN * 3 / 4);
         assert!(late.content > 0. && late.content < 1.);
-        assert_eq!(a.look(t0 + IN), Look::SHOWN);
+        assert_eq!(a.look(t0 + IN), TransitionState::SHOWN);
         assert!(!a.moving(t0 + IN));
     }
 
     #[test]
     fn going_the_content_leaves_first() {
         let t0 = Instant::now();
-        let mut a = Appear::new(Style::POP, true);
+        let mut a = Transition::new(TransitionStyle::POP, true);
         a.set(false, t0, false);
         a.frame(t0);
         let half = a.look(t0 + OUT / 2);
@@ -315,7 +315,7 @@ mod tests {
         assert!(a.visible(t0 + OUT / 2));
         assert!(!a.visible(t0 + OUT));
         assert_eq!(a.look(t0 + OUT).formed, 0.);
-        assert_eq!(a.look(t0 + OUT).scale, Style::POP.scale_from);
+        assert_eq!(a.look(t0 + OUT).scale, TransitionStyle::POP.scale_from);
     }
 
     #[test]
@@ -333,7 +333,7 @@ mod tests {
     #[test]
     fn its_clock_starts_at_its_first_frame() {
         let t0 = Instant::now();
-        let mut a = Appear::new(Style::POP, false);
+        let mut a = Transition::new(TransitionStyle::POP, false);
         a.set(true, t0, false);
         let late = t0 + Duration::from_secs(2);
         assert_eq!(
@@ -344,21 +344,21 @@ mod tests {
         assert!(a.moving(late), "and frames are wanted");
         assert_eq!(a.frame(late).formed, 0.);
         assert!(a.look(late + IN / 2).formed > 0.5);
-        assert_eq!(a.look(late + IN), Look::SHOWN);
+        assert_eq!(a.look(late + IN), TransitionState::SHOWN);
     }
 
     #[test]
     fn reduced_motion_lands_at_once() {
         let t0 = Instant::now();
-        let mut a = Appear::new(Style::POP, false);
+        let mut a = Transition::new(TransitionStyle::POP, false);
         a.set(true, t0, true);
-        assert_eq!(a.look(t0), Look::SHOWN);
+        assert_eq!(a.look(t0), TransitionState::SHOWN);
         assert!(!a.moving(t0));
     }
 
     #[test]
     fn its_glass_is_scaled_about_the_pivot_and_its_washes_go_with_the_content() {
-        let look = Look {
+        let look = TransitionState {
             formed: 0.5,
             content: 0.25,
             scale: 0.5,
