@@ -15,8 +15,9 @@ use crate::spring::Spring;
 use nk_render::{Canvas, ImageFit, Raster, rgba};
 use nk_text::{Rect, TextBackend};
 use nk_wayland::{
-    Application, Edges, Event, KeyboardMode, LayerLevel, LayerOutput, LayerPlacement, LayerSpec,
-    Material, Options, Pane, PopupSide, Surface, TokenRequest, WakeSource, Waker,
+    Application, Edges, Event, KeyboardMode, Material, Options, Pane, PopupSide, ShellSurfaceLevel,
+    ShellSurfaceOutput, ShellSurfacePlacement, ShellSurfaceSpec, Surface, TokenRequest, WakeSource,
+    Waker,
 };
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
@@ -115,7 +116,7 @@ pub struct Dock {
     tooltip: Option<crate::tooltip::Tooltip>,
     /// Auto-hide's state and slide (autohide.rs), and the placement last sent.
     hide: crate::autohide::Hide,
-    placed: Option<LayerPlacement>,
+    placed: Option<ShellSurfacePlacement>,
     /// A separator's drag resizing the dock, while the button is held (resize.rs).
     drag: Option<crate::resize::Drag>,
     /// The latest frame from the hub; `frame` is it with a pin in the air or a dropped
@@ -198,13 +199,13 @@ pub(crate) fn slots(view: &View) -> Vec<Slot> {
 /// a click never takes it from the app. `gap` is the margin on the anchored edge: 0 in
 /// place (the surface reaches the screen edge, `geometry::to_edge`), negative by however far
 /// auto-hide has slid the dock out (autohide.rs).
-pub fn placement(l: &Layout, keyboard: bool, gap: i32) -> LayerPlacement {
+pub fn placement(l: &Layout, keyboard: bool, gap: i32) -> ShellSurfacePlacement {
     let (anchor, margin) = match l.position {
         Position::Bottom => (Edges::BOTTOM, [0, 0, gap, 0]),
         Position::Left => (Edges::LEFT, [0, 0, 0, gap]),
         Position::Right => (Edges::RIGHT, [0, gap, 0, 0]),
     };
-    LayerPlacement {
+    ShellSurfacePlacement {
         anchor,
         size: l.size,
         exclusive_zone: l.exclusive_zone,
@@ -333,7 +334,7 @@ impl Dock {
             crate::autohide::margin(&self.layout, self.hide.slide),
         );
         if self.placed.as_ref() != Some(&p) {
-            w.set_layer_placement(p)?;
+            w.set_shell_surface_placement(p)?;
             self.placed = Some(p);
         }
         Ok(())
@@ -3223,7 +3224,7 @@ impl Application for Dock {
 
 /// One dock's whole life on its own thread; returns when its surface closes or the hub
 /// drops it.
-pub fn run(dock: Dock, output: LayerOutput, wake: WakeSource) -> nk_wayland::Result<()> {
+pub fn run(dock: Dock, output: ShellSurfaceOutput, wake: WakeSource) -> nk_wayland::Result<()> {
     let p = placement(
         &dock.layout,
         false,
@@ -3239,10 +3240,10 @@ pub fn run(dock: Dock, output: LayerOutput, wake: WakeSource) -> nk_wayland::Res
             size: p.size,
             require_material: None,
         },
-        LayerSpec {
+        ShellSurfaceSpec {
             namespace: NAMESPACE,
             output: Some(output),
-            layer: LayerLevel::Top,
+            layer: ShellSurfaceLevel::Top,
             placement: p,
         },
         Some(wake),

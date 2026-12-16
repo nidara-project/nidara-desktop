@@ -29,17 +29,17 @@ A separate entry point; `run` and every existing caller are unchanged.
 pub fn run_layer(
     app: impl Application,
     options: Options,                     // size = initial logical size; title unused
-    spec: LayerSpec,
+    spec: ShellSurfaceSpec,
     wake: Option<WakeSource>,             // §2: another thread reaches the app
     start: Instant,
 ) -> Result<()>
-pub struct LayerSpec {                    // neither Clone nor Copy (one binding, one root)
+pub struct ShellSurfaceSpec {                    // neither Clone nor Copy (one binding, one root)
     pub namespace: &'static str,          // fixed at creation (protocol)
-    pub output: Option<LayerOutput>,      // §2, from OutputWatch::bind_output; None = compositor's choice
-    pub layer: LayerLevel,                // Background | Bottom | Top | Overlay
-    pub placement: LayerPlacement,        // everything below may change on the SAME surface
+    pub output: Option<ShellSurfaceOutput>,      // §2, from OutputWatch::bind_output; None = compositor's choice
+    pub layer: ShellSurfaceLevel,                // Background | Bottom | Top | Overlay
+    pub placement: ShellSurfacePlacement,        // everything below may change on the SAME surface
 }
-pub struct LayerPlacement {
+pub struct ShellSurfacePlacement {
     pub anchor: Edges,                    // bitflags TOP|BOTTOM|LEFT|RIGHT
     pub size: (u32, u32),                 // 0 on an axis anchored to both sides = stretch
     pub exclusive_zone: i32,
@@ -48,7 +48,7 @@ pub struct LayerPlacement {
 }
 ```
 
-- `Window::set_layer_placement(LayerPlacement)` sends set_anchor/set_size/
+- `Window::set_shell_surface_placement(ShellSurfacePlacement)` sends set_anchor/set_size/
   set_exclusive_zone/set_margin/set_keyboard_interactivity and commits **the same
   `wl_surface`**. The app keeps painting the previous frame until the matching configure;
   the new size arrives as `Event::Configure`. This is what makes contract row 25 true:
@@ -56,7 +56,7 @@ pub struct LayerPlacement {
 - `Window::set_input_region(Option<&[[i32; 4]]>)`: logical rectangles, `None` = whole
   surface. The dock uses it for its resting/magnified shape; input and paint use the same
   model (contract §8).
-- `Window::set_layer_level(LayerLevel)` uses `set_layer` (v2+); older servers report
+- `Window::set_shell_surface_level(ShellSurfaceLevel)` uses `set_layer` (v2+); older servers report
   Unsupported rather than recreating the surface.
 - `zwlr_layer_surface_v1.closed` (output removed, compositor decision) becomes
   `Event::Closed`; the run loop ends cleanly after the app sees it. Output identity is
@@ -92,7 +92,7 @@ output, on its own thread and its own connection**, with:
   too): a re-added output never compares equal to the one it replaces, so a late stop
   or `Removed` for the old one cannot be taken for the new one. Its fields are private:
   an `OutputId` cannot be made up.
-- `watch.bind_output(id, timeout) -> Result<LayerOutput, BindFailure>`, on the
+- `watch.bind_output(id, timeout) -> Result<ShellSurfaceOutput, BindFailure>`, on the
   watcher's thread (Codex's handshake, #713/#719):
   1. a new connection for the dock binds global N and syncs (syncA: the bind was
      processed);
@@ -109,8 +109,8 @@ output, on its own thread and its own connection**, with:
   surface exists. A failed watcher connection
   is `Lost`, and `next` still reports `Lost` once. Every failure closes the dock
   connection; nothing partial is returned.
-- `LayerOutput` is neither `Clone` nor `Copy`: one binding opens one root. It moves into
-  `LayerSpec.output` and `run_layer` runs alone on that connection, so input, IME and
+- `ShellSurfaceOutput` is neither `Clone` nor `Copy`: one binding opens one root. It moves into
+  `ShellSurfaceSpec.output` and `run_layer` runs alone on that connection, so input, IME and
   cleanup are those of any root. When the dock ends, its connection closes and the
   compositor frees everything.
 - A removal AFTER the check: the dock's object stays the old instance. The surface must

@@ -248,8 +248,8 @@ tests are not a native protocol/focus proof. Settings caller integration is sepa
 
 ## Shell surfaces (#959 T1)
 
-The dock and the bar are layer roots: `run_layer(app, options, LayerSpec, wake,
-start)`, with `run` unchanged. `LayerSpec.output` is a single-use `LayerOutput` from
+The dock and the bar are layer roots: `run_layer(app, options, ShellSurfaceSpec, wake,
+start)`, with `run` unchanged. `ShellSurfaceSpec.output` is a single-use `ShellSurfaceOutput` from
 `OutputWatch::bind_output`; `wake_channel()` lets another thread wake the loop
 (`Event::Wake`); `capture_window` returns `Result<CaptureId, CaptureFailure>` and one
 `Event::Capture` per capture. Contract, limits and evidence: `toolkit/SHELL-SURFACES.md`.

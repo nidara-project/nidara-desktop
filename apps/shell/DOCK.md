@@ -35,7 +35,7 @@ AT-SPI tree: a window "Apps", the search field, a list of the apps shown. The ne
 (§8, `NK_APPS_ONLY=1`) opens it, finds the apps, types, cuts and pastes through Wayland,
 clicks the clear button, verifies focus by typing again, then clears and closes with Escape.
 The launcher handles its grid shortcuts and passes other keys and paste replies to
-`LayerSurface::event`. The host returns the query changes through `Routed::actions()`.
+`ShellSurface::event`. The host returns the query changes through `Routed::actions()`.
 If the search or graded blur layer fails to initialise or paint, Apps retires
 both and draws the search on its root until it closes. The search keeps its
 query and keyboard focus.
@@ -66,7 +66,7 @@ install ship the Rust shell; see `SESSION.md` for installation and remaining gap
                                            |  DockView (Arc, immutable) + Waker per dock
                      +---------------------+---------------------+
                dock thread (output A)            dock thread (output B)     ...
-               run_layer(LayerOutput A)          run_layer(LayerOutput B)
+               run_layer(ShellSurfaceOutput A)          run_layer(ShellSurfaceOutput B)
 ```
 
 - **Supervisor (main thread).** `outputs()` then an `OutputWatch`. On `Added` it binds
@@ -436,7 +436,7 @@ is never inferred from a layer's height, the 4 px gap is not added twice, and it
 subtracted again when the configured size already left it out. Checked with corners at
 scales 1, 1.25 and 2.
 
-Position changes go through `set_layer_placement` on the same surface (T1); no
+Position changes go through `set_shell_surface_placement` on the same surface (T1); no
 recreation. The input region is the band described under magnification.
 
 ## 6. Actions

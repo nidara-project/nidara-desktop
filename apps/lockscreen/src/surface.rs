@@ -318,7 +318,7 @@ struct LockView {
     /// The last frame, kept so the next repaints only what changed.
     raster: nk_render::RetainedFrame,
     screen: nk::ViewId,
-    last: nk::Frame,
+    last: nk::Declaration,
     size: (u32, u32),
     scale: f64,
     /// The shared state's revision this view was built from.
@@ -376,7 +376,7 @@ impl LockView {
             host,
             raster: nk_render::RetainedFrame::default(),
             screen,
-            last: nk::Frame::default(),
+            last: nk::Declaration::default(),
             size: (0, 0),
             scale: 1.,
             seen: u64::MAX,

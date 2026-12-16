@@ -112,7 +112,7 @@ impl Surface {
         // An assistive open carries no physical serial for a popup grab. The
         // layer root lends its keyboard so the menu still gets arrows and Escape.
         let keyboard_from_parent =
-            self.is_layer() && modal && parent_id.is_none() && grab.is_none();
+            self.is_shell_surface() && modal && parent_id.is_none() && grab.is_none();
         // A layer root has no xdg_surface: its first-level popup is created without
         // a parent and attached with zwlr_layer_surface_v1.get_popup before its
         // initial commit (SHELL-SURFACES.md §3). Deeper levels keep the xdg chain.

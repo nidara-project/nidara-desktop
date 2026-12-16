@@ -78,7 +78,7 @@ pub mod assemblies {
 pub use host::{Glyphs, Type, TypeScale, Weight};
 pub use layout::{Fitted, Placed, Rect, TextCache, What, first_line_centre};
 pub use state::{
-    Activated, BUDGET, Frame, FramePane, KeyInput, ScrollBy, Ticked, TooltipAt, ViewState,
+    Activated, BUDGET, Declaration, DeclaredPane, KeyInput, ScrollBy, Ticked, TooltipAt, ViewState,
 };
 pub use tokens::{
     BadgeStyle, Bezier, ButtonStyle, CheckStyle, DisclosureStyle, DropdownStyle, EntryStyle,
@@ -88,8 +88,8 @@ pub use tokens::{
     parse_color,
 };
 pub use view::{
-    Align, Axis, Cell, Corner, FixedState, Ink, Justify, Key, Kind, Layer, Margin, Node, Notice,
-    Padding, Place, Role, Wash,
+    Align, Axis, Cell, Corner, FixedState, Ink, Justify, Key, Kind, Margin, Node, Notice,
+    OverlayChild, Padding, Place, Role, Wash,
 };
 /// What a node holds, by kind: for code that reads a built tree (tests, semantics), never for
 /// building one.
@@ -115,16 +115,16 @@ mod window_appearance;
 pub use window_appearance::{AppearanceRefresh, WindowAppearance};
 mod host_view;
 pub use host_view::requests::{Dispatched, OverlayRequest};
-mod layer_surface;
 mod reader;
+mod shell_surface;
 pub use host_view::{
     Held, Host, HostView, Lifted, ListOpening, PopoverOpening, Routed, Takes, ViewGlass, ViewId,
     splice,
 };
-pub use layer_surface::{LayerSurface, Turned};
-mod layer_loop;
-pub use layer_loop::{LayerModel, LayerOptions, run_layer_surface};
+pub use shell_surface::{ShellSurface, Turned};
+mod shell_surface_loop;
 pub use reader::ReaderRevision;
+pub use shell_surface_loop::{ShellSurfaceModel, ShellSurfaceOptions, run_shell_surface};
 
 #[cfg(test)]
 mod tests;

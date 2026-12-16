@@ -12,7 +12,7 @@
 //! surfaces are started before waiting for it. `Finished` means the compositor refused the
 //! lock (another client holds it) or took it back: the client stops drawing and exits.
 //! `unlock` is the only way out, and only the holder may call it.
-use crate::{BindFailure, LayerOutput, OutputId, OutputWatch, Result, err};
+use crate::{BindFailure, OutputId, OutputWatch, Result, ShellSurfaceOutput, err};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use wayland_client::{
@@ -52,7 +52,7 @@ pub struct SessionLock {
 /// One output bound on the lock's connection, for `run_lock_surface`.
 #[derive(Debug)]
 pub struct LockOutput {
-    pub(crate) output: LayerOutput,
+    pub(crate) output: ShellSurfaceOutput,
     pub(crate) lock: ext_session_lock_v1::ExtSessionLockV1,
 }
 impl LockOutput {

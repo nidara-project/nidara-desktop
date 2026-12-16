@@ -831,7 +831,7 @@ What a grab replaces, all three verified in Hyprland 0.56's source:
 ⚠️ **There is exactly ONE grab slot compositor-wide** (`CSeatManager::m_seatGrab`) **and xdg-shell
 popups use the same one.** A `Gtk.Popover` with `autohide` opening anywhere evicts the grab. So
 `cleared` has three indistinguishable causes — outside press, popup grab, or a layer surface mapping
-with interactivity ≠ NONE (`LayerSurface.cpp`, which still carries upstream's `TODO: use the new
+with interactivity ≠ NONE (`ShellSurface.cpp`, which still carries upstream's `TODO: use the new
 superb really very cool grab`). **Treat `cleared` as "I no longer hold input", never as "the user
 dismissed me".**
 

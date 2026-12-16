@@ -37,7 +37,8 @@ pub use outputs::{BindFailure, OutputEvent, OutputInfo, OutputWatch, outputs};
 mod token;
 mod wake;
 pub use layer_shell::{
-    Edges, KeyboardMode, LayerLevel, LayerOutput, LayerPlacement, LayerSpec, OutputId,
+    Edges, KeyboardMode, OutputId, ShellSurfaceLevel, ShellSurfaceOutput, ShellSurfacePlacement,
+    ShellSurfaceSpec,
 };
 pub use token::{ActivationToken, TokenFailure, TokenRequest};
 pub use wake::{WakeSource, Waker, wake_channel};
@@ -1542,7 +1543,7 @@ pub fn run_woken(
 pub fn run_layer(
     app: impl Application,
     options: Options<'_>,
-    layer: LayerSpec,
+    layer: ShellSurfaceSpec,
     wake: Option<WakeSource>,
     start: Instant,
 ) -> Result<()> {
@@ -1636,7 +1637,7 @@ pub fn run_foreign_dialog(
 
 /// The roots that are neither xdg toplevels nor popups.
 enum Root {
-    Layer(LayerSpec, Option<WakeSource>),
+    Layer(ShellSurfaceSpec, Option<WakeSource>),
     Lock(LockOutput, Option<WakeSource>),
     /// An ordinary toplevel that another thread wakes (`run_woken`).
     Toplevel(Option<WakeSource>),

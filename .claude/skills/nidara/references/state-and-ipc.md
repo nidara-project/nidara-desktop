@@ -722,7 +722,7 @@ fires — which is why moving the mouse *by hand* cures it and a synthetic move 
 
 `ON_DEMAND` reads like "available but idle". It is not, and taking it literally cost a long hunt for a
 bug that looked like four different bugs (2026-07-26). Both halves are in Hyprland's
-`src/desktop/view/LayerSurface.cpp` — read them, don't reason from the protocol wording:
+`src/desktop/view/ShellSurface.cpp` — read them, don't reason from the protocol wording:
 
 - **`onMap`** grabs the seat for *any* interactivity other than `NONE`
   (`GRABSFOCUS = ISEXCLUSIVE || interactivity != NONE`). A surface that maps `ON_DEMAND` takes the

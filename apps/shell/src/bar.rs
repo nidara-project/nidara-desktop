@@ -22,8 +22,8 @@ use nk_a11y::{Action, Bounds, Node, NodeId, Role, Tree};
 use nk_render::{Canvas, Color};
 use nk_text::{Rect, TextBackend, TextStyle};
 use nk_wayland::{
-    Application, Edges, Event, KeyboardMode, LayerLevel, LayerOutput, LayerPlacement, LayerSpec,
-    Material, Options, Pane, Surface, WakeSource,
+    Application, Edges, Event, KeyboardMode, Material, Options, Pane, ShellSurfaceLevel,
+    ShellSurfaceOutput, ShellSurfacePlacement, ShellSurfaceSpec, Surface, WakeSource,
 };
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender};
@@ -227,7 +227,7 @@ pub struct Bar {
     card_keyboard_active: bool,
     card_pending: Option<(nk_wayland::TokenRequest, u64, u64, String)>,
     card_focus: Option<(u64, u64, String, Instant)>,
-    surface_mode: Option<(LayerPlacement, LayerLevel)>,
+    surface_mode: Option<(ShellSurfacePlacement, ShellSurfaceLevel)>,
     name: String,
     frames: Receiver<Arc<BarFrame>>,
     frame: Arc<BarFrame>,
@@ -916,16 +916,16 @@ impl Bar {
             placement.keyboard = KeyboardMode::Exclusive;
         }
         let level = if banners || self.nc_open() {
-            LayerLevel::Overlay
+            ShellSurfaceLevel::Overlay
         } else {
-            LayerLevel::Top
+            ShellSurfaceLevel::Top
         };
         let mode = (placement, level);
         if self.surface_mode != Some(mode) {
-            if let Err(e) = w.set_layer_placement(placement) {
+            if let Err(e) = w.set_shell_surface_placement(placement) {
                 eprintln!("nidara-shell: banner surface: {e}");
             }
-            if let Err(e) = w.set_layer_level(level) {
+            if let Err(e) = w.set_shell_surface_level(level) {
                 eprintln!("nidara-shell: banner stacking: {e}");
             }
             self.surface_mode = Some(mode);
@@ -3419,8 +3419,8 @@ impl Application for Bar {
 /// Along the top, reserving the strip, `height` tall: the strip and its shadow's room,
 /// or the whole output while the Control Center is open (and then the keyboard, for
 /// Escape).
-fn placement(height: u32, open: bool) -> LayerPlacement {
-    LayerPlacement {
+fn placement(height: u32, open: bool) -> ShellSurfacePlacement {
+    ShellSurfacePlacement {
         anchor: Edges::TOP | Edges::LEFT | Edges::RIGHT,
         size: (0, height),
         exclusive_zone: m::BAR_H as i32,
@@ -3434,7 +3434,7 @@ fn placement(height: u32, open: bool) -> LayerPlacement {
 }
 
 /// One bar's whole life on its own thread: along the top of `output`, reserving its strip.
-pub fn run(bar: Bar, output: LayerOutput, wake: WakeSource) -> nk_wayland::Result<()> {
+pub fn run(bar: Bar, output: ShellSurfaceOutput, wake: WakeSource) -> nk_wayland::Result<()> {
     nk_wayland::run_layer(
         bar,
         Options {
@@ -3445,10 +3445,10 @@ pub fn run(bar: Bar, output: LayerOutput, wake: WakeSource) -> nk_wayland::Resul
             size: (0, HEIGHT),
             require_material: None,
         },
-        LayerSpec {
+        ShellSurfaceSpec {
             namespace: NAMESPACE,
             output: Some(output),
-            layer: LayerLevel::Top,
+            layer: ShellSurfaceLevel::Top,
             placement: placement(HEIGHT, false),
         },
         Some(wake),

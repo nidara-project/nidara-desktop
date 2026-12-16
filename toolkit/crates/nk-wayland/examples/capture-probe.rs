@@ -5,8 +5,8 @@
 //! With NK_CAPTURE_CLOSE=1 it starts one capture and closes itself at once: the capture
 //! must still end, exactly once, as Closed.
 use nk_wayland::{
-    Application, CaptureFailure, CaptureId, Edges, Event, Frame, KeyboardMode, LayerLevel,
-    LayerPlacement, LayerSpec, Material, Options, Surface,
+    Application, CaptureFailure, CaptureId, Edges, Event, Frame, KeyboardMode, Material, Options,
+    ShellSurfaceLevel, ShellSurfacePlacement, ShellSurfaceSpec, Surface,
 };
 use std::collections::HashSet;
 use std::time::Instant;
@@ -172,11 +172,11 @@ fn main() {
             size: (200, 40),
             require_material: None,
         },
-        LayerSpec {
+        ShellSurfaceSpec {
             namespace: "nk-capture-probe",
             output: None,
-            layer: LayerLevel::Top,
-            placement: LayerPlacement {
+            layer: ShellSurfaceLevel::Top,
+            placement: ShellSurfacePlacement {
                 anchor: Edges::TOP,
                 size: (200, 40),
                 exclusive_zone: 0,

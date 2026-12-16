@@ -655,7 +655,7 @@ Use `Read::part` to query the geometry of a node in the component's body.
 Raw key/IME/arrange/blur questions stay generic; blur must not cancel another control's pending
 input. Changes carry Text, Enter has an optional distinct action, and no-op requests do not activate.
 Finish component turns through `Host::dispatch` (#1296, VIEW.md §17). Window and dialog
-share this path with LayerSurface. Pass the layer its keys and PasteReply events and route
+share this path with ShellSurface. Pass the layer its keys and PasteReply events and route
 all `Routed::actions()`. Sending keys straight to ViewState can consume a shortcut and leave
 its requests queued. `Host::dispatch_locked` refuses clipboard access. Repeat it after
 each requested layout until the host reports no rebuild. The host stops after eight
@@ -1057,13 +1057,13 @@ privilege; owners retain the shared consent policy. No OSD over ext-session-lock
 
 ### Shell surfaces (the Rust dock and bar)
 
-`nk-wayland` hosts layer-shell roots too (#959 T1): `run_layer(app, options, LayerSpec,
+`nk-wayland` hosts layer-shell roots too (#959 T1): `run_layer(app, options, ShellSurfaceSpec,
 wake, start)`, with `run` unchanged. Read `toolkit/SHELL-SURFACES.md` before building a
 dock or bar. Its gotchas:
 - A `wl_output` global number is NOT identity. Hyalo reuses freed numbers, so a removed
   and re-added screen can get the same one. Use `OutputId`, from `OutputWatch`.
 - A dock on one screen gets that exact instance with `OutputWatch::bind_output`. The
-  `LayerOutput` it returns is single-use and brings the dock's own connection.
+  `ShellSurfaceOutput` it returns is single-use and brings the dock's own connection.
 - Another thread reaches the loop only through `wake_channel()` (`Event::Wake`), never
   by blocking it.
 - Every wait in it has a deadline.

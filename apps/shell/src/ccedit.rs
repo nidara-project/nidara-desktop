@@ -76,8 +76,8 @@ pub struct Editor {
     menu_shift: (f64, f64),
     tokens: Option<nk::Tokens>,
     types: Option<nk::TypeScale>,
-    last: nk::Frame,
-    menu_last: nk::Frame,
+    last: nk::Declaration,
+    menu_last: nk::Declaration,
     /// A focus asked for before its control was laid out, and whether it shows its ring.
     want: Option<(Target, bool)>,
     /// The button the pointer pressed, acting on release over itself.
@@ -1208,7 +1208,7 @@ fn hit(s: &nk::ViewState, p: (f64, f64)) -> Option<Key> {
         })
         .map(|n| n.key.clone())
 }
-fn base_rect(c: &mut Canvas, p: &nk::FramePane, base: Color) {
+fn base_rect(c: &mut Canvas, p: &nk::DeclaredPane, base: Color) {
     if let Some(clip) = p.clip {
         c.clip(rect(clip));
     }
@@ -1223,7 +1223,12 @@ fn base_rect(c: &mut Canvas, p: &nk::FramePane, base: Color) {
 }
 impl Editor {
     /// A frame's panes as the CC's glass. In Hyalo the badges are on the tiles' own layers.
-    fn groups(&self, frame: &nk::Frame, tokens: &serde_json::Value, reduce: bool) -> Vec<Group> {
+    fn groups(
+        &self,
+        frame: &nk::Declaration,
+        tokens: &serde_json::Value,
+        reduce: bool,
+    ) -> Vec<Group> {
         let Some(first) = frame.panes.first() else {
             return vec![];
         };
@@ -1237,7 +1242,7 @@ impl Editor {
             .filter(|p| !(self.layered && p.key.0.starts_with("e:x:")))
             .cloned()
             .collect();
-        nk::Frame {
+        nk::Declaration {
             panes,
             states: vec![],
         }

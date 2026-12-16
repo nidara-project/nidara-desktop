@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 use crate::host_view::requests::Transport;
 use crate::{
-    Host, HostView, LayerSurface, Node, PasswordEntry, ReaderRevision, SearchEntry, Takes, Value,
+    Host, HostView, Node, PasswordEntry, ReaderRevision, SearchEntry, ShellSurface, Takes, Value,
 };
 use nk_wayland::{Event, Key, Result, TextInput};
 
@@ -50,8 +50,8 @@ fn show(view: &mut HostView, node: &Node) {
     assert!(view.show(node, [0., 0., 240., 45.], 1., &mut crate::tests::backend()));
 }
 
-fn layer() -> LayerSurface {
-    let mut surface = LayerSurface::new("Apps", 100, ReaderRevision::Shape);
+fn layer() -> ShellSurface {
+    let mut surface = ShellSurface::new("Apps", 100, ReaderRevision::Shape);
     let id = surface.view_id();
     show(surface.host_mut().view_mut(id), &search("kit"));
     surface.state_mut().request(&"search/input".into(), false);

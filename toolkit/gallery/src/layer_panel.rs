@@ -1,17 +1,20 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
-//! A panel on a layer surface (`nk::run_layer_surface`, VIEW.md §2b), opened from the
+//! A panel on a layer surface (`nk::run_shell_surface`, VIEW.md §2b), opened from the
 //! window's page: a glass card at the top right, above the windows, as the shell's panels
 //! are. Its model gives the tree and what a press means; the kit does the rest. On a thread
 //! and a connection of its own, as the one-page window is.
-use nk::{Activated, LayerModel, LayerOptions, Node, Padding, Space, Type, Weight, WindowStyle};
-use nk_wayland::{Edges, KeyboardMode, LayerLevel, LayerPlacement, LayerSpec};
+use nk::{
+    Activated, Node, Padding, ShellSurfaceModel, ShellSurfaceOptions, Space, Type, Weight,
+    WindowStyle,
+};
+use nk_wayland::{Edges, KeyboardMode, ShellSurfaceLevel, ShellSurfacePlacement, ShellSurfaceSpec};
 
 struct Panel {
     presses: u32,
     done: bool,
 }
 
-impl LayerModel for Panel {
+impl ShellSurfaceModel for Panel {
     fn content(&self, look: &WindowStyle) -> Node {
         let body = look.types.style(Type::Body, Weight::Regular);
         let said = match self.presses {
@@ -80,14 +83,14 @@ impl LayerModel for Panel {
 }
 
 pub(super) fn run() -> Result<(), String> {
-    nk::run_layer_surface(
-        LayerOptions {
+    nk::run_shell_surface(
+        ShellSurfaceOptions {
             title: "Layer panel",
-            layer: LayerSpec {
+            layer: ShellSurfaceSpec {
                 namespace: "nidara-kit-gallery-panel",
                 output: None,
-                layer: LayerLevel::Top,
-                placement: LayerPlacement {
+                layer: ShellSurfaceLevel::Top,
+                placement: ShellSurfacePlacement {
                     anchor: Edges::TOP | Edges::RIGHT,
                     size: (360, 200),
                     exclusive_zone: 0,

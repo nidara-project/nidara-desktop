@@ -5,15 +5,15 @@
 //! events, answers the screen reader and paints; the model gives its tree and says what an
 //! activation means.
 use crate::host_view::requests::Convergence;
-use crate::{Activated, Glyphs, LayerSurface, Node, ReaderRevision, WindowAppearance, WindowStyle};
+use crate::{Activated, Glyphs, Node, ReaderRevision, ShellSurface, WindowAppearance, WindowStyle};
 use nk_platform::exports::Exports;
 use nk_text::{FontSet, ParleyBackend, TextBackend};
-use nk_wayland::{Application, Event, Frame, LayerSpec, Material, Options, Result, Surface};
+use nk_wayland::{Application, Event, Frame, Material, Options, Result, ShellSurfaceSpec, Surface};
 use std::{sync::Arc, time::Instant};
 use zbus::blocking::Connection;
 
 /// Content and actions for a layer surface. Return true from an update to lay it out again.
-pub trait LayerModel {
+pub trait ShellSurfaceModel {
     /// The surface's tree, laid out across the whole surface.
     fn content(&self, look: &WindowStyle) -> Node;
     fn activate(&mut self, action: Activated) -> bool;
@@ -30,10 +30,10 @@ pub trait LayerModel {
 }
 
 /// A layer surface's name, where it goes and how it looks.
-pub struct LayerOptions<'a> {
+pub struct ShellSurfaceOptions<'a> {
     /// The reader's name for the surface.
     pub title: &'a str,
-    pub layer: LayerSpec,
+    pub layer: ShellSurfaceSpec,
     /// Dark whatever the portal says, as the shell's surfaces are.
     pub dark: bool,
     /// Reuse an app's existing session bus connection.
@@ -41,8 +41,8 @@ pub struct LayerOptions<'a> {
 }
 
 /// Run a layer surface from a model with the kit's look, following the appearance.
-pub fn run_layer_surface<Model: LayerModel>(
-    options: LayerOptions<'_>,
+pub fn run_shell_surface<Model: ShellSurfaceModel>(
+    options: ShellSurfaceOptions<'_>,
     init: impl FnOnce(&Exports) -> Result<Model>,
 ) -> Result<()> {
     let start = Instant::now();
@@ -56,7 +56,7 @@ pub fn run_layer_surface<Model: LayerModel>(
     } else {
         WindowAppearance::start(&bus, &exports)?
     };
-    let mut surface = LayerSurface::new(options.title, 1, ReaderRevision::Every);
+    let mut surface = ShellSurface::new(options.title, 1, ReaderRevision::Every);
     surface.set_style(look.tokens.clone(), look.types.clone(), reduced);
     let model = init(&exports)?;
     nk_wayland::run_layer(
@@ -91,7 +91,7 @@ pub fn run_layer_surface<Model: LayerModel>(
 }
 
 struct LayerLoop<Model> {
-    surface: LayerSurface,
+    surface: ShellSurface,
     look: WindowStyle,
     reduced: bool,
     exports: Exports,
@@ -106,7 +106,7 @@ struct LayerLoop<Model> {
     convergence: Convergence,
 }
 
-impl<Model: LayerModel> LayerLoop<Model> {
+impl<Model: ShellSurfaceModel> LayerLoop<Model> {
     fn actions(&mut self, actions: Vec<Activated>) {
         for action in actions {
             self.dirty |= self.model.activate(action);
@@ -154,7 +154,7 @@ impl<Model: LayerModel> LayerLoop<Model> {
     }
 }
 
-impl<Model: LayerModel> Application for LayerLoop<Model> {
+impl<Model: ShellSurfaceModel> Application for LayerLoop<Model> {
     fn poll_interval_ms(&self) -> u32 {
         self.surface.poll_interval_ms()
     }

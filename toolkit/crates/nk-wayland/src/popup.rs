@@ -98,7 +98,7 @@ pub fn run_popup(
 ) -> Result<()> {
     placement.validate()?;
     // A modal nested loop would starve a dock; layer roots use popup overlays.
-    if parent.is_layer() {
+    if parent.is_shell_surface() {
         return Err("run_popup needs an xdg parent; use a popup overlay on a layer root".into());
     }
     let last_serial = run_inner(

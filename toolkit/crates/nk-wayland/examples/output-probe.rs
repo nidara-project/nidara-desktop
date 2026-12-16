@@ -4,8 +4,8 @@
 //! from the main thread with its Waker, joined before anything else. Same-number re-add needs a second
 //! output, which nested Hyalo lacks: unit tests in outputs.rs.
 use nk_wayland::{
-    Application, Edges, Event, Frame, KeyboardMode, LayerLevel, LayerOutput, LayerPlacement,
-    LayerSpec, Material, Options, Surface, WakeSource,
+    Application, Edges, Event, Frame, KeyboardMode, Material, Options, ShellSurfaceLevel,
+    ShellSurfaceOutput, ShellSurfacePlacement, ShellSurfaceSpec, Surface, WakeSource,
 };
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
@@ -37,7 +37,11 @@ impl Application for Dock {
         None
     }
 }
-fn dock(output: LayerOutput, wake: Option<WakeSource>, ready: mpsc::Sender<()>) -> Result<()> {
+fn dock(
+    output: ShellSurfaceOutput,
+    wake: Option<WakeSource>,
+    ready: mpsc::Sender<()>,
+) -> Result<()> {
     nk_wayland::run_layer(
         Dock(ready),
         Options {
@@ -48,11 +52,11 @@ fn dock(output: LayerOutput, wake: Option<WakeSource>, ready: mpsc::Sender<()>) 
             size: (200, 40),
             require_material: None,
         },
-        LayerSpec {
+        ShellSurfaceSpec {
             namespace: "nk-output-probe",
             output: Some(output),
-            layer: LayerLevel::Top,
-            placement: LayerPlacement {
+            layer: ShellSurfaceLevel::Top,
+            placement: ShellSurfacePlacement {
                 anchor: Edges::BOTTOM,
                 size: (200, 40),
                 exclusive_zone: 0,
