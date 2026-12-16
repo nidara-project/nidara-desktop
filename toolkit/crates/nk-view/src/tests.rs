@@ -994,11 +994,11 @@ fn a_pane_never_declares_more_than_eight_washes_and_the_hover_wins_over_markers(
     let w = tk.washes;
     let lit = |f: &Declaration| f.states.iter().filter(|r| r.wash[3] > 0.).count();
     let f = s.frame(&tk, Instant::now());
-    assert_eq!(lit(&f), BUDGET, "nine markers, eight shown");
+    assert_eq!(lit(&f), crate::Frame::BUDGET, "nine markers, eight shown");
     let last = rect(&s, "d8");
     s.pointer_motion(last[0] + 2., last[1] + 2.);
     let f = s.frame(&tk, Instant::now());
-    assert_eq!(lit(&f), BUDGET);
+    assert_eq!(lit(&f), crate::Frame::BUDGET);
     assert_eq!(f.states[0].wash, w.hover, "the hover is declared first");
     // Hyalo takes the first eight lit regions in order: every lit one precedes every rest one.
     let first_rest = f
@@ -3844,7 +3844,7 @@ fn the_band_places_the_toggle_back_forward_and_title_around_the_users_controls()
     assert_eq!(s.button(true, Instant::now()), None);
     assert_eq!(
         s.button(false, Instant::now()).map(|a| a.action),
-        Some(crate::SIDEBAR.to_string())
+        Some(crate::assemblies::SidebarLayout::SIDEBAR.to_string())
     );
     let r = rect(&s, "band/forward");
     s.pointer_motion(r[0] + 4., r[1] + 4.);

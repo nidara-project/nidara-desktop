@@ -53,7 +53,7 @@ mod frame;
 mod window;
 pub use frame::{WindowChromeStyle, graded_panes};
 mod sidebar_layout;
-pub use sidebar_layout::{BACK, FORWARD, HeaderBar, SIDEBAR, Sidebar, SidebarLabels};
+pub use sidebar_layout::{HeaderBar, Sidebar, SidebarLabels};
 /// Level 3 (VIEW.md, "The levels"): ready-made assemblies built from the widgets, for the
 /// kind of app or surface that wants one, never the shape every window must take. The
 /// sidebar and its navigation, the standard dialogs, the file views, and the shell's cards,
@@ -78,7 +78,7 @@ pub mod assemblies {
 pub use host::{Glyphs, Type, TypeScale, Weight};
 pub use layout::{Fitted, Placed, Rect, TextCache, What, first_line_centre};
 pub use state::{
-    Activated, BUDGET, Declaration, DeclaredPane, KeyInput, ScrollBy, Ticked, TooltipAt, ViewState,
+    Activated, Declaration, DeclaredPane, KeyInput, ScrollBy, Ticked, TooltipAt, ViewState,
 };
 pub use tokens::{
     BadgeStyle, Bezier, ButtonStyle, CheckStyle, DisclosureStyle, DropdownStyle, EntryStyle,
@@ -110,7 +110,7 @@ pub use widgets::{
     SliderRange, Spacer, Spinner, Switch, Tab, TabButton, TabView, Table, TimeField, Toast,
     ToastOverlay, Widget, hand_over, prelude,
 };
-pub use window::{CONTENT, Window, WindowContent, WindowStyle};
+pub use window::{Window, WindowContent, WindowStyle};
 mod window_appearance;
 pub use window_appearance::{AppearanceRefresh, WindowAppearance};
 mod host_view;

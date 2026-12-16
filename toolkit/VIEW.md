@@ -1295,7 +1295,7 @@ reference. What it does:
   (`WindowChromeStyle::slid`; after the window controls when they are on the left and the sidebar
   is closed) — the toggle is the band's, never over the sidebar (owner, 2026-11-12), also
   when the sidebar opens over the page in a narrow window, where it takes no room from the
-  page but the band still starts past it (`BACK`, `FORWARD`, `SIDEBAR` are
+  page but the band still starts past it (`SidebarLayout::BACK`, `FORWARD`, `SIDEBAR` are
   their actions). `Sidebar` slides it with the kit's motion and, below `WINDOW_LAYOUT`'s
   sidebar plus content, closes it and opens it over the page instead, where Escape or a
   choice closes it again.
@@ -2206,7 +2206,7 @@ is popping.
   so going back finds a page as it was left; a popped page's state goes with it. A pushed page
   comes in from the end, the page under it comes back from the start.
 - **Back and the title.** In a window, the frame serves it: the app sets `Page { title: <top
-  page's title>, can_back: path.len() > 1 }` and pops on `nk::BACK`. Where there is no frame to
+  page's title>, can_back: path.len() > 1 }` and pops on `SidebarLayout::BACK`. Where there is no frame to
   do it (a dialog), `NavigationStack::with_header(key, path, back, title_style, label_style)`
   draws a header above the pages: a back button named "Back to <page under>" holding the
   `nd-pan-start` glyph and that page's title, which reports `back`, and the top page's title.

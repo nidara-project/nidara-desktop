@@ -768,6 +768,9 @@ widget!(
     Frame
 );
 impl Frame {
+    /// A glass frame's state budget: Hyalo lays at most this many washes over one shape
+    /// (`render/glass_gl.rs`, `STATE_MAX`).
+    pub const BUDGET: usize = 8;
     pub fn new(key: impl Into<Key>, corner: Corner, child: impl Into<Node>) -> Self {
         Self(Node::frame(key, corner, child.into()))
     }

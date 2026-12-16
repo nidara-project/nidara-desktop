@@ -671,8 +671,8 @@ impl Browser {
                 self.new_folder = None;
                 self.message = None;
             }
-            (nk::BACK, _) => self.step(true),
-            (nk::FORWARD, _) => self.step(false),
+            (nk::assemblies::SidebarLayout::BACK, _) => self.step(true),
+            (nk::assemblies::SidebarLayout::FORWARD, _) => self.step(false),
             ("location-change", Some(Value::Text(value))) => {
                 self.pending_path = None;
                 self.location = Some(value);

@@ -9,11 +9,6 @@ use std::time::Instant;
 
 pub(crate) const PANE: &str = "frame/side";
 
-/// The band's actions, as `Activated::action` names them.
-pub const SIDEBAR: &str = "frame:sidebar";
-pub const BACK: &str = "frame:back";
-pub const FORWARD: &str = "frame:forward";
-
 /// The names, for readers and in the app's language, of the sidebar's toggle and of back
 /// and forward.
 #[derive(Clone, Debug, Default)]
@@ -32,6 +27,12 @@ pub struct SidebarLayout {
 }
 
 impl SidebarLayout {
+    /// The band's actions, as `Activated::action` names them: the sidebar's toggle, and the
+    /// content's history.
+    pub const SIDEBAR: &str = "frame:sidebar";
+    pub const BACK: &str = "frame:back";
+    pub const FORWARD: &str = "frame:forward";
+
     pub fn new(labels: SidebarLabels) -> Self {
         Self {
             labels,
@@ -133,7 +134,7 @@ impl SidebarLayout {
     }
 
     pub(crate) fn is_toggle(&self, action: &Activated) -> bool {
-        action.action == SIDEBAR
+        action.action == Self::SIDEBAR
     }
 
     pub(crate) fn choice_closes(&self, action: &Activated, view: &crate::ViewState) -> bool {
@@ -142,8 +143,8 @@ impl SidebarLayout {
 
     pub(crate) fn history_key(key: &nk_wayland::Key) -> Option<Activated> {
         let action = match (key.alt, key.sym) {
-            (true, 0xff51) => BACK,
-            (true, 0xff53) => FORWARD,
+            (true, 0xff51) => Self::BACK,
+            (true, 0xff53) => Self::FORWARD,
             _ => return None,
         };
         Some(Activated {
@@ -252,7 +253,7 @@ impl WindowChromeStyle {
             Node::control(
                 "band/sidebar",
                 band.sidebar,
-                SIDEBAR,
+                SidebarLayout::SIDEBAR,
                 glyph(
                     "band/sidebar".into(),
                     "nd-sidebar-show",
@@ -281,14 +282,20 @@ impl WindowChromeStyle {
                 "band/nav",
                 vec![
                     empty("band/nav/start").width(self.nav_edge),
-                    nav_button("band/back", band.back, BACK, "nd-pan-start", band.can_back),
+                    nav_button(
+                        "band/back",
+                        band.back,
+                        SidebarLayout::BACK,
+                        "nd-pan-start",
+                        band.can_back,
+                    ),
                     Node::rule("band/nav/gap")
                         .width(self.nav_gap)
                         .height(self.nav_icon),
                     nav_button(
                         "band/forward",
                         band.forward,
-                        FORWARD,
+                        SidebarLayout::FORWARD,
                         "nd-pan-end",
                         band.can_forward,
                     ),

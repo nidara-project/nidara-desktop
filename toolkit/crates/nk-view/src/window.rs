@@ -59,8 +59,6 @@ macro_rules! band_ref {
 #[path = "window_tests.rs"]
 mod tests;
 
-/// The content's scroll region.
-pub const CONTENT: &str = "frame/content";
 /// The window's node in the reader's tree; the view's ids follow it.
 const ROOT: u64 = 1;
 /// Where the band's semantic ids start, clear of the view's.
@@ -246,6 +244,8 @@ impl crate::components::RequestSink for Window {
     }
 }
 impl Window {
+    /// The content's scroll region.
+    pub const CONTENT: &str = "frame/content";
     /// Structural effects stay with the surface. The host already resolved the
     /// originating view's local actions, clipboard and rebuild acknowledgements.
     fn dispatch(&mut self, window: &mut Surface) -> Vec<Activated> {
@@ -488,7 +488,7 @@ impl Window {
     }
     /// Scrolls the content to its top, as a new page opens.
     pub fn to_top(&mut self) {
-        page!(self).scroll_region(&CONTENT.into(), ScrollBy::Pixels(-1e9));
+        page!(self).scroll_region(&Self::CONTENT.into(), ScrollBy::Pixels(-1e9));
     }
     /// The control owning this pointer sequence. Bindings can distinguish its
     /// drag updates from concurrent keyboard/reader requests for another control.
@@ -1900,7 +1900,7 @@ impl Window {
             && self.scale == frame.scale
         {
             page!(self)
-                .rect(&CONTENT.into())
+                .rect(&Self::CONTENT.into())
                 .map_or(0, |rect| (rect[0] * frame.scale).floor() as u16)
         } else {
             0

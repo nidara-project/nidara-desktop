@@ -17,9 +17,6 @@ use nk_wayland::{Group, MaterialRect, Pane, Shadow, StateRegion, Tone};
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
-/// Hyalo lays at most this many washes over one shape (`render/glass_gl.rs`, `STATE_MAX`).
-pub const BUDGET: usize = 8;
-
 /// A placed component's countdown (`Component::timer`).
 #[derive(Clone, Debug)]
 struct Countdown {
@@ -2439,7 +2436,7 @@ impl ViewState {
         // Hyalo's budget is per pane of glass; what is off glass the view paints, unbudgeted.
         for r in regions.iter_mut().filter(|r| r.0 < 4 && r.1.is_some()) {
             let n = spent.entry(r.1).or_default();
-            if *n >= BUDGET {
+            if *n >= crate::Frame::BUDGET {
                 r.3[3] = 0.;
                 dropped += 1;
             } else {
@@ -2448,7 +2445,8 @@ impl ViewState {
         }
         if dropped > 0 && !self.overflow_logged {
             eprintln!(
-                "nk-view: {dropped} state washes over the budget of {BUDGET} per pane were dropped"
+                "nk-view: {dropped} state washes over the budget of {} per pane were dropped",
+                crate::Frame::BUDGET
             );
             self.overflow_logged = true;
         }

@@ -8,7 +8,8 @@ use crate::{
     row_values,
     session::{ApplyError, Notice, Session},
 };
-use nk::{Activated, BACK, FORWARD, Ink, Node, Padding, Space, Type, Weight, Window};
+use nk::assemblies::SidebarLayout;
+use nk::{Activated, Ink, Node, Padding, Space, Type, Weight, Window};
 use std::{
     collections::BTreeMap,
     time::{Duration, Instant},
@@ -461,12 +462,12 @@ impl Model {
             return Ok(searched);
         }
         match a.action.as_str() {
-            BACK if self.at > 0 => {
+            SidebarLayout::BACK if self.at > 0 => {
                 self.at -= 1;
                 self.held.clear();
                 return Ok(true);
             }
-            FORWARD if self.at + 1 < self.history.len() => {
+            SidebarLayout::FORWARD if self.at + 1 < self.history.len() => {
                 self.at += 1;
                 self.held.clear();
                 return Ok(true);
