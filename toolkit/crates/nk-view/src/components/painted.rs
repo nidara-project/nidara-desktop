@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
-//! Room the app paints itself (`nk::Slot::painted`; `Gtk.DrawingArea`, SwiftUI's `Canvas`): a
+//! Room the app paints itself (`nk::DrawingArea::painted`; `Gtk.DrawingArea`, SwiftUI's `Canvas`): a
 //! chart, a waveform, a canvas, a game. The view places it, cuts it to what of it shows and
 //! fades it with its parent; the app's painter draws in it with `nk-render` (VIEW.md §12.3).
 //! A reader hears an image, by its name and description, unless a control holds it.
@@ -9,7 +9,7 @@ use std::rc::Rc;
 /// What a painter is given beside the canvas: where the slot is, at what scale, what of it
 /// shows and how faded it is.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct SlotFrame {
+pub struct DrawingAreaFrame {
     /// The slot's top-left corner on the surface, in logical pixels: the painter draws from
     /// here, as every `Canvas` call is in the surface's coordinates.
     pub origin: (f64, f64),
@@ -26,14 +26,14 @@ pub struct SlotFrame {
     pub ink: crate::tokens::InkStyle,
 }
 
-impl SlotFrame {
+impl DrawingAreaFrame {
     /// The slot's rectangle on the surface, `[x, y, width, height]`.
     pub fn rect(&self) -> Rect {
         [self.origin.0, self.origin.1, self.size.0, self.size.1]
     }
 }
 
-type PaintFn = dyn Fn(&mut Canvas, &SlotFrame);
+type PaintFn = dyn Fn(&mut Canvas, &DrawingAreaFrame);
 
 /// The app's painting of a slot. It is called whenever the window paints, and must draw the
 /// same for the same data: the window keeps what it drew and repaints only where the drawing
@@ -42,10 +42,10 @@ type PaintFn = dyn Fn(&mut Canvas, &SlotFrame);
 pub struct Painter(Rc<PaintFn>);
 
 impl Painter {
-    pub fn new(paint: impl Fn(&mut Canvas, &SlotFrame) + 'static) -> Self {
+    pub fn new(paint: impl Fn(&mut Canvas, &DrawingAreaFrame) + 'static) -> Self {
         Self(Rc::new(paint))
     }
-    fn paint(&self, canvas: &mut Canvas, frame: &SlotFrame) {
+    fn paint(&self, canvas: &mut Canvas, frame: &DrawingAreaFrame) {
         (self.0)(canvas, frame);
     }
 }
@@ -105,7 +105,7 @@ impl Component for Painted {
         if phase != PaintPhase::Under || cx.alpha <= 0. || clip[2] <= 0. || clip[3] <= 0. {
             return;
         }
-        let frame = SlotFrame {
+        let frame = DrawingAreaFrame {
             origin: (r[0], r[1]),
             size: (r[2], r[3]),
             scale: cx.canvas.scale(),

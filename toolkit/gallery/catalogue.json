@@ -27,10 +27,10 @@
         {"name": "Window chooser", "nk": ["nk::assemblies::WindowChooser"], "gtk": "no equivalent (GNOME Shell's window previews of an app)", "appkit": "no equivalent (App Exposé)", "swiftui": "no equivalent", "status": "view", "users": "the dock (#1186), this gallery", "page": "chooser"},
         {"name": "Shape", "nk": ["nk::Shape"], "gtk": "no equivalent (drawn in a Gtk.DrawingArea)", "appkit": "no equivalent (drawn in an NSView)", "swiftui": "Shape (Circle, RoundedRectangle)", "status": "view", "users": "the dock (#1296), this gallery", "page": "chooser"},
         {"name": "Control area", "nk": ["nk::ControlArea"], "gtk": "no equivalent", "appkit": "NSAccessibilityElement", "swiftui": ".accessibilityElement() over a drawing", "status": "view", "users": "the dock (#1296), this gallery", "page": "chooser"},
-        {"name": "Segmented choice", "nk": ["nk::Segmented"], "gtk": "Gtk.ToggleButton (grouped)", "appkit": "NSSegmentedControl", "swiftui": "Picker with .pickerStyle(.segmented)", "status": "view", "users": "Settings", "page": "segmented"},
+        {"name": "Segmented choice", "nk": ["nk::SegmentedControl"], "gtk": "Gtk.ToggleButton (grouped)", "appkit": "NSSegmentedControl", "swiftui": "Picker with .pickerStyle(.segmented)", "status": "view", "users": "Settings", "page": "segmented"},
         {"name": "Disclosure", "nk": ["nk::Expander"], "gtk": "Gtk.Expander", "appkit": "NSDisclosureButton", "swiftui": "DisclosureGroup", "status": "view", "users": "Settings, this gallery", "page": "disclosure"},
         {"name": "Back and forward", "nk": [], "gtk": "no equivalent", "appkit": "NSPageController", "swiftui": "NavigationStack (path)", "status": "view", "users": "Settings, this gallery (the frame's band)", "page": "window"},
-        {"name": "Navigation stack", "nk": ["nk::NavigationStack", "nk::NavPage"], "gtk": "Adw.NavigationView", "appkit": "no equivalent", "swiftui": "NavigationStack", "status": "view", "users": "this gallery", "page": "navigation"}
+        {"name": "Navigation stack", "nk": ["nk::NavigationStack", "nk::NavigationPage"], "gtk": "Adw.NavigationView", "appkit": "no equivalent", "swiftui": "NavigationStack", "status": "view", "users": "this gallery", "page": "navigation"}
       ]
     },
     {
@@ -48,7 +48,7 @@
         {"name": "Editable combo", "nk": [], "gtk": "Gtk.ComboBox (entry)", "appkit": "NSComboBox", "swiftui": "TextField + .searchSuggestions", "status": "missing", "users": ""},
         {"name": "Time of day", "nk": ["nk::TimeField"], "gtk": "two Gtk.SpinButton", "appkit": "NSDatePicker (hour and minute)", "swiftui": "DatePicker(displayedComponents: .hourAndMinute)", "status": "view", "users": "Settings night light (#1103 8c)", "page": "time"},
         {"name": "Date", "nk": [], "gtk": "Gtk.Calendar", "appkit": "NSDatePicker", "swiftui": "DatePicker with .datePickerStyle(.graphical)", "status": "hand", "users": "NC calendar"},
-        {"name": "Colour swatch", "nk": ["nk::Swatches"], "gtk": "composite button", "appkit": "NSColorWell", "swiftui": "Picker of colours", "status": "view", "users": "Settings, Appearance", "page": "swatches"}
+        {"name": "Colour swatch", "nk": ["nk::ColorSwatches"], "gtk": "composite button", "appkit": "NSColorWell", "swiftui": "Picker of colours", "status": "view", "users": "Settings, Appearance", "page": "swatches"}
       ]
     },
     {
@@ -57,7 +57,7 @@
         {"name": "Label", "nk": ["nk::Label"], "gtk": "Gtk.Label", "appkit": "NSTextField (label)", "swiftui": "Text", "status": "view", "users": "everything", "page": "text"},
         {"name": "Heading", "nk": ["nk::Label"], "gtk": "Gtk.Label (title class)", "appkit": "NSTextField (title font)", "swiftui": "Text with .font(.title)", "status": "view", "users": "NC, CC", "page": "text"},
         {"name": "Text field", "nk": ["nk::Entry"], "gtk": "Gtk.Entry", "appkit": "NSTextField", "swiftui": "TextField", "status": "view", "users": "Settings, gallery editor; CC uses owner-edited display field", "page": "entry"},
-        {"name": "Password field", "nk": ["nk::Field", "nk::FieldState", "nk::PasswordEntry"], "gtk": "Gtk.PasswordEntry", "appkit": "NSSecureTextField", "swiftui": "SecureField", "status": "view", "users": "Settings Wi-Fi profiles and Control Center prompts", "page": "entry"},
+        {"name": "Password field", "nk": ["nk::EntryText", "nk::EntryState", "nk::PasswordEntry"], "gtk": "Gtk.PasswordEntry", "appkit": "NSSecureTextField", "swiftui": "SecureField", "status": "view", "users": "Settings Wi-Fi profiles and Control Center prompts", "page": "entry"},
         {"name": "Search field", "nk": ["nk::SearchEntry"], "gtk": "Gtk.SearchEntry", "appkit": "NSSearchField", "swiftui": ".searchable(text:)", "status": "view", "users": "Settings, the font dialog, gallery; Apps remains by hand", "page": "search"},
         {"name": "Text editor", "nk": [], "gtk": "Gtk.TextView", "appkit": "NSTextView", "swiftui": "TextEditor", "status": "missing", "users": ""},
         {"name": "Link", "nk": [], "gtk": "Gtk.LinkButton", "appkit": "NSTextField (link)", "swiftui": "Link", "status": "missing", "users": ""},
@@ -79,7 +79,7 @@
         {"name": "Tile grid", "nk": ["nk::Grid"], "gtk": "Gtk.GridView", "appkit": "NSCollectionView", "swiftui": "LazyVGrid", "status": "view", "users": "CC; Apps", "page": "grid"},
         {"name": "Tile", "nk": ["nk::assemblies::Tile", "nk::assemblies::TileContent", "nk::assemblies::TileSize", "nk::assemblies::TileAction"], "gtk": "—", "appkit": "— (Control Center module)", "swiftui": "no equivalent", "status": "view", "users": "CC", "page": "tile"},
         {"name": "Slider tile", "nk": ["nk::assemblies::SliderTile"], "gtk": "—", "appkit": "— (Control Center module)", "swiftui": "no equivalent", "status": "view", "users": "CC", "page": "tile"},
-        {"name": "Icon item", "nk": ["nk::assemblies::IconItem", "nk::assemblies::PanelLayout", "nk::assemblies::panel_layout"], "gtk": "Gtk.GridView item", "appkit": "— (Launchpad / Finder icon view item)", "swiftui": "a LazyVGrid cell", "status": "view", "users": "Apps", "page": "icongrid"},
+        {"name": "Icon item", "nk": ["nk::assemblies::IconItem", "nk::assemblies::IconGridLayout", "nk::assemblies::icon_grid_layout"], "gtk": "Gtk.GridView item", "appkit": "— (Launchpad / Finder icon view item)", "swiftui": "a LazyVGrid cell", "status": "view", "users": "Apps", "page": "icongrid"},
         {"name": "Notification card", "nk": ["nk::assemblies::NotificationCard", "nk::assemblies::NotificationAction"], "gtk": "—", "appkit": "— (Notification Center card)", "swiftui": "no equivalent", "status": "view", "users": "NC; the banners (#1186)", "page": "notification"},
         {"name": "Tree", "nk": ["nk::Table"], "gtk": "Gtk.TreeListModel + Gtk.TreeExpander", "appkit": "NSOutlineView", "swiftui": "List(_:children:) / OutlineGroup", "status": "view", "users": "this gallery; a table whose rows open (Table::opens)", "page": "table"},
         {"name": "Table", "nk": ["nk::Table"], "gtk": "Gtk.ColumnView", "appkit": "NSTableView (columns)", "swiftui": "Table", "status": "view", "users": "this gallery; sortable headers, rows by key", "page": "table"},
@@ -130,7 +130,7 @@
         {"name": "Revealer", "nk": ["nk::Revealer"], "gtk": "Gtk.Revealer", "appkit": "view animation", "swiftui": "if + .transition", "status": "view", "users": "NC", "page": "reveal"},
         {"name": "Adaptive layout", "nk": ["nk::Adaptive"], "gtk": "Adw.Breakpoint / Adw.MultiLayoutView", "appkit": "size classes (UITraitCollection)", "swiftui": "horizontalSizeClass / ViewThatFits", "status": "view", "users": "this gallery", "page": "adaptive"},
         {"name": "Arrangement", "nk": ["nk::Arrangement"], "gtk": "Gtk.Fixed with drag gestures", "appkit": "NSView with drag gestures", "swiftui": ".position + DragGesture", "status": "view", "users": "Settings Displays (#1103 8f)", "page": "arrangement"},
-        {"name": "Drawing area", "nk": ["nk::Slot"], "gtk": "Gtk.DrawingArea", "appkit": "NSView draw(_:)", "swiftui": "Canvas", "status": "view", "users": "NC artwork, CC gauges (the surface paints it by key); an app's chart or canvas from its own painter (Slot::painted, #1273)", "page": "drawing"}
+        {"name": "Drawing area", "nk": ["nk::DrawingArea"], "gtk": "Gtk.DrawingArea", "appkit": "NSView draw(_:)", "swiftui": "Canvas", "status": "view", "users": "NC artwork, CC gauges (the surface paints it by key); an app's chart or canvas from its own painter (Slot::painted, #1273)", "page": "drawing"}
       ]
     }
   ]

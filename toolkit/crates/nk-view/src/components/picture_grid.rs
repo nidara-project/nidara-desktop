@@ -16,7 +16,7 @@ pub struct PictureGrid {
     pub columns: usize,
     pub disabled: bool,
     /// Gallery fixtures: tile `n` shown in a state for good.
-    pub shown: Vec<(usize, crate::Shown)>,
+    pub shown: Vec<(usize, crate::FixedState)>,
 }
 impl Component for PictureGrid {
     fn contains_controls(&self) -> bool {

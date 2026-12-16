@@ -40,7 +40,7 @@ pub struct Workspace {
     pub output: String,
     pub special: bool,
     pub windows: usize,
-    /// Shown on its output.
+    /// FixedState on its output.
     pub active: bool,
     /// On the output the user is on.
     pub focused: bool,

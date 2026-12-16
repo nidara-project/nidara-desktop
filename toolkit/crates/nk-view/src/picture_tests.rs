@@ -6,7 +6,12 @@ use std::{sync::Arc, time::Instant};
 
 const NAMES: [&str; 5] = ["Chroma", "Emerald", "Midnight", "Sunset", "Violet"];
 
-fn grid(chosen: Option<usize>, columns: usize, on: bool, shown: Option<(usize, Shown)>) -> Node {
+fn grid(
+    chosen: Option<usize>,
+    columns: usize,
+    on: bool,
+    shown: Option<(usize, FixedState)>,
+) -> Node {
     let pictures = NAMES
         .iter()
         .map(|n| (n.to_lowercase(), (*n).to_owned()))
@@ -233,13 +238,21 @@ fn a_tile_shows_its_picture_and_its_border_marks_the_choice_and_the_pointer() {
     // Never a wash over the picture, chosen or not.
     assert_eq!(bgra(&px, w, mid(b, edge + 20.)), red);
 
-    let (_, hover) = painted(&grid(Some(0), 3, true, Some((1, Shown::Hover))), size, &ALL);
+    let (_, hover) = painted(
+        &grid(Some(0), 3, true, Some((1, FixedState::Hover))),
+        size,
+        &ALL,
+    );
     let alpha = bgra(&hover, w, mid(b, 1.))[3];
     assert!((80..=100).contains(&alpha), "hover border {alpha}");
     let (_, off) = painted(&grid(Some(0), 3, false, None), size, &ALL);
     let alpha = bgra(&off, w, mid(a, 1.))[3];
     assert!((105..=125).contains(&alpha), "dimmed choice {alpha}");
-    let (_, focused) = painted(&grid(Some(0), 3, true, Some((1, Shown::Focus))), size, &ALL);
+    let (_, focused) = painted(
+        &grid(Some(0), 3, true, Some((1, FixedState::Focus))),
+        size,
+        &ALL,
+    );
     assert_eq!(bgra(&px, w, mid(b, -3.))[3], 0);
     assert!(
         bgra(&focused, w, mid(b, -3.))[3] > 200,

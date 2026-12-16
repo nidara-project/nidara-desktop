@@ -917,7 +917,7 @@ impl Host {
     /// Puts a view on a layer of `w` over the surface's content, at `rect` of the surface,
     /// with `material` for its glass (None: none). The view is laid out in the layer's own
     /// coordinates, from (0, 0): what sits on the content and never under it, on a surface
-    /// that has no popups (a lock surface's menu). Shown, and takes the pointer only through
+    /// that has no popups (a lock surface's menu). FixedState, and takes the pointer only through
     /// its layer. False when the compositor has no layers.
     pub fn lift(
         &mut self,

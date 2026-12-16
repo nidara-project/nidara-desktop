@@ -4,8 +4,8 @@
 //! the catalogue entries it answers and their GTK and AppKit equivalents.
 use nk::prelude::*;
 use nk::{
-    Align, Cell, Corner, DropdownStyle, Ink, Justify, Node, Padding, Radius, Role, Shown, Space,
-    Type, TypeScale, Wash, Weight,
+    Align, Cell, Corner, DropdownStyle, FixedState, Ink, Justify, Node, Padding, Radius, Role,
+    Space, Type, TypeScale, Wash, Weight,
 };
 use serde::Deserialize;
 
@@ -66,8 +66,8 @@ pub const PAGES: [(&str, &str, &str); 46] = [
     ("check", "Checkbox and radio", "nd-preferences-desktop"),
     ("dropdown", "Dropdown", "nd-pan-down"),
     ("menu", "Menu", "nd-clipboard-list"),
-    ("segmented", "Segmented choice", "nd-view-grid"),
-    ("swatches", "Swatches", "nd-view-grid"),
+    ("segmented", "Segmented control", "nd-view-grid"),
+    ("swatches", "ColorSwatches", "nd-view-grid"),
     ("row", "List row", "nd-preferences-system"),
     ("slider", "Slider", "nd-display-brightness"),
     ("glass", "Glass card", "nd-preferences-desktop-theme"),
@@ -180,7 +180,7 @@ pub struct Model {
     pub list_opened: u32,
     pub files: crate::files::Browser,
     pub font: nk::assemblies::FontChoice,
-    /// The colour the Swatches page's editor and colour dialog hold.
+    /// The colour the ColorSwatches page's editor and colour dialog hold.
     pub color: nk::Hsv,
     /// The entry chosen in the Window page's sample sidebar.
     pub window_side: String,
@@ -721,9 +721,9 @@ fn buttons(m: &Model, t: &TypeScale) -> Vec<Node> {
         "b/page",
         vec![
             in_page("rest", "Rest", &|n| n),
-            in_page("hover", "Hover", &|n| n.shown(Shown::Hover)),
-            in_page("press", "Pressed", &|n| n.shown(Shown::Press)),
-            in_page("focus", "Focus", &|n| n.shown(Shown::Focus)),
+            in_page("hover", "Hover", &|n| n.shown(FixedState::Hover)),
+            in_page("press", "Pressed", &|n| n.shown(FixedState::Press)),
+            in_page("focus", "Focus", &|n| n.shown(FixedState::Focus)),
             in_page("off", "Disabled", &|n| n.enabled(false)),
         ],
     );
@@ -790,9 +790,9 @@ fn buttons(m: &Model, t: &TypeScale) -> Vec<Node> {
         "b/states",
         vec![
             state("rest", "Rest", &|n| n),
-            state("hover", "Hover", &|n| n.shown(Shown::Hover)),
-            state("press", "Pressed", &|n| n.shown(Shown::Press)),
-            state("focus", "Focus", &|n| n.shown(Shown::Focus)),
+            state("hover", "Hover", &|n| n.shown(FixedState::Hover)),
+            state("press", "Pressed", &|n| n.shown(FixedState::Press)),
+            state("focus", "Focus", &|n| n.shown(FixedState::Focus)),
             state("off", "Disabled", &|n| n.enabled(false)),
         ],
     );
@@ -802,7 +802,7 @@ fn buttons(m: &Model, t: &TypeScale) -> Vec<Node> {
             state("surface", "Surface", &|n| n.surface()),
             state("on", "On", &|n| n.on(true)),
             state("danger", "Destructive (hover)", &|n| {
-                n.wash(Wash::Destructive).shown(Shown::Hover)
+                n.wash(Wash::Destructive).shown(FixedState::Hover)
             }),
             sample(
                 "b/icon",
@@ -950,9 +950,9 @@ fn rows(m: &Model, t: &TypeScale) -> Vec<Node> {
         "rw/act",
         vec![
             activatable("rest", "Rest", &|n| n),
-            activatable("hover", "Hover", &|n| n.shown(Shown::Hover)),
-            activatable("press", "Pressed", &|n| n.shown(Shown::Press)),
-            activatable("focus", "Focus", &|n| n.shown(Shown::Focus)),
+            activatable("hover", "Hover", &|n| n.shown(FixedState::Hover)),
+            activatable("press", "Pressed", &|n| n.shown(FixedState::Press)),
+            activatable("focus", "Focus", &|n| n.shown(FixedState::Focus)),
             activatable("off", "Disabled", &|n| n.enabled(false)),
         ],
     );
@@ -1029,13 +1029,13 @@ fn switches(m: &Model, t: &TypeScale) -> Vec<Node> {
         switch_row("sw/off", "Off", false, "noop", t, &|n| n),
         switch_row("sw/on", "On", true, "noop", t, &|n| n),
         switch_row("sw/hover", "Hover", false, "noop", t, &|n| {
-            n.shown(Shown::Hover)
+            n.shown(FixedState::Hover)
         }),
         switch_row("sw/press", "Pressed", false, "noop", t, &|n| {
-            n.shown(Shown::Press)
+            n.shown(FixedState::Press)
         }),
         switch_row("sw/focus", "Focus", true, "noop", t, &|n| {
-            n.shown(Shown::Focus)
+            n.shown(FixedState::Focus)
         }),
         switch_row("sw/disabled", "Disabled", true, "noop", t, &|n| {
             n.enabled(false)
@@ -1088,9 +1088,9 @@ fn checks(m: &Model, t: &TypeScale) -> Vec<Node> {
             vec![
                 one("off", "Off", false, &|n| n),
                 one("on", "On", true, &|n| n),
-                one("hover", "Hover", false, &|n| n.shown(Shown::Hover)),
-                one("press", "Pressed", false, &|n| n.shown(Shown::Press)),
-                one("focus", "Focus", true, &|n| n.shown(Shown::Focus)),
+                one("hover", "Hover", false, &|n| n.shown(FixedState::Hover)),
+                one("press", "Pressed", false, &|n| n.shown(FixedState::Press)),
+                one("focus", "Focus", true, &|n| n.shown(FixedState::Focus)),
                 one("disabled", "Disabled", false, &|n| n.enabled(false)),
                 one("disabled-on", "Disabled, on", true, &|n| n.enabled(false)),
             ],
@@ -1170,7 +1170,7 @@ const COMMANDS: [&str; 3] = ["Suspend", "Restart", "Power off"];
 pub const TOGGLES: [&str; 2] = ["Large text", "Screen reader"];
 fn menu_buttons(m: &Model, t: &TypeScale) -> nk::Column {
     let commands = || COMMANDS.map(String::from).to_vec();
-    let one = |k: &str, shown: Option<Shown>, disabled: bool| -> Node {
+    let one = |k: &str, shown: Option<FixedState>, disabled: bool| -> Node {
         let b = nk::MenuButton::new(
             format!("mb/{k}"),
             "Power",
@@ -1188,9 +1188,9 @@ fn menu_buttons(m: &Model, t: &TypeScale) -> nk::Column {
         "mb/states",
         vec![
             one("rest", None, false),
-            one("hover", Some(Shown::Hover), false),
-            one("press", Some(Shown::Press), false),
-            one("focus", Some(Shown::Focus), false),
+            one("hover", Some(FixedState::Hover), false),
+            one("press", Some(FixedState::Press), false),
+            one("focus", Some(FixedState::Focus), false),
             one("disabled", None, true),
         ],
     )
@@ -1256,9 +1256,9 @@ fn dropdowns(m: &Model, t: &TypeScale, dd: &DropdownStyle) -> Vec<Node> {
         "dd/states",
         vec![
             one("rest", "Rest", &|n| n, false),
-            one("hover", "Hover", &|n| n.shown(Shown::Hover), false),
-            one("press", "Pressed", &|n| n.shown(Shown::Press), false),
-            one("focus", "Focus", &|n| n.shown(Shown::Focus), false),
+            one("hover", "Hover", &|n| n.shown(FixedState::Hover), false),
+            one("press", "Pressed", &|n| n.shown(FixedState::Press), false),
+            one("focus", "Focus", &|n| n.shown(FixedState::Focus), false),
             one("disabled", "Disabled", &|n| n, true),
         ],
     );
@@ -1282,11 +1282,11 @@ fn dropdowns(m: &Model, t: &TypeScale, dd: &DropdownStyle) -> Vec<Node> {
                 row("rest", "Rest", false, &|n| n),
                 row("chosen", "Chosen", true, &|n| n),
                 row("lit", "Under the pointer", false, &|n| {
-                    n.shown(Shown::Hover)
+                    n.shown(FixedState::Hover)
                 }),
-                row("press", "Pressed", false, &|n| n.shown(Shown::Press)),
+                row("press", "Pressed", false, &|n| n.shown(FixedState::Press)),
                 row("lit-chosen", "Chosen, under the keyboard", true, &|n| {
-                    n.shown(Shown::Focus)
+                    n.shown(FixedState::Focus)
                 }),
             ],
         )
@@ -1354,10 +1354,10 @@ fn menus(t: &TypeScale, dd: &DropdownStyle) -> Vec<Node> {
             vec![
                 nk::MenuItem::action("mn/open", "Open", "noop").into(),
                 nk::MenuItem::action("mn/lit", "Under the pointer", "noop")
-                    .shown(Shown::Hover)
+                    .shown(FixedState::Hover)
                     .into(),
                 nk::MenuItem::action("mn/press", "Pressed", "noop")
-                    .shown(Shown::Press)
+                    .shown(FixedState::Press)
                     .into(),
                 nk::MenuItem::action("mn/off", "Unavailable", "noop")
                     .enabled(false)
@@ -1366,7 +1366,7 @@ fn menus(t: &TypeScale, dd: &DropdownStyle) -> Vec<Node> {
                 nk::MenuItem::check("mn/keep", "Check, on", "noop", true).into(),
                 nk::MenuItem::check("mn/login", "Check, off", "noop", false).into(),
                 nk::MenuItem::check("mn/keep-lit", "Check, on, under the keyboard", "noop", true)
-                    .shown(Shown::Focus)
+                    .shown(FixedState::Focus)
                     .into(),
                 nk::MenuSeparator::new("mn/sep2").into(),
                 nk::MenuItem::radio("mn/one", "Radio, the one in use", "noop", true).into(),
@@ -1388,7 +1388,10 @@ fn menus(t: &TypeScale, dd: &DropdownStyle) -> Vec<Node> {
 pub const SIZES: [&str; 3] = ["Small", "Medium", "Large"];
 
 /// A segmented choice with `shown` forced on some of its segments, for the states page.
-fn segments_shown(mut n: nk::Segmented, shown: &[(usize, Shown)]) -> nk::Segmented {
+fn segments_shown(
+    mut n: nk::SegmentedControl,
+    shown: &[(usize, FixedState)],
+) -> nk::SegmentedControl {
     for (index, shown) in shown {
         n = n.sample_state(*index, *shown);
     }
@@ -1449,7 +1452,7 @@ fn deck(m: &Model, t: &TypeScale) -> Vec<Node> {
     let live = nk::Column::new(
         "dk/live",
         vec![
-            nk::Segmented::new(
+            nk::SegmentedControl::new(
                 "dk/switch",
                 "Page",
                 "noop",
@@ -1506,9 +1509,9 @@ fn navigation(m: &Model, t: &TypeScale) -> Vec<Node> {
         .enumerate()
         .map(|(i, k)| {
             if i + 1 == depth {
-                nk::NavPage::new(k.clone(), title(k), content(k))
+                nk::NavigationPage::new(k.clone(), title(k), content(k))
             } else {
-                nk::NavPage::lazy(k.clone(), title(k))
+                nk::NavigationPage::lazy(k.clone(), title(k))
             }
         })
         .collect();
@@ -1693,11 +1696,11 @@ fn adaptive_page(t: &TypeScale) -> Vec<Node> {
 
 fn segmenteds(m: &Model, t: &TypeScale) -> Vec<Node> {
     let sizes = || SIZES.map(String::from).to_vec();
-    let one = |k: &str, label: &str, shown: &[(usize, Shown)], disabled: bool| -> Node {
+    let one = |k: &str, label: &str, shown: &[(usize, FixedState)], disabled: bool| -> Node {
         let key = format!("sg/s/{k}");
         setting(key.clone(), label, None, t)
             .trailing(segments_shown(
-                nk::Segmented::new(format!("{key}/g"), label, "noop", sizes(), 1)
+                nk::SegmentedControl::new(format!("{key}/g"), label, "noop", sizes(), 1)
                     .enabled(!disabled),
                 shown,
             ))
@@ -1712,16 +1715,16 @@ fn segmenteds(m: &Model, t: &TypeScale) -> Vec<Node> {
             one(
                 "hover",
                 "Hover",
-                &[(0, Shown::Hover), (1, Shown::Hover)],
+                &[(0, FixedState::Hover), (1, FixedState::Hover)],
                 false,
             ),
             one(
                 "press",
                 "Pressed",
-                &[(0, Shown::Press), (1, Shown::Press)],
+                &[(0, FixedState::Press), (1, FixedState::Press)],
                 false,
             ),
-            one("focus", "Focus", &[(1, Shown::Focus)], false),
+            one("focus", "Focus", &[(1, FixedState::Focus)], false),
             one("disabled", "Disabled", &[], true),
         ],
     );
@@ -1734,7 +1737,7 @@ fn segmenteds(m: &Model, t: &TypeScale) -> Vec<Node> {
                 Some("Click, or Tab to it and move the choice with the arrows"),
                 t,
             )
-            .trailing(nk::Segmented::new(
+            .trailing(nk::SegmentedControl::new(
                 "sg/live/g",
                 "Dock size",
                 "size",
@@ -1755,7 +1758,7 @@ fn segmenteds(m: &Model, t: &TypeScale) -> Vec<Node> {
     vec![
         section(
             "sg-states",
-            "Segmented choice (the first segment and the chosen one in each state)",
+            "Segmented control (the first segment and the chosen one in each state)",
             t,
             states.into(),
         ),
@@ -1799,9 +1802,9 @@ pub fn colors_from(export: &serde_json::Value) -> Result<Vec<(String, nk_render:
         .collect()
 }
 fn swatches(m: &Model, t: &TypeScale, colors: &[(String, nk_render::Color)]) -> Vec<Node> {
-    let one = |key: &str, name: &str, disabled: bool, shown: &[(usize, Shown)]| -> Node {
+    let one = |key: &str, name: &str, disabled: bool, shown: &[(usize, FixedState)]| -> Node {
         let mut samples =
-            nk::Swatches::new(format!("sw/{key}/g"), name, "noop", colors.to_vec(), 0)
+            nk::ColorSwatches::new(format!("sw/{key}/g"), name, "noop", colors.to_vec(), 0)
                 .enabled(!disabled);
         for (index, shown) in shown {
             samples = samples.sample_state(*index, *shown);
@@ -1819,15 +1822,15 @@ fn swatches(m: &Model, t: &TypeScale, colors: &[(String, nk_render::Color)]) -> 
                 "hover",
                 "Hover",
                 false,
-                &[(0, Shown::Hover), (1, Shown::Hover)],
+                &[(0, FixedState::Hover), (1, FixedState::Hover)],
             ),
             one(
                 "pressed",
                 "Pressed",
                 false,
-                &[(0, Shown::Press), (1, Shown::Press)],
+                &[(0, FixedState::Press), (1, FixedState::Press)],
             ),
-            one("focus", "Focus", false, &[(0, Shown::Focus)]),
+            one("focus", "Focus", false, &[(0, FixedState::Focus)]),
             one("disabled", "Disabled", true, &[]),
         ],
     );
@@ -1841,7 +1844,7 @@ fn swatches(m: &Model, t: &TypeScale, colors: &[(String, nk_render::Color)]) -> 
                 Some("Choose a colour, or use Tab and the arrow keys"),
                 t,
             )
-            .trailing(nk::Swatches::new(
+            .trailing(nk::ColorSwatches::new(
                 "sw/live/g",
                 "Accent colour",
                 "accent",
@@ -1881,7 +1884,12 @@ fn swatches(m: &Model, t: &TypeScale, colors: &[(String, nk_render::Color)]) -> 
     )
     .gap(Space::S2);
     vec![
-        section("sw-states", "Swatches in every state", t, states.into()),
+        section(
+            "sw-states",
+            "ColorSwatches in every state",
+            t,
+            states.into(),
+        ),
         section("sw-live", "Try it", t, live.into()),
         section(
             "sw-any",
@@ -1923,8 +1931,18 @@ fn sliders(m: &Model, t: &TypeScale) -> Vec<Node> {
             line("min", "At 0", s("min", 0.).into()).into(),
             line("mid", "At 50", s("mid", 50.).into()).into(),
             line("max", "At 100", s("max", 100.).into()).into(),
-            line("hover", "Hover", s("hover", 30.).shown(Shown::Hover).into()).into(),
-            line("focus", "Focus", s("focus", 70.).shown(Shown::Focus).into()).into(),
+            line(
+                "hover",
+                "Hover",
+                s("hover", 30.).shown(FixedState::Hover).into(),
+            )
+            .into(),
+            line(
+                "focus",
+                "Focus",
+                s("focus", 70.).shown(FixedState::Focus).into(),
+            )
+            .into(),
             line("off", "Disabled", s("off", 50.).enabled(false).into()).into(),
         ],
     )
@@ -2019,11 +2037,11 @@ fn slider_rows(m: &Model, t: &TypeScale) -> Node {
 
 fn fields(t: &TypeScale) -> Vec<Node> {
     let f = |k: &str, shown: &str, caret: usize, anchor: usize, secret: bool| {
-        nk::Field::new(
+        nk::EntryText::new(
             format!("f/{k}"),
             k,
             "noop",
-            nk::FieldState {
+            nk::EntryState {
                 shown: shown.into(),
                 caret,
                 anchor,
@@ -2058,7 +2076,9 @@ fn fields(t: &TypeScale) -> Vec<Node> {
             line(
                 "focus",
                 "Focus",
-                f("focus", text, 6, 6, false).shown(Shown::Focus).into(),
+                f("focus", text, 6, 6, false)
+                    .shown(FixedState::Focus)
+                    .into(),
             )
             .into(),
             line("secret", "Password", f("secret", dots, 18, 18, true).into()).into(),
@@ -2074,13 +2094,13 @@ fn fields(t: &TypeScale) -> Vec<Node> {
     vec![
         section(
             "f-states",
-            "Password (nk::Field, old: the CC's, until nk::Entry has a password mode)",
+            "Password (nk::EntryText, old: the CC's, until nk::Entry has a password mode)",
             t,
             states.into(),
         ),
         nk::Label::new(
             "f/note",
-            "nk::Field is the old field whose owner does the typing (VIEW.md §12.2). It goes when nk::Entry has a password mode and the CC moves to it.",
+            "nk::EntryText is the old field whose owner does the typing (VIEW.md §12.2). It goes when nk::Entry has a password mode and the CC moves to it.",
             t.style(Type::Small, Weight::Regular),
         )
         .ink(Ink::Secondary)
@@ -2363,7 +2383,7 @@ fn sample_pictures() -> Vec<(String, String)> {
 /// `nk::Picture` and `nk::PictureGrid` (#1146): a picture at a size, and pictures to choose
 /// one of, as Settings' Wallpaper shows them; the grid in every state, and one to try.
 fn pictures(m: &Model, t: &TypeScale, k: &nk::PictureStyle) -> Vec<Node> {
-    let grid = |key: &str, chosen, on: bool, shown: &[(usize, Shown)], action: &str| {
+    let grid = |key: &str, chosen, on: bool, shown: &[(usize, FixedState)], action: &str| {
         let name = if action == "noop" {
             "Sample pictures"
         } else {
@@ -2421,7 +2441,7 @@ fn pictures(m: &Model, t: &TypeScale, k: &nk::PictureStyle) -> Vec<Node> {
                             "hover",
                             Some(0),
                             true,
-                            &[(1, Shown::Hover), (2, Shown::Press)],
+                            &[(1, FixedState::Hover), (2, FixedState::Press)],
                             "noop",
                         ),
                     ),
@@ -2434,7 +2454,7 @@ fn pictures(m: &Model, t: &TypeScale, k: &nk::PictureStyle) -> Vec<Node> {
                         "pg/focus",
                         "Focus: the fifth",
                         t,
-                        grid("focus", Some(0), true, &[(4, Shown::Focus)], "noop"),
+                        grid("focus", Some(0), true, &[(4, FixedState::Focus)], "noop"),
                     ),
                     sample(
                         "pg/off",
@@ -2869,7 +2889,7 @@ fn icon_items(m: &Model, t: &TypeScale, s: &nk::IconGridStyle) -> Vec<Node> {
         nk::Label::new(
             "ig/note",
             format!(
-                "nk::assemblies::IconItem: an icon with its name under it, the whole of it one control in a square cell; a dot by the icon when new. nk::assemblies::panel_layout places a panel of them under a floating search: at most {} × {}, the same panel on any larger output. Presses: {}.",
+                "nk::assemblies::IconItem: an icon with its name under it, the whole of it one control in a square cell; a dot by the icon when new. nk::assemblies::icon_grid_layout places a panel of them under a floating search: at most {} × {}, the same panel on any larger output. Presses: {}.",
                 s.columns, s.rows, m.presses
             ),
             t.style(Type::Small, Weight::Regular),
@@ -3198,11 +3218,15 @@ fn disclosures(m: &Model, t: &TypeScale) -> Vec<Node> {
         vec![
             sample("d/closed", "Closed", false).into(),
             sample("d/open", "Expanded", true).into(),
-            sample("d/hover", "Hover", false).shown(Shown::Hover).into(),
-            sample("d/press", "Pressed", true)
-                .shown(Shown::Press)
+            sample("d/hover", "Hover", false)
+                .shown(FixedState::Hover)
                 .into(),
-            sample("d/focus", "Focus", false).shown(Shown::Focus).into(),
+            sample("d/press", "Pressed", true)
+                .shown(FixedState::Press)
+                .into(),
+            sample("d/focus", "Focus", false)
+                .shown(FixedState::Focus)
+                .into(),
             sample("d/disabled", "Disabled", false)
                 .enabled(false)
                 .into(),
@@ -3278,7 +3302,7 @@ fn entries(m: &Model, t: &TypeScale) -> Vec<Node> {
                     field("e/empty", "").into(),
                     field("e/text", "Nidara").into(),
                     field("e/focus", "Keyboard focus")
-                        .shown(Shown::Focus)
+                        .shown(FixedState::Focus)
                         .into(),
                     field("e/disabled", "Disabled").enabled(false).into(),
                 ],
@@ -3415,7 +3439,7 @@ fn time_field(m: &Model, t: &TypeScale) -> Vec<Node> {
                 vec![
                     specimen("t/rest", "At rest", "07:05").into(),
                     specimen("t/focus", "Keyboard focus", "18:45")
-                        .shown(Shown::Focus)
+                        .shown(FixedState::Focus)
                         .into(),
                     specimen("t/disabled", "Disabled", "23:59")
                         .enabled(false)
@@ -3558,14 +3582,14 @@ fn focus_page(t: &TypeScale, k: &Measures) -> Vec<Node> {
             key("segment-samples"),
             (0..3)
                 .map(|index| {
-                    nk::Segmented::new(
+                    nk::SegmentedControl::new(
                         key(&format!("segments{index}")),
                         name(&format!("Segment {index}")),
                         "noop",
                         vec!["Start".into(), "Middle".into(), "End".into()],
                         1,
                     )
-                    .sample_state(index, Shown::Focus)
+                    .sample_state(index, FixedState::Focus)
                     .into()
                 })
                 .collect(),
@@ -3573,29 +3597,29 @@ fn focus_page(t: &TypeScale, k: &Measures) -> Vec<Node> {
         .gap(Space::S3);
         // colors_from validates a non-empty, complete named export before the page exists.
         let color = k.colors.first().expect("validated accent palette").1;
-        let swatches = nk::Swatches::new(
+        let swatches = nk::ColorSwatches::new(
             key("swatches"),
-            name("Swatches"),
+            name("ColorSwatches"),
             "noop",
             vec![(name("Swatch"), color)],
             0,
         )
-        .sample_state(0, Shown::Focus);
+        .sample_state(0, FixedState::Focus);
         let samples: Vec<Node> = vec![
             content_button(&key("button"), &name("Button"), "noop", t)
-                .shown(Shown::Focus)
+                .shown(FixedState::Focus)
                 .into(),
             button(&key("capsule"), &name("Capsule"), "noop", t)
-                .shown(Shown::Focus)
+                .shown(FixedState::Focus)
                 .into(),
             nk::Switch::new(key("switch"), name("Switch"), "noop", true)
-                .shown(Shown::Focus)
+                .shown(FixedState::Focus)
                 .into(),
             nk::CheckButton::new(key("check"), name("Checkbox"), "noop", true)
-                .shown(Shown::Focus)
+                .shown(FixedState::Focus)
                 .into(),
             nk::CheckButton::radio(key("radio"), name("Radio"), "noop", true)
-                .shown(Shown::Focus)
+                .shown(FixedState::Focus)
                 .into(),
             nk::DropDown::new(
                 key("dropdown"),
@@ -3604,7 +3628,7 @@ fn focus_page(t: &TypeScale, k: &Measures) -> Vec<Node> {
                 vec!["Option".into()],
                 0,
             )
-            .shown(Shown::Focus)
+            .shown(FixedState::Focus)
             .into(),
             segment.into(),
             swatches.into(),
@@ -3615,13 +3639,13 @@ fn focus_page(t: &TypeScale, k: &Measures) -> Vec<Node> {
                 nk::SliderRange::new(0., 100., 1., 50.),
             )
             .width(240.)
-            .shown(Shown::Focus)
+            .shown(FixedState::Focus)
             .into(),
-            nk::Field::new(
+            nk::EntryText::new(
                 key("display"),
                 name("Display field"),
                 "noop",
-                nk::FieldState {
+                nk::EntryState {
                     shown: "Nidara".into(),
                     caret: 0,
                     anchor: 0,
@@ -3629,14 +3653,14 @@ fn focus_page(t: &TypeScale, k: &Measures) -> Vec<Node> {
                 },
                 t.style(Type::Body, Weight::Regular),
             )
-            .shown(Shown::Focus)
+            .shown(FixedState::Focus)
             .into(),
             nk::Expander::new(key("disclosure"), name("Disclosure"), "noop", false)
-                .shown(Shown::Focus)
+                .shown(FixedState::Focus)
                 .into(),
             nk::Entry::new(key("entry"), name("Text field"), "noop", "Nidara")
                 .width(240.)
-                .shown(Shown::Focus)
+                .shown(FixedState::Focus)
                 .into(),
             nk::SearchEntry::new(
                 key("search"),
@@ -3646,7 +3670,7 @@ fn focus_page(t: &TypeScale, k: &Measures) -> Vec<Node> {
                 name("Clear search"),
             )
             .width(240.)
-            .sample_state(0, Shown::Focus)
+            .sample_state(0, FixedState::Focus)
             .into(),
             nk::SearchEntry::new(
                 key("search-clear"),
@@ -3656,7 +3680,7 @@ fn focus_page(t: &TypeScale, k: &Measures) -> Vec<Node> {
                 name("Clear button"),
             )
             .width(240.)
-            .sample_state(1, Shown::Focus)
+            .sample_state(1, FixedState::Focus)
             .into(),
             nk::SidebarEntry::new(
                 key("sidebar"),
@@ -3667,12 +3691,12 @@ fn focus_page(t: &TypeScale, k: &Measures) -> Vec<Node> {
                 k.glyph,
             )
             .width(240.)
-            .shown(Shown::Focus)
+            .shown(FixedState::Focus)
             .into(),
             // Reference: menu focus is its accent selection, without a ring.
             nk::MenuItem::new(key("menu"), name("Menu row"), "noop", false)
                 .width(240.)
-                .shown(Shown::Focus)
+                .shown(FixedState::Focus)
                 .into(),
             nk::ListView::new(
                 key("list"),
@@ -3686,7 +3710,7 @@ fn focus_page(t: &TypeScale, k: &Measures) -> Vec<Node> {
             .window(Some((0., k.row_height * 2.)))
             .height(k.row_height * 2.)
             .width(240.)
-            .shown(Shown::Focus)
+            .shown(FixedState::Focus)
             .into(),
             nk::ListView::new(
                 key("empty"),
@@ -3699,11 +3723,11 @@ fn focus_page(t: &TypeScale, k: &Measures) -> Vec<Node> {
             )
             .height(k.row_height)
             .width(240.)
-            .shown(Shown::Focus)
+            .shown(FixedState::Focus)
             .into(),
             content_button(&key("disabled"), &name("Disabled, no ring"), "noop", t)
                 .enabled(false)
-                .shown(Shown::Focus)
+                .shown(FixedState::Focus)
                 .into(),
         ];
         let rows = samples
@@ -4043,7 +4067,7 @@ mod catalogue_tests {
         ("Widget", "the trait every component implements"),
         ("prelude", "the import that brings Widget in"),
         (
-            "Slot",
+            "DrawingArea",
             "room a surface paints itself: an app window cannot paint into it yet (#1103)",
         ),
         ("MenuPlacement", "where and how a PopupMenu opens"),

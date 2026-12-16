@@ -170,9 +170,10 @@ fn button(item: Item, b: [f64; 4], c: &Content<'_>) -> nk::Node {
     if item == Item::Island {
         // The capsule itself: the dots fill it. It opens nothing yet, so it is never lit.
         let dots = c.dots.to_vec();
-        let slot = nk::Slot::painted(format!("{key}/dots"), "", (b[2], b[3]), move |canvas, f| {
-            paint_dots(canvas, f.origin, &dots)
-        });
+        let slot =
+            nk::DrawingArea::painted(format!("{key}/dots"), "", (b[2], b[3]), move |canvas, f| {
+                paint_dots(canvas, f.origin, &dots)
+            });
         return nk::Button::with_child(&*key, name, &*key, slot)
             .description(description)
             .wash(nk::Wash::None)
@@ -213,7 +214,7 @@ fn button(item: Item, b: [f64; 4], c: &Content<'_>) -> nk::Node {
             .into(),
         Item::Widget(Widget::Battery) => {
             let battery = c.status.battery;
-            nk::Slot::painted(
+            nk::DrawingArea::painted(
                 format!("{key}/glyph"),
                 "",
                 (m::ICON, m::ICON),

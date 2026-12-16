@@ -8,7 +8,7 @@
 pub mod components;
 pub use components::{ArrangementItem, ArrangementProjection};
 pub use components::{
-    ListSource, Painter, RowInfo, SlotFrame, SortOrder, TableColumn, TableRow, TableSort,
+    DrawingAreaFrame, ListSource, Painter, RowInfo, SortOrder, TableColumn, TableRow, TableSort,
     TableSource,
 };
 pub mod diagnostics;
@@ -53,7 +53,7 @@ mod frame;
 mod window;
 pub use frame::{WindowChromeStyle, graded_panes};
 mod sidebar_layout;
-pub use sidebar_layout::{BACK, Band, FORWARD, SIDEBAR, Sidebar, SidebarLabels};
+pub use sidebar_layout::{BACK, FORWARD, HeaderBar, SIDEBAR, Sidebar, SidebarLabels};
 /// Level 3 (VIEW.md, "The levels"): ready-made assemblies built from the widgets, for the
 /// kind of app or surface that wants one, never the shape every window must take. The
 /// sidebar and its navigation, the standard dialogs, the file views, and the shell's cards,
@@ -63,7 +63,7 @@ pub mod assemblies {
     pub use crate::components::WindowEntry;
     pub use crate::file_views::{FileList, PathBar, PlacesSidebar};
     pub use crate::font_dialog::{FontChoice, FontDialog, FontDialogLabels, FontSize};
-    pub use crate::icon_grid::{IconItem, PanelLayout, panel_layout};
+    pub use crate::icon_grid::{IconGridLayout, IconItem, icon_grid_layout};
     pub use crate::notification_card::{NotificationAction, NotificationCard};
     pub use crate::shortcuts_dialog::{
         Shortcut, ShortcutsDialog, ShortcutsDialogLabels, ShortcutsSection,
@@ -88,8 +88,8 @@ pub use tokens::{
     parse_color,
 };
 pub use view::{
-    Align, Axis, Cell, Corner, Ink, Justify, Key, Kind, Layer, Margin, Node, Notice, Padding,
-    Place, Role, Shown, Wash,
+    Align, Axis, Cell, Corner, FixedState, Ink, Justify, Key, Kind, Layer, Margin, Node, Notice,
+    Padding, Place, Role, Wash,
 };
 /// What a node holds, by kind: for code that reads a built tree (tests, semantics), never for
 /// building one.
@@ -101,14 +101,14 @@ pub mod node {
 mod widgets;
 pub use widgets::{
     Adaptive, Arrangement, Avatar, Badge, Button, CheckButton, ColorEditor, ColorEditorLabels,
-    Column, ControlArea, ControlRange, CountBadge, Crop, DeckPage, DropDown, EmptyState, Entry,
-    Expander, Field, FieldState, FontButton, Grid, Group, Image, ImageCropper, Label, ListBox,
-    ListBoxOption, ListRow, ListView, MenuButton, MenuItem, MenuSeparator, NavPage,
-    NavigationStack, Overlay, PageDeck, Pane, PasswordEntry, Picture, PictureGrid, Placeholder,
-    PopoverButton, ProgressBar, Revealer, Row, Scroll, SearchEntry, Segmented, Shape, ShortcutHint,
-    SidebarEntry, SidebarList, Slider, SliderEnd, SliderRange, Slot, Spacer, Spinner, Swatches,
-    Switch, Tab, TabButton, TabView, Table, TimeField, Toast, ToastOverlay, Widget, hand_over,
-    prelude,
+    ColorSwatches, Column, ControlArea, ControlRange, CountBadge, Crop, DeckPage, DrawingArea,
+    DropDown, EmptyState, Entry, EntryState, EntryText, Expander, FontButton, Grid, Group, Image,
+    ImageCropper, Label, ListBox, ListBoxOption, ListRow, ListView, MenuButton, MenuItem,
+    MenuSeparator, NavigationPage, NavigationStack, Overlay, PageDeck, Pane, PasswordEntry,
+    Picture, PictureGrid, Placeholder, PopoverButton, ProgressBar, Revealer, Row, Scroll,
+    SearchEntry, SegmentedControl, Shape, ShortcutHint, SidebarEntry, SidebarList, Slider,
+    SliderEnd, SliderRange, Spacer, Spinner, Switch, Tab, TabButton, TabView, Table, TimeField,
+    Toast, ToastOverlay, Widget, hand_over, prelude,
 };
 pub use window::{CONTENT, Window, WindowContent, WindowStyle};
 mod window_appearance;

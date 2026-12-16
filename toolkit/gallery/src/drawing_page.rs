@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
-//! The drawing page (#1273): what an app draws itself in an `nk::Slot::painted`, a bar chart
+//! The drawing page (#1273): what an app draws itself in an `nk::DrawingArea::painted`, a bar chart
 //! whose week is chosen with a segmented choice (only the chart repaints), and a sparkline.
 //! Fictional data.
-use nk::{Ink, Node, SlotFrame, Space, Type, TypeScale, Weight, Widget};
+use nk::{DrawingAreaFrame, Ink, Node, Space, Type, TypeScale, Weight, Widget};
 use nk_render::Canvas;
 
 /// Downloads a day, Monday to Sunday: this week and the one before.
@@ -28,7 +28,7 @@ const MONTH: [f64; 30] = [
 pub const WEEK_ACTION: &str = "drawing-week";
 
 /// On whole device pixels, so a bar's edge is crisp at 1.25× as at 1×.
-fn snap(v: f64, f: &SlotFrame) -> f64 {
+fn snap(v: f64, f: &DrawingAreaFrame) -> f64 {
     (v * f.scale).round() / f.scale
 }
 
@@ -43,7 +43,7 @@ fn area(x: f64, y: f64, width: f64, height: f64) -> nk_text::Rect {
 
 /// Bars from the slot's bottom, a seventh of its width each, the highest day in the accent;
 /// a hairline under them.
-fn bars(c: &mut Canvas, f: &SlotFrame, days: [f64; 7]) {
+fn bars(c: &mut Canvas, f: &DrawingAreaFrame, days: [f64; 7]) {
     let [x, y, w, h] = f.rect();
     let top = days.iter().copied().fold(0., f64::max);
     let hairline = 1. / f.scale;
@@ -69,7 +69,7 @@ fn bars(c: &mut Canvas, f: &SlotFrame, days: [f64; 7]) {
 }
 
 /// A line through the month, in the accent, with a dot at today.
-fn sparkline(c: &mut Canvas, f: &SlotFrame) {
+fn sparkline(c: &mut Canvas, f: &DrawingAreaFrame) {
     let [x, y, w, h] = f.rect();
     let (low, high) = MONTH
         .iter()
@@ -115,12 +115,13 @@ pub fn page(week: usize, t: &TypeScale) -> Vec<Node> {
     };
     let days = WEEKS[week];
     // The sample's own sizes: an app chooses how tall its chart is.
-    let chart = nk::Slot::painted("dr/chart", "Downloads a day", (280., 160.), move |c, f| {
-        bars(c, f, days)
-    })
-    .description(said(week))
-    .grow();
-    let spark = nk::Slot::painted(
+    let chart =
+        nk::DrawingArea::painted("dr/chart", "Downloads a day", (280., 160.), move |c, f| {
+            bars(c, f, days)
+        })
+        .description(said(week))
+        .grow();
+    let spark = nk::DrawingArea::painted(
         "dr/spark",
         "Visits over the last thirty days",
         (160., 32.),
@@ -135,7 +136,7 @@ pub fn page(week: usize, t: &TypeScale) -> Vec<Node> {
             nk::Column::new(
                 "dr/chart-col",
                 vec![
-                    nk::Segmented::new(
+                    nk::SegmentedControl::new(
                         "dr/week",
                         "Week",
                         WEEK_ACTION,

@@ -105,7 +105,7 @@ pub enum Configure {
     Accent(bool),
     Corner(Corner),
     Value(Value),
-    Sample(usize, crate::Shown),
+    Sample(usize, crate::FixedState),
 }
 #[derive(Clone, Copy)]
 pub struct Read<'a> {

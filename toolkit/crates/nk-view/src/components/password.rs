@@ -77,7 +77,7 @@ impl State {
             .collect()
     }
 
-    fn shown(&self, revealed: bool) -> crate::view::Field {
+    fn shown(&self, revealed: bool) -> crate::view::EntryState {
         let boundaries = self.boundaries();
         let first = self.first_visible(&boundaries);
         let count = (boundaries.len() - 1 - first).min(16);
@@ -89,7 +89,7 @@ impl State {
                 .min(count);
             drawn[..g].iter().map(String::len).sum()
         };
-        crate::view::Field {
+        crate::view::EntryState {
             shown: drawn.concat(),
             caret: offset(self.caret),
             anchor: offset(self.anchor),

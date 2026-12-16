@@ -196,7 +196,7 @@ impl Row {
 
 pub struct Detail {
     pub page: &'static str,
-    /// Shown alone, as a bar widget's own panel: no Back row, nothing to go back to.
+    /// FixedState alone, as a bar widget's own panel: no Back row, nothing to go back to.
     pub alone: bool,
     pub rows: Vec<Row>,
     pub panel: [f64; 4],
@@ -414,10 +414,10 @@ impl Detail {
                 }
                 let mut line: Vec<Node> = vec![];
                 if row.checked.is_some() && !row.switch {
-                    line.push(nk::Slot::new(k("check"), 10.).into());
+                    line.push(nk::DrawingArea::new(k("check"), 10.).into());
                 }
                 if row.thumbnail.is_some() {
-                    line.push(nk::Slot::new(k("thumb"), 32.).into());
+                    line.push(nk::DrawingArea::new(k("thumb"), 32.).into());
                 }
                 // A switch row: only the switch responds (VIEW.md §12.6); the row is not a
                 // control, so its text takes the disabled ink itself.

@@ -1448,7 +1448,7 @@ impl Model {
                                         .description(said)
                                         .into()
                                 } else {
-                                    nk::Segmented::new(name, title, action, options, chosen)
+                                    nk::SegmentedControl::new(name, title, action, options, chosen)
                                         .enabled(!disabled)
                                         .into()
                                 }

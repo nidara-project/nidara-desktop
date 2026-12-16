@@ -2,7 +2,7 @@
 use super::*;
 use crate::components::{Disclosure, EditableField, Search};
 use crate::tests::{backend, tokens, types};
-use crate::{Corner, Node, Padding, Radius, Shown, Space, Type, Weight, view::Slider};
+use crate::{Corner, FixedState, Node, Padding, Radius, Space, Type, Weight, view::Slider};
 fn cases() -> Vec<(&'static str, Node, &'static str)> {
     let style = types().style(Type::Body, Weight::Regular);
     vec![
@@ -49,7 +49,7 @@ fn cases() -> Vec<(&'static str, Node, &'static str)> {
             "segment",
             Node::segmented(
                 "c",
-                crate::view::Segmented {
+                crate::view::SegmentedControl {
                     options: vec!["A".into(), "B".into(), "C".into()],
                     chosen: 0,
                     disabled: false,
@@ -57,14 +57,14 @@ fn cases() -> Vec<(&'static str, Node, &'static str)> {
                     name: "Segment".into(),
                 },
             )
-            .sample_state(1, Shown::Focus),
+            .sample_state(1, FixedState::Focus),
             "c/1",
         ),
         (
             "swatch",
             Node::swatches(
                 "c",
-                crate::view::Swatches {
+                crate::view::ColorSwatches {
                     colors: vec![("Blue".into(), nk_render::rgba(0, 136, 255, 255))],
                     chosen: 0,
                     disabled: false,
@@ -72,7 +72,7 @@ fn cases() -> Vec<(&'static str, Node, &'static str)> {
                     name: "Swatch".into(),
                 },
             )
-            .sample_state(0, Shown::Focus),
+            .sample_state(0, FixedState::Focus),
             "c/0",
         ),
         (
@@ -86,7 +86,7 @@ fn cases() -> Vec<(&'static str, Node, &'static str)> {
                 "c",
                 "Display",
                 "noop",
-                crate::view::Field {
+                crate::view::EntryState {
                     shown: "Text".into(),
                     caret: 0,
                     anchor: 0,
@@ -122,7 +122,7 @@ fn cases() -> Vec<(&'static str, Node, &'static str)> {
                 suggestions: None,
             }
             .node("c")
-            .sample_state(0, Shown::Focus),
+            .sample_state(0, FixedState::Focus),
             "c/input",
         ),
         (
@@ -144,7 +144,7 @@ fn cases() -> Vec<(&'static str, Node, &'static str)> {
                 suggestions: None,
             }
             .node("c")
-            .sample_state(1, Shown::Focus),
+            .sample_state(1, FixedState::Focus),
             "c/clear",
         ),
         (
@@ -282,10 +282,10 @@ fn disabled_and_menu_controls_have_no_extra_ring() {
         })));
     }
     for node in [
-        menu.shown(Shown::Focus),
+        menu.shown(FixedState::Focus),
         Node::check_control("c", "Check", "noop", true)
             .enabled(false)
-            .shown(Shown::Focus),
+            .shown(FixedState::Focus),
     ] {
         assert!(pixels(&scene(node, 1.), 1.).iter().all(|v| *v == 0));
     }

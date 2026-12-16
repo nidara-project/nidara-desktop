@@ -350,7 +350,7 @@ impl Editor {
                                 key.clone(),
                                 "×",
                                 "remove",
-                                nk::Slot::new(format!("{key}/s"), BADGE),
+                                nk::DrawingArea::new(format!("{key}/s"), BADGE),
                             )
                             .enabled(!self.pending),
                         ),

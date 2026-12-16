@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
-use crate::view::Field;
+use crate::view::EntryState;
 use crate::{components::*, *};
 use std::time::{Duration, Instant};
 fn view(text: &str) -> Node {
@@ -544,7 +544,7 @@ fn owner_edited_secret_field_cannot_enter_the_retained_editor_or_input_method() 
         "secret",
         "Password",
         "secret-edit",
-        Field {
+        EntryState {
             shown: "●●●".into(),
             caret: 9,
             anchor: 9,
