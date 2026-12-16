@@ -785,7 +785,9 @@ registered in `config-entries.ts`):
 - A custom accent is its own key: `nidara-ipc setConfig appearance.customAccent '#3a7bd5'`
   (`""` for none). GNOME's `accent-color` is an enum of the nine named accents, so the colour
   lives in `org.nidara.appearance` `accent-rgb`, and `bin/nidara-portal` serves it as the
-  standard `accent-color` while it is set. Writing `appearance.accent` clears it.
+  standard `accent-color` while it is set. Writing `appearance.accent` clears it. In Settings
+  it is the tenth swatch, after the named ones: it opens the kit's `ColorDialog` and writes each
+  colour as it is chosen (a live preview in every window); Cancel writes back the value it had.
 
 Rules:
 - Writes are **gated by Settings → AI** (`AgentConfig.allowConfigWrite`, GSettings `org.nidara.ai`). When

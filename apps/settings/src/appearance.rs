@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Settings → Appearance on `Window` (#1103 step 8c). Its keys with a schema control are
 //! ordinary rows (`Model::items`); this module draws the rest from the kit: the accent as
-//! `nk::Swatches`, the night light's schedule as two `nk::TimeField`s, and each font as an
+//! `nk::Swatches`, the last of them a custom colour that opens `nk::assemblies::ColorDialog`,
+//! the night light's schedule as two `nk::TimeField`s, and each font as an
 //! `nk::FontButton` that opens `nk::assemblies::FontDialog`. The wallpaper is not here: it has a page
 //! of its own (#1146), `wallpaper_page`.
 use crate::{Value, exports::Exports, manifest::Item, session::Session};
@@ -10,13 +11,33 @@ use nk::{FontFace, Node, Type, TypeScale, Weight};
 use nk_platform::font_description::{Attributes, Description};
 
 /// The keys this page writes besides its ordinary rows.
-pub const KEYS: [&str; 5] = [
+pub const KEYS: [&str; 6] = [
     "appearance.accent",
+    CUSTOM_ACCENT,
     "appearance.interfaceFont",
     "appearance.monoFont",
     "nightlight.scheduleFrom",
     "nightlight.scheduleTo",
 ];
+/// A custom accent colour, `#rrggbb`; empty while a named accent is the one in use.
+pub const CUSTOM_ACCENT: &str = "appearance.customAccent";
+
+/// The colour the accent shows now: the custom one when there is one, else the named one's
+/// exported colour. What the custom swatch is drawn in and what its dialog starts at.
+pub fn accent_now(session: &Session, exports: &Exports) -> Option<nk::Hsv> {
+    let text = |key: &str| {
+        session
+            .shown(key)
+            .and_then(Value::as_text)
+            .map(str::to_owned)
+    };
+    if let Some(custom) = text(CUSTOM_ACCENT).filter(|c| !c.is_empty()) {
+        return nk::Hsv::from_hex(&custom, 0.);
+    }
+    let name = text("appearance.accent")?;
+    nk::Hsv::from_hex(exports.colors["accents"][name.as_str()].as_str()?, 0.)
+}
+
 /// The font key a font row edits, by its manifest name.
 pub fn font_key(custom: &str) -> Option<&'static str> {
     match custom {
@@ -146,10 +167,32 @@ impl Row<'_> {
             })
             .collect::<Result<Vec<_>, String>>()?;
         let shown = (self.shown)(key);
-        let chosen = values
-            .iter()
-            .position(|v| shown.as_ref().and_then(Value::as_text) == Some(v.as_str()))
-            .unwrap_or(0);
+        let custom = (self.shown)(CUSTOM_ACCENT)
+            .and_then(|v| v.as_text().map(str::to_owned))
+            .filter(|c| !c.is_empty());
+        let mut swatches = swatches;
+        // The custom colour, after the named ones: in the colour it holds, else the accent now.
+        let writable = self
+            .session
+            .store()
+            .and_then(|s| s.key(CUSTOM_ACCENT))
+            .is_some_and(|k| k.available && k.writable());
+        if writable && let Some(now) = accent_now(self.session, self.exports) {
+            let colour = custom
+                .as_deref()
+                .and_then(|c| nk::Hsv::from_hex(c, 0.))
+                .unwrap_or(now)
+                .color();
+            let name = self.exports.text("settings.appearance.accent-custom")?;
+            swatches.push((name.to_owned(), colour));
+        }
+        let chosen = match custom {
+            Some(_) if swatches.len() > values.len() => values.len(),
+            _ => values
+                .iter()
+                .position(|v| shown.as_ref().and_then(Value::as_text) == Some(v.as_str()))
+                .unwrap_or(0),
+        };
         let (title, subtitle) = self.titles(i18n)?;
         let off = self.disabled(key, item);
         Ok(vec![

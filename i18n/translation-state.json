@@ -883,6 +883,13 @@
     "settings.native.font.loading": "a1e84b5a",
     "settings.native.cancel": "77dfd213",
     "settings.native.select": "85982229",
+    "settings.appearance.accent-custom": "081ae3fd",
+    "settings.appearance.accent-custom-title": "1982acaf",
+    "settings.native.color.area": "e92e3ad4",
+    "settings.native.color.saturation": "20a32bc8",
+    "settings.native.color.brightness": "e1a2b65d",
+    "settings.native.color.hue": "7e58a6e8",
+    "settings.native.color.hex": "1ba7b149",
     "settings.search.placeholder": "69dc5abf",
     "settings.nav.back": "b52b36b7",
     "settings.nav.forward": "ba4e7226",
@@ -1196,8 +1203,8 @@
   },
   "locales": {
     "de": {
-      "translated": 867,
-      "of": 1192,
+      "translated": 874,
+      "of": 1199,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -1528,14 +1535,14 @@
       "stale": []
     },
     "es": {
-      "translated": 1192,
-      "of": 1192,
+      "translated": 1199,
+      "of": 1199,
       "untranslated": [],
       "stale": []
     },
     "fr": {
-      "translated": 867,
-      "of": 1192,
+      "translated": 874,
+      "of": 1199,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -1866,8 +1873,8 @@
       "stale": []
     },
     "it": {
-      "translated": 867,
-      "of": 1192,
+      "translated": 874,
+      "of": 1199,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -2198,8 +2205,8 @@
       "stale": []
     },
     "ja": {
-      "translated": 867,
-      "of": 1192,
+      "translated": 874,
+      "of": 1199,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -2530,8 +2537,8 @@
       "stale": []
     },
     "nl": {
-      "translated": 867,
-      "of": 1192,
+      "translated": 874,
+      "of": 1199,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -2862,8 +2869,8 @@
       "stale": []
     },
     "pl": {
-      "translated": 867,
-      "of": 1192,
+      "translated": 874,
+      "of": 1199,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -3194,8 +3201,8 @@
       "stale": []
     },
     "pt-BR": {
-      "translated": 867,
-      "of": 1192,
+      "translated": 874,
+      "of": 1199,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -3526,8 +3533,8 @@
       "stale": []
     },
     "pt-PT": {
-      "translated": 867,
-      "of": 1192,
+      "translated": 874,
+      "of": 1199,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -3858,8 +3865,8 @@
       "stale": []
     },
     "ru": {
-      "translated": 867,
-      "of": 1192,
+      "translated": 874,
+      "of": 1199,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -4190,8 +4197,8 @@
       "stale": []
     },
     "zh-CN": {
-      "translated": 867,
-      "of": 1192,
+      "translated": 874,
+      "of": 1199,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
