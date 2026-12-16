@@ -303,8 +303,6 @@ export function nidaraVars(config: NidaraThemeConfig, isDark: boolean): string[]
     `  --nidara-accent: ${accent};`,
     `  --nidara-accent-rgb: ${r}, ${g}, ${b};`,
     `  --nidara-accent-fg: #ffffff;`,
-    `  --nidara-accent-30: rgba(${r}, ${g}, ${b}, 0.3);`,
-    `  --nidara-accent-10: rgba(${r}, ${g}, ${b}, 0.1);`,
     `  --nidara-bg: rgba(${bg}, ${bgAlpha});`,
     `  --nidara-surface-back: rgba(${fg}, 0.04);`,
     `  --nidara-surface: rgba(${fg}, 0.08);`,
@@ -334,9 +332,6 @@ export function nidaraVars(config: NidaraThemeConfig, isDark: boolean): string[]
     // left in the shell's static block because the switch rules moved to the KIT
     // on 2026-09-20 — every bundle that uses `NidaraToggleRow` now paints with it.
     `  --nidara-thumb: #ffffff;`,
-    // What is ON in the Control Center (a capsule's icon circle; the 1×1 and the gauge are
-    // Cairo's, `ON_WHITE` in tokens.ts): white in both modes, its icon in the accent.
-    `  --nidara-on: #ffffff;`,
     `  --nidara-danger: ${DANGER_HEX};`,
     `  --nidara-danger-rgb: ${hexToRgb(DANGER_HEX)};`,
     `  --nidara-warning: ${WARNING_HEX};`,

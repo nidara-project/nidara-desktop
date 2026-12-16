@@ -7,7 +7,7 @@
 # Gates here:
 #   - styles: the SCSS stylesheet compiles (catches CSS syntax errors). Pure JS,
 #     no system libraries needed.
-#   - typecheck: `tsc --noEmit` over ui/shell and ui/installer. The GI typings it needs (@girs/,
+#   - typecheck: `tsc --noEmit` over ui/installer (and the kit it bundles). The GI typings it needs (@girs/,
 #     ~58 MB generated, git-ignored) can't be produced on a runner —
 #     scripts/gen-types.sh reads the system's .gir files, which means a machine
 #     with the whole GI stack installed. Instead a maintainer publishes a ~4 MB
@@ -15,10 +15,10 @@
 #     (scripts/dev/publish-ci-typings.sh) and this job downloads it. tsc needs no
 #     node_modules at all. If this job fails on a type that exists locally, the
 #     snapshot is stale → re-run the publish script.
-#   - widgets-gen: the committed widgets.gen.ts (widget auto-registration) is
-#     fresh — regenerates it with scripts/gen-widget-index.mjs and fails if it
-#     differs. Pure node; also surfaces the codegen's own validation errors
-#     (stray non-widget file in widgets/, duplicate widget id).
+#   - widgets-gen: named for the old TS shell's widget registry, kept because it is a
+#     required check. It now holds the boundaries of what is left of the TS: the kit
+#     imports nothing from outside itself, ui/lib asks no compositor directly, and
+#     children start through spawn().
 #   - skill-docs: two pure-node checks on things a reader cannot hold in their head.
 #     (1) The in-repo skill does not say the same thing twice: `design-system.md`
 #     once held 1157 duplicated lines — half the file, twice — and edits then landed
@@ -29,11 +29,6 @@
 #     stated and six labels violated anyway, because it only shows once a string is
 #     long enough to wrap, i.e. in a locale or text size that is not yours. Logic in
 #     scripts/ci/wrapping-prose-check.mjs.
-#     (3) Every layer-shell surface of the shell is inside the Appearance pin
-#     (CHROME_SCOPE_WINDOWS) or explicitly exempt, and its GTK window name equals its
-#     Wayland namespace — the pin selects by `window#<name>`. A surface that leaves the
-#     bar's window leaves the pin with it, and only a user who pinned the shell AGAINST
-#     their system mode ever sees the result. Logic in scripts/ci/chrome-scope-check.mjs.
 #   - nightly (schedule, 03:17 UTC): the whole workflow on main, gates included; a failure
 #     opens or updates the issue "Nightly CI failed" (`nightly-report`), success closes it.
 #   - scope: decides whether the change needs the four long jobs (smoke, hyalo,
@@ -50,9 +45,8 @@
 #     Logic and its self-test in scripts/ci/ci-scope.sh.
 #   - smoke: in an Arch container with ONLY official Arch packages, compile the
 #     gsettings schemas, build the in-repo C libraries (and check the signals the
-#     lock screen connects to), and bundle the shell with scripts/bundle.sh. It no
-#     longer boots Hyprland or the TS shell (owner, 2026-11-16); the boot that
-#     counts is the hyalo job's. All logic lives in scripts/ci/headless-smoke.sh.
+#     lock screen connects to), and bundle the kit and the installer with
+#     scripts/bundle.sh. The boot that counts is the hyalo job's. All logic lives in scripts/ci/headless-smoke.sh.
 #   - hyalo: Hyalo, the compositor of our own (#681) — cargo build --locked, clippy -D
 #     warnings, unit tests, then a boot on vkms through its tty backend with the real
 #     shell on it; screenshots via Hyalo's IPC. Not required while Hyalo is a preview.
@@ -60,7 +54,7 @@
 #   - toolkit: nk-text's corpus on Parley (the engine phase 0 chose, #824), timing/RSS
 #     and a char-backspace negative control. Not a required check yet.
 #   - sessiond: locked Rust build, clippy and tests; a real private-bus notification
-#     round-trip and GJS client reconnect, preceded by a broken-replaces_id control.
+#     round-trip, preceded by a broken-replaces_id control.
 #   - agent-loop: drive the real Assistant daemon (bin/nidara-agent) through one
 #     tool-use turn against a mock OpenAI-compatible provider — asserts the stream
 #     parsing (tool call, split args, final text) AND both halves of the 5xx retry
@@ -159,12 +153,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: lts/*
-      - name: Compile SCSS (must succeed)
-        working-directory: ui/shell
-        run: npx --yes sass@1.97.3 --no-charset style.scss /tmp/style.css
 
-      - name: Settings SCSS compiles (must succeed)
-        run: npx --yes sass@1.97.3 --no-charset ui/settings/style.scss /tmp/settings.css
       # The tokens the native programs paint with (toolkit/PHASE1.md D4): the static half, the
       # glass and the components; the colours are the Rust rules' (nk-platform), tested there.
       # The glass (D7): a copy with `panel` dropped from one variant must fail, and one with
@@ -252,20 +241,20 @@ jobs:
       # itself, which names tokens in comments on nearly every page.
       - name: The orphan check can fail (control, must be caught)
         run: |
-          cp ui/shell/styles/_base.scss /tmp/base.bak
-          sed -i 's|^    --nidara-border: |    --nidara-dead-canary: #ff00ff;\n    --nidara-border: |' \
-            ui/shell/styles/_base.scss
-          if git diff --quiet ui/shell/styles/_base.scss; then
+          cp ui/installer/style.scss /tmp/base.bak
+          sed -i 's|^  --nidara-border: |  --nidara-dead-canary: #ff00ff;\n  --nidara-border: |' \
+            ui/installer/style.scss
+          if git diff --quiet ui/installer/style.scss; then
             echo "::error::the control patched nothing — the anchor declaration has moved or been reworded"
             exit 1
           fi
           if node scripts/ci/token-orphan-check.mjs; then
             echo "::error::the check passed with a token nothing reads — it is not checking what it prints"
-            cp /tmp/base.bak ui/shell/styles/_base.scss
+            cp /tmp/base.bak ui/installer/style.scss
             exit 1
           fi
-          cp /tmp/base.bak ui/shell/styles/_base.scss
-          git diff --quiet ui/shell/styles/_base.scss
+          cp /tmp/base.bak ui/installer/style.scss
+          git diff --quiet ui/installer/style.scss
 
       # ...and one level up again. `token-contract-check` asks whether a bundle
       # defines the tokens it paints with. Nothing asked whether the KIT draws what
@@ -280,16 +269,12 @@ jobs:
       - name: We use GTK with our styles — nothing by default
         run: node scripts/ci/style-ownership-check.mjs
 
-      # ⚠️ TWO controls, because the first version of this check passed one and
-      # failed the other. It only complained when the SHELL styled a class, which
-      # leaves the rules already living in the kit unprotected: rename one there and
-      # the class becomes "styled nowhere", which that draft accepted. Control A is
-      # that exact case; control B is the original bug, a rule back in the shell's
-      # half.
+      # TWO controls: A deletes a rule from the kit's sheet (the class becomes
+      # "styled nowhere"); B leaves a node the installer builds with no rule in
+      # anything it compiles.
       - name: The style-ownership check can fail (controls, must be caught)
         run: |
           cp ui/lib/nidara-kit/styles/_components.scss /tmp/kit.bak
-          cp ui/shell/styles/_components.scss /tmp/shell.bak
 
           python3 - <<'PY'
           import pathlib, re
@@ -306,71 +291,40 @@ jobs:
           fi
           cp /tmp/kit.bak ui/lib/nidara-kit/styles/_components.scss
 
-          python3 - <<'PY'
-          import pathlib, re
-          k = pathlib.Path("ui/lib/nidara-kit/styles/_components.scss")
-          s = k.read_text()
-          m = re.search(r"^\.nidara-menu \{.*?^\}\n", s, flags=re.M | re.S)
-          assert m, "control B patched nothing - the .nidara-menu rule moved or was reworded"
-          k.write_text(s.replace(m.group(0), ""))
-          sh = pathlib.Path("ui/shell/styles/_components.scss")
-          sh.write_text(sh.read_text() + "\n" + m.group(0))
-          PY
-          if node scripts/ci/style-ownership-check.mjs; then
-            echo "::error::control B passed — a kit rule can live in the shell's half unnoticed"
-            cp /tmp/kit.bak ui/lib/nidara-kit/styles/_components.scss
-            cp /tmp/shell.bak ui/shell/styles/_components.scss
-            exit 1
-          fi
-          cp /tmp/kit.bak ui/lib/nidara-kit/styles/_components.scss
-          cp /tmp/shell.bak ui/shell/styles/_components.scss
-
-          # Control C — the BUNDLE half, which is the one that binds for work that
-          # does not exist yet: a widget a bundle builds and nothing it compiles
-          # draws. `calendar` is the subject because the shell really does build one.
-          #
-          # ⚠️ It patches EVERY sheet of the bundle, not one. The first version of
-          # this control renamed `calendar` in `_reset.scss` alone and the check went
-          # on passing, because `_control-center.scss` styles it too — so the control
-          # reported "control C passed" and failed the build for the right reason:
-          # it was not producing the defect it claimed to produce.
-          # ⚠️ And EVERY sheet includes `ui/lib/nidara-kit/styles/`: since the shell went themeless
-          # (#107 step 5) the base layer draws `calendar` too, so a control that broke
-          # only the shell's half would leave the node drawn and pass for the wrong reason.
-          cp -r ui/shell/styles /tmp/shell-styles.bak
+          # Control B — the BUNDLE half: a widget a bundle builds and nothing it
+          # compiles draws. `progressbar` is the subject because the installer really
+          # builds one. It patches EVERY sheet the bundle compiles, the kit's included,
+          # or a rule left in one of them would keep the node drawn and the control
+          # would pass for the wrong reason.
+          cp ui/installer/style.scss /tmp/installer-style.bak
           cp -r ui/lib/nidara-kit/styles /tmp/lib-styles.bak
           python3 - <<'PY'
           import pathlib, re
           hit = 0
-          for f in [*pathlib.Path("ui/shell/styles").glob("*.scss"), *pathlib.Path("ui/lib/nidara-kit/styles").glob("*.scss")]:
+          for f in [pathlib.Path("ui/installer/style.scss"), *pathlib.Path("ui/lib/nidara-kit/styles").glob("*.scss")]:
               s = f.read_text()
-              out = re.sub(r"(^|[\s,])calendar([\s,{])", r"\1cal-DELIBERATELY-BROKEN\2", s, flags=re.M)
+              out = re.sub(r"(^|[\s,])progressbar([\s,{>.:])", r"\1pb-DELIBERATELY-BROKEN\2", s, flags=re.M)
               if out != s:
                   f.write_text(out)
                   hit += 1
-          assert hit, "control C patched nothing - the calendar rules moved or were reworded"
+          assert hit, "control B patched nothing - the progressbar rules moved or were reworded"
           PY
           if node scripts/ci/style-ownership-check.mjs; then
-            echo "::error::control C passed — a widget a bundle builds can go undrawn unnoticed"
-            rm -rf ui/shell/styles && cp -r /tmp/shell-styles.bak ui/shell/styles
+            echo "::error::control B passed — a widget a bundle builds can go undrawn unnoticed"
+            cp /tmp/installer-style.bak ui/installer/style.scss
             rm -rf ui/lib/nidara-kit/styles && cp -r /tmp/lib-styles.bak ui/lib/nidara-kit/styles
             exit 1
           fi
-          rm -rf ui/shell/styles && cp -r /tmp/shell-styles.bak ui/shell/styles
+          cp /tmp/installer-style.bak ui/installer/style.scss
           rm -rf ui/lib/nidara-kit/styles && cp -r /tmp/lib-styles.bak ui/lib/nidara-kit/styles
 
-          git diff --quiet ui/lib/nidara-kit/styles/_components.scss ui/shell/styles/_components.scss ui/shell/styles/_reset.scss
+          git diff --quiet ui/lib/nidara-kit/styles ui/installer/style.scss
 
       # A row's height lives in CSS, and the code that reasons about rows — a list
       # asking for six WHOLE rows, a window whose natural height follows from that —
       # cannot read CSS. Same mirror, same silence as the blur thresholds.
       - name: Row heights agree between tokens and the stylesheet
         run: node scripts/ci/row-height-check.mjs
-
-      # Settings rows contract (#332, #341): every declarative setting row must use
-      # settingRow() backed by config-entries.ts or manifest.ts or be in allowlist.
-      - name: Settings rows contract (declarative rows match config registry)
-        run: node --experimental-strip-types scripts/ci/settings-config-contract.mjs
 
       # The client-painted glass's model: whether text on a piece of glass is legible over a
       # backdrop — what the tooltips' floors are held to. Pure arithmetic in the kit, so it is
@@ -482,11 +436,8 @@ jobs:
             echo "A maintainer must publish it once: scripts/dev/publish-ci-typings.sh"
             exit 1
           fi
-          tar --zstd -xf /tmp/girs-snapshot.tar.zst -C ui/shell
-          echo "Extracted @girs: $(du -sh ui/shell/@girs | cut -f1)"
-      - name: tsc --noEmit (must succeed)
-        working-directory: ui/shell
-        run: npx --yes -p typescript@5.7.3 tsc --noEmit -p tsconfig.json
+          tar --zstd -xf /tmp/girs-snapshot.tar.zst -C ui/installer
+          echo "Extracted @girs: $(du -sh ui/installer/@girs | cut -f1)"
       # A GJS cairo.Context lives until JS GC, which does not feel native memory: an
       # undisposed draw function filled the shell's native heap 140 → 874 MB in three passes
       # over the dock (#100). Not a type error, not a visible glitch — hence a check.
@@ -494,23 +445,9 @@ jobs:
         working-directory: .
         run: node scripts/ci/cairo-dispose-check.mjs
 
-      # The installer, the greeter and the lock screen are typechecked in FULL,
-      # against the same snapshot: each tsconfig includes ../shell/@girs, and the
-      # only shim left is ui/lib/nidara-kit/gi-cairo.d.ts (ts-for-gir types `gi://cairo` from
-      # the cairo GIR, not GJS's own module — see that file, and why it must be
-      # listed first). Until 2026-09-22 these three were NAMES ONLY (TS2304/TS2552)
-      # with GLib, Gio and GObject declared `any`, and `GLib.strdup_printf` —
-      # varargs, so absent in GJS — threw on the installer's System and Summary
-      # pages on every machine with a Turing-or-newer NVIDIA GPU (#623). These are
-      # the bundles with no dev mode: one erases a disk from a live medium, two
-      # stand between the user and their session. The compiler is the cheapest
-      # reader they have. (The names-only pass had earned its place: on 2026-08-10
-      # the greeter's LoginCard still called `syncCaps()`, deleted the day before,
-      # as the first statement of its `map` handler — every login threw, the card
-      # stayed at opacity 0 and the password field never took focus. A full check
-      # catches that class too.)
-      - name: tsc --noEmit on independent Settings (must succeed)
-        run: npx --yes -p typescript@5.7.3 tsc --noEmit -p ui/settings/tsconfig.json
+      # The installer is typechecked in FULL against the snapshot: it erases a disk
+      # from a live medium and has no dev mode, so the compiler is its cheapest reader.
+      # Its only shim is ui/lib/nidara-kit/gi-cairo.d.ts, listed first in its tsconfig.
       - name: tsc --noEmit on the installer (must succeed)
         run: (cd ui/installer && npx --yes -p typescript@5.7.3 tsc --noEmit -p tsconfig.json)
 
@@ -679,6 +616,7 @@ jobs:
           done
 
   widgets-gen:
+    # The name is the old TS shell's widget registry; kept because it is a required check.
     name: Widget registry freshness
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -687,55 +625,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: lts/*
-      - name: Regenerate widgets.gen.ts (must succeed)
-        run: node scripts/gen-widget-index.mjs
-      - name: Verify committed file is fresh
-        run: |
-          if ! git diff --exit-code -- ui/shell/widgets/widgets.gen.ts; then
-            echo "::error::ui/shell/widgets/widgets.gen.ts is STALE."
-            echo "Fix: run 'node scripts/gen-widget-index.mjs' and commit the updated widgets.gen.ts alongside your widget change."
-            exit 1
-          fi
-      # The zero-layout contract. Neither rule is a compile error: 28 widget→surface
-      # imports type-checked happily, and a kit module that imports CCLayoutManager
-      # crashes the shell at BOOT, which tsc cannot see.
-      - name: Widget boundary (no surface imports, kit stays a leaf)
-        run: node scripts/ci/widget-boundary-check.mjs
-      # Settings is becoming its own process (#571), and a process runs the top level
-      # of everything it imports. On 2026-09-14 Settings.tsx alone reached 192 of the
-      # shell's 216 modules. A ratchet: a forbidden module reached and not in the
-      # allowlist fails, and so does a listed one that is no longer reached.
-      - name: Display preview rolls back on timeout and client loss
-        run: |
-          npx --yes esbuild@0.28.2 scripts/dev/display-lease-probe.ts --bundle --platform=node --format=esm --outfile=/tmp/display-lease-probe.mjs
-          node /tmp/display-lease-probe.mjs
-          node - /tmp/display-lease-probe.mjs <<'JS'
-          const fs = require("fs"), file = process.argv[2], src = fs.readFileSync(file, "utf8")
-          const rule = "world.apply(lease.name, lease.before);"
-          if (src.split(rule).length !== 2) throw Error("Display rollback control rule missing or ambiguous")
-          fs.writeFileSync(file, src.replace(rule, ""))
-          JS
-          if node /tmp/display-lease-probe.mjs > /tmp/display-lease-control.log 2>&1; then
-            echo "::error::the display probe passed without restoring the original display"
-            exit 1
-          fi
-          grep -q 'client death restores the display' /tmp/display-lease-control.log
-      - name: Settings import closure (no shell surfaces, ratcheted)
-        run: node scripts/ci/settings-closure-check.mjs
-      - name: Widget catalogue over private D-Bus (restart and refusals)
-        run: |
-          command -v gjs >/dev/null && command -v dbus-run-session >/dev/null || scripts/ci/apt.sh install gjs dbus
-          npx --yes esbuild@0.28.2 scripts/dev/widget-catalog-ipc-probe.ts --bundle \
-            --format=esm --platform=neutral --target=es2022 --external:gi://* --external:system \
-            --outfile=/tmp/widget-catalog-ipc-probe.js
-          CATALOG_PROBE_JS=/tmp/widget-catalog-ipc-probe.js scripts/dev/widget-catalog-ipc-probe.sh
-          if CONTROL=1 CATALOG_PROBE_JS=/tmp/widget-catalog-ipc-probe.js scripts/dev/widget-catalog-ipc-probe.sh > /tmp/catalog-control.log 2>&1; then
-            cat /tmp/catalog-control.log
-            echo "::error::the catalogue probe accepted removal of the fixed-widget refusal"
-            exit 1
-          fi
-          cat /tmp/catalog-control.log
-          grep -q 'Error: refused cc fixed false' /tmp/catalog-control.log
       # The shell runs on Hyprland and on Hyalo through ONE interface (#682): a surface
       # that imports HyprlandState or spawns hyprctl compiles, and does nothing on the
       # other session. No exceptions since #682 emptied its allowlist.
@@ -743,15 +632,15 @@ jobs:
         run: node scripts/ci/compositor-boundary-check.mjs
       - name: The compositor boundary check can fail (control, must be caught)
         run: |
-          cp ui/shell/surfaces/bar/Bar.tsx /tmp/Bar.bak
-          sed -i '1i import hs from "../../core/HyprlandState"' ui/shell/surfaces/bar/Bar.tsx
+          cp ui/lib/keyboards.ts /tmp/keyboards.bak
+          sed -i '2i import hs from "./HyprlandState"' ui/lib/keyboards.ts
           if node scripts/ci/compositor-boundary-check.mjs; then
-            echo "::error::the check passed with the bar importing HyprlandState — it is not checking what it prints"
-            cp /tmp/Bar.bak ui/shell/surfaces/bar/Bar.tsx
+            echo "::error::the check passed with ui/lib importing HyprlandState — it is not checking what it prints"
+            cp /tmp/keyboards.bak ui/lib/keyboards.ts
             exit 1
           fi
-          cp /tmp/Bar.bak ui/shell/surfaces/bar/Bar.tsx
-          git diff --quiet ui/shell/surfaces/bar/Bar.tsx
+          cp /tmp/keyboards.bak ui/lib/keyboards.ts
+          git diff --quiet ui/lib/keyboards.ts
           # …and a script in bin/ that runs hyprctl instead of asking nidara-wm.
           cp bin/nidara-act /tmp/nidara-act.bak
           echo 'GLib.spawn_command_line_sync("hyprctl clients -j")' >> bin/nidara-act
@@ -794,15 +683,15 @@ jobs:
         run: node scripts/ci/child-env-check.mjs
       - name: The child-env check can fail (control, must be caught)
         run: |
-          cp ui/shell/widgets/clipboard.ts /tmp/clipboard.bak
-          sed -i '1a const _probe = Gio.Subprocess.new(["true"], 0)' ui/shell/widgets/clipboard.ts
+          cp ui/lib/locale-names.ts /tmp/locale-names.bak
+          sed -i '1a const _probe = Gio.Subprocess.new(["true"], 0)' ui/lib/locale-names.ts
           if node scripts/ci/child-env-check.mjs; then
-            echo "::error::the check passed with a Gio.Subprocess.new in the shell — it is not checking what it prints"
-            cp /tmp/clipboard.bak ui/shell/widgets/clipboard.ts
+            echo "::error::the check passed with a Gio.Subprocess.new in ui/lib — it is not checking what it prints"
+            cp /tmp/locale-names.bak ui/lib/locale-names.ts
             exit 1
           fi
-          cp /tmp/clipboard.bak ui/shell/widgets/clipboard.ts
-          git diff --quiet ui/shell/widgets/clipboard.ts
+          cp /tmp/locale-names.bak ui/lib/locale-names.ts
+          git diff --quiet ui/lib/locale-names.ts
 
   hypr-config:
     name: Compositor config (parses + rules) and game mode
@@ -838,37 +727,6 @@ jobs:
           fi
           cp /tmp/hyalo.toml.bak config/hyalo/hyalo.toml
           git diff --quiet config/hyalo/hyalo.toml
-      # Game mode's session — the wallpaper, the power profile, the notifications and the
-      # way back, on both compositors (ui/shell/core/game-session-logic.ts) — has state that
-      # outlives a single event: what the profile and the wallpaper WERE before the game.
-      # The probe drives the logic against a fake world (profiles daemon, awww, compositor,
-      # timers), so it needs neither a compositor nor Steam. It replaced the Lua harness
-      # that drove hyprland.lua's handlers when this lived there.
-      - name: Game mode's session is undone (must succeed)
-        run: |
-          npx --yes esbuild@0.28.2 scripts/dev/game-session-probe.ts --bundle \
-            --platform=node --format=esm --log-level=warning --outfile=/tmp/game-session-probe.mjs
-          node /tmp/game-session-probe.mjs
-      # And the control: the profile a user picks mid-game must survive the game. Delete
-      # the "is it still the one we set" condition and the probe must notice.
-      - name: The game-session probe can fail (control, must be caught)
-        run: |
-          f=ui/shell/core/game-session-logic.ts
-          cp "$f" /tmp/game-session-logic.bak
-          sed -i 's|rec.prevProfile !== "performance" \&\& await w.readProfile() === "performance")|rec.prevProfile !== "performance")|' "$f"
-          if git diff --quiet "$f"; then
-            echo "::error::the control patched nothing — the condition has moved or been reworded"
-            exit 1
-          fi
-          npx --yes esbuild@0.28.2 scripts/dev/game-session-probe.ts --bundle \
-            --platform=node --format=esm --log-level=warning --outfile=/tmp/game-session-probe-defect.mjs
-          if node /tmp/game-session-probe-defect.mjs; then
-            echo "::error::the probe passed with a mid-game choice undone — it is not checking what it prints"
-            cp /tmp/game-session-logic.bak "$f"
-            exit 1
-          fi
-          cp /tmp/game-session-logic.bak "$f"
-          git diff --quiet "$f"
 
   skill-docs:
     name: Docs + prose shape
@@ -890,12 +748,6 @@ jobs:
       # Verify that sameApp/nameTokens logic across bin/ helpers and app-search remain identical
       - name: sameApp helper consistency (must succeed)
         run: node scripts/ci/same-app-check.mjs
-      # Every shell-skin surface must be inside the Appearance pin. A surface that
-      # moves OUT of the bar's window silently leaves everything scoped to it — this
-      # already cost the island and the app grid their pinned dark/light, and only a
-      # user who pinned AGAINST their system mode ever sees it.
-      - name: Shell surfaces stay inside the appearance pin (must succeed)
-        run: node scripts/ci/chrome-scope-check.mjs
       # The user-hook event table is a promise to people outside this repo. Both
       # ways of breaking it are silent: an event fired but not declared is refused
       # by the runner and never reaches a hook, and one declared but never fired
@@ -1076,8 +928,6 @@ jobs:
           # (#1195) is in the same workspace and links PAM.
           scripts/ci/apt.sh install dbus-daemon libnotify-bin python3-gi gjs libglib2.0-dev gsettings-desktop-schemas libpam0g-dev
           npm install -g esbuild@0.28.2
-      - name: Build the real shell client probe
-        run: scripts/bundle.sh --js scripts/dev/notifd-probe.ts /tmp/notifd-client.js
       - name: Integration test catches broken replaces_id (must fail)
         shell: bash
         run: |
@@ -1092,7 +942,7 @@ jobs:
           path.write_text(text.replace(rule, 'false /* control: ignore replaces_id */'))
           PYCONTROL
           cargo build --manifest-path session/Cargo.toml --locked
-          if /usr/bin/python3 scripts/ci/sessiond-test.py session/target/debug/nidara-sessiond --client /tmp/notifd-client.js > /tmp/sessiond-control.log 2>&1; then
+          if /usr/bin/python3 scripts/ci/sessiond-test.py session/target/debug/nidara-sessiond > /tmp/sessiond-control.log 2>&1; then
             cat /tmp/sessiond-control.log
             echo '::error::integration accepted broken replaces_id'
             exit 1
@@ -1108,7 +958,7 @@ jobs:
           cargo clippy --manifest-path session/Cargo.toml --locked --all-targets -- -D warnings
           cargo test --manifest-path session/Cargo.toml --locked
       - name: Notification server and shell reconnection (must succeed)
-        run: /usr/bin/python3 scripts/ci/sessiond-test.py session/target/debug/nidara-sessiond --client /tmp/notifd-client.js
+        run: /usr/bin/python3 scripts/ci/sessiond-test.py session/target/debug/nidara-sessiond
 
   installer-logic:
     name: Installer logic (no disk)

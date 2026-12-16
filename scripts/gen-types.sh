@@ -22,7 +22,7 @@
 # ─────────────────────────────────────────────────────────────────────────────
 set -euo pipefail
 
-target="${1:-$(dirname "$(realpath "$0")")/../ui/shell}"
+target="${1:-$(dirname "$(realpath "$0")")/../ui/installer}"
 target="$(realpath "$target")"
 
 command -v npx >/dev/null 2>&1 || { echo "gen-types.sh: npx not found (install nodejs/npm)" >&2; exit 1; }

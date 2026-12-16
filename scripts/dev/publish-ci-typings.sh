@@ -19,12 +19,12 @@
 #         ./scripts/dev/publish-ci-typings.sh --dry  # package only, no upload
 #
 # Requires: gh (authenticated with repo write), zstd, a fresh @girs/
-# (regenerate with: rm -rf ui/shell/@girs && ./scripts/gen-types.sh)
+# (regenerate with: rm -rf ui/installer/@girs && (cd ui/installer && ../../scripts/gen-types.sh .))
 # ─────────────────────────────────────────────────────────────────────────────
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
-GIRS_DIR="$REPO_DIR/ui/shell/@girs"
+GIRS_DIR="$REPO_DIR/ui/installer/@girs"
 TAG="ci-assets"
 ASSET="girs-snapshot.tar.zst"
 OUT="/tmp/$ASSET"
@@ -36,7 +36,7 @@ OUT="/tmp/$ASSET"
 }
 
 echo "Packaging @girs ($(du -sh "$GIRS_DIR" | cut -f1)) ..."
-tar -C "$REPO_DIR/ui/shell" -cf - @girs | zstd -19 -T0 -q -f -o "$OUT"
+tar -C "$REPO_DIR/ui/installer" -cf - @girs | zstd -19 -T0 -q -f -o "$OUT"
 echo "  → $OUT ($(du -h "$OUT" | cut -f1))"
 
 if [ "${1:-}" = "--dry" ]; then

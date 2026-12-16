@@ -49,7 +49,6 @@ import { readFileSync, readdirSync, statSync, existsSync } from "node:fs"
 
 const KIT_SRC = "ui/lib/nidara-kit"
 const KIT_SHEETS = ["ui/lib/nidara-kit/styles/_components.scss", "ui/lib/nidara-kit/styles/_mixins.scss"]
-const SHELL_SHEET = "ui/shell/styles/_components.scss"
 
 /**
  * Classes the kit puts on a widget and deliberately does NOT style, each with the
@@ -216,7 +215,6 @@ for (const f of files) {
 // else in this repo: these files explain themselves at length, and a rule named in
 // a sentence ("moved to the kit's sheet") would answer for a rule that is not there.
 const kitCss = stripComments(KIT_SHEETS.map(read).join("\n"))
-const shellCss = stripComments(read(SHELL_SHEET))
 
 /**
  * Does this sheet style `.name`?
@@ -259,18 +257,13 @@ for (const [c, file] of [...classes].sort()) {
     if (CLASS_EXCEPTIONS.has(c)) continue
     if (styledClass(kitCss, c)) { okClasses++; continue }
     report(`.${c} is added by the kit and the kit's sheet has no rule for it`, file,
-        styledClass(shellCss, c)
-            ? `it IS styled in ${SHELL_SHEET} — the shell's half, which no other bundle compiles, so it draws in the shell and nowhere else`
-            : `nothing styles it in ${SHELL_SHEET} either — either it should carry paint and does not, or it is a name for perception and belongs in CLASS_EXCEPTIONS with that reason`)
+        "either it should carry paint and does not, or it is a name for perception and belongs in CLASS_EXCEPTIONS with that reason")
 }
 
 // ── B · the bundle half ──────────────────────────────────────────────────────
 // Each bundle, the sheets it actually compiles, and the sources it builds from.
 const BUNDLES = [
-    { name: "settings", src: ["ui/settings"], sheets: ["ui/settings/style.scss", "ui/shell/styles/_settings.scss", "ui/shell/styles/_components.scss"] },
-    { name: "shell", src: ["ui/shell"], sheets: ["ui/shell/styles"] },
     { name: "installer", src: ["ui/installer"], sheets: ["ui/installer/style.scss"] },
-    { name: "greeter", src: ["ui/greeter"], sheets: ["ui/greeter/style.scss"] },
 ]
 
 /**
@@ -357,9 +350,7 @@ for (const [type, file] of [...widgets].sort()) {
     if (WIDGET_EXCEPTIONS.has(node)) continue
     if (styledNode(kitCss, node)) { okWidgets++; continue }
     report(`Gtk.${type} draws as \`${node}\`, and the kit's sheet has no rule for it`, file,
-        styledNode(shellCss, node)
-            ? `it IS styled in ${SHELL_SHEET} — so it is invisible in every bundle but the shell`
-            : `nothing styles it in ${SHELL_SHEET} either — it may be relying on a GTK theme we do not ship`)
+        "it may be relying on a GTK theme we do not ship")
 }
 
 if (failed) {
