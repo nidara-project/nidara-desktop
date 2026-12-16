@@ -71,7 +71,6 @@ impl Component for Dropdown {
         let (_, _, height) = look.tokens.dropdown.trigger.inset();
         FrameSpec {
             least: (0., height),
-            ..FrameSpec::default()
         }
     }
     fn ink(&self, look: ComponentLook<'_>, _i: Interaction, glyph: bool) -> Option<Color> {

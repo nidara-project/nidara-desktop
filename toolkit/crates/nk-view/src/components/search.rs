@@ -80,7 +80,6 @@ impl Component for Search {
     fn frame(&self, look: ComponentLook<'_>) -> FrameSpec {
         FrameSpec {
             least: (0., look.tokens.entry.min_height),
-            ..FrameSpec::default()
         }
     }
     fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
@@ -159,7 +158,6 @@ pub(super) fn round_wash_frame(look: ComponentLook<'_>) -> FrameSpec {
     let side = (t.min_height - 2. * t.border).max(t.icon_size);
     FrameSpec {
         least: (side, side),
-        ..FrameSpec::default()
     }
 }
 /// Where the wash was placed.

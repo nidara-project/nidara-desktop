@@ -88,7 +88,6 @@ impl Component for Disclosure {
     fn frame(&self, look: ComponentLook<'_>) -> FrameSpec {
         FrameSpec {
             least: (0., look.tokens.disclosure.height),
-            ..FrameSpec::default()
         }
     }
     fn target(&self) -> Option<f64> {

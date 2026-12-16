@@ -2,7 +2,7 @@
 //! Two passes (VIEW.md §3): each node is measured under a width, keeping
 //! the text layout paint will use; then it is placed. The placed rectangles feed paint,
 //! hit-testing, semantics and the material, so nothing computes a position twice.
-use crate::components::{BodyPlacement, ComponentLook, FrameSpec, Part};
+use crate::components::{ComponentLook, FrameSpec, Part};
 use crate::tokens::Spacing;
 use crate::view::Place;
 use crate::view::{Align, Axis, Control, Corner, Icon, Ink, Justify, Key, Kind, Node, Stack};
@@ -507,44 +507,28 @@ impl Layouter<'_> {
             crate::Margin::Resolved([top, right, bottom, left]) => (left, top, right, bottom),
         }
     }
-    /// Where a control's or a drawing's body goes in its box `r`: the room its frame leaves,
-    /// then the body's `Place`, its frame's `BodyPlacement` being only the default.
-    fn body_rect(&self, f: FrameSpec, body: &Node, child: &Measure, r: Rect) -> Rect {
-        let (x, y) = f.inset;
-        let room = match f.body {
-            BodyPlacement::Fill => r,
-            BodyPlacement::Inset => [
-                r[0] + x,
-                r[1] + y,
-                (r[2] - 2. * x).max(0.),
-                (r[3] - 2. * y).max(0.),
-            ],
-            BodyPlacement::NaturalCentered | BodyPlacement::FillWidth => {
-                [r[0] + x, r[1], (r[2] - 2. * x).max(0.), r[3]]
-            }
-        };
-        let (across, down) = match f.body {
-            BodyPlacement::Fill | BodyPlacement::Inset => (Align::Stretch, Align::Stretch),
-            BodyPlacement::NaturalCentered => (Align::Center, Align::Center),
-            BodyPlacement::FillWidth => (Align::Stretch, Align::Center),
-        };
-        let across = body.place.across.unwrap_or(across);
-        let down = body.place.down.unwrap_or(down);
-        let (left, top, right, bottom) = self.margins(&body.place);
+    /// The body's Place applies to the whole control or drawing. Both axes stretch by default.
+    fn body_rect(&self, place: &Place, child: &Measure, room: Rect) -> Rect {
+        let (left, top, right, bottom) = self.margins(place);
         let horizontal = left + right;
         let vertical = top + bottom;
         let width = (room[2] - horizontal).max(0.);
         let height = (room[3] - vertical).max(0.);
         let (x, w) = settle(
-            across,
+            place.across.unwrap_or(Align::Stretch),
             room[0] + left,
             width,
             width.min(child.w - horizontal),
         );
-        let (y, h) = settle(down, room[1] + top, height, child.h - vertical);
-        // A fitted body starts on the pixel grid. Return its outer box because place()
-        // removes the margin when it enters the body.
-        let (x, y) = if f.body == BodyPlacement::Fill && body.place.is_default() {
+        let (y, h) = settle(
+            place.down.unwrap_or(Align::Stretch),
+            room[1] + top,
+            height,
+            child.h - vertical,
+        );
+        // A body that fills the box keeps its exact origin, even off the pixel grid.
+        // Return the outer box because place() removes the margins as it enters the body.
+        let (x, y) = if place.is_default() {
             (x, y)
         } else {
             (self.round(x), self.round(y))
@@ -596,18 +580,13 @@ impl Layouter<'_> {
         f: FrameSpec,
         previous: Option<Previous<'_>>,
     ) -> Measure {
-        let (x, y) = f.inset;
-        let c = self.measure(body, (width - 2. * x).max(0.), previous);
-        let h = (c.h + 2. * y).max(self.up(f.least.1));
+        let c = self.measure(body, width, previous);
+        let h = c.h.max(self.up(f.least.1));
         Measure {
-            w: (c.w + 2. * x).max(self.up(f.least.0)),
+            w: c.w.max(self.up(f.least.0)),
             h,
             first_line: c.first_line.map(|v| v + (h - c.h) / 2.),
-            give: if f.inset == (0., 0.) && f.least == (0., 0.) {
-                c.give
-            } else {
-                0.
-            },
+            give: if f.least == (0., 0.) { c.give } else { 0. },
             children: [c].into(),
             cross: vec![],
         }
@@ -630,15 +609,14 @@ impl Layouter<'_> {
             Kind::Icon(i) => i.size,
             Kind::Spacer => 0.,
             Kind::Pane(p) => self.natural(&p.child),
-            Kind::Control(c) => (self.natural(&c.child) + 2. * self.control_frame(c).inset.0)
-                .max(self.control_frame(c).least.0),
+            Kind::Control(c) => self.natural(&c.child).max(self.control_frame(c).least.0),
             Kind::Reveal(r) => self.natural(&r.child),
             Kind::Scroll(sc) => self.natural(&sc.child),
             Kind::Overlay(o) => self.natural(&o.base),
             Kind::Grid(g) => g.span(g.columns),
             Kind::Drawing(d) => {
                 let f = d.part.component().frame(self.look);
-                (self.natural(&d.child) + 2. * f.inset.0).max(f.least.0)
+                self.natural(&d.child).max(f.least.0)
             }
             Kind::Placeholder(_) => 0.,
             Kind::Stack(s) => {
@@ -669,11 +647,10 @@ impl Layouter<'_> {
             Kind::Spacer => 0.,
             Kind::Drawing(d) => {
                 let f = d.part.component().frame(self.look);
-                (self.min(&d.child) + 2. * f.inset.0).max(f.least.0)
+                self.min(&d.child).max(f.least.0)
             }
             Kind::Pane(p) => self.min(&p.child),
-            Kind::Control(c) => (self.min(&c.child) + 2. * self.control_frame(c).inset.0)
-                .max(self.control_frame(c).least.0),
+            Kind::Control(c) => self.min(&c.child).max(self.control_frame(c).least.0),
             Kind::Reveal(r) => self.min(&r.child),
             Kind::Scroll(sc) => self.min(&sc.child),
             Kind::Overlay(o) => self.min(&o.base),
@@ -1132,15 +1109,12 @@ impl Layouter<'_> {
             }
             Kind::Group(g) => self.place(&g.child, &m.children[0], r, inner, out),
             Kind::Control(c) => {
-                // What it holds goes where its body's place says, in the room its frame leaves:
-                // a button's label centred, a menu row's content across it.
                 inner.control = Some(index);
-                let at = self.body_rect(self.control_frame(c), &c.child, &m.children[0], r);
+                let at = self.body_rect(&c.child.place, &m.children[0], r);
                 self.place(&c.child, &m.children[0], at, inner, out)
             }
             Kind::Drawing(d) => {
-                let f = d.part.component().frame(self.look);
-                let at = self.body_rect(f, &d.child, &m.children[0], r);
+                let at = self.body_rect(&d.child.place, &m.children[0], r);
                 self.place(&d.child, &m.children[0], at, inner, out)
             }
             Kind::Reveal(rv) => {

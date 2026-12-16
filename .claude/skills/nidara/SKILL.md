@@ -584,8 +584,10 @@ knows no dropdown. Control keeps only common attributes. Node constructors/modif
 component data; choice and slider-end rows expand as compositions, with no SwatchGap helper or
 segment index/count geometry. Segments retain only joins and their activation index value.
 Pass tokens.with_types(&types) to layout/tick/paint and rebuild on look changes, including open
-lists. Bodies expand once per rebuild and ticks/anchor relayout reuse them. FrameSpec gives
-inset/minimum/placement; round minimums to device pixels BEFORE accumulating sibling positions.
+lists. Bodies expand once per rebuild and ticks/anchor relayout reuse them. `FrameSpec::least`
+sets only the minimum size. Round it up to device pixels before accumulating sibling positions.
+Set alignment and margins on the body's `Place`. A default body fills its exact box, even
+when its origin is between device pixels.
 Drawing inherits resolved Interaction without its own input/semantic node; compositions declare
 when their bodies contain controls. Marks own selection and check/radio request no extra wash.
 Read/Input lend context + typed keyed state and effects, never mutable ViewState. Reconcile runs
@@ -649,7 +651,7 @@ explicit workflow_dispatch (NK_GALLERY_NIGHTLY); no extra PR matrix. Artifacts i
 elapsed_seconds in toolkit-gallery/duration.json; local cage timing is not runner timing.
 Use the opt-in long-list-cost CPU probe for 5,000 rows at 1/1.25 before proposing GPU,
 partial damage or retained layout. Do not infer physical frame rate from CPU timings.
-Read.part and Inset frame placement use actual body geometry, not repeated position arithmetic.
+Use `Read::part` to query the geometry of a node in the component's body.
 Raw key/IME/arrange/blur questions stay generic; blur must not cancel another control's pending
 input. Changes carry Text, Enter has an optional distinct action, and no-op requests do not activate.
 Finish component turns through `Host::dispatch` (#1296, VIEW.md §17). Window and dialog

@@ -273,7 +273,6 @@ impl Component for EditableField {
                     (s.min_height - 2. * s.border).max(0.)
                 },
             ),
-            ..FrameSpec::default()
         }
     }
     fn arrange(&self, cx: &mut Input<'_>) {

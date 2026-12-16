@@ -402,7 +402,6 @@ impl Component for TabButton {
         let (_, _, h) = look.tokens.dropdown.trigger.inset();
         FrameSpec {
             least: (h, h),
-            ..FrameSpec::default()
         }
     }
     fn corner(&self) -> Corner {

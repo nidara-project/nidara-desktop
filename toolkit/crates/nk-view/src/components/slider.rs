@@ -84,7 +84,6 @@ impl Component for SliderControl {
     fn frame(&self, look: ComponentLook<'_>) -> FrameSpec {
         FrameSpec {
             least: (0., 2. * look.tokens.slider.thumb_radius),
-            ..FrameSpec::default()
         }
     }
     fn state(&self) -> Option<Box<dyn Any>> {

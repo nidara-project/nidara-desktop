@@ -215,7 +215,6 @@ impl Component for PasswordEntry {
                     style.min_height * 4.,
                     (style.min_height - 2. * style.border).max(0.),
                 ),
-                ..FrameSpec::default()
             };
         }
         FrameSpec {
@@ -223,7 +222,6 @@ impl Component for PasswordEntry {
                 style.min_height * super::editable::FIELD_LEAST,
                 style.min_height,
             ),
-            ..FrameSpec::default()
         }
     }
 
@@ -513,7 +511,6 @@ impl Component for PasswordSubmit {
     fn frame(&self, look: ComponentLook<'_>) -> FrameSpec {
         FrameSpec {
             least: (0., look.tokens.entry.min_height),
-            ..FrameSpec::default()
         }
     }
     fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {

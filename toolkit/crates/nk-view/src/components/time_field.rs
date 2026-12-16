@@ -164,7 +164,6 @@ impl Component for TimeField {
     fn frame(&self, look: ComponentLook<'_>) -> FrameSpec {
         FrameSpec {
             least: (0., look.tokens.entry.min_height),
-            ..FrameSpec::default()
         }
     }
     fn focus_outline(&self, cx: &Read<'_>) -> Option<FocusOutline> {

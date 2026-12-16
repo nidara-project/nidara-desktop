@@ -73,7 +73,6 @@ impl Component for Segment {
         let (_, _, height) = look.tokens.segmented.inset();
         FrameSpec {
             least: (0., height),
-            ..FrameSpec::default()
         }
     }
     fn group(&self, cx: &Read<'_>) -> Membership {

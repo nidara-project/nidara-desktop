@@ -223,7 +223,6 @@ impl Component for ColorPlane {
     fn frame(&self, look: ComponentLook<'_>) -> FrameSpec {
         FrameSpec {
             least: (look.tokens.color.plane, look.tokens.color.plane),
-            ..FrameSpec::default()
         }
     }
     fn state(&self) -> Option<Box<dyn Any>> {
