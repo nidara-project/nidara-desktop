@@ -763,12 +763,13 @@ impl Group {
     }
 }
 widget!(
-    /// One piece of Hyalo glass around its child.
-    Pane
+    /// A frame around its child (`Gtk.Frame`, `NSBox`, SwiftUI's `GroupBox`): a background and
+    /// a border the view paints (`FrameStyle`), or, with `.glass()`, one piece of Hyalo glass.
+    Frame
 );
-impl Pane {
+impl Frame {
     pub fn new(key: impl Into<Key>, corner: Corner, child: impl Into<Node>) -> Self {
-        Self(Node::pane(key, corner, child.into()))
+        Self(Node::frame(key, corner, child.into()))
     }
     setters! {
         /// Its glass and content formed at `o`.
@@ -776,6 +777,8 @@ impl Pane {
         corner(corner: Corner);
         /// A notice a reader is told of as it appears (a banner), `alert` when urgent.
         notice(name: impl Into<String>, description: impl Into<String>, alert: bool);
+        /// One piece of Hyalo glass, in place of its painted background and border.
+        glass();
     }
 }
 widget!(

@@ -24,7 +24,7 @@ impl ShellSurfaceModel for Panel {
         };
         // The surface's card of glass: the kit lays it across the surface and Hyalo
         // draws its glass from the shape it declares.
-        nk::Pane::new(
+        nk::Frame::new(
             "layer-panel",
             nk::Corner::Token(nk::Radius::Lg),
             nk::Column::new(
@@ -60,6 +60,7 @@ impl ShellSurfaceModel for Panel {
             .gap(Space::S3)
             .padding(Padding::all(Space::S3)),
         )
+        .glass()
         .into()
     }
 

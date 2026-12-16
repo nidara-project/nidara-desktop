@@ -403,13 +403,14 @@ impl Launcher {
         .placeholder(text("app-grid.search.placeholder"))
         .submit(SUBMIT)
         .into();
-        let search = nk::Pane::new(
+        let search = nk::Frame::new(
             SEARCH_PANE,
             Corner::Pill,
             nk::Row::new("search/row", vec![entry.grow()])
                 .align(Align::Center)
                 .padding(Padding::symmetric(Space::S1, Space::S3)),
         )
+        .glass()
         .width(l.search[2])
         .height(s.search);
         let over = nk::Column::new(
@@ -424,7 +425,7 @@ impl Launcher {
             ],
         );
         Some(
-            nk::Pane::new(
+            nk::Frame::new(
                 PANEL,
                 Corner::Fixed(s.panel_corner.round() as u32),
                 nk::Overlay::new("apps/over", list).layer(
@@ -434,6 +435,7 @@ impl Launcher {
                     over,
                 ),
             )
+            .glass()
             .into(),
         )
     }

@@ -157,7 +157,7 @@ pub fn tree(c: &Content<'_>) -> nk::Node {
         overlay = overlay.layer_at(
             g[0],
             g[1],
-            nk::Pane::new(pane_key, nk::Corner::Pill, content),
+            nk::Frame::new(pane_key, nk::Corner::Pill, content).glass(),
         );
     }
     overlay.into()

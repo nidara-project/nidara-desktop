@@ -28,7 +28,7 @@ the tree with `.into()`. The setters every piece has (`grow`, `width`, `height`,
 | One beside the other, one under the other | `nk::Row`, `nk::Column` |
 | Over a base | `nk::Overlay` |
 | Tiles on cells; a scrolled region; open and close in place | `nk::Grid`, `nk::Scroll`, `nk::Revealer` |
-| Settings' card; a piece of glass | `nk::Group`, `nk::Pane` |
+| Settings' card; a frame, painted or of glass | `nk::Group`, `nk::Frame` (`.glass()`) |
 | Room; a row not built; room a surface or an app paints (§12.3) | `nk::Spacer`, `nk::Placeholder`, `nk::DrawingArea` (`DrawingArea::painted`, `nk::DrawingAreaFrame`) |
 | Text; a glyph | `nk::Label`, `nk::Image` |
 | A picture at a size; pictures to choose one of | `nk::Picture`, `nk::PictureGrid` |
@@ -97,7 +97,7 @@ What this table records:
 | Level | Pieces | Today |
 |---|---|---|
 | 0 | `nk-wayland` (toplevel, layer shell, popups, `nidara-layers-v1` sublayers, session lock), `nk-render`, `nk-text` (`TextStyle`, `FontFace`), `nk-a11y`, `nk-icons`, `nk-platform` (portal appearance, token exports, materials), `nk-files` | In place. → `TextStyle` and `FontFace` are re-exported to apps; they should come through a host or a widget |
-| 1 | Nodes `Stack` (`Row`, `Column`), `Grid`, `Overlay` (with its `OverlayChild` items), `Scroll`, `Reveal`, `Text`, `Icon`, `Spacer`, `Pane` (glass), `Drawing` and `DrawingArea` (`Painter`); `Align`, `Axis`, `Justify`, `Padding`, `Corner`, `Space`, `Ink`, `Wash`; `Key`, `Role`, `Notice`; `ViewState` with its input, focus and motion (`Activated`, `KeyInput`, `ScrollBy`, `Ticked`, `Transition`); `Tokens`, `Radii`, `Motion`, `Bezier` | `view.rs`, `state.rs`, `layout.rs`, `motion.rs`, `transition.rs`, `tokens.rs`. → `Kind::Group` ("Settings' card") is a widget: level 2, made from a level 1 box with a background. → `Kind::Control` grows with every widget: split into #1200's pieces. → `Kind::Placeholder` belongs to `ListView`. → Five ways to place: one (#1200, "The pieces a widget is made from") |
+| 1 | Nodes `Stack` (`Row`, `Column`), `Grid`, `Overlay` (with its `OverlayChild` items), `Scroll`, `Reveal`, `Text`, `Icon`, `Spacer`, `Frame` (glass or painted), `Drawing` and `DrawingArea` (`Painter`); `Align`, `Axis`, `Justify`, `Padding`, `Corner`, `Space`, `Ink`, `Wash`; `Key`, `Role`, `Notice`; `ViewState` with its input, focus and motion (`Activated`, `KeyInput`, `ScrollBy`, `Ticked`, `Transition`); `Tokens`, `Radii`, `Motion`, `Bezier` | `view.rs`, `state.rs`, `layout.rs`, `motion.rs`, `transition.rs`, `tokens.rs`. → `Kind::Group` ("Settings' card") is a widget: level 2, made from a level 1 box with a background. → `Kind::Control` grows with every widget: split into #1200's pieces. → `Kind::Placeholder` belongs to `ListView`. → Five ways to place: one (#1200, "The pieces a widget is made from") |
 | 2 | `Label`, `Image`, `Picture`, `Avatar`, `Spinner`, `Badge`, `ShortcutHint`; `Button`, `CheckButton`, `Switch`, `Slider`, `SliderEnd`, `SegmentedControl`, `ColorSwatches`, `DropDown`, `MenuButton`, `PopoverButton`, `FontButton`, `TimeField`; `Entry`, `PasswordEntry`, `SearchEntry`, `EntryText`; `Expander`, `Revealer`; `Group`, `ListRow`, `ListBox`, `ListView`, `Table`, `PictureGrid`, `ImageCropper`, `ColorEditor`, `Arrangement`, `Adaptive`; `TabView`, `Tab`, `TabButton`, `PageDeck`, `NavigationStack`, `SidebarList`; `Popover`, `PopupMenu` and `MenuItem`, `Tooltip`, `Toast`, `ToastOverlay`, `EmptyState`; the scroll bar | Made three ways: builders in `widgets.rs`, retained components in `components/`, and modules of their own (`popover.rs`, `popup_menu.rs`, `tooltip.rs`). → One way: #1200's component base. → ✅ `LayerMenu` is `PopupMenu` again for surfaces without popups: one menu, placed by its host. ✅ The `*_from` style loaders (`button_from`…) left the public API: the host's `Tokens` carries every widget's measures, and the six a surface with no kit host reads itself (or a test) are `TooltipStyle::from_tokens`, `TileStyle`, `IconGridStyle`, `NotificationStyle`, `PictureStyle`, `DropdownStyle` alike. → A widget reading its style from its host itself, not passed in, comes with #1200's base |
 | 3 | The floating sidebar and navigation (`nk::assemblies::SidebarLayout`); `Dialog`, `Alert`, `FontDialog`, `ColorDialog`, `ShortcutsDialog`; `FileList`, `PathBar`, `PlacesSidebar`; `TabOverview`; `WindowChooser`; `NotificationCard`; `Tile`, `SliderTile`; `IconItem`, `IconGridLayout` | ✅ The sidebar assembly can be placed inside a window (`NavigationSplitView`'s role). ✅ All of them are in `nk::assemblies` (#1296 point 5), off the root beside `Button`, under today's names: #1294 decides the names (`IconGridLayout` is proposed as `IconGridLayout`) |
 | Host | The window (`AppWindow` with `run_single_page`; `nk::Window` and `run_window` from #1295); popups opened by a window | → Only a toplevel has one. Every other surface is hosted by hand: the shell's control centre (`cc.rs`, `ccedit.rs`, `ccdetail.rs`), launcher, notification centre and banners, and the lock screen. Each keeps its own `ViewState`, paint, reader tree, pointer and keys, and the catalogue's "Desktop layer" row says "hand". → One host for every surface kind |
@@ -232,7 +232,7 @@ the app gives `ShellSurfaceOptions` (the reader's name, the `ShellSurfaceSpec` s
 whether it stays dark) and a `ShellSurfaceModel` (its tree, laid across the whole surface; what an
 activation means; `poll` for background results; `done` to close). The kit loads the look and
 follows the appearance, routes the events, answers the reader, and paints. Glass is the model's,
-as anywhere: a `Pane` in its tree. The gallery's window page opens one ("Open a layer panel").
+as anywhere: a glass `Frame` in its tree. The gallery's window page opens one ("Open a layer panel").
 The dock is the shell's, built from the kit's pieces (#1296 step 3; §34 has the pieces it uses).
 `nk::run_window` stays the way an app runs a window from a model. A layer surface gets the
 same helper, `nk::run_shell_surface`, so a panel or a widget board is written like an app.
@@ -300,7 +300,7 @@ which has the most behaviour to keep, moves once the host carries its menus and 
 | Step | What | Shows in the desktop |
 |---|---|---|
 | 2a | `nk_wayland::Toplevel` → `Surface`. **`nk::HostView`**: one view on a surface (layout in a rect, motion, input, panes that take the pointer, reader nodes and requests, glass, paint). The banners and the notification centre drop their glue onto it | Nothing changes. **Done** |
-| 2b | **`nk::Host`**: a surface's views together. It routes the pointer to the view whose pane is under it, moves the keyboard focus between views, splices the reader tree, merges the glass and derives the input region. The bar's surface runs on it, and the control centre with its pages, the launcher and the bar row move to `HostView` | Nothing should change; each view is checked in the harness. **In part:** `Host` is built; the bar's banners, notification centre and control centre take the pointer through it. The control centre is one view whose tree is the page that shows, the grid (clipped to the editor's viewport) or a detail page, swapped like a navigation stack. ✅ The launcher (Apps) runs on a `Host` too: its panel is a view that takes the surface's pointer through the host and answers the reader through `HostView`. ✅ The control centre's edit mode runs on a `Host` of its own: its panel and its size menu are two views, the menu lifted onto a layer over the tiles' in Hyalo, the host routing the layer's pointer to it (no pointer translated by hand). ✅ The bar row is a view too (`apps/shell/src/bar_row.rs`, `Takes::Panes`): one `Pane` per capsule placed by an `Overlay` at barmodel's points, each item a kit `Button` holding an `Image` (a glyph, or a picture through `HostView::paint_with_glyphs`), a `Label` or a painted `DrawingArea` (the battery, the workspace dots); the kit hit-tests, washes (Hyalo's state regions) and reads it, and an item acts on release. ✅ The bar's input region is its host's (`Host::input_region`: the row's capsules, the banners' cards, an open panel; plus the CC's panel, which is the editor's). ✅ Merged paint and glass: the bar paints its views and declares their glass through the host (`Host::paint`, `Host::glass`), each panel moved by its appearing (`Host::set_appear`). The run loop is left |
+| 2b | **`nk::Host`**: a surface's views together. It routes the pointer to the view whose pane is under it, moves the keyboard focus between views, splices the reader tree, merges the glass and derives the input region. The bar's surface runs on it, and the control centre with its pages, the launcher and the bar row move to `HostView` | Nothing should change; each view is checked in the harness. **In part:** `Host` is built; the bar's banners, notification centre and control centre take the pointer through it. The control centre is one view whose tree is the page that shows, the grid (clipped to the editor's viewport) or a detail page, swapped like a navigation stack. ✅ The launcher (Apps) runs on a `Host` too: its panel is a view that takes the surface's pointer through the host and answers the reader through `HostView`. ✅ The control centre's edit mode runs on a `Host` of its own: its panel and its size menu are two views, the menu lifted onto a layer over the tiles' in Hyalo, the host routing the layer's pointer to it (no pointer translated by hand). ✅ The bar row is a view too (`apps/shell/src/bar_row.rs`, `Takes::Panes`): one glass `Frame` per capsule placed by an `Overlay` at barmodel's points, each item a kit `Button` holding an `Image` (a glyph, or a picture through `HostView::paint_with_glyphs`), a `Label` or a painted `DrawingArea` (the battery, the workspace dots); the kit hit-tests, washes (Hyalo's state regions) and reads it, and an item acts on release. ✅ The bar's input region is its host's (`Host::input_region`: the row's capsules, the banners' cards, an open panel; plus the CC's panel, which is the editor's). ✅ Merged paint and glass: the bar paints its views and declares their glass through the host (`Host::paint`, `Host::glass`), each panel moved by its appearing (`Host::set_appear`). The run loop is left |
 | 2c | Menus, popovers and tooltips as widgets that ask their host for room; ✅ `LayerMenu` removed (one `PopupMenu`, on a popup or a layer). **The host holds the focus grab** (above; ✅ the bar holds it for its panels; ✅ it is `nk::Host`'s, `set_transient` / `sync_grab` / `grab_cleared`): the bar stops growing to the output (✅ it reaches its lowest glass, `Bar::reach`), and its panels, the launcher and its menus move to it. **In part:** a view asks for room under a point with `HostView::show_under` (its natural size, centred, kept inside a span), first used by the bar's volume panel (#1305), and the bar's Wi-Fi and battery panels are their own views too; ✅ a bar panel is a surface of its own: each floats on a layer of the bar's (`Host::float`), so the bar's surface stays its strip while one is open; a popup keeps inside a span with `PopoverPlacement::room` / `MenuPlacement::room` (the bar's menus keep the capsules' gap); ✅ one popup for all three: the tooltip stands on the `Shell` menus and popovers share (passive, its gap from the anchor), so placement, sizing, glass and the D5 ground are one code; ✅ the host holds an owner's list and popover, the window's tooltip (which gives way to any of them), and a popup the app opened itself with no owner in a view (`Host::hold`, `nk::Held`: the bar's system and tray menus), or one it opened for a control of a view (`Host::hold_for`: the dock's item menus and window chooser, §34). It works on a surface with no views. The dock's icons are kit pieces (`nk::ControlArea`, §34), and its menus and chooser belong to them | A click outside a panel also reaches the window under it; a panel takes the keyboard as it opens; a bar panel can be a surface of its own |
 | 2d | The lock screen on `Host`; `nk::Window` on `Host`, keeping only window controls, the title band and dialogs. **Done.** ✅ the lock screen is two views of a `Host`, the screen and its menu's list, lifted onto a layer. ✅ `nk::Window` runs on a `Host` of two views, the page and the title band: the host routes the window surface's pointer to the view under it (the band, while it is not on a layer), lifts the band onto its layer (`Host::lift`) and gives it that layer's pointer, and sends a reader's request to the view whose control it names (`Host::knows`). The window keeps its own rules over that: a press on the band where no button is moves the window, the wheel over the band scrolls the page. ✅ The sidebar's pane is lifted by the host too (`Host::lift_pane`, `sync_pane`): the layer follows where the pane is laid out, takes its glass and washes out of the view's frame, and its pointer reaches the view in the surface's coordinates. ✅ The keyboard goes through the host too: the window gives it to the page (`Host::focus`), and keys, the input method, the text field it serves and the loss of focus reach the view with it (`Host::key_event`, `ime`, `text_input`, `blur`); Escape and the history keys stay the window's rules over that. ✅ Its dropdowns' lists are `PopupMenu`'s (`open_list_popup`), no menu code of its own, and the host holds the open one (`Host::open_list`: on a popup where the surface has popups, on a layer where it has none; `close_list`, `choose`, `place_options`), as it does the lock screen's; and the open popover too (`Host::open_popover`, `close_popover`, `sync_popover`: pointing at its button, its content what the button holds now). Nothing of 2d is left in the window. Apps' search pane is lifted the same way (`sync_pane` with `shown` false while an icon is dragged). | Nothing changes |
 | 2e | The sidebar, its navigation and narrow mode live in the level 3 `SidebarLayout` assembly. **Done** (#1325): the window keeps an optional `SidebarLayout` and asks it | Nothing changes |
@@ -552,7 +552,7 @@ The node kinds are closed:
 | Kind | What it is | Children |
 |---|---|---|
 | `Stack` | Places its children along one axis, with gap, padding and alignment | any |
-| `Pane` | One piece of Hyalo glass: a card. Has its own state budget (§4) | one |
+| `Frame` | A frame around its child: with `.glass()` one piece of Hyalo glass, a card with its own state budget (§4); without, a background and border the view paints (`FrameStyle`, `toolkit/tokens/frame.json`) | one |
 | `Text` | One `nk-text` layout: a style token and a string | none |
 | `Icon` | An interface glyph (`nd-` name) or a shared app icon (`icon_memory.rs`) | none |
 | `Spacer` | Takes the space left on the main axis, shared equally between spacers | none |
@@ -634,7 +634,7 @@ The surface receives only the effect: `Activated(key, action)`.
 
 **Who draws what** (CONTRACT.md "Who draws what on glass"; commandment 12):
 
-- **Hover and press are Hyalo's washes.** For each `Pane`, `nk-view` produces that pane's
+- **Hover and press are Hyalo's washes.** For each glass `Frame`, `nk-view` produces that pane's
   `StateRegion`s (`nk-wayland::control_material`), with the wash and fade taken from the exported
   glass tokens (`tokens/glass.json`, its `states`: hover 8 %, press, destructive hover and
   press, 150 ms), as the old Tree's control recipe read them. A surface writes
@@ -644,7 +644,7 @@ The surface receives only the effect: `Activated(key, action)`.
 - **Without the material protocol (D5)**, `nk-view` paints the same washes in the client, from
   the same tokens: one fallback path, not one per surface.
 - **Off glass, the view paints them** (owner, 2026-11-12). Hyalo draws a wash only where there
-  is glass (`add_state_region` in `nidara-material-v1`), so a control with no `Pane` above it, a
+  is glass (`add_state_region` in `nidara-material-v1`), so a control with no glass `Frame` above it, a
   row of a group, gets its hover, press and marked wash painted by `nk-view` under its content,
   from the same tokens and with the same fade. It declares nothing to Hyalo and spends no
   budget. This is not imitating the compositor: there is no glass there for it to draw on, and
@@ -657,8 +657,8 @@ The surface receives only the effect: `Activated(key, action)`.
   the glass is that), its hover and press are Hyalo's states on that glass, and its focus ring
   follows the same outline, because there is one. A part inside it (`Read::over_glass()`, a
   field's submit button) takes Hyalo's states too. A default button keeps its accent fill on
-  the glass. Wrapping a control in a `Pane` by hand to get glass is the mistake this replaces:
-  two outlines, and the ring on the inner one. A `Pane` is for a card that holds things.
+  the glass. Wrapping a control in a glass `Frame` by hand to get glass is the mistake this replaces:
+  two outlines, and the ring on the inner one. A glass `Frame` is for a card that holds things.
 - **Disabled is content.** An enabled-`false` control that has an action draws its text and
   glyphs in `--nidara-text-disabled`. One with no action is a marker (the NC's today), drawn as
   it is.
@@ -668,7 +668,7 @@ The surface receives only the effect: `Activated(key, action)`.
 **The budget.** Hyalo lays at most **eight washes** over one shape
 (`hyalo/compositor/src/render/glass_gl.rs`, `STATE_MAX`), and drops the rest. Today the whole
 NC is one pane, so every card shares those eight. That is why its cards have no hover:
-`B3.2.md` reserves the eight for navigation, today, hover and focus. With one `Pane` per card,
+`B3.2.md` reserves the eight for navigation, today, hover and focus. With one glass `Frame` per card,
 each card has its own eight. `nk-view` enforces the limit per pane, in this order:
 
 1. press;
@@ -704,10 +704,10 @@ absent control does nothing.
 
 ## 5. The pane (the part of piece 3 needed now)
 
-A `Pane` is one material shape on the surface. Its radius and material piece come from the
+A glass `Frame` is one material shape on the surface. Its radius and material piece come from the
 exported glass (`tokens/glass.json`). Its bounds are its child's placed rect. The surface keeps a
 root material for pieces that are not panes, as today. `nk-view` adds one shape per visible
-`Pane`, with that pane's state regions.
+glass `Frame`, with that pane's state regions.
 
 Only panes inside the viewport are declared, as B3.2 already does for cards. Whether Hyalo holds
 a limit on shapes per surface is open: see the questions.
@@ -1158,7 +1158,7 @@ hand is the view's.
   on the panel under it would never show. Without layers the grid view (§12.4) draws them,
   as before. A tile held by the pointer follows it from its press offset; the others are
   laid on the preview's cells.
-- **Free cells** are panes on the grid at **opacity 0.16**: `nk::Pane::new(...).opacity(o)`
+- **Free cells** are panes on the grid at **opacity 0.16**: `nk::Frame::new(...).glass().opacity(o)`
   forms a pane's glass and content at `o`, multiplied with a reveal's or a swipe's.
 - **The remove badge** (`e:x:<id>`, a 28 circle) is a layer at a point (§9) over the tile's
   top-right corner, 25 in and 3 above, on removable tiles only.
@@ -2263,7 +2263,7 @@ the app takes it away.
 
 - **The app holds which toast is on show**, as it holds everything; one at a time. An app with
   several queues them in its model and shows the next when one is dismissed.
-- **The kit draws it** on glass (a pill `Pane`), centred at the bottom, `inset` spacing steps
+- **The kit draws it** on glass (a pill glass `Frame`), centred at the bottom, `inset` spacing steps
   from the edge, its text wrapping at the tokens' width, with the app's button and a close
   button (`nd-window-close`, named `close` to a reader). It comes in and goes out as a reveal
   does (§7), its glass forming; while it goes, the overlay draws the last toast it showed from

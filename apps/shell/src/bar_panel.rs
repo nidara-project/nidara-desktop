@@ -398,7 +398,7 @@ fn volume(v: Option<Volume>, base: &TextStyle) -> nk::Node {
         nk::SliderRange::new(0., 100., 1., (v.level * 100.).round()).unit(" %"),
         base.clone(),
     );
-    nk::Pane::new(
+    nk::Frame::new(
         "volume",
         nk::Corner::Token(nk::Radius::Lg),
         nk::Row::new("volume/row", vec![mute.into(), level.into()])
@@ -406,6 +406,7 @@ fn volume(v: Option<Volume>, base: &TextStyle) -> nk::Node {
             .padding(nk::Padding::all(nk::Space::S3))
             .align(nk::Align::Center),
     )
+    .glass()
     .into()
 }
 

@@ -5,7 +5,7 @@
 //! lists notices. `toolkit/tokens/notification.json` holds every measure; the surface says
 //! only what the notice is and what each press reports.
 use crate::{
-    Align, Button, Column, Corner, Image, Ink, Key, Label, Node, Overlay, Padding, Pane,
+    Align, Button, Column, Corner, Frame, Image, Ink, Key, Label, Node, Overlay, Padding,
     Placeholder, Row, Space, Wash, prelude::*, tokens::NotificationStyle,
 };
 use nk_text::TextStyle;
@@ -306,7 +306,7 @@ impl From<NotificationCard<'_>> for Node {
         )
         .wash(Wash::Destructive)
         .revealed_with(pane.clone());
-        let pane = Pane::new(
+        let pane = Frame::new(
             pane,
             corner,
             Overlay::new(k("over"), content).layer(
@@ -319,7 +319,8 @@ impl From<NotificationCard<'_>> for Node {
                 },
                 close,
             ),
-        );
+        )
+        .glass();
         match announced {
             Some((name, said, alert)) => pane.notice(name, said, alert).into(),
             None => pane.into(),

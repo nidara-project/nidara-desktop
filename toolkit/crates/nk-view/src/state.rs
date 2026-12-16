@@ -2519,7 +2519,7 @@ impl ViewState {
             let mut children = Vec::<SemanticChild>::new();
             let mut node = match &p.what {
                 What::ListBox(name) => nk_a11y::Node::new(0, nk_a11y::Role::ListBox, name.clone()),
-                What::Pane(_) => match &p.notice {
+                What::Pane(_) | What::Frame(_) => match &p.notice {
                     Some(notice) => {
                         let mut n = nk_a11y::Node::new(
                             0,
@@ -2600,7 +2600,7 @@ impl ViewState {
             };
             let parent = std::iter::successors(p.parent, |&q| self.placed[q].parent)
                 .filter(|&q| match &self.placed[q].what {
-                    What::Pane(_) | What::Scroll { .. } | What::ListBox(_) => true,
+                    What::Pane(_) | What::Frame(_) | What::Scroll { .. } | What::ListBox(_) => true,
                     What::Control(_) => self.placed[q]
                         .part()
                         .is_some_and(|part| part.component().holds_controls()),
@@ -2696,7 +2696,11 @@ impl ViewState {
         p.alpha > 0.
             && !p.presentation
             && match &p.what {
-                What::Pane(_) | What::Scroll { .. } | What::Control(_) | What::ListBox(_) => true,
+                What::Pane(_)
+                | What::Frame(_)
+                | What::Scroll { .. }
+                | What::Control(_)
+                | What::ListBox(_) => true,
                 What::Text { .. } => p.control.is_none(),
                 What::Drawing(part) => {
                     let c = part.component();
@@ -3076,6 +3080,17 @@ impl ViewState {
                 continue;
             }
             match &p.what {
+                What::Frame(corner) => {
+                    // A frame without glass: its background, and its border inside its edge.
+                    let f = &tokens.frame;
+                    let r = corner.of(p.rect[2], p.rect[3], &tokens.radii);
+                    canvas.clip(rect(&visible));
+                    canvas.rounded_rect(rect(&p.rect), r, ink(f.background));
+                    if f.border > 0. {
+                        canvas.rounded_ring(rect(&p.rect), r, f.border, ink(f.border_color));
+                    }
+                    canvas.pop_clip();
+                }
                 What::Group => {
                     // Not glass: the view paints the card itself, under what it holds.
                     canvas.clip(rect(&visible));

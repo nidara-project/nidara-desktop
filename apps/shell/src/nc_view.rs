@@ -242,7 +242,7 @@ impl View {
                 nk::Row::new(
                     "empty/row",
                     vec![
-                        nk::Pane::new(
+                        nk::Frame::new(
                             "empty",
                             Corner::Pill,
                             nk::Row::new(
@@ -259,6 +259,7 @@ impl View {
                             )
                             .padding(Padding::symmetric(Space::S2, Space::S8)),
                         )
+                        .glass()
                         .into(),
                     ],
                 )
@@ -392,7 +393,7 @@ impl View {
                 nk::Row::new(
                     "clear/row",
                     vec![
-                        nk::Pane::new(
+                        nk::Frame::new(
                             "clear",
                             Corner::Pill,
                             nk::Button::with_child(
@@ -413,6 +414,7 @@ impl View {
                                 .padding(Padding::symmetric(Space::S2, Space::S8)),
                             ),
                         )
+                        .glass()
                         .into(),
                     ],
                 )
@@ -554,20 +556,21 @@ impl View {
             }
             rows.push(nk::Row::new(format!("cal/w{week}"), cells).into());
         }
-        nk::Pane::new(
+        nk::Frame::new(
             "calendar",
             Corner::Token(Radius::Xl),
             nk::Column::new("cal/col", rows)
                 .gap(Space::S1)
                 .padding(Padding::all(Space::S4)),
         )
+        .glass()
         .into()
     }
 
     fn group_header(&self, key: &str, list: &[&Banner], m: &Model<'_>) -> Node {
         let name = list[0].notice.app_name.clone();
         let pane = format!("g:{key}/header");
-        nk::Pane::new(
+        nk::Frame::new(
             pane.clone(),
             Corner::Token(Radius::Md),
             nk::Button::with_child(
@@ -623,6 +626,7 @@ impl View {
             .corner(Corner::Token(Radius::Md))
             .swipe(format!("clear-group:{key}")),
         )
+        .glass()
         .into()
     }
 

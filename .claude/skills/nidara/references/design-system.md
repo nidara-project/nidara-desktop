@@ -1654,8 +1654,8 @@ in #952: the toolkit's window glyphs 3–9 % off Hyalo's, with another hover).
   `nk::Button::new(…).glass()` is the glass button, `nk::Button::new(…)` the content one; a
   field, a row, anything takes `.glass()` the same way. The kit puts the glass in the
   component's own shape and the component stops painting its rest, so glass, washes and
-  focus ring share ONE outline. Never wrap a control in an `nk::Pane` to make it glass: that
-  is two outlines with the ring on the inner one (the lock screen's field did it). A `Pane` is
+  focus ring share ONE outline. Never wrap a control in an `nk::Frame` to make it glass: that
+  is two outlines with the ring on the inner one (the lock screen's field did it). A glass `Frame` is
   for a card that holds things. `toolkit/VIEW.md` → "Glass is a property".
 - 🔑 **A text field's caret blinks only where its host wakes for it** (`ViewState::set_caret_blink`
   + a wake at `caret_deadline`; the lock screen does). Off, it is drawn steady. Never turn it

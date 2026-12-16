@@ -115,7 +115,7 @@ impl Default for Margin {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Kind {
     Stack(Stack),
-    Pane(Pane),
+    Frame(Frame),
     /// A group of rows on the window's own background, not glass: Settings' card, filled
     /// with `--nidara-surface` at the group radius. Glass is for what lies over content
     /// (a sidebar, a menu, a button); a section of a page is a group (VIEW.md §13.2).
@@ -392,10 +392,15 @@ impl Corner {
     }
 }
 
-/// One piece of Hyalo glass: a card. Its bounds are its child's (VIEW.md §5).
+/// A frame around its child (`Gtk.Frame`, `NSBox`, SwiftUI's `GroupBox`): its bounds are its
+/// child's (VIEW.md §5). With `glass` it is one piece of Hyalo glass, declared to the compositor;
+/// without, the view paints its background and border (`FrameStyle`) under the child.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Pane {
+pub struct Frame {
     pub corner: Corner,
+    /// Hyalo glass, not a painted background.
+    #[serde(default = "yes")]
+    pub glass: bool,
     /// Its glass and content are formed at this, times a reveal's or a swipe's (§12.7).
     #[serde(default = "one")]
     pub opacity: f64,
@@ -760,10 +765,14 @@ impl Node {
     /// a field, a row. The glass replaces what it paints for itself at rest (its fill and its
     /// border), its hover and press become Hyalo's states on that glass, and its focus ring
     /// goes round the same shape, because there is only one. Without it the component is
-    /// drawn for content, as it was. A `Pane` is for a card that holds things; this is for a
-    /// thing that is glass itself (VIEW.md "Glass is a property").
+    /// drawn for content, as it was. On a `Frame` (a card that holds things) it makes the frame
+    /// itself the glass, in place of its painted background and border (VIEW.md "Glass is a
+    /// property").
     pub fn glass(mut self) -> Self {
-        self.glass = true;
+        match &mut self.kind {
+            Kind::Frame(f) => f.glass = true,
+            _ => self.glass = true,
+        }
         self
     }
     pub fn presentational(mut self) -> Self {
@@ -812,11 +821,23 @@ impl Node {
             }),
         )
     }
+    /// A frame painted by the view, not glass, until `glass()` (`nk::Frame`).
+    pub(crate) fn frame(key: impl Into<Key>, corner: Corner, child: Node) -> Self {
+        Self::pane(key, corner, child).framed()
+    }
+    fn framed(mut self) -> Self {
+        if let Kind::Frame(f) = &mut self.kind {
+            f.glass = false;
+        }
+        self
+    }
+    /// A frame of glass: one piece of Hyalo glass around `child`.
     pub(crate) fn pane(key: impl Into<Key>, corner: Corner, child: Node) -> Self {
         Self::new(
             key,
-            Kind::Pane(Pane {
+            Kind::Frame(Frame {
                 corner,
+                glass: true,
                 opacity: 1.,
                 notice: None,
                 child: Box::new(child),
@@ -1075,7 +1096,7 @@ impl Node {
     pub(crate) fn each_child<'a>(&'a self, f: &mut dyn FnMut(&'a Node)) {
         match &self.kind {
             Kind::Stack(s) => s.children.iter().for_each(&mut *f),
-            Kind::Pane(p) => f(&p.child),
+            Kind::Frame(p) => f(&p.child),
             Kind::Group(g) => f(&g.child),
             Kind::Reveal(r) => f(&r.child),
             Kind::Scroll(sc) => f(&sc.child),
@@ -1140,7 +1161,7 @@ impl Node {
             Kind::Control(_) => true,
             Kind::Drawing(d) => d.part.component().contains_controls(),
             Kind::Stack(s) => s.children.iter().any(Self::holds_control),
-            Kind::Pane(p) => p.child.holds_control(),
+            Kind::Frame(p) => p.child.holds_control(),
             Kind::Group(g) => g.child.holds_control(),
             Kind::Reveal(r) => r.child.holds_control(),
             Kind::Scroll(sc) => sc.child.holds_control(),
@@ -1607,7 +1628,7 @@ impl Node {
         description: impl Into<String>,
         alert: bool,
     ) -> Self {
-        if let Kind::Pane(p) = &mut self.kind {
+        if let Kind::Frame(p) = &mut self.kind {
             p.notice = Some(Notice {
                 name: name.into(),
                 description: description.into(),
@@ -1618,7 +1639,7 @@ impl Node {
     }
     /// A pane's glass and content formed at `o` (§12.7).
     pub(crate) fn opacity(mut self, o: f64) -> Self {
-        if let Kind::Pane(p) = &mut self.kind {
+        if let Kind::Frame(p) = &mut self.kind {
             p.opacity = o.clamp(0., 1.);
         }
         self
@@ -1708,7 +1729,7 @@ impl Node {
     pub(crate) fn corner(mut self, corner: Corner) -> Self {
         match &mut self.kind {
             Kind::Control(c) => c.configure(crate::components::Configure::Corner(corner)),
-            Kind::Pane(p) => p.corner = corner,
+            Kind::Frame(p) => p.corner = corner,
             _ => {}
         }
         self

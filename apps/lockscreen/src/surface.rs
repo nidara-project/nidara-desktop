@@ -1208,7 +1208,7 @@ fn bar(shared: &crate::Shared, types: &nk::TypeScale) -> Node {
         )
         .into(),
     );
-    nk::Pane::new(
+    nk::Frame::new(
         "lock/bar",
         Corner::Pill,
         nk::Row::new("lock/bar/row", items)
@@ -1216,6 +1216,7 @@ fn bar(shared: &crate::Shared, types: &nk::TypeScale) -> Node {
             .align(Align::Center)
             .padding(Padding::all(Space::S1)),
     )
+    .glass()
     .into()
 }
 

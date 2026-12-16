@@ -67,10 +67,14 @@ pub const PAGES: [(&str, &str, &str); 46] = [
     ("dropdown", "Dropdown", "nd-pan-down"),
     ("menu", "Menu", "nd-clipboard-list"),
     ("segmented", "Segmented control", "nd-view-grid"),
-    ("swatches", "ColorSwatches", "nd-view-grid"),
+    ("swatches", "Colour swatches", "nd-view-grid"),
     ("row", "List row", "nd-preferences-system"),
     ("slider", "Slider", "nd-display-brightness"),
-    ("glass", "Glass card", "nd-preferences-desktop-theme"),
+    (
+        "glass",
+        "Frames: glass and painted",
+        "nd-preferences-desktop-theme",
+    ),
     ("text", "Text", "nd-clipboard-list"),
     ("icons", "Icons", "nd-globe"),
     ("pictures", "Pictures", "nd-preferences-desktop-wallpaper"),
@@ -1273,7 +1277,7 @@ fn dropdowns(m: &Model, t: &TypeScale, dd: &DropdownStyle) -> Vec<Node> {
             ))
             .into()
         };
-    let list = nk::Pane::new(
+    let list = nk::Frame::new(
         "dd/menu",
         Corner::Fixed(dd.menu.radius.round() as u32),
         nk::Column::new(
@@ -1292,6 +1296,7 @@ fn dropdowns(m: &Model, t: &TypeScale, dd: &DropdownStyle) -> Vec<Node> {
         )
         .padding(Padding::all(Space::S2)),
     )
+    .glass()
     .width(280.);
     let live = nk::Column::new(
         "dd/live",
@@ -1346,7 +1351,7 @@ fn dropdowns(m: &Model, t: &TypeScale, dd: &DropdownStyle) -> Vec<Node> {
 /// A menu of commands (`nk::PopupMenu`): its rows as its popup shows them, on the same panel
 /// glass as a dropdown's list. The dock's and the bar's menus open it.
 fn menus(t: &TypeScale, dd: &DropdownStyle) -> Vec<Node> {
-    let rows = nk::Pane::new(
+    let rows = nk::Frame::new(
         "mn/menu",
         Corner::Fixed(dd.menu.radius.round() as u32),
         nk::Column::new(
@@ -1375,6 +1380,7 @@ fn menus(t: &TypeScale, dd: &DropdownStyle) -> Vec<Node> {
         )
         .padding(Padding::all(Space::S2)),
     )
+    .glass()
     .width(280.);
     vec![section(
         "mn-rows",
@@ -1886,7 +1892,7 @@ fn swatches(m: &Model, t: &TypeScale, colors: &[(String, nk_render::Color)]) -> 
     vec![
         section(
             "sw-states",
-            "ColorSwatches in every state",
+            "Colour swatches in every state",
             t,
             states.into(),
         ),
@@ -1955,7 +1961,7 @@ fn sliders(m: &Model, t: &TypeScale) -> Vec<Node> {
         vec![Cell {
             at: (0, 0),
             span: (1, 1),
-            child: nk::Pane::new(
+            child: nk::Frame::new(
                 "sl/tile/pane",
                 Corner::Token(Radius::Lg),
                 nk::Slider::new(
@@ -1966,6 +1972,7 @@ fn sliders(m: &Model, t: &TypeScale) -> Vec<Node> {
                 )
                 .corner(Corner::Token(Radius::Lg)),
             )
+            .glass()
             .into(),
         }],
     );
@@ -2110,7 +2117,7 @@ fn fields(t: &TypeScale) -> Vec<Node> {
 
 fn glass(t: &TypeScale) -> Vec<Node> {
     let card = |k: &str, label: &str, corner: Corner, opacity: f64| {
-        nk::Pane::new(
+        nk::Frame::new(
             format!("g/{k}"),
             corner,
             nk::Column::new(
@@ -2126,6 +2133,7 @@ fn glass(t: &TypeScale) -> Vec<Node> {
             )
             .padding(Padding::all(Space::S5)),
         )
+        .glass()
         .opacity(opacity)
     };
     let corners = [
@@ -2165,6 +2173,45 @@ fn glass(t: &TypeScale) -> Vec<Node> {
         nk::Label::new(
             "g/opacity/note",
             "Formed part-way: the CC edit mode's free cell at 16 %, and any pane while it reveals.",
+            t.style(Type::Small, Weight::Regular),
+        )
+        .ink(Ink::Secondary)
+        .into(),
+        // The same frame without `.glass()`: the view paints its background and its border
+        // (`toolkit/tokens/frame.json`), as `Gtk.Frame` and SwiftUI's `GroupBox` do.
+        nk::Row::new(
+            "g/painted",
+            [
+                ("p-md", "Painted, corner md", Corner::Token(Radius::Md)),
+                ("p-pill", "Painted, pill", Corner::Pill),
+            ]
+            .iter()
+            .map(|(k, l, c)| {
+                nk::Frame::new(
+                    format!("g/{k}"),
+                    *c,
+                    nk::Column::new(
+                        format!("g/{k}/col"),
+                        vec![
+                            nk::Label::new(
+                                format!("g/{k}/text"),
+                                *l,
+                                t.style(Type::Body, Weight::Medium),
+                            )
+                            .into(),
+                        ],
+                    )
+                    .padding(Padding::all(Space::S5)),
+                )
+            })
+            .map(Node::from)
+            .collect(),
+        )
+        .gap(Space::S4)
+        .into(),
+        nk::Label::new(
+            "g/painted/note",
+            "Without .glass(): a background and a border the view paints, for a frame on content.",
             t.style(Type::Small, Weight::Regular),
         )
         .ink(Ink::Secondary)
@@ -2764,7 +2811,7 @@ fn overlay(t: &TypeScale) -> Vec<Node> {
     );
     // What lies over the base is glass, as anything over content is.
     let tag = |k: &str, glyph: &str| {
-        nk::Pane::new(
+        nk::Frame::new(
             format!("o/{k}/glass"),
             Corner::Pill,
             nk::Button::with_child(
@@ -2779,6 +2826,7 @@ fn overlay(t: &TypeScale) -> Vec<Node> {
             )
             .corner(Corner::Pill),
         )
+        .glass()
     };
     let layered = nk::Overlay::new("o/overlay", base)
         .layer(
@@ -3737,7 +3785,9 @@ fn focus_page(t: &TypeScale, k: &Measures) -> Vec<Node> {
                 let body = nk::Row::new(key(&format!("cell{i}")), vec![node])
                     .padding(Padding::all(Space::S3));
                 if glass {
-                    nk::Pane::new(key(&format!("pane{i}")), Corner::Token(Radius::Sm), body).into()
+                    nk::Frame::new(key(&format!("pane{i}")), Corner::Token(Radius::Sm), body)
+                        .glass()
+                        .into()
                 } else {
                     body.into()
                 }

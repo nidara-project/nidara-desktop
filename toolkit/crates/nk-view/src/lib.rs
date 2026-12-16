@@ -82,10 +82,10 @@ pub use state::{
 };
 pub use tokens::{
     BadgeStyle, Bezier, ButtonStyle, CheckStyle, DisclosureStyle, DropdownStyle, EntryStyle,
-    IconGridStyle, InkStyle, ListStyle, MenuStyle, Motion, NotificationStyle, PictureGridStyle,
-    PictureStyle, PopoverStyle, Radii, Radius, SegmentStyle, ShortcutStyle, SliderStyle, Space,
-    Spacing, SwatchStyle, SwitchStyle, TileStyle, Tokens, TooltipStyle, TriggerStyle, Washes,
-    parse_color,
+    FrameStyle, IconGridStyle, InkStyle, ListStyle, MenuStyle, Motion, NotificationStyle,
+    PictureGridStyle, PictureStyle, PopoverStyle, Radii, Radius, SegmentStyle, ShortcutStyle,
+    SliderStyle, Space, Spacing, SwatchStyle, SwitchStyle, TileStyle, Tokens, TooltipStyle,
+    TriggerStyle, Washes, parse_color,
 };
 pub use view::{
     Align, Axis, Cell, Corner, FixedState, Ink, Justify, Key, Kind, Margin, Node, Notice,
@@ -95,20 +95,20 @@ pub use view::{
 /// building one.
 pub mod node {
     pub use crate::view::{
-        Control, Deck, Grid, Group, Icon, Overlay, Pane, Reveal, Scroll, Stack, Text,
+        Control, Deck, Frame, Grid, Group, Icon, Overlay, Reveal, Scroll, Stack, Text,
     };
 }
 mod widgets;
 pub use widgets::{
     Adaptive, Arrangement, Avatar, Badge, Button, CheckButton, ColorEditor, ColorEditorLabels,
     ColorSwatches, Column, ControlArea, ControlRange, CountBadge, Crop, DeckPage, DrawingArea,
-    DropDown, EmptyState, Entry, EntryState, EntryText, Expander, FontButton, Grid, Group, Image,
-    ImageCropper, Label, ListBox, ListBoxOption, ListRow, ListView, MenuButton, MenuItem,
-    MenuSeparator, NavigationPage, NavigationStack, Overlay, PageDeck, Pane, PasswordEntry,
-    Picture, PictureGrid, Placeholder, PopoverButton, ProgressBar, Revealer, Row, Scroll,
-    SearchEntry, SegmentedControl, Shape, ShortcutHint, SidebarEntry, SidebarList, Slider,
-    SliderEnd, SliderRange, Spacer, Spinner, Switch, Tab, TabButton, TabView, Table, TimeField,
-    Toast, ToastOverlay, Widget, hand_over, prelude,
+    DropDown, EmptyState, Entry, EntryState, EntryText, Expander, FontButton, Frame, Grid, Group,
+    Image, ImageCropper, Label, ListBox, ListBoxOption, ListRow, ListView, MenuButton, MenuItem,
+    MenuSeparator, NavigationPage, NavigationStack, Overlay, PageDeck, PasswordEntry, Picture,
+    PictureGrid, Placeholder, PopoverButton, ProgressBar, Revealer, Row, Scroll, SearchEntry,
+    SegmentedControl, Shape, ShortcutHint, SidebarEntry, SidebarList, Slider, SliderEnd,
+    SliderRange, Spacer, Spinner, Switch, Tab, TabButton, TabView, Table, TimeField, Toast,
+    ToastOverlay, Widget, hand_over, prelude,
 };
 pub use window::{CONTENT, Window, WindowContent, WindowStyle};
 mod window_appearance;

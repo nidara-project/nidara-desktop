@@ -105,7 +105,7 @@ fn decorative(node: &Node) -> bool {
     match &node.kind {
         Kind::Control(_) | Kind::Scroll(_) => false,
         Kind::Stack(s) => s.children.iter().all(decorative),
-        Kind::Pane(p) => decorative(&p.child),
+        Kind::Frame(p) => decorative(&p.child),
         Kind::Group(g) => decorative(&g.child),
         Kind::Reveal(r) => decorative(&r.child),
         Kind::Overlay(o) => decorative(&o.base) && o.layers.iter().all(|l| decorative(&l.child)),
@@ -120,7 +120,7 @@ fn presentational(node: &mut Node) {
     node.presentation = true;
     match &mut node.kind {
         Kind::Stack(s) => s.children.iter_mut().for_each(presentational),
-        Kind::Pane(p) => presentational(&mut p.child),
+        Kind::Frame(p) => presentational(&mut p.child),
         Kind::Group(g) => presentational(&mut g.child),
         Kind::Reveal(r) => presentational(&mut r.child),
         Kind::Overlay(o) => {
