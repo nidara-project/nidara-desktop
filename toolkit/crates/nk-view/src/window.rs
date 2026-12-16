@@ -15,7 +15,7 @@ use crate::host::{Glyphs, Type, TypeScale, Weight};
 use crate::host_view::requests::{Convergence, OverlayRequest};
 use crate::host_view::{Host, HostView, Takes, ViewId};
 use crate::sidebar_layout::{SidebarLabels, SidebarLayout};
-use crate::state::{Activated, Frame as ViewFrame, KeyInput, ScrollBy, ViewState};
+use crate::state::{Activated, Declaration, KeyInput, ScrollBy, ViewState};
 use crate::tokens::{Space, Tokens};
 use crate::view::{Key, Node};
 use nk_a11y::Request;
@@ -126,7 +126,7 @@ impl WindowStyle {
     }
     /// What a frame declares to Hyalo: each pane's glass in its own step of the panel
     /// material, by its short side, and the frame's washes.
-    pub fn glass(&self, frame: &ViewFrame) -> Option<Material> {
+    pub fn glass(&self, frame: &Declaration) -> Option<Material> {
         let base = self.panel.at(0.).ok()?;
         let groups = frame
             .groups(base.tone, base.shadow)
@@ -219,8 +219,8 @@ pub struct Window {
     /// one within the double-click time toggles maximised).
     band_pointer: Option<(f64, f64)>,
     last_press: Option<u32>,
-    last: ViewFrame,
-    band_last: ViewFrame,
+    last: Declaration,
+    band_last: Declaration,
     size: (f64, f64),
     scale: f64,
     reduced: bool,
@@ -347,8 +347,8 @@ impl Window {
             changed: false,
             band_pointer: None,
             last_press: None,
-            last: ViewFrame::default(),
-            band_last: ViewFrame::default(),
+            last: Declaration::default(),
+            band_last: Declaration::default(),
             size: (0., 0.),
             scale: 1.,
             reduced,

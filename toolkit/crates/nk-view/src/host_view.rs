@@ -7,7 +7,7 @@
 //! A surface may carry several views (the bar's carries the row and every panel, commandment
 //! 5): each has its own region range and semantic ids, so they never collide, and its own
 //! rebuilds, so one view's model changing does not lay out the others.
-use crate::state::{Activated, Frame, KeyInput, ScrollBy, Ticked, ViewState};
+use crate::state::{Activated, Declaration, KeyInput, ScrollBy, Ticked, ViewState};
 use crate::tokens::Tokens;
 use crate::transition::TransitionState;
 use crate::{Key, Node, Rect, TypeScale, What};
@@ -26,7 +26,7 @@ pub struct HostView {
     /// The view's rect on its surface.
     bounds: Rect,
     /// What the last painted frame declared: `glass` reads it after `paint`.
-    last: Frame,
+    last: Declaration,
     /// Which control each published semantic id is.
     ids: HashMap<u64, Key>,
 }
@@ -39,7 +39,7 @@ impl HostView {
             state: ViewState::new(regions),
             style: None,
             bounds: [0.; 4],
-            last: Frame::default(),
+            last: Declaration::default(),
             ids: HashMap::new(),
         }
     }
@@ -218,13 +218,13 @@ impl HostView {
     }
 
     /// What the last painted frame declared.
-    pub fn frame(&self) -> &Frame {
+    pub fn frame(&self) -> &Declaration {
         &self.last
     }
 
     /// Declares this frame's panes and regions without painting it: what `paint` would give
     /// `glass`, for a check that has no canvas.
-    pub fn declare(&mut self) -> &Frame {
+    pub fn declare(&mut self) -> &Declaration {
         if let Some((tokens, _)) = self.style.as_ref() {
             self.last = self.state.frame(tokens, Instant::now());
         }
@@ -1098,8 +1098,8 @@ impl Host {
         w: &mut Surface,
         id: ViewId,
         shown: bool,
-        frame: &mut Frame,
-        glass: impl FnOnce(&Frame) -> Option<Material>,
+        frame: &mut Declaration,
+        glass: impl FnOnce(&Declaration) -> Option<Material>,
         draw: impl FnOnce(&mut Canvas, &ViewState) -> Result<(), String>,
     ) -> nk_wayland::Result<bool> {
         let slot = &mut self.views[id.0];

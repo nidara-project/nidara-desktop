@@ -97,7 +97,7 @@ What this table records:
 | Level | Pieces | Today |
 |---|---|---|
 | 0 | `nk-wayland` (toplevel, layer shell, popups, `nidara-layers-v1` sublayers, session lock), `nk-render`, `nk-text` (`TextStyle`, `FontFace`), `nk-a11y`, `nk-icons`, `nk-platform` (portal appearance, token exports, materials), `nk-files` | In place. → `TextStyle` and `FontFace` are re-exported to apps; they should come through a host or a widget |
-| 1 | Nodes `Stack` (`Row`, `Column`), `Grid`, `Overlay` (with its `Layer`s), `Scroll`, `Reveal`, `Text`, `Icon`, `Spacer`, `Pane` (glass), `Drawing` and `DrawingArea` (`Painter`); `Align`, `Axis`, `Justify`, `Padding`, `Corner`, `Space`, `Ink`, `Wash`; `Key`, `Role`, `Notice`; `ViewState` with its input, focus and motion (`Activated`, `KeyInput`, `ScrollBy`, `Ticked`, `Transition`); `Tokens`, `Radii`, `Motion`, `Bezier` | `view.rs`, `state.rs`, `layout.rs`, `motion.rs`, `transition.rs`, `tokens.rs`. → `Kind::Group` ("Settings' card") is a widget: level 2, made from a level 1 box with a background. → `Kind::Control` grows with every widget: split into #1200's pieces. → `Kind::Placeholder` belongs to `ListView`. → Five ways to place: one (#1200, "The pieces a widget is made from") |
+| 1 | Nodes `Stack` (`Row`, `Column`), `Grid`, `Overlay` (with its `OverlayChild` items), `Scroll`, `Reveal`, `Text`, `Icon`, `Spacer`, `Pane` (glass), `Drawing` and `DrawingArea` (`Painter`); `Align`, `Axis`, `Justify`, `Padding`, `Corner`, `Space`, `Ink`, `Wash`; `Key`, `Role`, `Notice`; `ViewState` with its input, focus and motion (`Activated`, `KeyInput`, `ScrollBy`, `Ticked`, `Transition`); `Tokens`, `Radii`, `Motion`, `Bezier` | `view.rs`, `state.rs`, `layout.rs`, `motion.rs`, `transition.rs`, `tokens.rs`. → `Kind::Group` ("Settings' card") is a widget: level 2, made from a level 1 box with a background. → `Kind::Control` grows with every widget: split into #1200's pieces. → `Kind::Placeholder` belongs to `ListView`. → Five ways to place: one (#1200, "The pieces a widget is made from") |
 | 2 | `Label`, `Image`, `Picture`, `Avatar`, `Spinner`, `Badge`, `ShortcutHint`; `Button`, `CheckButton`, `Switch`, `Slider`, `SliderEnd`, `SegmentedControl`, `ColorSwatches`, `DropDown`, `MenuButton`, `PopoverButton`, `FontButton`, `TimeField`; `Entry`, `PasswordEntry`, `SearchEntry`, `EntryText`; `Expander`, `Revealer`; `Group`, `ListRow`, `ListBox`, `ListView`, `Table`, `PictureGrid`, `ImageCropper`, `ColorEditor`, `Arrangement`, `Adaptive`; `TabView`, `Tab`, `TabButton`, `PageDeck`, `NavigationStack`, `SidebarList`; `Popover`, `PopupMenu` and `MenuItem`, `Tooltip`, `Toast`, `ToastOverlay`, `EmptyState`; the scroll bar | Made three ways: builders in `widgets.rs`, retained components in `components/`, and modules of their own (`popover.rs`, `popup_menu.rs`, `tooltip.rs`). → One way: #1200's component base. → ✅ `LayerMenu` is `PopupMenu` again for surfaces without popups: one menu, placed by its host. ✅ The `*_from` style loaders (`button_from`…) left the public API: the host's `Tokens` carries every widget's measures, and the six a surface with no kit host reads itself (or a test) are `TooltipStyle::from_tokens`, `TileStyle`, `IconGridStyle`, `NotificationStyle`, `PictureStyle`, `DropdownStyle` alike. → A widget reading its style from its host itself, not passed in, comes with #1200's base |
 | 3 | The floating sidebar and navigation (`nk::assemblies::SidebarLayout`); `Dialog`, `Alert`, `FontDialog`, `ColorDialog`, `ShortcutsDialog`; `FileList`, `PathBar`, `PlacesSidebar`; `TabOverview`; `WindowChooser`; `NotificationCard`; `Tile`, `SliderTile`; `IconItem`, `IconGridLayout` | ✅ The sidebar assembly can be placed inside a window (`NavigationSplitView`'s role). ✅ All of them are in `nk::assemblies` (#1296 point 5), off the root beside `Button`, under today's names: #1294 decides the names (`IconGridLayout` is proposed as `IconGridLayout`) |
 | Host | The window (`AppWindow` with `run_single_page`; `nk::Window` and `run_window` from #1295); popups opened by a window | → Only a toplevel has one. Every other surface is hosted by hand: the shell's control centre (`cc.rs`, `ccedit.rs`, `ccdetail.rs`), launcher, notification centre and banners, and the lock screen. Each keeps its own `ViewState`, paint, reader tree, pointer and keys, and the catalogue's "Desktop layer" row says "hand". → One host for every surface kind |
@@ -219,7 +219,7 @@ makes the link on the first tree, brings it back after the reader's registry is 
 trees (`ReaderRevision::Every`, or `Shape` for a surface that publishes every frame) and gives back
 only the requests about the last one; `answer` sends one to the view whose control it names. The
 window and Apps use it; the lock screen, the bar and the dock still keep their own.
-✅ **`nk::LayerSurface`** is to a layer surface what `nk::Window` is to a window: the host and the
+✅ **`nk::ShellSurface`** is to a layer surface what `nk::Window` is to a window: the host and the
 surface's view (laid out in its content, taking the pointer across the whole surface), its style,
 the events of the surface and of its lifted pane's layer routed to the view (`event`), the
 reader's requests answered and the motion advanced (`turn`, `Turned`), the reader's tree
@@ -227,15 +227,15 @@ reader's requests answered and the motion advanced (`turn`, `Turned`), the reade
 (`refresh`), and the paint kept from frame to frame with what the app draws over the view
 (`paint`). The app keeps its model, what an activation means, and anything of its own (Apps: the
 icons, dragging, launching, the grid's arrow keys, its blur layer). Apps runs on it.
-✅ **`nk::run_layer_surface`** is the loop over `LayerSurface`, as `run_window` is over `Window`:
-the app gives `LayerOptions` (the reader's name, the `LayerSpec` saying where the surface goes,
-whether it stays dark) and a `LayerModel` (its tree, laid across the whole surface; what an
+✅ **`nk::run_shell_surface`** is the loop over `ShellSurface`, as `run_window` is over `Window`:
+the app gives `ShellSurfaceOptions` (the reader's name, the `ShellSurfaceSpec` saying where the surface goes,
+whether it stays dark) and a `ShellSurfaceModel` (its tree, laid across the whole surface; what an
 activation means; `poll` for background results; `done` to close). The kit loads the look and
 follows the appearance, routes the events, answers the reader, and paints. Glass is the model's,
 as anywhere: a `Pane` in its tree. The gallery's window page opens one ("Open a layer panel").
 The dock is the shell's, built from the kit's pieces (#1296 step 3; §34 has the pieces it uses).
 `nk::run_window` stays the way an app runs a window from a model. A layer surface gets the
-same helper, `nk::run_layer_surface`, so a panel or a widget board is written like an app.
+same helper, `nk::run_shell_surface`, so a panel or a widget board is written like an app.
 
 ### The focus grab: the host holds it (owner, 2026-12-07)
 
@@ -1867,19 +1867,19 @@ so retiring an editor's composition does not discard another control's pending i
 Disabling, hiding or removing the focused field ends its IME context and makes stale replies
 ineligible.
 
-Window (including dialogs) and LayerSurface finish input through the same host. After
+Window (including dialogs) and ShellSurface finish input through the same host. After
 input, reader actions, ticks and layout, `Host::dispatch` drains each shown view, including
 requests produced by a response, with a limit of eight passes. Respond and Focus act in the
 originating view. A successful focus request also moves the host's keyboard to that view.
 Actions and overlay requests carry the view ID. Window presents its page's lists and
-popovers. A LayerSurface without a presenter declines those requests with a warning and
+popovers. A ShellSurface without a presenter declines those requests with a warning and
 suppresses the trigger's selection action. The lock role uses `dispatch_locked`, presents
 lists on a sublayer and refuses clipboard access. Its field still requests a rebuild.
 After rebuilding the lock surface, call `dispatch_locked` again until it returns
 `rebuild == false`. The host bounds the turn and retires stalled requests before
 the next cursor blink. Window and the layer model loop use the same limit (§18).
 
-Route keys, pointer events and PasteReply through `LayerSurface::event` and apply every
+Route keys, pointer events and PasteReply through `ShellSurface::event` and apply every
 `Routed::actions()` item. Cut snapshots the selection and waits for `Surface::try_copy`
 before the editor makes one undoable change. Refusal leaves text, selection and undo intact.
 This confirms local submission to the data device. Wayland has no success event for ownership.

@@ -985,7 +985,7 @@ fn a_pane_never_declares_more_than_eight_washes_and_the_hover_wins_over_markers(
     let mut s = laid(&view, (400., 40.), 1.);
     let tk = tokens();
     let w = tk.washes;
-    let lit = |f: &Frame| f.states.iter().filter(|r| r.wash[3] > 0.).count();
+    let lit = |f: &Declaration| f.states.iter().filter(|r| r.wash[3] > 0.).count();
     let f = s.frame(&tk, Instant::now());
     assert_eq!(lit(&f), BUDGET, "nine markers, eight shown");
     let last = rect(&s, "d8");
@@ -1165,7 +1165,7 @@ fn the_focus_ring_is_painted_only_after_keyboard_focus_and_the_fallback_paints_w
     let t = tokens();
     let mut none = |_: &str, _: f64| None;
     let paint = |s: &ViewState,
-                 fallback: Option<&Frame>,
+                 fallback: Option<&Declaration>,
                  none: &mut dyn FnMut(&str, f64) -> Option<Arc<nk_icons::Icon>>| {
         let mut c = nk_render::Canvas::new(40, 40, 1.);
         s.paint(&mut c, t.with_types(&types()), none, fallback)

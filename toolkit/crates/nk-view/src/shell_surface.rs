@@ -6,7 +6,7 @@
 //! changed. The app keeps what is its own: its model, what an activation means, and anything it
 //! draws over the view.
 use crate::host_view::{Host, HostView, Routed, Takes, ViewId, requests::Transport};
-use crate::{Activated, Frame, Key, Node, ReaderRevision, Rect, TypeScale, ViewState};
+use crate::{Activated, Declaration, Key, Node, ReaderRevision, Rect, TypeScale, ViewState};
 use nk_render::Canvas;
 use nk_wayland::{Event, Material, Surface};
 use std::time::Instant;
@@ -14,7 +14,7 @@ use std::time::Instant;
 type Icons<'a> = &'a mut dyn FnMut(&str, f64) -> Option<std::sync::Arc<nk_icons::Icon>>;
 
 /// One layer surface's view and everything around it (see the module's comment).
-pub struct LayerSurface {
+pub struct ShellSurface {
     host: Host,
     view: ViewId,
     /// The reader's name for the surface, its tree's root.
@@ -23,14 +23,14 @@ pub struct LayerSurface {
     /// The compositor gave the surface the keyboard: only then does a reader hear it active.
     keyboard: bool,
     /// The view's glass, its lifted pane's taken out while the pane has a layer of its own.
-    last: Frame,
+    last: Declaration,
     raster: nk_render::RetainedFrame,
     /// The lifted pane showed nothing yet, or its layer's buffers were both in use: it is
     /// synced again on the next turn.
     pane_due: bool,
 }
 
-impl LayerSurface {
+impl ShellSurface {
     /// A surface whose view's controls take region ids from `regions`, named `name` for the
     /// reader; its trees are numbered as `revision` says. The view has the keyboard.
     pub fn new(name: impl Into<String>, regions: u32, revision: ReaderRevision) -> Self {
@@ -43,7 +43,7 @@ impl LayerSurface {
             name: name.into(),
             revision,
             keyboard: false,
-            last: Frame::default(),
+            last: Declaration::default(),
             raster: nk_render::RetainedFrame::default(),
             pane_due: false,
         }
@@ -248,7 +248,7 @@ impl LayerSurface {
         &mut self,
         w: &mut Surface,
         shown: bool,
-        glass: impl FnOnce(&Frame) -> Option<Material>,
+        glass: impl FnOnce(&Declaration) -> Option<Material>,
         icons: Icons<'_>,
     ) -> nk_wayland::Result<()> {
         let view = self.host.view_mut(self.view);
@@ -274,7 +274,7 @@ impl LayerSurface {
     }
 
     /// The view's glass this turn, the lifted pane's taken out.
-    pub fn frame(&self) -> &Frame {
+    pub fn frame(&self) -> &Declaration {
         &self.last
     }
 
@@ -315,7 +315,7 @@ impl LayerSurface {
 
 const ROOT: nk_a11y::NodeId = 1;
 
-/// What a turn of a layer surface did (`LayerSurface::turn`).
+/// What a turn of a layer surface did (`ShellSurface::turn`).
 #[derive(Debug, Default)]
 pub struct Turned {
     /// What the reader's requests activated: no input event behind them, so no serial.

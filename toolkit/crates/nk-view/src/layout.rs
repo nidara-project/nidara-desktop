@@ -467,7 +467,7 @@ struct Ctx {
     alpha: f64,
     formed: f64,
     scroll: Option<usize>,
-    /// Placed off the device-pixel grid (`Layer::frame`).
+    /// Placed off the device-pixel grid (`OverlayChild::frame`).
     exact: bool,
 }
 

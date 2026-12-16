@@ -17,7 +17,7 @@ bitflags::bitflags! {
     }
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum LayerLevel {
+pub enum ShellSurfaceLevel {
     Background,
     Bottom,
     Top,
@@ -39,9 +39,9 @@ impl KeyboardMode {
         });
     }
 }
-/// Everything here may change on the same surface with `set_layer_placement`.
+/// Everything here may change on the same surface with `set_shell_surface_placement`.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct LayerPlacement {
+pub struct ShellSurfacePlacement {
     pub anchor: Edges,
     /// Logical size; 0 on an axis anchored to both of its sides means stretch.
     pub size: (u32, u32),
@@ -69,27 +69,27 @@ impl OutputId {
 /// watcher (`OutputWatch::bind_output`). The dock runs alone on that connection, which
 /// closes with it. If the output is removed later, the surface closes (`Event::Closed`).
 #[derive(Debug)]
-pub struct LayerOutput {
+pub struct ShellSurfaceOutput {
     pub(crate) id: OutputId,
     pub(crate) connection: wayland_client::Connection,
     pub(crate) proxy: wayland_client::protocol::wl_output::WlOutput,
 }
-impl LayerOutput {
+impl ShellSurfaceOutput {
     pub fn id(&self) -> OutputId {
         self.id
     }
 }
 /// Namespace and output are fixed for the surface's lifetime (protocol).
 #[derive(Debug)]
-pub struct LayerSpec {
+pub struct ShellSurfaceSpec {
     pub namespace: &'static str,
     /// One output INSTANCE from the watcher; None lets the compositor choose.
-    pub output: Option<LayerOutput>,
-    pub layer: LayerLevel,
-    pub placement: LayerPlacement,
+    pub output: Option<ShellSurfaceOutput>,
+    pub layer: ShellSurfaceLevel,
+    pub placement: ShellSurfacePlacement,
 }
 
-impl LayerPlacement {
+impl ShellSurfacePlacement {
     /// The protocol's own rule: a zero size needs both opposite anchors on that axis.
     pub(crate) fn validate(&self) -> Result<()> {
         let horizontal = self.anchor.contains(Edges::LEFT | Edges::RIGHT);
@@ -115,13 +115,13 @@ impl LayerPlacement {
         self.keyboard.send(s);
     }
 }
-pub(crate) fn level(l: LayerLevel) -> zwlr_layer_shell_v1::Layer {
+pub(crate) fn level(l: ShellSurfaceLevel) -> zwlr_layer_shell_v1::Layer {
     use zwlr_layer_shell_v1::Layer;
     match l {
-        LayerLevel::Background => Layer::Background,
-        LayerLevel::Bottom => Layer::Bottom,
-        LayerLevel::Top => Layer::Top,
-        LayerLevel::Overlay => Layer::Overlay,
+        ShellSurfaceLevel::Background => Layer::Background,
+        ShellSurfaceLevel::Bottom => Layer::Bottom,
+        ShellSurfaceLevel::Top => Layer::Top,
+        ShellSurfaceLevel::Overlay => Layer::Overlay,
     }
 }
 
@@ -142,7 +142,10 @@ impl Surface {
     /// Move/resize this layer root in place: anchor, size, exclusive zone, margin and
     /// keyboard mode change on the same wl_surface. The new size arrives with the
     /// compositor's configure (`Event::Configure`); until then the old frame stays.
-    pub fn set_layer_placement(&mut self, mut placement: LayerPlacement) -> Result<()> {
+    pub fn set_shell_surface_placement(
+        &mut self,
+        mut placement: ShellSurfacePlacement,
+    ) -> Result<()> {
         placement.validate()?;
         let s = self
             .layer_surface
@@ -158,7 +161,7 @@ impl Surface {
         Ok(())
     }
     /// Change the stacking layer in place (zwlr_layer_surface_v1 v2).
-    pub fn set_layer_level(&mut self, layer: LayerLevel) -> Result<()> {
+    pub fn set_shell_surface_level(&mut self, layer: ShellSurfaceLevel) -> Result<()> {
         let s = self
             .layer_surface
             .as_ref()
@@ -195,7 +198,7 @@ impl Surface {
         self.dirty = true;
         Ok(())
     }
-    pub fn is_layer(&self) -> bool {
+    pub fn is_shell_surface(&self) -> bool {
         self.layer_surface.is_some()
     }
 }
@@ -241,8 +244,8 @@ delegate_noop!(Surface: ignore wayland_client::protocol::wl_region::WlRegion);
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn p(anchor: Edges, size: (u32, u32)) -> LayerPlacement {
-        LayerPlacement {
+    fn p(anchor: Edges, size: (u32, u32)) -> ShellSurfacePlacement {
+        ShellSurfacePlacement {
             anchor,
             size,
             exclusive_zone: 0,

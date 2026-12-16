@@ -3,8 +3,9 @@
 //! wl_surface (SHELL-SURFACES.md §1). A click inside its input region advances; the
 //! driver also clicks inside the surface but outside the region, which must not arrive.
 use nk_wayland::{
-    Application, Edges, Event, Frame, KeyboardMode, LayerLevel, LayerPlacement, LayerSpec,
-    Material, MenuPopupPlacement, Options, PopupEvent, PopupId, PopupPlacement, PopupSide, Surface,
+    Application, Edges, Event, Frame, KeyboardMode, Material, MenuPopupPlacement, Options,
+    PopupEvent, PopupId, PopupPlacement, PopupSide, ShellSurfaceLevel, ShellSurfacePlacement,
+    ShellSurfaceSpec, Surface,
 };
 use std::time::Instant;
 type Result<T> = std::result::Result<T, String>;
@@ -21,13 +22,13 @@ fn long() -> u32 {
 }
 const GAP: i32 = 4;
 
-fn placement(step: usize) -> LayerPlacement {
+fn placement(step: usize) -> ShellSurfacePlacement {
     let (anchor, size, margin) = match step {
         0 => (Edges::BOTTOM, (long(), SHORT), [0, 0, GAP, 0]),
         1 => (Edges::LEFT, (SHORT, long()), [0, 0, 0, GAP]),
         _ => (Edges::RIGHT, (SHORT, long()), [0, GAP, 0, 0]),
     };
-    LayerPlacement {
+    ShellSurfacePlacement {
         anchor,
         size,
         exclusive_zone: SHORT as i32 + GAP,
@@ -146,7 +147,7 @@ impl Application for Probe {
                     w.close();
                 } else {
                     self.step += 1;
-                    w.set_layer_placement(placement(self.step))?;
+                    w.set_shell_surface_placement(placement(self.step))?;
                     eprintln!("MOVED step={}", self.step);
                     // Same size (left → right): the compositor need not configure again.
                     if w.size() == placement(self.step).size {
@@ -187,10 +188,10 @@ fn main() {
             size: (long(), SHORT),
             require_material: None,
         },
-        LayerSpec {
+        ShellSurfaceSpec {
             namespace: "nk-layer-probe",
             output: None,
-            layer: LayerLevel::Top,
+            layer: ShellSurfaceLevel::Top,
             placement: placement(0),
         },
         None,

@@ -3,8 +3,8 @@
 //! card-sized, in columns of ten. Every frame it moves them by one pixel, so Hyalo re-draws
 //! the glass each frame and `nidara-hyalo msg stats` shows what N panes cost.
 use nk_wayland::{
-    Application, Edges, Event, Frame, Glass, KeyboardMode, LayerLevel, LayerPlacement, LayerSpec,
-    Material, Options, Pane, Shadow, Surface, Tone,
+    Application, Edges, Event, Frame, Glass, KeyboardMode, Material, Options, Pane, Shadow,
+    ShellSurfaceLevel, ShellSurfacePlacement, ShellSurfaceSpec, Surface, Tone,
 };
 use std::time::Instant;
 type Result<T> = std::result::Result<T, String>;
@@ -125,11 +125,11 @@ fn main() {
             size: size(),
             require_material: None,
         },
-        LayerSpec {
+        ShellSurfaceSpec {
             namespace: "nk-glass-count-probe",
             output: None,
-            layer: LayerLevel::Top,
-            placement: LayerPlacement {
+            layer: ShellSurfaceLevel::Top,
+            placement: ShellSurfacePlacement {
                 anchor: Edges::TOP | Edges::LEFT,
                 size: size(),
                 exclusive_zone: 0,

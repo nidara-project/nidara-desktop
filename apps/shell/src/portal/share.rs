@@ -15,8 +15,8 @@ use nk::{Activated, Column, Label, Node, Space, Type, Value, Weight, Window};
 use nk_platform::exports::Exports;
 use nk_render::Raster;
 use nk_wayland::{
-    Application, CaptureFailure, CaptureId, Edges, Event, Frame, KeyboardMode, LayerLevel,
-    LayerPlacement, LayerSpec, Material, Options, Surface,
+    Application, CaptureFailure, CaptureId, Edges, Event, Frame, KeyboardMode, Material, Options,
+    ShellSurfaceLevel, ShellSurfacePlacement, ShellSurfaceSpec, Surface,
 };
 use std::{
     collections::HashMap,
@@ -311,11 +311,11 @@ fn capture(
             size: (1, 1),
             require_material: None,
         },
-        LayerSpec {
+        ShellSurfaceSpec {
             namespace: "nidara-share-capture",
             output: None,
-            layer: LayerLevel::Background,
-            placement: LayerPlacement {
+            layer: ShellSurfaceLevel::Background,
+            placement: ShellSurfacePlacement {
                 anchor: Edges::TOP | Edges::LEFT,
                 size: (1, 1),
                 exclusive_zone: 0,

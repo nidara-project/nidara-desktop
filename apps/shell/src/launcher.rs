@@ -33,8 +33,9 @@ use nk::{Activated, Align, Cell, Corner, Node, Padding, Space, Widget};
 use nk_render::{Canvas, ImageFit};
 use nk_text::{Rect, TextStyle};
 use nk_wayland::{
-    Application, DragIcon, Edges, Event, KeyboardMode, LayerId, LayerLevel, LayerPlacement,
-    LayerSpec, Material, Options, Surface, TokenRequest, WakeSource, Waker,
+    Application, DragIcon, Edges, Event, KeyboardMode, LayerId, Material, Options,
+    ShellSurfaceLevel, ShellSurfacePlacement, ShellSurfaceSpec, Surface, TokenRequest, WakeSource,
+    Waker,
 };
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -155,7 +156,7 @@ pub struct Launcher {
     answered: Option<String>,
     /// The surface's kit (VIEW.md "The host"): the panel's view, its search lifted onto a
     /// layer, the reader, the paint kept from frame to frame.
-    surface: nk::LayerSurface,
+    surface: nk::ShellSurface,
     kit: Option<Kit>,
     layout: Option<IconGridLayout>,
     blur_layer: Option<LayerId>,
@@ -209,7 +210,7 @@ impl Launcher {
         let shown = (0..all.len()).collect();
         // Its one view has the keyboard: typed text goes to the search. Apps publishes every
         // frame, so only a tree of another shape outdates a reader's request.
-        let surface = nk::LayerSurface::new(
+        let surface = nk::ShellSurface::new(
             crate::i18n::text("settings.apps.section"),
             REGIONS,
             nk::ReaderRevision::Shape,
@@ -897,7 +898,7 @@ fn glyph(
 }
 
 /// The panel glass for a frame's panes, each pane's tone and shadow for its size.
-fn glass(look: Option<&Look>, frame: &nk::Frame) -> Option<Material> {
+fn glass(look: Option<&Look>, frame: &nk::Declaration) -> Option<Material> {
     let panel = &look?.window.panel;
     let base = panel.at(0.).ok()?;
     let groups = frame
@@ -1312,11 +1313,11 @@ pub fn run(mut launcher: Launcher, wake: (Waker, WakeSource)) -> nk_wayland::Res
             size: (0, 0),
             require_material: None,
         },
-        LayerSpec {
+        ShellSurfaceSpec {
             namespace: NAMESPACE,
             output: None,
-            layer: LayerLevel::Overlay,
-            placement: LayerPlacement {
+            layer: ShellSurfaceLevel::Overlay,
+            placement: ShellSurfacePlacement {
                 anchor: Edges::TOP | Edges::BOTTOM | Edges::LEFT | Edges::RIGHT,
                 size: (0, 0),
                 exclusive_zone: -1,

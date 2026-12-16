@@ -194,12 +194,12 @@ pub struct Reveal {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Overlay {
     pub base: Box<Node>,
-    pub layers: Vec<Layer>,
+    pub layers: Vec<OverlayChild>,
 }
 /// One layer over an overlay's base: aligned on each axis within the base, kept `inset` from
 /// its edges. `Stretch` fills the axis; `FirstLine` is `Start`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Layer {
+pub struct OverlayChild {
     pub across: Align,
     pub down: Align,
     pub inset: Padding,
@@ -1560,7 +1560,7 @@ impl Node {
     }
     pub(crate) fn layer(mut self, across: Align, down: Align, inset: Padding, child: Node) -> Self {
         if let Kind::Overlay(o) = &mut self.kind {
-            o.layers.push(Layer {
+            o.layers.push(OverlayChild {
                 across,
                 down,
                 inset,
@@ -1574,7 +1574,7 @@ impl Node {
     /// A layer at its natural size, its top-left `(x, y)` from the base's (§9).
     pub(crate) fn layer_at(mut self, x: f64, y: f64, child: Node) -> Self {
         if let Kind::Overlay(o) = &mut self.kind {
-            o.layers.push(Layer {
+            o.layers.push(OverlayChild {
                 across: Align::Start,
                 down: Align::Start,
                 inset: Padding::default(),
@@ -1585,10 +1585,10 @@ impl Node {
         }
         self
     }
-    /// A layer placed exactly at `frame`, off the device-pixel grid (`Layer::frame`).
+    /// A layer placed exactly at `frame`, off the device-pixel grid (`OverlayChild::frame`).
     pub(crate) fn layer_in(mut self, frame: crate::Rect, child: Node) -> Self {
         if let Kind::Overlay(o) = &mut self.kind {
-            o.layers.push(Layer {
+            o.layers.push(OverlayChild {
                 across: Align::Start,
                 down: Align::Start,
                 inset: Padding::default(),

@@ -117,21 +117,21 @@ const STEP_POWER: f64 = 2. / 3.;
 
 /// What one frame declares to Hyalo: a shape per visible pane, and the state regions.
 #[derive(Clone, Debug, Default)]
-pub struct Frame {
-    pub panes: Vec<FramePane>,
+pub struct Declaration {
+    pub panes: Vec<DeclaredPane>,
     pub states: Vec<StateRegion>,
 }
 /// One pane's shape at its whole size, what of it may show (cut straight where a reveal
 /// ends), and how formed its glass is (its content's opacity, so glass and content come and
 /// go together).
 #[derive(Clone, Debug)]
-pub struct FramePane {
+pub struct DeclaredPane {
     pub key: Key,
     pub pane: Pane,
     pub clip: Option<Rect>,
     pub opacity: f64,
 }
-impl Frame {
+impl Declaration {
     /// The panes as material groups in the surface's tone and shadow, in order: one group
     /// per run of panes that share a clip and an opacity (`add_shape_clipped`).
     pub fn groups(&self, tone: Tone, shadow: Shadow) -> Vec<Group> {
@@ -419,7 +419,7 @@ impl ViewState {
     }
     /// Takes the lifted pane's glass and washes out of `frame`, the surface's, and gives them
     /// back in the layer's coordinates.
-    pub fn lift_out(&self, frame: &mut Frame) -> Option<Frame> {
+    pub fn lift_out(&self, frame: &mut Declaration) -> Option<Declaration> {
         let root = self.lifted_root()?;
         let o = self.lifted_rect()?;
         let keys: HashSet<&Key> = (0..self.placed.len())
@@ -440,7 +440,7 @@ impl ViewState {
             .into_iter()
             .partition(|s| ids.contains(&s.id));
         frame.states = kept;
-        Some(Frame {
+        Some(Declaration {
             panes: panes
                 .into_iter()
                 .map(|mut p| {
@@ -2370,7 +2370,7 @@ impl ViewState {
     /// The panes inside the viewport, and the state regions in Hyalo's order: per pane, the
     /// shown washes by priority (press, hover, fading, markers), never more than eight, then
     /// every other control at rest (alpha 0, so a hover fades in).
-    pub fn frame(&mut self, tokens: &Tokens, now: Instant) -> Frame {
+    pub fn frame(&mut self, tokens: &Tokens, now: Instant) -> Declaration {
         self.caret_on = self.caret_phase(now).0;
         self.set_clock(now);
         let washes = &tokens.washes;
@@ -2383,7 +2383,7 @@ impl ViewState {
             .filter_map(|p| match (&p.what, p.visible()) {
                 (What::Pane(c), Some(v)) if p.formed > 0. && overlaps(v, viewport) => {
                     let r = p.rect;
-                    Some(FramePane {
+                    Some(DeclaredPane {
                         key: p.key.clone(),
                         pane: Pane {
                             x: r[0],
@@ -2491,7 +2491,7 @@ impl ViewState {
             });
         }
         self.lit = lit;
-        Frame { panes, states }
+        Declaration { panes, states }
     }
 
     /// The semantic tree: `root` holds a panel per pane and, in tree order, each control (by
@@ -2821,7 +2821,7 @@ impl ViewState {
         canvas: &mut Canvas,
         look: ComponentContext<'_>,
         icons: &mut dyn FnMut(&str, f64) -> Option<std::sync::Arc<nk_icons::Icon>>,
-        fallback: Option<&Frame>,
+        fallback: Option<&Declaration>,
     ) -> Result<(), String> {
         self.paint_part(canvas, look, icons, fallback, false, None)
     }
@@ -2842,7 +2842,7 @@ impl ViewState {
         canvas: &mut Canvas,
         look: ComponentContext<'_>,
         glyphs: &mut crate::Glyphs,
-        fallback: Option<&Frame>,
+        fallback: Option<&Declaration>,
         lifted: bool,
     ) -> Result<(), String> {
         let mut app_icons = glyphs.clone();
@@ -2914,7 +2914,7 @@ impl ViewState {
         canvas: &mut Canvas,
         look: ComponentContext<'_>,
         icons: &mut dyn FnMut(&str, f64) -> Option<std::sync::Arc<nk_icons::Icon>>,
-        fallback: Option<&Frame>,
+        fallback: Option<&Declaration>,
         lifted: bool,
         mut app_icons: Option<&mut crate::Glyphs>,
     ) -> Result<(), String> {
@@ -3119,7 +3119,7 @@ impl ViewState {
                     let c = c.with_alpha(c.components[3] * icon.alpha as f32);
                     if let Some(art) = art {
                         // Cut by what holds it, not by its own rectangle: a picture placed
-                        // between pixels (`Layer::frame`) keeps its edges' antialiasing.
+                        // between pixels (`OverlayChild::frame`) keeps its edges' antialiasing.
                         if let Some(cut) = p.clip {
                             canvas.clip(rect(&cut));
                         }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! Which outputs exist, on a small connection of its own (SHELL-SURFACES.md §2). The
 //! shell starts one `run_layer` per output it reports, naming it by `OutputId`.
-use crate::{LayerOutput, OutputId, Result, err};
+use crate::{OutputId, Result, ShellSurfaceOutput, err};
 use std::os::fd::OwnedFd;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -112,7 +112,7 @@ fn watch(connection: Connection, deadline: Instant) -> Result<OutputWatch> {
 
 impl OutputWatch {
     /// A dock's own connection with `id`'s exact instance bound on it (SHELL-SURFACES.md
-    /// §2), for `LayerSpec.output`; None when that instance is gone. The dock connection
+    /// §2), for `ShellSurfaceSpec.output`; None when that instance is gone. The dock connection
     /// binds the number and syncs; only then does this watcher sync. A removal before
     /// the bind was processed is therefore in the watcher's events by its sync, even when
     /// a re-added output reused the number. Call it on the watcher's thread; the events
@@ -121,7 +121,7 @@ impl OutputWatch {
         &mut self,
         id: OutputId,
         timeout: Duration,
-    ) -> std::result::Result<LayerOutput, BindFailure> {
+    ) -> std::result::Result<ShellSurfaceOutput, BindFailure> {
         let deadline = Instant::now() + timeout;
         let connection = crate::connect::connect_within(deadline).map_err(|e| {
             if e.ends_with("in time") {
@@ -138,7 +138,7 @@ impl OutputWatch {
         id: OutputId,
         deadline: Instant,
         after_bind: impl FnOnce(),
-    ) -> std::result::Result<LayerOutput, BindFailure> {
+    ) -> std::result::Result<ShellSurfaceOutput, BindFailure> {
         if self.lost {
             return Err(BindFailure::Lost);
         }
@@ -189,7 +189,7 @@ impl OutputWatch {
         if !self.announced(id) {
             return Err(BindFailure::Gone);
         }
-        Ok(LayerOutput {
+        Ok(ShellSurfaceOutput {
             id,
             connection,
             proxy,
@@ -884,7 +884,7 @@ mod tests {
             Some(BindFailure::Lost)
         );
     }
-    /// Every dock connection ends with its LayerOutput: nothing piles up across docks.
+    /// Every dock connection ends with its ShellSurfaceOutput: nothing piles up across docks.
     #[test]
     fn dock_connections_close_when_dropped() {
         let (mut w, m) = mock(&["DP-1"]);
