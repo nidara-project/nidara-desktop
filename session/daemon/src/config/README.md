@@ -23,8 +23,8 @@ AI policy and installation are outside this step.
 | `input.keyboard.repeatDelay` | Hyalo keyboard `repeat_delay`, 100–2000 ms, nearest integer | Hyalo `change_repeat_info` |
 | `input.keyboard.repeatRate` | Hyalo keyboard `repeat_rate`, 1–100, nearest integer | Same |
 
-Types, bounds, translation keys and canonicalization follow
-`ui/shell/config-entries.ts` and its existing services. GSettings remains the
+Types, bounds, translation keys and canonicalization followed the TS shell's
+`config-entries.ts` and its services (deleted in #1204). GSettings remains the
 single home for the first five keys. Input goes through Hyalo's `settings` IPC;
 this service never writes Hyalo TOML. After each write it reads the merged
 configuration and checks **all** affected fields, including the pointer/touchpad

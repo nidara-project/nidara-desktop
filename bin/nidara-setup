@@ -472,7 +472,8 @@ runs it when that event happens. That is the whole contract.
     which is how you disable one without moving it.
   · The event's arguments arrive as $1, $2, … and the event's own name is in
     $NIDARA_EVENT.
-  · Anything your script prints goes to the shell's log.
+  · Anything your script prints goes to the log of whoever fired the event
+    (journalctl --user).
 
 The events, what each one passes, and when it fires:
 
@@ -483,7 +484,7 @@ To try a hook without waiting for the real thing, fire the event by hand:
     nidara-hook accent-changed purple
 
 A hook that starts something long-lived should hand it to `systemd-run --user`:
-hooks fired by the shell die with the shell, and a UI reload restarts it.
+a hook dies with the service that fired it, and a restart of that service ends it.
 HOOKS
     chown "$REAL_USER:" "$HOOKS_DIR/README"
 fi

@@ -35,6 +35,7 @@ const RUNNER = "bin/nidara-hook"
 const OWED = new Map([
     ["session-started", "#1107: fired by the TS shell alone"],
     ["dark-mode-changed", "#1107: fired by the TS shell alone"],
+    ["accent-changed", "#1107: fired by the TS shell alone"],
     ["wallpaper-changed", "#1107: fired by the TS shell alone"],
 ])
 
@@ -107,7 +108,10 @@ for (const file of sources) {
     // Anchored to a command position: unanchored, the word "nidara-hook" inside a
     // comment made the next English word look like an event ("nidara-hook simply
     // is not there yet" → the event `simply`).
-    for (const m of src.matchAll(/^[ \t]*nidara-hook\s+([a-z][a-z0-9-]*)/gm)) record(m[1], file)
+    // A heredoc's body is text a script WRITES (nidara-setup's hooks README shows
+    // `nidara-hook accent-changed purple` as an example), not a command it runs.
+    const code = src.replace(/<<-?\s*(['"]?)([A-Za-z_]+)\1[^\n]*\n[\s\S]*?^\s*\2$/gm, "")
+    for (const m of code.matchAll(/^[ \t]*nidara-hook\s+([a-z][a-z0-9-]*)/gm)) record(m[1], file)
 }
 
 // ── 3. The two directions ────────────────────────────────────────────────────

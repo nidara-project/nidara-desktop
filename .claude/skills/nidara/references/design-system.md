@@ -2,6 +2,13 @@
 
 Read this when editing any SCSS, adding a new visual component, changing tokens, or deciding whether to use Adwaita or pure GTK4 for a new surface.
 
+> ⚠️ **The TS shell and the TS Settings were deleted in #1204** (`ui/shell/`, `ui/settings/`).
+> Its token rules and measurements are the Rust kit's specification; its TS paths are not. Where it names one of their files (`core/…`, `surfaces/…`, `common/…`, a `.tsx`,
+> `Status.ts`, `style.css` in `ui/shell`), or a probe under `scripts/dev/` that no longer exists,
+> it is history: keep the reason it records, never look for the file or run the command. What
+> runs today is Rust: the shell in `apps/shell/`, Settings in `apps/settings/`, the kit in
+> `toolkit/` (`toolkit/VIEW.md`), the session daemon in `session/`.
+
 ## The style stack, bottom to top — and who is allowed to change each layer
 
 Written 2026-09-20, because three mechanisms kept being read as one and the confusion produced

@@ -2,6 +2,13 @@
 
 Read this when adding a new overlay, wiring a new keybind to a UI action, debugging "overlay won't close", or touching anything that previously used `globalThis`.
 
+> ⚠️ **The TS shell and the TS Settings were deleted in #1204** (`ui/shell/`, `ui/settings/`).
+> Most of this page describes that shell's state model; `nidara-ipc`, `Config1` and the gates still hold. Where it names one of their files (`core/…`, `surfaces/…`, `common/…`, a `.tsx`,
+> `Status.ts`, `style.css` in `ui/shell`), or a probe under `scripts/dev/` that no longer exists,
+> it is history: keep the reason it records, never look for the file or run the command. What
+> runs today is Rust: the shell in `apps/shell/`, Settings in `apps/settings/`, the kit in
+> `toolkit/` (`toolkit/VIEW.md`), the session daemon in `session/`.
+
 ## The contract: `core/Status.ts`
 
 All overlay visibility flows through one central GObject. **Widgets never flip each other directly.** A widget that wants to know whether the Control Center is open subscribes to `notify::cc-open` on `status` and reacts to that signal.

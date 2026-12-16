@@ -2,6 +2,13 @@
 
 Read this when running the installer, debugging a reload that won't take, looking for where a setting is persisted, or adding a new keybind.
 
+> ⚠️ **The TS shell and the TS Settings were deleted in #1204** (`ui/shell/`, `ui/settings/`).
+> Parts of this page still describe that shell's dev loop. Where it names one of their files (`core/…`, `surfaces/…`, `common/…`, a `.tsx`,
+> `Status.ts`, `style.css` in `ui/shell`), or a probe under `scripts/dev/` that no longer exists,
+> it is history: keep the reason it records, never look for the file or run the command. What
+> runs today is Rust: the shell in `apps/shell/`, Settings in `apps/settings/`, the kit in
+> `toolkit/` (`toolkit/VIEW.md`), the session daemon in `session/`.
+
 ## Installer (`install.sh`)
 
 Arch-only provisioning.
@@ -191,38 +198,27 @@ The failing condition is a **first** install on a machine where the dir doesn't 
 and once poisoned a rerun looks fine — so it only ever shows up on a virgin VM base. When
 adding an installer path that writes into the home, chown the dir **and its parents**.
 
-### Asset resolution — `SHELL_ROOT`, never the config dir
+### Asset resolution — the repo's `assets/`, never the config dir
 
-Code-shipped assets (icons in `assets/icons/`, `style.css`) resolve ONLY against
-`SHELL_ROOT` (`core/Paths.ts` = `$NIDARA_SHELL_ROOT`, set by `bin/nidara-ui`):
-the source tree `repo/ui/shell` in `--dev`, `/usr/share/nidara/ui/shell` in
-`--system`. The icon theme and the brand mark are the repo's `assets/` (#1204), installed as
-`/usr/share/nidara/assets` (theme symlinked at `/usr/share/icons/nidara`); TS reaches them as
-`${SHELL_ROOT}/../../assets`, the Rust apps as `/usr/share/icons/nidara`.
+The icon theme and the brand mark are the repo's `assets/` (#1204), installed as
+`/usr/share/nidara/assets` (theme symlinked at `/usr/share/icons/nidara`). The Rust apps read
+`/usr/share/icons/nidara`; the TS kit (`ui/lib/nidara-kit/platform/icons.ts`,
+`getCandidateAssetRoots`) looks for `assets/` above `$NIDARA_SHELL_ROOT`, in the dev checkout,
+then in `/usr/share/nidara`, and keeps a theme icon as the last resort for a missing file.
 
-Do NOT resolve assets against `~/.config/nidara/` — an old secondary
-`${config}/nidara/ui/shell/...` path existed only because the config dir used
-to be a symlink to the repo (see footgun below); it was removed from
-`Icons.ts`/`app.ts`/`ThemeManager.ts` (2026-06-05). Rule of thumb: **shipped assets →
-`SHELL_ROOT`; user state → `~/.config/nidara/`.** They are never the same place.
-
-The greeter/lockscreen bundles have no `NIDARA_SHELL_ROOT` env; when shared code
-in `ui/lib/` needs a shipped shell asset (e.g. `avatar.ts`'s Settings-matching
-`user-round.svg` glyph), it falls back to the literal
-`/usr/share/nidara/ui/shell` — safe because those two bundles ALWAYS run from
-/usr/share (their bin wrappers) and install.sh ships `assets/` to /usr/share/nidara/assets in
-BOTH install modes. Same pattern as the lockscreen loading the greeter's
-compiled `style.css` from its installed path. Always keep a theme-icon last
-resort for the missing-file case.
+Do NOT resolve assets against `~/.config/nidara/` — an old secondary path existed only because
+the config dir used to be a symlink to the repo (see footgun below); it was removed on
+2026-06-05. Rule of thumb: **shipped assets → the install's `assets/`; user state →
+`~/.config/nidara/`.** They are never the same place.
 
 ## Dev loop
 
 ```bash
 ./install.sh --dev                       # one-time setup
-# edit TSX/SCSS in ui/shell/
-Super+Shift+R                            # reload UI in a graphical session
-tail -f "$XDG_RUNTIME_DIR/nidara-ui.log"  # logs (per-user; falls back to /tmp)
-killall nidara-shell                              # nuke stale GJS holding the old UI
+# edit the Rust in apps/ or toolkit/, build only the crate you touched
+Super+Shift+R                            # restart the shell (systemctl --user restart nidara-shell.service)
+journalctl --user -u nidara-shell -u nidara-sessiond -f   # logs
+killall nidara-shell                     # when the restart misbehaves
 ./scripts/gen-types.sh                  # (re)generate @girs/ typings — see below
 cd ui/installer && npx --yes -p typescript@5.7.3 tsc --noEmit -p tsconfig.json   # needs @girs/ (scripts/gen-types.sh)
 cd ui/lib && npm install && npm run build   # the kit's sheet + modules (needs the `esbuild` package); sass lives here since #1204
@@ -2077,7 +2073,8 @@ shim needs that refresh or typecheck fails on CI while passing locally.
 
 ### Adding a widget (auto-registration)
 
-Create ONE file in `ui/shell/widgets/` that default-exports a
+*(The TS shell's way, deleted in #1204; in the Rust shell a bar item is a `bar::Widget`, see
+`apps/shell/BAR.md`.)* Create ONE file in `ui/shell/widgets/` that default-exports a
 `const w: AtomicWidget = {...}`. **`references/writing-a-widget.md` is the full page** —
 the vocabulary, the optional fields, and the boundary CI enforces; copy `calculator.ts`
 as a minimal template. Then:
@@ -2104,11 +2101,12 @@ scripts above.
 
 ### Debugging "the change didn't apply"
 
-When a reload seems to do nothing or styles refuse to refresh, the cause is almost always a zombie `gjs` process still drawing the previous UI. Order of escalation:
+When a restart seems to do nothing, the cause is almost always the old process: a service still
+running the binary from before you installed. Order of escalation:
 
 1. `Super+Shift+R` again.
 2. `killall nidara-shell` — then `Super+Shift+R` once it's gone.
-3. `tail -f "$XDG_RUNTIME_DIR/nidara-ui.log"` and re-trigger; look for stack traces.
+3. `journalctl --user -u nidara-shell -f` and re-trigger.
 
 ### Finding CSS that can never reach its widget (`scripts/dev/scope-audit.mjs`)
 
@@ -2856,8 +2854,7 @@ object with **one pair per line** — the ledger reads the files as lines so a d
 caught, which a JSON parser would drop silently. They were TypeScript modules in
 `ui/shell/core/i18n/locales/` until then; JSON has no comments, so the few translator notes those
 carried are a table in `i18n/README.md`. Readers: the export (`scripts/export-settings-data.mjs`,
-byte-identical output after the move), sessiond's `build.rs` (Power1), the ledger, the text
-budget, and the frozen TS loader until `ui/shell` goes.
+byte-identical output after the move), sessiond's `build.rs` (Power1) and the ledger.
 
 It tracks the invisible failure too. A key can be present *and* wrong: translated once, then the
 English rewritten underneath it. That renders a confident sentence that no longer matches the
