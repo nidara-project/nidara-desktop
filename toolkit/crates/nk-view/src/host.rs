@@ -45,6 +45,7 @@ impl Tokens {
             switch: switch_from(&set.components["switch"], &colors)?,
             badge: crate::tokens::badge_from(&set.components["badge"], &colors)?,
             shortcut: crate::tokens::shortcut_from(&set.components["shortcut"], &colors)?,
+            frame: crate::tokens::frame_from(&set.components["frame"], &colors)?,
             status: crate::tokens::status_from(&set.components["status"], &colors)?,
             adaptive: crate::tokens::adaptive_from(&set.components["adaptive"])?,
             table: crate::tokens::table_from(&set.components["table"])?,

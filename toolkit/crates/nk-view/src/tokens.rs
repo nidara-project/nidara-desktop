@@ -995,6 +995,33 @@ pub(crate) fn shortcut_from(component: &Value, set: &Value) -> Result<ShortcutSt
         border_color: colour("borderColor")?,
     })
 }
+/// A frame without glass (`components.json` `frame`, from `toolkit/tokens/frame.json`):
+/// `nk::Frame`'s background and the border inside its edge.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FrameStyle {
+    pub border: f64,
+    pub background: Color,
+    pub border_color: Color,
+}
+pub(crate) fn frame_from(component: &Value, set: &Value) -> Result<FrameStyle, String> {
+    let colour = |k: &str| -> Result<Color, String> {
+        let name = component[k]
+            .as_str()
+            .ok_or_else(|| format!("frame: no {k}"))?;
+        set["tokens"][name]
+            .as_str()
+            .ok_or_else(|| format!("colour tokens: no {name}"))
+            .and_then(parse_color)
+    };
+    Ok(FrameStyle {
+        border: component["border"]
+            .as_f64()
+            .filter(|v| v.is_finite() && *v >= 0.)
+            .ok_or("frame: no border")?,
+        background: colour("background")?,
+        border_color: colour("borderColor")?,
+    })
+}
 /// The status badge's measures and colours (`components.json` `badge`, from
 /// `toolkit/tokens/badge.json`): `nk::Badge`, a pill as tall as its text and its padding.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -1707,6 +1734,8 @@ pub struct Tokens {
     pub badge: BadgeStyle,
     /// The shortcut hint's keycaps (`toolkit/tokens/shortcut.json`).
     pub shortcut: ShortcutStyle,
+    /// A frame without glass (`toolkit/tokens/frame.json`).
+    pub frame: FrameStyle,
     /// The status pieces' (`toolkit/tokens/status.json`).
     pub status: StatusStyle,
     /// The width classes' (`toolkit/tokens/adaptive.json`).

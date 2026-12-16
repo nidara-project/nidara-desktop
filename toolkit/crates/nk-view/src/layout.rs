@@ -357,7 +357,7 @@ fn child_at(node: &Node, index: usize) -> Option<&Node> {
         Kind::Control(n) if index == 0 => Some(&n.child),
         Kind::Drawing(n) if index == 0 => Some(&n.child),
         Kind::Group(n) if index == 0 => Some(&n.child),
-        Kind::Pane(n) if index == 0 => Some(&n.child),
+        Kind::Frame(n) if index == 0 => Some(&n.child),
         Kind::Scroll(n) if index == 0 => Some(&n.child),
         Kind::Reveal(n) if index == 0 => Some(&n.child),
         _ => None,
@@ -432,7 +432,10 @@ pub fn intersect(a: Rect, b: Rect) -> Option<Rect> {
 pub enum What {
     Stack,
     ListBox(String),
+    /// A frame of glass, declared to Hyalo.
     Pane(Corner),
+    /// A frame without glass: its background and border painted by the view.
+    Frame(Corner),
     /// A group's card: painted by the view, never glass.
     Group,
     Text {
@@ -608,7 +611,7 @@ impl Layouter<'_> {
             }
             Kind::Icon(i) => i.size,
             Kind::Spacer => 0.,
-            Kind::Pane(p) => self.natural(&p.child),
+            Kind::Frame(p) => self.natural(&p.child),
             Kind::Control(c) => self.natural(&c.child).max(self.control_frame(c).least.0),
             Kind::Reveal(r) => self.natural(&r.child),
             Kind::Scroll(sc) => self.natural(&sc.child),
@@ -649,7 +652,7 @@ impl Layouter<'_> {
                 let f = d.part.component().frame(self.look);
                 self.min(&d.child).max(f.least.0)
             }
-            Kind::Pane(p) => self.min(&p.child),
+            Kind::Frame(p) => self.min(&p.child),
             Kind::Control(c) => self.min(&c.child).max(self.control_frame(c).least.0),
             Kind::Reveal(r) => self.min(&r.child),
             Kind::Scroll(sc) => self.min(&sc.child),
@@ -777,7 +780,7 @@ impl Layouter<'_> {
                     cross: vec![],
                 }
             }
-            Kind::Pane(p) => {
+            Kind::Frame(p) => {
                 let c = self.measure(&p.child, width, prior(0));
                 Measure {
                     w: c.w,
@@ -1040,7 +1043,8 @@ impl Layouter<'_> {
         let index = out.len();
         let what = match &n.kind {
             Kind::Stack(s) => s.list_name.clone().map_or(What::Stack, What::ListBox),
-            Kind::Pane(p) => What::Pane(p.corner),
+            Kind::Frame(p) if p.glass => What::Pane(p.corner),
+            Kind::Frame(p) => What::Frame(p.corner),
             Kind::Group(_) => What::Group,
             Kind::Text(t) => What::Text {
                 full: t.text.clone(),
@@ -1072,7 +1076,7 @@ impl Layouter<'_> {
             tooltip: n.tooltip.clone(),
             tooltip_points: n.tooltip_points,
             notice: match &n.kind {
-                Kind::Pane(p) => p.notice.clone(),
+                Kind::Frame(p) => p.notice.clone(),
                 _ => None,
             },
             rect,
@@ -1099,8 +1103,10 @@ impl Layouter<'_> {
             ..ctx
         };
         match &n.kind {
-            Kind::Pane(p) => {
-                inner.pane = Some(index);
+            Kind::Frame(p) => {
+                if p.glass {
+                    inner.pane = Some(index);
+                }
                 out[index].alpha *= p.opacity;
                 inner.alpha *= p.opacity;
                 out[index].formed *= p.opacity;

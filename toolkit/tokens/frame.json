@@ -1,0 +1,13 @@
+{
+  "$comment": [
+    "The frame of the native toolkit (nk::Frame, #1294): a background and a border around what it holds (Gtk.Frame, NSBox, SwiftUI's GroupBox), painted by the view. A frame with .glass() is Hyalo glass instead, and none of this applies to it.",
+    "Default applies to every dark/reduceTransparency variant; variants override whole fields like list.json. Exported once as frame in each components.json mode variant.",
+    "Its corner is the frame's own (nk::Corner). The border is drawn inside the frame's edge: what it holds keeps the whole box, so give it its own padding. The same fill and border as a shortcut's keycap (shortcut.json)."
+  ],
+  "default": {
+    "border": 1,
+    "background": "--nidara-surface",
+    "borderColor": "--nidara-border"
+  },
+  "variants": []
+}

@@ -305,7 +305,7 @@ greetd. The pieces:
   display there, and systemd started it 12 times before the screen came up with the defaults
   anyway. In login mode it takes the defaults (the palette's first accent) at once. The lock
   screen, inside a person's session, still follows their portal.
-- **The login screen's bar** (top right, one `nk::Pane` capsule): the language, the keyboard,
+- **The login screen's bar** (top right, one `nk::Frame` capsule): the language, the keyboard,
   Wi-Fi, accessibility, the battery
   (UPower's display device, `power.rs`) and power (Suspend, Restart, Shut down from logind,
   not interactive). Its buttons are `nk::MenuButton`s, and **their menus are `nk::PopupMenu` opened on a

@@ -50,7 +50,7 @@ only with `--bar`.
 
 The row is one view of the bar's host (`Takes::Panes`, added first so every panel and banner is
 over it). `barmodel.rs` still says where each capsule and item goes (`Bar::layout`, which menus,
-panels and tray calls hang from); `bar_row::tree` places a `Pane` per capsule at those points
+panels and tray calls hang from); `bar_row::tree` places a glass `Frame` per capsule at those points
 with an `Overlay`, the items in a `Row` with the 4 px rhythm (`Space::S1`), each button the
 size of the item's old hover pill (`m::pill`). A test holds the kit's rects to barmodel's.
 The view never slides a pane (`bar_row::view`, `set_slides(false)`): a capsule that grows (Do

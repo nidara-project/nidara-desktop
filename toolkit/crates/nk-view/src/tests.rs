@@ -65,6 +65,7 @@ pub(crate) fn tokens() -> Tokens {
         switch: switch_from(&switch(), &set).unwrap(),
         badge: crate::tokens::badge_from(&badge(), &set).unwrap(),
         shortcut: crate::tokens::shortcut_from(&shortcut(), &set).unwrap(),
+        frame: crate::tokens::frame_from(&frame(), &set).unwrap(),
         status: crate::tokens::status_from(
             &serde_json::from_str::<serde_json::Value>(include_str!("../../../tokens/status.json"))
                 .unwrap()["default"],
@@ -191,6 +192,12 @@ fn switch() -> serde_json::Value {
 fn badge() -> serde_json::Value {
     json!({"paddingX": 10, "paddingY": 3, "gap": 6, "iconSize": 14, "border": 1,
         "background": "--nidara-surface", "borderColor": "--nidara-border"})
+}
+/// `components.json` `frame`, as `toolkit/tokens/frame.json` exports it.
+fn frame() -> serde_json::Value {
+    serde_json::from_str::<serde_json::Value>(include_str!("../../../tokens/frame.json"))
+        .unwrap()["default"]
+        .clone()
 }
 /// `components.json` `shortcut`, as `toolkit/tokens/shortcut.json` exports it.
 fn shortcut() -> serde_json::Value {
@@ -1560,7 +1567,7 @@ fn with_reduced_motion_everything_lands_at_once() {
 
 fn swipeable(id: &str) -> Node {
     let mut n = card(id, "Body", Align::FirstLine);
-    if let Kind::Pane(p) = &mut n.kind {
+    if let Kind::Frame(p) = &mut n.kind {
         let c = std::mem::replace(&mut *p.child, Node::spacer("_"));
         *p.child = c.swipe("dismiss");
     }
@@ -2137,7 +2144,7 @@ fn placeholders_stand_in_for_rows_outside_the_window_at_the_height_they_had() {
         .collect();
     let built = rows
         .iter()
-        .filter(|n| matches!(n.kind, Kind::Pane(_)))
+        .filter(|n| matches!(n.kind, Kind::Frame(_)))
         .count();
     assert!(built < 10, "{built} built");
     s.layout(
@@ -8238,4 +8245,27 @@ fn what_two_forms_share_keeps_its_state_and_focus_across_a_width() {
     assert_ne!(rect(&s, "shared/field"), narrow, "moved into the wide form");
     assert_eq!(s.component_instance(&field), instance, "the same field");
     assert_eq!(s.focus(), Some(&field), "still focused");
+}
+
+/// A frame is glass only when asked (#1294): without `.glass()` the view paints it and Hyalo is
+/// told nothing of it; with it, it is one pane declared to Hyalo, as `Node::pane` always was.
+/// Both are a panel to a reader.
+#[test]
+fn a_frame_is_hyalo_glass_only_with_glass() {
+    let frame = || {
+        Node::frame(
+            "f",
+            Corner::Token(Radius::Md),
+            Node::text("f/t", "Inside", style(14.)),
+        )
+    };
+    let tk = tokens();
+    let mut painted = laid(&frame(), (200., 80.), 1.);
+    assert!(matches!(placed(&painted, "f").what, What::Frame(_)));
+    assert!(painted.frame(&tk, Instant::now()).panes.is_empty());
+    let mut glass = laid(&frame().glass(), (200., 80.), 1.);
+    assert!(matches!(placed(&glass, "f").what, What::Pane(_)));
+    assert_eq!(glass.frame(&tk, Instant::now()).panes.len(), 1);
+    // `glass()` on a frame makes the frame the glass: no second pane wrapped round it.
+    assert!(!frame().glass().glass);
 }

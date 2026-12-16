@@ -115,7 +115,7 @@ fn walk<'a>(n: &'a Node, out: &mut Vec<(&'a Key, f64, Option<std::any::TypeId>)>
             walk(&r.child, out);
         }
         Kind::Stack(s) => s.children.iter().for_each(|c| walk(c, out)),
-        Kind::Pane(p) => walk(&p.child, out),
+        Kind::Frame(p) => walk(&p.child, out),
         Kind::Group(g) => walk(&g.child, out),
         Kind::Control(c) => walk(&c.child, out),
         Kind::Scroll(sc) => walk(&sc.child, out),

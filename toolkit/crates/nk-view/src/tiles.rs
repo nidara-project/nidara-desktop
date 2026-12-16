@@ -3,8 +3,8 @@
 //! the Control Center's, and any surface's that lays controls on a grid (a widget, a player).
 //! `toolkit/tokens/tile.json` holds every measure; the surface says only what a tile is.
 use crate::{
-    Align, Button, Column, Corner, DrawingArea, Image, Ink, Justify, Key, Label, Node, Overlay,
-    Padding, Pane, Role, Row, Slider, SliderRange, Space, Spacer, prelude::*, tokens::TileStyle,
+    Align, Button, Column, Corner, DrawingArea, Frame, Image, Ink, Justify, Key, Label, Node,
+    Overlay, Padding, Role, Row, Slider, SliderRange, Space, Spacer, prelude::*, tokens::TileStyle,
 };
 use nk_text::TextStyle;
 
@@ -375,7 +375,9 @@ impl From<Tile<'_>> for Node {
             }
             None => detail_layer(&t.id, corner, t.detail, body),
         };
-        Pane::new(format!("p:{}", t.id), corner, content).into()
+        Frame::new(format!("p:{}", t.id), corner, content)
+            .glass()
+            .into()
     }
 }
 
@@ -510,6 +512,8 @@ impl From<SliderTile<'_>> for Node {
                 .layer(Align::Stretch, Align::Center, Padding::default(), row)
                 .into()
         };
-        Pane::new(format!("p:{id}"), corner, content).into()
+        Frame::new(format!("p:{id}"), corner, content)
+            .glass()
+            .into()
     }
 }

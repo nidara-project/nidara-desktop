@@ -1851,11 +1851,12 @@ mod tests {
     }
 
     fn panel(key: &str) -> Node {
-        crate::Pane::new(
+        crate::Frame::new(
             format!("{key}/pane"),
             Corner::Pill,
             crate::Button::new(format!("{key}/ok"), "OK", "ok", crate::tests::style(14.)),
         )
+        .glass()
         .into()
     }
 

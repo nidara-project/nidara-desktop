@@ -464,7 +464,7 @@ in the accent), a `surface` well, or `keys_only` (Tab and readers, no pointer; `
 is the opposite, a tab's close button); `Slider::fill`
 is the 1×2 tile slider. Edit mode is the fourth: `ccedit.rs` builds the panel and the size menu as two
 views of one `nk::Host` (the menu lifted onto a layer in Hyalo; the bar hands its `Event::Layer` to
-`Editor::menu_event`) (`nk::Overlay::layer_at` places a badge or the menu at a point, `nk::Pane::opacity` dims a free cell)
+`Editor::menu_event`) (`nk::Overlay::layer_at` places a badge or the menu at a point, `nk::Frame::opacity` dims a free cell)
 and keeps the model; the panel's scroll region places the grid, so the grid view calls
 `set_slides(false)`: a moved pane must not slide away from glass it does not move.
 `nk::Switch::drawn(key, on)` is the native switch (`components.json` `switch`, 44×24), drawn only:
@@ -1086,7 +1086,7 @@ text input to the root.
 The Rust bar (B1) is the same process, started with `--bar`: `apps/shell/BAR.md`. Its
 check is `apps/shell/check-bar-headless.sh` (the dock's check plus the bar).
 Its row of capsules is a view of the bar's `nk::Host` (`bar_row.rs`, #1296 step 2b): kit
-`Button`s in three `Pane`s placed at barmodel's points, hit-tested, washed and read by the kit,
+`Button`s in three glass `Frame`s placed at barmodel's points, hit-tested, washed and read by the kit,
 acting on release. Never paint a hover pill or hit-test an item by hand again; a picture in a
 host view goes through `HostView::paint_with_glyphs`. `BAR.md` → "The row on the kit".
 The bar uses nk-view's `TransientGroup` for the CC, NC and its menus. A menu

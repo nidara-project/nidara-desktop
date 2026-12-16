@@ -208,7 +208,7 @@ corner); screen gap
 (`geometry::to_edge`): the surface reaches the screen edge, its layer margin is 0 at rest
 and the exclusive zone carries the gap. It was the layer's margin, so the four rows before
 the edge were outside the dock: a pointer thrown to the edge lost the magnification, and
-with auto-hide started the hide clock (#1127). The glass is Hyalo's: one `Pane` per dock
+with auto-hide started the hide clock (#1127). The glass is Hyalo's: one glass `Frame` per dock
 with the exported `dock` tone (`tokens/glass.json`, by mode and reduce transparency); the
 client paints only icons, dots and the separator (commandment 12).
 Dots and the separator are placed on whole device pixels where they rest (crisp), and from

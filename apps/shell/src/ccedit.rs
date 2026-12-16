@@ -297,11 +297,12 @@ impl Editor {
                         cells.push(nk::Cell {
                             at: (x as usize, y as usize),
                             span: (1, 1),
-                            child: nk::Pane::new(
+                            child: nk::Frame::new(
                                 format!("e:f:{x}:{y}"),
                                 Corner::Pill,
                                 nk::Spacer::new(format!("e:f:{x}:{y}/s")),
                             )
+                            .glass()
                             .opacity(0.16)
                             .into(),
                         });
@@ -343,7 +344,7 @@ impl Editor {
                     over = over.layer_at(
                         r[0] + r[2] - 25.,
                         r[1] - 3.,
-                        nk::Pane::new(
+                        nk::Frame::new(
                             format!("{key}/pane"),
                             Corner::Pill,
                             nk::Button::with_child(
@@ -353,7 +354,8 @@ impl Editor {
                                 nk::DrawingArea::new(format!("{key}/s"), BADGE),
                             )
                             .enabled(!self.pending),
-                        ),
+                        )
+                        .glass(),
                     );
                 }
             }
@@ -375,12 +377,13 @@ impl Editor {
                         translate(look, "cc.grid.add"),
                         translate(look, name_key(m.id))
                     );
-                    nk::Pane::new(
+                    nk::Frame::new(
                         format!("{key}/pane"),
                         Corner::Pill,
                         nk::Button::with_child(key.clone(), text.clone(), "add", label(&key, text))
                             .enabled(fits && !self.pending),
                     )
+                    .glass()
                     .into()
                 })
                 .collect();
@@ -411,7 +414,7 @@ impl Editor {
             );
         }
         column.push(
-            nk::Pane::new(
+            nk::Frame::new(
                 "e:done/pane",
                 Corner::Pill,
                 nk::Button::with_child(DONE, toggle.clone(), "toggle", label(DONE, toggle))
@@ -419,6 +422,7 @@ impl Editor {
                     .marked(self.active)
                     .enabled(!self.pending),
             )
+            .glass()
             .into(),
         );
         let panel = nk::Column::new("e", column).gap(Space::S3);
@@ -477,7 +481,11 @@ impl Editor {
                         .into(),
                 );
             }
-            Some(nk::Pane::new("e:menu", Corner::Fixed(16), nk::Column::new("e:m", rows)).into())
+            Some(
+                nk::Frame::new("e:menu", Corner::Fixed(16), nk::Column::new("e:m", rows))
+                    .glass()
+                    .into(),
+            )
         });
         (panel.into(), menu)
     }

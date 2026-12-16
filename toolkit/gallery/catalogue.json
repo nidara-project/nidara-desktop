@@ -13,7 +13,7 @@
         {"name": "Split view", "nk": [], "gtk": "Gtk.Paned", "appkit": "NSSplitView", "swiftui": "HSplitView / NavigationSplitView", "status": "missing", "users": ""},
         {"name": "Scroll region", "nk": ["nk::Scroll"], "gtk": "Gtk.ScrolledWindow", "appkit": "NSScrollView", "swiftui": "ScrollView", "status": "view", "users": "NC, CC edit mode, Settings", "page": "scroll"},
         {"name": "Scroll bar", "nk": [], "gtk": "Gtk.Scrollbar", "appkit": "NSScroller", "swiftui": ".scrollIndicators(_:)", "status": "view", "users": "NC, Settings", "page": "scroll"},
-        {"name": "Glass region", "nk": ["nk::Pane"], "gtk": "no equivalent", "appkit": "NSVisualEffectView", "swiftui": ".glassEffect() / .background(.ultraThinMaterial)", "status": "view", "users": "NC, CC", "page": "glass"},
+        {"name": "Glass region", "nk": ["nk::Frame"], "gtk": "no equivalent", "appkit": "NSVisualEffectView", "swiftui": ".glassEffect() / .background(.ultraThinMaterial)", "status": "view", "users": "NC, CC", "page": "glass"},
         {"name": "Desktop layer", "nk": [], "gtk": "gtk4-layer-shell", "appkit": "NSWindow level", "swiftui": "no equivalent", "status": "hand", "users": "every shell surface"}
       ]
     },
@@ -122,7 +122,7 @@
         {"name": "Centre box", "nk": ["nk::Row"], "gtk": "Gtk.CenterBox", "appkit": "NSStackView (centre)", "swiftui": "HStack with Spacer on both sides", "status": "view", "users": "CC", "page": "layout"},
         {"name": "Grid", "nk": ["nk::Grid"], "gtk": "Gtk.Grid", "appkit": "NSGridView", "swiftui": "Grid / GridRow", "status": "view", "users": "CC", "page": "grid"},
         {"name": "Overlay", "nk": ["nk::Overlay"], "gtk": "Gtk.Overlay", "appkit": "subviews", "swiftui": "ZStack / .overlay", "status": "view", "users": "CC", "page": "overlay"},
-        {"name": "Frame", "nk": [], "gtk": "Gtk.Frame", "appkit": "NSBox", "swiftui": "GroupBox", "status": "missing", "users": ""},
+        {"name": "Frame", "nk": ["nk::Frame"], "gtk": "Gtk.Frame", "appkit": "NSBox", "swiftui": "GroupBox", "status": "view", "users": "this gallery", "page": "glass"},
         {"name": "Separator", "nk": [], "gtk": "Gtk.Separator", "appkit": "NSBox (separator)", "swiftui": "Divider", "status": "missing", "users": ""},
         {"name": "Spacer", "nk": ["nk::Spacer"], "gtk": "hexpand", "appkit": "flexible space", "swiftui": "Spacer", "status": "view", "users": "NC, CC", "page": "layout"},
         {"name": "Constraint layout", "nk": [], "gtk": "Gtk.ConstraintLayout", "appkit": "Auto Layout", "swiftui": "the Layout protocol", "status": "missing", "users": ""},

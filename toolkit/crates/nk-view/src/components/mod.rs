@@ -798,7 +798,7 @@ impl StateStore {
                 pane.height_floor = inner.height_floor.take();
                 pane.row_floor = std::mem::take(&mut inner.row_floor);
                 pane.presentation = true;
-                if let Kind::Pane(p) = &mut pane.kind {
+                if let Kind::Frame(p) = &mut pane.kind {
                     *p.child = inner;
                 }
                 *n = pane;
@@ -874,7 +874,7 @@ impl StateStore {
                         live.chain.pop();
                     }
                 }
-                Kind::Pane(p) => walk(&mut p.child, look, store, live, text),
+                Kind::Frame(p) => walk(&mut p.child, look, store, live, text),
                 Kind::Group(g) => walk(&mut g.child, look, store, live, text),
                 Kind::Reveal(r) => walk(&mut r.child, look, store, live, text),
                 Kind::Scroll(s) => walk(&mut s.child, look, store, live, text),
