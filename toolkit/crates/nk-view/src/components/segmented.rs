@@ -7,7 +7,7 @@ pub struct SegmentedRow {
     pub chosen: usize,
     pub action: String,
     pub disabled: bool,
-    pub shown: Vec<(usize, crate::Shown)>,
+    pub shown: Vec<(usize, crate::FixedState)>,
 }
 impl Component for SegmentedRow {
     fn contains_controls(&self) -> bool {
@@ -54,7 +54,7 @@ impl Component for SegmentedRow {
         if let Configure::Sample(i, shown) = p {
             let mut next = self.clone();
             next.shown.push((i, shown));
-            Some(Part::Segmented(next))
+            Some(Part::SegmentedControl(next))
         } else {
             None
         }

@@ -434,8 +434,8 @@ until #1072. `toolkit/CONTRACT.md` → "The platform".
 🔑 **Write `nk::`, never `Node::` (#1079, owner 2026-11-18).** Apps and the shell depend on the
 `nidara-kit` package (`toolkit/crates/nidara-kit`, lib name `nk`) and build with its types:
 `nk::Row`/`nk::Column` (not `Box`), `nk::Label`, `nk::Image`, `nk::Button` (`with_child` for any
-content), `nk::Switch`, `nk::CheckButton`, `nk::DropDown`, `nk::Segmented`, `nk::Slider`,
-`nk::Scroll`, `nk::Expander`, `nk::PageDeck` (§20), `nk::NavigationStack` (§21), `nk::Spinner` and `nk::EmptyState` (§22), `nk::ToastOverlay` (§23), `nk::Adaptive` (§24), `nk::Table` (§25), `nk::TabView` (§26) with `nk::assemblies::TabOverview` and `nk::TabButton` (§30), `.tooltip(text)` and `.pointing_tooltip(text)` (§27), `nk::PopoverButton` and `nk::Popover` (§28), `nk::ShortcutHint` and `nk::assemblies::ShortcutsDialog` (§29), `nk::assemblies::WindowChooser` (§31), `nk::Slot::painted` (§12.3), `nk::ListView`, `nk::ListRow`… (table in `VIEW.md`, "How an app
+content), `nk::Switch`, `nk::CheckButton`, `nk::DropDown`, `nk::SegmentedControl`, `nk::Slider`,
+`nk::Scroll`, `nk::Expander`, `nk::PageDeck` (§20), `nk::NavigationStack` (§21), `nk::Spinner` and `nk::EmptyState` (§22), `nk::ToastOverlay` (§23), `nk::Adaptive` (§24), `nk::Table` (§25), `nk::TabView` (§26) with `nk::assemblies::TabOverview` and `nk::TabButton` (§30), `.tooltip(text)` and `.pointing_tooltip(text)` (§27), `nk::PopoverButton` and `nk::Popover` (§28), `nk::ShortcutHint` and `nk::assemblies::ShortcutsDialog` (§29), `nk::assemblies::WindowChooser` (§31), `nk::DrawingArea::painted` (§12.3), `nk::ListView`, `nk::ListRow`… (table in `VIEW.md`, "How an app
 writes it"). One form: `new` + setters + `.into()` into a `Vec<Node>`; `use nk::prelude::*` for
 `grow`/`width`/`height`. `Node`'s constructors are crate-private. A new component is born as an
 `nk::` type in `crates/nk-view/src/widgets.rs`, never as a `Node::` function.
@@ -454,9 +454,9 @@ lays a view in part of its surface; `semantic_keys` + `request` answer a reader;
 several cards off in turn and reports once. The NC is the first consumer and the only NC:
 `apps/shell/src/nc_view.rs` (#1048), separate glass cards with the calendar as one more;
 `nc.rs` keeps only the month shown, the bulk-dismissal targets and the age and group names.
-`nk::Slider` is the Settings slider's rules (one `ValueRange`); `nk::Field` only SHOWS a
+`nk::Slider` is the Settings slider's rules (one `ValueRange`); `nk::EntryText` only SHOWS a
 field (the owner edits it, and a secret reaches the view as bullets, never its text);
-`nk::Slot::new` is room the surface paints itself, `nk::Slot::painted` room an app paints from its own painter (`VIEW.md` §12.3). The CC's detail pages are the
+`nk::DrawingArea::new` is room the surface paints itself, `nk::DrawingArea::painted` room an app paints from its own painter (`VIEW.md` §12.3). The CC's detail pages are the
 second consumer: `ccdetail.rs` keeps the detail model, and its rows act on
 release, like every nk-view control (`apps/shell/CC.md`). The CC's grid is the third:
 `nk::Grid::new` places tiles on cells the editor computes; a control can be `on` (white, content
@@ -495,7 +495,7 @@ its close on hover; the whole card one control, a swipe its close. Measures in
 surface paints (`{id}/app`, `{id}/thumb`, `{id}/hero`).
 An icon with its name under it on a square cell is `nk::assemblies::IconItem` on `nk::Grid` (#1168; Apps',
 any icon view's): one control, a themed icon or a slot its surface paints (`{key}/icon`), a dot
-`{key}/new` when new. `nk::assemblies::panel_layout` places a panel of them under a floating search: at most
+`{key}/new` when new. `nk::assemblies::icon_grid_layout` places a panel of them under a floating search: at most
 `grid.columns` × `grid.rows`, fewer on a smaller output, the same panel on any larger one; the
 grid sits inside the search's rounded ends. Measures in `toolkit/tokens/icon-grid.json`
 (`Tokens::icon_grid`). Apps lifts the search pane onto a layer of its own (`Host::lift_pane`, as a window's sidebar)
@@ -567,11 +567,11 @@ accepts a decimal point or comma. Points become logical pixels at 96 DPI before 
 the index with `Window::value`). Outside an `Window` nothing opens it — a surface hosting a
 `ViewState` itself must open the list as `Window::open_menu` does. It is a combo box with its
 options for readers even closed.
-`nk::Segmented` (§13.10) is a row of RADIOS:
+`nk::SegmentedControl` (§13.10) is a row of RADIOS:
 segment `n` reports `"{action}:{n}"` and the arrows move the choice. Plain radios next to each
 other are one group to the keys; a segmented choice is always a group of its own (its named group
 uses the row key), so rows of them may follow one another.
-`nk::Swatches` (§13.11) uses the same group rule:
+`nk::ColorSwatches` (§13.11) uses the same group rule:
 coloured radios, named by the palette and described by the group, one Tab stop, arrow choices
 reporting `"{action}:{n}"`. It paints off glass; the selected band and outer keyboard focus ring
 are separate. Read every measure, tone and disabled opacity from `choices.swatch`; the gallery
@@ -719,7 +719,7 @@ names fall back to tzdata. Missing translations for Config1 diagnostics and the
 language worker's status are logged once and use English text so Settings can
 show the failure.
 Appearance (8c) is a page module too (`appearance.rs`): its schema-control keys are ordinary
-rows; the accent is `nk::Swatches` in Config1's value order with the exported colours. Each swatch
+rows; the accent is `nk::ColorSwatches` in Config1's value order with the exported colours. Each swatch
 emits its action with `:index` and an index value, which Settings resolves against the current
 Config1 catalogue before applying `appearance.accent`. The night schedule two `nk::TimeField`s, each font an `nk::FontButton` whose press asks the window
 (`Model::take_font_request`) to run `nk::assemblies::FontDialog` modally, the answer written in points as
@@ -728,7 +728,7 @@ Wallpaper (#1146) is `wallpaper_page.rs`, after Appearance. It holds Config1's n
 keys, and no other page writes them.
 - **The picture group:** an `nk::Picture` preview and an `nk::PictureGrid` of the catalogue,
   then the picture shown if it is none of them. Below are Browse… (the file chooser), the fit
-  and the colour (`nk::Swatches` of Config1's named options; it is hidden with `fill`).
+  and the colour (`nk::ColorSwatches` of Config1's named options; it is hidden with `fill`).
 - **The screen list** shows only with one per screen. That switch has its own group, drawn
   when there is more than one output or the switch is on. With it on, every choice goes into
   the chosen screen's entry of `wallpaper.monitors`, keyed by Display1's `identity`; with it

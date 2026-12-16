@@ -7,7 +7,7 @@ pub struct SwatchRow {
     pub chosen: usize,
     pub action: String,
     pub disabled: bool,
-    pub shown: Vec<(usize, crate::Shown)>,
+    pub shown: Vec<(usize, crate::FixedState)>,
 }
 impl Component for SwatchRow {
     fn contains_controls(&self) -> bool {
@@ -53,7 +53,7 @@ impl Component for SwatchRow {
         if let Configure::Sample(i, shown) = p {
             let mut next = self.clone();
             next.shown.push((i, shown));
-            Some(Part::Swatches(next))
+            Some(Part::ColorSwatches(next))
         } else {
             None
         }

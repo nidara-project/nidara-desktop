@@ -5,7 +5,9 @@ use crate::tokens::{
     button_from, check_from, disclosure_from, dropdown_from, entry_from, scrollbar_from,
     segmented_from, slider_from, swatch_from, switch_from,
 };
-use crate::view::{Dropdown, Field, ListRow, Segmented, SidebarEntry, Slider, SliderEnd, Swatches};
+use crate::view::{
+    ColorSwatches, Dropdown, EntryState, ListRow, SegmentedControl, SidebarEntry, Slider, SliderEnd,
+};
 use nk_text::{FontSet, ParleyBackend, TextStyle};
 use serde_json::json;
 use std::sync::Arc;
@@ -1185,7 +1187,7 @@ fn the_focus_ring_is_painted_only_after_keyboard_focus_and_the_fallback_paints_w
 
 #[test]
 fn a_shown_state_holds_whatever_the_pointer_and_the_focus_do() {
-    let one = |k: &str, shown: Option<Shown>| {
+    let one = |k: &str, shown: Option<FixedState>| {
         let n =
             Node::control(k, k, k, Node::icon(format!("{k}/i"), "nd-a", 16.)).corner(Corner::Pill);
         match shown {
@@ -1199,9 +1201,9 @@ fn a_shown_state_holds_whatever_the_pointer_and_the_focus_do() {
         Node::row(
             "row",
             vec![
-                one("h", Some(Shown::Hover)),
-                one("p", Some(Shown::Press)),
-                one("f", Some(Shown::Focus)),
+                one("h", Some(FixedState::Hover)),
+                one("p", Some(FixedState::Press)),
+                one("f", Some(FixedState::Focus)),
                 one("n", None),
             ],
         ),
@@ -1990,7 +1992,7 @@ fn the_bar_shows_on_scroll_hides_after_its_delay_and_its_lane_takes_presses_and_
         "motion over the region reveals it from the next tick only"
     );
     s.button(false, now);
-    // Shown (motion over the region revealed it), the lane takes the press: it jumps there
+    // FixedState (motion over the region revealed it), the lane takes the press: it jumps there
     // and presses nothing below.
     s.tick(
         t.with_types(&types()),
@@ -3161,7 +3163,7 @@ fn field_view(shown: &str, caret: usize, anchor: usize, secret: bool) -> Node {
                     "pw",
                     "Password",
                     "join",
-                    Field {
+                    EntryState {
                         shown: shown.into(),
                         caret,
                         anchor,
@@ -3777,7 +3779,7 @@ fn band_of(
         (1100., 48.),
         room,
         controls,
-        crate::Band {
+        crate::HeaderBar {
             title: Node::text("band/title/text", "Title", style(14.)).lines(1),
             navigation,
             sidebar: "Sidebar",
@@ -3972,7 +3974,7 @@ fn a_disabled_control_draws_its_content_in_the_disabled_ink_and_a_marker_does_no
 #[test]
 fn a_content_button_is_padded_to_its_height_and_painted_by_the_view_in_the_surface_tones() {
     let t = tokens();
-    let view = |shown: Option<Shown>, enabled: bool| {
+    let view = |shown: Option<FixedState>, enabled: bool| {
         let b = Node::button("b", "Browse", "browse", style(14.)).enabled(enabled);
         let b = match shown {
             Some(s) => b.shown(s),
@@ -4003,7 +4005,7 @@ fn a_content_button_is_padded_to_its_height_and_painted_by_the_view_in_the_surfa
         "centred"
     );
     // Its fill at a point clear of the label and the border, in each state.
-    let at = |shown: Option<Shown>, enabled: bool| {
+    let at = |shown: Option<FixedState>, enabled: bool| {
         let mut s = laid(&view(shown, enabled), (300., 60.), 1.);
         let f = s.frame(&t, Instant::now());
         assert!(
@@ -4024,8 +4026,8 @@ fn a_content_button_is_padded_to_its_height_and_painted_by_the_view_in_the_surfa
     };
     let (rest, hover, press) = (
         at(None, true),
-        at(Some(Shown::Hover), true),
-        at(Some(Shown::Press), true),
+        at(Some(FixedState::Hover), true),
+        at(Some(FixedState::Press), true),
     );
     assert!(
         rest > 0,
@@ -4034,7 +4036,7 @@ fn a_content_button_is_padded_to_its_height_and_painted_by_the_view_in_the_surfa
     assert!(rest < hover && hover < press, "{rest} < {hover} < {press}");
     assert!(at(None, false) < rest, "faded while disabled");
     // Focus: shared external ring; the original border is untouched.
-    let edge = |shown: Option<Shown>| {
+    let edge = |shown: Option<FixedState>| {
         let mut s = laid(&view(shown, true), (300., 60.), 1.);
         let mut c = nk_render::Canvas::new(300, 60, 1.);
         s.frame(&t, Instant::now());
@@ -4049,7 +4051,7 @@ fn a_content_button_is_padded_to_its_height_and_painted_by_the_view_in_the_surfa
         let (x, y) = ((b[0] + b[2] / 2.) as usize, (b[1] + b[3] + 2.) as usize);
         [px[(y * 300 + x) * 4], px[(y * 300 + x) * 4 + 2]]
     };
-    let (plain, ringed) = (edge(None), edge(Some(Shown::Focus)));
+    let (plain, ringed) = (edge(None), edge(Some(FixedState::Focus)));
     // BGRA: the accent is blue.
     assert!(
         ringed[0] > ringed[1] && ringed != plain,
@@ -4095,7 +4097,7 @@ fn in_a_list_row_only_the_switch_responds_and_it_bears_the_rows_name() {
     assert_eq!(toggles.len(), 1);
     assert_eq!(toggles[0].name, "Wi-Fi");
     // Focused, its ring stands outside the track, which would cover one inside it.
-    let ring = |shown: Option<Shown>| {
+    let ring = |shown: Option<FixedState>| {
         let mut v = view.clone();
         if let Some(sh) = shown {
             v = Node::row(
@@ -4124,7 +4126,7 @@ fn in_a_list_row_only_the_switch_responds_and_it_bears_the_rows_name() {
         );
         [px[(y * 300 + x) * 4], px[(y * 300 + x) * 4 + 2]]
     };
-    let (plain, ringed) = (ring(None), ring(Some(Shown::Focus)));
+    let (plain, ringed) = (ring(None), ring(Some(FixedState::Focus)));
     // BGRA: the accent is blue.
     assert!(
         ringed[0] > ringed[1] && ringed != plain,
@@ -4333,7 +4335,7 @@ fn a_radio_group_is_one_tab_stop_and_the_arrows_move_its_choice() {
 
 #[test]
 fn a_focused_mark_rings_outside_its_border() {
-    let row = |shown: Option<Shown>| {
+    let row = |shown: Option<FixedState>| {
         let mut c = Node::check_control("m", "M", "m", true);
         if let Some(sh) = shown {
             c = c.shown(sh);
@@ -4341,7 +4343,7 @@ fn a_focused_mark_rings_outside_its_border() {
         mark_row("m", "M", c).padding(Padding::all(Space::S3))
     };
     let (s, plain) = painted(&row(None), 100, 30);
-    let (_, ringed) = painted(&row(Some(Shown::Focus)), 100, 30);
+    let (_, ringed) = painted(&row(Some(FixedState::Focus)), 100, 30);
     let r = rect(&s, "m");
     let p = (r[0] - 3., r[1] + r[3] / 2.);
     let (a, b) = (bgra(&plain, 100, p), bgra(&ringed, 100, p));
@@ -4910,14 +4912,14 @@ fn a_lifted_pane_leaves_the_windows_glass_and_paint_for_its_own_layer() {
         "go",
         Node::text("side/entry/text", "Entry", style(14.)),
     )
-    .shown(Shown::Hover);
+    .shown(FixedState::Hover);
     let page = Node::control(
         "page/button",
         "Button",
         "press",
         Node::text("page/button/text", "Button", style(14.)),
     )
-    .shown(Shown::Hover);
+    .shown(FixedState::Hover);
     let view = Node::overlay(
         "w",
         Node::row(
@@ -5257,7 +5259,7 @@ fn enter_space_and_the_arrows_open_a_dropdown_and_a_disabled_one_is_skipped() {
 #[test]
 fn a_dropdowns_trigger_is_painted_off_glass_and_uses_the_shared_external_ring() {
     let t = tokens();
-    let view = |shown: Option<Shown>| {
+    let view = |shown: Option<FixedState>| {
         let mut d = Node::dropdown(
             "d",
             Dropdown {
@@ -5283,11 +5285,11 @@ fn a_dropdowns_trigger_is_painted_off_glass_and_uses_the_shared_external_ring() 
         s2.frame(&t, Instant::now()).states.is_empty(),
         "no washes for Hyalo"
     );
-    let (_, hover) = painted(&view(Some(Shown::Hover)), 300, 40);
+    let (_, hover) = painted(&view(Some(FixedState::Hover)), 300, 40);
     assert_ne!(bgra(&rest, 300, inside), bgra(&hover, 300, inside), "hover");
     // Shared ring is beyond a clear 2px gap, leaving the border alone.
     let edge = (r[0] + r[2] + 2., r[1] + r[3] / 2.);
-    let (_, ringed) = painted(&view(Some(Shown::Focus)), 300, 40);
+    let (_, ringed) = painted(&view(Some(FixedState::Focus)), 300, 40);
     let ring = bgra(&ringed, 300, edge);
     assert!(ring[0] > 200 && ring[2] < 50, "the accent: {ring:?}");
     assert_eq!(bgra(&rest, 300, edge)[3], 0, "no ring at rest");
@@ -5295,7 +5297,7 @@ fn a_dropdowns_trigger_is_painted_off_glass_and_uses_the_shared_external_ring() 
 
 #[test]
 fn a_menu_row_is_lit_in_the_accent_and_the_chosen_one_ticked() {
-    let row = |chosen: bool, shown: Option<Shown>| {
+    let row = |chosen: bool, shown: Option<FixedState>| {
         let mut r = Node::menu_row("m", "Fast", "choose", chosen);
         if let Some(sh) = shown {
             r = r.shown(sh);
@@ -5306,13 +5308,13 @@ fn a_menu_row_is_lit_in_the_accent_and_the_chosen_one_ticked() {
     let r = rect(&s, "m");
     let left = (r[0] + 3., r[1] + r[3] / 2.);
     assert_eq!(bgra(&rest, 200, left)[3], 0, "at rest: nothing under it");
-    let (_, lit) = painted(&row(false, Some(Shown::Hover)), 200, 40);
+    let (_, lit) = painted(&row(false, Some(FixedState::Hover)), 200, 40);
     let accent = bgra(&lit, 200, left);
     assert!(
         accent[0] > 200 && accent[2] < 50,
         "lit: the accent {accent:?}"
     );
-    let (_, pressed) = painted(&row(false, Some(Shown::Press)), 200, 40);
+    let (_, pressed) = painted(&row(false, Some(FixedState::Press)), 200, 40);
     let dark = bgra(&pressed, 200, left);
     assert!(dark[0] < accent[0], "pressed: the accent darker {dark:?}");
     // The tick on its stroke's middle point, only when chosen.
@@ -5346,7 +5348,7 @@ fn sizes(chosen: usize, disabled: bool) -> Node {
             Node::button("before", "Before", "before", style(14.)),
             Node::segmented(
                 "g",
-                Segmented {
+                SegmentedControl {
                     name: "Dock size".into(),
                     options: ["Small", "Medium", "Large"].map(String::from).to_vec(),
                     chosen,
@@ -5402,7 +5404,7 @@ fn sample_colors() -> Vec<(String, nk_render::Color)> {
 fn samples(key: &str, chosen: usize, disabled: bool) -> Node {
     Node::swatches(
         key,
-        Swatches {
+        ColorSwatches {
             name: "Accent colour".into(),
             colors: sample_colors(),
             chosen,
@@ -5468,7 +5470,7 @@ fn swatches_measure_diameter_ring_and_gap_from_tokens() {
     t.swatch.gap = 12.;
     let n = Node::swatches(
         "sw",
-        Swatches {
+        ColorSwatches {
             name: "Accent".into(),
             colors: sample_colors(),
             chosen: 0,
@@ -5513,7 +5515,7 @@ fn swatches_are_one_stop_and_arrows_wrap_inside_their_own_group() {
             samples("b", 2, false),
             Node::segmented(
                 "seg",
-                Segmented {
+                SegmentedControl {
                     name: "Size".into(),
                     options: vec!["Small".into(), "Large".into()],
                     chosen: 1,
@@ -5576,7 +5578,7 @@ fn swatches_readers_and_pointer_report_named_radio_choices() {
             .all(|n| n.states.disabled)
     );
 }
-fn sample_picture(chosen: usize, disabled: bool, shown: Option<Shown>) -> Node {
+fn sample_picture(chosen: usize, disabled: bool, shown: Option<FixedState>) -> Node {
     let mut n = samples("sw", chosen, disabled);
     if let Some(shown) = shown {
         n = n.sample_state(0, shown);
@@ -5608,12 +5610,12 @@ fn swatches_paint_palette_border_selection_hover_disabled_and_outer_focus() {
     );
     let (_, plain) = painted(&sample_picture(2, false, None), 200, 70);
     assert_eq!(bgra(&plain, 200, middle(a, 3.))[3], 0);
-    let (_, hover) = painted(&sample_picture(2, false, Some(Shown::Hover)), 200, 70);
+    let (_, hover) = painted(&sample_picture(2, false, Some(FixedState::Hover)), 200, 70);
     assert!(
         (150..=155).contains(&bgra(&hover, 200, middle(a, 3.))[3]),
         "hover border"
     );
-    let (_, off) = painted(&sample_picture(0, true, Some(Shown::Hover)), 200, 70);
+    let (_, off) = painted(&sample_picture(0, true, Some(FixedState::Hover)), 200, 70);
     let alpha = bgra(&off, 200, middle(a, a[2] / 2.))[3];
     assert!((112..=117).contains(&alpha), "disabled fill alpha {alpha}");
     let alpha = bgra(&off, 200, middle(a, 1.))[3];
@@ -5621,14 +5623,14 @@ fn swatches_paint_palette_border_selection_hover_disabled_and_outer_focus() {
         (112..=117).contains(&alpha),
         "disabled selection alpha {alpha}"
     );
-    let (_, focused) = painted(&sample_picture(0, false, Some(Shown::Focus)), 200, 70);
+    let (_, focused) = painted(&sample_picture(0, false, Some(FixedState::Focus)), 200, 70);
     let at = middle(a, -3.);
     assert_eq!(bgra(&rest, 200, at)[3], 0);
     assert!(
         bgra(&focused, 200, at)[3] > 200,
         "focus clears selection band"
     );
-    let (_, off_focus) = painted(&sample_picture(0, true, Some(Shown::Focus)), 200, 70);
+    let (_, off_focus) = painted(&sample_picture(0, true, Some(FixedState::Focus)), 200, 70);
     assert_eq!(bgra(&off_focus, 200, at)[3], 0);
     let mut s = laid(&sample_picture(0, false, None), (200., 70.), 1.);
     assert!(
@@ -5693,7 +5695,7 @@ fn a_segmented_choice_is_one_tab_stop_the_arrows_move_its_choice_and_a_reader_he
             sizes(0, false),
             Node::segmented(
                 "h",
-                Segmented {
+                SegmentedControl {
                     name: "Gaming mode".into(),
                     options: ["Off", "On"].map(String::from).to_vec(),
                     chosen: 1,
@@ -5729,10 +5731,10 @@ fn a_segmented_choice_is_one_tab_stop_the_arrows_move_its_choice_and_a_reader_he
 #[test]
 fn a_segmented_choice_is_painted_off_glass_the_chosen_one_in_the_accent() {
     let t = tokens();
-    let view = |shown: &[(usize, Shown)]| {
+    let view = |shown: &[(usize, FixedState)]| {
         let mut n = Node::segmented(
             "g",
-            Segmented {
+            SegmentedControl {
                 name: "Dock size".into(),
                 options: ["Small", "Medium", "Large"].map(String::from).to_vec(),
                 chosen: 1,
@@ -5781,14 +5783,18 @@ fn a_segmented_choice_is_painted_off_glass_the_chosen_one_in_the_accent() {
         "nothing for Hyalo"
     );
     // Hover and press change the tone, the chosen one's too.
-    let (_, hover) = painted(&view(&[(0, Shown::Hover), (1, Shown::Hover)]), 400, 60);
+    let (_, hover) = painted(
+        &view(&[(0, FixedState::Hover), (1, FixedState::Hover)]),
+        400,
+        60,
+    );
     assert_ne!(px(&rest, mid(a, 5.)), px(&hover, mid(a, 5.)), "hover");
     assert_ne!(
         px(&rest, mid(b, 3.)),
         px(&hover, mid(b, 3.)),
         "the chosen one's hover"
     );
-    let (_, press) = painted(&view(&[(1, Shown::Press)]), 400, 60);
+    let (_, press) = painted(&view(&[(1, FixedState::Press)]), 400, 60);
     assert_ne!(
         px(&hover, mid(b, 3.)),
         px(&press, mid(b, 3.)),
@@ -5796,7 +5802,7 @@ fn a_segmented_choice_is_painted_off_glass_the_chosen_one_in_the_accent() {
     );
     // The ring round the whole control, never over a neighbour of the focused segment
     // (#1156): outside its two ends, and nothing new where the segments join.
-    let (_, ringed) = painted(&view(&[(1, Shown::Focus)]), 400, 60);
+    let (_, ringed) = painted(&view(&[(1, FixedState::Focus)]), 400, 60);
     for at in [mid(a, -3.), mid(c, c[2] + 3.)] {
         assert!(
             accent(px(&ringed, at)),
@@ -5818,7 +5824,7 @@ fn a_segmented_choice_is_painted_off_glass_the_chosen_one_in_the_accent() {
 fn component_bodies_rebuild_from_the_look_without_changing_the_declaration() {
     let n = Node::segmented(
         "late",
-        Segmented {
+        SegmentedControl {
             name: "Late".into(),
             options: vec!["One".into(), "Two".into()],
             chosen: 0,
@@ -5897,7 +5903,7 @@ fn adjacent_segmented_groups_do_not_join() {
     let group = |key: &str, chosen| {
         Node::segmented(
             key,
-            Segmented {
+            SegmentedControl {
                 name: key.into(),
                 options: vec!["A".into(), "B".into()],
                 chosen,
@@ -5922,7 +5928,7 @@ fn adjacent_segmented_groups_do_not_join() {
 fn a_component_rebuild_uses_the_new_type_scale_with_the_same_tokens() {
     let n = Node::segmented(
         "type",
-        Segmented {
+        SegmentedControl {
             name: "Size".into(),
             options: vec!["Wide label".into()],
             chosen: 0,
@@ -6228,7 +6234,7 @@ fn an_activatable_list_row_still_refuses_a_composed_child_with_controls() {
             action: Some("open".into()),
             trailing: Some(Node::segmented(
                 "groups",
-                Segmented {
+                SegmentedControl {
                     name: "Size".into(),
                     options: vec!["Small".into()],
                     chosen: 0,
@@ -6274,7 +6280,11 @@ fn marks_do_not_request_a_second_surface_wash() {
         Node::check_control("mark", "Check", "check", false),
         Node::radio_control("mark", "Radio", "radio", false),
     ] {
-        let view = Node::pane("pane", Corner::Token(Radius::Lg), mark.shown(Shown::Hover));
+        let view = Node::pane(
+            "pane",
+            Corner::Token(Radius::Lg),
+            mark.shown(FixedState::Hover),
+        );
         let mut s = laid(&view, (100., 40.), 1.);
         assert!(
             s.frame(&tokens(), Instant::now()).states.is_empty(),
@@ -6597,7 +6607,7 @@ fn disclosure_chevron_paints_the_settings_icon_and_changes_orientation() {
     assert_eq!(bgra(&open, 120, (98., 20.))[3], 0);
     assert!(bgra(&open, 120, (96., 22.))[3] > 0);
     assert_eq!(bgra(&closed, 120, (96., 22.))[3], 0);
-    let (_, hovered) = painted(&h(false).shown(Shown::Hover), 120, 48);
+    let (_, hovered) = painted(&h(false).shown(FixedState::Hover), 120, 48);
     assert!(
         bgra(&hovered, 120, (2., 24.))[3] > 0,
         "the whole row is lit"
@@ -7137,7 +7147,7 @@ fn a_rule_draws_the_kit_separator_and_hides_beside_a_lit_neighbour() {
         Node::row(
             "r",
             vec![
-                if lit { a.shown(Shown::Hover) } else { a },
+                if lit { a.shown(FixedState::Hover) } else { a },
                 Node::rule("line").width(4.).height(16.),
                 button("b"),
             ],
@@ -7870,12 +7880,12 @@ fn nav(pushed: bool) -> Node {
         .into()
     };
     let mut path = vec![if pushed {
-        crate::NavPage::lazy("list", "Files")
+        crate::NavigationPage::lazy("list", "Files")
     } else {
-        crate::NavPage::new("list", "Files", list())
+        crate::NavigationPage::new("list", "Files", list())
     }];
     if pushed {
-        path.push(crate::NavPage::new(
+        path.push(crate::NavigationPage::new(
             "item",
             "Properties",
             Node::text("item/line", "Size", style(14.)),

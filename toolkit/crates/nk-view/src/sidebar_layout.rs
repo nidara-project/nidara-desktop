@@ -103,7 +103,7 @@ impl SidebarLayout {
             size,
             edge,
             controls,
-            Band {
+            HeaderBar {
                 title,
                 navigation: true,
                 sidebar: if self.open() {
@@ -218,7 +218,7 @@ impl WindowChromeStyle {
         size: (f64, f64),
         edge: f64,
         controls: Option<ControlsLayout>,
-        band: Band<'_>,
+        band: HeaderBar<'_>,
     ) -> Node {
         if !band.navigation {
             return self.title_band(size, controls, band.title);
@@ -308,7 +308,7 @@ impl WindowChromeStyle {
 
 /// What the band says and can do: the page's title, the buttons' names for readers, and
 /// whether back and forward lead anywhere.
-pub struct Band<'a> {
+pub struct HeaderBar<'a> {
     pub title: Node,
     /// The sidebar's toggle and back and forward: false in a window of one page, whose band
     /// holds the title alone.

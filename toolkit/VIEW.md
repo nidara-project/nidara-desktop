@@ -29,16 +29,16 @@ the tree with `.into()`. The setters every piece has (`grow`, `width`, `height`,
 | Over a base | `nk::Overlay` |
 | Tiles on cells; a scrolled region; open and close in place | `nk::Grid`, `nk::Scroll`, `nk::Revealer` |
 | Settings' card; a piece of glass | `nk::Group`, `nk::Pane` |
-| Room; a row not built; room a surface or an app paints (§12.3) | `nk::Spacer`, `nk::Placeholder`, `nk::Slot` (`Slot::painted`, `nk::SlotFrame`) |
+| Room; a row not built; room a surface or an app paints (§12.3) | `nk::Spacer`, `nk::Placeholder`, `nk::DrawingArea` (`DrawingArea::painted`, `nk::DrawingAreaFrame`) |
 | Text; a glyph | `nk::Label`, `nk::Image` |
 | A picture at a size; pictures to choose one of | `nk::Picture`, `nk::PictureGrid` |
 | A button (labelled, or `with_child` anything) | `nk::Button` |
 | On/off; checkbox or radio | `nk::Switch`, `nk::CheckButton` |
-| One of several; one of a few; colour samples | `nk::DropDown`, `nk::Segmented`, `nk::Swatches` |
+| One of several; one of a few; colour samples | `nk::DropDown`, `nk::SegmentedControl`, `nk::ColorSwatches` |
 | A value in a range; one at a list row's end | `nk::Slider` (`nk::SliderRange`), `nk::SliderEnd` |
-| Text the kit edits; text the app edits; search | `nk::Entry`, `nk::Field`, `nk::SearchEntry` |
+| Text the kit edits; text the app edits; search | `nk::Entry`, `nk::EntryText`, `nk::SearchEntry` |
 | A header that shows what follows; a long list | `nk::Expander`, `nk::ListView` |
-| Pages of which one shows at a time (§20); pages pushed over one another (§21) | `nk::PageDeck` of `nk::DeckPage`s; `nk::NavigationStack` of `nk::NavPage`s |
+| Pages of which one shows at a time (§20); pages pushed over one another (§21) | `nk::PageDeck` of `nk::DeckPage`s; `nk::NavigationStack` of `nk::NavigationPage`s |
 | Work of unknown length; a view with nothing to show yet (§22) | `nk::Spinner`, `nk::EmptyState` |
 | A short message that goes by itself (§23) | `nk::ToastOverlay` with an `nk::Toast` |
 | A part of a view in other forms at other widths (§24) | `nk::Adaptive` |
@@ -97,9 +97,9 @@ What this table records:
 | Level | Pieces | Today |
 |---|---|---|
 | 0 | `nk-wayland` (toplevel, layer shell, popups, `nidara-layers-v1` sublayers, session lock), `nk-render`, `nk-text` (`TextStyle`, `FontFace`), `nk-a11y`, `nk-icons`, `nk-platform` (portal appearance, token exports, materials), `nk-files` | In place. → `TextStyle` and `FontFace` are re-exported to apps; they should come through a host or a widget |
-| 1 | Nodes `Stack` (`Row`, `Column`), `Grid`, `Overlay` (with its `Layer`s), `Scroll`, `Reveal`, `Text`, `Icon`, `Spacer`, `Pane` (glass), `Drawing` and `Slot` (`Painter`); `Align`, `Axis`, `Justify`, `Padding`, `Corner`, `Space`, `Ink`, `Wash`; `Key`, `Role`, `Notice`; `ViewState` with its input, focus and motion (`Activated`, `KeyInput`, `ScrollBy`, `Ticked`, `Transition`); `Tokens`, `Radii`, `Motion`, `Bezier` | `view.rs`, `state.rs`, `layout.rs`, `motion.rs`, `transition.rs`, `tokens.rs`. → `Kind::Group` ("Settings' card") is a widget: level 2, made from a level 1 box with a background. → `Kind::Control` grows with every widget: split into #1200's pieces. → `Kind::Placeholder` belongs to `ListView`. → Five ways to place: one (#1200, "The pieces a widget is made from") |
-| 2 | `Label`, `Image`, `Picture`, `Avatar`, `Spinner`, `Badge`, `ShortcutHint`; `Button`, `CheckButton`, `Switch`, `Slider`, `SliderEnd`, `Segmented`, `Swatches`, `DropDown`, `MenuButton`, `PopoverButton`, `FontButton`, `TimeField`; `Entry`, `PasswordEntry`, `SearchEntry`, `Field`; `Expander`, `Revealer`; `Group`, `ListRow`, `ListBox`, `ListView`, `Table`, `PictureGrid`, `ImageCropper`, `ColorEditor`, `Arrangement`, `Adaptive`; `TabView`, `Tab`, `TabButton`, `PageDeck`, `NavigationStack`, `SidebarList`; `Popover`, `PopupMenu` and `MenuItem`, `Tooltip`, `Toast`, `ToastOverlay`, `EmptyState`; the scroll bar | Made three ways: builders in `widgets.rs`, retained components in `components/`, and modules of their own (`popover.rs`, `popup_menu.rs`, `tooltip.rs`). → One way: #1200's component base. → ✅ `LayerMenu` is `PopupMenu` again for surfaces without popups: one menu, placed by its host. ✅ The `*_from` style loaders (`button_from`…) left the public API: the host's `Tokens` carries every widget's measures, and the six a surface with no kit host reads itself (or a test) are `TooltipStyle::from_tokens`, `TileStyle`, `IconGridStyle`, `NotificationStyle`, `PictureStyle`, `DropdownStyle` alike. → A widget reading its style from its host itself, not passed in, comes with #1200's base |
-| 3 | The floating sidebar and navigation (`nk::assemblies::SidebarLayout`); `Dialog`, `Alert`, `FontDialog`, `ColorDialog`, `ShortcutsDialog`; `FileList`, `PathBar`, `PlacesSidebar`; `TabOverview`; `WindowChooser`; `NotificationCard`; `Tile`, `SliderTile`; `IconItem`, `PanelLayout` | ✅ The sidebar assembly can be placed inside a window (`NavigationSplitView`'s role). ✅ All of them are in `nk::assemblies` (#1296 point 5), off the root beside `Button`, under today's names: #1294 decides the names (`PanelLayout` is proposed as `IconGridLayout`) |
+| 1 | Nodes `Stack` (`Row`, `Column`), `Grid`, `Overlay` (with its `Layer`s), `Scroll`, `Reveal`, `Text`, `Icon`, `Spacer`, `Pane` (glass), `Drawing` and `DrawingArea` (`Painter`); `Align`, `Axis`, `Justify`, `Padding`, `Corner`, `Space`, `Ink`, `Wash`; `Key`, `Role`, `Notice`; `ViewState` with its input, focus and motion (`Activated`, `KeyInput`, `ScrollBy`, `Ticked`, `Transition`); `Tokens`, `Radii`, `Motion`, `Bezier` | `view.rs`, `state.rs`, `layout.rs`, `motion.rs`, `transition.rs`, `tokens.rs`. → `Kind::Group` ("Settings' card") is a widget: level 2, made from a level 1 box with a background. → `Kind::Control` grows with every widget: split into #1200's pieces. → `Kind::Placeholder` belongs to `ListView`. → Five ways to place: one (#1200, "The pieces a widget is made from") |
+| 2 | `Label`, `Image`, `Picture`, `Avatar`, `Spinner`, `Badge`, `ShortcutHint`; `Button`, `CheckButton`, `Switch`, `Slider`, `SliderEnd`, `SegmentedControl`, `ColorSwatches`, `DropDown`, `MenuButton`, `PopoverButton`, `FontButton`, `TimeField`; `Entry`, `PasswordEntry`, `SearchEntry`, `EntryText`; `Expander`, `Revealer`; `Group`, `ListRow`, `ListBox`, `ListView`, `Table`, `PictureGrid`, `ImageCropper`, `ColorEditor`, `Arrangement`, `Adaptive`; `TabView`, `Tab`, `TabButton`, `PageDeck`, `NavigationStack`, `SidebarList`; `Popover`, `PopupMenu` and `MenuItem`, `Tooltip`, `Toast`, `ToastOverlay`, `EmptyState`; the scroll bar | Made three ways: builders in `widgets.rs`, retained components in `components/`, and modules of their own (`popover.rs`, `popup_menu.rs`, `tooltip.rs`). → One way: #1200's component base. → ✅ `LayerMenu` is `PopupMenu` again for surfaces without popups: one menu, placed by its host. ✅ The `*_from` style loaders (`button_from`…) left the public API: the host's `Tokens` carries every widget's measures, and the six a surface with no kit host reads itself (or a test) are `TooltipStyle::from_tokens`, `TileStyle`, `IconGridStyle`, `NotificationStyle`, `PictureStyle`, `DropdownStyle` alike. → A widget reading its style from its host itself, not passed in, comes with #1200's base |
+| 3 | The floating sidebar and navigation (`nk::assemblies::SidebarLayout`); `Dialog`, `Alert`, `FontDialog`, `ColorDialog`, `ShortcutsDialog`; `FileList`, `PathBar`, `PlacesSidebar`; `TabOverview`; `WindowChooser`; `NotificationCard`; `Tile`, `SliderTile`; `IconItem`, `IconGridLayout` | ✅ The sidebar assembly can be placed inside a window (`NavigationSplitView`'s role). ✅ All of them are in `nk::assemblies` (#1296 point 5), off the root beside `Button`, under today's names: #1294 decides the names (`IconGridLayout` is proposed as `IconGridLayout`) |
 | Host | The window (`AppWindow` with `run_single_page`; `nk::Window` and `run_window` from #1295); popups opened by a window | → Only a toplevel has one. Every other surface is hosted by hand: the shell's control centre (`cc.rs`, `ccedit.rs`, `ccdetail.rs`), launcher, notification centre and banners, and the lock screen. Each keeps its own `ViewState`, paint, reader tree, pointer and keys, and the catalogue's "Desktop layer" row says "hand". → One host for every surface kind |
 
 The public API follows the levels:
@@ -300,7 +300,7 @@ which has the most behaviour to keep, moves once the host carries its menus and 
 | Step | What | Shows in the desktop |
 |---|---|---|
 | 2a | `nk_wayland::Toplevel` → `Surface`. **`nk::HostView`**: one view on a surface (layout in a rect, motion, input, panes that take the pointer, reader nodes and requests, glass, paint). The banners and the notification centre drop their glue onto it | Nothing changes. **Done** |
-| 2b | **`nk::Host`**: a surface's views together. It routes the pointer to the view whose pane is under it, moves the keyboard focus between views, splices the reader tree, merges the glass and derives the input region. The bar's surface runs on it, and the control centre with its pages, the launcher and the bar row move to `HostView` | Nothing should change; each view is checked in the harness. **In part:** `Host` is built; the bar's banners, notification centre and control centre take the pointer through it. The control centre is one view whose tree is the page that shows, the grid (clipped to the editor's viewport) or a detail page, swapped like a navigation stack. ✅ The launcher (Apps) runs on a `Host` too: its panel is a view that takes the surface's pointer through the host and answers the reader through `HostView`. ✅ The control centre's edit mode runs on a `Host` of its own: its panel and its size menu are two views, the menu lifted onto a layer over the tiles' in Hyalo, the host routing the layer's pointer to it (no pointer translated by hand). ✅ The bar row is a view too (`apps/shell/src/bar_row.rs`, `Takes::Panes`): one `Pane` per capsule placed by an `Overlay` at barmodel's points, each item a kit `Button` holding an `Image` (a glyph, or a picture through `HostView::paint_with_glyphs`), a `Label` or a painted `Slot` (the battery, the workspace dots); the kit hit-tests, washes (Hyalo's state regions) and reads it, and an item acts on release. ✅ The bar's input region is its host's (`Host::input_region`: the row's capsules, the banners' cards, an open panel; plus the CC's panel, which is the editor's). ✅ Merged paint and glass: the bar paints its views and declares their glass through the host (`Host::paint`, `Host::glass`), each panel moved by its appearing (`Host::set_appear`). The run loop is left |
+| 2b | **`nk::Host`**: a surface's views together. It routes the pointer to the view whose pane is under it, moves the keyboard focus between views, splices the reader tree, merges the glass and derives the input region. The bar's surface runs on it, and the control centre with its pages, the launcher and the bar row move to `HostView` | Nothing should change; each view is checked in the harness. **In part:** `Host` is built; the bar's banners, notification centre and control centre take the pointer through it. The control centre is one view whose tree is the page that shows, the grid (clipped to the editor's viewport) or a detail page, swapped like a navigation stack. ✅ The launcher (Apps) runs on a `Host` too: its panel is a view that takes the surface's pointer through the host and answers the reader through `HostView`. ✅ The control centre's edit mode runs on a `Host` of its own: its panel and its size menu are two views, the menu lifted onto a layer over the tiles' in Hyalo, the host routing the layer's pointer to it (no pointer translated by hand). ✅ The bar row is a view too (`apps/shell/src/bar_row.rs`, `Takes::Panes`): one `Pane` per capsule placed by an `Overlay` at barmodel's points, each item a kit `Button` holding an `Image` (a glyph, or a picture through `HostView::paint_with_glyphs`), a `Label` or a painted `DrawingArea` (the battery, the workspace dots); the kit hit-tests, washes (Hyalo's state regions) and reads it, and an item acts on release. ✅ The bar's input region is its host's (`Host::input_region`: the row's capsules, the banners' cards, an open panel; plus the CC's panel, which is the editor's). ✅ Merged paint and glass: the bar paints its views and declares their glass through the host (`Host::paint`, `Host::glass`), each panel moved by its appearing (`Host::set_appear`). The run loop is left |
 | 2c | Menus, popovers and tooltips as widgets that ask their host for room; ✅ `LayerMenu` removed (one `PopupMenu`, on a popup or a layer). **The host holds the focus grab** (above; ✅ the bar holds it for its panels; ✅ it is `nk::Host`'s, `set_transient` / `sync_grab` / `grab_cleared`): the bar stops growing to the output (✅ it reaches its lowest glass, `Bar::reach`), and its panels, the launcher and its menus move to it. **In part:** a view asks for room under a point with `HostView::show_under` (its natural size, centred, kept inside a span), first used by the bar's volume panel (#1305), and the bar's Wi-Fi and battery panels are their own views too; ✅ a bar panel is a surface of its own: each floats on a layer of the bar's (`Host::float`), so the bar's surface stays its strip while one is open; a popup keeps inside a span with `PopoverPlacement::room` / `MenuPlacement::room` (the bar's menus keep the capsules' gap); ✅ one popup for all three: the tooltip stands on the `Shell` menus and popovers share (passive, its gap from the anchor), so placement, sizing, glass and the D5 ground are one code; ✅ the host holds an owner's list and popover, the window's tooltip (which gives way to any of them), and a popup the app opened itself with no owner in a view (`Host::hold`, `nk::Held`: the bar's system and tray menus), or one it opened for a control of a view (`Host::hold_for`: the dock's item menus and window chooser, §34). It works on a surface with no views. The dock's icons are kit pieces (`nk::ControlArea`, §34), and its menus and chooser belong to them | A click outside a panel also reaches the window under it; a panel takes the keyboard as it opens; a bar panel can be a surface of its own |
 | 2d | The lock screen on `Host`; `nk::Window` on `Host`, keeping only window controls, the title band and dialogs. **Done.** ✅ the lock screen is two views of a `Host`, the screen and its menu's list, lifted onto a layer. ✅ `nk::Window` runs on a `Host` of two views, the page and the title band: the host routes the window surface's pointer to the view under it (the band, while it is not on a layer), lifts the band onto its layer (`Host::lift`) and gives it that layer's pointer, and sends a reader's request to the view whose control it names (`Host::knows`). The window keeps its own rules over that: a press on the band where no button is moves the window, the wheel over the band scrolls the page. ✅ The sidebar's pane is lifted by the host too (`Host::lift_pane`, `sync_pane`): the layer follows where the pane is laid out, takes its glass and washes out of the view's frame, and its pointer reaches the view in the surface's coordinates. ✅ The keyboard goes through the host too: the window gives it to the page (`Host::focus`), and keys, the input method, the text field it serves and the loss of focus reach the view with it (`Host::key_event`, `ime`, `text_input`, `blur`); Escape and the history keys stay the window's rules over that. ✅ Its dropdowns' lists are `PopupMenu`'s (`open_list_popup`), no menu code of its own, and the host holds the open one (`Host::open_list`: on a popup where the surface has popups, on a layer where it has none; `close_list`, `choose`, `place_options`), as it does the lock screen's; and the open popover too (`Host::open_popover`, `close_popover`, `sync_popover`: pointing at its button, its content what the button holds now). Nothing of 2d is left in the window. Apps' search pane is lifted the same way (`sync_pane` with `shown` false while an icon is dragged). | Nothing changes |
 | 2e | The sidebar, its navigation and narrow mode live in the level 3 `SidebarLayout` assembly. **Done** (#1325): the window keeps an optional `SidebarLayout` and asks it | Nothing changes |
@@ -1017,7 +1017,7 @@ its stepping, clamping and keys are written once:
 
 ### 12.2 Text field
 
-`nk::Field::new(key, name, action, FieldState { shown, caret, anchor, secret }, style)`: one line of text being
+`nk::EntryText::new(key, name, action, EntryState { shown, caret, anchor, secret }, style)`: one line of text being
 typed. nk-view **shows** it (its text, the caret and the selection), focuses it, gives the input
 method the caret's rect and gives readers the field. It does **not edit** it: the text belongs to
 whoever owns it, which edits it with its own rules. In Settings that is `nk-text`'s `Editor`; in
@@ -1044,19 +1044,19 @@ the CC does not rewrite them.
 
 ### 12.3 Painted slot
 
-`nk::Slot::new(key, size)`: room the surface draws in itself, for what is neither text nor glyph:
+`nk::DrawingArea::new(key, size)`: room the surface draws in itself, for what is neither text nor glyph:
 an app's or a notice's picture (the NC does this today by key, `nc_view.rs` `artwork`), the
 battery ring, the resource gauges, a media cover, a clipboard thumbnail. `nk-view` places it,
 clips it and gives its opacity (§6, §7); the surface paints it after the view, at that opacity
 (`nk-render` `push_opacity`). A slot is not a control and has no hover; a control can hold one.
 
-**An app paints one itself (#1273).** `nk::Slot::painted(key, name, (width, height), paint)` is
+**An app paints one itself (#1273).** `nk::DrawingArea::painted(key, name, (width, height), paint)` is
 room an app draws in (`Gtk.DrawingArea`, SwiftUI's `Canvas`, AppKit's `draw(_:)`): a chart, a
 waveform, a canvas, a game. The painter is part of the view the app builds, so it works the same
 in an `Window`, in `nk::run_window` and on a shell surface, with no identifier to supply.
 
 - **What the painter is given.** `paint(canvas, frame)` draws with `nk-render` in surface
-  coordinates, from `SlotFrame::origin`, at `SlotFrame::size` as laid out (a slot that
+  coordinates, from `DrawingAreaFrame::origin`, at `DrawingAreaFrame::size` as laid out (a slot that
   `.grow()`s, or sits in a column, is wider than asked). `scale` is there for lines that must
   fall on whole device pixels; `ink` is the window's `nk::InkStyle` (its text inks, accent and
   surface), so what the app draws follows the mode and the accent. The canvas is already cut to
@@ -1598,7 +1598,7 @@ for neither.
 
 ### 13.10 Segmented choice
 
-`nk::Segmented::new(key, name, action, options, chosen)`: one choice of a few, all shown side by side, the chosen one in the
+`nk::SegmentedControl::new(key, name, action, options, chosen)`: one choice of a few, all shown side by side, the chosen one in the
 accent (GTK's linked toggle buttons, `NSSegmentedControl`); a list row ends with it (§13.6).
 Settings' dock size and gaming mode presets are this.
 
@@ -1627,7 +1627,7 @@ Not carried yet: segments with icons, and a segment disabled alone; Settings ask
 
 ### 13.11 Colour swatches
 
-`nk::Swatches::new(key, name, action, colors, chosen)`
+`nk::ColorSwatches::new(key, name, action, colors, chosen)`
 shows named `(String, Color)` samples as circles. The application supplies the palette and
 rebuilds with the chosen index; the gallery reads its palette and names from
 `Exports::colors` (`accentOrder`, `accents` and `accentNames`, from `toolkit/tokens/palette.json`), retaining the product order.
@@ -2168,7 +2168,7 @@ in the shell asks for them.
 `nk::PageDeck::new(key, visible, pages)` shows one page of several (`Gtk.Stack`,
 `Adw.ViewStack`, `NSTabView` without tabs, a `switch` in a SwiftUI `body`). Each page is an
 `nk::DeckPage`: `new(key, content)` for the page on show, `lazy(key)` for the others, so a deck
-of ten pages builds one. What switches it is the app's: a `Segmented` (#1275's
+of ten pages builds one. What switches it is the app's: a `SegmentedControl` (#1275's
 `Adw.ViewSwitcher`), a sidebar, an action; the deck only holds the pages.
 
 - **In the tree it is a vertical stack** (`Kind::Stack` with `deck: Some(Deck)`) holding the page
@@ -2198,8 +2198,8 @@ comes in: only the page on show is in the tree.
 
 `nk::NavigationStack::new(key, path)` shows the top of a path of pages pushed one over another
 (`Adw.NavigationView`, SwiftUI's `NavigationStack`). The path is the app's: a `Vec` of
-`nk::NavPage`s, bottom first, the last one on top with its content (`NavPage::new(key, title,
-content)`), the ones under it `NavPage::lazy(key, title)`. Pushing is appending to it, going back
+`nk::NavigationPage`s, bottom first, the last one on top with its content (`NavigationPage::new(key, title,
+content)`), the ones under it `NavigationPage::lazy(key, title)`. Pushing is appending to it, going back
 is popping.
 
 - **It is a page deck (§20) that slides.** The pages under the top keep their retained state,

@@ -523,7 +523,7 @@ pub struct Control {
     /// A state it shows whatever the pointer and the focus do (VIEW.md §13.3). Only the
     /// gallery sets it, to show a component's states side by side; a live control has none.
     #[serde(default)]
-    pub shown: Option<Shown>,
+    pub shown: Option<FixedState>,
     pub part: Option<Box<crate::components::Part>>,
     pub child: Box<Node>,
 }
@@ -543,7 +543,7 @@ impl Control {
 }
 /// Colour samples: one radio group, each choice reports `"{action}:{n}"`.
 #[derive(Clone, Debug)]
-pub struct Swatches {
+pub struct ColorSwatches {
     pub name: String,
     pub colors: Vec<(String, nk_render::Color)>,
     pub chosen: usize,
@@ -554,7 +554,7 @@ pub struct Swatches {
 /// A segmented choice (VIEW.md §13.10, GTK's linked toggle buttons): one choice of a few, all
 /// shown side by side, the chosen one in the accent. Choosing one reports `"{action}:{n}"`.
 #[derive(Clone, Debug)]
-pub struct Segmented {
+pub struct SegmentedControl {
     /// What a reader calls the group: its row's title, said with each segment.
     pub name: String,
     pub options: Vec<String>,
@@ -578,7 +578,7 @@ pub struct Dropdown {
 
 /// A state a control can be shown in for good (`Control::shown`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Shown {
+pub enum FixedState {
     Hover,
     Press,
     Focus,
@@ -590,7 +590,7 @@ fn yes() -> bool {
 /// What a text field shows (VIEW.md §12.2). The owner of the text edits it; the view only
 /// shows it. A secret field is handed over as its bullets, never its text.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Field {
+pub struct EntryState {
     pub shown: String,
     /// The caret and the selection's other end, as byte offsets into `shown`.
     pub caret: usize,
@@ -1315,10 +1315,10 @@ impl Node {
     /// that the arrows move the choice and Tab stops at it once. Segment `n` is keyed
     /// `"{key}/{n}"` and reports `"{action}:{n}"` when it is chosen; its measures, tones and
     /// font arrive with the layout look (the exported `choices.segmented` and type scale).
-    pub(crate) fn segmented(key: impl Into<Key>, s: Segmented) -> Self {
+    pub(crate) fn segmented(key: impl Into<Key>, s: SegmentedControl) -> Self {
         Self::drawing(
             key,
-            crate::Part::Segmented(crate::components::SegmentedRow {
+            crate::Part::SegmentedControl(crate::components::SegmentedRow {
                 name: s.name,
                 options: s.options,
                 chosen: s.chosen,
@@ -1329,10 +1329,10 @@ impl Node {
         )
     }
     /// A row of colour samples, with the exported swatch geometry and independent radio membership.
-    pub(crate) fn swatches(key: impl Into<Key>, s: Swatches) -> Self {
+    pub(crate) fn swatches(key: impl Into<Key>, s: ColorSwatches) -> Self {
         Self::drawing(
             key,
-            crate::Part::Swatches(crate::components::SwatchRow {
+            crate::Part::ColorSwatches(crate::components::SwatchRow {
                 name: s.name,
                 colors: s
                     .colors
@@ -1484,7 +1484,7 @@ impl Node {
         key: impl Into<Key>,
         name: impl Into<String>,
         action: impl Into<String>,
-        field: Field,
+        field: EntryState,
         style: TextStyle,
     ) -> Self {
         let key = key.into();
@@ -1525,7 +1525,7 @@ impl Node {
         }
         self
     }
-    pub(crate) fn sample_state(mut self, index: usize, shown: Shown) -> Self {
+    pub(crate) fn sample_state(mut self, index: usize, shown: FixedState) -> Self {
         if let Kind::Drawing(d) = &mut self.kind {
             *d.part = d
                 .part
@@ -1732,7 +1732,7 @@ impl Node {
         self
     }
     /// Shows a control in `state` for good: the gallery's states side by side (§13.3).
-    pub(crate) fn shown(mut self, state: Shown) -> Self {
+    pub(crate) fn shown(mut self, state: FixedState) -> Self {
         if let Kind::Control(c) = &mut self.kind {
             c.shown = Some(state);
         }

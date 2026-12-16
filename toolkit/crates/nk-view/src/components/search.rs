@@ -10,7 +10,7 @@ pub struct Search {
     pub disabled: bool,
     /// Gallery-only stable keyboard-focus sample of the inner editor.
     #[serde(default)]
-    pub shown: Option<(usize, crate::Shown)>,
+    pub shown: Option<(usize, crate::FixedState)>,
     /// The list that holds this field's suggestions: Down in the field goes to its first row,
     /// Up on that row comes back.
     #[serde(default)]

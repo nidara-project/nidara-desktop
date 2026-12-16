@@ -667,7 +667,7 @@ mod tests {
                 "dock.menu.close-window",
             ]
         );
-        // Shown as confirmed, but not writable here.
+        // FixedState as confirmed, but not writable here.
         assert!(!rows[7].enabled);
         c.can_launch = false;
         assert_eq!(

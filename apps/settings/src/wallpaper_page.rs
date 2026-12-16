@@ -596,7 +596,7 @@ impl Rows<'_> {
                     "color",
                     &title,
                     self.line(self.target(COLOR), "settings.wallpaper.color.desc")?,
-                    nk::Swatches::new(
+                    nk::ColorSwatches::new(
                         "wallpaper/color",
                         &title,
                         "wallpaper:color",

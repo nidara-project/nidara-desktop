@@ -1140,8 +1140,8 @@ fn grid_tree(
 }
 
 /// Room of `px`, for a measure of the tiles' own the spacing scale has no step for.
-fn strut(key: String, px: f64) -> nk::Slot {
-    nk::Slot::new(key, px)
+fn strut(key: String, px: f64) -> nk::DrawingArea {
+    nk::DrawingArea::new(key, px)
 }
 
 /// `child` laid in the middle of the tile, both ways.
@@ -1200,7 +1200,7 @@ fn tile_view(
                     nk::Column::new(
                         k(&format!("gauge{n}")),
                         vec![
-                            nk::Slot::new(k(&format!("ring{n}")), ring).into(),
+                            nk::DrawingArea::new(k(&format!("ring{n}")), ring).into(),
                             strut(k(&format!("under{n}")), 3.).into(),
                             text(
                                 &format!("name{n}"),
@@ -1233,7 +1233,7 @@ fn tile_view(
                     nk::Column::new(
                         k("stack"),
                         vec![
-                            nk::Slot::new(k("glyph"), style.icon).into(),
+                            nk::DrawingArea::new(k("glyph"), style.icon).into(),
                             strut(k("under"), 3.).into(),
                             text("percent", percent, style.title, 400.).into(),
                         ],
@@ -1247,7 +1247,7 @@ fn tile_view(
                     nk::Column::new(
                         k("stack"),
                         vec![
-                            nk::Slot::new(k("glyph"), 56.).into(),
+                            nk::DrawingArea::new(k("glyph"), 56.).into(),
                             strut(k("under"), 3.).into(),
                             text("percent", percent, style.title, 400.).into(),
                             nk::Row::new(
@@ -1273,7 +1273,7 @@ fn tile_view(
                     k("row"),
                     vec![
                         strut(k("lead"), 18.).into(),
-                        nk::Slot::new(k("glyph"), style.icon).into(),
+                        nk::DrawingArea::new(k("glyph"), style.icon).into(),
                         strut(k("gap"), 16.).into(),
                         nk::Column::new(
                             k("texts"),

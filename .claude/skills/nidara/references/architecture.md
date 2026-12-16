@@ -2835,7 +2835,7 @@ publication, not as a reader saying a number the control cannot show (#882, tool
 ## Native toolkit radio groups
 
 This and the range-control paragraph after it describe `nk-widgets`, deleted in #1103 8z (d6);
-the kit's are `nk::Segmented`, `nk::CheckButton`, `nk::Swatches` and `nk::Slider` in `nk-view`.
+the kit's are `nk::SegmentedControl`, `nk::CheckButton`, `nk::ColorSwatches` and `nk::Slider` in `nk-view`.
 The traps they record still apply.
 
 One component, two looks (#882): the segmented/preset choice and the accent swatches are both

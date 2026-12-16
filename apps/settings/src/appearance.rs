@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Settings → Appearance on `Window` (#1103 step 8c). Its keys with a schema control are
 //! ordinary rows (`Model::items`); this module draws the rest from the kit: the accent as
-//! `nk::Swatches`, the last of them a custom colour that opens `nk::assemblies::ColorDialog`,
+//! `nk::ColorSwatches`, the last of them a custom colour that opens `nk::assemblies::ColorDialog`,
 //! the night light's schedule as two `nk::TimeField`s, and each font as an
 //! `nk::FontButton` that opens `nk::assemblies::FontDialog`. The wallpaper is not here: it has a page
 //! of its own (#1146), `wallpaper_page`.
@@ -200,7 +200,7 @@ impl Row<'_> {
                 key,
                 &title,
                 subtitle,
-                nk::Swatches::new(
+                nk::ColorSwatches::new(
                     format!("key/{key}"),
                     &title,
                     "appearance:accent",

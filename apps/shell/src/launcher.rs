@@ -28,7 +28,7 @@ use crate::menu::Label;
 use crate::model::App;
 use crate::popup::Look;
 use nidara_shell_ipc::drag;
-use nk::assemblies::PanelLayout;
+use nk::assemblies::IconGridLayout;
 use nk::{Activated, Align, Cell, Corner, Node, Padding, Space, Widget};
 use nk_render::{Canvas, ImageFit};
 use nk_text::{Rect, TextStyle};
@@ -157,7 +157,7 @@ pub struct Launcher {
     /// layer, the reader, the paint kept from frame to frame.
     surface: nk::LayerSurface,
     kit: Option<Kit>,
-    layout: Option<PanelLayout>,
+    layout: Option<IconGridLayout>,
     blur_layer: Option<LayerId>,
     layers_failed: bool,
     /// A press on a tile: which (its place in `all`), where, its serial; a drag once it
@@ -327,11 +327,11 @@ impl Launcher {
 
     /// The view: the panel's glass, the grid scrolling to its edges, and the search
     /// floating over its top.
-    fn view(&self, l: &PanelLayout, base: &TextStyle) -> Option<Node> {
+    fn view(&self, l: &IconGridLayout, base: &TextStyle) -> Option<Node> {
         let s = self.style()?;
         let look = self.look.as_ref()?;
         let text = |k: &'static str| look.text_of(&Label::Key(k));
-        let strut = |k: &str, px: f64| -> Node { nk::Slot::new(k, px).into() };
+        let strut = |k: &str, px: f64| -> Node { nk::DrawingArea::new(k, px).into() };
         let (top, side, bottom) = l.pad;
         let body: Node = if self.shown.is_empty() && self.answered.is_some() {
             nk::Column::new(
@@ -445,7 +445,8 @@ impl Launcher {
         if self.size.0 == 0 {
             return;
         }
-        let l = nk::assemblies::panel_layout(&s, (f64::from(self.size.0), f64::from(self.size.1)));
+        let l =
+            nk::assemblies::icon_grid_layout(&s, (f64::from(self.size.0), f64::from(self.size.1)));
         self.layout = Some(l);
         let Some(base) = self.look.as_ref().map(|look| look.base.clone()) else {
             return;

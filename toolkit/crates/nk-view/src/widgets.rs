@@ -16,8 +16,8 @@ use crate::components::{
 pub use crate::components::{ControlArea, ControlRange, CountBadge, ProgressBar, Shape, hand_over};
 use crate::tokens::Space;
 use crate::view::{
-    Align, Cell, Corner, Ink, Justify, Key, Kind, Node, Padding, Role, Shown, SliderEnd as EndSpec,
-    Wash,
+    Align, Cell, Corner, FixedState, Ink, Justify, Key, Kind, Node, Padding, Role,
+    SliderEnd as EndSpec, Wash,
 };
 use crate::{Part, Value};
 use nk_text::TextStyle;
@@ -110,8 +110,8 @@ macro_rules! control_setters {
             description(text: impl Into<String>);
             /// Drawn only while `pane` is hovered or holds the focus.
             revealed_with(pane: impl Into<Key>);
-            /// Shown in `state` for good: the gallery's states side by side.
-            shown(state: Shown);
+            /// FixedState in `state` for good: the gallery's states side by side.
+            shown(state: FixedState);
             /// The pointer passes through it; keys and readers still reach it.
             keys_only();
             corner(corner: Corner);
@@ -213,12 +213,12 @@ impl PageDeck {
 /// One page of a [NavigationStack]: its key, its title, and its content when it is on top.
 #[derive(Clone, Debug)]
 #[must_use]
-pub struct NavPage {
+pub struct NavigationPage {
     key: Key,
     title: String,
     page: Option<Node>,
 }
-impl NavPage {
+impl NavigationPage {
     pub fn new(key: impl Into<Key>, title: impl Into<String>, page: impl Into<Node>) -> Self {
         Self {
             key: key.into(),
@@ -246,14 +246,14 @@ widget!(
 impl NavigationStack {
     /// `path` is bottom first; its last page is on top and must carry its content. The window's
     /// frame gives it a back button and a title.
-    pub fn new(key: impl Into<Key>, path: Vec<NavPage>) -> Self {
+    pub fn new(key: impl Into<Key>, path: Vec<NavigationPage>) -> Self {
         Self(Self::deck(key.into(), path).0)
     }
     /// The same, with its own header for where no frame gives one (a dialog): a back button
     /// named after the page under the top one, which reports `back`, and the top page's title.
     pub fn with_header(
         key: impl Into<Key>,
-        path: Vec<NavPage>,
+        path: Vec<NavigationPage>,
         back: impl Into<String>,
         title: TextStyle,
         label: TextStyle,
@@ -293,7 +293,7 @@ impl NavigationStack {
                 .into(),
         )
     }
-    fn deck(key: Key, path: Vec<NavPage>) -> (Node, Vec<String>) {
+    fn deck(key: Key, path: Vec<NavigationPage>) -> (Node, Vec<String>) {
         let Some(top) = path.last() else {
             crate::diagnostics::critical(format!("navigation stack {} has no page", key.0));
             return (Node::spacer(format!("{}/missing", key.0)), vec![]);
@@ -1167,7 +1167,7 @@ impl PictureGrid {
     }
     setters! {
         /// Gallery fixture: tile `index` shown in `shown` for good.
-        sample_state(index: usize, shown: Shown);
+        sample_state(index: usize, shown: FixedState);
     }
 }
 /// What an image cropper keeps: a square of the picture, in its own pixels.
@@ -1322,21 +1322,21 @@ widget!(
     /// Room painted by whoever made it, never a control. `new` is a square the surface paints
     /// itself by key (a picture, a mark, a gauge); `painted` is room an app paints from its own
     /// painter (`Gtk.DrawingArea`, SwiftUI's `Canvas`): a chart, a waveform, a canvas, a game.
-    Slot
+    DrawingArea
 );
-impl Slot {
+impl DrawingArea {
     pub fn new(key: impl Into<Key>, size: f64) -> Self {
         Self(Node::slot(key, size))
     }
     /// `size` wide and tall (`.grow()` takes the room its stack has left), drawn by `paint`
-    /// with `nk-render` in surface coordinates, from `SlotFrame::origin`. The canvas is cut to
+    /// with `nk-render` in surface coordinates, from `DrawingAreaFrame::origin`. The canvas is cut to
     /// what of the slot shows and faded with it already. `name` is what a reader calls the
     /// image it is (empty for decoration); `paint` must draw the same for the same data.
     pub fn painted(
         key: impl Into<Key>,
         name: impl Into<String>,
         size: (f64, f64),
-        paint: impl Fn(&mut nk_render::Canvas, &crate::SlotFrame) + 'static,
+        paint: impl Fn(&mut nk_render::Canvas, &crate::DrawingAreaFrame) + 'static,
     ) -> Self {
         Self(Node::drawing(
             key,
@@ -1588,9 +1588,9 @@ impl PopoverButton {
 widget!(
     /// One choice of a few, all shown side by side, the chosen one in the accent (GTK's linked
     /// toggle buttons). Segment `n` reports `"{action}:{n}"`.
-    Segmented
+    SegmentedControl
 );
-impl Segmented {
+impl SegmentedControl {
     pub fn new(
         key: impl Into<Key>,
         name: impl Into<String>,
@@ -1600,7 +1600,7 @@ impl Segmented {
     ) -> Self {
         Self(Node::segmented(
             key,
-            crate::view::Segmented {
+            crate::view::SegmentedControl {
                 name: name.into(),
                 options,
                 chosen,
@@ -1611,7 +1611,7 @@ impl Segmented {
     }
     pub fn enabled(mut self, on: bool) -> Self {
         if let Kind::Drawing(d) = &mut self.0.kind
-            && let Part::Segmented(s) = d.part.as_mut()
+            && let Part::SegmentedControl(s) = d.part.as_mut()
         {
             s.disabled = !on;
         }
@@ -1619,14 +1619,14 @@ impl Segmented {
     }
     setters! {
         /// Gallery fixture: segment `index` shown in `shown` for good.
-        sample_state(index: usize, shown: Shown);
+        sample_state(index: usize, shown: FixedState);
     }
 }
 widget!(
     /// Colour samples, one radio group; choice `n` reports `"{action}:{n}"`.
-    Swatches
+    ColorSwatches
 );
-impl Swatches {
+impl ColorSwatches {
     pub fn new(
         key: impl Into<Key>,
         name: impl Into<String>,
@@ -1636,7 +1636,7 @@ impl Swatches {
     ) -> Self {
         Self(Node::swatches(
             key,
-            crate::view::Swatches {
+            crate::view::ColorSwatches {
                 name: name.into(),
                 colors,
                 chosen,
@@ -1647,14 +1647,14 @@ impl Swatches {
     }
     pub fn enabled(mut self, on: bool) -> Self {
         if let Kind::Drawing(d) = &mut self.0.kind
-            && let Part::Swatches(s) = d.part.as_mut()
+            && let Part::ColorSwatches(s) = d.part.as_mut()
         {
             s.disabled = !on;
         }
         self
     }
     setters! {
-        sample_state(index: usize, shown: Shown);
+        sample_state(index: usize, shown: FixedState);
     }
 }
 /// What a slider holds: a value in a range, and how the value is said.
@@ -1728,17 +1728,17 @@ impl From<SliderEnd> for Node {
 widget!(
     /// One line of text the app owns and edits itself: what it shows, its caret and selection.
     /// A secret one is handed over as its bullets, never its text.
-    Field
+    EntryText
 );
-/// What a `Field` shows.
-pub use crate::view::Field as FieldState;
-impl Field {
+/// What an `EntryText` shows.
+pub use crate::view::EntryState;
+impl EntryText {
     /// `action` is its Enter.
     pub fn new(
         key: impl Into<Key>,
         name: impl Into<String>,
         action: impl Into<String>,
-        state: FieldState,
+        state: EntryState,
         style: TextStyle,
     ) -> Self {
         Self(Node::field(key, name, action, state, style))
@@ -1768,7 +1768,7 @@ impl Entry {
             _ => None,
         }
     }
-    /// Shown, dimmed, while it is empty.
+    /// FixedState, dimmed, while it is empty.
     pub fn placeholder(mut self, text: impl Into<String>) -> Self {
         if let Some(e) = self.editable() {
             e.placeholder = text.into();
@@ -1963,7 +1963,7 @@ impl SearchEntry {
         self
     }
     /// Gallery fixture: its part `index` (0 the entry, 1 the clear button) shown in `shown`.
-    pub fn sample_state(mut self, index: usize, shown: Shown) -> Self {
+    pub fn sample_state(mut self, index: usize, shown: FixedState) -> Self {
         self.search.shown = Some((index, shown));
         self
     }
@@ -1986,7 +1986,7 @@ pub struct Expander {
     disclosure: Disclosure,
     content: Option<Node>,
     enabled: bool,
-    shown: Option<Shown>,
+    shown: Option<FixedState>,
 }
 impl Expander {
     pub fn new(
@@ -2017,7 +2017,7 @@ impl Expander {
         self
     }
     /// Gallery fixture: its header shown in `state` for good.
-    pub fn shown(mut self, state: Shown) -> Self {
+    pub fn shown(mut self, state: FixedState) -> Self {
         self.shown = Some(state);
         self
     }
@@ -2060,7 +2060,7 @@ pub struct ListView<'a, S: ListSource + ?Sized> {
     height: Option<f64>,
     width: Option<f64>,
     enabled: bool,
-    shown: Option<Shown>,
+    shown: Option<FixedState>,
 }
 impl<'a, S: ListSource + ?Sized> ListView<'a, S> {
     /// `count` rows of `row_height`, `selected` chosen; `changed` is reported when the choice
@@ -2111,7 +2111,7 @@ impl<'a, S: ListSource + ?Sized> ListView<'a, S> {
         self
     }
     /// Gallery fixture: shown in `state` for good.
-    pub fn shown(mut self, state: Shown) -> Self {
+    pub fn shown(mut self, state: FixedState) -> Self {
         self.shown = Some(state);
         self
     }
@@ -2314,7 +2314,7 @@ pub struct ListRow {
     row: crate::view::ListRow,
     role: Option<Role>,
     marked: Option<bool>,
-    shown: Option<Shown>,
+    shown: Option<FixedState>,
 }
 impl ListRow {
     pub fn new(key: impl Into<Key>, title: impl Into<String>, title_style: TextStyle) -> Self {
@@ -2367,7 +2367,7 @@ impl ListRow {
         self
     }
     /// Gallery fixture: an activatable row shown in `state` for good.
-    pub fn shown(mut self, state: Shown) -> Self {
+    pub fn shown(mut self, state: FixedState) -> Self {
         self.shown = Some(state);
         self
     }
@@ -2552,7 +2552,7 @@ pub struct SidebarEntry {
     entry: crate::view::SidebarEntry,
     glyph_size: f64,
     width: Option<f64>,
-    shown: Option<Shown>,
+    shown: Option<FixedState>,
     enabled: bool,
     value: Option<Value>,
 }
@@ -2601,7 +2601,7 @@ impl SidebarEntry {
         self
     }
     /// Gallery fixture: shown in `state` for good.
-    pub fn shown(mut self, state: Shown) -> Self {
+    pub fn shown(mut self, state: FixedState) -> Self {
         self.shown = Some(state);
         self
     }

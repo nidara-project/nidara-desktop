@@ -432,7 +432,7 @@ impl LockView {
         let types = &self.kit.look().types;
         let shared = self.world.shared.lock().unwrap();
         let (date, time) = self.moment();
-        let strut = |k: &str, px: f64| -> Node { nk::Slot::new(k, px).into() };
+        let strut = |k: &str, px: f64| -> Node { nk::DrawingArea::new(k, px).into() };
         let mut children: Vec<Node> = vec![
             strut("lock/top", m.clock_top),
             nk::Label::new(

@@ -3,8 +3,8 @@
 //! the Control Center's, and any surface's that lays controls on a grid (a widget, a player).
 //! `toolkit/tokens/tile.json` holds every measure; the surface says only what a tile is.
 use crate::{
-    Align, Button, Column, Corner, Image, Ink, Justify, Key, Label, Node, Overlay, Padding, Pane,
-    Role, Row, Slider, SliderRange, Slot, Space, Spacer, prelude::*, tokens::TileStyle,
+    Align, Button, Column, Corner, DrawingArea, Image, Ink, Justify, Key, Label, Node, Overlay,
+    Padding, Pane, Role, Row, Slider, SliderRange, Space, Spacer, prelude::*, tokens::TileStyle,
 };
 use nk_text::TextStyle;
 
@@ -147,19 +147,22 @@ fn sized(base: &TextStyle, size: f32, weight: f32) -> TextStyle {
 }
 
 fn strut(key: String, px: f64) -> Node {
-    Slot::new(key, px).into()
+    DrawingArea::new(key, px).into()
 }
 
 /// A glyph of `size` centred in a box of `room`.
 fn boxed(key: String, name: &str, size: f64, room: f64, ink: Ink) -> Node {
-    Overlay::new(format!("{key}/box"), Slot::new(format!("{key}/room"), room))
-        .layer(
-            Align::Center,
-            Align::Center,
-            Padding::default(),
-            Image::new(key, name, size).ink(ink),
-        )
-        .into()
+    Overlay::new(
+        format!("{key}/box"),
+        DrawingArea::new(format!("{key}/room"), room),
+    )
+    .layer(
+        Align::Center,
+        Align::Center,
+        Padding::default(),
+        Image::new(key, name, size).ink(ink),
+    )
+    .into()
 }
 
 fn centred(key: String, child: Node) -> Node {
@@ -234,11 +237,11 @@ impl Tile<'_> {
         let (s, id) = (self.style, &self.id);
         let k = |part: &str| format!("{id}/{part}");
         match self.size {
-            TileSize::Single => Slot::new(k("cover"), s.cell).into(),
+            TileSize::Single => DrawingArea::new(k("cover"), s.cell).into(),
             TileSize::Wide | TileSize::Full => {
                 let mut row = vec![
                     strut(k("lead"), s.picture_lead),
-                    Slot::new(k("cover"), s.picture_wide).into(),
+                    DrawingArea::new(k("cover"), s.picture_wide).into(),
                     strut(k("gap"), s.picture_gap),
                     self.titles(title, subtitle).into(),
                 ];
@@ -268,7 +271,7 @@ impl Tile<'_> {
                 let mut col = vec![
                     Row::new(
                         k("art"),
-                        vec![Slot::new(k("cover"), s.picture_square).into()],
+                        vec![DrawingArea::new(k("cover"), s.picture_square).into()],
                     )
                     .justify(Justify::Center)
                     .into(),
@@ -444,7 +447,7 @@ impl From<SliderTile<'_>> for Node {
                 k("fill"),
                 vec![
                     strut(k("top"), s.tall_top),
-                    Slot::new(k("value"), s.tall_value).into(),
+                    DrawingArea::new(k("value"), s.tall_value).into(),
                     Spacer::new(k("middle")).into(),
                     Image::new(k("icon"), t.icons.2.as_str(), s.icon).into(),
                     strut(k("bottom"), s.tall_bottom),
@@ -492,7 +495,7 @@ impl From<SliderTile<'_>> for Node {
                         Ink::Dim,
                     ),
                     strut(k("gap"), s.slider_gap),
-                    Slot::new(k("value"), s.slider_value).into(),
+                    DrawingArea::new(k("value"), s.slider_value).into(),
                     strut(k("end"), s.slider_lead),
                 ],
             )

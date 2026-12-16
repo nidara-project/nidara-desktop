@@ -92,7 +92,7 @@ pub use color_plane::{ColorPlane, Hsv};
 pub use control_area::{ControlArea, ControlRange};
 pub use count_badge::CountBadge;
 pub use cropper::{Crop, CropArea, Cropper};
-pub use painted::{Painted, Painter, SlotFrame};
+pub use painted::{DrawingAreaFrame, Painted, Painter};
 pub use picture::Picture;
 pub use picture_grid::{PictureGrid, PictureTile};
 pub use progress_bar::ProgressBar;
@@ -524,8 +524,8 @@ pub enum Part {
     ColorPlane(ColorPlane),
     Switch(Switch),
     Check(Check),
-    Segmented(SegmentedRow),
-    Swatches(SwatchRow),
+    SegmentedControl(SegmentedRow),
+    ColorSwatches(SwatchRow),
     Surface(Surface),
     Slider(SliderControl),
     SliderRow(SliderRow),
@@ -591,8 +591,8 @@ impl Part {
             Self::ColorPlane(c) => c,
             Self::Switch(c) => c,
             Self::Check(c) => c,
-            Self::Segmented(c) => c,
-            Self::Swatches(c) => c,
+            Self::SegmentedControl(c) => c,
+            Self::ColorSwatches(c) => c,
             Self::Surface(c) => c,
             Self::Slider(c) => c,
             Self::SliderRow(c) => c,

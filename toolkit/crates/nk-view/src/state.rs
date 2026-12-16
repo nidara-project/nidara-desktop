@@ -10,7 +10,7 @@ use crate::layout::{Layouter, Measured, Placed, Rect, TextCache, What, unique_te
 use crate::motion::{MotionState, SWIPE_CLAIM};
 use crate::scrollbar::{BarGeometry, ScrollBar};
 use crate::tokens::Tokens;
-use crate::view::{Key, Node, Role, Shown};
+use crate::view::{FixedState, Key, Node, Role};
 use nk_a11y::{Action, Bounds, NodeId, Tree};
 use nk_render::Canvas;
 use nk_wayland::{Group, MaterialRect, Pane, Shadow, StateRegion, Tone};
@@ -1090,11 +1090,11 @@ impl ViewState {
         let c = self.control(owner);
         let key = Some(&self.placed[owner].key);
         Interaction {
-            hover: self.hover.as_ref() == key || c.shown == Some(Shown::Hover),
+            hover: self.hover.as_ref() == key || c.shown == Some(FixedState::Hover),
             pressed: (self.press.as_ref() == key && self.hover.as_ref() == key)
-                || c.shown == Some(Shown::Press),
+                || c.shown == Some(FixedState::Press),
             focus_ring: (self.focus_visible && self.focus.as_ref() == key)
-                || c.shown == Some(Shown::Focus),
+                || c.shown == Some(FixedState::Focus),
             enabled: self.enabled(owner),
             marked: c.selected(),
         }
@@ -1483,7 +1483,7 @@ impl ViewState {
         self.placed[i].visible().is_some() && self.unhidden(i)
     }
 
-    /// Shown, or only scrolled out of its region's view: still on the page, where focus
+    /// FixedState, or only scrolled out of its region's view: still on the page, where focus
     /// scrolls it back. A modal's launcher may be that, activated through accessibility
     /// rather than under the pointer. Under a reveal it has to show.
     pub(crate) fn on_page(&self, i: usize) -> bool {

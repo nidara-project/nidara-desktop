@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
-//! `nk::Slot::painted` (#1273): room an app paints itself, its frame, its cut, its reader and
+//! `nk::DrawingArea::painted` (#1273): room an app paints itself, its frame, its cut, its reader and
 //! the repaint of only its rectangle when its drawing changes.
 use crate::tests::{backend, tokens, types};
 use crate::*;
@@ -9,8 +9,8 @@ const RED: [u8; 4] = [0, 0, 255, 255];
 
 /// A bar chart of `bars` (each a share of the slot's height), one bar per value, drawn from
 /// the slot's bottom; what the painter was given is kept in `seen`.
-fn chart(bars: Vec<f64>, seen: Rc<RefCell<Vec<SlotFrame>>>) -> Slot {
-    Slot::painted("chart", "Downloads this week", (120., 60.), move |c, f| {
+fn chart(bars: Vec<f64>, seen: Rc<RefCell<Vec<DrawingAreaFrame>>>) -> DrawingArea {
+    DrawingArea::painted("chart", "Downloads this week", (120., 60.), move |c, f| {
         seen.borrow_mut().push(*f);
         let [x, y, w, h] = f.rect();
         let step = w / bars.len() as f64;
@@ -108,7 +108,7 @@ fn the_painter_draws_in_its_slot_from_the_frame_it_is_given() {
 #[test]
 fn a_slot_that_grows_is_painted_at_the_size_it_was_laid_out() {
     let seen = Rc::new(RefCell::new(Vec::new()));
-    let row = |slot: Slot| page(Row::new("row", vec![slot.into()]));
+    let row = |slot: DrawingArea| page(Row::new("row", vec![slot.into()]));
     paint(
         &mut Default::default(),
         &row(chart(vec![1.], seen.clone())),
@@ -131,7 +131,7 @@ fn a_slot_that_grows_is_painted_at_the_size_it_was_laid_out() {
 
 #[test]
 fn what_the_painter_draws_past_its_slot_is_cut() {
-    let view = page(Slot::painted("big", "", (40., 40.), |c, f| {
+    let view = page(DrawingArea::painted("big", "", (40., 40.), |c, f| {
         let [x, y, ..] = f.rect();
         c.rect(
             nk_text::Rect {
@@ -205,7 +205,7 @@ fn a_reader_hears_an_image_with_its_name_and_description_unless_a_control_holds_
             "Seven days, highest on Friday".to_owned()
         )]
     );
-    let decoration = Slot::painted("mark", "", (20., 20.), |_, _| {});
+    let decoration = DrawingArea::painted("mark", "", (20., 20.), |_, _| {});
     assert!(images(&page(decoration)).is_empty(), "decoration is silent");
     let held = Button::with_child("open", "Open the chart", "open", chart(vec![1.], seen));
     assert!(
