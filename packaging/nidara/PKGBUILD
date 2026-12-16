@@ -251,27 +251,24 @@ build() {
 
   lib/nidara-host/build.sh "$PWD/build/nidara-host"
 
-  # The kit's and the shell's sheets (mirrors install.sh §4).
+  # The kit's sheet and modules (mirrors install.sh §3).
   # `npm install`, not `npm ci`: the lockfile is deliberately NOT committed (see
   # the repo's .gitignore). Only sass + lucide-static resolve from the registry,
   # both build-time-only — the bundler itself is the system `esbuild`.
-  cd ui/shell
+  cd ui/lib
   npm install
-  # The kit's sheet, loaded at runtime by the shell, greeter and lock in the same
-  # provider as their own (tech-debt #108 phase 2). The installer still compiles
-  # its own copy in until the ISO is published.
-  npx sass --no-charset ../lib/nidara-kit/styles/kit.scss ../lib/nidara-kit/kit.css
-  sed -i '/@charset/d' ../lib/nidara-kit/kit.css
-  npx sass --no-charset style.scss style.css
-  sed -i '/@charset/d' style.css
-  # The kit's modules (#108 phase 3): shell, greeter and lock import them at
-  # runtime from /usr/share/nidara-kit/js. The installer does NOT (below).
-  node ../../scripts/bundle.mjs kit ../lib/nidara-kit/build/js
-  # No TS shell bundle since #685: it ran only in the Hyprland session. Its sheet and
-  # assets stay: Settings is built from ui/shell and the icon theme lives in its assets.
+  # The kit's sheet. The installer still compiles its own copy in until the ISO
+  # is published.
+  npx sass --no-charset nidara-kit/styles/kit.scss nidara-kit/kit.css
+  sed -i '/@charset/d' nidara-kit/kit.css
+  # The kit's modules (#108 phase 3), installed at /usr/share/nidara-kit/js. The
+  # installer does NOT import them (below).
+  node ../../scripts/bundle.mjs kit nidara-kit/build/js
+  # No TS shell since #685, and no sheet of its own since #1204: nothing installed
+  # reads one.
 
   # No GJS Settings since #1103 8z: Settings is the native application, built below.
-  # What the native Settings reads besides Config1 (toolkit/PHASE1.md D4): its pages, strings
+  # What the native Settings reads besides Config1 (toolkit/PHASE1.md D4): its strings
   # and tokens, exported from the same sources, with their format version. The tokens
   # compile with the sass `npm install` just put here (no download inside build()).
   node --experimental-strip-types ../../scripts/export-settings-data.mjs ../../build/settings-data
@@ -437,8 +434,7 @@ package_nidara-desktop() {
   # The native Settings' data (PHASE1.md D4), version file included.
   install -dm755 "$pkgdir/usr/share/nidara/settings-data"
   cp -r --no-preserve=mode build/settings-data/. "$pkgdir/usr/share/nidara/settings-data/"
-  install -Dm644 ui/shell/style.css "$pkgdir/usr/share/nidara/ui/shell/style.css"
-  # The icon theme and the brand mark: the repo's assets/ (ui/shell and ui/installer reach it as ../../assets).
+  # The icon theme and the brand mark: the repo's assets/ (ui/installer reaches it as ../../assets).
   cp -r --no-preserve=mode assets "$pkgdir/usr/share/nidara/assets"
   # The theme where themes are found (Settings, theme authors), without a second copy.
   install -dm755 "$pkgdir/usr/share/icons"

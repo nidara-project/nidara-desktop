@@ -106,9 +106,9 @@ if (mode === "kit") {
         format: "esm",
         platform: "neutral",
         target: TARGET,
-        // The shell's tsconfig: `target: ES2020` is what keeps useDefineForClassFields
+        // ui/lib's tsconfig: `target: ES2020` is what keeps useDefineForClassFields
         // OFF, and the kit has GObject subclasses (see bundle.sh's header).
-        tsconfig: join(REPO, "ui/shell/tsconfig.json"),
+        tsconfig: join(REPO, "ui/lib/tsconfig.json"),
         external: GJS_EXTERNALS,
         logLevel: "warning",
     })

@@ -217,7 +217,7 @@ build_local_nidara_pkg() {
     tar -C "$REPO_DIR" -czf "$pdir/nidara-desktop-$pkgver.tar.gz" \
         --exclude='./.git' --exclude='./session/target' \
         --exclude='./lib/nidara-host/build' --exclude='./build/nidara-host' \
-        --exclude='./ui/shell/node_modules' --exclude='./ui/shell/@girs' \
+        --exclude='./ui/lib/node_modules' --exclude='./ui/shell/node_modules' --exclude='./ui/shell/@girs' \
         --exclude='./ui/settings/build' --exclude='./ui/shell/build' \
         --exclude='./hyalo/target' --exclude='./toolkit/target' \
         --exclude='./packaging/nidara/src' --exclude='./packaging/nidara/pkg' \
@@ -439,14 +439,11 @@ sudo ldconfig
 # 3. Build the Nidara UI bundle
 # ─────────────────────────────────────────────────────────────────────────────
 echo "[3/5] Building Nidara UI..."
-cd "$REPO_DIR/ui/shell"
+cd "$REPO_DIR/ui/lib"
 npm install
-# The kit's sheet first: the shell, greeter and lock load it at runtime, in the
-# same provider as their own (tech-debt #108 phase 2, ui/lib/nidara-kit/platform/kit-css.ts).
-npx sass --no-charset ../lib/nidara-kit/styles/kit.scss ../lib/nidara-kit/kit.css && sed -i '/@charset/d' ../lib/nidara-kit/kit.css
-npx sass --no-charset style.scss style.css && sed -i '/@charset/d' style.css
-# The kit's modules (#108 phase 3): the shell, greeter and lock load them at
-# runtime from /usr/share/nidara-kit/js instead of carrying a copy each.
+# The kit's sheet (ui/lib/nidara-kit/platform/kit-css.ts loads it at runtime).
+npx sass --no-charset nidara-kit/styles/kit.scss nidara-kit/kit.css && sed -i '/@charset/d' nidara-kit/kit.css
+# The kit's modules (#108 phase 3), installed at /usr/share/nidara-kit/js.
 node "$REPO_DIR/scripts/bundle.mjs" kit "$REPO_DIR/ui/lib/nidara-kit/build/js"
 
 # Dev mode: generate the git-ignored @girs/ GI typings so typecheck + editor
@@ -454,7 +451,7 @@ node "$REPO_DIR/scripts/bundle.mjs" kit "$REPO_DIR/ui/lib/nidara-kit/build/js"
 # (regenerable, ~58MB); system mode doesn't typecheck so it's skipped.
 if [ "$MODE" = "dev" ]; then
     echo "  Generating @girs/ TypeScript typings..."
-    [ -d @girs ] || "$REPO_DIR/scripts/gen-types.sh" .
+    ( cd "$REPO_DIR/ui/shell" && { [ -d @girs ] || "$REPO_DIR/scripts/gen-types.sh" .; } )
 fi
 
 # No GJS Settings since #1103 8z: Settings is the native application, built with the
@@ -463,7 +460,7 @@ cd "$REPO_DIR"
 # What the native Settings reads besides Config1 (toolkit/PHASE1.md D4), as the PKGBUILD
 # exports it: pages, strings and tokens with their format version.
 node --experimental-strip-types "$REPO_DIR/scripts/export-settings-data.mjs" "$REPO_DIR/build/settings-data"
-SASS="$REPO_DIR/ui/shell/node_modules/.bin/sass" \
+SASS="$REPO_DIR/ui/lib/node_modules/.bin/sass" \
     node --experimental-strip-types "$REPO_DIR/scripts/export-tokens.mjs" "$REPO_DIR/build/settings-data"
 
 
@@ -540,10 +537,11 @@ sudo rm -f /usr/lib/nidara/nidara-settings
 # Replaced whole, so a file the export no longer writes does not linger.
 sudo rm -rf /usr/share/nidara/settings-data
 sudo cp -r "$REPO_DIR/build/settings-data" /usr/share/nidara/settings-data
-sudo cp "$REPO_DIR/ui/shell/style.css" /usr/share/nidara/ui/shell/
+# The old shell's sheet: nothing reads it since #1204.
+sudo rm -rf /usr/share/nidara/ui/shell
 # Static assets (the icon theme, the brand mark): the repo's assets/ is /usr/share/nidara/assets,
-# so a path relative to ui/shell or ui/installer finds them in both (core/Paths.ts).
-sudo rm -rf /usr/share/nidara/ui/shell/assets /usr/share/nidara/assets
+# so a path relative to ui/installer finds them in both.
+sudo rm -rf /usr/share/nidara/assets
 sudo cp -r "$REPO_DIR/assets" /usr/share/nidara/assets
 
 # The Nidara icon theme (#587) lives inside assets/ — the only copy of those

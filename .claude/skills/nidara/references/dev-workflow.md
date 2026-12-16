@@ -224,8 +224,8 @@ Super+Shift+R                            # reload UI in a graphical session
 tail -f "$XDG_RUNTIME_DIR/nidara-ui.log"  # logs (per-user; falls back to /tmp)
 killall nidara-shell                              # nuke stale GJS holding the old UI
 ./scripts/gen-types.sh                  # (re)generate @girs/ typings — see below
-cd ui/shell && npm run typecheck        # needs @girs/
-cd ui/shell && npm run build            # SCSS + the kit's modules + scripts/bundle.sh --kit-external (needs the `esbuild` package)
+cd ui/shell && npx --yes -p typescript@5.7.3 tsc --noEmit -p tsconfig.json   # needs @girs/
+cd ui/lib && npm install && npm run build   # the kit's sheet + modules (needs the `esbuild` package); sass lives here since #1204
 nidara-ipc toggleAppGrid                # send an IPC command
 ```
 

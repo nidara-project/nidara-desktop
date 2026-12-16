@@ -15,7 +15,7 @@ and fails if the committed small variant is not exactly what `sync` would write 
 CI runs that, so a drawing changed in one size and forgotten in the other cannot
 land.
 
-`add` converts a stroke SVG (a Lucide icon, typically: `ui/shell/node_modules/
+`add` converts a stroke SVG (a Lucide icon, typically: `ui/lib/node_modules/
 lucide-static/icons/<name>.svg`) into both sizes under an `nd-` name. Then add the
 name's row to the theme's `SPEC.md`, the list —
 `scripts/ci/icon-registry-check.mjs` fails until the row and the drawing agree. A
