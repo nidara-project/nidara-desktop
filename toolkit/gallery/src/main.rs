@@ -19,7 +19,8 @@ mod table_page;
 mod tabs_page;
 mod tooltip_page;
 
-use nk::{Activated, BACK, FORWARD, Glyphs, SidebarLabels, Window, WindowContent, WindowStyle};
+use nk::assemblies::SidebarLayout;
+use nk::{Activated, Glyphs, SidebarLabels, Window, WindowContent, WindowStyle};
 use nk_platform::{exports::Exports, portal::Portal};
 use nk_text::{FontSet, ParleyBackend};
 use nk_wayland::{Application, Event, Frame, Material, Options, Result, Surface, WindowBackground};
@@ -131,15 +132,15 @@ impl Gallery {
             return;
         }
         match action {
-            BACK if self.at > 0 => {
+            SidebarLayout::BACK if self.at > 0 => {
                 self.at -= 1;
                 return self.show(self.history[self.at]);
             }
-            FORWARD if self.at + 1 < self.history.len() => {
+            SidebarLayout::FORWARD if self.at + 1 < self.history.len() => {
                 self.at += 1;
                 return self.show(self.history[self.at]);
             }
-            BACK | FORWARD => return,
+            SidebarLayout::BACK | SidebarLayout::FORWARD => return,
             _ => {}
         }
         // The check's control (scripts/ci/nk-gallery-check.py): the samples stop answering.

@@ -192,13 +192,25 @@ fn debounce_sends_only_the_latest_value_and_navigation_cancels_held_work() {
     m.flush(&mut f, &e, now + Duration::from_secs(1));
     assert!(f.sent.is_empty());
     assert!(
-        m.activate(action(nk::BACK, None), false, &mut f, &e, now)
-            .unwrap()
+        m.activate(
+            action(nk::assemblies::SidebarLayout::BACK, None),
+            false,
+            &mut f,
+            &e,
+            now
+        )
+        .unwrap()
     );
     assert_eq!(m.selected(), Some("one"));
     assert!(
-        m.activate(action(nk::FORWARD, None), false, &mut f, &e, now)
-            .unwrap()
+        m.activate(
+            action(nk::assemblies::SidebarLayout::FORWARD, None),
+            false,
+            &mut f,
+            &e,
+            now
+        )
+        .unwrap()
     );
     assert_eq!(m.selected(), Some("two"));
 }
@@ -711,7 +723,7 @@ fn the_top_bar_page_writes_its_items_tray_and_clock() {
         assert!(text.contains(expected), "{expected}");
     }
     assert_eq!(clock.title, e.text("settings.bar.item.clock").unwrap());
-    act(&mut m, &mut f, nk::BACK, None);
+    act(&mut m, &mut f, nk::assemblies::SidebarLayout::BACK, None);
     let bar = format!("{:?}", m.page(&host, &f.session, &e).unwrap().content);
     for expected in [
         "bar/row/clock",
@@ -794,9 +806,9 @@ fn the_apps_hub_leads_only_to_subpages_drawn_here_and_none_is_in_the_sidebar() {
     // An app's own page is under App icons, as its sidebar entry and Back say.
     act(&mut m, &mut f, "page:apps/icons/firefox.desktop");
     assert_eq!(m.selected(), Some("apps/icons/firefox.desktop"));
-    act(&mut m, &mut f, nk::BACK);
+    act(&mut m, &mut f, nk::assemblies::SidebarLayout::BACK);
     assert_eq!(m.selected(), Some("apps/icons"));
-    act(&mut m, &mut f, nk::BACK);
+    act(&mut m, &mut f, nk::assemblies::SidebarLayout::BACK);
     assert_eq!(m.selected(), Some("apps"));
     act(&mut m, &mut f, "page:apps/default");
     assert_eq!(m.selected(), Some("apps/default"));
@@ -808,7 +820,7 @@ fn the_apps_hub_leads_only_to_subpages_drawn_here_and_none_is_in_the_sidebar() {
     assert!(
         format!("{:?}", defaults.content).contains(e.text("settings.autostart.loading").unwrap())
     );
-    act(&mut m, &mut f, nk::BACK);
+    act(&mut m, &mut f, nk::assemblies::SidebarLayout::BACK);
     assert_eq!(m.selected(), Some("apps"));
     act(&mut m, &mut f, "page:apps/autostart");
     act(&mut m, &mut f, "page:apps/autostart/add");
@@ -822,7 +834,7 @@ fn the_apps_hub_leads_only_to_subpages_drawn_here_and_none_is_in_the_sidebar() {
     assert!(
         format!("{:?}", picker.content).contains(e.text("settings.autostart.loading").unwrap())
     );
-    act(&mut m, &mut f, nk::BACK);
+    act(&mut m, &mut f, nk::assemblies::SidebarLayout::BACK);
     assert_eq!(m.selected(), Some("apps/autostart"));
 }
 
@@ -1236,15 +1248,27 @@ fn a_failed_page_build_leaves_sidebar_and_history_available() {
     let sidebar = format!("{:?}", fallback.sidebar);
     assert!(sidebar.contains("page:one") && sidebar.contains("page:two"));
     assert!(fallback.can_back);
-    m.activate(action(nk::BACK, None), false, &mut f, &e, now)
-        .unwrap();
+    m.activate(
+        action(nk::assemblies::SidebarLayout::BACK, None),
+        false,
+        &mut f,
+        &e,
+        now,
+    )
+    .unwrap();
     assert_eq!(m.selected(), Some("one"));
     let recovered = m.page_or_unavailable(&host, &f.session, &e);
     assert!(format!("{:?}", recovered.content).contains("set:switch"));
     assert!(recovered.can_forward);
     e.pages[1].groups[0].i18n = None;
-    m.activate(action(nk::FORWARD, None), false, &mut f, &e, now)
-        .unwrap();
+    m.activate(
+        action(nk::assemblies::SidebarLayout::FORWARD, None),
+        false,
+        &mut f,
+        &e,
+        now,
+    )
+    .unwrap();
     assert_eq!(m.selected(), Some("two"));
     let recovered = m.page_or_unavailable(&host, &f.session, &e);
     assert!(format!("{:?}", recovered.content).contains("set:switch"));

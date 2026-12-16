@@ -25,7 +25,7 @@ from the model. `ViewState` keeps what lasts between rebuilds:
 fading, then markers. Every other shown control follows at rest, with alpha 0. Hyalo shows a
 new region id at once and eases a known one, so a region declared at rest is what lets a hover
 fade in. Hyalo also draws only the first eight lit regions over a shape, so no pane is given
-more than eight (`BUDGET`). The overflow is dropped and logged once. A control with
+more than eight (`Frame::BUDGET`). The overflow is dropped and logged once. A control with
 `Wash::None` declares nothing, and a control revealed with a pane declares nothing while it
 is hidden.
 
