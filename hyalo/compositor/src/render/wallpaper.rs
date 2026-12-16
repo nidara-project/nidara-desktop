@@ -306,7 +306,7 @@ struct Running {
 }
 
 /// The user's wallpaper as saved, or the default. `HYALO_WALLPAPER` names another, for a
-/// nested Hyalo whose home is a throwaway one (hyalo/scripts/sandboxed-shell.sh).
+/// nested Hyalo whose home is a throwaway one.
 pub fn saved() -> Wallpaper {
     if let Some(path) = std::env::var_os("HYALO_WALLPAPER").map(PathBuf::from).filter(|p| p.is_absolute()) {
         return Wallpaper::only(path);

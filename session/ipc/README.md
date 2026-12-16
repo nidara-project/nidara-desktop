@@ -40,8 +40,8 @@ or an unambiguous app/title substring. Ambiguity fails instead of choosing an
 arbitrary window. Focus is read back before reporting success. Native window
 lists retain the CLI's address/class/workspace/at/size shape. Workspaces retain
 id/name/monitor/windows/active/special. Screenshot uses the focused output and
-an absolute destination. Its default remains `/tmp/nidara-shot-…png`, preserving
-the TS default in `ui/shell/app.ts`. `/tmp` can be tmpfs/RAM; callers needing a
+an absolute destination. Its default remains `/tmp/nidara-shot-…png`, as the
+TS shell's was. `/tmp` can be tmpfs/RAM; callers needing a
 persistent file should supply an absolute on-disk destination. Relative wallpaper paths are resolved in the caller;
 file:// URIs remain accepted by Config1. Wallpaper transition then current are
 two separate Apply calls: a later failure does not roll the transition back.

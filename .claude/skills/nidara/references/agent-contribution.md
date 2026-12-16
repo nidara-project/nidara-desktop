@@ -23,9 +23,9 @@ before making changes. It answers two questions:
 
 > **Current paths only.** The desktop is Rust: the shell, Settings and the lock screen live in
 > `apps/`, their settings in the session daemon's `Config1` (`session/daemon/src/config/`).
-> `ui/shell/` and `ui/settings/` are old TypeScript SOURCE that is no longer built or installed;
-> editing it, or `config-entries.ts`, changes nothing on a running desktop (`AGENTS.md` → "Current
-> and historical paths"). Before you rely on a command, check it against what is installed:
+> The old TypeScript shell and Settings were deleted in #1204; where this guide names a TS file
+> (`ui/shell/…`, `core/…`, `config-entries.ts`), read it as history (`AGENTS.md` → "Current and
+> historical paths"). Before you rely on a command, check it against what is installed:
 > `nidara-ipc listActions` marks each action this session does not serve `"available": false`.
 > Building an app of your own on the kit is not this guide: see `references/porting.md`.
 

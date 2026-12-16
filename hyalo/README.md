@@ -53,7 +53,6 @@ Never against the live session: these run Hyalo in a window of a **headless** `c
 real GPU, and screenshot it.
 
     scripts/headless-shot.sh out.png 5 gtk4-widget-factory
-    scripts/headless-shell.sh out.png 25          # the real shell, sealed off (sandboxed-shell.sh)
 
 `HYALO_CONTROL` (a FIFO) feeds pointer and key events straight to the seat — synthetic motion
 through a headless host never reaches a nested window. Verbs in `compositor/src/control.rs`.

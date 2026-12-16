@@ -5,6 +5,13 @@ patterns are known tradeoffs with reasons. **Keep this file honest:** when you c
 debt, add it; when you resolve an item, move it to `tech-debt-resolved.md` (keeping its number)
 and leave its line in the index at the bottom of this file. It must match reality.
 
+> ⚠️ **The TS shell and the TS Settings were deleted in #1204** (`ui/shell/`, `ui/settings/`).
+> Items that only concern that shell are moot; they stay until someone moves them to `tech-debt-resolved.md`. Where it names one of their files (`core/…`, `surfaces/…`, `common/…`, a `.tsx`,
+> `Status.ts`, `style.css` in `ui/shell`), or a probe under `scripts/dev/` that no longer exists,
+> it is history: keep the reason it records, never look for the file or run the command. What
+> runs today is Rust: the shell in `apps/shell/`, Settings in `apps/settings/`, the kit in
+> `toolkit/` (`toolkit/VIEW.md`), the session daemon in `session/`.
+
 **This file is what is still OWED.** It holds three genres, and they are not the same thing:
 
 - **Open debt** — work still to do (#2, #62, #63, #80, #82, #85…).

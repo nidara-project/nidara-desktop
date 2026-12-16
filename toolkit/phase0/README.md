@@ -193,9 +193,9 @@ clients: `nk-wayland` uses positioned reads, never `read_to_end`, so opening a
 second window cannot consume the compositor's keymap. The independent negative
 controls open several clients in sequence and also catch that regression.
 
-Phase 0's palette resolves the existing dark startup `--nidara-*` tokens from
-`ui/shell/styles/_base.scss` at build time. It is not a second colour table or a
-live appearance implementation; the portal and appearance model are phase 1.
+Phase 0's palette asks the colour rules (`nk_platform::colors::tokens`) for the
+dark startup `--nidara-*` tokens with the first accent. It is not a second colour
+table or a live appearance implementation; the portal and appearance model are phase 1.
 
 Context updates caused by `done` use text-input-v3's `input_method` change cause;
 keyboard/pointer changes use `other`. Marking the IME's own echo as external can

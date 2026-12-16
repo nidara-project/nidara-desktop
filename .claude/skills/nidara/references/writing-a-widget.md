@@ -1,8 +1,7 @@
 # Writing a widget
 
-> ⚠️ **This page describes the old TypeScript shell**, whose source stays in `ui/shell/` but is no
-> longer built or installed. A file added to `ui/shell/widgets/` changes nothing on a running
-> desktop. In the Rust shell a bar item is a `bar::Widget` with its source in `status.rs`
+> ⚠️ **This page describes the old TypeScript shell**, deleted in #1204: `ui/shell/widgets/`
+> and everything it names below no longer exist. In the Rust shell a bar item is a `bar::Widget` with its source in `status.rs`
 > (`apps/shell/BAR.md` → "Sources"), and a Control Center tile is an entry of `cclayout.rs`'s
 > registry (`apps/shell/CC.md`). The rule below, a widget never names where it is drawn, still
 > holds there.

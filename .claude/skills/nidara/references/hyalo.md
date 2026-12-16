@@ -8,6 +8,13 @@ nidara-login; Hyprland is no longer shipped. The comparisons with Hyprland below
 number and behaviour came from. Build and run instructions are in `hyalo/README.md` — this file
 is the WHY and the traps.
 
+> ⚠️ **The TS shell and the TS Settings were deleted in #1204** (`ui/shell/`, `ui/settings/`).
+> A few passages here still name that shell's side of Hyalo's protocols. Where it names one of their files (`core/…`, `surfaces/…`, `common/…`, a `.tsx`,
+> `Status.ts`, `style.css` in `ui/shell`), or a probe under `scripts/dev/` that no longer exists,
+> it is history: keep the reason it records, never look for the file or run the command. What
+> runs today is Rust: the shell in `apps/shell/`, Settings in `apps/settings/`, the kit in
+> `toolkit/` (`toolkit/VIEW.md`), the session daemon in `session/`.
+
 🔴 **Hyalo's Rust is NOT rustfmt-formatted: never run `cargo fmt` in `hyalo/`.** It is written with
 long lines on purpose, and `cargo fmt` rewrites ~70 files (2026-11-02, caught before commit). CI
 checks formatting only for `toolkit/` and `session/` (`ci.yml`, `cargo fmt … --check`); here,
@@ -39,8 +46,8 @@ match the file you are in by hand.
 | `config/hyalo/hyalo.toml` | the shipped defaults, autostart included |
 | `bin/nidara-hyalo-session`, `config/wayland-sessions/nidara-hyalo.desktop` | the preview session |
 | `crates/nidara-hyalo-ipc` | the IPC's types, socket and client, shared by Hyalo and every Rust client (below) |
-| `ui/shell/core/hyalo-ipc.ts`, `ui/shell/core/Displays.ts` | the shell's side (below) |
-| `ui/lib/nidara-kit/platform/material.ts`, `ui/lib/nidara-kit/platform/glass-material.ts` | the glass's client half: the shapes, and THE material's numbers — one for every bundle; the shell's `core/CompositorGlass.ts` and the lock's `app.ts` only say Reduce transparency and the panels' blur (below) |
+| `apps/shell/src/hyalo.rs` | the shell's side: the window list the dock reads, from Hyalo's event stream (the TS shell's `core/hyalo-ipc.ts` went in #1204) |
+| `ui/lib/nidara-kit/platform/material.ts`, `ui/lib/nidara-kit/platform/glass-material.ts` | the glass's client half: the shapes, and THE material's numbers — one for every bundle; the Rust programs read the same numbers from the export (`tokens/glass.json`, `nk-platform`) |
 
 ## The IPC's types are one crate (#1071)
 
@@ -3027,9 +3034,9 @@ waits for wrong geometry to be **published**, not merely armed: require
 for the wrong response, then failure of the same speech assertion. Do not count
 an unapplied mutation, infrastructure failure or previous utterance as evidence.
 
-- Never against the live session. `hyalo/scripts/headless-shot.sh` and `headless-shell.sh` run
-  Hyalo in a window of a HEADLESS `cage` on the real GPU (the real shell sealed off by
-  `sandboxed-shell.sh`), with `HYALO_CONTROL` for input and `nidara-hyalo msg screenshot` for
+- Never against the live session. `hyalo/scripts/headless-shot.sh` runs
+  Hyalo in a window of a HEADLESS `cage` on the real GPU (the TS shell's sealed-off harness,
+  `headless-shell.sh`, went with it in #1204), with `HYALO_CONTROL` for input and `nidara-hyalo msg screenshot` for
   pictures. `HYALO_CONTROL` keys go through the same path as a keyboard's, bindings included
   (`key`, `keydown`, `keyup` take evdev codes; `press`/`release` for buttons), so a binding can
   be tested headless. A test config must not bind anything that reaches the live session
