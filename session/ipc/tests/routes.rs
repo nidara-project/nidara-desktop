@@ -114,7 +114,7 @@ fn stderr(out: &std::process::Output) -> String {
 }
 
 #[test]
-fn ts_verbatim_and_native_never_retry_into_ts() {
+fn the_ts_route_is_gone_and_native_never_calls_it() {
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(1)
         .enable_all()
@@ -139,15 +139,8 @@ fn ts_verbatim_and_native_never_retry_into_ts() {
         Err(Error::Unavailable(_))
     ));
     let out = bus.cli(&["--session=ts", "--", "setConfig", "key", "spaces %s", "-1"]);
-    assert!(out.status.success(), "{}", stderr(&out));
-    assert_eq!(
-        String::from_utf8(out.stdout).unwrap(),
-        "{\"verbatim\": \"%s \\n ü\"}\n"
-    );
-    assert_eq!(
-        calls.lock().unwrap()[0],
-        ["setConfig", "key", "spaces %s", "-1"]
-    );
+    assert_eq!(out.status.code(), Some(2));
+    assert!(stderr(&out).contains("#1204"), "{}", stderr(&out));
     let out = bus.cli(&["toggleCC", "keyboard"]);
     assert_eq!(out.status.code(), Some(1));
     assert!(stderr(&out).contains("AccessDenied"), "{}", stderr(&out));
@@ -164,10 +157,9 @@ fn ts_verbatim_and_native_never_retry_into_ts() {
     }
     let out = bus.cli(&["--session=rust", "settingsWallpaper", "preview", "fade"]);
     assert!(stderr(&out).contains("Unavailable"));
-    assert_eq!(
-        calls.lock().unwrap().len(),
-        1,
-        "native routes must not retry via legacy Request"
+    assert!(
+        calls.lock().unwrap().is_empty(),
+        "nothing reaches the old Request"
     );
 }
 #[test]
@@ -185,7 +177,7 @@ fn unknown_environment_warns_and_uses_native_routes() {
         .at("/org/nidara/Shell", Legacy(calls.clone()))
         .unwrap();
     c.request_name("org.nidara.Shell").unwrap();
-    for value in ["unexpected", "Rust", "rust ", ""] {
+    for value in ["unexpected", "ts", "Rust", "rust ", ""] {
         let out = bus.cli_env(&["toggleCC", "keyboard"], Some(value));
         assert_eq!(out.status.code(), Some(1));
         assert!(stderr(&out).contains("Unavailable"));
@@ -194,20 +186,13 @@ fn unknown_environment_warns_and_uses_native_routes() {
         assert!(out.stdout.is_empty());
     }
     assert!(calls.lock().unwrap().is_empty());
-    let out = bus.cli_env(&["--session=ts", "dumpState"], Some("unexpected"));
-    assert!(out.status.success());
-    assert!(
-        out.stderr.is_empty(),
-        "explicit selection overrides the environment"
-    );
     let out = bus.cli_env(&["--session=rust", "listActions"], Some("unexpected"));
     assert!(out.status.success());
     assert!(out.stderr.is_empty());
     let out = bus.cli_env(&["--session=broken", "dumpState"], Some("unexpected"));
     assert_eq!(out.status.code(), Some(2));
-    assert_eq!(
-        calls.lock().unwrap().len(),
-        1,
+    assert!(
+        calls.lock().unwrap().is_empty(),
         "bad explicit option never dispatches"
     );
 }

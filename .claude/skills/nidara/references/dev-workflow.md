@@ -153,8 +153,8 @@ session over: they start `nidara-shell.service`, whose `Conflicts=` stops the ol
 one. `install.sh` also deletes the old unit and `nidara-dock.service` where no
 package owns them. sessiond defaults to all services; explicit flags select a subset
 for private harnesses, with --notifications-only for the notification harness.
-The readiness name is acquired after selected services register. IPC defaults to
-Rust; --session=ts is explicit legacy compatibility. The Hyalo package and dev
+The readiness name is acquired after selected services register. IPC routes are
+native only since #1204. The Hyalo package and dev
 install ship the Rust shell/unit. See `apps/shell/SESSION.md` for gaps, live
 acceptance and removal of only temporary rust-only.conf files after installation.
 

@@ -384,10 +384,8 @@ package_nidara-desktop() {
   install -Dm755 build/nidara-ipc "$pkgdir/usr/bin/nidara-ipc"
   # One private GJS runner per program (lib/nidara-host/hosts); the installer's
   # ships with nidara-installer.
-  # Nor Settings': it is the native application since #1103 8z.
   for host in build/nidara-host/nidara-*; do
     [ "${host##*/}" = nidara-installer ] && continue
-    [ "${host##*/}" = nidara-settings ] && continue
     install -Dm755 "$host" "$pkgdir/usr/lib/nidara/${host##*/}"
   done
 

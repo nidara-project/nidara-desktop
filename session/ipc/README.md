@@ -7,17 +7,15 @@ cargo build --manifest-path session/Cargo.toml --workspace --release --locked
 nidara-ipc --session=rust listActions
 ```
 
-Native Rust routing is the default (#1017), including when NIDARA_SESSION is unset.
-An unknown environment value warns and uses Rust. Only explicit `--session=ts` or
-`NIDARA_SESSION=ts` selects the frozen compatibility route:
-`org.nidara.Shell /org/nidara/Shell org.nidara.Shell.Request(as) → s`, exact argv
-and verbatim reply plus newline. One leading `--` remains accepted. The explicit
-`--session=ts|rust` option wins over the environment. An invalid explicit option
+Native Rust routes are the only ones. The TS shell's route
+(`org.nidara.Shell.Request(as) → s`) went with it in #1204: `--session=ts` now fails
+with usage exit 2, and `NIDARA_SESSION` other than `rust` only warns. `--session=rust`
+and one leading `--` remain accepted for old scripts. An invalid explicit option
 fails with usage exit 2. `HYALO_SOCKET` does not select the mode.
 `scripts/dev/rust-session.sh` still sets Rust explicitly and uses this checkout's CLI.
 
 No service is auto-activated: D-Bus names resolve to a unique owner before a call.
-No call is retried, no fallback sends a native command to TS, and a timeout never
+No call is retried, nothing ever reaches the old `Request`, and a timeout never
 implies that a mutation did not happen. D-Bus and socket replies have 15-second
 deadlines; socket replies are bounded to 4 MiB. Exit 0 means a reply (TS retains
 its historical textual-error semantics); native failures exit 1 and include
@@ -76,10 +74,7 @@ protect screenshots by other protocols. No installation, access.d change or
 live-session validation is performed by these checks.
 
 Install.sh and PKGBUILD build/install the Rust binary from session/target/release.
-The old `bin/nidara-ipc.c` is retained solely for the unchanged legacy TS headless
-smoke fixture, which still compiles it; neither installation path uses it.
-Retiring that fixture-only C copy needs a separately queued follow-up; do not
-remove it while headless-smoke still depends on it.
+The old C client (`bin/nidara-ipc.c`) was deleted in #1204 with the TS shell.
 
 Local validation, no new CI job:
 
@@ -108,8 +103,7 @@ do not validate that installed transition. After an explicitly authorized instal
 check the Hyalo session: Super opens Apps; Super+C opens the Rust CC; Super+Ctrl+B/D
 focuses bar/dock; Super+Shift+R restarts only nidara-shell.service. With the
 environment unset, `nidara-ipc listActions` and `dumpState` use native routes.
-Unsupported panels return Unavailable, without starting or contacting TS.
-Explicit `--session=ts` remains available for the frozen Hyprland shell.
+Unsupported panels return Unavailable.
 See `apps/shell/SESSION.md` for pending surfaces, MCP gaps and temporary override cleanup.
 No installed/live-session acceptance is claimed by these private tests.
 

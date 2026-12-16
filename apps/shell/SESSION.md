@@ -23,16 +23,10 @@ read-only services. Unknown flags fail before connecting to D-Bus. Its readiness
 name org.nidara.Session is acquired after all selected services register.
 Production builds include audio-native; builds without it expose unavailable audio.
 
-`nidara-ipc` defaults to Rust without an environment variable. Unknown values warn
-and keep Rust; `--session=ts` or NIDARA_SESSION=ts is deliberate legacy compatibility,
-never an error fallback. Hyalo shortcuts use the native CLI, including Super/Apps.
-The TS source/unit remains for the frozen Hyprland boot floor; it is not a Hyalo
-fallback. Its launcher explicitly selects TS IPC, and its legacy daemon unit retains
-only notifications/media/power so Rust NM/BlueZ agents never start beside TS. The
-legacy and full daemon units conflict. The legacy unit waits on notification-ready
-org.freedesktop.Notifications, while the full unit waits on org.nidara.Session;
-systemd rejects duplicate configured BusNames even on conflicting units.
-This is only the frozen boot floor, not new TS/Rust parity work.
+`nidara-ipc` has native routes only since #1204 (the TS route went with the TS
+shell); a `NIDARA_SESSION` other than `rust` only warns. Hyalo shortcuts use the
+native CLI, including Super/Apps. The TS shell, its units and its legacy daemon unit
+are gone (#685, #1204); there is no fallback session.
 
 ## Pending capabilities
 

@@ -30,7 +30,7 @@ sessiond=$(pick "${SESSIOND_BIN:-}" "$repo/session/target/release/nidara-session
 selector=$(pick "${DISPLAY_SELECTOR_BIN:-}" "$repo/toolkit/target/release/nidara-display-selector" "$repo/toolkit/target/debug/nidara-display-selector" /usr/bin/nidara-display-selector) || selector=""
 ipc=$(pick "${NIDARA_IPC_BIN:-}" "$repo/session/target/release/nidara-ipc" "$repo/session/target/debug/nidara-ipc" /usr/bin/nidara-ipc) \
     || { echo "no native nidara-ipc: cargo build --manifest-path session/Cargo.toml -p nidara-ipc" >&2; exit 1; }
-if ! "$ipc" --help | grep -q -- '--session=ts|rust'; then
+if ! "$ipc" --help | grep -q -- '--session=rust'; then
     echo "nidara-ipc is too old: build session/ (including -p nidara-ipc)" >&2; exit 1
 fi
 settings=$(pick "${NK_SETTINGS_BIN:-}" "$repo/toolkit/target/release/nidara-settings-view" /usr/bin/nidara-settings) || settings=""

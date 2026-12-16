@@ -78,30 +78,34 @@ struct Entry {
 fn parse(text: &str) -> io::Result<Vec<Entry>> {
     text.lines()
         .filter(|line| !line.trim().is_empty() && !line.starts_with('#'))
-        .map(|line| {
+        .filter_map(|line| {
             let fields: Vec<_> = line.split('\t').collect();
             if fields.len() != 3
                 || !exact_path(fields[2])
                 || fields[1].is_empty()
                 || !fields[1].bytes().all(|b| b.is_ascii_digit())
             {
-                return Err(invalid());
+                return Some(Err(invalid()));
             }
             let role = match fields[0] {
                 "settings" => Role::Settings,
                 "session" => Role::Session,
                 "shell" => Role::Shell,
                 "launcher" => Role::Launcher,
-                "legacy-shell" => Role::LegacyShell,
-                "legacy-settings" => Role::LegacySettings,
-                _ => return Err(invalid()),
+                // The TS shell's and TS Settings' roles, gone with them (#1204). A dev
+                // file written before still parses, and its line grants nothing.
+                "legacy-shell" | "legacy-settings" => return None,
+                _ => return Some(Err(invalid())),
             };
-            let uid = fields[1].parse::<u32>().map_err(|_| invalid())?;
-            Ok(Entry {
+            let uid = match fields[1].parse::<u32>() {
+                Ok(uid) => uid,
+                Err(_) => return Some(Err(invalid())),
+            };
+            Some(Ok(Entry {
                 uid,
                 role,
                 path: fields[2].into(),
-            })
+            }))
         })
         .collect()
 }
@@ -174,9 +178,14 @@ mod tests {
     #[test]
     fn grants_are_exact_and_have_no_implicit_interpreter_role() {
         let entries =
-            parse("# comment\nlegacy-shell\t1000\t/home/dev/with spaces/nidara-shell\n").unwrap();
+            parse("# comment\nshell\t1000\t/home/dev/with spaces/nidara-shell\n").unwrap();
         assert_eq!(entries[0].uid, 1000);
-        assert_eq!(entries[0].role, Role::LegacyShell);
+        assert_eq!(entries[0].role, Role::Shell);
+        // The removed TS roles still parse, so an old dev file is not invalid, and grant nothing.
+        let old = "legacy-shell\t1000\t/home/dev/nidara-shell\nlegacy-settings\t1000\t/home/dev/nidara-settings\nsession\t1000\t/home/dev/sessiond\n";
+        let entries = parse(old).unwrap();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].role, Role::Session);
         for line in [
             "shell /home/dev/shell",
             "all\t1000\t/home/dev/shell",
@@ -220,7 +229,7 @@ mod tests {
         assert_eq!(unsafe { libc::geteuid() }, 0);
         let config = Path::new(DIRECTORY);
         let path = Path::new("/work/fixture/python");
-        assert_eq!(lookup(config, path, 0).unwrap(), Some(Role::LegacyShell));
+        assert_eq!(lookup(config, path, 0).unwrap(), Some(Role::Shell));
         assert_eq!(lookup(config, path, 1).unwrap(), None);
         let file = config.join("dev-0.conf");
         use std::os::unix::fs::PermissionsExt;

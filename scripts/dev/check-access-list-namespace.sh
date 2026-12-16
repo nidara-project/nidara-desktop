@@ -35,9 +35,8 @@ m = config.stat()
 assert m.st_uid == 0 and stat.S_IMODE(m.st_mode) == 0o644
 assert stat.S_IMODE(config.parent.stat().st_mode) == 0o755, 'installer umask made policy unreadable'
 text = config.read_text()
-assert '\t0\t/work/dev-repo/lib/nidara-host/build/nidara-shell' in text
 assert '\t0\t/work/dev-repo/toolkit/target/release/nidara-settings-view' in text
-assert 'legacy-settings\t0\t/work/dev-repo/lib/nidara-host/build/nidara-settings' in text
+assert 'legacy-' not in text, 'the TS roles are gone (#1204)'
 assert '\t0\t/work/dev-repo/session/target/release/nidara-sessiond' in text
 subprocess.run(command, check=True)
 assert config.read_text() == text, 'writer is not idempotent'
@@ -51,7 +50,7 @@ assert subprocess.run(command, capture_output=True).returncode != 0, 'writer acc
 Path('/etc/nidara/access.d').unlink()
 Path('/etc/nidara/saved.d').rename('/etc/nidara/access.d')
 print('PASS: real UID0 writer is atomic/idempotent; root-owned mode0644; refuses file/directory symlinks')
-config.write_text('legacy-shell\t0\t/work/fixture/python\nsession\t0\t/work/fixture/session\nsettings\t0\t/work/fixture/settings\nlegacy-settings\t0\t/work/fixture/legacy-settings\nsession\t0\t/repo/session/target/debug/nidara-sessiond\n')
+config.write_text('shell\t0\t/work/fixture/python\nsession\t0\t/work/fixture/session\nsettings\t0\t/work/fixture/settings\nlegacy-settings\t0\t/work/fixture/legacy-settings\nsession\t0\t/repo/session/target/debug/nidara-sessiond\n')
 config.chmod(0o644)
 subprocess.run([sys.argv[1], '--ignored', '--exact', 'access_list::tests::namespace_root_fixtures', '--nocapture'], check=True)
 # Also exercise configuration revocation on the same kernel-pinned peer.

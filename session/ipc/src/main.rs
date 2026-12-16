@@ -5,7 +5,7 @@ use std::time::Duration;
 use zbus::blocking::{Connection, Proxy};
 use zbus::proxy::CacheProperties;
 
-const HELP: &str = "usage: nidara-ipc [--session=ts|rust] [--] <command> [args...]\n       nidara-ipc listActions\n\nNative routes are the default. NIDARA_SESSION=ts or --session=ts explicitly selects TS compatibility (unknown environment values warn and use Rust).\nNo fallback between sessions. Native errors exit 1; bad usage exits 2.";
+const HELP: &str = "usage: nidara-ipc [--session=rust] [--] <command> [args...]\n       nidara-ipc listActions\n\nNative routes only: the TS shell's route went with it (#1204). --session=rust is accepted for old scripts; NIDARA_SESSION is ignored but for a warning.\nNative errors exit 1; bad usage exits 2.";
 
 #[derive(Debug)]
 pub struct Fault {
@@ -130,37 +130,33 @@ impl Client {
     }
 }
 
-fn parse(mut args: Vec<String>, env: Option<String>) -> Result<Option<(bool, Vec<String>)>, Fault> {
+fn parse(mut args: Vec<String>, env: Option<String>) -> Result<Option<Vec<String>>, Fault> {
     if args.first().is_some_and(|s| s == "--help" || s == "-h") {
         return Ok(None);
     }
-    let mode = if args.first().is_some_and(|s| s.starts_with("--session=")) {
-        args.remove(0)[10..].to_string()
-    } else {
-        match env.as_deref() {
-            None | Some("rust") => "rust".into(),
-            Some("ts") => "ts".into(),
-            Some(value) => {
-                eprintln!("nidara-ipc: unknown NIDARA_SESSION={value:?}; using native routes");
-                "rust".into()
+    if args.first().is_some_and(|s| s.starts_with("--session=")) {
+        match &args.remove(0)[10..] {
+            "rust" => {}
+            "ts" => {
+                return Err(Fault::invalid(
+                    "the TS session is gone (#1204); native routes are the only ones",
+                ));
             }
+            _ => return Err(Fault::invalid("session must be rust")),
         }
-    };
+    } else if let Some(value) = env.as_deref().filter(|v| *v != "rust") {
+        eprintln!("nidara-ipc: unknown NIDARA_SESSION={value:?}; using native routes");
+    }
     if args.first().is_some_and(|s| s == "--") {
         args.remove(0);
     }
     if args.is_empty() {
         return Err(Fault::invalid(HELP));
     }
-    let rust = match mode.as_str() {
-        "ts" => false,
-        "rust" => true,
-        _ => return Err(Fault::invalid("session must be ts or rust")),
-    };
-    Ok(Some((rust, args)))
+    Ok(Some(args))
 }
 fn main() -> std::process::ExitCode {
-    let (rust, args) = match parse(
+    let args = match parse(
         std::env::args().skip(1).collect(),
         std::env::var_os("NIDARA_SESSION").map(|s| s.to_string_lossy().into_owned()),
     ) {
@@ -183,17 +179,7 @@ fn main() -> std::process::ExitCode {
     let client = Client {
         bus: std::cell::OnceCell::new(),
     };
-    let result = if rust {
-        native::run(&client, &args)
-    } else {
-        client
-            .proxy("org.nidara.Shell", "/org/nidara/Shell", "org.nidara.Shell")
-            .and_then(|p| {
-                p.call::<_, _, String>("Request", &(args,))
-                    .map_err(Into::into)
-            })
-    };
-    match result {
+    match native::run(&client, &args) {
         Ok(s) => {
             println!("{s}");
             0.into()
@@ -218,37 +204,26 @@ mod tests {
             "value with spaces",
             "-1",
         ];
-        let (rust, a) = parse(a.map(str::to_owned).to_vec(), None).unwrap().unwrap();
-        assert!(rust);
+        let a = parse(a.map(str::to_owned).to_vec(), None).unwrap().unwrap();
         assert_eq!(a, ["setConfig", "key", "value with spaces", "-1"]);
-        assert!(parse(vec!["dumpState".into()], None).unwrap().unwrap().0);
-        assert!(
-            !parse(vec!["dumpState".into()], Some("ts".into()))
-                .unwrap()
-                .unwrap()
-                .0
-        );
-        for value in ["", "bad", "Rust", "rust ", "hyalo"] {
-            assert!(
-                parse(vec!["dumpState".into()], Some(value.into()))
+        for value in [
+            None,
+            Some("rust"),
+            Some("ts"),
+            Some(""),
+            Some("bad"),
+            Some("Rust"),
+        ] {
+            assert_eq!(
+                parse(vec!["dumpState".into()], value.map(Into::into))
                     .unwrap()
-                    .unwrap()
-                    .0
+                    .unwrap(),
+                ["dumpState"]
             );
         }
-        assert!(
-            parse(vec!["dumpState".into()], Some("rust".into()))
-                .unwrap()
-                .unwrap()
-                .0
-        );
-        assert!(
-            parse(
-                vec!["--session=bad".into(), "dumpState".into()],
-                Some("rust".into())
-            )
-            .is_err()
-        );
+        for bad in ["--session=ts", "--session=bad"] {
+            assert!(parse(vec![bad.into(), "dumpState".into()], Some("rust".into())).is_err());
+        }
         assert!(parse(vec!["--".into()], None).is_err());
     }
 }
