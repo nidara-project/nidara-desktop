@@ -29,6 +29,15 @@ import { join } from "node:path"
 
 const RUNNER = "bin/nidara-hook"
 
+/** Declared events that nothing fires YET, each with the issue that owes them. Only
+ *  the old TS shell fired these; the Rust session does not (#1107). A ratchet: an
+ *  owed event that starts firing must leave this list. */
+const OWED = new Map([
+    ["session-started", "#1107: fired by the TS shell alone"],
+    ["dark-mode-changed", "#1107: fired by the TS shell alone"],
+    ["wallpaper-changed", "#1107: fired by the TS shell alone"],
+])
+
 let failed = false
 const log = (m) => console.log(m)
 const pass = (m) => console.log(`  ✓ ${m}`)
@@ -76,7 +85,6 @@ function walk(dir, out = []) {
 }
 
 const sources = [
-    ...walk("ui/shell").filter(f => f.endsWith(".ts") || f.endsWith(".tsx")),
     ...walk("session/daemon/src").filter(f => f.endsWith(".rs")),
     ...walk("bin").filter(f => !f.endsWith(".c")),
 ]
@@ -111,7 +119,9 @@ for (const [event, files] of fired) {
 
 log("\nEvery declared event is fired:")
 for (const event of declared.keys()) {
-    if (fired.has(event)) pass(`${event}`)
+    if (fired.has(event) && OWED.has(event)) error(`"${event}" is fired now — take it out of OWED in this file.`)
+    else if (fired.has(event)) pass(`${event}`)
+    else if (OWED.has(event)) log(`  · ${event} — owed (${OWED.get(event)})`)
     else error(`"${event}" is declared in ${RUNNER} but nothing fires it — users would get a documented directory that can never run.`)
 }
 

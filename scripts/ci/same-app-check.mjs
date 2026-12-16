@@ -1,15 +1,14 @@
 #!/usr/bin/env node
 /*
  * same-app-check — verifies consistency of sameApp() and nameTokens() across
- * all standalone /bin helper scripts and the shell's app-search module.
+ * all standalone /bin helper scripts.
  *
  *   node scripts/ci/same-app-check.mjs
  *
  * ── Why this exists ──────────────────────────────────────────────────────────
  *
  * `bin/nidara-{a11y,act,click,type}` each carry a standalone copy of `sameApp`
- * and `nameTokens`, and `ui/shell/core/app-search.ts` implements the TypeScript
- * counterpart. The four helpers are copied directly to /usr/bin by install.sh
+ * and `nameTokens`. The four helpers are copied directly to /usr/bin by install.sh
  * and cannot share a module import without inventing a dedicated resolver.
  *
  * The risk is DRIFT: if one helper changes its matching rules and the others do
@@ -30,8 +29,6 @@ const BIN_FILES = [
     "bin/nidara-click",
     "bin/nidara-type",
 ]
-
-const APP_SEARCH_FILE = "ui/shell/core/app-search.ts"
 
 function extractSameApp(filePath) {
     const src = readFileSync(filePath, "utf8")
@@ -65,39 +62,6 @@ function extractSameApp(filePath) {
         nameTokens: exported.nameTokens,
         sameApp: exported.sameApp,
         rawBlock: fullBlock.replace(/\s+/g, " ").trim(),
-    }
-}
-
-function extractAppSearchModule() {
-    const src = readFileSync(APP_SEARCH_FILE, "utf8")
-    const noiseStart = src.indexOf('const NAME_NOISE = new Set(["org", "com", "io", "net", "app", "desktop"])')
-    if (noiseStart === -1) {
-        throw new Error(`Could not find NAME_NOISE declaration in ${APP_SEARCH_FILE}`)
-    }
-    const endMatch = src.indexOf("return x.length > 2 && y.length > 2 && (x.includes(y) || y.includes(x))\n}", noiseStart)
-    if (endMatch === -1) {
-        throw new Error(`Could not find end of sameApp in ${APP_SEARCH_FILE}`)
-    }
-    const endIdx = endMatch + "return x.length > 2 && y.length > 2 && (x.includes(y) || y.includes(x))\n}".length
-
-    const block = src.slice(noiseStart, endIdx)
-    const jsBlock = block
-        .replace(/export\s+/g, "")
-        .replace(/\(s:\s*string\):\s*string\[\]/g, "(s)")
-        .replace(/\(a:\s*string,\s*b:\s*string\):\s*boolean/g, "(a, b)")
-        .replace(/:\s*string/g, "")
-
-    const execCode = `
-        ${jsBlock};
-        ({ nameTokens, sameApp })
-    `
-    const context = vm.createContext({})
-    const exported = vm.runInContext(execCode, context)
-    return {
-        file: APP_SEARCH_FILE,
-        nameTokens: exported.nameTokens,
-        sameApp: exported.sameApp,
-        rawBlock: jsBlock.replace(/\s+/g, " ").trim(),
     }
 }
 
@@ -148,9 +112,9 @@ const log = (msg) => console.log(msg)
 const error = (msg) => { console.error(`  FAIL  ${msg}`); failed = true }
 const pass = (msg) => console.log(`  PASS  ${msg}`)
 
-log("same-app-check — validating consistency across helper scripts and shell")
+log("same-app-check — validating consistency across helper scripts")
 
-// 1. Extract from all bin files and app-search
+// 1. Extract from all bin files
 const extracted = []
 for (const file of BIN_FILES) {
     try {
@@ -161,13 +125,6 @@ for (const file of BIN_FILES) {
     }
 }
 
-try {
-    const appSearch = extractAppSearchModule()
-    extracted.push(appSearch)
-    pass(`Extracted sameApp & nameTokens from ${APP_SEARCH_FILE}`)
-} catch (e) {
-    error(`Could not parse ${APP_SEARCH_FILE}: ${e.message}`)
-}
 
 // 2. Assert that bin/ implementations match each other in logic & structure
 if (extracted.length > 1) {
@@ -175,7 +132,7 @@ if (extracted.length > 1) {
     const norm = s => s.replace(/\/\/[^\n]*/g, "").replace(/\s+/g, " ").trim()
     const base = extracted[0]
     const baseNorm = norm(base.rawBlock)
-    for (let i = 1; i < extracted.length - 1; i++) {
+    for (let i = 1; i < extracted.length; i++) {
         const other = extracted[i]
         const otherNorm = norm(other.rawBlock)
         if (otherNorm !== baseNorm) {
@@ -186,26 +143,20 @@ if (extracted.length > 1) {
     }
 }
 
-// 3. Test app-search.ts nameTokens against bin/ nameTokens
-try {
-    const appSearch = extracted.find(e => e.file === APP_SEARCH_FILE)
-    const binTokens = extracted[0]?.nameTokens
-    if (binTokens && appSearch?.nameTokens) {
-        let tokenMismatch = false
-        for (const str of TOKEN_TEST_STRINGS) {
-            const tBin = binTokens(str)
-            const tSearch = appSearch.nameTokens(str)
-            if (JSON.stringify(tBin) !== JSON.stringify(tSearch)) {
-                error(`Token mismatch for "${str}": bin=${JSON.stringify(tBin)} vs app-search=${JSON.stringify(tSearch)}`)
+// 3. The four copies tokenize every fixture alike
+{
+    let tokenMismatch = false
+    for (const str of TOKEN_TEST_STRINGS) {
+        const want = JSON.stringify(extracted[0]?.nameTokens(str))
+        for (const impl of extracted.slice(1)) {
+            const got = JSON.stringify(impl.nameTokens(str))
+            if (got !== want) {
+                error(`Token mismatch for "${str}": ${extracted[0].file}=${want} vs ${impl.file}=${got}`)
                 tokenMismatch = true
             }
         }
-        if (!tokenMismatch) {
-            pass(`app-search.ts nameTokens produces identical tokens across all test fixtures`)
-        }
     }
-} catch (e) {
-    error(`Failed to verify app-search.ts nameTokens: ${e.message}`)
+    if (!tokenMismatch) pass(`nameTokens produces identical tokens in all ${extracted.length} copies`)
 }
 
 // 4. Test all name pairs across each extracted implementation

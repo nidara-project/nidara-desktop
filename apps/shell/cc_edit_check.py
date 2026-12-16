@@ -75,11 +75,6 @@ try:
     after=stored();print('AFTER DRAG',after,flush=True)
     oracle('equal-footprint drag swaps exact cells',lambda s:s['positions']['screenshot']==(3,0) and s['positions']['screenrecord']==(2,0),after,{'positions':{'screenshot':(2,0),'screenrecord':(3,0)}})
     oracle('first drag personalizes all cells',lambda s:len(s['positions'])>=7,after,{'positions':{}})
-    ts=json.loads(subprocess.check_output(['gjs','-m',os.environ['NK_CC_TS_PROBE']],text=True,timeout=10))
-    ts_cells={v['id']:(v['x'],v['y']) for v in ts['layout']}
-    oracle('unchanged TS layout reader reopens exact Rust cells',lambda v:v==after['positions'],ts_cells,{})
-    oracle('unchanged TS placement reader preserves bar and CC',lambda v:v=={'bar':True,'cc':True},ts['placement']['screenshot'],{'bar':False,'cc':True})
-    (LOG/'ts-roundtrip.json').write_text(json.dumps(ts,indent=2))
     # Invalid pointer drop outside the grid restores the original model without a write.
     focus('Screenshot');a=box(find('Screenshot'));sx,sy=a[0]+20,a[1]+30
     control(f'press {sx} {sy} 272');control('move 600 300');control('release 272')

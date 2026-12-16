@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Real D-Bus integration, including the shell's unmodified notifd client API.
+"""Real D-Bus integration of the notification server; an optional GJS client checks reconnection.
 
 Run: python3 scripts/ci/sessiond-test.py session/target/debug/nidara-sessiond \
        --client /tmp/notifd-client.js

@@ -13,7 +13,7 @@
   "include": [
     "../lib/nidara-kit/gi-cairo.d.ts",
     "**/*.ts",
-    "../shell/@girs/**/*"
+    "@girs/**/*"
   ],
   "exclude": [
     "build"

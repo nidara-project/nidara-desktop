@@ -129,9 +129,16 @@ const NATIVE = new Map()   // app-id → source declaring nk-wayland Options
 for (const file of [...walk("toolkit"), ...walk("apps")]) {
     if (!file.endsWith(".rs")) continue
     const src = readFileSync(file, "utf8")
-    if (!/\bnk_wayland\b/.test(src)) continue
-    for (const m of src.matchAll(/\bOptions\s*\{[^{}]*?\bapp_id\s*:\s*"([^"\\]+)"/g))
-        NATIVE.set(m[1], file)
+    if (/\bnk_wayland\b/.test(src))
+        for (const m of src.matchAll(/\bOptions\s*\{[^{}]*?\bapp_id\s*:\s*"([^"\\]+)"/g))
+            NATIVE.set(m[1], file)
+    // The kit's window options take the app id as their first argument: a literal, or
+    // a `const NAME: &str = "…"` of the same file.
+    const consts = new Map([...src.matchAll(/\bconst\s+([A-Z_][A-Z0-9_]*)\s*:\s*&str\s*=\s*"([^"\\]+)"/g)].map(m => [m[1], m[2]]))
+    for (const m of src.matchAll(/\bWindowOptions::[a-z_]+\(\s*(?:"([^"\\]+)"|([A-Z_][A-Z0-9_]*))/g)) {
+        const id = m[1] ?? consts.get(m[2])
+        if (id) NATIVE.set(id, file)
+    }
 }
 
 // ── Reading the rules out of the Lua ───────────────────────────────────────────

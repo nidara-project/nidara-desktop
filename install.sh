@@ -217,8 +217,8 @@ build_local_nidara_pkg() {
     tar -C "$REPO_DIR" -czf "$pdir/nidara-desktop-$pkgver.tar.gz" \
         --exclude='./.git' --exclude='./session/target' \
         --exclude='./lib/nidara-host/build' --exclude='./build/nidara-host' \
-        --exclude='./ui/lib/node_modules' --exclude='./ui/shell/node_modules' --exclude='./ui/shell/@girs' \
-        --exclude='./ui/settings/build' --exclude='./ui/shell/build' \
+        --exclude='./ui/lib/node_modules' --exclude='./ui/installer/@girs' \
+        --exclude='./ui/installer/build' \
         --exclude='./hyalo/target' --exclude='./toolkit/target' \
         --exclude='./packaging/nidara/src' --exclude='./packaging/nidara/pkg' \
         --exclude='./packaging/nidara/*.tar.*' \
@@ -451,7 +451,7 @@ node "$REPO_DIR/scripts/bundle.mjs" kit "$REPO_DIR/ui/lib/nidara-kit/build/js"
 # (regenerable, ~58MB); system mode doesn't typecheck so it's skipped.
 if [ "$MODE" = "dev" ]; then
     echo "  Generating @girs/ TypeScript typings..."
-    ( cd "$REPO_DIR/ui/shell" && { [ -d @girs ] || "$REPO_DIR/scripts/gen-types.sh" .; } )
+    ( cd "$REPO_DIR/ui/installer" && { [ -d @girs ] || "$REPO_DIR/scripts/gen-types.sh" .; } )
 fi
 
 # No GJS Settings since #1103 8z: Settings is the native application, built with the

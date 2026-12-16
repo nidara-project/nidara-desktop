@@ -36,11 +36,10 @@ panels), Settings, the lock and login screen and the file chooser live in `apps/
 settings are served by the session daemon's `Config1` (`session/daemon/src/config/`).
 
 **Current and historical paths.** TypeScript → GJS on GTK4 is what is left of the old desktop.
-Only the live medium's installer (`ui/installer/`) still ships from it. `ui/shell/` and
-`ui/settings/` stay as source (Settings' strings and page data are still exported from
-`ui/shell/`), but no bundle of theirs is built or installed: a change to a
-`.ts`/`.tsx` file there, or to `config-entries.ts`, has no effect on a running desktop. Much of the
-skill's references still describe that TS desktop and Hyprland; read those passages as history.
+Only the live medium's installer (`ui/installer/`) still ships from it, with the kit in
+`ui/lib/`. The old TS shell and Settings (`ui/shell/`, `ui/settings/`) were deleted in #1204;
+Settings' strings live in `i18n/locales/`. Much of the skill's references still describe that TS
+desktop and Hyprland; read those passages as history.
 Before you act on an example, check it against what is installed: `nidara-ipc listActions` marks
 each action the Rust session does not serve as `"available": false`.
 
@@ -55,7 +54,6 @@ their own desktop — and propose globally useful improvements back upstream.
 
 | Path | What |
 |---|---|
-| `ui/shell/`, `ui/settings/` | The old TS shell and Settings: SOURCE only, not built or shipped (Settings' strings are still exported from `ui/shell/`) |
 | `session/login/` | The login manager `nidara-login` (replaces greetd); its screen is `nidara-lock` (#1195) |
 | `apps/lockscreen/` | The lock screen in Rust → `nidara-lock` (#1195) |
 | `ui/installer/` | The live medium's installer → `build/nidara-installer` (not shipped with the desktop) |
@@ -73,7 +71,7 @@ The Rust applications and the kit are one Cargo workspace (`toolkit/Cargo.toml`,
 
 ## Two traps that waste real time
 
-- **"My change didn't apply"** → you edited the old TS source (above), or the running service is
+- **"My change didn't apply"** → the running service is
   still the binary from before you installed. Restart the shell with Super+Shift+R
   (`systemctl --user restart nidara-shell.service`).
 - **TS typecheck (installer) floods you with `has no exported member 'Box'`-style errors** → the

@@ -65,19 +65,12 @@ match = { app_id = "^nidara-display-selector$" }
 float = true
 center = true
 
-# What a call may share of the screen (ui/shell/surfaces/screenshare/): it has no parent
-# window to sit on — the portal's chooser is a process of its own — so it opens centred.
-[rules.share-picker]
-match = { app_id = "^nidara-share$" }
-float = true
-center = true
-
-# Our own GTK windows (Settings, About, consent, the share picker, the installer) make their window translucent at the
+# Our own windows (Settings, About, the installer) make their window translucent at the
 # window style chosen in Settings → Appearance → Windows (the kit's WINDOW_BACKGROUNDS) but
 # cannot declare it to Hyalo the way a toolkit app does (nidara-material-v1): without this they
 # would get another app's blur, the translucent one, in Tinted too.
 [rules.nidara-apps]
-match = { app_id = "^(nidara-about|nidara-consent|nidara-installer|nidara-settings|nidara-share|org\\.nidara\\.installer)$" }
+match = { app_id = "^(nidara-about|nidara-installer|nidara-settings|org\\.nidara\\.installer)$" }
 follow_level = true
 
 [rules.installer]

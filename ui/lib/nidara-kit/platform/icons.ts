@@ -29,48 +29,48 @@ import GLib from "gi://GLib"
  */
 
 /**
- * Where the shell's asset tree might be, best first.
+ * Where the repo's asset tree might be, best first: each entry is a directory that
+ * holds `assets/`.
  *
  * ⚠️ Order matters, and the INSTALLED path comes before the relative ones. The
- * last three are CWD-relative and they ship inside the packaged binary — with
+ * last two are CWD-relative and they ship inside the packaged binary — with
  * them first, what a window draws depended on the directory the process happened
  * to be started from, and any directory somebody can write to could hand the
- * shell an SVG. The two dev signals that are explicit (`NIDARA_SHELL_ROOT`, the
- * `.dev` marker `install.sh --dev` writes) still win over the installed tree, so
- * the dev loop is unchanged; the relative ones are left as the last resort for a
- * `npm run dev` inside a checkout on a machine with no package installed.
+ * process an SVG. The two dev signals that are explicit (`NIDARA_SHELL_ROOT`, an
+ * app directory two levels under the repo; the `.dev` marker `install.sh --dev`
+ * writes) still win over the installed tree; the relative ones are the last resort
+ * inside a checkout on a machine with no package installed.
  *
  * Computed once: this is called per icon, and it reads a file.
  */
 let candidateRoots: string[] | null = null
-function getCandidateShellRoots(): string[] {
+function getCandidateAssetRoots(): string[] {
     if (candidateRoots) return candidateRoots
     const roots: string[] = []
 
     const envRoot = GLib.getenv("NIDARA_SHELL_ROOT")
-    if (envRoot) roots.push(envRoot)
+    if (envRoot) roots.push(`${envRoot}/../..`)
 
     const devMarker = `${GLib.get_home_dir()}/.config/nidara/.dev`
     try {
         const [ok, bytes] = GLib.file_get_contents(devMarker)
         if (ok) {
             const repoDir = new TextDecoder().decode(bytes).trim()
-            if (repoDir) roots.push(`${repoDir}/ui/shell`)
+            if (repoDir) roots.push(repoDir)
         }
     } catch {}
 
-    roots.push("/usr/share/nidara/ui/shell")
-    roots.push("./ui/shell")
-    roots.push("../shell")
-    roots.push("../../ui/shell")
+    roots.push("/usr/share/nidara")
+    roots.push(".")
+    roots.push("../..")
     candidateRoots = [...new Set(roots)]
     return candidateRoots
 }
 
 function getCandidateIconDirs(): string[] {
     const dirs: string[] = []
-    for (const root of getCandidateShellRoots()) {
-        dirs.push(`${root}/../../assets/icons/nidara/scalable/actions`)
+    for (const root of getCandidateAssetRoots()) {
+        dirs.push(`${root}/assets/icons/nidara/scalable/actions`)
     }
     dirs.push("/usr/share/icons/nidara/scalable/actions")
     return dirs
@@ -98,8 +98,8 @@ export function ndIcon(name: string): Gio.FileIcon | null {
  */
 export function nidaraLogoIcon(): Gio.FileIcon | null {
     // The installed path is already one of the roots — no need to name it twice.
-    const candidates = getCandidateShellRoots()
-        .map(r => `${r}/../../assets/brand/nidara-symbolic.svg`)
+    const candidates = getCandidateAssetRoots()
+        .map(r => `${r}/assets/brand/nidara-symbolic.svg`)
     for (const path of candidates) {
         if (GLib.file_test(path, GLib.FileTest.EXISTS)) {
             return Gio.FileIcon.new(Gio.File.new_for_path(path))

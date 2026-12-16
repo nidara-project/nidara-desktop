@@ -100,9 +100,7 @@ cp "$REPO_DIR/packaging/nidara/PKGBUILD" "$REPO_DIR/packaging/nidara/nidara.inst
 sed -i "s/^pkgrel=.*/pkgrel=$PKGREL/" "$WORK/PKGBUILD"
 tar -C "$REPO_DIR" -czf "$WORK/nidara-desktop-$PKGVER.tar.gz" \
     --exclude='./.git' \
-    --exclude='./ui/lib/node_modules' --exclude='./ui/shell/node_modules' --exclude='./ui/shell/@girs' \
-    --exclude='./ui/shell/build' --exclude='./ui/greeter/build' \
-    --exclude='./ui/greeter/node_modules' \
+    --exclude='./ui/lib/node_modules' --exclude='./ui/installer/@girs' \
     --exclude='./ui/installer/build' --exclude='./ui/installer/node_modules' \
     --exclude='./out-pkg' \
     --exclude='./packaging/nidara/src' --exclude='./packaging/nidara/pkg' \

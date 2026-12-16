@@ -122,7 +122,7 @@ if [ "${1:-}" = --self-test ]; then
         fi
     }
     # What does not touch typing, focus, the screen reader or the toolkit: no matrices.
-    check_gates false ui/shell/surfaces/bar/Bar.tsx README.md
+    check_gates false ui/installer/app.ts README.md
     check_gates false bin/nidara-agent config/hypr/hyprland.lua session/daemon/src/model.rs
     check_gates false hyalo/compositor/src/render/decor.rs hyalo/compositor/src/wm/motion.rs hyalo/compositor/src/ipc/server.rs
     check_gates false protocols/nidara-material-v1.xml scripts/ci/nk-layer-motion-check.py
@@ -148,14 +148,14 @@ if [ "${1:-}" = --self-test ]; then
     check_gates true apps/shell/src/bar.rs
     check_gates false apps/settings/src/lib.rs
     check_gates true scripts/ci/nk-real-common.py
-    check_gates true ui/shell/app.ts toolkit/crates/nk-text/src/lib.rs
+    check_gates true ui/installer/app.ts toolkit/crates/nk-text/src/lib.rs
     check_gates true protocols/nidara-layers-v1.xml
     check_gates true config/hyalo/hyalo.toml
     check_gates true scripts/ci/nk-orca-check.py
     check_gates true ''
     # Their controls and second scale: only when the checks or the faults change.
     check_full false toolkit/crates/nk-text/src/lib.rs hyalo/compositor/src/input.rs
-    check_full false ui/shell/app.ts
+    check_full false ui/installer/app.ts
     check_full true scripts/ci/nk-fcitx5-check.py
     check_full true scripts/ci/nk-a11y-check.py
     check_full false toolkit/crates/nk-view/src/lib.rs

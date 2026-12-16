@@ -7,8 +7,8 @@
 #   2. The in-repo C libraries build from PLAIN ARCH PACKAGES: libnidara-wl,
 #      libnidara-auth (and the eight signals the lock screen connects to are in
 #      its GIR), and the native hosts.
-#   3. scripts/bundle.sh still produces the shell and Settings bundles, and the
-#      SCSS compiles (CI's other jobs don't bundle).
+#   3. scripts/bundle.sh still produces the kit's modules and the installer
+#      bundle, and their SCSS compiles (CI's other jobs don't bundle).
 #
 # ⚠️ WHAT IT NO LONGER PROVES (2026-11-16, owner's decision). It used to boot
 # Hyprland on vkms with the shipped config/hypr/hyprland.lua, boot the TS shell
@@ -108,16 +108,13 @@ phase_bundle() {
     npm install
     log "sass…"
     npx sass --no-charset nidara-kit/styles/kit.scss nidara-kit/kit.css && sed -i '/@charset/d' nidara-kit/kit.css
-    cd "$REPO/ui/shell"
     log "bundle…"
-    mkdir -p build
-    # The kit is loaded at runtime (#108 phase 3), from the checkout here — the
-    # same modules a release installs at /usr/share/nidara-kit/js.
     node "$REPO/scripts/bundle.mjs" kit "$REPO/ui/lib/nidara-kit/build/js"
-    "$REPO/scripts/bundle.sh" app.ts build/nidara --native-host=nidara-shell --kit-external="$REPO/ui/lib/nidara-kit/build/js"
-    "$REPO/ui/lib/node_modules/.bin/sass" --no-charset ../settings/style.scss ../settings/style.css
-    ( cd ../settings; mkdir -p build; "$REPO/scripts/bundle.sh" app.ts build/nidara-settings --native-host=nidara-settings --kit-external="$REPO/ui/lib/nidara-kit/build/js" )
-    log "bundle OK: $(du -h build/nidara | cut -f1)"
+    "$REPO/ui/lib/node_modules/.bin/sass" --no-charset ../installer/style.scss ../installer/style.css
+    cd "$REPO/ui/installer"
+    mkdir -p build
+    "$REPO/scripts/bundle.sh" app.ts build/nidara-installer --native-host=nidara-installer
+    log "bundle OK: $(du -h build/nidara-installer | cut -f1)"
 }
 
 case "${1:-all}" in

@@ -5,6 +5,4 @@ set -euo pipefail
 export NK_HARNESS_CHECK="../../apps/shell/cc_edit_check.py"
 export LC_ALL=C.UTF-8
 : "${NK_HARNESS_LOG:?provide an evidence directory}"
-export NK_CC_TS_PROBE="$NK_HARNESS_LOG/ts-probe/probe.js"
-python3 "$(dirname "$0")/cc_ts_probe.py" --build "$NK_HARNESS_LOG/ts-probe"
 exec "$(dirname "$0")/check-notifications-headless.sh"

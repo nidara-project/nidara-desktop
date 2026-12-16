@@ -115,8 +115,6 @@ hyprland-user.lua
 # Generated CSS — compiled from style.scss by install.sh (every install AND
 # update), dev, build and CI, so the runtime never uses a committed copy.
 # Tracking it only caused silent drift, so it's no longer versioned.
-ui/shell/style.css
-ui/shell/style.css.map
 ui/installer/style.css
 ui/installer/style.css.map
 ui/lib/nidara-kit/kit.css
@@ -195,5 +193,5 @@ ui/installer/base.json
 out-pkg/
 
 # The independent Settings stylesheet is generated during build.
-ui/settings/style.css
-ui/settings/style.css.map
+# GI typings for the installer's typecheck (scripts/gen-types.sh, ~58 MB)
+ui/installer/@girs/

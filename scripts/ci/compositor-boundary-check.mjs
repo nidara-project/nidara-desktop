@@ -28,21 +28,8 @@ import { readFileSync, readdirSync, statSync } from "fs"
 import { join, relative, resolve } from "path"
 
 const ROOT = resolve(new URL("../..", import.meta.url).pathname)
-const SCAN = ["ui/shell", "ui/lib"]
-const COMPOSITOR = new Set([
-    "ui/shell/core/CompositorState.ts",
-    "ui/shell/core/compositor-types.ts",
-    "ui/shell/core/HyprlandState.ts",
-    "ui/shell/core/HyaloState.ts",
-    "ui/shell/core/hypr-ipc.ts",
-    "ui/shell/core/hyalo-ipc.ts",
-    "ui/shell/core/hyprland-lua.ts",
-    // The settings interface's two sides (CompositorSettings).
-    "ui/shell/core/hyprland-settings.ts",
-    "ui/shell/core/hyalo-settings.ts",
-    // The monitors facade: Hyalo's outputs say more than the neutral monitor shape.
-    "ui/shell/core/Displays.ts",
-])
+const SCAN = ["ui/lib"]
+const COMPOSITOR = new Set()
 const BACKENDS = /from\s+"[^"]*\/(HyprlandState|HyaloState|hypr-ipc|hyalo-ipc|hyprland-lua|hyprland-settings|hyalo-settings)"/g
 
 function walk(dir, out) {
