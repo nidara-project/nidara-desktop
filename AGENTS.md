@@ -38,13 +38,14 @@ settings are served by the session daemon's `Config1` (`session/daemon/src/confi
 **Current and historical paths.** TypeScript → GJS on GTK4 is what is left of the old desktop.
 Only the live medium's installer (`ui/installer/`) still ships from it, with the kit in
 `ui/lib/`. The old TS shell and Settings (`ui/shell/`, `ui/settings/`) were deleted in #1204;
-Settings' strings live in `i18n/locales/`. Much of the skill's references still describe that TS
-desktop and Hyprland; read those passages as history.
+Settings' strings live in `i18n/locales/`. Some of the skill's references still describe that
+TS desktop and Hyprland: read those passages as history (`.claude/skills/nidara/references/history.md`
+says what went).
 Before you act on an example, check it against what is installed: `nidara-ipc listActions` marks
 each action the Rust session does not serve as `"available": false`.
 
-⚠️ Where TS remains, widgets are built **imperatively**. There is **no JSX in this repo** despite the
-`.tsx` extensions, and none of Gnim's reactive primitives are used.
+⚠️ In the installer, the last TS, widgets are built **imperatively**: there is **no JSX** despite
+the `.tsx` extensions, and none of Gnim's reactive primitives are used.
 
 It is also **AI-native by design**: the skill, the MCP server, the agent surface and the
 contribution rules all live inside the repo, so any user's agent can extend, fix and customize
@@ -54,13 +55,11 @@ their own desktop — and propose globally useful improvements back upstream.
 
 | Path | What |
 |---|---|
-| `session/login/` | The login manager `nidara-login` (replaces greetd); its screen is `nidara-lock` (#1195) |
-| `apps/lockscreen/` | The lock screen in Rust → `nidara-lock` (#1195) |
 | `ui/installer/` | The live medium's installer → `build/nidara-installer` (not shipped with the desktop) |
 | `ui/lib/` | Shared code + `nidara-kit/`, the reusable widget kit (frozen: #818) |
 | `toolkit/` | The kit in Rust (#818), LGPL: its crates, tokens and gallery; start at `toolkit/CONTRACT.md` |
-| `apps/` | The desktop's Rust applications on the kit, GPL: `shell` (bar, dock, panels), `settings`, `lockscreen`, `file-chooser` |
-| `session/` | The session daemon (`Config1`, Applications1, notifications…), `nidara-ipc` and `nidara-login` |
+| `apps/` | The desktop's Rust applications on the kit, GPL: `shell` (bar, dock, panels), `settings`, `lockscreen` (→ `nidara-lock`, also the login screen), `file-chooser` |
+| `session/` | The session daemon (`Config1`, Applications1, notifications…), `nidara-ipc`, and the login manager `nidara-login` (`session/login/`, replaces greetd) |
 | `hyalo/` | Hyalo, the compositor (Rust) |
 | `lib/` | Our own C libraries with GIR typelibs (PAM auth, Wayland protocols) |
 | `bin/` | Session entry, CLI, IPC, agent, MCP server, portal backend, computer-use helpers |
