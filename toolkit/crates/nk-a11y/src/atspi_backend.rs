@@ -201,6 +201,8 @@ fn role(n: &Node) -> AtRole {
         Role::ColumnHeader => AtRole::ColumnHeader,
         Role::TabList => AtRole::PageTabList,
         Role::Tab => AtRole::PageTab,
+        Role::Link => AtRole::Link,
+        Role::LevelBar => AtRole::LevelBar,
     }
 }
 fn states(n: &Node) -> StateSet {

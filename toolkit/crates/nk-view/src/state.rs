@@ -2551,10 +2551,15 @@ impl ViewState {
                 }
                 What::Drawing(part) if p.control.is_none() => {
                     let c = part.component();
-                    let mut n = match (c.image(), c.label()) {
-                        (Some(said), _) => nk_a11y::Node::new(0, nk_a11y::Role::Image, said),
-                        (None, Some(said)) => nk_a11y::Node::new(0, nk_a11y::Role::Label, said),
-                        (None, None) => continue,
+                    let mut n = match (c.role(), c.image(), c.label()) {
+                        (Some(role), _, said) => {
+                            nk_a11y::Node::new(0, role, said.unwrap_or_default())
+                        }
+                        (None, Some(said), _) => nk_a11y::Node::new(0, nk_a11y::Role::Image, said),
+                        (None, None, Some(said)) => {
+                            nk_a11y::Node::new(0, nk_a11y::Role::Label, said)
+                        }
+                        (None, None, None) => continue,
                     };
                     c.semantics(&self.context(i), &mut n, &mut children);
                     n
@@ -2702,7 +2707,8 @@ impl ViewState {
                 What::Text { .. } => p.control.is_none(),
                 What::Drawing(part) => {
                     let c = part.component();
-                    p.control.is_none() && (c.image().is_some() || c.label().is_some())
+                    p.control.is_none()
+                        && (c.image().is_some() || c.label().is_some() || c.role().is_some())
                 }
                 _ => false,
             }
@@ -3272,6 +3278,7 @@ fn a11y_role(role: Role) -> nk_a11y::Role {
         Role::Radio => nk_a11y::Role::RadioButton,
         Role::Dropdown => nk_a11y::Role::ComboBox,
         Role::Option => nk_a11y::Role::Option,
+        Role::Link => nk_a11y::Role::Link,
     }
 }
 fn inside(r: Rect, p: (f64, f64)) -> bool {

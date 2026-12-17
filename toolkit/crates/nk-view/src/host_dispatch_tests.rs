@@ -11,6 +11,7 @@ struct Clipboard {
     refused: bool,
     wire: u64,
     input: TextInput,
+    opened: Vec<String>,
 }
 
 impl Transport for Clipboard {
@@ -27,6 +28,10 @@ impl Transport for Clipboard {
     }
     fn text_input(&mut self, input: TextInput) {
         self.input = input;
+    }
+    fn open_uri(&mut self, uri: String) -> Result<()> {
+        self.opened.push(uri);
+        Ok(())
     }
 }
 
@@ -267,4 +272,62 @@ fn lock_rebuilds_password_without_access_to_the_clipboard() {
             .is_empty()
     );
     assert!(host.text_input().password && host.text_input().text.is_empty());
+}
+
+fn enter() -> Key {
+    Key {
+        sym: 0xff0d,
+        text: String::new(),
+        ctrl: false,
+        shift: false,
+        alt: false,
+        serial: Some(1),
+    }
+}
+
+fn link_host(link: crate::Link) -> (Host, crate::ViewId) {
+    let mut host = Host::new();
+    let mut view = HostView::new(100);
+    show(&mut view, &link.into());
+    view.state_mut().request(&"link".into(), false);
+    let id = host.add(view, Takes::Bounds);
+    host.focus(Some(id));
+    (host, id)
+}
+
+fn link() -> crate::Link {
+    crate::Link::new(
+        "link",
+        "Nidara",
+        "https://nidara.org",
+        crate::tests::style(14.),
+    )
+}
+
+#[test]
+fn a_link_asks_its_host_to_open_it_and_reports_only_when_the_app_takes_it() {
+    let mut io = Clipboard::default();
+    let (mut host, _) = link_host(link());
+    let (taken, activated) = host.key_event(&enter());
+    assert!(taken && activated.is_none());
+    let out = host.dispatch_with(&mut io);
+    assert!(out.activated.is_empty());
+    assert_eq!(io.opened, ["https://nidara.org"]);
+
+    let (mut host, id) = link_host(link().action("go"));
+    let (_, activated) = host.key_event(&enter());
+    let out = host.dispatch_with(&mut io);
+    let (from, a) = activated
+        .into_iter()
+        .chain(out.activated)
+        .next()
+        .expect("the app's action");
+    assert_eq!(from, id);
+    assert_eq!(a.action, "go");
+    assert_eq!(a.value, Some(Value::Text("https://nidara.org".into())));
+    assert_eq!(
+        io.opened.len(),
+        1,
+        "an app's link is not opened by the host"
+    );
 }

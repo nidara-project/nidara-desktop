@@ -4,7 +4,8 @@
     "Default applies to every dark/reduceTransparency variant; variants override whole fields like list.json. Exported once as status in each components.json mode variant.",
     "spinner: an arc of arcFraction of the circle turning once every periodMs over a full ring (track); its stroke is strokeRatio of the spinner's size, never under minStroke px. Content, not material: text colour, never the accent, which marks selection. It keeps turning with reduced motion, as GTK's and AppKit's do: it is the only sign the work goes on.",
     "toast: a short message on glass at the bottom of a view, inset space steps from its edge, padding steps inside, gap steps between its text, its button and its close button; its text wraps at maxWidth; it goes by itself after timeoutMs unless the app says otherwise, and the wait starts again while the pointer or the focus is on it. closeIconSize is the close glyph.",
-    "empty: the icon above the title, iconSize across (compactIconSize in an empty state made compact), in --nidara-text-dim; the texts at most maxWidth wide, centred. Gaps are Space steps (4 px each): iconGap under the icon, textGap between title and description, childGap above what it offers (a button)."
+    "empty: the icon above the title, iconSize across (compactIconSize in an empty state made compact), in --nidara-text-dim; the texts at most maxWidth wide, centred. Gaps are Space steps (4 px each): iconGap under the icon, textGap between title and description, childGap above what it offers (a button).",
+    "level: nk::LevelBar, a level within a range (a battery, a signal, a password's strength): a bar thickness px tall, at least minWidth px wide, its fill in color over a track; below the app's warning mark the fill is warning, below its critical mark critical. Content, not material: text colour, never the accent, as the spinner. Proposed values; final values require owner live review."
   ],
   "default": {
     "spinner": {
@@ -31,6 +32,14 @@
       "iconGap": 6,
       "textGap": 2,
       "childGap": 6
+    },
+    "level": {
+      "thickness": 6,
+      "minWidth": 48,
+      "color": "--nidara-text",
+      "track": "--nidara-border",
+      "warning": "--nidara-warning",
+      "critical": "--nidara-danger"
     }
   },
   "variants": []

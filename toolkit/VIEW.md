@@ -40,6 +40,7 @@ the tree with `.into()`. The setters every piece has (`grow`, `width`, `height`,
 | A header that shows what follows; a long list | `nk::Expander`, `nk::ListView` |
 | Pages of which one shows at a time (§20); pages pushed over one another (§21) | `nk::PageDeck` of `nk::DeckPage`s; `nk::NavigationStack` of `nk::NavigationPage`s |
 | Work of unknown length; a view with nothing to show yet (§22) | `nk::Spinner`, `nk::EmptyState` |
+| A line between two things; a level the app measures; text that goes to an address (§35) | `nk::Separator`, `nk::LevelBar`, `nk::Link` |
 | A short message that goes by itself (§23) | `nk::ToastOverlay` with an `nk::Toast` |
 | A part of a view in other forms at other widths (§24) | `nk::Adaptive` |
 | Rows of cells under columns, sorted from the headers; a tree of them (§25) | `nk::Table` (`nk::TableColumn`, `nk::TableRow`, `nk::TableSource`, `nk::TableSort`) |
@@ -98,7 +99,7 @@ What this table records:
 |---|---|---|
 | 0 | `nk-wayland` (toplevel, layer shell, popups, `nidara-layers-v1` sublayers, session lock), `nk-render`, `nk-text` (`TextStyle`, `FontFace`), `nk-a11y`, `nk-icons`, `nk-platform` (portal appearance, token exports, materials), `nk-files` | In place. → `TextStyle` and `FontFace` are re-exported to apps; they should come through a host or a widget |
 | 1 | Nodes `Stack` (`Row`, `Column`), `Grid`, `Overlay` (with its `OverlayChild` items), `Scroll`, `Reveal`, `Text`, `Icon`, `Spacer`, `Frame` (glass or painted), `Drawing` and `DrawingArea` (`Painter`); `Align`, `Axis`, `Justify`, `Padding`, `Corner`, `Space`, `Ink`, `Wash`; `Key`, `Role`, `Notice`; `ViewState` with its input, focus and motion (`Activated`, `KeyInput`, `ScrollBy`, `Ticked`, `Transition`); `Tokens`, `Radii`, `Motion`, `Bezier` | `view.rs`, `state.rs`, `layout.rs`, `motion.rs`, `transition.rs`, `tokens.rs`. → `Kind::Group` ("Settings' card") is a widget: level 2, made from a level 1 box with a background. → `Kind::Control` grows with every widget: split into #1200's pieces. → `Kind::Placeholder` belongs to `ListView`. → Five ways to place: one (#1200, "The pieces a widget is made from") |
-| 2 | `Label`, `Image`, `Picture`, `Avatar`, `Spinner`, `Badge`, `ShortcutHint`; `Button`, `CheckButton`, `Switch`, `Slider`, `SliderEnd`, `SegmentedControl`, `ColorSwatches`, `DropDown`, `MenuButton`, `PopoverButton`, `FontButton`, `TimeField`; `Entry`, `PasswordEntry`, `SearchEntry`, `EntryText`; `Expander`, `Revealer`; `Group`, `ListRow`, `ListBox`, `ListView`, `Table`, `PictureGrid`, `ImageCropper`, `ColorEditor`, `Arrangement`, `Adaptive`; `TabView`, `Tab`, `TabButton`, `PageDeck`, `NavigationStack`, `SidebarList`; `Popover`, `PopupMenu` and `MenuItem`, `Tooltip`, `Toast`, `ToastOverlay`, `EmptyState`; the scroll bar | Made three ways: builders in `widgets.rs`, retained components in `components/`, and modules of their own (`popover.rs`, `popup_menu.rs`, `tooltip.rs`). → One way: #1200's component base. → ✅ `LayerMenu` is `PopupMenu` again for surfaces without popups: one menu, placed by its host. ✅ The `*_from` style loaders (`button_from`…) left the public API: the host's `Tokens` carries every widget's measures, and the six a surface with no kit host reads itself (or a test) are `TooltipStyle::from_tokens`, `TileStyle`, `IconGridStyle`, `NotificationStyle`, `PictureStyle`, `DropdownStyle` alike. → A widget reading its style from its host itself, not passed in, comes with #1200's base |
+| 2 | `Label`, `Image`, `Picture`, `Avatar`, `Spinner`, `Badge`, `ShortcutHint`, `Separator`, `LevelBar`; `Button`, `Link`, `CheckButton`, `Switch`, `Slider`, `SliderEnd`, `SegmentedControl`, `ColorSwatches`, `DropDown`, `MenuButton`, `PopoverButton`, `FontButton`, `TimeField`; `Entry`, `PasswordEntry`, `SearchEntry`, `EntryText`; `Expander`, `Revealer`; `Group`, `ListRow`, `ListBox`, `ListView`, `Table`, `PictureGrid`, `ImageCropper`, `ColorEditor`, `Arrangement`, `Adaptive`; `TabView`, `Tab`, `TabButton`, `PageDeck`, `NavigationStack`, `SidebarList`; `Popover`, `PopupMenu` and `MenuItem`, `Tooltip`, `Toast`, `ToastOverlay`, `EmptyState`; the scroll bar | Made three ways: builders in `widgets.rs`, retained components in `components/`, and modules of their own (`popover.rs`, `popup_menu.rs`, `tooltip.rs`). → One way: #1200's component base. → ✅ `LayerMenu` is `PopupMenu` again for surfaces without popups: one menu, placed by its host. ✅ The `*_from` style loaders (`button_from`…) left the public API: the host's `Tokens` carries every widget's measures, and the six a surface with no kit host reads itself (or a test) are `TooltipStyle::from_tokens`, `TileStyle`, `IconGridStyle`, `NotificationStyle`, `PictureStyle`, `DropdownStyle` alike. → A widget reading its style from its host itself, not passed in, comes with #1200's base |
 | 3 | The floating sidebar and navigation (`nk::assemblies::SidebarLayout`); `Dialog`, `Alert`, `FontDialog`, `ColorDialog`, `ShortcutsDialog`; `FileList`, `PathBar`, `PlacesSidebar`; `TabOverview`; `WindowChooser`; `NotificationCard`; `Tile`, `SliderTile`; `IconItem`, `IconGridLayout` | ✅ The sidebar assembly can be placed inside a window (`NavigationSplitView`'s role). ✅ All of them are in `nk::assemblies` (#1296 point 5), off the root beside `Button`, under today's names: #1294 decides the names (`IconGridLayout` is proposed as `IconGridLayout`) |
 | Host | The window (`AppWindow` with `run_single_page`; `nk::Window` and `run_window` from #1295); popups opened by a window | → Only a toplevel has one. Every other surface is hosted by hand: the shell's control centre (`cc.rs`, `ccedit.rs`, `ccdetail.rs`), launcher, notification centre and banners, and the lock screen. Each keeps its own `ViewState`, paint, reader tree, pointer and keys, and the catalogue's "Desktop layer" row says "hand". → One host for every surface kind |
 
@@ -2681,3 +2682,60 @@ The dock (`apps/shell/src/dock.rs`) builds its strip from these and `nk::Image` 
 tree is the strip view's `semantics`, published with `Host::publish`; the roving focus is the
 view's focus. A frame that comes at the size asked for before a resize shows the strip as it was
 laid out at that size, never a blank one.
+
+## 35. Separator, level bar and link (#1370)
+
+Three level 2 widgets the catalogue listed as missing. Each one is said to a reader by a role
+of its own, which the kit had not offered before: separator, level bar and link.
+
+`nk::Separator::new(key)` is a line across what holds it, between two things one under the
+other; `nk::Separator::vertical(key)` is a line down, between two beside each other
+(`Gtk.Separator`, SwiftUI's `Divider`).
+
+- **It is the kit's one line.** Its body is the rule a list draws between its rows and a menu
+  between its sections (`list.separator`): one device pixel in `--nidara-border`. Every line in
+  a window is the same, and none has tokens of its own.
+- **It spans what holds it** and takes no room around itself: the app gives a margin or a
+  stack's gap.
+- **A reader hears a separator.** A drawn component says so through `Component::role`, for a
+  drawing that is neither an image nor a label.
+
+`nk::LevelBar::new(key, value)` is a level within a range that the app measures: a battery, a
+signal, a disk, a password's strength (`Gtk.LevelBar`, `NSLevelIndicator`, SwiftUI's `Gauge`).
+
+- **Read only.** It has no pointer, no Tab stop and no action. What changes it is the thing it
+  measures. A reader hears a level bar with its value: `min`, `max` and `current`, and as text
+  its share in percent, or `.value_text(text)` ("40 of 100 GB"). `.name(text)` names it when no
+  label beside it does. A value set from outside is refused.
+- **`.range(min, max)`**, 0 to 1 by default.
+- **Marks run one way.** `.low(warning, critical)`: low is bad (a battery), so at or below
+  `warning` the fill is the warning colour and at or below `critical` the critical one.
+  `.high(warning, critical)`: high is bad (a disk), the same at or above. This is
+  `NSLevelIndicator`'s warning and critical values; GTK's named offsets say the same thing less
+  plainly.
+- **Its look is tokens** (`status.json` `level`): a bar `thickness` px tall and at least
+  `minWidth` wide, rounded; the fill in the text colour over a track in the border colour, as
+  the spinner (content, never the accent); `--nidara-warning` and `--nidara-danger` past the
+  marks. A sliver of fill keeps its rounded ends.
+
+`nk::Link::new(key, label, uri, style)` is text that goes to an address (`Gtk.LinkButton`,
+SwiftUI's `Link`).
+
+- **Its host opens it.** Activated (a press, Enter, Space or a reader), it asks its host
+  (`HostRequest::OpenUri`) and the host hands the address to the desktop's `OpenURI` portal
+  (`nk_platform::open_uri`) on a thread of its own, so the interface never waits for the bus. The
+  portal picks the app and may ask the person, so a sandboxed app opens links the same way. Only
+  an absolute address (`https:`, `mailto:`…) is opened. A lock surface opens none.
+- **`.action(name)`: the app takes it.** For an address inside the app, activating reports
+  `name` with the address as its value, and the host opens nothing (GTK's `activate-link`
+  returning true).
+- **A reader hears a link**, by its label, with its address as the `uri` attribute.
+- **Its look** (`button.json` `link`): its text in the primary ink, underlined `underline` px
+  thick, `underlineGap` px under the first line's baseline (`TextCache::baseline`); the button's
+  hover and pressed tones fill the room around the text. Its focus ring is the kit's.
+
+Not carried yet: a link inside running text (`Gtk.Label`'s markup links), a visited state, a
+level bar in discrete blocks (`Gtk.LevelBar`'s discrete mode), and a separator with a title.
+The link's colour is the primary ink, not the accent, which marks selection; whether links take
+the accent, as GTK and AppKit draw them, is the owner's decision.
+

@@ -2789,6 +2789,152 @@ impl MenuSeparator {
     }
 }
 
+widget!(
+    /// A line between two things (`Gtk.Separator`, SwiftUI's `Divider`): across what holds
+    /// it, or down it with [Separator::vertical]. It is the kit's one line, the one a list
+    /// draws between its rows, so every separator in a window matches. A reader hears a
+    /// separator (VIEW.md §35).
+    Separator
+);
+impl Separator {
+    /// A line across: between two things one under the other.
+    pub fn new(key: impl Into<Key>) -> Self {
+        Self(Node::drawing(
+            key,
+            Part::Separator(crate::components::Separator { vertical: false }),
+        ))
+    }
+    /// A line down: between two things one beside the other.
+    pub fn vertical(key: impl Into<Key>) -> Self {
+        Self(Node::drawing(
+            key,
+            Part::Separator(crate::components::Separator { vertical: true }),
+        ))
+    }
+}
+widget!(
+    /// A level within a range that the app measures (`Gtk.LevelBar`, `NSLevelIndicator`,
+    /// SwiftUI's `Gauge`): a battery, a signal, a disk, a password's strength. Read only. Past
+    /// the marks of [LevelBar::low] or [LevelBar::high] its fill takes the warning and then
+    /// the critical colour. A reader hears a level bar and its value (VIEW.md §35).
+    LevelBar
+);
+impl LevelBar {
+    /// `value` within 0..=1; [LevelBar::range] for another range.
+    pub fn new(key: impl Into<Key>, value: f64) -> Self {
+        Self(Node::drawing(
+            key,
+            Part::LevelBar(crate::components::LevelBar {
+                value,
+                min: 0.,
+                max: 1.,
+                marks: None,
+                name: None,
+                text: None,
+            }),
+        ))
+    }
+    fn edit(mut self, f: impl FnOnce(&mut crate::components::LevelBar)) -> Self {
+        if let Kind::Drawing(d) = &mut self.0.kind
+            && let Part::LevelBar(l) = d.part.as_mut()
+        {
+            f(l);
+        }
+        self
+    }
+    /// The range its value lies in (`Gtk.LevelBar`'s min-value and max-value).
+    pub fn range(self, min: f64, max: f64) -> Self {
+        self.edit(|l| (l.min, l.max) = (min, max))
+    }
+    /// Low is bad (a battery): at or below `warning` the fill is the warning colour, at or
+    /// below `critical` the critical one.
+    pub fn low(self, warning: f64, critical: f64) -> Self {
+        self.edit(|l| {
+            l.marks = Some(crate::components::LevelMarks {
+                warning,
+                critical,
+                high: false,
+            })
+        })
+    }
+    /// High is bad (a disk): at or above `warning` the fill is the warning colour, at or
+    /// above `critical` the critical one.
+    pub fn high(self, warning: f64, critical: f64) -> Self {
+        self.edit(|l| {
+            l.marks = Some(crate::components::LevelMarks {
+                warning,
+                critical,
+                high: true,
+            })
+        })
+    }
+    /// What a reader calls it, when no label beside it says what it measures.
+    pub fn name(self, name: impl Into<String>) -> Self {
+        let name = name.into();
+        self.edit(|l| l.name = Some(name))
+    }
+    /// What a reader hears as its value ("3 of 5 bars"); by default its share, in percent.
+    pub fn value_text(self, text: impl Into<String>) -> Self {
+        let text = text.into();
+        self.edit(|l| l.text = Some(text))
+    }
+}
+widget!(
+    /// Text that goes to an address (`Gtk.LinkButton`, SwiftUI's `Link`): underlined, and
+    /// activated by a press, Enter, Space or a reader. Its host opens the address in the app
+    /// the person chose for it, through the desktop's portal; a lock screen opens none. An app
+    /// that handles the address itself gives [Link::action]. A reader hears a link (VIEW.md
+    /// §35).
+    Link
+);
+impl Link {
+    /// `label` in `style`, going to `uri` (an absolute address: `https:`, `mailto:`…).
+    pub fn new(
+        key: impl Into<Key>,
+        label: impl Into<String>,
+        uri: impl Into<String>,
+        style: TextStyle,
+    ) -> Self {
+        let key = key.into();
+        let label = label.into();
+        let mut n = Node::control(
+            key.clone(),
+            label.clone(),
+            "",
+            Node::spacer(format!("{}/label", key.0)),
+        )
+        .role(Role::Link)
+        .corner(Corner::Token(crate::tokens::Radius::Sm));
+        if let Kind::Control(c) = &mut n.kind {
+            c.part = Some(Box::new(Part::Link(crate::components::Link {
+                label,
+                style,
+                uri: uri.into(),
+                reports: false,
+            })));
+        }
+        Self(n)
+    }
+    /// The app opens the address itself (a place inside the app): activating reports
+    /// `action` with the address as its value, and the host opens nothing.
+    pub fn action(mut self, action: impl Into<String>) -> Self {
+        if let Kind::Control(c) = &mut self.0.kind {
+            c.action = action.into();
+            if let Some(Part::Link(l)) = c.part.as_deref_mut() {
+                l.reports = true;
+            }
+        }
+        self
+    }
+    setters! {
+        enabled(on: bool);
+        /// What a reader says after its name.
+        description(text: impl Into<String>);
+        /// FixedState in `state` for good: the gallery's states side by side.
+        shown(state: FixedState);
+    }
+}
+
 /// What every widget file starts with: `use nk::prelude::*;`.
 pub mod prelude {
     pub use super::Widget;

@@ -103,12 +103,12 @@ pub use widgets::{
     Adaptive, Arrangement, Avatar, Badge, Button, CheckButton, ColorEditor, ColorEditorLabels,
     ColorSwatches, Column, ControlArea, ControlRange, CountBadge, Crop, DeckPage, DrawingArea,
     DropDown, EmptyState, Entry, EntryState, EntryText, Expander, FontButton, Frame, Grid, Group,
-    Image, ImageCropper, Label, ListBox, ListBoxOption, ListRow, ListView, MenuButton, MenuItem,
-    MenuSeparator, NavigationPage, NavigationStack, Overlay, PageDeck, PasswordEntry, Picture,
-    PictureGrid, Placeholder, PopoverButton, ProgressBar, Revealer, Row, Scroll, SearchEntry,
-    SegmentedControl, Shape, ShortcutHint, SidebarEntry, SidebarList, Slider, SliderEnd,
-    SliderRange, Spacer, Spinner, Switch, Tab, TabButton, TabView, Table, TimeField, Toast,
-    ToastOverlay, Widget, hand_over, prelude,
+    Image, ImageCropper, Label, LevelBar, Link, ListBox, ListBoxOption, ListRow, ListView,
+    MenuButton, MenuItem, MenuSeparator, NavigationPage, NavigationStack, Overlay, PageDeck,
+    PasswordEntry, Picture, PictureGrid, Placeholder, PopoverButton, ProgressBar, Revealer, Row,
+    Scroll, SearchEntry, SegmentedControl, Separator, Shape, ShortcutHint, SidebarEntry,
+    SidebarList, Slider, SliderEnd, SliderRange, Spacer, Spinner, Switch, Tab, TabButton, TabView,
+    Table, TimeField, Toast, ToastOverlay, Widget, hand_over, prelude,
 };
 pub use window::{Window, WindowContent, WindowStyle};
 mod window_appearance;
@@ -144,6 +144,8 @@ mod long_list_tests;
 #[cfg(test)]
 mod painted_tests;
 
+#[cfg(test)]
+mod display_tests;
 #[cfg(test)]
 mod popover_tests;
 #[cfg(test)]

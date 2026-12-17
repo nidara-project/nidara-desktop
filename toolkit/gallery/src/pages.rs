@@ -874,7 +874,50 @@ fn buttons(m: &Model, t: &TypeScale) -> Vec<Node> {
         ),
         section("b-kinds", "Over content: kinds", t, kinds),
         section("b-live", "Try it", t, live),
+        section("b-links", "Links", t, links(t)),
     ]
+}
+
+/// `nk::Link`: text that goes to an address, opened by its host through the portal; one the
+/// app takes itself; its states.
+fn links(t: &TypeScale) -> Node {
+    let body = t.style(Type::Body, Weight::Regular);
+    let link = |k: &str, label: &str| {
+        nk::Link::new(
+            format!("b/link/{k}"),
+            label,
+            "https://github.com/nidara-project/nidara-desktop",
+            body.clone(),
+        )
+    };
+    let state =
+        |k: &str, caption: &str, l: nk::Link| sample(&format!("b/link/{k}"), caption, t, l.into());
+    row(
+        "b/links",
+        vec![
+            state(
+                "open",
+                "Opens the project's page",
+                link("open", "Nidara on GitHub"),
+            ),
+            state(
+                "app",
+                "The app takes it (.action)",
+                link("app", "Release notes").action("noop"),
+            ),
+            state(
+                "hover",
+                "Hover",
+                link("hover", "Hovered").shown(FixedState::Hover),
+            ),
+            state(
+                "focus",
+                "Focus",
+                link("focus", "Focused").shown(FixedState::Focus),
+            ),
+            state("off", "Disabled", link("off", "Unavailable").enabled(false)),
+        ],
+    )
 }
 
 /// A list row with a switch (VIEW.md §12.6, §13.6): the row does not respond, only the
@@ -1617,6 +1660,7 @@ fn status_page(m: &Model, t: &TypeScale) -> Vec<Node> {
             t,
             spinners.into(),
         ),
+        section("st-levels", "Level bars", t, levels(t)),
         section("st-empty", "Empty state", t, empty.into()),
         section(
             "st-toast",
@@ -1625,6 +1669,62 @@ fn status_page(m: &Model, t: &TypeScale) -> Vec<Node> {
             nk::ToastOverlay::new("st/toast", demo, toast).into(),
         ),
     ]
+}
+
+/// `nk::LevelBar`: a level the app measures, in its normal, warning and critical fills, both
+/// ways (low is bad, high is bad).
+fn levels(t: &TypeScale) -> Node {
+    let level = |k: &str, caption: &str, bar: nk::LevelBar| {
+        sample(&format!("st/level/{k}"), caption, t, bar.width(160.).into())
+    };
+    nk::Column::new(
+        "st/levels",
+        vec![
+            row(
+                "st/levels/low",
+                vec![
+                    level(
+                        "battery-full",
+                        "Battery 80%",
+                        nk::LevelBar::new("st/level/battery-full", 0.8).low(0.2, 0.1),
+                    ),
+                    level(
+                        "battery-low",
+                        "Battery 18% (warning)",
+                        nk::LevelBar::new("st/level/battery-low", 0.18).low(0.2, 0.1),
+                    ),
+                    level(
+                        "battery-critical",
+                        "Battery 6% (critical)",
+                        nk::LevelBar::new("st/level/battery-critical", 0.06).low(0.2, 0.1),
+                    ),
+                ],
+            ),
+            row(
+                "st/levels/high",
+                vec![
+                    level(
+                        "disk",
+                        "Disk 40 of 100 GB",
+                        nk::LevelBar::new("st/level/disk", 40.)
+                            .range(0., 100.)
+                            .high(80., 95.)
+                            .value_text("40 of 100 GB"),
+                    ),
+                    level(
+                        "disk-full",
+                        "Disk 97 of 100 GB (critical)",
+                        nk::LevelBar::new("st/level/disk-full", 97.)
+                            .range(0., 100.)
+                            .high(80., 95.)
+                            .value_text("97 of 100 GB"),
+                    ),
+                ],
+            ),
+        ],
+    )
+    .gap(Space::S4)
+    .into()
 }
 
 fn adaptive_page(t: &TypeScale) -> Vec<Node> {
@@ -2765,6 +2865,29 @@ fn layout(t: &TypeScale) -> Vec<Node> {
                 block("l/spacer/a", "Start", t),
                 nk::Spacer::new("l/spacer/gap").into(),
                 block("l/spacer/b", "A spacer between", t),
+            ],
+        )
+        .gap(Space::S2)
+        .into(),
+    );
+    // `nk::Separator`: the kit's one line, across between two blocks one under the other,
+    // and down between two beside each other.
+    out.push(
+        nk::Column::new(
+            "l/separator",
+            vec![
+                block("l/separator/above", "Above a separator", t),
+                nk::Separator::new("l/separator/across").into(),
+                nk::Row::new(
+                    "l/separator/pair",
+                    vec![
+                        block("l/separator/left", "Left", t),
+                        nk::Separator::vertical("l/separator/down").into(),
+                        block("l/separator/right", "Right of a vertical one", t),
+                    ],
+                )
+                .gap(Space::S2)
+                .into(),
             ],
         )
         .gap(Space::S2)

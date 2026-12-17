@@ -58,7 +58,10 @@ mod badge;
 mod control_area;
 mod count_badge;
 mod empty_state;
+mod level_bar;
+mod link;
 mod progress_bar;
+mod separator;
 mod shape;
 mod shortcut_hint;
 mod toast;
@@ -92,11 +95,16 @@ pub use color_plane::{ColorPlane, Hsv};
 pub use control_area::{ControlArea, ControlRange};
 pub use count_badge::CountBadge;
 pub use cropper::{Crop, CropArea, Cropper};
+#[cfg(test)]
+pub(crate) use level_bar::Level;
+pub use level_bar::{LevelBar, LevelMarks};
+pub use link::Link;
 pub use painted::{DrawingAreaFrame, Painted, Painter};
 pub use picture::Picture;
 pub use picture_grid::{PictureGrid, PictureTile};
 pub use progress_bar::ProgressBar;
 pub use segment::Segment;
+pub use separator::Separator;
 pub use shape::{Shape, hand_over};
 pub use shortcut_hint::ShortcutHint;
 pub use spinner::Spinner;
@@ -320,6 +328,12 @@ pub trait Component: Any {
     /// for the whole drawing (`nk::ShortcutHint`: "Ctrl+Shift+N", not three words). Its own
     /// texts are then presentational.
     fn label(&self) -> Option<&str> {
+        None
+    }
+    /// What a reader hears it as when it lies in no control and is neither an image nor a
+    /// label: a separator, a level bar. Its name is `label`'s, or none; `semantics` fills the
+    /// rest (a level bar's value).
+    fn role(&self) -> Option<nk_a11y::Role> {
         None
     }
     fn ink(
@@ -564,6 +578,9 @@ pub enum Part {
     PictureTile(PictureTile),
     Shape(Shape),
     ProgressBar(ProgressBar),
+    LevelBar(LevelBar),
+    Separator(Separator),
+    Link(Link),
     CountBadge(CountBadge),
     ControlArea(ControlArea),
 }
@@ -631,6 +648,9 @@ impl Part {
             Self::PictureTile(c) => c,
             Self::Shape(c) => c,
             Self::ProgressBar(c) => c,
+            Self::LevelBar(c) => c,
+            Self::Separator(c) => c,
+            Self::Link(c) => c,
             Self::CountBadge(c) => c,
             Self::ControlArea(c) => c,
         }

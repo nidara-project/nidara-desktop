@@ -26,6 +26,8 @@ pub(crate) trait Transport {
     fn copy(&mut self, text: String) -> Result<()>;
     fn paste(&mut self) -> Result<u64>;
     fn text_input(&mut self, input: TextInput);
+    /// Hand `uri` to the desktop to open; it returns at once and never waits for the bus.
+    fn open_uri(&mut self, uri: String) -> Result<()>;
 }
 
 impl Transport for Surface {
@@ -37,6 +39,20 @@ impl Transport for Surface {
     }
     fn text_input(&mut self, input: TextInput) {
         self.set_text_input(input);
+    }
+    fn open_uri(&mut self, uri: String) -> Result<()> {
+        if nk_platform::open_uri::scheme(&uri).is_none() {
+            return Err(format!("not an absolute address: {uri:?}"));
+        }
+        std::thread::Builder::new()
+            .name("nk-open-uri".into())
+            .spawn(move || {
+                if let Err(e) = nk_platform::open_uri::open_uri(&uri) {
+                    warning(format!("the link was not opened: {e}"));
+                }
+            })
+            .map(drop)
+            .map_err(|e| format!("the link was not opened: {e}"))
     }
 }
 
@@ -53,6 +69,9 @@ impl Transport for Locked {
     }
     fn text_input(&mut self, _: TextInput) {
         warning("custom text input disabled on lock surfaces".into());
+    }
+    fn open_uri(&mut self, _: String) -> Result<()> {
+        Err("links disabled on lock surfaces".into())
     }
 }
 
@@ -172,6 +191,11 @@ impl Host {
                 };
             }
             HostRequest::TextInput { input } => io.text_input(input),
+            HostRequest::OpenUri { uri } => {
+                if let Err(e) = io.open_uri(uri) {
+                    warning(format!("link refused: {e}"));
+                }
+            }
         }
     }
 
@@ -330,5 +354,15 @@ mod convergence_tests {
         assert_eq!(calls, 1);
         assert_eq!(error.to_string(), "transport failed");
         assert!(!c.warned);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Locked, Transport};
+
+    #[test]
+    fn a_lock_surface_opens_no_link() {
+        assert!(Locked.open_uri("https://nidara.org".into()).is_err());
     }
 }
