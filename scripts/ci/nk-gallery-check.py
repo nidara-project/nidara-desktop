@@ -574,6 +574,11 @@ def run(directory, fault=None, shots=True, editor_only=False, list_only=False):
                           'collapse did not reach the model')
                 elif page == 'reveal':
                     activate('Open', Atspi.Role.PUSH_BUTTON)
+                    # The press publishes at once, but the content joins the reader tree only
+                    # once it has formed, past half the opening (transition::formation).
+                    shown = time.monotonic() + 3
+                    while find(root, 'Revealed') is None and time.monotonic() < shown:
+                        pump(.1)
                     check('reveal/open', find(root, 'Revealed') is not None, 'the reveal did not open')
             if editor_only or list_only:
                 return "PASS"

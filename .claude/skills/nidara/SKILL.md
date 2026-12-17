@@ -993,7 +993,9 @@ catalogue names a type the kit lacks. A new component and its page land in the s
 `nk::SettingRow` until #1156, though any app uses it for any list. Check it with
 `toolkit/gallery/check-headless.sh` (on the shared private harness: pages opened by a reader,
 screenshots at 1 and 1.25, the live samples driven, an inert control that must be caught); look at
-the screenshots, not only the PASS lines.
+the screenshots, not only the PASS lines. Content that forms (a `Revealer`'s, a deck's page) joins
+the reader tree only past half its opening (`transition::formation`, alpha 0 before): an oracle
+that looks for it waits, never samples once after the press.
 
 ### Applications1 catalogue and native dock pins
 
