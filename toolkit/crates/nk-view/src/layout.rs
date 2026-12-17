@@ -86,6 +86,17 @@ pub struct TextCache {
     pub shaped: usize,
 }
 impl TextCache {
+    /// Where the first line of the text placed under `key` sits, down from its top: the
+    /// baseline a link's underline hangs from. None before it is laid out.
+    pub fn baseline(&self, key: &Key) -> Option<f64> {
+        let layout = &self.entries.get(key)?.fitted.as_ref()?.fitted.layout;
+        layout
+            .glyph_runs()
+            .iter()
+            .find(|run| run.line == 0)
+            .and_then(|run| run.glyphs.first())
+            .map(|glyph| f64::from(glyph.2))
+    }
     fn natural(
         &mut self,
         backend: &mut dyn TextBackend,

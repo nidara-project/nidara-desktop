@@ -2,7 +2,8 @@
   "$comment": [
     "Native row button (Browse, the font buttons): ui/lib/nidara-kit/styles/_components.scss button.nidara-btn, the secondary look \u2014 padding 5px 14px, a 1px border, the shared 20px content floor, so it is 32 tall like the Dropdown trigger beside it (whose 4px padding + 2px border was chosen to match this one). Settings uses fse-small instead of fixed fs-small, as the Dropdown does.",
     "Default applies to every component mode variant.",
-    "Primary and danger recipes are the existing nidara-btn--primary/--danger CSS. Shared focus remains components.focus (#1103 step5b)."
+    "Primary and danger recipes are the existing nidara-btn--primary/--danger CSS. Shared focus remains components.focus (#1103 step5b).",
+    "link: nk::Link, text that goes to an address. Its text in the button's text colour (never the accent, which marks selection: an owner decision to review), underlined by underline px, underlineGap px under the text's baseline box; paddingX/paddingY around the text for the hover and pressed tones, which are the button's own. Proposed values; final values require owner live review."
   ],
   "default": {
     "paddingX": 14,
@@ -32,6 +33,12 @@
       "borderAlpha": 0.25,
       "hoverAlpha": 0.2,
       "pressedAlpha": 0.3
+    },
+    "link": {
+      "underline": 1,
+      "underlineGap": 1,
+      "paddingX": 2,
+      "paddingY": 0
     }
   },
   "variants": []

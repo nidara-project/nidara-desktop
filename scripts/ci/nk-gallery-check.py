@@ -31,8 +31,8 @@ MSG = [os.environ.get('HYALO_BIN', 'nidara-hyalo'), 'msg']
 TITLE = 'Nidara Kit Gallery'
 PAGES = [('status', 'Status'), ('button', 'Button'), ('switch', 'Switch'),
          ('check', 'Checkbox and radio'), ('dropdown', 'Dropdown'),
-         ('segmented', 'Segmented choice'), ('swatches', 'Swatches'), ('row', 'List row'), ('slider', 'Slider'),
-         ('glass', 'Glass card'), ('text', 'Text'), ('icons', 'Icons'), ('pictures', 'Pictures'),
+         ('segmented', 'Segmented control'), ('swatches', 'Colour swatches'), ('row', 'List row'), ('slider', 'Slider'),
+         ('glass', 'Frames: glass and painted'), ('text', 'Text'), ('icons', 'Icons'), ('pictures', 'Pictures'),
          ('layout', 'Layout'), ('scroll', 'Scroll'), ('overlay', 'Overlay'), ('grid', 'Grid'),
          ('reveal', 'Reveal'), ('disclosure', 'Disclosure'), ('entry','Text field'), ('search','Search'), ('list','Long list')]
 if os.environ.get('NK_GALLERY_TEST') == 'vkms':

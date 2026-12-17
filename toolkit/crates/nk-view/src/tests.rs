@@ -46,7 +46,7 @@ pub(crate) fn tokens() -> Tokens {
         "--nidara-surface-hover": "rgba(255, 255, 255, 0.12)",
         "--nidara-surface-active": "rgba(255, 255, 255, 0.18)",
         "--nidara-surface-strong": "rgba(255, 255, 255, 0.30)", "--nidara-accent-fg": "#ffffff",
-        "--nidara-surface-back": "rgba(255, 255, 255, 0.04)", "--nidara-accent-30": "rgba(0, 136, 255, 0.3)", "--nidara-radius-pill": "9999px", "--nidara-bg": "rgba(22, 22, 34, 1.00)", "--nidara-danger":"#ff3b30"}});
+        "--nidara-surface-back": "rgba(255, 255, 255, 0.04)", "--nidara-accent-30": "rgba(0, 136, 255, 0.3)", "--nidara-radius-pill": "9999px", "--nidara-bg": "rgba(22, 22, 34, 1.00)", "--nidara-danger":"#ff3b30", "--nidara-warning": "#ff9500"}});
     Tokens {
         focus: focus_from(&serde_json::from_str::<serde_json::Value>(include_str!("../../../tokens/focus.json")).unwrap()["default"], &set).unwrap(),
         list: crate::tokens::ListStyle{inset:4.,hover_opacity:0.08,separator_px:1.,separator:nk_render::Color::new([1.,0.,0.,1.])},

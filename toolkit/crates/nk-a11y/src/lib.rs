@@ -62,6 +62,10 @@ pub enum Role {
     TabList,
     /// One tab: its page's title; activated, its page shows. A close button is its child.
     Tab,
+    /// Text that goes to an address when activated (`nk::Link`).
+    Link,
+    /// A level within a range, read only: carries `Node::value` (`nk::LevelBar`).
+    LevelBar,
 }
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Bounds {

@@ -496,6 +496,11 @@ pub struct ButtonStyle {
     pub hover: Color,
     pub pressed: Color,
     pub disabled_opacity: f64,
+    /// `nk::Link`: its underline's width and its gap under the text, and the room around the
+    /// text that its hover and pressed tones fill.
+    pub link_underline: f64,
+    pub link_gap: f64,
+    pub link_padding: (f64, f64),
 }
 impl ButtonStyle {
     /// Its height at the least: the content's floor, the padding and the border.
@@ -553,6 +558,12 @@ pub(crate) fn button_from(component: &Value, set: &Value) -> Result<ButtonStyle,
     };
     let destructive = &component["destructive"];
     let red = colour_at(destructive, "color")?;
+    let link = |k: &str| {
+        component["link"][k]
+            .as_f64()
+            .filter(|v| v.is_finite() && *v >= 0.)
+            .ok_or_else(|| format!("button: no link.{k}"))
+    };
     Ok(ButtonStyle {
         primary: ButtonPaintStyle {
             background: accent,
@@ -577,6 +588,9 @@ pub(crate) fn button_from(component: &Value, set: &Value) -> Result<ButtonStyle,
         hover: colour("hover")?,
         pressed: colour("pressed")?,
         disabled_opacity: n("disabledOpacity")?,
+        link_underline: link("underline")?,
+        link_gap: link("underlineGap")?,
+        link_padding: (link("paddingY")?, link("paddingX")?),
     })
 }
 
@@ -902,6 +916,14 @@ pub struct StatusStyle {
     pub toast_width: f64,
     pub toast_timeout: std::time::Duration,
     pub toast_close: f64,
+    /// `nk::LevelBar`: its thickness, its least width, its fill, track, and the fills below
+    /// the app's warning and critical marks.
+    pub level_thickness: f64,
+    pub level_width: f64,
+    pub level: Color,
+    pub level_track: Color,
+    pub level_warning: Color,
+    pub level_critical: Color,
 }
 pub fn status_from(component: &Value, set: &Value) -> Result<StatusStyle, String> {
     let n = |part: &str, k: &str| {
@@ -910,10 +932,10 @@ pub fn status_from(component: &Value, set: &Value) -> Result<StatusStyle, String
             .filter(|v| v.is_finite() && *v >= 0.)
             .ok_or_else(|| format!("status: no {part}.{k}"))
     };
-    let colour = |k: &str| -> Result<Color, String> {
-        let name = component["spinner"][k]
+    let colour_in = |part: &str, k: &str| -> Result<Color, String> {
+        let name = component[part][k]
             .as_str()
-            .ok_or_else(|| format!("status: no spinner.{k}"))?;
+            .ok_or_else(|| format!("status: no {part}.{k}"))?;
         set["tokens"][name]
             .as_str()
             .ok_or_else(|| format!("colour tokens: no {name}"))
@@ -936,8 +958,8 @@ pub fn status_from(component: &Value, set: &Value) -> Result<StatusStyle, String
         min_stroke: n("spinner", "minStroke")?,
         arc: n("spinner", "arcFraction")?.clamp(0., 1.),
         period: std::time::Duration::from_secs_f64(period / 1000.),
-        spinner: colour("color")?,
-        track: colour("track")?,
+        spinner: colour_in("spinner", "color")?,
+        track: colour_in("spinner", "track")?,
         empty_icon: n("empty", "iconSize")?,
         empty_icon_compact: n("empty", "compactIconSize")?,
         empty_width: n("empty", "maxWidth")?,
@@ -950,6 +972,12 @@ pub fn status_from(component: &Value, set: &Value) -> Result<StatusStyle, String
         toast_width: n("toast", "maxWidth")?,
         toast_timeout: std::time::Duration::from_secs_f64(n("toast", "timeoutMs")? / 1000.),
         toast_close: n("toast", "closeIconSize")?,
+        level_thickness: n("level", "thickness")?,
+        level_width: n("level", "minWidth")?,
+        level: colour_in("level", "color")?,
+        level_track: colour_in("level", "track")?,
+        level_warning: colour_in("level", "warning")?,
+        level_critical: colour_in("level", "critical")?,
     })
 }
 /// The shortcut hint's keycaps (`components.json` `shortcut`, from

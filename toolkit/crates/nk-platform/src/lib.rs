@@ -27,6 +27,7 @@ pub mod exports;
 pub mod font_description;
 pub mod material;
 pub mod network;
+pub mod open_uri;
 pub mod portal;
 pub mod styles;
 

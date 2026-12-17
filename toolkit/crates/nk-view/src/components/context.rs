@@ -245,6 +245,11 @@ pub enum HostRequest {
     Focus {
         owner: Key,
     },
+    /// Open an address in the app the person chose for it (`nk::Link`), through the host's
+    /// surface: a lock surface refuses it.
+    OpenUri {
+        uri: String,
+    },
 }
 /// What a component's requests go to: its window or surface's host.
 pub trait RequestSink {

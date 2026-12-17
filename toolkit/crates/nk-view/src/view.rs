@@ -701,6 +701,8 @@ pub enum Role {
     Dropdown,
     /// One option of a dropdown's open list (`marked`: it is the one chosen).
     Option,
+    /// Text that goes to an address (`nk::Link`): a reader hears a link.
+    Link,
 }
 
 /// The constructors a surface builds its view with.
