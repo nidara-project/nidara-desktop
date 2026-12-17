@@ -86,7 +86,7 @@ impl Component for ToastOverlay {
     }
     fn body(&self, cx: &Build<'_>) -> Node {
         let tokens = cx.look.tokens;
-        let t = tokens.status;
+        let t = &tokens.status;
         let last = cx
             .state
             .and_then(|s| s.downcast_ref::<Memory>())

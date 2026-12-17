@@ -41,6 +41,7 @@ the tree with `.into()`. The setters every piece has (`grow`, `width`, `height`,
 | Pages of which one shows at a time (§20); pages pushed over one another (§21) | `nk::PageDeck` of `nk::DeckPage`s; `nk::NavigationStack` of `nk::NavigationPage`s |
 | Work of unknown length; a view with nothing to show yet (§22) | `nk::Spinner`, `nk::EmptyState` |
 | A line between two things; a level the app measures; text that goes to an address (§35) | `nk::Separator`, `nk::LevelBar`, `nk::Link` |
+| A number typed or stepped; a message under a field; an app's About (§36) | `nk::NumberField`, `nk::InlineFeedback`, `nk::assemblies::About` |
 | A short message that goes by itself (§23) | `nk::ToastOverlay` with an `nk::Toast` |
 | A part of a view in other forms at other widths (§24) | `nk::Adaptive` |
 | Rows of cells under columns, sorted from the headers; a tree of them (§25) | `nk::Table` (`nk::TableColumn`, `nk::TableRow`, `nk::TableSource`, `nk::TableSort`) |
@@ -99,8 +100,8 @@ What this table records:
 |---|---|---|
 | 0 | `nk-wayland` (toplevel, layer shell, popups, `nidara-layers-v1` sublayers, session lock), `nk-render`, `nk-text` (`TextStyle`, `FontFace`), `nk-a11y`, `nk-icons`, `nk-platform` (portal appearance, token exports, materials), `nk-files` | In place. → `TextStyle` and `FontFace` are re-exported to apps; they should come through a host or a widget |
 | 1 | Nodes `Stack` (`Row`, `Column`), `Grid`, `Overlay` (with its `OverlayChild` items), `Scroll`, `Reveal`, `Text`, `Icon`, `Spacer`, `Frame` (glass or painted), `Drawing` and `DrawingArea` (`Painter`); `Align`, `Axis`, `Justify`, `Padding`, `Corner`, `Space`, `Ink`, `Wash`; `Key`, `Role`, `Notice`; `ViewState` with its input, focus and motion (`Activated`, `KeyInput`, `ScrollBy`, `Ticked`, `Transition`); `Tokens`, `Radii`, `Motion`, `Bezier` | `view.rs`, `state.rs`, `layout.rs`, `motion.rs`, `transition.rs`, `tokens.rs`. → `Kind::Group` ("Settings' card") is a widget: level 2, made from a level 1 box with a background. → `Kind::Control` grows with every widget: split into #1200's pieces. → `Kind::Placeholder` belongs to `ListView`. → Five ways to place: one (#1200, "The pieces a widget is made from") |
-| 2 | `Label`, `Image`, `Picture`, `Avatar`, `Spinner`, `Badge`, `ShortcutHint`, `Separator`, `LevelBar`; `Button`, `Link`, `CheckButton`, `Switch`, `Slider`, `SliderEnd`, `SegmentedControl`, `ColorSwatches`, `DropDown`, `MenuButton`, `PopoverButton`, `FontButton`, `TimeField`; `Entry`, `PasswordEntry`, `SearchEntry`, `EntryText`; `Expander`, `Revealer`; `Group`, `ListRow`, `ListBox`, `ListView`, `Table`, `PictureGrid`, `ImageCropper`, `ColorEditor`, `Arrangement`, `Adaptive`; `TabView`, `Tab`, `TabButton`, `PageDeck`, `NavigationStack`, `SidebarList`; `Popover`, `PopupMenu` and `MenuItem`, `Tooltip`, `Toast`, `ToastOverlay`, `EmptyState`; the scroll bar | Made three ways: builders in `widgets.rs`, retained components in `components/`, and modules of their own (`popover.rs`, `popup_menu.rs`, `tooltip.rs`). → One way: #1200's component base. → ✅ `LayerMenu` is `PopupMenu` again for surfaces without popups: one menu, placed by its host. ✅ The `*_from` style loaders (`button_from`…) left the public API: the host's `Tokens` carries every widget's measures, and the six a surface with no kit host reads itself (or a test) are `TooltipStyle::from_tokens`, `TileStyle`, `IconGridStyle`, `NotificationStyle`, `PictureStyle`, `DropdownStyle` alike. → A widget reading its style from its host itself, not passed in, comes with #1200's base |
-| 3 | The floating sidebar and navigation (`nk::assemblies::SidebarLayout`); `Dialog`, `Alert`, `FontDialog`, `ColorDialog`, `ShortcutsDialog`; `FileList`, `PathBar`, `PlacesSidebar`; `TabOverview`; `WindowChooser`; `NotificationCard`; `Tile`, `SliderTile`; `IconItem`, `IconGridLayout` | ✅ The sidebar assembly can be placed inside a window (`NavigationSplitView`'s role). ✅ All of them are in `nk::assemblies` (#1296 point 5), off the root beside `Button`, under today's names: #1294 decides the names (`IconGridLayout` is proposed as `IconGridLayout`) |
+| 2 | `Label`, `Image`, `Picture`, `Avatar`, `Spinner`, `Badge`, `ShortcutHint`, `Separator`, `LevelBar`, `InlineFeedback`; `Button`, `Link`, `CheckButton`, `Switch`, `Slider`, `SliderEnd`, `SegmentedControl`, `ColorSwatches`, `DropDown`, `MenuButton`, `PopoverButton`, `FontButton`, `TimeField`, `NumberField`; `Entry`, `PasswordEntry`, `SearchEntry`, `EntryText`; `Expander`, `Revealer`; `Group`, `ListRow`, `ListBox`, `ListView`, `Table`, `PictureGrid`, `ImageCropper`, `ColorEditor`, `Arrangement`, `Adaptive`; `TabView`, `Tab`, `TabButton`, `PageDeck`, `NavigationStack`, `SidebarList`; `Popover`, `PopupMenu` and `MenuItem`, `Tooltip`, `Toast`, `ToastOverlay`, `EmptyState`; the scroll bar | Made three ways: builders in `widgets.rs`, retained components in `components/`, and modules of their own (`popover.rs`, `popup_menu.rs`, `tooltip.rs`). → One way: #1200's component base. → ✅ `LayerMenu` is `PopupMenu` again for surfaces without popups: one menu, placed by its host. ✅ The `*_from` style loaders (`button_from`…) left the public API: the host's `Tokens` carries every widget's measures, and the six a surface with no kit host reads itself (or a test) are `TooltipStyle::from_tokens`, `TileStyle`, `IconGridStyle`, `NotificationStyle`, `PictureStyle`, `DropdownStyle` alike. → A widget reading its style from its host itself, not passed in, comes with #1200's base |
+| 3 | The floating sidebar and navigation (`nk::assemblies::SidebarLayout`); `Dialog`, `Alert`, `FontDialog`, `ColorDialog`, `ShortcutsDialog`, `About`; `FileList`, `PathBar`, `PlacesSidebar`; `TabOverview`; `WindowChooser`; `NotificationCard`; `Tile`, `SliderTile`; `IconItem`, `IconGridLayout` | ✅ The sidebar assembly can be placed inside a window (`NavigationSplitView`'s role). ✅ All of them are in `nk::assemblies` (#1296 point 5), off the root beside `Button`, under today's names: #1294 decides the names (`IconGridLayout` is proposed as `IconGridLayout`) |
 | Host | The window (`AppWindow` with `run_single_page`; `nk::Window` and `run_window` from #1295); popups opened by a window | → Only a toplevel has one. Every other surface is hosted by hand: the shell's control centre (`cc.rs`, `ccedit.rs`, `ccdetail.rs`), launcher, notification centre and banners, and the lock screen. Each keeps its own `ViewState`, paint, reader tree, pointer and keys, and the catalogue's "Desktop layer" row says "hand". → One host for every surface kind |
 
 The public API follows the levels:
@@ -2738,4 +2739,62 @@ Not carried yet: a link inside running text (`Gtk.Label`'s markup links), a visi
 level bar in discrete blocks (`Gtk.LevelBar`'s discrete mode), and a separator with a title.
 The link's colour is the primary ink, not the accent, which marks selection; whether links take
 the accent, as GTK and AppKit draw them, is the owner's decision.
+
+## 36. Number field, inline feedback and About (#1370)
+
+Three more of the catalogue's missing pieces: two level 2 widgets and a level 3 assembly.
+
+`nk::NumberField::new(key, name, changed, value)` is a number in a range, typed or stepped
+(`Gtk.SpinButton`, `NSTextField` with an `NSStepper`, SwiftUI's `Stepper`).
+
+- **One field, one Tab stop.** Its input is the kit's text field in a number mode
+  (`EditableField::number`, a `NumberSpec`): it takes a sign, digits and a point, and refuses
+  anything else, pasted or composed. Up and Down step it, Page Up and Page Down by ten steps,
+  Ctrl+Home and Ctrl+End go to its ends. Its − and + sit inside the field, like a search
+  field's clear button: the pointer's, not Tab stops (`pointer_only`), and the one at an end is
+  disabled.
+- **`.range(min, max)`, `.step(step)`, `.digits(n)`**: 0 to 100 by 1 with no decimals by default.
+- **Every number is reported at once,** as a `Value::Number` clamped to the range, under
+  `changed`, by the key `"{key}/input"`. Text that is no number ("", "-") is never reported.
+  Typing below the minimum reports the minimum and leaves the typed text alone, so "1" can
+  become "15" above a minimum of 5: the app's echo of 5 is recognised as its own. Leaving the
+  field shows the last number reported again. The field does not commit on Enter or on leaving,
+  as GTK's does: the app always holds the last good number.
+- **A reader hears one spin button** with its text and its value (`min`, `max`, `current`,
+  `step`) and may set it; its − and + are buttons named by `.step_names(decrease, increase)`,
+  the app's own words ("Decrease" and "Increase" until then).
+- **Its glyphs** are `search.json`'s `decreaseIcon` and `increaseIcon` (`nd-value-decrease`,
+  `nd-value-increase`), with the field's round wash on hover.
+
+`nk::InlineFeedback::{info, warning, error}(key, text, style)` is a short message next to what it
+is about (`Gtk.Label` with `.error` and a described-by relation; AppKit's inline validation text).
+
+- **Its kind is its colour**: a note dim with the information glyph, a warning in
+  `--nidara-warning`, an error in `--nidara-danger`, both with the warning glyph. Glyph and words
+  take the colour (`Ink::Warning`, `Ink::Danger`). Its words wrap, to `feedback.lines` lines.
+- **`.for_field(key)`** ties it to its field's control: a reader hears the field described by
+  it (AT-SPI `DescribedBy` and `DescriptionFor`, `nk_a11y::Relation`), and invalid while the
+  message is an error (`Component::describes`).
+- **An error is an alert**, read out as soon as it appears. The app shows it while the problem
+  holds and drops it when it is fixed; the kit never decides what is wrong.
+- **Its look is tokens** (`status.json` `feedback`): the glyph's size and gap, the most lines,
+  the two glyphs.
+
+`nk::assemblies::About::new(name)` is an app's About (`Gtk.AboutDialog`, AppKit's standard About
+panel).
+
+- **What it shows**, all but the name optional: `.icon`, `.version`, `.description`, a
+  `.website(label, uri)` (an `nk::Link`), groups of facts (`.details`, a line between groups,
+  every name in one shared column, values wrapping beside it, an empty value shown as `unknown`),
+  `.copyright`, `.license`, and one `.action(label, action)` more ("More Information…").
+- **Two ways to show it.** `.content(look)` is a window of its own's content, for
+  `nk::run_window`, with the action as a button in it: Nidara's own About (`nidara-about`) is
+  built this way. `.show(host, window, launcher, …)` is a dialog over the app's window, with the
+  action as a response beside Close, ending it with `DialogAnswer::Button(action)`.
+- **Its words** are `AboutLabels` (title, close, unknown).
+
+Not carried yet: a number field's input-method purpose (the field asks for ordinary text), a
+locale's decimal comma, wrapping round at an end (`Gtk.SpinButton`'s `wrap`), a number shown as
+something else (a time, a month); inline feedback beside a field instead of under it; an About's
+credits and full licence pages (`Gtk.AboutDialog`'s Credits and Legal).
 

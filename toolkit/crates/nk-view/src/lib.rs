@@ -39,6 +39,7 @@ mod state;
 mod tokens;
 mod view;
 
+mod about_dialog;
 mod color_dialog;
 mod file_views;
 mod font_dialog;
@@ -59,6 +60,7 @@ pub use sidebar_layout::{HeaderBar, Sidebar, SidebarLabels};
 /// sidebar and its navigation, the standard dialogs, the file views, and the shell's cards,
 /// tiles, icon grid and choosers.
 pub mod assemblies {
+    pub use crate::about_dialog::{About, AboutLabels};
     pub use crate::color_dialog::{ColorDialog, ColorDialogLabels};
     pub use crate::components::WindowEntry;
     pub use crate::file_views::{FileList, PathBar, PlacesSidebar};
@@ -103,12 +105,13 @@ pub use widgets::{
     Adaptive, Arrangement, Avatar, Badge, Button, CheckButton, ColorEditor, ColorEditorLabels,
     ColorSwatches, Column, ControlArea, ControlRange, CountBadge, Crop, DeckPage, DrawingArea,
     DropDown, EmptyState, Entry, EntryState, EntryText, Expander, FontButton, Frame, Grid, Group,
-    Image, ImageCropper, Label, LevelBar, Link, ListBox, ListBoxOption, ListRow, ListView,
-    MenuButton, MenuItem, MenuSeparator, NavigationPage, NavigationStack, Overlay, PageDeck,
-    PasswordEntry, Picture, PictureGrid, Placeholder, PopoverButton, ProgressBar, Revealer, Row,
-    Scroll, SearchEntry, SegmentedControl, Separator, Shape, ShortcutHint, SidebarEntry,
-    SidebarList, Slider, SliderEnd, SliderRange, Spacer, Spinner, Switch, Tab, TabButton, TabView,
-    Table, TimeField, Toast, ToastOverlay, Widget, hand_over, prelude,
+    Image, ImageCropper, InlineFeedback, Label, LevelBar, Link, ListBox, ListBoxOption, ListRow,
+    ListView, MenuButton, MenuItem, MenuSeparator, NavigationPage, NavigationStack, NumberField,
+    Overlay, PageDeck, PasswordEntry, Picture, PictureGrid, Placeholder, PopoverButton,
+    ProgressBar, Revealer, Row, Scroll, SearchEntry, SegmentedControl, Separator, Shape,
+    ShortcutHint, SidebarEntry, SidebarList, Slider, SliderEnd, SliderRange, Spacer, Spinner,
+    Switch, Tab, TabButton, TabView, Table, TimeField, Toast, ToastOverlay, Widget, hand_over,
+    prelude,
 };
 pub use window::{Window, WindowContent, WindowStyle};
 mod window_appearance;
@@ -146,6 +149,8 @@ mod painted_tests;
 
 #[cfg(test)]
 mod display_tests;
+#[cfg(test)]
+mod number_field_tests;
 #[cfg(test)]
 mod popover_tests;
 #[cfg(test)]

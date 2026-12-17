@@ -175,6 +175,8 @@ pub struct Model {
     pub city: String,
     /// The time field's sample, "HH:MM".
     pub time: String,
+    /// The number field's sample.
+    pub copies: f64,
     pub arrangement_selected: usize,
     pub arrangement_offsets: [(f64, f64); 2],
     pub arrangement_preview: (f64, f64),
@@ -237,6 +239,7 @@ impl Default for Model {
             search: String::new(),
             city: String::new(),
             time: "22:30".into(),
+            copies: 3.,
             arrangement_selected: 0,
             arrangement_offsets: [(0., 0.); 2],
             arrangement_preview: (0., 0.),
@@ -499,6 +502,7 @@ fn page(id: &str, m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> Ve
                     .into(),
             );
             nodes.extend(fields(t));
+            nodes.extend(numbers(m, t));
             nodes
         }
         "search" => search_field(m, t),
@@ -2140,6 +2144,99 @@ fn slider_rows(m: &Model, t: &TypeScale) -> Node {
         ],
     )
     .into()
+}
+
+/// The number field (`nk::NumberField`) and inline feedback (`nk::InlineFeedback`).
+fn numbers(m: &Model, t: &TypeScale) -> Vec<Node> {
+    let small = t.style(Type::Small, Weight::Regular);
+    let number = |key: &str, name: &str, value: f64| {
+        nk::NumberField::new(key, name, "noop", value)
+            .range(1., 99.)
+            .width(140.)
+    };
+    let mail =
+        |key: &str| nk::Entry::new(key, "Email", "noop", "ann@").placeholder("name@example.org");
+    vec![
+        section(
+            "e-numbers",
+            "Number field: type it, or Up, Down, Page Up and Page Down, or its − and +",
+            t,
+            nk::Column::new(
+                "e/numbers",
+                vec![
+                    nk::Row::new(
+                        "e/copies/line",
+                        vec![
+                            nk::NumberField::new("e/copies", "Copies", "copies-set", m.copies)
+                                .range(1., 99.)
+                                .width(140.)
+                                .step_names("Fewer copies", "More copies")
+                                .into(),
+                            nk::Label::new(
+                                "e/copies/value",
+                                format!("Value: {}", m.copies),
+                                t.style(Type::Body, Weight::Regular),
+                            )
+                            .into(),
+                        ],
+                    )
+                    .gap(Space::S4)
+                    .align(Align::Center)
+                    .into(),
+                    nk::Row::new(
+                        "e/more-numbers",
+                        vec![
+                            nk::NumberField::new("e/scale", "Scale", "noop", 1.25)
+                                .range(0.5, 3.)
+                                .step(0.25)
+                                .digits(2)
+                                .width(140.)
+                                .into(),
+                            number("e/number-disabled", "Disabled", 12.)
+                                .enabled(false)
+                                .into(),
+                        ],
+                    )
+                    .gap(Space::S4)
+                    .into(),
+                ],
+            )
+            .gap(Space::S3)
+            .into(),
+        ),
+        section(
+            "e-feedback",
+            "Inline feedback: under the field it is about",
+            t,
+            nk::Column::new(
+                "e/feedback",
+                vec![
+                    mail("e/mail-error").into(),
+                    nk::InlineFeedback::error(
+                        "e/mail-error/says",
+                        "This is not an address yet.",
+                        small.clone(),
+                    )
+                    .for_field("e/mail-error")
+                    .into(),
+                    mail("e/mail-warning").into(),
+                    nk::InlineFeedback::warning(
+                        "e/mail-warning/says",
+                        "Mail to this address may arrive late.",
+                        small.clone(),
+                    )
+                    .for_field("e/mail-warning")
+                    .into(),
+                    mail("e/mail-info").into(),
+                    nk::InlineFeedback::info("e/mail-info/says", "We never share it.", small)
+                        .for_field("e/mail-info")
+                        .into(),
+                ],
+            )
+            .gap(Space::S2)
+            .into(),
+        ),
+    ]
 }
 
 fn fields(t: &TypeScale) -> Vec<Node> {
@@ -3943,6 +4040,7 @@ fn dialogs(m: &Model, t: &TypeScale) -> Vec<Node> {
                     .trailing(nk::FontButton::new("dialogs/font", &m.font, "font-open"))
                     .into(),
                 content_button("dialogs/alert", "Open alert", "alert-open", t).into(),
+                content_button("dialogs/about", "Open About", "about-open", t).into(),
                 content_button("dialogs/timed", "Open timed alert", "alert-timed", t).into(),
                 content_button(
                     "dialogs/destructive",
@@ -4263,6 +4361,7 @@ mod catalogue_tests {
         ("assemblies::FontDialogLabels", "a FontDialog's words"),
         ("assemblies::FontSize", "a FontDialog's size"),
         ("assemblies::Shortcut", "one row a ShortcutsDialog lists"),
+        ("assemblies::AboutLabels", "an About's words"),
         (
             "assemblies::ShortcutsSection",
             "a ShortcutsDialog's group of rows",

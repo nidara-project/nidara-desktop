@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 use nidara_settings::{bar, routing::ACTIVATION_ARG, system_info};
+use nk::assemblies::{About as AboutContent, AboutLabels};
 use nk::{
-    Activated, ActivationRequest, Align, Button, Column, Image, Label, MenuSeparator, Node,
-    Padding, Row, Space, Type, Weight, WindowModel, WindowOptions, WindowStyle,
+    Activated, ActivationRequest, Column, Node, Padding, Space, WindowModel, WindowOptions,
+    WindowStyle,
 };
 use nk_platform::exports::Exports;
 use std::sync::mpsc;
@@ -36,75 +37,19 @@ fn content(
     more: &str,
     unknown: &str,
 ) -> Node {
-    let types = &look.types;
-    let mut rows = vec![
-        Column::new(
-            "about/brand",
-            vec![
-                Image::new("about/mark", bar::MARK, 72.).into(),
-                Label::new(
-                    "about/name",
-                    "Nidara",
-                    types.style(Type::Title3, Weight::Bold),
-                )
-                .into(),
-            ],
-        )
-        .align(Align::Center)
-        .gap(Space::S2)
-        .into(),
-    ];
-    let key_style = types.style(Type::Caption, Weight::Medium);
-    let value_style = types.style(Type::Caption, Weight::Regular);
-    let mut specs = Vec::new();
-    for (i, (key, value)) in labels.iter().zip(values).enumerate() {
-        if i == 4 {
-            specs.push(MenuSeparator::new("about/divider").into());
-        }
-        let value = if value.is_empty() { unknown } else { value };
-        specs.push(
-            Row::new(
-                format!("about/row/{i}"),
-                vec![
-                    Label::new(format!("about/key/{i}"), key, key_style.clone())
-                        .room(labels.to_vec())
-                        .ink(nk::Ink::Secondary)
-                        .into(),
-                    Node::from(
-                        Label::new(format!("about/value/{i}"), value, value_style.clone()).wrap(),
-                    )
-                    .grow(),
-                ],
-            )
-            .align(Align::Start)
-            .gap(Space::S2)
-            .into(),
-        );
-    }
-    rows.push(
-        Column::new("about/specs", specs)
-            .gap(Space::S2)
-            .padding(Padding::symmetric(Space::S2, Space::S4))
-            .into(),
-    );
-    rows.push(
-        Column::new(
-            "about/actions",
-            vec![
-                Button::new(
-                    "about/more",
-                    more,
-                    MORE,
-                    types.style(Type::Body, Weight::Medium),
-                )
-                .into(),
-            ],
-        )
-        .align(Align::Center)
-        .into(),
-    );
-    Column::new("about/card", rows)
-        .gap(Space::S4)
+    let facts: Vec<(String, String)> = labels.iter().cloned().zip(values.iter().cloned()).collect();
+    // The machine, then the system and the desktop on it.
+    let (machine, system) = facts.split_at(4.min(facts.len()));
+    let about = AboutContent::new("Nidara")
+        .icon(bar::MARK)
+        .details(machine.to_vec())
+        .details(system.to_vec())
+        .action(more, MORE)
+        .labels(AboutLabels {
+            unknown: unknown.into(),
+            ..AboutLabels::default()
+        });
+    Column::new("about/window", vec![about.content(look)])
         .padding(Padding {
             bottom: Some(Space::S6),
             left: Some(Space::S6),

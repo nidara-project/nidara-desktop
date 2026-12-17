@@ -212,6 +212,32 @@ impl Gallery {
                 self.model.shortcuts_closed += 1;
                 Ok(DialogAnswer::Cancel)
             }
+            "about-open" => nk::assemblies::About::new("Nidara Kit Gallery")
+                .icon("nd-view-grid")
+                .version("Version 0.1")
+                .description("Every piece of the kit, in each of its states.")
+                .website(
+                    "Source code",
+                    "https://github.com/nidara-project/nidara-desktop",
+                )
+                .details(vec![
+                    ("Toolkit".into(), "nk-view".into()),
+                    ("Renderer".into(), "vello_cpu".into()),
+                ])
+                .copyright("© 2026 the Nidara authors")
+                .license("GNU Lesser General Public License, version 3 or later")
+                .action("Credits", "credits")
+                .labels(nk::assemblies::AboutLabels {
+                    title: "About the Gallery".into(),
+                    ..Default::default()
+                })
+                .show(
+                    &mut self.window,
+                    window,
+                    &launcher,
+                    || appearance(&self.portal, &self.exports),
+                    parent,
+                ),
             "dialog-invalid" => Dialog {
                 title: "Invalid response".into(),
                 close_label: "Close".into(),

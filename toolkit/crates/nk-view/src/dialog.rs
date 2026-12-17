@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! Modal window policy and publication namespace, owned by Window.
 use super::*;
-use nk_a11y::{NodeId, Relation, Tree};
+use nk_a11y::{NodeId, Tree};
 use std::{
     cell::{Cell, RefCell},
     collections::BTreeMap,
@@ -270,12 +270,7 @@ impl Namespace {
             node.relations = node
                 .relations
                 .into_iter()
-                .map(|r| {
-                    Ok(match r {
-                        Relation::LabelledBy(id) => Relation::LabelledBy(self.id(id)?),
-                        Relation::LabelFor(id) => Relation::LabelFor(self.id(id)?),
-                    })
-                })
+                .map(|r| Ok(r.to(self.id(r.target())?)))
                 .collect::<Result<_>>()?;
             nodes.insert(node.id, node);
         }
@@ -1532,7 +1527,7 @@ mod tests {
         root.children.push(2);
         root.active_descendant = Some(2);
         let mut item = nk_a11y::Node::new(2, nk_a11y::Role::Button, "Confirm");
-        item.relations.push(Relation::LabelledBy(1));
+        item.relations.push(nk_a11y::Relation::LabelledBy(1));
         item.actions.push(nk_a11y::Action::Activate);
         let n = Namespace::new().unwrap();
         let tree = modal_tree(
@@ -1553,7 +1548,7 @@ mod tests {
         );
         assert_eq!(
             tree.nodes[&n.id(2).unwrap()].relations,
-            vec![Relation::LabelledBy(n.id(1).unwrap())]
+            vec![nk_a11y::Relation::LabelledBy(n.id(1).unwrap())]
         );
         assert!(!tree.nodes[&n.id(2).unwrap()].actions.is_empty());
     }

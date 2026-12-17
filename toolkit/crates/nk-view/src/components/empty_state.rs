@@ -31,7 +31,7 @@ impl Component for EmptyState {
     }
     fn body(&self, cx: &Build<'_>) -> Node {
         let tokens = cx.look.tokens;
-        let t = tokens.status;
+        let t = &tokens.status;
         let size = if self.compact {
             t.empty_icon_compact
         } else {

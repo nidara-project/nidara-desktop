@@ -220,6 +220,8 @@ pub struct InkStyle {
     /// What calls for attention or warns (`--nidara-danger`): a count on an app's icon, a
     /// destructive action.
     pub danger: Color,
+    /// What warns without being wrong (`--nidara-warning`): an inline warning.
+    pub warning: Color,
 }
 impl InkStyle {
     /// From one colour set (`nk_platform::colors`) (the caller picks it: accent, mode, reduce
@@ -242,6 +244,7 @@ impl InkStyle {
             selected: token("--nidara-state-selected")?,
             disabled: token("--nidara-text-disabled")?,
             danger: token("--nidara-danger")?,
+            warning: token("--nidara-warning")?,
         })
     }
     pub fn ink(&self, ink: crate::Ink) -> Color {
@@ -250,6 +253,8 @@ impl InkStyle {
             crate::Ink::Secondary => self.secondary,
             crate::Ink::Dim => self.dim,
             crate::Ink::Disabled => self.disabled,
+            crate::Ink::Warning => self.warning,
+            crate::Ink::Danger => self.danger,
         }
     }
 }
@@ -890,7 +895,7 @@ pub fn chooser_from(component: &Value, set: &Value) -> Result<ChooserStyle, Stri
 /// The status pieces' measures and colours (`components.json` `status`, from
 /// `toolkit/tokens/status.json`): `nk::Spinner` and `nk::EmptyState` (VIEW.md §22), and
 /// `nk::Toast` (§23).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct StatusStyle {
     /// The spinner's stroke, as a share of its size, and its least width in px.
     pub stroke_ratio: f64,
@@ -924,6 +929,13 @@ pub struct StatusStyle {
     pub level_track: Color,
     pub level_warning: Color,
     pub level_critical: Color,
+    /// `nk::InlineFeedback`: its glyph's size and gap, the most lines its words wrap to, and
+    /// its glyphs for a note and for a warning or an error.
+    pub feedback_icon: f64,
+    pub feedback_gap: f64,
+    pub feedback_lines: usize,
+    pub feedback_info: String,
+    pub feedback_warning: String,
 }
 pub fn status_from(component: &Value, set: &Value) -> Result<StatusStyle, String> {
     let n = |part: &str, k: &str| {
@@ -949,6 +961,13 @@ pub fn status_from(component: &Value, set: &Value) -> Result<StatusStyle, String
             .ok_or_else(|| format!("status: {part}.{k} is not a spacing step: {step}"))
     };
     let space = |k: &str| step("empty", k);
+    let glyph = |k: &str| -> Result<String, String> {
+        component["feedback"][k]
+            .as_str()
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned)
+            .ok_or_else(|| format!("status: no feedback.{k}"))
+    };
     let period = n("spinner", "periodMs")?;
     if period <= 0. {
         return Err("status: spinner.periodMs must be over 0".into());
@@ -978,6 +997,11 @@ pub fn status_from(component: &Value, set: &Value) -> Result<StatusStyle, String
         level_track: colour_in("level", "track")?,
         level_warning: colour_in("level", "warning")?,
         level_critical: colour_in("level", "critical")?,
+        feedback_icon: n("feedback", "iconSize")?,
+        feedback_gap: n("feedback", "gap")?,
+        feedback_lines: (n("feedback", "lines")? as usize).max(1),
+        feedback_info: glyph("info")?,
+        feedback_warning: glyph("warning")?,
     })
 }
 /// The shortcut hint's keycaps (`components.json` `shortcut`, from
@@ -1662,6 +1686,8 @@ pub struct EntryStyle {
     pub icon_gap: f64,
     pub icon: String,
     pub clear_icon: String,
+    pub decrease_icon: String,
+    pub increase_icon: String,
     /// The button inside a field that submits it (a password's "Unlock").
     pub submit_icon: String,
     /// The buttons inside a password field that show its characters and hide them again.
@@ -1717,6 +1743,8 @@ pub(crate) fn entry_from(
         icon_gap: n("iconGap")?,
         icon: name("icon")?,
         clear_icon: name("clearIcon")?,
+        decrease_icon: name("decreaseIcon")?,
+        increase_icon: name("increaseIcon")?,
         submit_icon: name("submitIcon")?,
         reveal_icon: name("revealIcon")?,
         conceal_icon: name("concealIcon")?,

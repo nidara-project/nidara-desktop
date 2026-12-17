@@ -2639,6 +2639,26 @@ impl ViewState {
                 );
             }
         }
+        // An inline message and the field it describes each name the other, and an error
+        // marks that field invalid.
+        for (&i, &id) in &ids {
+            let Some((field, invalid)) = self.placed[i]
+                .part()
+                .and_then(|p| p.component().describes().map(|(k, bad)| (k.clone(), bad)))
+            else {
+                continue;
+            };
+            let Some(target) = self.index(&field).and_then(|f| ids.get(&f).copied()) else {
+                continue;
+            };
+            if let Some(n) = nodes.get_mut(&id) {
+                n.relations.push(nk_a11y::Relation::DescriptionFor(target));
+            }
+            if let Some(n) = nodes.get_mut(&target) {
+                n.relations.push(nk_a11y::Relation::DescribedBy(id));
+                n.states.invalid |= invalid;
+            }
+        }
         self.options = options;
         self.published_controls = published_controls;
         Tree {

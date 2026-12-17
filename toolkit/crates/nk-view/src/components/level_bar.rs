@@ -101,7 +101,7 @@ impl Component for LevelBar {
         if phase != PaintPhase::Under {
             return;
         }
-        let t = cx.look.tokens.status;
+        let t = &cx.look.tokens.status;
         let r = cx.rect;
         let thick = t.level_thickness.min(r[3]);
         let bar = [r[0], r[1] + (r[3] - thick) / 2., r[2], thick];

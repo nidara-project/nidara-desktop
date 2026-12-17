@@ -337,6 +337,10 @@ impl Object {
                 let (kind, target) = match r {
                     Relation::LabelledBy(id) => (atspi_common::RelationType::LabelledBy, id),
                     Relation::LabelFor(id) => (atspi_common::RelationType::LabelFor, id),
+                    Relation::DescribedBy(id) => (atspi_common::RelationType::DescribedBy, id),
+                    Relation::DescriptionFor(id) => {
+                        (atspi_common::RelationType::DescriptionFor, id)
+                    }
                 };
                 relations
                     .entry(kind as u32)

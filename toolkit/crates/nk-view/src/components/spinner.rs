@@ -33,7 +33,7 @@ impl Component for Spinner {
         if phase != PaintPhase::Under {
             return;
         }
-        let t = cx.look.tokens.status;
+        let t = &cx.look.tokens.status;
         let r = cx.rect;
         let d = self.size.min(r[2]).min(r[3]);
         let stroke = (d * t.stroke_ratio).max(t.min_stroke);

@@ -94,6 +94,8 @@ pub enum Request {
     Paste(String),
     SetText(String),
     SetSelection(std::ops::Range<usize>),
+    /// A number field's input moves this many steps (its − and + buttons).
+    Step(i32),
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Configure {
