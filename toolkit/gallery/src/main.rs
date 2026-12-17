@@ -262,7 +262,7 @@ impl Gallery {
                 return;
             }
             "dialog-open" | "alert-open" | "alert-timed" | "alert-delete" | "dialog-invalid"
-            | "font-open" | "color-open" | "shortcuts-open" => {
+            | "font-open" | "color-open" | "shortcuts-open" | "about-open" => {
                 self.dialog_request = Some((a.key, action.to_owned()));
                 return;
             }
@@ -322,6 +322,11 @@ impl Gallery {
             "search-edit" => {
                 if let Some(nk::Value::Text(text)) = a.value {
                     self.model.search = text;
+                }
+            }
+            "copies-set" => {
+                if let Some(nk::Value::Number(v)) = a.value {
+                    self.model.copies = v;
                 }
             }
             "time-set" => {

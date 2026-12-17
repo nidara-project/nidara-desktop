@@ -143,6 +143,28 @@ pub struct TextInfo {
 pub enum Relation {
     LabelledBy(NodeId),
     LabelFor(NodeId),
+    /// What describes this node: a field's inline message (AT-SPI `DescribedBy`).
+    DescribedBy(NodeId),
+    DescriptionFor(NodeId),
+}
+impl Relation {
+    pub fn target(self) -> NodeId {
+        match self {
+            Self::LabelledBy(id)
+            | Self::LabelFor(id)
+            | Self::DescribedBy(id)
+            | Self::DescriptionFor(id) => id,
+        }
+    }
+    /// The same relation, to `id`.
+    pub fn to(self, id: NodeId) -> Self {
+        match self {
+            Self::LabelledBy(_) => Self::LabelledBy(id),
+            Self::LabelFor(_) => Self::LabelFor(id),
+            Self::DescribedBy(_) => Self::DescribedBy(id),
+            Self::DescriptionFor(_) => Self::DescriptionFor(id),
+        }
+    }
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Node {
@@ -204,10 +226,7 @@ impl Tree {
         for n in nodes.values_mut() {
             n.children.retain(|id| ids.contains(id));
             n.active_descendant = n.active_descendant.filter(|id| ids.contains(id));
-            n.relations.retain(|r| {
-                let (Relation::LabelledBy(id) | Relation::LabelFor(id)) = r;
-                ids.contains(id)
-            });
+            n.relations.retain(|r| ids.contains(&r.target()));
             if n.role == Role::Password {
                 n.text = None;
             }
@@ -230,8 +249,7 @@ impl Tree {
                 return Err("semantic map key differs from id".into());
             }
             for relation in &n.relations {
-                let (Relation::LabelledBy(target) | Relation::LabelFor(target)) = relation;
-                if !self.nodes.contains_key(target) {
+                if !self.nodes.contains_key(&relation.target()) {
                     return Err("missing relation target".into());
                 }
             }

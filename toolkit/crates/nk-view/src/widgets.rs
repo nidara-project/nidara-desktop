@@ -1983,6 +1983,137 @@ impl From<SearchEntry> for Node {
         }
     }
 }
+widget!(
+    /// A short message next to what it is about (VIEW.md §36): a field's error, a warning,
+    /// a note, its glyph and words in the kind's colour (`Gtk.Label` with `.error`, AppKit's
+    /// inline validation text). `.for_field(key)` ties it to its field: a reader hears the
+    /// field described by it, and invalid while it is an error. An error is read out as soon
+    /// as it appears; the app shows it only while it holds.
+    InlineFeedback
+);
+impl InlineFeedback {
+    fn of(
+        kind: crate::components::FeedbackKind,
+        key: impl Into<Key>,
+        text: impl Into<String>,
+        style: TextStyle,
+    ) -> Self {
+        Self(
+            crate::components::InlineFeedback {
+                kind,
+                text: text.into(),
+                style,
+                field: None,
+            }
+            .node(key),
+        )
+    }
+    /// Something to know: dim, with the information glyph.
+    pub fn info(key: impl Into<Key>, text: impl Into<String>, style: TextStyle) -> Self {
+        Self::of(crate::components::FeedbackKind::Info, key, text, style)
+    }
+    /// Something to watch, in the warning colour.
+    pub fn warning(key: impl Into<Key>, text: impl Into<String>, style: TextStyle) -> Self {
+        Self::of(crate::components::FeedbackKind::Warning, key, text, style)
+    }
+    /// What is wrong, in the danger colour.
+    pub fn error(key: impl Into<Key>, text: impl Into<String>, style: TextStyle) -> Self {
+        Self::of(crate::components::FeedbackKind::Error, key, text, style)
+    }
+    /// The field it is about: the key of its control (a number field's is `"{key}/input"`).
+    pub fn for_field(mut self, field: impl Into<Key>) -> Self {
+        if let Kind::Drawing(d) = &mut self.0.kind
+            && let Part::Feedback(f) = d.part.as_mut()
+        {
+            f.field = Some(field.into());
+        }
+        self
+    }
+}
+/// A number in a range, typed or stepped (`Gtk.SpinButton`, SwiftUI's `Stepper`; VIEW.md
+/// §36). One field and one Tab stop: its input takes a sign, digits and a point; Up and Down
+/// step it, Page Up and Page Down ten steps, Ctrl+Home and Ctrl+End go to its ends, and the −
+/// and + inside it step it by the pointer. `changed` is reported with every new number, as a
+/// `Number` clamped to the range; text that is no number is never reported, and leaving the
+/// field shows the last number again. The key the app hears is `"{key}/input"`.
+#[must_use]
+pub struct NumberField {
+    key: Key,
+    field: crate::components::NumberField,
+    width: Option<f64>,
+}
+impl NumberField {
+    /// From 0 to 100 by 1, with no decimals, until `range`, `step` and `digits` say otherwise.
+    pub fn new(
+        key: impl Into<Key>,
+        name: impl Into<String>,
+        changed: impl Into<String>,
+        value: f64,
+    ) -> Self {
+        let mut field = crate::components::EditableField::new("");
+        field.number = Some(crate::components::NumberSpec {
+            min: 0.,
+            max: 100.,
+            step: 1.,
+            digits: 0,
+        });
+        Self {
+            key: key.into(),
+            field: crate::components::NumberField {
+                field,
+                name: name.into(),
+                changed: changed.into(),
+                value,
+                decrease: "Decrease".into(),
+                increase: "Increase".into(),
+                disabled: false,
+            },
+            width: None,
+        }
+    }
+    fn spec(&mut self) -> &mut crate::components::NumberSpec {
+        self.field.field.number.as_mut().expect("a number spec")
+    }
+    pub fn range(mut self, min: f64, max: f64) -> Self {
+        let s = self.spec();
+        (s.min, s.max) = (min, max);
+        self
+    }
+    /// What Up, Down, − and + add or take away.
+    pub fn step(mut self, step: f64) -> Self {
+        self.spec().step = step;
+        self
+    }
+    /// How many decimals it shows (and keeps).
+    pub fn digits(mut self, digits: u8) -> Self {
+        self.spec().digits = digits;
+        self
+    }
+    /// What a reader calls its − and + (the app's own words; "Decrease" and "Increase" until
+    /// then).
+    pub fn step_names(mut self, decrease: impl Into<String>, increase: impl Into<String>) -> Self {
+        self.field.decrease = decrease.into();
+        self.field.increase = increase.into();
+        self
+    }
+    pub fn width(mut self, px: f64) -> Self {
+        self.width = Some(px);
+        self
+    }
+    pub fn enabled(mut self, enabled: bool) -> Self {
+        self.field.disabled = !enabled;
+        self
+    }
+}
+impl From<NumberField> for Node {
+    fn from(n: NumberField) -> Node {
+        let node = n.field.node(n.key);
+        match n.width {
+            Some(w) => node.width(w),
+            None => node,
+        }
+    }
+}
 /// A header that shows and hides what follows it (`Gtk.Expander`). Only the app changes
 /// whether it is open: activation reports a Bool and the next build follows it.
 #[must_use]

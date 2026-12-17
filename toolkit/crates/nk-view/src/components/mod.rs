@@ -23,9 +23,11 @@ pub(crate) use long_list::{TableMode, item_key as list_item_key};
 mod edit;
 pub use edit::{Edit, EditCommand};
 mod editable;
-pub use editable::EditableField;
+pub use editable::{EditableField, NumberSpec};
+mod number_field;
 #[cfg(feature = "ime-gates")]
 pub(crate) use editable::probe_editor;
+pub use number_field::NumberField;
 mod search;
 use search::Clear;
 pub use search::Search;
@@ -58,6 +60,8 @@ mod badge;
 mod control_area;
 mod count_badge;
 mod empty_state;
+mod feedback;
+pub use feedback::{FeedbackKind, InlineFeedback};
 mod level_bar;
 mod link;
 mod progress_bar;
@@ -333,6 +337,11 @@ pub trait Component: Any {
     /// What a reader hears it as when it lies in no control and is neither an image nor a
     /// label: a separator, a level bar. Its name is `label`'s, or none; `semantics` fills the
     /// rest (a level bar's value).
+    /// The field this describes (a reader's described-by), and whether it makes that field
+    /// invalid: an inline message under a field.
+    fn describes(&self) -> Option<(&Key, bool)> {
+        None
+    }
     fn role(&self) -> Option<nk_a11y::Role> {
         None
     }
@@ -556,6 +565,9 @@ pub enum Part {
     Time(TimeField),
     Search(Search),
     SearchClear(Clear),
+    Number(NumberField),
+    Feedback(InlineFeedback),
+    NumberStep(number_field::NumberStep),
     Badge(Badge),
     ShortcutHint(ShortcutHint),
     Spinner(Spinner),
@@ -626,6 +638,9 @@ impl Part {
             Self::Time(c) => c,
             Self::Search(c) => c,
             Self::SearchClear(c) => c,
+            Self::Number(c) => c,
+            Self::Feedback(c) => c,
+            Self::NumberStep(c) => c,
             Self::Badge(c) => c,
             Self::ShortcutHint(c) => c,
             Self::Spinner(c) => c,

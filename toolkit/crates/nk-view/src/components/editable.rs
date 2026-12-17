@@ -16,6 +16,46 @@ pub struct EditableField {
     pub submit: Option<String>,
     pub chrome: bool,
     pub escape_clears: bool,
+    /// A number field's input (`NumberField`): its text is a number in a range.
+    #[serde(default)]
+    pub number: Option<NumberSpec>,
+}
+
+/// What a number field's input holds: a number from `min` to `max`, stepped by `step`, shown
+/// with `digits` decimals (`Gtk.SpinButton`'s adjustment and digits).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct NumberSpec {
+    pub min: f64,
+    pub max: f64,
+    pub step: f64,
+    pub digits: u8,
+}
+impl NumberSpec {
+    pub fn clamp(&self, v: f64) -> f64 {
+        v.clamp(self.min.min(self.max), self.max.max(self.min))
+    }
+    pub fn format(&self, v: f64) -> String {
+        format!("{:.*}", self.digits as usize, v)
+    }
+    /// The text as a number, read as typed: a sign, digits, one point. None for anything
+    /// else, an empty field or a lone sign included.
+    pub fn parse(&self, text: &str) -> Option<f64> {
+        let t = text.trim();
+        let body = t.strip_prefix(['-', '+']).unwrap_or(t);
+        if body.is_empty()
+            || !body.chars().all(|c| c.is_ascii_digit() || c == '.')
+            || body.matches('.').count() > 1
+            || body == "."
+        {
+            return None;
+        }
+        t.parse::<f64>().ok().filter(|v| v.is_finite())
+    }
+    /// What may be typed into the field: a sign, digits and a point.
+    fn admits(text: &str) -> bool {
+        text.chars()
+            .all(|c| c.is_ascii_digit() || matches!(c, '-' | '+' | '.'))
+    }
 }
 impl EditableField {
     pub fn new(text: impl Into<String>) -> Self {
@@ -25,6 +65,7 @@ impl EditableField {
             submit: None,
             chrome: true,
             escape_clears: false,
+            number: None,
         }
     }
     pub(crate) fn node(
@@ -80,9 +121,20 @@ impl EditableField {
                 cx.effects.redraw = true;
             }
             if before.text != after.text {
-                s.reported = Some(after.text.clone());
-                cx.effects.activate = true;
-                cx.effects.value = Some(Value::Text(after.text));
+                if let Some(spec) = &self.number {
+                    // A number is reported as it is clamped, and the app's echo of that value
+                    // leaves the typed text alone ("1" on the way to "15", above a minimum of 5).
+                    if let Some(v) = spec.parse(&after.text).map(|v| spec.clamp(v)) {
+                        s.last = Some(v);
+                        s.reported = Some(spec.format(v));
+                        cx.effects.activate = true;
+                        cx.effects.value = Some(Value::Number(v));
+                    }
+                } else {
+                    s.reported = Some(after.text.clone());
+                    cx.effects.activate = true;
+                    cx.effects.value = Some(Value::Text(after.text));
+                }
             }
         }
         self.arrange(cx);
@@ -100,6 +152,37 @@ impl EditableField {
         let result = op(s);
         self.finish(cx, before, result);
     }
+    /// A number field moves `by` steps from its number, within its range.
+    fn step(&self, cx: &mut Input<'_>, by: f64) {
+        let Some(spec) = self.number else { return };
+        cx.effects.handled = true;
+        self.edit(cx, |s| {
+            let e = s.editor.as_mut().unwrap();
+            let now = spec.parse(e.text()).or(s.last).unwrap_or(spec.min);
+            let text = spec.format(spec.clamp(now + by * spec.step));
+            if e.text() != text {
+                e.cancel_preedit()?;
+                e.replace_range(0..e.text().len(), &text)?;
+            }
+            Ok(())
+        });
+    }
+    /// A number field set to `v`, within its range.
+    fn set_number(&self, cx: &mut Input<'_>, v: f64) {
+        let Some(spec) = self.number else { return };
+        if !v.is_finite() {
+            return;
+        }
+        self.edit(cx, |s| {
+            let e = s.editor.as_mut().unwrap();
+            let text = spec.format(spec.clamp(v));
+            if e.text() != text {
+                e.cancel_preedit()?;
+                e.replace_range(0..e.text().len(), &text)?;
+            }
+            Ok(())
+        });
+    }
 }
 #[derive(Default)]
 struct State {
@@ -112,6 +195,8 @@ struct State {
     dragging: bool,
     hide_preedit_caret: bool,
     finished_composition: bool,
+    /// A number field's last number: what it shows again when left with text that is none.
+    last: Option<f64>,
 }
 #[cfg(feature = "ime-gates")]
 pub(crate) fn probe_editor(state: &dyn std::any::Any) -> Option<&Editor> {
@@ -211,6 +296,11 @@ impl Component for EditableField {
             )?);
         }
         let e = s.editor.as_mut().unwrap();
+        if let Some(spec) = &self.number
+            && s.reported.as_deref() != Some(text.as_ref())
+        {
+            s.last = spec.parse(&text).map(|v| spec.clamp(v)).or(s.last);
+        }
         if e.text() == text {
             // The model has acknowledged the edit. A later occurrence of this value is
             // a fresh model replacement, not an indefinitely replayable echo.
@@ -323,8 +413,23 @@ impl Component for EditableField {
                 .expect("editor revision exhausted");
         }
     }
-    fn blur(&self, state: Option<&mut dyn Any>) {
-        self.cancel(state);
+    fn blur(&self, mut state: Option<&mut dyn Any>) {
+        self.cancel(state.as_deref_mut());
+        // Left with text that is no number, or out of range, a number field shows its number
+        // again: the one it last reported.
+        if let Some(spec) = &self.number
+            && let Some(s) = state.and_then(|s| s.downcast_mut::<State>())
+            && let Some(v) = s.last
+            && let Some(e) = &mut s.editor
+        {
+            let text = spec.format(v);
+            if e.text() != text && e.replace_range(0..e.text().len(), &text).is_ok() {
+                s.revision = s
+                    .revision
+                    .checked_add(1)
+                    .expect("editor revision exhausted");
+            }
+        }
     }
     fn press(&self, cx: &mut Input<'_>, at: (f64, f64)) {
         let Some(read) = cx.context else { return };
@@ -382,8 +487,28 @@ impl Component for EditableField {
         cx.effects.handled = true;
     }
     fn key(&self, cx: &mut Input<'_>, key: crate::KeyInput) {
-        if key == crate::KeyInput::Activate {
+        use crate::KeyInput::*;
+        if key == Activate {
             cx.effects.handled = true;
+        }
+        if let Some(spec) = self.number {
+            let page = 10.;
+            match key {
+                Up => self.step(cx, 1.),
+                Down => self.step(cx, -1.),
+                PageUp => self.step(cx, page),
+                PageDown => self.step(cx, -page),
+                Home => {
+                    cx.effects.handled = true;
+                    self.set_number(cx, spec.min)
+                }
+                End => {
+                    cx.effects.handled = true;
+                    self.set_number(cx, spec.max)
+                }
+                _ => return,
+            }
+            cx.effects.keyboard_focus = true;
         }
     }
     fn enter(&self, cx: &mut Input<'_>) {
@@ -452,6 +577,10 @@ impl Component for EditableField {
                 }
                 return;
             }
+            Insert(text) if self.number.is_some() && !NumberSpec::admits(text) => {
+                cx.effects.handled = true;
+                return;
+            }
             Cancel
                 if e.preedit().is_none()
                     && !s.finished_composition
@@ -509,6 +638,12 @@ impl Component for EditableField {
     fn request(&self, cx: &mut Input<'_>, request: Request) {
         match request {
             Request::CutAccepted => self.edit(cx, |s| s.editor.as_mut().unwrap().cut().map(|_| ())),
+            Request::Paste(text) if self.number.is_some() && !NumberSpec::admits(text.trim()) => {}
+            Request::Paste(text) if self.number.is_some() => {
+                self.edit(cx, |s| s.editor.as_mut().unwrap().paste(text.trim()))
+            }
+            Request::Set(Value::Number(v)) => self.set_number(cx, v),
+            Request::Step(by) => self.step(cx, by as f64),
             Request::Paste(text) => self.edit(cx, |s| {
                 s.editor
                     .as_mut()
@@ -539,6 +674,17 @@ impl Component for EditableField {
         }
     }
     fn edit_ime(&self, cx: &mut Input<'_>, batch: &nk_wayland::ImeBatch) {
+        // A number takes only what may be typed into it, and no composition.
+        if self.number.is_some()
+            && (batch.preedit.as_ref().is_some_and(|p| !p.0.is_empty())
+                || batch
+                    .commit
+                    .as_deref()
+                    .is_some_and(|t| !NumberSpec::admits(t)))
+        {
+            cx.effects.handled = true;
+            return;
+        }
         self.edit(cx, |s| {
             let commit = batch.commit.as_deref().map(normalize_single_line);
             if let Some((text, _, _)) = &batch.preedit {
@@ -634,6 +780,19 @@ impl Component for EditableField {
             nk_a11y::Action::SetText,
             nk_a11y::Action::SetSelection,
         ];
+        // A number field is a spin button: its text, and its number in its range.
+        if let Some(spec) = &self.number {
+            n.role = nk_a11y::Role::SpinButton;
+            n.actions.push(nk_a11y::Action::SetValue);
+            let current = spec.parse(e.text()).map(|v| spec.clamp(v)).or(s.last);
+            n.value = Some(nk_a11y::ValueInfo {
+                min: spec.min,
+                max: spec.max,
+                current: current.unwrap_or(spec.min),
+                step: spec.step,
+                text: e.text().into(),
+            });
+        }
         let xy = self.origin(cx, s);
         let bounds = |r: nk_text::Rect| nk_a11y::Bounds {
             x: (xy.0 + r.x) as f64,

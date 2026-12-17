@@ -436,6 +436,10 @@ pub enum Ink {
     /// The text of something unavailable (`--nidara-text-disabled`): a row whose control is
     /// disabled (VIEW.md §13.4, point 5).
     Disabled,
+    /// A warning (`--nidara-warning`): an inline message that warns.
+    Warning,
+    /// An error (`--nidara-danger`): an inline message that says what is wrong.
+    Danger,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
