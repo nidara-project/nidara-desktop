@@ -10,7 +10,8 @@
 //! any larger output, centred on the output, on an overlay layer that takes the keyboard. A
 //! glass search (`nk::SearchEntry`) floats over the grid on a layer of its own: the rows
 //! scroll under it and leave through the panel's top edge, blurred more the higher they go
-//! (Hyalo's graded blur on a layer between them); they come in from the panel's bottom edge,
+//! (Hyalo's graded blur on a layer between them, there only while rows are under the
+//! search); they come in from the panel's bottom edge,
 //! and the kit's scroll bar starts below the search. With an empty search it lists every
 //! visible app A–Z, the newly observed ones marked; typing asks Applications1's Search, whose
 //! tiers decide the order. A click or Enter launches (with a token from that input, so the
@@ -29,7 +30,7 @@ use crate::model::App;
 use crate::popup::Look;
 use nidara_shell_ipc::drag;
 use nk::assemblies::IconGridLayout;
-use nk::{Activated, Align, Cell, Corner, Node, Padding, Space, Widget};
+use nk::{Activated, Align, Cell, Corner, Node, Padding, Widget};
 use nk_render::{Canvas, ImageFit};
 use nk_text::{Rect, TextStyle};
 use nk_wayland::{
@@ -69,8 +70,10 @@ const DOWN: u32 = 0xff54;
 
 /// The view's keys and actions.
 const PANEL: &str = "apps";
-const SEARCH_PANE: &str = "apps/search";
 const SEARCH: &str = "search";
+/// The search's glass, which the kit puts under the field (`<key>/glass`); lifted onto a
+/// layer of its own so the rows scroll under it.
+const SEARCH_PANE: &str = "search/glass";
 /// The search's editable field, the control that takes the keyboard: `nk::SearchEntry` is a
 /// drawing (its glyph, field and clear button) whose field is its `input` part. Focus asked
 /// for the entry's own key is refused, and Apps opened with nothing to type into.
@@ -403,23 +406,16 @@ impl Launcher {
         .placeholder(text("app-grid.search.placeholder"))
         .submit(SUBMIT)
         .into();
-        let search = nk::Frame::new(
-            SEARCH_PANE,
-            Corner::Pill,
-            nk::Row::new("search/row", vec![entry.grow()])
-                .align(Align::Center)
-                .padding(Padding::symmetric(Space::S1, Space::S3)),
-        )
-        .glass()
-        .width(l.search[2])
-        .height(s.search);
+        // The field is the glass: one outline for its glass, its washes and its focus ring
+        // (VIEW.md, "Glass is a property").
+        let search = entry.glass().width(l.search[2]).height(s.search);
         let over = nk::Column::new(
             "apps/top",
             vec![
                 strut("apps/top/inset", s.inset_top),
                 nk::Row::new(
                     "apps/top/row",
-                    vec![strut("apps/top/left", s.inset_side), search.into()],
+                    vec![strut("apps/top/left", s.inset_side), search],
                 )
                 .into(),
             ],
@@ -805,6 +801,17 @@ impl Launcher {
             let s = &kit.tokens.icon_grid;
             // The blur: across the panel inside its corners (the grid never reaches them),
             // from its top edge to the search's bottom, strongest at the top.
+            // Only while rows are under the search: at rest there is nothing to blur, and the
+            // layer would only blur the panel's own glass again. It comes in with the first
+            // rows scrolled under, at full strength once they have gone the search's height.
+            let under = self
+                .surface
+                .state()
+                .scroll_offset(&LIST.into())
+                .unwrap_or(0.);
+            let strength = (under / s.search.max(1.)).clamp(0., 1.);
+            let hidden = hidden || strength <= 0.;
+            let curve: Vec<f64> = s.blur_curve.iter().map(|v| v * strength).collect();
             let blur = [
                 l.panel[0] + s.panel_corner,
                 l.panel[1],
@@ -821,12 +828,7 @@ impl Launcher {
             w.set_layer_blur(
                 blur_layer,
                 kit.blur,
-                &nk::graded_panes(
-                    &s.blur_curve,
-                    f64::from(size.0),
-                    f64::from(size.1),
-                    self.scale,
-                ),
+                &nk::graded_panes(&curve, f64::from(size.0), f64::from(size.1), self.scale),
             )?;
             w.paint_layer(blur_layer, |frame| {
                 Ok(Canvas::new(frame.pixel_width, frame.pixel_height, frame.scale).finish())
