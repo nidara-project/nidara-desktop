@@ -236,6 +236,11 @@ whether it stays dark) and a `ShellSurfaceModel` (its tree, laid across the whol
 activation means; `poll` for background results; `done` to close). The kit loads the look and
 follows the appearance, routes the events, answers the reader, and paints. Glass is the model's,
 as anywhere: a glass `Frame` in its tree. The gallery's window page opens one ("Open a layer panel").
+Configure `ShellSurfaceOptions::layer` with `nk::layer::ShellSurfaceSpec`. Import
+`ShellSurfaceLevel`, `ShellSurfacePlacement`, `Edges` and `KeyboardMode` from `nk::layer`
+as in [the gallery panel](gallery/src/layer_panel.rs). Leave `output` as `None` for the
+compositor to choose or use `nk::layer::outputs` and `OutputWatch::bind_output` to target a display.
+
 The dock is the shell's, built from the kit's pieces (#1296 step 3; §34 has the pieces it uses).
 `nk::run_window` stays the way an app runs a window from a model. A layer surface gets the
 same helper, `nk::run_shell_surface`, so a panel or a widget board is written like an app.

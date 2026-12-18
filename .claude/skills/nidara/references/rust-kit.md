@@ -37,6 +37,11 @@ until #1072. `toolkit/CONTRACT.md` → "The platform".
 
 ## Shell views (nk-view)
 
+For a desktop layer, use `nk::ShellSurface` as the host (VIEW.md §2b). For a model-driven
+panel, pass `nk::ShellSurfaceOptions` and a `nk::ShellSurfaceModel` to `nk::run_shell_surface`.
+Import `ShellSurfaceSpec`, placement, keyboard and output types from `nk::layer`.
+See `toolkit/gallery/src/layer_panel.rs` on the gallery's Window page.
+
 🔑 **Write `nk::`, never `Node::` (#1079, owner 2026-11-18).** Apps and the shell depend on the
 `nidara-kit` package (`toolkit/crates/nidara-kit`, lib name `nk`) and build with its types:
 `nk::Row`/`nk::Column` (not `Box`), `nk::Label`, `nk::Image`, `nk::Button` (`with_child` for any

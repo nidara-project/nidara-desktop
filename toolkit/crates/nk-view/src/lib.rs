@@ -129,6 +129,13 @@ pub use host_view::{
     splice,
 };
 pub use shell_surface::{ShellSurface, Turned};
+/// Placement and output selection for [`ShellSurfaceOptions::layer`].
+pub mod layer {
+    pub use nk_wayland::{
+        BindFailure, Edges, KeyboardMode, OutputEvent, OutputId, OutputInfo, OutputWatch,
+        ShellSurfaceLevel, ShellSurfaceOutput, ShellSurfacePlacement, ShellSurfaceSpec, outputs,
+    };
+}
 mod shell_surface_loop;
 pub use reader::ReaderRevision;
 pub use shell_surface_loop::{ShellSurfaceModel, ShellSurfaceOptions, run_shell_surface};
