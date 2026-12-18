@@ -3,11 +3,11 @@
 //! window's page: a glass card at the top right, above the windows, as the shell's panels
 //! are. Its model gives the tree and what a press means; the kit does the rest. On a thread
 //! and a connection of its own, as the one-page window is.
+use nk::layer::{Edges, KeyboardMode, ShellSurfaceLevel, ShellSurfacePlacement, ShellSurfaceSpec};
 use nk::{
     Activated, Node, Padding, ShellSurfaceModel, ShellSurfaceOptions, Space, Type, Weight,
     WindowStyle,
 };
-use nk_wayland::{Edges, KeyboardMode, ShellSurfaceLevel, ShellSurfacePlacement, ShellSurfaceSpec};
 
 struct Panel {
     presses: u32,

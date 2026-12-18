@@ -61,7 +61,7 @@ cell hierarchies, XML/nib files and layout algorithms are not a migration recipe
 | Scroll region **(proposal)** | [Gtk.ScrolledWindow]; includes scrolling infrastructure | [NSScrollView]; document/clip/scroller composition | `SCROLL_PANE`, `VIEWPORT`, `SCROLL_BAR` children as applicable | Inspect visible range: `none`; scroll/reveal item: `reversible` | no | 1 |
 | Scroll position control **(proposal)** | [Gtk.Scrollbar]; adjustment-backed position, not a domain slider | [NSScroller]; normally managed by a scroll view | `SCROLL_BAR` | Inspect range: `none`; set viewport position: `reversible` | no | 1 |
 | Material region **(proposal)** | No dedicated equivalent in this map; [Gtk.DrawingArea] can paint a client background, not Hyalo material | [NSVisualEffectView]; translucency/vibrancy concept, not our protocol or effect parameters | `PANEL` if meaningful, otherwise omitted | Inspect semantic children: `none`; no material-edit action | yes; phase-0 root specimen only | 0 |
-| Desktop anchor **(proposal)** | [Gtk.Window] alone does not provide a Wayland layer-shell role; separate platform integration required | [NSPanel] is only an auxiliary-window analogy; no Wayland layer-shell equivalent | `PANEL` or `TOOL_BAR` by actual purpose | Inspect: `none`; reveal/hide: `reversible`; embedded actions classified individually | yes; hosting surface required | later |
+| `nk::ShellSurface` (desktop layer, VIEW.md §2b) | [Gtk.Window] with gtk4-layer-shell | [NSWindow] level is an analogy only. AppKit has no Wayland layer-shell role | Named `WINDOW` root with the panel’s controls | Inspection is `none`. Showing and hiding are `reversible`. Classify child actions individually. | yes, through a glass frame | later |
 
 ## Navigation
 

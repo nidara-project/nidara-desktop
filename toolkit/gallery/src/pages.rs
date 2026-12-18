@@ -4519,6 +4519,7 @@ mod catalogue_tests {
 
     /// Public names of the kit that are not components a page can show, and why.
     const NOT_SHOWN: &[(&str, &str)] = &[
+        ("Turned", "the result of a ShellSurface turn"),
         ("Widget", "the trait every component implements"),
         ("prelude", "the import that brings Widget in"),
         (
@@ -4605,6 +4606,22 @@ mod catalogue_tests {
             .collect()
     }
 
+    #[test]
+    fn desktop_layer_is_the_shell_surface_on_the_window_page() {
+        let cat = Catalogue::load().unwrap();
+        let layers: Vec<_> = cat
+            .groups
+            .iter()
+            .flat_map(|g| &g.items)
+            .filter(|item| item.name == "Desktop layer")
+            .collect();
+        assert_eq!(layers.len(), 1);
+        let layer = layers[0];
+        assert_eq!(layer.status, "view");
+        assert_eq!(layer.page.as_deref(), Some("window"));
+        assert!(layer.nk.iter().any(|name| name == "nk::ShellSurface"));
+    }
+
     /// The gallery is the kit's proof (#1156): every public component of the kit is shown on
     /// a page, under its `nk::` name, and the catalogue names no type the kit does not have.
     /// The chooser built its own sidebar because the kit's was on no page; this fails first.
@@ -4617,6 +4634,7 @@ mod catalogue_tests {
         public.extend(exported(lib, "tooltip"));
         public.extend(exported(lib, "popover"));
         public.insert("Window".into());
+        public.extend(exported(lib, "shell_surface"));
         let cat = Catalogue::load().unwrap();
         let pages: BTreeSet<&str> = PAGES.iter().map(|(id, _, _)| *id).collect();
         let items: Vec<&Item> = cat.groups.iter().flat_map(|g| &g.items).collect();
