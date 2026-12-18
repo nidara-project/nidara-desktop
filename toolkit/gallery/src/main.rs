@@ -9,6 +9,7 @@ mod dialogs;
 mod drawing_page;
 mod files;
 mod hipstapaper;
+mod inspector;
 mod layer_panel;
 mod one_page;
 mod pages;
@@ -47,8 +48,10 @@ struct Gallery {
     system_dialog: Option<
         std::sync::mpsc::Receiver<std::result::Result<nk::assemblies::DialogAnswer, String>>,
     >,
-    /// The window of one page, while it is open.
-    one_page: Option<std::thread::JoinHandle<()>>,
+    samples: std::collections::HashMap<String, std::thread::JoinHandle<()>>,
+    inspector: nk::AuxiliaryWindow,
+    inspected_page: Arc<std::sync::atomic::AtomicUsize>,
+    inspector_focus: Option<nk_wayland::TokenRequest>,
 }
 
 impl Gallery {
@@ -123,7 +126,7 @@ impl Gallery {
     }
 
     /// What an activation asks of the model.
-    fn activated(&mut self, a: Activated) {
+    fn activated(&mut self, a: Activated, window: &mut Surface) {
         let action = a.action.as_str();
         if let Some(id) = action.strip_prefix("page:") {
             if let Some(i) = PAGES.iter().position(|(p, _, _)| *p == id) {
@@ -238,20 +241,27 @@ impl Gallery {
                     self.model.picture = Some(index);
                 }
             }
+            "inspector-open" => return self.open_inspector(window),
+            "inspector-close" => {
+                if let Err(error) = self.inspector.request_close() {
+                    eprintln!("nk-gallery: inspector: {error}");
+                }
+                return;
+            }
             "one-page-open" => {
-                self.open_one_page(one_page::run);
+                self.open_sample(action, one_page::run);
                 return;
             }
             "layer-panel-open" => {
-                self.open_one_page(layer_panel::run);
+                self.open_sample(action, layer_panel::run);
                 return;
             }
             "plain-notes-open" => {
-                self.open_one_page(plain_notes::run);
+                self.open_sample(action, plain_notes::run);
                 return;
             }
             "hipstapaper-open" => {
-                self.open_one_page(hipstapaper::run);
+                self.open_sample(action, hipstapaper::run);
                 return;
             }
             "system-dialog-open" | "system-alert-open" | "system-alert-timed" => {
@@ -446,6 +456,8 @@ impl Gallery {
 
     fn show(&mut self, page: usize) {
         self.model.page = page;
+        self.inspected_page
+            .store(page, std::sync::atomic::Ordering::Relaxed);
         if PAGES[page].0 == "files" {
             self.window.set_app_icon_theme(&app_icon_theme());
             self.model.files.start();
@@ -473,6 +485,9 @@ impl Application for Gallery {
     }
     fn idle(&mut self, window: &mut Surface) -> Result<()> {
         self.poll_system_dialog();
+        if let Some(Err(error)) = self.inspector.poll() {
+            eprintln!("nk-gallery: inspector: {error}");
+        }
         if self.portal.changed() {
             let a = self.portal.read()?;
             self.window
@@ -480,7 +495,7 @@ impl Application for Gallery {
             self.rebuild();
         }
         for a in self.window.idle()? {
-            self.activated(a);
+            self.activated(a, window);
         }
         if PAGES[self.model.page].0 == "files" && self.model.files.poll() {
             self.rebuild();
@@ -488,6 +503,7 @@ impl Application for Gallery {
         self.commit(window)
     }
     fn event(&mut self, event: Event, window: &mut Surface) -> Result<()> {
+        self.inspector_event(&event);
         if matches!(event, Event::PointerLeave | Event::Focus(false))
             && self.model.arrangement_preview != (0., 0.)
         {
@@ -539,7 +555,7 @@ impl Application for Gallery {
         }
         let (_, activated) = self.window.event(event, window)?;
         for a in activated {
-            self.activated(a);
+            self.activated(a, window);
         }
         self.commit(window)
     }
@@ -629,7 +645,10 @@ fn run() -> Result<()> {
         paste_replies: 0,
         dialog_request: None,
         system_dialog: None,
-        one_page: None,
+        samples: Default::default(),
+        inspector: Default::default(),
+        inspected_page: Arc::new(std::sync::atomic::AtomicUsize::new(page)),
+        inspector_focus: None,
     };
     if PAGES[page].0 == "files" {
         gallery.window.set_app_icon_theme(&app_icon_theme());

@@ -7,7 +7,7 @@
       "items": [
         {"name": "Window", "nk": ["nk::Window"], "gtk": "Gtk.Window", "appkit": "NSWindow", "swiftui": "WindowGroup / Window", "status": "view", "users": "Settings, the file chooser, system dialogs (polkit, session alerts), the display selector (no sidebar), this gallery", "page": "window"},
         {"name": "Dialog window", "nk": ["nk::assemblies::Dialog"], "gtk": "Gtk.Window (modal)", "appkit": "NSPanel (sheet)", "swiftui": ".sheet(isPresented:)", "status": "view", "users": "Settings, this gallery", "page": "dialog"},
-        {"name": "Auxiliary window", "nk": [], "gtk": "Gtk.Window", "appkit": "NSPanel", "swiftui": "Window(_:id:) + openWindow", "status": "missing", "users": ""},
+        {"name": "Auxiliary window", "nk": ["nk::AuxiliaryWindow"], "gtk": "Gtk.Window", "appkit": "NSPanel", "swiftui": "Window(_:id:) + openWindow", "status": "view", "users": "gallery page inspector", "page": "window"},
         {"name": "Title bar", "nk": [], "gtk": "Gtk.HeaderBar", "appkit": "NSTitlebarAccessoryViewController", "swiftui": ".navigationTitle + .toolbar", "status": "view", "users": "Settings (with search), this gallery (sidebar toggle, back and forward, title; no search yet)", "page": "window"},
         {"name": "Command strip", "nk": ["nk::ActionBar"], "gtk": "Gtk.ActionBar", "appkit": "NSToolbar", "swiftui": ".toolbar with ToolbarItem(placement: .bottomBar)", "status": "view", "users": "this gallery", "page": "layout"},
         {"name": "Split view", "nk": ["nk::Paned"], "gtk": "Gtk.Paned", "appkit": "NSSplitView", "swiftui": "HSplitView / VSplitView", "status": "view", "users": "this gallery", "page": "layout"},

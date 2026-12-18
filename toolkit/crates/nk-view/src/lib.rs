@@ -30,6 +30,8 @@ pub use tooltip::{Tooltip, TooltipTiming};
 mod range;
 mod scrollbar;
 pub use scrollbar::ScrollbarStyle;
+mod auxiliary;
+pub use auxiliary::AuxiliaryWindow;
 mod window_loop;
 pub use nk_wayland::CloseRequest;
 pub use window_loop::{ActivationRequest, WindowModel, WindowOptions, run_window};

@@ -650,6 +650,32 @@ fn window(m: &Model, t: &TypeScale, k: &Measures) -> Vec<Node> {
             .into(),
         ),
         section(
+            "win-inspector",
+            "A page inspector that follows this window as you navigate",
+            t,
+            nk::Row::new(
+                "win/inspector",
+                vec![
+                    nk::Button::new(
+                        "win/open-inspector",
+                        "Open inspector",
+                        "inspector-open",
+                        body(),
+                    )
+                    .into(),
+                    nk::Button::new(
+                        "win/close-inspector",
+                        "Close inspector",
+                        "inspector-close",
+                        body(),
+                    )
+                    .into(),
+                ],
+            )
+            .gap(Space::S2)
+            .into(),
+        ),
+        section(
             "win-one",
             "A window of one page (no sidebar, no back and forward), as the display selector is",
             t,
@@ -4607,19 +4633,27 @@ mod catalogue_tests {
     }
 
     #[test]
-    fn desktop_layer_is_the_shell_surface_on_the_window_page() {
+    fn window_page_covers_the_kit_hosts() {
         let cat = Catalogue::load().unwrap();
-        let layers: Vec<_> = cat
-            .groups
-            .iter()
-            .flat_map(|g| &g.items)
-            .filter(|item| item.name == "Desktop layer")
-            .collect();
-        assert_eq!(layers.len(), 1);
-        let layer = layers[0];
-        assert_eq!(layer.status, "view");
-        assert_eq!(layer.page.as_deref(), Some("window"));
-        assert!(layer.nk.iter().any(|name| name == "nk::ShellSurface"));
+        for (name, host) in [
+            ("Window", "nk::Window"),
+            ("Auxiliary window", "nk::AuxiliaryWindow"),
+            ("Desktop layer", "nk::ShellSurface"),
+        ] {
+            let mut rows = cat
+                .groups
+                .iter()
+                .flat_map(|g| &g.items)
+                .filter(|item| item.name == name);
+            let row = rows.next().unwrap_or_else(|| panic!("missing {name}"));
+            assert!(rows.next().is_none(), "duplicate {name}");
+            assert_eq!(row.status, "view", "{name}");
+            assert_eq!(row.page.as_deref(), Some("window"), "{name}");
+            assert!(
+                row.nk.iter().any(|entry| entry == host),
+                "{name} lacks {host}"
+            );
+        }
     }
 
     /// The gallery is the kit's proof (#1156): every public component of the kit is shown on
@@ -4634,6 +4668,7 @@ mod catalogue_tests {
         public.extend(exported(lib, "tooltip"));
         public.extend(exported(lib, "popover"));
         public.insert("Window".into());
+        public.insert("AuxiliaryWindow".into());
         public.extend(exported(lib, "shell_surface"));
         let cat = Catalogue::load().unwrap();
         let pages: BTreeSet<&str> = PAGES.iter().map(|(id, _, _)| *id).collect();

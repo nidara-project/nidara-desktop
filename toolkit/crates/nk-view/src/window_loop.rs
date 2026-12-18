@@ -100,7 +100,7 @@ pub trait WindowModel {
 
 /// A request to transfer focus from a user action to another app.
 pub struct ActivationRequest<'a> {
-    window: &'a mut Surface,
+    pub(crate) window: &'a mut Surface,
     serial: Option<u32>,
     pending: &'a mut Option<PendingActivation>,
 }
@@ -140,6 +140,14 @@ pub fn run_window<Model: WindowModel>(
     options: WindowOptions<'_>,
     init: impl FnOnce(&Exports) -> Result<Model>,
 ) -> Result<()> {
+    run_page(options, init, None)
+}
+
+pub(crate) fn run_page<Model: WindowModel>(
+    options: WindowOptions<'_>,
+    init: impl FnOnce(&Exports) -> Result<Model>,
+    child: Option<crate::auxiliary::Child>,
+) -> Result<()> {
     let start = Instant::now();
     let exports = Exports::load(&Exports::root())?;
     let bus = match options.bus {
@@ -170,29 +178,33 @@ pub fn run_window<Model: WindowModel>(
     };
     host.show(page);
 
-    nk_wayland::run(
-        WindowLoop {
-            host,
-            exports,
-            appearance,
-            band_title: options.band_title,
-            model,
-            size: options.size,
-            requested_size: initial_size,
-            startup_token: options.startup_token,
-            activation: None,
-            dirty: false,
-        },
-        Options {
-            app_id: options.app_id,
-            title: options.title,
-            size: initial_size,
-            material: true,
-            map: true,
-            require_material: None,
-        },
-        start,
-    )
+    let mut app = WindowLoop {
+        inbox: None,
+        host,
+        exports,
+        appearance,
+        band_title: options.band_title,
+        model,
+        size: options.size,
+        requested_size: initial_size,
+        startup_token: options.startup_token,
+        activation: None,
+        dirty: false,
+    };
+    let options = Options {
+        app_id: options.app_id,
+        title: options.title,
+        size: initial_size,
+        material: true,
+        map: true,
+        require_material: None,
+    };
+    if let Some(child) = child {
+        app.inbox = Some(child.inbox);
+        nk_wayland::run_auxiliary(app, options, child.parent, child.wake)
+    } else {
+        nk_wayland::run(app, options, start)
+    }
 }
 
 fn page(title: &str, content: Node) -> WindowContent {
@@ -206,6 +218,7 @@ fn page(title: &str, content: Node) -> WindowContent {
 }
 
 struct WindowLoop<'a, Model> {
+    inbox: Option<crate::auxiliary::Inbox>,
     host: Window,
     exports: Exports,
     appearance: WindowAppearance,
@@ -306,6 +319,14 @@ impl<Model: WindowModel> Application for WindowLoop<'_, Model> {
     }
 
     fn idle(&mut self, window: &mut Surface) -> Result<()> {
+        if let Some(inbox) = &self.inbox {
+            if inbox.dispatch(window) {
+                window.request_close(self)?;
+            }
+            if window.is_closed() {
+                return Ok(());
+            }
+        }
         if let Some((look, reduced_motion)) = self.appearance.poll(&self.exports) {
             self.host.set_look(look, reduced_motion);
             self.dirty = true;

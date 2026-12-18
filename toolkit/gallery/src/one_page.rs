@@ -65,14 +65,17 @@ pub(super) fn run() -> Result<(), String> {
 
 impl Gallery {
     /// Opens the sample, unless one is open already.
-    pub(super) fn open_one_page(&mut self, run: fn() -> Result<(), String>) {
-        if self.one_page.as_ref().is_some_and(|t| !t.is_finished()) {
+    pub(super) fn open_sample(&mut self, name: &str, run: fn() -> Result<(), String>) {
+        if self.samples.get(name).is_some_and(|t| !t.is_finished()) {
             return;
         }
-        self.one_page = Some(std::thread::spawn(move || {
-            if let Err(e) = run() {
-                eprintln!("nk-gallery: the one-page window: {e}");
-            }
-        }));
+        self.samples.insert(
+            name.into(),
+            std::thread::spawn(move || {
+                if let Err(e) = run() {
+                    eprintln!("nk-gallery: sample: {e}");
+                }
+            }),
+        );
     }
 }

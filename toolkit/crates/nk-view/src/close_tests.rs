@@ -157,6 +157,46 @@ impl WindowModel for Note {
     }
 }
 
+struct Owner(std::rc::Rc<std::cell::RefCell<crate::AuxiliaryWindow>>);
+
+impl WindowModel for Owner {
+    fn content(&self, _: &WindowStyle) -> Node {
+        Entry::new("owner", "Owner", "edit", "")
+            .submit("inspect")
+            .into()
+    }
+    fn activate(&mut self, action: Activated, request: &mut ActivationRequest<'_>) -> bool {
+        if action.action == "inspect" {
+            self.0
+                .borrow_mut()
+                .present(request, "Inspector", (440, 320), Note::default)
+                .unwrap();
+        }
+        false
+    }
+}
+
+// Keep both the handle and the process alive after the owning Surface disappears.
+// An unparented child or a child relying on handle drop alone would hang here.
+fn owner_exit() {
+    let child = std::rc::Rc::new(std::cell::RefCell::new(crate::AuxiliaryWindow::default()));
+    crate::run_window(
+        WindowOptions::new("nk-close-test", "Owner", (540, 380)),
+        |_| Ok(Owner(child.clone())),
+    )
+    .unwrap();
+    let start = Instant::now();
+    loop {
+        if let Some(result) = child.borrow_mut().poll() {
+            result.unwrap();
+            eprintln!("AUXILIARY_ENDED");
+            return;
+        }
+        assert!(start.elapsed().as_secs() < 5, "orphaned auxiliary");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+}
+
 #[test]
 #[ignore = "requires toolkit/harness/close-check.py in a private Hyalo session"]
 fn toplevel_close() {
@@ -168,6 +208,9 @@ fn toplevel_close() {
     );
     assert!(std::env::var_os("WAYLAND_SOCKET").is_some());
     let case = std::env::var("NK_CLOSE_CASE").unwrap();
+    if case == "auxiliary" {
+        return owner_exit();
+    }
     if case == "model" {
         return crate::run_window(
             WindowOptions::new("nk-close-test", "Note", (540, 380)),
