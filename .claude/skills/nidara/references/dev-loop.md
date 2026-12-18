@@ -22,6 +22,16 @@ nidara-mcp                        # all of the above as MCP tools over stdio (in
                                   # A refusal is an ERROR to the client: a helper's `{error}` or `ok:false` answer and a non-zero nidara-ipc exit come back with isError (`helperResult`, the Assistant's rule). launch_app waits for DISPATCH only and reports `windowConfirmed`/`focusConfirmed`; a timeout is an unknown result, never a reason to launch again
 ```
 
+**MCP and AT-SPI.** A stdio client may omit both `XDG_RUNTIME_DIR` and
+`DBUS_SESSION_BUS_ADDRESS`. The gates can still be readable while libatspi
+fails to find the registry. After the MCP and perception gates pass,
+`query_app` can supply the caller's own systemd user bus to its helper only.
+It preserves explicit session, runtime, starter and accessibility addresses
+and skips the private harness. A successful empty query can take the
+no-match path without initializing libatspi. Check the registry separately
+when diagnosing discovery. Run `node scripts/dev/mcp-query-bus-test.mjs`
+for isolated routing and gate tests.
+
 ## The CI jobs
 
 The CI jobs stand in for a test runner (`.github/workflows/ci.yml`, every
