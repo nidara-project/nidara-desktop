@@ -609,3 +609,12 @@ Use `nk::Calendar` for a single civil date. Rebuild with the returned ISO
 `Value::Text` parsed as `nk::calendar::Date`. Supply the local weekday order,
 heading, navigation labels and today's date from the app. The kit handles month
 lengths, keyboard navigation and a reader's checked day.
+
+### Plain documents (VIEW.md §39)
+
+Use `nk::TextView` for a plain multiline note. Apply the whole `Value::Text`
+on change and keep the key stable for that document. A different model value
+starts new editor history. The component owns wrapping, scrolling, line and
+paragraph navigation, and handles Enter before the dialog default. Its
+`Component::scroll` lets the enclosing view scroll at either end. Keep
+single-line field normalisation and password handling separate.

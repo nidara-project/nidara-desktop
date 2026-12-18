@@ -3493,3 +3493,33 @@ impl From<Calendar> for Node {
             .region(crate::view::RegionRole::Grouping, c.title)
     }
 }
+
+widget!(
+    /// A plain multiline editor. Rebuild with the returned Value::Text to keep
+    /// the selection, composition and history. Use a new key for a new document.
+    TextView
+);
+impl TextView {
+    pub fn new(
+        key: impl Into<Key>,
+        name: impl Into<String>,
+        changed: impl Into<String>,
+        text: impl Into<String>,
+    ) -> Self {
+        let key = key.into();
+        let mut node = Node::control(
+            key.clone(),
+            name,
+            changed,
+            Node::spacer(format!("{}/body", key.0)),
+        )
+        .role(Role::Field);
+        if let Kind::Control(c) = &mut node.kind {
+            c.part = Some(Box::new(Part::TextView(
+                crate::components::text_view::Document { text: text.into() },
+            )));
+        }
+        Self(node)
+    }
+    setters! {enabled(on:bool);}
+}

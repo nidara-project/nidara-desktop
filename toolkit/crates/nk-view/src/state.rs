@@ -99,6 +99,14 @@ pub enum ScrollBy {
     Steps(f64),
 }
 
+impl ScrollBy {
+    fn pixels(self, height: f64) -> f64 {
+        match self {
+            Self::Pixels(d) => d,
+            Self::Steps(n) => n * height.powf(STEP_POWER),
+        }
+    }
+}
 impl From<nk_wayland::ScrollAmount> for ScrollBy {
     /// A wheel's scroll goes by its detents; any other by its pixels.
     fn from(a: nk_wayland::ScrollAmount) -> Self {
@@ -2124,14 +2132,19 @@ impl ViewState {
         let Some(pt) = self.pointer else {
             return false;
         };
+        if let Some(i) = self.hit(pt) {
+            let pixels = by.pixels(self.placed[i].rect[3]);
+            if self
+                .component_input(i, |c, cx| c.scroll(cx, pixels))
+                .is_some_and(|o| o.handled)
+            {
+                return true;
+            }
+        }
         let Some(s) = self.regions().filter(|&s| self.over(s, pt)).last() else {
             return false;
         };
-        let delta = match by {
-            ScrollBy::Pixels(d) => d,
-            ScrollBy::Steps(n) => n * self.placed[s].rect[3].powf(STEP_POWER),
-        };
-        self.scroll_by(s, delta)
+        self.scroll_by(s, by.pixels(self.placed[s].rect[3]))
     }
 
     /// Reveal a content-space rectangle with the least vertical scroll, clamped to content.
@@ -2160,11 +2173,7 @@ impl ViewState {
         else {
             return false;
         };
-        let delta = match by {
-            ScrollBy::Pixels(d) => d,
-            ScrollBy::Steps(n) => n * self.placed[s].rect[3].powf(STEP_POWER),
-        };
-        self.scroll_by(s, delta)
+        self.scroll_by(s, by.pixels(self.placed[s].rect[3]))
     }
     #[cfg(test)]
     pub(crate) fn component_instance(&self, key: &Key) -> u64 {

@@ -758,82 +758,19 @@ impl Component for EditableField {
                 single_line(text)?;
             }
             let e = s.editor.as_mut().unwrap();
-            let selected = e.selection();
-            let deletion = if let Some((before, after)) = batch.delete {
-                let start = selected
-                    .start
-                    .checked_sub(before as usize)
-                    .ok_or("IME delete before document")?;
-                let end = selected
-                    .end
-                    .checked_add(after as usize)
-                    .ok_or("IME delete overflow")?;
-                if end > e.text().len()
-                    || !e.text().is_char_boundary(start)
-                    || !e.text().is_char_boundary(end)
-                {
-                    return Err("IME deletion splits UTF-8 or exceeds document".into());
-                }
-                Some(start..end)
-            } else {
-                None
-            };
-            let was = e.preedit().is_some();
-            e.cancel_preedit()?;
-            if let Some(text) = commit.as_deref() {
-                e.replace_range(deletion.unwrap_or(selected), text)?;
-            } else if let Some(range) = deletion {
-                let kept = e.selected_text().to_owned();
-                let start = range.start;
-                e.replace_range(range, &kept)?;
-                e.set_selection(
-                    Caret {
-                        offset: start,
-                        affinity: Affinity::Downstream,
-                    },
-                    Caret {
-                        offset: start + kept.len(),
-                        affinity: Affinity::Upstream,
-                    },
-                )?;
-            }
-            if was && batch.preedit.as_ref().is_none_or(|p| p.0.is_empty()) {
-                s.finished_composition = true;
-            }
-            s.hide_preedit_caret = false;
-            if let Some((text, begin, _)) = &batch.preedit
-                && !text.is_empty()
-            {
-                let caret = nk_text::grapheme_boundaries(text)
-                    .into_iter()
-                    .take_while(|p| *p <= (*begin).max(0) as usize)
-                    .last()
-                    .unwrap_or(0);
-                s.finished_composition = false;
-                e.set_preedit(e.selection(), text, caret)?;
-                s.hide_preedit_caret = *begin < 0;
-            }
-            Ok(())
+            apply_ime(
+                e,
+                batch,
+                commit.as_deref(),
+                &mut s.finished_composition,
+                &mut s.hide_preedit_caret,
+            )
         });
     }
     fn text_input(&self, cx: &Read<'_>) -> Option<nk_wayland::TextInput> {
         let s = cx.state?.downcast_ref::<State>()?;
         let e = s.editor.as_ref()?;
-        let xy = self.origin(cx, s);
-        let r = e.caret_rect().ok()?;
-        Some(nk_wayland::TextInput {
-            focused: true,
-            password: false,
-            text: e.text().into(),
-            cursor: e.caret().offset,
-            anchor: e.anchor().offset,
-            rect: [
-                (xy.0 + r.x).floor() as i32,
-                (xy.1 + r.y).floor() as i32,
-                r.width.ceil().max(1.) as i32,
-                r.height.ceil() as i32,
-            ],
-        })
+        text_input(e, self.origin(cx, s))
     }
     fn semantics(&self, cx: &Read<'_>, n: &mut nk_a11y::Node, children: &mut Vec<SemanticChild>) {
         let Some(s) = cx.state.and_then(|s| s.downcast_ref::<State>()) else {
@@ -879,41 +816,11 @@ impl Component for EditableField {
                 text: e.text().into(),
             });
         }
-        let xy = self.origin(cx, s);
-        let bounds = |r: nk_text::Rect| nk_a11y::Bounds {
-            x: (xy.0 + r.x) as f64,
-            y: (xy.1 + r.y) as f64,
-            width: r.width as f64,
-            height: r.height as f64,
-        };
-        n.text = Some(nk_a11y::TextInfo {
-            text: e.text().into(),
-            caret: e.caret().offset,
-            anchor: e.anchor().offset,
-            words: e
-                .text()
-                .unicode_word_indices()
-                .map(|(i, w)| i..i + w.len())
-                .collect(),
-            lines: std::iter::once(0..e.text().len()).collect(),
-            geometry: e.preedit().is_none().then(|| nk_a11y::TextGeometry {
-                spans: e
-                    .layout()
-                    .cluster_boxes()
-                    .iter()
-                    .map(|b| nk_a11y::TextSpan {
-                        range: b.range.clone(),
-                        bounds: bounds(b.bounds),
-                        caret: bounds(b.caret),
-                    })
-                    .collect(),
-                end_caret: bounds(
-                    e.layout()
-                        .caret_rect(e.text().len(), Affinity::Upstream)
-                        .expect("document end"),
-                ),
-            }),
-        });
+        n.text = Some(text_info(
+            e,
+            self.origin(cx, s),
+            std::iter::once(0..e.text().len()).collect(),
+        ));
     }
     fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
         if phase != PaintPhase::Under {
@@ -966,23 +873,150 @@ impl Component for EditableField {
     }
 }
 pub(super) fn chrome(cx: &mut Paint<'_>) {
+    chrome_with_radius(cx, cx.look.tokens.entry.radius.min(cx.rect[3] / 2.));
+}
+pub(super) fn chrome_with_radius(cx: &mut Paint<'_>, radius: f64) {
     // A field that is glass itself (`Node::glass`) has the glass for its fill and border.
     if cx.read.is_glass() {
         return;
     }
     let t = &cx.look.tokens.entry;
     let r = cx.rect;
-    let radius = t.radius.min(r[3] / 2.);
     cx.canvas
         .rounded_rect(rect(&r), radius, cx.ink(t.background));
     cx.canvas
         .rounded_ring(rect(&r), radius, t.border, cx.ink(t.border_color));
 }
-fn intersection(a: Rect, b: Rect) -> Option<Rect> {
+pub(super) fn intersection(a: Rect, b: Rect) -> Option<Rect> {
     let (x, y) = (a[0].max(b[0]), a[1].max(b[1]));
     let (w, h) = (
         (a[0] + a[2]).min(b[0] + b[2]) - x,
         (a[1] + a[3]).min(b[1] + b[3]) - y,
     );
     (w > 0. && h > 0.).then_some([x, y, w, h])
+}
+
+// Both plain-text editors use committed UTF-8 byte offsets. The caller applies
+// its own line-break policy before handing a batch to the editor.
+pub(super) fn apply_ime(
+    e: &mut Editor,
+    batch: &nk_wayland::ImeBatch,
+    commit: Option<&str>,
+    finished: &mut bool,
+    hide_caret: &mut bool,
+) -> Result<(), String> {
+    let selected = e.selection();
+    let deletion = if let Some((before, after)) = batch.delete {
+        let start = selected
+            .start
+            .checked_sub(before as usize)
+            .ok_or("IME delete before document")?;
+        let end = selected
+            .end
+            .checked_add(after as usize)
+            .ok_or("IME delete overflow")?;
+        if end > e.text().len()
+            || !e.text().is_char_boundary(start)
+            || !e.text().is_char_boundary(end)
+        {
+            return Err("IME deletion splits UTF-8 or exceeds document".into());
+        }
+        Some(start..end)
+    } else {
+        None
+    };
+    let was = e.preedit().is_some();
+    e.cancel_preedit()?;
+    if let Some(text) = commit {
+        e.replace_range(deletion.unwrap_or(selected), text)?;
+    } else if let Some(range) = deletion {
+        let kept = e.selected_text().to_owned();
+        let start = range.start;
+        e.replace_range(range, &kept)?;
+        e.set_selection(
+            Caret {
+                offset: start,
+                affinity: Affinity::Downstream,
+            },
+            Caret {
+                offset: start + kept.len(),
+                affinity: Affinity::Upstream,
+            },
+        )?;
+    }
+    if was && batch.preedit.as_ref().is_none_or(|p| p.0.is_empty()) {
+        *finished = true;
+    }
+    *hide_caret = false;
+    if let Some((text, begin, _)) = &batch.preedit
+        && !text.is_empty()
+    {
+        let caret = nk_text::grapheme_boundaries(text)
+            .into_iter()
+            .take_while(|p| *p <= (*begin).max(0) as usize)
+            .last()
+            .unwrap_or(0);
+        *finished = false;
+        e.set_preedit(e.selection(), text, caret)?;
+        *hide_caret = *begin < 0;
+    }
+    Ok(())
+}
+
+pub(super) fn text_input(e: &Editor, xy: (f32, f32)) -> Option<nk_wayland::TextInput> {
+    let r = e.caret_rect().ok()?;
+    Some(nk_wayland::TextInput {
+        focused: true,
+        password: false,
+        text: e.text().into(),
+        cursor: e.caret().offset,
+        anchor: e.anchor().offset,
+        rect: [
+            (xy.0 + r.x).floor() as i32,
+            (xy.1 + r.y).floor() as i32,
+            r.width.ceil().max(1.) as i32,
+            r.height.ceil() as i32,
+        ],
+    })
+}
+
+pub(super) fn text_info(
+    e: &Editor,
+    xy: (f32, f32),
+    lines: Vec<std::ops::Range<usize>>,
+) -> nk_a11y::TextInfo {
+    let bounds = |r: nk_text::Rect| nk_a11y::Bounds {
+        x: (xy.0 + r.x) as f64,
+        y: (xy.1 + r.y) as f64,
+        width: r.width as f64,
+        height: r.height as f64,
+    };
+    nk_a11y::TextInfo {
+        text: e.text().into(),
+        caret: e.caret().offset,
+        anchor: e.anchor().offset,
+        words: e
+            .text()
+            .unicode_word_indices()
+            .map(|(i, w)| i..i + w.len())
+            .collect(),
+        lines,
+        geometry: e.preedit().is_none().then(|| nk_a11y::TextGeometry {
+            spans: e
+                .layout()
+                .cluster_boxes()
+                .iter()
+                .map(|b| nk_a11y::TextSpan {
+                    range: b.range.clone(),
+                    bounds: bounds(b.bounds),
+                    caret: bounds(b.caret),
+                })
+                .collect(),
+            end_caret: bounds(
+                e.layout()
+                    .caret_rect(e.text().len(), Affinity::Upstream)
+                    .expect("document end"),
+            ),
+        }),
+    }
 }

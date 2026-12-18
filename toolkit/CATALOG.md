@@ -104,7 +104,7 @@ the reader tree through the common Reveal, as in the existing Settings implement
 | Text input **(proposal)** | [Gtk.Entry] | Editable [NSTextField]; formatting/validation behavior needs mapping | `ENTRY`, Text and EditableText interfaces | Read nonsecret text: `none`; focus/edit/select/undo: `reversible`; submit effect classified separately | no | 0 |
 | Secret input **(proposal)** | [Gtk.PasswordEntry]; masking/copy/reveal policies need separate review | [NSSecureTextField]; does not specify Nidara's agent policy | `PASSWORD_TEXT`; retain contract redaction before projection | Inspect name/enabled state: `none`; focus: `reversible`; secret insertion route is an owner question, never a readback action | no | 0 |
 | Search input **(proposal)** | [Gtk.SearchEntry] | [NSSearchField]; recent-query menus/categories are extra behavior | `ENTRY`, search purpose and result relation | Inspect nonsecret query: `none`; edit/clear/find: `reversible` | no | later |
-| Plain document editor **(proposal)** | [Gtk.TextView] with plain buffer content | [NSTextView] with rich editing disabled | `TEXT`, editable state, Text/EditableText interfaces | Read document: `none`; edit/select/undo: `reversible`; discard unsaved changes: `destructive` | no | later |
+| `nk::TextView` (plain document, VIEW.md §39) | [Gtk.TextView] with plain buffer content | [NSTextView] with rich editing disabled | `TEXT`, editable state, Text/EditableText interfaces | Read document: `none`; edit/select/undo: `reversible`; discard unsaved changes: `destructive` | no | later |
 | Styled document editor **(proposal)** | [Gtk.TextView]; buffer tags/embedded content, not an RTF compatibility promise | [NSTextView]; rich text and attachments exceed phase-0 editing | `TEXT`, text attributes and accessible embedded children | Read permitted content: `none`; edit/format/undo: `reversible`; irreversible discard: `destructive` | no | later |
 | `nk::Link` (resource link; VIEW.md §35) | [Gtk.LinkButton], or links in [Gtk.Label] | [NSTextView] with [link text attributes][link-attributes]; no matching dedicated control in this mapping | `LINK`, destination/name | Inspect destination: `none`; open known resource: `reversible`; consequential external action requires its own `destructive` declaration | no | 1 |
 | Symbol content **(proposal)** | [Gtk.Image]; image display is broader than symbolic icons | [NSImageView]; no implied Nidara icon-name compatibility | `IMAGE` if meaningful; decorative content omitted, control uses its own role | Inspect accessible description: `none` | no | 1 |
@@ -375,8 +375,7 @@ Nidara existence claims come from repository sources rather than analogy with ei
 
 Single-line editable input and search have nk-view gallery pages (`entry`, `search`). They
 expose Text/EditableText and native selection/caret geometry. Secret fields retain their
-existing owner-managed policy; multiline
-and numeric fields are outside this migration. A search can name the `nk::ListBox` of its
+existing owner-managed policy. Multiline documents have their own `editor` page. A search can name the `nk::ListBox` of its
 suggestions (`SearchEntry::suggestions`), shown in the flow under it: Down moves from the field to
 the first suggestion and Up from it back, and a suggestion may carry a subtitle (`ListBoxOption::
 subtitle`). A popup was rejected for this: it takes the keyboard from the field. Recent-query
