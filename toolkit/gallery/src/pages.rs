@@ -58,7 +58,7 @@ fn status_text(s: &str) -> &'static str {
 }
 
 /// Each page: its id (what the check and `--page` name), its title and its glyph.
-pub const PAGES: [(&str, &str, &str); 47] = [
+pub const PAGES: [(&str, &str, &str); 48] = [
     ("status", "Status", "nd-emblem-default"),
     ("window", "Window", "nd-sidebar-show"),
     ("button", "Button", "nd-hand"),
@@ -81,6 +81,7 @@ pub const PAGES: [(&str, &str, &str); 47] = [
     ("layout", "Layout", "nd-dock"),
     ("scroll", "Scroll", "nd-pan-down"),
     ("overlay", "Overlay", "nd-sidebar-show"),
+    ("constraints", "Constraint layout", "nd-view-grid"),
     ("grid", "Grid", "nd-control-center"),
     ("tile", "Tile", "nd-control-center"),
     ("notification", "Notification card", "nd-notifications"),
@@ -139,6 +140,7 @@ pub struct Model {
     pub command: Option<usize>,
     pub menu_action: &'static str,
     pub menu_details: bool,
+    pub long_title: bool,
     pub menu_compact: bool,
     /// The toggles menu's rows that are on.
     pub toggles: Vec<usize>,
@@ -226,6 +228,7 @@ impl Default for Model {
             command: None,
             menu_action: "No command chosen",
             menu_details: false,
+            long_title:false,
             menu_compact: false,
             toggles: Vec::new(),
             size: 1,
@@ -488,6 +491,7 @@ fn page(id: &str, m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> Ve
         "layout" => layout(m, t),
         "scroll" => scroll(t),
         "overlay" => overlay(t),
+        "constraints" => constraints(m, t),
         "grid" => grid(t, k.tile),
         "tile" => tiles(m, t, k.tile),
         "notification" => notifications(m, t, k),
@@ -3269,6 +3273,43 @@ fn scroll(t: &TypeScale) -> Vec<Node> {
     .into()];
     out.extend((1..=30).map(|i| block(&format!("sc/{i}"), &format!("Row {i}"), t)));
     out
+}
+
+fn constraints(m: &Model, t: &TypeScale) -> Vec<Node> {
+    use nk::constraint::{Item, Rule::*};
+    let toggle = if m.long_title {
+        "Shorten title"
+    } else {
+        "Show full document title"
+    };
+    let title = if m.long_title {
+        "Design review for the next desktop release"
+    } else {
+        "Design review"
+    };
+    let body = t.style(Type::Body, Weight::Regular);
+    let layout = nk::ConstraintLayout::new(
+        "rel/layout",
+        vec![
+            Item::new(
+                content_button("rel/back", "Reset", "short-title", t).enabled(m.long_title),
+                Start,
+                Center,
+            ),
+            Item::new(
+                nk::Label::new("rel/title", title, body.clone()).wrap(),
+                Between("rel/back".into(), "rel/toggle".into(), Space::S3),
+                Center,
+            ),
+            Item::new(
+                content_button("rel/toggle", toggle, "toggle-title", t),
+                End,
+                Center,
+            ),
+        ],
+    )
+    .expect("gallery title constraints");
+    vec![layout.into(), nk::Label::new("rel/note","Change the title or resize the window. The title uses the space between the two buttons.",body).ink(Ink::Secondary).into()]
 }
 
 fn overlay(t: &TypeScale) -> Vec<Node> {

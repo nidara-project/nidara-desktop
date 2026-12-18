@@ -109,6 +109,7 @@ fn decorative(node: &Node) -> bool {
         Kind::Group(g) => decorative(&g.child),
         Kind::Reveal(r) => decorative(&r.child),
         Kind::Overlay(o) => decorative(&o.base) && o.layers.iter().all(|l| decorative(&l.child)),
+        Kind::Constraints(g) => g.items.iter().all(|c| decorative(&c.child)),
         Kind::Grid(g) => g.cells.iter().all(|c| decorative(&c.child)),
         Kind::Drawing(d) => !d.part.component().contains_controls() && decorative(&d.child),
         _ => true,
@@ -127,6 +128,11 @@ fn presentational(node: &mut Node) {
             presentational(&mut o.base);
             for l in &mut o.layers {
                 presentational(&mut l.child);
+            }
+        }
+        Kind::Constraints(g) => {
+            for c in &mut g.items {
+                presentational(&mut c.child);
             }
         }
         Kind::Grid(g) => {

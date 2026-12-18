@@ -1694,3 +1694,12 @@ arrange questions: eligibility for input differs from retained identity for layo
 for each rebuild (`layout_metrics`); normal operation does not read these timing clocks.
 The `long-list-cost` example prints raw CPU samples, including canvas raster/finish; it
 makes no claim about compositor presentation. See VIEW.md §18 for the owner-turn rules.
+
+### Constraint layout (#1079)
+
+`nk::ConstraintLayout` relates direct children by stable key. Each child has one
+rule per axis. Reject missing or duplicate keys and dependency cycles on either
+axis before layout. Resolve widths before fitting text, then derive vertical
+positions from measured heights. Declaration order remains paint, keyboard and
+reader order regardless of dependencies. Use the same placed rectangles for
+input and semantics. Gaps come from the spacing scale. No priority solver.

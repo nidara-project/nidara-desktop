@@ -123,6 +123,7 @@ fn walk<'a>(n: &'a Node, out: &mut Vec<(&'a Key, f64, Option<std::any::TypeId>)>
             walk(&o.base, out);
             o.layers.iter().for_each(|l| walk(&l.child, out));
         }
+        Kind::Constraints(g) => g.items.iter().for_each(|c| walk(&c.child, out)),
         Kind::Grid(g) => g.cells.iter().for_each(|c| walk(&c.child, out)),
         _ => {}
     }

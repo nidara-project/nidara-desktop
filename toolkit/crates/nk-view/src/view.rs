@@ -128,6 +128,7 @@ pub enum Kind {
     Scroll(Scroll),
     Overlay(Overlay),
     Grid(Grid),
+    Constraints(crate::constraint::Layout),
     /// A component drawn inside a control, inheriting its interaction.
     Drawing(crate::components::Drawing),
     /// A row the surface did not build, at the height it had when it was (VIEW.md §8).
@@ -749,7 +750,7 @@ pub enum Role {
 
 /// The constructors a surface builds its view with.
 impl Node {
-    fn new(key: impl Into<Key>, kind: Kind) -> Self {
+    pub(crate) fn new(key: impl Into<Key>, kind: Kind) -> Self {
         Node {
             key: key.into(),
             grow: false,
@@ -1152,6 +1153,7 @@ impl Node {
                 f(&o.base);
                 o.layers.iter().for_each(|l| f(&l.child));
             }
+            Kind::Constraints(g) => g.items.iter().for_each(|c| f(&c.child)),
             Kind::Grid(g) => g.cells.iter().for_each(|c| f(&c.child)),
             Kind::Text(_) | Kind::Icon(_) | Kind::Spacer | Kind::Placeholder(_) => {}
         }
@@ -1214,6 +1216,7 @@ impl Node {
             Kind::Overlay(o) => {
                 o.base.holds_control() || o.layers.iter().any(|l| l.child.holds_control())
             }
+            Kind::Constraints(g) => g.items.iter().any(|c| c.child.holds_control()),
             Kind::Grid(g) => g.cells.iter().any(|c| c.child.holds_control()),
             _ => false,
         }

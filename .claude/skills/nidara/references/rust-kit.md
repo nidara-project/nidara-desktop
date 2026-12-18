@@ -37,6 +37,14 @@ until #1072. `toolkit/CONTRACT.md` → "The platform".
 
 ## Shell views (nk-view)
 
+For related sibling edges use `nk::ConstraintLayout` (VIEW.md §42). Pass
+`nk::constraint::Item` values with one `Rule` per axis, stable direct child
+keys and token gaps. Handle construction errors for dynamic models. The kit
+orders dependencies separately on each axis and fits text at the resolved
+width. Keep declaration order meaningful for Tab and readers. A narrow
+`Between` interval can collapse, so use an adaptive layout for a second row.
+Run `NK_GALLERY_CONSTRAINTS=1 toolkit/gallery/check-headless.sh` in isolation.
+
 For application commands below the title band, return `nk::menu::Model` from
 `WindowModel::menu_bar` or use `Window::set_menu_bar` (VIEW.md §41). Supply a stable
 key, a localized label with an optional underscore mnemonic and `nk::menu::Item`

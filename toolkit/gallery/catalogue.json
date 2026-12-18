@@ -125,7 +125,7 @@
         {"name": "Frame", "nk": ["nk::Frame"], "gtk": "Gtk.Frame", "appkit": "NSBox", "swiftui": "GroupBox", "status": "view", "users": "this gallery", "page": "glass"},
         {"name": "Separator", "nk": ["nk::Separator"], "gtk": "Gtk.Separator", "appkit": "NSBox (separator)", "swiftui": "Divider", "status": "view", "users": "this gallery", "page": "layout"},
         {"name": "Spacer", "nk": ["nk::Spacer"], "gtk": "hexpand", "appkit": "flexible space", "swiftui": "Spacer", "status": "view", "users": "NC, CC", "page": "layout"},
-        {"name": "Constraint layout", "nk": [], "gtk": "Gtk.ConstraintLayout", "appkit": "Auto Layout", "swiftui": "the Layout protocol", "status": "missing", "users": ""},
+        {"name": "Constraint layout", "nk": ["nk::ConstraintLayout"], "gtk": "Gtk.ConstraintLayout", "appkit": "Auto Layout", "swiftui": "the Layout protocol", "status": "view", "users": "this gallery", "page": "constraints"},
         {"name": "Fixed placement", "nk": ["nk::Overlay"], "gtk": "Gtk.Fixed", "appkit": "frame", "swiftui": ".position / .offset", "status": "view", "users": "CC edit mode", "page": "overlay"},
         {"name": "Revealer", "nk": ["nk::Revealer"], "gtk": "Gtk.Revealer", "appkit": "view animation", "swiftui": "if + .transition", "status": "view", "users": "NC", "page": "reveal"},
         {"name": "Adaptive layout", "nk": ["nk::Adaptive"], "gtk": "Adw.Breakpoint / Adw.MultiLayoutView", "appkit": "size classes (UITraitCollection)", "swiftui": "horizontalSizeClass / ViewThatFits", "status": "view", "users": "this gallery", "page": "adaptive"},

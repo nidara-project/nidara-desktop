@@ -15,6 +15,7 @@ pub mod diagnostics;
 pub mod transition;
 pub use transition::{Transition, TransitionState, TransitionStyle};
 pub mod bubble;
+pub mod constraint;
 mod host;
 mod layout;
 mod motion;
@@ -112,15 +113,15 @@ pub mod calendar {
 }
 pub use widgets::{
     ActionBar, Adaptive, Arrangement, Avatar, Badge, Button, Calendar, CheckButton, ColorEditor,
-    ColorEditorLabels, ColorSwatches, Column, ComboBox, ControlArea, ControlRange, CountBadge,
-    Crop, DeckPage, DrawingArea, DropDown, EmptyState, Entry, EntryState, EntryText, Expander,
-    FlowBox, FontButton, Frame, Grid, Group, Image, ImageCropper, InlineFeedback, Label, LevelBar,
-    Link, ListBox, ListBoxOption, ListRow, ListView, MenuButton, MenuItem, MenuSeparator,
-    NavigationPage, NavigationStack, NumberField, Overlay, PageDeck, Paned, PasswordEntry, Picture,
-    PictureGrid, Placeholder, PopoverButton, ProgressBar, Revealer, Row, Scroll, SearchEntry,
-    SegmentedControl, Separator, Shape, ShortcutHint, SidebarEntry, SidebarList, Slider, SliderEnd,
-    SliderRange, Spacer, Spinner, Switch, Tab, TabButton, TabView, Table, TextView, TimeField,
-    Toast, ToastOverlay, Widget, hand_over, prelude,
+    ColorEditorLabels, ColorSwatches, Column, ComboBox, ConstraintLayout, ControlArea,
+    ControlRange, CountBadge, Crop, DeckPage, DrawingArea, DropDown, EmptyState, Entry, EntryState,
+    EntryText, Expander, FlowBox, FontButton, Frame, Grid, Group, Image, ImageCropper,
+    InlineFeedback, Label, LevelBar, Link, ListBox, ListBoxOption, ListRow, ListView, MenuButton,
+    MenuItem, MenuSeparator, NavigationPage, NavigationStack, NumberField, Overlay, PageDeck,
+    Paned, PasswordEntry, Picture, PictureGrid, Placeholder, PopoverButton, ProgressBar, Revealer,
+    Row, Scroll, SearchEntry, SegmentedControl, Separator, Shape, ShortcutHint, SidebarEntry,
+    SidebarList, Slider, SliderEnd, SliderRange, Spacer, Spinner, Switch, Tab, TabButton, TabView,
+    Table, TextView, TimeField, Toast, ToastOverlay, Widget, hand_over, prelude,
 };
 pub use window::{Window, WindowContent, WindowStyle};
 mod window_appearance;

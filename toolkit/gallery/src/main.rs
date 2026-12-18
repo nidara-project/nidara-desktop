@@ -242,6 +242,8 @@ impl Gallery {
                     self.model.picture = Some(index);
                 }
             }
+            "toggle-title" => self.model.long_title = !self.model.long_title,
+            "short-title" => self.model.long_title = false,
             "menu-reset" => {
                 self.model.menu_action = "No command chosen";
                 self.model.menu_details = false;

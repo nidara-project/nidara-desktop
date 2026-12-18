@@ -8277,3 +8277,6 @@ fn a_frame_is_hyalo_glass_only_with_glass() {
     // `glass()` on a frame makes the frame the glass: no second pane wrapped round it.
     assert!(!frame().glass().glass);
 }
+
+#[path = "constraint_tests.rs"]
+mod constraint_tests;
