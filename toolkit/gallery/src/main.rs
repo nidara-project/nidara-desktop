@@ -597,6 +597,24 @@ impl Application for Gallery {
         self.window.window_background()
     }
     fn committed(&mut self, commit: u64) {
+        #[cfg(feature = "visual-inspector")]
+        if std::env::var("NK_INSPECT_KIT").as_deref() == Ok("1")
+            && std::env::var("NK_GALLERY_INSPECT").as_deref() == Ok("1")
+            && std::env::var_os("NK_HARNESS_RUN").is_some()
+            && matches!(
+                PAGES[self.model.page].0,
+                "constraints" | "dropdown" | "button"
+            )
+        {
+            // The harness redirects stderr to this fixture's own private log.
+            // Format in memory before writing to unbuffered stderr.
+            let record = serde_json::json!({
+                "pid": std::process::id(), "page": PAGES[self.model.page].0,
+                "commit": commit, "views": self.window.inspection_geometry()
+            })
+            .to_string();
+            eprintln!("KIT_GEOMETRY {record}");
+        }
         if !self.ready {
             eprintln!("CONTENT_READY commit={commit}");
             self.ready = true;

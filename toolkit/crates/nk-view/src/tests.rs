@@ -8280,3 +8280,19 @@ fn a_frame_is_hyalo_glass_only_with_glass() {
 
 #[path = "constraint_tests.rs"]
 mod constraint_tests;
+
+#[cfg(feature = "visual-inspector")]
+#[test]
+fn inspection_reports_rings_without_exporting_text_or_commands() {
+    let view: Node = Button::new("probe", "Private sample", "private-action", style(14.)).into();
+    let mut state = laid(&view, (240., 80.), 1.);
+    let before = state.inspection_geometry();
+    let dump = serde_json::to_string(&before).unwrap();
+    assert!(!dump.contains("Private sample") && !dump.contains("private-action"));
+    assert_eq!(before[0]["ring_requested"], false);
+    state.key(KeyInput::Tab);
+    let after = state.inspection_geometry();
+    assert_eq!(after[0]["focused"], true);
+    assert_eq!(after[0]["ring_requested"], true);
+    assert!(after[0]["ring"].is_array());
+}

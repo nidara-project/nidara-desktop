@@ -51,11 +51,13 @@ footer{padding-top:10px}#legend{color:#096459}
 <section>
 <div id="stage"><img id="image" alt="Captura de la galería"><div id="marks"></div></div>
 <footer><span id="legend">Turquesa · control　 Ámbar · revisar　 Rosa · geometría</span><span id="counts"></span></footer>
-<article><h2>Hallazgos</h2><div id="findings"></div>
+<article><p id="coverage"></p><h2>Hallazgos</h2><div id="findings"></div>
 <small>Los ejemplos de la galería pueden mostrar foco simulado. El estado AT-SPI indica el foco real. Una región sin nodo en la aplicación puede pertenecer al compositor.</small></article>
 <article id="detail" aria-live="polite"></article>
 </section>
-<aside><h2>Árbol de accesibilidad</h2><input id="filter" type="search" placeholder="Buscar nombre, rol o acción" aria-label="Filtrar nodos"><div id="nodes"></div></aside>
+<aside><h2>Inspección</h2>
+<select id="source" aria-label="Fuente" style="margin-bottom:10px;width:100%">
+<option value="nodes">Árbol AT-SPI</option><option value="kit">Geometría del kit</option></select><input id="filter" type="search" placeholder="Buscar nombre, rol o acción" aria-label="Filtrar nodos"><div id="nodes"></div></aside>
 </div></main>
 <script type="application/json" id="data">/*DATA*/</script>
 <script>
@@ -63,7 +65,17 @@ footer{padding-top:10px}#legend{color:#096459}
 const byId=id=>document.getElementById(id);
 const samples=JSON.parse(byId('data').textContent);
 const page=byId('page'), filter=byId('filter'), overlay=byId('overlay');
+const source=byId('source');
 const explanations={
+ 'ring-clipped':'El recorte reduce el contorno del foco. Compara los límites del anillo con su área visible.',
+ 'pointer-ring':'El kit pide un anillo tras un clic. Revisar la modalidad de entrada.',
+ 'no-key-ring':'El control recibió el foco con Tab, pero no ofrece un contorno.',
+ 'focus-mismatch':'El kit y AT-SPI no coinciden en el foco.',
+ 'kit-only':'Control visible del kit sin coincidencia en AT-SPI por geometría.',
+ 'ambiguous-control':'Más de una correspondencia posible entre el kit y AT-SPI.',
+ 'agent-ambiguous':'El agente recibe varias coincidencias para el mismo rectángulo.',
+ 'agent-missing':'Control AT-SPI sin correspondencia geométrica en la respuesta del agente.',
+ 'agent-actions':'Las acciones recibidas por el agente difieren de las publicadas por AT-SPI.',
  'empty-bounds':'Control mostrado con ancho o alto nulo o negativo.',
  'outside-window':'Control marcado como visible fuera de la ventana.',
  'partial-clip':'Control parcialmente fuera de la ventana. Comprueba si el desplazamiento explica el recorte.',
@@ -72,7 +84,9 @@ const explanations={
  'window-controls':'Ningún control del árbol de la aplicación coincide con la zona de botones de Hyalo.',
  'dropdown-edge':'El borde derecho se desvía más de una unidad lógica del primer desplegable de la muestra.'
 };
-let scale=samples[0].frame.scale, current, selected, controls;
+let scale=samples[0].frame.scale, current, selected, controls, kit=[];
+const inventory=()=>source.value==='kit'?kit:current.nodes;
+const fmt=box=>box?box.map(v=>Number(v.toFixed(2))).join(', '):'—';
 function add(parent,tag,text,cls=''){
  const e=document.createElement(tag);e.className=cls;e.textContent=text;parent.append(e);return e;
 }
@@ -80,6 +94,17 @@ function choose(n){
  selected=n;
  const detail=byId('detail');detail.replaceChildren();
  add(detail,'b',n.ref+' · '+(n.name||n.role));
+ const k=n.key?n:kit.find(i=>i.ref===n.kit);
+ const a=n.key?current.nodes.find(i=>i.ref===n.atspi):n;
+ if(k){
+  add(detail,'p','Kit · '+k.key+'　 AT-SPI · '+(k.atspi||'—'));
+  add(detail,'p','Recorte ['+fmt(k.clip)+']　 Parte visible ['+fmt(k.visible)+']');
+  if(k.kind==='control'){
+   add(detail,'p','Foco real · '+(k.focused?'sí':'no')+'　 Ejemplo fijo · '+(k.sample||'—')+'　 Solicita anillo · '+(k.ring_requested?'sí':'no'));
+   if(k.ring)add(detail,'p','Anillo ['+fmt(k.ring)+']　 Tras el recorte ['+fmt(k.ring_visible)+']');
+  }
+ }
+ if(a?.agent)add(detail,'p','Agente · '+a.agent.role+' · '+a.agent.actions.join(', '));
  add(detail,'p','Rol · '+n.role+'　 Acciones · '+(n.actions.join(', ')||'—'));
  add(detail,'p','Estados · '+(n.states.join(', ')||'—'));
  add(detail,'code','x, y, ancho, alto　 Ventana ['+n.box.join(', ')+']　 Captura ['+n.pixels.join(', ')+']');
@@ -90,11 +115,11 @@ function draw(){
  const marks=byId('marks');marks.replaceChildren();
  if(!overlay.checked)return;
  const [w,h]=current.frame.pixels;
- for(const n of current.nodes.concat(controls ? [controls] : [])){
+ for(const n of inventory().concat(controls ? [controls] : [])){
   if(n!==selected && n!==controls && (!n.states.includes('showing')||(!n.states.includes('focusable')&&!n.actions.length)))continue;
   const [x,y,a,b]=n.pixels;
   if(a<=0||b<=0)continue;
-  const kind=current.findings.find(f=>f.ref===n.ref)?.kind||'';
+  const kind=current.findings.find(f=>f.ref===n.ref||f.ref===n.kit||f.ref===n.atspi)?.kind||'';
   const m=add(marks,'button','', 'mark '+kind+(n===selected?' selected':''));
   Object.assign(m.style,{left:100*x/w+'%',top:100*y/h+'%',width:100*a/w+'%',height:100*b/h+'%'});
   m.title=n.ref+' · '+(n.name||n.role);m.setAttribute('aria-label',m.title);
@@ -103,8 +128,8 @@ function draw(){
 }
 function list(){
  const root=byId('nodes');root.replaceChildren();
- for(const n of current.nodes){
-  if(![n.name,n.role,n.ref,...n.states,...n.actions].join(' ').toLowerCase().includes(filter.value.toLowerCase()))continue;
+ for(const n of inventory()){
+  if(![n.name,n.role,n.ref,n.key,n.kit,n.atspi,n.sample,...n.states,...n.actions].join(' ').toLowerCase().includes(filter.value.toLowerCase()))continue;
   const row=add(root,'button',n.name||'Sin nombre',selected===n?'selected':'');row.dataset.ref=n.ref;
   add(row,'small',n.ref+' · '+n.role+(n.states.includes('showing')?'':' · fuera de vista'));
   row.onclick=()=>choose(n);
@@ -113,6 +138,14 @@ function list(){
 function render(){
  current=samples.find(s=>s.page===page.value&&s.frame.scale===scale);
  const f=current.frame;
+ kit=Object.values(current.kit?.views||{}).flat().map(i=>({...i,
+  name:i.key,role:i.role||i.kind,actions:[],
+  states:[...(i.visible?['showing']:[]),...(i.kind==='control'?['focusable']:[]),...(i.focused?['focused']:[])]
+ }));
+ if(!kit.length)source.value='nodes';
+ source.disabled=!kit.length;
+ const status={disabled:'permiso desactivado',observed:'medido',unavailable:'sin datos',incomplete:'respuesta incompleta'};
+ byId('coverage').textContent=kit.length?kit.length+' elementos del kit · '+current.nodes.filter(n=>n.kit).length+' controles vinculados · Agente · '+status[f.agent]:'Solo AT-SPI';
  byId('image').src='data:image/png;base64,'+current.image;
  byId('meta').textContent=f.pixels.join(' × ')+' px · '+current.nodes.length+' nodos';
  byId('counts').textContent=current.findings.filter(x=>x.kind==='geometry').length+' de geometría · '+current.findings.filter(x=>x.kind==='review').length+' para revisar';
@@ -120,21 +153,31 @@ function render(){
  const findings=byId('findings');findings.replaceChildren();
  const targets=[];controls=null;
  for(const a of current.findings){
-  const n=current.nodes.find(n=>n.ref===a.ref);
+  const n=current.nodes.find(n=>n.ref===a.ref)||kit.find(n=>n.ref===a.ref);
   const target=n||{name:'Controles de ventana',ref:'hyalo',role:'Hyalo',box:f.controls,pixels:f.controls_px,actions:[],states:[]};
   if(!n)controls=target;
   const b=add(findings,'button','',a.kind);
   add(b,'strong',(a.kind==='geometry'?'Geometría':'Revisar')+' · '+a.ref);
-  add(b,'span',explanations[a.code]);b.onclick=()=>choose(target);targets.push(target);
+  add(b,'span',explanations[a.code]);b.onclick=()=>{if(n)source.value=n.key?'kit':'nodes';list();choose(target)};targets.push(target);
  }
  if(!targets.length)add(findings,'p','Sin hallazgos en las reglas aplicadas.');
- filter.value='';choose(targets[0]||current.nodes[0]);list();
+ filter.value='';
+ const first=kit.find(i=>i.ring_requested&&!i.sample)||targets.find(t=>t.key)||targets[0]||current.nodes[0];
+ source.value=first.key?'kit':'nodes';choose(first);list();
 }
 for(const [id,title] of new Map(samples.map(s=>[s.page,s.title])))page.add(new Option(title,id));
 for(const s of new Set(samples.map(x=>x.frame.scale))){
  const b=add(byId('scales'),'button',Math.round(s*100)+' %');b.value=s;
  b.onclick=()=>{scale=s;render()};
 }
+source.onchange=()=>{
+ const link=source.value==='kit'?selected.kit:selected.atspi;
+ const row=inventory().find(n=>n.ref===link)||inventory().find(n=>n.states.includes('focusable'))||inventory()[0];
+ filter.value='';list();choose(row);
+};
+const requested=new URLSearchParams(location.hash.slice(1));
+if(samples.some(s=>s.page===requested.get('page')))page.value=requested.get('page');
+if(samples.some(s=>s.page===page.value&&s.frame.scale===Number(requested.get('scale'))))scale=Number(requested.get('scale'));
 page.onchange=render;filter.oninput=list;overlay.onchange=draw;render();
 </script>
 </html>

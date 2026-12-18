@@ -12,6 +12,9 @@ publish.workspace = true
 name = "nidara-kit-gallery"
 path = "src/main.rs"
 
+[features]
+visual-inspector = ["nidara-kit/visual-inspector"]
+
 [dependencies]
 nidara-kit = { path = "../crates/nidara-kit" }
 nk-text = { path = "../crates/nk-text", features = ["system-fonts"] }

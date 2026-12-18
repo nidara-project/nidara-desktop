@@ -55,6 +55,17 @@ macro_rules! band_ref {
     };
 }
 
+#[cfg(feature = "visual-inspector")]
+impl Window {
+    /// Diagnostic geometry for private synthetic fixtures. Includes no control contents.
+    pub fn inspection_geometry(&self) -> serde_json::Value {
+        serde_json::json!({
+            "page": page_ref!(self).inspection_geometry(),
+            "band": band_ref!(self).inspection_geometry(),
+        })
+    }
+}
+
 #[path = "menu_bar.rs"]
 mod menu_bar;
 
