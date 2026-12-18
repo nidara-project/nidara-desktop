@@ -339,6 +339,13 @@ impl Gallery {
                     self.model.copies = v;
                 }
             }
+            "date-set" => {
+                if let Some(nk::Value::Text(text)) = a.value
+                    && let Ok(date) = text.parse()
+                {
+                    self.model.date = date;
+                }
+            }
             "time-set" => {
                 if let Some(nk::Value::Text(text)) = a.value {
                     self.model.time = text;
