@@ -35,6 +35,14 @@ PAGES = [('status', 'Status'), ('button', 'Button'), ('switch', 'Switch'),
          ('glass', 'Frames: glass and painted'), ('text', 'Text'), ('icons', 'Icons'), ('pictures', 'Pictures'),
          ('layout', 'Layout'), ('scroll', 'Scroll'), ('overlay', 'Overlay'), ('constraints', 'Constraint layout'), ('grid', 'Grid'),
          ('reveal', 'Reveal'), ('disclosure', 'Disclosure'), ('entry','Text field'), ('search','Search'), ('list','Long list')]
+INSPECT = os.environ.get('NK_GALLERY_INSPECT') == '1'
+if INSPECT:
+    run_dir = Path(os.environ['NK_HARNESS_RUN']).resolve()
+    if (os.environ.get('GSETTINGS_BACKEND') != 'keyfile'
+            or Path(os.environ['XDG_CONFIG_HOME']).resolve() != run_dir / 'config'
+            or Path(os.environ['XDG_RUNTIME_DIR']).resolve() != run_dir / 'runtime'
+            or Path(os.environ['HYALO_CONTROL']).resolve() != run_dir / 'control'):
+        raise RuntimeError('use scripts/dev/inspect-gallery in the private harness')
 if os.environ.get('NK_GALLERY_TEST') == 'vkms':
     # Only the disposable hyalo-smoke container's unprivileged test session.
     if (os.getuid() == 0
@@ -1011,6 +1019,12 @@ pilot_check = next((check for flag, check in (
     ('NK_GALLERY_HIPSTAPAPER', run_hipstapaper),
 ) if os.environ.get(flag) == '1'), None)
 try:
+    if INSPECT:
+        import sys
+        sys.path.insert(0, str(ROOT / 'scripts/dev/visual-inspector'))
+        from inspector import inspect_gallery
+        inspect_gallery(LOG, gallery_pilot, ipc, pump, output, TITLE)
+        raise SystemExit(0)
     for scale in (1, 1.25):
         ipc('output', output['name'], f'scale={scale}')
         print(f'scale {scale}', flush=True)

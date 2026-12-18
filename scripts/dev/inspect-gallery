@@ -1,0 +1,17 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Only start the disposable harness. Never forward --inner or --driver.
+set -euo pipefail
+repo=$(cd "$(dirname "$0")/../.." && pwd)
+if (($#)); then echo "Usage: scripts/dev/inspect-gallery" >&2; exit 2; fi
+umask 077
+export NK_GALLERY_INSPECT=1 PYTHONDONTWRITEBYTECODE=1
+unset NK_GALLERY_TEST NK_GALLERY_FAULT AT_SPI_BUS_ADDRESS
+export NK_HARNESS_LOG=${NK_HARNESS_LOG:-"$repo/toolkit/target/visual-inspector"}
+export NK_HARNESS_BIN=${NK_HARNESS_BIN:-"$repo/toolkit/target/debug/nidara-kit-gallery"}
+[[ -x $NK_HARNESS_BIN ]] || { echo "Build nk-gallery first" >&2; exit 1; }
+mkdir -p "$NK_HARNESS_LOG"
+NK_HARNESS_LOG=$(mktemp -d "$(realpath "$NK_HARNESS_LOG")/run.XXXXXXXX")
+echo "Evidence: $NK_HARNESS_LOG"
+"$repo/toolkit/gallery/check-headless.sh"
+echo "Report: $NK_HARNESS_LOG/index.html"
