@@ -900,3 +900,180 @@ fn a_password_with_a_submit_button_reports_the_secret_and_the_submit() {
             .any(|n| n.name == "Unlock" && n.role == nk_a11y::Role::Button)
     );
 }
+
+fn document(text: &str) -> ViewState {
+    let mut s = ViewState::new(100);
+    document_layout(&mut s, text, 220.);
+    s.request(&"edit".into(), false);
+    s
+}
+fn document_layout(s: &mut ViewState, text: &str, width: f64) {
+    lay(
+        s,
+        &crate::TextView::new("edit", "Query", "changed", text).into(),
+        width,
+    );
+}
+#[test]
+fn text_view_enter_keeps_breaks_echo_and_history() {
+    let mut s = document("una");
+    key(&mut s, 0xff57, "", false, false);
+    let a = key(&mut s, 0xff0d, "\r", false, false).unwrap();
+    assert_eq!(a.value, Some(Value::Text("una\n".into())));
+    document_layout(&mut s, "una\n", 220.);
+    key(&mut s, 0, "二", false, false);
+    assert_eq!(text(&s), "una\n二");
+    let (handled, a) = s.enter();
+    assert!(handled);
+    assert_eq!(a.unwrap().value, Some(Value::Text("una\n二\n".into())));
+    key(&mut s, 0x7a, "", true, false);
+    assert_eq!(text(&s), "una\n二");
+    key(&mut s, 0x7a, "", true, true);
+    assert_eq!(text(&s), "una\n二\n");
+    document_layout(&mut s, "different", 220.);
+    key(&mut s, 0x7a, "", true, false);
+    assert_eq!(text(&s), "different");
+}
+#[test]
+fn text_view_navigates_lines_and_paragraphs_and_exposes_byte_ranges() {
+    let mut s = document("abc\ndef\n語");
+    let node = editor_node(&mut s);
+    assert!(node.attributes.contains_key("multiline"));
+    assert_eq!(node.text.unwrap().lines, vec![0..4, 4..8, 8..11]);
+    key(&mut s, 0xff53, "", false, false);
+    key(&mut s, 0xff54, "", false, false);
+    assert_eq!(s.text_input().cursor, 5);
+    key(&mut s, 0xff57, "", false, false);
+    assert_eq!(s.text_input().cursor, 7);
+    key(&mut s, 0xff50, "", false, true);
+    assert_eq!((s.text_input().cursor, s.text_input().anchor), (4, 7));
+    key(&mut s, 0xff54, "", true, false);
+    assert_eq!(s.text_input().cursor, 8);
+    key(&mut s, 0xff52, "", true, false);
+    assert_eq!(s.text_input().cursor, 4);
+    key(&mut s, 0xff57, "", true, false);
+    assert_eq!(s.text_input().cursor, 11);
+    key(&mut s, 0xff50, "", true, false);
+    assert_eq!(s.text_input().cursor, 0);
+}
+#[test]
+fn text_view_wraps_long_words_reflows_and_scrolls_without_moving_caret() {
+    let content = "abcdefghijklmnop".repeat(34);
+    let mut s = document(&content);
+    let first = editor_node(&mut s).text.unwrap();
+    assert!(first.lines.len() > 10);
+    assert_eq!(
+        first
+            .lines
+            .iter()
+            .map(|r| &content[r.clone()])
+            .collect::<String>(),
+        content
+    );
+    let before = pixels(&s);
+    s.pointer_motion(50., 50.);
+    assert!(s.scroll(ScrollBy::Steps(2.)));
+    assert_eq!(s.text_input().cursor, 0);
+    assert_ne!(before, pixels(&s));
+    let y = s.text_input().rect[1];
+    document_layout(&mut s, &content, 220.);
+    assert_eq!(s.text_input().rect[1], y);
+    key(&mut s, 0xff57, "", true, false);
+    let rect = s.text_input().rect;
+    assert!(rect[1] >= 0 && rect[1] + rect[3] <= 121, "{rect:?}");
+    assert!(!s.scroll(ScrollBy::Steps(1.)));
+    document_layout(&mut s, &content, 420.);
+    assert!(editor_node(&mut s).text.unwrap().lines.len() < first.lines.len());
+}
+#[test]
+fn text_view_ime_composes_on_second_line_and_commits_multiple_lines() {
+    let mut s = document("first\n");
+    let top = s.text_input().rect[1];
+    key(&mut s, 0xff57, "", true, false);
+    s.ime(&nk_wayland::ImeBatch {
+        preedit: Some(("仮".into(), 3, 3)),
+        ..Default::default()
+    });
+    assert!(s.text_input().rect[1] > top);
+    assert_eq!(editor_node(&mut s).text.unwrap().text, "first\n");
+    assert!(key(&mut s, 0xff0d, "", false, false).is_none());
+    let a = s
+        .ime(&nk_wayland::ImeBatch {
+            commit: Some("語\n次".into()),
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!(a.value, Some(Value::Text("first\n語\n次".into())));
+    assert!(key(&mut s, 0xff0d, "", false, false).is_none());
+    assert_eq!(
+        editor_node(&mut s).text.unwrap().lines,
+        vec![0..6, 6..10, 10..13]
+    );
+}
+#[test]
+fn text_view_reader_selection_and_clipboard_cross_lines() {
+    let mut s = document("A\n語B");
+    s.respond(&"edit".into(), Request::SetSelection(0..5));
+    key(&mut s, 0x78, "", true, false);
+    let requests = s.take_host_requests();
+    let [HostRequest::Cut { text: cut, target }] = requests.as_slice() else {
+        panic!("cut")
+    };
+    assert_eq!(cut, "A\n語");
+    assert_eq!(text(&s), "A\n語B");
+    s.reply(target, Request::CutAccepted);
+    assert_eq!(text(&s), "B");
+    let stale = paste_target(&mut s);
+    key(&mut s, 0xff53, "", false, false);
+    assert!(s.reply(&stale, Request::Paste("late".into())).is_none());
+    let target = paste_target(&mut s);
+    s.reply(&target, Request::Paste("1\r\n2\n3".into()));
+    assert_eq!(text(&s), "B1\n2\n3");
+}
+
+#[test]
+fn text_view_only_consumes_wheel_while_it_can_scroll() {
+    let mut s = ViewState::new(100);
+    let view = Node::scroll(
+        "outer",
+        Node::column(
+            "content",
+            vec![
+                crate::TextView::new("edit", "Query", "changed", "line\n".repeat(32)).into(),
+                Node::spacer("below").height(500.),
+            ],
+        ),
+    );
+    lay(&mut s, &view, 320.);
+    s.pointer_motion(50., 50.);
+    assert!(s.scroll(ScrollBy::Pixels(5000.)));
+    assert_eq!(s.window(&"outer".into()).unwrap().0, 0.);
+    assert!(s.scroll(ScrollBy::Pixels(40.)));
+    assert_eq!(s.window(&"outer".into()).unwrap().0, 40.);
+}
+
+#[test]
+fn text_view_pointer_selects_across_a_break_and_page_keys_reveal_the_caret() {
+    let mut s = document(&"one\ntwo\n".repeat(12));
+    let g = editor_node(&mut s).text.unwrap().geometry.unwrap();
+    let at = |i: usize| {
+        let r = g.spans.iter().find(|b| b.range.start == i).unwrap().caret;
+        (r.x, r.y + r.height / 2.)
+    };
+    let (x, y) = at(1);
+    s.pointer_motion(x, y);
+    s.button(true, Instant::now());
+    let (x, y) = at(5);
+    s.pointer_motion(x, y);
+    s.button(false, Instant::now());
+    let input = s.text_input();
+    assert_eq!((input.anchor, input.cursor), (1, 5));
+    let selected = pixels(&s);
+    key(&mut s, 0xff56, "", false, true);
+    let input = s.text_input();
+    assert_eq!(input.anchor, 1);
+    assert!(input.cursor > 5);
+    assert_ne!(pixels(&s), selected);
+    key(&mut s, 0xff55, "", false, false);
+    assert!(s.text_input().cursor < input.cursor);
+}

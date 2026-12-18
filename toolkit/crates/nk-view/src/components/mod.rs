@@ -23,6 +23,7 @@ pub(crate) use long_list::{TableMode, item_key as list_item_key};
 mod edit;
 pub use edit::{Edit, EditCommand};
 mod editable;
+pub(crate) mod text_view;
 pub use editable::{EditableField, NumberSpec};
 mod number_field;
 #[cfg(feature = "ime-gates")]
@@ -276,6 +277,8 @@ pub trait Component: Any {
     fn prepare(&self, _cx: &mut Prepare<'_>) -> Result<(), String> {
         Ok(())
     }
+    /// Consume wheel motion only while an internal viewport can move.
+    fn scroll(&self, _cx: &mut Input<'_>, _pixels: f64) {}
     fn arrange(&self, _cx: &mut Input<'_>) {}
     /// Attach a captured track or pointer displacement.
     fn drag_behavior(&self, _cx: &Input<'_>) -> Option<Drag> {
@@ -566,6 +569,7 @@ pub enum Part {
     PopoverButton(PopoverButton),
     Disclosure(Disclosure),
     Editable(EditableField),
+    TextView(text_view::Document),
     Password(PasswordEntry),
     PasswordSubmit(PasswordSubmit),
     SubmitButton(SubmitButton),
@@ -645,6 +649,7 @@ impl Part {
             Self::PopoverButton(c) => c,
             Self::Disclosure(c) => c,
             Self::Editable(c) => c,
+            Self::TextView(c) => c,
             Self::Password(c) => c,
             Self::PasswordSubmit(c) => c,
             Self::SubmitButton(c) => c,

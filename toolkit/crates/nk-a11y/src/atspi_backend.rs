@@ -173,6 +173,7 @@ fn role(n: &Node) -> AtRole {
         Role::Dialog => AtRole::Dialog,
         Role::Label => AtRole::Label,
         Role::Image => AtRole::Image,
+        Role::TextInput if n.attributes.contains_key("multiline") => AtRole::Text,
         Role::TextInput => AtRole::Entry,
         Role::Password => AtRole::PasswordText,
         Role::ComboBox => AtRole::ComboBox,
@@ -243,6 +244,7 @@ fn states(n: &Node) -> StateSet {
         ),
         (n.states.invalid, State::InvalidEntry),
         (n.actions.contains(&Action::SetText), State::Editable),
+        (n.attributes.contains_key("multiline"), State::MultiLine),
         (n.role == Role::Dialog || n.states.modal, State::Modal),
     ] {
         if yes {

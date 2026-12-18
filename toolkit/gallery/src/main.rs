@@ -314,6 +314,11 @@ impl Gallery {
                     self.model.deck_note = text;
                 }
             }
+            "note-edit" => {
+                if let Some(nk::Value::Text(text)) = a.value {
+                    self.model.note = text;
+                }
+            }
             "entry-edit" => {
                 if let Some(nk::Value::Text(text)) = a.value {
                     self.model.entry = text;

@@ -58,7 +58,7 @@ fn status_text(s: &str) -> &'static str {
 }
 
 /// Each page: its id (what the check and `--page` name), its title and its glyph.
-pub const PAGES: [(&str, &str, &str); 46] = [
+pub const PAGES: [(&str, &str, &str); 47] = [
     ("status", "Status", "nd-emblem-default"),
     ("window", "Window", "nd-sidebar-show"),
     ("button", "Button", "nd-hand"),
@@ -96,6 +96,7 @@ pub const PAGES: [(&str, &str, &str); 46] = [
     ),
     ("adaptive", "Adaptive layout", "nd-view-grid"),
     ("entry", "Text field", "nd-input-keyboard"),
+    ("editor", "Text editor", "nd-input-keyboard"),
     ("search", "Search", "nd-system-search"),
     ("time", "Time field", "nd-preferences-system-time"),
     (
@@ -170,6 +171,7 @@ pub struct Model {
     pub open: bool,
     pub expanded: bool,
     pub entry: String,
+    pub note: String,
     pub search: String,
     /// The suggestions sample: what is typed, and the city last chosen from its list.
     pub city: String,
@@ -241,6 +243,7 @@ impl Default for Model {
             open: false,
             expanded: false,
             entry: "Nidara".into(),
+            note: "Field notes\n\nThe footpath turns east at the old bridge. Follow the river until you reach the orchard.\n\nOn the way back\nLook for the heron beside the reeds.".into(),
             search: String::new(),
             city: String::new(),
             date: nk::calendar::Date::new(2024, 2, 29).unwrap(),
@@ -489,6 +492,43 @@ fn page(id: &str, m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> Ve
         "navigation" => navigation(m, t),
         "waiting" => status_page(m, t),
         "adaptive" => adaptive_page(t),
+        "editor" => vec![
+            section(
+                "editor-live",
+                "Edit the note. Enter adds a line. Ctrl and the up or down arrow move between paragraphs.",
+                t,
+                nk::Column::new(
+                    "editor/content",
+                    vec![
+                        nk::TextView::new("editor/note", "Note", "note-edit", &m.note)
+                            .height(240.)
+                            .into(),
+                        nk::Label::new(
+                            "editor/count",
+                            format!("{} words", m.note.split_whitespace().count()),
+                            t.style(Type::Caption, Weight::Regular),
+                        )
+                        .ink(nk::Ink::Dim)
+                        .into(),
+                    ],
+                )
+                .gap(Space::S2)
+                .into(),
+            ),
+            section(
+                "editor-disabled",
+                "Disabled",
+                t,
+                nk::TextView::new(
+                    "editor/example",
+                    "Example",
+                    "noop",
+                    "This note is locked.\nIts text is still available to readers.",
+                )
+                .enabled(false)
+                .into(),
+            ),
+        ],
         // One text field page (#1156): the kit's field, then the CC's password field
         // that still uses the old one.
         "entry" => {
