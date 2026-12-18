@@ -9,8 +9,8 @@
         {"name": "Dialog window", "nk": ["nk::assemblies::Dialog"], "gtk": "Gtk.Window (modal)", "appkit": "NSPanel (sheet)", "swiftui": ".sheet(isPresented:)", "status": "view", "users": "Settings, this gallery", "page": "dialog"},
         {"name": "Auxiliary window", "nk": [], "gtk": "Gtk.Window", "appkit": "NSPanel", "swiftui": "Window(_:id:) + openWindow", "status": "missing", "users": ""},
         {"name": "Title bar", "nk": [], "gtk": "Gtk.HeaderBar", "appkit": "NSTitlebarAccessoryViewController", "swiftui": ".navigationTitle + .toolbar", "status": "view", "users": "Settings (with search), this gallery (sidebar toggle, back and forward, title; no search yet)", "page": "window"},
-        {"name": "Command strip", "nk": [], "gtk": "Gtk.ActionBar", "appkit": "NSToolbar", "swiftui": ".toolbar with ToolbarItem(placement: .bottomBar)", "status": "missing", "users": ""},
-        {"name": "Split view", "nk": [], "gtk": "Gtk.Paned", "appkit": "NSSplitView", "swiftui": "HSplitView / NavigationSplitView", "status": "missing", "users": ""},
+        {"name": "Command strip", "nk": ["nk::ActionBar"], "gtk": "Gtk.ActionBar", "appkit": "NSToolbar", "swiftui": ".toolbar with ToolbarItem(placement: .bottomBar)", "status": "view", "users": "this gallery", "page": "layout"},
+        {"name": "Split view", "nk": ["nk::Paned"], "gtk": "Gtk.Paned", "appkit": "NSSplitView", "swiftui": "HSplitView / VSplitView", "status": "view", "users": "this gallery", "page": "layout"},
         {"name": "Scroll region", "nk": ["nk::Scroll"], "gtk": "Gtk.ScrolledWindow", "appkit": "NSScrollView", "swiftui": "ScrollView", "status": "view", "users": "NC, CC edit mode, Settings", "page": "scroll"},
         {"name": "Scroll bar", "nk": [], "gtk": "Gtk.Scrollbar", "appkit": "NSScroller", "swiftui": ".scrollIndicators(_:)", "status": "view", "users": "NC, Settings", "page": "scroll"},
         {"name": "Glass region", "nk": ["nk::Frame"], "gtk": "no equivalent", "appkit": "NSVisualEffectView", "swiftui": ".glassEffect() / .background(.ultraThinMaterial)", "status": "view", "users": "NC, CC", "page": "glass"},
@@ -45,7 +45,7 @@
         {"name": "Number field", "nk": ["nk::NumberField"], "gtk": "Gtk.SpinButton", "appkit": "NSStepper + NSTextField", "swiftui": "Stepper / TextField(value:format:)", "status": "view", "users": "this gallery", "page": "entry"},
         {"name": "Menu button", "nk": ["nk::MenuButton"], "gtk": "Gtk.MenuButton", "appkit": "NSPopUpButton (pull-down)", "swiftui": "Menu", "status": "view", "users": "Login screen's bar (#1195)", "page": "dropdown"},
         {"name": "Dropdown", "nk": ["nk::DropDown"], "gtk": "Gtk.DropDown", "appkit": "NSPopUpButton", "swiftui": "Picker with .pickerStyle(.menu)", "status": "view", "users": "Settings", "page": "dropdown"},
-        {"name": "Editable combo", "nk": [], "gtk": "Gtk.ComboBox (entry)", "appkit": "NSComboBox", "swiftui": "TextField + .searchSuggestions", "status": "missing", "users": ""},
+        {"name": "Editable combo", "nk": ["nk::ComboBox"], "gtk": "Gtk.ComboBox (entry)", "appkit": "NSComboBox", "swiftui": "TextField + .searchSuggestions", "status": "view", "users": "this gallery", "page": "dropdown"},
         {"name": "Time of day", "nk": ["nk::TimeField"], "gtk": "two Gtk.SpinButton", "appkit": "NSDatePicker (hour and minute)", "swiftui": "DatePicker(displayedComponents: .hourAndMinute)", "status": "view", "users": "Settings night light (#1103 8c)", "page": "time"},
         {"name": "Date", "nk": [], "gtk": "Gtk.Calendar", "appkit": "NSDatePicker", "swiftui": "DatePicker with .datePickerStyle(.graphical)", "status": "hand", "users": "NC calendar"},
         {"name": "Colour swatch", "nk": ["nk::ColorSwatches"], "gtk": "composite button", "appkit": "NSColorWell", "swiftui": "Picker of colours", "status": "view", "users": "Settings, Appearance", "page": "swatches"}
@@ -84,7 +84,7 @@
         {"name": "Tree", "nk": ["nk::Table"], "gtk": "Gtk.TreeListModel + Gtk.TreeExpander", "appkit": "NSOutlineView", "swiftui": "List(_:children:) / OutlineGroup", "status": "view", "users": "this gallery; a table whose rows open (Table::opens)", "page": "table"},
         {"name": "Table", "nk": ["nk::Table"], "gtk": "Gtk.ColumnView", "appkit": "NSTableView (columns)", "swiftui": "Table", "status": "view", "users": "this gallery; sortable headers, rows by key", "page": "table"},
         {"name": "Picture grid", "nk": ["nk::PictureGrid"], "gtk": "Gtk.FlowBox of picture buttons", "appkit": "NSCollectionView (pictures)", "swiftui": "LazyVGrid of Image", "status": "view", "users": "Settings' Wallpaper (#1146)", "page": "pictures"},
-        {"name": "Wrapping group", "nk": [], "gtk": "Gtk.FlowBox", "appkit": "NSCollectionView (flow)", "swiftui": "a custom Layout", "status": "missing", "users": ""}
+        {"name": "Wrapping group", "nk": ["nk::FlowBox"], "gtk": "Gtk.FlowBox", "appkit": "NSCollectionView (flow)", "swiftui": "a custom Layout", "status": "view", "users": "this gallery", "page": "layout"}
       ]
     },
     {

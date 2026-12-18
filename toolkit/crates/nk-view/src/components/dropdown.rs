@@ -135,42 +135,11 @@ impl Component for Dropdown {
         if self.options.is_empty() {
             return None;
         }
-        let m = &cx.look.tokens.dropdown.menu;
-        let selected = self.current(cx.state);
-        let items: Vec<_> = self
-            .options
-            .iter()
-            .enumerate()
-            .map(|(n, name)| ListItem {
-                key: format!("menu/row/{n}").into(),
-                value: Value::Index(n),
-                name: name.clone(),
-            })
-            .collect();
-        let rows = self
-            .options
-            .iter()
-            .enumerate()
-            .map(|(n, name)| {
-                Node::menu_row(
-                    format!("menu/row/{n}"),
-                    name.clone(),
-                    "choose",
-                    n == selected,
-                )
-            })
-            .collect();
-        Some(ListSpec {
-            node: Node::scroll("menu/scroll", Node::column("menu/rows", rows)),
-            items,
-            selected,
-            scroll: "menu/scroll".into(),
-            edge: m.edge(),
-            radius: m.radius,
-            border: m.border,
-            border_color: m.border_color,
-            background: m.background,
-        })
+        Some(options_list(
+            cx.look,
+            &self.options,
+            Some(self.current(cx.state)),
+        ))
     }
     fn semantics(&self, cx: &Read<'_>, n: &mut nk_a11y::Node, children: &mut Vec<SemanticChild>) {
         n.states.expandable = true;
@@ -225,5 +194,47 @@ impl Component for Dropdown {
             cx.ink(fill.with_alpha(fill.components[3] * a)),
         );
         cx.canvas.pop_clip();
+    }
+}
+
+/// The list a drop-down or a combo box opens: a row for each of `options`, `selected` marked.
+/// The host puts it under its owner and answers with `Request::Set(Value::Index(n))`.
+pub(crate) fn options_list(
+    look: ComponentContext<'_>,
+    options: &[String],
+    selected: Option<usize>,
+) -> ListSpec {
+    let m = &look.tokens.dropdown.menu;
+    let items: Vec<_> = options
+        .iter()
+        .enumerate()
+        .map(|(n, name)| ListItem {
+            key: format!("menu/row/{n}").into(),
+            value: Value::Index(n),
+            name: name.clone(),
+        })
+        .collect();
+    let rows = options
+        .iter()
+        .enumerate()
+        .map(|(n, name)| {
+            Node::menu_row(
+                format!("menu/row/{n}"),
+                name.clone(),
+                "choose",
+                Some(n) == selected,
+            )
+        })
+        .collect();
+    ListSpec {
+        node: Node::scroll("menu/scroll", Node::column("menu/rows", rows)),
+        items,
+        selected: selected.unwrap_or(0),
+        scroll: "menu/scroll".into(),
+        edge: m.edge(),
+        radius: m.radius,
+        border: m.border,
+        border_color: m.border_color,
+        background: m.background,
     }
 }

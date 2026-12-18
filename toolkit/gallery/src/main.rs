@@ -324,6 +324,16 @@ impl Gallery {
                     self.model.search = text;
                 }
             }
+            "split-set" => {
+                if let Some(nk::Value::Number(v)) = a.value {
+                    self.model.split = v;
+                }
+            }
+            "font-set" => {
+                if let Some(nk::Value::Text(text)) = a.value {
+                    self.model.font_name = text;
+                }
+            }
             "copies-set" => {
                 if let Some(nk::Value::Number(v)) = a.value {
                     self.model.copies = v;

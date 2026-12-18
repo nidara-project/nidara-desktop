@@ -177,6 +177,10 @@ pub struct Model {
     pub time: String,
     /// The number field's sample.
     pub copies: f64,
+    /// The split view sample's start pane, in logical pixels.
+    pub split: f64,
+    /// The combo box sample's text.
+    pub font_name: String,
     pub arrangement_selected: usize,
     pub arrangement_offsets: [(f64, f64); 2],
     pub arrangement_preview: (f64, f64),
@@ -240,6 +244,8 @@ impl Default for Model {
             city: String::new(),
             time: "22:30".into(),
             copies: 3.,
+            split: 180.,
+            font_name: "Inter".into(),
             arrangement_selected: 0,
             arrangement_offsets: [(0., 0.); 2],
             arrangement_preview: (0., 0.),
@@ -468,7 +474,7 @@ fn page(id: &str, m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> Ve
         "text" => text(t),
         "icons" => icons(m, t),
         "pictures" => pictures(m, t, k.picture),
-        "layout" => layout(t),
+        "layout" => layout(m, t),
         "scroll" => scroll(t),
         "overlay" => overlay(t),
         "grid" => grid(t, k.tile),
@@ -1386,6 +1392,39 @@ fn dropdowns(m: &Model, t: &TypeScale, dd: &DropdownStyle) -> Vec<Node> {
             nk::Row::new("dd/list/row", vec![list.into()]).into(),
         ),
         section("dd-live", "Try it", t, live.into()),
+        section(
+            "dd-combo",
+            "Combo box (type anything, or Down or its arrow to choose one of its texts)",
+            t,
+            nk::Column::new(
+                "dd/combo",
+                vec![
+                    setting("dd/combo/row", "Font", None, t)
+                        .trailing(
+                            nk::ComboBox::new(
+                                "dd/combo/c",
+                                "Font",
+                                "font-set",
+                                m.font_name.clone(),
+                                ["Inter", "Noto Sans", "Cantarell", "Source Sans 3"]
+                                    .map(String::from)
+                                    .to_vec(),
+                            )
+                            .width(220.),
+                        )
+                        .into(),
+                    nk::Label::new(
+                        "dd/combo/said",
+                        format!("Try it: font \"{}\"", m.font_name),
+                        t.style(Type::Small, Weight::Regular),
+                    )
+                    .ink(Ink::Secondary)
+                    .into(),
+                ],
+            )
+            .gap(Space::S2)
+            .into(),
+        ),
         section(
             "dd-menu-button",
             "Menu button (a glyph that opens commands; each row reports itself, every time)",
@@ -2912,7 +2951,7 @@ fn block(key: &str, label: &str, t: &TypeScale) -> Node {
     .into()
 }
 
-fn layout(t: &TypeScale) -> Vec<Node> {
+fn layout(m: &Model, t: &TypeScale) -> Vec<Node> {
     let mut out: Vec<Node> = vec![];
     for (i, s) in Space::ALL.iter().enumerate() {
         let name = format!("{s:?}");
@@ -2988,6 +3027,92 @@ fn layout(t: &TypeScale) -> Vec<Node> {
             ],
         )
         .gap(Space::S2)
+        .into(),
+    );
+    // `nk::Paned`: two panes and the divider between them, its length the model's.
+    out.push(
+        nk::Paned::new(
+            "l/paned",
+            "Sample split",
+            "split-set",
+            block(
+                "l/paned/start",
+                "Drag the line, or Tab to it and use the arrows",
+                t,
+            ),
+            block(
+                "l/paned/end",
+                &format!("The start pane is {:.0} px", m.split),
+                t,
+            ),
+        )
+        .position(m.split)
+        .height(120.)
+        .into(),
+    );
+    // `nk::ActionBar`: commands at its start, middle and end, its line above it.
+    let command = |k: &str, label: &str| -> Node {
+        nk::Button::new(
+            format!("l/bar/{k}"),
+            label,
+            "noop",
+            t.style(Type::Body, Weight::Regular),
+        )
+        .into()
+    };
+    out.push(
+        nk::Column::new(
+            "l/bar/view",
+            vec![
+                block("l/bar/content", "What the bar serves", t),
+                nk::ActionBar::new("l/bar", "Sample commands")
+                    .start(command("add", "Add"))
+                    .start(command("remove", "Remove"))
+                    .center(
+                        nk::Label::new(
+                            "l/bar/count",
+                            "3 items",
+                            t.style(Type::Small, Weight::Regular),
+                        )
+                        .ink(Ink::Dim),
+                    )
+                    .end(command("done", "Done"))
+                    .into(),
+            ],
+        )
+        .into(),
+    );
+    // `nk::FlowBox`: tags that go on to a new line when the row is full.
+    let tags = [
+        "Wayland",
+        "Rust",
+        "Glass",
+        "Kit",
+        "Compositor",
+        "Arch Linux",
+        "Accessibility",
+        "Tokens",
+        "Gallery",
+        "Readers",
+    ];
+    out.push(
+        nk::FlowBox::new(
+            "l/flow",
+            tags.iter()
+                .enumerate()
+                .map(|(i, tag)| {
+                    nk::Button::new(
+                        format!("l/flow/{i}"),
+                        *tag,
+                        "noop",
+                        t.style(Type::Small, Weight::Regular),
+                    )
+                    .into()
+                })
+                .collect(),
+        )
+        .name("Sample tags")
+        .width(360.)
         .into(),
     );
     out

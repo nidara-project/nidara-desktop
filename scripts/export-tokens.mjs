@@ -108,6 +108,7 @@ const badge = JSON.parse(readFileSync(join(repo, "toolkit/tokens/badge.json"), "
 const shortcut = JSON.parse(readFileSync(join(repo, "toolkit/tokens/shortcut.json"), "utf8"))
 const frame = JSON.parse(readFileSync(join(repo, "toolkit/tokens/frame.json"), "utf8"))
 const status = JSON.parse(readFileSync(join(repo, "toolkit/tokens/status.json"), "utf8"))
+const structure = JSON.parse(readFileSync(join(repo, "toolkit/tokens/structure.json"), "utf8"))
 const adaptive = JSON.parse(readFileSync(join(repo, "toolkit/tokens/adaptive.json"), "utf8"))
 const table = JSON.parse(readFileSync(join(repo, "toolkit/tokens/table.json"), "utf8"))
 const tabs = JSON.parse(readFileSync(join(repo, "toolkit/tokens/tabs.json"), "utf8"))
@@ -175,6 +176,7 @@ for (const dark of [true, false])
             shortcut: variantFor(shortcut, dark, reduceTransparency),
             frame: variantFor(frame, dark, reduceTransparency),
             status: variantFor(status, dark, reduceTransparency),
+            structure: variantFor(structure, dark, reduceTransparency),
             adaptive: variantFor(adaptive, dark, reduceTransparency),
             table: variantFor(table, dark, reduceTransparency),
             tabs: variantFor(tabs, dark, reduceTransparency),

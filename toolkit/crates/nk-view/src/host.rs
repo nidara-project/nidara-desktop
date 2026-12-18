@@ -47,6 +47,7 @@ impl Tokens {
             shortcut: crate::tokens::shortcut_from(&set.components["shortcut"], &colors)?,
             frame: crate::tokens::frame_from(&set.components["frame"], &colors)?,
             status: crate::tokens::status_from(&set.components["status"], &colors)?,
+            structure: crate::tokens::structure_from(&set.components["structure"], &colors)?,
             adaptive: crate::tokens::adaptive_from(&set.components["adaptive"])?,
             table: crate::tokens::table_from(&set.components["table"])?,
             tabs: crate::tokens::tabs_from(&set.components["tabs"])?,

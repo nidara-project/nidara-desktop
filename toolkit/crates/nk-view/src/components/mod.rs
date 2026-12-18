@@ -62,12 +62,15 @@ mod count_badge;
 mod empty_state;
 mod feedback;
 pub use feedback::{FeedbackKind, InlineFeedback};
+mod combo_box;
 mod level_bar;
 mod link;
+mod paned;
 mod progress_bar;
 mod separator;
 mod shape;
 mod shortcut_hint;
+mod structure;
 mod toast;
 pub use adaptive::{Adaptive, WidthClass};
 pub use toast::{Timer, ToastOverlay, ToastSpec, ToastTimeout};
@@ -96,6 +99,7 @@ pub use badge::Badge;
 pub use button::{Button, ButtonAppearance};
 pub use check::Check;
 pub use color_plane::{ColorPlane, Hsv};
+pub use combo_box::{ComboArrow, ComboBox};
 pub use control_area::{ControlArea, ControlRange};
 pub use count_badge::CountBadge;
 pub use cropper::{Crop, CropArea, Cropper};
@@ -104,6 +108,7 @@ pub(crate) use level_bar::Level;
 pub use level_bar::{LevelBar, LevelMarks};
 pub use link::Link;
 pub use painted::{DrawingAreaFrame, Painted, Painter};
+pub use paned::Divider;
 pub use picture::Picture;
 pub use picture_grid::{PictureGrid, PictureTile};
 pub use progress_bar::ProgressBar;
@@ -112,6 +117,7 @@ pub use separator::Separator;
 pub use shape::{Shape, hand_over};
 pub use shortcut_hint::ShortcutHint;
 pub use spinner::Spinner;
+pub use structure::{ActionBar, FlowBox};
 pub use swatch::Swatch;
 pub use switch::Switch;
 pub use tab_overview::{TabButton, TabCard, TabCardSpec, TabGrid, thumbnail_id};
@@ -593,6 +599,11 @@ pub enum Part {
     LevelBar(LevelBar),
     Separator(Separator),
     Link(Link),
+    Divider(Divider),
+    Combo(ComboBox),
+    ComboArrow(ComboArrow),
+    ActionBar(ActionBar),
+    FlowBox(FlowBox),
     CountBadge(CountBadge),
     ControlArea(ControlArea),
 }
@@ -666,6 +677,11 @@ impl Part {
             Self::LevelBar(c) => c,
             Self::Separator(c) => c,
             Self::Link(c) => c,
+            Self::Divider(c) => c,
+            Self::Combo(c) => c,
+            Self::ComboArrow(c) => c,
+            Self::ActionBar(c) => c,
+            Self::FlowBox(c) => c,
             Self::CountBadge(c) => c,
             Self::ControlArea(c) => c,
         }

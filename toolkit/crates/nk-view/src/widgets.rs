@@ -2114,6 +2114,69 @@ impl From<NumberField> for Node {
         }
     }
 }
+/// A text field that also offers texts to choose from (GTK's combo box with an entry,
+/// `NSComboBox`, SwiftUI's `TextField` with suggestions): anything may be typed, and Down or
+/// the arrow inside it opens the list of `options`, the one a drop-down opens; a choice
+/// becomes its text. Every text, typed or chosen, is reported under `changed` as a
+/// `Value::Text` by the key `"{key}/input"`. One Tab stop; the arrow is the pointer's. A
+/// reader hears a text input that opens, its offers as options (VIEW.md §37).
+#[must_use]
+pub struct ComboBox {
+    key: Key,
+    field: crate::components::ComboBox,
+    width: Option<f64>,
+}
+impl ComboBox {
+    /// Holding `text`, offering `options`.
+    pub fn new(
+        key: impl Into<Key>,
+        name: impl Into<String>,
+        changed: impl Into<String>,
+        text: impl Into<String>,
+        options: Vec<String>,
+    ) -> Self {
+        let mut field = crate::components::EditableField::new(text);
+        field.options = Some(options);
+        Self {
+            key: key.into(),
+            field: crate::components::ComboBox {
+                field,
+                name: name.into(),
+                changed: changed.into(),
+                open_name: "Show Options".into(),
+                disabled: false,
+            },
+            width: None,
+        }
+    }
+    /// What it shows while empty.
+    pub fn placeholder(mut self, text: impl Into<String>) -> Self {
+        self.field.field.placeholder = text.into();
+        self
+    }
+    /// What a reader calls its arrow (the app's own words; "Show Options" until then).
+    pub fn open_name(mut self, name: impl Into<String>) -> Self {
+        self.field.open_name = name.into();
+        self
+    }
+    pub fn width(mut self, px: f64) -> Self {
+        self.width = Some(px);
+        self
+    }
+    pub fn enabled(mut self, enabled: bool) -> Self {
+        self.field.disabled = !enabled;
+        self
+    }
+}
+impl From<ComboBox> for Node {
+    fn from(c: ComboBox) -> Node {
+        let node = c.field.node(c.key);
+        match c.width {
+            Some(w) => node.width(w),
+            None => node,
+        }
+    }
+}
 /// A header that shows and hides what follows it (`Gtk.Expander`). Only the app changes
 /// whether it is open: activation reports a Bool and the next build follows it.
 #[must_use]
@@ -3063,6 +3126,197 @@ impl Link {
         description(text: impl Into<String>);
         /// FixedState in `state` for good: the gallery's states side by side.
         shown(state: FixedState);
+    }
+}
+
+widget!(
+    /// Two panes and a divider between them that gives one room from the other (`Gtk.Paned`,
+    /// `NSSplitView`, SwiftUI's `HSplitView`): side by side, or one above the other with
+    /// [Paned::vertical]. The divider is dragged, or stepped by the arrows, Page Up and Down,
+    /// Home and End once it has the focus; neither pane is made narrower than its least. The
+    /// start pane's length is the app's: it gives it with [Paned::position] and takes each new
+    /// one under `action`, while the divider is dragged and when it is let go. A reader hears a
+    /// split pane holding a separator with that length as a value it may set (VIEW.md §37).
+    Paned
+);
+impl Paned {
+    /// `start` and `end` side by side, `start` `position` px wide (240 until the app says),
+    /// the divider's lengths reported under `action`. `name` is what a reader calls it.
+    pub fn new(
+        key: impl Into<Key>,
+        name: impl Into<String>,
+        action: impl Into<String>,
+        start: impl Into<Node>,
+        end: impl Into<Node>,
+    ) -> Self {
+        let key = key.into();
+        let name = name.into();
+        let mut divider = Node::control(
+            format!("{}/divider", key.0),
+            name.clone(),
+            action,
+            Node::spacer(format!("{}/divider/body", key.0)),
+        );
+        if let Kind::Control(c) = &mut divider.kind {
+            c.part = Some(Box::new(Part::Divider(crate::components::Divider {
+                position: 240.,
+                vertical: false,
+                min: (None, None),
+            })));
+        }
+        Self(
+            Node::row(key, vec![start.into(), divider, end.into()])
+                .region(crate::view::RegionRole::SplitPane, name),
+        )
+        .sized()
+    }
+    fn divider(&mut self) -> Option<&mut crate::components::Divider> {
+        let Kind::Stack(s) = &mut self.0.kind else {
+            return None;
+        };
+        let Kind::Control(c) = &mut s.children.get_mut(1)?.kind else {
+            return None;
+        };
+        match c.part.as_deref_mut() {
+            Some(Part::Divider(d)) => Some(d),
+            _ => None,
+        }
+    }
+    /// The start pane at the divider's length on the axis they share, the end pane taking
+    /// the rest.
+    fn sized(mut self) -> Self {
+        let Some((position, vertical)) = self.divider().map(|d| (d.position.max(0.), d.vertical))
+        else {
+            return self;
+        };
+        if let Kind::Stack(s) = &mut self.0.kind
+            && let [start, _, end] = s.children.as_mut_slice()
+        {
+            (start.width, start.height) = if vertical {
+                (None, Some(position))
+            } else {
+                (Some(position), None)
+            };
+            end.grow = true;
+        }
+        self
+    }
+    /// The start pane's length in logical pixels: the last the app took under its action.
+    pub fn position(mut self, px: f64) -> Self {
+        if let Some(d) = self.divider() {
+            d.position = px;
+        }
+        self.sized()
+    }
+    /// One pane above the other, the divider across between them.
+    pub fn vertical(mut self) -> Self {
+        if let Kind::Stack(s) = &mut self.0.kind {
+            s.axis = crate::view::Axis::Vertical;
+        }
+        if let Some(d) = self.divider() {
+            d.vertical = true;
+        }
+        self.sized()
+    }
+    /// The least each pane is made, in logical pixels; the tokens' `paned.minPane` until then.
+    pub fn min(mut self, start: f64, end: f64) -> Self {
+        if let Some(d) = self.divider() {
+            d.min = (Some(start.max(0.)), Some(end.max(0.)));
+        }
+        self
+    }
+}
+
+widget!(
+    /// A row of commands along the edge of a view (`Gtk.ActionBar`, a window's bottom
+    /// `NSToolbar`, SwiftUI's `.toolbar` at `.bottomBar`): some at its start, some at its end,
+    /// and some in its middle, with the kit's line along the edge it borders. It only places
+    /// what it holds: each command keeps its own focus and reader node, under a tool bar named
+    /// `name` (VIEW.md §37).
+    ActionBar
+);
+impl ActionBar {
+    pub fn new(key: impl Into<Key>, name: impl Into<String>) -> Self {
+        Self(Node::drawing(
+            key,
+            Part::ActionBar(crate::components::ActionBar {
+                name: name.into(),
+                start: vec![],
+                center: vec![],
+                end: vec![],
+                top: false,
+            }),
+        ))
+    }
+    fn edit(mut self, f: impl FnOnce(&mut crate::components::ActionBar)) -> Self {
+        if let Kind::Drawing(d) = &mut self.0.kind
+            && let Part::ActionBar(b) = d.part.as_mut()
+        {
+            f(b);
+        }
+        self
+    }
+    /// A command at its start, after those already there.
+    pub fn start(self, node: impl Into<Node>) -> Self {
+        let node = node.into();
+        self.edit(|b| b.start.push(node))
+    }
+    /// A command in its middle, after those already there.
+    pub fn center(self, node: impl Into<Node>) -> Self {
+        let node = node.into();
+        self.edit(|b| b.center.push(node))
+    }
+    /// A command at its end, before those already there: the last given is the outermost,
+    /// as `Gtk.ActionBar`'s `pack_end`.
+    pub fn end(self, node: impl Into<Node>) -> Self {
+        let node = node.into();
+        self.edit(|b| b.end.insert(0, node))
+    }
+    /// It lies along the top of what it serves: its line goes under it.
+    pub fn top(self) -> Self {
+        self.edit(|b| b.top = true)
+    }
+}
+
+widget!(
+    /// Children one beside the other that go on to a new line when the row is full
+    /// (`Gtk.FlowBox`, a flow `NSCollectionView`, a SwiftUI flow `Layout`): tags, filters,
+    /// chips. Each keeps its natural width, never wider than the row. It only places what it
+    /// holds; with [FlowBox::name] a reader hears them as one group (VIEW.md §37).
+    FlowBox
+);
+impl FlowBox {
+    pub fn new(key: impl Into<Key>, children: Vec<Node>) -> Self {
+        Self(Node::drawing(
+            key,
+            Part::FlowBox(crate::components::FlowBox {
+                children,
+                name: None,
+                gap: None,
+                line_gap: None,
+            }),
+        ))
+    }
+    fn edit(mut self, f: impl FnOnce(&mut crate::components::FlowBox)) -> Self {
+        if let Kind::Drawing(d) = &mut self.0.kind
+            && let Part::FlowBox(b) = d.part.as_mut()
+        {
+            f(b);
+        }
+        self
+    }
+    /// What a reader calls the group: its children are heard inside it.
+    pub fn name(self, name: impl Into<String>) -> Self {
+        let name = name.into();
+        self.edit(|b| b.name = Some(name))
+    }
+    /// The space between two children in a line; the tokens' `flow.gap` until then.
+    pub fn gap(self, space: Space) -> Self {
+        self.edit(|b| b.gap = Some(space))
+    }
+    /// The space between two lines; the tokens' `flow.lineGap` until then.
+    pub fn line_gap(self, space: Space) -> Self {
+        self.edit(|b| b.line_gap = Some(space))
     }
 }
 

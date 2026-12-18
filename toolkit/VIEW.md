@@ -42,6 +42,7 @@ the tree with `.into()`. The setters every piece has (`grow`, `width`, `height`,
 | Work of unknown length; a view with nothing to show yet (§22) | `nk::Spinner`, `nk::EmptyState` |
 | A line between two things; a level the app measures; text that goes to an address (§35) | `nk::Separator`, `nk::LevelBar`, `nk::Link` |
 | A number typed or stepped; a message under a field; an app's About (§36) | `nk::NumberField`, `nk::InlineFeedback`, `nk::assemblies::About` |
+| Two panes and the divider between them; a row of commands along an edge; children that go on to a new line; a text field that offers texts to choose from (§37) | `nk::Paned`, `nk::ActionBar`, `nk::FlowBox`, `nk::ComboBox` |
 | A short message that goes by itself (§23) | `nk::ToastOverlay` with an `nk::Toast` |
 | A part of a view in other forms at other widths (§24) | `nk::Adaptive` |
 | Rows of cells under columns, sorted from the headers; a tree of them (§25) | `nk::Table` (`nk::TableColumn`, `nk::TableRow`, `nk::TableSource`, `nk::TableSort`) |
@@ -100,7 +101,7 @@ What this table records:
 |---|---|---|
 | 0 | `nk-wayland` (toplevel, layer shell, popups, `nidara-layers-v1` sublayers, session lock), `nk-render`, `nk-text` (`TextStyle`, `FontFace`), `nk-a11y`, `nk-icons`, `nk-platform` (portal appearance, token exports, materials), `nk-files` | In place. → `TextStyle` and `FontFace` are re-exported to apps; they should come through a host or a widget |
 | 1 | Nodes `Stack` (`Row`, `Column`), `Grid`, `Overlay` (with its `OverlayChild` items), `Scroll`, `Reveal`, `Text`, `Icon`, `Spacer`, `Frame` (glass or painted), `Drawing` and `DrawingArea` (`Painter`); `Align`, `Axis`, `Justify`, `Padding`, `Corner`, `Space`, `Ink`, `Wash`; `Key`, `Role`, `Notice`; `ViewState` with its input, focus and motion (`Activated`, `KeyInput`, `ScrollBy`, `Ticked`, `Transition`); `Tokens`, `Radii`, `Motion`, `Bezier` | `view.rs`, `state.rs`, `layout.rs`, `motion.rs`, `transition.rs`, `tokens.rs`. → `Kind::Group` ("Settings' card") is a widget: level 2, made from a level 1 box with a background. → `Kind::Control` grows with every widget: split into #1200's pieces. → `Kind::Placeholder` belongs to `ListView`. → Five ways to place: one (#1200, "The pieces a widget is made from") |
-| 2 | `Label`, `Image`, `Picture`, `Avatar`, `Spinner`, `Badge`, `ShortcutHint`, `Separator`, `LevelBar`, `InlineFeedback`; `Button`, `Link`, `CheckButton`, `Switch`, `Slider`, `SliderEnd`, `SegmentedControl`, `ColorSwatches`, `DropDown`, `MenuButton`, `PopoverButton`, `FontButton`, `TimeField`, `NumberField`; `Entry`, `PasswordEntry`, `SearchEntry`, `EntryText`; `Expander`, `Revealer`; `Group`, `ListRow`, `ListBox`, `ListView`, `Table`, `PictureGrid`, `ImageCropper`, `ColorEditor`, `Arrangement`, `Adaptive`; `TabView`, `Tab`, `TabButton`, `PageDeck`, `NavigationStack`, `SidebarList`; `Popover`, `PopupMenu` and `MenuItem`, `Tooltip`, `Toast`, `ToastOverlay`, `EmptyState`; the scroll bar | Made three ways: builders in `widgets.rs`, retained components in `components/`, and modules of their own (`popover.rs`, `popup_menu.rs`, `tooltip.rs`). → One way: #1200's component base. → ✅ `LayerMenu` is `PopupMenu` again for surfaces without popups: one menu, placed by its host. ✅ The `*_from` style loaders (`button_from`…) left the public API: the host's `Tokens` carries every widget's measures, and the six a surface with no kit host reads itself (or a test) are `TooltipStyle::from_tokens`, `TileStyle`, `IconGridStyle`, `NotificationStyle`, `PictureStyle`, `DropdownStyle` alike. → A widget reading its style from its host itself, not passed in, comes with #1200's base |
+| 2 | `Label`, `Image`, `Picture`, `Avatar`, `Spinner`, `Badge`, `ShortcutHint`, `Separator`, `LevelBar`, `InlineFeedback`; `Button`, `Link`, `CheckButton`, `Switch`, `Slider`, `SliderEnd`, `SegmentedControl`, `ColorSwatches`, `DropDown`, `ComboBox`, `MenuButton`, `PopoverButton`, `FontButton`, `TimeField`, `NumberField`; `Entry`, `PasswordEntry`, `SearchEntry`, `EntryText`; `Expander`, `Revealer`; `Group`, `ListRow`, `ListBox`, `ListView`, `Table`, `PictureGrid`, `FlowBox`, `Paned`, `ActionBar`, `ImageCropper`, `ColorEditor`, `Arrangement`, `Adaptive`; `TabView`, `Tab`, `TabButton`, `PageDeck`, `NavigationStack`, `SidebarList`; `Popover`, `PopupMenu` and `MenuItem`, `Tooltip`, `Toast`, `ToastOverlay`, `EmptyState`; the scroll bar | Made three ways: builders in `widgets.rs`, retained components in `components/`, and modules of their own (`popover.rs`, `popup_menu.rs`, `tooltip.rs`). → One way: #1200's component base. → ✅ `LayerMenu` is `PopupMenu` again for surfaces without popups: one menu, placed by its host. ✅ The `*_from` style loaders (`button_from`…) left the public API: the host's `Tokens` carries every widget's measures, and the six a surface with no kit host reads itself (or a test) are `TooltipStyle::from_tokens`, `TileStyle`, `IconGridStyle`, `NotificationStyle`, `PictureStyle`, `DropdownStyle` alike. → A widget reading its style from its host itself, not passed in, comes with #1200's base |
 | 3 | The floating sidebar and navigation (`nk::assemblies::SidebarLayout`); `Dialog`, `Alert`, `FontDialog`, `ColorDialog`, `ShortcutsDialog`, `About`; `FileList`, `PathBar`, `PlacesSidebar`; `TabOverview`; `WindowChooser`; `NotificationCard`; `Tile`, `SliderTile`; `IconItem`, `IconGridLayout` | ✅ The sidebar assembly can be placed inside a window (`NavigationSplitView`'s role). ✅ All of them are in `nk::assemblies` (#1296 point 5), off the root beside `Button`, under today's names: #1294 decides the names (`IconGridLayout` is proposed as `IconGridLayout`) |
 | Host | The window (`AppWindow` with `run_single_page`; `nk::Window` and `run_window` from #1295); popups opened by a window | → Only a toplevel has one. Every other surface is hosted by hand: the shell's control centre (`cc.rs`, `ccedit.rs`, `ccdetail.rs`), launcher, notification centre and banners, and the lock screen. Each keeps its own `ViewState`, paint, reader tree, pointer and keys, and the catalogue's "Desktop layer" row says "hand". → One host for every surface kind |
 
@@ -2797,4 +2798,78 @@ Not carried yet: a number field's input-method purpose (the field asks for ordin
 locale's decimal comma, wrapping round at an end (`Gtk.SpinButton`'s `wrap`), a number shown as
 something else (a time, a month); inline feedback beside a field instead of under it; an About's
 credits and full licence pages (`Gtk.AboutDialog`'s Credits and Legal).
+
+## 37. Split view, action bar, flow box and combo box (#1370)
+
+Four more of the catalogue's missing pieces, all level 2, and two things level 1 gained for
+them: a stack a reader hears as something (`Stack::region`) and a row that wraps
+(`Stack::wrap`).
+
+**Level 1.** `Node::region(role, name)` makes a stack a node of the reader's tree: a tool bar,
+a split pane or a group (`RegionRole`), named; what it holds is heard inside it. Without it a
+stack is only layout, as before. `Node::wrap(line_gap)` on a row puts each child at its natural
+width, no wider than the row, and starts a new line `line_gap` below the last when the next
+one would pass the row's end (`Gtk.FlowBox`'s lines). A wrapping row needs only its widest
+child's width; it is as tall as its lines. Each child sits on its line by its own alignment
+down, the row's by default. `layout.rs` measures the lines once (`Measure::flow`) and places
+from them, like every other stack.
+
+`nk::Paned::new(key, name, action, start, end)` is two panes and a divider between them
+(`Gtk.Paned`, `NSSplitView`, SwiftUI's `HSplitView`); `.vertical()` puts one above the other.
+
+- **The start pane's length is the app's**, as a slider's value is: `.position(px)` (240 until
+  then). The divider reports each new length under `action` as a `Value::Number`, by the key
+  `"{key}/divider"`, while it is dragged (as a live slider does) and once more when it is let
+  go; the app keeps it and builds again. The end pane takes the rest.
+- **The divider** is `structure.paned.handle` px across, all of it the pointer's, with the
+  kit's one line down its middle (the rule a list draws); the line takes
+  `structure.paned.active` while the pointer is on it, it is held, or it has the focus. A press
+  leaves it where it is: the track it is dragged on is the split view itself (`Drag::track`).
+- **Neither pane goes under its least**, `.min(start, end)` or `structure.paned.minPane`.
+- **It is a Tab stop.** The arrows move it `structure.paned.step` px from where it is, Page Up
+  and Page Down `pageSteps` steps, Home and End to the ends.
+- **A reader hears a split pane** named `name` holding both panes and a separator with the
+  length as its value, which it may set (GTK's paned handle).
+
+`nk::ActionBar::new(key, name)` is a row of commands along the edge of a view (`Gtk.ActionBar`,
+a bottom `NSToolbar`, SwiftUI's `.toolbar` at `.bottomBar`).
+
+- `.start(node)`, `.center(node)` and `.end(node)` add commands; `end` packs from the end, the
+  last given outermost, as `pack_end`. The middle is the bar's middle, not that of the room the
+  other two leave.
+- Its line, the kit's one line, runs along the edge it borders: above it, or under it with
+  `.top()`. Its padding and gap are `structure.actionBar`'s spacing steps.
+- It only places what it holds: each command keeps its focus and reader node, under a **tool
+  bar** named `name`.
+
+`nk::FlowBox::new(key, children)` is children that go on to a new line when the row is full
+(`Gtk.FlowBox`, a flow `NSCollectionView`, a SwiftUI flow `Layout`): tags, filters, chips. It is a
+wrapping row with `structure.flow`'s gaps (`.gap`, `.line_gap` for others). With `.name(text)` a
+reader hears its children inside a **group**; without, it says nothing of itself.
+
+`nk::ComboBox::new(key, name, changed, text, options)` is a text field that also offers texts to
+choose from (GTK's combo box with an entry, `NSComboBox`, SwiftUI's `TextField` with
+suggestions).
+
+- **One field, one Tab stop.** Its input is the kit's text field in an options mode
+  (`EditableField::options`): anything may be typed. Down, or its arrow (the drop-down's glyph,
+  `pointer_only`, inside the field like a search field's clear button), opens the list of
+  `options`: the list a drop-down opens (`dropdown::options_list`), with the one it holds
+  marked. A choice becomes its text.
+- **Every text is reported**, typed or chosen, under `changed` as a `Value::Text`, by the key
+  `"{key}/input"`.
+- **A reader hears a text input that opens** (`expandable`, `expanded` while the list is up),
+  its offers as options, the one it holds selected; its arrow is a button named by
+  `.open_name` ("Show Options" until then).
+
+Not carried yet: the pointer's resize shape over a divider (the kit sets only the arrow pointer
+today); a pane that collapses or a divider with more than two panes (`NSSplitView`'s); shrinking
+the start pane when the window is narrower than its length (the end pane gives way first); a
+flow box whose children are chosen (`Gtk.FlowBox`'s selection; `nk::PictureGrid` is the
+selectable grid); a combo box that filters its list as one types, or completes inline
+(`Gtk.EntryCompletion`); its list leaving the keyboard in the field while it is open.
+
+**The auxiliary window is not in this batch.** It needs a second toplevel that runs beside the
+first, not modally: today a process's windows run one at a time (`nk_wayland::run_dialog` nests
+the dialog's loop in its parent's), the same limit #1187's two document windows meet.
 

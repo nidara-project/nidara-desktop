@@ -362,12 +362,47 @@ pub struct Stack {
     pub equal: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub list_name: Option<String>,
+    /// What a reader hears the stack as, with its name: a tool bar, a split pane, a group
+    /// (`Node::region`). None: the stack is only layout and says nothing of itself.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub region: Option<Region>,
+    /// A horizontal stack whose children go on to a new line when the row is full, this far
+    /// below the last (`Gtk.FlowBox`'s lines; `Node::wrap`). Ignored on a column.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wrap: Option<Space>,
     pub axis: Axis,
     pub gap: Option<Space>,
     pub padding: Padding,
     pub justify: Justify,
     pub align: Align,
     pub children: Vec<Node>,
+}
+
+/// What a stack is to a reader when it is more than layout (`Stack::region`): the role it is
+/// heard as, and its name.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Region {
+    pub role: RegionRole,
+    pub name: String,
+}
+/// The roles a stack can take for a reader.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum RegionRole {
+    /// A row of commands (`nk::ActionBar`): AT-SPI's tool bar.
+    ToolBar,
+    /// Two panes and the divider between them (`nk::Paned`): AT-SPI's split pane.
+    SplitPane,
+    /// Things that belong together, with a name (`nk::FlowBox`): AT-SPI's grouping.
+    Grouping,
+}
+impl RegionRole {
+    pub(crate) fn a11y(self) -> nk_a11y::Role {
+        match self {
+            Self::ToolBar => nk_a11y::Role::ToolBar,
+            Self::SplitPane => nk_a11y::Role::SplitPane,
+            Self::Grouping => nk_a11y::Role::Grouping,
+        }
+    }
 }
 
 /// A corner, as the glass and the washes draw it.
@@ -818,6 +853,8 @@ impl Node {
                 deck: None,
                 equal: false,
                 list_name: None,
+                region: None,
+                wrap: None,
                 axis,
                 gap: None,
                 padding: Padding::default(),
@@ -1564,6 +1601,23 @@ impl Node {
     pub(crate) fn gap(mut self, s: Space) -> Self {
         if let Kind::Stack(st) = &mut self.kind {
             st.gap = Some(s);
+        }
+        self
+    }
+    /// A reader hears this stack as `role`, named `name` (`Stack::region`).
+    pub(crate) fn region(mut self, role: RegionRole, name: impl Into<String>) -> Self {
+        if let Kind::Stack(st) = &mut self.kind {
+            st.region = Some(Region {
+                role,
+                name: name.into(),
+            });
+        }
+        self
+    }
+    /// A row whose children go on to a new line when it is full, `line_gap` below the last.
+    pub(crate) fn wrap(mut self, line_gap: Space) -> Self {
+        if let Kind::Stack(st) = &mut self.kind {
+            st.wrap = Some(line_gap);
         }
         self
     }
