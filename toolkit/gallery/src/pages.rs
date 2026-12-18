@@ -340,18 +340,25 @@ pub struct View {
     pub title: &'static str,
 }
 
+// Several rows can describe different capabilities of the same host.
+// Show each type once, in catalogue order, even when its rows are apart.
+fn page_types<'a>(items: &[&'a Item]) -> Vec<&'a str> {
+    let mut seen = std::collections::BTreeSet::new();
+    items
+        .iter()
+        .flat_map(|i| &i.nk)
+        .map(String::as_str)
+        .filter(|name| seen.insert(*name))
+        .collect()
+}
+
 /// What a page answers in the catalogue; its title is the band's.
 fn header(id: &str, cat: &Catalogue, t: &TypeScale) -> Node {
     let items = cat.on_page(id);
     let mut lines: Vec<Node> = vec![];
     if !items.is_empty() {
         let names = items.iter().map(|i| i.name.as_str()).collect::<Vec<_>>();
-        let mut types: Vec<&str> = items
-            .iter()
-            .flat_map(|i| &i.nk)
-            .map(String::as_str)
-            .collect();
-        types.dedup();
+        let types = page_types(&items);
         let gtk = items.iter().map(|i| i.gtk.as_str()).collect::<Vec<_>>();
         let appkit = items.iter().map(|i| i.appkit.as_str()).collect::<Vec<_>>();
         let swiftui = items.iter().map(|i| i.swiftui.as_str()).collect::<Vec<_>>();
@@ -4768,12 +4775,24 @@ mod catalogue_tests {
     }
 
     #[test]
-    fn window_page_covers_the_kit_hosts() {
+    fn shared_features_name_their_implementations_on_the_right_page() {
         let cat = Catalogue::load().unwrap();
-        for (name, host) in [
-            ("Window", "nk::Window"),
-            ("Auxiliary window", "nk::AuxiliaryWindow"),
-            ("Desktop layer", "nk::ShellSurface"),
+        for (name, page, types) in [
+            ("Window", "window", &["nk::Window"][..]),
+            ("Auxiliary window", "window", &["nk::AuxiliaryWindow"]),
+            ("Desktop layer", "window", &["nk::ShellSurface"]),
+            ("Title bar", "window", &["nk::Window"]),
+            ("Back and forward", "window", &["nk::Window"]),
+            ("Scroll bar", "scroll", &["nk::Scroll"]),
+            (
+                "File open and save",
+                "files",
+                &[
+                    "nk::assemblies::FileList",
+                    "nk::assemblies::PathBar",
+                    "nk::assemblies::PlacesSidebar",
+                ],
+            ),
         ] {
             let mut rows = cat
                 .groups
@@ -4783,11 +4802,25 @@ mod catalogue_tests {
             let row = rows.next().unwrap_or_else(|| panic!("missing {name}"));
             assert!(rows.next().is_none(), "duplicate {name}");
             assert_eq!(row.status, "view", "{name}");
-            assert_eq!(row.page.as_deref(), Some("window"), "{name}");
-            assert!(
-                row.nk.iter().any(|entry| entry == host),
-                "{name} lacks {host}"
-            );
+            assert_eq!(row.page.as_deref(), Some(page), "{name}");
+            for ty in types {
+                assert!(row.nk.iter().any(|entry| entry == ty), "{name} lacks {ty}");
+            }
+        }
+    }
+
+    #[test]
+    fn headers_show_shared_types_once_in_catalogue_order() {
+        let cat = Catalogue::load().unwrap();
+        for (id, _, _) in PAGES {
+            let rows = cat.on_page(id);
+            let mut expected = Vec::new();
+            for ty in rows.iter().flat_map(|row| &row.nk) {
+                if !expected.contains(&ty.as_str()) {
+                    expected.push(ty.as_str());
+                }
+            }
+            assert_eq!(page_types(&rows), expected, "{id}");
         }
     }
 
@@ -4810,6 +4843,18 @@ mod catalogue_tests {
         let pages: BTreeSet<&str> = PAGES.iter().map(|(id, _, _)| *id).collect();
         let items: Vec<&Item> = cat.groups.iter().flat_map(|g| &g.items).collect();
         for item in &items {
+            if item.status == "view" {
+                assert!(
+                    item.page.is_some(),
+                    "{}: in the kit without a page",
+                    item.name
+                );
+                assert!(
+                    !item.nk.is_empty(),
+                    "{}: in the kit without an nk:: type",
+                    item.name
+                );
+            }
             if let Some(page) = &item.page {
                 assert!(
                     pages.contains(page.as_str()),

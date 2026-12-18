@@ -623,7 +623,10 @@ entry stands, naming its `nk::` types (`"nk": [...]`), which the page shows unde
 component is done when it is in nk-view with a page there. **Enforced** (#1156): the gallery's
 `every_public_component_of_the_kit_is_on_a_page` test fails when a public component of nk-view
 (`pub use widgets::{…}`, `file_views::{…}`, the window and font types) is on no page, or when the
-catalogue names a type the kit lacks. A new component and its page land in the same PR.
+catalogue names a type the kit lacks. Every `view` entry needs a page and at least one
+`nk::` type of its own. For a built-in feature, name the host or assemblies that provide it
+even if another row on the page already names them. The header shows each type once.
+A new component and its page land in the same PR.
 **A kit name says what the piece is, never who used it first**: `nk::ListRow` was
 `nk::SettingRow` until #1156, though any app uses it for any list. Check it with
 `toolkit/gallery/check-headless.sh` (on the shared private harness: pages opened by a reader,
