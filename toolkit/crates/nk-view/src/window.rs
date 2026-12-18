@@ -57,7 +57,7 @@ macro_rules! band_ref {
 
 #[path = "menu_bar.rs"]
 mod menu_bar;
-pub use menu_bar::PopoverMenuBar;
+
 #[cfg(test)]
 #[path = "window_tests.rs"]
 mod tests;

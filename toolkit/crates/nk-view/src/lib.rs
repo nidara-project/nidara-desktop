@@ -20,6 +20,9 @@ mod layout;
 mod motion;
 mod popover;
 pub use popover::{Popover, PopoverOutcome, PopoverPlacement};
+pub mod menu;
+/// The window menu model displayed locally below the title band.
+pub use menu::Model as PopoverMenuBar;
 mod popup_menu;
 pub use popup_menu::{MenuOutcome, MenuPlacement, PopupMenu};
 // The host's rules for an owner's list: where it goes, and the owner hearing its row. Not
@@ -119,7 +122,7 @@ pub use widgets::{
     SliderRange, Spacer, Spinner, Switch, Tab, TabButton, TabView, Table, TextView, TimeField,
     Toast, ToastOverlay, Widget, hand_over, prelude,
 };
-pub use window::{PopoverMenuBar, Window, WindowContent, WindowStyle};
+pub use window::{Window, WindowContent, WindowStyle};
 mod window_appearance;
 pub use window_appearance::{AppearanceRefresh, WindowAppearance};
 mod host_view;

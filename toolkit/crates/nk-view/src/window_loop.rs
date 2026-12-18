@@ -81,7 +81,7 @@ impl<'a> WindowOptions<'a> {
 /// Content and actions for a single-page app. Return true from an update to rebuild the page.
 pub trait WindowModel {
     /// Optional commands pinned below the title band.
-    fn menu_bar(&self) -> Option<crate::PopoverMenuBar> {
+    fn menu_bar(&self) -> Option<crate::menu::Model> {
         None
     }
     fn content(&self, look: &WindowStyle) -> Node;

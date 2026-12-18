@@ -1508,45 +1508,40 @@ fn dropdowns(m: &Model, t: &TypeScale, dd: &DropdownStyle) -> Vec<Node> {
     ]
 }
 
-pub fn menu_bar(m: &Model) -> Option<nk::PopoverMenuBar> {
+pub fn menu_bar(m: &Model) -> Option<nk::menu::Model> {
     (PAGES[m.page].0 == "menu").then(|| {
-        nk::PopoverMenuBar::new("Application menus")
+        nk::menu::Model::new("Application menus")
             .menu(
                 "mn/file",
                 "_File",
                 vec![
-                    nk::MenuItem::action("mn/new", "New document", "menu-new").into(),
-                    nk::MenuItem::action("mn/save", "Save", "menu-save")
-                        .enabled(false)
-                        .into(),
-                    nk::MenuSeparator::new("mn/section").into(),
-                    nk::MenuItem::action("mn/print", "Print", "menu-print").into(),
+                    nk::menu::Item::action("mn/new", "New document", "menu-new"),
+                    nk::menu::Item::action("mn/save", "Save", "menu-save").enabled(false),
+                    nk::menu::Item::separator("mn/section"),
+                    nk::menu::Item::action("mn/print", "Print", "menu-print"),
                 ],
             )
             .menu(
                 "mn/edit",
                 "_Edit",
                 vec![
-                    nk::MenuItem::action("mn/undo", "Undo", "menu-undo").into(),
-                    nk::MenuItem::action("mn/redo", "Redo", "menu-redo").into(),
+                    nk::menu::Item::action("mn/undo", "Undo", "menu-undo"),
+                    nk::menu::Item::action("mn/redo", "Redo", "menu-redo"),
                 ],
             )
             .menu(
                 "mn/view",
                 "_View",
                 vec![
-                    nk::MenuItem::check(
+                    nk::menu::Item::check(
                         "mn/details",
                         "Show details",
                         "menu-details",
                         m.menu_details,
-                    )
-                    .into(),
-                    nk::MenuSeparator::new("mn/spacing").into(),
-                    nk::MenuItem::radio("mn/compact", "Compact", "menu-compact", m.menu_compact)
-                        .into(),
-                    nk::MenuItem::radio("mn/regular", "Regular", "menu-regular", !m.menu_compact)
-                        .into(),
+                    ),
+                    nk::menu::Item::separator("mn/spacing"),
+                    nk::menu::Item::radio("mn/compact", "Compact", "menu-compact", m.menu_compact),
+                    nk::menu::Item::radio("mn/regular", "Regular", "menu-regular", !m.menu_compact),
                 ],
             )
     })

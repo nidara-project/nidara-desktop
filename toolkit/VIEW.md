@@ -2962,18 +2962,19 @@ alive after owner teardown to detect an orphaned child.
 
 ## 41. Application menu bar (#1370)
 
-`nk::PopoverMenuBar` belongs to one window. Return it from `WindowModel::menu_bar`
+`nk::menu::Model` describes one window's commands independently of their
+presentation. `nk::PopoverMenuBar` is an alias for this model. Return it from `WindowModel::menu_bar`
 or call `Window::set_menu_bar` on a custom host. Headings wrap below the title
 band and stay in place as the page scrolls. A window without a bar keeps its
 existing layout. Pass `None` to remove it.
 
 ```rust
-fn menu_bar(&self) -> Option<nk::PopoverMenuBar> {
-    Some(nk::PopoverMenuBar::new("Commands")
+fn menu_bar(&self) -> Option<nk::menu::Model> {
+    Some(nk::menu::Model::new("Commands")
         .menu("file", "_File", vec![
-            nk::MenuItem::action("new", "New", "new-document").into(),
-            nk::MenuSeparator::new("separator").into(),
-            nk::MenuItem::action("save", "Save", "save").enabled(self.dirty).into(),
+            nk::menu::Item::action("new", "New", "new-document"),
+            nk::menu::Item::separator("separator"),
+            nk::menu::Item::action("save", "Save", "save").enabled(self.dirty),
         ]))
 }
 ```
@@ -2981,6 +2982,18 @@ fn menu_bar(&self) -> Option<nk::PopoverMenuBar> {
 Use stable heading keys unique in the window and unique row keys within each menu.
 The model handles the chosen row's original key and action and supplies the next
 check or radio state. Changing the menu model dismisses an obsolete popup.
+
+A second presenter can retain `Window::menu_snapshot()` locally. Serialize only
+`snapshot.model()`, which omits private action names and contains no widgets.
+Associate each published revision with its original snapshot. On a reply, pass
+that snapshot and the heading and row keys to `Window::resolve_menu_command`.
+Using a fresh snapshot at reply time would defeat stale selection detection.
+The window rejects unknown keys, disabled items, separators and selections from
+another window or a replaced model. Equal rebuilds retain the same revision.
+
+This API defines no wire protocol. A future global menu must confirm presentation
+for the specific window before hiding its local bar and restore it on disconnect.
+
 Use an underscore to mark a heading mnemonic and two for a literal underscore.
 F10 opens the first heading. Alt and its mnemonic open a heading directly.
 Left and Right wrap across headings, and moving the pointer across them switches

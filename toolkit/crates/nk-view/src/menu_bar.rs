@@ -2,82 +2,25 @@
 //! Window-local command menus. The host owns the popup and reader subtree.
 use super::*;
 use crate::{
-    Held, MenuOutcome, MenuPlacement, PopupMenu,
-    view::{Kind, RegionRole, Role},
+    Held, MenuItem, MenuOutcome, MenuPlacement, MenuSeparator, PopupMenu,
+    menu::{Item, Kind, Model, Snapshot},
+    view::{RegionRole, Role},
 };
 use nk_wayland::PopupSide;
 
-#[derive(Clone, Debug, PartialEq)]
-struct Heading {
-    key: Key,
-    label: String,
-    mnemonic: Option<char>,
-    rows: Vec<Node>,
+fn local_row(item: &Item) -> Node {
+    let (key, label) = (item.key.clone(), item.label.clone());
+    // PopupMenu reports the key. Resolve the real command against the installed revision.
+    let row = match item.kind {
+        Kind::Action => MenuItem::action(key, label, "choose"),
+        Kind::Check { checked } => MenuItem::check(key, label, "choose", checked),
+        Kind::Radio { selected } => MenuItem::radio(key, label, "choose", selected),
+        Kind::Separator => return MenuSeparator::new(key).into(),
+    };
+    row.enabled(item.enabled).into()
 }
 
-impl Heading {
-    fn command(&self, key: &Key) -> Option<Activated> {
-        let row = self.rows.iter().find(|row| row.key == *key)?;
-        let Kind::Control(c) = &row.kind else {
-            return None;
-        };
-        (c.enabled && matches!(c.part.as_deref(), Some(crate::Part::MenuRow(_)))).then(|| {
-            Activated {
-                key: key.clone(),
-                action: c.action.clone(),
-                value: None,
-            }
-        })
-    }
-}
-
-/// A window's command bar. Install it with [Window::set_menu_bar] or
-/// [crate::WindowModel::menu_bar]. The name is announced by screen readers.
-#[derive(Clone, Debug, PartialEq)]
-pub struct PopoverMenuBar {
-    name: String,
-    menus: Vec<Heading>,
-}
-
-impl PopoverMenuBar {
-    pub fn new(name: impl Into<String>) -> Self {
-        Self {
-            name: name.into(),
-            menus: Vec::new(),
-        }
-    }
-
-    /// Add a heading with MenuItem commands and MenuSeparator rows. Mark an
-    /// Alt mnemonic with an underscore, or double it for a literal underscore.
-    #[must_use]
-    pub fn menu(mut self, key: impl Into<Key>, title: &str, rows: Vec<Node>) -> Self {
-        let mut label = String::new();
-        let mut mnemonic = None;
-        let mut chars = title.chars().peekable();
-        while let Some(c) = chars.next() {
-            if c == '_'
-                && let Some(&next) = chars.peek()
-            {
-                if next == '_' {
-                    chars.next();
-                } else if mnemonic.is_none() {
-                    mnemonic = Some(next.to_ascii_lowercase());
-                    continue;
-                }
-            }
-            label.push(c);
-        }
-        if !rows.is_empty() {
-            self.menus.push(Heading {
-                key: key.into(),
-                label,
-                mnemonic,
-                rows,
-            });
-        }
-        self
-    }
-
+impl Model {
     fn index(&self, key: &Key) -> Option<usize> {
         self.menus.iter().position(|m| &m.key == key)
     }
@@ -110,7 +53,8 @@ impl PopoverMenuBar {
 
 #[derive(Default)]
 pub(super) struct BarState {
-    model: Option<PopoverMenuBar>,
+    snapshot: Option<Snapshot>,
+    opened: Option<Snapshot>,
     wanted: Option<usize>,
     open: Option<usize>,
     restore: Option<(ViewId, crate::state::FocusLease)>,
@@ -118,21 +62,47 @@ pub(super) struct BarState {
 }
 
 impl BarState {
+    fn model(&self) -> Option<&Model> {
+        self.snapshot.as_ref().map(Snapshot::model)
+    }
     pub(super) fn node(&self, look: &WindowStyle) -> Option<Node> {
-        self.model.as_ref().map(|bar| bar.node(look, self.open))
+        self.model().map(|bar| bar.node(look, self.open))
     }
     fn index(&self, key: &Key) -> Option<usize> {
-        self.model.as_ref()?.index(key)
+        self.model()?.index(key)
     }
 }
 
 impl Window {
+    /// Retain the snapshot that supplied the displayed rows, including for delayed replies.
+    pub fn menu_snapshot(&self) -> Option<Snapshot> {
+        self.bar.snapshot.clone()
+    }
+
+    /// Resolve keys only against the window and revision that supplied them.
+    /// The caller never supplies an action name.
+    pub fn resolve_menu_command(
+        &self,
+        source: &Snapshot,
+        heading: &Key,
+        item: &Key,
+    ) -> Option<Activated> {
+        self.bar.snapshot.as_ref()?.resolve(source, heading, item)
+    }
+
     /// Replace or remove the bar below the title band. A changed model retires
     /// the old popup before another command can be dispatched.
-    pub fn set_menu_bar(&mut self, bar: Option<PopoverMenuBar>) {
+    pub fn set_menu_bar(&mut self, bar: Option<Model>) {
         let bar = bar.filter(|b| !b.menus.is_empty());
-        if self.bar.model != bar {
-            self.bar.model = bar;
+        let bar = bar.filter(|model| {
+            if model.valid() {
+                return true;
+            }
+            crate::diagnostics::warning("invalid application menu keys or empty heading".into());
+            false
+        });
+        if self.bar.model() != bar.as_ref() {
+            self.bar.snapshot = bar.map(Snapshot::new);
             self.bar.wanted = None;
             self.lay(Instant::now());
         }
@@ -154,12 +124,9 @@ impl Window {
             MenuOutcome::Chosen(key, _) => {
                 if let Some(i) = self.bar.wanted.take()
                     && self.bar.open == Some(i)
-                    && let Some(action) = self
-                        .bar
-                        .model
-                        .as_ref()
-                        .and_then(|b| b.menus.get(i))
-                        .and_then(|m| m.command(&key))
+                    && let Some(source) = self.bar.opened.as_ref()
+                    && let Some(heading) = source.model().menus.get(i)
+                    && let Some(action) = self.resolve_menu_command(source, &heading.key, &key)
                 {
                     out.push(action);
                 }
@@ -182,7 +149,7 @@ impl Window {
     }
 
     pub(super) fn bar_event(&mut self, event: &Event, out: &mut Vec<Activated>) -> bool {
-        let Some(bar) = &self.bar.model else {
+        let Some(bar) = self.bar.model() else {
             return false;
         };
         let open = self.bar.open;
@@ -276,6 +243,7 @@ impl Window {
             self.bar.next_id = menu.next_reader_id();
         }
         self.views.close_held(window);
+        self.bar.opened = None;
         self.bar.open = None;
     }
 
@@ -284,8 +252,7 @@ impl Window {
         self.close_popover(window);
         let m = self
             .bar
-            .model
-            .as_ref()
+            .model()
             .and_then(|b| b.menus.get(i))
             .ok_or("menu heading removed")?;
         let anchor = page_ref!(self)
@@ -294,7 +261,7 @@ impl Window {
         let menu = PopupMenu::open(
             window,
             m.label.clone(),
-            m.rows.clone(),
+            m.rows.iter().map(local_row).collect(),
             MenuPlacement {
                 anchor: anchor.map(|v| v.round() as i32),
                 side: PopupSide::Below,
@@ -324,11 +291,20 @@ impl Window {
         if !self.keys {
             page!(self).hide_ring();
         }
+        self.bar.opened = self.menu_snapshot();
         self.bar.open = Some(i);
         Ok(())
     }
 
     pub(super) fn sync_bar(&mut self, window: &mut Surface) {
+        if self.bar.opened.as_ref().is_some_and(|old| {
+            self.bar
+                .snapshot
+                .as_ref()
+                .is_none_or(|now| !now.same_revision(old))
+        }) {
+            self.bar.wanted = None;
+        }
         if self.menu_request.is_some() || self.popover_request.is_some() {
             self.bar.wanted = None;
         }
@@ -370,21 +346,16 @@ impl Window {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{MenuItem, MenuSeparator};
 
     #[test]
     fn headings_wrap_skip_empty_groups_and_escape_literal_underscores() {
-        let bar = PopoverMenuBar::new("Commands")
+        let bar = Model::new("Commands")
             .menu("empty", "_Empty", vec![])
-            .menu(
-                "file",
-                "_File",
-                vec![MenuItem::action("new", "New", "new").into()],
-            )
+            .menu("file", "_File", vec![Item::action("new", "New", "new")])
             .menu(
                 "tools",
                 "My__tools _T",
-                vec![MenuItem::action("look", "Look", "look").into()],
+                vec![Item::action("look", "Look", "look")],
             );
         assert_eq!(bar.menus.len(), 2);
         assert_eq!(bar.menus[0].mnemonic, Some('f'));
@@ -392,27 +363,5 @@ mod tests {
         assert_eq!(bar.menus[1].mnemonic, Some('t'));
         assert_eq!(bar.step(0, true), 1);
         assert_eq!(bar.step(1, false), 0);
-    }
-
-    #[test]
-    fn only_a_current_enabled_command_can_be_dispatched_by_key() {
-        let bar = PopoverMenuBar::new("Commands").menu(
-            "file",
-            "File",
-            vec![
-                MenuItem::action("save", "Save", "save")
-                    .enabled(false)
-                    .into(),
-                MenuSeparator::new("line").into(),
-                MenuItem::check("mark", "Mark", "toggle", true).into(),
-            ],
-        );
-        let menu = &bar.menus[0];
-        for key in ["removed", "save", "line"] {
-            assert!(menu.command(&key.into()).is_none());
-        }
-        let action = menu.command(&"mark".into()).unwrap();
-        assert_eq!(action.action, "toggle");
-        assert_eq!(action.key, Key::from("mark"));
     }
 }
