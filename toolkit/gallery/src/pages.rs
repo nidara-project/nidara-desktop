@@ -173,7 +173,8 @@ pub struct Model {
     pub search: String,
     /// The suggestions sample: what is typed, and the city last chosen from its list.
     pub city: String,
-    /// The time field's sample, "HH:MM".
+    pub date: nk::calendar::Date,
+    /// The time field sample, "HH:MM".
     pub time: String,
     /// The number field's sample.
     pub copies: f64,
@@ -242,6 +243,7 @@ impl Default for Model {
             entry: "Nidara".into(),
             search: String::new(),
             city: String::new(),
+            date: nk::calendar::Date::new(2024, 2, 29).unwrap(),
             time: "22:30".into(),
             copies: 3.,
             split: 180.,
@@ -3836,6 +3838,23 @@ fn time_field(m: &Model, t: &TypeScale) -> Vec<Node> {
                         .into(),
                     specimen("t/disabled", "Disabled", "23:59")
                         .enabled(false)
+                        .into(),
+                ],
+            )
+            .gap(Space::S3)
+            .into(),
+        ),
+        section(
+            "calendar",
+            "Calendar · arrows move by day or week, Page Up and Page Down by month",
+            t,
+            nk::Column::new(
+                "t/date",
+                vec![
+                    nk::Calendar::new("t/calendar", "date-set", m.date, body.clone())
+                        .today(nk::calendar::Date::new(2024, 2, 14).unwrap(), "Today")
+                        .into(),
+                    nk::Label::new("t/selected", format!("Selected: {}", m.date), body.clone())
                         .into(),
                 ],
             )

@@ -79,6 +79,7 @@ pub use empty_state::{EmptyArt, EmptyState};
 #[cfg(test)]
 pub(crate) use spinner::phase as spinner_phase;
 mod button;
+pub(crate) mod calendar;
 mod check;
 mod color_plane;
 mod cropper;
@@ -574,6 +575,7 @@ pub enum Part {
     Number(NumberField),
     Feedback(InlineFeedback),
     NumberStep(number_field::NumberStep),
+    CalendarDay(calendar::Day),
     Badge(Badge),
     ShortcutHint(ShortcutHint),
     Spinner(Spinner),
@@ -652,6 +654,7 @@ impl Part {
             Self::Number(c) => c,
             Self::Feedback(c) => c,
             Self::NumberStep(c) => c,
+            Self::CalendarDay(c) => c,
             Self::Badge(c) => c,
             Self::ShortcutHint(c) => c,
             Self::Spinner(c) => c,

@@ -102,8 +102,11 @@ pub mod node {
     };
 }
 mod widgets;
+pub mod calendar {
+    pub use jiff::civil::{Date, Weekday};
+}
 pub use widgets::{
-    ActionBar, Adaptive, Arrangement, Avatar, Badge, Button, CheckButton, ColorEditor,
+    ActionBar, Adaptive, Arrangement, Avatar, Badge, Button, Calendar, CheckButton, ColorEditor,
     ColorEditorLabels, ColorSwatches, Column, ComboBox, ControlArea, ControlRange, CountBadge,
     Crop, DeckPage, DrawingArea, DropDown, EmptyState, Entry, EntryState, EntryText, Expander,
     FlowBox, FontButton, Frame, Grid, Group, Image, ImageCropper, InlineFeedback, Label, LevelBar,
@@ -148,6 +151,8 @@ mod long_list_tests;
 #[cfg(test)]
 mod painted_tests;
 
+#[cfg(test)]
+mod calendar_tests;
 #[cfg(test)]
 mod combo_box_tests;
 #[cfg(test)]

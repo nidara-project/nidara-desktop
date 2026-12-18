@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: LGPL-3.0-or-later
+//! The selected day handles calendar navigation. Press still owns activation.
+use super::*;
+use jiff::{ToSpan, civil::Date};
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Day {
+    button: Button,
+    date: String,
+}
+impl Day {
+    pub(crate) fn attach(node: &mut Node, date: Date, name: String) {
+        let Kind::Control(control) = &mut node.kind else {
+            unreachable!("calendar button")
+        };
+        control.name = name;
+        let Part::Button(button) = *control.part.take().expect("calendar button") else {
+            unreachable!("calendar button")
+        };
+        control.part = Some(Box::new(Part::CalendarDay(Self {
+            button,
+            date: date.to_string(),
+        })));
+    }
+}
+impl Component for Day {
+    fn press_behavior(&self) -> Option<Press> {
+        Some(Press)
+    }
+    fn body(&self, cx: &Build<'_>) -> Node {
+        self.button.body(cx)
+    }
+    fn frame(&self, look: ComponentContext<'_>) -> FrameSpec {
+        self.button.frame(look)
+    }
+    fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
+        self.button.paint(cx, phase)
+    }
+    fn ink(
+        &self,
+        look: ComponentContext<'_>,
+        interaction: Interaction,
+        glyph: bool,
+    ) -> Option<Color> {
+        self.button.ink(look, interaction, glyph)
+    }
+    fn selected(&self) -> bool {
+        self.button.selected
+    }
+    fn corner(&self) -> Corner {
+        self.button.corner
+    }
+    fn semantics(&self, cx: &Read<'_>, n: &mut nk_a11y::Node, children: &mut Vec<SemanticChild>) {
+        self.button.semantics(cx, n, children);
+    }
+    fn value(&self, _: Option<&dyn Any>) -> Option<Value> {
+        Some(Value::Text(self.date.clone()))
+    }
+    fn key(&self, cx: &mut Input<'_>, key: crate::KeyInput) {
+        use crate::KeyInput::*;
+        let Ok(date) = self.date.parse::<Date>() else {
+            return;
+        };
+        let next = match key {
+            Left => date.checked_sub(1.day()),
+            Right => date.checked_add(1.day()),
+            Up => date.checked_sub(1.week()),
+            Down => date.checked_add(1.week()),
+            PageUp => date.checked_sub(1.month()),
+            PageDown => date.checked_add(1.month()),
+            LineStart => Ok(date.first_of_month()),
+            LineEnd => Ok(date.last_of_month()),
+            _ => return,
+        };
+        cx.effects.handled = true;
+        cx.effects.keyboard_focus = true;
+        if let Ok(next) = next
+            && next != date
+        {
+            cx.effects.value = Some(Value::Text(next.to_string()));
+            cx.effects.activate = true;
+        }
+    }
+}

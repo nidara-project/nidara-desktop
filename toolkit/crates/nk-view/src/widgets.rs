@@ -3324,3 +3324,172 @@ impl FlowBox {
 pub mod prelude {
     pub use super::Widget;
 }
+
+/// A single Gregorian date. The owner rebuilds with the ISO date reported as Value::Text.
+#[must_use]
+pub struct Calendar {
+    key: Key,
+    action: String,
+    date: crate::calendar::Date,
+    today: Option<crate::calendar::Date>,
+    style: TextStyle,
+    first: crate::calendar::Weekday,
+    days: [String; 7],
+    title: String,
+    previous: String,
+    next: String,
+    today_name: String,
+    enabled: bool,
+}
+impl Calendar {
+    pub fn new(
+        key: impl Into<Key>,
+        action: impl Into<String>,
+        date: crate::calendar::Date,
+        style: TextStyle,
+    ) -> Self {
+        Self {
+            key: key.into(),
+            action: action.into(),
+            date,
+            today: None,
+            style,
+            first: crate::calendar::Weekday::Monday,
+            days: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(String::from),
+            title: date.strftime("%B %Y").to_string(),
+            previous: "Previous".into(),
+            next: "Next".into(),
+            today_name: "Today".into(),
+            enabled: true,
+        }
+    }
+    /// Weekday labels in display order, starting at first.
+    pub fn weekdays(mut self, first: crate::calendar::Weekday, labels: [String; 7]) -> Self {
+        self.first = first;
+        self.days = labels;
+        self
+    }
+    /// Localised heading and month controls.
+    pub fn heading(
+        mut self,
+        title: impl Into<String>,
+        previous: impl Into<String>,
+        next: impl Into<String>,
+    ) -> Self {
+        self.title = title.into();
+        self.previous = previous.into();
+        self.next = next.into();
+        self
+    }
+    /// Mark the owner's local date without consulting the system clock.
+    pub fn today(mut self, date: crate::calendar::Date, name: impl Into<String>) -> Self {
+        self.today = Some(date);
+        self.today_name = name.into();
+        self
+    }
+    pub fn enabled(mut self, on: bool) -> Self {
+        self.enabled = on;
+        self
+    }
+}
+impl From<Calendar> for Node {
+    fn from(c: Calendar) -> Node {
+        use jiff::ToSpan;
+        let key = |s: &str| format!("{}/{s}", c.key.0);
+        let month = |suffix: &str, label: &str, by: i32| {
+            let date = c.date.checked_add(by.months()).ok();
+            Node::button(key(suffix), label, &c.action, c.style.clone())
+                .value(Value::Text(date.unwrap_or(c.date).to_string()))
+                .enabled(c.enabled && date.is_some())
+        };
+        let mut rows = vec![
+            Node::row(
+                key("header"),
+                vec![
+                    month("previous", &c.previous, -1),
+                    Node::row(
+                        key("heading"),
+                        vec![Node::text(key("title"), c.title.clone(), c.style.clone())],
+                    )
+                    .justify(Justify::Center)
+                    .grow(),
+                    month("next", &c.next, 1),
+                ],
+            )
+            .align(Align::Center)
+            .gap(Space::S1),
+            Node::equal_row(
+                key("weekdays"),
+                c.days
+                    .into_iter()
+                    .enumerate()
+                    .map(|(i, name)| {
+                        Node::row(
+                            key(&format!("column/{i}")),
+                            vec![
+                                Node::text(key(&format!("weekday/{i}")), name, c.style.clone())
+                                    .ink(Ink::Dim),
+                            ],
+                        )
+                        .justify(Justify::Center)
+                        .grow()
+                    })
+                    .collect(),
+            )
+            .gap(Space::S1),
+        ];
+        let offset = (c.date.first_of_month().weekday().to_monday_zero_offset()
+            - c.first.to_monday_zero_offset())
+        .rem_euclid(7);
+        for week in 0..6 {
+            let mut cells = Vec::new();
+            for col in 0..7 {
+                let slot = 7 * week + col;
+                let day = slot + 1 - offset;
+                if !(1..=c.date.days_in_month()).contains(&day) {
+                    // A Spacer would take all extra width away from the days
+                    // when the parent stretches the calendar after measurement.
+                    cells.push(Node::row(key(&format!("blank/{slot}")), vec![]).grow());
+                    continue;
+                }
+                let date = c
+                    .date
+                    .with()
+                    .day(day)
+                    .build()
+                    .expect("day in displayed month");
+                let selected = date == c.date;
+                let today = Some(date) == c.today;
+                let mut style = c.style.clone();
+                if today {
+                    style.weight = style.weight.max(700.);
+                }
+                let id = if selected {
+                    key("selected")
+                } else {
+                    key(&date.to_string())
+                };
+                let mut node = Node::button(id, day.to_string(), &c.action, style)
+                    .role(Role::Radio)
+                    .marked(selected)
+                    .enabled(c.enabled);
+                if selected {
+                    node = node.button_appearance(ButtonAppearance::Default);
+                } else {
+                    node = node.pointer_only();
+                }
+                let name = if today {
+                    format!("{}, {date}", c.today_name)
+                } else {
+                    date.to_string()
+                };
+                crate::components::calendar::Day::attach(&mut node, date, name);
+                cells.push(node.grow());
+            }
+            rows.push(Node::equal_row(key(&format!("week/{week}")), cells).gap(Space::S1));
+        }
+        Node::column(c.key, rows)
+            .gap(Space::S1)
+            .region(crate::view::RegionRole::Grouping, c.title)
+    }
+}

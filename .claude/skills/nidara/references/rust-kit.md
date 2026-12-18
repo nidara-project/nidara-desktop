@@ -602,3 +602,10 @@ screenshots at 1 and 1.25, the live samples driven, an inert control that must b
 the screenshots, not only the PASS lines. Content that forms (a `Revealer`'s, a deck's page) joins
 the reader tree only past half its opening (`transition::formation`, alpha 0 before): an oracle
 that looks for it waits, never samples once after the press.
+
+### Calendar (VIEW.md §38)
+
+Use `nk::Calendar` for a single civil date. Rebuild with the returned ISO
+`Value::Text` parsed as `nk::calendar::Date`. Supply the local weekday order,
+heading, navigation labels and today's date from the app. The kit handles month
+lengths, keyboard navigation and a reader's checked day.
