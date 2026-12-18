@@ -187,6 +187,7 @@ fn role(n: &Node) -> AtRole {
         Role::Alert => AtRole::Alert,
         Role::List => AtRole::List,
         Role::ScrollPane => AtRole::ScrollPane,
+        Role::MenuBar => AtRole::MenuBar,
         Role::Menu => AtRole::Menu,
         Role::MenuItem => AtRole::MenuItem,
         Role::CheckMenuItem => AtRole::CheckMenuItem,

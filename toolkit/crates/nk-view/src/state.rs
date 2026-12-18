@@ -2547,6 +2547,10 @@ impl ViewState {
                 What::Control(c) => {
                     let mut n = nk_a11y::Node::new(0, a11y_role(c.role), c.name.clone());
                     n.description = c.description.clone();
+                    if c.role == Role::Menu {
+                        n.states.expandable = true;
+                        n.states.expanded = c.selected();
+                    }
                     n.states.disabled = !c.enabled;
                     n.states.focused = self.focus.as_ref() == Some(&p.key);
                     n.actions = vec![Action::Focus, Action::Activate];
@@ -3305,6 +3309,7 @@ fn in_lane(g: &BarGeometry, p: (f64, f64)) -> bool {
 }
 fn a11y_role(role: Role) -> nk_a11y::Role {
     match role {
+        Role::Menu => nk_a11y::Role::Menu,
         Role::Button => nk_a11y::Role::Button,
         Role::Toggle => nk_a11y::Role::ToggleButton,
         Role::Slider => nk_a11y::Role::Slider,

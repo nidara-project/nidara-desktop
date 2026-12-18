@@ -106,6 +106,7 @@ impl Gallery {
             self.at,
             self.history.len(),
         );
+        self.window.set_menu_bar(pages::menu_bar(&self.model));
         self.window.show(page);
     }
     fn commit(&mut self, window: &mut Surface) -> Result<()> {
@@ -240,6 +241,31 @@ impl Gallery {
                 if let Some(nk::Value::Index(index)) = a.value {
                     self.model.picture = Some(index);
                 }
+            }
+            "menu-reset" => {
+                self.model.menu_action = "No command chosen";
+                self.model.menu_details = false;
+                self.model.menu_compact = false;
+            }
+            "menu-new" => self.model.menu_action = "Chose New document",
+            "menu-print" => self.model.menu_action = "Chose Print",
+            "menu-undo" => self.model.menu_action = "Chose Undo",
+            "menu-redo" => self.model.menu_action = "Chose Redo",
+            "menu-details" => {
+                self.model.menu_details = !self.model.menu_details;
+                self.model.menu_action = if self.model.menu_details {
+                    "Details shown"
+                } else {
+                    "Details hidden"
+                };
+            }
+            "menu-compact" | "menu-regular" => {
+                self.model.menu_compact = action == "menu-compact";
+                self.model.menu_action = if self.model.menu_compact {
+                    "Compact spacing"
+                } else {
+                    "Regular spacing"
+                };
             }
             "inspector-open" => return self.open_inspector(window),
             "inspector-close" => {

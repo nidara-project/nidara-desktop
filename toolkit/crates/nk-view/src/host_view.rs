@@ -1491,6 +1491,9 @@ impl Host {
             .unwrap_or(tree.root);
         let children = popup.nodes[&popup.root].children.clone();
         if let Some(p) = tree.nodes.get_mut(&parent) {
+            if p.role == nk_a11y::Role::Menu && popup.nodes.values().any(|n| n.states.focused) {
+                p.states.focused = false;
+            }
             p.children.extend(children);
         }
         for (id, node) in popup.nodes {

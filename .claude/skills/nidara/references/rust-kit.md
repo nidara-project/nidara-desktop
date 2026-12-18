@@ -37,6 +37,14 @@ until #1072. `toolkit/CONTRACT.md` → "The platform".
 
 ## Shell views (nk-view)
 
+For application commands below the title band, return `nk::PopoverMenuBar` from
+`WindowModel::menu_bar` or use `Window::set_menu_bar` (VIEW.md §41). Supply a stable
+key, a localized label with an optional underscore mnemonic and `MenuItem` or
+`MenuSeparator` rows for each heading. The host routes the original command and
+owns switching, dismissal, focus and AT-SPI. Only a bar's popup opts into owner
+motion through `track_menu_headings`. Keep ordinary popup input barriers intact.
+Run `NK_GALLERY_MENU_BAR=1 toolkit/gallery/check-headless.sh` in the private harness.
+
 For a modeless inspector or palette (VIEW.md §40), keep an `nk::AuxiliaryWindow` in
 the owner model. Use `present` from `activate`, collect completion with `poll` and use
 `request_close` for a cancellable close. Owner teardown ends the companion. Its

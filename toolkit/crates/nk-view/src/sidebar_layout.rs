@@ -79,16 +79,12 @@ impl SidebarLayout {
         size: (f64, f64),
         now: Instant,
         motion: &Motion,
-        sidebar: Node,
-        page: Node,
+        page: WindowContent,
+        bar: Option<Node>,
     ) -> Node {
-        frame.view(
-            size,
-            self.state.shown(now, motion),
-            self.state.narrow(),
-            sidebar,
-            page,
-        )
+        let shown = self.state.shown(now, motion);
+        let main = frame.page_view(frame.room(shown, self.state.narrow()), page.content, bar);
+        frame.with_sidebar(size, shown, page.sidebar, main)
     }
 
     pub(crate) fn title_band(
@@ -182,7 +178,11 @@ impl WindowChromeStyle {
         sidebar: Node,
         content: Node,
     ) -> Node {
-        let frame = self.page_view(self.room(shown, narrow), content);
+        let frame = self.page_view(self.room(shown, narrow), content, None);
+        self.with_sidebar(size, shown, sidebar, frame)
+    }
+
+    fn with_sidebar(&self, size: (f64, f64), shown: f64, sidebar: Node, frame: Node) -> Node {
         if shown <= 0. {
             // Closed: no glass left outside the window.
             return frame;

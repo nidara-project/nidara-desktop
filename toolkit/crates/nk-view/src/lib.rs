@@ -119,7 +119,7 @@ pub use widgets::{
     SliderRange, Spacer, Spinner, Switch, Tab, TabButton, TabView, Table, TextView, TimeField,
     Toast, ToastOverlay, Widget, hand_over, prelude,
 };
-pub use window::{Window, WindowContent, WindowStyle};
+pub use window::{PopoverMenuBar, Window, WindowContent, WindowStyle};
 mod window_appearance;
 pub use window_appearance::{AppearanceRefresh, WindowAppearance};
 mod host_view;

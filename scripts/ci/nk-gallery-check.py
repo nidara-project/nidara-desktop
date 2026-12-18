@@ -633,6 +633,9 @@ def gallery_pilot(directory, page, opener_name, title):
                 barrier(lambda: find(root, 'Show sidebar', Atspi.Role.PUSH_BUTTON)
                         and not find(root, 'Status', Atspi.Role.TOGGLE_BUTTON),
                         'Gallery sidebar no longer covers the pilot opener')
+            if opener_name is None:
+                yield root
+                return
             opener = barrier(lambda: find(root, opener_name, Atspi.Role.PUSH_BUTTON),
                              f'{title} opener')
             if not opener.get_action_iface().do_action(0):
@@ -669,6 +672,83 @@ def click_pilot_row(row, title):
     PIPE.write(f"click {window['x'] + box.x + box.width / 2} "
                f"{window['y'] + box.y + box.height / 2}\n")
     PIPE.flush()
+
+
+def run_menu_bar(directory):
+    with gallery_pilot(directory, 'menu', None, TITLE) as root:
+        bar = barrier(lambda: find(root, 'Application menus', Atspi.Role.MENU_BAR), 'menu bar')
+
+        def heading(name):
+            return find(bar, name, Atspi.Role.MENU)
+
+        def item(name, role=Atspi.Role.MENU_ITEM):
+            return find(bar, name, role)
+
+        def expanded(name):
+            return (h := heading(name)) and has_state(h, Atspi.StateType.EXPANDED) and children(h)
+
+        def pointer(node, command):
+            box = node.get_component_iface().get_extents(Atspi.CoordType.WINDOW)
+            win = next(w for w in ipc('windows')['windows'] if w['pid'] == root.get_process_id())
+            PIPE.write(f"{command} {win['x'] + box.x + box.width/2} {win['y'] + box.y + box.height/2}\n")
+            PIPE.flush()
+
+        if [n.get_name() for n in children(bar)] != ['File', 'Edit', 'View']:
+            raise OracleFailure('menu headings missing or out of order')
+        pump(.4)
+        ipc('screenshot', directory / 'bar.png')
+        reset = barrier(lambda: find(root, 'Reset example', Atspi.Role.PUSH_BUTTON), 'page control')
+        if not reset.get_component_iface().grab_focus():
+            raise OracleFailure('could not focus the page control')
+        barrier(lambda: has_state(reset, Atspi.StateType.FOCUSED), 'focus before F10')
+        pilot_key(68)  # F10
+        barrier(lambda: expanded('File'), 'F10 opens File')
+        if has_state(item('Save'), Atspi.StateType.ENABLED):
+            raise OracleFailure('disabled Save is available')
+        pilot_key(108)
+        barrier(lambda: has_state(item('Print'), Atspi.StateType.FOCUSED), 'skip disabled and separator')
+        pilot_key(106)
+        barrier(lambda: expanded('Edit'), 'right opens Edit')
+        pilot_key(28)
+        barrier(lambda: find(root, 'Chose Undo'), 'Enter invokes Edit command')
+        barrier(lambda: has_state(reset, Atspi.StateType.FOCUSED), 'focus restored after choice')
+        PIPE.write('keydown 56\nkey 33\nkeyup 56\n')  # Alt+F
+        PIPE.flush()
+        barrier(lambda: expanded('File'), 'mnemonic')
+        pilot_key(105)
+        barrier(lambda: expanded('View'), 'left wraps to View')
+        pump(.25)
+        ipc('screenshot', directory / 'view.png')
+        check = item('Show details', Atspi.Role.CHECK_MENU_ITEM)
+        if not check or not check.get_action_iface().do_action(0):
+            raise OracleFailure('reader cannot toggle details')
+        barrier(lambda: find(root, 'Details shown'), 'reader command delivered')
+        pointer(heading('File'), 'click')
+        barrier(lambda: expanded('File'), 'pointer opens File')
+        pointer(heading('View'), 'move')
+        barrier(lambda: expanded('View'), 'hover switches to View')
+        if not has_state(item('Show details', Atspi.Role.CHECK_MENU_ITEM), Atspi.StateType.CHECKED):
+            raise OracleFailure('checked state lost')
+        compact = item('Compact', Atspi.Role.RADIO_MENU_ITEM)
+        if not compact or not compact.get_action_iface().do_action(0):
+            raise OracleFailure('reader cannot choose Compact')
+        barrier(lambda: find(root, 'Compact spacing'), 'radio command delivered')
+        if not heading('Edit').get_action_iface().do_action(0):
+            raise OracleFailure('reader cannot open Edit')
+        barrier(lambda: expanded('Edit'), 'reader opens Edit')
+        pilot_key(1)
+        barrier(lambda: not expanded('Edit') and find(root, 'Compact spacing'), 'Escape dismisses')
+        pilot_key(68)
+        barrier(lambda: expanded('File'), 'reopen after Escape')
+        pointer(reset, 'click')
+        barrier(lambda: not expanded('File'), 'outside press dismisses')
+        pump(.2)
+        if not find(root, 'Compact spacing'):
+            raise OracleFailure('outside press leaked through to Reset')
+        pointer(reset, 'click')
+        barrier(lambda: find(root, 'No command chosen'), 'next click reaches page')
+        print('menu bar keyboard, pointer, reader roles and actions PASS', flush=True)
+        return 'PASS'
 
 
 def run_auxiliary(directory):
@@ -889,6 +969,7 @@ output = ipc('outputs')['outputs'][0]
 results = {}
 started = time.monotonic()
 pilot_check = next((check for flag, check in (
+    ('NK_GALLERY_MENU_BAR', run_menu_bar),
     ('NK_GALLERY_AUXILIARY', run_auxiliary),
     ('NK_GALLERY_PLAIN_NOTES', run_plain_notes),
     ('NK_GALLERY_HIPSTAPAPER', run_hipstapaper),

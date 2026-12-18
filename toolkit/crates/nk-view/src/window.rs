@@ -55,6 +55,9 @@ macro_rules! band_ref {
     };
 }
 
+#[path = "menu_bar.rs"]
+mod menu_bar;
+pub use menu_bar::PopoverMenuBar;
 #[cfg(test)]
 #[path = "window_tests.rs"]
 mod tests;
@@ -226,6 +229,7 @@ pub struct Window {
     /// Activations of a tick taken in `commit`, given to the app on the next turn.
     pending: Vec<Activated>,
     convergence: Convergence,
+    bar: menu_bar::BarState,
     /// What the turn asked of the list, done in `commit`.
     menu_request: Option<MenuRequest>,
     popover_request: Option<PopoverRequest>,
@@ -355,6 +359,7 @@ impl Window {
             controls: None,
             pending: vec![],
             convergence: Convergence::default(),
+            bar: Default::default(),
             menu_request: None,
             popover_request: None,
             grab: None,
@@ -401,17 +406,37 @@ impl Window {
 
     /// Natural logical height of a window without a sidebar at a given width and scale.
     pub fn fit_height(&mut self, width: u32, scale: f64, content: &Node) -> u32 {
+        let with_bar = self
+            .bar
+            .node(&self.look)
+            .map(|bar| Node::column("frame/measure", vec![bar, content.clone()]));
+        let height = Self::measured_height(
+            with_bar.as_ref().unwrap_or(content),
+            f64::from(width),
+            scale,
+            &self.look,
+            self.text.as_mut(),
+        );
+        (height + self.look.frame.band + self.look.frame.content_gap).ceil() as u32
+    }
+
+    fn measured_height(
+        content: &Node,
+        width: f64,
+        scale: f64,
+        look: &WindowStyle,
+        text: &mut dyn TextBackend,
+    ) -> f64 {
         let mut measured = ViewState::new(0);
         measured.layout(
             content,
-            (f64::from(width), 0.),
+            (width, 0.),
             scale,
-            self.look.tokens.with_types(&self.look.types),
-            self.text.as_mut(),
+            look.tokens.with_types(&look.types),
+            text,
             Instant::now(),
         );
-        let (_, height) = measured.natural_size(self.text.as_mut());
-        (height + self.look.frame.band + self.look.frame.content_gap).ceil() as u32
+        measured.natural_size(text).1
     }
 
     pub(crate) fn font_catalogue(&self) -> Option<Box<dyn nk_text::FontCatalogue>> {
@@ -553,14 +578,28 @@ impl Window {
             }
             None => f.title_band(self.size, self.controls, title),
         };
+        let bar = self.bar.node(&self.look);
         if self.page_fills_window {
+            let menu_height = bar.as_ref().map_or(0., |bar| {
+                let leading = self
+                    .layout
+                    .as_ref()
+                    .map_or(0., |layout| layout.page_room(f, now, motion));
+                Self::measured_height(
+                    bar,
+                    (self.size.0 - leading).max(1.),
+                    self.scale,
+                    &self.look,
+                    self.text.as_mut(),
+                )
+            });
             page.content = page
                 .content
-                .height((self.size.1 - f.band - f.content_gap).max(0.));
+                .height((self.size.1 - f.band - f.content_gap - menu_height).max(0.));
         }
         let main = match &self.layout {
-            Some(layout) => layout.content(f, self.size, now, motion, page.sidebar, page.content),
-            None => f.page_view(0., page.content),
+            Some(layout) => layout.content(f, self.size, now, motion, page, bar),
+            None => f.page_view(0., page.content, bar),
         };
         // The frame moves the sidebar's glass and the content's panes itself as the sidebar
         // slides or the window resizes. An ease of nk-view's own over each step would trail
@@ -741,6 +780,9 @@ impl Window {
     /// The frame's own actions are the window's; the rest go to the app. A selection in a
     /// sidebar open over the page closes it.
     fn route(&mut self, a: Activated, out: &mut Vec<Activated>) {
+        if self.heading_action(&a) {
+            return;
+        }
         if self
             .layout
             .as_ref()
@@ -780,6 +822,7 @@ impl Window {
             .list()
             .map(|(_, m)| m)
             .is_some_and(|m| m.animating())
+            || self.views.held().is_some_and(crate::Held::animating)
             || self.views.popover().is_some_and(|(_, _, p)| p.animating());
         if page_ref!(self).animating() || band_ref!(self).animating() || sliding || menu {
             16
@@ -845,6 +888,9 @@ impl Window {
             };
             self.grab = None;
             self.keys = true;
+            if self.bar_reader(id, activate, &mut out) {
+                continue;
+            }
             if let Some((owner, choice)) = page!(self).option_value(id) {
                 // The component owns the option's value and decides whether it can be set.
                 match (activate, self.views.list_mut()) {
@@ -1070,6 +1116,12 @@ impl Window {
                 }
                 _ => {}
             }
+        }
+        if self.views.list().is_none()
+            && self.views.popover().is_none()
+            && self.bar_event(&event, &mut out)
+        {
+            return Ok((true, out));
         }
         let history = match &event {
             Event::Key(key) if self.layout.is_some() => SidebarLayout::history_key(key),
@@ -1303,6 +1355,7 @@ impl Window {
         // First the tooltip: a press that opens a list has quieted it, and the list's popup
         // opens only when no other is open.
         self.sync_tooltip(window);
+        self.sync_bar(window);
         match self.menu_request.take() {
             Some(MenuRequest::Open { owner, list, keys }) => {
                 if let Err(error) = self.open_menu(owner.clone(), *list, keys, window) {
@@ -1336,7 +1389,9 @@ impl Window {
             }
             self.close_popover(window);
         }
-        let input = if self.views.list().map(|(_, m)| m).is_none() && self.views.popover().is_none()
+        let input = if self.views.held().is_none()
+            && self.views.list().is_none()
+            && self.views.popover().is_none()
         {
             self.views.text_input()
         } else {
@@ -1496,6 +1551,7 @@ impl Window {
             r.children.extend(children);
         }
         self.place_options(&mut tree, window);
+        self.views.place_held(&mut tree, window);
         // The popover's nodes, a child of the window as its rows are.
         if let Some(popover) = self.views.popover_mut().and_then(|p| p.semantics(window)) {
             let root = popover.root;

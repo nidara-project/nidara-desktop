@@ -388,6 +388,7 @@ pub struct Region {
 /// The roles a stack can take for a reader.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum RegionRole {
+    MenuBar,
     /// A row of commands (`nk::ActionBar`): AT-SPI's tool bar.
     ToolBar,
     /// Two panes and the divider between them (`nk::Paned`): AT-SPI's split pane.
@@ -398,6 +399,7 @@ pub enum RegionRole {
 impl RegionRole {
     pub(crate) fn a11y(self) -> nk_a11y::Role {
         match self {
+            Self::MenuBar => nk_a11y::Role::MenuBar,
             Self::ToolBar => nk_a11y::Role::ToolBar,
             Self::SplitPane => nk_a11y::Role::SplitPane,
             Self::Grouping => nk_a11y::Role::Grouping,
@@ -723,6 +725,7 @@ impl Slider {
 /// The roles a control takes (CATALOG.md).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Role {
+    Menu,
     Button,
     /// A button with an on and off state (`marked` is its state).
     Toggle,

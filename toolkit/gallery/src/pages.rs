@@ -137,6 +137,9 @@ pub struct Model {
     pub speed: usize,
     /// The menu button's last command, and the row it keeps ticked.
     pub command: Option<usize>,
+    pub menu_action: &'static str,
+    pub menu_details: bool,
+    pub menu_compact: bool,
     /// The toggles menu's rows that are on.
     pub toggles: Vec<usize>,
     /// The live segmented choice's.
@@ -221,6 +224,9 @@ impl Default for Model {
             choice: 1,
             speed: 1,
             command: None,
+            menu_action: "No command chosen",
+            menu_details: false,
+            menu_compact: false,
             toggles: Vec::new(),
             size: 1,
             deck: 0,
@@ -470,7 +476,7 @@ fn page(id: &str, m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> Ve
         "switch" => switches(m, t),
         "check" => checks(m, t),
         "dropdown" => dropdowns(m, t, k.dropdown),
-        "menu" => menus(t, k.dropdown),
+        "menu" => menus(m, t, k.dropdown),
         "segmented" => segmenteds(m, t),
         "swatches" => swatches(m, t, k.colors),
         "row" => rows(m, t),
@@ -1502,9 +1508,53 @@ fn dropdowns(m: &Model, t: &TypeScale, dd: &DropdownStyle) -> Vec<Node> {
     ]
 }
 
+pub fn menu_bar(m: &Model) -> Option<nk::PopoverMenuBar> {
+    (PAGES[m.page].0 == "menu").then(|| {
+        nk::PopoverMenuBar::new("Application menus")
+            .menu(
+                "mn/file",
+                "_File",
+                vec![
+                    nk::MenuItem::action("mn/new", "New document", "menu-new").into(),
+                    nk::MenuItem::action("mn/save", "Save", "menu-save")
+                        .enabled(false)
+                        .into(),
+                    nk::MenuSeparator::new("mn/section").into(),
+                    nk::MenuItem::action("mn/print", "Print", "menu-print").into(),
+                ],
+            )
+            .menu(
+                "mn/edit",
+                "_Edit",
+                vec![
+                    nk::MenuItem::action("mn/undo", "Undo", "menu-undo").into(),
+                    nk::MenuItem::action("mn/redo", "Redo", "menu-redo").into(),
+                ],
+            )
+            .menu(
+                "mn/view",
+                "_View",
+                vec![
+                    nk::MenuItem::check(
+                        "mn/details",
+                        "Show details",
+                        "menu-details",
+                        m.menu_details,
+                    )
+                    .into(),
+                    nk::MenuSeparator::new("mn/spacing").into(),
+                    nk::MenuItem::radio("mn/compact", "Compact", "menu-compact", m.menu_compact)
+                        .into(),
+                    nk::MenuItem::radio("mn/regular", "Regular", "menu-regular", !m.menu_compact)
+                        .into(),
+                ],
+            )
+    })
+}
+
 /// A menu of commands (`nk::PopupMenu`): its rows as its popup shows them, on the same panel
 /// glass as a dropdown's list. The dock's and the bar's menus open it.
-fn menus(t: &TypeScale, dd: &DropdownStyle) -> Vec<Node> {
+fn menus(m: &Model, t: &TypeScale, dd: &DropdownStyle) -> Vec<Node> {
     let rows = nk::Frame::new(
         "mn/menu",
         Corner::Fixed(dd.menu.radius.round() as u32),
@@ -1536,12 +1586,40 @@ fn menus(t: &TypeScale, dd: &DropdownStyle) -> Vec<Node> {
     )
     .glass()
     .width(280.);
-    vec![section(
-        "mn-rows",
-        "Menu (commands in a popup; the host hears only the row chosen)",
-        t,
-        nk::Row::new("mn/row", vec![rows.into()]).into(),
-    )]
+    vec![
+        section(
+            "mn-live",
+            "Try the menu bar above with F10 or Alt+F, Alt+E and Alt+V",
+            t,
+            nk::Row::new(
+                "mn/example",
+                vec![
+                    nk::Label::new(
+                        "mn/result",
+                        m.menu_action,
+                        t.style(Type::Body, Weight::Regular),
+                    )
+                    .grow()
+                    .into(),
+                    nk::Button::new(
+                        "mn/reset",
+                        "Reset example",
+                        "menu-reset",
+                        t.style(Type::Body, Weight::Regular),
+                    )
+                    .into(),
+                ],
+            )
+            .gap(Space::S3)
+            .into(),
+        ),
+        section(
+            "mn-rows",
+            "Menu (commands in a popup; the host hears only the row chosen)",
+            t,
+            nk::Row::new("mn/row", vec![rows.into()]).into(),
+        ),
+    ]
 }
 
 /// The live segmented choice's options.
@@ -4516,6 +4594,27 @@ mod tests {
     }
 
     #[test]
+    fn only_the_menu_page_installs_the_application_bar() {
+        let cat = Catalogue::load().unwrap();
+        let entry = cat
+            .groups
+            .iter()
+            .flat_map(|g| &g.items)
+            .find(|row| row.name == "App menu bar")
+            .unwrap();
+        assert_eq!(entry.status, "view");
+        assert_eq!(entry.page.as_deref(), Some("menu"));
+        assert!(entry.nk.iter().any(|name| name == "nk::PopoverMenuBar"));
+        for (page, (id, _, _)) in PAGES.iter().enumerate() {
+            let model = Model {
+                page,
+                ..Model::default()
+            };
+            assert_eq!(menu_bar(&model).is_some(), *id == "menu", "{id}");
+        }
+    }
+
+    #[test]
     fn every_page_named_in_the_catalogue_exists() {
         let cat = Catalogue::load().unwrap();
         for g in &cat.groups {
@@ -4668,6 +4767,7 @@ mod catalogue_tests {
         public.extend(exported(lib, "tooltip"));
         public.extend(exported(lib, "popover"));
         public.insert("Window".into());
+        public.insert("PopoverMenuBar".into());
         public.insert("AuxiliaryWindow".into());
         public.extend(exported(lib, "shell_surface"));
         let cat = Catalogue::load().unwrap();
