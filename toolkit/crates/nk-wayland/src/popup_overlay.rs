@@ -17,6 +17,7 @@ pub enum PopupEvent {
 pub(super) struct Overlay {
     pub id: PopupId,
     pub modal: bool,
+    pub track_owner: bool,
     keyboard_from_parent: bool,
     pub parent: Option<PopupId>,
     pub side: PopupSide,
@@ -174,6 +175,7 @@ impl Surface {
         self.overlay.push(Overlay {
             id,
             modal,
+            track_owner: false,
             keyboard_from_parent,
             parent: parent_id,
             side,
@@ -255,6 +257,14 @@ impl Surface {
         self.overlay
             .first()
             .is_some_and(|root| root.keyboard_from_parent)
+    }
+
+    /// Allow the owner to track headings while this menu is open. Outside
+    /// presses still dismiss it, and other popups keep their pointer barrier.
+    pub fn track_menu_headings(&mut self, id: PopupId) {
+        if let Some(menu) = self.overlay.last_mut().filter(|p| p.modal && p.id == id) {
+            menu.track_owner = true;
+        }
     }
 
     pub fn active_menu_popup(&self) -> Option<PopupId> {

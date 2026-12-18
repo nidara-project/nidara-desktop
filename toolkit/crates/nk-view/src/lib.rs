@@ -20,6 +20,9 @@ mod layout;
 mod motion;
 mod popover;
 pub use popover::{Popover, PopoverOutcome, PopoverPlacement};
+pub mod menu;
+/// The window menu model displayed locally below the title band.
+pub use menu::Model as PopoverMenuBar;
 mod popup_menu;
 pub use popup_menu::{MenuOutcome, MenuPlacement, PopupMenu};
 // The host's rules for an owner's list: where it goes, and the owner hearing its row. Not

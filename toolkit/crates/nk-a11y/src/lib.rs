@@ -34,6 +34,7 @@ pub enum Role {
     Panel,
     List,
     ScrollPane,
+    MenuBar,
     Menu,
     MenuItem,
     CheckMenuItem,

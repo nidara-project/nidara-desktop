@@ -140,18 +140,31 @@ impl WindowChromeStyle {
     }
 
     /// The page scrolls to the window edges and starts below its title band.
-    pub(crate) fn page_view(&self, leading: f64, content: Node) -> Node {
+    pub(crate) fn page_view(&self, leading: f64, content: Node, bar: Option<Node>) -> Node {
+        let top = self.content_gap + if bar.is_some() { 0. } else { self.band };
         let scroll = Node::scroll(
             "frame/content",
             Node::column(
                 "frame/content/col",
                 vec![
-                    Node::column("frame/content/top", vec![]).height(self.band + self.content_gap),
+                    Node::column("frame/content/top", vec![]).height(top),
                     content,
                 ],
             ),
         )
         .grow();
+        let scroll = match bar {
+            Some(bar) => Node::column(
+                "frame/with-menus",
+                vec![
+                    Node::column("frame/band-room", vec![]).height(self.band),
+                    bar,
+                    scroll,
+                ],
+            )
+            .grow(),
+            None => scroll,
+        };
         Node::overlay(
             "frame",
             Node::row(

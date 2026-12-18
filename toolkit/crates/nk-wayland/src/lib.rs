@@ -2190,6 +2190,8 @@ fn run_loop(
                 };
             }
             if w.active_menu_popup().is_some()
+                && !(matches!(event, Event::Motion(..) | Event::PointerLeave)
+                    && w.overlay.last().is_some_and(|p| p.track_owner))
                 && matches!(
                     event,
                     Event::Motion(..)

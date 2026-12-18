@@ -157,3 +157,75 @@ fn simultaneous_openings_prefer_the_focused_group_and_relayouts_keep_focus() {
         Some(&"two/overview/grid/card/0".into())
     );
 }
+
+#[test]
+fn the_menu_bar_stays_above_scrolling_content_and_counts_towards_fit() {
+    let mut w = window();
+    let content = Node::column("long", vec![]).height(1600.);
+    let height = w.fit_height(420, 1., &content);
+    w.set_menu_bar(Some(crate::PopoverMenuBar::new("Commands").menu(
+        "file",
+        "_File",
+        vec![crate::menu::Item::action("new", "New", "create")],
+    )));
+    assert!(w.fit_height(420, 1., &content) > height);
+    show(&mut w, vec![content]);
+    let rect = page_ref!(w).rect(&"file".into()).unwrap();
+    assert!(rect[1] >= w.look.frame.band);
+    assert!(page!(w).scroll_region(&Window::CONTENT.into(), ScrollBy::Pixels(160.)));
+    assert_eq!(page_ref!(w).rect(&"file".into()).unwrap(), rect);
+    w.to_top();
+    w.set_page_fills_window(true);
+    let fill = page_ref!(w).rect(&"groups".into()).unwrap();
+    assert!((fill[1] + fill[3] - w.size.1).abs() <= 1., "{fill:?}");
+    w.set_menu_bar(None);
+    assert!(page_ref!(w).rect(&"file".into()).is_none());
+}
+
+#[test]
+fn menu_selections_belong_to_one_window_and_one_revision() {
+    use crate::menu::{Item, Model};
+    let build = |name: &str, enabled: bool| {
+        Model::new("Commands").menu(
+            "file",
+            "_File",
+            vec![
+                Item::action("save", "Save", name).enabled(enabled),
+                Item::separator("gap"),
+            ],
+        )
+    };
+    let mut w = window();
+    let mut other = window();
+    let save = |w: &Window, s: &crate::menu::Snapshot| {
+        w.resolve_menu_command(s, &"file".into(), &"save".into())
+    };
+    w.set_menu_bar(Some(build("local-save", true)));
+    let first = w.menu_snapshot().unwrap();
+    other.set_menu_bar(Some(build("local-save", true)));
+    assert!(save(&other, &first).is_none());
+    w.set_menu_bar(Some(build("local-save", true)));
+    assert_eq!(save(&w, &first).unwrap().action, "local-save");
+    assert!(
+        w.resolve_menu_command(&first, &"edit".into(), &"save".into())
+            .is_none()
+    );
+    assert!(
+        w.resolve_menu_command(&first, &"file".into(), &"gap".into())
+            .is_none()
+    );
+    w.set_menu_bar(Some(build("save-copy", true)));
+    let second = w.menu_snapshot().unwrap();
+    assert_eq!(
+        serde_json::to_value(first.model()).unwrap(),
+        serde_json::to_value(second.model()).unwrap()
+    );
+    assert!(save(&w, &first).is_none());
+    assert_eq!(save(&w, &second).unwrap().action, "save-copy");
+    w.set_menu_bar(None);
+    assert!(save(&w, &second).is_none());
+    w.set_menu_bar(Some(build("save-copy", true)));
+    assert!(save(&w, &second).is_none());
+    w.set_menu_bar(Some(build("save-copy", false)));
+    assert!(save(&w, &w.menu_snapshot().unwrap()).is_none());
+}

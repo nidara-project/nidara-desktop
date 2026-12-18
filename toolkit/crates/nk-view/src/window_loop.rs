@@ -80,6 +80,10 @@ impl<'a> WindowOptions<'a> {
 
 /// Content and actions for a single-page app. Return true from an update to rebuild the page.
 pub trait WindowModel {
+    /// Optional commands pinned below the title band.
+    fn menu_bar(&self) -> Option<crate::menu::Model> {
+        None
+    }
     fn content(&self, look: &WindowStyle) -> Node;
     fn activate(&mut self, action: Activated, activation: &mut ActivationRequest<'_>) -> bool;
 
@@ -169,6 +173,7 @@ pub(crate) fn run_page<Model: WindowModel>(
         reduced_motion,
     );
     let model = init(&exports)?;
+    host.set_menu_bar(model.menu_bar());
     let page = page(options.band_title, model.content(host.look()));
     let initial_size = match options.size {
         PageSize::Resizable(size) => size,
@@ -245,6 +250,7 @@ impl<Model: WindowModel> WindowLoop<'_, Model> {
 
     fn refresh_page(&mut self, window: &mut Surface) -> bool {
         self.dirty = false;
+        self.host.set_menu_bar(self.model.menu_bar());
         let page = page(self.band_title, self.model.content(self.host.look()));
         let mut resized = false;
         if let PageSize::FitContent { width, padding } = self.size {

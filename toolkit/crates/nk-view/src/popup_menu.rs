@@ -313,6 +313,13 @@ impl PopupMenu {
         self.owner.as_ref()
     }
 
+    pub(crate) fn next_reader_id(&self) -> NodeId {
+        self.rows
+            .view
+            .next_semantic_id()
+            .max(self.rows.first_id + 1)
+    }
+
     /// Which of the owner's rows a key is, for `choose`.
     pub fn row(&self, key: &Key) -> Option<usize> {
         self.rows.list.items.iter().position(|i| &i.key == key)
