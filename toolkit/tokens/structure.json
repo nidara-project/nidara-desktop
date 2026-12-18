@@ -1,0 +1,29 @@
+{
+  "$comment": [
+    "The kit's structural pieces (#1370): nk::Paned, two panes and the divider between them (Gtk.Paned, NSSplitView); nk::ActionBar, a row of commands along a view's edge (Gtk.ActionBar, a bottom toolbar); nk::FlowBox, children that go on to a new line when a row is full (Gtk.FlowBox). Proposed values, not taken from a TS original (the TS desktop had none of them); final values require owner live review.",
+    "Default applies to every dark/reduceTransparency variant; variants override whole fields like list.json. Exported once as structure in each components.json mode variant.",
+    "paned: the divider is handle px across, the whole of it the pointer's to drag, with a line one device pixel wide down its middle in line (the list's separator colour, so it reads as the kit's one line), in active while the pointer is on it, it is held or it has the focus. Neither pane is made narrower than minPane px. The arrows move it step px, Page Up and Page Down pageSteps steps.",
+    "actionBar: its commands paddingY and paddingX spacing steps from its edges, gap steps apart; a line (the kit's separator) along the edge it borders.",
+    "flow: its children gap spacing steps apart in a line, and its lines lineGap steps apart."
+  ],
+  "default": {
+    "paned": {
+      "handle": 6,
+      "line": "--nidara-border",
+      "active": "--nidara-text-dim",
+      "minPane": 48,
+      "step": 16,
+      "pageSteps": 10
+    },
+    "actionBar": {
+      "paddingY": 2,
+      "paddingX": 3,
+      "gap": 2
+    },
+    "flow": {
+      "gap": 2,
+      "lineGap": 2
+    }
+  },
+  "variants": []
+}

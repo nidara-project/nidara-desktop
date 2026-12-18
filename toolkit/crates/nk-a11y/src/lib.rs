@@ -66,6 +66,13 @@ pub enum Role {
     Link,
     /// A level within a range, read only: carries `Node::value` (`nk::LevelBar`).
     LevelBar,
+    /// A row of commands (`nk::ActionBar`).
+    ToolBar,
+    /// Two panes and the divider between them (`nk::Paned`); the divider is a `Separator`
+    /// carrying `Node::value`, which a reader may set.
+    SplitPane,
+    /// Things that belong together, by its name (`nk::FlowBox`).
+    Grouping,
 }
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Bounds {

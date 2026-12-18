@@ -324,6 +324,9 @@ pub(crate) struct Measure {
     children: Rc<[Measured]>,
     /// A horizontal stack with `FirstLine`: each child's offset from the top.
     cross: Vec<f64>,
+    /// A row that wraps (`Stack::wrap`): each child's line, as its left and top inside the
+    /// padding and the line's height.
+    flow: Vec<[f64; 3]>,
     /// How much height it can give up when its column runs short: its scroll regions'.
     give: f64,
 }
@@ -443,6 +446,8 @@ pub fn intersect(a: Rect, b: Rect) -> Option<Rect> {
 pub enum What {
     Stack,
     ListBox(String),
+    /// A stack a reader hears as a tool bar, a split pane or a group, with its name.
+    Region(crate::view::RegionRole, String),
     /// A frame of glass, declared to Hyalo.
     Pane(Corner),
     /// A frame without glass: its background and border painted by the view.
@@ -603,6 +608,7 @@ impl Layouter<'_> {
             give: if f.least == (0., 0.) { c.give } else { 0. },
             children: [c].into(),
             cross: vec![],
+            flow: vec![],
         }
     }
     fn natural(&mut self, n: &Node) -> f64 {
@@ -673,6 +679,10 @@ impl Layouter<'_> {
             Kind::Stack(s) => {
                 let pad = self.spacing.of(s.padding.left) + self.spacing.of(s.padding.right);
                 let ws: Vec<f64> = s.children.iter().map(|c| self.min(c)).collect();
+                if s.wrap.is_some() && s.axis == Axis::Horizontal {
+                    // A row that wraps needs only room for its widest child.
+                    return pad + ws.iter().copied().fold(0., f64::max);
+                }
                 pad + self.combine(s, &ws)
             }
         }
@@ -738,6 +748,7 @@ impl Layouter<'_> {
             first_line,
             children: Rc::default(),
             cross: vec![],
+            flow: vec![],
             give: 0.,
         };
         match &n.kind {
@@ -789,6 +800,7 @@ impl Layouter<'_> {
                     give: c.give,
                     children: [c].into(),
                     cross: vec![],
+                    flow: vec![],
                 }
             }
             Kind::Frame(p) => {
@@ -800,6 +812,7 @@ impl Layouter<'_> {
                     give: c.give,
                     children: [c].into(),
                     cross: vec![],
+                    flow: vec![],
                 }
             }
             Kind::Scroll(sc) => {
@@ -812,6 +825,7 @@ impl Layouter<'_> {
                     give: c.h,
                     children: [c].into(),
                     cross: vec![],
+                    flow: vec![],
                 }
             }
             Kind::Placeholder(h) => leaf(0., self.up(*h), None),
@@ -842,6 +856,7 @@ impl Layouter<'_> {
                     give: children[0].give,
                     children: children.into(),
                     cross: vec![],
+                    flow: vec![],
                 }
             }
             Kind::Reveal(r) => {
@@ -853,6 +868,7 @@ impl Layouter<'_> {
                     first_line: if p >= 1. { c.first_line } else { None },
                     children: [c].into(),
                     cross: vec![],
+                    flow: vec![],
                     give: 0.,
                 }
             }
@@ -874,6 +890,7 @@ impl Layouter<'_> {
                     first_line: None,
                     children: children.into(),
                     cross: vec![],
+                    flow: vec![],
                     give: 0.,
                 }
             }
@@ -894,6 +911,45 @@ impl Layouter<'_> {
         let inner = (width - pl - pr).max(0.);
         let gaps = gap * s.children.len().saturating_sub(1) as f64;
         match s.axis {
+            Axis::Horizontal if s.wrap.is_some() => {
+                // Each child at its natural width, no wider than the row; a child that would
+                // pass the row's end starts a new line, `wrap` below the last.
+                let line_gap = sp.of(s.wrap);
+                let mut children = Vec::with_capacity(s.children.len());
+                let mut flow: Vec<[f64; 3]> = Vec::with_capacity(s.children.len());
+                let (mut x, mut y, mut line, mut first) = (0., 0., 0., 0);
+                let mut widest = 0f64;
+                for (i, c) in s.children.iter().enumerate() {
+                    let w = self.natural(c).min(inner);
+                    let m = self.measure(c, w, prior(i));
+                    if i > first && x + gap + m.w > inner + 1e-6 {
+                        for f in &mut flow[first..] {
+                            f[2] = line;
+                        }
+                        y += line + line_gap;
+                        (x, line, first) = (0., 0., i);
+                    } else if i > first {
+                        x += gap;
+                    }
+                    flow.push([x, y, 0.]);
+                    x += m.w;
+                    widest = widest.max(x);
+                    line = line.max(m.h);
+                    children.push(m);
+                }
+                for f in &mut flow[first..] {
+                    f[2] = line;
+                }
+                Measure {
+                    w: self.up(widest + pl + pr),
+                    h: self.up(y + line + pt + pb),
+                    first_line: None,
+                    children: children.into(),
+                    cross: vec![],
+                    flow,
+                    give: 0.,
+                }
+            }
             Axis::Horizontal => {
                 // Each child starts at its natural width; if the row is short, those that can
                 // shrink give up width in proportion to how much they can give.
@@ -974,6 +1030,7 @@ impl Layouter<'_> {
                     first_line,
                     children: children.into(),
                     cross,
+                    flow: vec![],
                     give: 0.,
                 }
             }
@@ -1008,6 +1065,7 @@ impl Layouter<'_> {
                     give: children.iter().map(|c| c.give).sum(),
                     children: children.into(),
                     cross: vec![],
+                    flow: vec![],
                 }
             }
         }
@@ -1053,7 +1111,11 @@ impl Layouter<'_> {
         };
         let index = out.len();
         let what = match &n.kind {
-            Kind::Stack(s) => s.list_name.clone().map_or(What::Stack, What::ListBox),
+            Kind::Stack(s) => match (&s.list_name, &s.region) {
+                (Some(name), _) => What::ListBox(name.clone()),
+                (None, Some(region)) => What::Region(region.role, region.name.clone()),
+                (None, None) => What::Stack,
+            },
             Kind::Frame(p) if p.glass => What::Pane(p.corner),
             Kind::Frame(p) => What::Frame(p.corner),
             Kind::Group(_) => What::Group,
@@ -1276,6 +1338,16 @@ impl Layouter<'_> {
             (r[2] - pl - pr).max(0.),
             (r[3] - pt - pb).max(0.),
         ];
+        if !m.flow.is_empty() {
+            // A row that wraps: each child where its line put it, on the line by its own
+            // alignment down (the stack's by default), at its measured width.
+            for ((c, cm), f) in s.children.iter().zip(m.children.iter()).zip(&m.flow) {
+                let (y, h) = settle(cross_align(s, c), inner[1] + f[1], f[2], cm.h);
+                let w = cm.w.min(inner[2]);
+                self.place(c, cm, [inner[0] + f[0], y, w, h], ctx, out);
+            }
+            return;
+        }
         let horizontal = s.axis == Axis::Horizontal;
         let (main, cross) = if horizontal {
             (inner[2], inner[3])

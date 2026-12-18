@@ -1004,6 +1004,64 @@ pub fn status_from(component: &Value, set: &Value) -> Result<StatusStyle, String
         feedback_warning: glyph("warning")?,
     })
 }
+/// The structural pieces (`components.json` `structure`, from `toolkit/tokens/structure.json`):
+/// `nk::Paned`, `nk::ActionBar` and `nk::FlowBox`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct StructureStyle {
+    /// `nk::Paned`'s divider: how wide it is, its line at rest and while active, the least a
+    /// pane is made, and how far the arrows and Page Up and Down move it.
+    pub paned_handle: f64,
+    pub paned_line: Color,
+    pub paned_active: Color,
+    pub paned_min: f64,
+    pub paned_step: f64,
+    pub paned_page_steps: f64,
+    /// `nk::ActionBar`: its commands' room from its edges, and between them.
+    pub bar_padding: (Space, Space),
+    pub bar_gap: Space,
+    /// `nk::FlowBox`: its children's gap in a line, and between lines.
+    pub flow_gap: Space,
+    pub flow_line_gap: Space,
+}
+pub fn structure_from(component: &Value, set: &Value) -> Result<StructureStyle, String> {
+    let n = |part: &str, k: &str| {
+        component[part][k]
+            .as_f64()
+            .filter(|v| v.is_finite() && *v >= 0.)
+            .ok_or_else(|| format!("structure: no {part}.{k}"))
+    };
+    let colour_in = |part: &str, k: &str| -> Result<Color, String> {
+        let name = component[part][k]
+            .as_str()
+            .ok_or_else(|| format!("structure: no {part}.{k}"))?;
+        set["tokens"][name]
+            .as_str()
+            .ok_or_else(|| format!("colour tokens: no {name}"))
+            .and_then(parse_color)
+    };
+    let step = |part: &str, k: &str| -> Result<Space, String> {
+        let step = n(part, k)?;
+        Space::ALL
+            .into_iter()
+            .find(|s| format!("{s:?}") == format!("S{step}"))
+            .ok_or_else(|| format!("structure: {part}.{k} is not a spacing step: {step}"))
+    };
+    Ok(StructureStyle {
+        paned_handle: n("paned", "handle")?.max(1.),
+        paned_line: colour_in("paned", "line")?,
+        paned_active: colour_in("paned", "active")?,
+        paned_min: n("paned", "minPane")?,
+        paned_step: n("paned", "step")?.max(1.),
+        paned_page_steps: n("paned", "pageSteps")?.max(1.),
+        bar_padding: (
+            step("actionBar", "paddingY")?,
+            step("actionBar", "paddingX")?,
+        ),
+        bar_gap: step("actionBar", "gap")?,
+        flow_gap: step("flow", "gap")?,
+        flow_line_gap: step("flow", "lineGap")?,
+    })
+}
 /// The shortcut hint's keycaps (`components.json` `shortcut`, from
 /// `toolkit/tokens/shortcut.json`): `nk::ShortcutHint`, one keycap per key.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -1794,6 +1852,8 @@ pub struct Tokens {
     pub frame: FrameStyle,
     /// The status pieces' (`toolkit/tokens/status.json`).
     pub status: StatusStyle,
+    /// The structural pieces' (`toolkit/tokens/structure.json`).
+    pub structure: StructureStyle,
     /// The width classes' (`toolkit/tokens/adaptive.json`).
     pub adaptive: AdaptiveStyle,
     pub table: TableStyle,

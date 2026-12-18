@@ -19,6 +19,10 @@ pub struct EditableField {
     /// A number field's input (`NumberField`): its text is a number in a range.
     #[serde(default)]
     pub number: Option<NumberSpec>,
+    /// A combo box's input (`ComboBox`): texts it offers in a list, opened by Down or its
+    /// arrow, any of which it takes as its text; anything else may still be typed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub options: Option<Vec<String>>,
 }
 
 /// What a number field's input holds: a number from `min` to `max`, stepped by `step`, shown
@@ -66,6 +70,7 @@ impl EditableField {
             chrome: true,
             escape_clears: false,
             number: None,
+            options: None,
         }
     }
     pub(crate) fn node(
@@ -167,6 +172,33 @@ impl EditableField {
             Ok(())
         });
     }
+    /// A combo box's list, opened by its host under the field: the texts it offers, the one
+    /// it holds marked, as a drop-down's (VIEW.md §37).
+    fn open(&self, cx: &mut Input<'_>) {
+        let Some(read) = cx.context else { return };
+        let read = Read {
+            state: cx.state.as_deref(),
+            ..read
+        };
+        if let Some(list) = self.list(&read) {
+            cx.effects.host.push(HostRequest::OpenList {
+                owner: read.key.clone(),
+                list: Box::new(list),
+            });
+            cx.effects.handled = true;
+        }
+    }
+    fn options_list(&self, cx: &Read<'_>) -> Option<ListSpec> {
+        let options = self.options.as_ref().filter(|o| !o.is_empty())?;
+        let text = cx
+            .state
+            .and_then(|s| s.downcast_ref::<State>())
+            .and_then(|s| s.editor.as_ref())
+            .map(|e| e.text().to_owned())
+            .unwrap_or_else(|| self.text.clone());
+        let selected = options.iter().position(|o| *o == text);
+        Some(super::dropdown::options_list(cx.look, options, selected))
+    }
     /// A number field set to `v`, within its range.
     fn set_number(&self, cx: &mut Input<'_>, v: f64) {
         let Some(spec) = self.number else { return };
@@ -197,6 +229,8 @@ struct State {
     finished_composition: bool,
     /// A number field's last number: what it shows again when left with text that is none.
     last: Option<f64>,
+    /// A combo box's list is open.
+    expanded: bool,
 }
 #[cfg(feature = "ime-gates")]
 pub(crate) fn probe_editor(state: &dyn std::any::Any) -> Option<&Editor> {
@@ -491,6 +525,12 @@ impl Component for EditableField {
         if key == Activate {
             cx.effects.handled = true;
         }
+        // Down opens a combo box's list, as it opens a drop-down's.
+        if self.options.is_some() && key == Down {
+            cx.effects.keyboard_focus = true;
+            self.open(cx);
+            return;
+        }
         if let Some(spec) = self.number {
             let page = 10.;
             match key {
@@ -635,6 +675,9 @@ impl Component for EditableField {
             Ok(())
         });
     }
+    fn list(&self, cx: &Read<'_>) -> Option<ListSpec> {
+        self.options_list(cx)
+    }
     fn request(&self, cx: &mut Input<'_>, request: Request) {
         match request {
             Request::CutAccepted => self.edit(cx, |s| s.editor.as_mut().unwrap().cut().map(|_| ())),
@@ -644,6 +687,30 @@ impl Component for EditableField {
             }
             Request::Set(Value::Number(v)) => self.set_number(cx, v),
             Request::Step(by) => self.step(cx, by as f64),
+            Request::Activate if self.options.is_some() => self.open(cx),
+            Request::Expanded(on) => {
+                if let Some(s) = cx
+                    .state
+                    .as_deref_mut()
+                    .and_then(|s| s.downcast_mut::<State>())
+                {
+                    s.expanded = on;
+                }
+                cx.effects.handled = true;
+            }
+            Request::Set(Value::Index(n)) => {
+                let Some(text) = self.options.as_ref().and_then(|o| o.get(n)).cloned() else {
+                    return;
+                };
+                self.edit(cx, |s| {
+                    let e = s.editor.as_mut().unwrap();
+                    if e.text() == text {
+                        return Ok(());
+                    }
+                    e.cancel_preedit()?;
+                    e.replace_range(0..e.text().len(), &text)
+                })
+            }
             Request::Paste(text) => self.edit(cx, |s| {
                 s.editor
                     .as_mut()
@@ -768,12 +835,31 @@ impl Component for EditableField {
             ],
         })
     }
-    fn semantics(&self, cx: &Read<'_>, n: &mut nk_a11y::Node, _: &mut Vec<SemanticChild>) {
+    fn semantics(&self, cx: &Read<'_>, n: &mut nk_a11y::Node, children: &mut Vec<SemanticChild>) {
         let Some(s) = cx.state.and_then(|s| s.downcast_ref::<State>()) else {
             return;
         };
         let Some(e) = &s.editor else { return };
         n.role = nk_a11y::Role::TextInput;
+        // A combo box's input: a text that opens a list of the texts it offers, each an
+        // option a reader may choose, the one it holds selected (GTK's combo box with an entry).
+        if let Some(options) = &self.options {
+            n.states.expandable = true;
+            n.states.expanded = s.expanded;
+            for (index, name) in options.iter().enumerate() {
+                let mut node = nk_a11y::Node::new(0, nk_a11y::Role::Option, name.clone());
+                node.states.selected = e.text() == name;
+                node.states.disabled = !cx.interaction.enabled;
+                node.states.offscreen = true;
+                node.actions = vec![nk_a11y::Action::Activate];
+                children.push(SemanticChild {
+                    key: cx.key(&format!("option/{index}")),
+                    node,
+                    value: Some(Value::Index(index)),
+                    children: vec![],
+                });
+            }
+        }
         n.description = normalize_single_line(&self.placeholder).into_owned();
         n.actions = vec![
             nk_a11y::Action::Focus,

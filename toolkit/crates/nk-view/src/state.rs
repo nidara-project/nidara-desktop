@@ -2517,6 +2517,7 @@ impl ViewState {
             let mut children = Vec::<SemanticChild>::new();
             let mut node = match &p.what {
                 What::ListBox(name) => nk_a11y::Node::new(0, nk_a11y::Role::ListBox, name.clone()),
+                What::Region(role, name) => nk_a11y::Node::new(0, role.a11y(), name.clone()),
                 What::Pane(_) | What::Frame(_) => match &p.notice {
                     Some(notice) => {
                         let mut n = nk_a11y::Node::new(
@@ -2603,7 +2604,11 @@ impl ViewState {
             };
             let parent = std::iter::successors(p.parent, |&q| self.placed[q].parent)
                 .filter(|&q| match &self.placed[q].what {
-                    What::Pane(_) | What::Frame(_) | What::Scroll { .. } | What::ListBox(_) => true,
+                    What::Pane(_)
+                    | What::Frame(_)
+                    | What::Scroll { .. }
+                    | What::ListBox(_)
+                    | What::Region(..) => true,
                     What::Control(_) => self.placed[q]
                         .part()
                         .is_some_and(|part| part.component().holds_controls()),
@@ -2723,7 +2728,8 @@ impl ViewState {
                 | What::Frame(_)
                 | What::Scroll { .. }
                 | What::Control(_)
-                | What::ListBox(_) => true,
+                | What::ListBox(_)
+                | What::Region(..) => true,
                 What::Text { .. } => p.control.is_none(),
                 What::Drawing(part) => {
                     let c = part.component();

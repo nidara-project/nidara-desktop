@@ -72,6 +72,14 @@ pub(crate) fn tokens() -> Tokens {
             &set,
         )
         .unwrap(),
+        structure: crate::tokens::structure_from(
+            &serde_json::from_str::<serde_json::Value>(include_str!(
+                "../../../tokens/structure.json"
+            ))
+            .unwrap()["default"],
+            &set,
+        )
+        .unwrap(),
         adaptive: crate::tokens::adaptive_from(
             &serde_json::from_str::<serde_json::Value>(include_str!(
                 "../../../tokens/adaptive.json"

@@ -97,21 +97,22 @@ pub use view::{
 /// building one.
 pub mod node {
     pub use crate::view::{
-        Control, Deck, Frame, Grid, Group, Icon, Overlay, Reveal, Scroll, Stack, Text,
+        Control, Deck, Frame, Grid, Group, Icon, Overlay, Region, RegionRole, Reveal, Scroll,
+        Stack, Text,
     };
 }
 mod widgets;
 pub use widgets::{
-    Adaptive, Arrangement, Avatar, Badge, Button, CheckButton, ColorEditor, ColorEditorLabels,
-    ColorSwatches, Column, ControlArea, ControlRange, CountBadge, Crop, DeckPage, DrawingArea,
-    DropDown, EmptyState, Entry, EntryState, EntryText, Expander, FontButton, Frame, Grid, Group,
-    Image, ImageCropper, InlineFeedback, Label, LevelBar, Link, ListBox, ListBoxOption, ListRow,
-    ListView, MenuButton, MenuItem, MenuSeparator, NavigationPage, NavigationStack, NumberField,
-    Overlay, PageDeck, PasswordEntry, Picture, PictureGrid, Placeholder, PopoverButton,
-    ProgressBar, Revealer, Row, Scroll, SearchEntry, SegmentedControl, Separator, Shape,
-    ShortcutHint, SidebarEntry, SidebarList, Slider, SliderEnd, SliderRange, Spacer, Spinner,
-    Switch, Tab, TabButton, TabView, Table, TimeField, Toast, ToastOverlay, Widget, hand_over,
-    prelude,
+    ActionBar, Adaptive, Arrangement, Avatar, Badge, Button, CheckButton, ColorEditor,
+    ColorEditorLabels, ColorSwatches, Column, ComboBox, ControlArea, ControlRange, CountBadge,
+    Crop, DeckPage, DrawingArea, DropDown, EmptyState, Entry, EntryState, EntryText, Expander,
+    FlowBox, FontButton, Frame, Grid, Group, Image, ImageCropper, InlineFeedback, Label, LevelBar,
+    Link, ListBox, ListBoxOption, ListRow, ListView, MenuButton, MenuItem, MenuSeparator,
+    NavigationPage, NavigationStack, NumberField, Overlay, PageDeck, Paned, PasswordEntry, Picture,
+    PictureGrid, Placeholder, PopoverButton, ProgressBar, Revealer, Row, Scroll, SearchEntry,
+    SegmentedControl, Separator, Shape, ShortcutHint, SidebarEntry, SidebarList, Slider, SliderEnd,
+    SliderRange, Spacer, Spinner, Switch, Tab, TabButton, TabView, Table, TimeField, Toast,
+    ToastOverlay, Widget, hand_over, prelude,
 };
 pub use window::{Window, WindowContent, WindowStyle};
 mod window_appearance;
@@ -148,11 +149,15 @@ mod long_list_tests;
 mod painted_tests;
 
 #[cfg(test)]
+mod combo_box_tests;
+#[cfg(test)]
 mod display_tests;
 #[cfg(test)]
 mod number_field_tests;
 #[cfg(test)]
 mod popover_tests;
+#[cfg(test)]
+mod structure_tests;
 #[cfg(test)]
 mod tab_overview_tests;
 #[cfg(test)]
