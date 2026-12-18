@@ -722,6 +722,16 @@ widget!(
     /// Tiles on a grid of square cells: `columns` cells of `unit`, `gap` apart (`Gtk.Grid`).
     Grid
 );
+widget!(
+    /// Direct children anchored to their parent or to siblings by key.
+    ConstraintLayout
+);
+impl ConstraintLayout {
+    /// Reject ambiguous keys, unknown siblings and cycles before building a node.
+    pub fn new(key: impl Into<Key>, items: Vec<crate::constraint::Item>) -> Result<Self, String> {
+        Ok(Self(Node::new(key, Kind::Constraints(items.try_into()?))))
+    }
+}
 impl Grid {
     pub fn new(key: impl Into<Key>, columns: usize, unit: f64, gap: f64, cells: Vec<Cell>) -> Self {
         Self(Node::grid(key, columns, unit, gap, cells))

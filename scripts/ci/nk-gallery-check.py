@@ -33,7 +33,7 @@ PAGES = [('status', 'Status'), ('button', 'Button'), ('switch', 'Switch'),
          ('check', 'Checkbox and radio'), ('dropdown', 'Dropdown'),
          ('segmented', 'Segmented control'), ('swatches', 'Colour swatches'), ('row', 'List row'), ('slider', 'Slider'),
          ('glass', 'Frames: glass and painted'), ('text', 'Text'), ('icons', 'Icons'), ('pictures', 'Pictures'),
-         ('layout', 'Layout'), ('scroll', 'Scroll'), ('overlay', 'Overlay'), ('grid', 'Grid'),
+         ('layout', 'Layout'), ('scroll', 'Scroll'), ('overlay', 'Overlay'), ('constraints', 'Constraint layout'), ('grid', 'Grid'),
          ('reveal', 'Reveal'), ('disclosure', 'Disclosure'), ('entry','Text field'), ('search','Search'), ('list','Long list')]
 if os.environ.get('NK_GALLERY_TEST') == 'vkms':
     # Only the disposable hyalo-smoke container's unprivileged test session.
@@ -674,6 +674,41 @@ def click_pilot_row(row, title):
     PIPE.flush()
 
 
+def run_constraints(directory):
+    with gallery_pilot(directory, 'constraints', None, TITLE) as root:
+        def button(name):
+            return find(root, name, Atspi.Role.PUSH_BUTTON)
+
+        def bounds(node):
+            return node.get_component_iface().get_extents(Atspi.CoordType.WINDOW)
+
+        def check_row(title, toggle):
+            nodes = [button('Reset'), find(root, title), button(toggle)]
+            if not all(nodes):
+                return None
+            left, middle, right = map(bounds, nodes)
+            if not (left.width > 0 and middle.width > 0 and right.width > 0
+                    and left.x + left.width < middle.x
+                    and middle.x + middle.width < right.x):
+                return None
+            return left.x, right.x + right.width
+
+        short = 'Design review'
+        long = 'Design review for the next desktop release'
+        show = 'Show full document title'
+        pump(.4)
+        edges = barrier(lambda: check_row(short, show), 'title between buttons')
+        click_pilot_row(button(show), TITLE)
+        barrier(lambda: check_row(long, 'Shorten title') == edges, 'outer edges stay anchored')
+        pump(.4)  # The reader tree can update before the new frame reaches Hyalo.
+        ipc('screenshot', directory / 'constraints.png')
+        if not button('Reset').get_action_iface().do_action(0):
+            raise OracleFailure('reader could not reset the title')
+        barrier(lambda: check_row(short, show) == edges, 'reader restored original layout')
+        print('constraint layout geometry, pointer and reader PASS', flush=True)
+        return 'PASS'
+
+
 def run_menu_bar(directory):
     with gallery_pilot(directory, 'menu', None, TITLE) as root:
         bar = barrier(lambda: find(root, 'Application menus', Atspi.Role.MENU_BAR), 'menu bar')
@@ -969,6 +1004,7 @@ output = ipc('outputs')['outputs'][0]
 results = {}
 started = time.monotonic()
 pilot_check = next((check for flag, check in (
+    ('NK_GALLERY_CONSTRAINTS', run_constraints),
     ('NK_GALLERY_MENU_BAR', run_menu_bar),
     ('NK_GALLERY_AUXILIARY', run_auxiliary),
     ('NK_GALLERY_PLAIN_NOTES', run_plain_notes),

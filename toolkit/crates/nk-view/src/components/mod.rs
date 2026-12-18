@@ -943,6 +943,11 @@ impl StateStore {
                         walk(&mut l.child, look, store, live, text);
                     }
                 }
+                Kind::Constraints(g) => {
+                    for c in &mut g.items {
+                        walk(&mut c.child, look, store, live, text);
+                    }
+                }
                 Kind::Grid(g) => {
                     for c in &mut g.cells {
                         walk(&mut c.child, look, store, live, text);

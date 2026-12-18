@@ -3,6 +3,7 @@
 //! the text layout paint will use; then it is placed. The placed rectangles feed paint,
 //! hit-testing, semantics and the material, so nothing computes a position twice.
 use crate::components::{ComponentContext, FrameSpec, Part};
+use crate::constraint::Direction;
 use crate::tokens::Spacing;
 use crate::view::Place;
 use crate::view::{Align, Axis, Control, Corner, Icon, Ink, Justify, Key, Kind, Node, Stack};
@@ -327,6 +328,7 @@ pub(crate) struct Measure {
     /// A row that wraps (`Stack::wrap`): each child's line, as its left and top inside the
     /// padding and the line's height.
     flow: Vec<[f64; 3]>,
+    constraints: Option<Rc<[crate::constraint::Plan; 2]>>,
     /// How much height it can give up when its column runs short: its scroll regions'.
     give: f64,
 }
@@ -367,6 +369,7 @@ fn child_at(node: &Node, index: usize) -> Option<&Node> {
             0 => Some(&n.base),
             i => n.layers.get(i - 1).map(|l| &l.child),
         },
+        Kind::Constraints(g) => g.items.get(index).map(|c| &c.child),
         Kind::Grid(n) => n.cells.get(index).map(|c| &c.child),
         Kind::Control(n) if index == 0 => Some(&n.child),
         Kind::Drawing(n) if index == 0 => Some(&n.child),
@@ -609,6 +612,7 @@ impl Layouter<'_> {
             children: [c].into(),
             cross: vec![],
             flow: vec![],
+            constraints: None,
         }
     }
     fn natural(&mut self, n: &Node) -> f64 {
@@ -633,6 +637,14 @@ impl Layouter<'_> {
             Kind::Reveal(r) => self.natural(&r.child),
             Kind::Scroll(sc) => self.natural(&sc.child),
             Kind::Overlay(o) => self.natural(&o.base),
+            Kind::Constraints(g) => {
+                let sizes = g
+                    .items
+                    .iter()
+                    .map(|c| self.natural(&c.child))
+                    .collect::<Vec<_>>();
+                g.solve(Direction::Across, self.spacing, &sizes).minimum
+            }
             Kind::Grid(g) => g.span(g.columns),
             Kind::Drawing(d) => {
                 let f = d.part.component().frame(self.look);
@@ -674,6 +686,14 @@ impl Layouter<'_> {
             Kind::Reveal(r) => self.min(&r.child),
             Kind::Scroll(sc) => self.min(&sc.child),
             Kind::Overlay(o) => self.min(&o.base),
+            Kind::Constraints(g) => {
+                let sizes = g
+                    .items
+                    .iter()
+                    .map(|c| self.min(&c.child))
+                    .collect::<Vec<_>>();
+                g.solve(Direction::Across, self.spacing, &sizes).minimum
+            }
             Kind::Grid(g) => g.span(g.columns),
             Kind::Placeholder(_) => 0.,
             Kind::Stack(s) => {
@@ -749,6 +769,7 @@ impl Layouter<'_> {
             children: Rc::default(),
             cross: vec![],
             flow: vec![],
+            constraints: None,
             give: 0.,
         };
         match &n.kind {
@@ -801,6 +822,7 @@ impl Layouter<'_> {
                     children: [c].into(),
                     cross: vec![],
                     flow: vec![],
+                    constraints: None,
                 }
             }
             Kind::Frame(p) => {
@@ -813,6 +835,7 @@ impl Layouter<'_> {
                     children: [c].into(),
                     cross: vec![],
                     flow: vec![],
+                    constraints: None,
                 }
             }
             Kind::Scroll(sc) => {
@@ -826,6 +849,7 @@ impl Layouter<'_> {
                     children: [c].into(),
                     cross: vec![],
                     flow: vec![],
+                    constraints: None,
                 }
             }
             Kind::Placeholder(h) => leaf(0., self.up(*h), None),
@@ -857,6 +881,7 @@ impl Layouter<'_> {
                     children: children.into(),
                     cross: vec![],
                     flow: vec![],
+                    constraints: None,
                 }
             }
             Kind::Reveal(r) => {
@@ -869,6 +894,7 @@ impl Layouter<'_> {
                     children: [c].into(),
                     cross: vec![],
                     flow: vec![],
+                    constraints: None,
                     give: 0.,
                 }
             }
@@ -876,6 +902,49 @@ impl Layouter<'_> {
                 self.measure_frame(&ctl.child, width, self.control_frame(ctl), prior(0))
             }
 
+            Kind::Constraints(g) => {
+                let widths = g
+                    .items
+                    .iter()
+                    .map(|c| {
+                        let w = self.natural(&c.child);
+                        self.up(w)
+                    })
+                    .collect::<Vec<_>>();
+                let x = g.solve(Direction::Across, self.spacing, &widths);
+                let children = g
+                    .items
+                    .iter()
+                    .enumerate()
+                    .map(|(i, c)| self.measure(&c.child, x.interval(i, width).1, prior(i)))
+                    .collect::<Vec<_>>();
+                // A collapsed interval cannot show text. Its zero-width wrap
+                // must not push the next row down by one line per character.
+                let heights = children
+                    .iter()
+                    .enumerate()
+                    .map(|(i, m)| {
+                        if x.interval(i, width).1 == 0.
+                            && matches!(g.items[i].across, crate::constraint::Rule::Between(..))
+                        {
+                            0.
+                        } else {
+                            m.h
+                        }
+                    })
+                    .collect::<Vec<_>>();
+                let y = g.solve(Direction::Down, self.spacing, &heights);
+                Measure {
+                    w: width,
+                    h: self.up(y.minimum),
+                    first_line: None,
+                    children: children.into(),
+                    cross: vec![],
+                    flow: vec![],
+                    constraints: Some(Rc::new([x, y])),
+                    give: 0.,
+                }
+            }
             Kind::Grid(g) => {
                 // Its size is its cells'; each tile is measured at the width it spans.
                 let children = g
@@ -891,6 +960,7 @@ impl Layouter<'_> {
                     children: children.into(),
                     cross: vec![],
                     flow: vec![],
+                    constraints: None,
                     give: 0.,
                 }
             }
@@ -947,6 +1017,7 @@ impl Layouter<'_> {
                     children: children.into(),
                     cross: vec![],
                     flow,
+                    constraints: None,
                     give: 0.,
                 }
             }
@@ -1031,6 +1102,7 @@ impl Layouter<'_> {
                     children: children.into(),
                     cross,
                     flow: vec![],
+                    constraints: None,
                     give: 0.,
                 }
             }
@@ -1066,6 +1138,7 @@ impl Layouter<'_> {
                     children: children.into(),
                     cross: vec![],
                     flow: vec![],
+                    constraints: None,
                 }
             }
         }
@@ -1135,7 +1208,7 @@ impl Layouter<'_> {
             },
             Kind::Drawing(d) => What::Drawing(d.part.clone()),
             Kind::Placeholder(_) => What::Spacer,
-            Kind::Overlay(_) | Kind::Grid(_) => What::Stack,
+            Kind::Overlay(_) | Kind::Grid(_) | Kind::Constraints(_) => What::Stack,
             Kind::Scroll(s) => What::Scroll {
                 offset: 0.,
                 content: m.children[0].h,
@@ -1272,6 +1345,22 @@ impl Layouter<'_> {
                         }
                     };
                     self.place(&l.child, lm, [x, y, w, h], inner, out);
+                }
+            }
+            Kind::Constraints(g) => {
+                let [across, down] = m.constraints.as_deref().expect("measured constraints");
+                for (i, (c, cm)) in g.items.iter().zip(m.children.iter()).enumerate() {
+                    let (x, w) = across.interval(i, r[2]);
+                    let (y, h) = down.interval(i, r[3]);
+                    let area = [r[0] + x, r[1] + y, w, h];
+                    let bounds = if inner.exact { area } else { self.snap(area) };
+                    inner.clip = Some(match ctx.clip {
+                        Some(parent) => {
+                            intersect(parent, bounds).unwrap_or([bounds[0], bounds[1], 0., 0.])
+                        }
+                        None => bounds,
+                    });
+                    self.place(&c.child, cm, area, inner, out);
                 }
             }
             Kind::Grid(g) => {
