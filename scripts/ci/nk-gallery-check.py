@@ -671,6 +671,56 @@ def click_pilot_row(row, title):
     PIPE.flush()
 
 
+def run_auxiliary(directory):
+    title = 'Page inspector'
+    with gallery_pilot(directory, 'window', 'Open inspector', title) as inspector:
+        pid = inspector.get_process_id()
+        root = barrier(lambda: app_tree(pid), 'owner accessible')
+
+        def windows(name):
+            return [w for w in ipc('windows')['windows']
+                    if w['pid'] == pid and w['title'] == name]
+
+        def press(node, name):
+            button = barrier(lambda: find(node, name, Atspi.Role.PUSH_BUTTON), name)
+            if not button.get_action_iface().do_action(0):
+                raise OracleFailure(f'inspector action failed: {name}')
+
+        def linked():
+            owners, children = windows(TITLE), windows(title)
+            return (len(owners) == len(children) == 1
+                    and children[0]['parent'] == owners[0]['id']
+                    and children[0]['floating'] and children[0])
+
+        def closed():
+            return not windows(title) and not app_tree(pid, title) and windows(TITLE)
+
+        first = barrier(linked, 'one floating inspector owned by the gallery')
+        press(inspector, 'Show details')
+        barrier(lambda: find(inspector, 'Page ID: window'), 'inspector action')
+        ipc('do', 'focus-window ' + str(first['parent']))
+        barrier(lambda: windows(TITLE)[0]['focused'], 'owner accepts focus')
+        for code, page in [(109, 'button'), (104, 'window')]:
+            PIPE.write(f'keydown 29\nkey {code}\nkeyup 29\n')
+            PIPE.flush()
+            barrier(lambda: find(inspector, f'Page ID: {page}'), f'inspector follows {page}')
+        press(root, 'Open inspector')
+        barrier(lambda: any(w['focused'] for w in windows(title)), 'repeat focuses inspector')
+        if barrier(linked, 'still linked')['id'] != first['id']:
+            raise OracleFailure('repeat replaced the inspector')
+        ipc('screenshot', directory / 'inspector.png')
+        pilot_key(1)
+        barrier(closed, 'Escape closes only the inspector')
+        press(root, 'Open inspector')
+        barrier(linked, 'inspector reopens')
+        fresh = barrier(lambda: app_tree(pid, title), 'new inspector accessible')
+        barrier(lambda: find(fresh, 'Show details'), 'fresh inspector model')
+        press(root, 'Close inspector')
+        barrier(closed, 'owner closes inspector')
+        print('auxiliary parent, focus, live navigation, Escape, reopen and close PASS', flush=True)
+        return 'PASS'
+
+
 def run_plain_notes(directory):
     with gallery_pilot(directory, 'plain-notes', 'Open notes list', 'Plain notes list') as pilot:
 
@@ -839,6 +889,7 @@ output = ipc('outputs')['outputs'][0]
 results = {}
 started = time.monotonic()
 pilot_check = next((check for flag, check in (
+    ('NK_GALLERY_AUXILIARY', run_auxiliary),
     ('NK_GALLERY_PLAIN_NOTES', run_plain_notes),
     ('NK_GALLERY_HIPSTAPAPER', run_hipstapaper),
 ) if os.environ.get(flag) == '1'), None)

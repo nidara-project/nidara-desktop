@@ -2874,9 +2874,7 @@ flow box whose children are chosen (`Gtk.FlowBox`'s selection; `nk::PictureGrid`
 selectable grid); a combo box that filters its list as one types, or completes inline
 (`Gtk.EntryCompletion`); its list leaving the keyboard in the field while it is open.
 
-**The auxiliary window is not in this batch.** It needs a second toplevel that runs beside the
-first, not modally: today a process's windows run one at a time (`nk_wayland::run_dialog` nests
-the dialog's loop in its parent's), the same limit #1187's two document windows meet.
+Modeless companions are covered in §40. Independent document lifetimes remain part of #1187.
 
 ## 38. Calendar (#1370)
 
@@ -2934,3 +2932,30 @@ nk::TextView::new("note/body", "Note", "note-edit", &model.note)
 - This is for notes. Each edit still shapes the document and returns its
   full string. Rich text, attachments, document storage and general MIME
   negotiation are separate work.
+
+## 40. Auxiliary windows (#1370)
+
+Keep one `nk::AuxiliaryWindow::default()` per inspector or palette in the owner model.
+Both windows receive input and run their own `WindowModel`. The app decides what they
+share. The gallery [page inspector](gallery/src/inspector.rs) follows the owner's
+current page and keeps its own details toggle.
+
+Inside `WindowModel::activate`, pass the action's `&mut nk::ActivationRequest` to
+`self.inspector.present(request, "Inspector", (420, 300), Inspector::default)`.
+The factory crosses threads and builds the model on the child's thread. Repeating
+the action requests focus for the existing window subject to compositor policy.
+A host driving a surface directly can use `open` and forward a fresh activation
+token to `activate` when `open` returns `Ok(false)`.
+
+Collect `Some(result)` from `self.inspector.poll()` in the owner's `poll` to report
+asynchronous startup failures or completion. Escape, the window close button and
+`request_close()` all go through the child's cancellable `close_requested`.
+Dropping the handle or destroying the owner ends the companion unconditionally.
+Keep unsaved work in the owner and resolve it before accepting the owner's close.
+
+The child inherits the app ID, uses a separate Wayland connection and imports
+the parent's xdg-foreign-v2 handle before mapping. Missing protocol support or a
+rejected import fails the launch. The child never requests a modal hint.
+Use `NK_GALLERY_AUXILIARY=1 toolkit/gallery/check-headless.sh` for the two-scale
+reader and focus check. The private close harness also keeps the process and handle
+alive after owner teardown to detect an orphaned child.

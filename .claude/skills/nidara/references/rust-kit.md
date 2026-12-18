@@ -37,6 +37,12 @@ until #1072. `toolkit/CONTRACT.md` → "The platform".
 
 ## Shell views (nk-view)
 
+For a modeless inspector or palette (VIEW.md §40), keep an `nk::AuxiliaryWindow` in
+the owner model. Use `present` from `activate`, collect completion with `poll` and use
+`request_close` for a cancellable close. Owner teardown ends the companion. Its
+`WindowModel` runs on another thread and needs xdg-foreign-v2. See the gallery's
+Window page and `NK_GALLERY_AUXILIARY=1 toolkit/gallery/check-headless.sh`.
+
 For a desktop layer, use `nk::ShellSurface` as the host (VIEW.md §2b). For a model-driven
 panel, pass `nk::ShellSurfaceOptions` and a `nk::ShellSurfaceModel` to `nk::run_shell_surface`.
 Import `ShellSurfaceSpec`, placement, keyboard and output types from `nk::layer`.

@@ -17,7 +17,7 @@ pub use modal::ModalRunError;
 mod foreign;
 mod ime;
 mod keyboard;
-pub use foreign::ForeignParent;
+pub use foreign::{AuxiliaryParent, ForeignParent};
 mod bounded_popup;
 mod clipboard;
 mod popup;
@@ -1629,7 +1629,53 @@ pub fn run_foreign_dialog(
         None,
         None,
         None,
-        Some((handle, modal)),
+        Some(ForeignRole::Portal { handle, modal }),
+    )
+    .map(|_| ())
+    .map_err(String::from)
+}
+
+enum ForeignRole<'a> {
+    Portal {
+        handle: Option<&'a str>,
+        modal: bool,
+    },
+    Auxiliary {
+        handle: &'a str,
+        owner: std::sync::Weak<()>,
+    },
+}
+
+/// Run on the auxiliary's thread. Unlike a portal dialog it must never fall
+/// back to an independent window when the parent cannot be imported.
+pub fn run_auxiliary(
+    app: impl Application,
+    mut options: Options<'_>,
+    parent: AuxiliaryParent,
+    wake: WakeSource,
+) -> Result<()> {
+    options.app_id = parent.app_id;
+    let id = parent
+        .handle
+        .recv_timeout(std::time::Duration::from_secs(5))
+        .map_err(|e| format!("auxiliary parent export: {e}"))?;
+    let handle = id
+        .strip_prefix("wayland:")
+        .ok_or("invalid auxiliary parent")?;
+    if parent.owner.upgrade().is_none() {
+        return Ok(());
+    }
+    run_inner(
+        app,
+        options,
+        Instant::now(),
+        None,
+        None,
+        Some(Root::Toplevel(Some(wake))),
+        Some(ForeignRole::Auxiliary {
+            handle,
+            owner: parent.owner,
+        }),
     )
     .map(|_| ())
     .map_err(String::from)
@@ -1674,7 +1720,7 @@ fn run_inner(
     mut parent: Option<&mut Surface>,
     popup_options: Option<(PopupPlacement, Option<u32>)>,
     mut root: Option<Root>,
-    foreign_dialog: Option<(Option<&str>, bool)>,
+    foreign_role: Option<ForeignRole<'_>>,
 ) -> RunResult<u32> {
     let own = match &root {
         Some(Root::Layer(spec, _)) => spec.output.as_ref().map(|o| o.connection.clone()),
@@ -1884,7 +1930,8 @@ fn run_inner(
         1
     );
     let modal_manager = if popup_options.is_none()
-        && (parent.is_some() || foreign_dialog.is_some_and(|(_, modal)| modal))
+        && (parent.is_some()
+            || matches!(foreign_role, Some(ForeignRole::Portal { modal: true, .. })))
     {
         Some(bind!(modal::XdgWmDialogV1, 1).ok_or("modal dialog requires xdg_wm_dialog_v1")?)
     } else {
@@ -1949,7 +1996,15 @@ fn run_inner(
             // application window's historical 400x300 floor.
             top.set_parent(parent.toplevel.as_ref());
         }
-        if let Some((Some(handle), _)) = foreign_dialog {
+        let handle = match foreign_role {
+            Some(ForeignRole::Portal { handle, .. }) => handle,
+            Some(ForeignRole::Auxiliary { handle, owner }) => {
+                w.foreign.owner = Some(owner);
+                Some(handle)
+            }
+            None => None,
+        };
+        if let Some(handle) = handle {
             if let Some(importer) = bind!(
                 wayland_protocols::xdg::foreign::zv2::client::zxdg_importer_v2::ZxdgImporterV2,
                 1
@@ -1966,6 +2021,9 @@ fn run_inner(
                     if let Some(imported) = w.foreign.imported.take() {
                         imported.destroy();
                     }
+                    if w.foreign.owner.is_some() {
+                        return Err("auxiliary parent no longer available".into());
+                    }
                     eprintln!(
                         "nk-wayland: portal parent could not be imported; opening without a parent"
                     );
@@ -1973,6 +2031,9 @@ fn run_inner(
                     imported.set_parent_of(&surface);
                 }
             } else {
+                if w.foreign.owner.is_some() {
+                    return Err("auxiliary window requires xdg-foreign-v2 importer".into());
+                }
                 eprintln!(
                     "nk-wayland: compositor cannot import portal parents; opening without a parent"
                 );
@@ -2051,6 +2112,15 @@ fn run_loop(
     // What a batch still held when the app closed: its requests' terminals still count.
     let mut rest = Vec::new();
     while !w.closed {
+        // Some compositors clear the relation without sending imported.destroyed.
+        if w.foreign
+            .owner
+            .as_ref()
+            .is_some_and(|owner| owner.upgrade().is_none())
+        {
+            w.close();
+            break;
+        }
         w.poll_close();
         if w.closed {
             break;

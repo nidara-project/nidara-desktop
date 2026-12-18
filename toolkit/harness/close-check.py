@@ -54,6 +54,16 @@ def run(case, control):
         try:
             wait(lambda: len(current := windows()) == 1 and current[0]["focused"], "toplevel did not map")
             parent = windows()[0]["id"]
+            if case == "auxiliary":
+                # The child connects directly, so its peer PID is the test binary's.
+                control.write("key 15\nkey 28\n")
+                wait(lambda: any(w["pid"] == app.pid and w["parent"] == parent
+                                 and w["title"] == "Inspector" and w["focused"]
+                                 for w in ipc("windows")["windows"]), "auxiliary did not map")
+                close(parent)
+                assert app.wait(timeout=8) == 0 and "AUXILIARY_ENDED" in log.read_text(), log.read_text()
+                print("PASS auxiliary: owner teardown ends the child loop", flush=True)
+                return
             if case == "standalone":
                 close(parent)
                 wait(lambda: "CHILD_CANCEL 1" in log.read_text(), "dialog must be able to refuse")
@@ -128,7 +138,7 @@ with open(os.environ["HYALO_CONTROL"], "w", buffering=1) as control:
                                 Path("/usr/libexec/at-spi2-registryd")) if p.exists())
     reader = subprocess.Popen([registry])
     try:
-        for scenario in ("child", "repeat", "independent", "final", "loss", "standalone", "model"):
+        for scenario in ("child", "repeat", "independent", "final", "loss", "standalone", "model", "auxiliary"):
             run(scenario, control)
     finally:
         reader.terminate()
