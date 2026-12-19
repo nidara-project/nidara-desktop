@@ -40,6 +40,12 @@ def measurement(item, finding):
         return {}
     result = {k: [round(v, 2) for v in item[k]]
               for k in ('box', 'ring', 'ring_visible') if item.get(k)}
+    proof = item.get('paint', {})
+    if 'ink_px' in proof:
+        result['ink_size_px'] = proof['ink_px'][2:]
+    for k in ('error_px', 'inset'):
+        if k in proof:
+            result[k] = proof[k]
     if finding and 'delta' in finding:
         result['delta'] = finding['delta']
     return result
@@ -67,6 +73,10 @@ def comparable(old, new, left, right, code):
         return 'size'
     if not left or not right:
         return 'target'
+    if code == 'field-capsule' and not all('capsule' in i.get('paint', {}) for i in (left, right)):
+        return 'pixels'
+    if bool(left.get('paint')) != bool(right.get('paint')):
+        return 'pixels'
     if code.startswith('agent-') and any(s['frame'].get('agent') != 'observed' for s in (old, new)):
         return 'agent'
     if (code.startswith('agent-') or code in {'focus-mismatch', 'no-action', 'no-name',
@@ -126,7 +136,7 @@ def review_notes(samples, groups, labels):
     by_sample = index(samples)
     lines = ['# Revisión visual del toolkit · #1370', '',
              f'{len(samples)} capturas · {len(groups)} grupos de observaciones.',
-             'Las medidas se expresan en unidades lógicas. Revisar cada caso antes de abrir una incidencia.', '']
+             'Las medidas sin indicación de px se expresan en unidades lógicas. Revisar cada caso antes de abrir una incidencia.', '']
     for group in groups:
         occurrences = group['occurrences']
         example = max(occurrences, key=lambda o: abs(o.get('delta', 0)))
@@ -148,8 +158,13 @@ def review_notes(samples, groups, labels):
                       f"1. Ejecutar `scripts/dev/inspect-gallery{mode}` en Hyalo privado.",
                       f"2. Seleccionar `{safe(example['page'])}` a {example['scale']}×.",
                       f"3. {sample['reproduce']}", ''])
+        if item and item.get('paint'):
+            lines.extend(['4. Ejecutar `python3 -B scripts/dev/visual-inspector/review.py --pixels '
+                          '--out NUEVO INFORME` con las rutas de salida y de entrada.', ''])
         if metrics:
-            names = dict(box='Caja', delta='Diferencia', ring='Anillo', ring_visible='Parte visible')
+            names = dict(box='Caja', delta='Diferencia', ring='Anillo', ring_visible='Parte visible',
+                         ink_size_px='Tamaño pintado (px)', error_px='Error del contorno (px)',
+                         inset='Desfase de los textos')
             lines.append(' · '.join(f'{names[name]} `{value}`' for name, value in metrics.items()))
             lines.append('')
         links = {}

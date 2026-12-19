@@ -167,12 +167,23 @@ def load_run(directory):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Review completed private inspector runs offline')
     parser.add_argument('runs', nargs='+', type=Path)
+    parser.add_argument('--pixels', action='store_true',
+                        help='Measure synthetic field contours and ink bounds offline (pycairo)')
     parser.add_argument('--baseline', type=Path, help='Previous report directory to compare')
     parser.add_argument('--out', required=True, type=Path)
     args = parser.parse_args()
     os.umask(0o077)
     frames = [s for run in args.runs for s in load_run(run)]
     previous = load_run(args.baseline) if args.baseline else None
+    if args.pixels:
+        import paint
+        try:
+            for sample in frames + (previous or []):
+                paint.analyze(sample)
+        except ModuleNotFoundError as error:
+            if error.name != 'cairo':
+                raise
+            parser.error('--pixels requires pycairo')
     args.out.mkdir(mode=0o700)
     write_report(args.out, frames, previous)
     print(args.out / 'index.html')

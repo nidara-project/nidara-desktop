@@ -66,6 +66,14 @@ summary{padding:12px 16px;cursor:pointer;font-weight:600}
 #changes>div{padding:10px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
 #changes a{color:var(--accent);font-weight:600}
 #changes small{display:block}
+#paint{margin:0 0 12px}
+#paint summary{font-weight:600}
+#paint-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(205px,100%),1fr));gap:10px;padding:0 12px 12px}
+#paint-grid button{border:1px solid var(--line);border-radius:8px;padding:10px;overflow:hidden}
+#paint-grid small{display:block}
+#paint-grid .crop{overflow:hidden;margin:8px 0;background:#edf0f2;border-radius:4px;position:relative}
+.crop img{position:absolute;max-width:none;image-rendering:pixelated}
+.crop span{position:absolute;outline:1px dashed #e34274;outline-offset:1px}
 </style>
 <header><b>Nidara Kit　/　Inspector visual</b><span>Hyalo privado · AT-SPI</span></header>
 <main>
@@ -83,6 +91,7 @@ summary{padding:12px 16px;cursor:pointer;font-weight:600}
 <section>
 <div id="compare"><p id="reproduce"></p><button id="toggle" aria-pressed="false"></button></div>
 <div id="sequence" aria-label="Secuencia de foco"></div>
+<details id="paint" hidden><summary id="paint-title"></summary><div id="paint-grid"></div></details>
 <div id="pair">
 <div id="previous" hidden><p id="before"></p><div class="viewport"><div id="prior-stage"><img id="baseline" alt="Captura de referencia"></div></div></div>
 <div><p id="after" hidden></p><div class="viewport"><div id="stage"><img id="image" alt="Captura actual"><div id="marks"></div></div></div></div>
@@ -118,7 +127,7 @@ function runs(){
  const data=JSON.parse(byId('run-data').textContent);
  if(!data)return;
  const labels={new:'Nuevas',changed:'Medida distinta',absent:'Ya no observadas',unknown:'Sin comparar',same:'Se mantienen'};
- const reasons={sample:'Sin captura equivalente',target:'Sin elemento visible e inequívoco',
+ const reasons={pixels:'Sin medición de píxeles equivalente',sample:'Sin captura equivalente',target:'Sin elemento visible e inequívoco',
   size:'Cambió el tamaño de la ventana',rules:'Versiones distintas de las reglas',
   agent:'Sin medición del agente en ambas capturas',outline:'Falta el contorno del foco',
   focus:'Cambió el foco',binding:'Falta el enlace con AT-SPI',reference:'Falta una referencia equivalente'};
@@ -135,6 +144,9 @@ function runs(){
  function measure(m){
   if(!m.box)return '—';
   let text='['+fmt(m.box)+']';
+  if(m.ink_size_px)text+=' · Pintado '+m.ink_size_px.join(' × ')+' px';
+  if(m.inset!=null)text+=' · Desfase '+m.inset;
+  if(m.error_px!=null)text+=' · Error '+m.error_px+' px';
   if(m.delta!=null)text+=' · Δ '+m.delta;
   if(m.ring)text+=' · Anillo ['+fmt(m.ring)+'] → ['+fmt(m.ring_visible)+']';
   return text;
@@ -171,10 +183,10 @@ function overview(){
    const sample=samples.find(s=>s.page===item.page&&s.frame.scale===item.scale);
    const link=add(row,'a',sample.title+' · '+Math.round(item.scale*100)+' %'+
     (item.delta==null?'':' · '+item.delta+' u.'));
-   link.href=item.link;
+   link.href=item.link+(group.code==='field-capsule'?'&pixels=1':'');
    link.onclick=()=>{
     byId('overview').open=false;
-    if(location.hash===item.link)navigate(item.link);
+    if(location.hash===link.hash)navigate(link.hash);
    };
   }
  }
@@ -238,7 +250,7 @@ function choose(n){
  add(detail,'b',n.ref+' · '+(n.name||n.role));
  const anchor=add(detail,'a','Enlace a esta selección');
  anchor.style.marginLeft='12px';
- anchor.href='#'+new URLSearchParams({page:current.page,scale,ref:n.ref,compare:paired&&comparison?'1':'0',overlay:Number(overlay.checked),zoom:Number(byId('zoom').checked)});
+ anchor.href='#'+new URLSearchParams({page:current.page,scale,ref:n.ref,compare:paired&&comparison?'1':'0',overlay:Number(overlay.checked),zoom:Number(byId('zoom').checked),pixels:Number(byId('paint').open)});
  const k=n.key?n:kit.find(i=>i.ref===n.kit);
  const a=n.key?current.nodes.find(i=>i.ref===n.atspi):n;
  if(k){
@@ -294,6 +306,48 @@ function list(){
   row.onclick=()=>choose(n);
  }
 }
+function paintEvidence(){
+ const panel=byId('paint'), results=current.frame.paint;
+ panel.hidden=!results;
+ if(!results)return;
+ const grid=byId('paint-grid');grid.replaceChildren();
+ const count=Object.values(results).filter(v=>v==='measured').length;
+ byId('paint-title').textContent='Píxeles de la captura · '+count+' de '+Object.keys(results).length+' mediciones';
+ const labels={'polkit/icon':'Candado','polkit/input/mock':'Campo simulado','dialog/response/cancel':'Botón Cancelar',
+  'probe/0/title':'Título del grupo','probe/0/0/title':'Texto de la fila'};
+ const texts=kit.filter(i=>i.key.startsWith('probe/')&&i.paint?.ink_px).map(i=>i.paint.ink_px);
+ const skip={clipped:'Recorte parcial',missing:'Sin elemento único',uncertain:'Contorno o contraste incierto'};
+ for(const [key,status] of Object.entries(results)){
+  const card=add(grid,'button',labels[key]||key);
+  const item=kit.find(i=>i.key===key&&i.ref.startsWith('kit/page/'));
+  card.disabled=!item||status==='missing';
+  card.onclick=()=>{source.value='kit';filter.value='';choose(item);list()};
+  if(!item?.paint){add(card,'small',skip[status]);continue}
+  const p=item.paint, [w,h]=current.frame.pixels;
+  const [x,y,a,b]=p.ink_px||item.pixels;
+  // Magnify the left end of long controls. The metric uses all four corners.
+  // Use one physical origin and width for the two Settings text samples.
+  const pad=4, top=Math.max(0,y-pad);
+  const left=Math.max(0,(texts.length?Math.min(...texts.map(t=>t[0])):x)-pad);
+  const end=texts.length?Math.max(...texts.map(t=>t[0]+t[2])):x+Math.min(a,4*b);
+  const cw=Math.min(w-left,end-left+pad), ch=Math.min(h-top,b+2*pad);
+  const crop=add(card,'div','','crop');crop.style.aspectRatio=cw+'/'+ch;
+  crop.style.maxWidth=120*cw/ch+'px';crop.style.marginInline='auto';
+  const img=add(crop,'img','');img.alt='';img.src=byId('image').src;
+  Object.assign(img.style,{width:100*w/cw+'%',left:-100*left/cw+'%',top:-100*top/ch+'%'});
+  if(p.ink_px){
+   if(a+x<=cw+left)Object.assign(add(crop,'span','').style,{
+    left:100*(x-left)/cw+'%',top:100*(y-top)/ch+'%',width:100*a/cw+'%',height:100*b/ch+'%'
+   });
+   add(card,'small','Pintado · '+a+' × '+b+' px'+(a+x>cw+left?' · vista parcial':''));
+   if(p.inset!=null)add(card,'small','Desfase · '+p.inset+' u. lógicas');
+  }else{
+   add(card,'small',p.capsule?'Compatible con cápsula':'Contorno distinto de una cápsula');
+   add(card,'small','Error de ajuste · '+p.error_px+' px');
+   if(p.shift_y_px)add(card,'small','Desplazamiento vertical · '+p.shift_y_px+' px');
+  }
+ }
+}
 function render(ref){
  current=samples.find(s=>s.page===page.value&&s.frame.scale===scale);
  const f=current.frame;
@@ -315,6 +369,7 @@ function render(ref){
   counts.agent+' de '+counts.showing+' vinculados'));
  if(f.records)add(coverage,'small',' · Las filas no publicadas quedan fuera de la comparación. La geometría se mide dentro de la lista y la ventana.');
  byId('image').src='data:image/png;base64,'+current.image;
+ paintEvidence();
  byId('meta').textContent=f.pixels.join(' × ')+' px · '+current.nodes.length+' nodos';
  byId('counts').textContent=current.findings.filter(x=>x.kind==='geometry').length+' de geometría · '+current.findings.filter(x=>x.kind==='review').length+' para revisar';
  byId('scales').querySelectorAll('button').forEach(b=>{
@@ -329,7 +384,11 @@ function render(ref){
   if(!n)controls=target;
   const b=add(findings,'button','',a.kind);
   add(b,'strong',(a.kind==='geometry'?'Geometría':'Revisar')+' · '+a.ref);
-  add(b,'span',explanations[a.code]+(a.delta==null?'':' · '+a.delta+' u. lógicas'));b.onclick=()=>{if(n)source.value=n.key?'kit':'nodes';list();choose(target)};targets.push(target);
+  add(b,'span',explanations[a.code]+(a.delta==null?'':' · '+a.delta+' u. lógicas'));b.onclick=()=>{
+   if(n)source.value=n.key?'kit':'nodes';
+   if(n?.paint)byId('paint').open=true;
+   list();choose(target);
+  };targets.push(target);
  }
  if(!targets.length)add(findings,'p','Sin hallazgos en las reglas aplicadas.');
  filter.value='';
@@ -353,6 +412,8 @@ function navigate(hash){
  const available=samples.filter(s=>s.page===page.value);
  scale=available.find(s=>s.frame.scale===Number(requested.get('scale')))?.frame.scale??available[0].frame.scale;
  paired=requested.get('compare')==='1';
+ byId('paint').open=requested.has('pixels')?requested.get('pixels')==='1':samples.some(s=>
+  s.page===page.value&&s.frame.scale===scale&&s.frame.paint);
  overlay.checked=requested.get('overlay')!=='0';
  byId('zoom').checked=requested.get('zoom')!=='0';
  render(requested.get('ref'));
