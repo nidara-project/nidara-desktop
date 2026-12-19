@@ -3354,3 +3354,7 @@ fn avatar_mark(canvas: &mut Canvas, r: &Rect, ink: nk_render::Color, well: nk_re
     canvas.rounded_rect(at(radius + gap), radius + gap, well);
     canvas.rounded_rect(at(radius), radius, ink);
 }
+
+#[cfg(feature = "visual-inspector")]
+#[path = "inspection.rs"]
+mod inspection;

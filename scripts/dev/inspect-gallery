@@ -3,7 +3,13 @@
 # Only start the disposable harness. Never forward --inner or --driver.
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/../.." && pwd)
-if (($#)); then echo "Usage: scripts/dev/inspect-gallery" >&2; exit 2; fi
+unset NK_INSPECT_KIT
+if [[ $# == 1 && $1 == --kit ]]; then
+    export NK_INSPECT_KIT=1
+elif (($#)); then
+    echo "Usage: scripts/dev/inspect-gallery [--kit]" >&2
+    exit 2
+fi
 umask 077
 export NK_GALLERY_INSPECT=1 PYTHONDONTWRITEBYTECODE=1
 unset NK_GALLERY_TEST NK_GALLERY_FAULT AT_SPI_BUS_ADDRESS

@@ -1023,7 +1023,16 @@ try:
         import sys
         sys.path.insert(0, str(ROOT / 'scripts/dev/visual-inspector'))
         from inspector import inspect_gallery
-        inspect_gallery(LOG, gallery_pilot, ipc, pump, output, TITLE)
+        def focus_steps(root):
+            toggle = barrier(lambda: find(root, 'Show full document title', Atspi.Role.PUSH_BUTTON),
+                             'interactive title button')
+            click_pilot_row(toggle, TITLE)
+            barrier(lambda: find(root, 'Shorten title', Atspi.Role.PUSH_BUTTON), 'pointer activation')
+            yield 'pointer'
+            pilot_key(15)  # Tab
+            yield 'keyboard'
+
+        inspect_gallery(LOG, gallery_pilot, ipc, pump, output, TITLE, focus_steps)
         raise SystemExit(0)
     for scale in (1, 1.25):
         ipc('output', output['name'], f'scale={scale}')

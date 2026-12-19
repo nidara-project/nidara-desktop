@@ -25,6 +25,10 @@ For the #1445 visual inspector run `scripts/dev/inspect-gallery` with the same
 private harness prerequisites. It pairs synthetic Gallery frames and AT-SPI
 trees at 1× and 1.25×. Open the reported local `index.html`. Tree paths are
 sample-local. Review partial clipping and Hyalo-owned window controls manually.
+For placement and focus comparisons, build `nk-gallery` with
+`--features visual-inspector` and run `scripts/dev/inspect-gallery --kit`.
+The private agent gate stays off by default. An unmeasured projection is
+not evidence of an inaccessible control.
 See `scripts/dev/visual-inspector/README.md`. Keep real credentials and the
 live desktop outside this workflow.
 

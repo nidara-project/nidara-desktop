@@ -3,6 +3,8 @@
 import base64
 import json
 import math
+import os
+import reconcile
 import struct
 import time
 from pathlib import Path
@@ -123,8 +125,12 @@ def geometry(ipc, pid, scale):
                 pixels=[snap(length * scale) for length in output['logical_size']])
 
 
-def capture(directory, root, page, scale, ipc, pump):
+def capture(directory, root, page, scale, ipc, pump, inspect_kit=False, step="initial"):
     pid = root.get_process_id()
+    source = directory
+    if step != 'initial':
+        directory = directory / step
+        directory.mkdir()
     tmp = directory / 'probe.png'
     deadline = time.monotonic() + 10
     previous = None
@@ -142,7 +148,15 @@ def capture(directory, root, page, scale, ipc, pump):
             tmp.unlink()
             if list(struct.unpack('>II', data[16:24])) != frame['pixels']:
                 raise RuntimeError('Screenshot dimensions differ from scaled logical output')
-            current = frame, nodes, data
+            kit = reconcile.kit_frame(source, pid, page) if inspect_kit else None
+            if inspect_kit and not kit:
+                raise RuntimeError('No Kit geometry. Build nk-gallery with --features visual-inspector')
+            current = frame, nodes, data, kit
+            if previous == current and inspect_kit:
+                status, projection = reconcile.agent_projection()
+                if kit != reconcile.kit_frame(source, pid, page):
+                    previous = None
+                    continue
             if (previous == current and frame == geometry(ipc, pid, scale)
                     and nodes == snapshot(root)):
                 break
@@ -152,6 +166,15 @@ def capture(directory, root, page, scale, ipc, pump):
     finally:
         tmp.unlink(missing_ok=True)
     findings = audit(nodes, nodes[0]['box'], frame['controls'])
+    if inspect_kit:
+        reconcile.correlate(kit, nodes, findings)
+        reconcile.focus_checks(kit, step, findings)
+        frame['agent'] = status
+        if status == 'observed':
+            reconcile.compare_agent(nodes, projection, findings)
+        for items in kit['views'].values():
+            for item in items:
+                item['pixels'] = project(item['box'], frame['origin'], scale)
     if page == 'dropdown':
         findings.extend(check_dropdowns(nodes))
     for node in nodes:
@@ -159,19 +182,29 @@ def capture(directory, root, page, scale, ipc, pump):
     if frame['controls']:
         frame['controls_px'] = project(frame['controls'], frame['origin'], scale)
     (directory / 'screen.png').write_bytes(data)
-    result = dict(page=page, title=PAGES[page], frame=frame, nodes=nodes, findings=findings)
+    labels = {'initial': '', 'pointer': ' · clic', 'keyboard': ' · Tab'}
+    result = dict(kit=kit, step=step, page=page if step == 'initial' else page + '/' + step, title=PAGES[page] + labels[step],
+                  frame=frame, nodes=nodes, findings=findings)
     (directory / 'tree.json').write_text(json.dumps(result, indent=2))
-    print(f'{page} {scale}×: {len(nodes)} nodes, {len(findings)} findings', flush=True)
+    print(f'{page}/{step} {scale}×: {len(nodes)} nodes, {len(findings)} findings', flush=True)
     return dict(**result, image=base64.b64encode(data).decode('ascii'))
 
 
-def inspect_gallery(log, pilot, ipc, pump, output, title):
+def inspect_gallery(log, pilot, ipc, pump, output, title, focus_steps):
     samples = []
     for scale in (1, 1.25):
         ipc('output', output['name'], f'scale={scale}')
         for page in PAGES:
             directory = log / f'{page}-{scale}'
             with pilot(directory, page, None, title) as root:
-                samples.append(capture(directory, root, page, scale, ipc, pump))
+                enabled = os.environ.get('NK_INSPECT_KIT') == '1'
+                samples.append(capture(directory, root, page, scale, ipc, pump, enabled))
+                if enabled and page == 'constraints':
+                    for step in focus_steps(root):
+                        samples.append(capture(directory, root, page, scale, ipc, pump, True, step))
+    write_report(log, samples)
+
+
+def write_report(log, samples):
     template = Path(__file__).with_name('report.html').read_text()
     (log / 'index.html').write_text(template.replace('/*DATA*/', json.dumps(samples).replace('<', r'\u003c')))

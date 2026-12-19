@@ -12,6 +12,7 @@ publish.workspace = true
 name = "nk"
 
 [features]
+visual-inspector = ["nk-view/visual-inspector"]
 ime-gates = ["nk-view/ime-gates"]
 
 [dependencies]
