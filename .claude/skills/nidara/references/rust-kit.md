@@ -21,6 +21,13 @@ nested Hyalo running the check named by `NK_HARNESS_CHECK` against `NK_HARNESS_B
 `NK_HARNESS_LOG`. Builds, evidence and logs for this work belong in target/ or ~/Nidara/ChatGPT/,
 never /tmp.
 
+For the #1445 visual inspector run `scripts/dev/inspect-gallery` with the same
+private harness prerequisites. It pairs synthetic Gallery frames and AT-SPI
+trees at 1× and 1.25×. Open the reported local `index.html`. Tree paths are
+sample-local. Review partial clipping and Hyalo-owned window controls manually.
+See `scripts/dev/visual-inspector/README.md`. Keep real credentials and the
+live desktop outside this workflow.
+
 The phase0 pixel check confirms each typed key before saving its committed reference:
 at 1.25, the first glyph alone can pass the two-key ink threshold. Keep the original
 whole-text threshold and exact preedit-cancel comparison; synchronise the keys rather

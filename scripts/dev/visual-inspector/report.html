@@ -1,0 +1,140 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<title>Inspector visual · Nidara Kit</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--ink:#172a38;--muted:#536574;--line:#d6dfe3;--accent:#086458;--paper:#fff}
+body{margin:0;background:#f2f5f6;color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+header,nav,footer{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header{background:#122934;color:white;padding:18px 4vw}
+header b{font-size:18px} header span{color:#b4d4d7;font-size:13px}
+main{width:92%;max-width:1700px;margin:22px auto}
+nav{margin:0 0 18px}
+select,input,button{font:inherit;color:inherit;max-width:100%}
+input,select{background:white;border:1px solid #b5c5ce;padding:7px 10px;border-radius:7px}
+button{border:none;background:none;cursor:pointer;text-align:left}
+button:hover{background:#edf5f5} :focus-visible{outline:3px solid #1877a3;outline-offset:1px}
+#scales{display:flex;gap:2px;background:#dce6e8;border-radius:9px;padding:3px}
+#scales button{padding:6px 12px;border-radius:6px;font-weight:600}
+#scales [aria-pressed=true]{background:var(--ink);color:white}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(295px,27%);gap:20px;align-items:start}
+section,aside{min-width:0}article,aside{background:white;border:1px solid var(--line);border-radius:12px;padding:16px}
+article{margin-top:16px} h2{margin:0 0 10px;font-size:16px}
+p{margin:6px 0;color:var(--muted)} small,footer{color:var(--muted);font-size:13px}
+#stage{position:relative;overflow:hidden;border-radius:10px;background:var(--ink)}
+img{display:block;width:100%}
+.mark{position:absolute;background:transparent;outline:2px solid #4aeed9;outline-offset:-1px;box-shadow:0 0 0 2px #09212588;cursor:pointer;padding:0}
+.mark.review{outline-color:#ffbf46}.mark.geometry{outline-color:#ff547e}
+.mark:hover,.mark.selected{outline:3px solid white;box-shadow:0 0 0 5px #126fce;background:#3876dd44;z-index:3}
+footer{padding-top:10px}#legend{color:#096459}
+#findings button,#nodes button{border-top:1px solid #e6eaed;display:block;width:100%;padding:10px 6px;overflow-wrap:anywhere}
+#findings button strong{color:#885000;margin-right:10px}#findings button.geometry strong{color:#ae2145}
+#nodes{max-height:53vh;overflow:auto}#nodes small{display:block}
+#nodes .selected{background:#d9f4f0;border-left:3px solid var(--accent)}
+#filter{width:100%;margin-bottom:10px}#detail{overflow-wrap:anywhere}
+#detail b{font-size:16px} code{font:13px/1.6 monospace;color:#16455a}
+@media(max-width:900px){.grid{grid-template-columns:1fr}#nodes{max-height:300px}main{width:95%}}
+</style>
+<header><b>Nidara Kit　/　Inspector visual</b><span>Galería · Hyalo privado · AT-SPI</span></header>
+<main>
+<nav>
+<label>Página　<select id="page"></select></label>
+<div id="scales"></div>
+<label><input id="overlay" type="checkbox" checked> Superponer controles</label>
+<small id="meta"></small>
+</nav>
+<div class="grid">
+<section>
+<div id="stage"><img id="image" alt="Captura de la galería"><div id="marks"></div></div>
+<footer><span id="legend">Turquesa · control　 Ámbar · revisar　 Rosa · geometría</span><span id="counts"></span></footer>
+<article><h2>Hallazgos</h2><div id="findings"></div>
+<small>Los ejemplos de la galería pueden mostrar foco simulado. El estado AT-SPI indica el foco real. Una región sin nodo en la aplicación puede pertenecer al compositor.</small></article>
+<article id="detail" aria-live="polite"></article>
+</section>
+<aside><h2>Árbol de accesibilidad</h2><input id="filter" type="search" placeholder="Buscar nombre, rol o acción" aria-label="Filtrar nodos"><div id="nodes"></div></aside>
+</div></main>
+<script type="application/json" id="data">/*DATA*/</script>
+<script>
+'use strict';
+const byId=id=>document.getElementById(id);
+const samples=JSON.parse(byId('data').textContent);
+const page=byId('page'), filter=byId('filter'), overlay=byId('overlay');
+const explanations={
+ 'empty-bounds':'Control mostrado con ancho o alto nulo o negativo.',
+ 'outside-window':'Control marcado como visible fuera de la ventana.',
+ 'partial-clip':'Control parcialmente fuera de la ventana. Comprueba si el desplazamiento explica el recorte.',
+ 'no-action':'Control habilitado sin acciones expuestas. Comprueba cómo puede activarlo un agente.',
+ 'no-name':'Control sin nombre accesible.',
+ 'window-controls':'Ningún control del árbol de la aplicación coincide con la zona de botones de Hyalo.',
+ 'dropdown-edge':'El borde derecho se desvía más de una unidad lógica del primer desplegable de la muestra.'
+};
+let scale=samples[0].frame.scale, current, selected, controls;
+function add(parent,tag,text,cls=''){
+ const e=document.createElement(tag);e.className=cls;e.textContent=text;parent.append(e);return e;
+}
+function choose(n){
+ selected=n;
+ const detail=byId('detail');detail.replaceChildren();
+ add(detail,'b',n.ref+' · '+(n.name||n.role));
+ add(detail,'p','Rol · '+n.role+'　 Acciones · '+(n.actions.join(', ')||'—'));
+ add(detail,'p','Estados · '+(n.states.join(', ')||'—'));
+ add(detail,'code','x, y, ancho, alto　 Ventana ['+n.box.join(', ')+']　 Captura ['+n.pixels.join(', ')+']');
+ draw();
+ document.querySelectorAll('#nodes button').forEach(b=>b.classList.toggle('selected',b.dataset.ref===n.ref));
+}
+function draw(){
+ const marks=byId('marks');marks.replaceChildren();
+ if(!overlay.checked)return;
+ const [w,h]=current.frame.pixels;
+ for(const n of current.nodes.concat(controls ? [controls] : [])){
+  if(n!==selected && n!==controls && (!n.states.includes('showing')||(!n.states.includes('focusable')&&!n.actions.length)))continue;
+  const [x,y,a,b]=n.pixels;
+  if(a<=0||b<=0)continue;
+  const kind=current.findings.find(f=>f.ref===n.ref)?.kind||'';
+  const m=add(marks,'button','', 'mark '+kind+(n===selected?' selected':''));
+  Object.assign(m.style,{left:100*x/w+'%',top:100*y/h+'%',width:100*a/w+'%',height:100*b/h+'%'});
+  m.title=n.ref+' · '+(n.name||n.role);m.setAttribute('aria-label',m.title);
+  m.onclick=()=>choose(n);
+ }
+}
+function list(){
+ const root=byId('nodes');root.replaceChildren();
+ for(const n of current.nodes){
+  if(![n.name,n.role,n.ref,...n.states,...n.actions].join(' ').toLowerCase().includes(filter.value.toLowerCase()))continue;
+  const row=add(root,'button',n.name||'Sin nombre',selected===n?'selected':'');row.dataset.ref=n.ref;
+  add(row,'small',n.ref+' · '+n.role+(n.states.includes('showing')?'':' · fuera de vista'));
+  row.onclick=()=>choose(n);
+ }
+}
+function render(){
+ current=samples.find(s=>s.page===page.value&&s.frame.scale===scale);
+ const f=current.frame;
+ byId('image').src='data:image/png;base64,'+current.image;
+ byId('meta').textContent=f.pixels.join(' × ')+' px · '+current.nodes.length+' nodos';
+ byId('counts').textContent=current.findings.filter(x=>x.kind==='geometry').length+' de geometría · '+current.findings.filter(x=>x.kind==='review').length+' para revisar';
+ byId('scales').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',Number(b.value)===scale));
+ const findings=byId('findings');findings.replaceChildren();
+ const targets=[];controls=null;
+ for(const a of current.findings){
+  const n=current.nodes.find(n=>n.ref===a.ref);
+  const target=n||{name:'Controles de ventana',ref:'hyalo',role:'Hyalo',box:f.controls,pixels:f.controls_px,actions:[],states:[]};
+  if(!n)controls=target;
+  const b=add(findings,'button','',a.kind);
+  add(b,'strong',(a.kind==='geometry'?'Geometría':'Revisar')+' · '+a.ref);
+  add(b,'span',explanations[a.code]);b.onclick=()=>choose(target);targets.push(target);
+ }
+ if(!targets.length)add(findings,'p','Sin hallazgos en las reglas aplicadas.');
+ filter.value='';choose(targets[0]||current.nodes[0]);list();
+}
+for(const [id,title] of new Map(samples.map(s=>[s.page,s.title])))page.add(new Option(title,id));
+for(const s of new Set(samples.map(x=>x.frame.scale))){
+ const b=add(byId('scales'),'button',Math.round(s*100)+' %');b.value=s;
+ b.onclick=()=>{scale=s;render()};
+}
+page.onchange=render;filter.oninput=list;overlay.onchange=draw;render();
+</script>
+</html>
