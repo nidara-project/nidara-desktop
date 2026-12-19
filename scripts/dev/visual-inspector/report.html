@@ -97,6 +97,11 @@ let comparison, paired=false;
 const page=byId('page'), filter=byId('filter'), overlay=byId('overlay');
 const source=byId('source');
 const explanations={
+ 'list-size':'La lista o sus filas no publican el total esperado de 5000 registros.',
+ 'list-window':'El número de filas publicadas está fuera del intervalo de la prueba (1–20).',
+ 'list-positions':'Faltan posiciones válidas, se repiten o están desordenadas.',
+ 'list-selection':'La fila esperada no es la única seleccionada o queda fuera del área visible.',
+ 'agent-role':'El rol del control difiere entre AT-SPI y la respuesta del agente.',
  'icon-aspect':'La caja del icono no es cuadrada. Ancho menos alto',
  'body-overflow':'El contenido supera el alto disponible para el desplazamiento en',
  'action-gap':'Margen inferior de los botones por encima del margen superior',
@@ -144,8 +149,20 @@ function overview(){
   }
  }
 }
+function records(root){
+ const labels={initial:'Apertura',end:'Fin',home:'Inicio'};
+ for(const s of samples.filter(s=>s.frame.records&&s.frame.scale===scale)){
+  const r=s.frame.records;
+  const button=add(root,'button',labels[s.step]+' · Fila '+(r.selected.join(', ')||'—')+' de '+(r.total??'—'));
+  button.setAttribute('aria-current',s===current);
+  add(button,'small',r.published+' publicadas · '+r.showing+' con SHOWING');
+  add(button,'small','Completas · '+r.full+'　 Parciales · '+r.partial);
+  button.onclick=()=>{page.value=s.page;render(r.target)};
+ }
+}
 function sequence(){
  const root=byId('sequence');root.replaceChildren();
+ if(current.frame.records)return records(root);
  const labels={initial:'Apertura',resize:'Nuevo tamaño',pointer:'Clic',keyboard:'Tab'};
  for(const step of current.sequence){
   const button=add(root,'button',labels[step.step]);
@@ -214,6 +231,8 @@ function choose(n){
    if(k.ring)add(detail,'p','Anillo ['+fmt(k.ring)+']　 Tras el recorte ['+fmt(k.ring_visible)+']');
   }
  }
+ if(a?.setsize!=null)add(detail,'p','AT-SPI · '+(a.posinset?'Fila '+a.posinset+' de ':'Total ')+a.setsize);
+ if(a?.extent)add(detail,'p','Geometría de la fila · '+({full:'completa',partial:'parcial',outside:'fuera de vista'})[a.extent]);
  if(a?.agent)add(detail,'p','Agente · '+a.agent.role+' · '+a.agent.actions.join(', '));
  add(detail,'p','Rol · '+n.role+'　 Acciones · '+(n.actions.join(', ')||'—'));
  add(detail,'p','Estados · '+(n.states.join(', ')||'—'));
@@ -258,7 +277,13 @@ function render(ref){
  if(!kit.length)source.value='nodes';
  source.disabled=!kit.length;
  const status={excluded:'fuera de la prueba',disabled:'permiso desactivado',observed:'medido',unavailable:'sin datos',incomplete:'respuesta incompleta'};
- byId('coverage').textContent=kit.length?kit.length+' elementos del kit · '+current.nodes.filter(n=>n.kit).length+' controles vinculados · Agente · '+status[f.agent]:'Solo AT-SPI';
+ const counts=current.coverage, coverage=byId('coverage');
+ coverage.textContent='AT-SPI · '+counts.showing+' controles con SHOWING';
+ if(counts.eligible!=null)add(coverage,'span',' · Kit · '+counts.linked+' de '+counts.eligible+
+  ' controles visibles vinculados · '+counts.hidden+' fuera de vista');
+ if(f.agent)add(coverage,'span',' · Agente · '+(counts.agent==null?status[f.agent]:
+  counts.agent+' de '+counts.showing+' vinculados'));
+ if(f.records)add(coverage,'small',' · Las filas no publicadas quedan fuera de la comparación. La geometría se mide dentro de la lista y la ventana.');
  byId('image').src='data:image/png;base64,'+current.image;
  byId('meta').textContent=f.pixels.join(' × ')+' px · '+current.nodes.length+' nodos';
  byId('counts').textContent=current.findings.filter(x=>x.kind==='geometry').length+' de geometría · '+current.findings.filter(x=>x.kind==='review').length+' para revisar';
@@ -279,7 +304,7 @@ function render(ref){
  if(!targets.length)add(findings,'p','Sin hallazgos en las reglas aplicadas.');
  filter.value='';
  const requested=targets.find(t=>t.ref===ref)||kit.find(i=>i.ref===ref)||current.nodes.find(n=>n.ref===ref);
- const first=requested||kit.find(i=>i.ring_requested&&!i.sample)||targets.find(t=>t.key)||targets[0]||current.nodes[0];
+ const first=requested||current.nodes.find(n=>n.ref===f.records?.target)||kit.find(i=>i.ring_requested&&!i.sample)||targets.find(t=>t.key)||targets[0]||current.nodes[0];
  source.value=first.key?'kit':'nodes';choose(first);list();
 }
 for(const [id,title] of new Map(samples.map(s=>[s.page,s.title])))page.add(new Option(title,id));

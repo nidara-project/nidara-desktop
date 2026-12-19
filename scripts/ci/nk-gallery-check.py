@@ -1035,7 +1035,21 @@ try:
             pilot_key(15)  # Tab
             yield 'keyboard'
 
-        if os.environ.get('NK_INSPECT_SURFACES') == '1':
+        if os.environ.get('NK_INSPECT_LISTS') == '1':
+            from inspector import inspect_lists
+
+            def list_steps(root):
+                records = barrier(lambda: find(root, 'Records', Atspi.Role.LIST_BOX), 'Records')
+                if not records.get_component_iface().grab_focus():
+                    raise OracleFailure('Records did not accept focus')
+                barrier(lambda: has_state(records, Atspi.StateType.FOCUSED), 'Records focused')
+                for code, expected, step in [(107, 5000, 'end'), (102, 1, 'home')]:
+                    pilot_key(code)
+                    barrier(lambda: find(root, f'Selected: {expected} · Opened: 0'), 'list/' + step)
+                    yield step
+
+            inspect_lists(LOG, gallery_pilot, ipc, pump, output, TITLE, list_steps)
+        elif os.environ.get('NK_INSPECT_SURFACES') == '1':
             from inspector import inspect_surfaces
 
             def click_toggle(root, title, directory):

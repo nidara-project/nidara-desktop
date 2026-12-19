@@ -15,7 +15,7 @@ def control(**fields):
 
 
 def node():
-    return dict(box=[11, 20, 35, 40], states=['showing'], actions=['click'], ref='1.3')
+    return dict(box=[11, 20, 35, 40], states=['showing'], actions=['click'], role='button', ref='1.3')
 
 
 def kit(*items):
@@ -65,7 +65,7 @@ class Compare(unittest.TestCase):
 
     def test_agent_actions_and_ambiguity(self):
         findings = []
-        hit = dict(box=node()['box'], actions=['click'])
+        hit = dict(box=node()['box'], actions=['click'], role='push button')
         for projection in [[hit], [], [hit, hit], [dict(hit, actions=[])]]:
             r.compare_agent([node()], projection, findings)
         self.assertEqual([f['code'] for f in findings],
@@ -77,8 +77,8 @@ class Compare(unittest.TestCase):
         self.assertEqual(r.agent_projection(), ('disabled', []))
         run.return_value.stdout = '{"nodes":[],"count":3}'
         self.assertEqual(r.agent_projection(), ('incomplete', []))
-        row = dict(bounds=dict(x=1, y=2, w=3, h=4), role='button', actions=['click'], text='secret')
-        run.return_value.stdout = json.dumps(dict(nodes=[row], count=1))
+        row = dict(window='Gallery', bounds=dict(x=1, y=2, w=3, h=4), role='button', actions=['click'], text='secret')
+        run.return_value.stdout = json.dumps(dict(nodes=[row], count=1, source='atspi', app='nidara-kit-gallery'))
         self.assertEqual(r.agent_projection(), ('observed', [
             dict(box=[1, 2, 3, 4], role='button', actions=['click'])]))
 

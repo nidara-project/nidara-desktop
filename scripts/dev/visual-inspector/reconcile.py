@@ -2,7 +2,11 @@
 """Correlate observations without using labels as unique identities."""
 import json
 import subprocess
+import time
+from collections import Counter
 from pathlib import Path
+
+import visibility
 
 
 def kit_frame(directory, pid, page):
@@ -24,8 +28,7 @@ def close_box(a, b):
 
 def correlate(kit, nodes, findings):
     """Match only unambiguous boxes. Keep unmatched visible controls inspectable."""
-    candidates = [n for n in nodes if 'showing' in n['states'] and
-                  ('focusable' in n['states'] or n['actions'])]
+    candidates = visibility.controls(nodes)
     matches = {}
     pending = []
     for view, items in kit['views'].items():
@@ -55,40 +58,73 @@ def correlate(kit, nodes, findings):
 def agent_projection():
     """Use the existing permission-checked query_app helper, never edit its gate."""
     helper = Path(__file__).resolve().parents[3] / 'bin/nidara-a11y'
+    started = time.monotonic()
     try:
         proc = subprocess.run(['gjs', '-m', str(helper), 'nidara-kit-gallery'],
                               capture_output=True, timeout=7, check=True)
         data = json.loads(proc.stdout)
     except (OSError, ValueError, subprocess.SubprocessError):
         return 'unavailable', []
+    if not isinstance(data, dict):
+        return 'unavailable', []
     if 'error' in data:
-        return ('disabled' if 'computer-use is disabled' in data['error'] else 'unavailable'), []
-    projected = data.get('nodes', [])
-    if not projected or data.get('count') != len(projected):
+        disabled = 'computer-use is disabled' in str(data['error'])
+        return ('disabled' if disabled else 'unavailable'), []
+    projected = data.get('nodes')
+    # nidara-a11y stops walking at 500 nodes or 4 seconds, before it counts
+    # the returned nodes. A matching count alone cannot prove completeness.
+    if (not isinstance(projected, list) or not projected or data.get('count') != len(projected)
+            or len(projected) >= 500 or time.monotonic() - started >= 4
+            or data.get('source') != 'atspi' or data.get('app') != 'nidara-kit-gallery'):
         return 'incomplete', []
     # Never persist raw helper output, descriptions, names, values or text.
     result = []
+    windows = set()
     for n in projected:
-        b = n['bounds']
-        if 'x' in b and 'y' in b:
-            result.append(dict(box=[b['x'], b['y'], b['w'], b['h']],
-                               actions=n['actions'], role=n['role']))
+        if not isinstance(n, dict):
+            return 'incomplete', []
+        bounds = n.get('bounds')
+        actions = n.get('actions')
+        if (not isinstance(bounds, dict) or not isinstance(n.get('role'), str)
+                or not isinstance(n.get('window'), str) or not isinstance(actions, list)
+                or not all(isinstance(a, str) for a in actions)):
+            return 'incomplete', []
+        windows.add(n['window'])
+        box = [bounds.get(k) for k in ('x', 'y', 'w', 'h')]
+        states = n.get('states', [])
+        if not isinstance(states, list):
+            return 'incomplete', []
+        if not all(type(v) is int for v in box) or min(box[2:]) <= 0:
+            if actions or 'focusable' in states:
+                return 'incomplete', []
+            continue
+        result.append(dict(box=box, actions=actions, role=n['role']))
+    if not result or len(windows) != 1:
+        return 'incomplete', []
     return 'observed', result
 
 
 def compare_agent(nodes, projection, findings):
-    for node in nodes:
-        if not node['actions'] or 'showing' not in node['states']:
+    candidates = []
+    for node in visibility.controls(nodes):
+        if min(node['box'][2:]) <= 0:
             continue
-        hits = [p for p in projection if close_box(p['box'], node['box'])]
-        if len(hits) == 1:
-            node['agent'] = hits[0]
-            if set(node['actions']) == set(hits[0]['actions']):
-                continue
-            code = 'agent-actions'
+        hits = [i for i, p in enumerate(projection) if close_box(p['box'], node['box'])]
+        candidates.append((node, hits))
+    owners = Counter(i for _, hits in candidates for i in hits)
+    for node, hits in candidates:
+        if len(hits) == 1 and owners[hits[0]] == 1:
+            match = projection[hits[0]]
+            node['agent'] = match
+            if set(node['actions']) != set(match['actions']):
+                findings.append(dict(ref=node['ref'], code='agent-actions', kind='review'))
+            # AT-SPI's enum nickname and role name can differ.
+            aliases = {'push button': 'button'}
+            if aliases.get(match['role'], match['role']) != aliases.get(node['role'], node['role']):
+                findings.append(dict(ref=node['ref'], code='agent-role', kind='review'))
         else:
             code = 'agent-ambiguous' if hits else 'agent-missing'
-        findings.append(dict(ref=node['ref'], code=code, kind='review'))
+            findings.append(dict(ref=node['ref'], code=code, kind='review'))
 
 
 def focus_checks(kit, step, findings):

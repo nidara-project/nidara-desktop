@@ -9,11 +9,13 @@ import time
 
 import reconcile
 import surfaces
+import visibility
 from review import write_report
 
 PAGES = {'constraints': 'Constraint layout', 'dropdown': 'Dropdown', 'button': 'Button'}
 
 
+LISTS = {'list': 'Long list'}
 SURFACES = {
     'settings': 'Settings · opciones cortas',
     'settings-long': 'Settings · opción larga',
@@ -111,6 +113,8 @@ def snapshot(root):
         nodes.append(dict(ref=path, name=node.get_name() or '', role=role,
                           actions=actions, states=states,
                           box=[rect.x, rect.y, rect.width, rect.height] if rect else [0]*4))
+        if role in ('list box', 'list item'):
+            nodes[-1].update(visibility.list_attributes(node.get_attributes()))
         for i in range(node.get_child_count()):
             visit(node.get_child_at_index(i), f'{path}.{i+1}')
     visit(root, '1')
@@ -140,7 +144,9 @@ def geometry(ipc, pid, scale, app_id='nidara-kit-gallery'):
 
 def capture(directory, root, page, scale, ipc, pump, inspect_kit=False, step="initial", baseline=None):
     fixture = page in SURFACES
-    marker = FIXTURE_TITLE if fixture else PAGES[page]
+    titles = SURFACES if fixture else LISTS if page in LISTS else PAGES
+    marker = FIXTURE_TITLE if fixture else titles[page]
+    probe_agent = (inspect_kit or page in LISTS) and not fixture
     app_id = 'nidara-inspect-surfaces' if fixture else 'nidara-kit-gallery'
     pid = root.get_process_id()
     source = directory
@@ -168,9 +174,10 @@ def capture(directory, root, page, scale, ipc, pump, inspect_kit=False, step="in
             if inspect_kit and not kit:
                 raise RuntimeError('Missing Kit geometry. Build the client with --features visual-inspector')
             current = frame, nodes, data, kit
-            if previous == current and inspect_kit:
-                status, projection = ('excluded', []) if fixture else reconcile.agent_projection()
-                if kit != reconcile.kit_frame(source, pid, page):
+            if previous == current:
+                if probe_agent:
+                    status, projection = reconcile.agent_projection()
+                if inspect_kit and kit != reconcile.kit_frame(source, pid, page):
                     previous = None
                     continue
             if (previous == current and frame == geometry(ipc, pid, scale, app_id)
@@ -187,12 +194,17 @@ def capture(directory, root, page, scale, ipc, pump, inspect_kit=False, step="in
         reconcile.focus_checks(kit, step, findings)
         if fixture:
             surfaces.measure(page, kit['views']['page'], findings, baseline)
-        frame['agent'] = status
-        if status == 'observed':
-            reconcile.compare_agent(nodes, projection, findings)
         for items in kit['views'].values():
             for item in items:
                 item['pixels'] = project(item['box'], frame['origin'], scale)
+    if probe_agent:
+        frame['agent'] = status
+        if status == 'observed':
+            reconcile.compare_agent(nodes, projection, findings)
+    elif fixture:
+        frame['agent'] = 'excluded'
+    if page in LISTS:
+        frame['records'] = visibility.records(nodes, frame['size'], step, findings)
     if page == 'dropdown':
         findings.extend(check_dropdowns(nodes))
     for node in nodes:
@@ -200,10 +212,10 @@ def capture(directory, root, page, scale, ipc, pump, inspect_kit=False, step="in
     if frame['controls']:
         frame['controls_px'] = project(frame['controls'], frame['origin'], scale)
     (directory / 'screen.png').write_bytes(data)
-    labels = {'initial': '', 'pointer': ' · clic', 'keyboard': ' · Tab',
+    labels = {'initial': '', 'end': ' · Fin', 'home': ' · Inicio', 'pointer': ' · clic', 'keyboard': ' · Tab',
               'resize': ' · redimensionado', 'compact': ' · compacto'}
     result = dict(kit=kit, step=step, page=page if step == 'initial' else page + '/' + step,
-                  title=(SURFACES if fixture else PAGES)[page] + labels[step],
+                  title=titles[page] + labels[step],
                   frame=frame, nodes=nodes, findings=findings)
     (directory / 'tree.json').write_text(json.dumps(result, indent=2))
     print(f'{page}/{step} {scale}×: {len(nodes)} nodes, {len(findings)} findings', flush=True)
@@ -222,6 +234,18 @@ def inspect_gallery(log, pilot, ipc, pump, output, title, focus_steps):
                 if enabled and page == 'constraints':
                     for step in focus_steps(root):
                         samples.append(capture(directory, root, page, scale, ipc, pump, True, step))
+    write_report(log, samples)
+
+
+def inspect_lists(log, pilot, ipc, pump, output, title, list_steps):
+    samples = []
+    for scale in (1, 1.25):
+        ipc('output', output['name'], f'scale={scale}')
+        directory = log / f'list-{scale}'
+        with pilot(directory, 'list', None, title) as root:
+            samples.append(capture(directory, root, 'list', scale, ipc, pump))
+            for step in list_steps(root):
+                samples.append(capture(directory, root, 'list', scale, ipc, pump, step=step))
     write_report(log, samples)
 
 

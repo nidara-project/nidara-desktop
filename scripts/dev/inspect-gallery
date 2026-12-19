@@ -3,14 +3,16 @@
 # Only start the disposable harness. Never forward --inner or --driver.
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/../.." && pwd)
-unset NK_INSPECT_KIT NK_INSPECT_SURFACES
+unset NK_INSPECT_KIT NK_INSPECT_SURFACES NK_INSPECT_LISTS
 if [[ $# == 1 && $1 == --kit ]]; then
     export NK_INSPECT_KIT=1
+elif [[ $# == 1 && $1 == --lists ]]; then
+    export NK_INSPECT_LISTS=1
 elif [[ $# == 1 && $1 == --surfaces ]]; then
     export NK_INSPECT_KIT=1 NK_INSPECT_SURFACES=1
     export NK_HARNESS_BIN=${NK_SURFACES_BIN:-"$repo/toolkit/target/debug/examples/inspect-surfaces"}
 elif (($#)); then
-    echo "Usage: scripts/dev/inspect-gallery [--kit|--surfaces]" >&2
+    echo "Usage: scripts/dev/inspect-gallery [--kit|--surfaces|--lists]" >&2
     exit 2
 fi
 umask 077

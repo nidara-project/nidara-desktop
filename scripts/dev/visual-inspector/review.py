@@ -8,6 +8,8 @@ from collections import Counter
 from pathlib import Path
 from urllib.parse import urlencode
 
+import visibility
+
 # Each reference is another capture at the same scale in the same suite.
 REFERENCES = {
     'settings-long': 'settings',
@@ -17,6 +19,8 @@ REFERENCES = {
 }
 STEPS = {
     'initial': '',
+    'end': 'Dar foco a Records y pulsar Fin.',
+    'home': 'Pulsar Inicio después de Fin.',
     'resize': 'Redimensionar la ventana.',
     'compact': 'Reducir la altura del diálogo.',
     'pointer': 'Redimensionar y pulsar el interruptor.',
@@ -26,6 +30,8 @@ STEPS = {
 
 def reference(page):
     base, _, step = page.partition('/')
+    if page == 'list/home':
+        return 'list/end'
     if step == 'keyboard':
         return base + '/pointer'
     if step == 'pointer' and base != 'constraints':
@@ -94,6 +100,7 @@ def summarize(samples):
         if (page, scale) in seen:
             raise ValueError(f'Duplicate sample {page} at {scale}×')
         seen.add((page, scale))
+        sample['coverage'] = visibility.coverage(sample)
         ids = identities(sample)
         family = page.split('/')[0].removesuffix('-dark').removesuffix('-long')
         for finding in sample['findings']:
