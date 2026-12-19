@@ -1229,11 +1229,7 @@ impl Model {
                     .as_ref()
                     .filter(|_| g.footer_when.as_ref().is_none_or(|p| p.holds(session)))
                 {
-                    content.push(
-                        nk::Label::new(format!("{id}/footer"), e.text(footer)?, small())
-                            .ink(Ink::Dim)
-                            .into(),
-                    );
+                    content.push(group_footer(&id, e.text(footer)?, small()));
                 }
             }
         } else if page.is_some_and(own) {
@@ -1258,11 +1254,7 @@ impl Model {
                     .as_ref()
                     .filter(|_| g.footer_when.as_ref().is_none_or(|p| p.holds(session)))
                 {
-                    content.push(
-                        nk::Label::new(format!("{id}/footer"), e.text(footer)?, small())
-                            .ink(Ink::Dim)
-                            .into(),
-                    );
+                    content.push(group_footer(&id, e.text(footer)?, small()));
                 }
             }
         } else {
@@ -1570,9 +1562,33 @@ fn failure(error: &ApplyError, e: &Exports) -> String {
     .to_owned()
 }
 
+/// A group's footer: dim small text under the group that wraps to the content's width, as
+/// `Adw.PreferencesGroup`'s description does. On one line, a long footer sets the width of
+/// the whole column and pushes the page past the window's edge.
+fn group_footer(id: &str, text: &str, style: nk::TextStyle) -> Node {
+    nk::Label::new(format!("{id}/footer"), text, style)
+        .ink(Ink::Dim)
+        .wrap()
+        .into()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_group_footer_wraps_instead_of_widening_the_page() {
+        let style = nk::TextStyle::default();
+        let text = "A footer long enough to need more than one line in any window";
+        assert_eq!(
+            group_footer("ai/0", text, style.clone()),
+            Node::from(
+                nk::Label::new("ai/0/footer", text, style)
+                    .ink(Ink::Dim)
+                    .lines(usize::MAX)
+            )
+        );
+    }
 
     #[test]
     fn invalid_config_metadata_disables_only_its_row() {
