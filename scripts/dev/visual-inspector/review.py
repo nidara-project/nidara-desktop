@@ -10,6 +10,7 @@ from urllib.parse import urlencode
 
 import changes
 import visibility
+import suite
 
 # Each reference is another capture at the same scale in the same suite.
 REFERENCES = {
@@ -20,6 +21,7 @@ REFERENCES = {
 }
 STEPS = {
     'initial': '',
+    'calendar': 'Dar foco mediante AT-SPI al 29 de febrero de 2024 en el calendario.',
     'end': 'Dar foco a Records y pulsar Fin.',
     'home': 'Pulsar Inicio después de Fin.',
     'resize': 'Redimensionar la ventana.',
@@ -134,6 +136,8 @@ def encode(data):
 
 def write_report(log, samples, baseline=None):
     groups = summarize(samples)
+    inventory = suite.inventory(samples)
+    (log / 'coverage.json').write_text(encode(inventory) + '\n')
     comparison = None
     if baseline is not None:
         comparison = changes.compare(baseline, samples, summarize(baseline), groups)
@@ -143,9 +147,11 @@ def write_report(log, samples, baseline=None):
     (log / 'review.md').write_text(changes.review_notes(samples, groups, labels))
     (log / 'findings.json').write_text(encode(groups) + '\n')
     payloads = {'/*GROUPS*/': groups, '/*DATA*/': samples, '/*CHANGES*/': comparison,
-                '/*LABELS*/': labels}
-    html = re.sub(r'/\*(?:GROUPS|DATA|CHANGES|LABELS)\*/', lambda m: encode(payloads[m[0]]), template)
+                '/*LABELS*/': labels, '/*SUITE*/': inventory}
+    markers = '|'.join(map(re.escape, payloads))
+    html = re.sub(markers, lambda m: encode(payloads[m[0]]), template)
     (log / 'index.html').write_text(html)
+    return inventory
 
 
 def load_run(directory):
@@ -170,13 +176,15 @@ if __name__ == '__main__':
     parser.add_argument('runs', nargs='+', type=Path)
     parser.add_argument('--pixels', action='store_true',
                         help='Measure synthetic contours, focus strokes, spacing and ink bounds offline (pycairo)')
+    parser.add_argument('--check-suite', action='store_true',
+                        help='Measure pixels and fail if the private review inventory has gaps')
     parser.add_argument('--baseline', type=Path, help='Previous report directory to compare')
     parser.add_argument('--out', required=True, type=Path)
     args = parser.parse_args()
     os.umask(0o077)
     frames = [s for run in args.runs for s in load_run(run)]
     previous = load_run(args.baseline) if args.baseline else None
-    if args.pixels:
+    if args.pixels or args.check_suite:
         import paint
         try:
             for sample in frames + (previous or []):
@@ -186,5 +194,10 @@ if __name__ == '__main__':
                 raise
             parser.error('--pixels requires pycairo')
     args.out.mkdir(mode=0o700)
-    write_report(args.out, frames, previous)
+    inventory = write_report(args.out, frames, previous)
     print(args.out / 'index.html')
+    if args.check_suite:
+        print(f"Review evidence {inventory['complete']}/{inventory['expected']}, "
+              f"agent responses {inventory['observed']}/{inventory['requested']}")
+        if inventory['complete'] != inventory['expected']:
+            parser.exit(1, 'Missing review evidence. See coverage.json\n')

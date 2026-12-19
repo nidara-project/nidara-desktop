@@ -4,6 +4,7 @@ from collections import Counter
 from urllib.parse import urlencode
 
 import interaction
+import suite
 
 # Bump when changing the meaning of a finding. Reports predating this field
 # remain comparable with one another, but not with a versioned capture.
@@ -98,6 +99,11 @@ def comparable(old, new, left, right, code):
         return 'pixels'
     if code.startswith('agent-') and any(s['frame'].get('agent') != 'observed' for s in (old, new)):
         return 'agent'
+    if code == 'agent-states':
+        for sample, item in ((old, left), (new, right)):
+            if not any(n.get('ref') == item.get('atspi') and 'states' in n.get('agent', {})
+                       for n in sample['nodes']):
+                return 'agent'
     if (code.startswith('agent-') or code in {'focus-mismatch', 'no-action', 'no-name',
                                              'partial-clip', 'dropdown-edge'}):
         if not (left.get('atspi') and right.get('atspi')):
@@ -161,7 +167,9 @@ def review_notes(samples, groups, labels):
         example = max(occurrences, key=lambda o: abs(o.get('delta', 0)))
         sample = by_sample[example['page'], example['scale']]
         page = example['page'].partition('/')[0]
-        if page == 'list':
+        if page in suite.CATALOGUE:
+            mode = ' --catalogue'
+        elif page == 'list':
             mode = ' --lists'
         elif page.startswith(('auth', 'settings')):
             mode = ' --surfaces'
