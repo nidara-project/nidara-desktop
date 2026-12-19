@@ -1036,6 +1036,7 @@ impl Model {
                 "bar/items",
                 e.text("settings.bar.group.items")?,
                 rows.items()?,
+                None,
             );
             let apps = rows.apps()?;
             if !apps.is_empty() {
@@ -1044,6 +1045,7 @@ impl Model {
                     "bar/apps",
                     e.text("settings.bar.group.apps")?,
                     apps,
+                    None,
                 );
             }
         } else if let Some(p) = page.filter(|p| p.id == "region") {
@@ -1064,6 +1066,7 @@ impl Model {
                 "region/locale",
                 e.text("settings.region.locale.group")?,
                 rows,
+                None,
             );
         } else if let Some(p) = page.filter(|p| p.id == "appearance") {
             sectioned.set(true);
@@ -1156,6 +1159,7 @@ impl Model {
                     "wallpaper/picture",
                     e.text("settings.appearance.group.wallpaper")?,
                     picture,
+                    None,
                 );
             }
             if rows.screens() {
@@ -1172,6 +1176,7 @@ impl Model {
                         "wallpaper/screens",
                         e.text("settings.wallpaper.group.screens")?,
                         screens,
+                        None,
                     );
                 }
             }
@@ -1189,6 +1194,7 @@ impl Model {
                     "wallpaper/rotation",
                     e.text("settings.wallpaper.group.rotation")?,
                     rotation,
+                    None,
                 );
             }
         } else if let Some(p) = page.filter(|p| p.id == crate::ai::PAGE) {
