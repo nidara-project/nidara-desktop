@@ -1,0 +1,161 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Group fixture evidence for review. Only Kit keys can identify controls across frames."""
+import argparse
+import json
+import os
+import re
+from collections import Counter
+from pathlib import Path
+from urllib.parse import urlencode
+
+# Each reference is another capture at the same scale in the same suite.
+REFERENCES = {
+    'settings-long': 'settings',
+    'settings-long-dark': 'settings-long',
+    'auth-long': 'auth',
+    'auth-long-dark': 'auth-long',
+}
+STEPS = {
+    'initial': '',
+    'resize': 'Redimensionar la ventana.',
+    'compact': 'Reducir la altura del diálogo.',
+    'pointer': 'Redimensionar y pulsar el interruptor.',
+    'keyboard': 'Redimensionar, pulsar el interruptor y después Tab.',
+}
+
+
+def reference(page):
+    base, _, step = page.partition('/')
+    if step == 'keyboard':
+        return base + '/pointer'
+    if step == 'pointer' and base != 'constraints':
+        return base + '/resize'
+    return base if step else REFERENCES.get(page)
+
+
+def reproduce(sample):
+    page, _, step = sample['page'].partition('/')
+    if page == 'constraints' and step:
+        return 'Pulsar «Show full document title».' + (' Después pulsar Tab.' if step == 'keyboard' else '')
+    action = STEPS[step or 'initial']
+    if page == 'auth':
+        action = action.replace('el interruptor', '«Detalles»')
+    if page == 'settings-long':
+        return 'Mantener «1 min» seleccionado y alargar solo la otra opción.'
+    if page.endswith('-dark'):
+        return 'Repetir la muestra de texto largo en modo oscuro.'
+    return action or 'Observar la apertura antes de usar el ratón o el teclado.'
+
+
+def identities(sample):
+    """Use a unique (view, key) or fall back to a sample-local identity."""
+    result = {}
+    for view, items in (sample.get('kit') or {}).get('views', {}).items():
+        counts = Counter(i['key'] for i in items)
+        for item in items:
+            if counts[item['key']] == 1:
+                result[item['ref']] = (view, item['key'])
+    for node in sample['nodes']:
+        if node.get('kit') in result:
+            result[node['ref']] = result[node['kit']]
+    return result
+
+
+def focus_sequence(samples):
+    """Expose actual focus separately from simulated Gallery states."""
+    timeline = {}
+    for sample in samples:
+        kit = sample.get('kit')
+        if not kit:
+            continue
+        page, _, step = sample['page'].partition('/')
+        if page not in ('auth', 'settings', 'constraints'):
+            continue
+        controls = [i for items in kit['views'].values() for i in items
+                    if i.get('focused') and i.get('visible') and not i.get('sample')]
+        scale = sample['frame']['scale']
+        timeline.setdefault((page, scale), []).append(dict(
+            page=sample['page'], step=step or 'initial',
+            controls=[dict(key=i['key'], ref=i['ref'], ring=i['ring_requested']) for i in controls]))
+    order = ['initial', 'resize', 'pointer', 'keyboard']
+    for sequence in timeline.values():
+        sequence.sort(key=lambda s: order.index(s['step']))
+    for sample in samples:
+        page = sample['page'].partition('/')[0]
+        sample['sequence'] = timeline.get((page, sample['frame']['scale']), [])
+
+
+def summarize(samples):
+    focus_sequence(samples)
+    groups = {}
+    seen = set()
+    for sample in samples:
+        page, scale = sample['page'], sample['frame']['scale']
+        if (page, scale) in seen:
+            raise ValueError(f'Duplicate sample {page} at {scale}×')
+        seen.add((page, scale))
+        ids = identities(sample)
+        family = page.split('/')[0].removesuffix('-dark').removesuffix('-long')
+        for finding in sample['findings']:
+            ref = finding['ref']
+            if ref == 'hyalo':
+                identity = ('hyalo', 'window-controls')
+            else:
+                identity = ids.get(ref, ('local', f'{page}@{scale}/{ref}'))
+            key = (family, finding['kind'], finding['code'], *identity)
+            group = groups.setdefault(key, dict(family=family, kind=finding['kind'],
+                                      code=finding['code'], view=identity[0],
+                                      key=identity[1], occurrences=[]))
+            link = urlencode(dict(page=page, scale=scale, ref=ref))
+            occurrence = dict(page=page, scale=scale, ref=ref, link='#' + link)
+            if 'delta' in finding:
+                occurrence['delta'] = finding['delta']
+            group['occurrences'].append(occurrence)
+    for sample in samples:
+        previous = reference(sample['page'])
+        sample['compare'] = previous if (previous, sample['frame']['scale']) in seen else None
+        sample['reproduce'] = reproduce(sample)
+    return sorted(groups.values(), key=lambda g: (g['kind'] != 'geometry',
+                  g['view'] == 'hyalo', -len(g['occurrences']), g['code'], g['key']))
+
+
+def encode(data):
+    return json.dumps(data, ensure_ascii=False, allow_nan=False).replace('<', r'\u003c')
+
+
+def write_report(log, samples):
+    groups = summarize(samples)
+    template = Path(__file__).with_name('report.html').read_text()
+    (log / 'findings.json').write_text(encode(groups) + '\n')
+    payloads = {'/*GROUPS*/': groups, '/*DATA*/': samples}
+    html = re.sub(r'/\*(?:GROUPS|DATA)\*/', lambda m: encode(payloads[m[0]]), template)
+    (log / 'index.html').write_text(html)
+
+
+def load_run(directory):
+    # Read only the original JSON payload. Never execute or copy an input template.
+    html = (directory / 'index.html').read_text()
+    _, marker, tail = html.partition('<script type="application/json" id="data">')
+    payload, end, _ = tail.partition('</script>')
+    if not marker or not end:
+        raise ValueError(f'Missing inspector data in {directory}')
+    samples = json.loads(payload)
+    if not samples:
+        raise ValueError('Empty run')
+    for sample in samples:
+        for node in sample['nodes']:
+            if node['role'] == 'password text' or 'protected' in node['states']:
+                raise ValueError('Protected content in fixture')
+    return samples
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description='Review completed private inspector runs offline')
+    parser.add_argument('runs', nargs='+', type=Path)
+    parser.add_argument('--out', required=True, type=Path)
+    args = parser.parse_args()
+    os.umask(0o077)
+    frames = [s for run in args.runs for s in load_run(run)]
+    args.out.mkdir(mode=0o700)
+    write_report(args.out, frames)
+    print(args.out / 'index.html')

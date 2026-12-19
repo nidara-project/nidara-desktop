@@ -38,18 +38,45 @@ footer{padding-top:10px}#legend{color:#096459}
 #filter{width:100%;margin-bottom:10px}#detail{overflow-wrap:anywhere}
 #detail b{font-size:16px} code{font:13px/1.6 monospace;color:#16455a}
 @media(max-width:900px){.grid{grid-template-columns:1fr}#nodes{max-height:300px}main{width:95%}}
+details{background:white;border:1px solid var(--line);border-radius:10px;margin-bottom:16px}
+summary{padding:12px 16px;cursor:pointer;font-weight:600}
+#groups{max-height:42vh;overflow:auto;padding:0 16px}
+#groups>div{border-top:1px solid var(--line);padding:10px 0;overflow-wrap:anywhere}
+#groups a{display:inline-block;padding:4px 8px;margin:3px 4px 0 0;background:#e6f4f1;border-radius:6px;color:var(--accent)}
+#sequence{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+#sequence button{flex:1;background:white;border:1px solid var(--line);border-radius:8px;padding:7px;overflow-wrap:anywhere;min-width:120px}
+#sequence small{display:block}
+#sequence [aria-current=true]{border-color:var(--accent);box-shadow:inset 0 -3px var(--accent)}
+#sequence button:hover{background:#edf5f5}
+#scales button:disabled{opacity:.4;cursor:default}
+#compare{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+#compare button{background:#dce6e8;border-radius:7px;padding:7px 10px}
+#compare p{flex:1;min-width:220px}
+#pair{display:flex;gap:12px}#pair>div{flex:1;min-width:0}
+#pair [hidden]{display:none}
+.viewport{position:relative;overflow:hidden;border-radius:10px;background:#e6eaed}
+.viewport>div{position:relative}
+#previous img{border-radius:10px}
+@media(max-width:750px){#pair{display:block}}
 </style>
 <header><b>Nidara Kit　/　Inspector visual</b><span>Hyalo privado · AT-SPI</span></header>
 <main>
+<details id="overview"><summary id="total"></summary><div id="groups"></div></details>
 <nav>
 <label>Página　<select id="page"></select></label>
 <div id="scales"></div>
+<label><input id="zoom" type="checkbox" checked> Ajustar a ventana</label>
 <label><input id="overlay" type="checkbox" checked> Superponer controles</label>
 <small id="meta"></small>
 </nav>
 <div class="grid">
 <section>
-<div id="stage"><img id="image" alt="Captura de la galería"><div id="marks"></div></div>
+<div id="compare"><p id="reproduce"></p><button id="toggle" aria-pressed="false"></button></div>
+<div id="sequence" aria-label="Secuencia de foco"></div>
+<div id="pair">
+<div id="previous" hidden><p id="before"></p><div class="viewport"><div id="prior-stage"><img id="baseline" alt="Captura de referencia"></div></div></div>
+<div><p id="after" hidden></p><div class="viewport"><div id="stage"><img id="image" alt="Captura actual"><div id="marks"></div></div></div></div>
+</div>
 <footer><span id="legend">Turquesa · control　 Ámbar · revisar　 Rosa · geometría</span><span id="counts"></span></footer>
 <article><p id="coverage"></p><h2>Hallazgos</h2><div id="findings"></div>
 <small>Los ejemplos de la galería pueden mostrar foco simulado. El estado AT-SPI indica el foco real. Una región sin nodo en la aplicación puede pertenecer al compositor.</small></article>
@@ -60,10 +87,13 @@ footer{padding-top:10px}#legend{color:#096459}
 <option value="nodes">Árbol AT-SPI</option><option value="kit">Geometría del kit</option></select><input id="filter" type="search" placeholder="Buscar nombre, rol o acción" aria-label="Filtrar nodos"><div id="nodes"></div></aside>
 </div></main>
 <script type="application/json" id="data">/*DATA*/</script>
+<script type="application/json" id="groups-data">/*GROUPS*/</script>
 <script>
 'use strict';
 const byId=id=>document.getElementById(id);
 const samples=JSON.parse(byId('data').textContent);
+const groups=JSON.parse(byId('groups-data').textContent);
+let comparison, paired=false;
 const page=byId('page'), filter=byId('filter'), overlay=byId('overlay');
 const source=byId('source');
 const explanations={
@@ -96,13 +126,86 @@ const fmt=box=>box?box.map(v=>Number(v.toFixed(2))).join(', '):'—';
 function add(parent,tag,text,cls=''){
  const e=document.createElement(tag);e.className=cls;e.textContent=text;parent.append(e);return e;
 }
+function overview(){
+ byId('total').textContent='Resumen · '+groups.length+' grupos de hallazgos en '+samples.length+' capturas';
+ for(const group of groups){
+  const row=add(byId('groups'),'div','');
+  add(row,'b',(group.kind==='geometry'?'Geometría':'Revisar')+' · '+group.family+' · '+group.key);
+  add(row,'p',explanations[group.code]);
+  for(const item of group.occurrences){
+   const sample=samples.find(s=>s.page===item.page&&s.frame.scale===item.scale);
+   const link=add(row,'a',sample.title+' · '+Math.round(item.scale*100)+' %'+
+    (item.delta==null?'':' · '+item.delta+' u.'));
+   link.href=item.link;
+   link.onclick=()=>{
+    byId('overview').open=false;
+    if(location.hash===item.link)navigate(item.link);
+   };
+  }
+ }
+}
+function sequence(){
+ const root=byId('sequence');root.replaceChildren();
+ const labels={initial:'Apertura',resize:'Nuevo tamaño',pointer:'Clic',keyboard:'Tab'};
+ for(const step of current.sequence){
+  const button=add(root,'button',labels[step.step]);
+  button.setAttribute('aria-current',step.page===current.page);
+  if(!step.controls.length)add(button,'small','Sin foco visible');
+  for(const item of step.controls)add(button,'small',item.key+' · '+(item.ring?'con anillo':'sin anillo'));
+  button.onclick=()=>{page.value=step.page;render(step.controls[0]?.ref)};
+ }
+}
+// Keep the overlay in output coordinates. Clip both images to a common
+// physical extent so that a resize remains visible at the same magnification.
+function fit(id,sample,other){
+ const stage=byId(id), viewport=stage.parentElement;
+ const [w,h]=sample.frame.pixels;
+ const [x,y,a,b]=sample.nodes[0].pixels;
+ const peer=other?.nodes[0].pixels;
+ const zoom=byId('zoom').checked;
+ const width=zoom?Math.min(w,Math.max(a,peer?.[2]||0)+24):w;
+ const height=zoom?Math.min(h,Math.max(b,peer?.[3]||0)+24):h;
+ const left=Math.max(0,Math.min(w-width,x+(a-width)/2));
+ const top=Math.max(0,Math.min(h-height,y+(b-height)/2));
+ viewport.style.aspectRatio=width+'/'+height;
+ stage.style.width=100*w/width+'%';
+ stage.style.transform='translate('+(-100*left/w)+'%,'+(-100*top/h)+'%)';
+}
+function compare(){
+ const show=paired&&!!comparison;
+ byId('toggle').hidden=!comparison;
+ byId('toggle').textContent=show?'Ver solo la captura actual':'Comparar con la referencia';
+ byId('toggle').setAttribute('aria-pressed',String(show));
+ byId('previous').hidden=byId('after').hidden=!show;
+ fit('stage',current,show?comparison:null);
+ if(show){
+  fit('prior-stage',comparison,current);
+  byId('baseline').src='data:image/png;base64,'+comparison.image;
+  byId('before').textContent=comparison.title+' · '+comparison.frame.size.join(' × ');
+  byId('after').textContent=current.title+' · '+current.frame.size.join(' × ');
+ }
+}
 function choose(n){
  selected=n;
  const detail=byId('detail');detail.replaceChildren();
  add(detail,'b',n.ref+' · '+(n.name||n.role));
+ const anchor=add(detail,'a','Enlace a esta selección');
+ anchor.style.marginLeft='12px';
+ anchor.href='#'+new URLSearchParams({page:current.page,scale,ref:n.ref,compare:paired&&comparison?'1':'0',overlay:Number(overlay.checked),zoom:Number(byId('zoom').checked)});
  const k=n.key?n:kit.find(i=>i.ref===n.kit);
  const a=n.key?current.nodes.find(i=>i.ref===n.atspi):n;
  if(k){
+  if(paired&&comparison&&k.ref){
+   const view=k.ref.split('/')[1];
+   const same=i=>i.key===k.key;
+   const prior=(comparison.kit?.views[view]||[]).filter(same);
+   if(prior.length===1&&current.kit.views[view].filter(same).length===1){
+    const old=prior[0];
+    add(detail,'p','Referencia ['+fmt(old.box)+'] · Cambio en x, y, ancho y alto ['+
+     fmt(k.box.map((v,i)=>v-old.box[i]))+']');
+    if(k.kind==='control')add(detail,'p','Anillo solicitado · '+(old.ring_requested?'sí':'no')+' → '+(k.ring_requested?'sí':'no'));
+   }
+  }
   add(detail,'p','Kit · '+k.key+'　 AT-SPI · '+(k.atspi||'—'));
   add(detail,'p','Recorte ['+fmt(k.clip)+']　 Parte visible ['+fmt(k.visible)+']');
   if(k.kind==='scroll')add(detail,'p','Alto del contenido · '+k.content_height+'　 Alto disponible · '+k.box[3]);
@@ -142,9 +245,12 @@ function list(){
   row.onclick=()=>choose(n);
  }
 }
-function render(){
+function render(ref){
  current=samples.find(s=>s.page===page.value&&s.frame.scale===scale);
  const f=current.frame;
+ comparison=samples.find(s=>s.page===current.compare&&s.frame.scale===scale);
+ byId('reproduce').textContent=current.reproduce;
+ compare();sequence();
  kit=Object.values(current.kit?.views||{}).flat().map(i=>({...i,
   name:i.key,role:i.role||i.kind,actions:[],
   states:[...(i.visible?['showing']:[]),...(i.kind==='control'?['focusable']:[]),...(i.focused?['focused']:[])]
@@ -156,7 +262,10 @@ function render(){
  byId('image').src='data:image/png;base64,'+current.image;
  byId('meta').textContent=f.pixels.join(' × ')+' px · '+current.nodes.length+' nodos';
  byId('counts').textContent=current.findings.filter(x=>x.kind==='geometry').length+' de geometría · '+current.findings.filter(x=>x.kind==='review').length+' para revisar';
- byId('scales').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',Number(b.value)===scale));
+ byId('scales').querySelectorAll('button').forEach(b=>{
+  b.disabled=!samples.some(s=>s.page===page.value&&s.frame.scale===Number(b.value));
+  b.setAttribute('aria-pressed',Number(b.value)===scale);
+ });
  const findings=byId('findings');findings.replaceChildren();
  const targets=[];controls=null;
  for(const a of current.findings){
@@ -169,7 +278,8 @@ function render(){
  }
  if(!targets.length)add(findings,'p','Sin hallazgos en las reglas aplicadas.');
  filter.value='';
- const first=kit.find(i=>i.ring_requested&&!i.sample)||targets.find(t=>t.key)||targets[0]||current.nodes[0];
+ const requested=targets.find(t=>t.ref===ref)||kit.find(i=>i.ref===ref)||current.nodes.find(n=>n.ref===ref);
+ const first=requested||kit.find(i=>i.ring_requested&&!i.sample)||targets.find(t=>t.key)||targets[0]||current.nodes[0];
  source.value=first.key?'kit':'nodes';choose(first);list();
 }
 for(const [id,title] of new Map(samples.map(s=>[s.page,s.title])))page.add(new Option(title,id));
@@ -182,9 +292,25 @@ source.onchange=()=>{
  const row=inventory().find(n=>n.ref===link)||inventory().find(n=>n.states.includes('focusable'))||inventory()[0];
  filter.value='';list();choose(row);
 };
-const requested=new URLSearchParams(location.hash.slice(1));
-if(samples.some(s=>s.page===requested.get('page')))page.value=requested.get('page');
-if(samples.some(s=>s.page===page.value&&s.frame.scale===Number(requested.get('scale'))))scale=Number(requested.get('scale'));
-page.onchange=render;filter.oninput=list;overlay.onchange=draw;render();
+function navigate(hash){
+ const requested=new URLSearchParams(hash.slice(1));
+ if(samples.some(s=>s.page===requested.get('page')))page.value=requested.get('page');
+ const available=samples.filter(s=>s.page===page.value);
+ scale=available.find(s=>s.frame.scale===Number(requested.get('scale')))?.frame.scale??available[0].frame.scale;
+ paired=requested.get('compare')==='1';
+ overlay.checked=requested.get('overlay')!=='0';
+ byId('zoom').checked=requested.get('zoom')!=='0';
+ render(requested.get('ref'));
+}
+page.onchange=()=>{
+ if(!samples.some(s=>s.page===page.value&&s.frame.scale===scale))scale=samples.find(s=>s.page===page.value).frame.scale;
+ render();
+};
+byId('toggle').onclick=()=>{paired=!paired;compare();choose(selected)};
+filter.oninput=list;
+overlay.onchange=()=>choose(selected);
+byId('zoom').onchange=()=>{compare();choose(selected)};
+window.onhashchange=()=>navigate(location.hash);
+overview();navigate(location.hash);
 </script>
 </html>
