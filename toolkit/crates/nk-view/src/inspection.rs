@@ -52,7 +52,7 @@ impl ViewState {
                         let outer = style.outside(outline.bounds);
                         item["ring"] = json!(outer);
                         let mut visible = Some(outer);
-                        for clip in [outline.clip, p.clip].into_iter().flatten() {
+                        for clip in [outline.clip, p.focus_clip].into_iter().flatten() {
                             visible = visible.and_then(|r| crate::layout::intersect(r, clip));
                         }
                         item["ring_visible"] = json!(visible);

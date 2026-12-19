@@ -294,11 +294,17 @@ impl MotionState {
                 let (x, y) = (snap(r[0] + dx), snap(r[1] + dy));
                 placed[i].rect = [x, y, r[2], r[3]];
                 // A clip from a reveal inside the pane moves with it; one from outside stays.
-                if let Some(c) = placed[i].clip
-                    && placed[i].clip != pane_clip
-                {
-                    placed[i].clip = Some([snap(c[0] + dx), snap(c[1] + dy), c[2], c[3]]);
-                }
+                let shift = |clip: Option<crate::Rect>, outer| {
+                    clip.map(|c| {
+                        if clip == outer {
+                            c
+                        } else {
+                            [snap(c[0] + dx), snap(c[1] + dy), c[2], c[3]]
+                        }
+                    })
+                };
+                placed[i].clip = shift(placed[i].clip, pane_clip);
+                placed[i].focus_clip = shift(placed[i].focus_clip, placed[pane].focus_clip);
             }
         }
         !self.slides.is_empty()
@@ -457,6 +463,7 @@ impl MotionState {
             };
             let card = placed[c].pane.unwrap_or(c);
             let outside = placed[card].clip;
+            let outside_focus = placed[card].focus_clip;
             for i in card..placed.len() {
                 let inside = i == card
                     || std::iter::successors(placed[i].parent, |&q| placed[q].parent)
@@ -469,11 +476,13 @@ impl MotionState {
                 placed[i].alpha *= alpha;
                 // Its glass goes with it: a card swiped away leaves whole, glass and all.
                 placed[i].formed *= alpha;
-                placed[i].clip = match placed[i].clip {
+                let swipe = |clip: Option<crate::Rect>, outside| match clip {
                     Some(c) if Some(c) == outside => Some([0., c[1], width, c[3]]),
                     Some(c) => Some([snap(c[0] + dx), c[1], c[2], c[3]]),
                     None => None,
                 };
+                placed[i].clip = swipe(placed[i].clip, outside);
+                placed[i].focus_clip = swipe(placed[i].focus_clip, outside_focus);
             }
         }
     }

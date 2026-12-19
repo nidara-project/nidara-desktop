@@ -361,6 +361,9 @@ pub struct Stack {
     pub deck: Option<Box<Deck>>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub equal: bool,
+    /// Indices of the two flexible gaps flanking a geometrically centred group.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) center_gaps: Option<[usize; 2]>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub list_name: Option<String>,
     /// What a reader hears the stack as, with its name: a tool bar, a split pane, a group
@@ -856,6 +859,7 @@ impl Node {
             Kind::Stack(Stack {
                 deck: None,
                 equal: false,
+                center_gaps: None,
                 list_name: None,
                 region: None,
                 wrap: None,

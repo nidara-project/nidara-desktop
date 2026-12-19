@@ -470,16 +470,22 @@ impl ViewState {
     pub fn set_profile(&mut self, enabled: bool) {
         self.profile = enabled;
     }
-    pub(crate) fn focus_first_under(&mut self, root: &Key) -> bool {
-        let Some(root) = self.index(root) else {
-            return false;
-        };
-        let key = self
-            .controls()
+    /// Programmatic focus follows the current input modality. A reader
+    /// request, in contrast, explicitly asks to show the indicator.
+    pub(crate) fn focus_automatically(&mut self, key: &Key) {
+        self.request_with_visibility(key, false, self.focus_visible);
+    }
+
+    pub(crate) fn first_focusable_under(&self, root: &Key) -> Option<Key> {
+        let root = self.index(root)?;
+        self.controls()
             .find(|&i| {
                 self.enabled(i) && self.control(i).keys && self.shown(i) && self.under(i, root)
             })
-            .map(|i| self.placed[i].key.clone());
+            .map(|i| self.placed[i].key.clone())
+    }
+    pub(crate) fn focus_first_under(&mut self, root: &Key) -> bool {
+        let key = self.first_focusable_under(root);
         if let Some(key) = key {
             self.request(&key, false);
             true
@@ -2843,6 +2849,15 @@ impl ViewState {
     /// A reader's request on a control: focus moves to it (scrolled into view, its ring
     /// shown), or it is activated. A disabled or absent control does nothing.
     pub fn request(&mut self, key: &Key, activate: bool) -> Option<Activated> {
+        self.request_with_visibility(key, activate, true)
+    }
+
+    fn request_with_visibility(
+        &mut self,
+        key: &Key,
+        activate: bool,
+        visible: bool,
+    ) -> Option<Activated> {
         self.wake_caret();
         let i = self
             .index(key)
@@ -2855,7 +2870,7 @@ impl ViewState {
             self.blur_key(self.focus.clone());
         }
         self.focus = Some(key.clone());
-        self.focus_visible = true;
+        self.focus_visible = visible;
         self.scroll_to_focus(i);
         None
     }
@@ -2930,7 +2945,7 @@ impl ViewState {
                 .part()
                 .and_then(|part| part.component().focus_outline(&cx));
             if let Some(outline) = outline {
-                if let Some(clip) = p.clip {
+                if let Some(clip) = p.focus_clip {
                     canvas.clip(rect(&clip));
                 }
                 if let Some(clip) = outline.clip {
@@ -2950,7 +2965,7 @@ impl ViewState {
                 if outline.clip.is_some() {
                     canvas.pop_clip();
                 }
-                if p.clip.is_some() {
+                if p.focus_clip.is_some() {
                     canvas.pop_clip();
                 }
             }

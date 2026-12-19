@@ -322,6 +322,19 @@ pub(super) struct ModalFrame {
     announcement: Option<String>,
 }
 impl ModalFrame {
+    fn focus_initial(&self, state: &mut ViewState) {
+        if !self.alert
+            && let Some(key) = state.first_focusable_under(&"dialog/content".into())
+        {
+            state.focus_automatically(&key);
+        } else if let Some(button) = self.spec.initial_response() {
+            state.focus_automatically(&Key(format!("dialog/response/{}", button.id)));
+        } else {
+            // Do not lend Enter to a destructive choice without an explicit selection.
+            state.blur();
+        }
+    }
+
     pub(super) fn request(&self, request: Request) -> Option<Request> {
         self.namespace.request(request)
     }
@@ -413,7 +426,8 @@ impl ModalFrame {
         let body = if self.body_has_scroll {
             body
         } else {
-            Node::scroll("dialog/scroll", body)
+            // Leave space inside the viewport for the first and last controls' rings.
+            Node::scroll("dialog/scroll", body.padding(Padding::all(Space::S1)))
         };
         Node::pane(
             "dialog/pane",
@@ -652,42 +666,14 @@ impl Runner<'_> {
                 .views
                 .view_mut(self.child.page_view)
                 .state_mut()
-                .request(&key, false);
+                .focus_automatically(&key);
             self.child.changed = true;
         }
     }
 
     fn focus(&mut self) {
         let modal = self.child.modal_frame.as_ref().expect("modal host");
-        if !modal.alert
-            && self
-                .child
-                .views
-                .view_mut(self.child.page_view)
-                .state_mut()
-                .focus_first_under(&"dialog/content".into())
-        {
-            return;
-        }
-        let target = modal
-            .spec
-            .initial_response()
-            .map(|b| Key(format!("dialog/response/{}", b.id)));
-        if let Some(key) = target {
-            self.child
-                .views
-                .view_mut(self.child.page_view)
-                .state_mut()
-                .request(&key, false);
-        } else {
-            // With no safe response, automatic focus must not lend Enter to a
-            // destructive choice. Tab or an explicit reader/pointer may choose it.
-            self.child
-                .views
-                .view_mut(self.child.page_view)
-                .state_mut()
-                .blur();
-        }
+        modal.focus_initial(self.child.views.view_mut(self.child.page_view).state_mut());
     }
     fn commit(&mut self, window: &mut Surface) -> Result<()> {
         if window.is_closed() {
@@ -1472,6 +1458,60 @@ mod tests {
         assert_eq!(local.tick(config.deadline), (false, false));
         assert_eq!(local.message(), None);
         assert_eq!(external.tick(config.deadline), (true, true));
+    }
+
+    #[test]
+    fn automatic_dialog_focus_preserves_modality_including_late_fields() {
+        let namespace = Namespace::new().unwrap();
+        let mut frame = ModalFrame {
+            spec: Dialog {
+                title: "System alert".into(),
+                buttons: vec![button("confirm", true, false, false)],
+                close_label: String::new(),
+            },
+            alert: true,
+            description: "Confirm the request".into(),
+            namespace: namespace.clone(),
+            parent: None,
+            close_label: String::new(),
+            body_has_scroll: false,
+            countdown: None,
+            announcement: None,
+        };
+
+        let button = |k: &str| Node::button(k, k, k, crate::tests::style(14.));
+        let mut state = ViewState::new(1);
+        state.layout(
+            &Node::column(
+                "root",
+                vec![
+                    Node::column("dialog/content", vec![button("details"), button("field")]),
+                    button("dialog/response/confirm"),
+                ],
+            ),
+            (400., 300.),
+            1.,
+            crate::tests::tokens().with_types(&crate::tests::types()),
+            &mut crate::tests::backend(),
+            Instant::now(),
+        );
+        frame.focus_initial(&mut state);
+        assert_eq!(state.focus(), Some(&"dialog/response/confirm".into()));
+        assert!(!state.focus_visible());
+        frame.alert = false;
+        frame.focus_initial(&mut state);
+        assert_eq!(state.focus(), Some(&"details".into()));
+        assert!(!state.focus_visible());
+        state.focus_automatically(&"field".into());
+        assert_eq!(state.focus(), Some(&"field".into()));
+        assert!(!state.focus_visible());
+        state.key(KeyInput::Tab);
+        assert!(state.focus_visible());
+        state.focus_automatically(&"field".into());
+        assert!(state.focus_visible());
+        state.hide_ring();
+        state.request(&"details".into(), false);
+        assert!(state.focus_visible());
     }
 
     #[test]

@@ -226,8 +226,8 @@ fn an_action_bar_puts_its_commands_at_its_start_middle_and_end() {
     let count = rect(&s, "count");
     let middle = count[0] + count[2] / 2.;
     assert!(
-        (middle - 250.).abs() <= (add[2] + remove[2] - share[2] - done[2]).abs() / 2. + 1.,
-        "the middle stays near the middle: {middle}"
+        (middle - 250.).abs() <= 1.,
+        "the middle is centred on the whole bar: {middle}"
     );
     // The line runs along the edge it borders: above it, at the bottom.
     let line = rect(&s, "bar/line");
@@ -371,4 +371,26 @@ fn a_named_flow_box_is_a_group_for_a_reader_and_an_unnamed_one_says_nothing() {
     );
     let mut s = lay_at(&tags(&["Rust", "Kit"], false), (400., 300.));
     assert!(said(&tree(&mut s), nk_a11y::Role::Grouping).is_empty());
+}
+
+#[test]
+fn action_bar_centres_between_unequal_ends_and_yields_when_tight() {
+    for (left, right) in [(140., 40.), (40., 140.)] {
+        let block = |k: &str, w| Node::column(k, vec![]).width(w).height(20.);
+        let view: Node = ActionBar::new("bar", "Bar")
+            .start(block("left", left))
+            .center(block("centre", 60.))
+            .end(block("right", right))
+            .into();
+        for width in [600., 320.] {
+            let state = lay_at(&view, (width, 60.));
+            let [x, _, w, _] = rect(&state, "centre");
+            let start = rect(&state, "left");
+            let end = rect(&state, "right");
+            assert!(x >= start[0] + start[2] && x + w <= end[0]);
+            if width == 600. {
+                assert!((x + w / 2. - width / 2.).abs() <= 1.);
+            }
+        }
+    }
 }

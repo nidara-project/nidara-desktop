@@ -410,6 +410,8 @@ pub struct Placed {
     pub control: Option<usize>,
     /// What of it may show: the reveals it lies in, intersected. None: all of it.
     pub clip: Option<Rect>,
+    /// Like clip, with room for an exterior ring at constraint edges only.
+    pub(crate) focus_clip: Option<Rect>,
     /// Its content's opacity: the reveals it lies in (`transition::formation`'s content) and the
     /// panes' own opacity.
     pub alpha: f64,
@@ -486,11 +488,25 @@ struct Ctx {
     pane: Option<usize>,
     control: Option<usize>,
     clip: Option<Rect>,
+    focus_clip: Option<Rect>,
     alpha: f64,
     formed: f64,
     scroll: Option<usize>,
     /// Placed off the device-pixel grid (`OverlayChild::frame`).
     exact: bool,
+}
+impl Ctx {
+    fn clipped(mut self, bounds: Rect, focus_bounds: Rect) -> Self {
+        let clip = |outer: Option<Rect>, r: Rect| {
+            Some(match outer {
+                Some(parent) => intersect(parent, r).unwrap_or([r[0], r[1], 0., 0.]),
+                None => r,
+            })
+        };
+        self.clip = clip(self.clip, bounds);
+        self.focus_clip = clip(self.focus_clip, focus_bounds);
+        self
+    }
 }
 
 impl Placed {
@@ -579,6 +595,7 @@ impl Layouter<'_> {
             pane: None,
             control: None,
             clip: None,
+            focus_clip: None,
             alpha: 1.,
             formed: 1.,
             scroll: None,
@@ -1238,6 +1255,7 @@ impl Layouter<'_> {
                 ctx.control
             },
             clip: ctx.clip,
+            focus_clip: ctx.focus_clip,
             alpha: ctx.alpha,
             formed: ctx.formed,
             scroll: ctx.scroll,
@@ -1272,10 +1290,7 @@ impl Layouter<'_> {
             Kind::Reveal(rv) => {
                 // The child at its full height, top-anchored, clipped to the reveal.
                 let p = self.progress(&n.key, rv.open);
-                inner.clip = Some(match ctx.clip {
-                    Some(c) => intersect(c, rect).unwrap_or([rect[0], rect[1], 0., 0.]),
-                    None => rect,
-                });
+                inner = inner.clipped(rect, rect);
                 let (formed, content) = crate::transition::formation(p);
                 inner.alpha *= content;
                 inner.formed *= formed;
@@ -1301,10 +1316,7 @@ impl Layouter<'_> {
                     content: child.h,
                     floating,
                 };
-                inner.clip = Some(match ctx.clip {
-                    Some(c) => intersect(c, rect).unwrap_or([rect[0], rect[1], 0., 0.]),
-                    None => rect,
-                });
+                inner = inner.clipped(rect, rect);
                 inner.scroll = Some(index);
                 self.place(
                     &sc.child,
@@ -1354,13 +1366,8 @@ impl Layouter<'_> {
                     let (y, h) = down.interval(i, r[3]);
                     let area = [r[0] + x, r[1] + y, w, h];
                     let bounds = if inner.exact { area } else { self.snap(area) };
-                    inner.clip = Some(match ctx.clip {
-                        Some(parent) => {
-                            intersect(parent, bounds).unwrap_or([bounds[0], bounds[1], 0., 0.])
-                        }
-                        None => bounds,
-                    });
-                    self.place(&c.child, cm, area, inner, out);
+                    let child_ctx = inner.clipped(bounds, self.look.tokens.focus.outside(bounds));
+                    self.place(&c.child, cm, area, child_ctx, out);
                 }
             }
             Kind::Grid(g) => {
@@ -1397,10 +1404,7 @@ impl Layouter<'_> {
                         .copied()
                         .unwrap_or(0.);
                     if side != 0. {
-                        inner.clip = Some(match ctx.clip {
-                            Some(c) => intersect(c, rect).unwrap_or([rect[0], rect[1], 0., 0.]),
-                            None => rect,
-                        });
+                        inner = inner.clipped(rect, rect);
                         r[0] = self.round(
                             r[0] + side * (1. - p) * self.spacing.px(crate::tokens::Space::S10),
                         );
@@ -1469,7 +1473,18 @@ impl Layouter<'_> {
         let mut extra = vec![0.; sizes.len()];
         let mut start = 0.;
         if left > 0. {
-            if spacers > 0 {
+            if let Some([a, b]) = s.center_gaps
+                && a < b
+                && b < sizes.len()
+            {
+                // Balance the occupied ends, including gaps. If the wider end
+                // reaches the middle, give it priority over exact centring.
+                let start_width = sizes[..a].iter().sum::<f64>() + gap * a as f64;
+                let end_width =
+                    sizes[b + 1..].iter().sum::<f64>() + gap * (sizes.len() - b - 1) as f64;
+                extra[a] = ((left + end_width - start_width) / 2.).clamp(0., left);
+                extra[b] = left - extra[a];
+            } else if spacers > 0 {
                 for (i, c) in s.children.iter().enumerate() {
                     if matches!(c.kind, Kind::Spacer) {
                         extra[i] = left / spacers as f64;

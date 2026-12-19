@@ -83,7 +83,14 @@ keys and token gaps. Handle construction errors for dynamic models. The kit
 orders dependencies separately on each axis and fits text at the resolved
 width. Keep declaration order meaningful for Tab and readers. A narrow
 `Between` interval can collapse, so use an adaptive layout for a second row.
+Each assignment clips content and input. Only the focus outline gets an
+extra gap plus stroke inside the ancestor viewport. Keep both clips in sync
+through motion and use the focus clip for inspector ring measurements.
 Run `NK_GALLERY_CONSTRAINTS=1 toolkit/gallery/check-headless.sh` in isolation.
+
+Use `ActionBar.center` for a group centred on the entire bar. It balances
+the two flexible gaps using the measured ends, yielding to commands when
+space is tight. Ordinary row spacers still share the spare room equally.
 
 For application commands below the title band, return `nk::menu::Model` from
 `WindowModel::menu_bar` or use `Window::set_menu_bar` (VIEW.md §41). Supply a stable
@@ -301,6 +308,10 @@ Model/placeholder, reader text, paste and IME commit share single-line normaliza
 one final logical break, map interior breaks/tabs to spaces, remove other controls. Never
 turn these external characters into a fatal preparation error. Preedit keeps its original
 offset validation; secrets keep their separate owner policy. See VIEW.md §17.
+Dialog opening and deferred `DialogUpdate.focus` preserve input modality.
+Use `focus_automatically` for these moves. A reader's explicit focus request
+shows the ring. Keep a focus gutter inside the dialog's scroll viewport.
+
 Keyboard focus (#1103 step 5b) is painted once by ViewState after component content,
 from components.focus (solid accent, width 2, gap 2). Components lend FocusOutline
 geometry, including joined corners, mark bounds, search chrome or the selected list row;
