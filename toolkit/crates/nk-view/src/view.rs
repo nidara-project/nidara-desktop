@@ -301,6 +301,8 @@ pub struct Padding {
     pub bottom: Option<Space>,
     pub left: Option<Space>,
 }
+pub(crate) const ROW_INSET: Space = Space::S3;
+
 impl Padding {
     /// No side set.
     pub fn is_none(&self) -> bool {
@@ -1089,7 +1091,7 @@ impl Node {
         let line = Self::row(line_key, line)
             .gap(Space::S3)
             .align(Align::Center)
-            .padding(Padding::all(Space::S3))
+            .padding(Padding::all(ROW_INSET))
             .row_floor();
         let mut row_node = match row.action {
             Some(action) => {

@@ -664,11 +664,31 @@ impl ViewState {
         self.unique_text_keys = unique_text_keys(&expanded);
         self.tokens = Some(tokens.clone());
         self.types = Some(look.types.clone());
+        // Preserve a visible focus through a resize, but never undo a user's
+        // deliberate scroll away from it (including a pending wheel event).
+        let keep_focus = self.bounds[2..] != bounds[2..]
+            && !self.pending
+            && self
+                .focus
+                .as_ref()
+                .and_then(|k| self.index(k))
+                .is_some_and(|i| {
+                    self.placed[i].scroll.is_some() && self.placed[i].visible().is_some()
+                });
         let previous = self.view.replace(expanded);
         self.bounds = bounds;
         self.scale = scale;
         let before = self.slides.then_some(&before);
-        let remeasured = self.relayout(tokens, text, now, before, previous.as_ref());
+        let mut remeasured = self.relayout(tokens, text, now, before, previous.as_ref());
+        if keep_focus
+            && let Some(i) = self.focus.as_ref().and_then(|k| self.index(k))
+            && self.enabled(i)
+        {
+            self.scroll_to_focus(i);
+            if self.pending {
+                remeasured += self.relayout(tokens, text, now, None, None);
+            }
+        }
         let live: HashSet<Key> = self
             .controls()
             .filter(|&i| self.enabled(i))
