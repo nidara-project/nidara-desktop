@@ -1,4 +1,4 @@
-# Visual inspection of the Kit Gallery (#1445)
+# Visual inspection of Kit surfaces (#1445)
 
 Run `scripts/dev/inspect-gallery` from the repository root. It uses the
 same prerequisites and environment overrides as
@@ -19,7 +19,7 @@ match in the client tree does not establish that the compositor lacks
 accessibility. Partially visible controls in scrolling content are candidates
 for review. Gallery examples can paint focus without holding keyboard focus.
 
-Only synthetic Button, Dropdown and Constraint layout samples run, in a
+The default run covers synthetic Button, Dropdown and Constraint layout samples in a
 disposable Hyalo session with its own bus. Never substitute live windows or
 authentication prompts. Capture checks the process, window, focus, output and
 scale, then requires two identical frames and matching accessibility data.
@@ -35,7 +35,7 @@ cargo build --manifest-path toolkit/Cargo.toml -p nk-gallery --features visual-i
 scripts/dev/inspect-gallery --kit
 ```
 
-The feature is off by default. Only synthetic Gallery fixtures emit geometry.
+The feature is off by default. Only the synthetic fixtures emit geometry.
 The trace includes stable fixture keys, parent and scroll indices, rectangles,
 clips, visibility, focus and outline bounds. Keep keys free of personal data.
 No control labels, text payloads or command names are serialized by the Kit.
@@ -64,3 +64,37 @@ examples of each new rule. Run the standalone checks without opening a desktop:
 ```sh
 python3 -B -m unittest discover -s scripts/dev/visual-inspector
 ```
+
+## Settings and simulated authentication
+
+```sh
+cargo build --manifest-path toolkit/Cargo.toml -p nidara-settings --example inspect-surfaces --features visual-inspector
+scripts/dev/inspect-gallery --surfaces
+```
+
+With a shared Cargo target set `NK_SURFACES_BIN` to its
+`debug/examples/inspect-surfaces`. This mode needs Hyalo and the Settings
+export but does not launch the Gallery. It checks a separate fixture app ID,
+PID, title and page on each capture. It skips the agent projection.
+
+The example uses the Settings page renderer with an in-memory manifest and
+Config1 snapshot. It compares the same selection with short and long alternate
+options at equal window width. The group growth check only describes the
+tested interval. The inset measures text boxes, not the first ink pixel.
+
+The dialog uses the shell's Polkit form and buttons and the Kit parentless
+dialog runner. It never constructs a Polkit request, contacts PAM or accepts
+credentials. The disabled ordinary entry replaces PasswordEntry. Its height,
+focus and styling cannot establish the behavior of a protected field.
+A non-square icon allocation warrants a pixel check. A scroll container
+alone is not overflow. Compare the content height and viewport in the
+initial and compact steps. The action gap is the bottom margin minus the
+header's top inset, reported when the bottom margin exceeds twice that inset
+plus one logical unit.
+
+At 1×, 1.25× and 2× the harness resizes the window, clicks the toggle
+and waits for the fixture to acknowledge activation before capturing the
+pointer step, then sends Tab. The controls deliberately discard changes.
+Long text also runs in dark mode. Review the initial focus separately,
+since the simulated input is disabled. See `#page=auth/resize&scale=1`
+or `#page=settings-long&scale=1.25` in the report.

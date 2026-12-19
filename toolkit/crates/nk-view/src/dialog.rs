@@ -100,6 +100,10 @@ impl Dialog {
 /// A dialog owns its draft. The parent model remains its caller's, and a response
 /// is the caller's decision about whether to commit that draft.
 pub trait DialogContent {
+    /// Opt-in diagnostics for synthetic fixtures only. No default logging.
+    #[cfg(feature = "visual-inspector")]
+    fn inspection_committed(&mut self, _host: &Window, _commit: u64) {}
+
     fn content(&mut self, host: &Window) -> Node;
     fn activated(&mut self, action: Activated) -> Result<()>;
     /// The body manages its own scroll viewport and yields height to fixed controls.
@@ -861,6 +865,10 @@ impl nk_wayland::Application for Runner<'_> {
             self.respond(DialogAnswer::Cancel, None, window)?;
         }
         self.commit(window)
+    }
+    #[cfg(feature = "visual-inspector")]
+    fn committed(&mut self, commit: u64) {
+        self.model.inspection_committed(self.child, commit);
     }
     fn paint(&mut self, frame: Frame) -> Result<nk_wayland::Painted> {
         self.child.paint(frame)

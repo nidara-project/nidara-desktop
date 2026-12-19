@@ -9,15 +9,13 @@ use crate::{
     shell1::Status,
 };
 use nk::assemblies::{Dialog, DialogAnswer, DialogButton, DialogContent, DialogUpdate};
-use nk::{
-    Activated, Column, DropDown, Expander, Image, Label, Node, PasswordEntry, Row, Space, Type,
-    Value, Weight, Window, WindowAppearance,
-};
+use nk::{Activated, Node, PasswordEntry, Value, Window, WindowAppearance};
 use nk_platform::{POLKIT_PROMPT_APP_ID, exports::Exports};
 use nk_wayland::Result;
 use zbus::blocking::Connection;
 
-const LOCK_ICON: &str = "nd-system-lock-screen";
+#[path = "layout.rs"]
+mod layout;
 
 enum Step {
     Waiting,
@@ -132,105 +130,35 @@ impl DialogContent for View<'_> {
     }
 
     fn content(&mut self, host: &Window) -> Node {
-        let body = host.look().types.style(Type::Body, Weight::Regular);
-        let label = |key: &str, text: String| -> Node {
-            Label::new(key, text, body.clone()).lines(3).into()
-        };
-        let icon = &self.request.icon;
-        let icon = if !icon.is_empty()
-            && icon.len() <= 96
-            && icon
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
-        {
-            Image::new("polkit/icon", icon, host.look().frame.icon).app_theme(LOCK_ICON)
-        } else {
-            Image::new("polkit/icon", LOCK_ICON, host.look().frame.icon)
-        };
-        let mut fields = vec![
-            Row::new(
-                "polkit/intro",
-                vec![
-                    icon.into(),
-                    label("polkit/message", self.request.message.clone()),
-                ],
-            )
-            .gap(Space::S2)
-            .into(),
-        ];
-        let user_label = self.text("shell.prompt.polkit.account");
-        if self.names.len() > 1 {
-            fields.push(
-                DropDown::new(
-                    "polkit/account",
-                    user_label,
-                    "account",
-                    self.names.clone(),
-                    self.user,
-                )
-                .into(),
-            );
-        } else {
-            fields.push(label(
-                "polkit/account",
-                format!("{user_label} · {}", self.names[self.user]),
-            ));
-        }
-        if let Step::Input(prompt) = &self.step {
-            fields.push(label("polkit/question", prompt.clone()));
-            fields.push(
+        let input = match &self.step {
+            Step::Input(prompt) => Some((
+                prompt.clone(),
                 PasswordEntry::new(format!("polkit/input/{}", self.prompt), prompt, "response")
                     .into(),
-            );
+            )),
+            _ => None,
+        };
+        layout::Form {
+            icon: &self.request.icon,
+            message: &self.request.message,
+            names: &self.names,
+            user: self.user,
+            input,
+            feedback: self.feedback.lines().collect(),
+            failed: self.feedback.failed,
+            action: &self.request.action,
+            details: &self.request.details,
+            expanded: self.expanded,
+            text: &|key| self.text(key),
         }
-        for (index, line) in self.feedback.lines().flat_map(str::lines).enumerate() {
-            fields.push(label(&format!("polkit/status/{index}"), line.into()));
-        }
-        if self.feedback.failed {
-            fields.push(label(
-                "polkit/retry",
-                self.text("shell.prompt.polkit.retry"),
-            ));
-        }
-        let mut details = vec![label("polkit/action", self.request.action.clone())];
-        for (i, (key, value)) in self.request.details.iter().enumerate() {
-            details.push(label(
-                &format!("polkit/detail/{i}"),
-                format!("{key} · {value}"),
-            ));
-        }
-        fields.push(
-            Expander::new(
-                "polkit/details",
-                self.text("shell.prompt.polkit.details"),
-                "details",
-                self.expanded,
-            )
-            .child(Column::new("polkit/details/body", details).gap(Space::S1))
-            .into(),
-        );
-        Column::new("polkit/body", fields).gap(Space::S3).into()
+        .content(host)
     }
 
     fn buttons(&self) -> Option<Vec<DialogButton>> {
-        Some(vec![
-            DialogButton {
-                id: "cancel".into(),
-                label: self.text("settings.native.cancel"),
-                default: false,
-                cancel: true,
-                destructive: false,
-                enabled: true,
-            },
-            DialogButton {
-                id: "authenticate".into(),
-                label: self.text("shell.prompt.polkit.authenticate"),
-                default: true,
-                cancel: false,
-                destructive: false,
-                enabled: matches!(self.step, Step::Input(_) | Step::Retry),
-            },
-        ])
+        Some(layout::buttons(
+            |key| self.text(key),
+            matches!(self.step, Step::Input(_) | Step::Retry),
+        ))
     }
 
     fn activated(&mut self, action: Activated) -> Result<()> {

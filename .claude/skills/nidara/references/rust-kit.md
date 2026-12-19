@@ -29,6 +29,11 @@ For placement and focus comparisons, build `nk-gallery` with
 `--features visual-inspector` and run `scripts/dev/inspect-gallery --kit`.
 The private agent gate stays off by default. An unmeasured projection is
 not evidence of an inaccessible control.
+For Settings and simulated Polkit run `cargo build --manifest-path toolkit/Cargo.toml
+-p nidara-settings --example inspect-surfaces --features visual-inspector` then
+`scripts/dev/inspect-gallery --surfaces`. The example shares the shell's pure
+form layout with a disabled ordinary entry. It never starts authentication.
+The dialog geometry hook is opt-in and silent by default.
 See `scripts/dev/visual-inspector/README.md`. Keep real credentials and the
 live desktop outside this workflow.
 

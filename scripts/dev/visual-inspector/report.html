@@ -39,7 +39,7 @@ footer{padding-top:10px}#legend{color:#096459}
 #detail b{font-size:16px} code{font:13px/1.6 monospace;color:#16455a}
 @media(max-width:900px){.grid{grid-template-columns:1fr}#nodes{max-height:300px}main{width:95%}}
 </style>
-<header><b>Nidara Kit　/　Inspector visual</b><span>Galería · Hyalo privado · AT-SPI</span></header>
+<header><b>Nidara Kit　/　Inspector visual</b><span>Hyalo privado · AT-SPI</span></header>
 <main>
 <nav>
 <label>Página　<select id="page"></select></label>
@@ -67,6 +67,12 @@ const samples=JSON.parse(byId('data').textContent);
 const page=byId('page'), filter=byId('filter'), overlay=byId('overlay');
 const source=byId('source');
 const explanations={
+ 'icon-aspect':'La caja del icono no es cuadrada. Ancho menos alto',
+ 'body-overflow':'El contenido supera el alto disponible para el desplazamiento en',
+ 'action-gap':'Margen inferior de los botones por encima del margen superior',
+ 'heading-inset':'Desfase horizontal entre el inicio del título y el texto de la fila',
+ 'full-growth':'El grupo crece tanto como la ventana en el intervalo probado',
+ 'hidden-option':'Aumento de ancho al alargar solo la opción no seleccionada',
  'ring-clipped':'El recorte reduce el contorno del foco. Compara los límites del anillo con su área visible.',
  'pointer-ring':'El kit pide un anillo tras un clic. Revisar la modalidad de entrada.',
  'no-key-ring':'El control recibió el foco con Tab, pero no ofrece un contorno.',
@@ -99,6 +105,7 @@ function choose(n){
  if(k){
   add(detail,'p','Kit · '+k.key+'　 AT-SPI · '+(k.atspi||'—'));
   add(detail,'p','Recorte ['+fmt(k.clip)+']　 Parte visible ['+fmt(k.visible)+']');
+  if(k.kind==='scroll')add(detail,'p','Alto del contenido · '+k.content_height+'　 Alto disponible · '+k.box[3]);
   if(k.kind==='control'){
    add(detail,'p','Foco real · '+(k.focused?'sí':'no')+'　 Ejemplo fijo · '+(k.sample||'—')+'　 Solicita anillo · '+(k.ring_requested?'sí':'no'));
    if(k.ring)add(detail,'p','Anillo ['+fmt(k.ring)+']　 Tras el recorte ['+fmt(k.ring_visible)+']');
@@ -144,7 +151,7 @@ function render(){
  }));
  if(!kit.length)source.value='nodes';
  source.disabled=!kit.length;
- const status={disabled:'permiso desactivado',observed:'medido',unavailable:'sin datos',incomplete:'respuesta incompleta'};
+ const status={excluded:'fuera de la prueba',disabled:'permiso desactivado',observed:'medido',unavailable:'sin datos',incomplete:'respuesta incompleta'};
  byId('coverage').textContent=kit.length?kit.length+' elementos del kit · '+current.nodes.filter(n=>n.kit).length+' controles vinculados · Agente · '+status[f.agent]:'Solo AT-SPI';
  byId('image').src='data:image/png;base64,'+current.image;
  byId('meta').textContent=f.pixels.join(' × ')+' px · '+current.nodes.length+' nodos';
@@ -158,7 +165,7 @@ function render(){
   if(!n)controls=target;
   const b=add(findings,'button','',a.kind);
   add(b,'strong',(a.kind==='geometry'?'Geometría':'Revisar')+' · '+a.ref);
-  add(b,'span',explanations[a.code]);b.onclick=()=>{if(n)source.value=n.key?'kit':'nodes';list();choose(target)};targets.push(target);
+  add(b,'span',explanations[a.code]+(a.delta==null?'':' · '+a.delta+' u. lógicas'));b.onclick=()=>{if(n)source.value=n.key?'kit':'nodes';list();choose(target)};targets.push(target);
  }
  if(!targets.length)add(findings,'p','Sin hallazgos en las reglas aplicadas.');
  filter.value='';
