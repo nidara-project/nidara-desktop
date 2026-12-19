@@ -43,7 +43,11 @@ For #1370 combine completed private reports with
 `python3 -B scripts/dev/visual-inspector/review.py --out NEW_DIR GALLERY_RUN SURFACES_RUN LISTS_RUN`.
 The HTML links each occurrence to its sample. Group by unique Kit key within a
 view and fixture family. Never use an AT-SPI path across captures. Keep the
-HTML, screenshots and `findings.json` local.
+HTML, screenshots and `findings.json` local. For a repeat review, pass
+`--baseline PREVIOUS_DIR` to `review.py`. Check `changes.json` for missing
+samples and unmeasured controls before interpreting a change. The local
+`review.md` includes reproduction steps and links for #1370. An absent
+finding alone never closes a defect.
 See `scripts/dev/visual-inspector/README.md`. Keep real credentials and the
 live desktop outside this workflow.
 

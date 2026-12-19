@@ -8,6 +8,7 @@ from collections import Counter
 from pathlib import Path
 from urllib.parse import urlencode
 
+import changes
 import visibility
 
 # Each reference is another capture at the same scale in the same suite.
@@ -130,12 +131,19 @@ def encode(data):
     return json.dumps(data, ensure_ascii=False, allow_nan=False).replace('<', r'\u003c')
 
 
-def write_report(log, samples):
+def write_report(log, samples, baseline=None):
     groups = summarize(samples)
+    comparison = None
+    if baseline is not None:
+        comparison = changes.compare(baseline, samples, summarize(baseline), groups)
+        (log / 'changes.json').write_text(encode(comparison) + '\n')
     template = Path(__file__).with_name('report.html').read_text()
+    labels = json.loads(Path(__file__).with_name('explanations.json').read_text())
+    (log / 'review.md').write_text(changes.review_notes(samples, groups, labels))
     (log / 'findings.json').write_text(encode(groups) + '\n')
-    payloads = {'/*GROUPS*/': groups, '/*DATA*/': samples}
-    html = re.sub(r'/\*(?:GROUPS|DATA)\*/', lambda m: encode(payloads[m[0]]), template)
+    payloads = {'/*GROUPS*/': groups, '/*DATA*/': samples, '/*CHANGES*/': comparison,
+                '/*LABELS*/': labels}
+    html = re.sub(r'/\*(?:GROUPS|DATA|CHANGES|LABELS)\*/', lambda m: encode(payloads[m[0]]), template)
     (log / 'index.html').write_text(html)
 
 
@@ -159,10 +167,12 @@ def load_run(directory):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Review completed private inspector runs offline')
     parser.add_argument('runs', nargs='+', type=Path)
+    parser.add_argument('--baseline', type=Path, help='Previous report directory to compare')
     parser.add_argument('--out', required=True, type=Path)
     args = parser.parse_args()
     os.umask(0o077)
     frames = [s for run in args.runs for s in load_run(run)]
+    previous = load_run(args.baseline) if args.baseline else None
     args.out.mkdir(mode=0o700)
-    write_report(args.out, frames)
+    write_report(args.out, frames, previous)
     print(args.out / 'index.html')
