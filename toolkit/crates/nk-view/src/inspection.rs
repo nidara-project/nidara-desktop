@@ -32,6 +32,9 @@ impl ViewState {
                     "clip": p.clip, "visible": visible, "presentation": p.presentation,
                     "scroll": p.scroll
                 });
+                if let What::Scroll { content, .. } = &p.what {
+                    item["content_height"] = json!(content);
+                }
                 if let What::Control(control) = &p.what {
                     let state = self.interaction(i);
                     item["role"] = json!(control.role);

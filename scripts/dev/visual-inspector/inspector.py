@@ -1,15 +1,27 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Read only static, synthetic Kit Gallery pages in the private Hyalo harness."""
+"""Read only static, synthetic Kit surfaces in the private Hyalo harness."""
 import base64
 import json
 import math
 import os
 import reconcile
+import surfaces
 import struct
 import time
 from pathlib import Path
 
 PAGES = {'constraints': 'Constraint layout', 'dropdown': 'Dropdown', 'button': 'Button'}
+
+
+SURFACES = {
+    'settings': 'Settings · opciones cortas',
+    'settings-long': 'Settings · opción larga',
+    'settings-long-dark': 'Settings · opción larga · oscuro',
+    'auth': 'Autenticación simulada',
+    'auth-long': 'Autenticación simulada · texto largo',
+    'auth-long-dark': 'Autenticación simulada · texto largo · oscuro',
+}
+FIXTURE_TITLE = 'Nidara · Visual fixture'
 
 
 def snap(value):
@@ -104,16 +116,16 @@ def snapshot(root):
     return nodes
 
 
-def geometry(ipc, pid, scale):
+def geometry(ipc, pid, scale, app_id='nidara-kit-gallery'):
     outputs = ipc('outputs')['outputs']
     windows = ipc('windows')['windows']
     if len(outputs) != 1 or len(windows) != 1:
-        raise RuntimeError('Expected exactly one private output and Gallery window')
+        raise RuntimeError('Expected exactly one private output and fixture window')
     output, window = outputs[0], windows[0]
-    if (window['pid'] != pid or window['app_id'] != 'nidara-kit-gallery'
+    if (window['pid'] != pid or window['app_id'] != app_id
             or window['output'] != output['name'] or not window['focused']
             or not window['visible'] or output['scale'] != scale):
-        raise RuntimeError('Unexpected Gallery identity, focus or output scale')
+        raise RuntimeError('Unexpected fixture identity, focus or output scale')
     ox, oy = output['position']
     x, y = window['x'], window['y']
     controls = window.get('controls')
@@ -125,7 +137,10 @@ def geometry(ipc, pid, scale):
                 pixels=[snap(length * scale) for length in output['logical_size']])
 
 
-def capture(directory, root, page, scale, ipc, pump, inspect_kit=False, step="initial"):
+def capture(directory, root, page, scale, ipc, pump, inspect_kit=False, step="initial", baseline=None):
+    fixture = page in SURFACES
+    marker = FIXTURE_TITLE if fixture else PAGES[page]
+    app_id = 'nidara-inspect-surfaces' if fixture else 'nidara-kit-gallery'
     pid = root.get_process_id()
     source = directory
     if step != 'initial':
@@ -137,10 +152,10 @@ def capture(directory, root, page, scale, ipc, pump, inspect_kit=False, step="in
     try:
         while time.monotonic() < deadline:
             pump(.15)
-            frame = geometry(ipc, pid, scale)
+            frame = geometry(ipc, pid, scale, app_id)
             nodes = snapshot(root)
             if (nodes[0]['box'] != [0, 0, *frame['size']]
-                    or not any(n['name'] == PAGES[page] for n in nodes)):
+                    or not any(n['name'] == marker for n in nodes)):
                 previous = None
                 continue
             ipc('screenshot', tmp)
@@ -150,14 +165,14 @@ def capture(directory, root, page, scale, ipc, pump, inspect_kit=False, step="in
                 raise RuntimeError('Screenshot dimensions differ from scaled logical output')
             kit = reconcile.kit_frame(source, pid, page) if inspect_kit else None
             if inspect_kit and not kit:
-                raise RuntimeError('No Kit geometry. Build nk-gallery with --features visual-inspector')
+                raise RuntimeError('Missing Kit geometry. Build the client with --features visual-inspector')
             current = frame, nodes, data, kit
             if previous == current and inspect_kit:
-                status, projection = reconcile.agent_projection()
+                status, projection = ('excluded', []) if fixture else reconcile.agent_projection()
                 if kit != reconcile.kit_frame(source, pid, page):
                     previous = None
                     continue
-            if (previous == current and frame == geometry(ipc, pid, scale)
+            if (previous == current and frame == geometry(ipc, pid, scale, app_id)
                     and nodes == snapshot(root)):
                 break
             previous = current
@@ -169,6 +184,8 @@ def capture(directory, root, page, scale, ipc, pump, inspect_kit=False, step="in
     if inspect_kit:
         reconcile.correlate(kit, nodes, findings)
         reconcile.focus_checks(kit, step, findings)
+        if fixture:
+            surfaces.measure(page, kit['views']['page'], findings, baseline)
         frame['agent'] = status
         if status == 'observed':
             reconcile.compare_agent(nodes, projection, findings)
@@ -182,8 +199,10 @@ def capture(directory, root, page, scale, ipc, pump, inspect_kit=False, step="in
     if frame['controls']:
         frame['controls_px'] = project(frame['controls'], frame['origin'], scale)
     (directory / 'screen.png').write_bytes(data)
-    labels = {'initial': '', 'pointer': ' · clic', 'keyboard': ' · Tab'}
-    result = dict(kit=kit, step=step, page=page if step == 'initial' else page + '/' + step, title=PAGES[page] + labels[step],
+    labels = {'initial': '', 'pointer': ' · clic', 'keyboard': ' · Tab',
+              'resize': ' · redimensionado', 'compact': ' · compacto'}
+    result = dict(kit=kit, step=step, page=page if step == 'initial' else page + '/' + step,
+                  title=(SURFACES if fixture else PAGES)[page] + labels[step],
                   frame=frame, nodes=nodes, findings=findings)
     (directory / 'tree.json').write_text(json.dumps(result, indent=2))
     print(f'{page}/{step} {scale}×: {len(nodes)} nodes, {len(findings)} findings', flush=True)
@@ -202,6 +221,40 @@ def inspect_gallery(log, pilot, ipc, pump, output, title, focus_steps):
                 if enabled and page == 'constraints':
                     for step in focus_steps(root):
                         samples.append(capture(directory, root, page, scale, ipc, pump, True, step))
+    write_report(log, samples)
+
+
+def inspect_surfaces(log, pilot, ipc, pump, output, key, click):
+    samples = []
+    for scale in (1, 1.25, 2):
+        ipc('output', output['name'], f'scale={scale}')
+        baseline = None
+        for page in SURFACES:
+            directory = log / f'{page}-{scale}'
+            with pilot(directory, page, None, FIXTURE_TITLE, fixture=True) as root:
+                def take(step):
+                    sample = capture(directory, root, page, scale, ipc, pump, True, step, baseline)
+                    samples.append(sample)
+                    return sample['frame']['size']
+                width, height = take('initial')
+                if page == 'settings':
+                    baseline = samples[-1]['kit']['views']['page']
+                if page in ('auth', 'settings'):
+                    if page == 'auth':
+                        ipc('do', 'resize', 0, 100 if height < 385 else -100)
+                    else:
+                        room = ipc('outputs')['outputs'][0]['logical_size'][0] - width
+                        ipc('do', 'resize', -150 if room < 100 else 150, 0)
+                    if take('resize') == [width, height]:
+                        raise RuntimeError(f'{page} resize had no effect')
+                    click(root, FIXTURE_TITLE, directory)
+                    take('pointer')
+                    key(15)
+                    take('keyboard')
+                elif page == 'auth-long':
+                    ipc('do', 'resize', 0, -70)
+                    if take('compact')[1] >= height:
+                        raise RuntimeError('No reduction in dialog height')
     write_report(log, samples)
 
 

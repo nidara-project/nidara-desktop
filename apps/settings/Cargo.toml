@@ -29,7 +29,12 @@ jpeg-decoder = { version = "0.3.2", default-features = false }
 
 nk-icons = { path = "../../toolkit/crates/nk-icons" }
 
+[[example]]
+name = "inspect-surfaces"
+required-features = ["visual-inspector"]
+
 [features]
+visual-inspector = ["nidara-kit/visual-inspector"]
 ime-gates = ["nidara-kit/ime-gates"]
 
 [[bin]]

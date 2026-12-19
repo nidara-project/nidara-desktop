@@ -625,14 +625,17 @@ def run(directory, fault=None, shots=True, editor_only=False, list_only=False):
 
 
 @contextmanager
-def gallery_pilot(directory, page, opener_name, title):
+def gallery_pilot(directory, page, opener_name, title, *, fixture=False):
     """Open the pilot from the Gallery over the private accessibility bus."""
     directory.mkdir(parents=True, exist_ok=True)
     log = directory / 'client.log'
     with log.open('w') as stream, subprocess.Popen(
-            [BIN, f'--page={page}'], stdout=stream, stderr=stream) as process:
+            [BIN, page if fixture else f'--page={page}'], stdout=stream, stderr=stream) as process:
         try:
             barrier(lambda: 'CONTENT_READY' in log.read_text(), 'Gallery content ready')
+            if fixture:
+                yield barrier(lambda: app_tree(process.pid, title), 'synthetic surface')
+                return
             root = barrier(lambda: app_tree(process.pid), 'gallery window')
             sidebar = find(root, 'Hide sidebar', Atspi.Role.PUSH_BUTTON)
             if sidebar:
@@ -1032,7 +1035,19 @@ try:
             pilot_key(15)  # Tab
             yield 'keyboard'
 
-        inspect_gallery(LOG, gallery_pilot, ipc, pump, output, TITLE, focus_steps)
+        if os.environ.get('NK_INSPECT_SURFACES') == '1':
+            from inspector import inspect_surfaces
+
+            def click_toggle(root, title, directory):
+                toggle = barrier(lambda: next((n for n in walk(root)
+                                 if n.get_role() == Atspi.Role.TOGGLE_BUTTON), None), 'fixture toggle')
+                click_pilot_row(toggle, title)
+                barrier(lambda: 'FIXTURE_CLICK' in (directory / 'client.log').read_text(),
+                        'fixture toggle activation')
+
+            inspect_surfaces(LOG, gallery_pilot, ipc, pump, output, pilot_key, click_toggle)
+        else:
+            inspect_gallery(LOG, gallery_pilot, ipc, pump, output, TITLE, focus_steps)
         raise SystemExit(0)
     for scale in (1, 1.25):
         ipc('output', output['name'], f'scale={scale}')
