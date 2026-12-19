@@ -1518,6 +1518,16 @@ impl DropDown {
             },
         ))
     }
+    /// Reserve the widest option when changing the selection must keep the
+    /// trigger stable. The popup always measures its own rows.
+    pub fn reserve_widest(mut self) -> Self {
+        if let Kind::Control(c) = &mut self.0.kind
+            && let Some(Part::Dropdown(d)) = c.part.as_deref_mut()
+        {
+            d.reserve_widest = true;
+        }
+        self
+    }
     control_setters!();
 }
 widget!(

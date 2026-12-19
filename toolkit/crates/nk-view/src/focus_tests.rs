@@ -327,8 +327,11 @@ fn shapes_match_marks_joins_and_search_chrome() {
                 (shape.bounds[2], shape.bounds[3]),
                 (t.switch.width, t.switch.height)
             ),
-            "search" => assert_eq!(shape.bounds, s.rect(&"c".into()).unwrap()),
-            "editable" => assert_eq!(shape.corners, [t.entry.radius.min(shape.bounds[3] / 2.); 4]),
+            "search" => {
+                assert_eq!(shape.bounds, s.rect(&"c".into()).unwrap());
+                assert_eq!(shape.corners, [t.entry.radius.min(shape.bounds[3] / 2.); 4]);
+            }
+            "editable" => assert_eq!(shape.corners, [t.radii.px(Radius::Sm); 4]),
             // The corner of an activatable list row, as its hover (#1156).
             "disclosure" => assert_eq!(shape.corners, [t.radii.px(Radius::Sm); 4]),
             "empty-list" => assert_eq!(
@@ -340,6 +343,94 @@ fn shapes_match_marks_joins_and_search_chrome() {
         }
     }
 }
+#[test]
+fn bare_editor_does_not_borrow_a_frame_from_its_key() {
+    for scale in [1., 1.25, 2.] {
+        for key in ["name", "missing/input", "elsewhere/input"] {
+            let field = crate::Entry::new(key, "Name", "edit", "Test").bare();
+            let tree = Node::column(
+                "box",
+                vec![
+                    Node::from(field).height(32.),
+                    Node::column("elsewhere", vec![]).height(32.),
+                ],
+            )
+            .gap(Space::S3);
+            let mut s = scene(tree, scale);
+            s.key(KeyInput::Tab);
+            assert_eq!(s.focus(), Some(&key.into()));
+            let i = s.index(&key.into()).unwrap();
+            let outline = s.placed[i]
+                .part()
+                .unwrap()
+                .component()
+                .focus_outline(&s.context(i))
+                .unwrap();
+            assert_eq!(outline.bounds, s.placed[i].rect);
+            let ink = pixels(&s, scale);
+            assert!(ink.iter().any(|b| *b != 0));
+            let y = s.rect(&"elsewhere".into()).unwrap()[1];
+            assert!(
+                ink[(y * scale) as usize * (240. * scale) as usize * 4..]
+                    .iter()
+                    .all(|b| *b == 0)
+            );
+        }
+    }
+}
+
+#[test]
+fn form_editors_lend_one_small_corner_outline_and_lock_glass_keeps_its_pill() {
+    use crate::Widget;
+    let password = || crate::PasswordEntry::new("field", "Password", "edit");
+    for (node, key, glass) in [
+        (
+            crate::TimeField::new("field", "Time", "edit", "12:00", crate::tests::style(14.))
+                .into(),
+            "field",
+            false,
+        ),
+        (password().into(), "field", false),
+        (
+            password().submit("Unlock", "submit").into(),
+            "field/input",
+            false,
+        ),
+        (
+            password().submit("Unlock", "submit").glass().into(),
+            "field/input",
+            true,
+        ),
+        (
+            crate::ComboBox::new("field", "Font", "edit", "Sans", vec!["Sans".into()]).into(),
+            "field/input",
+            false,
+        ),
+        (
+            crate::NumberField::new("field", "Count", "edit", 1.).into(),
+            "field/input",
+            false,
+        ),
+    ] {
+        let s = scene(node, 1.);
+        let i = s.index(&key.into()).unwrap();
+        let outline = s.placed[i]
+            .part()
+            .unwrap()
+            .component()
+            .focus_outline(&s.context(i))
+            .unwrap();
+        let bounds = s.rect(&"field".into()).unwrap();
+        assert_eq!(outline.bounds, bounds);
+        let expected = if glass {
+            bounds[3] / 2.
+        } else {
+            tokens().radii.px(Radius::Sm)
+        };
+        assert_eq!(outline.corners, [expected; 4]);
+    }
+}
+
 #[test]
 fn focus_tokens_are_shared_and_private_painters_stay_removed() {
     let record =

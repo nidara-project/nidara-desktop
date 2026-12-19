@@ -1041,8 +1041,20 @@ impl Layouter<'_> {
             Axis::Horizontal => {
                 // Each child starts at its natural width; if the row is short, those that can
                 // shrink give up width in proportion to how much they can give.
-                let nat: Vec<f64> = s.children.iter().map(|c| self.natural(c)).collect();
+                let mut nat: Vec<f64> = s.children.iter().map(|c| self.natural(c)).collect();
                 let min: Vec<f64> = s.children.iter().map(|c| self.min(c)).collect();
+                if !s.equal && s.children.iter().any(|c| c.grow) {
+                    let available = (inner - gaps).max(0.);
+                    for (i, c) in s.children.iter().enumerate() {
+                        if !c.grow
+                            && c.width.is_none()
+                            && let Some(part) = crate::components::part(c)
+                        {
+                            let limit = part.component().row_width_limit(available);
+                            nat[i] = nat[i].min(limit.max(min[i]));
+                        }
+                    }
+                }
                 let total: f64 = nat.iter().sum::<f64>() + gaps;
                 let give: f64 = nat.iter().zip(&min).map(|(n, m)| n - m).sum();
                 let deficit = (total - inner).max(0.);

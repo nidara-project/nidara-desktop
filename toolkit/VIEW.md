@@ -1570,16 +1570,18 @@ option with an arrow; a list row ends with it (§13.6).
 - **The trigger is off glass** (§13.2, `Part::Dropdown`): the view fills it with
   `dropdown.trigger`'s tone inside its border, lighter under the pointer and darker while
   pressed; its focus ring is the shared external outline (§13.4). Its label is the chosen option after the
-  `labelMargin`, the arrow (`nd-pan-down`) at the end inside the padding. It is **as wide as its
-  widest option** (`nk::Label::room`) when that width fits. Under constraint its single-line
-  label gives up reserved room and ellipsizes, keeping the arrow in the row; the
-  same available width is kept for every selection. Full labels remain in the
-  options and semantic tree. Disabled, its fill
+  `labelMargin`, the arrow (`nd-pan-down`) at the end inside the padding. The selected label sets its preferred
+  width. Use `.reserve_widest()` to keep that width stable across choices. Beside an
+  expanding sibling such as the title in a list row, the trigger takes at most half
+  the available line after padding and gaps, subject to its minimum and explicit sizes.
+  Its single line ellipsizes before the arrow. The list and the semantic tree retain
+  every full option. Disabled, its fill
   is at `disabledOpacity` and what it holds in `Ink::Disabled`.
 - **Its list is the window's** (`Window`). Activated (a click, Enter, Space, Up or Down, or a
   reader), the trigger does not report: the window opens its list in a popup
-  (`open_menu_popup`) below it, as wide as it and as tall as its rows, never past the window,
-  scrolling when it must; activated again, it closes. The list grabs with the serial of the
+  (`open_menu_popup`) below it, at least as wide as the trigger and measured against the widest row.
+  Its height is capped at the window height. A longer list scrolls. A second activation
+  closes it. The list grabs with the serial of the
   press or key that opened it; a reader opens it with no grab, and the keys then still go to the
   list while it is open.
 - **The list's rows** (`nk::MenuItem`, `Part::MenuRow`, `Role::Option`) are on Settings'
@@ -1917,7 +1919,12 @@ and publication revision, with Editor's UTF-8/grapheme validation and native geo
 `components::Search` composes the token glyph, a chrome-free EditableField and a clear
 control inside one search chrome. The clear intent enters the same editor and returns focus;
 Escape first handles composition, then clears a nonempty query, then is left for the host.
-Search/entry measures and colors come from components.search; the clear glyph comes from
+Form fields (Entry, PasswordEntry, NumberField, TimeField and ComboBox) use the
+`sm` radius for their frame and keyboard outline. Search keeps the search radius and
+the glass lock/login field follows its pane. A bare Entry keeps its own focus box
+unless the nearest enclosing component supplies an editor frame. Keys identify nodes,
+so a slash in a key cannot redirect focus painting.
+Shared padding, height and colors come from components.search. The clear glyph comes from
 search.clearIcon. The clear control keeps its existing hit area; its visible circle uses
 header.navigation.button (24) with header.navigation.edge (4), so its external focus ring
 fits within the 32 px field. State, keyboard, semantics and painting are shared, not a second editor.

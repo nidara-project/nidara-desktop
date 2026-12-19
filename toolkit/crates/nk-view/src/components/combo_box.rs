@@ -22,6 +22,12 @@ impl ComboBox {
     }
 }
 impl Component for ComboBox {
+    fn editor_radius(&self, look: ComponentContext<'_>, bounds: Rect) -> Option<f64> {
+        Some(super::editable::form_radius(look, bounds))
+    }
+    fn corner(&self) -> Corner {
+        super::editable::FORM_CORNER
+    }
     fn contains_controls(&self) -> bool {
         true
     }

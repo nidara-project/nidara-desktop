@@ -21,7 +21,14 @@ impl Search {
         Node::drawing(key, Part::Search(self))
     }
 }
+fn search_radius(look: ComponentContext<'_>, bounds: Rect) -> f64 {
+    look.tokens.entry.radius.min(bounds[2].min(bounds[3]) / 2.)
+}
+
 impl Component for Search {
+    fn editor_radius(&self, look: ComponentContext<'_>, bounds: Rect) -> Option<f64> {
+        Some(search_radius(look, bounds))
+    }
     fn configure(&self, property: Configure) -> Option<Part> {
         let Configure::Sample(index @ 0..=1, shown) = property else {
             return None;
@@ -84,7 +91,7 @@ impl Component for Search {
     }
     fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
         if phase == PaintPhase::Under {
-            super::editable::chrome(cx);
+            super::editable::chrome_with_radius(cx, search_radius(cx.look, cx.rect));
         }
     }
 }

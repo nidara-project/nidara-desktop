@@ -5104,23 +5104,28 @@ fn the_dropdown_tokens_are_read_whole_or_refused() {
 }
 
 #[test]
-fn a_dropdown_is_its_triggers_height_and_as_wide_as_its_widest_option() {
+fn dropdown_measures_the_selection_unless_asked_to_reserve_the_widest_label() {
     let r = |chosen: usize| rect(&laid(&speed(&SPEEDS, chosen, false), (400., 200.), 1.), "d");
     let (slow, medium) = (r(0), r(1));
-    assert_eq!(
-        slow[3], 32.,
-        "20 of content, 4 of padding and 2 of border, twice"
-    );
-    assert_eq!(
-        (slow[2], slow[3]),
-        (medium[2], medium[3]),
-        "a choice never moves what lies beside it"
-    );
+    assert_eq!(slow[3], 32.);
+    assert!(slow[2] < medium[2]);
     let short = rect(
         &laid(&speed(&["Slow", "Fast"], 0, false), (400., 200.), 1.),
         "d",
     );
-    assert!(short[2] < slow[2], "{short:?} beside {slow:?}");
+    assert_eq!(short, slow);
+    for chosen in 0..SPEEDS.len() {
+        let d = DropDown::new(
+            "d",
+            "Speed",
+            "speed",
+            SPEEDS.map(String::from).to_vec(),
+            chosen,
+        )
+        .reserve_widest();
+        let state = laid(&Node::row("row", vec![d.into()]), (400., 200.), 1.);
+        assert_eq!(rect(&state, "d")[2], medium[2]);
+    }
     // The label after the margin, the arrow at the end inside the padding.
     let s = laid(&speed(&SPEEDS, 0, false), (400., 200.), 1.);
     let (label, arrow) = (rect(&s, "d/label"), rect(&s, "d/arrow"));
@@ -5130,12 +5135,35 @@ fn a_dropdown_is_its_triggers_height_and_as_wide_as_its_widest_option() {
 }
 
 #[test]
-fn a_long_dropdown_fits_its_list_row_without_losing_options_or_stable_width() {
+fn popup_measures_unselected_options_independently_of_the_trigger() {
+    for scale in [1., 1.25, 2.] {
+        let options = ["1 min", "Keep the screen on until the next login"];
+        let state = laid(&speed(&options, 0, false), (400., 200.), scale);
+        let width = rect(&state, "d")[2];
+        let list = state.list(&"d".into()).unwrap();
+        let mut popup = ViewState::new(2000);
+        let (w, _) = crate::popup_menu::measure(
+            &mut popup,
+            &list,
+            width,
+            (800., 400.),
+            scale,
+            tokens().with_types(&types()),
+            &mut backend(),
+        );
+        assert!(w > width);
+        assert_eq!(list.items[1].name, options[1]);
+        assert_eq!(list.selected, 0);
+    }
+}
+
+#[test]
+fn a_long_dropdown_fits_its_list_row_without_losing_options_or_the_title() {
     let long = "English (international, with a very long keyboard variant description) ".repeat(8);
     let options = vec!["US".to_owned(), long.clone()];
     for scale in [1., 1.25] {
         for width in [400., 800.] {
-            let mut previous = None;
+            let mut previous: Option<Rect> = None;
             for chosen in [0, 1] {
                 let view = Node::list_row(
                     "row",
@@ -5165,8 +5193,12 @@ fn a_long_dropdown_fits_its_list_row_without_losing_options_or_stable_width() {
                     "trigger overflow: {trigger:?}"
                 );
                 assert!(arrow[0] + arrow[2] <= trigger[0] + trigger[2]);
+                assert!(trigger[2] <= width / 2. + 1.);
+                let title = rect(&s, "row/title");
+                assert!(title[2] >= trigger[2] - 1.);
                 if let Some(before) = previous {
-                    assert_eq!(trigger, before);
+                    assert!(trigger[2] > before[2]);
+                    assert!((trigger[0] + trigger[2] - before[0] - before[2]).abs() <= 1.);
                 }
                 previous = Some(trigger);
                 if chosen == 1 {
