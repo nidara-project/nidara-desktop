@@ -30,7 +30,7 @@ impl Component for ActionBar {
     fn body(&self, cx: &Build<'_>) -> Node {
         let t = &cx.look.tokens.structure;
         // Start at the start, end at the end, and the middle in the middle of the bar, not of
-        // the room the other two leave: two equal spacers either side of it.
+        // the room the other two leave: let layout balance the two spacers.
         let mut items = self.start.clone();
         items.push(Node::spacer(cx.key("before")));
         items.extend(self.center.iter().cloned());
@@ -38,10 +38,16 @@ impl Component for ActionBar {
             items.push(Node::spacer(cx.key("after")));
         }
         items.extend(self.end.iter().cloned());
-        let commands = Node::row(cx.key("commands"), items)
+        let mut commands = Node::row(cx.key("commands"), items)
             .gap(t.bar_gap)
             .padding(crate::Padding::symmetric(t.bar_padding.0, t.bar_padding.1))
             .align(crate::Align::Center);
+        if !self.center.is_empty()
+            && let crate::view::Kind::Stack(row) = &mut commands.kind
+        {
+            let first = self.start.len();
+            row.center_gaps = Some([first, first + self.center.len() + 1]);
+        }
         let line = Node::rule(cx.key("line")).height(1.);
         let parts = if self.top {
             vec![commands, line]

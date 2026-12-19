@@ -39,6 +39,7 @@ impl Form<'_> {
                 "polkit/intro",
                 vec![icon.into(), label("polkit/message", self.message.into())],
             )
+            .align(nk::Align::Center)
             .gap(Space::S2)
             .into(),
         ];

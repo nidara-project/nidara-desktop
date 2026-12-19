@@ -212,7 +212,7 @@ fn every_component_ring_moves_with_its_geometry_at_both_scales() {
             for p in &mut s.placed {
                 p.rect[0] += 8.;
                 p.rect[1] += 8.;
-                if let Some(c) = &mut p.clip {
+                for c in [&mut p.clip, &mut p.focus_clip].into_iter().flatten() {
                     c[0] += 8.;
                     c[1] += 8.;
                 }
@@ -414,6 +414,7 @@ fn ancestor_clipping_cuts_the_true_outline_without_creating_a_new_edge() {
         let before = pixels(&s, 1.);
         let i = s.index(&key.into()).unwrap();
         s.placed[i].clip = Some([0., 28., 240., 48.]);
+        s.placed[i].focus_clip = s.placed[i].clip;
         let after = pixels(&s, 1.);
         for y in 0..140 {
             for x in 0..240 {
@@ -579,6 +580,59 @@ fn frameless_field_focus_uses_the_entry_box_and_never_crosses_text_or_caret() {
                         "ring intersects text/caret at scale {scale}"
                     );
                 }
+            }
+        }
+    }
+}
+
+#[test]
+fn constrained_focus_can_paint_outside_the_button_but_not_the_viewport() {
+    use crate::constraint::{Item, Rule::Start};
+    for scale in [1., 1.25] {
+        let button = Node::button(
+            "reset",
+            "Reset",
+            "reset",
+            types().style(Type::Body, Weight::Regular),
+        );
+        let layout: Node =
+            crate::ConstraintLayout::new("layout", vec![Item::new(button, Start, Start)])
+                .unwrap()
+                .into();
+        for scroll in [false, true] {
+            let mut s = scene(
+                if scroll {
+                    Node::scroll("viewport", layout.clone())
+                } else {
+                    layout.clone()
+                },
+                scale,
+            );
+            s.key(KeyInput::Tab);
+            let p = &s.placed[s.index(&"reset".into()).unwrap()];
+            let [x, y, w, h] = p.rect;
+            assert_eq!(p.clip, Some(p.rect));
+            let image = pixels(&s, scale);
+            let ink = |x: f64, y: f64| {
+                let index =
+                    ((y * scale) as usize * (240. * scale) as usize + (x * scale) as usize) * 4;
+                image[index..index + 4].iter().any(|v| *v != 0)
+            };
+            for (px, py) in [
+                (x - 3., y + h / 2.),
+                (x + w + 3., y + h / 2.),
+                (x + w / 2., y - 3.),
+                (x + w / 2., y + h + 3.),
+            ] {
+                let visible = p.scroll.is_none_or(|index| {
+                    let [left, top, width, height] = s.placed[index].rect;
+                    (left..left + width).contains(&px) && (top..top + height).contains(&py)
+                });
+                assert_eq!(
+                    ink(px, py),
+                    visible,
+                    "scale {scale}, scroll {scroll}, ({px}, {py})"
+                );
             }
         }
     }

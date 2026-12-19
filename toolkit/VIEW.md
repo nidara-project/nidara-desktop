@@ -1361,7 +1361,8 @@ decides the rest. Each component has three layers, kept apart:
    tabs and a segmented choice change on press; a slider moves from the press.
 4. **Tab and Shift+Tab reach every control**, in reading order. A group (radios, segments,
    tabs, a list, a menu) is one stop, moved within by the arrows. The ring shows only after
-   keyboard use.
+   keyboard use or an explicit reader focus request. A dialog's initial focus and
+   later automatic focus changes preserve the current visibility of the indicator.
 
    **One focus ring (#1103 step 5b).** The view paints it after all component content
    in the current normal/lifted pass. Components return `FocusOutline` geometry only
@@ -1370,6 +1371,9 @@ decides the rest. Each component has three layers, kept apart:
    token record: solid accent, width 2 logical px, a clear gap of 2 logical px on glass
    and off it. The outer outline grows by gap + width, its radii by the same distance;
    no layout, hit target, Tab order or reader bounds change. Ancestor clips still apply.
+   A constraint assignment allows the outline its gap and stroke beyond the child
+   box while content and input stay clipped to the box. Scroll and reveal edges
+   still clip the outline.
    Keyboard/reader reveal includes the external outline as well as the original control
    box, so scrolling into view does not cut off the ring. It changes only the required
    scroll offset, not the content's layout or the scroll range.
@@ -2842,7 +2846,7 @@ a bottom `NSToolbar`, SwiftUI's `.toolbar` at `.bottomBar`).
 
 - `.start(node)`, `.center(node)` and `.end(node)` add commands; `end` packs from the end, the
   last given outermost, as `pack_end`. The middle is the bar's middle, not that of the room the
-  other two leave.
+  other two leave. When space is tight it shifts just enough to clear the ends.
 - Its line, the kit's one line, runs along the edge it borders: above it, or under it with
   `.top()`. Its padding and gap are `structure.actionBar`'s spacing steps.
 - It only places what it holds: each command keeps its focus and reader node, under a **tool
