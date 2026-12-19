@@ -1373,6 +1373,19 @@ impl Surface {
         })
     }
 }
+/// Whether an open menu keeps `event` from the window under it. The menu is a barrier to
+/// the owner's pointer motion and scrolling, so nothing under it lights up or moves; a menu
+/// that tracks its owner's headings lets motion through. The pointer leaving the owner
+/// always passes: it only clears hover, and dropping it left the control hovered after a
+/// choice made outside the window, until the pointer came back.
+fn menu_blocks_owner(event: &Event, track_owner: bool) -> bool {
+    match event {
+        Event::PointerLeave => false,
+        Event::Motion(..) => !track_owner,
+        Event::Scroll(_) | Event::HorizontalScroll(_) => true,
+        _ => false,
+    }
+}
 /// Of what the app did not read before closing, only the requests' terminals remain,
 /// and none of them a success.
 fn terminals_on_close(events: impl IntoIterator<Item = Event>) -> Vec<Event> {
@@ -2190,15 +2203,7 @@ fn run_loop(
                 };
             }
             if w.active_menu_popup().is_some()
-                && !(matches!(event, Event::Motion(..) | Event::PointerLeave)
-                    && w.overlay.last().is_some_and(|p| p.track_owner))
-                && matches!(
-                    event,
-                    Event::Motion(..)
-                        | Event::PointerLeave
-                        | Event::Scroll(_)
-                        | Event::HorizontalScroll(_)
-                )
+                && menu_blocks_owner(&event, w.overlay.last().is_some_and(|p| p.track_owner))
             {
                 continue;
             }
@@ -3260,6 +3265,20 @@ delegate_noop!(Surface: ignore wl_data_device_manager::WlDataDeviceManager);
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_open_menu_lets_the_pointer_leave_its_owner() {
+        for track_owner in [false, true] {
+            assert!(!menu_blocks_owner(&Event::PointerLeave, track_owner));
+            assert!(menu_blocks_owner(
+                &Event::Scroll(ScrollAmount::pixels(1.)),
+                track_owner
+            ));
+            assert!(!menu_blocks_owner(&Event::Configure, track_owner));
+        }
+        assert!(menu_blocks_owner(&Event::Motion(3., 4.), false));
+        assert!(!menu_blocks_owner(&Event::Motion(3., 4.), true));
+    }
 
     #[test]
     fn root_paint_recovery_requires_a_committed_frame_and_waits_before_retrying() {
