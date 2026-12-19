@@ -98,13 +98,42 @@ function computerControlEnabled() {
     return aiSetting("allow-computer-control") === true && aiSetting("allow-computer-use") === true
 }
 
+// Some stdio clients omit both session variables. GSettings can still read
+// the grants, but libatspi cannot discover org.a11y.Bus in that environment.
+// Use only the caller's own systemd user bus. Never leave a supplied session.
+function querySessionBus() {
+    for (const key of ["DBUS_SESSION_BUS_ADDRESS", "DBUS_STARTER_ADDRESS",
+                       "XDG_RUNTIME_DIR", "AT_SPI_BUS_ADDRESS", "NK_HARNESS_RUN"])
+        if (GLib.getenv(key) != null) return null
+    try {
+        const uid = Gio.Credentials.new().get_unix_user()
+        if (uid <= 0) return null
+        const dir = `/run/user/${uid}`
+        const stat = path => Gio.File.new_for_path(path).query_info(
+            "unix::uid,unix::mode", Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS, null,
+        )
+        const runtime = stat(dir)
+        if (runtime.get_attribute_uint32("unix::uid") !== uid
+            || (runtime.get_attribute_uint32("unix::mode") & 0o170077) !== 0o040000)
+            return null
+        const bus = stat(`${dir}/bus`)
+        if (bus.get_attribute_uint32("unix::uid") !== uid
+            || (bus.get_attribute_uint32("unix::mode") & 0o170000) !== 0o140000)
+            return null
+        return `unix:path=${dir}/bus`
+    } catch {
+        return null
+    }
+}
+
 // Run a command synchronously, capturing stdout+stderr. The server handles
 // one request at a time, so blocking here is fine (and keeps ordering).
-function run(argv) {
-    const proc = Gio.Subprocess.new(
-        argv,
+function run(argv, sessionBus = null) {
+    const launcher = Gio.SubprocessLauncher.new(
         Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE,
     )
+    if (sessionBus) launcher.setenv("DBUS_SESSION_BUS_ADDRESS", sessionBus, false)
+    const proc = launcher.spawnv(argv)
     const [, out, err] = proc.communicate_utf8(null, null)
     return { ok: proc.get_successful(), out: (out ?? "").trim(), err: (err ?? "").trim() }
 }
@@ -276,7 +305,7 @@ const TOOLS = [
                 )
             const a11y = findTool("nidara-a11y")
             if (!a11y) return errResult("nidara-a11y not found — re-run install.sh")
-            const r = run(app ? [a11y, app] : [a11y])
+            const r = run(app ? [a11y, app] : [a11y], querySessionBus())
             return helperResult("query_app", r)
         },
     },
