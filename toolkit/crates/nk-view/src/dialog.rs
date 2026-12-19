@@ -438,7 +438,9 @@ impl ModalFrame {
                     Node::row("dialog/header", header)
                         .gap(Space::S3)
                         .align(crate::Align::Center),
-                    body,
+                    // Keep the footer at the bottom, including when the body
+                    // supplies its own viewport. Natural and minimum sizes stay intact.
+                    body.grow(),
                     Node::row("dialog/responses", responses)
                         .gap(Space::S2)
                         .justify(crate::Justify::End),
@@ -1460,10 +1462,8 @@ mod tests {
         assert_eq!(external.tick(config.deadline), (true, true));
     }
 
-    #[test]
-    fn automatic_dialog_focus_preserves_modality_including_late_fields() {
-        let namespace = Namespace::new().unwrap();
-        let mut frame = ModalFrame {
+    fn test_frame() -> ModalFrame {
+        ModalFrame {
             spec: Dialog {
                 title: "System alert".into(),
                 buttons: vec![button("confirm", true, false, false)],
@@ -1471,14 +1471,55 @@ mod tests {
             },
             alert: true,
             description: "Confirm the request".into(),
-            namespace: namespace.clone(),
+            namespace: Namespace::new().unwrap(),
             parent: None,
             close_label: String::new(),
             body_has_scroll: false,
             countdown: None,
             announcement: None,
-        };
-
+        }
+    }
+    #[test]
+    fn response_row_tracks_the_bottom_with_either_scroll_owner() {
+        let host = crate::window::tests::window();
+        let mut frame = test_frame();
+        let mut state = ViewState::new(1);
+        let mut text = crate::tests::backend();
+        for own in [false, true] {
+            frame.body_has_scroll = own;
+            frame.alert = own;
+            let fields = Node::column("fields", vec![]).height(170.);
+            let page = WindowContent {
+                sidebar: Node::spacer("unused"),
+                content: if own {
+                    Node::scroll("custom", fields).grow()
+                } else {
+                    fields
+                },
+                title: String::new(),
+                can_back: false,
+                can_forward: false,
+            };
+            let root = frame.content(&page, host.look(), None);
+            for h in [400., 180.] {
+                state.layout(
+                    &root,
+                    (440., h),
+                    1.,
+                    host.look().tokens.with_types(&host.look().types),
+                    &mut text,
+                    Instant::now(),
+                );
+                let header = state.rect(&"dialog/header".into()).unwrap();
+                let row = state.rect(&"dialog/responses".into()).unwrap();
+                assert_eq!(row[1] + row[3], h - header[1]);
+                assert_eq!(state.rect(&"dialog/scroll".into()).is_none(), own);
+            }
+        }
+    }
+    #[test]
+    fn automatic_dialog_focus_preserves_modality_including_late_fields() {
+        let mut frame = test_frame();
         let button = |k: &str| Node::button(k, k, k, crate::tests::style(14.));
         let mut state = ViewState::new(1);
         state.layout(

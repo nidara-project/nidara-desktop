@@ -8328,3 +8328,35 @@ fn inspection_reports_rings_without_exporting_text_or_commands() {
     assert_eq!(after[0]["ring_requested"], true);
     assert!(after[0]["ring"].is_array());
 }
+
+#[test]
+fn form_section_width_and_heading_follow_available_room_and_row_padding() {
+    let section = Section::new(
+        "section",
+        Label::new("heading", "Group", style(14.)),
+        Group::new("card", crate::ListRow::new("item", "Item", style(14.))),
+    );
+    let form = Column::new("form", vec![section.into()])
+        .padding(Padding::all(Space::S3))
+        .centered_width(600.);
+    let root = Node::column("root", vec![form.into(), Node::column("full", vec![])]);
+    let mut state = ViewState::new(1);
+    let mut text = backend();
+    for width in [960., 400., 600.] {
+        state.layout(
+            &root,
+            (width, 500.),
+            1.,
+            tokens().with_types(&types()),
+            &mut text,
+            Instant::now(),
+        );
+        let rect = |key: &str| state.rect(&key.into()).unwrap();
+        let capped = width.min(600.);
+        assert_eq!(rect("form")[2], capped);
+        assert_eq!(rect("form")[0], (width - capped) / 2.);
+        assert_eq!(rect("full")[2], width);
+        assert_eq!(rect("card")[2], capped - 24.);
+        assert_eq!(rect("heading")[0], rect("item/title")[0]);
+    }
+}

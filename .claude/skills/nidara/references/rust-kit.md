@@ -156,6 +156,14 @@ that is on or off ends its row with one; a choice among several keeps its mark s
 `nk::CheckButton::new` / `nk::CheckButton::radio` are the CheckButton (`components.json` `check`,
 `VIEW.md` §13.5): the mark is the control, its label is not; off glass, so nk-view paints every
 state; the radios next to each other are one group, one Tab stop, the arrows moving the choice.
+For a form in WindowContent use `nk::Column::centered_width(host.look().frame.content)`
+with the default stretch alignment. This caps the page including padding.
+Leave full-width surfaces unconstrained. `nk::Section::new(key, label, group)`
+shares the horizontal inset with plain list rows. Avoid adding another inset inside
+the group. Dialogs grow the body between header and responses. A resize reveals
+previously visible focus without changing modality or forcing a manually scrolled
+control back into view.
+
 `nk::ListRow` is the kit's general row in a list or a group of rows, for any app (`VIEW.md`
 §13.6; it was `SettingRow` until #1156, named after its first user): at least
 `ROW_HEIGHT.single` (`row_floor`), NOT activatable unless the app gives it an `action` — then the

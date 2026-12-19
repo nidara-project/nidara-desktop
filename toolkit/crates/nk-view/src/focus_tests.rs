@@ -728,3 +728,46 @@ fn constrained_focus_can_paint_outside_the_button_but_not_the_viewport() {
         }
     }
 }
+
+#[test]
+fn resize_reveals_focus_without_undoing_manual_scrolling() {
+    let t = tokens();
+    let ts = types();
+    let mut text = backend();
+    let tree = Node::scroll(
+        "viewport",
+        Node::column(
+            "body",
+            vec![
+                Node::column("lead", vec![]).height(140.),
+                Node::button("target", "Details", "details", crate::tests::style(14.)),
+            ],
+        )
+        .padding(Padding::all(Space::S3)),
+    );
+    for scale in [1., 1.25, 2.] {
+        let mut state = ViewState::new(1);
+        let mut lay = |s: &mut ViewState, h| {
+            s.layout(
+                &tree,
+                (240., h),
+                scale,
+                t.with_types(&ts),
+                &mut text,
+                Instant::now(),
+            )
+        };
+        lay(&mut state, 240.);
+        state.request(&"target".into(), false);
+        lay(&mut state, 100.);
+        let r = state.rect(&"target".into()).unwrap();
+        assert!(r[1] >= 0. && r[1] + r[3] + 4. <= 100.5, "{scale}: {r:?}");
+        assert!(state.focus_visible());
+        let viewport = state.index(&"viewport".into()).unwrap();
+        assert!(state.scroll_by(viewport, -200.));
+        for h in [98., 96.] {
+            lay(&mut state, h);
+            assert_eq!(state.scroll_offset(&"viewport".into()), Some(0.));
+        }
+    }
+}

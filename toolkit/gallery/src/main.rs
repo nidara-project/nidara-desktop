@@ -70,6 +70,7 @@ impl Gallery {
             catalogue,
             &look.types,
             &pages::Measures {
+                content_width: look.frame.content,
                 dropdown: &look.tokens.dropdown,
                 tile: &look.tokens.tile,
                 notification: &look.tokens.notification,

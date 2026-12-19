@@ -1520,9 +1520,13 @@ impl Layouter<'_> {
         for (i, (c, cm)) in s.children.iter().zip(m.children.iter()).enumerate() {
             let len = sizes[i] + extra[i];
             let size = if horizontal { cm.h } else { cm.w };
-            let (offset, across) = match cross_align(s, c) {
-                Align::FirstLine if horizontal => (m.cross.get(i).copied().unwrap_or(0.), size),
-                align => settle(align, 0., cross, size),
+            let (offset, across) = match (horizontal, cross_align(s, c), c.max_width) {
+                (true, Align::FirstLine, _) => (m.cross.get(i).copied().unwrap_or(0.), size),
+                // Match the width used for wrapping during measurement.
+                (false, Align::Stretch, Some(limit)) => {
+                    settle(Align::Center, 0., cross, cross.min(limit))
+                }
+                (_, align, _) => settle(align, 0., cross, size),
             };
             let rect = if horizontal {
                 [inner[0] + at, inner[1] + offset, len, across]

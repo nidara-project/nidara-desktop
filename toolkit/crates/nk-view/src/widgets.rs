@@ -689,6 +689,11 @@ widget!(
     Column
 );
 impl Column {
+    /// Centre this column in a vertical stack, filling up to the supplied
+    /// width including padding. Use the window's content token for forms.
+    pub fn centered_width(self, limit: f64) -> Self {
+        Self(self.0.max_width(limit))
+    }
     pub fn new(key: impl Into<Key>, children: Vec<Node>) -> Self {
         Self(Node::column(key, children))
     }
@@ -767,6 +772,21 @@ widget!(
     /// A card on the window's own background that groups rows (`nk::ListRow`), in any app.
     Group
 );
+widget!(
+    /// A heading aligned with the text of plain list rows in a group.
+    Section
+);
+impl Section {
+    pub fn new(key: impl Into<Key>, title: Label, group: Group) -> Self {
+        let inset = Some(crate::view::ROW_INSET);
+        let heading = title.0.margin(Padding {
+            left: inset,
+            right: inset,
+            ..Padding::default()
+        });
+        Self(Node::column(key, vec![heading, group.into()]).gap(Space::S3))
+    }
+}
 impl Group {
     pub fn new(key: impl Into<Key>, child: impl Into<Node>) -> Self {
         Self(Node::group(key, child.into()))

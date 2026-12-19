@@ -29,6 +29,7 @@ the tree with `.into()`. The setters every piece has (`grow`, `width`, `height`,
 | Over a base | `nk::Overlay` |
 | Sibling and parent anchors (§42) | `nk::ConstraintLayout` |
 | Tiles on cells; a scrolled region; open and close in place | `nk::Grid`, `nk::Scroll`, `nk::Revealer` |
+| A heading and a group of rows | `nk::Section::new(key, label, group)` |
 | Settings' card; a frame, painted or of glass | `nk::Group`, `nk::Frame` (`.glass()`) |
 | Room; a row not built; room a surface or an app paints (§12.3) | `nk::Spacer`, `nk::Placeholder`, `nk::DrawingArea` (`DrawingArea::painted`, `nk::DrawingAreaFrame`) |
 | Text; a glyph | `nk::Label`, `nk::Image` |
@@ -1518,6 +1519,12 @@ a piece is, not who used it first.
   its highlight is the boundary there. An app never draws its own.
 - **A rule** (`Node::rule`) is the same line between two things in a row or a column, along its
   longer side and hidden next to one that is lit: back and forward have one (owner, #1156).
+- **Form pages.** Use `nk::Column::centered_width(host.look().frame.content)`
+  on a stretched column in a vertical stack, including the content of a
+  window. The limit includes padding. Narrow windows use all available
+  space. Omit it for full-width views. Use `nk::Section::new(key, label, group)`
+  for a heading above a group of plain rows. The heading shares the row
+  inset. A leading icon still moves its own row's text.
 - **The same row in every list.** `nk::Group` and `nk::ListBox` hold it as it is; an
   `nk::ListView`'s source may build it too, and the list then adds only the highlight's inset
   round it, so its text lines up with the same row in a group. A long list draws no separators
@@ -2084,7 +2091,10 @@ builder must read the current owner model; it is rerun on `parent_changed` and o
 A child reuses the Window look, text backend, glyph cache and content components, with
 its own IME/clipboard state. Bounds are measured from content and chrome. Hyalo fits
 the child to the output's usable area. A body with its own shrinkable list uses that
-list as its scroll viewport and keeps the response row below it. Dialogs request only the
+list as its scroll viewport. The body absorbs extra height so the response row
+stays at the bottom. Resizing keeps a previously visible focused control in
+view, preserving the input modality and any deliberate scroll away from it.
+Dialogs request only the
 compositor close button; alerts request no window controls. Header dragging uses the
 press serial. Hyalo owns parent centering and the standard xdg-dialog modal hint.
 

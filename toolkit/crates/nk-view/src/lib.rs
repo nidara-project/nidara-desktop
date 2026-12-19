@@ -119,9 +119,10 @@ pub use widgets::{
     InlineFeedback, Label, LevelBar, Link, ListBox, ListBoxOption, ListRow, ListView, MenuButton,
     MenuItem, MenuSeparator, NavigationPage, NavigationStack, NumberField, Overlay, PageDeck,
     Paned, PasswordEntry, Picture, PictureGrid, Placeholder, PopoverButton, ProgressBar, Revealer,
-    Row, Scroll, SearchEntry, SegmentedControl, Separator, Shape, ShortcutHint, SidebarEntry,
-    SidebarList, Slider, SliderEnd, SliderRange, Spacer, Spinner, Switch, Tab, TabButton, TabView,
-    Table, TextView, TimeField, Toast, ToastOverlay, Widget, hand_over, prelude,
+    Row, Scroll, SearchEntry, Section, SegmentedControl, Separator, Shape, ShortcutHint,
+    SidebarEntry, SidebarList, Slider, SliderEnd, SliderRange, Spacer, Spinner, Switch, Tab,
+    TabButton, TabView, Table, TextView, TimeField, Toast, ToastOverlay, Widget, hand_over,
+    prelude,
 };
 pub use window::{Window, WindowContent, WindowStyle};
 mod window_appearance;

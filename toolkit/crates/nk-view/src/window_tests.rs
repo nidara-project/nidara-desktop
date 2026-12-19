@@ -6,7 +6,7 @@ use crate::{Column, Tab, TabView, Widget, assemblies::TabOverview, components::t
 #[path = "close_tests.rs"]
 mod close;
 
-fn window() -> Window {
+pub(super) fn window() -> Window {
     let glass =
         serde_json::from_str(include_str!("../../nk-platform/tests/fixtures/glass.json")).unwrap();
     let look = WindowStyle {
