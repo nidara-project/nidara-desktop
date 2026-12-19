@@ -58,9 +58,19 @@ summary{padding:12px 16px;cursor:pointer;font-weight:600}
 .viewport>div{position:relative}
 #previous img{border-radius:10px}
 @media(max-width:750px){#pair{display:block}}
+#runs>div{padding:0 16px 14px}
+#filters{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+#filters button{border:1px solid var(--line);border-radius:8px;padding:7px 12px}
+#filters [aria-pressed=true]{color:white;background:var(--accent)}
+#changes{max-height:36vh;overflow:auto}
+#changes>div{padding:10px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+#changes a{color:var(--accent);font-weight:600}
+#changes small{display:block}
 </style>
 <header><b>Nidara Kit　/　Inspector visual</b><span>Hyalo privado · AT-SPI</span></header>
 <main>
+<details id="runs" hidden><summary id="run-title"></summary>
+<div><p id="scope"></p><div id="filters"></div><div id="changes"></div></div></details>
 <details id="overview"><summary id="total"></summary><div id="groups"></div></details>
 <nav>
 <label>Página　<select id="page"></select></label>
@@ -88,6 +98,7 @@ summary{padding:12px 16px;cursor:pointer;font-weight:600}
 </div></main>
 <script type="application/json" id="data">/*DATA*/</script>
 <script type="application/json" id="groups-data">/*GROUPS*/</script>
+<script type="application/json" id="run-data">/*CHANGES*/</script>
 <script>
 'use strict';
 const byId=id=>document.getElementById(id);
@@ -96,40 +107,59 @@ const groups=JSON.parse(byId('groups-data').textContent);
 let comparison, paired=false;
 const page=byId('page'), filter=byId('filter'), overlay=byId('overlay');
 const source=byId('source');
-const explanations={
- 'list-size':'La lista o sus filas no publican el total esperado de 5000 registros.',
- 'list-window':'El número de filas publicadas está fuera del intervalo de la prueba (1–20).',
- 'list-positions':'Faltan posiciones válidas, se repiten o están desordenadas.',
- 'list-selection':'La fila esperada no es la única seleccionada o queda fuera del área visible.',
- 'agent-role':'El rol del control difiere entre AT-SPI y la respuesta del agente.',
- 'icon-aspect':'La caja del icono no es cuadrada. Ancho menos alto',
- 'body-overflow':'El contenido supera el alto disponible para el desplazamiento en',
- 'action-gap':'Margen inferior de los botones por encima del margen superior',
- 'heading-inset':'Desfase horizontal entre el inicio del título y el texto de la fila',
- 'full-growth':'El grupo crece tanto como la ventana en el intervalo probado',
- 'hidden-option':'Aumento de ancho al alargar solo la opción no seleccionada',
- 'ring-clipped':'El recorte reduce el contorno del foco. Compara los límites del anillo con su área visible.',
- 'pointer-ring':'El kit pide un anillo tras un clic. Revisar la modalidad de entrada.',
- 'no-key-ring':'El control recibió el foco con Tab, pero no ofrece un contorno.',
- 'focus-mismatch':'El kit y AT-SPI no coinciden en el foco.',
- 'kit-only':'Control visible del kit sin coincidencia en AT-SPI por geometría.',
- 'ambiguous-control':'Más de una correspondencia posible entre el kit y AT-SPI.',
- 'agent-ambiguous':'El agente recibe varias coincidencias para el mismo rectángulo.',
- 'agent-missing':'Control AT-SPI sin correspondencia geométrica en la respuesta del agente.',
- 'agent-actions':'Las acciones recibidas por el agente difieren de las publicadas por AT-SPI.',
- 'empty-bounds':'Control mostrado con ancho o alto nulo o negativo.',
- 'outside-window':'Control marcado como visible fuera de la ventana.',
- 'partial-clip':'Control parcialmente fuera de la ventana. Comprueba si el desplazamiento explica el recorte.',
- 'no-action':'Control habilitado sin acciones expuestas. Comprueba cómo puede activarlo un agente.',
- 'no-name':'Control sin nombre accesible.',
- 'window-controls':'Ningún control del árbol de la aplicación coincide con la zona de botones de Hyalo.',
- 'dropdown-edge':'El borde derecho se desvía más de una unidad lógica del primer desplegable de la muestra.'
-};
+const explanations=/*LABELS*/;
 let scale=samples[0].frame.scale, current, selected, controls, kit=[];
 const inventory=()=>source.value==='kit'?kit:current.nodes;
 const fmt=box=>box?box.map(v=>Number(v.toFixed(2))).join(', '):'—';
 function add(parent,tag,text,cls=''){
  const e=document.createElement(tag);e.className=cls;e.textContent=text;parent.append(e);return e;
+}
+function runs(){
+ const data=JSON.parse(byId('run-data').textContent);
+ if(!data)return;
+ const labels={new:'Nuevas',changed:'Medida distinta',absent:'Ya no observadas',unknown:'Sin comparar',same:'Se mantienen'};
+ const reasons={sample:'Sin captura equivalente',target:'Sin elemento visible e inequívoco',
+  size:'Cambió el tamaño de la ventana',rules:'Versiones distintas de las reglas',
+  agent:'Sin medición del agente en ambas capturas',outline:'Falta el contorno del foco',
+  focus:'Cambió el foco',binding:'Falta el enlace con AT-SPI',reference:'Falta una referencia equivalente'};
+ const root=byId('runs');
+ root.hidden=false;
+ root.open=!location.hash;
+ byId('run-title').textContent='Comparación entre ejecuciones · '+data.matched+' capturas comunes · '+
+  data.added.length+' añadidas · '+data.missing.length+' ausentes';
+ const scope=byId('scope');
+ scope.textContent='Se cuentan observaciones por captura. Que una deje de aparecer requiere verificación.';
+ for(const [label,items] of [['Añadidas',data.added],['Ausentes',data.missing]]){
+  if(items.length)add(scope,'small',' '+label+' · '+items.map(([p,s])=>p+' '+s+'×').join(', '));
+ }
+ function measure(m){
+  if(!m.box)return '—';
+  let text='['+fmt(m.box)+']';
+  if(m.delta!=null)text+=' · Δ '+m.delta;
+  if(m.ring)text+=' · Anillo ['+fmt(m.ring)+'] → ['+fmt(m.ring_visible)+']';
+  return text;
+ }
+ function select(status){
+  const list=byId('changes');list.replaceChildren();
+  byId('filters').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.value===status));
+  for(const item of data.rows.filter(r=>r.status===status)){
+   const row=add(list,'div','');
+   const title=item.page+' · '+item.scale+'× · '+item.key;
+   if(item.link){
+    const link=add(row,'a',title);link.href=item.link;
+    link.onclick=()=>{root.open=false;if(location.hash===item.link)navigate(item.link)};
+   }else add(row,'b',title);
+   add(row,'p',explanations[item.code]||item.code);
+   if(item.reason)add(row,'small',reasons[item.reason]);
+   else add(row,'small','Anterior '+measure(item.before)+'　 Actual '+measure(item.after));
+  }
+ }
+ for(const [status,label] of Object.entries(labels)){
+  const count=data.counts[status]||0;
+  const button=add(byId('filters'),'button',label+' · '+count);
+  button.disabled=!count;button.value=status;button.onclick=()=>select(status);
+ }
+ select(Object.keys(labels).find(k=>data.counts[k]));
 }
 function overview(){
  byId('total').textContent='Resumen · '+groups.length+' grupos de hallazgos en '+samples.length+' capturas';
@@ -336,6 +366,6 @@ filter.oninput=list;
 overlay.onchange=()=>choose(selected);
 byId('zoom').onchange=()=>{compare();choose(selected)};
 window.onhashchange=()=>navigate(location.hash);
-overview();navigate(location.hash);
+runs();overview();navigate(location.hash);
 </script>
 </html>

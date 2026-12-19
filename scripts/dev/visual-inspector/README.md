@@ -173,3 +173,34 @@ The helper can stop before reporting an explicit truncation flag, so the
 inspector conservatively treats the 500-node cap, four-second budget,
 multiple window labels and unusable control bounds as incomplete. A matching
 box alone cannot establish that an agent can operate the control.
+
+## Repeat reviews for #1370
+
+Every report writes local `review.md` notes with one reproduction per group.
+The example uses the largest absolute measured delta, or the first observation
+if no delta was recorded. Follow the scale links to inspect each occurrence.
+Keep these files local, including when preparing a separate issue.
+
+Compare a previous combined report with a fresh set of private runs. Use a
+new output directory. No compositor or new permissions are needed for replay.
+
+```sh
+python3 -B scripts/dev/visual-inspector/review.py --baseline "$PREVIOUS_REPORT" \
+  --out "$NEW_REPORT" "$GALLERY_RUN" "$SURFACES_RUN" "$LISTS_RUN"
+```
+
+The comparison panel and `changes.json` distinguish new observations, repeated
+observations with identical or changed geometry, observations absent on a
+still measurable target, and insufficient evidence. The unit is an observation
+at a page, input step and scale. The table also lists added or missing samples,
+even if they contain no findings. A new sample cannot establish a regression.
+An absent observation does not establish a fix. Inspect the current target,
+especially if a different rule now fires.
+
+Comparison requires an unambiguous visible Kit key in the same view or a
+measured Hyalo control region. AT-SPI paths remain local to one capture.
+Window sizes and rule versions must agree. Legacy captures compare with
+other unversioned captures only. Increment `changes.RULESET` if changing
+the meaning of a finding. Reuse matching fonts, themes and fixture data.
+The report compares measured rectangles and deltas, not screenshot pixels.
+It does not embed the previous screenshots, accessibility labels or process IDs.

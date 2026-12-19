@@ -7,6 +7,7 @@ import os
 import struct
 import time
 
+import changes
 import reconcile
 import surfaces
 import visibility
@@ -214,7 +215,7 @@ def capture(directory, root, page, scale, ipc, pump, inspect_kit=False, step="in
     (directory / 'screen.png').write_bytes(data)
     labels = {'initial': '', 'end': ' · Fin', 'home': ' · Inicio', 'pointer': ' · clic', 'keyboard': ' · Tab',
               'resize': ' · redimensionado', 'compact': ' · compacto'}
-    result = dict(kit=kit, step=step, page=page if step == 'initial' else page + '/' + step,
+    result = dict(ruleset=changes.RULESET, kit=kit, step=step, page=page if step == 'initial' else page + '/' + step,
                   title=titles[page] + labels[step],
                   frame=frame, nodes=nodes, findings=findings)
     (directory / 'tree.json').write_text(json.dumps(result, indent=2))
