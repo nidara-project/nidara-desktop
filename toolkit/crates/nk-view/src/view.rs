@@ -1358,7 +1358,7 @@ impl Node {
         n
     }
     /// A dropdown (VIEW.md §13.9): the chosen option and the arrow, in the trigger's padding,
-    /// as wide as its widest option so that a choice never moves what lies beside it. Its
+    /// sized to the selected label unless the caller reserves the widest option. Its
     /// measures, tones and fonts are `style`'s (the exported `dropdown`), the font a step of
     /// `types`. Activated, the window it is in opens its list (`Window`).
     pub(crate) fn dropdown(key: impl Into<Key>, d: Dropdown) -> Self {
@@ -1374,6 +1374,7 @@ impl Node {
         if let Kind::Control(c) = &mut n.kind {
             c.part = Some(Box::new(crate::Part::Dropdown(
                 crate::components::Dropdown {
+                    reserve_widest: false,
                     chosen: d.chosen.min(d.options.len().saturating_sub(1)),
                     options: d.options,
                 },

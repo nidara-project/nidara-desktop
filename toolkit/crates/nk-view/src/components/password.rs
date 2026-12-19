@@ -194,17 +194,11 @@ impl Component for PasswordEntry {
         }
     }
 
+    fn corner(&self) -> Corner {
+        super::editable::FORM_CORNER
+    }
     fn focus_outline(&self, cx: &Read<'_>) -> Option<FocusOutline> {
-        let mut bounds = self.silhouette(cx);
-        // Inside a field with a button, one outline goes round both, as Search's does.
-        if self.bare {
-            let owner = cx.key.0.rsplit_once('/')?.0;
-            bounds = cx.placed.iter().find(|p| p.key.0 == owner)?.rect;
-        }
-        Some(FocusOutline::rounded(
-            bounds,
-            cx.look.tokens.entry.radius.min(bounds[3] / 2.),
-        ))
+        Some(super::editable::field_outline(cx, self.bare))
     }
 
     fn frame(&self, look: ComponentContext<'_>) -> FrameSpec {
@@ -448,6 +442,9 @@ impl PasswordSubmit {
     }
 }
 impl Component for PasswordSubmit {
+    fn editor_radius(&self, look: ComponentContext<'_>, bounds: Rect) -> Option<f64> {
+        Some(super::editable::form_radius(look, bounds))
+    }
     fn contains_controls(&self) -> bool {
         true
     }

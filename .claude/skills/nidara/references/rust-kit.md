@@ -340,6 +340,10 @@ The host binds a paste to its view, key/type/process-unique instance/revision an
 request ID. A newer intent invalidates an older reply. Never reuse a wire ID after replacing a host.
 Both Wayland paste paths discard invalid UTF-8, text over 16 MiB and stalled reads after five
 seconds. An identified request that ends without text releases its host target.
+Form controls use `Radius::Sm` from the exported scale. Search keeps its capsule and
+the glass password submit field follows its pane. A bare editor uses its own bounds
+unless its nearest enclosing component lends an outline via `editor_radius`. Traverse
+placed parents for this relationship. A key prefix is not proof of containment.
 Search composes the same editor, glyph and clear control with one chrome, returning focus;
 Escape finishes composition, then clears, then leaves. Use freshly exported search.clearIcon.
 Display/secret fields keep their owner's editing, never this editor or its IME context.
@@ -535,9 +539,11 @@ The shell follows language changes live; apps inherit it at the next login.
 Step 7c adds the six Desktop workspace-mode keys in Hyalo's `[workspaces]` layer; a
 write also clears runtime modes so Settings wins, as TS did.
 Read session/daemon/src/config/README.md for homes, followers, keyboard catalogue and
-physical-session limits. A dropdown reserves its widest option only within its available
-row width: keep its single-line shrink/ellipsis and complete semantic options when
-changing its body. apps/settings/README.md distinguishes 7a fixture evidence
+physical-session limits. A closed dropdown measures the selected text. Use
+`.reserve_widest()` when choices must keep the trigger stable. Beside a growing
+row title, `row_width_limit` caps its preference at half the usable width. Keep
+the arrow visible, allow ellipsis and preserve the full menu and semantic labels.
+The popup measures its own rows. apps/settings/README.md distinguishes 7a fixture evidence
 from 7b native-service checks. Reuse Session/Client,
 the shared Editor and row_values conversions. Failed+Changed in one reply batch
 keeps the failure after restoring the canonical value. Cancel unsent slider intent

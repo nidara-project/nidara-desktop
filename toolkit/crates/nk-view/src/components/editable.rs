@@ -291,19 +291,41 @@ pub(super) fn normalize_single_line(text: &str) -> Cow<'_, str> {
     }
     Cow::Owned(out)
 }
-impl Component for EditableField {
-    fn focus_outline(&self, cx: &Read<'_>) -> Option<FocusOutline> {
-        let mut bounds = self.silhouette(cx);
-        // Search lends its chrome to the retained editor; its glyph and clear
-        // button stay inside the one outline. This does not change the hit target.
-        if !self.chrome {
-            let owner = cx.key.0.rsplit_once('/')?.0;
-            bounds = cx.placed.iter().find(|p| p.key.0 == owner)?.rect;
+pub(super) const FORM_CORNER: Corner = Corner::Token(crate::Radius::Sm);
+
+/// Compound fields own one outline around the editor and its buttons. A public
+/// bare editor can have any key. Only an enclosing field may lend it a frame.
+pub(super) fn field_outline(cx: &Read<'_>, bare: bool) -> FocusOutline {
+    if bare && let Some(me) = cx.placed.iter().find(|p| &p.key == cx.key) {
+        let mut ancestors = std::iter::successors(me.parent, |&i| cx.placed[i].parent);
+        if let Some((owner, part)) = ancestors.find_map(|i| {
+            let p = &cx.placed[i];
+            p.part().map(|part| (p, part))
+        }) && let Some(mut radius) = part.component().editor_radius(cx.look, owner.rect)
+        {
+            // Glass owns its shape, including the lock screen's submit capsule.
+            if let Some(pane) = owner.pane.map(|i| &cx.placed[i])
+                && pane.rect == owner.rect
+                && let crate::What::Pane(shape) = pane.what
+            {
+                radius = shape.of(owner.rect[2], owner.rect[3], &cx.look.tokens.radii);
+            }
+            return FocusOutline::rounded(owner.rect, radius);
         }
-        Some(FocusOutline::rounded(
-            bounds,
-            cx.look.tokens.entry.radius.min(bounds[3] / 2.),
-        ))
+    }
+    FocusOutline::rounded(cx.rect, form_radius(cx.look, cx.rect))
+}
+
+pub(super) fn form_radius(look: ComponentContext<'_>, bounds: Rect) -> f64 {
+    FORM_CORNER.of(bounds[2], bounds[3], &look.tokens.radii)
+}
+
+impl Component for EditableField {
+    fn corner(&self) -> Corner {
+        FORM_CORNER
+    }
+    fn focus_outline(&self, cx: &Read<'_>) -> Option<FocusOutline> {
+        Some(field_outline(cx, !self.chrome))
     }
     fn state(&self) -> Option<Box<dyn Any>> {
         Some(Box::<State>::default())
@@ -873,7 +895,7 @@ impl Component for EditableField {
     }
 }
 pub(super) fn chrome(cx: &mut Paint<'_>) {
-    chrome_with_radius(cx, cx.look.tokens.entry.radius.min(cx.rect[3] / 2.));
+    chrome_with_radius(cx, form_radius(cx.look, cx.rect));
 }
 pub(super) fn chrome_with_radius(cx: &mut Paint<'_>, radius: f64) {
     // A field that is glass itself (`Node::glass`) has the glass for its fill and border.
