@@ -160,8 +160,9 @@ state; the radios next to each other are one group, one Tab stop, the arrows mov
 For a form in WindowContent use `nk::Column::centered_width(host.look().frame.content)`
 with the default stretch alignment. This caps the page including padding.
 Leave full-width surfaces unconstrained. `nk::Section::new(key, label, group)`
-shares the horizontal inset with plain list rows. Avoid adding another inset inside
-the group. Dialogs grow the body between header and responses. A resize reveals
+shares the horizontal inset with plain list rows; its `.footer(label)` note does too,
+and wraps. Put a group's note in its section, never loose in the page, and stack
+sections `nk::Section::SPACING` apart. Avoid adding another inset inside the group. Dialogs grow the body between header and responses. A resize reveals
 previously visible focus without changing modality or forcing a manually scrolled
 control back into view.
 

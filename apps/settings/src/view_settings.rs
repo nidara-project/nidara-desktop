@@ -811,8 +811,8 @@ impl Model {
         session: &Session,
         e: &Exports,
     ) -> Result<nk::WindowContent, String> {
-        let (content, title) = self.page_content(host, session, e)?;
-        Ok(self.page_frame(host, session, e, content, title))
+        let (content, title, gap) = self.page_content(host, session, e)?;
+        Ok(self.page_frame(host, session, e, content, title, gap))
     }
 
     /// The window can still navigate while a selected page or the search results fail to build.
@@ -841,6 +841,7 @@ impl Model {
                 vec![notice.into()],
                 e.optional_text("settings.native.application", "Settings")
                     .to_owned(),
+                Space::S3,
             )
         })
     }
@@ -852,6 +853,7 @@ impl Model {
         e: &Exports,
         content: Vec<Node>,
         title: String,
+        gap: Space,
     ) -> nk::WindowContent {
         let types = &host.look().types;
         let searching = !self.query.trim().is_empty();
@@ -889,7 +891,7 @@ impl Model {
             sidebar: sidebar_list(search, sidebar),
             content: nk::Column::new("settings-content", content)
                 .centered_width(host.look().frame.content)
-                .gap(Space::S3)
+                .gap(gap)
                 .padding(Padding::all(Space::S3))
                 .into(),
             title,
@@ -903,7 +905,7 @@ impl Model {
         host: &Window,
         session: &Session,
         e: &Exports,
-    ) -> Result<(Vec<Node>, String), String> {
+    ) -> Result<(Vec<Node>, String, Space), String> {
         let types = &host.look().types;
         let body = || types.style(Type::Body, Weight::Regular);
         let small = || types.style(Type::Small, Weight::Regular);
@@ -915,24 +917,34 @@ impl Model {
         }
         if !self.query.trim().is_empty() {
             content.extend(self.results(host, session, e)?);
-            return Ok((content, e.text("settings.search.results")?.to_owned()));
+            return Ok((
+                content,
+                e.text("settings.search.results")?.to_owned(),
+                Space::S3,
+            ));
         }
-        let group = |content: &mut Vec<Node>, id: &str, title: &str, rows: Vec<Node>| {
-            content.push(
-                nk::Section::new(
-                    format!("{id}/section"),
-                    nk::Label::new(
-                        format!("{id}/title"),
-                        title,
-                        types.style(Type::Body, Weight::Medium),
-                    ),
-                    nk::Group::new(
-                        format!("{id}/group"),
-                        nk::Column::new(format!("{id}/rows"), rows),
-                    ),
-                )
-                .into(),
+        let sectioned = std::cell::Cell::new(false);
+        let group = |content: &mut Vec<Node>,
+                     id: &str,
+                     title: &str,
+                     rows: Vec<Node>,
+                     footer: Option<&str>| {
+            let mut section = nk::Section::new(
+                format!("{id}/section"),
+                nk::Label::new(
+                    format!("{id}/title"),
+                    title,
+                    types.style(Type::Body, Weight::Medium),
+                ),
+                nk::Group::new(
+                    format!("{id}/group"),
+                    nk::Column::new(format!("{id}/rows"), rows),
+                ),
             );
+            if let Some(text) = footer {
+                section = section.footer(group_footer(id, text, small()));
+            }
+            content.push(section.into());
         };
         if page.is_some_and(|p| p.id == crate::display::view::ID) {
             content.extend(self.display.rows(host, e)?);
@@ -1001,7 +1013,7 @@ impl Model {
                 let items: Vec<Item> = keys.iter().map(|k| key(k)).collect();
                 let rows = self.items(&items, id, types, session, e)?;
                 if !rows.is_empty() {
-                    group(&mut content, id, e.text(title)?, rows);
+                    group(&mut content, id, e.text(title)?, rows, None);
                 }
             }
         } else if page.is_some_and(|p| p.id == crate::bar::PAGE) {
@@ -1054,6 +1066,7 @@ impl Model {
                 rows,
             );
         } else if let Some(p) = page.filter(|p| p.id == "appearance") {
+            sectioned.set(true);
             for (i, g) in p.groups.iter().enumerate() {
                 let id = format!("{}/{i}", p.id);
                 let mut rows = vec![];
@@ -1104,7 +1117,7 @@ impl Model {
                     continue;
                 }
                 if let Some(label) = g.i18n.as_ref().filter(|label| !label.is_empty()) {
-                    group(&mut content, &id, e.text(label)?, rows);
+                    group(&mut content, &id, e.text(label)?, rows, None);
                 } else {
                     content.push(
                         nk::Group::new(
@@ -1213,8 +1226,15 @@ impl Model {
                 if rows.is_empty() {
                     continue;
                 }
+                sectioned.set(true);
+                let footer = g
+                    .footer
+                    .as_ref()
+                    .filter(|_| g.footer_when.as_ref().is_none_or(|p| p.holds(session)))
+                    .map(|key| e.text(key))
+                    .transpose()?;
                 if let Some(label) = g.i18n.as_ref().filter(|label| !label.is_empty()) {
-                    group(&mut content, &id, e.text(label)?, rows);
+                    group(&mut content, &id, e.text(label)?, rows, footer);
                 } else {
                     content.push(
                         nk::Group::new(
@@ -1223,13 +1243,9 @@ impl Model {
                         )
                         .into(),
                     );
-                }
-                if let Some(footer) = g
-                    .footer
-                    .as_ref()
-                    .filter(|_| g.footer_when.as_ref().is_none_or(|p| p.holds(session)))
-                {
-                    content.push(group_footer(&id, e.text(footer)?, small()));
+                    if let Some(text) = footer {
+                        content.push(group_footer(&id, text, small()).into());
+                    }
                 }
             }
         } else if page.is_some_and(own) {
@@ -1238,8 +1254,15 @@ impl Model {
             for (i, g) in p.groups.iter().enumerate() {
                 let id = format!("{}/{i}", p.id);
                 let rows = self.items(&g.items, &id, types, session, e)?;
+                sectioned.set(true);
+                let footer = g
+                    .footer
+                    .as_ref()
+                    .filter(|_| g.footer_when.as_ref().is_none_or(|p| p.holds(session)))
+                    .map(|key| e.text(key))
+                    .transpose()?;
                 if let Some(label) = g.i18n.as_ref().filter(|label| !label.is_empty()) {
-                    group(&mut content, &id, e.text(label)?, rows);
+                    group(&mut content, &id, e.text(label)?, rows, footer);
                 } else {
                     content.push(
                         nk::Group::new(
@@ -1248,13 +1271,9 @@ impl Model {
                         )
                         .into(),
                     );
-                }
-                if let Some(footer) = g
-                    .footer
-                    .as_ref()
-                    .filter(|_| g.footer_when.as_ref().is_none_or(|p| p.holds(session)))
-                {
-                    content.push(group_footer(&id, e.text(footer)?, small()));
+                    if let Some(text) = footer {
+                        content.push(group_footer(&id, text, small()).into());
+                    }
                 }
             }
         } else {
@@ -1284,7 +1303,14 @@ impl Model {
         }
         .unwrap_or(e.text("settings.native.application")?)
         .to_owned();
-        Ok((content, title))
+        // A page made only of sections spaces them as sections; the pages that lay out
+        // their own groups keep the plain gap until they are built from sections too.
+        let gap = if sectioned.get() {
+            nk::Section::SPACING
+        } else {
+            Space::S3
+        };
+        Ok((content, title, gap))
     }
     fn items(
         &self,
@@ -1562,14 +1588,12 @@ fn failure(error: &ApplyError, e: &Exports) -> String {
     .to_owned()
 }
 
-/// A group's footer: dim small text under the group that wraps to the content's width, as
-/// `Adw.PreferencesGroup`'s description does. On one line, a long footer sets the width of
-/// the whole column and pushes the page past the window's edge.
-fn group_footer(id: &str, text: &str, style: nk::TextStyle) -> Node {
+/// A group's footer: dim small text that wraps to the content's width. On one line, a long
+/// footer sets the width of the whole column and pushes the page past the window's edge.
+fn group_footer(id: &str, text: &str, style: nk::TextStyle) -> nk::Label {
     nk::Label::new(format!("{id}/footer"), text, style)
         .ink(Ink::Dim)
         .wrap()
-        .into()
 }
 
 #[cfg(test)]
@@ -1581,7 +1605,7 @@ mod tests {
         let style = nk::TextStyle::default();
         let text = "A footer long enough to need more than one line in any window";
         assert_eq!(
-            group_footer("ai/0", text, style.clone()),
+            Node::from(group_footer("ai/0", text, style.clone())),
             Node::from(
                 nk::Label::new("ai/0/footer", text, style)
                     .ink(Ink::Dim)

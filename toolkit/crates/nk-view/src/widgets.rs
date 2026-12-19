@@ -773,19 +773,37 @@ widget!(
     Group
 );
 widget!(
-    /// A heading aligned with the text of plain list rows in a group.
+    /// A heading over a group of rows and an optional note under it, both aligned with the
+    /// text of plain list rows (`Adw.PreferencesGroup`, SwiftUI's `Section`). Its parts sit
+    /// close together; sections stand [`Section::SPACING`] apart in their stack, so each
+    /// heading and note reads with its own group.
     Section
 );
 impl Section {
+    /// The gap between sections in a stack: twice the gap inside one.
+    pub const SPACING: Space = Space::S6;
+    /// The gap between a section's heading, group and note.
+    const INNER: Space = Space::S2;
     pub fn new(key: impl Into<Key>, title: Label, group: Group) -> Self {
-        let inset = Some(crate::view::ROW_INSET);
-        let heading = title.0.margin(Padding {
-            left: inset,
-            right: inset,
-            ..Padding::default()
-        });
-        Self(Node::column(key, vec![heading, group.into()]).gap(Space::S3))
+        Self(Node::column(key, vec![section_text(title), group.into()]).gap(Self::INNER))
     }
+    /// A note under the group (a footer). It wraps to the section's width and lines up with
+    /// the heading, so a long note never widens the section.
+    pub fn footer(mut self, note: Label) -> Self {
+        if let Kind::Stack(stack) = &mut self.0.kind {
+            stack.children.push(section_text(note.wrap()));
+        }
+        self
+    }
+}
+/// A section's heading or note, inset to the rows' text.
+fn section_text(label: Label) -> Node {
+    let inset = Some(crate::view::ROW_INSET);
+    label.0.margin(Padding {
+        left: inset,
+        right: inset,
+        ..Padding::default()
+    })
 }
 impl Group {
     pub fn new(key: impl Into<Key>, child: impl Into<Node>) -> Self {
