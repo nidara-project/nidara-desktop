@@ -4,6 +4,8 @@ use super::*;
 pub struct Dropdown {
     pub options: Vec<String>,
     pub chosen: usize,
+    #[serde(default)]
+    pub reserve_widest: bool,
 }
 #[derive(Default)]
 struct State {
@@ -36,6 +38,10 @@ impl Dropdown {
     }
 }
 impl Component for Dropdown {
+    fn row_width_limit(&self, available: f64) -> f64 {
+        // Leave at least half the usable line for the setting's title.
+        available / 2.
+    }
     fn focus_outline(&self, cx: &Read<'_>) -> Option<FocusOutline> {
         Some(FocusOutline::rounded(
             self.silhouette(cx),
@@ -56,7 +62,11 @@ impl Component for Dropdown {
                     label,
                     cx.look.types.style(t.font.0, t.font.1),
                 )
-                .room(self.options.clone())
+                .room(if self.reserve_widest {
+                    self.options.clone()
+                } else {
+                    Vec::new()
+                })
                 .lines(1)
                 .grow(),
                 Node::spacer(cx.key("gap")).width(t.arrow_gap),

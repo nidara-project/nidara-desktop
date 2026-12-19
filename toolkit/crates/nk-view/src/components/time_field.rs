@@ -166,11 +166,8 @@ impl Component for TimeField {
             least: (0., look.tokens.entry.min_height),
         }
     }
-    fn focus_outline(&self, cx: &Read<'_>) -> Option<FocusOutline> {
-        Some(FocusOutline::rounded(
-            cx.rect,
-            cx.look.tokens.entry.radius.min(cx.rect[3] / 2.),
-        ))
+    fn corner(&self) -> Corner {
+        super::editable::FORM_CORNER
     }
     fn reconcile(&self, state: Option<&mut dyn Any>) {
         if let Some(s) = state.and_then(|s| s.downcast_mut::<State>()) {
@@ -286,7 +283,7 @@ impl Component for TimeField {
             cx.canvas.clip(rect(&cx.visible));
             cx.canvas.rounded_rect(
                 rect(&r),
-                (t.radius / 2.).min(r[3] / 4.),
+                (cx.look.tokens.radii.px(crate::Radius::Sm) / 2.).min(r[3] / 4.),
                 cx.ink(t.selection),
             );
             cx.canvas.pop_clip();

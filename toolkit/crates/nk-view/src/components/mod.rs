@@ -324,6 +324,11 @@ pub trait Component: Any {
         true
     }
     fn body(&self, cx: &Build<'_>) -> Node;
+    /// Preferred width ceiling beside an expanding sibling, before the row
+    /// distributes any remaining deficit. Explicit sizes take precedence.
+    fn row_width_limit(&self, _available: f64) -> f64 {
+        f64::INFINITY
+    }
     fn frame(&self, _look: ComponentContext<'_>) -> FrameSpec {
         FrameSpec::default()
     }
@@ -368,6 +373,11 @@ pub trait Component: Any {
     }
     fn silhouette(&self, cx: &Read<'_>) -> Rect {
         cx.rect
+    }
+    /// A frame shared by an embedded editor and its adjacent controls.
+    /// Only the nearest enclosing component can lend its outline.
+    fn editor_radius(&self, _look: ComponentContext<'_>, _bounds: Rect) -> Option<f64> {
+        None
     }
     /// The focused outline, independent of input and reader geometry. Corners are
     /// clockwise from top-left; a composite may delegate to its decorative mark.
