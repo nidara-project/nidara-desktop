@@ -71,7 +71,7 @@
     {
       "name": "Lists and collections",
       "items": [
-        {"name": "Group of rows", "nk": ["nk::Group"], "gtk": "Gtk.ListBox", "appkit": "NSStackView (grouped)", "swiftui": "Form / Section / GroupBox", "status": "view", "users": "Settings, the file chooser, this gallery", "page": "row"},
+        {"name": "Group of rows", "nk": ["nk::Group", "nk::Section"], "gtk": "Gtk.ListBox", "appkit": "NSStackView (grouped)", "swiftui": "Form / Section / GroupBox", "status": "view", "users": "Settings, the file chooser, this gallery", "page": "row"},
         {"name": "List row", "nk": ["nk::ListRow"], "gtk": "Gtk.ListBoxRow", "appkit": "NSTableCellView", "swiftui": "LabeledContent / a List row", "status": "view", "users": "Settings, the file chooser, this gallery; CC details by hand", "page": "row"},
         {"name": "Choice list", "nk": ["nk::ListBox", "nk::ListBoxOption"], "gtk": "Gtk.ListBox (single selection)", "appkit": "NSTableView (single selection)", "swiftui": "List(selection:) / Picker with .pickerStyle(.inline)", "status": "view", "users": "Settings' power profiles", "page": "row"},
         {"name": "Large list", "nk": ["nk::ListView", "nk::Placeholder"], "gtk": "Gtk.ListView", "appkit": "NSTableView", "swiftui": "List / LazyVStack", "status": "view", "users": "Gallery; uniform-height single or multiple selection", "page": "list"},

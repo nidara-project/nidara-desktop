@@ -888,6 +888,7 @@ impl Model {
         nk::WindowContent {
             sidebar: sidebar_list(search, sidebar),
             content: nk::Column::new("settings-content", content)
+                .centered_width(host.look().frame.content)
                 .gap(Space::S3)
                 .padding(Padding::all(Space::S3))
                 .into(),
@@ -918,17 +919,17 @@ impl Model {
         }
         let group = |content: &mut Vec<Node>, id: &str, title: &str, rows: Vec<Node>| {
             content.push(
-                nk::Label::new(
-                    format!("{id}/title"),
-                    title,
-                    types.style(Type::Body, Weight::Medium),
-                )
-                .into(),
-            );
-            content.push(
-                nk::Group::new(
-                    format!("{id}/group"),
-                    nk::Column::new(format!("{id}/rows"), rows),
+                nk::Section::new(
+                    format!("{id}/section"),
+                    nk::Label::new(
+                        format!("{id}/title"),
+                        title,
+                        types.style(Type::Body, Weight::Medium),
+                    ),
+                    nk::Group::new(
+                        format!("{id}/group"),
+                        nk::Column::new(format!("{id}/rows"), rows),
+                    ),
                 )
                 .into(),
             );
@@ -1046,20 +1047,11 @@ impl Model {
                 sensitive_when: None,
             });
             let rows = self.items(&items, &format!("{}/locale", p.id), types, session, e)?;
-            content.push(
-                nk::Label::new(
-                    "region/locale/title",
-                    e.text("settings.region.locale.group")?,
-                    types.style(Type::Body, Weight::Medium),
-                )
-                .into(),
-            );
-            content.push(
-                nk::Group::new(
-                    "region/locale/group",
-                    nk::Column::new("region/locale/rows", rows),
-                )
-                .into(),
+            group(
+                &mut content,
+                "region/locale",
+                e.text("settings.region.locale.group")?,
+                rows,
             );
         } else if let Some(p) = page.filter(|p| p.id == "appearance") {
             for (i, g) in p.groups.iter().enumerate() {
@@ -1112,22 +1104,16 @@ impl Model {
                     continue;
                 }
                 if let Some(label) = g.i18n.as_ref().filter(|label| !label.is_empty()) {
+                    group(&mut content, &id, e.text(label)?, rows);
+                } else {
                     content.push(
-                        nk::Label::new(
-                            format!("{id}/title"),
-                            e.text(label)?,
-                            types.style(Type::Body, Weight::Medium),
+                        nk::Group::new(
+                            format!("{id}/group"),
+                            nk::Column::new(format!("{id}/rows"), rows),
                         )
                         .into(),
                     );
                 }
-                content.push(
-                    nk::Group::new(
-                        format!("{id}/group"),
-                        nk::Column::new(format!("{id}/rows"), rows),
-                    )
-                    .into(),
-                );
             }
         } else if page.is_some_and(|p| p.id == crate::wallpaper_page::PAGE) {
             let error = |key: &str| self.errors.get(key).cloned();
@@ -1255,26 +1241,18 @@ impl Model {
         } else if let Some(p) = page {
             for (i, g) in p.groups.iter().enumerate() {
                 let id = format!("{}/{i}", p.id);
+                let rows = self.items(&g.items, &id, types, session, e)?;
                 if let Some(label) = g.i18n.as_ref().filter(|label| !label.is_empty()) {
+                    group(&mut content, &id, e.text(label)?, rows);
+                } else {
                     content.push(
-                        nk::Label::new(
-                            format!("{id}/title"),
-                            e.text(label)?,
-                            types.style(Type::Body, Weight::Medium),
+                        nk::Group::new(
+                            format!("{id}/group"),
+                            nk::Column::new(format!("{id}/rows"), rows),
                         )
                         .into(),
                     );
                 }
-                content.push(
-                    nk::Group::new(
-                        format!("{id}/group"),
-                        nk::Column::new(
-                            format!("{id}/rows"),
-                            self.items(&g.items, &id, types, session, e)?,
-                        ),
-                    )
-                    .into(),
-                );
                 if let Some(footer) = g
                     .footer
                     .as_ref()

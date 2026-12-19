@@ -292,6 +292,7 @@ pub struct Measures<'a> {
     pub icon_grid: &'a nk::IconGridStyle,
     pub picture: &'a nk::PictureStyle,
     pub colors: &'a [(String, nk_render::Color)],
+    pub content_width: f64,
     pub glyph: f64,
     pub row_height: f64,
     pub list_window: Option<(f64, f64)>,
@@ -326,6 +327,11 @@ pub fn view(m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> View {
             bottom: Some(Space::S6),
             left: Some(Space::S6),
         });
+    let content = if id == "row" {
+        content.centered_width(k.content_width)
+    } else {
+        content
+    };
     View {
         sidebar: sidebar.into(),
         content: content.into(),
@@ -1129,6 +1135,19 @@ fn rows(m: &Model, t: &TypeScale) -> Vec<Node> {
             .into(),
         ],
     );
+    let section = |key: &str, caption: &str, t: &TypeScale, child: Node| {
+        nk::Section::new(
+            format!("s/{key}"),
+            nk::Label::new(
+                format!("s/{key}/cap"),
+                caption,
+                t.style(Type::Caption, Weight::Semibold),
+            )
+            .ink(Ink::Secondary),
+            nk::Group::new(format!("s/{key}/card"), child),
+        )
+        .into()
+    };
     vec![
         section(
             "rw-plain",
@@ -4590,6 +4609,7 @@ mod tests {
                 &cat,
                 &t,
                 &Measures {
+                    content_width: 800.,
                     dropdown: &dropdown(),
                     tile: &nk::TileStyle::from_tokens(
                         &serde_json::from_str::<serde_json::Value>(include_str!(
