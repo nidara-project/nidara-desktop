@@ -1,4 +1,11 @@
 {
+  "early-stroke": "Hay trazo exterior antes de usar el teclado. Revisar el foco inicial y tras redimensionar.",
+  "pointer-stroke": "Hay trazo exterior tras el clic. Revisar si corresponde al foco de teclado.",
+  "missing-stroke": "Tras pulsar Tab no se detecta trazo en el centro de los lados del control enfocado. Revisar las esquinas y el recorte.",
+  "partial-stroke": "Solo algunos lados del control muestran trazo exterior. Comparar con el recorte del kit.",
+  "pair-overlap": "Se solapan las cajas de dos elementos vecinos de la prueba. Revisar el contenido visible.",
+  "pair-gap": "La separación entre elementos vecinos difiere de la referencia de esta prueba.",
+  "uneven-inset": "La fila tiene márgenes laterales distintos. Se compara el derecho con el izquierdo.",
   "field-capsule": "Las cuatro esquinas del campo simulado coinciden con una cápsula. Revisar la forma de los campos de texto ordinarios.",
   "list-size": "La lista o sus filas no publican el total esperado de 5000 registros.",
   "list-window": "El número de filas publicadas está fuera del intervalo de la prueba (1–20).",

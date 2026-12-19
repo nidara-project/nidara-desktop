@@ -1,23 +1,17 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Read pixels only in the known synthetic Settings and mock Polkit samples."""
+"""Read pixels only in the known synthetic Settings, mock Polkit and Constraints samples."""
 import base64
 import io
 import math
 import struct
 import sys
 
-AUTH = {'auth', 'auth-long', 'auth-long-dark'}
-SETTINGS = {'settings', 'settings-long', 'settings-long-dark'}
-FIELD = 'polkit/input/mock'
-BUTTON = 'dialog/response/cancel'
-ICON = 'polkit/icon'
+import interaction
+from interaction import AUTH, SETTINGS, BUTTON, FIELD, ICON, distance
+
 HEADING = 'probe/0/title'
 ROW = 'probe/0/0/title'
 RULE = 'field-capsule'
-
-
-def distance(a, b):
-    return max(abs(i-j) for i, j in zip(a, b, strict=True))
 
 
 def background(pixel, rect):
@@ -120,7 +114,7 @@ def decode(sample):
 
 def analyze(sample):
     page = sample['page'].partition('/')[0]
-    if page not in AUTH | SETTINGS or not sample.get('kit'):
+    if page not in interaction.PAGES or not sample.get('kit'):
         return
     if any(n['role'] == 'password text' or 'protected' in n['states'] for n in sample['nodes']):
         raise ValueError('Protected content in fixture')
@@ -128,6 +122,9 @@ def analyze(sample):
     keys = (ICON, FIELD, BUTTON) if page in AUTH else (HEADING, ROW)
     width, height = sample['frame']['pixels']
     pixel = decode(sample)
+    interaction.analyze(sample, pixel)
+    if page == 'constraints':
+        return
     results = {}
     sample['findings'] = [f for f in sample['findings'] if f['code'] != RULE]
     for key in keys:

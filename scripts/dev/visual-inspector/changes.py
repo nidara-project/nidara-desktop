@@ -3,6 +3,8 @@
 from collections import Counter
 from urllib.parse import urlencode
 
+import interaction
+
 # Bump when changing the meaning of a finding. Reports predating this field
 # remain comparable with one another, but not with a versioned capture.
 RULESET = 1
@@ -40,6 +42,12 @@ def measurement(item, finding):
         return {}
     result = {k: [round(v, 2) for v in item[k]]
               for k in ('box', 'ring', 'ring_visible') if item.get(k)}
+    if 'stroke' in item:
+        result['stroke'] = item['stroke']
+    if 'corners' in item:
+        result['corners'] = item['corners']
+    if 'spacing' in item:
+        result.update({k: v for k, v in item['spacing'].items() if k != 'peer'})
     proof = item.get('paint', {})
     if 'ink_px' in proof:
         result['ink_size_px'] = proof['ink_px'][2:]
@@ -73,9 +81,20 @@ def comparable(old, new, left, right, code):
         return 'size'
     if not left or not right:
         return 'target'
+    if code in interaction.STROKE:
+        if any('?' in i.get('stroke', '?') for i in (left, right)):
+            return 'pixels'
+        if code == 'missing-stroke' and not (left.get('focused') and right.get('focused')):
+            return 'focus'
+    if code in interaction.LAYOUT:
+        a, b = left.get('spacing', {}), right.get('spacing', {})
+        if not a or a.get('peer') != b.get('peer') or a.get('expected') != b.get('expected'):
+            return 'reference'
+        if code == 'uneven-inset' and not all('imbalance' in s for s in (a, b)):
+            return 'reference'
     if code == 'field-capsule' and not all('capsule' in i.get('paint', {}) for i in (left, right)):
         return 'pixels'
-    if bool(left.get('paint')) != bool(right.get('paint')):
+    if code not in interaction.STROKE | interaction.LAYOUT and bool(left.get('paint')) != bool(right.get('paint')):
         return 'pixels'
     if code.startswith('agent-') and any(s['frame'].get('agent') != 'observed' for s in (old, new)):
         return 'agent'
@@ -158,12 +177,14 @@ def review_notes(samples, groups, labels):
                       f"1. Ejecutar `scripts/dev/inspect-gallery{mode}` en Hyalo privado.",
                       f"2. Seleccionar `{safe(example['page'])}` a {example['scale']}×.",
                       f"3. {sample['reproduce']}", ''])
-        if item and item.get('paint'):
+        if item and any(k in item for k in ('paint', 'spacing', 'stroke')):
             lines.extend(['4. Ejecutar `python3 -B scripts/dev/visual-inspector/review.py --pixels '
                           '--out NUEVO INFORME` con las rutas de salida y de entrada.', ''])
         if metrics:
             names = dict(box='Caja', delta='Diferencia', ring='Anillo', ring_visible='Parte visible',
                          ink_size_px='Tamaño pintado (px)', error_px='Error del contorno (px)',
+                         stroke='Trazo arriba/derecha/abajo/izquierda (1 visible, 0 sin señal, ? incierto)',
+                         corners='Esquinas con contraste', gap='Separación', expected='Referencia', imbalance='Margen derecho menos izquierdo',
                          inset='Desfase de los textos')
             lines.append(' · '.join(f'{names[name]} `{value}`' for name, value in metrics.items()))
             lines.append('')

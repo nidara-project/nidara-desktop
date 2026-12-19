@@ -52,6 +52,9 @@ For #1444 use `review.py --pixels` with the synthetic surface run and pycairo.
 It measures the mock field and Cancel contours, lock icon ink and Settings
 text starts offline. A clipped or uncertain contour is unmeasured. Never
 substitute a password field or infer protected-field behavior from the mock.
+With the Kit and surface runs, compare requested focus with actual exterior
+contrast at each input step. Check the named neighbor gaps and row margins
+separately. A missing or ambiguous pixel signal alone cannot prove clipping.
 See `scripts/dev/visual-inspector/README.md`. Keep real credentials and the
 live desktop outside this workflow.
 
