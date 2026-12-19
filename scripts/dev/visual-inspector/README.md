@@ -98,3 +98,47 @@ pointer step, then sends Tab. The controls deliberately discard changes.
 Long text also runs in dark mode. Review the initial focus separately,
 since the simulated input is disabled. See `#page=auth/resize&scale=1`
 or `#page=settings-long&scale=1.25` in the report.
+
+## Reviewing findings across samples
+
+Each run writes a grouped `findings.json` beside its standalone HTML report.
+For a combined review of existing private Gallery and surface captures, use
+a new directory and the two run directories printed by the harness.
+
+```sh
+python3 -B scripts/dev/visual-inspector/review.py --out "$HOME/Nidara/ChatGPT/review-1445" "$GALLERY_RUN" "$SURFACES_RUN"
+```
+
+This offline command reads the embedded data from the completed reports.
+It does not launch a client, take new screenshots or run the input HTML.
+Only use trusted synthetic runs. The importer refuses duplicate page/scale
+pairs and protected nodes. It cannot determine what an arbitrary image shows.
+The original runs retain the separate PNG and tree files.
+
+Expand **Resumen** to select a finding and an occurrence. Groups use the
+fixture family, severity, rule, view and unique Kit key. An ambiguous key or
+an unlinked AT-SPI path stays local to the sample. Hyalo controls remain
+separate. Counts describe observations, not confirmed defects. The JSON
+includes the fragment for each occurrence and omits screenshots, process
+IDs and accessible labels.
+
+**Comparar con la referencia** shows the corresponding same-scale capture
+on the left. The right pane has the selectable overlay. The window crop
+uses a common physical extent to preserve relative sizes. For a unique
+key in both views, inspect the change in position and size below the image.
+Use **Enlace a esta selección** to revisit the same control and view.
+The focus sequence shows the Kit's requested ring, excluding simulated
+Gallery states. Disable overlays to check the actual painted pixels.
+
+For #1370, record the command, page, scale, action sequence and observed
+geometry. Review these examples before proposing a change.
+
+- In Settings compare the short and long alternate option with the selection
+  unchanged. Check readable line width and heading alignment separately.
+- In the simulated dialog compare opening, resizing, clicking Details and Tab.
+  Initial focus policy, ring color, field shape and desired margins need design
+  review. The inactive mock field can change which control receives focus.
+- In Constraint layout compare the pointer step with Tab. Inspect the requested
+  outline and its clipped area on Reset. Check the original image as well.
+
+Never publish a local report or treat absent agent data as a failed action.

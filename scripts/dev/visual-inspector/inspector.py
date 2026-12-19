@@ -4,11 +4,12 @@ import base64
 import json
 import math
 import os
-import reconcile
-import surfaces
 import struct
 import time
-from pathlib import Path
+
+import reconcile
+import surfaces
+from review import write_report
 
 PAGES = {'constraints': 'Constraint layout', 'dropdown': 'Dropdown', 'button': 'Button'}
 
@@ -256,8 +257,3 @@ def inspect_surfaces(log, pilot, ipc, pump, output, key, click):
                     if take('compact')[1] >= height:
                         raise RuntimeError('No reduction in dialog height')
     write_report(log, samples)
-
-
-def write_report(log, samples):
-    template = Path(__file__).with_name('report.html').read_text()
-    (log / 'index.html').write_text(template.replace('/*DATA*/', json.dumps(samples).replace('<', r'\u003c')))
