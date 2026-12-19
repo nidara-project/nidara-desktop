@@ -1,4 +1,5 @@
 {
+  "agent-states": "Los estados comparables del agente y AT-SPI difieren. Verificar el foco, la selección y la disponibilidad del control.",
   "early-stroke": "Hay trazo exterior antes de usar el teclado. Revisar el foco inicial y tras redimensionar.",
   "pointer-stroke": "Hay trazo exterior tras el clic. Revisar si corresponde al foco de teclado.",
   "missing-stroke": "Tras pulsar Tab no se detecta trazo en el centro de los lados del control enfocado. Revisar las esquinas y el recorte.",

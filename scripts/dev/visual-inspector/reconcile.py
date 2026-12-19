@@ -55,6 +55,11 @@ def correlate(kit, nodes, findings):
             findings.append(dict(ref=node['ref'], code='focus-mismatch', kind='review'))
 
 
+# Only states emitted by bin/nidara-a11y STATE_CHECKS are comparable.
+AGENT_STATES = {'focused', 'focusable', 'editable', 'selected', 'checked',
+                'expanded', 'active', 'sensitive', 'showing'}
+
+
 def agent_projection():
     """Use the existing permission-checked query_app helper, never edit its gate."""
     helper = Path(__file__).resolve().parents[3] / 'bin/nidara-a11y'
@@ -92,13 +97,16 @@ def agent_projection():
         windows.add(n['window'])
         box = [bounds.get(k) for k in ('x', 'y', 'w', 'h')]
         states = n.get('states', [])
-        if not isinstance(states, list):
+        if not isinstance(states, list) or not all(isinstance(s, str) for s in states):
             return 'incomplete', []
         if not all(type(v) is int for v in box) or min(box[2:]) <= 0:
             if actions or 'focusable' in states:
                 return 'incomplete', []
             continue
-        result.append(dict(box=box, actions=actions, role=n['role']))
+        item = dict(box=box, actions=actions, role=n['role'])
+        if 'states' in n:
+            item['states'] = sorted(AGENT_STATES.intersection(states))
+        result.append(item)
     if not result or len(windows) != 1:
         return 'incomplete', []
     return 'observed', result
@@ -118,6 +126,8 @@ def compare_agent(nodes, projection, findings):
             node['agent'] = match
             if set(node['actions']) != set(match['actions']):
                 findings.append(dict(ref=node['ref'], code='agent-actions', kind='review'))
+            if 'states' in match and set(match['states']) != AGENT_STATES.intersection(node['states']):
+                findings.append(dict(ref=node['ref'], code='agent-states', kind='review'))
             # AT-SPI's enum nickname and role name can differ.
             aliases = {'push button': 'button'}
             if aliases.get(match['role'], match['role']) != aliases.get(node['role'], node['role']):

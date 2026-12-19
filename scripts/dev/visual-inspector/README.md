@@ -272,3 +272,38 @@ Settings text and control. Compare both outer row margins as well. Allow
 one unit of drift, flag any overlap separately, and skip clipped, ambiguous
 or cross-axis disjoint pairs. These are local review references, not global
 spacing rules. Box overlap alone cannot establish paint occlusion.
+
+## Repeatable review inventory (#1370)
+
+Run the private commands above with their respective clients. Add
+`scripts/dev/inspect-gallery --catalogue` using the ordinary Gallery binary.
+Use a current Settings data export. For example, an older structure token
+without `paned.handle` can stop Gallery before CONTENT_READY. Check client.log.
+The catalogue adds twelve synthetic Gallery pages at 1× and 1.25×. On Time
+field a separate step requests AT-SPI focus on 29 February 2024. The day
+must be uniquely identified, focused, showing and inside the window.
+The initial page can leave Calendar below the viewport.
+
+Combine the four output directories in a new private report:
+
+```sh
+python3 -B -m unittest discover -s scripts/dev/visual-inspector
+python3 -B scripts/dev/visual-inspector/review.py --check-suite \
+    --out "$NEW_REPORT" "$KIT_RUN" "$CATALOGUE_RUN" "$LISTS_RUN" "$SURFACES_RUN"
+```
+
+Add `--baseline "$PREVIOUS_REPORT"` to compare observations. The suite
+checks 81 expected samples (10 Kit, 26 catalogue, 6 list and 39 surface).
+It runs the pixel probes and writes the report before exiting with status
+1 for gaps. Missing geometry, missing captures, skipped agent probes and
+missing Records evidence are distinct. Omit `--check-suite` for partial
+reviews. Open **Cobertura** or append `#suite=1` to navigate by group and
+scale. The inventory in coverage.json contains fixed identifiers and counts.
+Keep the entire report local. Completing the inventory does not imply
+visual acceptance, full Gallery coverage or successful agent access.
+
+The 42 Gallery and list probes use the permission-checked helper. Compare
+only the states exposed by its STATE_CHECKS, ignoring other AT-SPI states.
+The inspector discards unknown state strings. A disabled or incomplete
+response remains unmeasured. Surface fixtures deliberately skip the helper.
+The private bus has its own settings, independent of the desktop.

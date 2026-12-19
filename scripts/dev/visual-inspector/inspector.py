@@ -8,13 +8,12 @@ import struct
 import time
 
 import changes
+import suite
+from suite import CATALOGUE, GALLERY as PAGES, SCALES, SURFACE_SCALES
 import reconcile
 import surfaces
 import visibility
 from review import write_report
-
-PAGES = {'constraints': 'Constraint layout', 'dropdown': 'Dropdown', 'button': 'Button'}
-
 
 LISTS = {'list': 'Long list'}
 SURFACES = {
@@ -145,9 +144,9 @@ def geometry(ipc, pid, scale, app_id='nidara-kit-gallery'):
 
 def capture(directory, root, page, scale, ipc, pump, inspect_kit=False, step="initial", baseline=None):
     fixture = page in SURFACES
-    titles = SURFACES if fixture else LISTS if page in LISTS else PAGES
+    titles = PAGES | CATALOGUE | LISTS | SURFACES
     marker = FIXTURE_TITLE if fixture else titles[page]
-    probe_agent = (inspect_kit or page in LISTS) and not fixture
+    probe_agent = (inspect_kit or page in LISTS or page in CATALOGUE) and not fixture
     app_id = 'nidara-inspect-surfaces' if fixture else 'nidara-kit-gallery'
     pid = root.get_process_id()
     source = directory
@@ -162,6 +161,9 @@ def capture(directory, root, page, scale, ipc, pump, inspect_kit=False, step="in
             pump(.15)
             frame = geometry(ipc, pid, scale, app_id)
             nodes = snapshot(root)
+            if step == 'calendar' and not suite.calendar_ready(nodes):
+                previous = None
+                continue
             if (nodes[0]['box'] != [0, 0, *frame['size']]
                     or not any(n['name'] == marker for n in nodes)):
                 previous = None
@@ -214,7 +216,7 @@ def capture(directory, root, page, scale, ipc, pump, inspect_kit=False, step="in
         frame['controls_px'] = project(frame['controls'], frame['origin'], scale)
     (directory / 'screen.png').write_bytes(data)
     labels = {'initial': '', 'end': ' · Fin', 'home': ' · Inicio', 'pointer': ' · clic', 'keyboard': ' · Tab',
-              'resize': ' · redimensionado', 'compact': ' · compacto'}
+              'calendar': ' · Calendario', 'resize': ' · redimensionado', 'compact': ' · compacto'}
     result = dict(ruleset=changes.RULESET, kit=kit, step=step, page=page if step == 'initial' else page + '/' + step,
                   title=titles[page] + labels[step],
                   frame=frame, nodes=nodes, findings=findings)
@@ -223,15 +225,31 @@ def capture(directory, root, page, scale, ipc, pump, inspect_kit=False, step="in
     return dict(**result, image=base64.b64encode(data).decode('ascii'))
 
 
+def focus_calendar(root, sample):
+    # Resolve the current AT-SPI path only inside this pilot and check its identity again.
+    day = suite.leap_day(sample['nodes'])
+    if not day:
+        raise RuntimeError('Missing or ambiguous leap day in Calendar fixture')
+    target = root
+    for part in day['ref'].split('.')[1:]:
+        target = target.get_child_at_index(int(part)-1)
+    if (target.get_name() != suite.LEAP_DAY or target.get_role().value_nick != 'radio-button'
+            or not target.get_component_iface().grab_focus()):
+        raise RuntimeError('Calendar did not accept leap day focus')
+
+
 def inspect_gallery(log, pilot, ipc, pump, output, title, focus_steps):
     samples = []
-    for scale in (1, 1.25):
+    for scale in SCALES:
         ipc('output', output['name'], f'scale={scale}')
-        for page in PAGES:
+        for page in (CATALOGUE if os.environ.get('NK_INSPECT_CATALOGUE') == '1' else PAGES):
             directory = log / f'{page}-{scale}'
             with pilot(directory, page, None, title) as root:
                 enabled = os.environ.get('NK_INSPECT_KIT') == '1'
                 samples.append(capture(directory, root, page, scale, ipc, pump, enabled))
+                if page == 'time':
+                    focus_calendar(root, samples[-1])
+                    samples.append(capture(directory, root, page, scale, ipc, pump, step='calendar'))
                 if enabled and page == 'constraints':
                     for step in focus_steps(root):
                         samples.append(capture(directory, root, page, scale, ipc, pump, True, step))
@@ -240,7 +258,7 @@ def inspect_gallery(log, pilot, ipc, pump, output, title, focus_steps):
 
 def inspect_lists(log, pilot, ipc, pump, output, title, list_steps):
     samples = []
-    for scale in (1, 1.25):
+    for scale in SCALES:
         ipc('output', output['name'], f'scale={scale}')
         directory = log / f'list-{scale}'
         with pilot(directory, 'list', None, title) as root:
@@ -252,7 +270,7 @@ def inspect_lists(log, pilot, ipc, pump, output, title, list_steps):
 
 def inspect_surfaces(log, pilot, ipc, pump, output, key, click):
     samples = []
-    for scale in (1, 1.25, 2):
+    for scale in SURFACE_SCALES:
         ipc('output', output['name'], f'scale={scale}')
         baseline = None
         for page in SURFACES:

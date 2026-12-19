@@ -75,11 +75,24 @@ summary{padding:12px 16px;cursor:pointer;font-weight:600}
 #paint-grid .crop{overflow:hidden;margin:8px 0;background:#edf0f2;border-radius:4px;position:relative}
 .crop img{position:absolute;max-width:none;image-rendering:pixelated}
 .crop span{position:absolute;outline:1px dashed #e34274;outline-offset:1px}
+#matrix>div{padding:0 16px 14px}
+#matrix table{border-collapse:collapse;width:100%;text-align:left;font-size:14px}
+#matrix th,#matrix td{border-bottom:1px solid var(--line);padding:7px}
+#matrix th{position:sticky;top:0;background:#f2f5f6}
+#matrix a{color:var(--accent);font-weight:600}
+#matrix section{overflow:auto;max-height:42vh;margin-top:12px}
+#matrix select{margin-right:12px}
 </style>
 <header><b>Nidara Kit　/　Inspector visual</b><span>Hyalo privado · AT-SPI</span></header>
 <main>
 <details id="runs" hidden><summary id="run-title"></summary>
 <div><p id="scope"></p><div id="filters"></div><div id="changes"></div></div></details>
+<details id="matrix"><summary id="matrix-title"></summary><div>
+<p>Cada fila corresponde a una captura prevista. La cobertura indica qué pruebas se ejecutaron. Los hallazgos requieren revisión.</p>
+<select aria-label="Grupo de capturas" id="mode"></select>
+<label><input type="checkbox" id="gaps"> Solo pruebas pendientes</label>
+<section><table><thead><tr><th>Página</th><th>Escala</th><th>Prueba</th><th>Controles AT-SPI</th><th>Agente</th><th>Hallazgos</th></tr></thead>
+<tbody id="suite-rows"></tbody></table></section></div></details>
 <details id="overview"><summary id="total"></summary><div id="groups"></div></details>
 <nav>
 <label>Página　<select id="page"></select></label>
@@ -124,6 +137,41 @@ const inventory=()=>source.value==='kit'?kit:current.nodes;
 const fmt=box=>box?box.map(v=>Number(v.toFixed(2))).join(', '):'—';
 function add(parent,tag,text,cls=''){
  const e=document.createElement(tag);e.className=cls;e.textContent=text;parent.append(e);return e;
+}
+function matrix(){
+ const data=/*SUITE*/;
+ byId('matrix-title').textContent='Cobertura · '+data.complete+' de '+data.expected+
+  ' pruebas · Agente observado en '+data.observed+' de '+data.requested;
+ const disabled=data.rows.filter(r=>r.agent==='disabled').length;
+ if(disabled)byId('matrix-title').textContent+=' · Permiso desactivado en '+disabled;
+ const mode=byId('mode'), gaps=byId('gaps'), rows=byId('suite-rows');
+ const labels={all:'Todas',kit:'Galería con geometría',catalogue:'Catálogo adicional',lists:'Listas',surfaces:'Settings y diálogos'};
+ const missing={capture:'captura',kit:'geometría',pixels:'píxeles',records:'lista',probe:'consulta',calendar:'día visible'};
+ const agents={disabled:'Permiso desactivado',unknown:'Sin comprobar',incomplete:'Respuesta parcial',excluded:'Fuera de alcance',unavailable:'Sin respuesta'};
+ for(const [key,title] of Object.entries(labels)){
+  const group=data.rows.filter(r=>key==='all'||r.mode===key);
+  mode.add(new Option(title+' · '+group.filter(r=>!r.missing.length).length+'/'+group.length,key));
+ }
+ function refresh(){
+  rows.replaceChildren();
+  for(const r of data.rows){
+   if((mode.value!=='all'&&mode.value!==r.mode)||(gaps.checked&&!r.missing.length))continue;
+   const tr=add(rows,'tr',''), cell=add(tr,'td','');
+   const sample=samples.find(s=>s.page===r.page&&s.frame.scale===r.scale);
+   if(sample){
+    const link=add(cell,'a',sample.title||r.page);
+    link.href='#'+new URLSearchParams({page:r.page,scale:r.scale});
+    link.onclick=()=>{byId('matrix').open=false};
+   }else cell.textContent=r.page;
+   add(tr,'td',r.scale+'×');
+   add(tr,'td',r.missing.length?'Falta · '+r.missing.map(k=>missing[k]).join(', '):'Completa');
+   add(tr,'td',r.controls??'—');
+   add(tr,'td',r.linked!=null?r.linked+' vinculados · '+r.differences+' avisos':agents[r.agent]||'—');
+   add(tr,'td',r.findings??'—');
+  }
+  if(!rows.children.length)add(add(rows,'tr',''),'td','Sin pruebas pendientes').colSpan=6;
+ }
+ mode.onchange=gaps.onchange=refresh;refresh();
 }
 function runs(){
  const data=JSON.parse(byId('run-data').textContent);
@@ -291,7 +339,7 @@ function choose(n){
  }
  if(a?.setsize!=null)add(detail,'p','AT-SPI · '+(a.posinset?'Fila '+a.posinset+' de ':'Total ')+a.setsize);
  if(a?.extent)add(detail,'p','Geometría de la fila · '+({full:'completa',partial:'parcial',outside:'fuera de vista'})[a.extent]);
- if(a?.agent)add(detail,'p','Agente · '+a.agent.role+' · '+a.agent.actions.join(', '));
+ if(a?.agent)add(detail,'p','Agente · '+a.agent.role+' · '+a.agent.actions.join(', ')+(a.agent.states?' · Estados '+a.agent.states.join(', '):''));
  add(detail,'p','Rol · '+n.role+'　 Acciones · '+(n.actions.join(', ')||'—'));
  add(detail,'p','Estados · '+(n.states.join(', ')||'—'));
  add(detail,'code','x, y, ancho, alto　 Ventana ['+n.box.join(', ')+']　 Captura ['+n.pixels.join(', ')+']');
@@ -441,6 +489,7 @@ source.onchange=()=>{
 };
 function navigate(hash){
  const requested=new URLSearchParams(hash.slice(1));
+ if(requested.has('suite'))byId('matrix').open=requested.get('suite')==='1';
  if(samples.some(s=>s.page===requested.get('page')))page.value=requested.get('page');
  const available=samples.filter(s=>s.page===page.value);
  scale=available.find(s=>s.frame.scale===Number(requested.get('scale')))?.frame.scale??available[0].frame.scale;
@@ -460,6 +509,6 @@ filter.oninput=list;
 overlay.onchange=()=>choose(selected);
 byId('zoom').onchange=()=>{compare();choose(selected)};
 window.onhashchange=()=>navigate(location.hash);
-runs();overview();navigate(location.hash);
+matrix();runs();overview();navigate(location.hash);
 </script>
 </html>

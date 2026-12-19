@@ -39,8 +39,11 @@ fixture at 1× and 1.25×. Compare the published positions after End and Home
 with the list and window bounds. SHOWING can include a partial row. Never
 count unpublished rows as missing agent controls. Agent coverage requires
 an observed response from the permission-checked helper.
-For #1370 combine completed private reports with
-`python3 -B scripts/dev/visual-inspector/review.py --out NEW_DIR GALLERY_RUN SURFACES_RUN LISTS_RUN`.
+For #1370 add `scripts/dev/inspect-gallery --catalogue` with the ordinary Gallery
+and current Settings tokens. Combine the private reports with
+`python3 -B scripts/dev/visual-inspector/review.py --check-suite --out NEW_DIR KIT_RUN CATALOGUE_RUN LISTS_RUN SURFACES_RUN`.
+The suite runs pixel probes and writes coverage.json even for an incomplete
+inventory. Agent measurements and visual acceptance remain separate.
 The HTML links each occurrence to its sample. Group by unique Kit key within a
 view and fixture family. Never use an AT-SPI path across captures. Keep the
 HTML, screenshots and `findings.json` local. For a repeat review, pass
