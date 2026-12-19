@@ -48,6 +48,10 @@ HTML, screenshots and `findings.json` local. For a repeat review, pass
 samples and unmeasured controls before interpreting a change. The local
 `review.md` includes reproduction steps and links for #1370. An absent
 finding alone never closes a defect.
+For #1444 use `review.py --pixels` with the synthetic surface run and pycairo.
+It measures the mock field and Cancel contours, lock icon ink and Settings
+text starts offline. A clipped or uncertain contour is unmeasured. Never
+substitute a password field or infer protected-field behavior from the mock.
 See `scripts/dev/visual-inspector/README.md`. Keep real credentials and the
 live desktop outside this workflow.
 

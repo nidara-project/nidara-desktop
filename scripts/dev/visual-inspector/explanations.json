@@ -1,4 +1,5 @@
 {
+  "field-capsule": "Las cuatro esquinas del campo simulado coinciden con una cápsula. Revisar la forma de los campos de texto ordinarios.",
   "list-size": "La lista o sus filas no publican el total esperado de 5000 registros.",
   "list-window": "El número de filas publicadas está fuera del intervalo de la prueba (1–20).",
   "list-positions": "Faltan posiciones válidas, se repiten o están desordenadas.",

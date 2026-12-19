@@ -204,3 +204,38 @@ other unversioned captures only. Increment `changes.RULESET` if changing
 the meaning of a finding. Reuse matching fonts, themes and fixture data.
 The report compares measured rectangles and deltas, not screenshot pixels.
 It does not embed the previous screenshots, accessibility labels or process IDs.
+
+## Checking actual paint for #1444
+
+With pycairo, replay the synthetic surface report or a combined report.
+
+```sh
+python3 -B scripts/dev/visual-inspector/review.py --pixels --out "$NEW_REPORT" "$SURFACES_RUN"
+```
+
+Open **Píxeles de la captura** on Settings or simulated authentication.
+The crops use the original screenshot. Selecting one highlights the Kit
+element. The two Settings text crops use the same horizontal origin and
+magnification. The generic Gallery text field page contains protected inputs
+and is outside this probe. No OCR, new screenshots or permission changes.
+
+- On a uniform background, the tight ink rectangle uses a difference of at
+  least 64 levels in any RGB channel. The title inset is the difference of
+  first painted columns divided by scale. Font side bearings can explain a
+  difference from layout. Compare the lock icon's ink with short and long
+  messages at the same scale before concluding that it stretches.
+- For the empty, disabled ordinary entry, compare all four corner profiles
+  against a semicircle of radius half the control height. Check both vertical
+  edges at the horizontal midpoint for a consistent shift of at most one
+  physical pixel before fitting. Trace the first contrast of at least five
+  levels from the background. The largest of the four RMS errors must be
+  at most one physical pixel for a capsule candidate. Cancel provides a
+  separate reference. A capsule finding requires human review.
+- Clipped, low-contrast or inconsistent evidence stays unmeasured. Counts
+  include skipped probes separately. These thresholds apply only to the
+  named synthetic fixtures. A field's actual password behavior, design intent
+  and accessibility cannot be inferred from its silhouette.
+
+With `--baseline`, the same probes run on both reports. A missing measurement
+cannot establish that a previous capsule finding disappeared. Review links
+can restore the expanded panel with `&pixels=1`.
