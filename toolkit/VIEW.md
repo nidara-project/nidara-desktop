@@ -697,7 +697,9 @@ always reach it. Its inverse is a text `hidden_with(pane)`: not drawn while that
 the pointer or holds the focus, keeping its room. A notification's age gives its place to the
 chevron that way, so the title line never moves.
 
-**Leave and grabs.** Pointer leave clears hover and fades its wash. When a modal menu closes, the
+**Leave and grabs.** Pointer leave clears hover and fades its wash. An open modal menu blocks its
+owner's pointer motion and scrolling but never the pointer leaving the owner, so a choice made
+where the menu reaches past the window leaves nothing hovered. When a modal menu closes, the
 surface passes `Window::root_pointer_position()` sampled before the popup is destroyed (#1030),
 and `nk-view` recomputes hover from it. Hiding or disabling a control clears its states.
 

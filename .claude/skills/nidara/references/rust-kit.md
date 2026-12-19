@@ -99,7 +99,8 @@ rows for each heading. Keep widgets out of the model. For deferred selections
 retain the original `Window::menu_snapshot()` and resolve both keys through
 `Window::resolve_menu_command`. The host routes the original command and
 owns switching, dismissal, focus and AT-SPI. Only a bar's popup opts into owner
-motion through `track_menu_headings`. Keep ordinary popup input barriers intact.
+motion through `track_menu_headings`. Keep ordinary popup input barriers intact;
+they block owner motion and scrolling, never the owner's pointer leave (it only clears hover).
 Run `NK_GALLERY_MENU_BAR=1 toolkit/gallery/check-headless.sh` in the private harness.
 
 For a modeless inspector or palette (VIEW.md §40), keep an `nk::AuxiliaryWindow` in
