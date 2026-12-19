@@ -34,8 +34,13 @@ For Settings and simulated Polkit run `cargo build --manifest-path toolkit/Cargo
 `scripts/dev/inspect-gallery --surfaces`. The example shares the shell's pure
 form layout with a disabled ordinary entry. It never starts authentication.
 The dialog geometry hook is opt-in and silent by default.
+Use `scripts/dev/inspect-gallery --lists` for the virtualized Gallery Records
+fixture at 1× and 1.25×. Compare the published positions after End and Home
+with the list and window bounds. SHOWING can include a partial row. Never
+count unpublished rows as missing agent controls. Agent coverage requires
+an observed response from the permission-checked helper.
 For #1370 combine completed private reports with
-`python3 -B scripts/dev/visual-inspector/review.py --out NEW_DIR GALLERY_RUN SURFACES_RUN`.
+`python3 -B scripts/dev/visual-inspector/review.py --out NEW_DIR GALLERY_RUN SURFACES_RUN LISTS_RUN`.
 The HTML links each occurrence to its sample. Group by unique Kit key within a
 view and fixture family. Never use an AT-SPI path across captures. Keep the
 HTML, screenshots and `findings.json` local.

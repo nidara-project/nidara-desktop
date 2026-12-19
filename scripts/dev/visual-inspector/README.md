@@ -142,3 +142,34 @@ geometry. Review these examples before proposing a change.
   outline and its clipped area on Reset. Check the original image as well.
 
 Never publish a local report or treat absent agent data as a failed action.
+
+## Virtualized lists and agent coverage
+
+Run `scripts/dev/inspect-gallery --lists` with the ordinary Gallery binary.
+Add its run directory to the offline review command to combine it with the
+Gallery and Settings reports. The list probe uses AT-SPI and screenshots
+without requiring a Kit trace. It exercises the 5000-row Records list at
+1× and 1.25×, first at launch, then after End and Home. Each step waits
+for the Gallery's selection counter and checks the selected row separately.
+The inspector keeps only numeric `setsize` and `posinset` from attributes.
+
+The three buttons show the total size, the published subset including buffered
+rows, the rows marked SHOWING, and how many of those fit completely or partly
+inside both the list and the window. Geometry describes bounding boxes and
+does not account for occlusion. Inspect the selected row and compare steps.
+The disabled and empty sibling lists are separate. Missing or duplicate
+positions, a wrong total, an invisible or wrong selection, and a published
+range outside the Gallery test's 1–20 row budget warrant review.
+A missing or ambiguous Records container fails the probe.
+
+The report counts SHOWING AT-SPI controls with focusability or actions.
+Where Kit geometry exists it separately counts visible controls eligible
+for matching, linked controls and hidden controls. Presentation-only items
+are excluded. For an observed agent response, a match must be unique in
+both directions within one logical unit. Review mismatched roles and actions.
+The inspector does not change permissions. A disabled helper, an unavailable
+response, or evidence of truncation does not establish a missing control.
+The helper can stop before reporting an explicit truncation flag, so the
+inspector conservatively treats the 500-node cap, four-second budget,
+multiple window labels and unusable control bounds as incomplete. A matching
+box alone cannot establish that an agent can operate the control.
