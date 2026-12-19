@@ -239,3 +239,36 @@ and is outside this probe. No OCR, new screenshots or permission changes.
 With `--baseline`, the same probes run on both reports. A missing measurement
 cannot establish that a previous capsule finding disappeared. Review links
 can restore the expanded panel with `&pixels=1`.
+
+## Focus strokes and spacing across input states
+
+Use the same offline `--pixels` command with the Kit and surface runs.
+Select Constraints, Settings or simulated authentication. The timeline
+separates the Kit request from exterior contrast at the focused control.
+Inspect the individual crops even when focus moves to another control.
+Compare opening and resize with click and Tab at the same scale.
+
+The probes cover Reset (Kit key `rel/back`), the Settings switch, Details and Cancel. Each uses
+three adjacent profiles at the midpoint of each side, extending six logical
+units outwards. The outer two pixels must agree within eight RGB levels per
+channel. After skipping the innermost rounded logical unit, look for a
+contrast of at least 48 in one channel over at least one rounded logical
+unit within the first 4.5 units. Contrast at most eight throughout this
+band counts as no signal. Intermediate results, inconsistent profiles and
+insufficient room are inconclusive. The mask in the review notes runs
+clockwise from the top. A partial stroke, a stroke before keyboard input
+or after a click, or a focused Tab target without a detectable stroke
+warrants review. A stroke can be unrelated decoration. The probe does not
+establish continuity around corners, color suitability or input intent.
+For Reset, compare corner counts before and after Tab. Each corner needs
+at least three pixels within the inner three logical units differing from
+the outside diagonal background by at least 64 levels in one channel.
+This can reveal remnants even when every side midpoint is clipped.
+
+Expand **Separaciones y márgenes** for signed Kit box distances in logical
+units. The fixture references are eight between icon and message or
+between action buttons, twelve between the field and Details or between
+Settings text and control. Compare both outer row margins as well. Allow
+one unit of drift, flag any overlap separately, and skip clipped, ambiguous
+or cross-axis disjoint pairs. These are local review references, not global
+spacing rules. Box overlap alone cannot establish paint occlusion.

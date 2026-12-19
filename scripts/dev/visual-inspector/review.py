@@ -83,7 +83,8 @@ def focus_sequence(samples):
         scale = sample['frame']['scale']
         timeline.setdefault((page, scale), []).append(dict(
             page=sample['page'], step=step or 'initial',
-            controls=[dict(key=i['key'], ref=i['ref'], ring=i['ring_requested']) for i in controls]))
+            controls=[dict(key=i['key'], ref=i['ref'], ring=i['ring_requested'],
+                           stroke=i.get('stroke'), corners=i.get('corners')) for i in controls]))
     order = ['initial', 'resize', 'pointer', 'keyboard']
     for sequence in timeline.values():
         sequence.sort(key=lambda s: order.index(s['step']))
@@ -168,7 +169,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Review completed private inspector runs offline')
     parser.add_argument('runs', nargs='+', type=Path)
     parser.add_argument('--pixels', action='store_true',
-                        help='Measure synthetic field contours and ink bounds offline (pycairo)')
+                        help='Measure synthetic contours, focus strokes, spacing and ink bounds offline (pycairo)')
     parser.add_argument('--baseline', type=Path, help='Previous report directory to compare')
     parser.add_argument('--out', required=True, type=Path)
     args = parser.parse_args()
