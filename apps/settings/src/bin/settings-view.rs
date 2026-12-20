@@ -818,6 +818,20 @@ impl Application for Settings {
         self.host.window_background()
     }
     fn committed(&mut self, commit: u64) {
+        // The visual inspector's private run reads each committed frame's Kit geometry.
+        #[cfg(feature = "visual-inspector")]
+        if std::env::var("NK_INSPECT_KIT").as_deref() == Ok("1")
+            && std::env::var_os("NK_HARNESS_RUN").is_some()
+            && let Some(page) = self.model.selected()
+        {
+            // Format in memory before writing to unbuffered stderr.
+            let record = serde_json::json!({
+                "pid": std::process::id(), "page": page,
+                "commit": commit, "views": self.host.inspection_geometry()
+            })
+            .to_string();
+            eprintln!("KIT_GEOMETRY {record}");
+        }
         if !self.ready {
             eprintln!("SETTINGS_VIEW_READY commit={commit}");
             self.ready = true;

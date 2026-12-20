@@ -9,7 +9,7 @@ import time
 
 import changes
 import suite
-from suite import GALLERY as PAGES, SCALES, SURFACE_SCALES
+from suite import GALLERY as PAGES, SCALES, SETTINGS, SETTINGS_IDS, SURFACE_SCALES
 import reconcile
 import surfaces
 import visibility
@@ -167,10 +167,13 @@ def geometry(ipc, pid, scale, app_id='nidara-kit-gallery'):
 
 def capture(directory, root, page, scale, ipc, pump, inspect_kit=False, step="initial", baseline=None):
     fixture = page in SURFACES
-    titles = PAGES | LISTS | SURFACES
+    titles = PAGES | LISTS | SURFACES | SETTINGS
     marker = FIXTURE_TITLE if fixture else titles[page]
-    probe_agent = (inspect_kit or page in LISTS or page in PAGES) and not fixture
-    app_id = 'nidara-inspect-surfaces' if fixture else 'nidara-kit-gallery'
+    probe_agent = (inspect_kit or page in LISTS or page in PAGES or page in SETTINGS) and not fixture
+    app_id = ('nidara-inspect-surfaces' if fixture else
+              'nidara-settings' if page in SETTINGS else 'nidara-kit-gallery')
+    # The client names its page by its own id; Settings' ids may hold a slash.
+    own = SETTINGS_IDS.get(page, page)
     pid = root.get_process_id()
     source = directory
     if step != 'initial':
@@ -196,14 +199,14 @@ def capture(directory, root, page, scale, ipc, pump, inspect_kit=False, step="in
             tmp.unlink()
             if list(struct.unpack('>II', data[16:24])) != frame['pixels']:
                 raise RuntimeError('Screenshot dimensions differ from scaled logical output')
-            kit = reconcile.kit_frame(source, pid, page) if inspect_kit else None
+            kit = reconcile.kit_frame(source, pid, own) if inspect_kit else None
             if inspect_kit and not kit:
                 raise RuntimeError('Missing Kit geometry. Build the client with --features visual-inspector')
             current = frame, nodes, data, kit
             if previous == current:
                 if probe_agent:
                     status, projection = reconcile.agent_projection()
-                if inspect_kit and kit != reconcile.kit_frame(source, pid, page):
+                if inspect_kit and kit != reconcile.kit_frame(source, pid, own):
                     previous = None
                     continue
             if (previous == current and frame == geometry(ipc, pid, scale, app_id)
@@ -289,6 +292,27 @@ def inspect_lists(log, pilot, ipc, pump, output, title, list_steps):
             for step in list_steps(root):
                 samples.append(capture(directory, root, 'list', scale, ipc, pump, step=step))
     write_report(log, samples)
+
+
+def inspect_settings(log, pilot, ipc, pump, output):
+    """Every Settings page, as the real app draws it over a private Config1."""
+    samples, undrawn = [], set()
+    for scale in SCALES:
+        ipc('output', output['name'], f'scale={scale}')
+        for page in SETTINGS:
+            directory = log / f'{page}-{scale}'
+            try:
+                with pilot(directory, SETTINGS_IDS[page]) as root:
+                    samples.append(capture(directory, root, page, scale, ipc, pump, True))
+            except inspect_settings.not_drawn:
+                # The review lists it as missing: a page Settings declares and does not draw.
+                undrawn.add(page)
+                print(f'{page}: not drawn by Settings', flush=True)
+    (log / 'undrawn.json').write_text(json.dumps(sorted(undrawn)))
+    write_report(log, samples)
+
+
+inspect_settings.not_drawn = Exception
 
 
 def inspect_surfaces(log, pilot, ipc, pump, output, key, click):

@@ -5,6 +5,8 @@ Each rule reports what a person would notice and leaves the judgement to the rev
 a button far wider than its label, a selected entry scrolled out of its list, an icon
 slot with nothing painted in it, a state sample that paints like its resting control.
 """
+import re
+
 from interaction import distance
 
 # A button this much wider than its label, beyond its own padding, is stretched by its
@@ -87,9 +89,21 @@ def uneven_start(items, findings):
                                  delta=round(b[0] - a[0])))
 
 
+# What a person should never read: a program's own words. Markdown code quotes, a POSIX
+# locale name, a factor printed with two decimals.
+RAW = re.compile(r'`|^[a-z]{2,3}_[A-Z]{2}(\.[A-Za-z0-9-]+)?$|^\d+\.\d{2}$')
+
+
+def raw_text(nodes, findings):
+    for node in nodes:
+        if node['name'] and RAW.search(node['name']):
+            findings.append(dict(ref=node['ref'], code='raw-text', kind='review', family='text'))
+
+
 def geometry(sample):
     """Rules that need no pixels."""
     hidden_selection(sample['nodes'], sample['findings'])
+    raw_text(sample['nodes'], sample['findings'])
     kit = sample.get('kit')
     if kit:
         items = kit['views'].get('page', [])

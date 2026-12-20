@@ -681,6 +681,56 @@ def gallery_pilot(directory, page, opener_name, title, *, fixture=False):
                     process.wait()
 
 
+SESSIOND = []
+
+
+class PageNotDrawn(Exception):
+    """Settings answered that this window does not draw the page asked for."""
+
+
+@contextmanager
+def settings_pilot(directory, page):
+    """The real Settings on one page, over a Config1 of this private run's own."""
+    directory.mkdir(parents=True, exist_ok=True)
+    if not SESSIOND:
+        # One configuration service for the run, on the private bus and keyfile only.
+        stream = (LOG / 'sessiond.log').open('w')
+        SESSIOND.append(subprocess.Popen(
+            [os.environ.get('NK_SESSIOND_BIN', 'nidara-sessiond'), '--config'],
+            stdout=stream, stderr=stream))
+    log = directory / 'client.log'
+    env = dict(os.environ, HOME=str(synthetic_home()))
+    with log.open('w') as stream, subprocess.Popen(
+            [BIN, 'page', page], stdout=stream, stderr=stream, env=env) as process:
+        try:
+            # Its own page is drawn once Config1 has answered.
+            def arrived():
+                text = log.read_text()
+                if 'unknown page: ' in text or 'page unavailable: ' in text:
+                    raise PageNotDrawn(page)
+                return f'"page":"{page}"' in text
+            barrier(arrived, f'Settings page {page}', 20)
+
+            def window():
+                for app in children(Atspi.get_desktop(0)):
+                    try:
+                        app.set_cache_mask(Atspi.Cache.NONE)
+                        if app.get_process_id() == process.pid:
+                            return next((n for n in children(app) if n), None)
+                    except GLib.Error:
+                        continue
+                return None
+            yield barrier(window, 'Settings window')
+        finally:
+            if process.poll() is None:
+                process.terminate()
+                try:
+                    process.wait(timeout=3)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait()
+
+
 def pilot_key(code):
     PIPE.write(f'key {code}\n')
     PIPE.flush()
@@ -1079,6 +1129,15 @@ try:
                         'fixture toggle activation')
 
             inspect_surfaces(LOG, gallery_pilot, ipc, pump, output, pilot_key, click_toggle)
+        elif os.environ.get('NK_INSPECT_SETTINGS') == '1':
+            from inspector import inspect_settings
+            inspect_settings.not_drawn = PageNotDrawn
+            try:
+                inspect_settings(LOG, settings_pilot, ipc, pump, output)
+            finally:
+                for service in SESSIOND:
+                    service.terminate()
+                    service.wait()
         else:
             inspect_gallery(LOG, gallery_pilot, ipc, pump, output, TITLE, focus_steps)
         raise SystemExit(0)

@@ -40,7 +40,13 @@ class Suite(unittest.TestCase):
             self.assertEqual(inventory[page], title)
         steps = len(suite.GALLERY) + 3
         self.assertEqual(Counter(m for m, _, _ in rows),
-                         dict(kit=2 * steps, lists=6, surfaces=39))
+                         dict(kit=2 * steps, lists=6, surfaces=39, settings=2 * len(suite.SETTINGS)))
+
+    def test_inventory_is_every_settings_page(self):
+        pages = json.loads((Path(suite.__file__).resolve().parents[3] / 'apps/settings/pages.json').read_text())
+        self.assertGreater(len(pages), 20)
+        self.assertEqual(sorted(suite.SETTINGS_IDS.values()), sorted(p['id'] for p in pages))
+        self.assertTrue(all(name == 'settings.' + i.replace('/', '.') for name, i in suite.SETTINGS_IDS.items()))
 
     def test_missing_duplicate_and_wrong_step(self):
         sample = example()
