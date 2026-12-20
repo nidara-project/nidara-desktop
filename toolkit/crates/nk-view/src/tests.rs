@@ -8406,3 +8406,38 @@ fn form_section_width_and_heading_follow_available_room_and_row_padding() {
         assert_eq!(rect("heading")[0], rect("item/title")[0]);
     }
 }
+
+#[test]
+fn a_tile_with_no_control_is_one_named_group_saying_what_it_shows() {
+    use crate::assemblies::{Tile, TileContent, TileSize};
+    let t = tokens();
+    let base = TextStyle::default();
+    let gauge = Tile::new(
+        "gauge",
+        TileSize::Wide,
+        TileContent::Custom(Box::new(Node::column(
+            "gauge/rings",
+            vec![Node::slot("gauge/ring", 34.)],
+        ))),
+        &t.tile,
+        &base,
+    )
+    .named("CPU & memory")
+    .description("CPU 12% · RAM 46%");
+    let mut state = laid(&gauge.into(), (200., 100.), 1.);
+    let tree = state.semantics(nk_a11y::Node::new(1, nk_a11y::Role::Window, "Test"), 2);
+    let group = tree
+        .nodes
+        .values()
+        .find(|n| n.name == "CPU & memory")
+        .expect("the tile is heard by its name");
+    assert_eq!(group.role, nk_a11y::Role::Grouping);
+    assert_eq!(group.description, "CPU 12% · RAM 46%");
+    // Its pane is glass only: no unnamed panel beside the group.
+    assert!(
+        tree.nodes
+            .values()
+            .all(|n| n.role != nk_a11y::Role::Panel || n.id == 1),
+        "{tree:?}"
+    );
+}

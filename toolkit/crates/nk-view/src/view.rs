@@ -390,6 +390,9 @@ pub struct Stack {
 pub struct Region {
     pub role: RegionRole,
     pub name: String,
+    /// What a reader is told after the name: what the things in it show together.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub description: String,
 }
 /// The roles a stack can take for a reader.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -1623,7 +1626,17 @@ impl Node {
             st.region = Some(Region {
                 role,
                 name: name.into(),
+                description: String::new(),
             });
+        }
+        self
+    }
+    /// What a reader is told after a region's name.
+    pub(crate) fn region_description(mut self, text: impl Into<String>) -> Self {
+        if let Kind::Stack(st) = &mut self.kind
+            && let Some(region) = &mut st.region
+        {
+            region.description = text.into();
         }
         self
     }

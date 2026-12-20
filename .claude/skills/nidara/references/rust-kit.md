@@ -192,7 +192,10 @@ A tile says itself to a reader: its control by `control(key, name)` and `.descri
 a toggle's state through `marked` (its `on` is only how it looks), a badge that toggles by the
 tile's title, `detail(key, name)` for the keys-and-readers action that opens its details, every
 `TileAction` and `SliderTile::named` by name; its pane and a badge that only pictures the state
-are presentational. A surface splices the view's `HostView::semantics` and answers through
+are presentational. A tile with no control (a gauge, a readout) is `named(name)` and
+`.description(values)`: one group a reader hears with what it shows. A surface whose slider a
+service applies holds the value asked until the service says it (the CC's `held`), as its
+toggles do theirs. A surface splices the view's `HostView::semantics` and answers through
 `Host::answer`, as the CC's grid does (`Cc::grid_reader`); it never builds tile nodes by hand.
 A notification on its own glass is `nk::assemblies::NotificationCard` (#1156; the NC's, any surface's that
 lists notices): the app's icon, the title with its age (a chevron in its place on hover when it

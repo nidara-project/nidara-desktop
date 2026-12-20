@@ -2,6 +2,7 @@
 //! The kit's tiles (#1156 step 4): a glass pane on the tile grid, the whole of it one control —
 //! the Control Center's, and any surface's that lays controls on a grid (a widget, a player).
 //! `toolkit/tokens/tile.json` holds every measure; the surface says only what a tile is.
+use crate::view::{Kind, RegionRole};
 use crate::{
     Align, Button, Column, Corner, DrawingArea, Frame, Image, Ink, Justify, Key, Label, Node,
     Overlay, Padding, Role, Row, Slider, SliderRange, Space, Spacer, prelude::*, tokens::TileStyle,
@@ -81,6 +82,7 @@ pub struct Tile<'a> {
     content: TileContent,
     control: Option<(Key, String)>,
     description: String,
+    name: String,
     action: String,
     toggle: Option<Option<bool>>,
     detail: Option<(Key, String)>,
@@ -103,6 +105,7 @@ impl<'a> Tile<'a> {
             content,
             control: None,
             description: String::new(),
+            name: String::new(),
             action: String::new(),
             toggle: None,
             detail: None,
@@ -118,6 +121,12 @@ impl<'a> Tile<'a> {
     /// (its subtitle, a value it draws).
     pub fn description(mut self, text: impl Into<String>) -> Self {
         self.description = text.into();
+        self
+    }
+    /// What a reader calls a tile with no control of its own (a gauge, a readout): its
+    /// content is heard as one group of that name, `description` saying what it shows.
+    pub fn named(mut self, name: impl Into<String>) -> Self {
+        self.name = name.into();
         self
     }
     /// What the tile's control reports when activated (none: a surface that answers by key).
@@ -397,6 +406,18 @@ impl From<Tile<'_>> for Node {
                     b = b.description(t.description);
                 }
                 detail_layer(&t.id, corner, t.detail, b)
+            }
+            None if !t.name.is_empty() => {
+                // The content's own stack is the group, laid as it was; anything else is
+                // wrapped in one.
+                let stack = match body.kind {
+                    Kind::Stack(_) => body,
+                    _ => Node::column(format!("{}/said", t.id), vec![body]),
+                };
+                let said = stack
+                    .region(RegionRole::Grouping, t.name)
+                    .region_description(t.description);
+                detail_layer(&t.id, corner, t.detail, said)
             }
             None => detail_layer(&t.id, corner, t.detail, body),
         };
