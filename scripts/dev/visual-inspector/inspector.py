@@ -9,7 +9,7 @@ import time
 
 import changes
 import suite
-from suite import CATALOGUE, GALLERY as PAGES, SCALES, SURFACE_SCALES
+from suite import GALLERY as PAGES, SCALES, SURFACE_SCALES
 import reconcile
 import surfaces
 import visibility
@@ -122,11 +122,16 @@ def snapshot(root):
         node.clear_cache()
         role = node.get_role().value_nick.replace('-', ' ')
         states = sorted(s.value_nick for s in node.get_state_set().get_states())
-        # No text/value interfaces. Refuse the entire screenshot on protected input.
-        if node.get_role() == Atspi.Role.PASSWORD_TEXT or 'protected' in states:
-            raise RuntimeError('Protected content in fixture')
+        # No text/value interfaces. A protected field is measured, never read: its place,
+        # size and states only; not its name, its actions or anything inside it.
+        protected = node.get_role() == Atspi.Role.PASSWORD_TEXT or 'protected' in states
         component = node.get_component_iface()
         rect = component.get_extents(Atspi.CoordType.WINDOW) if component else None
+        if protected:
+            nodes.append(dict(ref=path, name='', role=role, actions=[], states=states,
+                              redacted=True,
+                              box=[rect.x, rect.y, rect.width, rect.height] if rect else [0]*4))
+            return
         actions = [node.get_action_name(i) for i in range(node.get_n_actions())] if node.is_action() else []
         nodes.append(dict(ref=path, name=node.get_name() or '', role=role,
                           actions=actions, states=states,
@@ -162,9 +167,9 @@ def geometry(ipc, pid, scale, app_id='nidara-kit-gallery'):
 
 def capture(directory, root, page, scale, ipc, pump, inspect_kit=False, step="initial", baseline=None):
     fixture = page in SURFACES
-    titles = PAGES | CATALOGUE | LISTS | SURFACES
+    titles = PAGES | LISTS | SURFACES
     marker = FIXTURE_TITLE if fixture else titles[page]
-    probe_agent = (inspect_kit or page in LISTS or page in CATALOGUE) and not fixture
+    probe_agent = (inspect_kit or page in LISTS or page in PAGES) and not fixture
     app_id = 'nidara-inspect-surfaces' if fixture else 'nidara-kit-gallery'
     pid = root.get_process_id()
     source = directory
@@ -260,14 +265,14 @@ def inspect_gallery(log, pilot, ipc, pump, output, title, focus_steps):
     samples = []
     for scale in SCALES:
         ipc('output', output['name'], f'scale={scale}')
-        for page in (CATALOGUE if os.environ.get('NK_INSPECT_CATALOGUE') == '1' else PAGES):
+        for page in PAGES:
             directory = log / f'{page}-{scale}'
             with pilot(directory, page, None, title) as root:
                 enabled = os.environ.get('NK_INSPECT_KIT') == '1'
                 samples.append(capture(directory, root, page, scale, ipc, pump, enabled))
                 if page == 'time':
                     focus_calendar(root, samples[-1])
-                    samples.append(capture(directory, root, page, scale, ipc, pump, step='calendar'))
+                    samples.append(capture(directory, root, page, scale, ipc, pump, enabled, 'calendar'))
                 if enabled and page == 'constraints':
                     for step in focus_steps(root):
                         samples.append(capture(directory, root, page, scale, ipc, pump, True, step))

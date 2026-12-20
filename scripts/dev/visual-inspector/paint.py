@@ -7,6 +7,7 @@ import struct
 import sys
 
 import interaction
+from visibility import unsafe
 from interaction import AUTH, SETTINGS, BUTTON, FIELD, ICON, distance
 
 HEADING = 'probe/0/title'
@@ -116,7 +117,7 @@ def analyze(sample):
     page = sample['page'].partition('/')[0]
     if page not in interaction.PAGES or not sample.get('kit'):
         return
-    if any(n['role'] == 'password text' or 'protected' in n['states'] for n in sample['nodes']):
+    if any(unsafe(n) for n in sample['nodes']):
         raise ValueError('Protected content in fixture')
     items = sample['kit']['views']['page']
     keys = (ICON, FIELD, BUTTON) if page in AUTH else (HEADING, ROW)

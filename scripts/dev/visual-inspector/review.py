@@ -169,7 +169,7 @@ def load_run(directory):
         raise ValueError('Empty run')
     for sample in samples:
         for node in sample['nodes']:
-            if node['role'] == 'password text' or 'protected' in node['states']:
+            if visibility.unsafe(node):
                 raise ValueError('Protected content in fixture')
     return samples
 

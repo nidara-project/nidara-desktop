@@ -1,13 +1,19 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Fixed private review inventory. Never take arbitrary page names from the CLI."""
-CATALOGUE = {
-    'time': 'Time field', 'switch': 'Switch', 'check': 'Checkbox and radio', 'menu': 'Menu',
-    'segmented': 'Segmented control', 'row': 'List row', 'slider': 'Slider',
-    'layout': 'Layout', 'grid': 'Grid', 'disclosure': 'Disclosure',
-    'editor': 'Text editor', 'tabs': 'Tabs',
-}
+"""Private review inventory: every page the Gallery has, read from its own source.
 
-GALLERY = {'constraints': 'Constraint layout', 'dropdown': 'Dropdown', 'button': 'Button'}
+Never take page names from the CLI. A page added to the Gallery is inspected without
+editing this file, so the review cannot silently fall behind the kit.
+"""
+import re
+from pathlib import Path
+
+_SOURCE = Path(__file__).resolve().parents[3] / 'toolkit/gallery/src/pages.rs'
+# The Long list page has its own pass (--lists) with records and the agent coverage.
+LIST_PAGES = {'list'}
+_TABLE = re.search(r'pub const PAGES: \[[^\]]*\] = \[(.*?)\n\];', _SOURCE.read_text(), re.S).group(1)
+GALLERY = {page: title for page, title in
+           re.findall(r'\(\s*"([a-z-]+)",\s*"([^"]+)",\s*"nd-', _TABLE)
+           if page not in LIST_PAGES}
 SCALES = (1, 1.25)
 SURFACE_SCALES = (*SCALES, 2)
 LEAP_DAY = '2024-02-29'
@@ -30,10 +36,8 @@ def calendar_ready(nodes):
 def expected():
     """The review contract is independent of which reports happened to load."""
     for scale in SCALES:
-        for page in (*GALLERY, 'constraints/pointer', 'constraints/keyboard'):
+        for page in (*GALLERY, 'constraints/pointer', 'constraints/keyboard', 'time/calendar'):
             yield 'kit', page, scale
-        for page in (*CATALOGUE, 'time/calendar'):
-            yield 'catalogue', page, scale
         for page in ('list', 'list/end', 'list/home'):
             yield 'lists', page, scale
     for scale in SURFACE_SCALES:

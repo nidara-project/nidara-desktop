@@ -624,20 +624,39 @@ def run(directory, fault=None, shots=True, editor_only=False, list_only=False):
             pump(.1)
 
 
+def synthetic_home():
+    """A home folder of made-up content inside the private run."""
+    home = Path(os.environ['NK_HARNESS_RUN']) / 'home'
+    if not home.exists():
+        for folder in ('Desktop', 'Documents', 'Downloads', 'Music', 'Pictures', 'Videos',
+                       'Projects/kit', 'Projects/notes'):
+            (home / folder).mkdir(parents=True)
+        (home / 'Documents/report.txt').write_text('Quarterly report\n')
+        (home / 'Documents/budget.csv').write_text('month,amount\n1,10\n')
+        (home / 'Pictures/sunset.svg').write_text('<svg xmlns="http://www.w3.org/2000/svg"/>')
+    return home
+
+
 @contextmanager
 def gallery_pilot(directory, page, opener_name, title, *, fixture=False):
     """Open the pilot from the Gallery over the private accessibility bus."""
     directory.mkdir(parents=True, exist_ok=True)
     log = directory / 'client.log'
+    env = None
+    if INSPECT and not fixture:
+        # The Files page lists a home folder: give it a synthetic one, never the user's.
+        env = dict(os.environ, HOME=str(synthetic_home()))
     with log.open('w') as stream, subprocess.Popen(
-            [BIN, page if fixture else f'--page={page}'], stdout=stream, stderr=stream) as process:
+            [BIN, page if fixture else f'--page={page}'], stdout=stream, stderr=stream,
+            env=env) as process:
         try:
             barrier(lambda: 'CONTENT_READY' in log.read_text(), 'Gallery content ready')
             if fixture:
                 yield barrier(lambda: app_tree(process.pid, title), 'synthetic surface')
                 return
             root = barrier(lambda: app_tree(process.pid), 'gallery window')
-            sidebar = find(root, 'Hide sidebar', Atspi.Role.PUSH_BUTTON)
+            # The inspector reviews the window whole, its sidebar included.
+            sidebar = None if INSPECT else find(root, 'Hide sidebar', Atspi.Role.PUSH_BUTTON)
             if sidebar:
                 if not sidebar.get_action_iface().do_action(0):
                     raise OracleFailure(f'{title}: reader could not hide the Gallery sidebar')

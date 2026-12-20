@@ -602,10 +602,6 @@ impl Application for Gallery {
         if std::env::var("NK_INSPECT_KIT").as_deref() == Ok("1")
             && std::env::var("NK_GALLERY_INSPECT").as_deref() == Ok("1")
             && std::env::var_os("NK_HARNESS_RUN").is_some()
-            && matches!(
-                PAGES[self.model.page].0,
-                "constraints" | "dropdown" | "button"
-            )
         {
             // The harness redirects stderr to this fixture's own private log.
             // Format in memory before writing to unbuffered stderr.

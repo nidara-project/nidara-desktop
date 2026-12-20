@@ -167,9 +167,7 @@ def review_notes(samples, groups, labels):
         example = max(occurrences, key=lambda o: abs(o.get('delta', 0)))
         sample = by_sample[example['page'], example['scale']]
         page = example['page'].partition('/')[0]
-        if page in suite.CATALOGUE:
-            mode = ' --catalogue'
-        elif page == 'list':
+        if page == 'list':
             mode = ' --lists'
         elif page.startswith(('auth', 'settings')):
             mode = ' --surfaces'
