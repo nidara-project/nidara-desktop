@@ -18,7 +18,9 @@
 #   - widgets-gen: named for the old TS shell's widget registry, kept because it is a
 #     required check. It now holds the boundaries of what is left of the TS: the kit
 #     imports nothing from outside itself, ui/lib asks no compositor directly, and
-#     children start through spawn().
+#     children start through spawn(). And the Rust apps' side of the kit: they ask the
+#     kit for surface loops, reader roles, text, spacing and colour
+#     (scripts/ci/kit-usage-check.mjs, with the cases already there listed).
 #   - skill-docs: two pure-node checks on things a reader cannot hold in their head.
 #     (1) The in-repo skill does not say the same thing twice: `design-system.md`
 #     once held 1157 duplicated lines — half the file, twice — and edits then landed
@@ -676,6 +678,25 @@ jobs:
           fi
           cp /tmp/badge.bak ui/lib/nidara-kit/badge.ts
           git diff --quiet ui/lib/nidara-kit/badge.ts
+      # The Rust apps build with the kit, not around it (#1370): a surface loop, a
+      # reader role, a text size, a spacer or a colour written by hand stops following
+      # the kit the day the kit changes. The cases already there are listed and the
+      # list only shrinks.
+      - name: Rust apps ask the kit for loops, reader roles, text, spacing and colour
+        run: |
+          node scripts/ci/kit-usage-check.mjs --self-test
+          node scripts/ci/kit-usage-check.mjs
+      - name: The kit usage check can fail (control, must be caught)
+        run: |
+          cp apps/settings/src/region.rs /tmp/region.bak
+          echo 'fn _planted() -> nk::Node { nk::DrawingArea::new("gap", 12.).into() }' >> apps/settings/src/region.rs
+          if node scripts/ci/kit-usage-check.mjs; then
+            echo "::error::the check passed with a spacer planted in region.rs — it is not checking what it prints"
+            cp /tmp/region.bak apps/settings/src/region.rs
+            exit 1
+          fi
+          cp /tmp/region.bak apps/settings/src/region.rs
+          git diff --quiet apps/settings/src/region.rs
       # Our processes carry GTK_THEME=Empty (commandment 11) and a child inherits it:
       # every app the dock launched came up with no GTK theme (2026-09-27). One door
       # for child processes, spawn() in ui/lib/process.ts, which leaves it behind.
