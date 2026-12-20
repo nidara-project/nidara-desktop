@@ -1289,6 +1289,7 @@ dependencies = [
  "nidara-kit",
  "nk-icons",
  "nk-platform",
+ "nk-render",
  "nk-text",
  "nk-wayland",
  "zbus",

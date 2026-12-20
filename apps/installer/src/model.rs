@@ -99,10 +99,12 @@ impl Model {
         }
     }
     // Start once the first frame is configured, not while fonts and the portal load.
-    pub fn tick_logo(&mut self, now: Instant, duration: Duration, reduced: bool) -> bool {
+    pub fn tick_logo(&mut self, now: Instant, slow: Duration, reduced: bool) -> bool {
         if self.logo >= 1. {
             return false;
         }
+        // Give the mark three slow beats without delaying the controls or the page transition.
+        let duration = slow * 3;
         let start = *self.logo_start.get_or_insert(now);
         let elapsed = now.saturating_duration_since(start);
         let next = if reduced || elapsed >= duration || self.step != Welcome {

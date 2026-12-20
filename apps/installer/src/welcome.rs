@@ -4,7 +4,12 @@ use nk::{Align, Ink, Justify, Padding, Space, Type, Weight, WindowStyle, prelude
 
 pub fn content(look: &WindowStyle, model: &Model, mark: &nk_icons::Icon) -> nk::Column {
     let mark = mark.clone();
-    let shown = look.tokens.motion.emphasized.at(model.logo);
+    let shown = look.tokens.motion.ease.at(model.logo);
+    let ink = if look.dark {
+        nk_render::Color::WHITE
+    } else {
+        nk_render::Color::BLACK
+    };
     let regular = |t| look.types.style(t, Weight::Regular);
     let edge = look.frame.icon * 6.;
     let height = edge * mark.size.1 as f64 / mark.size.0 as f64;
@@ -21,7 +26,7 @@ pub fn content(look: &WindowStyle, model: &Model, mark: &nk_icons::Icon) -> nk::
                 width: width as f32,
                 height: height as f32,
             },
-            frame.ink.accent,
+            ink,
         );
         canvas.pop_zoom();
         canvas.pop_opacity();

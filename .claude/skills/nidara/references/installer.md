@@ -56,7 +56,9 @@ exercise only the model. The same VM-only rule above applies to launching the
 preview. The ISO and the split PKGBUILD still use the GJS installer in
 `ui/installer/`. Do not replace it with this binary.
 
-The welcome mark is the product SVG drawn in the accent. Its one-shot entrance
-starts at Configure and finishes immediately on navigation or reduced motion.
+The welcome mark uses the product SVG in white on dark and black on light,
+independent of the accent. The entrance starts at Configure, uses three times
+the slow duration with the standard ease, and finishes immediately on navigation
+or reduced motion.
 The PageDeck separates welcome from the rest of the flow. Keep its two keys
 stable so editing an answer never restarts the transition.
