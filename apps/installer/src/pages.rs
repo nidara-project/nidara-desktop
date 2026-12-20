@@ -58,18 +58,6 @@ impl Page<'_> {
             )
             .into()
     }
-    fn select(
-        &self,
-        id: &str,
-        title: &str,
-        options: Vec<nk::ListBoxOption>,
-        selected: usize,
-    ) -> Node {
-        nk::ListBox::new(id, title, id, options, self.style(Type::Body))
-            .subtitle_style(self.style(Type::Small))
-            .selected(Some(selected))
-            .into()
-    }
     fn local_time(&self, zone: &Zone) -> Node {
         let m = self.model;
         let label = |id: &str, text: &str| nk::Label::new(id, text, self.style(Type::Body));
@@ -280,31 +268,6 @@ impl Page<'_> {
             ),
         ]
     }
-    fn system(&self) -> Vec<Node> {
-        vec![
-            self.intro("Sistema", "Elige el núcleo que usará Nidara al arrancar."),
-            self.section(
-                "linux",
-                "Núcleo",
-                vec![
-                    self.select(
-                        "kernel",
-                        "Núcleo",
-                        KERNELS
-                            .iter()
-                            .map(|(k, desc)| nk::ListBoxOption::new(*k).subtitle(*desc))
-                            .collect(),
-                        self.model.kernel,
-                    ),
-                ],
-            ),
-            self.section(
-                "gpu",
-                "Gráficos",
-                vec![self.fact("driver", "AMD Radeon", "Mesa")],
-            ),
-        ]
-    }
     fn summary(&self) -> Vec<Node> {
         let m = self.model;
         let plan = m.storage.plan().expect("summary requires a disk plan");
@@ -345,11 +308,7 @@ impl Page<'_> {
                         .wrap()
                         .margin_resolved(8., 12., 8., 12.)
                         .into(),
-                    self.fact(
-                        "system",
-                        "Sistema",
-                        &format!("{} · Mesa", KERNELS[m.kernel].0),
-                    ),
+                    self.fact("system", "Sistema", &m.system.summary()),
                 ],
             ),
             self.section(
@@ -498,7 +457,7 @@ impl Page<'_> {
             Account => {
                 super::account::view(look, &model.account, model.compact, model.storage.encrypted)
             }
-            System => p.system(),
+            System => super::system::view(look, &model.system, model.compact),
             Summary => p.summary(),
             Run => p.run(),
         };
@@ -530,7 +489,18 @@ impl Page<'_> {
                 .appearance(nk::ButtonAppearance::Default),
             );
         let body = nk::Column::new(format!("body/{}", model.step.info().0), body);
-        let body = if model.step == Account {
+        let body = if model.step == System {
+            nk::Column::new(
+                "system-center",
+                vec![
+                    body.gap(if model.compact { Space::S4 } else { Space::S6 })
+                        .padding(Padding::symmetric(Space::S4, Space::S4))
+                        .margin_resolved(if model.compact { 28. } else { 60. }, 0., 0., 0.)
+                        .centered_width(536.)
+                        .into(),
+                ],
+            )
+        } else if model.step == Account {
             let padding = if model.account.expanded {
                 Space::S2
             } else if model.compact || model.storage.encrypted {

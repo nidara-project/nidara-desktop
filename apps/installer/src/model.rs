@@ -48,14 +48,6 @@ pub const LANGUAGES: [&str; 12] = [
     "中文（简体）",
     "日本語",
 ];
-pub const KERNELS: [(&str, &str); 3] = [
-    ("Linux", "Versión estable de Arch Linux"),
-    ("Linux LTS", "Mantenimiento a largo plazo"),
-    (
-        "Linux Zen",
-        "Optimizado para una respuesta rápida del escritorio",
-    ),
-];
 pub const PHASES: [&str; 5] = [
     "Verificar el medio",
     "Preparar el disco",
@@ -81,7 +73,7 @@ pub struct Model {
     pub sample_text: String,
     minute: i64,
     pub storage: super::disk::Storage,
-    pub kernel: usize,
+    pub system: super::system::Setup,
     pub account: super::account::Profile,
     pub progress: u8,
     started: Option<Instant>,
@@ -236,7 +228,9 @@ impl Model {
                 | "encryption"),
                 v,
             ) if self.step == Disk => self.storage.act(key, v),
-            ("kernel", Some(Value::Index(n))) if n < KERNELS.len() => self.kernel = n,
+            (key @ ("kernel" | "machine" | "nvidia"), v) if self.step == System => {
+                self.system.act(key, v)
+            }
             (key, value) => {
                 if self.step == Account && self.account.act(key, value) {
                     return;

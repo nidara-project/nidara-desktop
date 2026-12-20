@@ -51,7 +51,7 @@ fn sidebar_is_direct_and_choices_survive_navigation() {
     m.act("summary", None, now);
     assert_eq!(m.step, Step::Summary);
     assert_eq!(
-        (m.storage.selected, m.region, m.kernel, m.language),
+        (m.storage.selected, m.region, m.system.kernel, m.language),
         (Some(1), 2, 2, 3)
     );
     assert_eq!(m.account.username, "ana");
@@ -271,4 +271,49 @@ fn account_guards_navigation_and_resets_reveals() {
     m.act("next", None, now);
     assert_eq!(m.step, Step::System);
     assert_eq!(m.account.visible, [false; 2]);
+}
+
+#[test]
+fn system_tracks_kernel_and_driver_per_simulated_machine() {
+    let mut m = Model::sample();
+    let now = Instant::now();
+    m.act("disk", None, now);
+    m.act("choose-disk", Some(Value::Index(0)), now);
+    m.act("alongside", None, now);
+    m.act("system", None, now);
+    for (i, drivers) in [
+        "Mesa",
+        "Mesa",
+        "NVIDIA Open",
+        "Mesa + NVIDIA Open",
+        "Gráficos básicos",
+        "Gráficos predeterminados",
+    ]
+    .iter()
+    .enumerate()
+    {
+        m.act("machine", Some(Value::Index(i)), now);
+        assert_eq!(m.system.summary(), format!("Linux · {drivers}"));
+        m.act("nvidia", Some(Value::Bool(false)), now);
+        if !matches!(i, 2 | 3) {
+            assert_eq!(m.system.summary(), format!("Linux · {drivers}"));
+        }
+    }
+    m.act("machine", Some(Value::Index(2)), now);
+    m.act("nvidia", Some(Value::Bool(true)), now);
+    m.act("machine", Some(Value::Index(3)), now);
+    m.act("kernel", Some(Value::Index(2)), now);
+    m.act("next", None, now);
+    assert_eq!(m.step, Step::Summary);
+    m.act("nvidia", Some(Value::Bool(true)), now);
+    assert_eq!(
+        m.system.summary(),
+        "Linux Zen · Mesa · NVIDIA Open desactivado"
+    );
+    m.act("back", None, now);
+    m.act("machine", Some(Value::Index(2)), now);
+    for action in ["kernel", "machine"] {
+        m.act(action, Some(Value::Index(usize::MAX)), now);
+    }
+    assert_eq!(m.system.summary(), "Linux Zen · NVIDIA Open");
 }

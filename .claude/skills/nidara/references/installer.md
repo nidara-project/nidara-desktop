@@ -71,6 +71,10 @@ names until each is edited. Clearing an override resumes suggestions on the next
 Its reveal buttons show fixed examples only. Keep real passwords out of this model.
 Navigation after Account uses the same validation as the inline feedback.
 
+System in `apps/installer/src/system.rs` has six simulated machines. The preview
+remembers the NVIDIA Open choice per compatible machine and shares one kernel
+selection. The summary reads those choices. No PCI scan or driver installation runs.
+
 Build with `cd toolkit && cargo build --locked -p nidara-installer`. Unit tests
 exercise the model, map geometry and simulated network state. The same VM-only rule above applies to launching the
 preview. The ISO and the split PKGBUILD still use the GJS installer in

@@ -7,6 +7,7 @@ mod location;
 mod model;
 mod pages;
 mod region;
+mod system;
 mod welcome;
 
 use model::{Model, Step};
