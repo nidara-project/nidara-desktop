@@ -30,7 +30,7 @@
   "agent-actions": "Las acciones recibidas por el agente difieren de las publicadas por AT-SPI.",
   "empty-bounds": "Control mostrado con ancho o alto nulo o negativo.",
   "outside-window": "Control marcado como visible fuera de la ventana.",
-  "partial-clip": "Control parcialmente fuera de la ventana. Comprueba si el desplazamiento explica el recorte.",
+  "partial-clip": "Control parcialmente fuera de la ventana sin un desplazamiento que lo explique.",
   "no-action": "Control habilitado sin acciones expuestas. Comprueba cómo puede activarlo un agente.",
   "no-name": "Control sin nombre accesible.",
   "window-controls": "Ningún control del árbol de la aplicación coincide con la zona de botones de Hyalo.",

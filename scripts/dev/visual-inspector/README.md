@@ -118,7 +118,10 @@ The original runs retain the separate PNG and tree files.
 Expand **Resumen** to select a finding and an occurrence. Groups use the
 fixture family, severity, rule, view and unique Kit key. An ambiguous key or
 an unlinked AT-SPI path stays local to the sample. Hyalo controls remain
-separate. Counts describe observations, not confirmed defects. The JSON
+separate, as one group for the whole run. A control cut at the top or bottom of a
+scroll pane that the window shows whole is scrolled out of view and is not
+reported; one cut at the side still is. Counts
+describe observations, not confirmed defects. The JSON
 includes the fragment for each occurrence and omits screenshots, process
 IDs and accessible labels.
 

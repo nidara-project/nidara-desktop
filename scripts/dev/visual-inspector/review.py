@@ -109,12 +109,15 @@ def summarize(samples):
         family = page.split('/')[0].removesuffix('-dark').removesuffix('-long')
         for finding in sample['findings']:
             ref = finding['ref']
+            group_family = family
             if ref == 'hyalo':
+                # The same compositor strip on every page: one group per run.
                 identity = ('hyalo', 'window-controls')
+                group_family = 'hyalo'
             else:
                 identity = ids.get(ref, ('local', f'{page}@{scale}/{ref}'))
-            key = (family, finding['kind'], finding['code'], *identity)
-            group = groups.setdefault(key, dict(family=family, kind=finding['kind'],
+            key = (group_family, finding['kind'], finding['code'], *identity)
+            group = groups.setdefault(key, dict(family=group_family, kind=finding['kind'],
                                       code=finding['code'], view=identity[0],
                                       key=identity[1], occurrences=[]))
             link = urlencode(dict(page=page, scale=scale, ref=ref))
