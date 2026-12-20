@@ -216,6 +216,12 @@ with a graded blur layer under it, so rows scroll under the glass and leave thro
 top blurred; `nk::Scroll::floating_top` starts the scroll bar and keyboard reveals below it.
 A slider row is a list row ending in `nk::SliderEnd`
 (§13.7): measures from `range.slider`, its value in room for its widest text (`nk::Label::room`).
+For a full-width introduction in a split window, call
+`Window::set_navigation_visible(false)` before `show`, then pass true before
+showing the first regular page. The window keeps the sidebar layer and
+tracks resize while hidden. The toggle and history controls return with the
+regular page. See `toolkit/VIEW.md` §13.2.
+
 A window's sidebar is ONE kit component, `nk::SidebarList` (§13.8), holding `nk::SidebarEntry`
 rows: the selected one in the ACCENT (D1, a control's `accent` flag), never the neutral grey
 wash. The list owns the scrolling, padding, spacing and section headings. Never wrap the entries

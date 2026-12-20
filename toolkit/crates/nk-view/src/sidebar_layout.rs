@@ -24,6 +24,7 @@ pub struct SidebarLabels {
 pub struct SidebarLayout {
     labels: SidebarLabels,
     state: Sidebar,
+    pub(crate) navigation: bool,
 }
 
 impl SidebarLayout {
@@ -37,6 +38,7 @@ impl SidebarLayout {
         Self {
             labels,
             state: Sidebar::default(),
+            navigation: true,
         }
     }
 
@@ -45,15 +47,15 @@ impl SidebarLayout {
     }
 
     pub(crate) fn open(&self) -> bool {
-        self.state.open()
+        self.navigation && self.state.open()
     }
 
     pub(crate) fn over_content(&self) -> bool {
-        self.state.over_content()
+        self.navigation && self.state.over_content()
     }
 
     pub(crate) fn animating(&self, now: Instant, motion: &Motion) -> bool {
-        self.state.animating(now, motion)
+        self.navigation && self.state.animating(now, motion)
     }
 
     pub(crate) fn toggle(&mut self, now: Instant, motion: &Motion, reduced: bool) {
@@ -64,13 +66,39 @@ impl SidebarLayout {
         self.state.set(false, now, motion, reduced);
     }
 
+    fn shown(&self, now: Instant, motion: &Motion) -> f64 {
+        if self.navigation {
+            self.state.shown(now, motion)
+        } else {
+            0.
+        }
+    }
+
+    pub(crate) fn set_navigation(
+        &mut self,
+        visible: bool,
+        now: Instant,
+        motion: &Motion,
+        reduced: bool,
+    ) {
+        if self.navigation == visible {
+            return;
+        }
+        self.navigation = visible;
+        // Keep tracking window width and the user's preference while hidden.
+        if visible && self.state.open() {
+            self.state.set(false, now, motion, true);
+            self.state.set(true, now, motion, reduced);
+        }
+    }
+
     pub(crate) fn page_room(
         &self,
         style: &WindowChromeStyle,
         now: Instant,
         motion: &Motion,
     ) -> f64 {
-        style.room(self.state.shown(now, motion), self.state.narrow())
+        style.room(self.shown(now, motion), self.state.narrow())
     }
 
     pub(crate) fn content(
@@ -82,7 +110,7 @@ impl SidebarLayout {
         page: WindowContent,
         bar: Option<Node>,
     ) -> Node {
-        let shown = self.state.shown(now, motion);
+        let shown = self.shown(now, motion);
         let main = frame.page_view(frame.room(shown, self.state.narrow()), page.content, bar);
         frame.with_sidebar(size, shown, page.sidebar, main)
     }
@@ -102,7 +130,7 @@ impl SidebarLayout {
             controls,
             HeaderBar {
                 title,
-                navigation: true,
+                navigation: self.navigation,
                 sidebar: if self.open() {
                     &self.labels.hide_sidebar
                 } else {
@@ -122,7 +150,7 @@ impl SidebarLayout {
         now: Instant,
         motion: &Motion,
     ) -> f64 {
-        style.slid(self.state.shown(now, motion))
+        style.slid(self.shown(now, motion))
     }
 
     pub(crate) fn pane(&self) -> crate::Key {
@@ -130,7 +158,7 @@ impl SidebarLayout {
     }
 
     pub(crate) fn is_toggle(&self, action: &Activated) -> bool {
-        action.action == Self::SIDEBAR
+        self.navigation && action.action == Self::SIDEBAR
     }
 
     pub(crate) fn choice_closes(&self, action: &Activated, view: &crate::ViewState) -> bool {

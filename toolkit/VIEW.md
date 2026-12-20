@@ -1281,6 +1281,12 @@ reference. What it does:
   placed by `controls_at` on the side the user chose. Its measures are the exported `header`
   component's (`toolkit/tokens/header.json`); an app passes its sidebar, its content and its
   title. A press on the band where nothing else is moves the window; two toggle maximised.
+- **A full-width page in a split window.** Before `Window::show`, call
+  `set_navigation_visible(false)` to omit the sidebar, its toggle and the history
+  buttons and shortcuts. The setting persists across rebuilds. Pass true before
+  showing the regular page to restore navigation. The sidebar retains its choice
+  of open or closed and adapts to width changes even while hidden. An open sidebar
+  slides in on return unless motion is reduced. The window keeps the same layers.
 - **The sidebar is a layer of its own, over the page** (`Host::lift_pane`), as Settings'
   sidebar is, with the same glass (`PanelMaterial::at`, by its short side). A pane's glass is
   drawn under its whole surface, so a sidebar laid out as a pane of the window showed what is
