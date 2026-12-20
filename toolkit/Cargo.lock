@@ -1283,6 +1283,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "nidara-installer"
+version = "0.1.0"
+dependencies = [
+ "nidara-kit",
+ "nk-icons",
+ "nk-platform",
+ "nk-text",
+ "nk-wayland",
+ "zbus",
+]
+
+[[package]]
 name = "nidara-kit"
 version = "0.1.0"
 dependencies = [

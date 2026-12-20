@@ -42,3 +42,16 @@ first called after Install is pressed, so a rule that lives only there refuses a
 already confirmed erasing. The size floor was that bug until 2026-09-17: the disk page now asks
 `entireDiskFits` (and `manualProblems` holds a manual `/` to the same `MIN_ROOT_MIB`), and the
 throw inside `entireDiskConfig` is the last word, not the first.
+
+## Rust design preview
+
+`apps/installer/` is the Rust workspace member `nidara-installer`. For now it is a
+simulation with seven freely accessible pages. Its model owns the sample data and
+the simulated clock. No system probes, credential collection or archinstall calls
+belong to this preview. The language choice describes the target in the summary.
+The preview itself is in Spanish.
+
+Build with `cd toolkit && cargo build --locked -p nidara-installer`. Unit tests
+exercise only the model. The same VM-only rule above applies to launching the
+preview. The ISO and the split PKGBUILD still use the GJS installer in
+`ui/installer/`. Do not replace it with this binary.

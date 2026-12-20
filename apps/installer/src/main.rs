@@ -1,0 +1,130 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Independent, simulated Rust front end. The ISO still ships the GJS installer.
+mod model;
+mod pages;
+
+use model::Model;
+use nk::{Glyphs, SidebarLabels, Window, WindowStyle};
+use nk_platform::{exports::Exports, portal::Portal};
+use nk_text::{FontSet, ParleyBackend};
+use nk_wayland::{
+    Application, Event, Frame, Material, Options, Painted, Result, Surface, WindowBackground,
+};
+use std::{sync::Arc, time::Instant};
+
+const TITLE: &str = "Instalar Nidara · Simulación";
+struct Preview {
+    host: Window,
+    exports: Exports,
+    portal: Portal,
+    model: Model,
+}
+impl Preview {
+    fn rebuild(&mut self) {
+        self.host.show(pages::view(self.host.look(), &self.model));
+    }
+    fn update(
+        &mut self,
+        surface: &mut Surface,
+        actions: Vec<nk::Activated>,
+        refresh: bool,
+    ) -> Result<()> {
+        let old = self.model.step;
+        let now = Instant::now();
+        let rebuild = refresh || !actions.is_empty();
+        for action in actions {
+            self.model.act(&action.action, action.value, now);
+        }
+        if self.model.tick(now) || rebuild {
+            self.rebuild();
+        }
+        if old != self.model.step {
+            self.host.to_top();
+        }
+        self.host
+            .commit(surface, |host| pages::view(host.look(), &self.model))
+    }
+}
+impl Application for Preview {
+    fn window_controls(&self) -> bool {
+        true
+    }
+    fn poll_interval_ms(&self) -> u32 {
+        self.host.poll_interval_ms()
+    }
+    fn idle(&mut self, surface: &mut Surface) -> Result<()> {
+        let changed = self.portal.changed();
+        if changed {
+            let appearance = self.portal.read()?;
+            self.host.set_look(
+                WindowStyle::load(&self.exports, &appearance)?,
+                appearance.reduced_motion,
+            );
+        }
+        let actions = self.host.idle()?;
+        self.update(surface, actions, changed)
+    }
+    fn event(&mut self, event: Event, surface: &mut Surface) -> Result<()> {
+        let (_, actions) = self.host.event(event, surface)?;
+        self.update(surface, actions, false)
+    }
+    fn paint(&mut self, frame: Frame) -> Result<Painted> {
+        self.host.paint(frame)
+    }
+    fn material(&self) -> Option<Material> {
+        self.host.material()
+    }
+    fn window_background(&self) -> Option<WindowBackground> {
+        self.host.window_background()
+    }
+}
+
+fn main() -> Result<()> {
+    let start = Instant::now();
+    let bus = zbus::blocking::Connection::session().map_err(|e| e.to_string())?;
+    let portal = Portal::watch(&bus)?;
+    let appearance = portal.read()?;
+    let exports = Exports::load(&Exports::root())?;
+    let fonts = Arc::new(FontSet::discover_required()?);
+    let mut glyphs = Glyphs::new(nk_icons::Icons::nidara()?);
+    glyphs.add(
+        "nidara-mark",
+        include_bytes!("../../../assets/brand/nidara-symbolic.svg"),
+    )?;
+    let mut host = Window::new(
+        WindowStyle::load(&exports, &appearance)?,
+        TITLE,
+        Box::new(ParleyBackend::with_system_fonts(fonts)?),
+        glyphs,
+        appearance.reduced_motion,
+    )
+    .with_sidebar(SidebarLabels {
+        show_sidebar: "Mostrar pasos".into(),
+        hide_sidebar: "Ocultar pasos".into(),
+        back: "Paso anterior".into(),
+        forward: "Paso siguiente".into(),
+    });
+    host.set_page_fills_window(true);
+    let mut preview = Preview {
+        host,
+        exports,
+        portal,
+        model: Model::sample(),
+    };
+    preview.rebuild();
+    nk_wayland::run(
+        preview,
+        Options {
+            material: true,
+            map: true,
+            app_id: "nidara-installer-preview",
+            title: TITLE,
+            size: (1100, 680),
+            require_material: None,
+        },
+        start,
+    )
+}
+
+#[cfg(test)]
+mod tests;
