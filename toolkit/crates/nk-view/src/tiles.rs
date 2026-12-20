@@ -80,9 +80,10 @@ pub struct Tile<'a> {
     base: &'a TextStyle,
     content: TileContent,
     control: Option<(Key, String)>,
+    description: String,
     action: String,
     toggle: Option<Option<bool>>,
-    detail: Option<Key>,
+    detail: Option<(Key, String)>,
     full_corner: f64,
 }
 
@@ -101,6 +102,7 @@ impl<'a> Tile<'a> {
             base,
             content,
             control: None,
+            description: String::new(),
             action: String::new(),
             toggle: None,
             detail: None,
@@ -110,6 +112,12 @@ impl<'a> Tile<'a> {
     /// The whole tile is the button `key`, its accessible name `name`.
     pub fn control(mut self, key: impl Into<Key>, name: impl Into<String>) -> Self {
         self.control = Some((key.into(), name.into()));
+        self
+    }
+    /// What a reader is told after the control's name: what the tile shows beyond its title
+    /// (its subtitle, a value it draws).
+    pub fn description(mut self, text: impl Into<String>) -> Self {
+        self.description = text.into();
         self
     }
     /// What the tile's control reports when activated (none: a surface that answers by key).
@@ -127,9 +135,9 @@ impl<'a> Tile<'a> {
         self.toggle = Some(None);
         self
     }
-    /// A second action, opening its details: keys and readers only.
-    pub fn detail(mut self, key: impl Into<Key>) -> Self {
-        self.detail = Some(key.into());
+    /// A second action, opening its details: keys and readers only, called `name`.
+    pub fn detail(mut self, key: impl Into<Key>, name: impl Into<String>) -> Self {
+        self.detail = Some((key.into(), name.into()));
         self
     }
     /// The corner of a 4×1 (the surface's wide corner).
@@ -173,14 +181,14 @@ fn centred(key: String, child: Node) -> Node {
 }
 
 /// The keys-and-readers-only button over `base` that opens its details.
-fn detail_layer(id: &str, corner: Corner, detail: Option<Key>, base: Node) -> Node {
+fn detail_layer(id: &str, corner: Corner, detail: Option<(Key, String)>, base: Node) -> Node {
     match detail {
-        Some(key) => Overlay::new(format!("{id}/layers"), base)
+        Some((key, name)) => Overlay::new(format!("{id}/layers"), base)
             .layer(
                 Align::Stretch,
                 Align::Stretch,
                 Padding::default(),
-                Button::with_child(key, "", "", Spacer::new(format!("{id}/d")))
+                Button::with_child(key, name, "", Spacer::new(format!("{id}/d")))
                     .corner(corner)
                     .keys_only(),
             )
@@ -320,9 +328,15 @@ impl Tile<'_> {
         let k = |part: &str| format!("{id}/{part}");
         let face = boxed(k("icon"), icon, s.icon, s.badge, Ink::Primary);
         let badge = match toggle {
-            Some(key) => Button::with_child(key, "", "", face).role(Role::Toggle),
-            // A badge that is only a picture of the state: no pointer, no Tab stop.
-            None => Button::with_child(k("well"), "", "", face).enabled(false),
+            // The tile's own toggle: called by its title, on or off as it shows.
+            Some(key) => Button::with_child(key, title.clone(), "", face)
+                .role(Role::Toggle)
+                .marked(lit),
+            // A badge that is only a picture of the state: no pointer, no Tab stop, nothing
+            // for a reader (the tile's control says the state).
+            None => Button::with_child(k("well"), "", "", face)
+                .enabled(false)
+                .presentational(),
         }
         .surface()
         .on(lit);
@@ -363,20 +377,33 @@ impl From<Tile<'_>> for Node {
             } => t.picture(title.clone(), subtitle.clone(), actions),
             TileContent::Custom(node) => (**node).clone(),
         };
+        // A badge's state is the tile's when the badge is not a toggle of its own.
+        let badge_lit = match &t.content {
+            TileContent::Badge { lit, .. } => *lit,
+            _ => false,
+        };
         let content = match t.control {
             Some((key, name)) => {
                 let mut b = Button::with_child(key, name, t.action, body).corner(corner);
+                // A toggle says its state through `marked`, as every toggle of the kit does;
+                // `on` is only how it looks.
                 match t.toggle {
-                    Some(Some(on)) => b = b.role(Role::Toggle).on(on),
-                    Some(None) => b = b.role(Role::Toggle),
+                    Some(Some(on)) => b = b.role(Role::Toggle).on(on).marked(on),
+                    Some(None) => b = b.role(Role::Toggle).marked(badge_lit),
                     None => {}
                 }
-                detail_layer(&t.id, corner, t.detail, b.into())
+                let mut b: Node = b.into();
+                if !t.description.is_empty() {
+                    b = b.description(t.description);
+                }
+                detail_layer(&t.id, corner, t.detail, b)
             }
             None => detail_layer(&t.id, corner, t.detail, body),
         };
+        // The pane is glass only: its controls are what a reader meets.
         Frame::new(format!("p:{}", t.id), corner, content)
             .glass()
+            .presentational()
             .into()
     }
 }
@@ -477,7 +504,7 @@ impl From<SliderTile<'_>> for Node {
                     strut(k("inset-r"), s.tall_pad),
                 ],
             );
-            detail_layer(&id, corner, t.detail.map(|d| d.0), inset.into())
+            detail_layer(&id, corner, t.detail, inset.into())
         } else {
             let row = Row::new(
                 k("row"),
@@ -514,6 +541,7 @@ impl From<SliderTile<'_>> for Node {
         };
         Frame::new(format!("p:{id}"), corner, content)
             .glass()
+            .presentational()
             .into()
     }
 }

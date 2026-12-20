@@ -12,7 +12,6 @@
     "apps/shell/src/portal/share.rs": 1
   },
   "hand-reader-role": {
-    "apps/shell/src/cc.rs": 7,
     "apps/shell/src/ccdetail.rs": 3,
     "apps/shell/src/ccedit.rs": 3
   },
