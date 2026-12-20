@@ -689,7 +689,8 @@ jobs:
       - name: The kit usage check can fail (control, must be caught)
         run: |
           cp apps/settings/src/region.rs /tmp/region.bak
-          echo 'fn _planted() -> nk::Node { nk::DrawingArea::new("gap", 12.).into() }' >> apps/settings/src/region.rs
+          # Near the top: the check stops at a file's test module, which ends region.rs.
+          sed -i '2i fn _planted() -> nk::Node { nk::DrawingArea::new("gap", 12.).into() }' apps/settings/src/region.rs
           if node scripts/ci/kit-usage-check.mjs; then
             echo "::error::the check passed with a spacer planted in region.rs — it is not checking what it prints"
             cp /tmp/region.bak apps/settings/src/region.rs
