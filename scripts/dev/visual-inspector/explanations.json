@@ -34,5 +34,10 @@
   "no-action": "Control habilitado sin acciones expuestas. Comprueba cómo puede activarlo un agente.",
   "no-name": "Control sin nombre accesible.",
   "window-controls": "Ningún control del árbol de la aplicación coincide con la zona de botones de Hyalo.",
-  "dropdown-edge": "El borde derecho se desvía más de una unidad lógica del primer desplegable de la muestra."
+  "dropdown-edge": "El borde derecho se desvía más de una unidad lógica del primer desplegable de la muestra.",
+  "stretched-button": "Botón mucho más ancho que su etiqueta: lo estira su contenedor en vez de medirse por su contenido. Delta: anchura sobrante.",
+  "selection-hidden": "La entrada elegida de una lista visible queda fuera de la vista: la lista no se desplaza hasta ella.",
+  "blank-icon": "Hueco de icono sin nada pintado.",
+  "state-alike": "La muestra de estado (pasar por encima, pulsado o desactivado) se pinta igual que el control en reposo.",
+  "uneven-start": "Controles apilados del mismo tipo que acaban a la vez pero empiezan en otro sitio. Delta: desfase del inicio."
 }
