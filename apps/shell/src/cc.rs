@@ -31,6 +31,8 @@ use std::sync::Arc;
 
 /// The panel's content inset from its edge (`CC_PANEL_PAD`).
 pub const PAD: f64 = 16.;
+/// Where the reader ids of the grid's tiles start, as the kit numbers them.
+pub const GRID_IDS: u64 = 1 << 52;
 /// Below the bar's glass (`PANEL_HANG`).
 pub const HANG: f64 = 8.;
 /// The Control Center's corner: a 2×2's, 38 — the kit tile's
@@ -617,6 +619,7 @@ impl Cc {
     }
 
     /// The value a slider shows: the held one while it is held.
+    #[cfg(test)]
     fn shown(&self, view: &HostView, id: &'static str, status: &Status) -> f64 {
         key_of(Target::Slider(id))
             .and_then(|k| view.state().value(&k))
@@ -875,141 +878,37 @@ impl Cc {
         Ok(())
     }
 
-    /// What a reader is told: a node per tile, ids from `first` on, bounds and focus from
-    /// the view.
+    /// What a reader is told by hand, ids from `first` on: the open detail's rows, or edit
+    /// mode's; on the grid only edit mode's own controls (its Edit button), since the tiles
+    /// are the view's and the kit says them (`grid_reader`, `HostView::semantics`).
     pub fn nodes(
         &self,
         view: &HostView,
         first: nk_a11y::NodeId,
-        status: &Status,
+        _status: &Status,
         look: Option<&Look>,
     ) -> Vec<(nk_a11y::Node, Target)> {
         if let Some(d) = &self.detail {
             return d.nodes(view, first, look);
         }
-        let seen = self.seen(status);
-        let status = &*seen;
-        use nk_a11y::{Action, Bounds, Node, Role, ValueInfo};
-        let text = |k: &'static str| {
-            look.map_or(k.to_string(), |l| l.text_of(&crate::menu::Label::Key(k)))
-        };
-        let mut out = self.editor.controls_nodes(first, look);
-        if self.editor.active {
-            return out;
-        }
-        let focus = self.focused(view).filter(|_| self.editor.focus().is_none());
-        let bounds = |r: [f64; 4]| Bounds {
-            x: r[0],
-            y: r[1],
-            width: r[2],
-            height: r[3],
-        };
-        for (i, p) in self.tiles.iter().enumerate() {
-            let id = p.tile.id;
-            let semantic = layout::REGISTRY
-                .iter()
-                .position(|meta| meta.id == id)
-                .unwrap_or(i);
-            let nid = first + semantic as nk_a11y::NodeId * 8;
-            let (title, sub) =
-                look.map_or((id.to_string(), String::new()), |l| texts(id, status, l));
-            let target = primary(id, p.tile.size);
-            let mut node = match target {
-                Target::Slider(_) => {
-                    let v = self.shown(view, id, status);
-                    let mut n = Node::new(nid, Role::Slider, text(name_key(id)));
-                    n.value = Some(ValueInfo {
-                        min: 0.,
-                        max: 100.,
-                        current: (v * 100.).round(),
-                        step: 5.,
-                        text: format!("{}%", (v * 100.).round()),
-                    });
-                    n.actions = vec![Action::SetValue];
-                    n
-                }
-                Target::Tile(_) | Target::Badge(_) if toggles(id) => {
-                    let mut n = Node::new(nid, Role::ToggleButton, &title);
-                    n.states.checked = active(id, status);
-                    n.description = sub;
-                    n.actions = vec![Action::Activate];
-                    n
-                }
-                // Its action is its detail panel (B2.2).
-                _ => {
-                    let mut n = Node::new(nid, Role::Button, &title);
-                    n.description = sub;
-                    n.actions = vec![Action::Activate];
-                    n
-                }
-            };
-            if id == "cpu_memory" {
-                node.role = Role::Panel;
-                node.actions.clear();
-                node.description = status.aux.resources.map_or_else(
-                    || text(name_key(id)),
-                    |(cpu, ram)| resource_values(cpu, ram),
-                );
-            }
-            node.bounds = bounds(p.rect);
-            node.id += match node.role {
-                Role::ToggleButton => 1,
-                Role::Slider => 2,
-                _ => 0,
-            };
-            node.states.focused = focus == Some(target);
-            node.states.offscreen = !(p.rect[0]
-                < self.editor.viewport[0] + self.editor.viewport[2]
-                && p.rect[0] + p.rect[2] > self.editor.viewport[0]
-                && p.rect[1] < self.editor.viewport[1] + self.editor.viewport[3]
-                && p.rect[1] + p.rect[3] > self.editor.viewport[1]);
-            if !node.actions.is_empty() && !node.actions.contains(&Action::Focus) {
-                node.actions.push(Action::Focus);
-            }
-            out.push((node, target));
-            if id == "media" && p.tile.size != Size::Single {
-                let controls: &[Target] = if p.tile.size == Size::Square {
-                    &[Target::Previous, Target::PlayPause, Target::Next]
-                } else {
-                    &[Target::PlayPause]
-                };
-                for (j, &target) in controls.iter().enumerate() {
-                    let key = match target {
-                        Target::Previous => "cc.detail.previous",
-                        Target::Next => "cc.detail.next",
-                        _ => "cc.detail.play-pause",
-                    };
-                    let mut control = Node::new(
-                        first + 2000 + semantic as u64 * 4 + j as u64,
-                        Role::Button,
-                        text(key),
-                    );
-                    let enabled = enabled(target, status);
-                    let r = key_of(target)
-                        .and_then(|k| view.state().rect(&k))
-                        .unwrap_or(p.rect);
-                    control.bounds = bounds(r);
-                    control.states.disabled = !enabled;
-                    control.states.focused = focus == Some(target);
-                    if enabled {
-                        control.actions = vec![Action::Activate, Action::Focus];
-                    }
-                    out.push((control, target));
-                }
-            }
-            if has_detail(id) && target != Target::OpenDetail(id) {
-                let mut detail = Node::new(
-                    first + 1000 + semantic as u64 * 8,
-                    Role::Button,
-                    format!("{} · {}", text(name_key(id)), text("cc.detail.open")),
-                );
-                detail.bounds = bounds(p.rect);
-                detail.actions = vec![Action::Activate, Action::Focus];
-                detail.states.focused = focus == Some(Target::OpenDetail(id));
-                out.push((detail, Target::OpenDetail(id)));
-            }
-        }
-        out
+        self.editor.controls_nodes(first, look)
+    }
+
+    /// Whether the tiles are on screen as the view lays them: the kit describes them to a
+    /// reader and answers its requests (neither a detail nor edit mode is open).
+    pub fn grid_reader(&self) -> bool {
+        self.detail.is_none() && !self.editor.active
+    }
+
+    /// What a reader's request on a tile asked for, once the host answered it: as the
+    /// pointer's release would.
+    pub fn reader(
+        &mut self,
+        view: &mut HostView,
+        a: Option<nk::Activated>,
+        status: &Status,
+    ) -> Option<Act> {
+        self.released(view, a, status)
     }
 
     /// A reader's value for a slider, 0..100.
@@ -1179,8 +1078,15 @@ fn tile_view(
         nk::Label::new(k(part), t, sized(base, size, weight))
     };
     let detail = has_detail(id).then(|| key_of(Target::OpenDetail(id)).unwrap());
+    let said =
+        |k: &'static str| look.map_or(k.to_string(), |l| l.text_of(&crate::menu::Label::Key(k)));
+    // What a reader calls the second action, the one that opens the tile's details.
+    let open = format!("{} · {}", said(name_key(id)), said("cc.detail.open"));
+    let description = sub.clone();
     let tile = |content: TileContent| {
-        nk::assemblies::Tile::new(id, size, content, style, base).full_corner(wide_radius())
+        nk::assemblies::Tile::new(id, size, content, style, base)
+            .full_corner(wide_radius())
+            .description(description.clone())
     };
     match (id, p.tile.size) {
         ("cpu_memory", _) => {
@@ -1304,7 +1210,11 @@ fn tile_view(
                 key: key_of(t).unwrap(),
                 action: String::new(),
                 icon: icon.into(),
-                name: String::new(),
+                name: said(match t {
+                    Target::Previous => "cc.detail.previous",
+                    Target::Next => "cc.detail.next",
+                    _ => "cc.detail.play-pause",
+                }),
                 enabled: enabled(t, status),
                 primary,
             };
@@ -1344,7 +1254,8 @@ fn tile_view(
                 icons,
                 style,
             )
-            .detail(key_of(Target::OpenDetail(id)).unwrap(), title)
+            .named(said(name_key(id)), "")
+            .detail(key_of(Target::OpenDetail(id)).unwrap(), open)
             .full_corner(wide_radius())
             .into()
         }
@@ -1355,7 +1266,7 @@ fn tile_view(
                     .control(key_of(Target::Tile(id)).unwrap(), title)
                     .toggle(on);
                 match detail {
-                    Some(d) => t.detail(d),
+                    Some(d) => t.detail(d, open),
                     None => t,
                 }
                 .into()
@@ -1370,9 +1281,10 @@ fn tile_view(
                 Target::Badge(_) => key_of(Target::Badge(id)),
                 _ => None,
             };
-            let key = match primary(id, p.tile.size) {
-                Target::Tile(_) => key_of(Target::Tile(id)),
-                _ => key_of(Target::OpenDetail(id)),
+            let (key, name) = match primary(id, p.tile.size) {
+                Target::Tile(_) => (key_of(Target::Tile(id)), title.clone()),
+                // Beside a badge that is the toggle, the tile only opens its details.
+                _ => (key_of(Target::OpenDetail(id)), open.clone()),
             };
             let t = tile(TileContent::Badge {
                 icon: icon_of(id, status).into(),
@@ -1381,7 +1293,7 @@ fn tile_view(
                 toggle: badge,
                 lit: on && has_state(id),
             })
-            .control(key.unwrap(), title);
+            .control(key.unwrap(), name);
             if toggles(id) && primary(id, p.tile.size) == Target::Tile(id) {
                 t.toggle_in_badge()
             } else {
@@ -2343,7 +2255,6 @@ mod tests {
 
     #[test]
     fn edit_detail_back_and_refocus_never_publish_two_focused_nodes() {
-        use nk_a11y::{Node, Role, Tree};
         let mut cc = Laid::new();
         let status = status();
         let stored = layout::Stored::default();
@@ -2378,20 +2289,16 @@ mod tests {
                 }
             }
             cc.m.place(cc.host.view_mut(cc.id), 900., 36., &status, &stored, None);
-            let mut root = Node::new(1, Role::Panel, "Control Center");
-            let mut nodes = std::collections::BTreeMap::new();
-            for (node, _) in cc.m.nodes(cc.host.view(cc.id), 100, &status, None) {
-                root.children.push(node.id);
-                nodes.insert(node.id, node);
-            }
-            nodes.insert(1, root);
-            snapshot.accept(Tree { root: 1, nodes }).unwrap();
+            let Some(tree) = reader_tree(&mut cc, &status) else {
+                return;
+            };
+            assert!(tree.nodes.len() > 4, "the tiles are in the tree: {tree:?}");
+            snapshot.accept(tree).unwrap();
         }
     }
 
     #[test]
     fn semantic_ids_survive_hardware_arrival_and_a_slider_becoming_a_detail_button() {
-        use nk_a11y::{Node, Role, Tree};
         let mut cc = Laid::new();
         let mut status = status();
         let mut stored = layout::Stored::default();
@@ -2407,14 +2314,11 @@ mod tests {
                 stored.sizes.insert("volume".into(), "1x1".into());
             }
             cc.m.place(cc.host.view_mut(cc.id), 900., 36., &status, &stored, None);
-            let mut root = Node::new(1, Role::Panel, "Control Center");
-            let mut nodes = std::collections::BTreeMap::new();
-            for (node, _) in cc.m.nodes(cc.host.view(cc.id), 100, &status, None) {
-                root.children.push(node.id);
-                nodes.insert(node.id, node);
-            }
-            nodes.insert(1, root);
-            snapshot.accept(Tree { root: 1, nodes }).unwrap();
+            let Some(tree) = reader_tree(&mut cc, &status) else {
+                return;
+            };
+            assert!(tree.nodes.len() > 4, "the tiles are in the tree: {tree:?}");
+            snapshot.accept(tree).unwrap();
         }
     }
 
@@ -2479,6 +2383,31 @@ mod tests {
         cc.m.lay_tree(cc.host.view_mut(cc.id), &tree, &mut text);
         Some(tokens)
     }
+    /// The panel as the bar tells a reader: the kit's nodes for the tiles on the grid, the
+    /// hand-made ones of a detail or edit mode. None without exported tokens.
+    fn reader_tree(cc: &mut Laid, s: &Status) -> Option<nk_a11y::Tree> {
+        use nk_a11y::{Node, Role, Tree};
+        let mut root = Node::new(1, Role::Panel, "Control Center");
+        let mut nodes = std::collections::BTreeMap::new();
+        if cc.m.grid_reader() {
+            let seen = cc.m.seen(s).into_owned();
+            relaid(cc, &seen)?;
+            let mut tiles = cc
+                .host
+                .view_mut(cc.id)
+                .semantics(Node::new(GRID_IDS - 1, Role::Panel, ""), GRID_IDS);
+            if let Some(grid) = tiles.nodes.remove(&tiles.root) {
+                root.children.extend(grid.children);
+            }
+            nodes.extend(tiles.nodes);
+        }
+        for (node, _) in cc.m.nodes(cc.host.view(cc.id), 100, s, None) {
+            root.children.push(node.id);
+            nodes.insert(node.id, node);
+        }
+        nodes.insert(1, root);
+        Some(Tree { root: 1, nodes })
+    }
     fn centre(r: [f64; 4]) -> (f64, f64) {
         (r[0] + r[2] / 2., r[1] + r[3] / 2.)
     }
@@ -2502,34 +2431,80 @@ mod tests {
             return;
         };
         let badge = rect_of(&cc, Target::Badge("night_light"));
-        let checked = |cc: &Laid, s: &Status| {
-            cc.m.nodes(cc.host.view(cc.id), 1, s, None)
-                .into_iter()
-                .find(|(_, t)| *t == Target::Badge("night_light"))
-                .map(|(n, _)| n.states.checked)
+        // What the kit tells a reader of the badge, laid out as the tile shows it.
+        let checked = |cc: &mut Laid, s: &Status| {
+            let seen = cc.m.seen(s).into_owned();
+            relaid(cc, &seen)?;
+            let tree = cc.host.view_mut(cc.id).semantics(
+                nk_a11y::Node::new(GRID_IDS - 1, nk_a11y::Role::Panel, ""),
+                GRID_IDS,
+            );
+            let key = key_of(Target::Badge("night_light"))?;
+            let view = cc.host.view(cc.id);
+            tree.nodes
+                .values()
+                .find(|n| view.key_of(n.id) == Some(&key))
+                .map(|n| n.states.checked)
         };
+        assert_eq!(checked(&mut cc, &s), Some(false));
         assert_eq!(click(&mut cc, centre(badge), &s), Some(Act::Night(true)));
         // The service has not answered: the tile shows on, and the next click turns it off
         // rather than asking for on a second time.
-        assert_eq!(checked(&cc, &s), Some(true));
+        assert_eq!(checked(&mut cc, &s), Some(true));
         assert_eq!(click(&mut cc, centre(badge), &s), Some(Act::Night(false)));
-        assert_eq!(checked(&cc, &s), Some(false));
+        assert_eq!(checked(&mut cc, &s), Some(false));
         assert_eq!(click(&mut cc, centre(badge), &s), Some(Act::Night(true)));
         // The service says on: what it says is shown from then on, also when it changes.
         let mut on = s.clone();
         on.night.as_mut().unwrap().enabled = true;
         cc.settle(&on, std::time::Instant::now());
         assert!(cc.wanted.is_empty());
-        assert_eq!(checked(&cc, &s), Some(false));
+        assert_eq!(checked(&mut cc, &s), Some(false));
         // No answer in time: the tile goes back to what the service says.
         assert_eq!(click(&mut cc, centre(badge), &s), Some(Act::Night(true)));
         assert!(!cc.pending_due());
         cc.settle(&s, std::time::Instant::now() + detail::PENDING);
-        assert_eq!(checked(&cc, &s), Some(false));
+        assert_eq!(checked(&mut cc, &s), Some(false));
         // A failed write forgets what was asked.
         assert_eq!(click(&mut cc, centre(badge), &s), Some(Act::Night(true)));
         cc.write_failed();
-        assert_eq!(checked(&cc, &s), Some(false));
+        assert_eq!(checked(&mut cc, &s), Some(false));
+    }
+
+    #[test]
+    fn a_reader_drives_the_tiles_through_the_kits_own_nodes() {
+        let s = status();
+        let Some((mut cc, _)) = laid(&s, &Default::default()) else {
+            return;
+        };
+        let tree = reader_tree(&mut cc, &s).expect("laid");
+        let id_of = |cc: &Laid, t: Target| {
+            let key = key_of(t).unwrap();
+            let view = cc.host.view(cc.id);
+            tree.nodes
+                .keys()
+                .copied()
+                .find(|&id| view.key_of(id) == Some(&key))
+                .unwrap_or_else(|| panic!("{t:?} has no node"))
+        };
+        let badge = id_of(&cc, Target::Badge("night_light"));
+        let volume = id_of(&cc, Target::Slider("volume"));
+        let node = &tree.nodes[&badge];
+        assert_eq!(node.role, nk_a11y::Role::ToggleButton);
+        assert!(!node.name.is_empty(), "the badge has a name");
+        assert_eq!(tree.nodes[&volume].role, nk_a11y::Role::Slider);
+        let ask = |cc: &mut Laid, request| {
+            let (_, answer) = cc.host.answer(request)?;
+            cc.m.reader(cc.host.view_mut(cc.id), answer, &s)
+        };
+        assert_eq!(
+            ask(&mut cc, nk_a11y::Request::Activate(badge)),
+            Some(Act::Night(true))
+        );
+        match ask(&mut cc, nk_a11y::Request::SetValue(volume, 70.)) {
+            Some(Act::Volume(v)) => assert!((v - 0.7).abs() < 1e-9, "{v}"),
+            other => panic!("the slider asked for {other:?}"),
+        }
     }
 
     #[test]

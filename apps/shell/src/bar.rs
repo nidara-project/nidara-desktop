@@ -2145,6 +2145,17 @@ impl Bar {
                 width: panel[2],
                 height: panel[3],
             };
+            if self.cc.grid_reader() {
+                // The tiles are the view's: the kit says them, under the panel.
+                let mut tiles = self.host.view_mut(self.cc_id).semantics(
+                    Node::new(crate::cc::GRID_IDS - 1, Role::Panel, ""),
+                    crate::cc::GRID_IDS,
+                );
+                if let Some(grid) = tiles.nodes.remove(&tiles.root) {
+                    group.children.extend(grid.children);
+                }
+                tree.nodes.extend(tiles.nodes);
+            }
             for (node, _) in self.cc.nodes(
                 self.host.view(self.cc_id),
                 CC_TILES,
@@ -2281,6 +2292,24 @@ impl Bar {
                     continue;
                 }
             }
+            if self.cc_open()
+                && self.cc.grid_reader()
+                && self.host.view(self.cc_id).knows(request_id(&request))
+            {
+                // A tile's control: the host answers it as the view's own, and what it
+                // activated goes where a release on it would.
+                if let Some((_, answer)) = self.host.answer(request) {
+                    let status = self.frame.status.clone();
+                    if let Some(act) =
+                        self.cc
+                            .reader(self.host.view_mut(self.cc_id), answer, &status)
+                    {
+                        self.act(act, w);
+                    }
+                }
+                self.refresh(w);
+                continue;
+            }
             if let nk_a11y::Request::SetValue(id, value) = request {
                 let target = self.cc_target(id);
                 if let Some(crate::cc::Target::Detail(id)) = target {
@@ -2386,6 +2415,19 @@ const ROOT: NodeId = 1;
 /// The Control Center's panel, and its tiles from here on, in reading order.
 const CC_PANEL: NodeId = 900;
 const CC_TILES: NodeId = 901;
+
+/// The node a reader's request names.
+fn request_id(request: &nk_a11y::Request) -> NodeId {
+    use nk_a11y::Request::*;
+    match request {
+        Named(id, _)
+        | Focus(id)
+        | Activate(id)
+        | SetText(id, _)
+        | SetSelection(id, _)
+        | SetValue(id, _) => *id,
+    }
+}
 /// The writes a widget's own panel makes: answered to no page (a failure is said in the log).
 const WIDGET_WRITES: u64 = 1 << 62;
 
