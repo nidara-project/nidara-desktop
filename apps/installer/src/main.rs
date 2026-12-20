@@ -3,6 +3,7 @@
 mod account;
 mod atlas;
 mod disk;
+mod installation;
 mod location;
 mod model;
 mod pages;
@@ -34,7 +35,7 @@ struct Preview {
 impl Preview {
     fn rebuild(&mut self) {
         self.host
-            .set_navigation_visible(self.model.step != Step::Welcome);
+            .set_navigation_visible(!matches!(self.model.step, Step::Welcome | Step::Run));
         self.host
             .show(pages::view(self.host.look(), &self.model, &self.mark));
     }
@@ -51,8 +52,18 @@ impl Preview {
         let compact = surface.size().1 < 660;
         let rebuild = refresh || !actions.is_empty() || compact != self.model.compact;
         self.model.compact = compact;
+        self.model.reduced = self.reduced;
         for action in actions {
-            self.model.act(&action.action, action.value, now);
+            if self.model.step == Step::Run && action.action == "copy-report" {
+                let report = self.model.installation.report();
+                self.model.installation.notice = Some(if surface.try_copy(report).is_ok() {
+                    "Registro copiado"
+                } else {
+                    "No se pudo copiar el registro"
+                });
+            } else {
+                self.model.act(&action.action, action.value, now);
+            }
         }
         let logo = self.configured
             && self
@@ -77,6 +88,12 @@ impl Application for Preview {
         let interval = self.host.poll_interval_ms();
         if self.configured && self.model.logo < 1. {
             interval.min(16)
+        } else if self.model.step == Step::Run && self.model.installation.running() {
+            interval.min(if self.reduced || self.model.installation.details {
+                200
+            } else {
+                33
+            })
         } else if self.model.step == Step::Region {
             interval.min(200)
         } else {

@@ -81,6 +81,13 @@ illustrative. Review::Confirm requires an explicit confirmation for simulated
 whole-drive erasure or partition replacement, including sidebar and keyboard
 navigation. No confirmation here authorizes actual writes.
 
+Installation uses the full window again. `installation.rs` drives five simulated
+phases from an Instant, including USB verification and out-of-space failures.
+The 32-second success path, failure cutoffs and package counts are design fixtures.
+Never use them as a performance baseline. Real measurements need timestamps
+from the actual phase transitions. Copying a report requires an explicit action
+and includes only the simulated phase data. Power actions only display notices.
+
 Build with `cd toolkit && cargo build --locked -p nidara-installer`. Unit tests
 exercise the model, map geometry and simulated network state. The same VM-only rule above applies to launching the
 preview. The ISO and the split PKGBUILD still use the GJS installer in
@@ -90,5 +97,5 @@ The welcome mark uses the product SVG in white on dark and black on light,
 independent of the accent. The entrance starts at Configure, uses three times
 the slow duration with the standard ease, and finishes immediately on navigation
 or reduced motion.
-The PageDeck separates welcome from the rest of the flow. Keep its two keys
+The PageDeck separates welcome, the intermediate steps and installation. Keep its keys
 stable so editing an answer never restarts the transition.

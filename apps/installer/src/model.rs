@@ -48,15 +48,6 @@ pub const LANGUAGES: [&str; 12] = [
     "中文（简体）",
     "日本語",
 ];
-pub const PHASES: [&str; 5] = [
-    "Verificar el medio",
-    "Preparar el disco",
-    "Instalar la base",
-    "Instalar el escritorio",
-    "Configurar el sistema",
-];
-pub const DURATION: Duration = Duration::from_secs(12);
-
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Review {
     #[default]
@@ -85,8 +76,8 @@ pub struct Model {
     pub storage: super::disk::Storage,
     pub system: super::system::Setup,
     pub account: super::account::Profile,
-    pub progress: u8,
-    started: Option<Instant>,
+    pub installation: super::installation::Simulation,
+    pub reduced: bool,
     pub logo: f64,
     logo_start: Option<Instant>,
 }
@@ -149,8 +140,10 @@ impl Model {
         self.detection = Detection::Idle;
         self.account.visible = [false; 2];
         self.step = step;
-        self.started = (step == Run).then_some(now);
-        self.progress = 0;
+        self.installation = Default::default();
+        if step == Run {
+            self.installation.start(now);
+        }
     }
     pub fn select_location(&mut self, country: usize, zone: usize) {
         self.zoom.clear();
@@ -170,17 +163,7 @@ impl Model {
             let minute = jiff::Timestamp::now().as_second().div_euclid(60);
             return std::mem::replace(&mut self.minute, minute) != minute;
         }
-        let Some(start) = self.started else {
-            return false;
-        };
-        let next = (now.duration_since(start).min(DURATION).as_millis() * 100
-            / DURATION.as_millis()) as u8;
-        if next == 100 {
-            self.started = None
-        }
-        let changed = self.progress != next;
-        self.progress = next;
-        changed
+        self.step == Step::Run && self.installation.tick(now)
     }
     pub fn act(&mut self, action: &str, value: Option<Value>, now: Instant) {
         let i = self.step.index();
@@ -258,7 +241,11 @@ impl Model {
                 self.go(self.forward().unwrap(), now)
             }
             ("back" | SidebarLayout::BACK, _) if i > 0 => self.go(STEPS[i - 1], now),
-            ("repeat", _) if self.step == Run => self.go(Run, now),
+            (
+                key @ ("repeat" | "repeat-preview" | "simulation" | "run-details" | "shutdown"
+                | "restart"),
+                v,
+            ) if self.step == Run => self.installation.act(key, v, now),
             ("language", Some(Value::Index(n))) if n < LANGUAGES.len() => self.language = n,
             ("choose-region", Some(Value::Index(n))) if n < COUNTRIES.len() => {
                 self.select_location(n, 0)

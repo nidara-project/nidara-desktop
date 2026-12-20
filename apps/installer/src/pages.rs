@@ -46,18 +46,6 @@ impl Page<'_> {
         )
         .into()
     }
-    fn row(&self, id: &str, label: &str) -> nk::ListRow {
-        nk::ListRow::new(format!("row/{id}"), label, self.style(Type::Body))
-    }
-    fn fact(&self, id: &str, label: &str, value: &str) -> Node {
-        self.row(id, label)
-            .trailing(
-                nk::Label::new(format!("value/{id}"), value, self.style(Type::Body))
-                    .ink(Ink::Secondary)
-                    .lines(1),
-            )
-            .into()
-    }
     fn local_time(&self, zone: &Zone) -> Node {
         let m = self.model;
         let label = |id: &str, text: &str| nk::Label::new(id, text, self.style(Type::Body));
@@ -268,73 +256,6 @@ impl Page<'_> {
             ),
         ]
     }
-    fn run(&self) -> Vec<Node> {
-        let percent = self.model.progress;
-        let phase = usize::from(percent) * PHASES.len() / 100;
-        let complete = percent == 100;
-        let thickness = self.look.tokens.spacing.px(Space::S2);
-        let progress = nk::ProgressBar {
-            value: f64::from(percent) / 100.,
-            thickness,
-            ink: self
-                .look
-                .tokens
-                .look
-                .accent
-                .components
-                .map(|v| (v * 255.).round() as u8),
-        };
-        let rows = PHASES
-            .iter()
-            .enumerate()
-            .map(|(i, title)| {
-                self.fact(
-                    &format!("phase/{i}"),
-                    title,
-                    if i < phase {
-                        "Completado"
-                    } else if i == phase {
-                        "En curso"
-                    } else {
-                        "Pendiente"
-                    },
-                )
-            })
-            .collect();
-        vec![
-            self.intro(
-                if complete {
-                    "Simulación completada"
-                } else {
-                    "Simulando la instalación"
-                },
-                "El equipo y sus archivos permanecen intactos.",
-            ),
-            nk::Column::new(
-                "progress",
-                vec![
-                    nk::Label::new(
-                        "percent",
-                        format!("{percent} %"),
-                        self.look.types.style(Type::Title2, Weight::Semibold),
-                    )
-                    .into(),
-                    progress.node("bar").height(thickness),
-                ],
-            )
-            .gap(Space::S2)
-            .into(),
-            self.section(
-                "phases",
-                self.model
-                    .storage
-                    .drive()
-                    .expect("simulation requires a disk")
-                    .name,
-                rows,
-            ),
-        ]
-    }
 }
 
 pub fn view(look: &WindowStyle, model: &Model, mark: &nk_icons::Icon) -> WindowContent {
@@ -355,31 +276,39 @@ pub fn view(look: &WindowStyle, model: &Model, mark: &nk_icons::Icon) -> WindowC
         .selected(*step == model.step)
     });
     let welcome = model.step == Welcome;
-    let (visible, first, rest) = if welcome {
-        (
+    let run = model.step == Run;
+    let visible = match model.step {
+        Welcome => "deck/welcome",
+        Run => "deck/run",
+        _ => "deck/steps",
+    };
+    let first = if welcome {
+        nk::DeckPage::new(
             "deck/welcome",
-            nk::DeckPage::new(
-                "deck/welcome",
-                super::welcome::content(look, model, mark).grow(),
-            ),
-            nk::DeckPage::lazy("deck/steps"),
+            super::welcome::content(look, model, mark).grow(),
         )
     } else {
-        (
-            "deck/steps",
-            nk::DeckPage::lazy("deck/welcome"),
-            nk::DeckPage::new("deck/steps", p.steps(mark).grow()),
-        )
+        nk::DeckPage::lazy("deck/welcome")
+    };
+    let rest = if !welcome && !run {
+        nk::DeckPage::new("deck/steps", p.steps(mark).grow())
+    } else {
+        nk::DeckPage::lazy("deck/steps")
+    };
+    let installation = if run {
+        nk::DeckPage::new("deck/run", super::installation::view(look, model, mark))
+    } else {
+        nk::DeckPage::lazy("deck/run")
     };
     WindowContent {
         sidebar: nk::SidebarList::new("steps").entries(nav).into(),
-        content: nk::PageDeck::new("installer", visible, vec![first, rest]).into(),
+        content: nk::PageDeck::new("installer", visible, vec![first, rest, installation]).into(),
         title: if welcome {
             String::new()
         } else {
             "Instalar Nidara · Simulación".into()
         },
-        can_back: i > 0,
+        can_back: i > 0 && !run,
         can_forward: !welcome
             && model.review != Review::Confirm
             && model.forward().is_some_and(|s| model.available(s)),
@@ -402,7 +331,7 @@ impl Page<'_> {
             }
             System => super::system::view(look, &model.system, model.compact),
             Summary => super::summary::view(look, model, mark),
-            Run => p.run(),
+            Run => unreachable!("installation has its own page"),
         };
         let (label, action) = match model.step {
             Region if !model.zoom.is_empty() => ("Cerrar mapa", "close-map"),
@@ -410,8 +339,7 @@ impl Page<'_> {
             Summary if model.review == Review::Details => ("Volver al resumen", "details"),
             Summary => ("Simular instalación", "next"),
             _ if model.review == Review::Editing => ("Volver al resumen", "next"),
-            Run if model.progress == 100 => ("Volver al inicio", "welcome"),
-            Run => ("Repetir", "repeat"),
+
             _ => ("Continuar", "next"),
         };
         let footer = nk::ActionBar::new("commands", "Navegación")

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-use super::model::*;
+use super::{installation::DURATION, model::*};
 use nk::{Value, assemblies::SidebarLayout};
 use std::time::Instant;
 
@@ -69,14 +69,14 @@ fn simulation_stops_when_leaving_and_can_be_replayed() {
     m.act("next", None, now);
     assert_eq!(m.step, Step::Run);
     assert!(m.tick(now + DURATION / 2));
-    assert_eq!(m.progress, 50);
+    assert_eq!(m.installation.percent(), 50);
     m.act("back", None, now + DURATION / 2);
     assert!(!m.tick(now + DURATION));
-    assert_eq!(m.progress, 0);
+    assert_eq!(m.installation.percent(), 0);
     m.act("run", None, now + DURATION);
     m.act("repeat", None, now + DURATION * 2);
     assert!(m.tick(now + DURATION * 4));
-    assert_eq!(m.progress, 100);
+    assert_eq!(m.installation.percent(), 100);
     assert!(!m.tick(now + DURATION * 5));
     m.act("welcome", None, now + DURATION * 5);
     assert_eq!(m.step, Step::Welcome);
