@@ -48,7 +48,6 @@ pub const LANGUAGES: [&str; 12] = [
     "中文（简体）",
     "日本語",
 ];
-pub const DISKS: [(&str, &str); 2] = [("Nidara SSD", "512 GB"), ("Atlas NVMe", "1 TB")];
 pub const KERNELS: [(&str, &str); 3] = [
     ("Linux", "Versión estable de Arch Linux"),
     ("Linux LTS", "Mantenimiento a largo plazo"),
@@ -81,8 +80,7 @@ pub struct Model {
     pub variant: usize,
     pub sample_text: String,
     minute: i64,
-    pub disk: usize,
-    pub encrypted: bool,
+    pub storage: super::disk::Storage,
     pub kernel: usize,
     pub name: String,
     pub username: String,
@@ -121,7 +119,13 @@ impl Model {
         self.logo = next;
         changed
     }
+    pub fn available(&self, step: Step) -> bool {
+        step.index() <= Disk.index() || self.storage.ready()
+    }
     fn go(&mut self, step: Step, now: Instant) {
+        if !self.available(step) {
+            return;
+        }
         self.zoom.clear();
         self.detection = Detection::Idle;
         self.step = step;
@@ -228,8 +232,11 @@ impl Model {
                     self.select_location(country, zone);
                 }
             }
-            ("choose-disk", Some(Value::Index(n))) if n < DISKS.len() => self.disk = n,
-            ("encryption", _) => self.encrypted = !self.encrypted,
+            (
+                key @ ("choose-disk" | "whole" | "alongside" | "manual" | "root" | "filesystem"
+                | "encryption"),
+                v,
+            ) if self.step == Disk => self.storage.act(key, v),
             ("kernel", Some(Value::Index(n))) if n < KERNELS.len() => self.kernel = n,
             ("name", Some(Value::Text(s))) => self.name = s,
             ("username", Some(Value::Text(s))) => self.username = s,

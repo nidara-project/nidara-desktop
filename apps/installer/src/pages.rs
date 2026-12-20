@@ -280,48 +280,6 @@ impl Page<'_> {
             ),
         ]
     }
-    fn disk(&self) -> Vec<Node> {
-        vec![
-            self.intro(
-                "Elige un disco",
-                "Los discos son ficticios. La simulación utiliza el disco completo.",
-            ),
-            self.section(
-                "target",
-                "Discos disponibles",
-                vec![
-                    self.select(
-                        "choose-disk",
-                        "Discos",
-                        DISKS
-                            .iter()
-                            .map(|(name, size)| {
-                                nk::ListBoxOption::new(*name)
-                                    .subtitle(*size)
-                                    .icon("nd-drive-harddisk")
-                            })
-                            .collect(),
-                        self.model.disk,
-                    ),
-                ],
-            ),
-            self.section(
-                "storage",
-                "Configuración",
-                vec![
-                    self.fact("fs", "Sistema de archivos", "Btrfs"),
-                    self.row("encryption", "Cifrar el disco")
-                        .trailing(nk::Switch::new(
-                            "encryption",
-                            "Cifrar el disco",
-                            "encryption",
-                            self.model.encrypted,
-                        ))
-                        .into(),
-                ],
-            ),
-        ]
-    }
     fn account(&self) -> Vec<Node> {
         let field = |id: &str, title: &str, text: &str| -> Node {
             self.row(id, title)
@@ -359,7 +317,8 @@ impl Page<'_> {
     }
     fn summary(&self) -> Vec<Node> {
         let m = self.model;
-        let (disk, size) = DISKS[m.disk];
+        let plan = m.storage.plan().expect("summary requires a disk plan");
+        let disk = plan.drive;
         let country = COUNTRIES[m.region].name;
         let zone = COUNTRIES[m.region].zones[m.zone].id;
         let keyboard = format!(
@@ -376,16 +335,26 @@ impl Page<'_> {
                 "review",
                 "Instalación sin conexión",
                 vec![
-                    self.fact("target", "Destino", &format!("{disk} · {size}")),
                     self.fact(
-                        "filesystem",
-                        "Disco completo",
-                        if m.encrypted {
-                            "Btrfs cifrado"
-                        } else {
-                            "Btrfs"
-                        },
+                        "target",
+                        "Destino",
+                        &format!("{} · {}", disk.name, disk.path),
                     ),
+                    self.fact(
+                        "allocation",
+                        &plan.mode.label(disk),
+                        &format!("{} para Nidara", super::disk::size(plan.volume)),
+                    ),
+                    self.fact("filesystem", "Sistema de archivos", &m.storage.filesystem()),
+                    nk::Label::new("impact", plan.message, self.style(Type::Small))
+                        .ink(if plan.erased {
+                            Ink::Warning
+                        } else {
+                            Ink::Secondary
+                        })
+                        .wrap()
+                        .margin_resolved(8., 12., 8., 12.)
+                        .into(),
                     self.fact(
                         "system",
                         "Sistema",
@@ -469,7 +438,15 @@ impl Page<'_> {
             )
             .gap(Space::S2)
             .into(),
-            self.section("phases", DISKS[self.model.disk].0, rows),
+            self.section(
+                "phases",
+                self.model
+                    .storage
+                    .drive()
+                    .expect("simulation requires a disk")
+                    .name,
+                rows,
+            ),
         ]
     }
 }
@@ -488,6 +465,7 @@ pub fn view(look: &WindowStyle, model: &Model, mark: &nk_icons::Icon) -> WindowC
             p.style(Type::Body),
             look.frame.icon,
         )
+        .enabled(model.available(*step))
         .selected(*step == model.step)
     });
     let welcome = model.step == Welcome;
@@ -516,7 +494,7 @@ pub fn view(look: &WindowStyle, model: &Model, mark: &nk_icons::Icon) -> WindowC
             "Instalar Nidara · Simulación".into()
         },
         can_back: i > 0,
-        can_forward: !welcome && i + 1 < STEPS.len(),
+        can_forward: !welcome && STEPS.get(i + 1).is_some_and(|s| model.available(*s)),
     }
 }
 
@@ -530,7 +508,7 @@ impl Page<'_> {
         let body = match model.step {
             Welcome => unreachable!("welcome has its own page"),
             Region => p.region(),
-            Disk => p.disk(),
+            Disk => super::disk::view(look, &model.storage, model.compact),
             Account => p.account(),
             System => p.system(),
             Summary => p.summary(),
@@ -560,10 +538,29 @@ impl Page<'_> {
                     action,
                     look.types.style(Type::Body, Weight::Medium),
                 )
+                .enabled(model.step != Disk || model.storage.ready())
                 .appearance(nk::ButtonAppearance::Default),
             );
         let body = nk::Column::new(format!("body/{}", model.step.info().0), body);
-        let body = if model.step == Region {
+        let body = if model.step == Disk {
+            let gap = if model.compact { Space::S2 } else { Space::S3 };
+            nk::Column::new(
+                "disk-center",
+                vec![
+                    body.gap(gap)
+                        .padding(Padding::symmetric(
+                            if model.storage.selected.is_none() {
+                                Space::S10
+                            } else {
+                                gap
+                            },
+                            Space::S4,
+                        ))
+                        .centered_width(770.)
+                        .into(),
+                ],
+            )
+        } else if model.step == Region {
             nk::Column::new(
                 "region-center",
                 vec![

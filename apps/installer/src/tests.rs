@@ -13,6 +13,10 @@ fn footer_and_header_stop_at_the_ends() {
         let mut m = Model::sample();
         for step in STEPS {
             assert_eq!(m.step, step);
+            if step == Step::Disk {
+                m.act("choose-disk", Some(Value::Index(0)), now);
+                m.act("alongside", None, now);
+            }
             m.act(forward, None, now);
         }
         for step in STEPS.into_iter().rev() {
@@ -37,21 +41,30 @@ fn sidebar_is_direct_and_choices_survive_navigation() {
         m.act(step.info().0, None, now);
         assert_eq!(m.step, step);
         m.act(action, Some(value), now);
+        if step == Step::Disk {
+            m.act("whole", None, now);
+        }
         assert_eq!(m.step, step);
     }
     m.act("disk", None, now);
     m.act("encryption", None, now);
     m.act("summary", None, now);
     assert_eq!(m.step, Step::Summary);
-    assert_eq!((m.disk, m.region, m.kernel, m.language), (1, 2, 2, 3));
+    assert_eq!(
+        (m.storage.selected, m.region, m.kernel, m.language),
+        (Some(1), 2, 2, 3)
+    );
     assert_eq!(m.username, "ana");
-    assert!(m.encrypted);
+    assert!(m.storage.encrypted);
 }
 
 #[test]
 fn simulation_stops_when_leaving_and_can_be_replayed() {
     let now = Instant::now();
     let mut m = Model::sample();
+    m.act("disk", None, now);
+    m.act("choose-disk", Some(Value::Index(2)), now);
+    m.act("whole", None, now);
     m.act("summary", None, now);
     m.act("next", None, now);
     assert_eq!(m.step, Step::Run);
@@ -179,4 +192,60 @@ fn zoom_back_close_and_list_selection_stay_in_region() {
     assert_eq!((m.region, m.zone), places[n]);
     assert!(m.zoom.is_empty());
     assert_eq!(m.step, Step::Region);
+}
+
+#[test]
+fn disk_requires_an_explicit_plan_even_with_sidebar_and_shortcuts() {
+    let now = Instant::now();
+    let mut m = Model::sample();
+    m.act("disk", None, now);
+    assert_eq!(m.storage.selected, None);
+    for action in [
+        "whole",
+        "next",
+        SidebarLayout::FORWARD,
+        "account",
+        "summary",
+        "run",
+    ] {
+        m.act(action, None, now);
+        assert_eq!(m.step, Step::Disk);
+    }
+    m.act("choose-disk", Some(Value::Index(2)), now);
+    m.act("alongside", None, now);
+    assert!(!m.storage.ready());
+    m.act("whole", None, now);
+    let p = m.storage.plan().unwrap();
+    assert_eq!(p.volume, 2000);
+    assert!(!p.erased);
+    m.act("next", None, now);
+    assert_eq!(m.step, Step::Account);
+}
+
+#[test]
+fn simulated_disk_plan_preserves_or_replaces_only_the_requested_space() {
+    let mut s = super::disk::Storage::default();
+    for (i, total, used) in [(0, 1000, 720), (1, 512, 352)] {
+        s.act("choose-disk", Some(Value::Index(i)));
+        assert!(!s.ready() && !s.encrypted);
+        assert_eq!(s.filesystem(), "Btrfs");
+        for (action, amount, wipes) in [
+            ("whole", total, true),
+            ("alongside", total - used, false),
+            ("manual", total - used, false),
+        ] {
+            s.act(action, None);
+            let plan = s.plan().unwrap();
+            assert_eq!((plan.volume, plan.erased), (amount, wipes));
+        }
+        s.act("root", Some(Value::Index(1)));
+        let plan = s.plan().unwrap();
+        assert_eq!((plan.volume, plan.erased), (used, true));
+        assert!(plan.message.contains(plan.drive.path));
+        s.act("alongside", None);
+        assert!(!s.plan().unwrap().erased);
+        s.act("filesystem", Some(Value::Index(1)));
+        s.act("encryption", None);
+        assert_eq!(s.filesystem(), "ext4 · Cifrado");
+    }
 }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Independent, simulated Rust front end. The ISO still ships the GJS installer.
 mod atlas;
+mod disk;
 mod location;
 mod model;
 mod pages;
