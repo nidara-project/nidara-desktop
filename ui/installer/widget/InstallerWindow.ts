@@ -20,6 +20,7 @@ import { RunStep } from "../steps/run"
 import { WINDOW_LAYOUT, WIZARD_LAYOUT, ROW_HEIGHT, minWindowWidthFor } from "../../lib/nidara-kit/platform/tokens"
 import { t, onLocaleChange } from "../lib/i18n"
 import { isPreview } from "../lib/preview"
+import { offline } from "../lib/offline"
 import { initGeoIpLookup } from "../lib/geoip"
 
 function header(onClose: () => void): {
@@ -56,7 +57,7 @@ function header(onClose: () => void): {
 }
 
 export function InstallerWindow(): Gtk.Window {
-  initGeoIpLookup()
+  if (!offline) initGeoIpLookup()
   const steps: Step[] = [
     WelcomeStep(),
     RegionStep(),

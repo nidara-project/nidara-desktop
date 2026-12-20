@@ -18,6 +18,8 @@ import { releaseTargetDisks } from "../lib/release-target"
 import { archinstallLogTail, copyLogToTarget, openLiveLog, type LiveLog } from "../lib/install-log"
 import { COMMAND_LOG, reportCommandLog } from "../lib/command-log"
 import { stripAnsi } from "../lib/ansi"
+import { offline, OFFLINE_HELPER } from "../lib/offline"
+import { runProbe } from "../lib/archinstall-check"
 import { connectivity, isUsable } from "../lib/network"
 import { DOWNLOAD_DIRS, STALL_QUIET_MS, failedDownloading, failedWriting, looksStalled } from "../lib/stall"
 import { measureMirrors, prepareLiveMirrorlist, restoreTargetMirrorlist } from "../lib/mirrors"
@@ -88,8 +90,8 @@ export function RunStep(): Step {
       // count of packages (lib/run-progress.ts says where each number comes from).
       // Where there is nothing to count, the line under the bar is the last thing
       // the work printed, which is the honest answer to "what is it doing now".
-      const PHASE_TITLES = ["runPhaseNetwork", "runPhaseDisk", "runPhaseBase", "runPhaseDesktop", "runPhaseConfig"] as const
-      const PHASE_SHORT = ["runStepNetwork", "runStepDisk", "runStepBase", "runStepDesktop", "runStepConfig"] as const
+      const PHASE_TITLES = [offline ? "runPhaseOffline" : "runPhaseNetwork", "runPhaseDisk", "runPhaseBase", "runPhaseDesktop", "runPhaseConfig"] as const
+      const PHASE_SHORT = [offline ? "runStepOffline" : "runStepNetwork", "runStepDisk", "runStepBase", "runStepDesktop", "runStepConfig"] as const
       let phase = -1
 
       const card = new Gtk.Box({
@@ -198,7 +200,7 @@ export function RunStep(): Step {
         const shown = Math.min(Math.max(phase, 0), PHASE_TITLES.length - 1)
         stepOf.label = t("runStepOf").replace("%1", String(shown + 1)).replace("%2", String(PHASE_TITLES.length))
         phaseTitle.label = t(PHASE_TITLES[shown])
-        detail.label = p?.stage
+        detail.label = p?.stage && !(offline && p.stage === "download")
           ? t(p.stage === "download" ? "runPkgDownloading" : "runPkgInstalling")
               .replace("%1", String(p.done)).replace("%2", String(p.total))
           : lastLine
@@ -414,7 +416,7 @@ export function RunStep(): Step {
             // network is NOT — that log also holds mirror failures archinstall
             // recovered from, which would blame the network for anything later.
             : failedWriting(childTail) || failedWriting(archinstallLogTail()) ? t("runFailedSpaceProse")
-            : failedDownloading(childTail) ? t("runFailedNetworkProse") : t("runFailedProse")
+            : !offline && failedDownloading(childTail) ? t("runFailedNetworkProse") : t("runFailedProse")
           desc.remove_css_class("installer-prose--dim")
           desc.add_css_class("installer-prose--warning")
           expander.expanded = true
@@ -449,6 +451,11 @@ export function RunStep(): Step {
         const answers = getAnswers()
 
         // ⚠️ Checked HERE, before archinstall is spawned, and not one line later.
+        if (offline) {
+          startInstall(answers, [])
+          return GLib.SOURCE_REMOVE
+        }
+
         // Everything below this point needs the network — pacstrap, the curl that
         // fetches the repo signing key, the `pacman -Sy` of the three Nidara
         // packages — and the first thing archinstall does is erase a partition
@@ -491,7 +498,7 @@ export function RunStep(): Step {
         return GLib.SOURCE_REMOVE
       })
 
-      function startInstall(answers: ReturnType<typeof getAnswers>, measuredMirrors: string[]) {
+      async function startInstall(answers: ReturnType<typeof getAnswers>, measuredMirrors: string[]) {
         // Two modes, and WHERE it runs picks one: the live medium installs for real, anything
         // else is a dry run. There is deliberately no variable that arms it elsewhere — the
         // dangerous direction is unreachable, not merely discouraged. `NIDARA_INSTALLER_DRY_RUN`
@@ -570,7 +577,8 @@ export function RunStep(): Step {
         // "Executing custom command" lines arrived together, after the desktop
         // install they announce (2026-09-23). The stall check reads the time of
         // the last line, so it was reading a delayed clock as well.
-        const args = ["archinstall", "--config", configPath, "--creds", credsPath, "--silent"]
+        const executable = offline ? ["python3", "-Esu", OFFLINE_HELPER] : ["archinstall"]
+        const args = [...executable, "--config", configPath, "--creds", credsPath, "--silent"]
         const cmd = isRoot
           ? ["env", "PYTHONUNBUFFERED=1", ...args]
           : ["sudo", "-n", "env", "PYTHONUNBUFFERED=1", ...args]
@@ -584,6 +592,18 @@ export function RunStep(): Step {
           )
         } else {
           appendLog("[INFO] Running in live installation mode.")
+        }
+
+        if (offline && isArm) {
+          const check = await runProbe([...cmd, "--check"], 15 * 60 * 1000)
+          if (!check.ok) {
+            cleanup()
+            appendLog("[ERROR] " + t("offlineFailed"))
+            appendLog(check.output.slice(-2000))
+            finishRun(false)
+            desc.label = t("offlineFailed")
+            return
+          }
         }
 
         // ⚠️ Before the spawn, and it is what makes a second attempt possible: a
@@ -600,7 +620,7 @@ export function RunStep(): Step {
         // attempts prepended (archinstall never removes them), and 431 fallback
         // servers, which is what decides how long a stalled download takes to
         // fail. The full list goes to the installed system at the end.
-        const fullMirrorlist = prepareLiveMirrorlist(isArm, appendLog)
+        const fullMirrorlist = offline ? null : prepareLiveMirrorlist(isArm, appendLog)
 
         // ── The spawn starts in phase 1, and the child says when it is past it ─
         //
@@ -681,6 +701,7 @@ export function RunStep(): Step {
           let asking = false
           const stallTimer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 20, () => {
             const now = GLib.get_monotonic_time()
+            if (offline) return GLib.SOURCE_CONTINUE
             const bytes = DOWNLOAD_DIRS.reduce((sum, d) => sum + dirBytes(d), 0)
             sizeHistory.push({ at: now, bytes })
             const windowUs = STALL_QUIET_MS * 1000
@@ -741,7 +762,7 @@ export function RunStep(): Step {
                 writeSwapFstabEntries(isArm, answers, appendLog)
                 copyNetworkConnections(isArm, answers, appendLog)
                 configureInstalledBootloader(isArm, answers, appendLog, startedAt)
-                restoreTargetMirrorlist(isArm, fullMirrorlist, measuredMirrors, appendLog)
+                if (!offline) restoreTargetMirrorlist(isArm, fullMirrorlist, measuredMirrors, appendLog)
               }
             } catch (e: any) {
               appendLog(`[ERROR] Process exited with error: ${e.message || e}`)

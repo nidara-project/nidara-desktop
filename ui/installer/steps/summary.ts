@@ -21,6 +21,7 @@ import { countryName } from "../../lib/locale-names"
 import { getAnswers, type ManualPartitionMount } from "../lib/answers"
 import { getLiveDefaults } from "../lib/plan"
 import { espMount } from "../lib/disk-config"
+import { offline } from "../lib/offline"
 import { readBaseConfig, basePackages, type BaseConfig } from "../lib/base-config"
 import { getNvidiaDriverPackages } from "../lib/graphics"
 import { heading, prose, formatSize } from "./common"
@@ -355,7 +356,7 @@ export function SummaryStep(): Step {
           // and when #311 lands the regions appear here with no change to this.
           const regions = pick(config, ["mirror_config", "mirror_regions"])
           const named = regions && typeof regions === "object" ? Object.keys(regions) : []
-          decided.listBox.append(NidaraRow(
+          if (!offline) decided.listBox.append(NidaraRow(
             t("summaryMirrors"),
             named.length > 0 ? named.join(" · ") : t("summaryMirrorsMedium"),
           ))

@@ -10,6 +10,7 @@ import { exec } from "../../lib/process"
 import { readBaseConfig, type BaseConfigResult, type BaseConfig } from "./base-config"
 import { wrapCommandForLog } from "./command-log"
 import { entireDiskConfig, manualDiskConfig } from "./disk-config"
+import { offline } from "./offline"
 import { getNvidiaDriverPackages } from "./graphics"
 import type { Answers } from "./answers"
 
@@ -259,6 +260,15 @@ export function assemblePlan(
     const existingPkgs = Array.isArray(config.packages) ? (config.packages as string[]) : []
     const merged = new Set([...existingPkgs, ...driverPkgs])
     config.packages = [...merged]
+  }
+
+  if (offline) {
+    // The ISO helper runs the signed product transactions after archinstall.
+    // The installed system gets multilib once it has its normal mirrorlists.
+    config.custom_commands = []
+    config.mirror_config = {
+      mirror_regions: {}, custom_servers: [], optional_repositories: [], custom_repositories: [],
+    }
   }
 
   // ── Root is left as Arch leaves it, and that is a decision ────────────────

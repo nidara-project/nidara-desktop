@@ -54,7 +54,7 @@ export type ArchinstallVerdict =
  * prints its refusals through its own logger, which goes to stdout. The reason a
  * config was refused would be thrown away by the very call that reports it.
  */
-function run(argv: string[], timeoutMs: number): Promise<{ ok: boolean, output: string }> {
+export function runProbe(argv: string[], timeoutMs: number): Promise<{ ok: boolean, output: string }> {
   return new Promise(resolve => {
     let proc: Gio.Subprocess
     try {
@@ -141,7 +141,7 @@ async function probe(): Promise<ArchinstallVerdict> {
 
   // `--version` is argparse's own action: it prints and exits before archinstall
   // looks at a config or at who is running it, so this needs no root.
-  const ver = await run(["archinstall", "--version"], 15000)
+  const ver = await runProbe(["archinstall", "--version"], 15000)
   const found = ver.ok ? parseVersion(ver.output) : null
 
   // ⚠️ `--offline` is what keeps the answer about the CONFIG. Without it
@@ -154,7 +154,7 @@ async function probe(): Promise<ArchinstallVerdict> {
     ...(isRoot ? [] : ["sudo", "-n"]),
     "archinstall", "--config", base.path, "--silent", "--dry-run", "--offline",
   ]
-  const dry = await run(argv, 60000)
+  const dry = await runProbe(argv, 60000)
 
   if (!dry.ok) {
     console.error(`[installer] archinstall refused ${base.path}:\n${dry.output}`)

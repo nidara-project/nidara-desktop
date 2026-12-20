@@ -31,6 +31,7 @@
 import Gtk from "gi://Gtk?version=4.0"
 import GLib from "gi://GLib"
 import type { Step } from "../lib/flow"
+import { offline } from "../lib/offline"
 import { readBaseConfig } from "../lib/base-config"
 import { checkArchinstall, archinstallVerdict, blocksInstall } from "../lib/archinstall-check"
 import { t, setLocale, getLocale } from "../lib/i18n"
@@ -102,11 +103,7 @@ export function WelcomeStep(): Step {
   // log was the refusal). Calamares' welcome module holds the page instead
   // (`required: [internet]` in CachyOS' welcome_online.conf).
   //
-  // It is a requirement only while there is no offline install (#20, decided
-  // "later"): the day the medium carries its packages, this goes back to a
-  // warning. `unknown` still passes — see lib/network.ts — and the run step keeps
-  // its own check, because a connection can drop between here and there.
-  //
+  // Only network images need to poll connectivity.
   // The person joins a network from the desktop behind this window without
   // leaving the page, so the page re-asks every few seconds while it is on screen
   // and unlocks Continue on its own the moment there is one.
@@ -116,6 +113,7 @@ export function WelcomeStep(): Step {
   let notifyNet: (() => void) | null = null
 
   const refreshNetwork = () => {
+    if (offline) return
     connectivity().then(c => {
       const was = netOk
       netOk = isUsable(c)
@@ -271,6 +269,7 @@ export function WelcomeStep(): Step {
       netWarn = prose(t("welcomeNoNetwork"), "installer-prose--warning")
       netWarn.visible = !netOk
       box.append(netWarn)
+      if (offline) box.append(prose(t("welcomeOffline"), "installer-prose--dim"))
       batteryWarn = prose(t("welcomeOnBattery"), "installer-prose--warning")
       batteryWarn.visible = false
       box.append(batteryWarn)

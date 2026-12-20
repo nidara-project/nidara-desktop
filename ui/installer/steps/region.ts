@@ -48,6 +48,7 @@ import {
   keyboardsFor, defaultsFor, countryForTimezone,
   type Country,
 } from "../lib/region"
+import { offline } from "../lib/offline"
 import { getGeoIpSuggestion } from "../lib/geoip"
 // The WHOLE shared catalogue, the same 597 Settings offers (#498). It used to be
 // the bridged slice — the 58 systemd can name in both namespaces — on the reasoning
@@ -222,7 +223,7 @@ export function RegionStep(): Step {
       })
 
       box.append(heading(t("regionHeading")))
-      box.append(prose(t("regionProse")))
+      if (!offline) box.append(prose(t("regionProse")))
 
       // ── The country ────────────────────────────────────────────────────────
       // Named in the READER's language and sorted in it — tzdata's own order is
