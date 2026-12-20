@@ -1078,9 +1078,18 @@ mod tests {
         };
         let card = rect("display/arrangement");
         let heading = rect("display/arrangement-title");
-        assert!(heading[1] + heading[3] <= card[1], "the heading is over the card");
-        assert!(inside(card, rect("display/diagram")), "the diagram is in the card");
-        assert!(inside(card, rect("display/presets")), "the presets are in the card");
+        assert!(
+            heading[1] + heading[3] <= card[1],
+            "the heading is over the card"
+        );
+        assert!(
+            inside(card, rect("display/diagram")),
+            "the diagram is in the card"
+        );
+        assert!(
+            inside(card, rect("display/presets")),
+            "the presets are in the card"
+        );
         let output = rect("display/output-settings/group");
         assert!(rect("display/output-title")[1] < output[1]);
         assert!(card[1] + card[3] < output[1]);
