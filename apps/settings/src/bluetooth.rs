@@ -641,14 +641,16 @@ fn group(
 ) -> Result<(), String> {
     if !body.is_empty() {
         rows.push(
-            nk::Label::new(
+            crate::section::section(
                 format!("{key}/title"),
                 e.text(title)?,
-                types.style(Type::Body, Weight::Medium),
+                key,
+                format!("{key}/rows"),
+                body,
+                types,
             )
             .into(),
         );
-        rows.push(nk::Group::new(key, nk::Column::new(format!("{key}/rows"), body)).into());
     }
     Ok(())
 }

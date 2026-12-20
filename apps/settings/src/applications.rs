@@ -1225,35 +1225,28 @@ impl Applications {
         .gap(Space::S2)
         .align(nk::Align::Center);
         rows.push(
-            nk::Label::new(
+            crate::section::section(
                 "apps/app/icon/title",
                 e.text("settings.apps.detail.group.icon")?,
-                types.style(Type::Body, Weight::Medium),
-            )
-            .into(),
-        );
-        rows.push(
-            nk::Group::new(
                 "apps/app/icon/group",
-                nk::Column::new(
-                    "apps/app/icon/rows",
-                    vec![
-                        // Not `apps/app/icon`: a row's title is keyed `<row>/title`, which is
-                        // the section's title above.
-                        nk::ListRow::new(
-                            "apps/app/icon/row",
-                            e.text("settings.apps.dialog.icon")?,
-                            types.style(Type::Body, Weight::Regular),
-                        )
-                        .subtitle(
-                            e.text("settings.apps.detail.icon.desc")?,
-                            types.style(Type::Small, Weight::Regular),
-                        )
-                        .leading(nk::Image::new("apps/app/icon/preview", shown, PREVIEW).picture())
-                        .trailing(buttons)
-                        .into(),
-                    ],
-                ),
+                "apps/app/icon/rows",
+                vec![
+                    // Not `apps/app/icon`: a row's title is keyed `<row>/title`, which is
+                    // the section's title above.
+                    nk::ListRow::new(
+                        "apps/app/icon/row",
+                        e.text("settings.apps.dialog.icon")?,
+                        types.style(Type::Body, Weight::Regular),
+                    )
+                    .subtitle(
+                        e.text("settings.apps.detail.icon.desc")?,
+                        types.style(Type::Small, Weight::Regular),
+                    )
+                    .leading(nk::Image::new("apps/app/icon/preview", shown, PREVIEW).picture())
+                    .trailing(buttons)
+                    .into(),
+                ],
+                types,
             )
             .into(),
         );
@@ -1346,17 +1339,13 @@ impl Applications {
                 continue;
             }
             rows.push(
-                nk::Label::new(
+                crate::section::section(
                     format!("apps/default/{short}/title"),
                     e.text(group)?,
-                    types.style(Type::Body, Weight::Medium),
-                )
-                .into(),
-            );
-            rows.push(
-                nk::Group::new(
                     format!("apps/default/{short}"),
-                    nk::Column::new(format!("apps/default/{short}/rows"), body),
+                    format!("apps/default/{short}/rows"),
+                    body,
+                    types,
                 )
                 .into(),
             );
@@ -1453,27 +1442,22 @@ impl Applications {
             )?);
         }
         rows.push(
-            nk::Label::new(
+            crate::section::section(
                 "apps/startup/title",
                 e.text("settings.autostart.group.entries")?,
-                types.style(Type::Body, Weight::Medium),
-            )
-            .into(),
-        );
-        rows.push(
-            nk::Group::new(
                 "apps/startup/group",
-                nk::Column::new("apps/startup/rows", body),
+                "apps/startup/rows",
+                body,
+                types,
             )
-            .into(),
-        );
-        rows.push(
-            nk::Label::new(
-                "apps/startup/note",
-                e.text("settings.autostart.next-login")?,
-                types.style(Type::Small, Weight::Regular),
+            .footer(
+                nk::Label::new(
+                    "apps/startup/note",
+                    e.text("settings.autostart.next-login")?,
+                    types.style(Type::Small, Weight::Regular),
+                )
+                .ink(nk::Ink::Secondary),
             )
-            .ink(nk::Ink::Secondary)
             .into(),
         );
         rows.push(
@@ -1676,12 +1660,6 @@ fn permission_rows(
     };
     let body = || types.style(Type::Body, Weight::Regular);
     let small = || types.style(Type::Small, Weight::Regular);
-    let title = |key: &str, text: &str| -> Node {
-        nk::Label::new(key, text, types.style(Type::Body, Weight::Medium)).into()
-    };
-    let footer = |key: &str, text: &str| -> Node {
-        nk::Label::new(key, text, small()).ink(nk::Ink::Dim).into()
-    };
     let mut rows = Vec::new();
     if let Some(error) = p.error {
         rows.push(label("apps/app/permissions/error", error, types, e)?);
@@ -1715,21 +1693,22 @@ fn permission_rows(
                     .into(),
             );
         }
-        rows.push(title(
-            "apps/app/permissions/title",
-            e.text("settings.apps.permissions.group")?,
-        ));
         rows.push(
-            nk::Group::new(
+            crate::section::section(
+                "apps/app/permissions/title",
+                e.text("settings.apps.permissions.group")?,
                 "apps/app/permissions/group",
-                nk::Column::new("apps/app/permissions/rows", body_rows),
+                "apps/app/permissions/rows",
+                body_rows,
+                types,
             )
+            .footer(crate::section::note(
+                "apps/app/permissions/footer",
+                e.text("settings.apps.permissions.footer")?,
+                small(),
+            ))
             .into(),
         );
-        rows.push(footer(
-            "apps/app/permissions/footer",
-            e.text("settings.apps.permissions.footer")?,
-        ));
     }
     if let Some(g) = shown.install {
         let free = !p.granting();
@@ -1775,21 +1754,22 @@ fn permission_rows(
             )
             .into(),
         );
-        rows.push(title(
-            "apps/app/install/title",
-            e.text("settings.apps.install.group")?,
-        ));
         rows.push(
-            nk::Group::new(
+            crate::section::section(
+                "apps/app/install/title",
+                e.text("settings.apps.install.group")?,
                 "apps/app/install/group",
-                nk::Column::new("apps/app/install/rows", body_rows),
+                "apps/app/install/rows",
+                body_rows,
+                types,
             )
+            .footer(crate::section::note(
+                "apps/app/install/footer",
+                e.text("settings.apps.install.footer")?,
+                small(),
+            ))
             .into(),
         );
-        rows.push(footer(
-            "apps/app/install/footer",
-            e.text("settings.apps.install.footer")?,
-        ));
     }
     Ok(rows)
 }

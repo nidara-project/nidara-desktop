@@ -45,6 +45,7 @@ pub use value::Value;
 pub mod file_chooser;
 
 pub mod search;
+mod section;
 
 pub mod display;
 

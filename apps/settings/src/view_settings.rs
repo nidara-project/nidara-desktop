@@ -923,26 +923,22 @@ impl Model {
                 Space::S3,
             ));
         }
-        let sectioned = std::cell::Cell::new(false);
         let group = |content: &mut Vec<Node>,
                      id: &str,
                      title: &str,
                      rows: Vec<Node>,
                      footer: Option<&str>| {
-            let mut section = nk::Section::new(
-                format!("{id}/section"),
-                nk::Label::new(
-                    format!("{id}/title"),
-                    title,
-                    types.style(Type::Body, Weight::Medium),
-                ),
-                nk::Group::new(
-                    format!("{id}/group"),
-                    nk::Column::new(format!("{id}/rows"), rows),
-                ),
+            let mut section = crate::section::section(
+                format!("{id}/title"),
+                title,
+                format!("{id}/group"),
+                format!("{id}/rows"),
+                rows,
+                types,
             );
             if let Some(text) = footer {
-                section = section.footer(group_footer(id, text, small()));
+                section =
+                    section.footer(crate::section::note(format!("{id}/footer"), text, small()));
             }
             content.push(section.into());
         };
@@ -1069,7 +1065,6 @@ impl Model {
                 None,
             );
         } else if let Some(p) = page.filter(|p| p.id == "appearance") {
-            sectioned.set(true);
             for (i, g) in p.groups.iter().enumerate() {
                 let id = format!("{}/{i}", p.id);
                 let mut rows = vec![];
@@ -1232,7 +1227,6 @@ impl Model {
                 if rows.is_empty() {
                     continue;
                 }
-                sectioned.set(true);
                 let footer = g
                     .footer
                     .as_ref()
@@ -1250,7 +1244,9 @@ impl Model {
                         .into(),
                     );
                     if let Some(text) = footer {
-                        content.push(group_footer(&id, text, small()).into());
+                        content.push(
+                            crate::section::note(format!("{id}/footer"), text, small()).into(),
+                        );
                     }
                 }
             }
@@ -1260,7 +1256,6 @@ impl Model {
             for (i, g) in p.groups.iter().enumerate() {
                 let id = format!("{}/{i}", p.id);
                 let rows = self.items(&g.items, &id, types, session, e)?;
-                sectioned.set(true);
                 let footer = g
                     .footer
                     .as_ref()
@@ -1278,7 +1273,9 @@ impl Model {
                         .into(),
                     );
                     if let Some(text) = footer {
-                        content.push(group_footer(&id, text, small()).into());
+                        content.push(
+                            crate::section::note(format!("{id}/footer"), text, small()).into(),
+                        );
                     }
                 }
             }
@@ -1309,12 +1306,13 @@ impl Model {
         }
         .unwrap_or(e.text("settings.native.application")?)
         .to_owned();
-        // A page made only of sections spaces them as sections; the pages that lay out
-        // their own groups keep the plain gap until they are built from sections too.
-        let gap = if sectioned.get() {
-            nk::Section::SPACING
-        } else {
+        // Every top-level piece of a page is a block (a section, a card, a row of actions)
+        // and blocks stand apart like sections. Display still titles a diagram and its
+        // buttons with loose headings, which only the plain gap keeps near what they name.
+        let gap = if page.is_some_and(|p| p.id == crate::display::view::ID) {
             Space::S3
+        } else {
+            nk::Section::SPACING
         };
         Ok((content, title, gap))
     }
@@ -1594,31 +1592,9 @@ fn failure(error: &ApplyError, e: &Exports) -> String {
     .to_owned()
 }
 
-/// A group's footer: dim small text that wraps to the content's width. On one line, a long
-/// footer sets the width of the whole column and pushes the page past the window's edge.
-fn group_footer(id: &str, text: &str, style: nk::TextStyle) -> nk::Label {
-    nk::Label::new(format!("{id}/footer"), text, style)
-        .ink(Ink::Dim)
-        .wrap()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_group_footer_wraps_instead_of_widening_the_page() {
-        let style = nk::TextStyle::default();
-        let text = "A footer long enough to need more than one line in any window";
-        assert_eq!(
-            Node::from(group_footer("ai/0", text, style.clone())),
-            Node::from(
-                nk::Label::new("ai/0/footer", text, style)
-                    .ink(Ink::Dim)
-                    .lines(usize::MAX)
-            )
-        );
-    }
 
     #[test]
     fn invalid_config_metadata_disables_only_its_row() {
