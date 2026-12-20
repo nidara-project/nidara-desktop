@@ -518,8 +518,15 @@ function main() {
         }
         const ok = safe(() => Atspi.Value.prototype.set_current_value.call(val, want), false)
         // Read back rather than trust the setter: a spin button clamps silently, and
-        // "it returned true" is not the same claim as "it now holds 7".
-        const got = safe(() => Atspi.Value.prototype.get_current_value.call(val), null)
+        // "it returned true" is not the same claim as "it now holds 7". A control whose
+        // value a service applies (the volume) takes it a moment later, so the read waits
+        // up to half a second for it before calling the value refused.
+        const read = () => safe(() => Atspi.Value.prototype.get_current_value.call(val), null)
+        let got = read()
+        for (let i = 0; ok === true && got !== want && i < 10; i++) {
+            GLib.usleep(50_000)
+            got = read()
+        }
         if (ok === true) pingShell()
         emit({ ok: ok === true && got === want, app, node: describe(target), action: "set-value",
             requested: want, value: got,

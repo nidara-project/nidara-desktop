@@ -452,7 +452,7 @@ pub enum What {
     Stack,
     ListBox(String),
     /// A stack a reader hears as a tool bar, a split pane or a group, with its name.
-    Region(crate::view::RegionRole, String),
+    Region(crate::view::RegionRole, String, String),
     /// A frame of glass, declared to Hyalo.
     Pane(Corner),
     /// A frame without glass: its background and border painted by the view.
@@ -1215,7 +1215,9 @@ impl Layouter<'_> {
         let what = match &n.kind {
             Kind::Stack(s) => match (&s.list_name, &s.region) {
                 (Some(name), _) => What::ListBox(name.clone()),
-                (None, Some(region)) => What::Region(region.role, region.name.clone()),
+                (None, Some(region)) => {
+                    What::Region(region.role, region.name.clone(), region.description.clone())
+                }
                 (None, None) => What::Stack,
             },
             Kind::Frame(p) if p.glass => What::Pane(p.corner),

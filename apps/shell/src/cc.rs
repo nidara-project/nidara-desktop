@@ -122,6 +122,9 @@ pub struct Cc {
     /// service says so, a write fails or `detail::PENDING` passes. A click decided from a
     /// snapshot that has not caught up would only ask for the same thing again.
     wanted: HashMap<&'static str, (bool, std::time::Instant)>,
+    /// What each slider was last set to (0..1), until its service says the same: a slider
+    /// shows, and tells a reader, the value asked of it at once, as a toggle does its state.
+    held: HashMap<&'static str, (f64, std::time::Instant)>,
 }
 
 impl Default for Cc {
@@ -149,6 +152,7 @@ impl Cc {
             art: None,
             layers: HashMap::new(),
             wanted: HashMap::new(),
+            held: HashMap::new(),
         }
     }
 
@@ -385,7 +389,12 @@ impl Cc {
     /// What a control the view reports asks of the services.
     fn activated(&mut self, view: &mut HostView, a: nk::Activated, status: &Status) -> Option<Act> {
         match target_of(&a.key)? {
-            Target::Slider(id) => set_value(id, view.state_mut().value(&a.key)? / 100., status),
+            Target::Slider(id) => {
+                let value = view.state_mut().value(&a.key)? / 100.;
+                let act = set_value(id, value, status)?;
+                self.held.insert(id, (value, std::time::Instant::now()));
+                Some(act)
+            }
             t => self.toggle(t, status),
         }
     }
@@ -406,6 +415,11 @@ impl Cc {
                 wear(seen.to_mut(), id, on);
             }
         }
+        for (&id, &(value, at)) in &self.held {
+            if !same_value(id, value, s) && now.saturating_duration_since(at) < detail::PENDING {
+                wear_value(seen.to_mut(), id, value);
+            }
+        }
         seen
     }
     /// The services caught up, or gave no answer in time: the tiles show what they say.
@@ -413,17 +427,20 @@ impl Cc {
         self.wanted.retain(|&id, &mut (on, at)| {
             active(id, s) != on && now.saturating_duration_since(at) < detail::PENDING
         });
+        self.held.retain(|&id, &mut (value, at)| {
+            !same_value(id, value, s) && now.saturating_duration_since(at) < detail::PENDING
+        });
     }
     /// A toggle waits past `PENDING` for its service: the grid must be laid again.
     pub fn pending_due(&self) -> bool {
         let now = std::time::Instant::now();
-        self.wanted
-            .values()
-            .any(|&(_, at)| now.saturating_duration_since(at) >= detail::PENDING)
+        let late = |at: std::time::Instant| now.saturating_duration_since(at) >= detail::PENDING;
+        self.wanted.values().any(|&(_, at)| late(at)) || self.held.values().any(|&(_, at)| late(at))
     }
     /// A write failed: no tile keeps showing what it asked for.
     pub fn write_failed(&mut self) {
         self.wanted.clear();
+        self.held.clear();
     }
     pub fn scroll_detail(
         &mut self,
@@ -1122,10 +1139,12 @@ fn tile_view(
                     .into(),
                 );
             }
+            // The rings are painted: the tile is heard as one group, its values said.
             tile(TileContent::Custom(Box::new(centred_in(
                 k("centre"),
                 nk::Row::new(k("gauges"), row).align(Align::Start).into(),
             ))))
+            .named(title.clone())
             .into()
         }
         ("battery", sz) => {
@@ -1585,6 +1604,28 @@ fn value_of(id: &str, s: &Status) -> f64 {
         "volume" => s.volume.map_or(0., |v| v.level.clamp(0., 1.)),
         "brightness" => s.brightness.as_ref().map_or(0., |b| b.fraction()),
         _ => 0.,
+    }
+}
+
+/// Whether a slider's service already says `value` (0..1), at the slider's whole percent.
+fn same_value(id: &str, value: f64, s: &Status) -> bool {
+    (value_of(id, s) * 100.).round() == (value * 100.).round()
+}
+
+/// The status as a slider set to `value` (0..1) shows it.
+fn wear_value(s: &mut Status, id: &str, value: f64) {
+    match id {
+        "volume" => {
+            if let Some(v) = &mut s.volume {
+                v.level = value;
+            }
+        }
+        "brightness" => {
+            if let Some(b) = &mut s.brightness {
+                b.current = b.raw(value);
+            }
+        }
+        _ => {}
     }
 }
 
@@ -2505,6 +2546,69 @@ mod tests {
             Some(Act::Volume(v)) => assert!((v - 0.7).abs() < 1e-9, "{v}"),
             other => panic!("the slider asked for {other:?}"),
         }
+    }
+
+    #[test]
+    fn a_slider_tells_a_reader_what_it_was_set_to_before_its_service_answers() {
+        let s = status();
+        let Some((mut cc, _)) = laid(&s, &Default::default()) else {
+            return;
+        };
+        let value = |cc: &mut Laid, s: &Status| {
+            let tree = reader_tree(cc, s)?;
+            let key = key_of(Target::Slider("volume"))?;
+            let view = cc.host.view(cc.id);
+            tree.nodes
+                .values()
+                .find(|n| view.key_of(n.id) == Some(&key))
+                .and_then(|n| n.value.as_ref().map(|v| v.current))
+        };
+        let id = {
+            let tree = reader_tree(&mut cc, &s).expect("laid");
+            let key = key_of(Target::Slider("volume")).unwrap();
+            let view = cc.host.view(cc.id);
+            *tree
+                .nodes
+                .keys()
+                .find(|&&id| view.key_of(id) == Some(&key))
+                .unwrap()
+        };
+        let before = value(&mut cc, &s).unwrap();
+        let set = |cc: &mut Laid, v: f64| {
+            let (_, answer) = cc.host.answer(nk_a11y::Request::SetValue(id, v))?;
+            cc.m.reader(cc.host.view_mut(cc.id), answer, &s)
+        };
+        assert!(matches!(set(&mut cc, 70.), Some(Act::Volume(_))));
+        // The service has not answered: the slider says 70, not what it said before.
+        assert_eq!(value(&mut cc, &s), Some(70.));
+        assert_ne!(before, 70.);
+        // The service says 70: nothing is held any more.
+        let mut at = s.clone();
+        at.volume.as_mut().unwrap().level = 0.7;
+        cc.m.settle(&at, std::time::Instant::now());
+        assert!(cc.m.held.is_empty());
+        // No answer in time: the slider goes back to what the service says.
+        assert!(matches!(set(&mut cc, 30.), Some(Act::Volume(_))));
+        assert_eq!(value(&mut cc, &s), Some(30.));
+        cc.m.settle(&s, std::time::Instant::now() + detail::PENDING);
+        assert_eq!(value(&mut cc, &s), Some(before));
+    }
+
+    #[test]
+    fn a_gauge_tile_is_one_named_group_for_a_reader() {
+        let s = status();
+        let mut stored = layout::Stored::default();
+        stored.placement.insert("cpu_memory".into(), (false, true));
+        let Some((mut cc, _)) = laid(&s, &stored) else {
+            return;
+        };
+        let tree = reader_tree(&mut cc, &s).expect("laid");
+        let gauge = tree
+            .nodes
+            .values()
+            .find(|n| n.name == "cpu_memory")
+            .expect("the CPU and memory tile is heard by its title");
+        assert_eq!(gauge.role, nk_a11y::Role::Grouping);
     }
 
     #[test]
