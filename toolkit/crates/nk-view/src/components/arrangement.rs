@@ -118,8 +118,9 @@ struct DragState {
 impl Component for ArrangementRect {
     fn body(&self, cx: &Build<'_>) -> Node {
         Overlay::new(cx.key("content"), Node::spacer(cx.key("size")))
+            // The display's name in the middle of its rectangle; a long one is cut inside it.
             .layer(
-                Align::Stretch,
+                Align::Center,
                 Align::Center,
                 Padding::all(Space::S1),
                 cx.child.clone(),
