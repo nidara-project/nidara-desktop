@@ -29,12 +29,14 @@ class Rules(unittest.TestCase):
         self.assertEqual(self.codes(control(states=['visible'], box=[0, 200, 30, 30])), [])
 
     def test_scrolling_explains_a_cut_at_the_pane_edge(self):
-        def audit(pane_box):
+        def audit(pane_box, box=(10, 90, 40, 30)):
             pane = dict(ref='1.1', name='', role='scroll pane', box=pane_box,
                         states=['showing', 'enabled'], actions=[])
-            child = control(ref='1.1.4', box=[10, 90, 40, 30])
+            child = control(ref='1.1.4', box=list(box))
             return [f['code'] for f in tool.audit([pane, child], [0, 0, 100, 100], None)]
         self.assertEqual(audit([0, 0, 100, 100]), [])
+        # Panes scroll vertically: content wider than the window is cut, not scrolled.
+        self.assertEqual(audit([0, 0, 100, 100], (80, 40, 40, 20)), ['partial-clip'])
         # A pane the window itself cuts does not explain the clip.
         self.assertEqual(audit([0, 0, 100, 140]), ['partial-clip'])
         # Without a pane above it the cut is still reported.

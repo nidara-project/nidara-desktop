@@ -87,10 +87,12 @@ def audit(nodes, window, controls):
         elif not intersects(window, box):
             flag('outside-window', 'geometry')
         elif not contains(window, box):
-            # A control cut by the edge of a scroll pane that the window shows
-            # whole is scrolled out of view, not clipped.
+            # A control cut at the top or bottom of a scroll pane that the window
+            # shows whole is scrolled out of view, not clipped. Panes scroll only
+            # vertically, so a cut at the side is still reported.
             viewport = scroll_viewport(node, by_ref)
-            if not (viewport and contains(window, viewport)):
+            sideways = box[0] < window[0] or box[0] + box[2] > window[0] + window[2]
+            if sideways or not (viewport and contains(window, viewport)):
                 flag('partial-clip')
         if role in ('button', 'toggle button', 'push button', 'check box', 'combo box'):
             if not node['name'].strip():
