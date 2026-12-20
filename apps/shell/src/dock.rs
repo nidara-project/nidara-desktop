@@ -3168,6 +3168,12 @@ impl Application for Dock {
         Ok(nk_wayland::Painted::kept(pixels, changed))
     }
     fn committed(&mut self, commit: u64) {
+        #[cfg(feature = "visual-inspector")]
+        crate::inspection::record(
+            "dock",
+            commit,
+            &[("page", self.host.inspection_view(self.strip))],
+        );
         self.metrics_commit = commit;
         if !crate::icon_metrics::enabled() {
             return;

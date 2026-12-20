@@ -40,5 +40,6 @@
   "blank-icon": "Hueco de icono sin nada pintado.",
   "state-alike": "La muestra de estado (pasar por encima, pulsado o desactivado) se pinta igual que el control en reposo.",
   "uneven-start": "Controles apilados del mismo tipo que acaban a la vez pero empiezan en otro sitio. Delta: desfase del inicio.",
-  "raw-text": "Texto del programa a la vista: comillas de código, un nombre de locale POSIX o un factor con dos decimales."
+  "raw-text": "Texto del programa a la vista: comillas de código, un nombre de locale POSIX o un factor con dos decimales.",
+  "frame-extents": "El marco de la superficie para un lector no tiene el tamaño de la superficie: un lector no puede situarla. Delta: diferencia de anchura."
 }

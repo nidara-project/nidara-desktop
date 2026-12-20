@@ -9,12 +9,16 @@ from pathlib import Path
 import visibility
 
 
-def kit_frame(directory, pid, page):
+def kit_frame(directory, pid, page, shared=False):
+    """The last committed geometry of `page`. A `shared` log is one process's several
+    surfaces (the shell's bar, dock and apps): its other surfaces' records are skipped."""
     # Ignore an incomplete trailing record while the client is still writing.
     log = (directory / 'client.log').read_bytes()
     for line in reversed(log.split(b'\n')[:-1]):
         if line.startswith(b'KIT_GEOMETRY '):
             sample = json.loads(line.split(b' ', 1)[1])
+            if shared and sample['pid'] == pid and sample['page'] != page:
+                continue
             if sample['pid'] != pid or sample['page'] != page:
                 raise RuntimeError('Kit snapshot belongs to a different process or page')
             # A page that keeps animating (a spinner) commits a frame every tick with the

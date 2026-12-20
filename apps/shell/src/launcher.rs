@@ -1258,6 +1258,12 @@ impl Application for Launcher {
     }
 
     fn committed(&mut self, commit: u64) {
+        #[cfg(feature = "visual-inspector")]
+        crate::inspection::record(
+            "apps",
+            commit,
+            &[("page", self.surface.inspection_geometry())],
+        );
         self.metrics_commit = commit;
         if !crate::icon_metrics::enabled() || self.look.is_none() || self.closing {
             return;

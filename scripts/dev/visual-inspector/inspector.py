@@ -9,7 +9,7 @@ import time
 
 import changes
 import suite
-from suite import GALLERY as PAGES, SCALES, SETTINGS, SETTINGS_IDS, SURFACE_SCALES
+from suite import GALLERY as PAGES, SCALES, SETTINGS, SETTINGS_IDS, SHELL, SHELL_TITLES, SURFACE_SCALES
 import reconcile
 import surfaces
 import visibility
@@ -165,17 +165,39 @@ def geometry(ipc, pid, scale, app_id='nidara-kit-gallery'):
                 pixels=[snap(length * scale) for length in output['logical_size']])
 
 
-def capture(directory, root, page, scale, ipc, pump, inspect_kit=False, step="initial", baseline=None):
+def layer_geometry(ipc, pid, scale, namespace):
+    """A shell surface is a layer, not a window: its place and size from Hyalo's layer list."""
+    outputs = ipc('outputs')['outputs']
+    if len(outputs) != 1 or outputs[0]['scale'] != scale:
+        raise RuntimeError('Expected exactly one private output at the asked scale')
+    output = outputs[0]
+    layer, = [l for l in ipc('layers')['layers'] if l['namespace'] == namespace]
+    ox, oy = output['position']
+    return dict(pid=pid, window=namespace, scale=scale,
+                origin=[layer['x']-ox, layer['y']-oy], size=[layer['width'], layer['height']],
+                controls=None, pixels=[snap(length * scale) for length in output['logical_size']])
+
+
+def capture(directory, root, page, scale, ipc, pump, inspect_kit=False, step="initial", baseline=None,
+            log_dir=None):
     fixture = page in SURFACES
-    titles = PAGES | LISTS | SURFACES | SETTINGS
-    marker = FIXTURE_TITLE if fixture else titles[page]
-    probe_agent = (inspect_kit or page in LISTS or page in PAGES or page in SETTINGS) and not fixture
+    shell = page in SHELL
+    titles = PAGES | LISTS | SURFACES | SETTINGS | SHELL_TITLES
+    marker = FIXTURE_TITLE if fixture else None if shell else titles[page]
+    probe_agent = (inspect_kit or page in LISTS or page in PAGES or page in SETTINGS) and not (
+        fixture or shell)
     app_id = ('nidara-inspect-surfaces' if fixture else
               'nidara-settings' if page in SETTINGS else 'nidara-kit-gallery')
-    # The client names its page by its own id; Settings' ids may hold a slash.
-    own = SETTINGS_IDS.get(page, page)
+    # The client names its page by its own id; Settings' ids may hold a slash, and the
+    # shell names the surface (its several views share one process and one log).
+    own = SHELL[page][0] if shell else SETTINGS_IDS.get(page, page)
     pid = root.get_process_id()
-    source = directory
+    source = log_dir or directory
+
+    def locate():
+        if shell:
+            return layer_geometry(ipc, pid, scale, SHELL[page][1])
+        return geometry(ipc, pid, scale, app_id)
     if step != 'initial':
         directory = directory / step
         directory.mkdir()
@@ -185,13 +207,14 @@ def capture(directory, root, page, scale, ipc, pump, inspect_kit=False, step="in
     try:
         while time.monotonic() < deadline:
             pump(.15)
-            frame = geometry(ipc, pid, scale, app_id)
+            frame = locate()
             nodes = snapshot(root)
             if step == 'calendar' and not suite.calendar_ready(nodes):
                 previous = None
                 continue
-            if (nodes[0]['box'] != [0, 0, *frame['size']]
-                    or not any(n['name'] == marker for n in nodes)):
+            # A shell surface's frame that misreports its size is a finding, not a wait.
+            if ((nodes[0]['box'] != [0, 0, *frame['size']] and not shell)
+                    or (marker is not None and not any(n['name'] == marker for n in nodes))):
                 previous = None
                 continue
             ipc('screenshot', tmp)
@@ -199,17 +222,17 @@ def capture(directory, root, page, scale, ipc, pump, inspect_kit=False, step="in
             tmp.unlink()
             if list(struct.unpack('>II', data[16:24])) != frame['pixels']:
                 raise RuntimeError('Screenshot dimensions differ from scaled logical output')
-            kit = reconcile.kit_frame(source, pid, own) if inspect_kit else None
+            kit = reconcile.kit_frame(source, pid, own, shared=shell) if inspect_kit else None
             if inspect_kit and not kit:
                 raise RuntimeError('Missing Kit geometry. Build the client with --features visual-inspector')
             current = frame, nodes, data, kit
             if previous == current:
                 if probe_agent:
                     status, projection = reconcile.agent_projection()
-                if inspect_kit and kit != reconcile.kit_frame(source, pid, own):
+                if inspect_kit and kit != reconcile.kit_frame(source, pid, own, shared=shell):
                     previous = None
                     continue
-            if (previous == current and frame == geometry(ipc, pid, scale, app_id)
+            if (previous == current and frame == locate()
                     and nodes == snapshot(root)):
                 break
             previous = current
@@ -217,7 +240,10 @@ def capture(directory, root, page, scale, ipc, pump, inspect_kit=False, step="in
             raise RuntimeError(f'No stable tree and image for {page} at {scale}×')
     finally:
         tmp.unlink(missing_ok=True)
-    findings = audit(nodes, nodes[0]['box'], frame['controls'])
+    findings = audit(nodes, [0, 0, *frame['size']] if shell else nodes[0]['box'], frame['controls'])
+    if shell and nodes[0]['box'] != [0, 0, *frame['size']]:
+        findings.append(dict(ref=nodes[0]['ref'], code='frame-extents', kind='review',
+                             delta=nodes[0]['box'][2] - frame['size'][0]))
     if inspect_kit:
         reconcile.correlate(kit, nodes, findings)
         reconcile.focus_checks(kit, step, findings)
@@ -230,7 +256,7 @@ def capture(directory, root, page, scale, ipc, pump, inspect_kit=False, step="in
         frame['agent'] = status
         if status == 'observed':
             reconcile.compare_agent(nodes, projection, findings)
-    elif fixture:
+    elif fixture or shell:
         frame['agent'] = 'excluded'
     if page in LISTS:
         frame['records'] = visibility.records(nodes, frame['size'], step, findings)
@@ -313,6 +339,24 @@ def inspect_settings(log, pilot, ipc, pump, output):
 
 
 inspect_settings.not_drawn = Exception
+
+
+def inspect_shell(log, pilot, ipc, pump, output):
+    """The shell's surfaces, each opened as a person opens it, at every scale."""
+    samples = []
+    for scale in SCALES:
+        ipc('output', output['name'], f'scale={scale}')
+        directory = log / f'shell-{scale}'
+        with pilot(directory) as shell:
+            for page, (surface, layer, view, action) in SHELL.items():
+                shell.open(action, surface, view)
+                root = shell.root(layer)
+                sample_dir = log / f'{page}-{scale}'
+                sample_dir.mkdir()
+                samples.append(capture(sample_dir, root, page, scale, ipc, pump, True,
+                                       log_dir=directory))
+                shell.close(action, surface, view, layer)
+    write_report(log, samples)
 
 
 def inspect_surfaces(log, pilot, ipc, pump, output, key, click):

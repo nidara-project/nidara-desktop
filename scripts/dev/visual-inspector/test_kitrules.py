@@ -70,7 +70,7 @@ class Pixels(unittest.TestCase):
     def test_an_icon_slot_with_nothing_in_it(self):
         drawn = {(x, y): (230, 230, 230) for x in range(24, 30) for y in range(4, 10)}
         items = [item('empty', 'icon', [0, 0, 20, 20]), item('glyph', 'icon', [20, 0, 20, 20]),
-                 item('tick', 'icon', [40, 0, 14, 14])]
+                 item('tick', 'icon', [40, 0, 14, 14]), item('day', 'icon', [0, 40, 46, 28])]
         findings = []
         k.blank_icons(items, canvas(drawn), [100, 100], findings)
         self.assertEqual([f['ref'] for f in findings], ['kit/page/empty'])
@@ -89,7 +89,9 @@ class Pixels(unittest.TestCase):
 
         items = [item('on', 'control', [0, 0, 30, 5], role='Slider'),
                  item('off', 'control', [0, 10, 26, 5], role='Slider', enabled=False),
-                 item('dim', 'control', [0, 20, 26, 5], role='Slider', enabled=False)]
+                 item('dim', 'control', [0, 20, 26, 5], role='Slider', enabled=False),
+                 item('well', 'control', [0, 10, 26, 5], role='Slider', enabled=False,
+                      presentation=True)]
         paint = {**{(x, 2): accent for x in range(20)}, (20, 2): white,
                  **{(x, 12): accent for x in range(15)}, (15, 12): white,
                  **{(x, 22): (90, 110, 140) for x in range(15)}, (15, 22): (150, 150, 150)}
