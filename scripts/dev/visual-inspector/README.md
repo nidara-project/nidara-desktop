@@ -276,6 +276,24 @@ one unit of drift, flag any overlap separately, and skip clipped, ambiguous
 or cross-axis disjoint pairs. These are local review references, not global
 spacing rules. Box overlap alone cannot establish paint occlusion.
 
+## Rules over every Kit sample (#1477)
+
+`kitrules.py` runs in `review.py` over every sample that carries Kit geometry, the
+Gallery's pages and the surface fixtures alike, not over named fixtures:
+
+- `stretched-button`: a button far wider than its label (more than 96 units over it and
+  2.5 times its width), so its container stretched it.
+- `selection-hidden`: the one checked or selected entry among like siblings is laid out
+  but off screen while the list itself shows. One group per run.
+- `uneven-start`: stacked sliders or fields end together but start apart.
+- `blank-icon` (pixels): an icon slot of 16 units or more with nothing painted in it.
+  Smaller slots are spacers and reserved marks.
+- `state-alike` (pixels): a Hover or Press sample paints like a resting control of its
+  size, or a disabled control keeps an enabled one's brightest and most saturated colours.
+
+Each threshold is a constant at the top of the module and each rule's test fails
+without it.
+
 ## Repeatable review inventory (#1370)
 
 Run the private commands above with their respective clients. `--kit`

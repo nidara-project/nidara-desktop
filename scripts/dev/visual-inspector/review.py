@@ -9,6 +9,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 import changes
+import kitrules
 import visibility
 import suite
 
@@ -114,6 +115,10 @@ def summarize(samples):
                 # The same compositor strip on every page: one group per run.
                 identity = ('hyalo', 'window-controls')
                 group_family = 'hyalo'
+            elif 'family' in finding:
+                # A rule that names its own family is one group per run, whatever the page.
+                identity = (finding['family'], finding['code'])
+                group_family = finding['family']
             else:
                 identity = ids.get(ref, ('local', f'{page}@{scale}/{ref}'))
             key = (group_family, finding['kind'], finding['code'], *identity)
@@ -187,11 +192,15 @@ if __name__ == '__main__':
     os.umask(0o077)
     frames = [s for run in args.runs for s in load_run(run)]
     previous = load_run(args.baseline) if args.baseline else None
+    for sample in frames + (previous or []):
+        kitrules.geometry(sample)
     if args.pixels or args.check_suite:
         import paint
         try:
             for sample in frames + (previous or []):
                 paint.analyze(sample)
+                if sample.get('kit'):
+                    kitrules.pixels(sample, paint.decode(sample))
         except ModuleNotFoundError as error:
             if error.name != 'cairo':
                 raise
