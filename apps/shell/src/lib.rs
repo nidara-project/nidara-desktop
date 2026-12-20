@@ -54,3 +54,5 @@ pub mod icon_metrics;
 
 pub mod i18n;
 pub mod icon_memory;
+#[cfg(feature = "visual-inspector")]
+pub mod inspection;

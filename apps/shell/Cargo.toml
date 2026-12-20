@@ -36,3 +36,6 @@ nk-platform = { path = "../../toolkit/crates/nk-platform" }
 nk-text = { path = "../../toolkit/crates/nk-text", features = ["system-fonts"] }
 nk-wayland = { path = "../../toolkit/crates/nk-wayland" }
 unicode-segmentation = "1.12"
+
+[features]
+visual-inspector = ["nidara-kit/visual-inspector"]

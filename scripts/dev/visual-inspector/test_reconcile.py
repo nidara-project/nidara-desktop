@@ -23,6 +23,16 @@ def kit(*items):
 
 
 class Compare(unittest.TestCase):
+    def test_a_shared_log_skips_the_other_surfaces(self):
+        with tempfile.TemporaryDirectory() as d:
+            def record(page, views):
+                return 'KIT_GEOMETRY ' + json.dumps(dict(pid=7, page=page, commit=1, views=views))
+            (Path(d) / 'client.log').write_text(
+                record('bar', dict(page=[1])) + '\n' + record('dock', dict(page=[2])) + '\n')
+            self.assertEqual(r.kit_frame(Path(d), 7, 'bar', shared=True)['views'], dict(page=[1]))
+            with self.assertRaises(RuntimeError):
+                r.kit_frame(Path(d), 7, 'bar')
+
     def test_a_repaint_with_the_same_geometry_is_settled(self):
         with tempfile.TemporaryDirectory() as d:
             log = Path(d) / 'client.log'

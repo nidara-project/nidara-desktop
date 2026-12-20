@@ -3352,6 +3352,20 @@ impl Application for Bar {
         Ok(nk_wayland::Painted::kept(pixels, changed))
     }
 
+    fn committed(&mut self, _commit: u64) {
+        #[cfg(feature = "visual-inspector")]
+        crate::inspection::record(
+            "bar",
+            _commit,
+            &[
+                ("page", self.host.inspection_view(self.row_id)),
+                ("banner", self.host.inspection_view(self.banner_id)),
+                ("nc", self.host.inspection_view(self.nc_id)),
+                ("cc", self.host.inspection_view(self.cc_id)),
+                ("panel", self.host.inspection_view(self.panel_id)),
+            ],
+        );
+    }
     fn material(&self) -> Option<Material> {
         if self.frame.locked
             || self.layout.glass.is_empty()

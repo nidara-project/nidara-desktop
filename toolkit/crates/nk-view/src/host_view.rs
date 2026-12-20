@@ -405,6 +405,16 @@ pub struct Host {
     reader: crate::reader::Reader,
 }
 
+#[cfg(feature = "visual-inspector")]
+impl Host {
+    /// Diagnostic geometry of one view while it is shown, for the private visual inspector
+    /// (as `Window::inspection_geometry`). Includes no control contents.
+    pub fn inspection_view(&self, id: ViewId) -> Option<serde_json::Value> {
+        self.shown(id)
+            .then(|| serde_json::json!(self.view(id).state().inspection_geometry()))
+    }
+}
+
 /// What the host did with a surface event (`Host::event`).
 #[derive(Debug, Default)]
 pub struct Routed {

@@ -317,17 +317,27 @@ service answers there, so the network, Bluetooth, sound and apps pages show thei
 unavailable states. A page Settings answers it does not draw is left out of the run,
 named in its log and in `undrawn.json`, and the suite counts it missing.
 
-Combine the four output directories in a new private report:
+`--shell` starts the Rust shell (`nidara-shell --bar`, built with `--features
+visual-inspector`; `NK_SHELL_BIN` overrides it) over the private run's own session
+daemon, at 1× and 1.25×. It reviews the bar and the dock as they open, then the Control
+Center, the Notification Center and the app grid, each opened with `nidara-ipc` as a
+keyboard shortcut would. A surface is a layer: its place and size come from Hyalo's
+layer list, its reader frame by name (Bar, Dock, Apps), and its Kit geometry from the
+shell's shared log, one record per surface naming its shown views (`page`, `cc`, `nc`…).
+A reader frame whose size is not its surface's is reported (`frame-extents`). The app
+grid lists the applications installed on the machine: keep its evidence local.
+
+Combine the five output directories in a new private report:
 
 ```sh
 python3 -B -m unittest discover -s scripts/dev/visual-inspector
 python3 -B scripts/dev/visual-inspector/review.py --check-suite \
-    --out "$NEW_REPORT" "$KIT_RUN" "$LISTS_RUN" "$SURFACES_RUN" "$SETTINGS_RUN"
+    --out "$NEW_REPORT" "$KIT_RUN" "$LISTS_RUN" "$SURFACES_RUN" "$SETTINGS_RUN" "$SHELL_RUN"
 ```
 
 Add `--baseline "$PREVIOUS_REPORT"` to compare observations. The suite
 checks every Gallery page at 1× and 1.25× with its extra steps, every Settings
-page at both scales, 6 list and 39 surface samples.
+page and every shell surface at both scales, 6 list and 39 surface samples.
 It runs the pixel probes and writes the report before exiting with status
 1 for gaps. Missing geometry, missing captures, skipped agent probes and
 missing Records evidence are distinct. Omit `--check-suite` for partial

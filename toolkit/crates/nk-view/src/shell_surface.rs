@@ -49,6 +49,12 @@ impl ShellSurface {
         }
     }
 
+    /// Diagnostic geometry of the surface's view, for the private visual inspector.
+    #[cfg(feature = "visual-inspector")]
+    pub fn inspection_geometry(&self) -> Option<serde_json::Value> {
+        self.host.inspection_view(self.view)
+    }
+
     pub fn host(&self) -> &Host {
         &self.host
     }

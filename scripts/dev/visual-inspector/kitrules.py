@@ -105,8 +105,8 @@ def geometry(sample):
     hidden_selection(sample['nodes'], sample['findings'])
     raw_text(sample['nodes'], sample['findings'])
     kit = sample.get('kit')
-    if kit:
-        items = kit['views'].get('page', [])
+    # Every view: a window's page and band, the shell's bar with its CC and NC.
+    for items in (kit or {}).get('views', {}).values():
         stretched(items, sample['findings'])
         uneven_start(items, sample['findings'])
 
@@ -139,7 +139,9 @@ def inside(item, size):
 
 def blank_icons(items, pixel, size, findings):
     for item in items:
-        if item['kind'] != 'icon' or not inside(item, size) or min(item['box'][2:]) < GLYPH:
+        w, h = item['box'][2:]
+        # A glyph's slot is square: a wider box is a shape (a calendar day's background).
+        if item['kind'] != 'icon' or not inside(item, size) or min(w, h) < GLYPH or abs(w - h) > 2:
             continue
         pixels = crop(pixel, item['pixels'])
         if distance(ink(pixels), pixels[0]) < BLANK:
@@ -147,7 +149,7 @@ def blank_icons(items, pixel, size, findings):
 
 
 def states_alike(items, pixel, size, findings):
-    controls = [i for i in items if i['kind'] == 'control' and inside(i, size)]
+    controls = [i for i in items if i['kind'] == 'control' and not i.get('presentation') and inside(i, size)]
     resting = [i for i in controls if i['enabled'] and not i['sample']]
     for item in controls:
         state = item['sample'] if item['sample'] in STATES else (
@@ -155,7 +157,8 @@ def states_alike(items, pixel, size, findings):
         if not state:
             continue
         peers = [r for r in resting if r.get('role') == item.get('role')
-                 and (state == 'Disabled' or r['pixels'][2:] == item['pixels'][2:])]
+                 and (r['pixels'][2:] == item['pixels'][2:] if state != 'Disabled'
+                      else r['pixels'][3] == item['pixels'][3])]
         if not peers:
             continue
         mine = crop(pixel, item['pixels'])
@@ -177,9 +180,9 @@ def pixels(sample, pixel):
     kit = sample.get('kit')
     if not kit:
         return
-    items = kit['views'].get('page', [])
     size = sample['frame']['pixels']
     codes = ('blank-icon', 'state-alike')
     sample['findings'] = [f for f in sample['findings'] if f['code'] not in codes]
-    blank_icons(items, pixel, size, sample['findings'])
-    states_alike(items, pixel, size, sample['findings'])
+    for items in kit['views'].values():
+        blank_icons(items, pixel, size, sample['findings'])
+        states_alike(items, pixel, size, sample['findings'])

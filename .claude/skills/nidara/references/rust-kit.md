@@ -41,7 +41,10 @@ count unpublished rows as missing agent controls. Agent coverage requires
 an observed response from the permission-checked helper.
 `--kit` inspects every Gallery page, read from `toolkit/gallery/src/pages.rs`: a page added
 there is covered with no edit to the inspector. Combine the private reports with
-`python3 -B scripts/dev/visual-inspector/review.py --check-suite --out NEW_DIR KIT_RUN LISTS_RUN SURFACES_RUN SETTINGS_RUN`.
+`python3 -B scripts/dev/visual-inspector/review.py --check-suite --out NEW_DIR KIT_RUN LISTS_RUN SURFACES_RUN SETTINGS_RUN SHELL_RUN`.
+`--shell` runs the Rust shell (`nidara-shell --bar`, built with `--features visual-inspector`) over the
+private run's own session daemon and reviews the bar, dock, CC, NC and app grid, each opened by IPC;
+a shell surface prints its views through `nk::Host::inspection_view` / `ShellSurface::inspection_geometry`.
 `--settings` does the same for the real Settings: every page of `apps/settings/pages.json`, over the
 private run's own Config1, so a new Settings page is inspected too.
 The suite runs pixel probes and writes coverage.json even for an incomplete

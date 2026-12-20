@@ -40,7 +40,8 @@ class Suite(unittest.TestCase):
             self.assertEqual(inventory[page], title)
         steps = len(suite.GALLERY) + 3
         self.assertEqual(Counter(m for m, _, _ in rows),
-                         dict(kit=2 * steps, lists=6, surfaces=39, settings=2 * len(suite.SETTINGS)))
+                         dict(kit=2 * steps, lists=6, surfaces=39, settings=2 * len(suite.SETTINGS),
+                              shell=2 * len(suite.SHELL)))
 
     def test_inventory_is_every_settings_page(self):
         pages = json.loads((Path(suite.__file__).resolve().parents[3] / 'apps/settings/pages.json').read_text())
