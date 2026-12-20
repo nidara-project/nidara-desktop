@@ -8330,6 +8330,52 @@ fn inspection_reports_rings_without_exporting_text_or_commands() {
 }
 
 #[test]
+fn a_section_keeps_its_heading_and_note_close_and_sections_apart() {
+    let section = |k: &str, note: &str| {
+        Section::new(
+            k,
+            Label::new(format!("{k}/heading"), "Group", style(14.)),
+            Group::new(
+                format!("{k}/card"),
+                crate::ListRow::new(format!("{k}/item"), "Item", style(14.)),
+            ),
+        )
+        .footer(Label::new(format!("{k}/note"), note, style(12.)))
+    };
+    let long = "A note long enough to need more than one line in a narrow form, so that it \
+                must wrap rather than widen the section past the room it was given";
+    let form = Column::new(
+        "form",
+        vec![section("a", long).into(), section("b", "Short").into()],
+    )
+    .gap(Section::SPACING)
+    .padding(Padding::all(Space::S3));
+    let mut state = ViewState::new(1);
+    let mut text = backend();
+    state.layout(
+        &form.into(),
+        (320., 600.),
+        1.,
+        tokens().with_types(&types()),
+        &mut text,
+        Instant::now(),
+    );
+    let rect = |key: &str| state.rect(&key.into()).unwrap();
+    let bottom = |key: &str| rect(key)[1] + rect(key)[3];
+    // The note lines up with the heading and the rows' text, inside the card's width.
+    assert_eq!(rect("a/note")[0], rect("a/heading")[0]);
+    assert_eq!(rect("a/note")[0], rect("a/item/title")[0]);
+    assert!(rect("a/note")[0] + rect("a/note")[2] <= rect("a/card")[0] + rect("a/card")[2]);
+    // A long note wraps instead of widening the section.
+    assert_eq!(rect("a")[2], rect("b")[2]);
+    assert!(rect("a/note")[3] > rect("b/note")[3]);
+    // Heading, group and note sit closer together than one section to the next.
+    assert_eq!(rect("a/card")[1] - bottom("a/heading"), 8.);
+    assert_eq!(rect("a/note")[1] - bottom("a/card"), 8.);
+    assert_eq!(rect("b")[1] - bottom("a"), 24.);
+}
+
+#[test]
 fn form_section_width_and_heading_follow_available_room_and_row_padding() {
     let section = Section::new(
         "section",

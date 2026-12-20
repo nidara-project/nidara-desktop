@@ -29,7 +29,7 @@ the tree with `.into()`. The setters every piece has (`grow`, `width`, `height`,
 | Over a base | `nk::Overlay` |
 | Sibling and parent anchors (§42) | `nk::ConstraintLayout` |
 | Tiles on cells; a scrolled region; open and close in place | `nk::Grid`, `nk::Scroll`, `nk::Revealer` |
-| A heading and a group of rows | `nk::Section::new(key, label, group)` |
+| A heading, a group of rows and an optional note under it | `nk::Section::new(key, label, group)`, `.footer(label)` |
 | Settings' card; a frame, painted or of glass | `nk::Group`, `nk::Frame` (`.glass()`) |
 | Room; a row not built; room a surface or an app paints (§12.3) | `nk::Spacer`, `nk::Placeholder`, `nk::DrawingArea` (`DrawingArea::painted`, `nk::DrawingAreaFrame`) |
 | Text; a glyph | `nk::Label`, `nk::Image` |
@@ -1525,8 +1525,11 @@ a piece is, not who used it first.
   on a stretched column in a vertical stack, including the content of a
   window. The limit includes padding. Narrow windows use all available
   space. Omit it for full-width views. Use `nk::Section::new(key, label, group)`
-  for a heading above a group of plain rows. The heading shares the row
-  inset. A leading icon still moves its own row's text.
+  for a heading above a group of plain rows, and `.footer(label)` for a note
+  under it. Heading and note share the row inset, and the note wraps. A
+  leading icon still moves its own row's text. A section's parts stand
+  `Space::S2` apart; stack sections `nk::Section::SPACING` (`Space::S6`) apart,
+  so each heading and note reads with its own group.
 - **The same row in every list.** `nk::Group` and `nk::ListBox` hold it as it is; an
   `nk::ListView`'s source may build it too, and the list then adds only the highlight's inset
   round it, so its text lines up with the same row in a group. A long list draws no separators
