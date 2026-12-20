@@ -8,6 +8,7 @@ license = "GPL-3.0-or-later"
 publish.workspace = true
 
 [dependencies]
+jiff = { version = "0.2", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }
 nidara-kit = { path = "../../toolkit/crates/nidara-kit" }
 nk-icons = { path = "../../toolkit/crates/nk-icons" }
 nk-platform = { path = "../../toolkit/crates/nk-platform" }

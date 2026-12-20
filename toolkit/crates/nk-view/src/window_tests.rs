@@ -283,3 +283,17 @@ fn restoring_navigation_slides_once_even_when_the_page_rebuilds() {
     assert!(room > 0. && room < f.sidebar);
     assert_eq!(layout.page_room(f, now + motion.base, motion), f.sidebar);
 }
+
+#[test]
+fn sidebar_toggle_can_stand_alone_without_history() {
+    let mut w = window()
+        .with_layout(SidebarLayout::new(SidebarLabels::default()).without_history_buttons());
+    for visible in [true, false, true] {
+        w.set_navigation_visible(visible);
+        show(&mut w, vec![]);
+        let band = w.views.view(w.band_view).state();
+        assert_eq!(band.rect(&"band/sidebar".into()).is_some(), visible);
+        assert!(band.rect(&"band/back".into()).is_none());
+        assert!(band.rect(&"band/forward".into()).is_none());
+    }
+}

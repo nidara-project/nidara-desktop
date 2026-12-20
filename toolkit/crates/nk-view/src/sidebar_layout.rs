@@ -25,6 +25,7 @@ pub struct SidebarLayout {
     labels: SidebarLabels,
     state: Sidebar,
     pub(crate) navigation: bool,
+    history_buttons: bool,
 }
 
 impl SidebarLayout {
@@ -39,7 +40,14 @@ impl SidebarLayout {
             labels,
             state: Sidebar::default(),
             navigation: true,
+            history_buttons: true,
         }
+    }
+
+    /// Keep the sidebar toggle but omit the history pair when the page owns navigation.
+    pub fn without_history_buttons(mut self) -> Self {
+        self.history_buttons = false;
+        self
     }
 
     pub(crate) fn adapt(&mut self, width: f64, style: &WindowChromeStyle) {
@@ -124,7 +132,8 @@ impl SidebarLayout {
         page: &WindowContent,
         title: Node,
     ) -> Node {
-        frame.band(
+        frame.band_with_history(
+            self.history_buttons,
             size,
             edge,
             controls,
@@ -249,6 +258,16 @@ impl WindowChromeStyle {
         controls: Option<ControlsLayout>,
         band: HeaderBar<'_>,
     ) -> Node {
+        self.band_with_history(true, size, edge, controls, band)
+    }
+    fn band_with_history(
+        &self,
+        history: bool,
+        size: (f64, f64),
+        edge: f64,
+        controls: Option<ControlsLayout>,
+        band: HeaderBar<'_>,
+    ) -> Node {
         if !band.navigation {
             return self.title_band(size, controls, band.title);
         }
@@ -256,11 +275,6 @@ impl WindowChromeStyle {
         let (after_controls, right) = self.band_span(size, controls);
         let tx = (edge + self.inset).max(after_controls);
         let nx = tx + self.button + self.inset;
-        // Each navigation button as the bar's items are (#1156): as wide as its glyph and
-        // its pads, as high as the capsule less its edges; a rule between the two.
-        let nav_w = self.nav_icon + 2. * self.nav_pad;
-        let nw = 2. * self.nav_edge + 2. * nav_w + self.nav_gap;
-        let title_x = nx + nw + self.title_gap;
         let glyph = |key: String, name: &str, px: f64, side: f64, enabled: bool| {
             Node::row(
                 format!("{key}/row"),
@@ -293,6 +307,18 @@ impl WindowChromeStyle {
             .role(Role::Button)
             .corner(Corner::Pill),
         );
+        if !history {
+            let title = self.title_row(band.title, nx, right);
+            return self
+                .band_base(size.0)
+                .layer_at(tx, self.inset, toggle)
+                .layer_at(nx, 0., title);
+        }
+        // Each navigation button as the bar's items are (#1156): as wide as its glyph and
+        // its pads, as high as the capsule less its edges; a rule between the two.
+        let nav_w = self.nav_icon + 2. * self.nav_pad;
+        let nw = 2. * self.nav_edge + 2. * nav_w + self.nav_gap;
+        let title_x = nx + nw + self.title_gap;
         let nav_button = |key: &str, label: &str, action: &str, name: &str, enabled: bool| {
             Node::control(
                 key,

@@ -49,7 +49,12 @@ throw inside `entireDiskConfig` is the last word, not the first.
 simulation with a full-width welcome and six further pages. Continue shows Region and enables the step sidebar. Its model owns the sample data and
 the simulated clock. No system probes, credential collection or archinstall calls
 belong to this preview. The language choice describes the target in the summary.
-The preview itself is in Spanish.
+The preview itself is in Spanish. Region draws the offline Natural Earth dot mask
+with `DrawingArea` and places shortcut buttons in an `Overlay`. Refresh the mask and
+country-specific IANA zone points with `apps/installer/data/generate.py` (see its
+docstring). Every zone is selectable via the two lists. The local time uses Jiff
+with system tzdata. Keyboard choices are samples and the typing field uses the
+current layout. No GeoIP request is made by this Rust preview.
 
 Build with `cd toolkit && cargo build --locked -p nidara-installer`. Unit tests
 exercise only the model. The same VM-only rule above applies to launching the

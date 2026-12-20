@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 use super::model::*;
+use super::region::*;
 use nk::{Ink, Node, Padding, Space, Type, Weight, WindowContent, WindowStyle, prelude::*};
 
 struct Page<'a> {
@@ -70,32 +71,115 @@ impl Page<'_> {
             .into()
     }
     fn region(&self) -> Vec<Node> {
-        let (_, zone, keyboard) = REGIONS[self.model.region];
+        let m = self.model;
+        let c = &COUNTRIES[m.region];
+        let zone = &c.zones[m.zone];
+        let row = |id: &str, title: &str, end: Node| -> Node {
+            nk::Row::new(
+                format!("row/{id}"),
+                vec![
+                    nk::Label::new(format!("label/{id}"), title, self.style(Type::Body))
+                        .grow()
+                        .into(),
+                    end,
+                ],
+            )
+            .align(nk::Align::Center)
+            .padding(Padding::symmetric(
+                if m.compact { Space::S1 } else { Space::S2 },
+                Space::S3,
+            ))
+            .into()
+        };
+        let choice = |id: &str, title: &str, items: Vec<String>, selected: usize| -> Node {
+            row(
+                id,
+                title,
+                nk::DropDown::new(id, title, id, items, selected)
+                    .width(206.)
+                    .into(),
+            )
+        };
+        let header = nk::Column::new(
+            "region-intro",
+            vec![
+                map(zone, m.compact),
+                nk::Label::new(
+                    "heading",
+                    "Región y teclado",
+                    self.look.types.style(Type::Title1, Weight::Bold),
+                )
+                .into(),
+                nk::Label::new(
+                    "hint",
+                    "Elige dónde estás y cómo quieres escribir.",
+                    self.style(Type::Body),
+                )
+                .ink(Ink::Secondary)
+                .wrap()
+                .into(),
+            ],
+        )
+        .align(nk::Align::Center)
+        .gap(Space::S1);
         vec![
-            self.intro(
-                "Región y teclado",
-                "Al elegir un país cambian la zona horaria y la distribución del teclado.",
-            ),
+            header.into(),
             self.section(
                 "location",
                 "Ubicación",
                 vec![
-                    self.row("country", "País")
-                        .trailing(nk::DropDown::new(
-                            "choose-region",
-                            "País",
-                            "choose-region",
-                            REGIONS.iter().map(|r| r.0.into()).collect(),
-                            self.model.region,
-                        ))
+                    choice(
+                        "choose-region",
+                        "País o región",
+                        COUNTRIES.iter().map(|c| c.name.into()).collect(),
+                        m.region,
+                    ),
+                    choice(
+                        "choose-zone",
+                        "Zona horaria",
+                        c.zones.iter().map(Zone::label).collect(),
+                        m.zone,
+                    ),
+                    row(
+                        "clock",
+                        "Hora local",
+                        nk::Label::new(
+                            "time",
+                            zone.time(jiff::Timestamp::now()),
+                            self.style(Type::Body),
+                        )
+                        .ink(Ink::Secondary)
                         .into(),
-                    self.fact("zone", "Zona horaria", zone),
+                    ),
                 ],
             ),
             self.section(
                 "input",
                 "Teclado",
-                vec![self.fact("keyboard", "Distribución", keyboard)],
+                vec![
+                    choice(
+                        "layout",
+                        "Distribución",
+                        KEYBOARDS.iter().map(|k| k.1.into()).collect(),
+                        m.keyboard,
+                    ),
+                    choice(
+                        "variant",
+                        "Variante",
+                        variants(m.keyboard).iter().map(|s| s.to_string()).collect(),
+                        m.variant,
+                    ),
+                    nk::Entry::new(
+                        "try-keyboard",
+                        "Prueba del teclado",
+                        "try-keyboard",
+                        &m.sample_text,
+                    )
+                    .bare()
+                    .placeholder("Escribe aquí para probar tu teclado…")
+                    .margin_resolved(5., 12., 7., 12.)
+                    .into(),
+                ],
             ),
         ]
     }
@@ -179,7 +263,13 @@ impl Page<'_> {
     fn summary(&self) -> Vec<Node> {
         let m = self.model;
         let (disk, size) = DISKS[m.disk];
-        let (country, zone, keyboard) = REGIONS[m.region];
+        let country = COUNTRIES[m.region].name;
+        let zone = COUNTRIES[m.region].zones[m.zone].id;
+        let keyboard = format!(
+            "{} · {}",
+            KEYBOARDS[m.keyboard].1,
+            variants(m.keyboard)[m.variant]
+        );
         vec![
             self.intro(
                 "Revisa tus elecciones",
@@ -216,7 +306,7 @@ impl Page<'_> {
                         &format!("{} · {country}", LANGUAGES[m.language]),
                     ),
                     self.fact("zone", "Zona horaria", zone),
-                    self.fact("keyboard", "Teclado", keyboard),
+                    self.fact("keyboard", "Teclado", &keyboard),
                     self.fact(
                         "user",
                         "Cuenta",
@@ -326,7 +416,7 @@ pub fn view(look: &WindowStyle, model: &Model, mark: &nk_icons::Icon) -> WindowC
         title: if welcome {
             String::new()
         } else {
-            format!("{} · Simulación", model.step.info().1)
+            "Instalar Nidara · Simulación".into()
         },
         can_back: i > 0,
         can_forward: !welcome && i + 1 < STEPS.len(),
@@ -374,10 +464,22 @@ impl Page<'_> {
                 )
                 .appearance(nk::ButtonAppearance::Default),
             );
-        let body = nk::Column::new(format!("body/{}", model.step.info().0), body)
-            .gap(nk::Section::SPACING)
-            .padding(Padding::all(Space::S6))
-            .centered_width(look.frame.content);
+        let body = nk::Column::new(format!("body/{}", model.step.info().0), body);
+        let body = if model.step == Region {
+            nk::Column::new(
+                "region-center",
+                vec![
+                    body.gap(if model.compact { Space::S2 } else { Space::S4 })
+                        .padding(Padding::symmetric(Space::S2, Space::S4))
+                        .centered_width(632.)
+                        .into(),
+                ],
+            )
+        } else {
+            body.gap(nk::Section::SPACING)
+                .padding(Padding::all(Space::S6))
+                .centered_width(look.frame.content)
+        };
         nk::Column::new(
             "page",
             vec![

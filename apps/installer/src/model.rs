@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Design fixture only. No devices, credentials, subprocesses or persistent state.
+use super::region::*;
 use nk::{Value, assemblies::SidebarLayout};
 use std::time::{Duration, Instant};
 
@@ -47,13 +48,6 @@ pub const LANGUAGES: [&str; 12] = [
     "中文（简体）",
     "日本語",
 ];
-pub const REGIONS: [(&str, &str, &str); 5] = [
-    ("España", "Europa / Madrid", "Español"),
-    ("México", "América / Ciudad de México", "Latinoamericano"),
-    ("Argentina", "América / Buenos Aires", "Latinoamericano"),
-    ("Estados Unidos", "América / Nueva York", "Inglés (EE. UU.)"),
-    ("Francia", "Europa / París", "Francés"),
-];
 pub const DISKS: [(&str, &str); 2] = [("Nidara SSD", "512 GB"), ("Atlas NVMe", "1 TB")];
 pub const KERNELS: [(&str, &str); 3] = [
     ("Linux", "Versión estable de Arch Linux"),
@@ -77,6 +71,13 @@ pub struct Model {
     pub step: Step,
     pub language: usize,
     pub region: usize,
+    pub zone: usize,
+    pub compact: bool,
+    pub keyboard: usize,
+    manual_keyboard: bool,
+    pub variant: usize,
+    pub sample_text: String,
+    minute: i64,
     pub disk: usize,
     pub encrypted: bool,
     pub kernel: usize,
@@ -92,6 +93,7 @@ pub struct Model {
 impl Model {
     pub fn sample() -> Self {
         Self {
+            region: find("Europe/Madrid").unwrap().0,
             name: "Laura García".into(),
             username: "laura".into(),
             hostname: "nidara".into(),
@@ -121,7 +123,22 @@ impl Model {
         self.started = (step == Run).then_some(now);
         self.progress = 0;
     }
+    pub fn select_location(&mut self, country: usize, zone: usize) {
+        self.region = country;
+        self.zone = zone;
+        if !self.manual_keyboard {
+            let layout = suggested(COUNTRIES[country].code);
+            if self.keyboard != layout {
+                self.keyboard = layout;
+                self.variant = 0;
+            }
+        }
+    }
     pub fn tick(&mut self, now: Instant) -> bool {
+        if self.step == Step::Region {
+            let minute = jiff::Timestamp::now().as_second().div_euclid(60);
+            return std::mem::replace(&mut self.minute, minute) != minute;
+        }
         let Some(start) = self.started else {
             return false;
         };
@@ -143,7 +160,27 @@ impl Model {
             ("back" | SidebarLayout::BACK, _) if i > 0 => self.go(STEPS[i - 1], now),
             ("repeat", _) if self.step == Run => self.go(Run, now),
             ("language", Some(Value::Index(n))) if n < LANGUAGES.len() => self.language = n,
-            ("choose-region", Some(Value::Index(n))) if n < REGIONS.len() => self.region = n,
+            ("choose-region", Some(Value::Index(n))) if n < COUNTRIES.len() => {
+                self.select_location(n, 0)
+            }
+            ("choose-zone", Some(Value::Index(n))) if n < COUNTRIES[self.region].zones.len() => {
+                self.zone = n
+            }
+            ("layout", Some(Value::Index(n))) if n < KEYBOARDS.len() => {
+                self.keyboard = n;
+                self.manual_keyboard = true;
+                self.variant = 0;
+            }
+            ("variant", Some(Value::Index(n))) if n < variants(self.keyboard).len() => {
+                self.variant = n;
+                self.manual_keyboard = true;
+            }
+            ("try-keyboard", Some(Value::Text(s))) => self.sample_text = s,
+            (key, _) if key.starts_with("map/") => {
+                if let Some((country, zone)) = find(&key[4..]) {
+                    self.select_location(country, zone);
+                }
+            }
             ("choose-disk", Some(Value::Index(n))) if n < DISKS.len() => self.disk = n,
             ("encryption", _) => self.encrypted = !self.encrypted,
             ("kernel", Some(Value::Index(n))) if n < KERNELS.len() => self.kernel = n,

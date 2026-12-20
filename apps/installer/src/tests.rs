@@ -107,3 +107,43 @@ fn logo_finishes_on_deadline_or_when_motion_is_reduced() {
         assert!(!m.tick_logo(now + elapsed, slow, false));
     }
 }
+
+#[test]
+fn map_shortcuts_and_manual_keyboard_survive_navigation() {
+    use super::region::*;
+    let mut m = Model::sample();
+    let now = Instant::now();
+    m.act("region", None, now);
+    m.act("map/America/Mexico_City", None, now);
+    assert_eq!(COUNTRIES[m.region].code, "MX");
+    assert_eq!(KEYBOARDS[m.keyboard].0, "latam");
+    m.act("layout", Some(Value::Index(2)), now);
+    m.act("variant", Some(Value::Index(1)), now);
+    m.act("map/Europe/Madrid", None, now);
+    m.act("choose-zone", Some(Value::Index(2)), now);
+    m.act("next", None, now);
+    m.act("back", None, now);
+    for id in [
+        "choose-region",
+        "choose-zone",
+        "layout",
+        "variant",
+        "map/bogus",
+    ] {
+        m.act(id, Some(Value::Index(usize::MAX)), now);
+    }
+    assert_eq!(COUNTRIES[m.region].zones[m.zone].id, "Atlantic/Canary");
+    assert_eq!((m.keyboard, m.variant), (2, 1));
+}
+
+#[test]
+fn regional_clock_uses_zone_rules_and_seasonal_offsets() {
+    use super::region::*;
+    let madrid = &COUNTRIES[find("Europe/Madrid").unwrap().0].zones[0];
+    for (date, expected) in [
+        ("2026-01-15T12:00Z", "13:00"),
+        ("2026-07-15T12:00Z", "14:00"),
+    ] {
+        assert_eq!(madrid.time(date.parse().unwrap()), expected);
+    }
+}

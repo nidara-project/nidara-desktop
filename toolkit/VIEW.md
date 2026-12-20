@@ -1281,6 +1281,9 @@ reference. What it does:
   placed by `controls_at` on the side the user chose. Its measures are the exported `header`
   component's (`toolkit/tokens/header.json`); an app passes its sidebar, its content and its
   title. A press on the band where nothing else is moves the window; two toggle maximised.
+- For a wizard with its own Back and Continue actions, use
+  `Window::with_layout(SidebarLayout::new(labels).without_history_buttons())`.
+  This keeps the sidebar toggle and keyboard shortcuts and omits the two header arrows.
 - **A full-width page in a split window.** Before `Window::show`, call
   `set_navigation_visible(false)` to omit the sidebar, its toggle and the history
   buttons and shortcuts. The setting persists across rebuilds. Pass true before

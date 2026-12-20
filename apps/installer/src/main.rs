@@ -2,6 +2,7 @@
 //! Independent, simulated Rust front end. The ISO still ships the GJS installer.
 mod model;
 mod pages;
+mod region;
 mod welcome;
 
 use model::{Model, Step};
@@ -38,7 +39,9 @@ impl Preview {
     ) -> Result<()> {
         let old = self.model.step;
         let now = Instant::now();
-        let rebuild = refresh || !actions.is_empty();
+        let compact = surface.size().1 < 660;
+        let rebuild = refresh || !actions.is_empty() || compact != self.model.compact;
+        self.model.compact = compact;
         for action in actions {
             self.model.act(&action.action, action.value, now);
         }
@@ -114,12 +117,15 @@ fn main() -> Result<()> {
         glyphs,
         appearance.reduced_motion,
     )
-    .with_sidebar(SidebarLabels {
-        show_sidebar: "Mostrar pasos".into(),
-        hide_sidebar: "Ocultar pasos".into(),
-        back: "Paso anterior".into(),
-        forward: "Paso siguiente".into(),
-    });
+    .with_layout(
+        nk::assemblies::SidebarLayout::new(SidebarLabels {
+            show_sidebar: "Mostrar pasos".into(),
+            hide_sidebar: "Ocultar pasos".into(),
+            back: "Paso anterior".into(),
+            forward: "Paso siguiente".into(),
+        })
+        .without_history_buttons(),
+    );
     host.set_page_fills_window(true);
     let mut preview = Preview {
         host,
