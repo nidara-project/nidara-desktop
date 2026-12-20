@@ -7,6 +7,7 @@ mod location;
 mod model;
 mod pages;
 mod region;
+mod summary;
 mod system;
 mod welcome;
 
@@ -44,6 +45,7 @@ impl Preview {
         refresh: bool,
     ) -> Result<()> {
         let old = self.model.step;
+        let review = self.model.review;
         let depth = self.model.zoom.len();
         let now = Instant::now();
         let compact = surface.size().1 < 660;
@@ -59,7 +61,7 @@ impl Preview {
         if self.location.update(&mut self.model, now) || self.model.tick(now) || rebuild || logo {
             self.rebuild();
         }
-        if old != self.model.step || depth != self.model.zoom.len() {
+        if review != self.model.review || old != self.model.step || depth != self.model.zoom.len() {
             self.host.to_top();
         }
         self.host.commit(surface, |host| {

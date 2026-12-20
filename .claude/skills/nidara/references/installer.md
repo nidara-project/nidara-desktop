@@ -75,6 +75,12 @@ System in `apps/installer/src/system.rs` has six simulated machines. The preview
 remembers the NVIDIA Open choice per compatible machine and shares one kernel
 selection. The summary reads those choices. No PCI scan or driver installation runs.
 
+Summary shares the simulated disk plan and allocation bar with Disk. Its edit
+actions return directly to Summary after validation. The technical details are
+illustrative. Review::Confirm requires an explicit confirmation for simulated
+whole-drive erasure or partition replacement, including sidebar and keyboard
+navigation. No confirmation here authorizes actual writes.
+
 Build with `cd toolkit && cargo build --locked -p nidara-installer`. Unit tests
 exercise the model, map geometry and simulated network state. The same VM-only rule above applies to launching the
 preview. The ISO and the split PKGBUILD still use the GJS installer in

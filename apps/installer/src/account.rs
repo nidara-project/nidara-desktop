@@ -59,7 +59,7 @@ impl Profile {
         p
     }
     pub fn summary(&self) -> String {
-        let login = format!("{}@{}", self.username, self.hostname);
+        let login = self.username.clone();
         match self.name.trim() {
             "" => login,
             name => format!("{name} · {login}"),
@@ -517,7 +517,7 @@ mod tests {
         p.rename(String::new());
         assert_eq!(p.initials(), "");
         p.act("username", Some(Value::Text("ana".into())));
-        assert_eq!(p.summary(), "ana@ana-nidara");
+        assert_eq!(p.summary(), "ana");
         for _ in COLORS {
             p.act("avatar", None);
         }

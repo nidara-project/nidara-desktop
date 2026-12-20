@@ -317,3 +317,70 @@ fn system_tracks_kernel_and_driver_per_simulated_machine() {
     }
     assert_eq!(m.system.summary(), "Linux Zen · NVIDIA Open");
 }
+
+fn review_plan(drive: usize, mode: &str) -> Model {
+    let now = Instant::now();
+    let mut m = Model::sample();
+    m.act("disk", None, now);
+    m.act("choose-disk", Some(Value::Index(drive)), now);
+    m.act(mode, None, now);
+    if mode == "manual" {
+        m.act("root", Some(Value::Index(1)), now);
+    }
+    m.act("summary", None, now);
+    assert_eq!(m.step, Step::Summary);
+    m
+}
+
+#[test]
+fn edit_returns_to_review_only_with_valid_choices() {
+    let now = Instant::now();
+    let mut m = review_plan(0, "alongside");
+    for step in [Step::Region, Step::Account, Step::System, Step::Disk] {
+        m.act("edit", Some(Value::Index(step.index())), now);
+        assert_eq!(m.step, step);
+        if step == Step::Disk {
+            m.act("choose-disk", Some(Value::Index(2)), now);
+            m.act("next", None, now);
+            assert_eq!(m.step, Step::Disk);
+            m.act("whole", None, now);
+        }
+        m.act("next", None, now);
+        assert_eq!(m.step, Step::Summary);
+        assert_eq!(m.review, Review::Overview);
+    }
+    m.act("details", None, now);
+    assert_eq!(m.review, Review::Details);
+    m.act("details", None, now);
+    assert_eq!(m.review, Review::Overview);
+    m.act("next", None, now);
+    assert_eq!(m.step, Step::Run);
+}
+
+#[test]
+fn erase_requires_a_separate_confirmation_on_every_route() {
+    let now = Instant::now();
+    for (drive, mode) in [(0, "whole"), (1, "manual")] {
+        let mut m = review_plan(drive, mode);
+        m.act("system", None, now);
+        m.act("run", None, now);
+        assert_eq!(m.step, Step::Summary);
+        for action in ["run", SidebarLayout::FORWARD, "next"] {
+            m.act(action, None, now);
+            assert_eq!(m.review, Review::Confirm);
+            for other in ["next", "run", SidebarLayout::FORWARD, "disk", "details"] {
+                m.act(other, None, now);
+                assert_eq!(m.step, Step::Summary);
+                assert_eq!(m.review, Review::Confirm);
+            }
+            m.act("cancel-erase", None, now);
+            assert_eq!(m.review, Review::Overview);
+            m.act("confirm-erase", None, now);
+            assert_eq!(m.step, Step::Summary);
+        }
+        m.act("next", None, now);
+        m.act("confirm-erase", None, now);
+        assert_eq!(m.step, Step::Run);
+        assert!(m.tick(now + DURATION));
+    }
+}

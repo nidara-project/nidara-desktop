@@ -4,9 +4,9 @@ use nk::{Align, Ink, Node, Padding, Space, Type, Value, Weight, WindowStyle, pre
 
 pub struct Drive {
     pub name: &'static str,
-    kind: &'static str,
+    pub kind: &'static str,
     pub path: &'static str,
-    size: u32,
+    pub size: u32,
     os: &'static str,
     occupied: u32,
 }
@@ -164,7 +164,7 @@ impl Storage {
     }
 }
 
-fn drive_icon(key: &str, kind: &'static str) -> Node {
+pub fn drive_icon(key: &str, kind: &'static str) -> Node {
     if kind == "HDD SATA" {
         return nk::Image::new(key, "nd-drive-harddisk", 28.).into();
     }
@@ -548,4 +548,13 @@ pub fn view(look: &WindowStyle, storage: &Storage, compact: bool) -> Vec<Node> {
         );
     }
     body
+}
+
+pub fn allocation(look: &WindowStyle, storage: &Storage, compact: bool, plan: &Plan) -> Node {
+    View {
+        look,
+        storage,
+        compact,
+    }
+    .bar("allocation", plan.drive, Some(plan))
 }

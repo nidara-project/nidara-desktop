@@ -268,65 +268,6 @@ impl Page<'_> {
             ),
         ]
     }
-    fn summary(&self) -> Vec<Node> {
-        let m = self.model;
-        let plan = m.storage.plan().expect("summary requires a disk plan");
-        let disk = plan.drive;
-        let country = COUNTRIES[m.region].name;
-        let zone = COUNTRIES[m.region].zones[m.zone].id;
-        let keyboard = format!(
-            "{} · {}",
-            KEYBOARDS[m.keyboard].1,
-            variants(m.keyboard)[m.variant]
-        );
-        vec![
-            self.intro(
-                "Revisa tus elecciones",
-                "Puedes volver a cualquier paso. La simulación no escribe en el disco.",
-            ),
-            self.section(
-                "review",
-                "Instalación sin conexión",
-                vec![
-                    self.fact(
-                        "target",
-                        "Destino",
-                        &format!("{} · {}", disk.name, disk.path),
-                    ),
-                    self.fact(
-                        "allocation",
-                        &plan.mode.label(disk),
-                        &format!("{} para Nidara", super::disk::size(plan.volume)),
-                    ),
-                    self.fact("filesystem", "Sistema de archivos", &m.storage.filesystem()),
-                    nk::Label::new("impact", plan.message, self.style(Type::Small))
-                        .ink(if plan.erased {
-                            Ink::Warning
-                        } else {
-                            Ink::Secondary
-                        })
-                        .wrap()
-                        .margin_resolved(8., 12., 8., 12.)
-                        .into(),
-                    self.fact("system", "Sistema", &m.system.summary()),
-                ],
-            ),
-            self.section(
-                "personal",
-                "Preferencias",
-                vec![
-                    self.fact(
-                        "language",
-                        "Idioma y país",
-                        &format!("{} · {country}", LANGUAGES[m.language]),
-                    ),
-                    self.fact("zone", "Zona horaria", zone),
-                    self.fact("keyboard", "Teclado", &keyboard),
-                    self.fact("user", "Cuenta", &m.account.summary()),
-                ],
-            ),
-        ]
-    }
     fn run(&self) -> Vec<Node> {
         let percent = self.model.progress;
         let phase = usize::from(percent) * PHASES.len() / 100;
@@ -410,7 +351,7 @@ pub fn view(look: &WindowStyle, model: &Model, mark: &nk_icons::Icon) -> WindowC
             p.style(Type::Body),
             look.frame.icon,
         )
-        .enabled(model.available(*step))
+        .enabled(model.review != Review::Confirm && model.available(*step))
         .selected(*step == model.step)
     });
     let welcome = model.step == Welcome;
@@ -427,7 +368,7 @@ pub fn view(look: &WindowStyle, model: &Model, mark: &nk_icons::Icon) -> WindowC
         (
             "deck/steps",
             nk::DeckPage::lazy("deck/welcome"),
-            nk::DeckPage::new("deck/steps", p.steps().grow()),
+            nk::DeckPage::new("deck/steps", p.steps(mark).grow()),
         )
     };
     WindowContent {
@@ -439,12 +380,14 @@ pub fn view(look: &WindowStyle, model: &Model, mark: &nk_icons::Icon) -> WindowC
             "Instalar Nidara · Simulación".into()
         },
         can_back: i > 0,
-        can_forward: !welcome && STEPS.get(i + 1).is_some_and(|s| model.available(*s)),
+        can_forward: !welcome
+            && model.review != Review::Confirm
+            && model.forward().is_some_and(|s| model.available(s)),
     }
 }
 
 impl Page<'_> {
-    fn steps(&self) -> nk::Column {
+    fn steps(&self, mark: &nk_icons::Icon) -> nk::Column {
         use Step::*;
         let p = self;
         let model = self.model;
@@ -458,12 +401,15 @@ impl Page<'_> {
                 super::account::view(look, &model.account, model.compact, model.storage.encrypted)
             }
             System => super::system::view(look, &model.system, model.compact),
-            Summary => p.summary(),
+            Summary => super::summary::view(look, model, mark),
             Run => p.run(),
         };
         let (label, action) = match model.step {
             Region if !model.zoom.is_empty() => ("Cerrar mapa", "close-map"),
+
+            Summary if model.review == Review::Details => ("Volver al resumen", "details"),
             Summary => ("Simular instalación", "next"),
+            _ if model.review == Review::Editing => ("Volver al resumen", "next"),
             Run if model.progress == 100 => ("Volver al inicio", "welcome"),
             Run => ("Repetir", "repeat"),
             _ => ("Continuar", "next"),
@@ -485,11 +431,34 @@ impl Page<'_> {
                     action,
                     look.types.style(Type::Body, Weight::Medium),
                 )
-                .enabled(STEPS.get(i + 1).is_none_or(|step| model.available(*step)))
-                .appearance(nk::ButtonAppearance::Default),
+                .enabled(model.forward().is_none_or(|step| model.available(step)))
+                .appearance(
+                    if model.step == Summary
+                        && model.destructive()
+                        && model.review == Review::Overview
+                    {
+                        nk::ButtonAppearance::Destructive
+                    } else {
+                        nk::ButtonAppearance::Default
+                    },
+                ),
             );
         let body = nk::Column::new(format!("body/{}", model.step.info().0), body);
-        let body = if model.step == System {
+        let body = if model.step == Summary {
+            let gap = if model.compact { Space::S2 } else { Space::S3 };
+            nk::Column::new(
+                "summary-center",
+                vec![
+                    body.gap(gap)
+                        .padding(Padding::symmetric(
+                            if model.compact { Space::S3 } else { Space::S6 },
+                            Space::S4,
+                        ))
+                        .centered_width(632.)
+                        .into(),
+                ],
+            )
+        } else if model.step == System {
             nk::Column::new(
                 "system-center",
                 vec![
@@ -552,12 +521,10 @@ impl Page<'_> {
                 .padding(Padding::all(Space::S6))
                 .centered_width(look.frame.content)
         };
-        nk::Column::new(
-            "page",
-            vec![
-                nk::Scroll::new(format!("scroll/{i}"), body).grow().into(),
-                footer.into(),
-            ],
-        )
+        let mut children = vec![nk::Scroll::new(format!("scroll/{i}"), body).grow().into()];
+        if model.review != Review::Confirm {
+            children.push(footer.into());
+        }
+        nk::Column::new("page", children)
     }
 }

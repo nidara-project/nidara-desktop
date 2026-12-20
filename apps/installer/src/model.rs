@@ -57,9 +57,19 @@ pub const PHASES: [&str; 5] = [
 ];
 pub const DURATION: Duration = Duration::from_secs(12);
 
+#[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Review {
+    #[default]
+    Overview,
+    Details,
+    Editing,
+    Confirm,
+}
+
 #[derive(Default)]
 pub struct Model {
     pub step: Step,
+    pub review: Review,
     pub language: usize,
     pub region: usize,
     pub zone: usize,
@@ -112,10 +122,29 @@ impl Model {
             || (self.storage.ready()
                 && (step.index() <= Account.index() || self.account.problem().is_none()))
     }
+    pub fn destructive(&self) -> bool {
+        self.storage.plan().is_some_and(|p| p.erased)
+    }
+    pub fn forward(&self) -> Option<Step> {
+        if self.review == Review::Editing {
+            Some(Summary)
+        } else {
+            STEPS.get(self.step.index() + 1).copied()
+        }
+    }
     fn go(&mut self, step: Step, now: Instant) {
+        if step == Run && self.step != Run && self.destructive() && self.review != Review::Confirm {
+            if self.step == Summary {
+                self.review = Review::Confirm;
+            } else {
+                self.go(Summary, now);
+            }
+            return;
+        }
         if !self.available(step) {
             return;
         }
+        self.review = Review::Overview;
         self.zoom.clear();
         self.detection = Detection::Idle;
         self.account.visible = [false; 2];
@@ -155,7 +184,37 @@ impl Model {
     }
     pub fn act(&mut self, action: &str, value: Option<Value>, now: Instant) {
         let i = self.step.index();
+        if self.review == Review::Details
+            && matches!(
+                action,
+                "back" | "next" | "run" | SidebarLayout::BACK | SidebarLayout::FORWARD
+            )
+        {
+            self.review = Review::Overview;
+            return;
+        }
+        if self.review == Review::Confirm {
+            match action {
+                "confirm-erase" => self.go(Run, now),
+                "cancel-erase" | "back" | SidebarLayout::BACK => self.review = Review::Overview,
+                _ => {}
+            }
+            return;
+        }
         match (action, value) {
+            ("details", _) if self.step == Summary => {
+                self.review = if self.review == Review::Details {
+                    Review::Overview
+                } else {
+                    Review::Details
+                };
+            }
+            ("edit", Some(Value::Index(n))) if self.step == Summary => {
+                if let Some(&step @ (Region | Disk | Account | System)) = STEPS.get(n) {
+                    self.go(step, now);
+                    self.review = Review::Editing;
+                }
+            }
             ("open-map", _) if self.step == Region && self.zoom.is_empty() => {
                 self.detection = Detection::Idle;
                 self.zoom.push(Level::world());
@@ -196,7 +255,7 @@ impl Model {
             }
 
             ("next" | SidebarLayout::FORWARD, _) if i + 1 < STEPS.len() => {
-                self.go(STEPS[i + 1], now)
+                self.go(self.forward().unwrap(), now)
             }
             ("back" | SidebarLayout::BACK, _) if i > 0 => self.go(STEPS[i - 1], now),
             ("repeat", _) if self.step == Run => self.go(Run, now),
