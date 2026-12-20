@@ -5,8 +5,8 @@ use std::sync::LazyLock;
 
 pub struct Zone {
     pub id: &'static str,
-    lon: f64,
-    lat: f64,
+    pub lon: f64,
+    pub lat: f64,
 }
 impl Zone {
     pub fn label(&self) -> String {
@@ -120,38 +120,27 @@ pub fn map(selected: &Zone, compact: bool) -> Node {
     let width = if compact { 240. } else { 300. };
     let height = width * 0.4;
     let (px, py) = selected.point(width);
-    let dot = width / 120.;
-    let base = nk::DrawingArea::painted(
-        "land",
+    let base = super::atlas::Viewport::thumbnail(width).land(
+        width,
+        height,
+        width / 120.,
         format!("Mapa · {}", selected.label()),
-        (width, height),
-        move |canvas, f| {
-            let (x, y) = f.origin;
-            for (row, line) in include_str!("../data/land.txt").lines().enumerate() {
-                for (col, b) in line.bytes().enumerate() {
-                    if b == b'#' {
-                        // Fractional spacing keeps the raster even at 1x and 2x.
-                        let size = dot * 0.72;
-                        canvas.rounded_rect(
-                            nk_text::Rect {
-                                x: (x + (col as f64 + 0.14) * dot) as f32,
-                                y: (y + (row as f64 + 0.14) * dot) as f32,
-                                width: size as f32,
-                                height: size as f32,
-                            },
-                            size / 2.,
-                            f.ink.disabled,
-                        );
-                    }
-                }
-            }
-            let center = (x + px.clamp(5., width - 5.), y + py.clamp(5., height - 5.));
-            canvas.dot(center, 20., f.ink.selected);
-            canvas.dot(center, 10., nk_render::Color::WHITE);
-            canvas.dot(center, 7., f.ink.accent);
-        },
     );
-    let mut map = nk::Overlay::new("world", base);
+    let marker = nk::DrawingArea::painted("current", "", (20., 20.), move |canvas, f| {
+        let center = (f.origin.0 + 10., f.origin.1 + 10.);
+        canvas.dot(center, 20., f.ink.selected);
+        canvas.dot(center, 10., nk_render::Color::WHITE);
+        canvas.dot(center, 7., f.ink.accent);
+    });
+    let mut map = nk::Overlay::new("world", base).layer_in(
+        [
+            px.clamp(10., width - 10.) - 10.,
+            py.clamp(10., height - 10.) - 10.,
+            20.,
+            20.,
+        ],
+        marker,
+    );
     for id in SHORTCUTS {
         let Some((i, n)) = find(id) else { continue };
         let country = &COUNTRIES[i];

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-use super::model::*;
 use super::region::*;
+use super::{atlas, location::Detection, model::*};
 use nk::{Ink, Node, Padding, Space, Type, Weight, WindowContent, WindowStyle, prelude::*};
 
 struct Page<'a> {
@@ -70,8 +70,88 @@ impl Page<'_> {
             .selected(Some(selected))
             .into()
     }
+    fn local_time(&self, zone: &Zone) -> Node {
+        let m = self.model;
+        let label = |id: &str, text: &str| nk::Label::new(id, text, self.style(Type::Body));
+        let button = |id: &str, text: &str| nk::Button::new(id, text, id, self.style(Type::Small));
+        let mut line = vec![
+            label("clock-label", "Hora local").into(),
+            label("time", &zone.time(jiff::Timestamp::now()))
+                .ink(Ink::Secondary)
+                .grow()
+                .into(),
+        ];
+        if m.online {
+            match m.detection {
+                Detection::Idle => line.push(
+                    button("detect", "Detectar mi ubicación")
+                        .tooltip("Consulta la zona horaria aproximada por IP en geoip.kde.org")
+                        .into(),
+                ),
+                Detection::Waiting => line.push(button("dismiss", "Cancelar detección").into()),
+                Detection::Failed => {
+                    line.push(label("failed", "Sin resultado").ink(Ink::Secondary).into());
+                    line.push(button("detect", "Reintentar").into());
+                }
+                Detection::Suggest(p) => {
+                    line = vec![
+                        label("suggestion", &format!("Sugerencia · {}", atlas::name(p)))
+                            .wrap()
+                            .grow()
+                            .into(),
+                        button("dismiss", "Descartar").into(),
+                        button("accept", "Usar")
+                            .appearance(nk::ButtonAppearance::Default)
+                            .into(),
+                    ];
+                }
+            }
+        }
+        nk::Row::new("clock", line)
+            .align(nk::Align::Center)
+            .gap(Space::S3)
+            .padding(Padding::symmetric(Space::S1, Space::S3))
+            .into()
+    }
     fn region(&self) -> Vec<Node> {
         let m = self.model;
+        if let Some(level) = m.zoom.last() {
+            let places = level.places();
+            let count = places.len();
+            return vec![
+                self.intro(
+                    "Elige tu zona horaria",
+                    "Pulsa un número para ampliar el grupo o un punto para elegir la zona.",
+                ),
+                nk::Column::new(
+                    "atlas-center",
+                    vec![
+                        level.draw(self.look, (m.region, m.zone)),
+                        nk::Label::new(
+                            "scale",
+                            format!("{count} zonas · Nivel {}", m.zoom.len()),
+                            self.style(Type::Small),
+                        )
+                        .ink(Ink::Secondary)
+                        .into(),
+                        nk::DropDown::new(
+                            "zone-list",
+                            "Zonas de este grupo",
+                            "zone-list",
+                            std::iter::once("Elegir de la lista".to_string())
+                                .chain(places.into_iter().map(atlas::name))
+                                .collect(),
+                            0,
+                        )
+                        .width(260.)
+                        .into(),
+                    ],
+                )
+                .align(nk::Align::Center)
+                .gap(Space::S3)
+                .into(),
+            ];
+        }
         let c = &COUNTRIES[m.region];
         let zone = &c.zones[m.zone];
         let row = |id: &str, title: &str, end: Node| -> Node {
@@ -103,7 +183,34 @@ impl Page<'_> {
         let header = nk::Column::new(
             "region-intro",
             vec![
-                map(zone, m.compact),
+                nk::Overlay::new(
+                    "map-tools",
+                    nk::Row::new("map-room", vec![map(zone, m.compact)])
+                        .padding(Padding::symmetric(Space::S1, Space::S10)),
+                )
+                .layer(
+                    nk::Align::End,
+                    nk::Align::Start,
+                    Padding::default(),
+                    nk::Button::with_child(
+                        "open-map",
+                        "Ampliar mapa",
+                        "open-map",
+                        nk::Row::new(
+                            "zoom-icon",
+                            vec![
+                                nk::Image::new("zoom-glyph", "nd-zoom-in", self.look.frame.icon)
+                                    .into(),
+                            ],
+                        )
+                        .align(nk::Align::Center)
+                        .justify(nk::Justify::Center),
+                    )
+                    .width(32.)
+                    .height(32.)
+                    .tooltip("Ampliar mapa"),
+                )
+                .into(),
                 nk::Label::new(
                     "heading",
                     "Región y teclado",
@@ -140,17 +247,7 @@ impl Page<'_> {
                         c.zones.iter().map(Zone::label).collect(),
                         m.zone,
                     ),
-                    row(
-                        "clock",
-                        "Hora local",
-                        nk::Label::new(
-                            "time",
-                            zone.time(jiff::Timestamp::now()),
-                            self.style(Type::Body),
-                        )
-                        .ink(Ink::Secondary)
-                        .into(),
-                    ),
+                    self.local_time(zone),
                 ],
             ),
             self.section(
@@ -440,6 +537,7 @@ impl Page<'_> {
             Run => p.run(),
         };
         let (label, action) = match model.step {
+            Region if !model.zoom.is_empty() => ("Cerrar mapa", "close-map"),
             Summary => ("Simular instalación", "next"),
             Run if model.progress == 100 => ("Volver al inicio", "welcome"),
             Run => ("Repetir", "repeat"),
@@ -469,7 +567,7 @@ impl Page<'_> {
             nk::Column::new(
                 "region-center",
                 vec![
-                    body.gap(if model.compact { Space::S2 } else { Space::S4 })
+                    body.gap(if model.compact { Space::S1 } else { Space::S3 })
                         .padding(Padding::symmetric(Space::S2, Space::S4))
                         .centered_width(632.)
                         .into(),

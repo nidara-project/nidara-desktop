@@ -147,3 +147,36 @@ fn regional_clock_uses_zone_rules_and_seasonal_offsets() {
         assert_eq!(madrid.time(date.parse().unwrap()), expected);
     }
 }
+
+#[test]
+fn zoom_back_close_and_list_selection_stay_in_region() {
+    use super::{atlas, region::find};
+    let now = Instant::now();
+    let mut m = Model::sample();
+    m.act("region", None, now);
+    m.act("open-map", None, now);
+    let world = m.zoom.last().unwrap();
+    let i = world
+        .pins
+        .iter()
+        .position(|pin| pin.places.len() > 1)
+        .unwrap();
+    let pin = format!("pin/{i}");
+    m.act(&pin, None, now);
+    assert_eq!(m.zoom.len(), 2);
+    m.act("back", None, now);
+    assert_eq!(m.zoom.len(), 1);
+    m.act("close-map", None, now);
+    assert!(m.zoom.is_empty());
+    assert_eq!((m.region, m.zone), find("Europe/Madrid").unwrap());
+    m.act("open-map", None, now);
+    let places = m.zoom[0].places();
+    let n = places
+        .iter()
+        .position(|p| atlas::zone(*p).id == "Atlantic/Canary")
+        .unwrap();
+    m.act("zone-list", Some(Value::Index(n + 1)), now);
+    assert_eq!((m.region, m.zone), places[n]);
+    assert!(m.zoom.is_empty());
+    assert_eq!(m.step, Step::Region);
+}

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Design fixture only. No devices, credentials, subprocesses or persistent state.
-use super::region::*;
+use super::{atlas::Level, location::Detection, region::*};
 use nk::{Value, assemblies::SidebarLayout};
 use std::time::{Duration, Instant};
 
@@ -73,6 +73,9 @@ pub struct Model {
     pub region: usize,
     pub zone: usize,
     pub compact: bool,
+    pub zoom: Vec<Level>,
+    pub online: bool,
+    pub detection: Detection,
     pub keyboard: usize,
     manual_keyboard: bool,
     pub variant: usize,
@@ -119,11 +122,15 @@ impl Model {
         changed
     }
     fn go(&mut self, step: Step, now: Instant) {
+        self.zoom.clear();
+        self.detection = Detection::Idle;
         self.step = step;
         self.started = (step == Run).then_some(now);
         self.progress = 0;
     }
     pub fn select_location(&mut self, country: usize, zone: usize) {
+        self.zoom.clear();
+        self.detection = Detection::Idle;
         self.region = country;
         self.zone = zone;
         if !self.manual_keyboard {
@@ -154,6 +161,45 @@ impl Model {
     pub fn act(&mut self, action: &str, value: Option<Value>, now: Instant) {
         let i = self.step.index();
         match (action, value) {
+            ("open-map", _) if self.step == Region && self.zoom.is_empty() => {
+                self.detection = Detection::Idle;
+                self.zoom.push(Level::world());
+            }
+            ("close-map", _) => self.zoom.clear(),
+            ("zone-list", Some(Value::Index(n))) if n > 0 => {
+                if let Some(level) = self.zoom.last()
+                    && let Some(&(i, z)) = level.places().get(n - 1)
+                {
+                    self.select_location(i, z);
+                }
+            }
+            (SidebarLayout::FORWARD, _) if !self.zoom.is_empty() => {}
+            ("back" | SidebarLayout::BACK, _) if !self.zoom.is_empty() => {
+                self.zoom.pop();
+            }
+            (key, _) if key.starts_with("pin/") => {
+                if let Some(pin) = key[4..]
+                    .parse::<usize>()
+                    .ok()
+                    .and_then(|i| self.zoom.last()?.pins.get(i))
+                {
+                    if let &[(country, zone)] = pin.places.as_slice() {
+                        self.select_location(country, zone);
+                    } else {
+                        self.zoom.push(Level::expand(&pin.places));
+                    }
+                }
+            }
+            ("detect", _) if self.step == Region && self.online && self.zoom.is_empty() => {
+                self.detection = Detection::Waiting
+            }
+            ("dismiss", _) => self.detection = Detection::Idle,
+            ("accept", _) => {
+                if let Detection::Suggest((i, n)) = self.detection {
+                    self.select_location(i, n);
+                }
+            }
+
             ("next" | SidebarLayout::FORWARD, _) if i + 1 < STEPS.len() => {
                 self.go(STEPS[i + 1], now)
             }
@@ -164,6 +210,7 @@ impl Model {
                 self.select_location(n, 0)
             }
             ("choose-zone", Some(Value::Index(n))) if n < COUNTRIES[self.region].zones.len() => {
+                self.detection = Detection::Idle;
                 self.zone = n
             }
             ("layout", Some(Value::Index(n))) if n < KEYBOARDS.len() => {

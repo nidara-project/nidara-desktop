@@ -15,4 +15,5 @@ nk-platform = { path = "../../toolkit/crates/nk-platform" }
 nk-render = { path = "../../toolkit/crates/nk-render" }
 nk-text = { path = "../../toolkit/crates/nk-text", features = ["system-fonts"] }
 nk-wayland = { path = "../../toolkit/crates/nk-wayland" }
+serde_json = "1"
 zbus = "5.19"

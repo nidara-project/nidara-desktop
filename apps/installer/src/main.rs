@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Independent, simulated Rust front end. The ISO still ships the GJS installer.
+mod atlas;
+mod location;
 mod model;
 mod pages;
 mod region;
@@ -20,6 +22,7 @@ struct Preview {
     exports: Exports,
     portal: Portal,
     model: Model,
+    location: location::Location,
     mark: nk_icons::Icon,
     reduced: bool,
     configured: bool,
@@ -38,6 +41,7 @@ impl Preview {
         refresh: bool,
     ) -> Result<()> {
         let old = self.model.step;
+        let depth = self.model.zoom.len();
         let now = Instant::now();
         let compact = surface.size().1 < 660;
         let rebuild = refresh || !actions.is_empty() || compact != self.model.compact;
@@ -49,10 +53,10 @@ impl Preview {
             && self
                 .model
                 .tick_logo(now, self.host.look().tokens.motion.slow, self.reduced);
-        if self.model.tick(now) || rebuild || logo {
+        if self.location.update(&mut self.model, now) || self.model.tick(now) || rebuild || logo {
             self.rebuild();
         }
-        if old != self.model.step {
+        if old != self.model.step || depth != self.model.zoom.len() {
             self.host.to_top();
         }
         self.host.commit(surface, |host| {
@@ -68,6 +72,8 @@ impl Application for Preview {
         let interval = self.host.poll_interval_ms();
         if self.configured && self.model.logo < 1. {
             interval.min(16)
+        } else if self.model.step == Step::Region {
+            interval.min(200)
         } else {
             interval
         }
@@ -132,6 +138,7 @@ fn main() -> Result<()> {
         exports,
         portal,
         model: Model::sample(),
+        location: location::Location::default(),
         mark,
         reduced: appearance.reduced_motion,
         configured: false,

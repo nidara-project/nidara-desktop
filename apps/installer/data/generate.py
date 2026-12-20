@@ -11,22 +11,20 @@ import sys
 
 out = Path(__file__).parent
 land = json.loads(Path(sys.argv[1]).read_text())
-# Sample a 120 x 48 equirectangular lattice. Keep the matching projection in region.rs.
-grid = [['.'] * 120 for _ in range(48)]
+# Horizontal coast crossings at quarter-degree intervals. The zoomed view
+# samples the same contours at any scale, including Antarctica.
+grid = [[] for _ in range(720)]
 for feature in land['features']:
     for ring in feature['geometry']['coordinates']:
-        if max(y for x, y in ring) < -60:
-            continue
-        for row, line in enumerate(grid):
-            lat = 85 - (row + .5) * 3
-            crossings = sorted(x + (lat-y)*(u-x)/(v-y)
-                               for (x,y),(u,v) in zip(ring, ring[1:])
-                               if (y > lat) != (v > lat))
-            for left, right in zip(crossings[::2], crossings[1::2]):
-                for col in range(120):
-                    if left <= (col + .5) * 3 - 180 < right:
-                        line[col] = '#' if line[col] == '.' else '.'
-(out/'land.txt').write_text(''.join(''.join(line)+'\n' for line in grid))
+        for (x,y),(u,v) in zip(ring, ring[1:]):
+            if y == v:
+                continue
+            for row in range(max(0,int((90-max(y,v))*4)), min(720,int((90-min(y,v))*4)+1)):
+                lat = 90 - (row+.5)/4
+                if (y > lat) != (v > lat):
+                    grid[row].append(round(100*(180+x+(lat-y)*(u-x)/(v-y))))
+assert all(len(line)%2==0 for line in grid)
+(out/'land.txt').write_text(''.join(','.join(map(str,sorted(line)))+'\n' for line in grid))
 
 def angle(s, digits):
     return int(s[:digits]) + int(s[digits:digits+2])/60 + int(s[digits+2:] or 0)/3600

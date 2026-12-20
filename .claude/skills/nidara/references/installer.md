@@ -47,17 +47,22 @@ throw inside `entireDiskConfig` is the last word, not the first.
 
 `apps/installer/` is the Rust workspace member `nidara-installer`. For now it is a
 simulation with a full-width welcome and six further pages. Continue shows Region and enables the step sidebar. Its model owns the sample data and
-the simulated clock. No system probes, credential collection or archinstall calls
+the simulated clock. No disk probes, credential collection or archinstall calls
 belong to this preview. The language choice describes the target in the summary.
-The preview itself is in Spanish. Region draws the offline Natural Earth dot mask
+The preview itself is in Spanish. Region draws the offline Natural Earth coastlines as dots
 with `DrawingArea` and places shortcut buttons in an `Overlay`. Refresh the mask and
 country-specific IANA zone points with `apps/installer/data/generate.py` (see its
 docstring). Every zone is selectable via the two lists. The local time uses Jiff
 with system tzdata. Keyboard choices are samples and the typing field uses the
-current layout. No GeoIP request is made by this Rust preview.
+current layout. The zoom map partitions overlapping reference points into groups.
+Each group can be expanded or selected from a list. Test every zone for reachability.
+While Region is open, read only NetworkManager's cached connectivity (nmcli,
+without `check`). Show detection only for `full`. Only a click requests a time zone
+over HTTPS from KDE GeoIP via curl. Validate it against the catalog and require
+confirmation. Tests inject responses without contacting a service.
 
 Build with `cd toolkit && cargo build --locked -p nidara-installer`. Unit tests
-exercise only the model. The same VM-only rule above applies to launching the
+exercise the model, map geometry and simulated network state. The same VM-only rule above applies to launching the
 preview. The ISO and the split PKGBUILD still use the GJS installer in
 `ui/installer/`. Do not replace it with this binary.
 
