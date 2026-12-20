@@ -166,7 +166,12 @@ sections `nk::Section::SPACING` apart. Avoid adding another inset inside the gro
 Settings builds every titled group with `section::section` and its note with
 `.footer(section::note(..))` (`apps/settings/src/section.rs`); each top-level piece of a
 page (a section, a card, a row of actions) stands `Section::SPACING` from the next.
-Display is the exception while its diagram and buttons hang under loose headings. Dialogs grow the body between header and responses. A resize reveals
+Display is the exception while its diagram and buttons hang under loose headings.
+`scripts/ci/kit-usage-check.mjs` holds the apps to the kit: no surface loop of their own
+(`nk::run_window`, `nk::run_shell_surface`), no reader role on a node they build (only the
+root's), no text sized by numbers (`TypeScale::style`), no empty `DrawingArea` as a spacer,
+no colour literal. The cases already there are in `kit-usage-baseline.json` and the list only
+shrinks: moving one onto the kit fails the check until `--update` lowers its line. Dialogs grow the body between header and responses. A resize reveals
 previously visible focus without changing modality or forcing a manually scrolled
 control back into view.
 
