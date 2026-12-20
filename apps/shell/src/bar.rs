@@ -19,7 +19,7 @@ use crate::menu::{Command, System};
 use crate::popup::Look;
 use crate::popup::{Outcome, Popup, held_menu};
 use nk_a11y::{Action, Bounds, Node, NodeId, Role, Tree};
-use nk_render::{Canvas, Color};
+use nk_render::Canvas;
 use nk_text::{Rect, TextBackend, TextStyle};
 use nk_wayland::{
     Application, Edges, Event, KeyboardMode, Material, Options, Pane, ShellSurfaceLevel,
@@ -2496,7 +2496,14 @@ pub(crate) fn widget_node(w: Widget, s: &crate::status::Status) -> (String, Stri
 /// The battery glyph: `nd-battery-symbolic.svg` redrawn (24-unit grid; body 1,6
 /// 18.5×12 r2 stroke 2, nub 22,9 2×6), filled in proportion to the charge — green on AC,
 /// red at 15 % and below (the semantic status colours, never the accent).
-pub(crate) fn paint_battery(c: &mut Canvas, r: Rect, b: crate::status::Battery) {
+/// The battery glyph in the skin's inks: the outline in its text, the charge in its text, its
+/// success while charging and its danger when low.
+pub(crate) fn paint_battery(
+    c: &mut Canvas,
+    r: Rect,
+    b: crate::status::Battery,
+    inks: &nk::InkStyle,
+) {
     const LOW: f64 = 0.15;
     let (x0, y0) = (f64::from(r.x), f64::from(r.y));
     let u = |n: f64| n * f64::from(r.width) / 24.;
@@ -2506,7 +2513,7 @@ pub(crate) fn paint_battery(c: &mut Canvas, r: Rect, b: crate::status::Battery) 
         width: u(w) as f32,
         height: u(h) as f32,
     };
-    let solid = ink(0.9);
+    let solid = inks.primary.multiply_alpha(0.9);
     // The stroke straddles the path: its outer edge is a unit outside it.
     c.rounded_ring(at(0., 5., 20.5, 14.), u(3.), u(2.), solid);
     c.rounded_rect(at(22., 9., 2., 6.), u(1.), solid);
@@ -2515,16 +2522,11 @@ pub(crate) fn paint_battery(c: &mut Canvas, r: Rect, b: crate::status::Battery) 
     let fill = inner * b.fraction;
     if u(fill) > 0.5 {
         let color = if b.charging {
-            Color::new([
-                0x30 as f32 / 255.,
-                0xd1 as f32 / 255.,
-                0x58 as f32 / 255.,
-                0.95,
-            ])
+            inks.success.with_alpha(0.95)
         } else if b.fraction <= LOW {
-            Color::new([1., 0x3b as f32 / 255., 0x30 as f32 / 255., 0.95])
+            inks.danger.with_alpha(0.95)
         } else {
-            ink(1.)
+            inks.primary
         };
         c.rounded_rect(
             at(2. + gap, 7. + gap, fill, 10. - 2. * gap),
@@ -2532,10 +2534,6 @@ pub(crate) fn paint_battery(c: &mut Canvas, r: Rect, b: crate::status::Battery) 
             color,
         );
     }
-}
-
-fn ink(alpha: f32) -> Color {
-    Color::new([1., 1., 1., alpha])
 }
 
 fn rect(r: [f64; 4]) -> Rect {

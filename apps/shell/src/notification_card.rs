@@ -4,7 +4,7 @@
 //! itself is the kit's (`nk::assemblies::NotificationCard`): the centre's (`nc_view.rs`) and the banners'
 //! (`banner_view.rs`).
 use crate::{notifications::Banner, popup::Look};
-use nk_render::{Canvas, Color};
+use nk_render::Canvas;
 use nk_text::{Rect, TextStyle};
 use std::{collections::HashMap, sync::Arc};
 use unicode_segmentation::UnicodeSegmentation;
@@ -225,7 +225,11 @@ pub(crate) fn text(
     }
     let painted = crate::cc::lay_out(look, &out, style, r[2].max(1.) as f32).and_then(|layout| {
         c.clip(rect(r));
-        let result = c.layout(&layout, (r[0] as f32, r[1] as f32), ink(alpha));
+        let result = c.layout(
+            &layout,
+            (r[0] as f32, r[1] as f32),
+            look.window.tokens.look.primary.multiply_alpha(alpha),
+        );
         c.pop_clip();
         result
     });
@@ -243,9 +247,6 @@ fn rect(r: [f64; 4]) -> Rect {
         width: r[2] as f32,
         height: r[3] as f32,
     }
-}
-fn ink(a: f32) -> Color {
-    Color::new([1., 1., 1., a])
 }
 
 #[cfg(test)]

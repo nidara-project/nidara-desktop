@@ -222,6 +222,8 @@ pub struct InkStyle {
     pub danger: Color,
     /// What warns without being wrong (`--nidara-warning`): an inline warning.
     pub warning: Color,
+    /// Something good, whatever the accent (`--nidara-success`): a battery charging.
+    pub success: Color,
 }
 impl InkStyle {
     /// From one colour set (`nk_platform::colors`) (the caller picks it: accent, mode, reduce
@@ -245,6 +247,7 @@ impl InkStyle {
             disabled: token("--nidara-text-disabled")?,
             danger: token("--nidara-danger")?,
             warning: token("--nidara-warning")?,
+            success: token("--nidara-success")?,
         })
     }
     pub fn ink(&self, ink: crate::Ink) -> Color {
@@ -255,6 +258,7 @@ impl InkStyle {
             crate::Ink::Disabled => self.disabled,
             crate::Ink::Warning => self.warning,
             crate::Ink::Danger => self.danger,
+            crate::Ink::Success => self.success,
         }
     }
 }

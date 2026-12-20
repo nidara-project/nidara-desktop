@@ -170,7 +170,8 @@ Display is the exception while its diagram and buttons hang under loose headings
 `scripts/ci/kit-usage-check.mjs` holds the apps to the kit: no surface loop of their own
 (`nk::run_window`, `nk::run_shell_surface`), no reader role on a node they build (only the
 root's), no text sized by numbers (`TypeScale::style`), no empty `DrawingArea` as a spacer,
-no colour literal. The cases already there are in `kit-usage-baseline.json` and the list only
+no colour literal (a painter takes `DrawingAreaFrame::ink`, a shell painter the look's
+`window.tokens.look`: `primary` for the skin's text, `danger`, `warning`, `success`). The cases already there are in `kit-usage-baseline.json` and the list only
 shrinks: moving one onto the kit fails the check until `--update` lowers its line. Dialogs grow the body between header and responses. A resize reveals
 previously visible focus without changing modality or forcing a manually scrolled
 control back into view.

@@ -12,7 +12,7 @@ use crate::bar::{Item, Widget};
 use crate::barmodel::{self as m, Dot};
 use nk::prelude::Widget as _;
 use nk_a11y::{NodeId, Tree};
-use nk_render::{Canvas, Color};
+use nk_render::Canvas;
 use nk_text::{Rect, TextStyle};
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
@@ -172,7 +172,7 @@ fn button(item: Item, b: [f64; 4], c: &Content<'_>) -> nk::Node {
         let dots = c.dots.to_vec();
         let slot =
             nk::DrawingArea::painted(format!("{key}/dots"), "", (b[2], b[3]), move |canvas, f| {
-                paint_dots(canvas, f.origin, &dots)
+                paint_dots(canvas, f.origin, &dots, &f.ink)
             });
         return nk::Button::with_child(&*key, name, &*key, slot)
             .description(description)
@@ -220,7 +220,7 @@ fn button(item: Item, b: [f64; 4], c: &Content<'_>) -> nk::Node {
                 (m::ICON, m::ICON),
                 move |canvas, f| {
                     if let Some(battery) = battery {
-                        crate::bar::paint_battery(canvas, rect(f.origin, m::ICON), battery);
+                        crate::bar::paint_battery(canvas, rect(f.origin, m::ICON), battery, &f.ink);
                     }
                 },
             )
@@ -253,7 +253,7 @@ fn button(item: Item, b: [f64; 4], c: &Content<'_>) -> nk::Node {
 }
 
 /// The dots, centred in the island's capsule from `origin`.
-fn paint_dots(c: &mut Canvas, origin: (f64, f64), dots: &[Dot]) {
+fn paint_dots(c: &mut Canvas, origin: (f64, f64), dots: &[Dot], inks: &nk::InkStyle) {
     let mut x = origin.0 + m::PILL_PAD;
     let y = origin.1 + (m::CAPSULE_H - m::DOT) / 2.;
     for d in dots {
@@ -270,7 +270,7 @@ fn paint_dots(c: &mut Canvas, origin: (f64, f64), dots: &[Dot]) {
                 height: m::DOT as f32,
             },
             m::DOT / 2.,
-            Color::new([1., 1., 1., alpha]),
+            inks.primary.multiply_alpha(alpha),
         );
         x += wd + m::DOT_GAP;
     }

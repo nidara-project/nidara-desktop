@@ -31,11 +31,9 @@
     "apps/shell/src/launcher.rs": 1
   },
   "colour-in-code": {
-    "apps/shell/src/bar_row.rs": 1,
-    "apps/shell/src/bar.rs": 4,
-    "apps/shell/src/cc.rs": 2,
+    "apps/shell/src/bar.rs": 1,
+    "apps/shell/src/cc.rs": 1,
     "apps/shell/src/ccedit.rs": 1,
-    "apps/shell/src/material.rs": 1,
-    "apps/shell/src/notification_card.rs": 1
+    "apps/shell/src/material.rs": 1
   }
 }
