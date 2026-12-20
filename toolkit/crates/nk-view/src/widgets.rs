@@ -42,6 +42,11 @@ pub trait Widget: Into<Node> + Sized {
     fn row_floor(self) -> Self {
         self.map(Node::row_floor)
     }
+    /// Room kept around it in logical pixels, from a surface's own measured tokens
+    /// (`Node::margin_resolved`).
+    fn margin_resolved(self, top: f64, right: f64, bottom: f64, left: f64) -> Self {
+        self.map(|n| n.margin_resolved(top, right, bottom, left))
+    }
     /// Decoration: laid out and drawn, but no reader node of its own.
     fn presentational(self) -> Self {
         self.map(Node::presentational)

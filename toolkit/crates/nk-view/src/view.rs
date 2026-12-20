@@ -795,6 +795,13 @@ impl Node {
         self.place.margin = Margin::Spacing(margin);
         self
     }
+    /// Room kept around it in logical pixels, top, right, bottom, left: for a surface's own
+    /// measured tokens the spacing scale has no step for (a lock screen's clock from the top,
+    /// a panel's inset). Never a strut: a `DrawingArea` is a slot something is painted in.
+    pub fn margin_resolved(mut self, top: f64, right: f64, bottom: f64, left: f64) -> Self {
+        self.place.margin = Margin::Resolved([top, right, bottom, left]);
+        self
+    }
     /// Room kept around it in logical pixels, for already resolved component tokens.
     pub(crate) fn margin_px(mut self, vertical: f64, horizontal: f64) -> Self {
         self.place.margin = Margin::Resolved([vertical, horizontal, vertical, horizontal]);

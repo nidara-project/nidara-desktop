@@ -24,11 +24,9 @@
     "apps/shell/src/nc_view.rs": 1
   },
   "spacer-drawing-area": {
-    "apps/lockscreen/src/surface.rs": 1,
     "apps/shell/src/cc.rs": 5,
     "apps/shell/src/ccdetail.rs": 2,
-    "apps/shell/src/ccedit.rs": 1,
-    "apps/shell/src/launcher.rs": 1
+    "apps/shell/src/ccedit.rs": 1
   },
   "colour-in-code": {
     "apps/shell/src/bar.rs": 1,

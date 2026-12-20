@@ -335,7 +335,6 @@ impl Launcher {
         let s = self.style()?;
         let look = self.look.as_ref()?;
         let text = |k: &'static str| look.text_of(&Label::Key(k));
-        let strut = |k: &str, px: f64| -> Node { nk::DrawingArea::new(k, px).into() };
         let (top, side, bottom) = l.pad;
         let body: Node = if self.shown.is_empty() && self.answered.is_some() {
             nk::Column::new(
@@ -379,20 +378,16 @@ impl Launcher {
                 .width(l.grid[2])
                 .into()
         };
+        // The grid's measured insets are its margins (`IconGridLayout::pad`).
         let content = nk::Column::new(
             "content",
             vec![
-                strut("content/top", top),
                 nk::Row::new(
                     "content/row",
-                    vec![
-                        strut("content/left", side),
-                        body,
-                        strut("content/right", side),
-                    ],
+                    vec![body.margin_resolved(0., side, 0., side)],
                 )
+                .margin_resolved(top, 0., bottom, 0.)
                 .into(),
-                strut("content/bottom", bottom),
             ],
         );
         let list = nk::Scroll::new(LIST, content).floating_top(top);
@@ -412,11 +407,11 @@ impl Launcher {
         let over = nk::Column::new(
             "apps/top",
             vec![
-                strut("apps/top/inset", s.inset_top),
                 nk::Row::new(
                     "apps/top/row",
-                    vec![strut("apps/top/left", s.inset_side), search],
+                    vec![search.margin_resolved(0., 0., 0., s.inset_side)],
                 )
+                .margin_resolved(s.inset_top, 0., 0., 0.)
                 .into(),
             ],
         );

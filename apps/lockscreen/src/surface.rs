@@ -432,22 +432,24 @@ impl LockView {
         let types = &self.kit.look().types;
         let shared = self.world.shared.lock().unwrap();
         let (date, time) = self.moment();
-        let strut = |k: &str, px: f64| -> Node { nk::DrawingArea::new(k, px).into() };
+        // The measured room between the pieces is each one's margin (`m.*`, from its tokens).
+        let above = |n: Node, px: f64| n.margin_resolved(px, 0., 0., 0.);
         let mut children: Vec<Node> = vec![
-            strut("lock/top", m.clock_top),
-            nk::Label::new(
-                "lock/date",
-                date,
-                types.style(Type::Title3, Weight::Semibold),
-            )
-            .into(),
+            above(
+                nk::Label::new(
+                    "lock/date",
+                    date,
+                    types.style(Type::Title3, Weight::Semibold),
+                )
+                .into(),
+                m.clock_top,
+            ),
             nk::Label::new("lock/clock", time, types.display()).into(),
         ];
         // D5: what is playing, under the clock of the screen that has the field, with its
         // three buttons. No cover, no card: the text and the glyphs on the veil.
         if let (true, Some(now)) = (self.active, shared.media.as_ref()) {
-            children.push(strut("lock/media-gap", m.field_gap));
-            children.push(media_view(now, types, m.field));
+            children.push(above(media_view(now, types, m.field), m.field_gap));
         }
         children.push(nk::Spacer::new("lock/above").into());
         if self.active {
@@ -461,15 +463,15 @@ impl LockView {
                     .mark(open)
                     .into(),
             );
-            children.push(strut("lock/name-gap", m.name_gap));
-            children.push(
+            children.push(above(
                 nk::Label::new(
                     "lock/name",
                     user.name.clone(),
                     types.style(Type::Title3, Weight::Semibold),
                 )
                 .into(),
-            );
+                m.name_gap,
+            ));
             if open {
                 children.push(
                     nk::Label::new(
@@ -481,7 +483,7 @@ impl LockView {
                     .into(),
                 );
             }
-            children.push(strut("lock/field-gap", m.field_gap));
+
             // D7: the one thing of glass here is the field, made of glass in its own shape
             // (`.glass()`), so its glass, its button's washes and its focus ring share one
             // outline.
@@ -500,7 +502,7 @@ impl LockView {
                     .revealed(self.revealed)
                     .glass()
                     .into();
-            children.push(entry.width(m.field));
+            children.push(above(entry.width(m.field), m.field_gap));
             let body = types.style(Type::Body, Weight::Regular);
             // What the attempt said and the Caps Lock warning keep their room when empty, so
             // the avatar, the name and the field never move when one comes or goes.
@@ -524,18 +526,17 @@ impl LockView {
             if caps.is_empty() {
                 caps_label = caps_label.presentational();
             }
-            children.push(strut("lock/said-gap", m.line_gap));
-            children.push(
+            children.push(above(
                 nk::Column::new("lock/said-box", vec![said_label.into(), caps_label.into()])
                     .gap(Space::S1)
                     .align(Align::Center)
                     .width(m.field)
                     .into(),
-            );
+                m.line_gap,
+            ));
             // L1: the other people under the field, each their picture and name, a press away.
             if shared.login && shared.users.len() > 1 {
-                children.push(strut("lock/others-gap", m.others_gap));
-                children.push(others(&shared, types, m));
+                children.push(above(others(&shared, types, m), m.others_gap));
             }
             children.push(nk::Spacer::new("lock/below").into());
             if !shared.login {
@@ -567,7 +568,10 @@ impl LockView {
         } else {
             children.push(nk::Spacer::new("lock/below").into());
         }
-        children.push(strut("lock/bottom", m.power_bottom));
+        // The power row, or the room where it would be, keeps its measure from the bottom.
+        if let Some(last) = children.pop() {
+            children.push(last.margin_resolved(0., 0., m.power_bottom, 0.));
+        }
         let screen: Node = nk::Column::new("lock", children)
             .align(Align::Center)
             .width(f64::from(self.size.0))
