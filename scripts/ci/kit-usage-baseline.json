@@ -16,12 +16,9 @@
     "apps/shell/src/ccedit.rs": 3
   },
   "hand-text-style": {
-    "apps/shell/src/bar.rs": 1,
     "apps/shell/src/cc.rs": 4,
-    "apps/shell/src/ccdetail.rs": 1,
-    "apps/shell/src/ccedit.rs": 3,
-    "apps/shell/src/dock.rs": 2,
-    "apps/shell/src/nc_view.rs": 1
+    "apps/shell/src/ccedit.rs": 2,
+    "apps/shell/src/dock.rs": 2
   },
   "spacer-drawing-area": {
     "apps/lockscreen/src/surface.rs": 1,

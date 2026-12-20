@@ -272,10 +272,10 @@ impl Editor {
         look: Option<&Look>,
         base: &TextStyle,
     ) -> (Node, Option<Node>) {
-        let style = TextStyle {
-            size: 13.,
-            ..base.clone()
-        };
+        let style = look.map_or_else(
+            || base.clone(),
+            |l| l.window.types.style(nk::Type::Small, nk::Weight::Regular),
+        );
         let label = |key: &str, t: String| {
             nk::Row::new(
                 format!("{key}/row"),

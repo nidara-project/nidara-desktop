@@ -208,20 +208,13 @@ pub struct Model<'a> {
     pub today: Option<i32>,
     pub now: u64,
     pub text: &'a TextStyle,
+    /// The kit's type scale: every text here is one of its steps.
+    pub types: &'a nk::TypeScale,
     pub strings: &'a Strings,
     pub weekdays: &'a [String],
     pub month_name: &'a str,
     /// Why the last bulk dismissal failed; empty when it did not.
     pub error: &'a str,
-}
-
-fn style(base: &TextStyle, size: f32, weight: f32) -> TextStyle {
-    TextStyle {
-        size,
-        weight,
-        line_height: 1.35,
-        ..base.clone()
-    }
 }
 
 fn ghosts(count: usize) -> usize {
@@ -251,7 +244,7 @@ impl View {
                                     nk::Label::new(
                                         "empty/text",
                                         &m.strings.empty,
-                                        style(m.text, 13., 400.),
+                                        m.types.style(nk::Type::Small, nk::Weight::Regular),
                                     )
                                     .ink(Ink::Secondary)
                                     .into(),
@@ -378,10 +371,14 @@ impl View {
                 nk::Row::new(
                     "error/row",
                     vec![
-                        nk::Label::new("error", m.error, style(m.text, 12., 400.))
-                            .lines(2)
-                            .ink(Ink::Secondary)
-                            .into(),
+                        nk::Label::new(
+                            "error",
+                            m.error,
+                            m.types.style(nk::Type::Caption, nk::Weight::Regular),
+                        )
+                        .lines(2)
+                        .ink(Ink::Secondary)
+                        .into(),
                     ],
                 )
                 .justify(nk::Justify::Center)
@@ -406,7 +403,7 @@ impl View {
                                         nk::Label::new(
                                             "clear/text",
                                             &m.strings.clear_all,
-                                            style(m.text, 13., 400.),
+                                            m.types.style(nk::Type::Small, nk::Weight::Regular),
                                         )
                                         .into(),
                                     ],
@@ -449,7 +446,7 @@ impl View {
     }
 
     fn calendar(&self, m: &Model<'_>) -> Node {
-        let body = style(m.text, 13., 400.);
+        let body = m.types.style(nk::Type::Small, nk::Weight::Regular);
         let nav = |key: &str, name: &str, icon: &str| {
             nk::Button::with_child(
                 format!("cal/{key}"),
@@ -465,9 +462,13 @@ impl View {
         let header = nk::Row::new(
             "cal/header",
             vec![
-                nk::Label::new("cal/month", m.month_name, style(m.text, 15., 700.))
-                    .grow()
-                    .into(),
+                nk::Label::new(
+                    "cal/month",
+                    m.month_name,
+                    m.types.style(nk::Type::Subtitle, nk::Weight::Bold),
+                )
+                .grow()
+                .into(),
                 nav(
                     "previous",
                     &crate::i18n::text("shell.nc.previous-month"),
@@ -583,14 +584,18 @@ impl View {
                 nk::Row::new(
                     format!("g:{key}/row"),
                     vec![
-                        nk::Label::new(format!("g:{key}/name"), name, style(m.text, 13., 700.))
-                            .lines(1)
-                            .grow()
-                            .into(),
+                        nk::Label::new(
+                            format!("g:{key}/name"),
+                            name,
+                            m.types.style(nk::Type::Small, nk::Weight::Bold),
+                        )
+                        .lines(1)
+                        .grow()
+                        .into(),
                         nk::Label::new(
                             format!("g:{key}/count"),
                             list.len().to_string(),
-                            style(m.text, 11., 600.),
+                            m.types.style(nk::Type::Mini, nk::Weight::Semibold),
                         )
                         .ink(Ink::Secondary)
                         .into(),
@@ -839,9 +844,13 @@ impl View {
         self.width = cards[2];
         let weekdays = nc::weekday_labels();
         let history = self.history.clone();
+        let Some(types) = view.types().cloned() else {
+            return;
+        };
         let tree = self.tree(
             view,
             &Model {
+                types: &types,
                 history: &history,
                 year,
                 month,

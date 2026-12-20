@@ -40,7 +40,6 @@ const LEFT_BUTTON: u32 = 0x110;
 const RIGHT_BUTTON: u32 = 0x111;
 const MIDDLE_BUTTON: u32 = 0x112;
 const ESCAPE: u32 = 0xff1b;
-const TEXT_SIZE: f32 = 12.;
 
 /// What the hub tells one bar.
 #[derive(Clone, Debug, Default)]
@@ -451,9 +450,13 @@ impl Bar {
     }
 
     fn style(&self) -> Option<TextStyle> {
-        let mut s = self.look.as_ref()?.base.clone();
-        s.size = TEXT_SIZE;
-        Some(s)
+        Some(
+            self.look
+                .as_ref()?
+                .window
+                .types
+                .style(nk::Type::Caption, nk::Weight::Regular),
+        )
     }
 
     /// A text's width as drawn.
