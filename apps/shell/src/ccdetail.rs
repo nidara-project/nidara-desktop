@@ -235,13 +235,6 @@ fn value_text(action: &Option<Action>, v: f64) -> String {
         format!("{v:.0}")
     }
 }
-fn sized(base: &TextStyle, size: f32) -> TextStyle {
-    TextStyle {
-        size,
-        line_height: 1.3,
-        ..base.clone()
-    }
-}
 impl Detail {
     pub fn new(page: &'static str, generation: u64) -> Self {
         Self {
@@ -292,8 +285,7 @@ impl Detail {
         }
         let labels: Vec<String> = self.rows.iter().map(|r| r.label(Some(look))).collect();
         let remove = super::edit::Editor::action_label("Remove", Some(look));
-        let style = look.base.clone();
-        self.lay(view, &mut look.text, &style, &labels, &remove, panel);
+        self.lay(view, &mut look.text, &labels, &remove, panel);
     }
     fn model(&mut self, status: &Status) {
         let mut rows = rows(self.page, status, self.mode, self.audio);
@@ -361,10 +353,10 @@ impl Detail {
     }
 
     /// The view: one control per row, in a region that scrolls when the output is short.
-    fn tree(&self, style: &TextStyle, labels: &[String], remove: &str) -> nk::Node {
-        use nk::{Corner, Ink, Node, Padding, Radius, Role, Space};
-        let body = sized(style, TEXT);
-        let small = sized(style, SMALL);
+    fn tree(&self, types: &nk::TypeScale, labels: &[String], remove: &str) -> nk::Node {
+        use nk::{Corner, Ink, Node, Padding, Radius, Role, Space, Type, Weight};
+        let body = types.style(Type::Body, Weight::Regular);
+        let small = types.style(Type::Caption, Weight::Regular);
         let rows = self
             .rows
             .iter()
@@ -501,15 +493,14 @@ impl Detail {
         &mut self,
         view: &mut HostView,
         text: &mut dyn nk_text::TextBackend,
-        style: &TextStyle,
         labels: &[String],
         remove: &str,
         panel: [f64; 4],
     ) {
-        if view.tokens().is_none() {
+        let Some(types) = view.types().cloned() else {
             return;
-        }
-        let tree = self.tree(style, labels, remove);
+        };
+        let tree = self.tree(&types, labels, remove);
         let room = (self.max_height - panel[1]).max(ROW_MIN);
         let mut bounds = [panel[0], panel[1], panel[2], room];
         view.show(&tree, bounds, self.scale, text);
@@ -1676,14 +1667,7 @@ mod tests {
         let mut text =
             nk_text::ParleyBackend::new(Arc::new(nk_text::FontSet::discover_required().unwrap()))
                 .unwrap();
-        d.m.lay(
-            d.host.view_mut(d.id),
-            &mut text,
-            &TextStyle::default(),
-            &labels,
-            "Remove",
-            panel,
-        );
+        d.m.lay(d.host.view_mut(d.id), &mut text, &labels, "Remove", panel);
         true
     }
     fn status() -> Status {
