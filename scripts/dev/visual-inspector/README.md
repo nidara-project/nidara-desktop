@@ -308,17 +308,26 @@ user's. On Time field a separate step requests AT-SPI focus on 29 February
 window.
 The initial page can leave Calendar below the viewport.
 
-Combine the three output directories in a new private report:
+`--settings` opens the real Settings (`nidara-settings-view`, built with
+`--features visual-inspector`; `NK_SETTINGS_BIN` overrides it) on every page of
+`apps/settings/pages.json`, at 1× and 1.25×, over a Config1 of the private run's own
+(`nidara-sessiond --config`; `NK_SESSIOND_BIN` overrides it) and a synthetic home.
+Samples are named `settings.<id>`, a slash in the id becoming a dot. No system
+service answers there, so the network, Bluetooth, sound and apps pages show their
+unavailable states. A page Settings answers it does not draw is left out of the run,
+named in its log and in `undrawn.json`, and the suite counts it missing.
+
+Combine the four output directories in a new private report:
 
 ```sh
 python3 -B -m unittest discover -s scripts/dev/visual-inspector
 python3 -B scripts/dev/visual-inspector/review.py --check-suite \
-    --out "$NEW_REPORT" "$KIT_RUN" "$LISTS_RUN" "$SURFACES_RUN"
+    --out "$NEW_REPORT" "$KIT_RUN" "$LISTS_RUN" "$SURFACES_RUN" "$SETTINGS_RUN"
 ```
 
 Add `--baseline "$PREVIOUS_REPORT"` to compare observations. The suite
-checks every Gallery page at 1× and 1.25× with its extra steps, 6 list and
-39 surface samples.
+checks every Gallery page at 1× and 1.25× with its extra steps, every Settings
+page at both scales, 6 list and 39 surface samples.
 It runs the pixel probes and writes the report before exiting with status
 1 for gaps. Missing geometry, missing captures, skipped agent probes and
 missing Records evidence are distinct. Omit `--check-suite` for partial

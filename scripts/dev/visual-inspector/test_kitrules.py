@@ -57,6 +57,15 @@ class Geometry(unittest.TestCase):
         self.assertEqual([(f['ref'], f['delta']) for f in findings], [('kit/page/b', 20)])
 
 
+    def test_text_a_person_should_never_read(self):
+        names = ['Lets `nidara-mcp` serve tools', 'en_US.UTF-8', 'es_ES', '1.00',
+                 'English (United States)', 'Text size 100%', 'Version 0.14.1', 'mail_to']
+        nodes = [dict(ref=str(i), name=n) for i, n in enumerate(names)]
+        findings = []
+        k.raw_text(nodes, findings)
+        self.assertEqual([names[int(f['ref'])] for f in findings], names[:4])
+
+
 class Pixels(unittest.TestCase):
     def test_an_icon_slot_with_nothing_in_it(self):
         drawn = {(x, y): (230, 230, 230) for x in range(24, 30) for y in range(4, 10)}

@@ -41,7 +41,9 @@ count unpublished rows as missing agent controls. Agent coverage requires
 an observed response from the permission-checked helper.
 `--kit` inspects every Gallery page, read from `toolkit/gallery/src/pages.rs`: a page added
 there is covered with no edit to the inspector. Combine the private reports with
-`python3 -B scripts/dev/visual-inspector/review.py --check-suite --out NEW_DIR KIT_RUN LISTS_RUN SURFACES_RUN`.
+`python3 -B scripts/dev/visual-inspector/review.py --check-suite --out NEW_DIR KIT_RUN LISTS_RUN SURFACES_RUN SETTINGS_RUN`.
+`--settings` does the same for the real Settings: every page of `apps/settings/pages.json`, over the
+private run's own Config1, so a new Settings page is inspected too.
 The suite runs pixel probes and writes coverage.json even for an incomplete
 inventory. Agent measurements and visual acceptance remain separate.
 The HTML links each occurrence to its sample. Group by unique Kit key within a

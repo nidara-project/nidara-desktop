@@ -4,6 +4,8 @@
 Never take page names from the CLI. A page added to the Gallery is inspected without
 editing this file, so the review cannot silently fall behind the kit.
 """
+import json
+import os
 import re
 from pathlib import Path
 
@@ -14,6 +16,15 @@ _TABLE = re.search(r'pub const PAGES: \[[^\]]*\] = \[(.*?)\n\];', _SOURCE.read_t
 GALLERY = {page: title for page, title in
            re.findall(r'\(\s*"([a-z-]+)",\s*"([^"]+)",\s*"nd-', _TABLE)
            if page not in LIST_PAGES}
+# Every page Settings has, from its own pages.json, titled in English as its window shows
+# them in the private run. Sample names are `settings.<id>`: a page id may hold a slash.
+_ROOT = Path(__file__).resolve().parents[3]
+_EN = Path(os.environ.get('NK_SETTINGS_DATA', _ROOT / 'build/settings-data')) / 'i18n/en.json'
+_STRINGS = json.loads(_EN.read_text()) if _EN.exists() else {}
+SETTINGS_IDS = {'settings.' + p['id'].replace('/', '.'): p['id']
+                for p in json.loads((_ROOT / 'apps/settings/pages.json').read_text())}
+SETTINGS = {name: _STRINGS.get(p['label'], p['label'])
+            for name, p in zip(SETTINGS_IDS, json.loads((_ROOT / 'apps/settings/pages.json').read_text()))}
 SCALES = (1, 1.25)
 SURFACE_SCALES = (*SCALES, 2)
 LEAP_DAY = '2024-02-29'
@@ -40,6 +51,8 @@ def expected():
             yield 'kit', page, scale
         for page in ('list', 'list/end', 'list/home'):
             yield 'lists', page, scale
+        for page in SETTINGS:
+            yield 'settings', page, scale
     for scale in SURFACE_SCALES:
         for base in ('auth', 'settings'):
             for suffix in ('', '/resize', '/pointer', '/keyboard', '-long', '-long-dark'):
@@ -64,7 +77,7 @@ def inventory(samples):
         if (not sample.get('image') or not sample['nodes']
                 or sample.get('step') != (page.partition('/')[2] or 'initial')):
             row['missing'].append('capture')
-        if mode in ('kit', 'surfaces') and not (sample.get('kit') or {}).get('views', {}).get('page'):
+        if mode in ('kit', 'surfaces', 'settings') and not (sample.get('kit') or {}).get('views', {}).get('page'):
             row['missing'].append('kit')
         if page == 'time/calendar' and not calendar_ready(sample['nodes']):
             row['missing'].append('calendar')
