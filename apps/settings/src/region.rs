@@ -8,7 +8,7 @@
 //! - Language and regional format are ordinary Config1 rows. A language that needs a
 //!   missing input engine goes through the package install before it is applied (#703).
 use crate::{Value, exports::Exports, session::Session};
-use nk::{Ink, Node, Type, TypeScale, Weight};
+use nk::{Ink, Node, Padding, Space, Type, TypeScale, Weight};
 use std::process::Command;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
@@ -285,30 +285,25 @@ impl Region {
             None => e.text("settings.region.tz.active.desc")?,
         };
         let mut nodes = vec![
-            nk::Label::new(
+            crate::section::section(
                 "region/tz/title",
                 e.text("settings.region.tz.group")?,
-                types.style(Type::Body, Weight::Medium),
-            )
-            .into(),
-            nk::Group::new(
                 "region/tz/group",
-                nk::Column::new(
-                    "region/tz/rows",
-                    vec![
-                        nk::ListRow::new(
-                            "region/tz/active",
-                            e.text("settings.region.tz.active")?,
-                            body(),
-                        )
-                        .subtitle(subtitle, small())
-                        .trailing(
-                            nk::Label::new("region/tz/active/value", active, body())
-                                .ink(Ink::Secondary),
-                        )
-                        .into(),
-                    ],
-                ),
+                "region/tz/rows",
+                vec![
+                    nk::ListRow::new(
+                        "region/tz/active",
+                        e.text("settings.region.tz.active")?,
+                        body(),
+                    )
+                    .subtitle(subtitle, small())
+                    .trailing(
+                        nk::Label::new("region/tz/active/value", active, body())
+                            .ink(Ink::Secondary),
+                    )
+                    .into(),
+                ],
+                types,
             )
             .into(),
         ];
@@ -368,16 +363,24 @@ impl Region {
                 .into(),
             );
         }
+        // Under the section as its footer would be, inset like its heading.
+        let inset = Some(Space::S3);
         nodes.push(
-            nk::Label::new(
+            Node::from(crate::section::note(
                 "region/tz/footer",
                 e.text("settings.region.tz.search.desc")?,
                 small(),
-            )
-            .ink(Ink::Dim)
-            .into(),
+            ))
+            .margin(Padding {
+                left: inset,
+                right: inset,
+                ..Padding::default()
+            }),
         );
-        Ok(nodes)
+        // The section, the search that changes it and the search's note are one block.
+        Ok(vec![
+            nk::Column::new("region/tz", nodes).gap(Space::S2).into(),
+        ])
     }
 }
 

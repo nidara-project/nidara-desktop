@@ -642,17 +642,13 @@ fn group(
     e: &Exports,
 ) -> Result<(), String> {
     rows.push(
-        nk::Label::new(
+        crate::section::section(
             format!("{key}/title"),
             e.text(title)?,
-            types.style(Type::Body, Weight::Medium),
-        )
-        .into(),
-    );
-    rows.push(
-        nk::Group::new(
             format!("{key}/group"),
-            nk::Column::new(format!("{key}/rows"), items),
+            format!("{key}/rows"),
+            items,
+            types,
         )
         .into(),
     );

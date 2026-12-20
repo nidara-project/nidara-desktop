@@ -229,17 +229,13 @@ impl Audio {
                 .collect::<Result<Vec<_>, String>>()?;
             if !nodes.is_empty() {
                 rows.push(
-                    nk::Label::new(
+                    crate::section::section(
                         format!("audio/group/{kind}"),
                         exports.text(title)?,
-                        types.style(Type::Body, Weight::Medium),
-                    )
-                    .into(),
-                );
-                rows.push(
-                    nk::Group::new(
                         format!("audio/{kind}"),
-                        nk::Column::new(format!("audio/{kind}/rows"), nodes),
+                        format!("audio/{kind}/rows"),
+                        nodes,
+                        types,
                     )
                     .into(),
                 );
@@ -262,17 +258,13 @@ impl Audio {
             .collect::<Result<Vec<_>, String>>()?;
         if !profiles.is_empty() {
             rows.push(
-                nk::Label::new(
+                crate::section::section(
                     "audio/profiles/title",
                     exports.text("settings.audio.profiles")?,
-                    types.style(Type::Body, Weight::Medium),
-                )
-                .into(),
-            );
-            rows.push(
-                nk::Group::new(
                     "audio/profiles",
-                    nk::Column::new("audio/profiles/rows", profiles),
+                    "audio/profiles/rows",
+                    profiles,
+                    types,
                 )
                 .into(),
             );

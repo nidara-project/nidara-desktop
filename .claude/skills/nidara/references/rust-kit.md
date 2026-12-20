@@ -162,7 +162,11 @@ with the default stretch alignment. This caps the page including padding.
 Leave full-width surfaces unconstrained. `nk::Section::new(key, label, group)`
 shares the horizontal inset with plain list rows; its `.footer(label)` note does too,
 and wraps. Put a group's note in its section, never loose in the page, and stack
-sections `nk::Section::SPACING` apart. Avoid adding another inset inside the group. Dialogs grow the body between header and responses. A resize reveals
+sections `nk::Section::SPACING` apart. Avoid adding another inset inside the group.
+Settings builds every titled group with `section::section` and its note with
+`.footer(section::note(..))` (`apps/settings/src/section.rs`); each top-level piece of a
+page (a section, a card, a row of actions) stands `Section::SPACING` from the next.
+Display is the exception while its diagram and buttons hang under loose headings. Dialogs grow the body between header and responses. A resize reveals
 previously visible focus without changing modality or forcing a manually scrolled
 control back into view.
 

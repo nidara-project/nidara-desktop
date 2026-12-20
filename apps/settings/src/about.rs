@@ -215,17 +215,13 @@ impl About {
             ),
         ] {
             nodes.push(
-                nk::Label::new(
+                crate::section::section(
                     format!("about/{id}/title"),
                     t(title)?,
-                    types.style(Type::Body, Weight::Medium),
-                )
-                .into(),
-            );
-            nodes.push(
-                nk::Group::new(
                     format!("about/{id}/group"),
-                    nk::Column::new(format!("about/{id}/rows"), rows),
+                    format!("about/{id}/rows"),
+                    rows,
+                    types,
                 )
                 .into(),
             );
