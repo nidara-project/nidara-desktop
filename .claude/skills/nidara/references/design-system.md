@@ -1380,19 +1380,13 @@ What the pin's machinery taught, and what still uses it:
     **`kitAppearance().surfaceIsDark(widget)`**, not by importing `Theme` — a kit component may
     not import from `ui/shell/`. Same method, injected. A shared painter that stays in
     `ui/shell/common/` still calls `Theme.surfaceIsDark` directly.
-- **Glass base color is unified via `GLASS_TINT` in `tokens.ts`**:
-  All Cairo painters (`SquircleContainer`, `DockAxis`, `GlassBubble`, `NotificationCenter`, `ActivityIsland`)
-  and CSS tokens (`--nidara-bg`, `--nidara-popover-bg`, `--nidara-material-*` in `NidaraTheme.ts`)
-  read from `GLASS_TINT` in `ui/lib/nidara-kit/platform/tokens.ts`. In dark mode, it is an Apple HIG / macOS Vibrancy-inspired
-  **Deep Slate (`#161622` / RGB `22, 22, 34`)** rather than pure black `#000000` — providing material
-  body and preventing muddy/dirty desaturation over warm/complex wallpapers while maintaining
-  pixel-perfect coherence between windows and shell overlays.
-  ⚠️ Each entry carries the SAME colour twice — floats for Cairo, `rgb`/`hex` strings for the CSS
-  engine — and **nothing checks that the two halves agree**. `light` disagreed with itself from the
-  day the token was born until 2026-08-23 (`{1,1,1}` painted, `#fafafa` written), so light glass was
-  pure white in the shell and `#fafafa` in Settings while every comment cited "#fafafa". `#fafafa`
-  won: it is what the CSS half had always shipped, and light vibrancy is off-white in the prior art
-  we follow. Measure a retint with `scripts/dev/glass-probe.ts` rather than reasoning about it.
+- **Neutral backgrounds:** dark `#171717`, light `#fafafa`. Keep `glassTint` in
+  `toolkit/tokens/palette.json` (Rust windows, popovers and light-mode state ink)
+  and both encodings of `GLASS_TINT` in `ui/lib/nidara-kit/platform/tokens.ts` in sync.
+  The latter feeds the GTK installer and the shell's exported solid glass when
+  transparency is reduced. Translucent shell materials have their own tone curves
+  in `glass-material.ts` and take colour from the backdrop. Check the export with
+  `scripts/ci/settings-tokens-check.py`.
 - **Light-mode text ramp is nudged up:** `--nidara-text-secondary`/`-dim` are `rgba(fg, 0.85/0.72)`
   in light vs `0.8/0.6` in dark. Black ink over translucent light glass (on an arbitrary
   wallpaper) reads washed-out at the dark-mode alphas; white-on-dark needs less ink. The alphas

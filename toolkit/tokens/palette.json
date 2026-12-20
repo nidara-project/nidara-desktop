@@ -14,7 +14,7 @@
  "danger": "#ff3b30",
  "warning": "#ff9500",
  "success": "#30d158",
- "glassTint": { "dark": [22, 22, 34], "light": [250, 250, 250] },
+ "glassTint": { "dark": [23, 23, 23], "light": [250, 250, 250] },
  "specular": [255, 255, 255],
  "textInk": {
   "dark": { "secondary": 0.8, "dim": 0.6 },
