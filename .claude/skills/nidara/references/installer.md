@@ -66,6 +66,11 @@ capacity bars, filesystem, encryption and manual root destination are for displa
 The mock alongside option uses only unallocated space. Never pass these fixtures to
 archinstall. Changing drives resets the plan. Later steps require a drive and method.
 
+Account in `apps/installer/src/account.rs` derives initials and suggests login and host
+names until each is edited. Clearing an override resumes suggestions on the next edit.
+Its reveal buttons show fixed examples only. Keep real passwords out of this model.
+Navigation after Account uses the same validation as the inline feedback.
+
 Build with `cd toolkit && cargo build --locked -p nidara-installer`. Unit tests
 exercise the model, map geometry and simulated network state. The same VM-only rule above applies to launching the
 preview. The ISO and the split PKGBUILD still use the GJS installer in

@@ -54,7 +54,7 @@ fn sidebar_is_direct_and_choices_survive_navigation() {
         (m.storage.selected, m.region, m.kernel, m.language),
         (Some(1), 2, 2, 3)
     );
-    assert_eq!(m.username, "ana");
+    assert_eq!(m.account.username, "ana");
     assert!(m.storage.encrypted);
 }
 
@@ -248,4 +248,27 @@ fn simulated_disk_plan_preserves_or_replaces_only_the_requested_space() {
         s.act("encryption", None);
         assert_eq!(s.filesystem(), "ext4 · Cifrado");
     }
+}
+
+#[test]
+fn account_guards_navigation_and_resets_reveals() {
+    let mut m = Model::sample();
+    let now = Instant::now();
+    m.act("disk", None, now);
+    m.act("choose-disk", Some(Value::Index(0)), now);
+    m.act("alongside", None, now);
+    m.act("next", None, now);
+    for example in [1, 3] {
+        m.act("example", Some(Value::Index(example)), now);
+        for action in ["next", SidebarLayout::FORWARD, "system", "summary", "run"] {
+            m.act(action, None, now);
+            assert_eq!(m.step, Step::Account);
+        }
+    }
+    m.act("example", Some(Value::Index(2)), now);
+    m.act("repeat", None, now);
+    assert_eq!(m.account.visible, [false, true]);
+    m.act("next", None, now);
+    assert_eq!(m.step, Step::System);
+    assert_eq!(m.account.visible, [false; 2]);
 }

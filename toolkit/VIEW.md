@@ -452,6 +452,10 @@ Slider attaches `Drag` to its track and `Step` to its current value. The kit cap
 pointer from press to release and applies the same clamped, snapped range for both behaviours.
 Slider handles the reported values, including its optional live update and its final report.
 
+`Entry::centered(style)` centers a single line and its placeholder inside the viewport.
+Painting, selection, hit testing, IME and accessibility share the text origin. Overflow
+uses the ordinary scrolling editor. Size the field to fit the chosen type.
+
 EditableField (also used by SearchEntry), PasswordEntry and TimeField attach `Edit` through
 `Component::edit_behavior`. The behaviour translates keys to editing commands, and each
 component applies them to its own retained state. Text fields receive full IME batches.

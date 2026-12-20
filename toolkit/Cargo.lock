@@ -1294,6 +1294,7 @@ dependencies = [
  "nk-text",
  "nk-wayland",
  "serde_json",
+ "unicode-segmentation",
  "zbus",
 ]
 

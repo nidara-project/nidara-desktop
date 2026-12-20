@@ -16,4 +16,5 @@ nk-render = { path = "../../toolkit/crates/nk-render" }
 nk-text = { path = "../../toolkit/crates/nk-text", features = ["system-fonts"] }
 nk-wayland = { path = "../../toolkit/crates/nk-wayland" }
 serde_json = "1"
+unicode-segmentation = "1.12"
 zbus = "5.19"

@@ -14,6 +14,8 @@ pub struct EditableField {
     pub text: String,
     pub placeholder: String,
     pub submit: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub style: Option<Box<nk_text::TextStyle>>,
     pub chrome: bool,
     pub escape_clears: bool,
     /// A number field's input (`NumberField`): its text is a number in a range.
@@ -67,6 +69,7 @@ impl EditableField {
             text: text.into(),
             placeholder: String::new(),
             submit: None,
+            style: None,
             chrome: true,
             escape_clears: false,
             number: None,
@@ -95,11 +98,22 @@ impl EditableField {
     fn viewport(&self, cx: &Read<'_>) -> Rect {
         cx.part("viewport").map_or(cx.rect, |p| p.rect)
     }
+    fn inset(&self, width: f64, text: f32) -> f32 {
+        if self
+            .style
+            .as_ref()
+            .is_some_and(|s| s.alignment == nk_text::Alignment::Center)
+        {
+            ((width as f32 - text) / 2.).max(0.)
+        } else {
+            0.
+        }
+    }
     fn origin(&self, cx: &Read<'_>, s: &State) -> (f32, f32) {
         let r = self.viewport(cx);
         let e = s.editor.as_ref().expect("prepared editor");
         (
-            (r[0] as f32) - s.scroll,
+            r[0] as f32 + self.inset(r[2], e.layout().measured_size().width) - s.scroll,
             (r[1] as f32) + (r[3] as f32 - e.layout().measured_size().height) / 2.,
         )
     }
@@ -338,10 +352,11 @@ impl Component for EditableField {
             .as_deref_mut()
             .and_then(|s| s.downcast_mut::<State>())
             .ok_or("missing editor state")?;
-        let mut style = cx
-            .look
-            .types
-            .style(crate::Type::Body, crate::Weight::Regular);
+        let mut style = self.style.as_deref().cloned().unwrap_or_else(|| {
+            cx.look
+                .types
+                .style(crate::Type::Body, crate::Weight::Regular)
+        });
         style.alignment = nk_text::Alignment::Left;
         if s.editor.is_none() {
             s.editor = Some(Editor::new(
@@ -434,7 +449,9 @@ impl Component for EditableField {
         let Some(e) = &s.editor else { return };
         let Ok(caret) = e.caret_rect() else { return };
         let before = s.scroll;
-        if caret.x < s.scroll {
+        if self.inset(width as f64, e.layout().measured_size().width) > 0. {
+            s.scroll = 0.;
+        } else if caret.x < s.scroll {
             s.scroll = caret.x;
         }
         if caret.x + caret.width > s.scroll + width {
@@ -870,9 +887,14 @@ impl Component for EditableField {
         cx.canvas.clip(rect(&clip));
         if e.display_text().is_empty() {
             if let Some(p) = &s.placeholder {
-                let _ = cx
-                    .canvas
-                    .layout(p, (viewport[0] as f32, xy.1), cx.ink(t.dim));
+                let _ = cx.canvas.layout(
+                    p,
+                    (
+                        viewport[0] as f32 + self.inset(viewport[2], p.measured_size().width),
+                        xy.1,
+                    ),
+                    cx.ink(t.dim),
+                );
             }
         } else {
             let _ = cx.canvas.layout(e.layout(), xy, cx.ink(color));

@@ -1837,6 +1837,14 @@ impl Entry {
             _ => None,
         }
     }
+    /// Center the text and placeholder when they fit. Longer text scrolls with the caret.
+    pub fn centered(mut self, mut style: nk_text::TextStyle) -> Self {
+        style.alignment = nk_text::Alignment::Center;
+        if let Some(e) = self.editable() {
+            e.style = Some(Box::new(style));
+        }
+        self
+    }
     /// FixedState, dimmed, while it is empty.
     pub fn placeholder(mut self, text: impl Into<String>) -> Self {
         if let Some(e) = self.editable() {

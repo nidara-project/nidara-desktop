@@ -280,16 +280,6 @@ impl Page<'_> {
             ),
         ]
     }
-    fn account(&self) -> Vec<Node> {
-        let field = |id: &str, title: &str, text: &str| -> Node {
-            self.row(id, title)
-                .trailing(nk::Entry::new(id, title, id, text).width(self.look.frame.content / 3.))
-                .into()
-        };
-        vec![self.intro("Tu cuenta","Prueba con datos ficticios. Los cambios se guardan solo mientras esta ventana esté abierta."),
-             self.section("profile","Usuario",vec![field("name","Nombre completo",&self.model.name),field("username","Nombre de usuario",&self.model.username)]),
-             self.section("machine","Equipo",vec![field("hostname","Nombre del equipo",&self.model.hostname)])]
-    }
     fn system(&self) -> Vec<Node> {
         vec![
             self.intro("Sistema", "Elige el núcleo que usará Nidara al arrancar."),
@@ -373,11 +363,7 @@ impl Page<'_> {
                     ),
                     self.fact("zone", "Zona horaria", zone),
                     self.fact("keyboard", "Teclado", &keyboard),
-                    self.fact(
-                        "user",
-                        "Cuenta",
-                        &format!("{} · {}@{}", m.name, m.username, m.hostname),
-                    ),
+                    self.fact("user", "Cuenta", &m.account.summary()),
                 ],
             ),
         ]
@@ -509,7 +495,9 @@ impl Page<'_> {
             Welcome => unreachable!("welcome has its own page"),
             Region => p.region(),
             Disk => super::disk::view(look, &model.storage, model.compact),
-            Account => p.account(),
+            Account => {
+                super::account::view(look, &model.account, model.compact, model.storage.encrypted)
+            }
             System => p.system(),
             Summary => p.summary(),
             Run => p.run(),
@@ -538,11 +526,30 @@ impl Page<'_> {
                     action,
                     look.types.style(Type::Body, Weight::Medium),
                 )
-                .enabled(model.step != Disk || model.storage.ready())
+                .enabled(STEPS.get(i + 1).is_none_or(|step| model.available(*step)))
                 .appearance(nk::ButtonAppearance::Default),
             );
         let body = nk::Column::new(format!("body/{}", model.step.info().0), body);
-        let body = if model.step == Disk {
+        let body = if model.step == Account {
+            let padding = if model.account.expanded {
+                Space::S2
+            } else if model.compact || model.storage.encrypted {
+                Space::S6
+            } else {
+                Space::S10
+            };
+            nk::Column::new(
+                "account-center",
+                vec![
+                    body.align(nk::Align::Center)
+                        .gap(if model.compact { Space::S1 } else { Space::S2 })
+                        .padding(Padding::symmetric(padding, Space::S4))
+                        .margin_resolved(if model.account.expanded { 0. } else { 30. }, 0., 0., 0.)
+                        .centered_width(402.)
+                        .into(),
+                ],
+            )
+        } else if model.step == Disk {
             let gap = if model.compact { Space::S2 } else { Space::S3 };
             nk::Column::new(
                 "disk-center",

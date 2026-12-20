@@ -328,6 +328,9 @@ picture (`Value::Crop`) and its zoom slider (`Value::Number`) report on one acti
 reader hears (`Component::image`), and pictures to choose one of, whose tiles are
 `Membership::Grid` (arrows move the focus across rows and down columns and never choose;
 choosing reports `Value::Index` as `nk::ListBox` does). Decode at `tokens.picture.grid.decode`.
+Use `nk::Entry::new(…).centered(style)` for a centered editable title. Give it enough
+height for the chosen type. The placeholder shares its alignment and longer text scrolls.
+
 A framed `nk::Entry` asks for five field
 heights of width (`FIELD_LEAST`, as `PasswordEntry` does), so at a row's end it never folds
 to its padding: give a field no width of its own. A spacer takes a stack's spare room

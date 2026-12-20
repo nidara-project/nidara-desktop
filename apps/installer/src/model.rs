@@ -82,9 +82,7 @@ pub struct Model {
     minute: i64,
     pub storage: super::disk::Storage,
     pub kernel: usize,
-    pub name: String,
-    pub username: String,
-    pub hostname: String,
+    pub account: super::account::Profile,
     pub progress: u8,
     started: Option<Instant>,
     pub logo: f64,
@@ -95,9 +93,7 @@ impl Model {
     pub fn sample() -> Self {
         Self {
             region: find("Europe/Madrid").unwrap().0,
-            name: "Laura García".into(),
-            username: "laura".into(),
-            hostname: "nidara".into(),
+            account: super::account::Profile::sample(),
             ..Self::default()
         }
     }
@@ -120,7 +116,9 @@ impl Model {
         changed
     }
     pub fn available(&self, step: Step) -> bool {
-        step.index() <= Disk.index() || self.storage.ready()
+        step.index() <= Disk.index()
+            || (self.storage.ready()
+                && (step.index() <= Account.index() || self.account.problem().is_none()))
     }
     fn go(&mut self, step: Step, now: Instant) {
         if !self.available(step) {
@@ -128,6 +126,7 @@ impl Model {
         }
         self.zoom.clear();
         self.detection = Detection::Idle;
+        self.account.visible = [false; 2];
         self.step = step;
         self.started = (step == Run).then_some(now);
         self.progress = 0;
@@ -238,10 +237,10 @@ impl Model {
                 v,
             ) if self.step == Disk => self.storage.act(key, v),
             ("kernel", Some(Value::Index(n))) if n < KERNELS.len() => self.kernel = n,
-            ("name", Some(Value::Text(s))) => self.name = s,
-            ("username", Some(Value::Text(s))) => self.username = s,
-            ("hostname", Some(Value::Text(s))) => self.hostname = s,
-            (key, _) => {
+            (key, value) => {
+                if self.step == Account && self.account.act(key, value) {
+                    return;
+                }
                 if let Some(step) = STEPS.iter().find(|s| s.info().0 == key)
                     && self.step != *step
                 {
