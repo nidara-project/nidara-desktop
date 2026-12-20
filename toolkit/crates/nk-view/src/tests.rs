@@ -8441,3 +8441,55 @@ fn a_tile_with_no_control_is_one_named_group_saying_what_it_shows() {
         "{tree:?}"
     );
 }
+
+#[test]
+fn a_resolved_margin_keeps_the_room_a_strut_kept() {
+    // The lock screen's and the app grid's shape: measured room above, between and below
+    // children of a centred column, and beside a child in a row.
+    let strut = |k: &str, px: f64| Node::slot(k, px);
+    let label = |k: &str| Node::text(k, "Hello there", style(14.));
+    let row = |inner: Node| Node::row("row", vec![inner]);
+    let with_struts = Node::column(
+        "col",
+        vec![
+            strut("top", 30.),
+            label("a"),
+            strut("gap", 12.),
+            label("b"),
+            Node::spacer("fill"),
+            Node::row(
+                "row",
+                vec![strut("left", 18.), label("c"), strut("right", 18.)],
+            ),
+            strut("bottom", 20.),
+        ],
+    )
+    .align(Align::Center)
+    .width(300.)
+    .height(400.);
+    let with_margins = Node::column(
+        "col",
+        vec![
+            label("a").margin_resolved(30., 0., 0., 0.),
+            label("b").margin_resolved(12., 0., 0., 0.),
+            Node::spacer("fill"),
+            row(label("c").margin_resolved(0., 18., 0., 18.)).margin_resolved(0., 0., 20., 0.),
+        ],
+    )
+    .align(Align::Center)
+    .width(300.)
+    .height(400.);
+    let (s, m) = (
+        laid(&with_struts, (300., 400.), 1.),
+        laid(&with_margins, (300., 400.), 1.),
+    );
+    for k in ["a", "b", "c", "row"] {
+        let (rs, rm) = (rect(&s, k), rect(&m, k));
+        if k == "row" {
+            // The struts' row is as wide as its struts; only where its child sits matters.
+            assert_eq!(rs[1], rm[1], "{k}");
+            continue;
+        }
+        assert_eq!(rs, rm, "{k}");
+    }
+}
