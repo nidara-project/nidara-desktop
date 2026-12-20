@@ -7388,6 +7388,47 @@ fn an_offset_drag_stays_anchored_to_the_press_outside_the_control() {
 }
 
 #[test]
+fn an_arrangement_names_each_display_in_the_middle_of_its_rectangle() {
+    // A short name sits centred in its display; a long one is cut inside it, never past it.
+    let size = (220., 120.);
+    let items = [
+        "1 · DP-1",
+        "2 · A display name far too long to fit in its rectangle",
+    ]
+    .into_iter()
+    .enumerate()
+    .map(|(i, label)| crate::ArrangementItem {
+        key: format!("monitor-{i}").into(),
+        label: label.into(),
+        name: label.into(),
+        action: format!("select:{i}"),
+        bounds: [f64::from(i as u8) * 100., 0., 100., 60.],
+        selected: false,
+        movable: true,
+    })
+    .collect::<Vec<_>>();
+    let projection = crate::ArrangementProjection::fit(&items, size, 10.);
+    let node = crate::Arrangement::view("arrangement", size, projection, items, style(14.));
+    let view = laid(&node, size, 1.);
+    for i in 0..2 {
+        let display = view.rect(&format!("monitor-{i}").into()).unwrap();
+        let label = view.rect(&format!("monitor-{i}/label").into()).unwrap();
+        let left = label[0] - display[0];
+        let right = display[0] + display[2] - (label[0] + label[2]);
+        assert!(left > 0. && right > 0., "{i}: {label:?} in {display:?}");
+        assert!(
+            (left - right).abs() <= 1.,
+            "{i}: {left} left, {right} right"
+        );
+        // The short name's box is its text, so the text itself is centred, not drawn from
+        // the left of a box as wide as the display.
+        if i == 0 {
+            assert!(left > display[2] / 5., "0: {label:?} in {display:?}");
+        }
+    }
+}
+
+#[test]
 fn arrangement_has_pointer_states_and_a_keyboard_choice_group() {
     let size = (220., 120.);
     let items = (0..2)

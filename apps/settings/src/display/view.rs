@@ -578,7 +578,15 @@ impl Display {
             rows.push(nk::Label::new("display/pending", display_busy(e), body()).into());
             return Ok(rows);
         }
-        rows.push(button("refresh", "native.refresh", !self.busy)?);
+        // A row of actions at the page's end, as wide as its button, not a bar across it.
+        rows.push(
+            nk::Row::new(
+                "display/refresh/row",
+                vec![button("refresh", "native.refresh", !self.busy)?],
+            )
+            .justify(nk::Justify::End)
+            .into(),
+        );
         let Some(snapshot) = self.state.snapshot.as_ref() else {
             if self.state.error.is_none() {
                 rows.push(
@@ -700,6 +708,11 @@ impl Display {
                         .padding(nk::Padding::all(Space::S3)),
                 ),
             )
+            .footer(crate::section::note(
+                "display/arrangement-hint",
+                label(e, "native.arrangement-hint")?,
+                types.style(Type::Small, Weight::Regular),
+            ))
             .into(),
         );
 
@@ -1090,9 +1103,21 @@ mod tests {
             inside(card, rect("display/presets")),
             "the presets are in the card"
         );
+        let hint = rect("display/arrangement-hint");
+        assert!(
+            card[1] + card[3] <= hint[1],
+            "the hint is a note under the card"
+        );
+        // Refresh is as wide as its button and sits at the page's end.
+        let refresh = rect("display/refresh");
+        assert!(
+            refresh[2] < 320.,
+            "refresh is not a bar across the page: {refresh:?}"
+        );
+        assert_eq!(refresh[0] + refresh[2], 640.);
         let output = rect("display/output-settings/group");
         assert!(rect("display/output-title")[1] < output[1]);
-        assert!(card[1] + card[3] < output[1]);
+        assert!(hint[1] + hint[3] < output[1]);
     }
 
     /// The selector previews a projection as soon as it is chosen, as Apply's draft is
