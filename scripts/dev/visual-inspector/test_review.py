@@ -24,6 +24,17 @@ class Review(unittest.TestCase):
         self.assertNotIn('fixture label', str(groups))
         self.assertNotIn('99999', str(groups))
 
+    def test_window_controls_are_one_group_per_run(self):
+        samples = []
+        for page in ('auth', 'settings', 'button'):
+            s = sample(page)
+            s['findings'] = [dict(code='window-controls', kind='review', ref='hyalo')]
+            samples.append(s)
+        groups = review.summarize(samples)
+        self.assertEqual(len(groups), 1)
+        self.assertEqual(groups[0]['family'], 'hyalo')
+        self.assertEqual(len(groups[0]['occurrences']), 3)
+
     def test_missing_and_ambiguous_keys_stay_local(self):
         a, b = sample(), sample(scale=2)
         a['kit'] = None

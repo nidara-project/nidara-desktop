@@ -28,6 +28,18 @@ class Rules(unittest.TestCase):
             self.assertEqual(self.codes(control(box=box)), expected)
         self.assertEqual(self.codes(control(states=['visible'], box=[0, 200, 30, 30])), [])
 
+    def test_scrolling_explains_a_cut_at_the_pane_edge(self):
+        def audit(pane_box):
+            pane = dict(ref='1.1', name='', role='scroll pane', box=pane_box,
+                        states=['showing', 'enabled'], actions=[])
+            child = control(ref='1.1.4', box=[10, 90, 40, 30])
+            return [f['code'] for f in tool.audit([pane, child], [0, 0, 100, 100], None)]
+        self.assertEqual(audit([0, 0, 100, 100]), [])
+        # A pane the window itself cuts does not explain the clip.
+        self.assertEqual(audit([0, 0, 100, 140]), ['partial-clip'])
+        # Without a pane above it the cut is still reported.
+        self.assertEqual(self.codes(control(ref='1.1.4', box=[10, 90, 40, 30])), ['partial-clip'])
+
     def test_only_enabled_buttons_need_actions(self):
         self.assertEqual(self.codes(control()), [])
         self.assertEqual(self.codes(control(name=' ')), ['no-name'])

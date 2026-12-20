@@ -54,10 +54,22 @@ def contains(parent, child):
     return x <= u and y <= v and u+s <= x+w and v+t <= y+h
 
 
+def scroll_viewport(node, by_ref):
+    """The nearest enclosing scroll pane's box, or None."""
+    ref = node['ref'].rpartition('.')[0]
+    while ref:
+        parent = by_ref.get(ref)
+        if parent and parent['role'] == 'scroll pane':
+            return parent['box']
+        ref = ref.rpartition('.')[0]
+    return None
+
+
 def audit(nodes, window, controls):
     """Only make claims about the application tree, never the whole desktop."""
     findings = []
     covered = False
+    by_ref = {node['ref']: node for node in nodes}
     for node in nodes:
         role, states, box = node['role'], node['states'], node['box']
         if 'showing' not in states:
@@ -75,7 +87,11 @@ def audit(nodes, window, controls):
         elif not intersects(window, box):
             flag('outside-window', 'geometry')
         elif not contains(window, box):
-            flag('partial-clip')
+            # A control cut by the edge of a scroll pane that the window shows
+            # whole is scrolled out of view, not clipped.
+            viewport = scroll_viewport(node, by_ref)
+            if not (viewport and contains(window, viewport)):
+                flag('partial-clip')
         if role in ('button', 'toggle button', 'push button', 'check box', 'combo box'):
             if not node['name'].strip():
                 flag('no-name')
