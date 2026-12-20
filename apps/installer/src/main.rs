@@ -2,8 +2,9 @@
 //! Independent, simulated Rust front end. The ISO still ships the GJS installer.
 mod model;
 mod pages;
+mod welcome;
 
-use model::Model;
+use model::{Model, Step};
 use nk::{Glyphs, SidebarLabels, Window, WindowStyle};
 use nk_platform::{exports::Exports, portal::Portal};
 use nk_text::{FontSet, ParleyBackend};
@@ -18,10 +19,16 @@ struct Preview {
     exports: Exports,
     portal: Portal,
     model: Model,
+    mark: nk_icons::Icon,
+    reduced: bool,
+    configured: bool,
 }
 impl Preview {
     fn rebuild(&mut self) {
-        self.host.show(pages::view(self.host.look(), &self.model));
+        self.host
+            .set_navigation_visible(self.model.step != Step::Welcome);
+        self.host
+            .show(pages::view(self.host.look(), &self.model, &self.mark));
     }
     fn update(
         &mut self,
@@ -35,14 +42,19 @@ impl Preview {
         for action in actions {
             self.model.act(&action.action, action.value, now);
         }
-        if self.model.tick(now) || rebuild {
+        let logo = self.configured
+            && self
+                .model
+                .tick_logo(now, self.host.look().tokens.motion.slow, self.reduced);
+        if self.model.tick(now) || rebuild || logo {
             self.rebuild();
         }
         if old != self.model.step {
             self.host.to_top();
         }
-        self.host
-            .commit(surface, |host| pages::view(host.look(), &self.model))
+        self.host.commit(surface, |host| {
+            pages::view(host.look(), &self.model, &self.mark)
+        })
     }
 }
 impl Application for Preview {
@@ -50,12 +62,18 @@ impl Application for Preview {
         true
     }
     fn poll_interval_ms(&self) -> u32 {
-        self.host.poll_interval_ms()
+        let interval = self.host.poll_interval_ms();
+        if self.configured && self.model.logo < 1. {
+            interval.min(16)
+        } else {
+            interval
+        }
     }
     fn idle(&mut self, surface: &mut Surface) -> Result<()> {
         let changed = self.portal.changed();
         if changed {
             let appearance = self.portal.read()?;
+            self.reduced = appearance.reduced_motion;
             self.host.set_look(
                 WindowStyle::load(&self.exports, &appearance)?,
                 appearance.reduced_motion,
@@ -65,6 +83,7 @@ impl Application for Preview {
         self.update(surface, actions, changed)
     }
     fn event(&mut self, event: Event, surface: &mut Surface) -> Result<()> {
+        self.configured |= matches!(event, Event::Configure);
         let (_, actions) = self.host.event(event, surface)?;
         self.update(surface, actions, false)
     }
@@ -86,11 +105,8 @@ fn main() -> Result<()> {
     let appearance = portal.read()?;
     let exports = Exports::load(&Exports::root())?;
     let fonts = Arc::new(FontSet::discover_required()?);
-    let mut glyphs = Glyphs::new(nk_icons::Icons::nidara()?);
-    glyphs.add(
-        "nidara-mark",
-        include_bytes!("../../../assets/brand/nidara-symbolic.svg"),
-    )?;
+    let glyphs = Glyphs::new(nk_icons::Icons::nidara()?);
+    let mark = nk_icons::Icon::parse(include_bytes!("../../../assets/brand/nidara-logo.svg"))?;
     let mut host = Window::new(
         WindowStyle::load(&exports, &appearance)?,
         TITLE,
@@ -110,6 +126,9 @@ fn main() -> Result<()> {
         exports,
         portal,
         model: Model::sample(),
+        mark,
+        reduced: appearance.reduced_motion,
+        configured: false,
     };
     preview.rebuild();
     nk_wayland::run(

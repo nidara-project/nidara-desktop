@@ -68,3 +68,38 @@ fn simulation_stops_when_leaving_and_can_be_replayed() {
     m.act("welcome", None, now + DURATION * 5);
     assert_eq!(m.step, Step::Welcome);
 }
+
+#[test]
+fn logo_plays_once_and_does_not_delay_navigation() {
+    let now = Instant::now();
+    let duration = std::time::Duration::from_millis(260);
+    let mut m = Model::sample();
+    assert!(!m.tick_logo(now, duration, false));
+    assert!(m.tick_logo(now + duration / 2, duration, false));
+    assert_eq!(m.logo, 0.5);
+    m.act("language", Some(Value::Index(3)), now);
+    m.act("next", None, now + duration / 2);
+    assert_eq!(m.step, Step::Region);
+    assert!(m.tick_logo(now + duration / 2, duration, false));
+    m.act("back", None, now + duration);
+    assert_eq!(m.step, Step::Welcome);
+    assert_eq!(m.language, 3);
+    assert!(!m.tick_logo(now + duration, duration, false));
+    assert_eq!(m.logo, 1.);
+}
+
+#[test]
+fn logo_finishes_on_deadline_or_when_motion_is_reduced() {
+    let now = Instant::now();
+    for (elapsed, reduced) in [
+        (DURATION, false),
+        (DURATION / 2, true),
+        (std::time::Duration::ZERO, true),
+    ] {
+        let mut m = Model::sample();
+        m.tick_logo(now, DURATION, false);
+        assert!(m.tick_logo(now + elapsed, DURATION, reduced));
+        assert_eq!(m.logo, 1.);
+        assert!(!m.tick_logo(now + elapsed, DURATION, false));
+    }
+}

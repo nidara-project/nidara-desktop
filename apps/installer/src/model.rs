@@ -85,6 +85,8 @@ pub struct Model {
     pub hostname: String,
     pub progress: u8,
     started: Option<Instant>,
+    pub logo: f64,
+    logo_start: Option<Instant>,
 }
 
 impl Model {
@@ -95,6 +97,22 @@ impl Model {
             hostname: "nidara".into(),
             ..Self::default()
         }
+    }
+    // Start once the first frame is configured, not while fonts and the portal load.
+    pub fn tick_logo(&mut self, now: Instant, duration: Duration, reduced: bool) -> bool {
+        if self.logo >= 1. {
+            return false;
+        }
+        let start = *self.logo_start.get_or_insert(now);
+        let elapsed = now.saturating_duration_since(start);
+        let next = if reduced || elapsed >= duration || self.step != Welcome {
+            1.
+        } else {
+            elapsed.as_secs_f64() / duration.as_secs_f64()
+        };
+        let changed = next != self.logo;
+        self.logo = next;
+        changed
     }
     fn go(&mut self, step: Step, now: Instant) {
         self.step = step;

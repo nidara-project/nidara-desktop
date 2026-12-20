@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 use super::model::*;
-use nk::{Align, Ink, Node, Padding, Space, Type, Weight, WindowContent, WindowStyle, prelude::*};
+use nk::{Ink, Node, Padding, Space, Type, Weight, WindowContent, WindowStyle, prelude::*};
 
 struct Page<'a> {
     look: &'a WindowStyle,
@@ -68,71 +68,6 @@ impl Page<'_> {
             .subtitle_style(self.style(Type::Small))
             .selected(Some(selected))
             .into()
-    }
-    fn welcome(&self) -> Vec<Node> {
-        vec![
-            nk::Column::new(
-                "hero",
-                vec![
-                    nk::Image::new("mark", "nidara-mark", self.look.frame.icon * 4.).into(),
-                    nk::Label::new(
-                        "welcome/title",
-                        "Te damos la bienvenida a Nidara",
-                        self.look.types.style(Type::Title1, Weight::Bold),
-                    )
-                    .wrap()
-                    .into(),
-                    nk::Label::new(
-                        "welcome/hint",
-                        "Prepara tu nuevo escritorio en unos pasos.",
-                        self.style(Type::Body),
-                    )
-                    .ink(Ink::Secondary)
-                    .into(),
-                ],
-            )
-            .align(Align::Center)
-            .gap(Space::S3)
-            .padding(Padding::all(Space::S4))
-            .into(),
-            self.section(
-                "locale",
-                "Preferencias",
-                vec![
-                    self.row("language", "Idioma del sistema")
-                        .leading(nk::Image::new(
-                            "language/icon",
-                            "nd-globe",
-                            self.look.frame.icon,
-                        ))
-                        .trailing(nk::DropDown::new(
-                            "language",
-                            "Idioma",
-                            "language",
-                            LANGUAGES.iter().map(|s| s.to_string()).collect(),
-                            self.model.language,
-                        ))
-                        .into(),
-                ],
-            ),
-            self.section(
-                "source",
-                "Medio de instalación",
-                vec![
-                    self.row("media", "Nidara Live")
-                        .subtitle(
-                            "Paquetes incluidos para instalar sin conexión",
-                            self.style(Type::Small),
-                        )
-                        .leading(nk::Image::new(
-                            "media/icon",
-                            "nd-drive-harddisk",
-                            self.look.frame.icon,
-                        ))
-                        .into(),
-                ],
-            ),
-        ]
     }
     fn region(&self) -> Vec<Node> {
         let (_, zone, keyboard) = REGIONS[self.model.region];
@@ -352,7 +287,7 @@ impl Page<'_> {
     }
 }
 
-pub fn view(look: &WindowStyle, model: &Model) -> WindowContent {
+pub fn view(look: &WindowStyle, model: &Model, mark: &nk_icons::Icon) -> WindowContent {
     use Step::*;
     let p = Page { look, model };
     let i = model.step.index();
@@ -368,56 +303,87 @@ pub fn view(look: &WindowStyle, model: &Model) -> WindowContent {
         )
         .selected(*step == model.step)
     });
-    let body = match model.step {
-        Welcome => p.welcome(),
-        Region => p.region(),
-        Disk => p.disk(),
-        Account => p.account(),
-        System => p.system(),
-        Summary => p.summary(),
-        Run => p.run(),
-    };
-    let (label, action) = match model.step {
-        Summary => ("Simular instalación", "next"),
-        Run if model.progress == 100 => ("Volver al inicio", "welcome"),
-        Run => ("Repetir", "repeat"),
-        _ => ("Continuar", "next"),
-    };
-    let footer = nk::ActionBar::new("commands", "Navegación")
-        .start(nk::Button::new("back", "Atrás", "back", p.style(Type::Body)).enabled(i > 0))
-        .center(
-            nk::Label::new(
-                "counter",
-                format!("{} de {}", i + 1, STEPS.len()),
-                p.style(Type::Small),
-            )
-            .ink(Ink::Secondary),
+    let welcome = model.step == Welcome;
+    let (visible, first, rest) = if welcome {
+        (
+            "deck/welcome",
+            nk::DeckPage::new(
+                "deck/welcome",
+                super::welcome::content(look, model, mark).grow(),
+            ),
+            nk::DeckPage::lazy("deck/steps"),
         )
-        .end(
-            nk::Button::new(
-                "continue",
-                label,
-                action,
-                look.types.style(Type::Body, Weight::Medium),
-            )
-            .appearance(nk::ButtonAppearance::Default),
-        );
-    let body = nk::Column::new(format!("body/{}", model.step.info().0), body)
-        .gap(nk::Section::SPACING)
-        .padding(Padding::all(Space::S6))
-        .centered_width(look.frame.content);
+    } else {
+        (
+            "deck/steps",
+            nk::DeckPage::lazy("deck/welcome"),
+            nk::DeckPage::new("deck/steps", p.steps().grow()),
+        )
+    };
     WindowContent {
         sidebar: nk::SidebarList::new("steps").entries(nav).into(),
-        content: nk::Column::new(
+        content: nk::PageDeck::new("installer", visible, vec![first, rest]).into(),
+        title: if welcome {
+            String::new()
+        } else {
+            format!("{} · Simulación", model.step.info().1)
+        },
+        can_back: i > 0,
+        can_forward: !welcome && i + 1 < STEPS.len(),
+    }
+}
+
+impl Page<'_> {
+    fn steps(&self) -> nk::Column {
+        use Step::*;
+        let p = self;
+        let model = self.model;
+        let look = self.look;
+        let i = model.step.index();
+        let body = match model.step {
+            Welcome => unreachable!("welcome has its own page"),
+            Region => p.region(),
+            Disk => p.disk(),
+            Account => p.account(),
+            System => p.system(),
+            Summary => p.summary(),
+            Run => p.run(),
+        };
+        let (label, action) = match model.step {
+            Summary => ("Simular instalación", "next"),
+            Run if model.progress == 100 => ("Volver al inicio", "welcome"),
+            Run => ("Repetir", "repeat"),
+            _ => ("Continuar", "next"),
+        };
+        let footer = nk::ActionBar::new("commands", "Navegación")
+            .start(nk::Button::new("back", "Atrás", "back", p.style(Type::Body)).enabled(i > 0))
+            .center(
+                nk::Label::new(
+                    "counter",
+                    format!("{} de {}", i + 1, STEPS.len()),
+                    p.style(Type::Small),
+                )
+                .ink(Ink::Secondary),
+            )
+            .end(
+                nk::Button::new(
+                    "continue",
+                    label,
+                    action,
+                    look.types.style(Type::Body, Weight::Medium),
+                )
+                .appearance(nk::ButtonAppearance::Default),
+            );
+        let body = nk::Column::new(format!("body/{}", model.step.info().0), body)
+            .gap(nk::Section::SPACING)
+            .padding(Padding::all(Space::S6))
+            .centered_width(look.frame.content);
+        nk::Column::new(
             "page",
             vec![
                 nk::Scroll::new(format!("scroll/{i}"), body).grow().into(),
                 footer.into(),
             ],
         )
-        .into(),
-        title: format!("{} · Simulación", model.step.info().1),
-        can_back: i > 0,
-        can_forward: i + 1 < STEPS.len(),
     }
 }
