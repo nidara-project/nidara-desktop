@@ -23,6 +23,17 @@ def kit(*items):
 
 
 class Compare(unittest.TestCase):
+    def test_a_repaint_with_the_same_geometry_is_settled(self):
+        with tempfile.TemporaryDirectory() as d:
+            log = Path(d) / 'client.log'
+            def record(commit):
+                return 'KIT_GEOMETRY ' + json.dumps(dict(pid=7, page='waiting', commit=commit,
+                                                         views=dict(page=[])))
+            log.write_text(record(1) + '\n')
+            first = r.kit_frame(Path(d), 7, 'waiting')
+            log.write_text(record(1) + '\n' + record(2) + '\n')
+            self.assertEqual(first, r.kit_frame(Path(d), 7, 'waiting'))
+
     def test_pairing_uses_bounds_and_rejects_reuse(self):
         findings, a, b = [], node(), control()
         r.correlate(kit(b), [a], findings)

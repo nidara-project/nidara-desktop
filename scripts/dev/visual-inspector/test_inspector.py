@@ -78,16 +78,26 @@ class Rules(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             tool.geometry(ipc, 42, 1)
 
-    def test_protected_node_aborts_before_name_or_capture(self):
+    def test_protected_node_is_measured_never_read(self):
         import gi
         gi.require_version('Atspi', '2.0')
         from gi.repository import Atspi
+        import visibility
         root = Mock()
         root.get_role.return_value = Atspi.Role.PASSWORD_TEXT
         root.get_state_set.return_value.get_states.return_value = []
-        with self.assertRaisesRegex(RuntimeError, 'Protected'):
-            tool.snapshot(root)
+        extents = root.get_component_iface.return_value.get_extents.return_value
+        extents.x, extents.y, extents.width, extents.height = 10, 20, 200, 32
+        nodes = tool.snapshot(root)
+        self.assertEqual(nodes[0]['box'], [10, 20, 200, 32])
+        self.assertEqual((nodes[0]['name'], nodes[0]['actions']), ('', []))
         root.get_name.assert_not_called()
+        root.get_n_actions.assert_not_called()
+        root.get_child_count.assert_not_called()
+        self.assertFalse(visibility.unsafe(nodes[0]))
+        # A protected node that carries what was read is refused downstream.
+        self.assertTrue(visibility.unsafe(dict(nodes[0], name='hunter2')))
+        self.assertTrue(visibility.unsafe(dict(role='password text', states=[], name='', actions=[])))
 
     def test_changing_frames_produce_no_report(self):
         frame = dict(size=[100, 100], pixels=[100, 100])

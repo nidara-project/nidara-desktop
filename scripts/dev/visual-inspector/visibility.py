@@ -75,3 +75,9 @@ def coverage(sample):
                                  for i in items)
         result['hidden'] = len(items) - result['eligible']
     return result
+
+
+def unsafe(node):
+    """A protected node that was read instead of only measured."""
+    protected = node['role'] == 'password text' or 'protected' in node['states']
+    return protected and (not node.get('redacted') or node['name'] or node['actions'])

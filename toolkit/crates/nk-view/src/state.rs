@@ -846,6 +846,16 @@ impl ViewState {
     }
 
     fn set_clock(&mut self, now: Instant) {
+        // The visual inspector compares two frames to know a page has settled: a spinner
+        // that keeps turning never settles, so under inspection the paint clock stands still.
+        #[cfg(feature = "visual-inspector")]
+        {
+            static STILL: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+            if *STILL.get_or_init(|| std::env::var("NK_INSPECT_KIT").as_deref() == Ok("1")) {
+                self.clock = 0.;
+                return;
+            }
+        }
         self.clock = now.saturating_duration_since(self.epoch).as_secs_f64();
     }
 

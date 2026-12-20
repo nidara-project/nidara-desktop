@@ -23,7 +23,7 @@ The default run covers synthetic Button, Dropdown and Constraint layout samples 
 disposable Hyalo session with its own bus. Never substitute live windows or
 authentication prompts. Capture checks the process, window, focus, output and
 scale, then requires two identical frames and matching accessibility data.
-Protected fields abort the sample. The direct AT-SPI walk reads names without calling the text or value interfaces. An unstable sample fails the run. Findings
+A protected field is measured, never read: its place, size and states are kept, its name, actions and children are not asked for, and a later stage refuses any protected node that carries them. The direct AT-SPI walk reads names without calling the text or value interfaces. Under inspection the Kit's paint clock stands still and settling compares geometry, not the commit count, so a spinner settles. An unstable sample fails the run. Findings
 are recorded for human review and do not change the process exit status.
 
 ## Kit geometry and focus
@@ -278,25 +278,29 @@ spacing rules. Box overlap alone cannot establish paint occlusion.
 
 ## Repeatable review inventory (#1370)
 
-Run the private commands above with their respective clients. Add
-`scripts/dev/inspect-gallery --catalogue` using the ordinary Gallery binary.
-Use a current Settings data export. For example, an older structure token
-without `paned.handle` can stop Gallery before CONTENT_READY. Check client.log.
-The catalogue adds twelve synthetic Gallery pages at 1× and 1.25×. On Time
-field a separate step requests AT-SPI focus on 29 February 2024. The day
-must be uniquely identified, focused, showing and inside the window.
+Run the private commands above with their respective clients. `--kit`
+inspects every page of the Gallery: the list is read from
+`toolkit/gallery/src/pages.rs`, so a new page is covered without editing the
+inspector, and each page reports its Kit geometry. Use a current Settings data
+export. For example, an older structure token without `paned.handle` can stop
+Gallery before CONTENT_READY. Check client.log. The sidebar stays open, and the
+Files page lists a synthetic home folder inside the private run, never the
+user's. On Time field a separate step requests AT-SPI focus on 29 February
+2024. The day must be uniquely identified, focused, showing and inside the
+window.
 The initial page can leave Calendar below the viewport.
 
-Combine the four output directories in a new private report:
+Combine the three output directories in a new private report:
 
 ```sh
 python3 -B -m unittest discover -s scripts/dev/visual-inspector
 python3 -B scripts/dev/visual-inspector/review.py --check-suite \
-    --out "$NEW_REPORT" "$KIT_RUN" "$CATALOGUE_RUN" "$LISTS_RUN" "$SURFACES_RUN"
+    --out "$NEW_REPORT" "$KIT_RUN" "$LISTS_RUN" "$SURFACES_RUN"
 ```
 
 Add `--baseline "$PREVIOUS_REPORT"` to compare observations. The suite
-checks 81 expected samples (10 Kit, 26 catalogue, 6 list and 39 surface).
+checks every Gallery page at 1× and 1.25× with its extra steps, 6 list and
+39 surface samples.
 It runs the pixel probes and writes the report before exiting with status
 1 for gaps. Missing geometry, missing captures, skipped agent probes and
 missing Records evidence are distinct. Omit `--check-suite` for partial

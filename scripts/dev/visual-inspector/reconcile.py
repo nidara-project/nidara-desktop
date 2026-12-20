@@ -17,6 +17,9 @@ def kit_frame(directory, pid, page):
             sample = json.loads(line.split(b' ', 1)[1])
             if sample['pid'] != pid or sample['page'] != page:
                 raise RuntimeError('Kit snapshot belongs to a different process or page')
+            # A page that keeps animating (a spinner) commits a frame every tick with the
+            # same geometry: settled means the geometry stopped changing, not the count.
+            sample.pop('commit', None)
             return sample
     return None
 

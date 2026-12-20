@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 
 import review
+import suite
 
 
 def sample(page='auth', scale=1, ref='kit/page/0', key='details'):
@@ -80,7 +81,8 @@ class Review(unittest.TestCase):
             review.write_report(root, [s])
             self.assertNotIn('<script>bad()', (root / 'index.html').read_text())
             self.assertNotIn('/*SUITE*/', (root / 'index.html').read_text())
-            self.assertEqual(json.loads((root / 'coverage.json').read_text())['expected'], 81)
+            self.assertEqual(json.loads((root / 'coverage.json').read_text())['expected'],
+                             len(list(suite.expected())))
             self.assertEqual(review.load_run(root), [s])
             self.assertEqual(json.loads((root / 'findings.json').read_text())[0]['key'],
                              s['kit']['views']['page'][0]['key'])
