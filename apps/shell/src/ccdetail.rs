@@ -742,7 +742,12 @@ impl Detail {
                 if on {
                     c.rounded_rect(b, 5., look.window.tokens.look.accent);
                 } else {
-                    c.rounded_ring(b, 5., 1., ink(DIM));
+                    c.rounded_ring(
+                        b,
+                        5.,
+                        1.,
+                        look.window.tokens.look.primary.multiply_alpha(DIM),
+                    );
                 }
             }
             if p.key.0.ends_with("/thumb")

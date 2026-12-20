@@ -486,6 +486,9 @@ pub enum Ink {
     Warning,
     /// An error (`--nidara-danger`): an inline message that says what is wrong.
     Danger,
+    /// Something good (`--nidara-success`), whatever the accent: a battery charging, a check
+    /// that passed.
+    Success,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

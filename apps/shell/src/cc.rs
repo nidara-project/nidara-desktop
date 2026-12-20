@@ -1333,6 +1333,8 @@ fn paint_slots(
     cover: Option<&Raster>,
     glyph: &mut dyn FnMut(&str, f64) -> Option<Arc<nk_icons::Icon>>,
 ) {
+    let inks = look.window.tokens.look;
+    let ink = |alpha: f32| inks.primary.multiply_alpha(alpha);
     for n in state.placed() {
         let (Some((id, part)), Some(visible)) = (n.key.0.split_once('/'), n.visible()) else {
             continue;
@@ -1369,7 +1371,7 @@ fn paint_slots(
                 }
                 ("battery", "glyph") => {
                     if let Some(b) = status.battery {
-                        crate::bar::paint_battery(c, rect(r), b);
+                        crate::bar::paint_battery(c, rect(r), b, &inks);
                     }
                 }
                 ("cpu_memory", ring) if ring.starts_with("ring") => {
@@ -1950,10 +1952,6 @@ fn centred(r: [f64; 4], size: f64) -> Rect {
         size,
         size,
     ])
-}
-
-fn ink(alpha: f32) -> Color {
-    Color::new([1., 1., 1., alpha])
 }
 
 fn rect(r: [f64; 4]) -> Rect {

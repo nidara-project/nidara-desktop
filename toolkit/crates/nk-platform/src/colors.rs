@@ -55,6 +55,8 @@ pub struct Palette {
     danger: [u8; 3],
     danger_hex: String,
     warning_hex: String,
+    /// Something good, whatever the accent: a battery charging, a check that passed.
+    success_hex: String,
     glass_tint: ByMode<[u8; 3]>,
     specular: [u8; 3],
     secondary: ByMode<f64>,
@@ -165,12 +167,15 @@ impl Palette {
         let danger_hex = string(&j["danger"], "danger")?;
         let warning_hex = string(&j["warning"], "warning")?;
         hex_rgb(&warning_hex).ok_or("palette: warning")?;
+        let success_hex = string(&j["success"], "success")?;
+        hex_rgb(&success_hex).ok_or("palette: success")?;
         let w = &j["windowOpacity"];
         Ok(Palette {
             accents,
             danger: hex_rgb(&danger_hex).ok_or("palette: danger")?,
             danger_hex,
             warning_hex,
+            success_hex,
             glass_tint: ByMode {
                 dark: rgb(&j["glassTint"]["dark"], "glassTint")?,
                 light: rgb(&j["glassTint"]["light"], "glassTint")?,
@@ -319,6 +324,7 @@ impl Palette {
             ("danger".into(), self.danger_hex.clone()),
             ("danger-rgb".into(), rgb_list(self.danger)),
             ("warning".into(), self.warning_hex.clone()),
+            ("success".into(), self.success_hex.clone()),
             ("popover-bg".into(), format!("rgba({tint}, {popover:.2})")),
             (
                 "popover-border".into(),
@@ -399,6 +405,20 @@ mod tests {
         }
     }
 
+    /// Something good is the same green in both modes and whatever the accent.
+    #[test]
+    fn success_is_one_green_whatever_the_mode_and_accent() {
+        for dark in [true, false] {
+            for accent in [[0x00, 0x88, 0xff], [0xed, 0x5f, 0x5d]] {
+                let t = tokens(&inputs(accent, dark));
+                assert!(
+                    t.contains(&("--nidara-success".into(), "#30d158".into())),
+                    "{dark} {accent:?}"
+                );
+            }
+        }
+    }
+
     /// The rules give, value for value, every set the old TS engine exported (all 108 inputs).
     /// That engine is gone; `old_colors.json` is its last export, written compactly.
     #[test]
@@ -445,7 +465,13 @@ mod tests {
                     (n.as_str().unwrap().to_owned(), v.clone())
                 })
                 .collect();
-            let new = p.tokens(&i);
+            // Tokens the old engine never had: each is checked on its own.
+            let since = ["--nidara-success"];
+            let new: Vec<_> = p
+                .tokens(&i)
+                .into_iter()
+                .filter(|(n, _)| !since.contains(&n.as_str()))
+                .collect();
             for (name, value) in &new {
                 let was = old
                     .get(name)

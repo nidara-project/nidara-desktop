@@ -172,7 +172,8 @@ Display is the exception while its diagram and buttons hang under loose headings
 root's), no text sized by numbers (`TypeScale::style`), no empty `DrawingArea` as a spacer (a step of
 the spacing scale is `gap`, `padding` or `margin`; a surface's own measured room, such as the
 lock screen's `clock_top`, is `margin_resolved(top, right, bottom, left)` on the piece it keeps apart),
-no colour literal. The cases already there are in `kit-usage-baseline.json` and the list only
+no colour literal (a painter takes `DrawingAreaFrame::ink`, a shell painter the look's
+`window.tokens.look`: `primary` for the skin's text, `danger`, `warning`, `success`). The cases already there are in `kit-usage-baseline.json` and the list only
 shrinks: moving one onto the kit fails the check until `--update` lowers its line. Dialogs grow the body between header and responses. A resize reveals
 previously visible focus without changing modality or forcing a manually scrolled
 control back into view.
