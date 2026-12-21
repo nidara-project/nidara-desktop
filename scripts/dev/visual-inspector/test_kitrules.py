@@ -23,7 +23,9 @@ class Geometry(unittest.TestCase):
         items = [item('wide', 'control', [0, 0, 600, 32], role='Button'),
                  item('label', 'text', [270, 8, 60, 16], parent=0),
                  item('fit', 'control', [0, 40, 100, 32], role='Button'),
-                 item('label2', 'text', [20, 48, 60, 16], parent=2)]
+                 item('label2', 'text', [20, 48, 60, 16], parent=2),
+                 item('tile', 'control', [0, 80, 208, 158], role='Button'),
+                 item('title', 'text', [74, 210, 60, 18], parent=4)]
         findings = []
         k.stretched(items, findings)
         self.assertEqual([f['ref'] for f in findings], ['kit/page/wide'])
