@@ -168,8 +168,8 @@ fn button(item: Item, b: [f64; 4], c: &Content<'_>) -> nk::Node {
     let key = key(item);
     let (name, description) = name(item, c);
     if item == Item::Island {
-        // The capsule itself: the dots fill it. It opens nothing yet, so it is never lit and
-        // takes no focus: the kit and the reader both have it disabled.
+        // The capsule itself: the dots fill it. A press opens the desktops' overview, which
+        // Hyalo draws (#1105); the capsule is never lit.
         let dots = c.dots.to_vec();
         let slot =
             nk::DrawingArea::painted(format!("{key}/dots"), "", (b[2], b[3]), move |canvas, f| {
@@ -177,7 +177,6 @@ fn button(item: Item, b: [f64; 4], c: &Content<'_>) -> nk::Node {
             });
         return nk::Button::with_child(&*key, name, &*key, slot)
             .description(description)
-            .enabled(false)
             .wash(nk::Wash::None)
             .width(b[2])
             .height(b[3])
@@ -347,10 +346,6 @@ pub fn semantics(
             node.states.hidden = hidden;
             if node.id == by_key[item] {
                 match item {
-                    Item::Island => {
-                        node.states.disabled = true;
-                        node.actions.clear();
-                    }
                     Item::ControlCenter => {
                         node.states.expandable = true;
                         node.states.expanded = cc_open;
@@ -591,8 +586,9 @@ mod tests {
         );
         assert_eq!(node(Item::Title).role, nk_a11y::Role::Label);
         assert_eq!(node(Item::Title).name, "Files");
+        // It opens the overview: a reader hears a button it can press.
         let island = node(Item::Island);
-        assert!(island.states.disabled && island.actions.is_empty());
+        assert!(!island.states.disabled && island.actions.contains(&nk_a11y::Action::Activate));
         assert_eq!(node(Item::Widget(Widget::Battery)).description, "50%");
         assert_eq!(
             node(Item::Logo).name,
