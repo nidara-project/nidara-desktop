@@ -78,8 +78,27 @@ impl<'a> WindowOptions<'a> {
     }
 }
 
-/// Content and actions for a single-page app. Return true from an update to rebuild the page.
+/// Content and actions for a window. Return true from an update to rebuild the page.
 pub trait WindowModel {
+    /// Choose a layout before the first page is built.
+    fn configure_window(&self, window: Window) -> Window {
+        window
+    }
+
+    /// Supply navigation and band state around the page returned by content.
+    fn decorate(&self, _look: &WindowStyle, _page: &mut WindowContent) {}
+
+    /// Update responsive layout and animation state after the first configure.
+    /// Called before committing a batch of actions or an idle frame.
+    fn update_window(&mut self, _host: &mut Window, _size: (u32, u32), _reduced: bool) -> bool {
+        false
+    }
+
+    /// Shorten the host's idle interval during animations or background work.
+    fn poll_interval_ms(&self) -> u32 {
+        u32::MAX
+    }
+
     /// Optional commands pinned below the title band.
     fn menu_bar(&self) -> Option<crate::menu::Model> {
         None
@@ -115,6 +134,11 @@ struct PendingActivation {
 }
 
 impl ActivationRequest<'_> {
+    /// Copy text in response to a user action.
+    pub fn try_copy(&mut self, text: String) -> Result<()> {
+        self.window.try_copy(text)
+    }
+
     /// Run `then` with a compositor-issued token, or with None on failure.
     /// While a request is pending, repeat actions leave it in place.
     pub fn request(&mut self, app_id: &str, then: impl FnOnce(Option<String>) + 'static) {
@@ -138,7 +162,7 @@ impl ActivationRequest<'_> {
     }
 }
 
-/// Run a single-page window with the Kit's appearance and window lifecycle.
+/// Run a window with the Kit's appearance and window lifecycle.
 /// Unhandled Escape asks the model to close, accepted by default.
 pub fn run_window<Model: WindowModel>(
     options: WindowOptions<'_>,
@@ -163,7 +187,7 @@ pub(crate) fn run_page<Model: WindowModel>(
     for &(name, svg) in &options.glyphs {
         glyphs.add(name, svg)?;
     }
-    let mut host = Window::new(
+    let host = Window::new(
         look,
         options.title,
         Box::new(ParleyBackend::with_system_fonts(Arc::new(
@@ -173,8 +197,9 @@ pub(crate) fn run_page<Model: WindowModel>(
         reduced_motion,
     );
     let model = init(&exports)?;
+    let mut host = model.configure_window(host);
     host.set_menu_bar(model.menu_bar());
-    let page = page(options.band_title, model.content(host.look()));
+    let page = page(options.band_title, &model, host.look());
     let initial_size = match options.size {
         PageSize::Resizable(size) => size,
         PageSize::FitContent { width, padding } => {
@@ -195,6 +220,8 @@ pub(crate) fn run_page<Model: WindowModel>(
         startup_token: options.startup_token,
         activation: None,
         dirty: false,
+        configured: false,
+        reduced_motion,
     };
     let options = Options {
         app_id: options.app_id,
@@ -212,14 +239,16 @@ pub(crate) fn run_page<Model: WindowModel>(
     }
 }
 
-fn page(title: &str, content: Node) -> WindowContent {
-    WindowContent {
+fn page(title: &str, model: &impl WindowModel, look: &WindowStyle) -> WindowContent {
+    let mut page = WindowContent {
         sidebar: Spacer::new("single-page/no-sidebar").into(),
-        content,
+        content: model.content(look),
         title: title.into(),
         can_back: false,
         can_forward: false,
-    }
+    };
+    model.decorate(look, &mut page);
+    page
 }
 
 struct WindowLoop<'a, Model> {
@@ -234,6 +263,8 @@ struct WindowLoop<'a, Model> {
     startup_token: Option<String>,
     activation: Option<PendingActivation>,
     dirty: bool,
+    configured: bool,
+    reduced_motion: bool,
 }
 
 impl<Model: WindowModel> WindowLoop<'_, Model> {
@@ -251,7 +282,7 @@ impl<Model: WindowModel> WindowLoop<'_, Model> {
     fn refresh_page(&mut self, window: &mut Surface) -> bool {
         self.dirty = false;
         self.host.set_menu_bar(self.model.menu_bar());
-        let page = page(self.band_title, self.model.content(self.host.look()));
+        let page = page(self.band_title, &self.model, self.host.look());
         let mut resized = false;
         if let PageSize::FitContent { width, padding } = self.size {
             let size = self.host.fit_size(
@@ -286,10 +317,15 @@ impl<Model: WindowModel> WindowLoop<'_, Model> {
     }
 
     fn commit(&mut self, window: &mut Surface) -> Result<()> {
+        if self.configured {
+            self.dirty |=
+                self.model
+                    .update_window(&mut self.host, window.size(), self.reduced_motion);
+        }
         self.refresh_if_dirty(window)?;
         let (title, model) = (self.band_title, &self.model);
         self.host
-            .commit(window, |host| page(title, model.content(host.look())))
+            .commit(window, |host| page(title, model, host.look()))
     }
 }
 
@@ -321,7 +357,9 @@ impl<Model: WindowModel> Application for WindowLoop<'_, Model> {
     }
 
     fn poll_interval_ms(&self) -> u32 {
-        self.host.poll_interval_ms()
+        self.host
+            .poll_interval_ms()
+            .min(self.model.poll_interval_ms())
     }
 
     fn idle(&mut self, window: &mut Surface) -> Result<()> {
@@ -334,6 +372,7 @@ impl<Model: WindowModel> Application for WindowLoop<'_, Model> {
             }
         }
         if let Some((look, reduced_motion)) = self.appearance.poll(&self.exports) {
+            self.reduced_motion = reduced_motion;
             self.host.set_look(look, reduced_motion);
             self.dirty = true;
         }
@@ -348,6 +387,7 @@ impl<Model: WindowModel> Application for WindowLoop<'_, Model> {
         if window.is_closed() {
             return Ok(());
         }
+        self.configured |= matches!(event, Event::Configure);
         if matches!(event, Event::Configure | Event::PreferredScale(_))
             && matches!(self.size, PageSize::FitContent { .. })
         {

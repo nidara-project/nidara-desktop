@@ -1230,6 +1230,14 @@ Use `nk::run_window` (#1265) with `WindowOptions` and an initializer
 for a `WindowModel`. The app builds its content from the current
 `WindowStyle`, handles activations, and can poll for ready background results.
 The Kit supplies the window loop, fonts, glyphs, appearance refresh and recovery.
+For a resizable wizard, use `configure_window` once to attach a sidebar layout
+and `decorate` on each build to supply the sidebar, title and history state.
+After the first configure, `update_window` receives the host, logical size and
+reduced-motion preference before commit. Return true to rebuild. Shorten
+`poll_interval_ms` while motion or pending work needs it, then return
+`u32::MAX` to leave scheduling to the host. An explicit copy action can use
+`ActivationRequest::try_copy` and report failure to the user.
+
 The compositor's close button and an Escape left unhandled by the controls
 both call `WindowModel::close_requested`. The default accepts immediately.
 An editor can keep the `nk::CloseRequest` in its model, show a confirmation in

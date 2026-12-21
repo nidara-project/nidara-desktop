@@ -44,19 +44,25 @@ pub fn size(gb: u32) -> String {
         format!("{gb} GB")
     }
 }
-#[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Mode {
-    Entire,
-    Alongside,
-    Manual,
+pub use nidara_installer::Mode;
+use nidara_installer::{Filesystem, Target};
+pub fn mode_label(mode: Mode, d: &Drive) -> String {
+    match mode {
+        Mode::Entire => "Usar todo el disco".into(),
+        Mode::Alongside if d.os.is_empty() => "Junto a otro sistema".into(),
+        Mode::Alongside => format!("Junto a {}", d.os),
+        Mode::Manual => "Particionado manual".into(),
+    }
 }
-impl Mode {
-    pub fn label(self, d: &Drive) -> String {
-        match self {
-            Self::Entire => "Usar todo el disco".into(),
-            Self::Alongside if d.os.is_empty() => "Junto a otro sistema".into(),
-            Self::Alongside => format!("Junto a {}", d.os),
-            Self::Manual => "Particionado manual".into(),
+impl Drive {
+    pub fn sample_target(&self) -> Target {
+        Target {
+            path: self.path.into(),
+            identity: None,
+            bytes: u64::from(self.size) * 1_000_000_000,
+            sector_bytes: 512,
+            empty: self.occupied == 0,
+            kind: nidara_installer::TargetKind::Preview,
         }
     }
 }
@@ -75,6 +81,17 @@ pub struct Plan {
     pub erased: bool,
     pub message: String,
 }
+pub fn filesystem(fs: Filesystem, encrypted: bool) -> String {
+    let label = match fs {
+        Filesystem::Btrfs => FILESYSTEMS[0],
+        Filesystem::Ext4 => FILESYSTEMS[1],
+    };
+    if encrypted {
+        format!("{label} · Cifrado")
+    } else {
+        label.into()
+    }
+}
 impl Storage {
     pub fn drive(&self) -> Option<&'static Drive> {
         DRIVES.get(self.selected?)
@@ -82,12 +99,12 @@ impl Storage {
     pub fn ready(&self) -> bool {
         self.mode.is_some() && self.drive().is_some()
     }
-    pub fn filesystem(&self) -> String {
-        format!(
-            "{}{}",
-            FILESYSTEMS[self.fs],
-            if self.encrypted { " · Cifrado" } else { "" }
-        )
+    pub fn root_fs(&self) -> Filesystem {
+        if self.fs == 0 {
+            Filesystem::Btrfs
+        } else {
+            Filesystem::Ext4
+        }
     }
     pub fn plan(&self) -> Option<Plan> {
         let drive = self.drive()?;
@@ -380,7 +397,7 @@ impl View<'_> {
             let selected = s.mode == Some(mode);
             nk::Button::new(
                 id,
-                mode.label(d),
+                mode_label(mode, d),
                 id,
                 self.look.types.style(Type::Small, Weight::Medium),
             )

@@ -3,34 +3,6 @@
 use nk::{Ink, Node, Padding, Space, Type, Value, Weight, WindowStyle, prelude::*};
 use unicode_segmentation::UnicodeSegmentation;
 
-const RESERVED: &[&str] = &[
-    "root",
-    "daemon",
-    "bin",
-    "sys",
-    "sync",
-    "games",
-    "man",
-    "lp",
-    "mail",
-    "news",
-    "uucp",
-    "proxy",
-    "www-data",
-    "backup",
-    "list",
-    "irc",
-    "gnats",
-    "nobody",
-    "systemd-network",
-    "systemd-resolve",
-    "messagebus",
-    "systemd-timesync",
-    "avahi",
-    "polkitd",
-    "rtkit",
-    "live",
-];
 const COLORS: [[u8; 3]; 6] = [
     [54, 90, 175],
     [122, 68, 177],
@@ -52,18 +24,17 @@ pub struct Profile {
     pub visible: [bool; 2],
     example: usize,
 }
+pub fn summary(name: &str, login: &str) -> String {
+    match name.trim() {
+        "" => login.to_owned(),
+        name => format!("{name} · {login}"),
+    }
+}
 impl Profile {
     pub fn sample() -> Self {
         let mut p = Self::default();
         p.rename("Laura García".into());
         p
-    }
-    pub fn summary(&self) -> String {
-        let login = self.username.clone();
-        match self.name.trim() {
-            "" => login,
-            name => format!("{name} · {login}"),
-        }
     }
     fn initials(&self) -> String {
         let mut words = self.name.split_whitespace();
@@ -122,37 +93,11 @@ impl Profile {
         }
     }
     pub fn problem(&self) -> Option<&'static str> {
-        let u = &self.username;
-        let h = &self.hostname;
-        if u.is_empty() {
-            Some("Escribe un nombre de usuario")
-        } else if RESERVED.contains(&u.as_str()) {
-            Some("Este usuario está reservado. Elige otro.")
-        } else if u.len() > 32
-            || u.starts_with(|c: char| c == '-' || c.is_ascii_digit())
-            || !u
-                .bytes()
-                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, b'_' | b'-'))
-        {
-            Some(
-                "Usuario de hasta 32 caracteres. Empieza con minúscula o guion bajo y usa minúsculas, números o guiones.",
-            )
-        } else if h.is_empty()
-            || h.len() > 63
-            || h.starts_with('-')
-            || h.ends_with('-')
-            || !h.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-')
-        {
-            Some(
-                "Revisa el nombre del equipo en Opciones adicionales. Usa letras sin acentos, números y guiones interiores.",
-            )
-        } else {
-            match self.example {
-                1 => Some("Faltan las contraseñas de ejemplo"),
-                3 => Some("Las contraseñas no coinciden"),
-                _ => None,
-            }
-        }
+        nidara_installer::account_problem(&self.username, &self.hostname).or(match self.example {
+            1 => Some("Faltan las contraseñas de ejemplo"),
+            3 => Some("Las contraseñas no coinciden"),
+            _ => None,
+        })
     }
     pub fn act(&mut self, key: &str, v: Option<Value>) -> bool {
         match (key, v) {
@@ -244,9 +189,7 @@ fn avatar(look: &WindowStyle, p: &Profile, d: f64) -> Node {
         }
     });
     let initials = p.initials();
-    let mut style = look.types.style(Type::Title1, Weight::Bold);
-    style.size = d as f32 * 0.35;
-    style.line_height = style.size * 1.2;
+    let style = look.types.style(Type::Title1, Weight::Bold);
     let mark: Node = if initials.is_empty() {
         nk::Image::new("person", "nd-avatar-default", d * 0.45).into()
     } else {
@@ -356,9 +299,10 @@ fn password(look: &WindowStyle, p: &Profile, i: usize) -> Node {
 }
 pub fn view(look: &WindowStyle, p: &Profile, compact: bool, encrypted: bool) -> Vec<Node> {
     let body = look.types.style(Type::Body, Weight::Regular);
-    let mut title = look.types.style(Type::Title1, Weight::Semibold);
-    title.size = if compact { 23. } else { 26. };
-    title.line_height = title.size * 1.2;
+    let title = look.types.style(
+        if compact { Type::Title2 } else { Type::Title1 },
+        Weight::Semibold,
+    );
     let mut nodes = vec![
         nk::Label::new(
             "heading",
@@ -517,7 +461,7 @@ mod tests {
         p.rename(String::new());
         assert_eq!(p.initials(), "");
         p.act("username", Some(Value::Text("ana".into())));
-        assert_eq!(p.summary(), "ana");
+        assert_eq!(summary(&p.name, &p.username), "ana");
         for _ in COLORS {
             p.act("avatar", None);
         }

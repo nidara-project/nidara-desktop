@@ -10,8 +10,11 @@ use nk::{Align, Ink, Node, Space, Type, Value, Weight, WindowStyle, prelude::*};
 
 pub fn view(look: &WindowStyle, m: &Model, mark: &nk_icons::Icon) -> Vec<Node> {
     let plan = m.storage.plan().expect("summary requires a disk plan");
+    let install = m
+        .install_plan(&plan)
+        .expect("review requires validated choices");
     if m.review == Review::Details {
-        return details(look, m, &plan);
+        return details(look, m, &plan, &install);
     }
     let drive = plan.drive;
     let title = format!("{} · {}", drive.name, size(drive.size));
@@ -103,11 +106,11 @@ pub fn view(look: &WindowStyle, m: &Model, mark: &nk_icons::Icon) -> Vec<Node> {
     )
     .gap(if compact { Space::S1 } else { Space::S2 })
     .align(Align::Center);
-    let fs = m.storage.filesystem();
+    let fs = disk::filesystem(install.filesystem, install.encrypted);
     let subtitle = format!(
         "{} · {fs}{}",
-        plan.mode.label(drive),
-        if m.storage.encrypted {
+        disk::mode_label(install.mode, drive),
+        if install.encrypted {
             ""
         } else {
             " · Sin cifrado"
@@ -196,8 +199,11 @@ pub fn view(look: &WindowStyle, m: &Model, mark: &nk_icons::Icon) -> Vec<Node> {
                         zone.label()
                     ),
                 ),
-                row(Step::Account, m.account.summary()),
-                row(Step::System, m.system.summary()),
+                row(
+                    Step::Account,
+                    super::account::summary(&install.full_name, &install.username),
+                ),
+                row(Step::System, m.system.summary(&install)),
             ],
         ),
     );
@@ -229,11 +235,15 @@ pub fn view(look: &WindowStyle, m: &Model, mark: &nk_icons::Icon) -> Vec<Node> {
     ]
 }
 
-fn details(look: &WindowStyle, m: &Model, plan: &disk::Plan) -> Vec<Node> {
-    let drive = plan.drive;
+fn details(
+    look: &WindowStyle,
+    m: &Model,
+    plan: &disk::Plan,
+    install: &nidara_installer::InstallPlan,
+) -> Vec<Node> {
     let small = look.types.style(Type::Small, Weight::Regular);
-    let efi = match plan.mode {
-        Mode::Entire => "Nueva · /boot",
+    let efi = match install.mode {
+        Mode::Entire => &format!("Nueva · {} MiB · /boot", nidara_installer::ESP_MIB),
         Mode::Alongside => "Existente · /boot · Se conserva",
         Mode::Manual => "Por revisar en el particionado manual",
     };
@@ -242,18 +252,25 @@ fn details(look: &WindowStyle, m: &Model, plan: &disk::Plan) -> Vec<Node> {
             "Origen",
             "Repositorio local de la ISO · Sin conexión".to_string(),
         ),
-        ("Unidad", drive.path.into()),
+        ("Unidad", install.target.path.clone()),
         ("Espacio para Nidara", size(plan.volume)),
         ("Partición EFI", efi.into()),
-        ("Raíz (/)", m.storage.filesystem()),
+        (
+            "Raíz (/)",
+            disk::filesystem(install.filesystem, install.encrypted),
+        ),
         ("Gestor de arranque", "systemd-boot".into()),
         ("Intercambio", "zram · zstd".into()),
         (
             "Paquetes destacados",
             "nidara-desktop · yay · base-devel".into(),
         ),
-        ("Núcleo y gráficos", m.system.summary()),
-        ("Zona horaria", COUNTRIES[m.region].zones[m.zone].id.into()),
+        ("Núcleo y gráficos", m.system.summary(install)),
+        ("Zona horaria", install.timezone.into()),
+        (
+            "Configuración regional",
+            format!("{}.UTF-8", install.locale),
+        ),
         (
             "Teclado",
             format!(
@@ -262,7 +279,8 @@ fn details(look: &WindowStyle, m: &Model, plan: &disk::Plan) -> Vec<Node> {
                 variants(m.keyboard)[m.variant]
             ),
         ),
-        ("Nombre del equipo", m.account.hostname.clone()),
+        ("Teclado de consola", install.keyboard.console.into()),
+        ("Nombre del equipo", install.hostname.clone()),
     ];
 
     let rows = values

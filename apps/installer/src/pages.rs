@@ -258,7 +258,7 @@ impl Page<'_> {
     }
 }
 
-pub fn view(look: &WindowStyle, model: &Model, mark: &nk_icons::Icon) -> WindowContent {
+pub fn decorate(look: &WindowStyle, model: &Model, page: &mut WindowContent) {
     use Step::*;
     let p = Page { look, model };
     let i = model.step.index();
@@ -275,6 +275,21 @@ pub fn view(look: &WindowStyle, model: &Model, mark: &nk_icons::Icon) -> WindowC
         .enabled(model.review != Review::Confirm && model.available(*step))
         .selected(*step == model.step)
     });
+    let welcome = model.step == Welcome;
+    let run = model.step == Run;
+    page.sidebar = nk::SidebarList::new("steps").entries(nav).into();
+    if welcome {
+        page.title.clear();
+    }
+    page.can_back = i > 0 && !run;
+    page.can_forward = !welcome
+        && model.review != Review::Confirm
+        && model.forward().is_some_and(|s| model.available(s));
+}
+
+pub fn content(look: &WindowStyle, model: &Model, mark: &nk_icons::Icon) -> Node {
+    use Step::*;
+    let p = Page { look, model };
     let welcome = model.step == Welcome;
     let run = model.step == Run;
     let visible = match model.step {
@@ -300,19 +315,7 @@ pub fn view(look: &WindowStyle, model: &Model, mark: &nk_icons::Icon) -> WindowC
     } else {
         nk::DeckPage::lazy("deck/run")
     };
-    WindowContent {
-        sidebar: nk::SidebarList::new("steps").entries(nav).into(),
-        content: nk::PageDeck::new("installer", visible, vec![first, rest, installation]).into(),
-        title: if welcome {
-            String::new()
-        } else {
-            "Instalar Nidara · Simulación".into()
-        },
-        can_back: i > 0 && !run,
-        can_forward: !welcome
-            && model.review != Review::Confirm
-            && model.forward().is_some_and(|s| model.available(s)),
-    }
+    nk::PageDeck::new("installer", visible, vec![first, rest, installation]).into()
 }
 
 impl Page<'_> {

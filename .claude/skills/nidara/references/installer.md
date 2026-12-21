@@ -75,8 +75,18 @@ System in `apps/installer/src/system.rs` has six simulated machines. The preview
 remembers the NVIDIA Open choice per compatible machine and shares one kernel
 selection. The summary reads those choices. No PCI scan or driver installation runs.
 
-Summary shares the simulated disk plan and allocation bar with Disk. Its edit
-actions return directly to Summary after validation. The technical details are
+Summary rebuilds an `InstallPlan` from the current validated choices and shares the
+allocation bar with Disk. The pure library in `apps/installer/src/lib.rs` compiles
+the ISO's base.json for offline archinstall 4.5. It takes a fresh target snapshot,
+rejects changed identities, preview devices, live media, partitions, occupied drives,
+manual layouts, alongside and encryption. Only a whole empty disk is supported.
+Keep the XKB layout and variant for desktop setup, distinct from the console map.
+Credentials are built separately from a supplied SHA-512 crypt hash. The GUI
+does not collect or generate one. Planning does not establish that a device is safe
+or authorize writes. Inventory, confirmation, media preflight and execution remain
+the responsibility of the future live integration.
+
+Edit actions return directly to Summary after validation. The technical details are
 illustrative. Review::Confirm requires an explicit confirmation for simulated
 whole-drive erasure or partition replacement, including sidebar and keyboard
 navigation. No confirmation here authorizes actual writes.

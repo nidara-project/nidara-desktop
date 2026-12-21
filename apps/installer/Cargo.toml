@@ -11,10 +11,7 @@ publish.workspace = true
 jiff = { version = "0.2", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }
 nidara-kit = { path = "../../toolkit/crates/nidara-kit" }
 nk-icons = { path = "../../toolkit/crates/nk-icons" }
-nk-platform = { path = "../../toolkit/crates/nk-platform" }
 nk-render = { path = "../../toolkit/crates/nk-render" }
 nk-text = { path = "../../toolkit/crates/nk-text", features = ["system-fonts"] }
-nk-wayland = { path = "../../toolkit/crates/nk-wayland" }
 serde_json = "1"
 unicode-segmentation = "1.12"
-zbus = "5.19"

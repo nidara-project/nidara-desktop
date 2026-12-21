@@ -45,7 +45,7 @@ impl Setup {
     fn supports_open(&self) -> bool {
         self.adapters().iter().any(|a| matches!(a, NvidiaOpen(_)))
     }
-    fn enabled(&self) -> bool {
+    pub fn enabled(&self) -> bool {
         self.supports_open() && !self.opted_out[self.machine]
     }
     pub fn act(&mut self, key: &str, value: Option<nk::Value>) {
@@ -58,9 +58,15 @@ impl Setup {
             _ => {}
         }
     }
-    pub fn summary(&self) -> String {
-        let kernel = KERNELS[self.kernel].0;
-        if self.supports_open() && !self.enabled() {
+    pub fn summary(&self, plan: &nidara_installer::InstallPlan) -> String {
+        use nidara_installer::Kernel;
+        let kernel = KERNELS[match plan.kernel {
+            Kernel::Linux => 0,
+            Kernel::Lts => 1,
+            Kernel::Zen => 2,
+        }]
+        .0;
+        if self.supports_open() && !plan.nvidia {
             let mesa = if self.adapters().iter().any(|a| matches!(a, Mesa(_))) {
                 "Mesa · "
             } else {

@@ -90,6 +90,30 @@ impl Model {
             ..Self::default()
         }
     }
+    /// Snapshot the choices again after every edit. Only display data from the
+    /// simulated inventory here. Execution needs a separate live inventory.
+    pub fn install_plan(&self, disk: &super::disk::Plan) -> Option<nidara_installer::InstallPlan> {
+        use nidara_installer::{InstallPlan, Kernel, Keyboard};
+        self.account.problem().is_none().then_some(())?;
+        let locales = [
+            "es_ES", "en_US", "de_DE", "fr_FR", "it_IT", "nl_NL", "pl_PL", "pt_BR", "pt_PT",
+            "ru_RU", "zh_CN", "ja_JP",
+        ];
+        Some(InstallPlan {
+            target: disk.drive.sample_target(),
+            mode: disk.mode,
+            filesystem: self.storage.root_fs(),
+            encrypted: self.storage.encrypted,
+            username: self.account.username.clone(),
+            full_name: self.account.name.trim().into(),
+            hostname: self.account.hostname.clone(),
+            timezone: COUNTRIES.get(self.region)?.zones.get(self.zone)?.id,
+            locale: locales.get(self.language)?,
+            keyboard: Keyboard::new(KEYBOARDS.get(self.keyboard)?.0, self.variant)?,
+            kernel: *[Kernel::Linux, Kernel::Lts, Kernel::Zen].get(self.system.kernel)?,
+            nvidia: self.system.enabled(),
+        })
+    }
     // Start once the first frame is configured, not while fonts and the portal load.
     pub fn tick_logo(&mut self, now: Instant, slow: Duration, reduced: bool) -> bool {
         if self.logo >= 1. {

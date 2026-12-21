@@ -1289,13 +1289,10 @@ dependencies = [
  "jiff",
  "nidara-kit",
  "nk-icons",
- "nk-platform",
  "nk-render",
  "nk-text",
- "nk-wayland",
  "serde_json",
  "unicode-segmentation",
- "zbus",
 ]
 
 [[package]]

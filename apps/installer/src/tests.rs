@@ -228,7 +228,7 @@ fn simulated_disk_plan_preserves_or_replaces_only_the_requested_space() {
     for (i, total, used) in [(0, 1000, 720), (1, 512, 352)] {
         s.act("choose-disk", Some(Value::Index(i)));
         assert!(!s.ready() && !s.encrypted);
-        assert_eq!(s.filesystem(), "Btrfs");
+        assert_eq!(super::disk::filesystem(s.root_fs(), s.encrypted), "Btrfs");
         for (action, amount, wipes) in [
             ("whole", total, true),
             ("alongside", total - used, false),
@@ -246,7 +246,10 @@ fn simulated_disk_plan_preserves_or_replaces_only_the_requested_space() {
         assert!(!s.plan().unwrap().erased);
         s.act("filesystem", Some(Value::Index(1)));
         s.act("encryption", None);
-        assert_eq!(s.filesystem(), "ext4 · Cifrado");
+        assert_eq!(
+            super::disk::filesystem(s.root_fs(), s.encrypted),
+            "ext4 · Cifrado"
+        );
     }
 }
 
@@ -275,6 +278,10 @@ fn account_guards_navigation_and_resets_reveals() {
 
 #[test]
 fn system_tracks_kernel_and_driver_per_simulated_machine() {
+    fn graphics(m: &Model) -> String {
+        let plan = m.install_plan(&m.storage.plan().unwrap()).unwrap();
+        m.system.summary(&plan)
+    }
     let mut m = Model::sample();
     let now = Instant::now();
     m.act("disk", None, now);
@@ -293,10 +300,10 @@ fn system_tracks_kernel_and_driver_per_simulated_machine() {
     .enumerate()
     {
         m.act("machine", Some(Value::Index(i)), now);
-        assert_eq!(m.system.summary(), format!("Linux · {drivers}"));
+        assert_eq!(graphics(&m), format!("Linux · {drivers}"));
         m.act("nvidia", Some(Value::Bool(false)), now);
         if !matches!(i, 2 | 3) {
-            assert_eq!(m.system.summary(), format!("Linux · {drivers}"));
+            assert_eq!(graphics(&m), format!("Linux · {drivers}"));
         }
     }
     m.act("machine", Some(Value::Index(2)), now);
@@ -306,16 +313,13 @@ fn system_tracks_kernel_and_driver_per_simulated_machine() {
     m.act("next", None, now);
     assert_eq!(m.step, Step::Summary);
     m.act("nvidia", Some(Value::Bool(true)), now);
-    assert_eq!(
-        m.system.summary(),
-        "Linux Zen · Mesa · NVIDIA Open desactivado"
-    );
+    assert_eq!(graphics(&m), "Linux Zen · Mesa · NVIDIA Open desactivado");
     m.act("back", None, now);
     m.act("machine", Some(Value::Index(2)), now);
     for action in ["kernel", "machine"] {
         m.act(action, Some(Value::Index(usize::MAX)), now);
     }
-    assert_eq!(m.system.summary(), "Linux Zen · NVIDIA Open");
+    assert_eq!(graphics(&m), "Linux Zen · NVIDIA Open");
 }
 
 fn review_plan(drive: usize, mode: &str) -> Model {
@@ -382,5 +386,46 @@ fn erase_requires_a_separate_confirmation_on_every_route() {
         m.act("confirm-erase", None, now);
         assert_eq!(m.step, Step::Run);
         assert!(m.tick(now + DURATION));
+    }
+}
+
+#[test]
+fn review_tracks_edits_and_cannot_compile_a_display_device() {
+    use nidara_installer::{Kernel, PlanError};
+    let mut m = review_plan(2, "whole");
+    let snapshot = |m: &Model| m.install_plan(&m.storage.plan().unwrap()).unwrap();
+    let first = snapshot(&m);
+    assert_eq!(first.root_mib(&first.target), Err(PlanError::InvalidTarget));
+    assert_eq!(first.kernel, Kernel::Linux);
+    let now = Instant::now();
+    m.act("edit", Some(Value::Index(Step::System.index())), now);
+    m.act("kernel", Some(Value::Index(2)), now);
+    m.act("machine", Some(Value::Index(3)), now);
+    m.act("next", None, now);
+    let edited = snapshot(&m);
+    assert_eq!(edited.kernel, Kernel::Zen);
+    assert!(edited.nvidia && !first.nvidia);
+    assert_eq!(edited.target, first.target);
+    m.account.username = "root".into();
+    assert!(m.install_plan(&m.storage.plan().unwrap()).is_none());
+}
+
+#[test]
+fn all_region_choices_have_an_install_mapping() {
+    use super::region::{KEYBOARDS, variants};
+    let mut m = review_plan(2, "whole");
+    let disk = m.storage.plan().unwrap();
+    for lang in 0..LANGUAGES.len() {
+        m.language = lang;
+        assert!(m.install_plan(&disk).is_some());
+    }
+    for (i, (layout, _)) in KEYBOARDS.iter().enumerate() {
+        m.keyboard = i;
+        for v in 0..variants(i).len() {
+            m.variant = v;
+            let plan = m.install_plan(&disk).unwrap();
+            assert_eq!(plan.keyboard.layout, *layout);
+            assert_eq!(plan.keyboard.variant.is_empty(), v == 0);
+        }
     }
 }
