@@ -168,7 +168,8 @@ fn button(item: Item, b: [f64; 4], c: &Content<'_>) -> nk::Node {
     let key = key(item);
     let (name, description) = name(item, c);
     if item == Item::Island {
-        // The capsule itself: the dots fill it. It opens nothing yet, so it is never lit.
+        // The capsule itself: the dots fill it. It opens nothing yet, so it is never lit and
+        // takes no focus: the kit and the reader both have it disabled.
         let dots = c.dots.to_vec();
         let slot =
             nk::DrawingArea::painted(format!("{key}/dots"), "", (b[2], b[3]), move |canvas, f| {
@@ -176,6 +177,7 @@ fn button(item: Item, b: [f64; 4], c: &Content<'_>) -> nk::Node {
             });
         return nk::Button::with_child(&*key, name, &*key, slot)
             .description(description)
+            .enabled(false)
             .wash(nk::Wash::None)
             .width(b[2])
             .height(b[3])
