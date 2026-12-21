@@ -819,6 +819,10 @@ centre's list used, over GTK's `ScrolledWindow`.
   scroll regions give up height first, each in proportion to its content, through any pane or
   control between them and the column; the rest of the column keeps its place. The NC's list
   under the calendar is that case.
+- **A page that fills it.** `Scroll::fill()` gives the child at least the region's height, as
+  `GtkScrolledWindow` gives its child the viewport: a column inside then centres a short page
+  with `justify` and still scrolls a long one (the installer's forms). Without it the child
+  keeps its own height, at the top.
 - **Its offset** is kept by key across rebuilds, clamped to the content and on the device grid.
   The child is placed at its full height, moved up by the offset and clipped to the region, as
   a reveal clips (§6): what is cut away is neither hit nor declared, and a card the viewport

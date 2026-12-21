@@ -266,6 +266,10 @@ pub struct Scroll {
     /// below it.
     #[serde(default)]
     pub floating: f64,
+    /// The child is at least as tall as the region, so a column in it can centre or spread
+    /// what it holds while it fits and still scrolls once it does not.
+    #[serde(default)]
+    pub fill: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -991,6 +995,7 @@ impl Node {
             Kind::Scroll(Scroll {
                 child: Box::new(child),
                 floating: 0.,
+                fill: false,
             }),
         )
     }

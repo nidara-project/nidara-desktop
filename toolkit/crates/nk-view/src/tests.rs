@@ -3743,6 +3743,42 @@ fn a_card_that_is_one_button_takes_the_groups_corner_for_its_states() {
 }
 
 #[test]
+fn a_filling_scroll_lets_a_short_page_centre_and_a_long_one_scroll() {
+    let page = |key: &str, lines: usize| -> Node {
+        crate::Column::new(
+            format!("{key}/page"),
+            (0..lines)
+                .map(|i| Node::text(format!("{key}/{i}"), "Line", style(14.)).height(40.))
+                .collect(),
+        )
+        .justify(crate::Justify::Center)
+        .into()
+    };
+    let scroll = |key: &str, lines: usize, fill: bool| -> Node {
+        let s = crate::Scroll::new(key, page(key, lines));
+        (if fill { s.fill() } else { s }).grow().into()
+    };
+    let view = Node::row(
+        "row",
+        vec![
+            scroll("short", 2, true),
+            scroll("plain", 2, false),
+            scroll("long", 20, true),
+        ],
+    );
+    let s = laid(&view, (600., 400.), 1.);
+    // Filled, the page is the region's height and its two lines sit in its middle.
+    assert_eq!(rect(&s, "short/page")[3], 400.);
+    assert_eq!(rect(&s, "short/0")[1], 160.);
+    // Without it the page keeps its own height, its lines at the top.
+    assert_eq!(rect(&s, "plain/page")[3], 80.);
+    assert_eq!(rect(&s, "plain/0")[1], 0.);
+    // Taller than the region, the page keeps its height and still scrolls from the top.
+    assert_eq!(rect(&s, "long/page")[3], 800.);
+    assert_eq!(rect(&s, "long/0")[1], 0.);
+}
+
+#[test]
 fn a_chosen_card_is_painted_by_the_kit_with_a_border_and_fill_of_the_accent() {
     let card = |key: &str, chosen: bool| -> Node {
         crate::Group::new(

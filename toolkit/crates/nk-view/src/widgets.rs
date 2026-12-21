@@ -763,6 +763,15 @@ impl Scroll {
         }
         self
     }
+    /// Give the child at least the region's height (`GtkScrolledWindow` hands its child the
+    /// viewport): a column inside can then centre a short page with `justify` and still
+    /// scroll a long one.
+    pub fn fill(mut self) -> Self {
+        if let Kind::Scroll(s) = &mut self.0.kind {
+            s.fill = true;
+        }
+        self
+    }
 }
 widget!(
     /// Something that opens and closes in place, unrolling downward (`Gtk.Revealer`).

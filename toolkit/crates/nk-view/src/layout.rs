@@ -1314,12 +1314,17 @@ impl Layouter<'_> {
             Kind::Scroll(sc) => {
                 // The child at its full height, moved up by the offset, clipped to the region.
                 let child = &m.children[0];
+                let height = if sc.fill {
+                    child.h.max(rect[3])
+                } else {
+                    child.h
+                };
                 let offset = self.round(
                     self.offsets
                         .get(&n.key)
                         .copied()
                         .unwrap_or(0.)
-                        .clamp(0., (child.h - rect[3]).max(0.)),
+                        .clamp(0., (height - rect[3]).max(0.)),
                 );
                 let floating = match &n.kind {
                     Kind::Scroll(s) => s.floating,
@@ -1327,7 +1332,7 @@ impl Layouter<'_> {
                 };
                 out[index].what = What::Scroll {
                     offset,
-                    content: child.h,
+                    content: height,
                     floating,
                 };
                 inner = inner.clipped(rect, rect);
@@ -1335,7 +1340,7 @@ impl Layouter<'_> {
                 self.place(
                     &sc.child,
                     child,
-                    [r[0], r[1] - offset, r[2], child.h],
+                    [r[0], r[1] - offset, r[2], height],
                     inner,
                     out,
                 )
