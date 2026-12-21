@@ -227,7 +227,7 @@ pub(super) fn keys() -> Vec<Key> {
         |_| {
             slider(
                 "settings.accessibility.text-scale",
-                json!({"decimals":2,"step":0.05,"commitOnRelease":false}),
+                json!({"pct":true,"step":0.05,"commitOnRelease":false}),
             )
         },
     );
