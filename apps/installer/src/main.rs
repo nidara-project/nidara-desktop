@@ -60,7 +60,7 @@ impl WindowModel for Installer {
         activation: &mut nk::ActivationRequest<'_>,
     ) -> bool {
         let m = &mut self.model;
-        let old = (m.step, m.review, m.zoom.len());
+        let old = (m.step, m.review);
         if m.step == Step::Run && action.action == "copy-report" {
             m.installation.notice = Some(
                 if activation
@@ -79,7 +79,7 @@ impl WindowModel for Installer {
         } else {
             m.act(&action.action, action.value, Instant::now());
         }
-        self.reset_scroll |= old != (m.step, m.review, m.zoom.len());
+        self.reset_scroll |= old != (m.step, m.review);
         true
     }
     fn update_window(&mut self, host: &mut Window, size: (u32, u32), reduced: bool) -> bool {
@@ -106,6 +106,26 @@ impl WindowModel for Installer {
         m.compact = compact;
         m.reduced = reduced;
         changed |= m.tick_logo(now, host.look().tokens.motion.slow, reduced);
+        if m.step == Step::Region {
+            let frame = &host.look().frame;
+            let w = size.0 as f64;
+            let sidebar = if host.sidebar_open() && w >= frame.sidebar + frame.content {
+                frame.sidebar
+            } else {
+                0.
+            };
+            let (dirty, choice) = m.atlas.update(
+                (w - sidebar, size.1 as f64),
+                (m.region, m.zone),
+                now,
+                reduced,
+            );
+            changed |= dirty;
+            if let Some((country, zone)) = choice {
+                m.select_location(country, zone);
+                changed = true;
+            }
+        }
         if !m.qemu {
             changed |= self.location.update(m, now);
         }
@@ -113,7 +133,7 @@ impl WindowModel for Installer {
     }
     fn poll_interval_ms(&self) -> u32 {
         let m = &self.model;
-        if m.logo < 1. {
+        if m.logo < 1. || m.atlas.animating() {
             16
         } else if m.step == Step::Run && m.installation.running() {
             if m.reduced || m.installation.details {

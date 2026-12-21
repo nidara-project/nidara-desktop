@@ -52,13 +52,15 @@ Account validation and hashing are real in both modes. Use dummy credentials.
 With the qemu-offline feature, only the sole argument `--qemu-offline` can request
 execution. Use `--dry-run` or set NIDARA_INSTALLER_DRY_RUN=1 to force preview.
 Preview never calls archinstall, even for validation. The language choice describes the target in the summary.
-The preview itself is in Spanish. Region draws the offline Natural Earth coastlines as dots
-with `DrawingArea` and places shortcut buttons in an `Overlay`. Refresh the mask and
-country-specific IANA zone points with `apps/installer/data/generate.py` (see its
-docstring). Every zone is selectable via the two lists. The local time uses Jiff
-with system tzdata. Keyboard choices are samples and the typing field uses the
-current layout. The zoom map partitions overlapping reference points into groups.
-Each group can be expanded or selected from a list. Test every zone for reachability.
+The preview itself is in Spanish. Region uses the available page width after the
+sidebar. Below 730 logical pixels the two groups stack. Keep the dropdowns
+as the complete IANA picker, including small territories absent from the map.
+The panoramic map in atlas.rs paints and picks the same Natural Earth 1:50m
+rings. Regenerate countries.txt and zones.tsv with apps/installer/data/generate.py
+and the admin-0 countries GeoJSON. Local time uses Jiff with system tzdata.
+The typing field uses the current layout. The map queues DrawingArea::on_input
+events for update_window. Wheel zoom anchors at the pointer. A captured drag
+must never change the selected country. Respect reduced motion on recenter.
 In preview while Region is open, read only NetworkManager's cached connectivity (nmcli,
 without `check`). Show detection only for `full`. Only a click requests a time zone
 over HTTPS from KDE GeoIP via curl. Validate it against the catalog and require

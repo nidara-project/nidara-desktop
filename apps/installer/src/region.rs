@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Offline region picker. The small map is a shortcut, never a country boundary oracle.
-use nk::{Node, prelude::*};
+//! Offline region picker. IANA zones and keyboard suggestions.
+
 use std::sync::LazyLock;
 
 pub struct Zone {
@@ -25,13 +25,6 @@ impl Zone {
         now.in_tz(self.id)
             .map(|t| t.strftime("%H:%M").to_string())
             .unwrap_or_else(|_| "—".into())
-    }
-    fn point(&self, width: f64) -> (f64, f64) {
-        let scale = width / 360.;
-        (
-            (180. + self.lon) * scale,
-            (85. - self.lat).clamp(0., 144.) * scale,
-        )
     }
 }
 pub struct Country {
@@ -104,70 +97,6 @@ pub fn variants(k: usize) -> &'static [&'static str] {
     }
 }
 
-const SHORTCUTS: &[&str] = &[
-    "Europe/Madrid",
-    "America/New_York",
-    "America/Mexico_City",
-    "America/Argentina/Buenos_Aires",
-    "Africa/Nairobi",
-    "Asia/Kolkata",
-    "Asia/Tokyo",
-    "Australia/Sydney",
-    "America/Vancouver",
-    "Asia/Novosibirsk",
-];
-pub fn map(selected: &Zone, compact: bool) -> Node {
-    let width = if compact { 240. } else { 300. };
-    let height = width * 0.4;
-    let (px, py) = selected.point(width);
-    let base = super::atlas::Viewport::thumbnail(width).land(
-        width,
-        height,
-        width / 120.,
-        format!("Mapa · {}", selected.label()),
-    );
-    let marker = nk::DrawingArea::painted("current", "", (20., 20.), move |canvas, f| {
-        let center = (f.origin.0 + 10., f.origin.1 + 10.);
-        canvas.dot(center, 20., f.ink.selected);
-        canvas.dot(center, 10., nk_render::Color::WHITE);
-        canvas.dot(center, 7., f.ink.accent);
-    });
-    let mut map = nk::Overlay::new("world", base).layer_in(
-        [
-            px.clamp(10., width - 10.) - 10.,
-            py.clamp(10., height - 10.) - 10.,
-            20.,
-            20.,
-        ],
-        marker,
-    );
-    for id in SHORTCUTS {
-        let Some((i, n)) = find(id) else { continue };
-        let country = &COUNTRIES[i];
-        let zone = &country.zones[n];
-        let (x, y) = zone.point(width);
-        let key = format!("map/{id}");
-        let text = format!("{} · {}", country.name, zone.label());
-        let shown = (x - px).hypot(y - py) > 10.;
-        let marker =
-            nk::DrawingArea::painted(format!("{key}/dot"), "", (16., 16.), move |canvas, f| {
-                if shown {
-                    canvas.dot((f.origin.0 + 8., f.origin.1 + 8.), 6., f.ink.secondary);
-                }
-            });
-        if !shown && *id != selected.id {
-            continue;
-        }
-        let button = nk::Button::with_child(key.clone(), &text, key, marker)
-            .wash(nk::Wash::None)
-            .width(16.)
-            .height(16.)
-            .tooltip(text);
-        map = map.layer_in([x - 8., y - 8., 16., 16.], button);
-    }
-    map.into()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -184,8 +113,5 @@ mod tests {
             }
         }
         assert!(codes.len() >= 247);
-        for id in SHORTCUTS {
-            assert!(find(id).is_some(), "{id}");
-        }
     }
 }

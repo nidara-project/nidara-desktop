@@ -1,8 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Refresh the offline preview with python3 generate.py ne_110m_land.geojson.
-Land polygons: Natural Earth 1:110m (public domain), https://www.naturalearthdata.com/
-Country-specific reference points: IANA tzdata zone.tab (public domain).
-Spanish country names: Node Intl.DisplayNames (CLDR). No network at build or runtime.
+"""Refresh offline polygons with python3 generate.py ne_50m_admin_0_countries.geojson.
+Natural Earth 1:50m public domain, github.com/nvkelso/natural-earth-vector/tree/master/geojson
+IANA zone.tab and Node Intl.DisplayNames supply the zone picker. No runtime network.
 """
 import json
 from pathlib import Path
@@ -10,21 +9,6 @@ import subprocess
 import sys
 
 out = Path(__file__).parent
-land = json.loads(Path(sys.argv[1]).read_text())
-# Horizontal coast crossings at quarter-degree intervals. The zoomed view
-# samples the same contours at any scale, including Antarctica.
-grid = [[] for _ in range(720)]
-for feature in land['features']:
-    for ring in feature['geometry']['coordinates']:
-        for (x,y),(u,v) in zip(ring, ring[1:]):
-            if y == v:
-                continue
-            for row in range(max(0,int((90-max(y,v))*4)), min(720,int((90-min(y,v))*4)+1)):
-                lat = 90 - (row+.5)/4
-                if (y > lat) != (v > lat):
-                    grid[row].append(round(100*(180+x+(lat-y)*(u-x)/(v-y))))
-assert all(len(line)%2==0 for line in grid)
-(out/'land.txt').write_text(''.join(','.join(map(str,sorted(line)))+'\n' for line in grid))
 
 def angle(s, digits):
     return int(s[:digits]) + int(s[digits:digits+2])/60 + int(s[digits+2:] or 0)/3600
@@ -47,3 +31,29 @@ data.sort((a,b)=>a[0].localeCompare(b[0],'es'));
 for (const row of data) console.log(row.join('\\t'));
 """
 (out/'zones.tsv').write_bytes(subprocess.check_output(['node','-e',js], input=json.dumps(rows).encode()))
+
+# Separate islands grouped by Natural Earth that have their own zone.tab entry.
+def territory(props, point):
+    code = props['ISO_A2_EH']
+    x, y = point
+    if code == 'FR':
+        if -55 < x < -50: return 'GF'
+        if 54 < x < 57: return 'RE'
+        if 44 < x < 46: return 'YT'
+        if -63 < x < -60: return 'GP' if y > 15 else 'MQ'
+    if code == 'NO' and y > 74: return 'SJ'
+    if props['ADMIN'] == 'Indian Ocean Territories':
+        return 'CX' if x > 100 else 'CC'
+    return code
+
+codes = {r[0] for r in rows}
+with (out/'countries.txt').open('w') as stream:
+    for feature in json.loads(Path(sys.argv[1]).read_text())['features']:
+        geom = feature['geometry']
+        polygons = geom['coordinates']
+        if geom['type'] == 'Polygon':
+            polygons = [polygons]
+        for rings in polygons:
+            code = territory(feature['properties'], rings[0][0])
+            paths = [' '.join(f'{round(x*100)},{round(y*100)}' for x,y in ring) for ring in rings]
+            print(code if code in codes else '-', *paths, sep=';', file=stream)

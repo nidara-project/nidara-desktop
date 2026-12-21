@@ -125,27 +125,21 @@ fn logo_finishes_on_deadline_or_when_motion_is_reduced() {
 }
 
 #[test]
-fn map_shortcuts_and_manual_keyboard_survive_navigation() {
+fn region_and_manual_keyboard_survive_navigation() {
     use super::region::*;
     let mut m = Model::sample();
     let now = Instant::now();
     m.act("region", None, now);
-    m.act("map/America/Mexico_City", None, now);
+    m.select_location(find("America/Mexico_City").unwrap().0, 0);
     assert_eq!(COUNTRIES[m.region].code, "MX");
     assert_eq!(KEYBOARDS[m.keyboard].0, "latam");
     m.act("layout", Some(Value::Index(2)), now);
     m.act("variant", Some(Value::Index(1)), now);
-    m.act("map/Europe/Madrid", None, now);
+    m.select_location(find("Europe/Madrid").unwrap().0, 0);
     m.act("choose-zone", Some(Value::Index(2)), now);
     m.act("next", None, now);
     m.act("back", None, now);
-    for id in [
-        "choose-region",
-        "choose-zone",
-        "layout",
-        "variant",
-        "map/bogus",
-    ] {
+    for id in ["choose-region", "choose-zone", "layout", "variant"] {
         m.act(id, Some(Value::Index(usize::MAX)), now);
     }
     assert_eq!(COUNTRIES[m.region].zones[m.zone].id, "Atlantic/Canary");
@@ -162,39 +156,6 @@ fn regional_clock_uses_zone_rules_and_seasonal_offsets() {
     ] {
         assert_eq!(madrid.time(date.parse().unwrap()), expected);
     }
-}
-
-#[test]
-fn zoom_back_close_and_list_selection_stay_in_region() {
-    use super::{atlas, region::find};
-    let now = Instant::now();
-    let mut m = Model::sample();
-    m.act("region", None, now);
-    m.act("open-map", None, now);
-    let world = m.zoom.last().unwrap();
-    let i = world
-        .pins
-        .iter()
-        .position(|pin| pin.places.len() > 1)
-        .unwrap();
-    let pin = format!("pin/{i}");
-    m.act(&pin, None, now);
-    assert_eq!(m.zoom.len(), 2);
-    m.act("back", None, now);
-    assert_eq!(m.zoom.len(), 1);
-    m.act("close-map", None, now);
-    assert!(m.zoom.is_empty());
-    assert_eq!((m.region, m.zone), find("Europe/Madrid").unwrap());
-    m.act("open-map", None, now);
-    let places = m.zoom[0].places();
-    let n = places
-        .iter()
-        .position(|p| atlas::zone(*p).id == "Atlantic/Canary")
-        .unwrap();
-    m.act("zone-list", Some(Value::Index(n + 1)), now);
-    assert_eq!((m.region, m.zone), places[n]);
-    assert!(m.zoom.is_empty());
-    assert_eq!(m.step, Step::Region);
 }
 
 #[test]
