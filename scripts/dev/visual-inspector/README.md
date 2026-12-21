@@ -23,7 +23,7 @@ The default run covers synthetic Button, Dropdown and Constraint layout samples 
 disposable Hyalo session with its own bus. Never substitute live windows or
 authentication prompts. Capture checks the process, window, focus, output and
 scale, then requires two identical frames and matching accessibility data.
-Protected fields abort the sample. The direct AT-SPI walk reads names without calling the text or value interfaces. An unstable sample fails the run. Findings
+A protected field is measured, never read: its place, size and states are kept, its name, actions and children are not asked for, and a later stage refuses any protected node that carries them. The direct AT-SPI walk reads names without calling the text or value interfaces. Under inspection the Kit's paint clock stands still and settling compares geometry, not the commit count, so a spinner settles. An unstable sample fails the run. Findings
 are recorded for human review and do not change the process exit status.
 
 ## Kit geometry and focus
@@ -118,7 +118,10 @@ The original runs retain the separate PNG and tree files.
 Expand **Resumen** to select a finding and an occurrence. Groups use the
 fixture family, severity, rule, view and unique Kit key. An ambiguous key or
 an unlinked AT-SPI path stays local to the sample. Hyalo controls remain
-separate. Counts describe observations, not confirmed defects. The JSON
+separate, as one group for the whole run. A control cut at the top or bottom of a
+scroll pane that the window shows whole is scrolled out of view and is not
+reported; one cut at the side still is. Counts
+describe observations, not confirmed defects. The JSON
 includes the fragment for each occurrence and omits screenshots, process
 IDs and accessible labels.
 
@@ -273,27 +276,68 @@ one unit of drift, flag any overlap separately, and skip clipped, ambiguous
 or cross-axis disjoint pairs. These are local review references, not global
 spacing rules. Box overlap alone cannot establish paint occlusion.
 
+## Rules over every Kit sample (#1477)
+
+`kitrules.py` runs in `review.py` over every sample that carries Kit geometry, the
+Gallery's pages and the surface fixtures alike, not over named fixtures:
+
+- `stretched-button`: a button far wider than its label (more than 96 units over it and
+  2.5 times its width), so its container stretched it.
+- `selection-hidden`: the one checked or selected entry among like siblings is laid out
+  but off screen while the list itself shows. One group per run.
+- `uneven-start`: stacked sliders or fields end together but start apart.
+- `blank-icon` (pixels): an icon slot of 16 units or more with nothing painted in it.
+  Smaller slots are spacers and reserved marks.
+- `state-alike` (pixels): a Hover or Press sample paints like a resting control of its
+  size, or a disabled control keeps an enabled one's brightest and most saturated colours.
+
+Each threshold is a constant at the top of the module and each rule's test fails
+without it.
+
 ## Repeatable review inventory (#1370)
 
-Run the private commands above with their respective clients. Add
-`scripts/dev/inspect-gallery --catalogue` using the ordinary Gallery binary.
-Use a current Settings data export. For example, an older structure token
-without `paned.handle` can stop Gallery before CONTENT_READY. Check client.log.
-The catalogue adds twelve synthetic Gallery pages at 1× and 1.25×. On Time
-field a separate step requests AT-SPI focus on 29 February 2024. The day
-must be uniquely identified, focused, showing and inside the window.
+Run the private commands above with their respective clients. `--kit`
+inspects every page of the Gallery: the list is read from
+`toolkit/gallery/src/pages.rs`, so a new page is covered without editing the
+inspector, and each page reports its Kit geometry. Use a current Settings data
+export. For example, an older structure token without `paned.handle` can stop
+Gallery before CONTENT_READY. Check client.log. The sidebar stays open, and the
+Files page lists a synthetic home folder inside the private run, never the
+user's. On Time field a separate step requests AT-SPI focus on 29 February
+2024. The day must be uniquely identified, focused, showing and inside the
+window.
 The initial page can leave Calendar below the viewport.
 
-Combine the four output directories in a new private report:
+`--settings` opens the real Settings (`nidara-settings-view`, built with
+`--features visual-inspector`; `NK_SETTINGS_BIN` overrides it) on every page of
+`apps/settings/pages.json`, at 1× and 1.25×, over a Config1 of the private run's own
+(`nidara-sessiond --config`; `NK_SESSIOND_BIN` overrides it) and a synthetic home.
+Samples are named `settings.<id>`, a slash in the id becoming a dot. No system
+service answers there, so the network, Bluetooth, sound and apps pages show their
+unavailable states. A page Settings answers it does not draw is left out of the run,
+named in its log and in `undrawn.json`, and the suite counts it missing.
+
+`--shell` starts the Rust shell (`nidara-shell --bar`, built with `--features
+visual-inspector`; `NK_SHELL_BIN` overrides it) over the private run's own session
+daemon, at 1× and 1.25×. It reviews the bar and the dock as they open, then the Control
+Center, the Notification Center and the app grid, each opened with `nidara-ipc` as a
+keyboard shortcut would. A surface is a layer: its place and size come from Hyalo's
+layer list, its reader frame by name (Bar, Dock, Apps), and its Kit geometry from the
+shell's shared log, one record per surface naming its shown views (`page`, `cc`, `nc`…).
+A reader frame whose size is not its surface's is reported (`frame-extents`). The app
+grid lists the applications installed on the machine: keep its evidence local.
+
+Combine the five output directories in a new private report:
 
 ```sh
 python3 -B -m unittest discover -s scripts/dev/visual-inspector
 python3 -B scripts/dev/visual-inspector/review.py --check-suite \
-    --out "$NEW_REPORT" "$KIT_RUN" "$CATALOGUE_RUN" "$LISTS_RUN" "$SURFACES_RUN"
+    --out "$NEW_REPORT" "$KIT_RUN" "$LISTS_RUN" "$SURFACES_RUN" "$SETTINGS_RUN" "$SHELL_RUN"
 ```
 
 Add `--baseline "$PREVIOUS_REPORT"` to compare observations. The suite
-checks 81 expected samples (10 Kit, 26 catalogue, 6 list and 39 surface).
+checks every Gallery page at 1× and 1.25× with its extra steps, every Settings
+page and every shell surface at both scales, 6 list and 39 surface samples.
 It runs the pixel probes and writes the report before exiting with status
 1 for gaps. Missing geometry, missing captures, skipped agent probes and
 missing Records evidence are distinct. Omit `--check-suite` for partial

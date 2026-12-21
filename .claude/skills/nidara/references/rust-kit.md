@@ -39,9 +39,14 @@ fixture at 1× and 1.25×. Compare the published positions after End and Home
 with the list and window bounds. SHOWING can include a partial row. Never
 count unpublished rows as missing agent controls. Agent coverage requires
 an observed response from the permission-checked helper.
-For #1370 add `scripts/dev/inspect-gallery --catalogue` with the ordinary Gallery
-and current Settings tokens. Combine the private reports with
-`python3 -B scripts/dev/visual-inspector/review.py --check-suite --out NEW_DIR KIT_RUN CATALOGUE_RUN LISTS_RUN SURFACES_RUN`.
+`--kit` inspects every Gallery page, read from `toolkit/gallery/src/pages.rs`: a page added
+there is covered with no edit to the inspector. Combine the private reports with
+`python3 -B scripts/dev/visual-inspector/review.py --check-suite --out NEW_DIR KIT_RUN LISTS_RUN SURFACES_RUN SETTINGS_RUN SHELL_RUN`.
+`--shell` runs the Rust shell (`nidara-shell --bar`, built with `--features visual-inspector`) over the
+private run's own session daemon and reviews the bar, dock, CC, NC and app grid, each opened by IPC;
+a shell surface prints its views through `nk::Host::inspection_view` / `ShellSurface::inspection_geometry`.
+`--settings` does the same for the real Settings: every page of `apps/settings/pages.json`, over the
+private run's own Config1, so a new Settings page is inspected too.
 The suite runs pixel probes and writes coverage.json even for an incomplete
 inventory. Agent measurements and visual acceptance remain separate.
 The HTML links each occurrence to its sample. Group by unique Kit key within a
@@ -166,7 +171,7 @@ sections `nk::Section::SPACING` apart. Avoid adding another inset inside the gro
 Settings builds every titled group with `section::section` and its note with
 `.footer(section::note(..))` (`apps/settings/src/section.rs`); each top-level piece of a
 page (a section, a card, a row of actions) stands `Section::SPACING` from the next.
-Display is the exception while its diagram and buttons hang under loose headings.
+Display's arrangement is one too: the diagram and its presets in a card under the heading.
 `scripts/ci/kit-usage-check.mjs` holds the apps to the kit: no surface loop of their own
 (`nk::run_window`, `nk::run_shell_surface`), no reader role on a node they build (only the
 root's), no text sized by numbers (`TypeScale::style`), no empty `DrawingArea` as a spacer (a step of

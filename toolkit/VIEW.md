@@ -175,7 +175,9 @@ and narrow mode (`NavigationSplitView`'s role). Adjustments to window width and 
 produce the contents and navigation of the split. `Window` places those trees in its page and
 title band and lifts the requested pane where the surface supports layers. Settings, the file
 chooser and the gallery opt in with `Window::with_layout`. `Window::with_sidebar` constructs
-the same assembly for existing callers.
+the same assembly for existing callers. A `SidebarList` keeps its chosen entry in view: when
+the choice changes, from a click, a key or the app, the list scrolls to it once; while the
+choice stays the same, the user's own scroll is left alone (`Node::follows_choice`).
 
 ### API, in outline
 One view (`nk::HostView`, built):
@@ -378,7 +380,7 @@ The parent decides the slot. The child's `Place` decides where the child sits in
 
 | Original rule | Placement with `Place` |
 |---|---|
-| `Stack::align` | The **default** `Place` of that stack's children: a child that sets its own wins. One mechanism, as with SwiftUI's `VStack(alignment:)`. `FirstLine` keeps its name (GTK's baseline) |
+| `Stack::align` | The **default** `Place` of that stack's children: a child that sets its own wins. One mechanism, as with SwiftUI's `VStack(alignment:)`. `FirstLine` keeps its name (GTK's baseline). A labelled button (`nk::Button::new`) in a column that stretches keeps its own width at the start, as SwiftUI's `Button` does: a button as wide as the page reads as a bar (#1477) |
 | `Node::grow` | `expand` on the parent's main axis. `Spacer` stays: it is an empty node that expands |
 | `Layer::across`, `down`, `inset` | The layer's child's `Place` (`inset` is its `margin`). `at` stays, as a fixed position (GTK's `Fixed`) |
 | `BodyPlacement::Fill` | the body's default `Place` is `Stretch`, `Stretch` |

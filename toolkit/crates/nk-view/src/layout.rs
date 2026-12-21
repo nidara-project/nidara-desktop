@@ -477,6 +477,7 @@ pub enum What {
         offset: f64,
         content: f64,
         floating: f64,
+        follows_choice: bool,
     },
 }
 
@@ -1244,6 +1245,7 @@ impl Layouter<'_> {
                 offset: 0.,
                 content: m.children[0].h,
                 floating: s.floating,
+                follows_choice: s.follows_choice,
             },
         };
         let rect = if ctx.exact { r } else { self.snap(r) };
@@ -1326,14 +1328,15 @@ impl Layouter<'_> {
                         .unwrap_or(0.)
                         .clamp(0., (height - rect[3]).max(0.)),
                 );
-                let floating = match &n.kind {
-                    Kind::Scroll(s) => s.floating,
-                    _ => 0.,
+                let (floating, follows_choice) = match &n.kind {
+                    Kind::Scroll(s) => (s.floating, s.follows_choice),
+                    _ => (0., false),
                 };
                 out[index].what = What::Scroll {
                     offset,
                     content: height,
                     floating,
+                    follows_choice,
                 };
                 inner = inner.clipped(rect, rect);
                 inner.scroll = Some(index);
@@ -1562,10 +1565,20 @@ pub(crate) fn settle(align: Align, lo: f64, room: f64, size: f64) -> (f64, f64) 
 /// A node's cross-axis alignment in a stack: its own, else the stack's.
 fn cross_align(s: &Stack, child: &Node) -> Align {
     match s.axis {
-        Axis::Horizontal => child.place.down,
-        Axis::Vertical => child.place.across,
+        Axis::Horizontal => child.place.down.unwrap_or(s.align),
+        // A labelled button keeps its own width in a column that stretches the rest, as a
+        // `Gtk.Button` with `halign: start` and SwiftUI's `Button` do: a button as wide as
+        // the page reads as a bar, not as a control. A column that centres or ends its
+        // children places it so too.
+        Axis::Vertical => child.place.across.unwrap_or(match s.align {
+            Align::Stretch if labelled_button(child) => Align::Start,
+            align => align,
+        }),
     }
-    .unwrap_or(s.align)
+}
+
+fn labelled_button(n: &Node) -> bool {
+    matches!(&n.kind, Kind::Control(c) if matches!(c.part.as_deref(), Some(Part::Button(_))))
 }
 
 /// The first line's centre of a placed text, for checks: its layout's first line, in the

@@ -624,20 +624,39 @@ def run(directory, fault=None, shots=True, editor_only=False, list_only=False):
             pump(.1)
 
 
+def synthetic_home():
+    """A home folder of made-up content inside the private run."""
+    home = Path(os.environ['NK_HARNESS_RUN']) / 'home'
+    if not home.exists():
+        for folder in ('Desktop', 'Documents', 'Downloads', 'Music', 'Pictures', 'Videos',
+                       'Projects/kit', 'Projects/notes'):
+            (home / folder).mkdir(parents=True)
+        (home / 'Documents/report.txt').write_text('Quarterly report\n')
+        (home / 'Documents/budget.csv').write_text('month,amount\n1,10\n')
+        (home / 'Pictures/sunset.svg').write_text('<svg xmlns="http://www.w3.org/2000/svg"/>')
+    return home
+
+
 @contextmanager
 def gallery_pilot(directory, page, opener_name, title, *, fixture=False):
     """Open the pilot from the Gallery over the private accessibility bus."""
     directory.mkdir(parents=True, exist_ok=True)
     log = directory / 'client.log'
+    env = None
+    if INSPECT and not fixture:
+        # The Files page lists a home folder: give it a synthetic one, never the user's.
+        env = dict(os.environ, HOME=str(synthetic_home()))
     with log.open('w') as stream, subprocess.Popen(
-            [BIN, page if fixture else f'--page={page}'], stdout=stream, stderr=stream) as process:
+            [BIN, page if fixture else f'--page={page}'], stdout=stream, stderr=stream,
+            env=env) as process:
         try:
             barrier(lambda: 'CONTENT_READY' in log.read_text(), 'Gallery content ready')
             if fixture:
                 yield barrier(lambda: app_tree(process.pid, title), 'synthetic surface')
                 return
             root = barrier(lambda: app_tree(process.pid), 'gallery window')
-            sidebar = find(root, 'Hide sidebar', Atspi.Role.PUSH_BUTTON)
+            # The inspector reviews the window whole, its sidebar included.
+            sidebar = None if INSPECT else find(root, 'Hide sidebar', Atspi.Role.PUSH_BUTTON)
             if sidebar:
                 if not sidebar.get_action_iface().do_action(0):
                     raise OracleFailure(f'{title}: reader could not hide the Gallery sidebar')
@@ -660,6 +679,135 @@ def gallery_pilot(directory, page, opener_name, title, *, fixture=False):
                 except subprocess.TimeoutExpired:
                     process.kill()
                     process.wait()
+
+
+SESSIOND = []
+
+
+class PageNotDrawn(Exception):
+    """Settings answered that this window does not draw the page asked for."""
+
+
+@contextmanager
+def settings_pilot(directory, page):
+    """The real Settings on one page, over a Config1 of this private run's own."""
+    directory.mkdir(parents=True, exist_ok=True)
+    if not SESSIOND:
+        # One configuration service for the run, on the private bus and keyfile only.
+        stream = (LOG / 'sessiond.log').open('w')
+        SESSIOND.append(subprocess.Popen(
+            [os.environ.get('NK_SESSIOND_BIN', 'nidara-sessiond'), '--config'],
+            stdout=stream, stderr=stream))
+    log = directory / 'client.log'
+    env = dict(os.environ, HOME=str(synthetic_home()))
+    with log.open('w') as stream, subprocess.Popen(
+            [BIN, 'page', page], stdout=stream, stderr=stream, env=env) as process:
+        try:
+            # Its own page is drawn once Config1 has answered.
+            def arrived():
+                text = log.read_text()
+                if 'unknown page: ' in text or 'page unavailable: ' in text:
+                    raise PageNotDrawn(page)
+                return f'"page":"{page}"' in text
+            barrier(arrived, f'Settings page {page}', 20)
+
+            def window():
+                for app in children(Atspi.get_desktop(0)):
+                    try:
+                        app.set_cache_mask(Atspi.Cache.NONE)
+                        if app.get_process_id() == process.pid:
+                            return next((n for n in children(app) if n), None)
+                    except GLib.Error:
+                        continue
+                return None
+            yield barrier(window, 'Settings window')
+        finally:
+            if process.poll() is None:
+                process.terminate()
+                try:
+                    process.wait(timeout=3)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait()
+
+
+class ShellPilot:
+    """The Rust shell of this private run: its surfaces opened and closed by IPC."""
+
+    def __init__(self, process, log):
+        self.process, self.log = process, log
+
+    def last(self, surface):
+        for line in reversed(self.log.read_text().split('\n')[:-1]):
+            if line.startswith('KIT_GEOMETRY ') and f'"page":"{surface}"' in line:
+                return json.loads(line.split(' ', 1)[1])
+        return None
+
+    def shows(self, surface, view):
+        record = self.last(surface)
+        return bool(record and record['views'].get(view))
+
+    def toggle(self, action):
+        subprocess.run([os.environ.get('NIDARA_IPC_BIN', 'nidara-ipc'), action],
+                       check=True, capture_output=True, timeout=5)
+
+    def open(self, action, surface, view):
+        if action:
+            self.toggle(action)
+        barrier(lambda: self.process.poll() is None and self.shows(surface, view),
+                f'shell {surface} shows {view}', 15)
+
+    def close(self, action, surface, view, layer):
+        if action:
+            self.toggle(action)
+            # A surface of its own (the apps) goes with its layer; a view of the bar hides.
+            barrier(lambda: not self.shows(surface, view)
+                    or layer not in [l['namespace'] for l in ipc('layers')['layers']],
+                    f'shell {surface} hides {view}', 15)
+
+    # Each surface's frame for a reader, by the name it publishes in this run's English.
+    FRAMES = {'nidara-bar': 'Bar', 'nidara-dock': 'Dock', 'nidara-apps': 'Apps'}
+
+    def root(self, namespace):
+        """The reader's frame of one surface, by its name: its size is what is checked."""
+        def find():
+            for app in children(Atspi.get_desktop(0)):
+                try:
+                    app.set_cache_mask(Atspi.Cache.NONE)
+                    if app.get_process_id() != self.process.pid:
+                        continue
+                    for node in children(app):
+                        if node.get_name() == self.FRAMES[namespace]:
+                            return node
+                except GLib.Error:
+                    continue
+            return None
+        return barrier(find, f'reader frame of {namespace}', 15)
+
+
+@contextmanager
+def shell_pilot(directory):
+    """The session's services and the shell, on the private bus, keyfile and home."""
+    directory.mkdir(parents=True, exist_ok=True)
+    log = directory / 'client.log'
+    env = dict(os.environ, HOME=str(synthetic_home()))
+    with (directory / 'sessiond.log').open('w') as daemon_log, log.open('w') as stream, \
+            subprocess.Popen([os.environ.get('NK_SESSIOND_BIN', 'nidara-sessiond')],
+                             stdout=daemon_log, stderr=daemon_log, env=env) as daemon, \
+            subprocess.Popen([BIN, '--bar'], stdout=stream, stderr=stream, env=env) as process:
+        try:
+            pilot = ShellPilot(process, log)
+            barrier(lambda: pilot.last('bar') and pilot.last('dock'), 'shell bar and dock', 30)
+            yield pilot
+        finally:
+            for running in (process, daemon):
+                if running.poll() is None:
+                    running.terminate()
+                    try:
+                        running.wait(timeout=3)
+                    except subprocess.TimeoutExpired:
+                        running.kill()
+                        running.wait()
 
 
 def pilot_key(code):
@@ -1060,6 +1208,18 @@ try:
                         'fixture toggle activation')
 
             inspect_surfaces(LOG, gallery_pilot, ipc, pump, output, pilot_key, click_toggle)
+        elif os.environ.get('NK_INSPECT_SHELL') == '1':
+            from inspector import inspect_shell
+            inspect_shell(LOG, shell_pilot, ipc, pump, output)
+        elif os.environ.get('NK_INSPECT_SETTINGS') == '1':
+            from inspector import inspect_settings
+            inspect_settings.not_drawn = PageNotDrawn
+            try:
+                inspect_settings(LOG, settings_pilot, ipc, pump, output)
+            finally:
+                for service in SESSIOND:
+                    service.terminate()
+                    service.wait()
         else:
             inspect_gallery(LOG, gallery_pilot, ipc, pump, output, TITLE, focus_steps)
         raise SystemExit(0)

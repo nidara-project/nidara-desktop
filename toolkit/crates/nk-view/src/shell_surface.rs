@@ -28,6 +28,9 @@ pub struct ShellSurface {
     /// The lifted pane showed nothing yet, or its layer's buffers were both in use: it is
     /// synced again on the next turn.
     pane_due: bool,
+    /// What the view takes the pointer across (`show`'s `bounds`): the surface's room, the
+    /// reader's extents of its root.
+    extent: Rect,
 }
 
 impl ShellSurface {
@@ -46,7 +49,14 @@ impl ShellSurface {
             last: Declaration::default(),
             raster: nk_render::RetainedFrame::default(),
             pane_due: false,
+            extent: [0.; 4],
         }
+    }
+
+    /// Diagnostic geometry of the surface's view, for the private visual inspector.
+    #[cfg(feature = "visual-inspector")]
+    pub fn inspection_geometry(&self) -> Option<serde_json::Value> {
+        self.host.inspection_view(self.view)
     }
 
     pub fn host(&self) -> &Host {
@@ -99,6 +109,7 @@ impl ShellSurface {
         let view = self.host.view_mut(self.view);
         let shown = view.show(tree, content, scale, text);
         view.set_bounds(bounds);
+        self.extent = bounds;
         shown
     }
 
@@ -230,10 +241,22 @@ impl ShellSurface {
 
     /// Hands the reader the view's tree, under a window node with the surface's name.
     pub fn publish(&mut self) {
+        let tree = self.semantic_tree();
+        self.host.publish(tree, self.revision);
+    }
+
+    /// The view's tree under a window node with the surface's name, as wide as its room.
+    pub(crate) fn semantic_tree(&mut self) -> nk_a11y::Tree {
         let mut root = nk_a11y::Node::new(ROOT, nk_a11y::Role::Window, self.name.clone());
         root.states.active = self.keyboard;
-        let tree = self.host.view_mut(self.view).semantics(root, ROOT + 1);
-        self.host.publish(tree, self.revision);
+        let [x, y, width, height] = self.extent;
+        root.bounds = nk_a11y::Bounds {
+            x,
+            y,
+            width,
+            height,
+        };
+        self.host.view_mut(self.view).semantics(root, ROOT + 1)
     }
 
     /// Wakes the surface's loop when the reader asks something.

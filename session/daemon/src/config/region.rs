@@ -218,6 +218,67 @@ fn parse_locales(listed: &str) -> Vec<String> {
     locales.dedup();
     locales
 }
+/// A locale as a person reads it, in its own language ("Deutsch (Deutschland)"), from the
+/// names glibc keeps in its LC_ADDRESS; the code itself when the locale gives none.
+fn locale_label(locale: &str) -> String {
+    static LABELS: OnceLock<std::sync::Mutex<HashMap<String, String>>> = OnceLock::new();
+    let labels = LABELS.get_or_init(Default::default);
+    let mut labels = labels.lock().unwrap_or_else(|e| e.into_inner());
+    labels
+        .entry(locale.to_owned())
+        .or_insert_with(|| {
+            let out = std::process::Command::new("locale")
+                .args(["-k", "lang_name", "country_name"])
+                .env("LC_ALL", locale)
+                .output();
+            let listed = out
+                .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+                .unwrap_or_default();
+            label_from(&listed).unwrap_or_else(|| locale.to_owned())
+        })
+        .clone()
+}
+/// `locale -k lang_name country_name`'s answer as "Language (Country)", the language's first
+/// letter upper case as a list of languages writes it; None without a language name.
+fn label_from(listed: &str) -> Option<String> {
+    let field = |name: &str| {
+        listed.lines().find_map(|l| {
+            l.trim()
+                .strip_prefix(name)
+                .and_then(|v| v.strip_prefix('='))
+                .map(|v| v.trim_matches('"').trim().to_owned())
+        })
+    };
+    let lang = field("lang_name").filter(|l| !l.is_empty())?;
+    let mut chars = lang.chars();
+    let lang: String = chars
+        .next()
+        .into_iter()
+        .flat_map(char::to_uppercase)
+        .chain(chars)
+        .collect();
+    Some(match field("country_name").filter(|c| !c.is_empty()) {
+        Some(country) => format!("{lang} ({country})"),
+        None => lang,
+    })
+}
+/// A dropdown's options for these locales, by their names; two locales that read the same
+/// (a variant such as `@valencia`) keep their codes beside the name.
+fn locale_options(locales: Vec<String>) -> Vec<Json> {
+    let mut labelled: Vec<(String, String)> =
+        locales.into_iter().map(|l| (locale_label(&l), l)).collect();
+    let names: Vec<String> = labelled.iter().map(|(n, _)| n.clone()).collect();
+    for (name, code) in &mut labelled {
+        if *name != *code && names.iter().filter(|n| *n == name).count() > 1 {
+            *name = format!("{name} — {code}");
+        }
+    }
+    labelled.sort_by_cached_key(|(name, _)| name.to_lowercase());
+    labelled
+        .into_iter()
+        .map(|(label, value)| json!({"value": value, "label": label}))
+        .collect()
+}
 /// "" first (the language's format), then every locale; a saved one the system stopped
 /// listing stays, so the row shows what the file holds rather than a neighbour.
 fn formats(st: &Store) -> Vec<String> {
@@ -369,10 +430,7 @@ pub(super) fn keys() -> Vec<Key> {
             get: |st| Value::Text(language(st)),
             set: Some(put_language),
             ui: Some(|st| {
-                let options: Vec<Json> = languages(st)
-                    .into_iter()
-                    .map(|value| json!({"value": value, "label": value}))
-                    .collect();
+                let options = locale_options(languages(st));
                 json!({
                     "i18n": "settings.region.locale.lang",
                     "subtitleI18n": "settings.region.locale.lang.user-desc",
@@ -396,16 +454,11 @@ pub(super) fn keys() -> Vec<Key> {
             get: |st| Value::Text(format(st)),
             set: Some(put_format),
             ui: Some(|st| {
-                let options: Vec<Json> = formats(st)
-                    .into_iter()
-                    .map(|v| {
-                        if v.is_empty() {
-                            json!({"value": "", "i18n": "settings.region.locale.regional.same"})
-                        } else {
-                            json!({"value": v, "label": v})
-                        }
-                    })
-                    .collect();
+                let mut options =
+                    vec![json!({"value": "", "i18n": "settings.region.locale.regional.same"})];
+                options.extend(locale_options(
+                    formats(st).into_iter().filter(|v| !v.is_empty()).collect(),
+                ));
                 json!({"i18n": "settings.region.locale.regional", "control": "dropdown", "options": options})
             }),
             watch: &[],
@@ -459,6 +512,24 @@ mod tests {
             parse_locales("C\nC.utf8\nPOSIX\nes_ES.utf8\nde_DE.UTF-8\nen_US\n"),
             ["de_DE.UTF-8", "es_ES.UTF-8"]
         );
+    }
+
+    #[test]
+    fn a_locale_reads_as_its_language_and_country() {
+        assert_eq!(
+            label_from("lang_name=\"español\"\ncountry_name=\"España\"\n").as_deref(),
+            Some("Español (España)")
+        );
+        assert_eq!(
+            label_from("lang_name=\"日本語\"\ncountry_name=\"日本\"\n").as_deref(),
+            Some("日本語 (日本)")
+        );
+        assert_eq!(
+            label_from("lang_name=\"Esperanto\"\ncountry_name=\"\"\n").as_deref(),
+            Some("Esperanto")
+        );
+        assert_eq!(label_from("lang_name=\"\"\ncountry_name=\"\"\n"), None);
+        assert_eq!(label_from(""), None);
     }
 
     #[test]

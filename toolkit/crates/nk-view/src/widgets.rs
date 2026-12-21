@@ -3027,7 +3027,8 @@ impl From<SidebarList> for Node {
             Node::column(key.clone(), sections)
                 .gap(Space::S4)
                 .padding(Padding::all(Space::S2)),
-        );
+        )
+        .follows_choice();
         let Some(search) = list_search else {
             return list;
         };

@@ -500,6 +500,40 @@ fn a_nodes_own_place_wins_over_its_parents_default_wherever_it_sits() {
     );
 }
 
+/// A labelled button in a column that stretches keeps its own width at the start; the rest
+/// stretch, and a centring column centres it.
+#[test]
+fn a_labelled_button_keeps_its_width_in_a_stretching_column() {
+    let column = |align| {
+        Node::column(
+            "col",
+            vec![
+                Node::button("b", "Open", "open", style(14.)),
+                Node::spacer("s").height(10.),
+                Node::control("c", "Card", "card", Node::spacer("card").height(20.)),
+            ],
+        )
+        .align(align)
+    };
+    let s = laid(&column(Align::Stretch), (400., 200.), 1.);
+    let b = rect(&s, "b");
+    assert_eq!(b[0], 0.);
+    assert!(
+        b[2] > 20. && b[2] < 200.,
+        "its own width, not the column's: {b:?}"
+    );
+    assert_eq!(rect(&s, "s")[2], 400.);
+    assert_eq!(
+        rect(&s, "c")[2],
+        400.,
+        "a button of other content still stretches"
+    );
+    let s = laid(&column(Align::Center), (400., 200.), 1.);
+    let c = rect(&s, "b");
+    assert_eq!(c[2], b[2]);
+    assert!((c[0] - (400. - c[2]) / 2.).abs() < 1.);
+}
+
 /// A margin is room kept outside the node: its parent places it with the margin, and it is
 /// drawn inside it.
 #[test]
@@ -7510,6 +7544,47 @@ fn an_offset_drag_stays_anchored_to_the_press_outside_the_control() {
 }
 
 #[test]
+fn an_arrangement_names_each_display_in_the_middle_of_its_rectangle() {
+    // A short name sits centred in its display; a long one is cut inside it, never past it.
+    let size = (220., 120.);
+    let items = [
+        "1 · DP-1",
+        "2 · A display name far too long to fit in its rectangle",
+    ]
+    .into_iter()
+    .enumerate()
+    .map(|(i, label)| crate::ArrangementItem {
+        key: format!("monitor-{i}").into(),
+        label: label.into(),
+        name: label.into(),
+        action: format!("select:{i}"),
+        bounds: [f64::from(i as u8) * 100., 0., 100., 60.],
+        selected: false,
+        movable: true,
+    })
+    .collect::<Vec<_>>();
+    let projection = crate::ArrangementProjection::fit(&items, size, 10.);
+    let node = crate::Arrangement::view("arrangement", size, projection, items, style(14.));
+    let view = laid(&node, size, 1.);
+    for i in 0..2 {
+        let display = view.rect(&format!("monitor-{i}").into()).unwrap();
+        let label = view.rect(&format!("monitor-{i}/label").into()).unwrap();
+        let left = label[0] - display[0];
+        let right = display[0] + display[2] - (label[0] + label[2]);
+        assert!(left > 0. && right > 0., "{i}: {label:?} in {display:?}");
+        assert!(
+            (left - right).abs() <= 1.,
+            "{i}: {left} left, {right} right"
+        );
+        // The short name's box is its text, so the text itself is centred, not drawn from
+        // the left of a box as wide as the display.
+        if i == 0 {
+            assert!(left > display[2] / 5., "0: {label:?} in {display:?}");
+        }
+    }
+}
+
+#[test]
 fn arrangement_has_pointer_states_and_a_keyboard_choice_group() {
     let size = (220., 120.);
     let items = (0..2)
@@ -8614,4 +8689,70 @@ fn a_resolved_margin_keeps_the_room_a_strut_kept() {
         }
         assert_eq!(rs, rm, "{k}");
     }
+}
+
+/// A sidebar keeps its chosen page in view when the choice changes, as a page opened from
+/// elsewhere would otherwise be chosen out of sight; the same choice laid out again leaves a
+/// scroll the user made where it is.
+#[test]
+fn a_sidebar_brings_a_new_choice_into_view_and_leaves_the_users_scroll_alone() {
+    let list = |chosen: usize| -> Node {
+        crate::widgets::SidebarList::new("side")
+            .entries((0..30).map(|i| {
+                crate::widgets::SidebarEntry::new(
+                    format!("side/{i}"),
+                    format!("Page {i}"),
+                    "nd-globe",
+                    format!("page:{i}"),
+                    style(14.),
+                    16.,
+                )
+                .selected(i == chosen)
+            }))
+            .into()
+    };
+    let shows = |s: &ViewState, i: usize| {
+        let r = rect(s, &format!("side/{i}"));
+        let v = rect(s, "side/scroll");
+        r[1] >= v[1] - 0.5 && r[1] + r[3] <= v[1] + v[3] + 0.5
+    };
+    let (t, ty) = (tokens(), types());
+    let mut s = ViewState::new(1000);
+    let lay = |s: &mut ViewState, n: &Node| {
+        s.layout(
+            n,
+            (240., 300.),
+            1.,
+            t.with_types(&ty),
+            &mut backend(),
+            Instant::now(),
+        )
+    };
+    lay(&mut s, &list(25));
+    assert!(shows(&s, 25), "a launch on a page far down shows it");
+    s.scroll_region(&"side/scroll".into(), ScrollBy::Pixels(-1e9));
+    lay(&mut s, &list(25));
+    assert!(shows(&s, 0) && !shows(&s, 25), "the user's scroll stays");
+    lay(&mut s, &list(20));
+    assert!(shows(&s, 20), "a new choice comes into view");
+    // A window first laid out taller, then at its own size, still shows its choice; a
+    // resize after the user scrolled it away leaves their scroll.
+    let mut s = ViewState::new(1000);
+    let at = |s: &mut ViewState, n: &Node, h: f64| {
+        s.layout(
+            n,
+            (240., h),
+            1.,
+            t.with_types(&ty),
+            &mut backend(),
+            Instant::now(),
+        )
+    };
+    at(&mut s, &list(29), 400.);
+    at(&mut s, &list(29), 300.);
+    assert!(shows(&s, 29), "a resize keeps the choice in view");
+    s.scroll_region(&"side/scroll".into(), ScrollBy::Pixels(-1e9));
+    at(&mut s, &list(29), 300.);
+    at(&mut s, &list(29), 280.);
+    assert!(!shows(&s, 29), "a resize leaves the user's scroll");
 }

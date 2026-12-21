@@ -20,19 +20,34 @@ def calendar():
 
 def example():
     return dict(page='editor', step='initial', image='private', frame=dict(scale=1, agent='disabled'),
+                kit=dict(views=dict(page=[dict(key='editor')])),
                 nodes=calendar(), coverage=dict(showing=2), findings=[])
 
 
 class Suite(unittest.TestCase):
-    def test_inventory_matches_gallery_and_has_unique_steps(self):
+    def test_inventory_is_every_gallery_page(self):
         rows = list(suite.expected())
         self.assertEqual(len({(p, s) for _, p, s in rows}), len(rows))
-        self.assertEqual(Counter(m for m, _, _ in rows), dict(kit=10, lists=6, catalogue=26, surfaces=39))
         rust = Path(__file__).resolve().parents[3] / 'toolkit/gallery/src/pages.rs'
-        inventory = dict(re.findall(r'\(\s*"([a-z-]+)",\s*"([^"]+)",\s*"nd-', rust.read_text()))
-        for page, title in (suite.CATALOGUE | suite.GALLERY).items():
+        table = rust.read_text().split('pub const PAGES: [(&str, &str, &str); ')[1]
+        count = int(table.split(']')[0])
+        inventory = dict(re.findall(r'\(\s*"([a-z-]+)",\s*"([^"]+)",\s*"nd-', table.split('\n];')[0]))
+        self.assertEqual(len(inventory), count)
+        # Every page, the Long list included through its own pass: none left out by hand.
+        self.assertGreater(len(inventory), 40)
+        self.assertEqual(set(suite.GALLERY) | suite.LIST_PAGES, set(inventory))
+        for page, title in suite.GALLERY.items():
             self.assertEqual(inventory[page], title)
-        self.assertNotIn('entry', suite.CATALOGUE)
+        steps = len(suite.GALLERY) + 3
+        self.assertEqual(Counter(m for m, _, _ in rows),
+                         dict(kit=2 * steps, lists=6, surfaces=39, settings=2 * len(suite.SETTINGS),
+                              shell=2 * len(suite.SHELL)))
+
+    def test_inventory_is_every_settings_page(self):
+        pages = json.loads((Path(suite.__file__).resolve().parents[3] / 'apps/settings/pages.json').read_text())
+        self.assertGreater(len(pages), 20)
+        self.assertEqual(sorted(suite.SETTINGS_IDS.values()), sorted(p['id'] for p in pages))
+        self.assertTrue(all(name == 'settings.' + i.replace('/', '.') for name, i in suite.SETTINGS_IDS.items()))
 
     def test_missing_duplicate_and_wrong_step(self):
         sample = example()
@@ -46,6 +61,7 @@ class Suite(unittest.TestCase):
         sample = example()
         for page, evidence in [('button', 'kit'), ('list', 'records'), ('settings', 'pixels')]:
             sample['page'] = page
+            sample['kit'] = None if evidence == 'kit' else example()['kit']
             row = next(r for r in suite.inventory([sample])['rows'] if r['page'] == page)
             self.assertIn(evidence, row['missing'])
         sample.update(page='editor')

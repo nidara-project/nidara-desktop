@@ -23,6 +23,27 @@ def kit(*items):
 
 
 class Compare(unittest.TestCase):
+    def test_a_shared_log_skips_the_other_surfaces(self):
+        with tempfile.TemporaryDirectory() as d:
+            def record(page, views):
+                return 'KIT_GEOMETRY ' + json.dumps(dict(pid=7, page=page, commit=1, views=views))
+            (Path(d) / 'client.log').write_text(
+                record('bar', dict(page=[1])) + '\n' + record('dock', dict(page=[2])) + '\n')
+            self.assertEqual(r.kit_frame(Path(d), 7, 'bar', shared=True)['views'], dict(page=[1]))
+            with self.assertRaises(RuntimeError):
+                r.kit_frame(Path(d), 7, 'bar')
+
+    def test_a_repaint_with_the_same_geometry_is_settled(self):
+        with tempfile.TemporaryDirectory() as d:
+            log = Path(d) / 'client.log'
+            def record(commit):
+                return 'KIT_GEOMETRY ' + json.dumps(dict(pid=7, page='waiting', commit=commit,
+                                                         views=dict(page=[])))
+            log.write_text(record(1) + '\n')
+            first = r.kit_frame(Path(d), 7, 'waiting')
+            log.write_text(record(1) + '\n' + record(2) + '\n')
+            self.assertEqual(first, r.kit_frame(Path(d), 7, 'waiting'))
+
     def test_pairing_uses_bounds_and_rejects_reuse(self):
         findings, a, b = [], node(), control()
         r.correlate(kit(b), [a], findings)
@@ -30,6 +51,13 @@ class Compare(unittest.TestCase):
         self.assertEqual(findings, [])
         r.correlate(kit(control(), control()), [node()], findings)
         self.assertEqual([x['code'] for x in findings], ['ambiguous-control']*2)
+
+    def test_a_disabled_control_pairs_with_a_node_that_offers_nothing(self):
+        findings, inert = [], dict(node(), actions=[])
+        r.correlate(kit(control(enabled=False)), [inert], findings)
+        self.assertEqual(findings, [])
+        r.correlate(kit(control()), [dict(inert)], findings)
+        self.assertEqual([x['code'] for x in findings], ['kit-only'])
 
     def test_missing_and_decorative(self):
         findings = []

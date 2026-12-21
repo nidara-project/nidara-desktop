@@ -9,7 +9,7 @@ import time
 
 import changes
 import suite
-from suite import CATALOGUE, GALLERY as PAGES, SCALES, SURFACE_SCALES
+from suite import GALLERY as PAGES, SCALES, SETTINGS, SETTINGS_IDS, SHELL, SHELL_TITLES, SURFACE_SCALES
 import reconcile
 import surfaces
 import visibility
@@ -54,10 +54,22 @@ def contains(parent, child):
     return x <= u and y <= v and u+s <= x+w and v+t <= y+h
 
 
+def scroll_viewport(node, by_ref):
+    """The nearest enclosing scroll pane's box, or None."""
+    ref = node['ref'].rpartition('.')[0]
+    while ref:
+        parent = by_ref.get(ref)
+        if parent and parent['role'] == 'scroll pane':
+            return parent['box']
+        ref = ref.rpartition('.')[0]
+    return None
+
+
 def audit(nodes, window, controls):
     """Only make claims about the application tree, never the whole desktop."""
     findings = []
     covered = False
+    by_ref = {node['ref']: node for node in nodes}
     for node in nodes:
         role, states, box = node['role'], node['states'], node['box']
         if 'showing' not in states:
@@ -75,7 +87,13 @@ def audit(nodes, window, controls):
         elif not intersects(window, box):
             flag('outside-window', 'geometry')
         elif not contains(window, box):
-            flag('partial-clip')
+            # A control cut at the top or bottom of a scroll pane that the window
+            # shows whole is scrolled out of view, not clipped. Panes scroll only
+            # vertically, so a cut at the side is still reported.
+            viewport = scroll_viewport(node, by_ref)
+            sideways = box[0] < window[0] or box[0] + box[2] > window[0] + window[2]
+            if sideways or not (viewport and contains(window, viewport)):
+                flag('partial-clip')
         if role in ('button', 'toggle button', 'push button', 'check box', 'combo box'):
             if not node['name'].strip():
                 flag('no-name')
@@ -104,11 +122,16 @@ def snapshot(root):
         node.clear_cache()
         role = node.get_role().value_nick.replace('-', ' ')
         states = sorted(s.value_nick for s in node.get_state_set().get_states())
-        # No text/value interfaces. Refuse the entire screenshot on protected input.
-        if node.get_role() == Atspi.Role.PASSWORD_TEXT or 'protected' in states:
-            raise RuntimeError('Protected content in fixture')
+        # No text/value interfaces. A protected field is measured, never read: its place,
+        # size and states only; not its name, its actions or anything inside it.
+        protected = node.get_role() == Atspi.Role.PASSWORD_TEXT or 'protected' in states
         component = node.get_component_iface()
         rect = component.get_extents(Atspi.CoordType.WINDOW) if component else None
+        if protected:
+            nodes.append(dict(ref=path, name='', role=role, actions=[], states=states,
+                              redacted=True,
+                              box=[rect.x, rect.y, rect.width, rect.height] if rect else [0]*4))
+            return
         actions = [node.get_action_name(i) for i in range(node.get_n_actions())] if node.is_action() else []
         nodes.append(dict(ref=path, name=node.get_name() or '', role=role,
                           actions=actions, states=states,
@@ -142,14 +165,39 @@ def geometry(ipc, pid, scale, app_id='nidara-kit-gallery'):
                 pixels=[snap(length * scale) for length in output['logical_size']])
 
 
-def capture(directory, root, page, scale, ipc, pump, inspect_kit=False, step="initial", baseline=None):
+def layer_geometry(ipc, pid, scale, namespace):
+    """A shell surface is a layer, not a window: its place and size from Hyalo's layer list."""
+    outputs = ipc('outputs')['outputs']
+    if len(outputs) != 1 or outputs[0]['scale'] != scale:
+        raise RuntimeError('Expected exactly one private output at the asked scale')
+    output = outputs[0]
+    layer, = [l for l in ipc('layers')['layers'] if l['namespace'] == namespace]
+    ox, oy = output['position']
+    return dict(pid=pid, window=namespace, scale=scale,
+                origin=[layer['x']-ox, layer['y']-oy], size=[layer['width'], layer['height']],
+                controls=None, pixels=[snap(length * scale) for length in output['logical_size']])
+
+
+def capture(directory, root, page, scale, ipc, pump, inspect_kit=False, step="initial", baseline=None,
+            log_dir=None):
     fixture = page in SURFACES
-    titles = PAGES | CATALOGUE | LISTS | SURFACES
-    marker = FIXTURE_TITLE if fixture else titles[page]
-    probe_agent = (inspect_kit or page in LISTS or page in CATALOGUE) and not fixture
-    app_id = 'nidara-inspect-surfaces' if fixture else 'nidara-kit-gallery'
+    shell = page in SHELL
+    titles = PAGES | LISTS | SURFACES | SETTINGS | SHELL_TITLES
+    marker = FIXTURE_TITLE if fixture else None if shell else titles[page]
+    probe_agent = (inspect_kit or page in LISTS or page in PAGES or page in SETTINGS) and not (
+        fixture or shell)
+    app_id = ('nidara-inspect-surfaces' if fixture else
+              'nidara-settings' if page in SETTINGS else 'nidara-kit-gallery')
+    # The client names its page by its own id; Settings' ids may hold a slash, and the
+    # shell names the surface (its several views share one process and one log).
+    own = SHELL[page][0] if shell else SETTINGS_IDS.get(page, page)
     pid = root.get_process_id()
-    source = directory
+    source = log_dir or directory
+
+    def locate():
+        if shell:
+            return layer_geometry(ipc, pid, scale, SHELL[page][1])
+        return geometry(ipc, pid, scale, app_id)
     if step != 'initial':
         directory = directory / step
         directory.mkdir()
@@ -159,13 +207,14 @@ def capture(directory, root, page, scale, ipc, pump, inspect_kit=False, step="in
     try:
         while time.monotonic() < deadline:
             pump(.15)
-            frame = geometry(ipc, pid, scale, app_id)
+            frame = locate()
             nodes = snapshot(root)
             if step == 'calendar' and not suite.calendar_ready(nodes):
                 previous = None
                 continue
-            if (nodes[0]['box'] != [0, 0, *frame['size']]
-                    or not any(n['name'] == marker for n in nodes)):
+            # A shell surface's frame that misreports its size is a finding, not a wait.
+            if ((nodes[0]['box'] != [0, 0, *frame['size']] and not shell)
+                    or (marker is not None and not any(n['name'] == marker for n in nodes))):
                 previous = None
                 continue
             ipc('screenshot', tmp)
@@ -173,17 +222,17 @@ def capture(directory, root, page, scale, ipc, pump, inspect_kit=False, step="in
             tmp.unlink()
             if list(struct.unpack('>II', data[16:24])) != frame['pixels']:
                 raise RuntimeError('Screenshot dimensions differ from scaled logical output')
-            kit = reconcile.kit_frame(source, pid, page) if inspect_kit else None
+            kit = reconcile.kit_frame(source, pid, own, shared=shell) if inspect_kit else None
             if inspect_kit and not kit:
                 raise RuntimeError('Missing Kit geometry. Build the client with --features visual-inspector')
             current = frame, nodes, data, kit
             if previous == current:
                 if probe_agent:
                     status, projection = reconcile.agent_projection()
-                if inspect_kit and kit != reconcile.kit_frame(source, pid, page):
+                if inspect_kit and kit != reconcile.kit_frame(source, pid, own, shared=shell):
                     previous = None
                     continue
-            if (previous == current and frame == geometry(ipc, pid, scale, app_id)
+            if (previous == current and frame == locate()
                     and nodes == snapshot(root)):
                 break
             previous = current
@@ -191,7 +240,10 @@ def capture(directory, root, page, scale, ipc, pump, inspect_kit=False, step="in
             raise RuntimeError(f'No stable tree and image for {page} at {scale}×')
     finally:
         tmp.unlink(missing_ok=True)
-    findings = audit(nodes, nodes[0]['box'], frame['controls'])
+    findings = audit(nodes, [0, 0, *frame['size']] if shell else nodes[0]['box'], frame['controls'])
+    if shell and nodes[0]['box'] != [0, 0, *frame['size']]:
+        findings.append(dict(ref=nodes[0]['ref'], code='frame-extents', kind='review',
+                             delta=nodes[0]['box'][2] - frame['size'][0]))
     if inspect_kit:
         reconcile.correlate(kit, nodes, findings)
         reconcile.focus_checks(kit, step, findings)
@@ -204,7 +256,7 @@ def capture(directory, root, page, scale, ipc, pump, inspect_kit=False, step="in
         frame['agent'] = status
         if status == 'observed':
             reconcile.compare_agent(nodes, projection, findings)
-    elif fixture:
+    elif fixture or shell:
         frame['agent'] = 'excluded'
     if page in LISTS:
         frame['records'] = visibility.records(nodes, frame['size'], step, findings)
@@ -242,14 +294,14 @@ def inspect_gallery(log, pilot, ipc, pump, output, title, focus_steps):
     samples = []
     for scale in SCALES:
         ipc('output', output['name'], f'scale={scale}')
-        for page in (CATALOGUE if os.environ.get('NK_INSPECT_CATALOGUE') == '1' else PAGES):
+        for page in PAGES:
             directory = log / f'{page}-{scale}'
             with pilot(directory, page, None, title) as root:
                 enabled = os.environ.get('NK_INSPECT_KIT') == '1'
                 samples.append(capture(directory, root, page, scale, ipc, pump, enabled))
                 if page == 'time':
                     focus_calendar(root, samples[-1])
-                    samples.append(capture(directory, root, page, scale, ipc, pump, step='calendar'))
+                    samples.append(capture(directory, root, page, scale, ipc, pump, enabled, 'calendar'))
                 if enabled and page == 'constraints':
                     for step in focus_steps(root):
                         samples.append(capture(directory, root, page, scale, ipc, pump, True, step))
@@ -265,6 +317,45 @@ def inspect_lists(log, pilot, ipc, pump, output, title, list_steps):
             samples.append(capture(directory, root, 'list', scale, ipc, pump))
             for step in list_steps(root):
                 samples.append(capture(directory, root, 'list', scale, ipc, pump, step=step))
+    write_report(log, samples)
+
+
+def inspect_settings(log, pilot, ipc, pump, output):
+    """Every Settings page, as the real app draws it over a private Config1."""
+    samples, undrawn = [], set()
+    for scale in SCALES:
+        ipc('output', output['name'], f'scale={scale}')
+        for page in SETTINGS:
+            directory = log / f'{page}-{scale}'
+            try:
+                with pilot(directory, SETTINGS_IDS[page]) as root:
+                    samples.append(capture(directory, root, page, scale, ipc, pump, True))
+            except inspect_settings.not_drawn:
+                # The review lists it as missing: a page Settings declares and does not draw.
+                undrawn.add(page)
+                print(f'{page}: not drawn by Settings', flush=True)
+    (log / 'undrawn.json').write_text(json.dumps(sorted(undrawn)))
+    write_report(log, samples)
+
+
+inspect_settings.not_drawn = Exception
+
+
+def inspect_shell(log, pilot, ipc, pump, output):
+    """The shell's surfaces, each opened as a person opens it, at every scale."""
+    samples = []
+    for scale in SCALES:
+        ipc('output', output['name'], f'scale={scale}')
+        directory = log / f'shell-{scale}'
+        with pilot(directory) as shell:
+            for page, (surface, layer, view, action) in SHELL.items():
+                shell.open(action, surface, view)
+                root = shell.root(layer)
+                sample_dir = log / f'{page}-{scale}'
+                sample_dir.mkdir()
+                samples.append(capture(sample_dir, root, page, scale, ipc, pump, True,
+                                       log_dir=directory))
+                shell.close(action, surface, view, layer)
     write_report(log, samples)
 
 

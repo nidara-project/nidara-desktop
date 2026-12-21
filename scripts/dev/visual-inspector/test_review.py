@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 
 import review
+import suite
 
 
 def sample(page='auth', scale=1, ref='kit/page/0', key='details'):
@@ -23,6 +24,17 @@ class Review(unittest.TestCase):
         self.assertEqual(groups[0]['occurrences'][1]['link'], '#page=auth%2Fresize&scale=1.25&ref=1.2')
         self.assertNotIn('fixture label', str(groups))
         self.assertNotIn('99999', str(groups))
+
+    def test_window_controls_are_one_group_per_run(self):
+        samples = []
+        for page in ('auth', 'settings', 'button'):
+            s = sample(page)
+            s['findings'] = [dict(code='window-controls', kind='review', ref='hyalo')]
+            samples.append(s)
+        groups = review.summarize(samples)
+        self.assertEqual(len(groups), 1)
+        self.assertEqual(groups[0]['family'], 'hyalo')
+        self.assertEqual(len(groups[0]['occurrences']), 3)
 
     def test_missing_and_ambiguous_keys_stay_local(self):
         a, b = sample(), sample(scale=2)
@@ -69,7 +81,8 @@ class Review(unittest.TestCase):
             review.write_report(root, [s])
             self.assertNotIn('<script>bad()', (root / 'index.html').read_text())
             self.assertNotIn('/*SUITE*/', (root / 'index.html').read_text())
-            self.assertEqual(json.loads((root / 'coverage.json').read_text())['expected'], 81)
+            self.assertEqual(json.loads((root / 'coverage.json').read_text())['expected'],
+                             len(list(suite.expected())))
             self.assertEqual(review.load_run(root), [s])
             self.assertEqual(json.loads((root / 'findings.json').read_text())[0]['key'],
                              s['kit']['views']['page'][0]['key'])

@@ -30,9 +30,16 @@
   "agent-actions": "Las acciones recibidas por el agente difieren de las publicadas por AT-SPI.",
   "empty-bounds": "Control mostrado con ancho o alto nulo o negativo.",
   "outside-window": "Control marcado como visible fuera de la ventana.",
-  "partial-clip": "Control parcialmente fuera de la ventana. Comprueba si el desplazamiento explica el recorte.",
+  "partial-clip": "Control parcialmente fuera de la ventana sin un desplazamiento que lo explique.",
   "no-action": "Control habilitado sin acciones expuestas. Comprueba cómo puede activarlo un agente.",
   "no-name": "Control sin nombre accesible.",
   "window-controls": "Ningún control del árbol de la aplicación coincide con la zona de botones de Hyalo.",
-  "dropdown-edge": "El borde derecho se desvía más de una unidad lógica del primer desplegable de la muestra."
+  "dropdown-edge": "El borde derecho se desvía más de una unidad lógica del primer desplegable de la muestra.",
+  "stretched-button": "Botón mucho más ancho que su etiqueta: lo estira su contenedor en vez de medirse por su contenido. Delta: anchura sobrante.",
+  "selection-hidden": "La entrada elegida de una lista visible queda fuera de la vista: la lista no se desplaza hasta ella.",
+  "blank-icon": "Hueco de icono sin nada pintado.",
+  "state-alike": "La muestra de estado (pasar por encima, pulsado o desactivado) se pinta igual que el control en reposo.",
+  "uneven-start": "Controles apilados del mismo tipo que acaban a la vez pero empiezan en otro sitio. Delta: desfase del inicio.",
+  "raw-text": "Texto del programa a la vista: comillas de código, un nombre de locale POSIX o un factor con dos decimales.",
+  "frame-extents": "El marco de la superficie para un lector no tiene el tamaño de la superficie: un lector no puede situarla. Delta: diferencia de anchura."
 }

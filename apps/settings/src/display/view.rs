@@ -570,13 +570,6 @@ impl Display {
                 .into(),
             )
         };
-        let group = |key: &str, rows| {
-            nk::Group::new(
-                format!("display/{key}/group"),
-                nk::Column::new(format!("display/{key}/rows"), rows),
-            )
-            .into()
-        };
         let mut rows = Vec::new();
         if self.state.error.is_some() {
             rows.push(nk::Label::new("display/status", display_error(e), body()).into());
@@ -585,7 +578,15 @@ impl Display {
             rows.push(nk::Label::new("display/pending", display_busy(e), body()).into());
             return Ok(rows);
         }
-        rows.push(button("refresh", "native.refresh", !self.busy)?);
+        // A row of actions at the page's end, as wide as its button, not a bar across it.
+        rows.push(
+            nk::Row::new(
+                "display/refresh/row",
+                vec![button("refresh", "native.refresh", !self.busy)?],
+            )
+            .justify(nk::Justify::End)
+            .into(),
+        );
         let Some(snapshot) = self.state.snapshot.as_ref() else {
             if self.state.error.is_none() {
                 rows.push(
@@ -657,7 +658,8 @@ impl Display {
             .into(),
         );
 
-        rows.push(title("display/arrangement-title", label(e, "native.arrangement")?).into());
+        // The diagram and the presets that rearrange it are one section: a heading over a
+        // card, like every titled group of the page.
         let (size, inset) = diagram_metrics(host);
         let items = diagram_items(
             snapshot,
@@ -665,12 +667,13 @@ impl Display {
             &self.selected,
             !locked && layout.mirror_groups.is_empty(),
         );
+        let mut arrangement = Vec::new();
         if !items.is_empty() {
             let projection = self.drag.as_ref().map_or_else(
                 || ArrangementProjection::fit(&items, size, inset),
                 |drag| drag.projection,
             );
-            rows.push(Arrangement::view(
+            arrangement.push(Arrangement::view(
                 "display/diagram",
                 size,
                 projection,
@@ -688,10 +691,29 @@ impl Display {
                 )
             })
             .collect::<Result<Vec<_>, _>>()?;
-        rows.push(
-            nk::Column::new("display/presets", presets)
-                .gap(Space::S1)
+        arrangement.push(
+            nk::Row::new("display/presets", presets)
+                .gap(Space::S2)
                 .into(),
+        );
+        rows.push(
+            nk::Section::new(
+                "display/arrangement/section",
+                title("display/arrangement-title", label(e, "native.arrangement")?),
+                nk::Group::new(
+                    "display/arrangement",
+                    nk::Column::new("display/arrangement/rows", arrangement)
+                        .gap(Space::S3)
+                        .align(nk::Align::Center)
+                        .padding(nk::Padding::all(Space::S3)),
+                ),
+            )
+            .footer(crate::section::note(
+                "display/arrangement-hint",
+                label(e, "native.arrangement-hint")?,
+                types.style(Type::Small, Weight::Regular),
+            ))
+            .into(),
         );
 
         if let Some((output, setting)) = snapshot
@@ -705,14 +727,7 @@ impl Display {
                     .find(|setting| setting.id == self.selected),
             )
         {
-            rows.push(
-                nk::Label::new(
-                    "display/output-title",
-                    format!("{} · {}", output.number, output.connector),
-                    types.style(Type::Body, Weight::Medium),
-                )
-                .into(),
-            );
+            let output_title = format!("{} · {}", output.number, output.connector);
             let enabled = label(e, "native.enabled")?;
             let edit = !locked && setting.enabled;
             let position = edit && !follower(layout, &output.id);
@@ -856,7 +871,17 @@ impl Display {
                     .into(),
                 ));
             }
-            rows.push(group("output-settings", settings));
+            rows.push(
+                crate::section::section(
+                    "display/output-title",
+                    &output_title,
+                    "display/output-settings/group",
+                    "display/output-settings/rows",
+                    settings,
+                    types,
+                )
+                .into(),
+            );
             let reorder = edit && layout.mirror_groups.is_empty();
             rows.push(
                 nk::Column::new(
@@ -1001,6 +1026,99 @@ pub(crate) const PROJECTION: &str = "display/projection";
 mod tests {
     use super::*;
     use crate::display::tests::{Fixture, wait};
+
+    /// The diagram and the presets that rearrange it sit in one card under their heading, as
+    /// every titled group of Settings does, and the chosen display's settings are a section.
+    #[test]
+    fn the_arrangement_is_a_card_holding_its_diagram_and_presets() {
+        use nk::ViewState;
+        use nk_platform::portal::Appearance;
+        use nk_text::{FontSet, ParleyBackend};
+        use std::sync::Arc;
+        let fixture = Fixture::new();
+        let mut page = Display {
+            client: Some(fixture.client()),
+            ..Display::default()
+        };
+        wait(|| {
+            page.poll();
+            page.state.snapshot.is_some() && page.draft.is_some()
+        });
+        let exports = Exports::load(&Exports::root()).unwrap();
+        let look = nk::WindowStyle::load(
+            &exports,
+            &Appearance {
+                accent: [0., 136. / 255., 1.],
+                dark: true,
+                reduce_transparency: false,
+                window_background: "tinted".into(),
+                reduced_motion: true,
+                font: "Inter 11".into(),
+                text_scale: 1.,
+            },
+        )
+        .unwrap();
+        let fonts = Arc::new(FontSet::discover_required().unwrap());
+        let mut text = ParleyBackend::with_system_fonts(fonts.clone()).unwrap();
+        let host = Window::new(
+            look,
+            "Display",
+            Box::new(ParleyBackend::with_system_fonts(fonts).unwrap()),
+            nk::Glyphs::new(
+                nk_icons::Icons::new("", &[], &crate::exports::icon_reference()).unwrap(),
+            ),
+            true,
+        );
+        let content: Node = nk::Column::new("display/page", page.rows(&host, &exports).unwrap())
+            .gap(nk::Section::SPACING)
+            .into();
+        let look = host.look();
+        let mut state = ViewState::new(0);
+        state.layout(
+            &content,
+            (640., 2000.),
+            1.,
+            look.tokens.with_types(&look.types),
+            &mut text,
+            std::time::Instant::now(),
+        );
+        let rect = |key: &str| state.rect(&key.into()).unwrap_or_else(|| panic!("{key}"));
+        let inside = |outer: [f64; 4], inner: [f64; 4]| {
+            inner[0] > outer[0]
+                && inner[1] > outer[1]
+                && inner[0] + inner[2] < outer[0] + outer[2]
+                && inner[1] + inner[3] < outer[1] + outer[3]
+        };
+        let card = rect("display/arrangement");
+        let heading = rect("display/arrangement-title");
+        assert!(
+            heading[1] + heading[3] <= card[1],
+            "the heading is over the card"
+        );
+        assert!(
+            inside(card, rect("display/diagram")),
+            "the diagram is in the card"
+        );
+        assert!(
+            inside(card, rect("display/presets")),
+            "the presets are in the card"
+        );
+        let hint = rect("display/arrangement-hint");
+        assert!(
+            card[1] + card[3] <= hint[1],
+            "the hint is a note under the card"
+        );
+        // Refresh is as wide as its button and sits at the page's end.
+        let refresh = rect("display/refresh");
+        assert!(
+            refresh[2] < 320.,
+            "refresh is not a bar across the page: {refresh:?}"
+        );
+        assert_eq!(refresh[0] + refresh[2], 640.);
+        let output = rect("display/output-settings/group");
+        assert!(rect("display/output-title")[1] < output[1]);
+        assert!(hint[1] + hint[3] < output[1]);
+    }
 
     /// The selector previews a projection as soon as it is chosen, as Apply's draft is
     /// previewed; the one the outputs are in already is no change and sends nothing.

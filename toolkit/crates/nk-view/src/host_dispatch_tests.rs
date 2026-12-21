@@ -64,6 +64,24 @@ fn layer() -> ShellSurface {
 }
 
 #[test]
+fn a_layer_root_is_as_large_as_the_room_it_shows_in() {
+    let mut surface = ShellSurface::new("Apps", 100, ReaderRevision::Shape);
+    surface.set_style(crate::tests::tokens(), crate::tests::types(), true);
+    let room = [0., 0., 1280., 800.];
+    let panel = [400., 200., 480., 400.];
+    assert!(surface.show(
+        &search("kit"),
+        panel,
+        room,
+        1.,
+        &mut crate::tests::backend()
+    ));
+    let tree = surface.semantic_tree();
+    let b = &tree.nodes[&tree.root].bounds;
+    assert_eq!([b.x, b.y, b.width, b.height], room);
+}
+
+#[test]
 fn layer_waits_for_copy_before_cut_and_routes_the_wire_reply_and_clear() {
     let mut surface = layer();
     let mut io = Clipboard {
