@@ -70,10 +70,6 @@ impl Tokens {
                 .as_f64()
                 .filter(|v| v.is_finite() && *v > 0.)
                 .ok_or("static.json: no ROW_HEIGHT.single")?,
-            group_radius: set.components["common"]["groupRadius"]
-                .as_f64()
-                .filter(|v| v.is_finite() && *v >= 0.)
-                .ok_or("components.json: no common.groupRadius")?,
         })
     }
 }

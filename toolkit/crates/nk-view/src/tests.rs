@@ -177,7 +177,6 @@ pub(crate) fn tokens() -> Tokens {
         )
         .unwrap(),
         row_height: 48.,
-        group_radius: 16.,
     }
 }
 /// `components.json` `choices.segmented`, as `toolkit/tokens/choices.json` exports it.
@@ -3701,6 +3700,38 @@ fn a_group_is_painted_by_the_view_and_never_declared_as_glass() {
     assert!(matches!(placed(&s, "g").what, What::Group));
     let (g, t) = (rect(&s, "g"), rect(&s, "g/t"));
     assert!(t[1] >= g[1] && t[1] + t[3] <= g[1] + g[3]);
+}
+
+#[test]
+fn a_card_that_is_one_button_takes_the_groups_corner_for_its_states() {
+    let card = |key: &str| {
+        crate::Button::with_child(
+            key,
+            "Disk",
+            "pick",
+            Node::text(format!("{key}/t"), "Disk", style(14.)),
+        )
+    };
+    let view = Node::column(
+        "col",
+        vec![
+            crate::Group::new("g", card("in")).into(),
+            card("out").into(),
+        ],
+    );
+    let s = laid(&view, (300., 200.), 1.);
+    let corner = |key: &str| placed(&s, key).part().unwrap().component().corner();
+    // Hover, press and the focus ring are drawn from the control's corner: inside a group
+    // it is the card's own, so the state follows the card's edge, never a pill in it.
+    assert_eq!(corner("in"), crate::Group::CORNER);
+    assert_eq!(corner("out"), Corner::Pill);
+    let (g, b) = (rect(&s, "g"), rect(&s, "in"));
+    let radii = &tokens().radii;
+    assert_eq!(
+        corner("in").of(b[2], b[3], radii),
+        crate::Group::CORNER.of(g[2], g[3], radii),
+        "the button fills the card, so both curves are the same"
+    );
 }
 
 #[test]

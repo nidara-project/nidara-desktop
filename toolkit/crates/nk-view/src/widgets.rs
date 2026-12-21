@@ -811,8 +811,18 @@ fn section_text(label: Label) -> Node {
     })
 }
 impl Group {
+    /// The radius of a group's card: `components.json` `common.groupRadius` is this step.
+    pub const CORNER: Corner = Corner::Token(crate::Radius::Md);
+    /// A control given as the whole child (a card that is one button) fills the card, so its
+    /// hover, press and focus take the card's corner rather than a button's pill.
     pub fn new(key: impl Into<Key>, child: impl Into<Node>) -> Self {
-        Self(Node::group(key, child.into()))
+        let child = child.into();
+        let child = if matches!(child.kind, Kind::Control(_)) {
+            child.corner(Self::CORNER)
+        } else {
+            child
+        };
+        Self(Node::group(key, child))
     }
 }
 widget!(

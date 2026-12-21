@@ -3188,7 +3188,7 @@ impl ViewState {
                     canvas.clip(rect(&visible));
                     canvas.rounded_rect(
                         rect(&p.rect),
-                        tokens.group_radius.min(p.rect[2].min(p.rect[3]) / 2.),
+                        crate::Group::CORNER.of(p.rect[2], p.rect[3], &tokens.radii),
                         ink(tokens.look.surface),
                     );
                     canvas.pop_clip();

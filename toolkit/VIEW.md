@@ -1348,8 +1348,12 @@ reference. What it does:
   (Super+P) is one; the gallery opens one from its window page.
 - **Glass is for what lies over content** (owner, 2026-11-12): a sidebar, a menu, a popover, a
   tooltip, a button. A section of a page is a **group** (`nk::Group`), Settings' card on the
-  window's background (`--nidara-surface`, `common.groupRadius`), with its caption above it.
-  A row of a group has no glass, and the view paints its states (§4, "Off glass").
+  window's background (`--nidara-surface`, corner `Group::CORNER`, the radius scale's `md`,
+  which `common.groupRadius` exports for the TS kit), with its caption above it.
+  A row of a group has no glass, and the view paints its states (§4, "Off glass"). A group
+  whose whole child is one control (a card you choose, `Button::with_child`) gives that
+  control its own corner, so the hover, the press and the focus ring follow the card's edge,
+  never a button's pill.
 - **Two kinds of button, by where they lie.** Over content (a window's band, a toolbar over a
   page) a button is glass: a control in a pane, whose hover and press Hyalo draws. In a page's
   content it is `nk::Button` (`Part::Button`), Settings' row button from `components.json`
@@ -1470,7 +1474,7 @@ decides the rest. Each component has three layers, kept apart:
 | Date | each day is a button; arrows move the day, PgUp/PgDn the month | today marked | — |
 | Colour swatch | the swatch; opens the colour popover; chosen = 2 px ring | — | — |
 | List row | does not respond; its controls do | activatable: no (default) / navigates (`›`) / a choice (✓) / activates its control (as GNOME's switch row) | `rows` |
-| Settings group | does not respond; an opaque card with a footer | — | `common.groupRadius` |
+| Settings group | does not respond; an opaque card with a footer | — | `Group::CORNER` (`md`) |
 | Sidebar navigator | each entry, whole row, on press; ↑↓ Home End | selected: accent (default) | `list` |
 | Tabs, segmented choice | each segment, on press; ←→ | — | `choices` |
 | Disclosure | the whole header row; › turns 90°; → opens, ← closes | open | — |
