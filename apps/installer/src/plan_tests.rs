@@ -86,9 +86,9 @@ fn partition_geometry_and_mountpoints() {
         let root = &device["partitions"][1];
         assert_eq!(esp["mountpoint"], "/boot");
         assert_eq!(esp["flags"], json!(["boot", "esp"]));
-        assert_eq!(esp["size"]["value"], 512);
-        assert_eq!(root["start"]["value"], 513);
-        assert_eq!(root["size"]["value"], 32768 - 514);
+        assert_eq!(esp["size"]["value"], 1024);
+        assert_eq!(root["start"]["value"], 1025);
+        assert_eq!(root["size"]["value"], 32768 - 1026);
         assert_eq!(
             root["size"]["sector_size"],
             json!({"value":4096,"unit":"B"})
@@ -142,7 +142,7 @@ fn refuse_unreviewed_or_unsupported_targets() {
     p.target.identity = None;
     assert_eq!(p.disk_config(&p.target), Err(PlanError::InvalidTarget));
     p.target = original;
-    p.target.bytes = (MIN_ROOT + 514) * MIB;
+    p.target.bytes = (MIN_ROOT + ESP_MIB + 2) * MIB;
     assert_eq!(p.root_mib(&p.target), Ok(MIN_ROOT));
     p.target.bytes -= 4096;
     assert_eq!(p.root_mib(&p.target), Err(PlanError::TooSmall));

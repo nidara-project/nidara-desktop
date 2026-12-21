@@ -81,7 +81,10 @@ and an empty drive. The preview has three synthetic drives (Windows, Linux, empt
 Their device names and existing partitions are illustrative. Keep TargetKind::Preview
 with no identity and require explicit drive and method selection. Disk and Summary
 share the same slices and root bytes. Use Target::empty_root_mib for a verified
-whole disk. Never derive a real layout from the rounded labels or bar widths.
+whole disk. The EFI partition is 1 GiB (`ESP_MIB`), mounted at /boot:
+systemd-boot is the boot loader (owner, 2026-12-21) and keeps every kernel and its
+initramfs there, and no update can grow it later. nidara-iso's offline helper checks
+the same size. Never derive a real layout from the rounded labels or bar widths.
 
 In the QEMU guest, Disk starts a background inventory on entry and on explicit refresh. The live
 probe in `apps/installer/src/hardware.rs` requires archiso, UEFI and the ISO profile.

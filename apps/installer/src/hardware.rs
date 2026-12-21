@@ -408,7 +408,10 @@ mod tests {
             let d = &drives[0];
             assert_eq!(d.target.path, "/dev/vda");
             assert!(d.blocked.is_none());
-            assert_eq!(d.target.empty_root_mib(), Ok(32768 - 514));
+            assert_eq!(
+                d.target.empty_root_mib(),
+                Ok(32768 - nidara_installer::ESP_MIB - 2)
+            );
         }
     }
 

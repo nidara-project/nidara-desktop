@@ -210,7 +210,9 @@ pub enum PlanError {
 }
 
 const MIB: u64 = 1024 * 1024;
-pub const ESP_MIB: u64 = 512;
+/// The EFI system partition, mounted at /boot: systemd-boot keeps every installed kernel and
+/// its initramfs here, and no update can grow it after the install.
+pub const ESP_MIB: u64 = 1024;
 const ROOT_START: u64 = 1 + ESP_MIB;
 const MIN_ROOT: u64 = 8 * 1024;
 
