@@ -341,6 +341,7 @@ impl Page<'_> {
 
             Summary if model.verifying => ("Comprobando destino…", "next"),
             Summary if model.review == Review::Details => ("Volver al resumen", "details"),
+            Summary if model.qemu => ("Instalar Nidara", "next"),
             Summary => ("Simular instalación", "next"),
             _ if model.review == Review::Editing => ("Volver al resumen", "next"),
 

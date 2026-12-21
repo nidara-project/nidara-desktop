@@ -75,6 +75,8 @@ pub struct Model {
     minute: i64,
     pub storage: super::disk::Storage,
     pub verifying: bool,
+    pub qemu: bool,
+    pub job: Option<super::backend::Job>,
     pub system: super::system::Setup,
     pub account: super::account::Profile,
     pub installation: super::installation::Simulation,
@@ -84,27 +86,33 @@ pub struct Model {
 }
 
 impl Model {
-    pub fn new() -> Self {
-        Self {
+    pub fn new(qemu: bool) -> Self {
+        let mut m = Self {
+            qemu,
             region: find("Europe/Madrid").unwrap().0,
-
             ..Self::default()
+        };
+        if !qemu {
+            m.storage.drives = super::disk::samples();
+            m.system.preview(0);
         }
+        m
     }
     #[cfg(test)]
     pub fn sample() -> Self {
-        let mut m = Self::new();
+        let mut m = Self::new(false);
         m.account = super::account::Profile::sample();
-        m.storage.drives = super::disk::samples();
         m
     }
-
+    pub fn busy(&self) -> bool {
+        self.verifying || self.job.as_ref().is_some_and(|job| job.result.is_none())
+    }
     pub fn scanning(&self) -> bool {
         self.storage.scanning || self.verifying
     }
 
     pub fn inventory(&mut self, result: super::hardware::Scan, now: Instant) {
-        if !self.scanning() {
+        if !self.qemu || !self.scanning() {
             return;
         }
         let verifying = std::mem::take(&mut self.verifying);
@@ -131,14 +139,15 @@ impl Model {
             && let Some(i) = fresh
             && let Some(plan) = self.storage.plan().and_then(|d| self.install_plan(&d))
         {
-            if self.account.credentials(&plan).is_err() {
+            let Ok(creds) = self.account.credentials(&plan) else {
                 self.enter(Account, now);
                 return;
-            }
-            if plan
-                .offline_config(&inventory.base, &inventory.drives[i].target)
-                .is_ok()
+            };
+            if super::backend::matches_disk(&plan.target)
+                && let Ok(config) =
+                    plan.offline_config(&inventory.base, &inventory.drives[i].target)
             {
+                self.job = Some(super::backend::launch(&plan, &config, creds, now));
                 self.enter(Run, now);
                 return;
             }
@@ -220,7 +229,7 @@ impl Model {
                 && (step.index() <= Account.index() || self.account.problem().is_none()))
     }
     pub fn destructive(&self) -> bool {
-        self.storage.plan().is_some_and(|p| p.erased)
+        self.qemu || self.storage.plan().is_some_and(|p| p.erased)
     }
     pub fn forward(&self) -> Option<Step> {
         if self.review == Review::Editing {
@@ -247,14 +256,7 @@ impl Model {
         {
             return;
         }
-        // Only unit tests can exercise the old mock layouts without a live scan.
-        #[cfg(test)]
-        if self
-            .storage
-            .drives
-            .first()
-            .is_some_and(|d| d.target.kind == nidara_installer::TargetKind::Preview)
-        {
+        if !self.qemu {
             self.enter(step, now);
             return;
         }
@@ -278,7 +280,7 @@ impl Model {
         self.account.visible = [false; 2];
         self.step = step;
         self.installation = Default::default();
-        if step == Run {
+        if step == Run && !self.qemu {
             self.installation.start(now);
         }
     }
@@ -300,13 +302,16 @@ impl Model {
             let minute = jiff::Timestamp::now().as_second().div_euclid(60);
             return std::mem::replace(&mut self.minute, minute) != minute;
         }
+        if let Some(job) = &mut self.job {
+            return job.poll(now);
+        }
         self.step == Step::Run && self.installation.tick(now)
     }
     pub fn act(&mut self, action: &str, value: Option<Value>, now: Instant) {
-        if self.scanning() {
+        if self.job.is_some() || self.scanning() {
             return;
         }
-        if self.step == Disk && action == "rescan" {
+        if self.qemu && self.step == Disk && action == "rescan" {
             self.storage.scanning = true;
             return;
         }
@@ -418,7 +423,9 @@ impl Model {
                 | "encryption"),
                 v,
             ) if self.step == Disk => self.storage.act(key, v),
-            (key @ ("kernel" | "nvidia"), v) if self.step == System => self.system.act(key, v),
+            (key @ ("kernel" | "nvidia" | "preview-gpu"), v) if self.step == System => {
+                self.system.act(key, v)
+            }
             (key, value) => {
                 if self.step == Account && self.account.act(key, value) {
                     return;

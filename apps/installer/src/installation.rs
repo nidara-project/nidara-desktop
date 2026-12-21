@@ -465,6 +465,68 @@ impl Screen<'_> {
     }
 }
 pub fn view(look: &WindowStyle, m: &Model, mark: &nk_icons::Icon) -> Node {
+    if let Some(job) = &m.job {
+        let title = match job.result {
+            Some(true) => "Nidara está instalado",
+            Some(false) => "No se pudo completar la instalación",
+            None => "Instalando Nidara",
+        };
+        let message = match job.result {
+            Some(true) => {
+                "Apaga la máquina virtual y arranca desde el disco sin la ISO.".to_owned()
+            }
+            Some(false) => format!(
+                "Error en «{}». Revisa la máquina virtual antes de volver a intentarlo.",
+                job.phase
+            ),
+            None => format!("{}…", job.phase),
+        };
+        let mut nodes = vec![
+            welcome::logo(look, mark, 92., 1.).into(),
+            nk::Label::new("title", title, look.types.style(Type::Title1, Weight::Bold)).into(),
+            nk::Label::new(
+                "phase",
+                message,
+                look.types.style(Type::Body, Weight::Regular),
+            )
+            .wrap()
+            .into(),
+            nk::Label::new(
+                "elapsed",
+                format!("Tiempo transcurrido · {}", clock(job.elapsed)),
+                look.types.style(Type::Small, Weight::Medium),
+            )
+            .into(),
+        ];
+        if job.result.is_none() {
+            nodes.push(nk::Spinner::new("working", 24.).into());
+        }
+        nodes.push(
+            nk::Button::new(
+                "copy-report",
+                "Copiar registro",
+                "copy-report",
+                look.types.style(Type::Body, Weight::Regular),
+            )
+            .into(),
+        );
+        if let Some(note) = m.installation.notice {
+            nodes.push(
+                nk::Label::new(
+                    "notice",
+                    note,
+                    look.types.style(Type::Small, Weight::Regular),
+                )
+                .into(),
+            );
+        }
+        return nk::Column::new("live-install", nodes)
+            .align(Align::Center)
+            .justify(Justify::Center)
+            .gap(Space::S4)
+            .grow()
+            .into();
+    }
     let sim = &m.installation;
     let ui = Screen { look, sim };
     let visible = if sim.details {

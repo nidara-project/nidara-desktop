@@ -12,17 +12,16 @@ pub struct Drive {
     pub blocked: Option<&'static str>,
 }
 
-#[cfg(test)]
 pub fn samples() -> Vec<Drive> {
     [
-        ("/dev/nvme0n1", 1000, "Windows 11", 720),
-        ("/dev/sda", 512, "Linux", 352),
-        ("/dev/sdb", 2000, "", 0),
+        ("demo-1", 1000, "Windows 11", 720),
+        ("demo-2", 512, "Linux", 352),
+        ("demo-3", 2000, "", 0),
     ]
     .into_iter()
     .map(|(path, size, os, occupied)| Drive {
-        name: path.into(),
-        kind: "Test",
+        name: format!("Ejemplo · {path}"),
+        kind: "Simulación",
         size,
         os,
         occupied,
@@ -590,15 +589,21 @@ pub fn view(look: &WindowStyle, storage: &Storage, compact: bool) -> Vec<Node> {
             .enumerate()
             .map(|(i, d)| v.drive(i, d)),
     );
-    body.push(
-        nk::Button::new(
-            "rescan",
-            "Volver a detectar",
-            "rescan",
-            look.types.style(Type::Small, Weight::Medium),
-        )
-        .into(),
-    );
+    if !storage
+        .drives
+        .iter()
+        .any(|d| d.target.kind == nidara_installer::TargetKind::Preview)
+    {
+        body.push(
+            nk::Button::new(
+                "rescan",
+                "Volver a detectar",
+                "rescan",
+                look.types.style(Type::Small, Weight::Medium),
+            )
+            .into(),
+        );
+    }
     if storage.selected.is_none() && storage.drives.iter().any(|d| d.blocked.is_none()) {
         body.push(
             nk::Column::new(

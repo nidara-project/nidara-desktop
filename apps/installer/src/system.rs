@@ -20,13 +20,30 @@ use Adapter::*;
 
 #[derive(Default)]
 pub struct Setup {
+    preview: Option<usize>,
     pub platform: super::hardware::Platform,
     pub kernel: usize,
     pub adapters: Vec<Adapter>,
     opted_out: bool,
 }
 impl Setup {
+    pub fn preview(&mut self, n: usize) {
+        let cards = match n {
+            0 => vec![Virtual("VirtIO GPU".into())],
+            1 => vec![Mesa("AMD Radeon".into())],
+            2 => vec![
+                Mesa("Intel Iris Xe".into()),
+                NvidiaOpen("GeForce RTX 4060".into()),
+            ],
+            3 => vec![Legacy("GeForce GTX 1060".into())],
+            4 => vec![Unknown("Sin identificar".into())],
+            _ => return,
+        };
+        self.detect(cards);
+        self.preview = Some(n);
+    }
     pub fn detect(&mut self, adapters: Vec<Adapter>) {
+        self.preview = None;
         if self.adapters != adapters {
             self.opted_out = false;
             self.adapters = adapters;
@@ -43,6 +60,7 @@ impl Setup {
     }
     pub fn act(&mut self, key: &str, value: Option<nk::Value>) {
         match (key, value) {
+            ("preview-gpu", Some(nk::Value::Index(i))) if self.preview.is_some() => self.preview(i),
             ("kernel", Some(nk::Value::Index(i))) if i < KERNELS.len() => self.kernel = i,
             ("nvidia", Some(nk::Value::Bool(on))) if self.supports_open() => self.opted_out = !on,
             _ => {}
@@ -200,6 +218,31 @@ pub fn view(look: &WindowStyle, s: &Setup, compact: bool) -> Vec<Node> {
                 .gap(Space::S2)
                 .align(nk::Align::Center)
                 .margin_resolved(0., 12., 0., 12.)
+                .into(),
+        );
+    }
+    if let Some(i) = s.preview {
+        cards.push(
+            nk::ListRow::new("examples", "Equipo de prueba", body.clone())
+                .trailing(
+                    nk::DropDown::new(
+                        "preview-gpu",
+                        "Equipo de prueba",
+                        "preview-gpu",
+                        [
+                            "Virtual",
+                            "AMD",
+                            "Intel + NVIDIA",
+                            "NVIDIA antigua",
+                            "Sin identificar",
+                        ]
+                        .iter()
+                        .map(|s| s.to_string())
+                        .collect(),
+                        i,
+                    )
+                    .width(160.),
+                )
                 .into(),
         );
     }

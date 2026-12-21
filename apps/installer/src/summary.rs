@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Review the simulated plan. No disk access or real installation.
+//! The QEMU path always requires explicit confirmation.
 use super::{
     disk::{self, Mode, size},
     model::*,
@@ -23,7 +23,9 @@ pub fn view(look: &WindowStyle, m: &Model, mark: &nk_icons::Icon) -> Vec<Node> {
     let heading = look.types.style(Type::Title1, Weight::Semibold);
     let compact = m.compact;
     if m.review == Review::Confirm {
-        let question = if plan.mode == Mode::Manual {
+        let question = if m.qemu {
+            "¿Instalar Nidara en el disco virtual?"
+        } else if plan.mode == Mode::Manual {
             "¿Simular el formateo de la partición?"
         } else {
             "¿Simular el borrado del disco?"
@@ -45,7 +47,11 @@ pub fn view(look: &WindowStyle, m: &Model, mark: &nk_icons::Icon) -> Vec<Node> {
                         .into(),
                     nk::Label::new(
                         "simulation",
-                        "Esta simulación no modifica ningún disco.",
+                        if m.qemu {
+                            "Se escribirá en /dev/vda. Esta acción no se puede deshacer."
+                        } else {
+                            "Esta simulación no modifica ningún disco."
+                        },
                         small,
                     )
                     .ink(Ink::Secondary)
@@ -62,7 +68,9 @@ pub fn view(look: &WindowStyle, m: &Model, mark: &nk_icons::Icon) -> Vec<Node> {
                             .into(),
                             nk::Button::new(
                                 "confirm-erase",
-                                if plan.mode == Mode::Manual {
+                                if m.qemu {
+                                    "Instalar en QEMU"
+                                } else if plan.mode == Mode::Manual {
                                     "Simular formateo"
                                 } else {
                                     "Simular borrado"

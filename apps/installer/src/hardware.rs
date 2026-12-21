@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Read-only inventory for the live ISO. No mounts, partitioning or installation.
 use super::{disk::Drive, system::Adapter};
+#[cfg(any(feature = "qemu-offline", test))]
 use nidara_installer::{PlanError, Target, TargetKind};
 use serde_json::Value;
-use std::{
-    fs,
-    path::Path,
-    process::Command,
-    sync::mpsc::{self, Receiver, TryRecvError},
-};
+use std::sync::mpsc::{self, Receiver, TryRecvError};
+#[cfg(feature = "qemu-offline")]
+use std::{fs, path::Path};
 
 #[derive(Default)]
 pub struct Platform {
@@ -16,6 +14,7 @@ pub struct Platform {
     pub ram_mib: Option<u64>,
     pub secure_boot: Option<bool>,
 }
+#[cfg(any(feature = "qemu-offline", test))]
 fn platform(cpu: &str, memory: &str, efi: impl Fn(&str) -> Option<u8>) -> Platform {
     let cpu = cpu
         .lines()
@@ -52,9 +51,12 @@ pub struct Inventory {
 }
 pub type Scan = Result<Inventory, &'static str>;
 const FAILED: &str = "No se pudo leer el inventario de discos. Vuelve a detectar las unidades.";
+#[cfg(any(feature = "qemu-offline", test))]
 const ORIGIN: &str =
     "No se ha podido identificar el medio de arranque. La selección está bloqueada.";
+#[cfg(any(feature = "qemu-offline", test))]
 const USED: &str = "Contiene particiones o datos. Solo se admiten discos vacíos.";
+#[cfg(any(feature = "qemu-offline", test))]
 const UNVERIFIED: &str = "No se ha podido verificar que la unidad esté vacía.";
 
 #[derive(Default)]
@@ -78,8 +80,9 @@ impl Worker {
     }
 }
 
+#[cfg(feature = "qemu-offline")]
 fn output(args: &[&str]) -> Option<Vec<u8>> {
-    let result = Command::new("/usr/bin/timeout")
+    let result = std::process::Command::new("/usr/bin/timeout")
         .args(["--kill-after=1", "5"])
         .args(args)
         .env("LC_ALL", "C")
@@ -88,8 +91,14 @@ fn output(args: &[&str]) -> Option<Vec<u8>> {
     (result.status.success() && result.stderr.is_empty()).then_some(result.stdout)
 }
 
+#[cfg(not(feature = "qemu-offline"))]
 fn scan() -> Scan {
-    if !Path::new("/run/archiso").is_dir() {
+    Err(FAILED)
+}
+
+#[cfg(feature = "qemu-offline")]
+fn scan() -> Scan {
+    if !super::backend::armed() {
         return Err(
             "La detección de discos solo está disponible al arrancar desde la ISO de Nidara.",
         );
@@ -115,7 +124,11 @@ fn scan() -> Scan {
     ])
     .ok_or(FAILED)?;
     let tree: Value = serde_json::from_slice(&bytes).map_err(|_| FAILED)?;
-    let drives = disks(&tree, &cmdline, signatures)?;
+    let mut drives = disks(&tree, &cmdline, signatures)?;
+    drives.retain(|d| super::backend::matches_disk(&d.target));
+    if drives.len() != 1 {
+        return Err("Se necesita el disco VirtIO de prueba de 32 GiB de Nidara.");
+    }
     let pci = output(&["/usr/bin/lspci", "-Dnn"]).unwrap_or_default();
     let platform = platform(
         &fs::read_to_string("/proc/cpuinfo").unwrap_or_default(),
@@ -140,6 +153,7 @@ fn scan() -> Scan {
 // lsblk may have no udev metadata for an unpartitioned device. Ask util-linux
 // to LIST signatures, explicitly read-only. Only the live user can read raw
 // block devices through its non-interactive sudo policy. Never prompt.
+#[cfg(feature = "qemu-offline")]
 fn signatures(path: &str) -> Option<bool> {
     let out = output(&[
         "/usr/bin/sudo",
@@ -154,17 +168,21 @@ fn signatures(path: &str) -> Option<bool> {
     ])?;
     parse_signatures(&out)
 }
+#[cfg(any(feature = "qemu-offline", test))]
 fn parse_signatures(out: &[u8]) -> Option<bool> {
     let report: Value = serde_json::from_slice(out).ok()?;
     Some(!report["signatures"].as_array()?.is_empty())
 }
 
+#[cfg(any(feature = "qemu-offline", test))]
 fn number(v: &Value) -> Option<u64> {
     v.as_u64().or_else(|| v.as_str()?.parse().ok())
 }
+#[cfg(any(feature = "qemu-offline", test))]
 fn text<'a>(node: &'a Value, key: &str) -> &'a str {
     node[key].as_str().unwrap_or("").trim()
 }
+#[cfg(any(feature = "qemu-offline", test))]
 fn carries_medium(n: &Value, cmdline: &str) -> bool {
     n["mountpoints"].as_array().is_some_and(|a| {
         a.iter()
@@ -185,6 +203,7 @@ fn carries_medium(n: &Value, cmdline: &str) -> bool {
         .is_some_and(|a| a.iter().any(|c| carries_medium(c, cmdline)))
 }
 
+#[cfg(any(feature = "qemu-offline", test))]
 fn disks(
     tree: &Value,
     cmdline: &str,
@@ -286,6 +305,7 @@ fn disks(
     Ok(list)
 }
 
+#[cfg(any(feature = "qemu-offline", test))]
 fn graphics(pci: &str) -> Vec<Adapter> {
     use Adapter::*;
     let mut cards = Vec::new();
@@ -354,7 +374,7 @@ mod tests {
 
     fn blank() -> Value {
         json!({"name":"vda","path":"/dev/vda","type":"disk","size":34359738368_u64,"log-sec":512,
-            "disk-seq":14,"model":null,"ro":false,"mountpoints":[null],"wwn":null,"serial":null,
+            "disk-seq":14,"model":null,"ro":false,"mountpoints":[null],"wwn":null,"serial":"NIDARA-QEMU-TEST",
             "fstype":null,"pttype":null,"ptuuid":null,"uuid":null,"label":null})
     }
     fn cdrom() -> Value {
@@ -437,7 +457,7 @@ mod tests {
             .unwrap();
             assert!(drives[0].blocked.is_some());
             assert!(!drives[0].target.empty);
-            let mut m = Model::new();
+            let mut m = Model::new(true);
             m.storage.drives = drives;
             m.storage.act("choose-disk", Some(Choice::Index(0)));
             assert!(m.storage.drive().is_none());
@@ -490,7 +510,7 @@ mod tests {
         }
     }
     fn review(now: Instant) -> Model {
-        let mut m = Model::new();
+        let mut m = Model::new(true);
         m.act("disk", None, now);
         assert!(m.scanning() && m.storage.drives.is_empty());
         m.inventory(Ok(inventory(blank())), now);
@@ -556,6 +576,8 @@ mod tests {
         for case in 0..6 {
             let mut m = review(now);
             m.act("next", None, now);
+            assert!(!m.verifying && m.review == crate::model::Review::Confirm);
+            m.act("confirm-erase", None, now);
             assert!(m.verifying);
             let mut data = inventory(blank());
             match case {
@@ -572,9 +594,14 @@ mod tests {
         }
         let mut m = review(now);
         m.act("next", None, now);
+        m.act("confirm-erase", None, now);
         m.inventory(Ok(inventory(blank())), now);
         assert_eq!(m.step, Step::Run);
-        assert!(m.installation.running());
+        assert!(m.busy() && !m.installation.running());
+        m.act("summary", None, now);
+        assert_eq!(m.step, Step::Run);
+        m.tick(now);
+        assert_eq!(m.job.as_ref().unwrap().result, Some(false));
     }
     #[test]
     fn refresh_tracks_the_device_instead_of_the_row() {

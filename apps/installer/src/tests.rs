@@ -429,3 +429,23 @@ fn all_region_choices_have_an_install_mapping() {
         }
     }
 }
+
+#[test]
+fn preview_never_requests_inventory_or_a_real_job() {
+    let mut m = Model::new(false);
+    let now = Instant::now();
+    for action in ["disk", "rescan"] {
+        m.act(action, None, now);
+        assert!(!m.scanning());
+    }
+    m.act("choose-disk", Some(Value::Index(2)), now);
+    m.act("whole", None, now);
+    m.act("account", None, now);
+    m.act("name", Some(Value::Text("Prueba".into())), now);
+    fill_password(&mut m, "ejemplo", "ejemplo", now);
+    m.act("summary", None, now);
+    m.act("next", None, now);
+    assert_eq!(m.step, Step::Run);
+    assert!(m.installation.running() && m.job.is_none() && !m.scanning());
+    assert!(m.storage.drive().unwrap().target.empty_root_mib().is_err());
+}

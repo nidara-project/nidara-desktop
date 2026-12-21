@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Independent, simulated Rust front end. The ISO still ships the GJS installer.
+//! Safe preview by default. Only a marked offline QEMU guest can request installation.
 mod account;
 mod atlas;
+mod backend;
 mod credentials;
 mod disk;
 mod hardware;
@@ -18,14 +19,14 @@ use model::{Model, Step};
 use nk::{Window, WindowContent, WindowModel, WindowStyle};
 use std::time::Instant;
 
-struct Preview {
+struct Installer {
     model: Model,
     location: location::Location,
     worker: hardware::Worker,
     mark: nk_icons::Icon,
     reset_scroll: bool,
 }
-impl WindowModel for Preview {
+impl WindowModel for Installer {
     fn configure_window(&self, host: Window) -> Window {
         let mut host = host.with_layout(
             nk::assemblies::SidebarLayout::new(nk::SidebarLabels {
@@ -46,6 +47,13 @@ impl WindowModel for Preview {
     fn decorate(&self, look: &WindowStyle, page: &mut WindowContent) {
         pages::decorate(look, &self.model, page);
     }
+    fn close_requested(&mut self, request: nk::CloseRequest) {
+        if self.model.busy() {
+            request.cancel()
+        } else {
+            request.accept()
+        }
+    }
     fn activate(
         &mut self,
         action: nk::Activated,
@@ -54,11 +62,20 @@ impl WindowModel for Preview {
         let m = &mut self.model;
         let old = (m.step, m.review, m.zoom.len());
         if m.step == Step::Run && action.action == "copy-report" {
-            m.installation.notice = Some(if activation.try_copy(m.installation.report()).is_ok() {
-                "Registro copiado"
-            } else {
-                "No se pudo copiar el registro"
-            });
+            m.installation.notice = Some(
+                if activation
+                    .try_copy(
+                        m.job
+                            .as_ref()
+                            .map_or_else(|| m.installation.report(), backend::Job::report),
+                    )
+                    .is_ok()
+                {
+                    "Registro copiado"
+                } else {
+                    "No se pudo copiar el registro"
+                },
+            );
         } else {
             m.act(&action.action, action.value, Instant::now());
         }
@@ -69,7 +86,8 @@ impl WindowModel for Preview {
         let now = Instant::now();
         let m = &mut self.model;
         let mut scanned = false;
-        if m.scanning()
+        if m.qemu
+            && m.scanning()
             && let Some(result) = self.worker.poll()
         {
             m.inventory(result, now);
@@ -88,7 +106,9 @@ impl WindowModel for Preview {
         m.compact = compact;
         m.reduced = reduced;
         changed |= m.tick_logo(now, host.look().tokens.motion.slow, reduced);
-        changed |= self.location.update(m, now);
+        if !m.qemu {
+            changed |= self.location.update(m, now);
+        }
         changed | m.tick(now)
     }
     fn poll_interval_ms(&self) -> u32 {
@@ -101,7 +121,7 @@ impl WindowModel for Preview {
             } else {
                 33
             }
-        } else if m.step == Step::Region || m.scanning() {
+        } else if m.step == Step::Region || m.scanning() || m.busy() {
             200
         } else {
             u32::MAX
@@ -109,14 +129,23 @@ impl WindowModel for Preview {
     }
 }
 fn main() -> Result<(), String> {
+    let qemu = backend::armed();
     let options = nk::WindowOptions::new(
-        "nidara-installer-preview",
-        "Instalar Nidara · Simulación",
+        if qemu {
+            "nidara-installer"
+        } else {
+            "nidara-installer-preview"
+        },
+        if qemu {
+            "Instalar Nidara · QEMU offline"
+        } else {
+            "Instalar Nidara · Simulación"
+        },
         (1100, 680),
     );
     nk::run_window(options, |_| {
-        Ok(Preview {
-            model: Model::new(),
+        Ok(Installer {
+            model: Model::new(qemu),
             worker: Default::default(),
             location: Default::default(),
             mark: nk_icons::Icon::parse(include_bytes!("../../../assets/brand/nidara-logo.svg"))?,

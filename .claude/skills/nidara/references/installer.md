@@ -43,12 +43,15 @@ already confirmed erasing. The size floor was that bug until 2026-09-17: the dis
 `entireDiskFits` (and `manualProblems` holds a manual `/` to the same `MIN_ROOT_MIB`), and the
 throw inside `entireDiskConfig` is the last word, not the first.
 
-## Rust installer and simulated execution
+## Rust preview and offline QEMU execution
 
 `apps/installer/` is the Rust workspace member `nidara-installer`. The seven pages
 start at a full-width welcome. Continue shows Region and enables the step sidebar.
-Hardware discovery and account credentials are real. Execution still uses the
-simulated clock and never launches archinstall. The language choice describes the target in the summary.
+The default build omits the writer and uses fixture disks, hardware and progress.
+Account validation and hashing are real in both modes. Use dummy credentials.
+With the qemu-offline feature, only the sole argument `--qemu-offline` can request
+execution. Use `--dry-run` or set NIDARA_INSTALLER_DRY_RUN=1 to force preview.
+Preview never calls archinstall, even for validation. The language choice describes the target in the summary.
 The preview itself is in Spanish. Region draws the offline Natural Earth coastlines as dots
 with `DrawingArea` and places shortcut buttons in an `Overlay`. Refresh the mask and
 country-specific IANA zone points with `apps/installer/data/generate.py` (see its
@@ -56,12 +59,12 @@ docstring). Every zone is selectable via the two lists. The local time uses Jiff
 with system tzdata. Keyboard choices are samples and the typing field uses the
 current layout. The zoom map partitions overlapping reference points into groups.
 Each group can be expanded or selected from a list. Test every zone for reachability.
-While Region is open, read only NetworkManager's cached connectivity (nmcli,
+In preview while Region is open, read only NetworkManager's cached connectivity (nmcli,
 without `check`). Show detection only for `full`. Only a click requests a time zone
 over HTTPS from KDE GeoIP via curl. Validate it against the catalog and require
 confirmation. Tests inject responses without contacting a service.
 
-Disk starts a background inventory on entry and on explicit refresh. The live
+In the QEMU guest, Disk starts a background inventory on entry and on explicit refresh. The live
 probe in `apps/installer/src/hardware.rs` requires archiso, UEFI and the ISO profile.
 Identify the physical boot device through the lsblk tree, including child mounts,
 archisosearchuuid and archisolabel (copytoram can unmount the USB). A loop mount
@@ -73,11 +76,11 @@ and `wipefs --no-act --json --output TYPE`. Failure means unavailable. Absence o
 signatures cannot rule out arbitrary raw data. Never claim that it can.
 
 The model tracks a selection by the full target, including DISK-SEQ, path, exact
-bytes and logical sector size. A VM may have no serial or WWN. Rounded sizes
-are display-only. The three historical preview disks are unit test fixtures.
-A fresh scan before simulated progress must still match the selection and GPUs
-and compile against the live base.json. Any future writer needs its own immediate
-recheck, explicit confirmation and offline medium preflight.
+bytes and logical sector size. Rounded sizes are display-only.
+The sole installation target is an empty 32 GiB virtio /dev/vda with serial
+NIDARA-QEMU-TEST and 512-byte logical sectors. After explicit confirmation,
+repeat inventory, match the selection and GPUs and compile against live base.json.
+The helper independently checks guest, media, disk identity and signatures.
 
 Account in `apps/installer/src/account.rs` derives initials and suggests login and host
 names until each is edited. Clearing an override resumes suggestions on the next edit.
@@ -104,26 +107,21 @@ rejects changed identities, preview devices, live media, partitions, occupied dr
 manual layouts, alongside and encryption. Only a whole empty disk is supported.
 Keep the XKB layout and variant for desktop setup, distinct from the console map.
 The borrowed credential payload for archinstall --creds has one sudo user and
-no root password. It stays out of the config and is never written by the simulation. Planning does not establish that a device is safe
-or authorize writes. Final confirmation, media preflight and execution remain
-the responsibility of the future live integration.
+no root password. It stays out of the config. Only the guest sends the
+verifier via stdin to the privileged helper, which creates private temporary
+files in /run for archinstall.
 
-Edit actions return directly to Summary after validation. The technical details are
-illustrative. Review::Confirm requires an explicit confirmation for simulated
-whole-drive erasure or partition replacement, including sidebar and keyboard
-navigation. No confirmation here authorizes actual writes.
+Edit actions return directly to Summary after validation. Review::Confirm gates
+destructive choices including keyboard navigation. During real execution,
+backend.rs receives phase events and times them. Success requires completion
+and a clean exit. Use a fresh VM disk after a failed write. No automatic reboot.
+The 32-second simulation and its error examples are design fixtures.
 
-Installation uses the full window again. `installation.rs` drives five simulated
-phases from an Instant, including USB verification and out-of-space failures.
-The 32-second success path, failure cutoffs and package counts are design fixtures.
-Never use them as a performance baseline. Real measurements need timestamps
-from the actual phase transitions. Copying a report requires an explicit action
-and includes only the simulated phase data. Power actions only display notices.
-
-Build with `cd toolkit && cargo build --locked -p nidara-installer`. Unit tests
-exercise the model, map geometry and simulated network state. The same VM-only rule above applies to launching the
-preview. The ISO and the split PKGBUILD still use the GJS installer in
-`ui/installer/`. Do not replace it with this binary.
+Build with `cd toolkit && cargo build --locked -p nidara-installer`.
+For a disposable VM, use scripts/dev/build-qemu-installer.sh and follow OFFLINE.md
+in nidara-iso. The helper requires the NidaraOfflineTest DMI product, UEFI,
+QEMU/KVM and an offline archiso CD on /dev/sr0. Keep agent launches in a VM
+as above. The regular split PKGBUILD still ships ui/installer/ (GJS).
 
 The welcome mark uses the product SVG in white on dark and black on light,
 independent of the accent. The entrance starts at Configure, uses three times
