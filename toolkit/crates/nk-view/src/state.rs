@@ -251,6 +251,9 @@ pub struct ViewState {
     components: StateStore,
     /// Each scroll region's offset by key, as last clamped, or as input asked since.
     offsets: HashMap<Key, f64>,
+    /// The chosen entry of each region that follows its choice, as last laid out
+    /// (`Scroll::follows_choice`): one that changes is brought into view.
+    chosen: HashMap<Key, Key>,
     /// The deck pages each scroll region of the last view lay in (§20).
     scroll_homes: HashMap<Key, Vec<(Key, Key)>>,
     /// Offsets of scroll regions on a deck's hidden pages, by (deck, page), with their homes.
@@ -332,6 +335,7 @@ impl ViewState {
             types: None,
             components: StateStore::default(),
             offsets: HashMap::new(),
+            chosen: HashMap::new(),
             scroll_homes: HashMap::new(),
             parked_offsets: HashMap::new(),
             pending: false,
@@ -688,6 +692,9 @@ impl ViewState {
             if self.pending {
                 remeasured += self.relayout(tokens, text, now, None, None);
             }
+        }
+        if self.follow_choices() && self.pending {
+            remeasured += self.relayout(tokens, text, now, None, None);
         }
         let live: HashSet<Key> = self
             .controls()
@@ -2279,6 +2286,42 @@ impl ViewState {
             })
             .or_else(|| self.regions().next())
     }
+    /// Brings the chosen entry of each region that follows its choice into view when it
+    /// changed since the last layout (`Scroll::follows_choice`). True when one was.
+    fn follow_choices(&mut self) -> bool {
+        let regions: Vec<usize> = (0..self.placed.len())
+            .filter(|&s| {
+                matches!(
+                    self.placed[s].what,
+                    What::Scroll {
+                        follows_choice: true,
+                        ..
+                    }
+                )
+            })
+            .collect();
+        let mut followed = false;
+        for s in regions {
+            let region = self.placed[s].key.clone();
+            let chosen = self.controls().find(|&i| {
+                self.placed[i].scroll == Some(s)
+                    && self.placed[i]
+                        .part()
+                        .is_some_and(|p| p.component().selected())
+            });
+            let Some(i) = chosen else {
+                self.chosen.remove(&region);
+                continue;
+            };
+            if self.chosen.get(&region) != Some(&self.placed[i].key) {
+                self.chosen.insert(region, self.placed[i].key.clone());
+                self.scroll_to_focus(i);
+                followed = true;
+            }
+        }
+        followed
+    }
+
     /// Keyboard focus that lands on a control out of its region's view scrolls it in, by as
     /// little as shows it (GTK's viewport did the same).
     fn scroll_to_focus(&mut self, i: usize) {
