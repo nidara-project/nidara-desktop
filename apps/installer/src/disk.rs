@@ -1,41 +1,43 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Display-only examples. Paths and decimal capacities never identify real devices.
+//! Only the inventory owns devices. Display capacities never enter the partition plan.
 use nk::{Align, Ink, Node, Padding, Space, Type, Value, Weight, WindowStyle, prelude::*};
 
 pub struct Drive {
-    pub name: &'static str,
+    pub name: String,
     pub kind: &'static str,
-    pub path: &'static str,
+    pub target: Target,
     pub size: u32,
-    os: &'static str,
-    occupied: u32,
+    pub os: &'static str,
+    pub occupied: u32,
+    pub blocked: Option<&'static str>,
 }
-pub const DRIVES: [Drive; 3] = [
-    Drive {
-        name: "Samsung 990 PRO",
-        kind: "NVMe",
-        path: "/dev/nvme0n1",
-        size: 1000,
-        os: "Windows 11",
-        occupied: 720,
-    },
-    Drive {
-        name: "Crucial MX500",
-        kind: "SSD SATA",
-        path: "/dev/sda",
-        size: 512,
-        os: "Linux",
-        occupied: 352,
-    },
-    Drive {
-        name: "Seagate BarraCuda",
-        kind: "HDD SATA",
-        path: "/dev/sdb",
-        size: 2000,
-        os: "",
-        occupied: 0,
-    },
-];
+
+#[cfg(test)]
+pub fn samples() -> Vec<Drive> {
+    [
+        ("/dev/nvme0n1", 1000, "Windows 11", 720),
+        ("/dev/sda", 512, "Linux", 352),
+        ("/dev/sdb", 2000, "", 0),
+    ]
+    .into_iter()
+    .map(|(path, size, os, occupied)| Drive {
+        name: path.into(),
+        kind: "Test",
+        size,
+        os,
+        occupied,
+        blocked: None,
+        target: Target {
+            path: path.into(),
+            identity: None,
+            bytes: u64::from(size) * 1_000_000_000,
+            sector_bytes: 512,
+            empty: occupied == 0,
+            kind: nidara_installer::TargetKind::Preview,
+        },
+    })
+    .collect()
+}
 const FILESYSTEMS: [&str; 2] = ["Btrfs", "ext4"];
 pub fn size(gb: u32) -> String {
     if gb.is_multiple_of(1000) {
@@ -54,28 +56,19 @@ pub fn mode_label(mode: Mode, d: &Drive) -> String {
         Mode::Manual => "Particionado manual".into(),
     }
 }
-impl Drive {
-    pub fn sample_target(&self) -> Target {
-        Target {
-            path: self.path.into(),
-            identity: None,
-            bytes: u64::from(self.size) * 1_000_000_000,
-            sector_bytes: 512,
-            empty: self.occupied == 0,
-            kind: nidara_installer::TargetKind::Preview,
-        }
-    }
-}
 #[derive(Default)]
 pub struct Storage {
+    pub drives: Vec<Drive>,
+    pub notice: Option<&'static str>,
+    pub scanning: bool,
     pub selected: Option<usize>,
     mode: Option<Mode>,
     replace: bool,
     fs: usize,
     pub encrypted: bool,
 }
-pub struct Plan {
-    pub drive: &'static Drive,
+pub struct Plan<'a> {
+    pub drive: &'a Drive,
     pub mode: Mode,
     pub volume: u32,
     pub erased: bool,
@@ -93,11 +86,13 @@ pub fn filesystem(fs: Filesystem, encrypted: bool) -> String {
     }
 }
 impl Storage {
-    pub fn drive(&self) -> Option<&'static Drive> {
-        DRIVES.get(self.selected?)
+    pub fn drive(&self) -> Option<&Drive> {
+        self.drives
+            .get(self.selected?)
+            .filter(|d| d.blocked.is_none())
     }
     pub fn ready(&self) -> bool {
-        self.mode.is_some() && self.drive().is_some()
+        !self.scanning && self.mode.is_some() && self.drive().is_some()
     }
     pub fn root_fs(&self) -> Filesystem {
         if self.fs == 0 {
@@ -106,7 +101,7 @@ impl Storage {
             Filesystem::Ext4
         }
     }
-    pub fn plan(&self) -> Option<Plan> {
+    pub fn plan(&self) -> Option<Plan<'_>> {
         let drive = self.drive()?;
         let mode = self.mode?;
         let erased = drive.occupied > 0 && (mode == Mode::Entire || self.replace);
@@ -122,12 +117,12 @@ impl Storage {
         } else if self.replace {
             format!(
                 "Se formateará la partición de {} en {}.",
-                drive.os, drive.path
+                drive.os, drive.target.path
             )
         } else if erased {
             format!(
                 "Se borrará todo el contenido de {}, incluido {}.",
-                drive.path, drive.os
+                drive.target.path, drive.os
             )
         } else {
             format!(
@@ -145,16 +140,26 @@ impl Storage {
         })
     }
     pub fn act(&mut self, action: &str, value: Option<Value>) {
+        if self.scanning {
+            return;
+        }
         if let ("choose-disk", Some(Value::Index(n))) = (action, &value) {
-            if *n < DRIVES.len() && self.selected != Some(*n) {
+            if self.drives.get(*n).is_some_and(|d| d.blocked.is_none()) && self.selected != Some(*n)
+            {
                 *self = Self {
                     selected: Some(*n),
+                    drives: std::mem::take(&mut self.drives),
                     ..Self::default()
                 };
             }
             return;
         }
         let Some(d) = self.drive() else { return };
+        if d.target.kind != nidara_installer::TargetKind::Preview
+            && !matches!(action, "whole" | "filesystem")
+        {
+            return;
+        }
         let mode = match action {
             "whole" => Some(Mode::Entire),
             "alongside" if d.occupied > 0 => Some(Mode::Alongside),
@@ -307,28 +312,38 @@ impl View<'_> {
         .into()
     }
     fn drive(&self, i: usize, d: &Drive) -> Node {
+        if let Some(reason) = d.blocked {
+            return nk::Group::new(
+                format!("blocked/{i}"),
+                nk::ListRow::new(
+                    format!("protected/{i}"),
+                    format!("{} · {} · {}", d.name, d.target.path, size(d.size)),
+                    self.look.types.style(Type::Body, Weight::Medium),
+                )
+                .leading(drive_icon(&format!("blocked-icon/{i}"), d.kind))
+                .subtitle(reason, self.look.types.style(Type::Small, Weight::Regular)),
+            )
+            .into();
+        }
         let active = self.storage.selected == Some(i);
         let key = format!("drive/{i}");
         let k = |s: &str| format!("{key}/{s}");
         let mut lines = vec![
             nk::Label::new(
                 k("name"),
-                d.name,
+                d.name.as_str(),
                 self.look.types.style(Type::Body, Weight::Semibold),
             )
             .into(),
         ];
         if self.storage.selected.is_some() {
             lines.push(
-                self.small(&k("kind"), &format!("{} · {}", d.kind, d.path))
+                self.small(&k("kind"), &format!("{} · {}", d.kind, d.target.path))
                     .into(),
             );
         } else {
-            lines.push(
-                self.small(&k("kind"), &format!("{} · Interno", d.kind))
-                    .into(),
-            );
-            lines.push(self.small(&k("path"), d.path).into());
+            lines.push(self.small(&k("kind"), d.kind).into());
+            lines.push(self.small(&k("path"), &d.target.path).into());
         }
         let details = nk::Column::new(k("details"), lines).width(196.);
         let content = nk::Row::new(
@@ -369,7 +384,13 @@ impl View<'_> {
                 highlight,
             );
         }
-        let name = format!("{} · {} · {} · {}", d.name, d.kind, d.path, size(d.size));
+        let name = format!(
+            "{} · {} · {} · {}",
+            d.name,
+            d.kind,
+            d.target.path,
+            size(d.size)
+        );
         let button = nk::Button::with_child(k("select"), name, "choose-disk", face)
             .value(Value::Index(i))
             .role(nk::Role::Radio)
@@ -408,7 +429,11 @@ impl View<'_> {
             } else {
                 nk::ButtonAppearance::Normal
             })
-            .enabled(mode != Mode::Alongside || d.occupied > 0)
+            .enabled(
+                mode == Mode::Entire
+                    || (d.target.kind == nidara_installer::TargetKind::Preview
+                        && (mode != Mode::Alongside || d.occupied > 0)),
+            )
             .grow()
             .into()
         })
@@ -463,6 +488,7 @@ impl View<'_> {
                             "encryption",
                             s.encrypted,
                         )
+                        .enabled(d.target.kind == nidara_installer::TargetKind::Preview)
                         .into(),
                     ],
                 )
@@ -547,8 +573,33 @@ pub fn view(look: &WindowStyle, storage: &Storage, compact: bool) -> Vec<Node> {
             .gap(Space::S2)
             .into(),
     ];
-    body.extend(DRIVES.iter().enumerate().map(|(i, d)| v.drive(i, d)));
-    if storage.selected.is_none() {
+    if storage.scanning {
+        body.push(
+            v.text("loading", "Buscando unidades y tarjetas gráficas…")
+                .into(),
+        );
+        return body;
+    }
+    if let Some(notice) = storage.notice {
+        body.push(v.small("inventory-notice", notice).wrap().into());
+    }
+    body.extend(
+        storage
+            .drives
+            .iter()
+            .enumerate()
+            .map(|(i, d)| v.drive(i, d)),
+    );
+    body.push(
+        nk::Button::new(
+            "rescan",
+            "Volver a detectar",
+            "rescan",
+            look.types.style(Type::Small, Weight::Medium),
+        )
+        .into(),
+    );
+    if storage.selected.is_none() && storage.drives.iter().any(|d| d.blocked.is_none()) {
         body.push(
             nk::Column::new(
                 "prompt",

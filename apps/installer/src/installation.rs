@@ -296,7 +296,7 @@ impl Screen<'_> {
                 format!(
                     "{} · {} · Tiempo total {}",
                     drive.name,
-                    drive.path,
+                    drive.target.path,
                     clock(s.elapsed)
                 ),
                 Type::Body,

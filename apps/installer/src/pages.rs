@@ -272,7 +272,7 @@ pub fn decorate(look: &WindowStyle, model: &Model, page: &mut WindowContent) {
             p.style(Type::Body),
             look.frame.icon,
         )
-        .enabled(model.review != Review::Confirm && model.available(*step))
+        .enabled(!model.scanning() && model.review != Review::Confirm && model.available(*step))
         .selected(*step == model.step)
     });
     let welcome = model.step == Welcome;
@@ -339,6 +339,7 @@ impl Page<'_> {
         let (label, action) = match model.step {
             Region if !model.zoom.is_empty() => ("Cerrar mapa", "close-map"),
 
+            Summary if model.verifying => ("Comprobando destino…", "next"),
             Summary if model.review == Review::Details => ("Volver al resumen", "details"),
             Summary => ("Simular instalación", "next"),
             _ if model.review == Review::Editing => ("Volver al resumen", "next"),
@@ -346,7 +347,10 @@ impl Page<'_> {
             _ => ("Continuar", "next"),
         };
         let footer = nk::ActionBar::new("commands", "Navegación")
-            .start(nk::Button::new("back", "Atrás", "back", p.style(Type::Body)).enabled(i > 0))
+            .start(
+                nk::Button::new("back", "Atrás", "back", p.style(Type::Body))
+                    .enabled(i > 0 && !model.scanning()),
+            )
             .center(
                 nk::Label::new(
                     "counter",
@@ -362,7 +366,9 @@ impl Page<'_> {
                     action,
                     look.types.style(Type::Body, Weight::Medium),
                 )
-                .enabled(model.forward().is_none_or(|step| model.available(step)))
+                .enabled(
+                    !model.scanning() && model.forward().is_none_or(|step| model.available(step)),
+                )
                 .appearance(
                     if model.step == Summary
                         && model.destructive()

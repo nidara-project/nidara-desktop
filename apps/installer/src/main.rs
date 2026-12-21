@@ -3,6 +3,7 @@
 mod account;
 mod atlas;
 mod disk;
+mod hardware;
 mod installation;
 mod location;
 mod model;
@@ -19,6 +20,7 @@ use std::time::Instant;
 struct Preview {
     model: Model,
     location: location::Location,
+    worker: hardware::Worker,
     mark: nk_icons::Icon,
     reset_scroll: bool,
 }
@@ -65,12 +67,20 @@ impl WindowModel for Preview {
     fn update_window(&mut self, host: &mut Window, size: (u32, u32), reduced: bool) -> bool {
         let now = Instant::now();
         let m = &mut self.model;
+        let mut scanned = false;
+        if m.scanning()
+            && let Some(result) = self.worker.poll()
+        {
+            m.inventory(result, now);
+            scanned = true;
+            self.reset_scroll = true;
+        }
         if std::mem::take(&mut self.reset_scroll) {
             host.set_navigation_visible(!matches!(m.step, Step::Welcome | Step::Run));
             host.to_top();
         }
         let compact = size.1 < 660;
-        let mut changed = m.compact != compact || m.reduced != reduced;
+        let mut changed = scanned || m.compact != compact || m.reduced != reduced;
         m.compact = compact;
         m.reduced = reduced;
         changed |= m.tick_logo(now, host.look().tokens.motion.slow, reduced);
@@ -87,7 +97,7 @@ impl WindowModel for Preview {
             } else {
                 33
             }
-        } else if m.step == Step::Region {
+        } else if m.step == Step::Region || m.scanning() {
             200
         } else {
             u32::MAX
@@ -102,7 +112,8 @@ fn main() -> Result<(), String> {
     );
     nk::run_window(options, |_| {
         Ok(Preview {
-            model: Model::sample(),
+            model: Model::new(),
+            worker: Default::default(),
             location: Default::default(),
             mark: nk_icons::Icon::parse(include_bytes!("../../../assets/brand/nidara-logo.svg"))?,
             reset_scroll: false,

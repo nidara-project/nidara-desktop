@@ -224,7 +224,7 @@ fn disk_requires_an_explicit_plan_even_with_sidebar_and_shortcuts() {
 
 #[test]
 fn simulated_disk_plan_preserves_or_replaces_only_the_requested_space() {
-    let mut s = super::disk::Storage::default();
+    let mut s = Model::sample().storage;
     for (i, total, used) in [(0, 1000, 720), (1, 512, 352)] {
         s.act("choose-disk", Some(Value::Index(i)));
         assert!(!s.ready() && !s.encrypted);
@@ -241,7 +241,7 @@ fn simulated_disk_plan_preserves_or_replaces_only_the_requested_space() {
         s.act("root", Some(Value::Index(1)));
         let plan = s.plan().unwrap();
         assert_eq!((plan.volume, plan.erased), (used, true));
-        assert!(plan.message.contains(plan.drive.path));
+        assert!(plan.message.contains(&plan.drive.target.path));
         s.act("alongside", None);
         assert!(!s.plan().unwrap().erased);
         s.act("filesystem", Some(Value::Index(1)));
@@ -277,48 +277,38 @@ fn account_guards_navigation_and_resets_reveals() {
 }
 
 #[test]
-fn system_tracks_kernel_and_driver_per_simulated_machine() {
-    fn graphics(m: &Model) -> String {
-        let plan = m.install_plan(&m.storage.plan().unwrap()).unwrap();
-        m.system.summary(&plan)
-    }
-    let mut m = Model::sample();
+fn system_tracks_live_adapters_and_preserves_opt_out_on_refresh() {
+    use super::system::Adapter::*;
+    let mut m = review_plan(2, "whole");
     let now = Instant::now();
-    m.act("disk", None, now);
-    m.act("choose-disk", Some(Value::Index(0)), now);
-    m.act("alongside", None, now);
     m.act("system", None, now);
-    for (i, drivers) in [
-        "Mesa",
-        "Mesa",
-        "NVIDIA Open",
-        "Mesa + NVIDIA Open",
-        "Gráficos básicos",
-        "Gráficos predeterminados",
-    ]
-    .iter()
-    .enumerate()
-    {
-        m.act("machine", Some(Value::Index(i)), now);
-        assert_eq!(graphics(&m), format!("Linux · {drivers}"));
-        m.act("nvidia", Some(Value::Bool(false)), now);
-        if !matches!(i, 2 | 3) {
-            assert_eq!(graphics(&m), format!("Linux · {drivers}"));
-        }
+    let graphics = |m: &Model| {
+        m.system
+            .summary(&m.install_plan(&m.storage.plan().unwrap()).unwrap())
+    };
+    for (card, desc) in [
+        (Mesa("AMD".into()), "Mesa"),
+        (Legacy("GP106".into()), "Gráficos básicos"),
+        (Unknown("PCI".into()), "Gráficos predeterminados"),
+        (Virtual("Virtio".into()), "Gráficos virtuales"),
+    ] {
+        m.system.detect(vec![card]);
+        m.act("nvidia", Some(Value::Bool(true)), now);
+        assert!(!m.system.enabled());
+        assert_eq!(graphics(&m), format!("Linux · {desc}"));
     }
-    m.act("machine", Some(Value::Index(2)), now);
-    m.act("nvidia", Some(Value::Bool(true)), now);
-    m.act("machine", Some(Value::Index(3)), now);
+    let hybrid = vec![Mesa("Intel".into()), NvidiaOpen("AD107".into())];
+    m.system.detect(hybrid.clone());
+    assert_eq!(graphics(&m), "Linux · Mesa + NVIDIA Open");
+    m.act("nvidia", Some(Value::Bool(false)), now);
+    m.system.detect(hybrid);
     m.act("kernel", Some(Value::Index(2)), now);
     m.act("next", None, now);
-    assert_eq!(m.step, Step::Summary);
     m.act("nvidia", Some(Value::Bool(true)), now);
     assert_eq!(graphics(&m), "Linux Zen · Mesa · NVIDIA Open desactivado");
     m.act("back", None, now);
-    m.act("machine", Some(Value::Index(2)), now);
-    for action in ["kernel", "machine"] {
-        m.act(action, Some(Value::Index(usize::MAX)), now);
-    }
+    m.act("kernel", Some(Value::Index(usize::MAX)), now);
+    m.system.detect(vec![NvidiaOpen("TU104".into())]);
     assert_eq!(graphics(&m), "Linux Zen · NVIDIA Open");
 }
 
@@ -400,7 +390,8 @@ fn review_tracks_edits_and_cannot_compile_a_display_device() {
     let now = Instant::now();
     m.act("edit", Some(Value::Index(Step::System.index())), now);
     m.act("kernel", Some(Value::Index(2)), now);
-    m.act("machine", Some(Value::Index(3)), now);
+    m.system
+        .detect(vec![super::system::Adapter::NvidiaOpen("AD107".into())]);
     m.act("next", None, now);
     let edited = snapshot(&m);
     assert_eq!(edited.kernel, Kernel::Zen);

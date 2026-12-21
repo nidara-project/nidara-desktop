@@ -34,8 +34,12 @@ pub fn view(look: &WindowStyle, m: &Model, mark: &nk_icons::Icon) -> Vec<Node> {
                 vec![
                     nk::Image::new("warning", "nd-dialog-warning", 48.).into(),
                     nk::Label::new("question", question, heading).wrap().into(),
-                    nk::Label::new("device", format!("{title} · {}", drive.path), body.clone())
-                        .into(),
+                    nk::Label::new(
+                        "device",
+                        format!("{title} · {}", drive.target.path),
+                        body.clone(),
+                    )
+                    .into(),
                     nk::Label::new("impact", plan.message, body.clone())
                         .wrap()
                         .into(),

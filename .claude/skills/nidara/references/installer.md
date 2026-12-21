@@ -47,8 +47,8 @@ throw inside `entireDiskConfig` is the last word, not the first.
 
 `apps/installer/` is the Rust workspace member `nidara-installer`. For now it is a
 simulation with a full-width welcome and six further pages. Continue shows Region and enables the step sidebar. Its model owns the sample data and
-the simulated clock. No disk probes, credential collection or archinstall calls
-belong to this preview. The language choice describes the target in the summary.
+the simulated clock. The live preview reads hardware, but never collects real
+credentials or launches archinstall. The language choice describes the target in the summary.
 The preview itself is in Spanish. Region draws the offline Natural Earth coastlines as dots
 with `DrawingArea` and places shortcut buttons in an `Overlay`. Refresh the mask and
 country-specific IANA zone points with `apps/installer/data/generate.py` (see its
@@ -61,19 +61,34 @@ without `check`). Show detection only for `full`. Only a click requests a time z
 over HTTPS from KDE GeoIP via curl. Validate it against the catalog and require
 confirmation. Tests inject responses without contacting a service.
 
-Disk uses three fixed examples from `apps/installer/src/disk.rs`. Its paths,
-capacity bars, filesystem, encryption and manual root destination are for display only.
-The mock alongside option uses only unallocated space. Never pass these fixtures to
-archinstall. Changing drives resets the plan. Later steps require a drive and method.
+Disk starts a background inventory on entry and on explicit refresh. The live
+probe in `apps/installer/src/hardware.rs` requires archiso, UEFI and the ISO profile.
+Identify the physical boot device through the lsblk tree, including child mounts,
+archisosearchuuid and archisolabel (copytoram can unmount the USB). A loop mount
+alone does not establish the source. Never offer the source, or any target if
+the source cannot be identified. Show blocked disks with their reason. Only
+unmounted, writable disks without children, partition metadata or known signatures
+qualify. On the ISO only, the worker lists signatures with non-interactive sudo
+and `wipefs --no-act --json --output TYPE`. Failure means unavailable. Absence of
+signatures cannot rule out arbitrary raw data. Never claim that it can.
+
+The model tracks a selection by the full target, including DISK-SEQ, path, exact
+bytes and logical sector size. A VM may have no serial or WWN. Rounded sizes
+are display-only. The three historical preview disks are unit test fixtures.
+A fresh scan before simulated progress must still match the selection and GPUs
+and compile against the live base.json. Any future writer needs its own immediate
+recheck, explicit confirmation and offline medium preflight.
 
 Account in `apps/installer/src/account.rs` derives initials and suggests login and host
 names until each is edited. Clearing an override resumes suggestions on the next edit.
 Its reveal buttons show fixed examples only. Keep real passwords out of this model.
 Navigation after Account uses the same validation as the inline feedback.
 
-System in `apps/installer/src/system.rs` has six simulated machines. The preview
-remembers the NVIDIA Open choice per compatible machine and shares one kernel
-selection. The summary reads those choices. No PCI scan or driver installation runs.
+System uses the PCI display controllers from `lspci -Dnn`, including hybrid
+graphics. Only recognized NVIDIA chip families enable the Open option.
+The model preserves the opt-out on refresh for an unchanged adapter list.
+CPU and memory come from procfs. Low memory and enforcing Secure Boot are
+advisory. Unknown firmware variables do not imply enforcement.
 
 Summary rebuilds an `InstallPlan` from the current validated choices and shares the
 allocation bar with Disk. The pure library in `apps/installer/src/lib.rs` compiles
@@ -83,7 +98,7 @@ manual layouts, alongside and encryption. Only a whole empty disk is supported.
 Keep the XKB layout and variant for desktop setup, distinct from the console map.
 Credentials are built separately from a supplied SHA-512 crypt hash. The GUI
 does not collect or generate one. Planning does not establish that a device is safe
-or authorize writes. Inventory, confirmation, media preflight and execution remain
+or authorize writes. Final confirmation, media preflight and execution remain
 the responsibility of the future live integration.
 
 Edit actions return directly to Summary after validation. The technical details are

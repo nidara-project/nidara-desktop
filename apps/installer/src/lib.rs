@@ -189,29 +189,36 @@ impl InstallPlan {
         if self.mode != Mode::Entire || self.encrypted || !self.target.empty {
             return Err(PlanError::UnsupportedLayout);
         }
-        let name = current.path.strip_prefix("/dev/").unwrap_or_default();
-        if current != &self.target
-            || current.kind != TargetKind::WholeDisk
-            || current
-                .identity
-                .as_ref()
-                .is_none_or(|id| id.trim().is_empty())
+        if current != &self.target {
+            return Err(PlanError::InvalidTarget);
+        }
+        current.empty_root_mib()
+    }
+}
+impl Target {
+    /// Shared by discovery and final planning. Never offer an invalid target.
+    pub fn empty_root_mib(&self) -> Result<u64, PlanError> {
+        if !self.empty {
+            return Err(PlanError::UnsupportedLayout);
+        }
+        let name = self.path.strip_prefix("/dev/").unwrap_or_default();
+        if self.kind != TargetKind::WholeDisk
+            || self.identity.as_ref().is_none_or(|id| id.trim().is_empty())
             || name.is_empty()
             || !name.bytes().all(|b| b.is_ascii_alphanumeric())
-            || !matches!(current.sector_bytes, 512 | 4096)
-            || !current
-                .bytes
-                .is_multiple_of(u64::from(current.sector_bytes))
+            || !matches!(self.sector_bytes, 512 | 4096)
+            || !self.bytes.is_multiple_of(u64::from(self.sector_bytes))
         {
             return Err(PlanError::InvalidTarget);
         }
         // Reserve the final MiB for the backup GPT and round down.
-        (current.bytes / MIB)
+        (self.bytes / MIB)
             .checked_sub(ROOT_START + 1)
             .filter(|n| *n >= MIN_ROOT)
             .ok_or(PlanError::TooSmall)
     }
-
+}
+impl InstallPlan {
     fn disk_config(&self, current: &Target) -> Result<Value, PlanError> {
         let root = self.root_mib(current)?;
         let mib = |n: u64| json!({"value":n,"unit":"MiB","sector_size":{"value":current.sector_bytes,"unit":"B"}});

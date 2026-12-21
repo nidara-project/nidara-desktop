@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Design fixture only. No devices, credentials, subprocesses or persistent state.
+//! Navigation and inventory state. The final progress screen is still simulated.
 use super::{atlas::Level, location::Detection, region::*};
 use nk::{Value, assemblies::SidebarLayout};
 use std::time::{Duration, Instant};
@@ -74,6 +74,7 @@ pub struct Model {
     pub sample_text: String,
     minute: i64,
     pub storage: super::disk::Storage,
+    pub verifying: bool,
     pub system: super::system::Setup,
     pub account: super::account::Profile,
     pub installation: super::installation::Simulation,
@@ -83,15 +84,91 @@ pub struct Model {
 }
 
 impl Model {
-    pub fn sample() -> Self {
+    pub fn new() -> Self {
         Self {
             region: find("Europe/Madrid").unwrap().0,
             account: super::account::Profile::sample(),
             ..Self::default()
         }
     }
-    /// Snapshot the choices again after every edit. Only display data from the
-    /// simulated inventory here. Execution needs a separate live inventory.
+    #[cfg(test)]
+    pub fn sample() -> Self {
+        let mut m = Self::new();
+        m.storage.drives = super::disk::samples();
+        m
+    }
+
+    pub fn scanning(&self) -> bool {
+        self.storage.scanning || self.verifying
+    }
+
+    pub fn inventory(&mut self, result: super::hardware::Scan, now: Instant) {
+        if !self.scanning() {
+            return;
+        }
+        let verifying = std::mem::take(&mut self.verifying);
+        self.storage.scanning = false;
+        let inventory = match result {
+            Ok(data) => data,
+            Err(reason) => {
+                self.storage = Default::default();
+                self.storage.notice = Some(reason);
+                self.step = Disk;
+                self.review = Review::Overview;
+                return;
+            }
+        };
+        let selected = self.storage.drive().map(|d| &d.target);
+        let fresh = inventory
+            .drives
+            .iter()
+            .position(|d| d.blocked.is_none() && Some(&d.target) == selected);
+        let changed = selected.is_some() && fresh.is_none();
+        let graphics_changed = self.system.adapters != inventory.adapters;
+        if verifying
+            && !graphics_changed
+            && let Some(i) = fresh
+            && let Some(plan) = self.storage.plan().and_then(|d| self.install_plan(&d))
+        {
+            if plan
+                .offline_config(&inventory.base, &inventory.drives[i].target)
+                .is_ok()
+            {
+                self.enter(Run, now);
+                return;
+            }
+            self.storage = Default::default();
+            self.storage.notice =
+                Some("La configuración no es compatible con el perfil offline de la ISO.");
+            self.step = Disk;
+            self.review = Review::Overview;
+            return;
+        }
+        self.system.platform = inventory.platform;
+        self.system.detect(inventory.adapters);
+        let notice = if changed {
+            Some("La unidad ha cambiado o ya no está disponible. Selecciona de nuevo el destino.")
+        } else if verifying {
+            Some("Ha cambiado el hardware. Revisa el disco y las opciones de sistema.")
+        } else if inventory.drives.is_empty() {
+            Some("No se han encontrado discos de destino. El medio de arranque está excluido.")
+        } else if inventory.drives.iter().all(|d| d.blocked.is_some()) {
+            Some("No hay destinos disponibles. Conecta un disco vacío y vuelve a detectar.")
+        } else {
+            None
+        };
+        if changed || verifying {
+            self.storage = Default::default();
+            self.review = Review::Overview;
+        } else {
+            self.storage.selected = fresh;
+        }
+        self.storage.notice = notice;
+        self.storage.drives = inventory.drives;
+        self.step = Disk;
+    }
+
+    /// The reviewed snapshot is independent of the later verification scan.
     pub fn install_plan(&self, disk: &super::disk::Plan) -> Option<nidara_installer::InstallPlan> {
         use nidara_installer::{InstallPlan, Kernel, Keyboard};
         self.account.problem().is_none().then_some(())?;
@@ -100,7 +177,7 @@ impl Model {
             "ru_RU", "zh_CN", "ja_JP",
         ];
         Some(InstallPlan {
-            target: disk.drive.sample_target(),
+            target: disk.drive.target.clone(),
             mode: disk.mode,
             filesystem: self.storage.root_fs(),
             encrypted: self.storage.encrypted,
@@ -159,6 +236,31 @@ impl Model {
         if !self.available(step) {
             return;
         }
+        // Only unit tests can exercise the old mock layouts without a live scan.
+        #[cfg(test)]
+        if self
+            .storage
+            .drives
+            .first()
+            .is_some_and(|d| d.target.kind == nidara_installer::TargetKind::Preview)
+        {
+            self.enter(step, now);
+            return;
+        }
+        if step == Run {
+            if self.step != Summary {
+                self.enter(Summary, now);
+            } else {
+                self.verifying = true;
+            }
+            return;
+        }
+        if step == Disk {
+            self.storage.scanning = true;
+        }
+        self.enter(step, now);
+    }
+    fn enter(&mut self, step: Step, now: Instant) {
         self.review = Review::Overview;
         self.zoom.clear();
         self.detection = Detection::Idle;
@@ -190,6 +292,13 @@ impl Model {
         self.step == Step::Run && self.installation.tick(now)
     }
     pub fn act(&mut self, action: &str, value: Option<Value>, now: Instant) {
+        if self.scanning() {
+            return;
+        }
+        if self.step == Disk && action == "rescan" {
+            self.storage.scanning = true;
+            return;
+        }
         let i = self.step.index();
         if self.review == Review::Details
             && matches!(
@@ -298,9 +407,7 @@ impl Model {
                 | "encryption"),
                 v,
             ) if self.step == Disk => self.storage.act(key, v),
-            (key @ ("kernel" | "machine" | "nvidia"), v) if self.step == System => {
-                self.system.act(key, v)
-            }
+            (key @ ("kernel" | "nvidia"), v) if self.step == System => self.system.act(key, v),
             (key, value) => {
                 if self.step == Account && self.account.act(key, value) {
                     return;
