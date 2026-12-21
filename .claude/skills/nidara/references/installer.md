@@ -73,7 +73,10 @@ over HTTPS from KDE GeoIP via curl. Validate it against the catalog and require
 confirmation. Tests inject responses without contacting a service.
 
 Disk uses the content area after the sidebar to lay out drive cards and the current
-and proposed partitions. Check 1100×680 and 1920×1080, including manual replacement
+and proposed partitions. Each card is an `nk::Group` whose whole child is one radio
+button: the kit gives it the card's corner and paints the chosen one (`choices.card`).
+Every drive shows the theme's `nd-drive-harddisk`; the card says NVMe, SSD or HDD in
+words. Never paint a card's state or a drive picture in the installer. Check 1100×680 and 1920×1080, including manual replacement
 and an empty drive. The preview has three synthetic drives (Windows, Linux, empty).
 Their device names and existing partitions are illustrative. Keep TargetKind::Preview
 with no identity and require explicit drive and method selection. Disk and Summary

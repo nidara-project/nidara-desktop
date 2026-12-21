@@ -1353,7 +1353,9 @@ reference. What it does:
   A row of a group has no glass, and the view paints its states (§4, "Off glass"). A group
   whose whole child is one control (a card you choose, `Button::with_child`) gives that
   control its own corner, so the hover, the press and the focus ring follow the card's edge,
-  never a button's pill.
+  never a button's pill. Marked (a radio of several cards, as the installer's disks), the view
+  paints it chosen: a border of the accent inside the card's edge over a fill of the accent
+  (`choices.card`). An app never paints that state itself.
 - **Two kinds of button, by where they lie.** Over content (a window's band, a toolbar over a
   page) a button is glass: a control in a pane, whose hover and press Hyalo draws. In a page's
   content it is `nk::Button` (`Part::Button`), Settings' row button from `components.json`

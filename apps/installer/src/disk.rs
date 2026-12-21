@@ -224,32 +224,9 @@ pub fn capacity(bytes: u64) -> String {
     }
 }
 
-pub fn drive_icon(key: &str, kind: &'static str) -> Node {
-    if kind == "HDD SATA" {
-        return nk::Image::new(key, "nd-drive-harddisk", 28.).into();
-    }
-    nk::DrawingArea::painted(key, "", (28., 28.), move |canvas, f| {
-        let (x, y) = f.origin;
-        let ink = f.ink.primary;
-        let rect = |dx: f32, dy: f32, width, height| nk_text::Rect {
-            x: x as f32 + dx,
-            y: y as f32 + dy,
-            width,
-            height,
-        };
-        if kind == "NVMe" {
-            canvas.rounded_ring(rect(1., 6., 26., 16.), 3., 2., ink);
-            for offset in [5., 10., 15.] {
-                canvas.rounded_rect(rect(offset, 10., 3., 8.), 1., ink);
-            }
-            canvas.dot((x + 22., y + 14.), 3., ink);
-        } else {
-            canvas.rounded_ring(rect(4., 2., 20., 24.), 4., 2., ink);
-            canvas.rounded_ring(rect(9., 7., 10., 10.), 2., 1.5, ink);
-            canvas.rounded_rect(rect(9., 20., 10., 2.), 1., ink);
-        }
-    })
-    .into()
+/// The theme's disk: the card already says the kind of drive (NVMe, SSD, HDD) in words.
+pub fn drive_icon(key: &str) -> Node {
+    nk::Image::new(key, "nd-drive-harddisk", 28.).into()
 }
 /// Page size after sidebar allocation, in logical pixels.
 #[derive(Clone, Copy, Default, PartialEq)]
@@ -487,7 +464,7 @@ impl View<'_> {
         let row = nk::Row::new(
             k("row"),
             vec![
-                drive_icon(&k("icon"), d.kind),
+                drive_icon(&k("icon")),
                 nk::Column::new(k("details"), details)
                     .gap(Space::S1)
                     .grow()
@@ -509,27 +486,8 @@ impl View<'_> {
             } else {
                 Space::S3
             }));
-        let mut face = nk::Overlay::new(k("face"), content);
-        if active {
-            face = face.layer(
-                Align::Stretch,
-                Align::Stretch,
-                Padding::default(),
-                nk::DrawingArea::painted(k("selected"), "", (1., 1.), |canvas, f| {
-                    let [x, y, w, h] = f.rect();
-                    let r = nk_text::Rect {
-                        x: x as f32,
-                        y: y as f32,
-                        width: w as f32,
-                        height: h as f32,
-                    };
-                    canvas.rounded_rect(r, 16., f.ink.accent.with_alpha(0.12));
-                    canvas.rounded_ring(r, 16., 1.5, f.ink.accent);
-                }),
-            );
-        }
         let name = format!("{} · {} · {}", d.name, label, d.target.path);
-        let button = nk::Button::with_child(k("select"), name, "choose-disk", face)
+        let button = nk::Button::with_child(k("select"), name, "choose-disk", content)
             .value(Value::Index(i))
             .role(nk::Role::Radio)
             .marked(active)
@@ -948,7 +906,7 @@ pub fn view(look: &WindowStyle, storage: &Storage, room: Room) -> Vec<Node> {
                         format!("{} · {} · {}", d.name, d.target.path, size(d.size)),
                         look.types.style(Type::Body, Weight::Medium),
                     )
-                    .leading(drive_icon(&format!("blocked-icon/{i}"), d.kind))
+                    .leading(drive_icon(&format!("blocked-icon/{i}")))
                     .subtitle(reason, look.types.style(Type::Small, Weight::Regular)),
                 )
                 .into(),

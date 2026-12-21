@@ -1822,6 +1822,13 @@ impl Node {
         }
         self
     }
+    /// A control that is a group's whole child: a card the person chooses (`nk::Group`).
+    pub(crate) fn card(mut self) -> Self {
+        if let Kind::Control(c) = &mut self.kind {
+            c.configure(crate::components::Configure::Card);
+        }
+        self
+    }
     pub(crate) fn corner(mut self, corner: Corner) -> Self {
         match &mut self.kind {
             Kind::Control(c) => c.configure(crate::components::Configure::Corner(corner)),

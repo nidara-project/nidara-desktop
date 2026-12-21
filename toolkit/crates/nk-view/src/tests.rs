@@ -146,6 +146,14 @@ pub(crate) fn tokens() -> Tokens {
             &set,
         )
         .unwrap(),
+        card: crate::tokens::card_from(
+            &serde_json::from_str::<serde_json::Value>(include_str!(
+                "../../../tokens/choices.json"
+            ))
+            .unwrap()["default"]["card"],
+            &set,
+        )
+        .unwrap(),
         disclosure: disclosure_from(&json!({"common":{"padding":12}, "list":{"highlight":{"hoverOpacity":0.08}}, "rows":serde_json::from_str::<serde_json::Value>(include_str!("../../../tokens/rows.json")).unwrap()["default"]}), &json!({"ts":{"ROW_HEIGHT":{"single":48}}})).unwrap(),
         entry: entry_from(&serde_json::from_str::<serde_json::Value>(include_str!("../../../tokens/search.json")).unwrap()["default"], &set, &serde_json::from_str::<serde_json::Value>(include_str!("../../../tokens/header.json")).unwrap()["default"]["navigation"]).unwrap(),
         tile: crate::tokens::tile_from(
@@ -3731,6 +3739,53 @@ fn a_card_that_is_one_button_takes_the_groups_corner_for_its_states() {
         corner("in").of(b[2], b[3], radii),
         crate::Group::CORNER.of(g[2], g[3], radii),
         "the button fills the card, so both curves are the same"
+    );
+}
+
+#[test]
+fn a_chosen_card_is_painted_by_the_kit_with_a_border_and_fill_of_the_accent() {
+    let card = |key: &str, chosen: bool| -> Node {
+        crate::Group::new(
+            format!("{key}/card"),
+            crate::Button::with_child(
+                key,
+                "Disk",
+                "pick",
+                Node::text(format!("{key}/t"), "Disk", style(14.)).padding(Padding::all(Space::S5)),
+            )
+            .role(Role::Radio)
+            .marked(chosen),
+        )
+        .into()
+    };
+    let view = Node::row("r", vec![card("a", true), card("b", false)])
+        .gap(Space::S4)
+        .padding(Padding::all(Space::S2));
+    let (s, img) = painted(&view, 400, 120);
+    let (a, b) = (rect(&s, "a"), rect(&s, "b"));
+    let px = |at| bgra(&img, 400, at);
+    let accent = |p: [u8; 4]| p[0] > 200 && p[2] < 80 && p[3] > 200;
+    let edge = |r: Rect| (r[0] + 0.75, r[1] + r[3] / 2.);
+    let inside = |r: Rect| (r[0] + 6., r[1] + r[3] - 6.);
+    assert!(
+        accent(px(edge(a))),
+        "the chosen card's border: {:?}",
+        px(edge(a))
+    );
+    assert!(
+        !accent(px(edge(b))),
+        "the other card has none: {:?}",
+        px(edge(b))
+    );
+    assert_ne!(
+        px(inside(a)),
+        px(inside(b)),
+        "the chosen card is tinted with the accent"
+    );
+    let mut s2 = laid(&view, (400., 120.), 1.);
+    assert!(
+        s2.frame(&tokens(), Instant::now()).states.is_empty(),
+        "a card is not glass: nothing for Hyalo"
     );
 }
 

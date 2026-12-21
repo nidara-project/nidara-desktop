@@ -1525,6 +1525,41 @@ pub(crate) fn segmented_from(
     Ok(s)
 }
 
+/// A chosen card (`choices.card`): a group whose whole child is one control, chosen. The
+/// group's corner, a border of `selected` inside its edge, over `selected` at `fill` opacity.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CardStyle {
+    pub border: f64,
+    pub selected: Color,
+    pub fill: f64,
+}
+pub(crate) fn card_from(c: &Value, set: &Value) -> Result<CardStyle, String> {
+    let n = |k: &str| {
+        c[k].as_f64()
+            .filter(|v| v.is_finite() && *v >= 0.)
+            .ok_or_else(|| format!("card: no {k}"))
+    };
+    let word = c["selectedColor"]
+        .as_str()
+        .ok_or("card: no selectedColor")?;
+    let value = if word.starts_with("--") {
+        set["tokens"][word]
+            .as_str()
+            .ok_or_else(|| format!("colour tokens: no {word}"))?
+    } else {
+        word
+    };
+    let s = CardStyle {
+        border: n("border")?,
+        selected: parse_color(value)?,
+        fill: n("selectedFill")?,
+    };
+    if s.border <= 0. || s.fill > 1. {
+        return Err("card: invalid measures".into());
+    }
+    Ok(s)
+}
+
 /// Colour samples, outside glass; every field comes from `choices.swatch`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SwatchStyle {
@@ -1878,6 +1913,7 @@ pub struct Tokens {
     pub dropdown: DropdownStyle,
     pub segmented: SegmentStyle,
     pub swatch: SwatchStyle,
+    pub card: CardStyle,
     pub disclosure: DisclosureStyle,
     pub entry: EntryStyle,
     pub tile: TileStyle,

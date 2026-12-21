@@ -133,7 +133,7 @@ pub fn view(look: &WindowStyle, m: &Model, mark: &nk_icons::Icon) -> Vec<Node> {
         title,
         look.types.style(Type::Body, Weight::Semibold),
     )
-    .leading(disk::drive_icon("device-icon", drive.kind))
+    .leading(disk::drive_icon("device-icon"))
     .subtitle(subtitle, small.clone())
     .trailing(edit(Step::Disk));
     let impact = nk::Row::new(

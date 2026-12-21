@@ -30,6 +30,7 @@ impl Tokens {
             )?,
             segmented: segmented_from(&set.components["choices"]["segmented"], &colors, &radii)?,
             swatch: swatch_from(&set.components["choices"]["swatch"], &colors)?,
+            card: crate::tokens::card_from(&set.components["choices"]["card"], &colors)?,
             entry: entry_from(
                 &set.components["search"],
                 &colors,

@@ -114,6 +114,8 @@ pub enum Configure {
     Surface,
     Accent(bool),
     Corner(Corner),
+    /// The control is a group's whole child: a card the person chooses.
+    Card,
     Value(Value),
     Sample(usize, crate::FixedState),
 }
