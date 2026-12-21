@@ -52,6 +52,7 @@ pub fn size(gb: u32) -> String {
         format!("{gb} GB")
     }
 }
+use crate::room::Room;
 pub use nidara_installer::Mode;
 use nidara_installer::{ESP_MIB, Filesystem, Target, TargetKind};
 pub fn mode_label(mode: Mode, d: &Drive) -> String {
@@ -228,36 +229,6 @@ pub fn capacity(bytes: u64) -> String {
 pub fn drive_icon(key: &str) -> Node {
     nk::Image::new(key, "nd-drive-harddisk", 28.).into()
 }
-/// Page size after sidebar allocation, in logical pixels.
-#[derive(Clone, Copy, Default, PartialEq)]
-pub struct Room(f64, f64);
-impl Room {
-    pub fn new((w, h): (f64, f64)) -> Self {
-        Self(w, h)
-    }
-    pub fn large(self) -> bool {
-        self.0 >= 1120. && self.1 >= 970.
-    }
-    fn wide(self) -> bool {
-        self.0 >= 770.
-    }
-    pub fn padding(self) -> f64 {
-        (self.0 / 30.).round().clamp(12., 68.)
-    }
-    pub fn gap(self) -> Space {
-        if self.large() {
-            Space::S6
-        } else if self.1 < 660. {
-            Space::S2
-        } else {
-            Space::S3
-        }
-    }
-    fn inset(self) -> Space {
-        if self.large() { Space::S6 } else { Space::S3 }
-    }
-}
-
 #[derive(Clone, Copy, PartialEq)]
 enum Part {
     Efi,
@@ -528,7 +499,7 @@ impl View<'_> {
             .into()
         })
         .collect();
-        let controls: Node = if self.room.0 < 580. {
+        let controls: Node = if self.room.width() < 580. {
             nk::Column::new("methods", buttons).gap(Space::S1).into()
         } else {
             nk::Row::new("methods", buttons).gap(Space::S1).into()
@@ -575,7 +546,7 @@ impl View<'_> {
                 dot(&name("dot"), p.color(self.look)),
                 self.text(&name("label"), p.name(d)).into(),
             ];
-            if large && self.room.0 >= 1400. && p.part != Part::Free {
+            if large && self.room.width() >= 1400. && p.part != Part::Free {
                 let sep = if d.kind == "NVMe" { "p" } else { "" };
                 let device = d.target.path.trim_start_matches("/dev/");
                 cells.push(
@@ -619,7 +590,7 @@ impl View<'_> {
                 nk::Row::new(name("row"), cells)
                     .height(if large {
                         44.
-                    } else if self.room.1 < 660. {
+                    } else if self.room.height() < 660. {
                         24.
                     } else {
                         30.
@@ -639,7 +610,7 @@ impl View<'_> {
             nk::Column::new(k("panel"), children)
                 .gap(if large {
                     Space::S5
-                } else if self.room.1 < 660. {
+                } else if self.room.height() < 660. {
                     Space::S2
                 } else {
                     Space::S3
@@ -715,7 +686,7 @@ impl View<'_> {
             } else {
                 (Space::S6, 24.)
             };
-            let width = ((self.room.0 - 2. * self.room.padding() - pixels) / 2.).floor();
+            let width = ((self.room.width() - 2. * self.room.padding() - pixels) / 2.).floor();
             let panel = |key: &str, n: Node| nk::Column::new(key, vec![n]).width(width).into();
             let pair = nk::Row::new(
                 "compare",
@@ -776,7 +747,7 @@ impl View<'_> {
             },
             self.room.inset(),
         );
-        let settings: Node = if self.room.0 < 540. {
+        let settings: Node = if self.room.width() < 540. {
             nk::Column::new("settings", vec![files.into(), crypt.into()])
                 .padding(inset)
                 .gap(Space::S2)

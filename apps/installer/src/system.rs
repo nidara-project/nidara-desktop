@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! System choices from the live PCI inventory.
+use super::room::Room;
 use nk::{Ink, Node, Space, Type, Weight, WindowStyle, prelude::*};
 
 pub const KERNELS: [(&str, &str); 3] = [
@@ -126,14 +127,19 @@ impl Setup {
     }
 }
 
-pub fn view(look: &WindowStyle, s: &Setup, compact: bool) -> Vec<Node> {
+pub fn view(look: &WindowStyle, s: &Setup, room: Room, compact: bool) -> Vec<Node> {
     let body = look.types.style(Type::Body, Weight::Regular);
     let small = look.types.style(Type::Small, Weight::Regular);
     let (intro, note, ink) = s.feedback();
     let hero = nk::Column::new(
         "system-hero",
         vec![
-            nk::Image::new("cpu", "nd-cpu", if compact { 48. } else { 58. }).into(),
+            nk::Image::new(
+                "cpu",
+                "nd-cpu",
+                if compact { 48. } else { room.scale(58., 72.) },
+            )
+            .into(),
             nk::Label::new(
                 "heading",
                 "Configura tu sistema",

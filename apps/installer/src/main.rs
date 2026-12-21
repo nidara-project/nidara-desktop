@@ -11,6 +11,7 @@ mod location;
 mod model;
 mod pages;
 mod region;
+mod room;
 mod summary;
 mod system;
 mod welcome;
@@ -106,26 +107,23 @@ impl WindowModel for Installer {
         m.compact = compact;
         m.reduced = reduced;
         changed |= m.tick_logo(now, host.look().tokens.motion.slow, reduced);
-        if matches!(m.step, Step::Region | Step::Disk) {
-            let frame = &host.look().frame;
-            let w = size.0 as f64;
-            let sidebar = if host.sidebar_open() && w >= frame.sidebar + frame.content {
-                frame.sidebar
-            } else {
-                0.
-            };
-            let room = (w - sidebar, size.1 as f64);
-            if m.step == Step::Disk {
-                let next = disk::Room::new(room);
-                changed |= next != m.disk_room;
-                m.disk_room = next;
-            } else {
-                let (dirty, choice) = m.atlas.update(room, (m.region, m.zone), now, reduced);
-                changed |= dirty;
-                if let Some((country, zone)) = choice {
-                    m.select_location(country, zone);
-                    changed = true;
-                }
+        let frame = &host.look().frame;
+        let w = size.0 as f64;
+        let sidebar = if host.sidebar_open() && w >= frame.sidebar + frame.content {
+            frame.sidebar
+        } else {
+            0.
+        };
+        let room = (w - sidebar, size.1 as f64);
+        let next = room::Room::new(room);
+        changed |= next != m.room;
+        m.room = next;
+        if m.step == Step::Region {
+            let (dirty, choice) = m.atlas.update(room, (m.region, m.zone), now, reduced);
+            changed |= dirty;
+            if let Some((country, zone)) = choice {
+                m.select_location(country, zone);
+                changed = true;
             }
         }
         if !m.qemu {

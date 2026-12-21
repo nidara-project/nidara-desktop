@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Timed design fixture. No device, package, reboot or shutdown operations.
-use super::{model::Model, welcome};
+use super::{model::Model, room::Room, welcome};
 use nk::{Align, Ink, Justify, Node, Padding, Space, Type, Value, Weight, WindowStyle, prelude::*};
 use std::time::{Duration, Instant};
 
@@ -193,6 +193,7 @@ impl Simulation {
 struct Screen<'a> {
     look: &'a WindowStyle,
     sim: &'a Simulation,
+    room: Room,
 }
 impl Screen<'_> {
     fn label(&self, key: &str, text: impl Into<String>, ty: Type) -> nk::Label {
@@ -241,7 +242,7 @@ impl Screen<'_> {
         .align(Align::Center);
         nk::Column::new("meter", vec![bar.node("bar").height(7.), metrics.into()])
             .gap(Space::S2)
-            .width(420.)
+            .width(self.room.scale(420., 560.))
             .margin_resolved(12., 0., 8., 0.)
             .into()
     }
@@ -310,7 +311,7 @@ impl Screen<'_> {
                     .padding(Padding::all(Space::S5))
                     .grow(),
             )
-            .width(510.)
+            .width(self.room.scale(510., 640.))
             .into(),
             self.label("status", status, Type::Small)
                 .ink(Ink::Secondary)
@@ -348,7 +349,11 @@ impl Screen<'_> {
         } else {
             s.outcome.message().0
         };
-        let edge = if m.compact { 92. } else { 110. };
+        let edge = if m.compact {
+            92.
+        } else {
+            m.room.scale(110., 140.)
+        };
         let icon: Node = if running {
             let pulse = if m.reduced {
                 1.
@@ -398,7 +403,7 @@ impl Screen<'_> {
                     style
                 })
                 .ink(Ink::Secondary)
-                .width(470.)
+                .width(m.room.scale(470., 600.))
                 .wrap()
                 .into(),
             );
@@ -528,7 +533,11 @@ pub fn view(look: &WindowStyle, m: &Model, mark: &nk_icons::Icon) -> Node {
             .into();
     }
     let sim = &m.installation;
-    let ui = Screen { look, sim };
+    let ui = Screen {
+        look,
+        sim,
+        room: m.room,
+    };
     let visible = if sim.details {
         "log"
     } else if sim.running() {

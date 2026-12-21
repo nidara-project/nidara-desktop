@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Only the two live fields hold plaintext. On departure keep the verifier alone.
 use super::credentials;
+use super::room::Room;
 use nidara_installer::{Credentials, InstallPlan, PlanError};
 use nk::{Ink, Node, Padding, Secret, Space, Type, Value, Weight, WindowStyle, prelude::*};
 
@@ -292,7 +293,7 @@ fn avatar(look: &WindowStyle, p: &Profile, d: f64) -> Node {
         .tooltip("Cambiar color del avatar")
         .into()
 }
-fn password(look: &WindowStyle, p: &Profile, i: usize) -> Node {
+fn password(look: &WindowStyle, p: &Profile, i: usize, width: f64) -> Node {
     let key = ["reveal", "repeat"][i];
     let label = ["Contraseña", "Confirmación"][i];
     let action = ["password", "password-confirm"][i];
@@ -325,7 +326,7 @@ fn password(look: &WindowStyle, p: &Profile, i: usize) -> Node {
         vec![
             nk::PasswordEntry::new(p.field_key(i), label, action)
                 .revealed(visible)
-                .width(174.)
+                .width(width - 196.)
                 .into(),
             eye.into(),
         ],
@@ -340,7 +341,14 @@ fn password(look: &WindowStyle, p: &Profile, i: usize) -> Node {
     .trailing(controls)
     .into()
 }
-pub fn view(look: &WindowStyle, p: &Profile, compact: bool, encrypted: bool) -> Vec<Node> {
+pub fn view(
+    look: &WindowStyle,
+    p: &Profile,
+    room: Room,
+    compact: bool,
+    encrypted: bool,
+) -> Vec<Node> {
+    let width = room.scale(370., 460.);
     let body = look.types.style(Type::Body, Weight::Regular);
     let title = look.types.style(
         if compact { Type::Title2 } else { Type::Title1 },
@@ -353,19 +361,19 @@ pub fn view(look: &WindowStyle, p: &Profile, compact: bool, encrypted: bool) -> 
             look.types.style(Type::Title3, Weight::Semibold),
         )
         .into(),
-        avatar(look, p, if compact { 92. } else { 112. }),
+        avatar(look, p, if compact { 92. } else { room.scale(112., 144.) }),
         nk::Entry::new("name", "Nombre completo", "name", &p.name)
             .placeholder("Nombre completo")
             .bare()
             .centered(title)
-            .width(370.)
+            .width(width)
             .height(40.)
             .into(),
         nk::Entry::new("username", "Nombre de usuario", "username", &p.username)
             .placeholder("Nombre de usuario")
             .bare()
             .centered(body.clone())
-            .width(370.)
+            .width(width)
             .into(),
     ];
     let small = look.types.style(Type::Small, Weight::Regular);
@@ -382,7 +390,7 @@ pub fn view(look: &WindowStyle, p: &Profile, compact: bool, encrypted: bool) -> 
                     ),
                 ),
             )
-            .width(370.)
+            .width(width)
             .into(),
         );
     } else {
@@ -391,10 +399,10 @@ pub fn view(look: &WindowStyle, p: &Profile, compact: bool, encrypted: bool) -> 
                 "passwords",
                 nk::Column::new(
                     "password-fields",
-                    vec![password(look, p, 0), password(look, p, 1)],
+                    vec![password(look, p, 0, width), password(look, p, 1, width)],
                 ),
             )
-            .width(370.)
+            .width(width)
             .into(),
         );
     }
@@ -471,7 +479,7 @@ pub fn view(look: &WindowStyle, p: &Profile, compact: bool, encrypted: bool) -> 
             nk::ListRow::new("host-row", "Nombre del equipo", body.clone())
                 .trailing(
                     nk::Entry::new("hostname", "Nombre del equipo", "hostname", &p.hostname)
-                        .width(174.),
+                        .width(width - 196.),
                 )
                 .into(),
         );

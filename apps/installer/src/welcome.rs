@@ -36,7 +36,7 @@ pub fn content(look: &WindowStyle, model: &Model, mark: &nk_icons::Icon) -> nk::
     let logo = logo(
         look,
         mark,
-        look.frame.icon * 6.,
+        model.room.scale(look.frame.icon * 6., look.frame.icon * 8.),
         look.tokens.motion.ease.at(model.logo),
     );
     let headline = nk::Column::new(

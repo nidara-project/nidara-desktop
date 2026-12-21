@@ -34,7 +34,7 @@ pub fn view(look: &WindowStyle, m: &Model, mark: &nk_icons::Icon) -> Vec<Node> {
             nk::Column::new(
                 "confirm-panel",
                 vec![
-                    nk::Image::new("warning", "nd-dialog-warning", 48.).into(),
+                    nk::Image::new("warning", "nd-dialog-warning", m.room.scale(48., 64.)).into(),
                     nk::Label::new("question", question, heading).wrap().into(),
                     nk::Label::new(
                         "device",
@@ -89,7 +89,6 @@ pub fn view(look: &WindowStyle, m: &Model, mark: &nk_icons::Icon) -> Vec<Node> {
             )
             .align(Align::Center)
             .gap(Space::S4)
-            .margin_resolved(if compact { 70. } else { 105. }, 0., 0., 0.)
             .into(),
         ];
     }
@@ -102,7 +101,13 @@ pub fn view(look: &WindowStyle, m: &Model, mark: &nk_icons::Icon) -> Vec<Node> {
     let hero = nk::Column::new(
         "review-heading",
         vec![
-            welcome::logo(look, mark, if compact { 38. } else { 50. }, 1.).into(),
+            welcome::logo(
+                look,
+                mark,
+                if compact { 38. } else { m.room.scale(50., 64.) },
+                1.,
+            )
+            .into(),
             nk::Label::new("heading", "Todo listo para instalar Nidara", heading)
                 .wrap()
                 .into(),

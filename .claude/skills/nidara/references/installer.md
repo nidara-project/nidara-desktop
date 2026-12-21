@@ -72,6 +72,14 @@ without `check`). Show detection only for `full`. Only a click requests a time z
 over HTTPS from KDE GeoIP via curl. Validate it against the catalog and require
 confirmation. Tests inject responses without contacting a service.
 
+Every step takes its measures from one `Room` (`apps/installer/src/room.rs`): the
+window's size less the open sidebar, measured on every frame. Region and Disk spread over
+its width. Account, System and Summary are forms: they stand in the middle of a filled
+`nk::Scroll` (`Scroll::fill`) and their widths, avatar, logo and icons grow with
+`Room::scale` from the default 1100×680 window to a maximised 1920×1080, never past it.
+Welcome and Installation grow their logo and widths the same way. Type sizes never scale.
+Check a new page at both sizes.
+
 Disk uses the content area after the sidebar to lay out drive cards and the current
 and proposed partitions. Each card is an `nk::Group` whose whole child is one radio
 button: the kit gives it the card's corner and paints the chosen one (`choices.card`).

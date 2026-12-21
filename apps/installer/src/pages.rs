@@ -297,11 +297,15 @@ impl Page<'_> {
         let body = match model.step {
             Welcome => unreachable!("welcome has its own page"),
             Region => p.region(),
-            Disk => super::disk::view(look, &model.storage, model.disk_room),
-            Account => {
-                super::account::view(look, &model.account, model.compact, model.storage.encrypted)
-            }
-            System => super::system::view(look, &model.system, model.compact),
+            Disk => super::disk::view(look, &model.storage, model.room),
+            Account => super::account::view(
+                look,
+                &model.account,
+                model.room,
+                model.compact,
+                model.storage.encrypted,
+            ),
+            System => super::system::view(look, &model.system, model.room, model.compact),
             Summary => super::summary::view(look, model, mark),
             Run => unreachable!("installation has its own page"),
         };
@@ -349,52 +353,63 @@ impl Page<'_> {
                 ),
             );
         let body = nk::Column::new(format!("body/{}", model.step.info().0), body);
-        let body = if model.step == Summary {
-            let gap = if model.compact { Space::S2 } else { Space::S3 };
+        let room = model.room;
+        // A form stands in the middle of the page and grows with the room; it scrolls only
+        // once the window is too short for it.
+        let form = |key: &str, body: nk::Column, width: f64, gap: Space, padding: Space| {
             nk::Column::new(
-                "summary-center",
+                key,
                 vec![
                     body.gap(gap)
-                        .padding(Padding::symmetric(
-                            if model.compact { Space::S3 } else { Space::S6 },
-                            Space::S4,
-                        ))
-                        .centered_width(632.)
+                        .padding(Padding::symmetric(padding, Space::S4))
+                        .centered_width(width)
                         .into(),
                 ],
+            )
+            .justify(nk::Justify::Center)
+        };
+        let large = |regular: Space, more: Space| if room.large() { more } else { regular };
+        let body = if model.step == Summary {
+            form(
+                "summary-center",
+                body,
+                room.scale(632., 800.),
+                if model.compact {
+                    Space::S2
+                } else {
+                    large(Space::S3, Space::S4)
+                },
+                if model.compact { Space::S3 } else { Space::S6 },
             )
         } else if model.step == System {
-            nk::Column::new(
+            form(
                 "system-center",
-                vec![
-                    body.gap(if model.compact { Space::S4 } else { Space::S6 })
-                        .padding(Padding::symmetric(Space::S4, Space::S4))
-                        .margin_resolved(if model.compact { 28. } else { 60. }, 0., 0., 0.)
-                        .centered_width(536.)
-                        .into(),
-                ],
+                body,
+                room.scale(536., 680.),
+                if model.compact {
+                    Space::S4
+                } else {
+                    large(Space::S6, Space::S8)
+                },
+                Space::S4,
             )
         } else if model.step == Account {
-            let padding = if model.account.expanded {
-                Space::S2
-            } else if model.compact || model.storage.encrypted {
-                Space::S6
-            } else {
-                Space::S10
-            };
-            nk::Column::new(
+            form(
                 "account-center",
-                vec![
-                    body.align(nk::Align::Center)
-                        .gap(if model.compact { Space::S1 } else { Space::S2 })
-                        .padding(Padding::symmetric(padding, Space::S4))
-                        .margin_resolved(if model.account.expanded { 0. } else { 30. }, 0., 0., 0.)
-                        .centered_width(402.)
-                        .into(),
-                ],
+                body.align(nk::Align::Center),
+                room.scale(402., 500.),
+                if model.compact {
+                    Space::S1
+                } else {
+                    large(Space::S2, Space::S3)
+                },
+                if model.account.expanded {
+                    Space::S2
+                } else {
+                    Space::S6
+                },
             )
         } else if model.step == Disk {
-            let room = model.disk_room;
             let pad = room.padding();
             let top = if room.large() { 38. } else { 12. };
             let gap = if !room.large()
@@ -422,7 +437,10 @@ impl Page<'_> {
                 .padding(Padding::all(Space::S6))
                 .centered_width(look.frame.content)
         };
-        let mut children = vec![nk::Scroll::new(format!("scroll/{i}"), body).grow().into()];
+        let centred = matches!(model.step, Summary | System | Account);
+        let scroll = nk::Scroll::new(format!("scroll/{i}"), body);
+        let scroll = if centred { scroll.fill() } else { scroll };
+        let mut children = vec![scroll.grow().into()];
         if model.review != Review::Confirm {
             children.push(footer.into());
         }
