@@ -270,8 +270,13 @@ impl Atlas {
             use DrawingInput::*;
             match event {
                 Hover(x, y) => {
-                    self.pointer = Some((x, y));
-                    if self.press.is_none() && self.transition.is_none() {
+                    // Layout reconciliation can send Hover again at the same
+                    // point. Skip another polygon search for a stationary map.
+                    let moved = self.pointer.replace((x, y)) != Some((x, y));
+                    if self.press.is_none()
+                        && self.transition.is_none()
+                        && (moved || resize || Some(cam) != self.camera)
+                    {
                         hover = pick(cam.geo((x, y), size)).map(|p| p.0);
                     }
                 }
@@ -424,6 +429,14 @@ impl Atlas {
                 }
                 canvas.pop_clip();
             },
+        )
+        .cursors(
+            if hover.is_some() {
+                nk::CursorShape::Pointer
+            } else {
+                nk::CursorShape::Grab
+            },
+            nk::CursorShape::Grabbing,
         )
         .on_input(move |e| events.borrow_mut().push(e));
         let mut map = nk::Overlay::new("atlas", area);

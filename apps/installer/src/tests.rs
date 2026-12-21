@@ -132,8 +132,9 @@ fn region_and_manual_keyboard_survive_navigation() {
     m.act("region", None, now);
     m.select_location(find("America/Mexico_City").unwrap().0, 0);
     assert_eq!(COUNTRIES[m.region].code, "MX");
-    assert_eq!(KEYBOARDS[m.keyboard].0, "latam");
-    m.act("layout", Some(Value::Index(2)), now);
+    assert_eq!(KEYBOARDS[m.keyboard].code, "latam");
+    let us = suggested("US");
+    m.act("layout", Some(Value::Index(us)), now);
     m.act("variant", Some(Value::Index(1)), now);
     m.select_location(find("Europe/Madrid").unwrap().0, 0);
     m.act("choose-zone", Some(Value::Index(2)), now);
@@ -143,7 +144,7 @@ fn region_and_manual_keyboard_survive_navigation() {
         m.act(id, Some(Value::Index(usize::MAX)), now);
     }
     assert_eq!(COUNTRIES[m.region].zones[m.zone].id, "Atlantic/Canary");
-    assert_eq!((m.keyboard, m.variant), (2, 1));
+    assert_eq!((m.keyboard, m.variant), (us, 1));
 }
 
 #[test]
@@ -380,12 +381,12 @@ fn all_region_choices_have_an_install_mapping() {
         m.language = lang;
         assert!(m.install_plan(&disk).is_some());
     }
-    for (i, (layout, _)) in KEYBOARDS.iter().enumerate() {
+    for (i, layout) in KEYBOARDS.iter().enumerate() {
         m.keyboard = i;
         for v in 0..variants(i).len() {
             m.variant = v;
             let plan = m.install_plan(&disk).unwrap();
-            assert_eq!(plan.keyboard.layout, *layout);
+            assert_eq!(plan.keyboard.layout, layout.code);
             assert_eq!(plan.keyboard.variant.is_empty(), v == 0);
         }
     }

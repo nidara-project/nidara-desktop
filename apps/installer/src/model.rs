@@ -90,6 +90,7 @@ impl Model {
         let mut m = Self {
             qemu,
             region: find("Europe/Madrid").unwrap().0,
+            keyboard: suggested("ES"),
             ..Self::default()
         };
         if !qemu {
@@ -200,7 +201,7 @@ impl Model {
             hostname: self.account.hostname.clone(),
             timezone: COUNTRIES.get(self.region)?.zones.get(self.zone)?.id,
             locale: locales.get(self.language)?,
-            keyboard: Keyboard::new(KEYBOARDS.get(self.keyboard)?.0, self.variant)?,
+            keyboard: Keyboard::new(KEYBOARDS.get(self.keyboard)?.code, self.variant)?,
             kernel: *[Kernel::Linux, Kernel::Lts, Kernel::Zen].get(self.system.kernel)?,
             nvidia: self.system.enabled(),
         })

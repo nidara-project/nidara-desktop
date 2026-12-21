@@ -60,41 +60,31 @@ pub fn find(id: &str) -> Option<(usize, usize)> {
         .find_map(|(i, c)| c.zones.iter().position(|z| z.id == id).map(|n| (i, n)))
 }
 
-// The preview only suggests layouts it knows. An explicit choice takes precedence.
-pub const KEYBOARDS: &[(&str, &str)] = &[
-    ("es", "Español"),
-    ("latam", "Latinoamericano"),
-    ("us", "Inglés (EE. UU.)"),
-    ("gb", "Inglés (Reino Unido)"),
-    ("fr", "Francés"),
-    ("de", "Alemán"),
-    ("it", "Italiano"),
-    ("pt", "Portugués"),
-    ("br", "Portugués (Brasil)"),
-    ("jp", "Japonés"),
-    ("in", "Indio"),
-    ("pl", "Polaco"),
-    ("ru", "Ruso"),
-    ("nl", "Neerlandés"),
-    ("ca", "Canadiense"),
-    ("au", "Inglés (Australia)"),
-];
+pub use nidara_installer::KEYBOARDS;
 pub fn suggested(code: &str) -> usize {
-    let layout = match code {
-        "MX" | "AR" | "CO" | "CL" | "PE" | "UY" | "VE" | "EC" | "BO" | "CR" | "CU" | "DO"
-        | "GT" | "HN" | "NI" | "PA" | "PY" | "SV" => "latam".to_string(),
-        "AT" => "de".into(),
-        "KE" => "gb".into(),
-        _ => code.to_ascii_lowercase(),
+    let by_code = |id: &str| {
+        KEYBOARDS
+            .iter()
+            .position(|k| k.code.eq_ignore_ascii_case(id))
     };
-    KEYBOARDS.iter().position(|k| k.0 == layout).unwrap_or(2)
+    by_code(code)
+        .or_else(|| {
+            KEYBOARDS
+                .iter()
+                .position(|k| k.regions.split(',').any(|region| region == code))
+        })
+        .or_else(|| {
+            by_code(match code {
+                "UY" | "EC" | "BO" | "CR" | "CU" | "DO" | "GT" | "HN" | "NI" | "PA" | "PY"
+                | "SV" => "latam",
+                "KE" => "gb",
+                _ => "us",
+            })
+        })
+        .unwrap_or_else(|| by_code("us").unwrap())
 }
 pub fn variants(k: usize) -> &'static [&'static str] {
-    match KEYBOARDS[k].0 {
-        "es" | "latam" | "fr" | "de" | "br" | "pt" => &["Predeterminada", "Sin teclas muertas"],
-        "us" => &["Predeterminada", "Internacional", "Dvorak"],
-        _ => &["Predeterminada"],
-    }
+    &KEYBOARDS[k].labels
 }
 
 #[cfg(test)]

@@ -10,11 +10,11 @@ cd "$root/toolkit"
 mkdir -p "$root/toolkit/target"
 work=$(mktemp -d "$root/toolkit/target/pkg-qemu.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
-export CARGO_BUILD_JOBS=2 CARGO_PROFILE_DEV_DEBUG=0
-cargo build --locked -p nidara-installer --features qemu-offline
-strip -o "$work/nidara-installer" target/debug/nidara-installer
+export CARGO_BUILD_JOBS=2 CARGO_PROFILE_RELEASE_DEBUG=0
+cargo build --release --locked -p nidara-installer --features qemu-offline
+strip -o "$work/nidara-installer" target/release/nidara-installer
 # Restore the developer artifact to the preview-only build.
-cargo build --locked -p nidara-installer
+cargo build --release --locked -p nidara-installer
 sed 's/^Exec=nidara-installer$/Exec=nidara-installer --qemu-offline/' \
   "$root/packaging/nidara-installer/nidara-installer.desktop" > "$work/installer.desktop"
 cd "$work"

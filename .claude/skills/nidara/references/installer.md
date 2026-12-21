@@ -58,7 +58,13 @@ as the complete IANA picker, including small territories absent from the map.
 The panoramic map in atlas.rs paints and picks the same Natural Earth 1:50m
 rings. Regenerate countries.txt and zones.tsv with apps/installer/data/generate.py
 and the admin-0 countries GeoJSON. Local time uses Jiff with system tzdata.
-The typing field uses the current layout. The map queues DrawingArea::on_input
+The typing field uses the current session layout. Never change the owner's
+keyboard to preview a selection. On the Arch builder refresh keyboards.tsv
+with apps/installer/data/keyboards.py. It joins xkeyboard-config base.lst,
+the systemd bridge and installed kbd keymaps. Region and InstallPlan share
+the same table, preserving case in XKB codes and falling back to the base
+layout or us only for the console. Keep the offline helper in nidara-iso in
+sync with these identifiers. The map queues DrawingArea::on_input
 events for update_window. Wheel zoom anchors at the pointer. A captured drag
 must never change the selected country. Respect reduced motion on recenter.
 In preview while Region is open, read only NetworkManager's cached connectivity (nmcli,
@@ -119,7 +125,10 @@ backend.rs receives phase events and times them. Success requires completion
 and a clean exit. Use a fresh VM disk after a failed write. No automatic reboot.
 The 32-second simulation and its error examples are design fixtures.
 
-Build with `cd toolkit && cargo build --locked -p nidara-installer`.
+Build the interactive preview with
+`cd toolkit && cargo build --release --locked -p nidara-installer`.
+Always measure map interactions with optimizations enabled. CPU path rendering
+in debug builds can take hundreds of milliseconds per frame.
 For a disposable VM, use scripts/dev/build-qemu-installer.sh and follow OFFLINE.md
 in nidara-iso. The helper requires the NidaraOfflineTest DMI product, UEFI,
 QEMU/KVM and an offline archiso CD on /dev/sr0. Keep agent launches in a VM

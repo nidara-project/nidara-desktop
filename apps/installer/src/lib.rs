@@ -149,34 +149,53 @@ pub struct Keyboard {
     pub variant: &'static str,
     pub console: &'static str,
 }
-impl Keyboard {
-    pub fn new(layout: &'static str, index: usize) -> Option<Self> {
-        let variant = match (layout, index) {
-            (_, 0) => "",
-            ("us", 1) => "intl",
-            ("us", 2) => "dvorak",
-            ("es" | "latam" | "fr" | "de" | "br" | "pt", 1) => "nodeadkeys",
-            _ => return None,
-        };
-        let console = match layout {
-            "us" if variant == "dvorak" => "dvorak",
-            "es" | "us" | "fr" | "it" | "pl" | "ru" | "nl" => layout,
-            "latam" => "la-latin1",
-            "gb" => "uk",
-            "de" if index == 1 => "de-latin1-nodeadkeys",
-            "de" => "de-latin1",
-            "pt" => "pt-latin1",
-            "br" => "br-abnt2",
-            "jp" => "jp106",
-            "ca" => "cf",
-            "in" | "au" => "us",
-            _ => return None,
-        };
-        Some(Self {
+/// One source for the choices shown by Region and the values in the plan.
+pub struct Layout {
+    pub code: &'static str,
+    pub name: &'static str,
+    pub regions: &'static str,
+    pub labels: Vec<&'static str>,
+    choices: Vec<Keyboard>,
+}
+pub static KEYBOARDS: std::sync::LazyLock<Vec<Layout>> = std::sync::LazyLock::new(|| {
+    let mut list = Vec::new();
+    for row in include_str!("../data/keyboards.tsv").lines() {
+        let mut fields = row.split('\t');
+        let mut field = || fields.next().expect("generated XKB table");
+        let (layout, variant, name, console, regions) =
+            (field(), field(), field(), field(), field());
+        if variant.is_empty() {
+            list.push(Layout {
+                code: layout,
+                name,
+                regions,
+                labels: vec![],
+                choices: vec![],
+            });
+        }
+        let group = list.last_mut().unwrap();
+        assert_eq!(group.code, layout);
+        group.labels.push(if variant.is_empty() {
+            "Predeterminada"
+        } else {
+            name
+        });
+        group.choices.push(Keyboard {
             layout,
             variant,
             console,
-        })
+        });
+    }
+    list
+});
+impl Keyboard {
+    pub fn new(layout: &str, index: usize) -> Option<Self> {
+        KEYBOARDS
+            .iter()
+            .find(|k| k.code == layout)?
+            .choices
+            .get(index)
+            .cloned()
     }
 }
 

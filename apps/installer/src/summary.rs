@@ -287,7 +287,7 @@ fn details(
             "Teclado",
             format!(
                 "{} · {}",
-                KEYBOARDS[m.keyboard].1,
+                KEYBOARDS[m.keyboard].name,
                 variants(m.keyboard)[m.variant]
             ),
         ),

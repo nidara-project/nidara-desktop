@@ -178,7 +178,7 @@ impl Page<'_> {
                     choice(
                         "layout",
                         "Distribución",
-                        KEYBOARDS.iter().map(|k| k.1.into()).collect(),
+                        KEYBOARDS.iter().map(|k| k.name.into()).collect(),
                         m.keyboard,
                     ),
                     choice(
@@ -193,7 +193,6 @@ impl Page<'_> {
                         "try-keyboard",
                         &m.sample_text,
                     )
-                    .bare()
                     .placeholder("Escribe aquí para probar tu teclado…")
                     .margin_resolved(5., 12., 7., 12.)
                     .into(),

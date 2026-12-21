@@ -214,3 +214,27 @@ fn reject_bad_base_or_credentials_and_keep_hash_separate() {
         Err(PlanError::InvalidAccount)
     );
 }
+
+#[test]
+fn xkb_pairs_are_unique_and_console_fallback_preserves_the_graphical_choice() {
+    let mut pairs = std::collections::HashSet::new();
+    for layout in KEYBOARDS.iter() {
+        assert_eq!(layout.labels.len(), layout.choices.len());
+        for kb in &layout.choices {
+            assert!(pairs.insert((kb.layout, kb.variant)));
+            assert!(!kb.console.is_empty());
+        }
+    }
+    assert!(pairs.len() >= 590);
+    for pair in [
+        ("es", "cat"),
+        ("es", "dvorak"),
+        ("latam", "colemak"),
+        ("de", "T3"),
+        ("jp", "OADG109A"),
+    ] {
+        assert!(pairs.contains(&pair));
+    }
+    assert!(Keyboard::new("bogus", 0).is_none());
+    assert!(Keyboard::new("es", usize::MAX).is_none());
+}
