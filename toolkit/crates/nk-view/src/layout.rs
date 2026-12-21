@@ -1560,10 +1560,20 @@ pub(crate) fn settle(align: Align, lo: f64, room: f64, size: f64) -> (f64, f64) 
 /// A node's cross-axis alignment in a stack: its own, else the stack's.
 fn cross_align(s: &Stack, child: &Node) -> Align {
     match s.axis {
-        Axis::Horizontal => child.place.down,
-        Axis::Vertical => child.place.across,
+        Axis::Horizontal => child.place.down.unwrap_or(s.align),
+        // A labelled button keeps its own width in a column that stretches the rest, as a
+        // `Gtk.Button` with `halign: start` and SwiftUI's `Button` do: a button as wide as
+        // the page reads as a bar, not as a control. A column that centres or ends its
+        // children places it so too.
+        Axis::Vertical => child.place.across.unwrap_or(match s.align {
+            Align::Stretch if labelled_button(child) => Align::Start,
+            align => align,
+        }),
     }
-    .unwrap_or(s.align)
+}
+
+fn labelled_button(n: &Node) -> bool {
+    matches!(&n.kind, Kind::Control(c) if matches!(c.part.as_deref(), Some(Part::Button(_))))
 }
 
 /// The first line's centre of a placed text, for checks: its layout's first line, in the

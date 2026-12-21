@@ -493,6 +493,40 @@ fn a_nodes_own_place_wins_over_its_parents_default_wherever_it_sits() {
     );
 }
 
+/// A labelled button in a column that stretches keeps its own width at the start; the rest
+/// stretch, and a centring column centres it.
+#[test]
+fn a_labelled_button_keeps_its_width_in_a_stretching_column() {
+    let column = |align| {
+        Node::column(
+            "col",
+            vec![
+                Node::button("b", "Open", "open", style(14.)),
+                Node::spacer("s").height(10.),
+                Node::control("c", "Card", "card", Node::spacer("card").height(20.)),
+            ],
+        )
+        .align(align)
+    };
+    let s = laid(&column(Align::Stretch), (400., 200.), 1.);
+    let b = rect(&s, "b");
+    assert_eq!(b[0], 0.);
+    assert!(
+        b[2] > 20. && b[2] < 200.,
+        "its own width, not the column's: {b:?}"
+    );
+    assert_eq!(rect(&s, "s")[2], 400.);
+    assert_eq!(
+        rect(&s, "c")[2],
+        400.,
+        "a button of other content still stretches"
+    );
+    let s = laid(&column(Align::Center), (400., 200.), 1.);
+    let c = rect(&s, "b");
+    assert_eq!(c[2], b[2]);
+    assert!((c[0] - (400. - c[2]) / 2.).abs() < 1.);
+}
+
 /// A margin is room kept outside the node: its parent places it with the margin, and it is
 /// drawn inside it.
 #[test]

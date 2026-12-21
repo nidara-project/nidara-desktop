@@ -380,7 +380,7 @@ The parent decides the slot. The child's `Place` decides where the child sits in
 
 | Original rule | Placement with `Place` |
 |---|---|
-| `Stack::align` | The **default** `Place` of that stack's children: a child that sets its own wins. One mechanism, as with SwiftUI's `VStack(alignment:)`. `FirstLine` keeps its name (GTK's baseline) |
+| `Stack::align` | The **default** `Place` of that stack's children: a child that sets its own wins. One mechanism, as with SwiftUI's `VStack(alignment:)`. `FirstLine` keeps its name (GTK's baseline). A labelled button (`nk::Button::new`) in a column that stretches keeps its own width at the start, as SwiftUI's `Button` does: a button as wide as the page reads as a bar (#1477) |
 | `Node::grow` | `expand` on the parent's main axis. `Spacer` stays: it is an empty node that expands |
 | `Layer::across`, `down`, `inset` | The layer's child's `Place` (`inset` is its `margin`). `at` stays, as a fixed position (GTK's `Fixed`) |
 | `BodyPlacement::Fill` | the body's default `Place` is `Stretch`, `Stretch` |
