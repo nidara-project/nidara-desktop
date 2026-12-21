@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Match the ISO's SHA-512 crypt format in process, using the same libxcrypt
 //! interface as Settings. No shell, arguments, temporary files or logging.
-use nk::Secret;
+use nk::{Secret, prelude::*};
 use std::ffi::{CStr, c_char, c_int, c_ulong, c_void};
 
 #[link(name = "crypt")]
@@ -71,6 +71,69 @@ fn derive(secret: &Secret, setting: &CStr) -> Option<Secret> {
         }
     });
     result
+}
+
+/// One row of a pair of secret fields: the entry and the button that shows it.
+pub struct Field<'a> {
+    pub key: &'a str,
+    pub label: &'a str,
+    pub action: &'a str,
+    pub reveal: &'a str,
+    pub filled: bool,
+    pub visible: bool,
+}
+pub fn field(look: &nk::WindowStyle, f: Field, width: f64) -> nk::Node {
+    let key = f.reveal;
+    let hint = format!(
+        "{} {}",
+        if f.visible { "Ocultar" } else { "Mostrar" },
+        f.label.to_lowercase()
+    );
+    let eye = nk::Button::with_child(
+        key,
+        &hint,
+        key,
+        nk::Row::new(
+            format!("{key}/face"),
+            vec![
+                nk::Image::new(
+                    format!("{key}/icon"),
+                    if f.visible {
+                        "nd-view-conceal"
+                    } else {
+                        "nd-view-reveal"
+                    },
+                    16.,
+                )
+                .into(),
+            ],
+        )
+        .align(nk::Align::Center)
+        .justify(nk::Justify::Center),
+    )
+    .width(34.)
+    .height(34.)
+    .enabled(f.filled)
+    .tooltip(hint);
+    let controls = nk::Row::new(
+        format!("{key}/controls"),
+        vec![
+            nk::PasswordEntry::new(f.key, f.label, f.action)
+                .revealed(f.visible)
+                .width(width - 196.)
+                .into(),
+            eye.into(),
+        ],
+    )
+    .align(nk::Align::Center)
+    .gap(nk::Space::S1);
+    nk::ListRow::new(
+        format!("{key}/row"),
+        f.label,
+        look.types.style(nk::Type::Body, nk::Weight::Regular),
+    )
+    .trailing(controls)
+    .into()
 }
 
 #[cfg(test)]

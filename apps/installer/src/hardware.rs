@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Read-only inventory for the live ISO. No mounts, partitioning or installation.
 use super::{disk::Drive, system::Adapter};
-#[cfg(any(feature = "qemu-offline", test))]
-use nidara_installer::{PlanError, Target, TargetKind};
+#[cfg(any(feature = "live", test))]
+use nidara_installer::{Existing, Mode, PlanError, Role, Target, TargetKind};
 use serde_json::Value;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
-#[cfg(feature = "qemu-offline")]
+#[cfg(feature = "live")]
 use std::{fs, path::Path};
 
 #[derive(Default)]
@@ -14,7 +14,7 @@ pub struct Platform {
     pub ram_mib: Option<u64>,
     pub secure_boot: Option<bool>,
 }
-#[cfg(any(feature = "qemu-offline", test))]
+#[cfg(any(feature = "live", test))]
 fn platform(cpu: &str, memory: &str, efi: impl Fn(&str) -> Option<u8>) -> Platform {
     let cpu = cpu
         .lines()
@@ -51,13 +51,11 @@ pub struct Inventory {
 }
 pub type Scan = Result<Inventory, &'static str>;
 const FAILED: &str = "No se pudo leer el inventario de discos. Vuelve a detectar las unidades.";
-#[cfg(any(feature = "qemu-offline", test))]
+#[cfg(any(feature = "live", test))]
 const ORIGIN: &str =
     "No se ha podido identificar el medio de arranque. La selección está bloqueada.";
-#[cfg(any(feature = "qemu-offline", test))]
-const USED: &str = "Contiene particiones o datos. Solo se admiten discos vacíos.";
-#[cfg(any(feature = "qemu-offline", test))]
-const UNVERIFIED: &str = "No se ha podido verificar que la unidad esté vacía.";
+#[cfg(any(feature = "live", test))]
+const IN_USE: &str = "Unidad montada o en uso.";
 
 #[derive(Default)]
 pub struct Worker(Option<Receiver<Scan>>);
@@ -80,7 +78,7 @@ impl Worker {
     }
 }
 
-#[cfg(feature = "qemu-offline")]
+#[cfg(feature = "live")]
 fn output(args: &[&str]) -> Option<Vec<u8>> {
     let result = std::process::Command::new("/usr/bin/timeout")
         .args(["--kill-after=1", "5"])
@@ -91,12 +89,12 @@ fn output(args: &[&str]) -> Option<Vec<u8>> {
     (result.status.success() && result.stderr.is_empty()).then_some(result.stdout)
 }
 
-#[cfg(not(feature = "qemu-offline"))]
+#[cfg(not(feature = "live"))]
 fn scan() -> Scan {
     Err(FAILED)
 }
 
-#[cfg(feature = "qemu-offline")]
+#[cfg(feature = "live")]
 fn scan() -> Scan {
     if !super::backend::armed() {
         return Err(
@@ -118,17 +116,13 @@ fn scan() -> Scan {
         "--tree",
         "--output",
         concat!(
-            "NAME,PATH,TYPE,SIZE,LOG-SEC,DISK-SEQ,WWN,SERIAL,MODEL,TRAN,ROTA,RO,",
+            "NAME,PATH,TYPE,START,SIZE,LOG-SEC,PARTTYPE,DISK-SEQ,WWN,SERIAL,MODEL,TRAN,ROTA,RO,",
             "FSTYPE,PTTYPE,PTUUID,UUID,LABEL,MOUNTPOINTS"
         ),
     ])
     .ok_or(FAILED)?;
     let tree: Value = serde_json::from_slice(&bytes).map_err(|_| FAILED)?;
-    let mut drives = disks(&tree, &cmdline, signatures)?;
-    drives.retain(|d| super::backend::matches_disk(&d.target));
-    if drives.len() != 1 {
-        return Err("Se necesita el disco VirtIO de prueba de 32 GiB de Nidara.");
-    }
+    let drives = disks(&tree, &cmdline, signatures)?;
     let pci = output(&["/usr/bin/lspci", "-Dnn"]).unwrap_or_default();
     let platform = platform(
         &fs::read_to_string("/proc/cpuinfo").unwrap_or_default(),
@@ -153,7 +147,7 @@ fn scan() -> Scan {
 // lsblk may have no udev metadata for an unpartitioned device. Ask util-linux
 // to LIST signatures, explicitly read-only. Only the live user can read raw
 // block devices through its non-interactive sudo policy. Never prompt.
-#[cfg(feature = "qemu-offline")]
+#[cfg(feature = "live")]
 fn signatures(path: &str) -> Option<bool> {
     let out = output(&[
         "/usr/bin/sudo",
@@ -168,21 +162,27 @@ fn signatures(path: &str) -> Option<bool> {
     ])?;
     parse_signatures(&out)
 }
-#[cfg(any(feature = "qemu-offline", test))]
+/// Whether a disk without partitions holds anything besides an empty partition table.
+#[cfg(any(feature = "live", test))]
 fn parse_signatures(out: &[u8]) -> Option<bool> {
     let report: Value = serde_json::from_slice(out).ok()?;
-    Some(!report["signatures"].as_array()?.is_empty())
+    Some(
+        report["signatures"]
+            .as_array()?
+            .iter()
+            .any(|s| !matches!(text(s, "type"), "gpt" | "PMBR" | "dos")),
+    )
 }
 
-#[cfg(any(feature = "qemu-offline", test))]
+#[cfg(any(feature = "live", test))]
 fn number(v: &Value) -> Option<u64> {
     v.as_u64().or_else(|| v.as_str()?.parse().ok())
 }
-#[cfg(any(feature = "qemu-offline", test))]
+#[cfg(any(feature = "live", test))]
 fn text<'a>(node: &'a Value, key: &str) -> &'a str {
     node[key].as_str().unwrap_or("").trim()
 }
-#[cfg(any(feature = "qemu-offline", test))]
+#[cfg(any(feature = "live", test))]
 fn carries_medium(n: &Value, cmdline: &str) -> bool {
     n["mountpoints"].as_array().is_some_and(|a| {
         a.iter()
@@ -203,7 +203,64 @@ fn carries_medium(n: &Value, cmdline: &str) -> bool {
         .is_some_and(|a| a.iter().any(|c| carries_medium(c, cmdline)))
 }
 
-#[cfg(any(feature = "qemu-offline", test))]
+#[cfg(any(feature = "live", test))]
+fn mounted(n: &Value) -> bool {
+    !n["mountpoints"]
+        .as_array()
+        .is_some_and(|a| a.iter().all(Value::is_null))
+        || n["children"]
+            .as_array()
+            .is_some_and(|a| a.iter().any(mounted))
+}
+
+/// GPT types and MBR codes, as `lsblk` prints them.
+#[cfg(any(feature = "live", test))]
+fn role(kind: &str, fs: &str) -> Role {
+    match (kind, fs) {
+        ("c12a7328-f81f-11d2-ba4b-00a0c93ec93b" | "0xef", _) => Role::Efi,
+        ("e3c9e316-0b5c-4db8-817d-f92df00215ae" | "0x5" | "0xf" | "0x85", _) => Role::Reserved,
+        ("de94bba4-06d1-4d40-a16a-bfd50179d6ac" | "0x27", _) => Role::Recovery,
+        (_, "swap") => Role::Swap,
+        (
+            _,
+            "ext2" | "ext3" | "ext4" | "btrfs" | "xfs" | "f2fs" | "crypto_LUKS" | "LVM2_member",
+        ) => Role::Linux,
+        _ => Role::Data,
+    }
+}
+/// `None` when a partition cannot be placed: such a disk is never offered.
+#[cfg(any(feature = "live", test))]
+fn partitions(disk: &Value) -> Option<Vec<Existing>> {
+    let mut parts = Vec::new();
+    for n in disk["children"].as_array().into_iter().flatten() {
+        if text(n, "type") != "part" {
+            continue;
+        }
+        let fs = text(n, "fstype");
+        parts.push(Existing {
+            path: text(n, "path").to_owned(),
+            // The kernel counts partition offsets in 512-byte units on every disk.
+            start: number(&n["start"])?.checked_mul(512)?,
+            bytes: number(&n["size"]).filter(|b| *b > 0)?,
+            fs: fs.to_owned(),
+            role: role(text(n, "parttype"), fs),
+        });
+    }
+    parts.sort_by_key(|p| p.start);
+    // C: is the first NTFS partition of a disk that carries Microsoft's own ones.
+    if parts
+        .iter()
+        .any(|p| matches!(p.role, Role::Reserved | Role::Recovery))
+        && let Some(system) = parts
+            .iter_mut()
+            .find(|p| p.role == Role::Data && matches!(p.fs.as_str(), "ntfs" | "BitLocker"))
+    {
+        system.role = Role::Windows;
+    }
+    Some(parts)
+}
+
+#[cfg(any(feature = "live", test))]
 fn disks(
     tree: &Value,
     cmdline: &str,
@@ -244,43 +301,39 @@ fn disks(
         let identity = number(&n["disk-seq"])
             .filter(|seq| *seq != 0)
             .map(|seq| format!("{seq}:{}:{}", text(n, "wwn"), text(n, "serial")));
+        let parts = partitions(n);
         let mut target = Target {
             path: path.to_owned(),
             identity,
             bytes,
             sector_bytes,
             kind: TargetKind::WholeDisk,
-            empty: true,
+            gpt: text(n, "pttype") == "gpt",
+            data: !text(n, "fstype").is_empty()
+                || n["children"]
+                    .as_array()
+                    .is_some_and(|a| a.iter().any(|c| text(c, "type") != "part")),
+            parts: parts.clone().unwrap_or_default(),
         };
         let blocked = if n["ro"] != false && n["ro"] != 0 {
             Some("Unidad de solo lectura o sin permisos verificables.")
-        } else if !n["mountpoints"]
-            .as_array()
-            .is_some_and(|a| a.iter().all(Value::is_null))
-        {
-            Some("Unidad montada o en uso.")
-        } else if n
-            .get("children")
-            .is_some_and(|v| !v.as_array().is_some_and(Vec::is_empty))
-            || ["fstype", "pttype", "ptuuid", "uuid", "label"]
-                .iter()
-                .any(|k| !n.get(*k).is_some_and(Value::is_null))
-        {
-            Some(USED)
-        } else if let Err(e) = target.empty_root_mib() {
+        } else if mounted(n) {
+            Some(IN_USE)
+        } else if parts.is_none() {
+            Some("No se han podido leer las particiones de la unidad.")
+        } else if let Err(e) = target.area(Mode::Entire) {
             Some(if e == PlanError::TooSmall {
                 "Capacidad insuficiente para instalar Nidara."
             } else {
                 "No se ha podido verificar la identidad o geometría del disco."
             })
         } else {
-            match probe(path) {
-                Some(false) => None,
-                Some(true) => Some(USED),
-                None => Some(UNVERIFIED),
-            }
+            None
         };
-        target.empty = blocked.is_none();
+        // An unreadable answer counts as data: the person is warned before it goes.
+        if blocked.is_none() && target.empty() {
+            target.data = probe(path) != Some(false);
+        }
         let kind = match text(n, "tran") {
             "nvme" => "NVMe",
             "usb" => "USB",
@@ -298,14 +351,12 @@ fn disks(
             target,
             size,
             blocked,
-            os: "",
-            occupied: 0,
         });
     }
     Ok(list)
 }
 
-#[cfg(any(feature = "qemu-offline", test))]
+#[cfg(any(feature = "live", test))]
 fn graphics(pci: &str) -> Vec<Adapter> {
     use Adapter::*;
     let mut cards = Vec::new();
@@ -409,8 +460,8 @@ mod tests {
             assert_eq!(d.target.path, "/dev/vda");
             assert!(d.blocked.is_none());
             assert_eq!(
-                d.target.empty_root_mib(),
-                Ok(32768 - nidara_installer::ESP_MIB - 2)
+                d.target.area(Mode::Entire).unwrap().root,
+                32768 - nidara_installer::ESP_MIB - 2
             );
         }
     }
@@ -426,28 +477,39 @@ mod tests {
     }
 
     #[test]
-    fn signature_probe_requires_an_explicit_empty_list() {
-        assert_eq!(parse_signatures(br#"{"signatures":[]}"#), Some(false));
-        assert_eq!(
-            parse_signatures(br#"{"signatures":[{"type":"gpt"}]}"#),
-            Some(true)
-        );
+    fn an_empty_partition_table_is_not_data() {
+        for (types, data) in [
+            (vec![], false),
+            (vec!["gpt", "PMBR"], false),
+            (vec!["dos"], false),
+            (vec!["gpt", "ext4"], true),
+            (vec!["zfs_member"], true),
+        ] {
+            let list: Vec<_> = types.iter().map(|t| json!({"type":t})).collect();
+            let out = json!({"signatures":list}).to_string();
+            assert_eq!(parse_signatures(out.as_bytes()), Some(data), "{types:?}");
+        }
         for output in ["", "{}", "null", r#"{"signatures":null}"#] {
             assert_eq!(parse_signatures(output.as_bytes()), None);
         }
     }
 
     #[test]
-    fn used_unreadable_mounted_and_small_disks_are_unselectable() {
+    fn unreadable_mounted_and_small_disks_are_unselectable() {
         for (field, val) in [
             ("ro", json!(true)),
             ("mountpoints", json!(["[SWAP]"])),
             ("mountpoints", Value::Null),
-            ("children", json!([{"type":"part"}])),
-            ("fstype", json!("crypto_LUKS")),
-            ("pttype", json!("gpt")),
-            ("ptuuid", json!("old")),
-            ("uuid", json!("old")),
+            ("children", json!([{"type":"part","mountpoints":["/mnt"]}])),
+            (
+                "children",
+                json!([{"type":"part","mountpoints":[null],"size":1048576}]),
+            ),
+            (
+                "children",
+                json!([{"type":"part","start":2048,"size":1048576,"mountpoints":[null],
+                    "children":[{"type":"crypt","mountpoints":["/home"]}]}]),
+            ),
             ("disk-seq", Value::Null),
             ("log-sec", json!(0)),
             ("size", json!(1048576)),
@@ -458,17 +520,105 @@ mod tests {
                 panic!("probed {field}")
             })
             .unwrap();
-            assert!(drives[0].blocked.is_some());
-            assert!(!drives[0].target.empty);
+            assert!(drives[0].blocked.is_some(), "{field}");
             let mut m = Model::new(true);
             m.storage.drives = drives;
             m.storage.act("choose-disk", Some(Choice::Index(0)));
             assert!(m.storage.drive().is_none());
         }
+    }
+
+    /// Windows as its own installer lays it out, on a 100 GiB disk with 40 GiB unallocated.
+    fn windows() -> Value {
+        let part = |n: u32, start: u64, size: u64, kind: &str, fs: Value| {
+            json!({"type":"part","path":format!("/dev/vda{n}"),"start":start * 2048,
+                "size":size << 20,"parttype":kind,"fstype":fs,"mountpoints":[null]})
+        };
+        let mut node = blank();
+        node["size"] = json!(100_u64 << 30);
+        node["pttype"] = json!("gpt");
+        node["ptuuid"] = json!("old");
+        let basic = "ebd0a0a2-b9e5-4433-87c0-68b6b72699c7";
+        node["children"] = json!([
+            part(
+                1,
+                1,
+                100,
+                "c12a7328-f81f-11d2-ba4b-00a0c93ec93b",
+                json!("vfat")
+            ),
+            part(
+                2,
+                101,
+                16,
+                "e3c9e316-0b5c-4db8-817d-f92df00215ae",
+                Value::Null
+            ),
+            part(3, 117, 60 * 1024, basic, json!("ntfs")),
+            part(
+                4,
+                99 * 1024,
+                700,
+                "de94bba4-06d1-4d40-a16a-bfd50179d6ac",
+                json!("ntfs")
+            ),
+        ]);
+        node
+    }
+    #[test]
+    fn occupied_disks_are_offered_with_what_they_hold() {
+        let scan = |node| disks(&json!({"blockdevices":[cdrom(),node]}), "", |_| panic!()).unwrap();
+        let drives = scan(windows());
+        let d = &drives[0];
+        assert!(d.blocked.is_none() && !d.target.empty() && d.target.gpt);
+        assert_eq!(d.os(), Some("Windows"));
+        assert_eq!(
+            d.target.parts.iter().map(|p| p.role).collect::<Vec<_>>(),
+            [Role::Efi, Role::Reserved, Role::Windows, Role::Recovery]
+        );
+        let area = d.target.area(Mode::Alongside).unwrap();
+        assert_eq!(area.start, 117 + 60 * 1024);
+        assert_eq!(
+            area.start + nidara_installer::ESP_MIB + area.root,
+            99 * 1024
+        );
+        // The same partitions in an MBR table leave only the whole disk.
+        let mut old = windows();
+        old["pttype"] = json!("dos");
+        assert!(scan(old.clone())[0].target.area(Mode::Alongside).is_err());
+        assert!(scan(old)[0].target.area(Mode::Entire).is_ok());
+        // An open volume without mounts can be replaced, and is still data.
+        let mut lvm = blank();
+        lvm["fstype"] = json!("LVM2_member");
+        lvm["children"] = json!([{"type":"lvm","mountpoints":[null]}]);
+        let d = &scan(lvm)[0];
+        assert!(d.blocked.is_none() && d.target.data && !d.target.empty());
+        // Data on the bare disk, or an answer that cannot be read, is never "empty".
         for state in [Some(true), None] {
             let drives = disks(&json!({"blockdevices":[cdrom(),blank()]}), "", |_| state).unwrap();
-            assert!(drives[0].blocked.is_some() && !drives[0].target.empty);
+            assert!(drives[0].blocked.is_none() && !drives[0].target.empty());
         }
+    }
+
+    #[test]
+    fn a_partition_that_changed_since_the_review_stops_the_installation() {
+        let now = Instant::now();
+        let mut m = Model::new(true);
+        let inventory = |node| Inventory {
+            drives: disks(&json!({"blockdevices":[cdrom(),node]}), "", |_| Some(false)).unwrap(),
+            ..inventory(blank())
+        };
+        m.act("disk", None, now);
+        m.inventory(Ok(inventory(windows())), now);
+        m.act("choose-disk", Some(Choice::Index(0)), now);
+        m.act("alongside", None, now);
+        finish_review(&mut m, now);
+        m.act("next", None, now);
+        m.act("confirm-erase", None, now);
+        let mut resized = windows();
+        resized["children"][2]["size"] = json!(61_u64 << 30);
+        m.inventory(Ok(inventory(resized)), now);
+        assert!(m.job.is_none() && m.step == Step::Disk && m.storage.notice.is_some());
     }
 
     #[test]
@@ -518,13 +668,13 @@ mod tests {
         assert!(m.scanning() && m.storage.drives.is_empty());
         m.inventory(Ok(inventory(blank())), now);
         m.act("choose-disk", Some(Choice::Index(0)), now);
-        m.act("manual", None, now);
-        assert!(!m.storage.ready());
-        m.act("whole", None, now);
-        m.act("encryption", None, now);
-        assert!(!m.storage.encrypted);
+        assert!(m.storage.ready());
         m.act("run", None, now);
         assert_eq!(m.step, Step::Disk);
+        finish_review(&mut m, now);
+        m
+    }
+    fn finish_review(m: &mut Model, now: Instant) {
         m.act("account", None, now);
         m.act("name", Some(Choice::Text("Ana".into())), now);
         for action in ["password", "password-confirm"] {
@@ -536,7 +686,6 @@ mod tests {
         }
         m.act("run", None, now);
         assert_eq!(m.step, Step::Summary);
-        m
     }
     #[test]
     fn only_creds_carries_the_verifier_and_renaming_requires_a_new_password() {
@@ -544,7 +693,7 @@ mod tests {
         let mut m = review(now);
         let disk = m.storage.plan().unwrap();
         let plan = m.install_plan(&disk).unwrap();
-        let creds = serde_json::to_value(m.account.credentials(&plan).unwrap()).unwrap();
+        let creds = serde_json::to_value(m.account.credentials(&plan, None).unwrap()).unwrap();
         let user = &creds["users"][0];
         let hash = user["enc_password"].as_str().unwrap();
         assert!(hash.starts_with("$6$"));
@@ -566,12 +715,12 @@ mod tests {
         m.act("hostname", Some(Choice::Text("equipo".into())), now);
         m.act("next", None, now);
         assert_eq!(m.step, Step::Summary);
-        assert!(m.account.credentials(&plan).is_ok());
+        assert!(m.account.credentials(&plan, None).is_ok());
         m.act("edit", Some(Choice::Index(Step::Account.index())), now);
         m.act("username", Some(Choice::Text("bea".into())), now);
         m.act("next", None, now);
         assert_eq!(m.step, Step::Account);
-        assert!(m.account.credentials(&plan).is_err());
+        assert!(m.account.credentials(&plan, None).is_err());
     }
     #[test]
     fn recheck_uses_new_identity_and_requires_valid_base_and_same_gpu() {
@@ -588,7 +737,7 @@ mod tests {
                 1 => data.drives.clear(),
                 2 => data.adapters = graphics(""),
                 3 => data.base = Value::Null,
-                4 => data.drives[0].blocked = Some(USED),
+                4 => data.drives[0].blocked = Some(IN_USE),
                 _ => {}
             }
             m.inventory(if case == 5 { Err(FAILED) } else { Ok(data) }, now);
@@ -604,7 +753,11 @@ mod tests {
         m.act("summary", None, now);
         assert_eq!(m.step, Step::Run);
         m.tick(now);
-        assert_eq!(m.job.as_ref().unwrap().result, Some(false));
+        assert!(!m.job.as_ref().unwrap().running());
+        m.act("restart", None, now);
+        assert_eq!(m.step, Step::Run);
+        m.act("try-again", None, now);
+        assert!(m.job.is_none() && m.step == Step::Disk && m.scanning());
     }
     #[test]
     fn refresh_tracks_the_device_instead_of_the_row() {

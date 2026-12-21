@@ -151,7 +151,11 @@ impl Profile {
         self.clear_fields();
         true
     }
-    pub fn credentials<'a>(&'a self, plan: &'a InstallPlan) -> Result<Credentials<'a>, PlanError> {
+    pub fn credentials<'a>(
+        &'a self,
+        plan: &'a InstallPlan,
+        passphrase: Option<&'a str>,
+    ) -> Result<Credentials<'a>, PlanError> {
         if self.username != plan.username {
             return Err(PlanError::InvalidAccount);
         }
@@ -160,6 +164,7 @@ impl Profile {
                 .as_ref()
                 .ok_or(PlanError::InvalidCredential)?
                 .as_str(),
+            passphrase,
         )
     }
     fn field_key(&self, i: usize) -> String {
@@ -294,52 +299,18 @@ fn avatar(look: &WindowStyle, p: &Profile, d: f64) -> Node {
         .into()
 }
 fn password(look: &WindowStyle, p: &Profile, i: usize, width: f64) -> Node {
-    let key = ["reveal", "repeat"][i];
-    let label = ["Contraseña", "Confirmación"][i];
-    let action = ["password", "password-confirm"][i];
-    let visible = p.visible[i];
-    let hint = format!(
-        "{} {}",
-        if visible { "Ocultar" } else { "Mostrar" },
-        label.to_lowercase()
-    );
-    let eye = nk::Button::with_child(
-        key,
-        &hint,
-        key,
-        nk::Image::new(
-            format!("{key}/icon"),
-            if visible {
-                "nd-view-conceal"
-            } else {
-                "nd-view-reveal"
-            },
-            16.,
-        ),
+    credentials::field(
+        look,
+        credentials::Field {
+            key: &p.field_key(i),
+            label: ["Contraseña", "Confirmación"][i],
+            action: ["password", "password-confirm"][i],
+            reveal: ["reveal", "repeat"][i],
+            filled: !p.fields[i].as_str().is_empty(),
+            visible: p.visible[i],
+        },
+        width,
     )
-    .width(34.)
-    .height(34.)
-    .enabled(!p.fields[i].as_str().is_empty())
-    .tooltip(hint);
-    let controls = nk::Row::new(
-        format!("{key}/controls"),
-        vec![
-            nk::PasswordEntry::new(p.field_key(i), label, action)
-                .revealed(visible)
-                .width(width - 196.)
-                .into(),
-            eye.into(),
-        ],
-    )
-    .align(nk::Align::Center)
-    .gap(Space::S1);
-    nk::ListRow::new(
-        format!("{key}/row"),
-        label,
-        look.types.style(Type::Body, Weight::Regular),
-    )
-    .trailing(controls)
-    .into()
 }
 pub fn view(
     look: &WindowStyle,

@@ -19,5 +19,5 @@ serde_json = "1"
 unicode-segmentation = "1.12"
 
 [features]
-# Only the disposable offline ISO includes the process launcher.
-qemu-offline = []
+# Only the ISO's build includes the process launcher.
+live = []

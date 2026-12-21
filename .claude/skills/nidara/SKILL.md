@@ -49,7 +49,7 @@ content, response eligibility and asynchronous replies. Start at `toolkit/DIALOG
 ## What each program is built from
 
 The desktop's programs are Rust on the kit (`apps/`, one Cargo workspace with `toolkit/`). One
-TS bundle is left, the installer, which does not ship with the desktop:
+TS bundle is left in the tree, the old installer, which no package ships any more:
 
 | Bundle | Source | Output binary | Role |
 |---|---|---|---|
@@ -57,14 +57,13 @@ TS bundle is left, the installer, which does not ship with the desktop:
 | **Settings** | `apps/settings/` (Rust since #1103 8z) | `/usr/bin/nidara-settings` | Independent settings application (#571) |
 | ~~Greeter~~ | — | — | **Gone in #1195 step 4**: the login screen is `nidara-lock` in login mode, under our own login manager `session/login` (`nidara-login`); greetd is not used (`references/dev-workflow.md` → "The login manager") |
 | ~~Lockscreen~~ | — | — | **Rust since #1195**: `apps/lockscreen/` → `/usr/lib/nidara/nidara-lock`, an ext-session-lock-v1 client of the kit, started by Hyalo through `bin/nidara-lock` (`references/dev-workflow.md` → "The lock screen") |
-| **Installer** | `ui/installer/` | `build/nidara-installer` | The live medium's installer — a GTK4 front-end over `archinstall` |
+| **Installer** | `apps/installer/` (Rust; the old TS one is `ui/installer/`) | `/usr/bin/nidara-installer` | The live medium's installer, a front-end over `archinstall` |
 
-The installer has its own `app.ts`, `package.json` and `scripts/bundle.sh` invocation; the kit it loads is built from `ui/lib/` (`npm run build` there). The lock screen left the TS bundles for Rust in #1195, the greeter went with greetd in its step 4, and the shell and Settings in #1204.
+The old TS installer has its own `app.ts`, `package.json` and `scripts/bundle.sh` invocation; the kit it loads is built from `ui/lib/` (`npm run build` there). The lock screen left the TS bundles for Rust in #1195, the greeter went with greetd in its step 4, and the shell and Settings in #1204.
 
 ⚠️ **The installer does not ship with the desktop** (a split package), **archinstall owns the
 disk**, and **every refusal belongs on the page that asked**: `references/installer.md` before
-touching `packaging/nidara/PKGBUILD`, `ui/installer/steps/run.ts`, `lib/disk-config.ts` or
-`lib/bootloader.ts`.
+touching `packaging/nidara/PKGBUILD` or `apps/installer/`.
 
 ## The thirteen inviolable commandments
 
@@ -208,7 +207,7 @@ Before doing anything that touches code:
 - **Editing SCSS, restyling anything, working on the design tokens** → read `references/design-system.md`.
 - **Anything about how the glass behaves** (its kinds, shadows, veil, a control's answer to its backdrop) → `references/design-system.md` → "The glass material": the ONE base and its exceptions. Do not give a piece behaviour of its own.
 - **Adding a session service or a setting** → the session daemon, `session/daemon/` (`Config1` in `src/config/`), and `references/state-and-ipc.md`.
-- **Working on the installer, build, or session boot** → read `references/dev-workflow.md`.
+- **Working on the build or session boot** → read `references/dev-workflow.md`.
 - **Touching the Assistant** (`bin/nidara-agent`, a wire lane, or what it can perceive) → read `references/dev-workflow.md`: the fake-brain walk, the wire-lane re-sync procedure, and the terminal bench for perception claims (a model that answers from a stale read looks identical in the island — only the log tells you).
 - **Porting an existing GTK or SwiftUI app to the Kit** (by hand, with an agent, or translating `.ui`/Blueprint) → `references/porting.md`, with `toolkit/gallery/catalogue.json` as the component map.
 - **Debugging something weird, or considering a refactor** → check `references/tech-debt.md` first — it might already be a known issue, or a **standing decision** telling you not to do what you were about to do. It holds only what is still owed; the bodies of resolved items live beside it in `references/tech-debt-resolved.md` (same numbers, never reused, indexed at the bottom of the live file).

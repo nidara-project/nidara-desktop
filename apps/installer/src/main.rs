@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Safe preview by default. Only a marked offline QEMU guest can request installation.
+//! Safe preview by default. Only the ISO's own build, on a running medium, can install.
 mod account;
 mod atlas;
 mod backend;
@@ -87,7 +87,7 @@ impl WindowModel for Installer {
         let now = Instant::now();
         let m = &mut self.model;
         let mut scanned = false;
-        if m.qemu
+        if m.live
             && m.scanning()
             && let Some(result) = self.worker.poll()
         {
@@ -99,7 +99,7 @@ impl WindowModel for Installer {
             host.set_navigation_visible(!matches!(m.step, Step::Welcome | Step::Run));
             host.to_top();
         }
-        if let Some(key) = m.account.focus.take() {
+        if let Some(key) = m.account.focus.take().or_else(|| m.storage.focus.take()) {
             host.focus_first_under(key);
         }
         let compact = size.1 < 660;
@@ -126,7 +126,7 @@ impl WindowModel for Installer {
                 changed = true;
             }
         }
-        if !m.qemu {
+        if !m.live {
             changed |= self.location.update(m, now);
         }
         changed | m.tick(now)
@@ -135,7 +135,9 @@ impl WindowModel for Installer {
         let m = &self.model;
         if m.logo < 1. || m.atlas.animating() {
             16
-        } else if m.step == Step::Run && m.installation.running() {
+        } else if m.step == Step::Run
+            && (m.installation.running() || m.job.as_ref().is_some_and(backend::Job::running))
+        {
             if m.reduced || m.installation.details {
                 200
             } else {
@@ -149,15 +151,15 @@ impl WindowModel for Installer {
     }
 }
 fn main() -> Result<(), String> {
-    let qemu = backend::armed();
+    let live = backend::armed();
     let options = nk::WindowOptions::new(
-        if qemu {
+        if live {
             "nidara-installer"
         } else {
             "nidara-installer-preview"
         },
-        if qemu {
-            "Instalar Nidara · QEMU offline"
+        if live {
+            "Instalar Nidara"
         } else {
             "Instalar Nidara · Simulación"
         },
@@ -165,7 +167,7 @@ fn main() -> Result<(), String> {
     );
     nk::run_window(options, |_| {
         Ok(Installer {
-            model: Model::new(qemu),
+            model: Model::new(live),
             worker: Default::default(),
             location: Default::default(),
             mark: nk_icons::Icon::parse(include_bytes!("../../../assets/brand/nidara-logo.svg"))?,

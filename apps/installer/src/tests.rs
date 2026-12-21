@@ -52,6 +52,12 @@ fn sidebar_is_direct_and_choices_survive_navigation() {
     m.act("disk", None, now);
     m.act("encryption", None, now);
     m.act("summary", None, now);
+    assert_eq!(m.step, Step::Disk, "the passphrase is missing");
+    for key in ["phrase", "phrase-confirm"] {
+        let secret = Value::Secret("clave de prueba".to_owned().into());
+        m.act(key, Some(secret), now);
+    }
+    m.act("summary", None, now);
     assert_eq!(m.step, Step::Summary);
     assert_eq!(
         (m.storage.selected, m.region, m.system.kernel, m.language),
@@ -176,63 +182,15 @@ fn disk_requires_an_explicit_plan_even_with_sidebar_and_shortcuts() {
         m.act(action, None, now);
         assert_eq!(m.step, Step::Disk);
     }
-    m.act("choose-disk", Some(Value::Index(2)), now);
-    m.act("alongside", None, now);
+    m.act("choose-disk", Some(Value::Index(1)), now);
     assert!(!m.storage.ready());
+    m.act("choose-disk", Some(Value::Index(2)), now);
     m.act("whole", None, now);
     let p = m.storage.plan().unwrap();
     assert_eq!(super::disk::capacity(p.root_bytes), "1998,9 GB");
     assert!(!p.erased);
     m.act("next", None, now);
     assert_eq!(m.step, Step::Account);
-}
-
-#[test]
-fn simulated_disk_plan_preserves_or_replaces_only_the_requested_space() {
-    let mut s = Model::sample().storage;
-    for (i, total, used) in [(0, 1000, 720), (1, 512, 352)] {
-        s.act("choose-disk", Some(Value::Index(i)));
-        assert!(!s.ready() && !s.encrypted);
-        assert_eq!(super::disk::filesystem(s.root_fs(), s.encrypted), "Btrfs");
-        for (action, amount, wipes) in [
-            ("whole", total, true),
-            ("alongside", total - used, false),
-            ("manual", total - used, false),
-        ] {
-            s.act(action, None);
-            let plan = s.plan().unwrap();
-            let bytes = u64::from(amount as u32) * 1_000_000_000;
-            if wipes {
-                assert_eq!(
-                    plan.root_bytes,
-                    (bytes / (1 << 20) - nidara_installer::ESP_MIB - 2) * (1 << 20)
-                );
-            } else {
-                assert_eq!(plan.root_bytes, bytes);
-            }
-            assert_eq!(plan.erased, wipes);
-        }
-        s.act("root", Some(Value::Index(1)));
-        let plan = s.plan().unwrap();
-        assert_eq!(
-            plan.root_bytes,
-            if i == 0 {
-                718_500_000_000
-            } else {
-                351_500_000_000
-            }
-        );
-        assert!(plan.erased);
-        assert!(plan.message.contains(&plan.drive.target.path));
-        s.act("alongside", None);
-        assert!(!s.plan().unwrap().erased);
-        s.act("filesystem", Some(Value::Index(1)));
-        s.act("encryption", None);
-        assert_eq!(
-            super::disk::filesystem(s.root_fs(), s.encrypted),
-            "ext4 · Cifrado"
-        );
-    }
 }
 
 fn fill_password(m: &mut Model, password: &str, confirm: &str, now: Instant) {
@@ -306,9 +264,6 @@ fn review_plan(drive: usize, mode: &str) -> Model {
     m.act("disk", None, now);
     m.act("choose-disk", Some(Value::Index(drive)), now);
     m.act(mode, None, now);
-    if mode == "manual" {
-        m.act("root", Some(Value::Index(1)), now);
-    }
     m.act("summary", None, now);
     assert_eq!(m.step, Step::Summary);
     m
@@ -322,10 +277,10 @@ fn edit_returns_to_review_only_with_valid_choices() {
         m.act("edit", Some(Value::Index(step.index())), now);
         assert_eq!(m.step, step);
         if step == Step::Disk {
-            m.act("choose-disk", Some(Value::Index(2)), now);
+            m.act("choose-disk", Some(Value::Index(1)), now);
             m.act("next", None, now);
             assert_eq!(m.step, Step::Disk);
-            m.act("whole", None, now);
+            m.act("alongside", None, now);
         }
         m.act("next", None, now);
         assert_eq!(m.step, Step::Summary);
@@ -342,7 +297,7 @@ fn edit_returns_to_review_only_with_valid_choices() {
 #[test]
 fn erase_requires_a_separate_confirmation_on_every_route() {
     let now = Instant::now();
-    for (drive, mode) in [(0, "whole"), (1, "manual")] {
+    for (drive, mode) in [(0, "whole"), (1, "whole")] {
         let mut m = review_plan(drive, mode);
         m.act("system", None, now);
         m.act("run", None, now);
@@ -373,7 +328,7 @@ fn review_tracks_edits_and_cannot_compile_a_display_device() {
     let mut m = review_plan(2, "whole");
     let snapshot = |m: &Model| m.install_plan(&m.storage.plan().unwrap()).unwrap();
     let first = snapshot(&m);
-    assert_eq!(first.root_mib(&first.target), Err(PlanError::InvalidTarget));
+    assert_eq!(first.area(&first.target), Err(PlanError::InvalidTarget));
     assert_eq!(first.kernel, Kernel::Linux);
     let now = Instant::now();
     m.act("edit", Some(Value::Index(Step::System.index())), now);
@@ -426,5 +381,12 @@ fn preview_never_requests_inventory_or_a_real_job() {
     m.act("next", None, now);
     assert_eq!(m.step, Step::Run);
     assert!(m.installation.running() && m.job.is_none() && !m.scanning());
-    assert!(m.storage.drive().unwrap().target.empty_root_mib().is_err());
+    assert!(
+        m.storage
+            .drive()
+            .unwrap()
+            .target
+            .area(nidara_installer::Mode::Entire)
+            .is_err()
+    );
 }

@@ -7,44 +7,62 @@ pub struct Drive {
     pub kind: &'static str,
     pub target: Target,
     pub size: u32,
-    pub os: &'static str,
-    pub occupied: u32,
     pub blocked: Option<&'static str>,
 }
 
+/// The preview's drives. Without an identity they never qualify for installation.
 pub fn samples() -> Vec<Drive> {
+    use Role::*;
+    type Sample = (&'static str, u64, Role);
+    let windows: &[Sample] = &[
+        ("vfat", GB / 2, Efi),
+        ("", 16 * MIB, Reserved),
+        ("ntfs", 718 * GB, Windows),
+        ("ntfs", GB, Recovery),
+    ];
+    let linux: &[Sample] = &[("vfat", GB / 2, Efi), ("ext4", 351 * GB, Linux)];
     [
-        (
-            "Samsung 990 PRO",
-            "NVMe",
-            "/dev/nvme0n1",
-            1000,
-            "Windows 11",
-            720,
-        ),
-        ("Crucial MX500", "SSD SATA", "/dev/sda", 512, "Linux", 352),
-        ("Seagate BarraCuda", "HDD SATA", "/dev/sdb", 2000, "", 0),
+        ("Samsung 990 PRO", "NVMe", "/dev/nvme0n1", 1000, windows),
+        ("Crucial MX500", "SSD SATA", "/dev/sda", 512, linux),
+        ("Seagate BarraCuda", "HDD SATA", "/dev/sdb", 2000, &[]),
     ]
     .into_iter()
-    .map(|(name, kind, path, size, os, occupied)| Drive {
-        name: name.into(),
-        kind,
-        size,
-        os,
-        occupied,
-        blocked: None,
-        target: Target {
-            path: path.into(),
-            identity: None,
-            bytes: u64::from(size) * 1_000_000_000,
-            sector_bytes: 512,
-            empty: occupied == 0,
-            kind: nidara_installer::TargetKind::Preview,
-        },
+    .map(|(name, kind, path, size, content)| {
+        let mut start = MIB;
+        let parts = content
+            .iter()
+            .enumerate()
+            .map(|(i, &(fs, bytes, role))| {
+                let part = Existing {
+                    path: format!("{path}{}{}", if kind == "NVMe" { "p" } else { "" }, i + 1),
+                    start,
+                    bytes,
+                    fs: fs.into(),
+                    role,
+                };
+                start += bytes;
+                part
+            })
+            .collect();
+        Drive {
+            name: name.into(),
+            kind,
+            size,
+            blocked: None,
+            target: Target {
+                path: path.into(),
+                identity: None,
+                bytes: u64::from(size) * GB,
+                sector_bytes: 512,
+                kind: TargetKind::Preview,
+                gpt: true,
+                data: false,
+                parts,
+            },
+        }
     })
     .collect()
 }
-const FILESYSTEMS: [&str; 2] = ["Btrfs", "ext4"];
 pub fn size(gb: u32) -> String {
     if gb.is_multiple_of(1000) {
         format!("{} TB", gb / 1000)
@@ -54,13 +72,16 @@ pub fn size(gb: u32) -> String {
 }
 use crate::room::Room;
 pub use nidara_installer::Mode;
-use nidara_installer::{ESP_MIB, Filesystem, Target, TargetKind};
+use nidara_installer::{
+    Area, ESP_MIB, Existing, MIN_ROOT_MIB, PlanError, Role, Target, TargetKind,
+};
 pub fn mode_label(mode: Mode, d: &Drive) -> String {
     match mode {
         Mode::Entire => "Usar todo el disco".into(),
-        Mode::Alongside if d.os.is_empty() => "Junto a otro sistema".into(),
-        Mode::Alongside => format!("Junto a {}", d.os),
-        Mode::Manual => "Particionado manual".into(),
+        Mode::Alongside => match d.os() {
+            Some(os) => format!("Junto a {os}"),
+            None => "En el espacio libre".into(),
+        },
     }
 }
 #[derive(Default)]
@@ -70,26 +91,26 @@ pub struct Storage {
     pub scanning: bool,
     pub selected: Option<usize>,
     mode: Option<Mode>,
-    replace: bool,
-    fs: usize,
     pub encrypted: bool,
+    phrase: [nk::Secret; 2],
+    pub visible: [bool; 2],
+    pub focus: Option<String>,
 }
 pub struct Plan<'a> {
     pub drive: &'a Drive,
     pub mode: Mode,
     pub root_bytes: u64,
+    start: u64,
     pub erased: bool,
+    encrypted: bool,
     pub message: String,
 }
-pub fn filesystem(fs: Filesystem, encrypted: bool) -> String {
-    let label = match fs {
-        Filesystem::Btrfs => FILESYSTEMS[0],
-        Filesystem::Ext4 => FILESYSTEMS[1],
-    };
+/// The root is always Btrfs: snapshots need it, so it is not a question.
+pub fn filesystem(encrypted: bool) -> &'static str {
     if encrypted {
-        format!("{label} · Cifrado")
+        "Btrfs · Cifrado"
     } else {
-        label.into()
+        "Btrfs"
     }
 }
 impl Storage {
@@ -99,62 +120,65 @@ impl Storage {
             .filter(|d| d.blocked.is_none())
     }
     pub fn ready(&self) -> bool {
-        !self.scanning && self.plan().is_some()
+        !self.scanning && self.plan().is_some() && self.phrase_problem().is_none()
     }
-    pub fn root_fs(&self) -> Filesystem {
-        if self.fs == 0 {
-            Filesystem::Btrfs
+    /// Read by the launcher only. Never part of a plan, a report or a log.
+    pub fn passphrase(&self) -> Option<&str> {
+        self.encrypted.then(|| self.phrase[0].as_str())
+    }
+    /// It is typed in the boot splash, before any desktop keyboard is loaded.
+    fn phrase_problem(&self) -> Option<(&'static str, Ink)> {
+        let [phrase, again] = [0, 1].map(|i| self.phrase[i].as_str());
+        if !self.encrypted {
+            None
+        } else if phrase.is_empty() {
+            Some(("Escribe una clave para el disco.", Ink::Secondary))
+        } else if !phrase.bytes().all(|b| matches!(b, b' '..=b'~')) {
+            Some((
+                "Usa letras sin acentos, números y símbolos básicos: la clave se escribe antes de cargar el escritorio.",
+                Ink::Danger,
+            ))
+        } else if phrase.len() < 8 {
+            Some(("Usa al menos 8 caracteres.", Ink::Secondary))
+        } else if again.is_empty() {
+            Some(("Repite la clave del disco.", Ink::Secondary))
+        } else if phrase != again {
+            Some(("Las claves no coinciden.", Ink::Danger))
         } else {
-            Filesystem::Ext4
+            None
         }
     }
     pub fn plan(&self) -> Option<Plan<'_>> {
         let drive = self.drive()?;
         let mode = self.mode?;
-        let erased = drive.occupied > 0 && (mode == Mode::Entire || self.replace);
-        if drive.target.kind != TargetKind::Preview
-            && (mode != Mode::Entire || self.encrypted || self.replace || drive.occupied > 0)
-        {
-            return None;
-        }
-        let free = drive.size - drive.occupied;
-        let message = if drive.occupied == 0 {
-            "Se crearán las particiones de Nidara en la unidad vacía.".into()
-        } else if self.replace {
-            format!(
-                "Se formateará la partición de {} en {}.",
-                drive.os, drive.target.path
-            )
-        } else if erased {
-            format!(
-                "Se borrará todo el contenido de {}, incluido {}.",
-                drive.target.path, drive.os
-            )
-        } else {
-            format!(
-                "Se conservará {} y se usarán {} sin asignar.",
-                drive.os,
-                size(free)
-            )
+        let area = drive.area(mode).ok()?;
+        let root_bytes = area.root * MIB;
+        let erased = !drive.target.empty() && mode == Mode::Entire;
+        let path = &drive.target.path;
+        let message = match (drive.os(), mode) {
+            _ if drive.target.empty() => {
+                "Se crearán las particiones de Nidara en la unidad vacía.".into()
+            }
+            (Some(os), Mode::Entire) => {
+                format!("Se borrará todo el contenido de {path}, incluido {os}.")
+            }
+            (None, Mode::Entire) => format!("Se borrarán todos los datos de {path}."),
+            (Some("Windows"), Mode::Alongside) => format!(
+                "Se conservará Windows y se usarán {} sin asignar. El equipo arrancará en Nidara; para abrir Windows, elígelo en el menú de arranque del equipo (suele ser F11 o F12).",
+                capacity(root_bytes + ESP_MIB * MIB)
+            ),
+            (_, Mode::Alongside) => format!(
+                "Se conservarán las particiones actuales y se usarán {} sin asignar.",
+                capacity(root_bytes + ESP_MIB * MIB)
+            ),
         };
         Some(Plan {
             drive,
             mode,
-            root_bytes: if drive.occupied == 0 || mode == Mode::Entire {
-                // Same initial and final GPT reservation as InstallPlan. Preview
-                // targets have no verified identity and are never real targets.
-                let mib = if drive.target.kind == TargetKind::Preview {
-                    (drive.target.bytes / MIB).checked_sub(ESP_MIB + 2)?
-                } else {
-                    drive.target.empty_root_mib().ok()?
-                };
-                mib * MIB
-            } else if self.replace {
-                drive.system_bytes()
-            } else {
-                u64::from(free) * GB
-            },
+            root_bytes,
+            start: area.start * MIB,
             erased,
+            encrypted: self.encrypted,
             message,
         })
     }
@@ -170,47 +194,91 @@ impl Storage {
                     drives: std::mem::take(&mut self.drives),
                     ..Self::default()
                 };
+                // An empty disk has nothing to decide.
+                if self.drives[*n].target.empty() {
+                    self.mode = Some(Mode::Entire);
+                }
             }
             return;
         }
         let Some(d) = self.drive() else { return };
-        if d.target.kind != nidara_installer::TargetKind::Preview
-            && !matches!(action, "whole" | "filesystem")
-        {
-            return;
-        }
-        let mode = match action {
-            "whole" => Some(Mode::Entire),
-            "alongside" if d.occupied > 0 => Some(Mode::Alongside),
-            "manual" => Some(Mode::Manual),
-            _ => None,
-        };
-        if let Some(mode) = mode {
-            if self.mode != Some(mode) {
-                self.replace = false;
-                self.mode = Some(mode);
+        match (action, value) {
+            ("whole", _) => self.mode = Some(Mode::Entire),
+            ("alongside", _) if d.area(Mode::Alongside).is_ok() => {
+                self.mode = Some(Mode::Alongside)
             }
-        } else if self.ready() {
-            match (action, value) {
-                ("root", Some(Value::Index(n)))
-                    if self.mode == Some(Mode::Manual) && n <= 1 && d.occupied > 0 =>
-                {
-                    self.replace = n == 1
+            ("encryption", _) if self.mode.is_some() => {
+                self.encrypted = !self.encrypted;
+                self.phrase = Default::default();
+                self.visible = [false; 2];
+            }
+            ("phrase" | "phrase-confirm", Some(Value::Secret(secret))) if self.encrypted => {
+                let i = usize::from(action == "phrase-confirm");
+                if secret.as_str().is_empty() {
+                    self.visible[i] = false;
                 }
-                ("filesystem", Some(Value::Index(n))) if n < FILESYSTEMS.len() => self.fs = n,
-                ("encryption", _) => self.encrypted = !self.encrypted,
-                _ => {}
+                self.phrase[i] = secret;
             }
+            ("phrase-reveal" | "phrase-repeat", _) if self.encrypted => {
+                let i = usize::from(action == "phrase-repeat");
+                if !self.phrase[i].as_str().is_empty() {
+                    self.visible[i] = !self.visible[i];
+                    self.focus = Some(PHRASE[i].0.into());
+                }
+            }
+            _ => {}
         }
     }
 }
+/// Key, label, action and reveal button of the two passphrase fields.
+const PHRASE: [(&str, &str, &str, &str); 2] = [
+    ("phrase/0", "Clave del disco", "phrase", "phrase-reveal"),
+    (
+        "phrase/1",
+        "Repetir clave",
+        "phrase-confirm",
+        "phrase-repeat",
+    ),
+];
 
 const GB: u64 = 1_000_000_000;
 const MIB: u64 = 1 << 20;
-const OLD_EFI: u64 = GB / 2;
+/// Alignment leaves a few MiB between partitions. Only a real gap is worth showing.
+const MIN_GAP: u64 = 64 * MIB;
 impl Drive {
-    fn system_bytes(&self) -> u64 {
-        u64::from(self.occupied) * GB - OLD_EFI - if self.os == "Windows 11" { GB } else { 0 }
+    pub fn area(&self, mode: Mode) -> Result<Area, PlanError> {
+        if self.target.kind == TargetKind::Preview {
+            self.target.measure(mode)
+        } else {
+            self.target.area(mode)
+        }
+    }
+    /// What the disk boots today, as far as its partitions tell.
+    pub fn os(&self) -> Option<&'static str> {
+        let has = |role| self.target.parts.iter().any(|p| p.role == role);
+        if has(Role::Windows) {
+            Some("Windows")
+        } else {
+            has(Role::Linux).then_some("Linux")
+        }
+    }
+    fn free(&self) -> u64 {
+        self.target
+            .gaps()
+            .iter()
+            .map(|(from, to)| to - from)
+            .filter(|n| *n >= MIN_GAP)
+            .sum()
+    }
+    fn status(&self) -> String {
+        if self.target.empty() {
+            return "Disco vacío".into();
+        }
+        let content = self.os().unwrap_or("Contiene datos");
+        match self.free() {
+            0 => content.into(),
+            free => format!("{content} · {} sin asignar", capacity(free)),
+        }
     }
 }
 pub fn capacity(bytes: u64) -> String {
@@ -231,30 +299,42 @@ pub fn drive_icon(key: &str) -> Node {
 }
 #[derive(Clone, Copy, PartialEq)]
 enum Part {
-    Efi,
-    Os,
-    Recovery,
+    Existing(Role),
+    Boot,
     Free,
     Nidara,
 }
 struct Slice {
     part: Part,
+    start: u64,
     bytes: u64,
+    fs: String,
+    path: String,
     change: &'static str,
 }
 impl Slice {
-    fn new(part: Part, bytes: u64, change: &'static str) -> Self {
+    fn new(part: Part, start: u64, bytes: u64, fs: &str, change: &'static str) -> Self {
         Self {
             part,
+            start,
             bytes,
+            fs: fs.into(),
+            path: String::new(),
             change,
         }
     }
-    fn name(&self, d: &Drive) -> &'static str {
+    fn name(&self) -> &'static str {
         match self.part {
-            Part::Efi => "Arranque EFI",
-            Part::Os => d.os,
-            Part::Recovery => "Recuperación",
+            Part::Existing(role) => match role {
+                Role::Efi => "Arranque EFI",
+                Role::Windows => "Windows",
+                Role::Linux => "Linux",
+                Role::Recovery => "Recuperación",
+                Role::Reserved => "Reservada",
+                Role::Swap => "Intercambio",
+                Role::Data => "Datos",
+            },
+            Part::Boot => "Arranque de Nidara",
             Part::Free => "Sin asignar",
             Part::Nidara => "Nidara",
         }
@@ -262,68 +342,60 @@ impl Slice {
     fn color(&self, look: &WindowStyle) -> nk_render::Color {
         let ink = look.tokens.look;
         match self.part {
-            Part::Efi => ink.warning,
-            Part::Os => ink.secondary.with_alpha(0.68),
-            Part::Recovery => ink.danger,
+            Part::Existing(Role::Efi) | Part::Boot => ink.warning,
+            Part::Existing(Role::Recovery) => ink.danger,
+            Part::Existing(_) => ink.secondary.with_alpha(0.68),
             Part::Free => ink.disabled,
             Part::Nidara => ink.accent,
         }
     }
-    fn format(&self, d: &Drive, s: &Storage) -> String {
-        match self.part {
-            Part::Efi => "FAT32".into(),
-            Part::Os if d.os == "Linux" => "ext4".into(),
-            Part::Os | Part::Recovery => "NTFS".into(),
-            Part::Free => "—".into(),
-            Part::Nidara => format!(
-                "{}{}",
-                FILESYSTEMS[s.fs],
-                if s.encrypted { " · LUKS" } else { "" }
-            ),
+    fn format(&self) -> &str {
+        match self.fs.as_str() {
+            "" => "—",
+            "vfat" => "FAT32",
+            "ntfs" => "NTFS",
+            "crypto_LUKS" => "LUKS",
+            "LVM2_member" => "LVM",
+            fs => fs,
         }
     }
 }
 
-/// Occupied disks only occur in the preview. Never invent partitions for
-/// blocked devices. The live plan only supports a verified empty disk.
+/// Partitions and gaps in disk order. Never invent content for a blocked device.
 fn slices(d: &Drive, after: Option<&Plan>) -> Vec<Slice> {
-    use Part::*;
     if d.blocked.is_some() {
         return Vec::new();
     }
-    if let Some(p) = after
-        && (d.occupied == 0 || p.mode == Mode::Entire)
-    {
-        return vec![
-            Slice::new(Efi, ESP_MIB * MIB, "Crear"),
-            Slice::new(Nidara, p.root_bytes, "Crear"),
-        ];
-    }
     let mut parts = Vec::new();
-    if d.occupied > 0 {
-        parts.push(Slice::new(Efi, OLD_EFI, "Conservar"));
-        if let Some(p) = after
-            && p.erased
-        {
-            parts.push(Slice::new(Nidara, p.root_bytes, "Formatear"));
-        } else {
-            parts.push(Slice::new(Os, d.system_bytes(), "Conservar"));
-        }
-        if d.os == "Windows 11" {
-            parts.push(Slice::new(Recovery, GB, "Conservar"));
+    if after.is_none_or(|p| p.mode == Mode::Alongside) {
+        for p in &d.target.parts {
+            let mut slice =
+                Slice::new(Part::Existing(p.role), p.start, p.bytes, &p.fs, "Conservar");
+            slice.path = p.path.clone();
+            if p.role != Role::Reserved {
+                parts.push(slice);
+            }
         }
     }
-    if let Some(p) = after
-        && !p.erased
-    {
-        parts.push(Slice::new(Nidara, p.root_bytes, "Crear"));
-    } else {
-        parts.push(Slice::new(
-            Free,
-            d.target.bytes - u64::from(d.occupied) * GB,
-            "Disponible",
-        ));
+    if let Some(p) = after {
+        let boot = ESP_MIB * MIB;
+        parts.push(Slice::new(Part::Boot, p.start, boot, "vfat", "Crear"));
+        let mut root = Slice::new(Part::Nidara, p.start + boot, p.root_bytes, "Btrfs", "Crear");
+        if p.encrypted {
+            root.fs = "Btrfs · LUKS".into();
+        }
+        parts.push(root);
     }
+    if after.is_none_or(|p| p.mode == Mode::Alongside) {
+        for (from, to) in d.target.gaps() {
+            // The new partitions fill the gap they were placed in.
+            let used = after.is_some_and(|p| (from..to).contains(&p.start));
+            if to - from >= MIN_GAP && !used {
+                parts.push(Slice::new(Part::Free, from, to - from, "", "Disponible"));
+            }
+        }
+    }
+    parts.sort_by_key(|p| p.start);
     parts
 }
 
@@ -383,6 +455,8 @@ struct View<'a> {
     look: &'a WindowStyle,
     storage: &'a Storage,
     room: Room,
+    /// The console keymap that will be active when the passphrase is asked for.
+    keymap: &'a str,
 }
 impl View<'_> {
     fn text(&self, key: &str, text: &str) -> nk::Label {
@@ -421,13 +495,7 @@ impl View<'_> {
                 .wrap()
                 .into(),
         );
-        let status = if d.occupied == 0 {
-            "Disco vacío".into()
-        } else if full {
-            format!("{} · {} sin asignar", d.os, size(d.size - d.occupied))
-        } else {
-            d.os.into()
-        };
+        let status = d.status();
         if !full {
             details.push(self.text(&k("os"), &status).ink(Ink::Secondary).into());
         }
@@ -466,46 +534,41 @@ impl View<'_> {
         nk::Group::new(k("card"), button).into()
     }
     fn methods(&self, d: &Drive) -> Node {
-        let preview = d.target.kind == TargetKind::Preview;
-        let buttons = [
-            ("alongside", Mode::Alongside),
-            ("whole", Mode::Entire),
-            ("manual", Mode::Manual),
-        ]
-        .into_iter()
-        .map(|(key, mode)| {
-            let selected = self.storage.mode == Some(mode);
-            nk::Button::new(
-                key,
-                mode_label(mode, d),
-                key,
-                self.look.types.style(
-                    if self.room.large() {
-                        Type::Body
-                    } else {
-                        Type::Small
-                    },
-                    Weight::Medium,
-                ),
-            )
-            .role(nk::Role::Radio)
-            .marked(selected)
-            .appearance(if selected {
-                nk::ButtonAppearance::Default
-            } else {
-                nk::ButtonAppearance::Normal
+        let buttons = [("alongside", Mode::Alongside), ("whole", Mode::Entire)]
+            .into_iter()
+            .map(|(key, mode)| {
+                let selected = self.storage.mode == Some(mode);
+                nk::Button::new(
+                    key,
+                    mode_label(mode, d),
+                    key,
+                    self.look.types.style(
+                        if self.room.large() {
+                            Type::Body
+                        } else {
+                            Type::Small
+                        },
+                        Weight::Medium,
+                    ),
+                )
+                .role(nk::Role::Radio)
+                .marked(selected)
+                .appearance(if selected {
+                    nk::ButtonAppearance::Default
+                } else {
+                    nk::ButtonAppearance::Normal
+                })
+                .enabled(d.area(mode).is_ok())
+                .into()
             })
-            .enabled(mode == Mode::Entire || preview && (mode != Mode::Alongside || d.occupied > 0))
-            .into()
-        })
-        .collect();
+            .collect();
         let controls: Node = if self.room.width() < 580. {
             nk::Column::new("methods", buttons).gap(Space::S1).into()
         } else {
             nk::Row::new("methods", buttons).gap(Space::S1).into()
         };
         let title = self.heading("method-title", "Método de instalación");
-        if self.room.wide() {
+        let row: Node = if self.room.wide() {
             nk::Row::new("method-row", vec![title.grow().into(), controls])
                 .align(Align::Center)
                 .into()
@@ -513,7 +576,36 @@ impl View<'_> {
             nk::Column::new("method-row", vec![title.into(), controls])
                 .gap(Space::S2)
                 .into()
-        }
+        };
+        let Err(reason) = d.area(Mode::Alongside) else {
+            return row;
+        };
+        // Say why the option that keeps the other system is off, and how to get it.
+        let reason = if reason == PlanError::TooSmall {
+            format!(
+                "Para conservar lo que hay en este disco hacen falta {} seguidos sin asignar. {}",
+                capacity((MIN_ROOT_MIB + ESP_MIB + 1) * MIB),
+                if d.os() == Some("Windows") {
+                    "Reduce la partición desde Windows, en Administración de discos, y vuelve a detectar."
+                } else {
+                    "Libera espacio desde el otro sistema y vuelve a detectar."
+                }
+            )
+        } else {
+            "Este disco usa una tabla de particiones antigua (MBR): Nidara solo puede usarlo entero.".into()
+        };
+        nk::Column::new(
+            "method",
+            vec![
+                row,
+                self.text("method-hint", &reason)
+                    .ink(Ink::Secondary)
+                    .wrap()
+                    .into(),
+            ],
+        )
+        .gap(Space::S2)
+        .into()
     }
     fn panel(&self, d: &Drive, plan: Option<&Plan>) -> Node {
         let large = self.room.large();
@@ -544,34 +636,32 @@ impl View<'_> {
             let name = |s: &str| k(&format!("{i}/{s}"));
             let mut cells = vec![
                 dot(&name("dot"), p.color(self.look)),
-                self.text(&name("label"), p.name(d)).into(),
+                self.text(&name("label"), p.name()).into(),
             ];
-            if large && self.room.width() >= 1400. && p.part != Part::Free {
-                let sep = if d.kind == "NVMe" { "p" } else { "" };
-                let device = d.target.path.trim_start_matches("/dev/");
+            if large && self.room.width() >= 1400. && !p.path.is_empty() {
                 cells.push(
-                    self.text(&name("device"), &format!("{device}{sep}{}", i + 1))
+                    self.text(&name("device"), p.path.trim_start_matches("/dev/"))
                         .ink(Ink::Secondary)
                         .into(),
                 );
             }
             cells.push(nk::Spacer::new(name("space")).grow().into());
             cells.push(
-                self.text(&name("type"), &p.format(d, self.storage))
+                self.text(&name("type"), p.format())
                     .ink(Ink::Secondary)
                     .width(if large { 112. } else { 88. })
                     .into(),
             );
             if large {
                 let action = if plan.is_some() {
-                    p.change.into()
+                    p.change
                 } else if p.part == Part::Free {
-                    "Espacio libre".into()
+                    "Espacio libre"
                 } else {
-                    format!("Partición {}", i + 1)
+                    "Partición"
                 };
                 cells.push(
-                    self.text(&name("action"), &action)
+                    self.text(&name("action"), action)
                         .ink(Ink::Secondary)
                         .width(106.)
                         .into(),
@@ -600,7 +690,7 @@ impl View<'_> {
                     .into(),
             );
         }
-        if d.occupied == 0 && plan.is_none() {
+        if d.target.empty() && plan.is_none() {
             rows.push(self.text(&k("empty"),"Esta unidad no tiene particiones. Todo el espacio está disponible para Nidara.").ink(Ink::Secondary).wrap().margin_resolved(12.,0.,0.,0.).into());
         }
         children.push(nk::Column::new(k("parts"), rows).into());
@@ -620,39 +710,48 @@ impl View<'_> {
         .grow()
         .into()
     }
+    fn phrase(&self) -> Vec<Node> {
+        let s = self.storage;
+        let width = self.room.scale(370., 460.);
+        let mut rows: Vec<Node> = PHRASE
+            .iter()
+            .enumerate()
+            .map(|(i, &(key, label, action, reveal))| {
+                super::credentials::field(
+                    self.look,
+                    super::credentials::Field {
+                        key,
+                        label,
+                        action,
+                        reveal,
+                        filled: !s.phrase[i].as_str().is_empty(),
+                        visible: s.visible[i],
+                    },
+                    width,
+                )
+            })
+            .collect();
+        let hint = format!(
+            "Se pedirá en cada arranque, con el teclado «{}». Si la olvidas, no se podrán recuperar los datos.",
+            self.keymap
+        );
+        let (note, ink) = s
+            .phrase_problem()
+            .unwrap_or((hint.as_str(), Ink::Secondary));
+        rows.push(
+            self.text("phrase-note", note)
+                .ink(ink)
+                .wrap()
+                .margin_resolved(4., 12., 12., 12.)
+                .into(),
+        );
+        rows
+    }
     fn config(&self, d: &Drive) -> Vec<Node> {
         let s = self.storage;
-        let mut body = vec![self.methods(d)];
-        if s.mode == Some(Mode::Manual) {
-            let mut choices = vec![format!("Sin asignar · {}", size(d.size - d.occupied))];
-            if d.occupied > 0 {
-                choices.push(format!(
-                    "Formatear {} · {}",
-                    d.os,
-                    capacity(d.system_bytes())
-                ));
-            }
-            body.push(
-                nk::Row::new(
-                    "root-row",
-                    vec![
-                        self.text("root-title", "Destino de la raíz (/)")
-                            .grow()
-                            .into(),
-                        nk::DropDown::new(
-                            "root",
-                            "Destino de la raíz",
-                            "root",
-                            choices,
-                            s.replace as usize,
-                        )
-                        .width(if self.room.wide() { 336. } else { 270. })
-                        .into(),
-                    ],
-                )
-                .align(Align::Center)
-                .into(),
-            );
+        let mut body = Vec::new();
+        if !d.target.empty() {
+            body.push(self.methods(d));
         }
         let plan = s.plan();
         let before = self.panel(d, None);
@@ -715,15 +814,7 @@ impl View<'_> {
             "files",
             vec![
                 self.text("fs-title", "Sistema de archivos").into(),
-                nk::DropDown::new(
-                    "filesystem",
-                    "Sistema de archivos",
-                    "filesystem",
-                    FILESYSTEMS.iter().map(|n| n.to_string()).collect(),
-                    s.fs,
-                )
-                .width(115.)
-                .into(),
+                self.text("fs", "Btrfs").ink(Ink::Secondary).into(),
             ],
         )
         .gap(Space::S3)
@@ -732,9 +823,7 @@ impl View<'_> {
             "crypt",
             vec![
                 self.text("enc-title", "Cifrar Nidara").into(),
-                nk::Switch::new("encryption", "Cifrar Nidara", "encryption", s.encrypted)
-                    .enabled(d.target.kind == TargetKind::Preview)
-                    .into(),
+                nk::Switch::new("encryption", "Cifrar Nidara", "encryption", s.encrypted).into(),
             ],
         )
         .gap(Space::S2)
@@ -758,7 +847,11 @@ impl View<'_> {
                 .align(Align::Center)
                 .into()
         };
-        body.push(nk::Group::new("settings-card", settings).into());
+        let mut card = vec![settings];
+        if s.encrypted {
+            card.extend(self.phrase());
+        }
+        body.push(nk::Group::new("settings-card", nk::Column::new("options", card)).into());
         body.push(
             nk::Row::new(
                 "impact-row",
@@ -791,11 +884,12 @@ impl View<'_> {
         body
     }
 }
-pub fn view(look: &WindowStyle, storage: &Storage, room: Room) -> Vec<Node> {
+pub fn view(look: &WindowStyle, storage: &Storage, room: Room, keymap: &str) -> Vec<Node> {
     let v = View {
         look,
         storage,
         room,
+        keymap,
     };
     let mut body = vec![
         nk::Column::new(
@@ -909,11 +1003,17 @@ pub fn allocation(look: &WindowStyle, storage: &Storage, compact: bool, plan: &P
         look,
         storage,
         room: Room::default(),
+        keymap: "",
     };
     let labels = parts
         .iter()
         .enumerate()
-        .filter(|(_, p)| !matches!(p.part, Part::Efi | Part::Recovery))
+        .filter(|(_, p)| {
+            !matches!(
+                p.part,
+                Part::Boot | Part::Existing(Role::Efi | Role::Recovery)
+            )
+        })
         .map(|(i, p)| {
             nk::Row::new(
                 format!("legend/{i}"),
@@ -921,7 +1021,7 @@ pub fn allocation(look: &WindowStyle, storage: &Storage, compact: bool, plan: &P
                     dot(&format!("dot/{i}"), p.color(look)),
                     v.text(
                         &format!("slice/{i}"),
-                        &format!("{} · {}", p.name(d), capacity(p.bytes)),
+                        &format!("{} · {}", p.name(), capacity(p.bytes)),
                     )
                     .ink(Ink::Secondary)
                     .into(),
@@ -961,42 +1061,92 @@ mod tests {
             ..Storage::default()
         };
         for (i, d) in s.drives.iter().enumerate() {
-            assert!(d.target.empty_root_mib().is_err());
-            assert_eq!(
-                slices(d, None).iter().map(|p| p.bytes).sum::<u64>(),
-                d.target.bytes
-            );
-            assert_eq!(d.target.kind, TargetKind::Preview);
-            assert_eq!(d.target.identity, None);
-            assert_eq!(d.occupied == 0, i == 2);
-        }
-        for (i, free) in [(0, 280), (1, 160)] {
-            s.act("choose-disk", Some(Value::Index(i)));
-            for method in ["alongside", "manual"] {
-                s.act(method, None);
-                if method == "manual" {
-                    s.act("root", Some(Value::Index(1)));
-                }
-                let plan = s.plan().unwrap();
-                let d = plan.drive;
-                assert_eq!(
-                    plan.root_bytes,
-                    if method == "manual" {
-                        d.system_bytes()
-                    } else {
-                        free * GB
-                    }
-                );
-                let parts = slices(d, Some(&plan));
-                assert_eq!(parts.iter().map(|p| p.bytes).sum::<u64>(), d.target.bytes);
-                assert_eq!(parts[0].bytes, OLD_EFI);
-                assert_eq!(parts.iter().any(|p| p.part == Part::Recovery), i == 0);
+            for mode in [Mode::Entire, Mode::Alongside] {
+                assert!(d.target.area(mode).is_err());
             }
+            assert_eq!(d.target.identity, None);
+            assert_eq!(d.target.empty(), i == 2);
+            assert_eq!(d.os(), [Some("Windows"), Some("Linux"), None][i]);
+        }
+        for i in [0, 1] {
+            s.act("choose-disk", Some(Value::Index(i)));
+            assert!(!s.ready(), "a disk with data waits for a decision");
+            s.act("alongside", None);
+            let plan = s.plan().unwrap();
+            assert!(!plan.erased);
+            let before = slices(plan.drive, None);
+            let after = slices(plan.drive, Some(&plan));
+            for kept in before.iter().filter(|p| p.part != Part::Free) {
+                assert!(
+                    after
+                        .iter()
+                        .any(|p| p.path == kept.path && p.bytes == kept.bytes)
+                );
+            }
+            assert!(after.iter().any(|p| p.part == Part::Boot));
+            assert!(!after.iter().any(|p| p.part == Part::Free));
+            for pair in after.windows(2) {
+                assert!(pair[0].start + pair[0].bytes <= pair[1].start);
+            }
+            s.act("whole", None);
+            let plan = s.plan().unwrap();
+            assert!(plan.erased && plan.message.contains(plan.drive.os().unwrap()));
+            assert_eq!(slices(plan.drive, Some(&plan)).len(), 2);
+        }
+        s.act("choose-disk", Some(Value::Index(2)));
+        assert!(s.ready() && !s.plan().unwrap().erased);
+    }
+
+    #[test]
+    fn a_disk_without_room_keeps_only_the_whole_disk() {
+        let mut s = Storage {
+            drives: samples(),
+            ..Storage::default()
+        };
+        s.drives[0].target.parts[3].bytes += 270 * GB;
+        s.drives[1].target.gpt = false;
+        for i in [0, 1] {
+            s.act("choose-disk", Some(Value::Index(i)));
+            s.act("alongside", None);
+            assert!(s.plan().is_none());
+            s.act("whole", None);
+            assert!(s.ready());
         }
     }
 
     #[test]
-    fn verified_disk_uses_exact_geometry_and_rejects_preview_options() {
+    fn encryption_needs_a_typeable_passphrase_twice() {
+        let mut s = Storage {
+            drives: samples(),
+            ..Storage::default()
+        };
+        let secret = |text: &str| Some(Value::Secret(text.to_owned().into()));
+        s.act("choose-disk", Some(Value::Index(2)));
+        assert_eq!(s.passphrase(), None);
+        s.act("encryption", None);
+        assert!(!s.ready());
+        for (first, second, ready) in [
+            ("corta", "corta", false),
+            ("contraseña larga", "contraseña larga", false),
+            ("clave de prueba", "", false),
+            ("clave de prueba", "clave de pruebA", false),
+            ("clave de prueba", "clave de prueba", true),
+        ] {
+            s.act("phrase", secret(first));
+            s.act("phrase-confirm", secret(second));
+            assert_eq!(s.ready(), ready, "{first} / {second}");
+        }
+        assert_eq!(s.passphrase(), Some("clave de prueba"));
+        s.act("encryption", None);
+        s.act("encryption", None);
+        assert!(!s.ready(), "turning it off forgets the passphrase");
+        s.act("phrase", secret("clave de prueba"));
+        s.act("choose-disk", Some(Value::Index(1)));
+        assert_eq!(s.passphrase(), None);
+    }
+
+    #[test]
+    fn verified_disk_uses_exact_geometry() {
         let mut s = Storage {
             drives: samples(),
             ..Storage::default()
@@ -1005,21 +1155,11 @@ mod tests {
         d.target.kind = TargetKind::WholeDisk;
         d.target.path = "/dev/vda".into();
         d.target.bytes = 32 << 30;
-        d.target.identity = Some("vm-disk".into());
-        d.size = 34;
         s.act("choose-disk", Some(Value::Index(2)));
-        s.act("manual", None);
-        assert!(!s.ready());
-        s.act("whole", None);
-        s.act("encryption", None);
-        assert!(!s.encrypted);
+        assert!(!s.ready(), "a real disk needs an identity");
+        s.drives[2].target.identity = Some("vm-disk".into());
         let plan = s.plan().unwrap();
-        assert_eq!(
-            plan.root_bytes,
-            plan.drive.target.empty_root_mib().unwrap() * MIB
-        );
+        assert_eq!(plan.root_bytes, (32768 - ESP_MIB - 2) * MIB);
         assert_eq!(slices(plan.drive, Some(&plan))[0].bytes, ESP_MIB * MIB);
-        s.encrypted = true;
-        assert!(!s.ready());
     }
 }

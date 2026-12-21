@@ -257,12 +257,10 @@ build() {
   # both build-time-only — the bundler itself is the system `esbuild`.
   cd ui/lib
   npm install
-  # The kit's sheet. The installer still compiles its own copy in until the ISO
-  # is published.
+  # The kit's sheet.
   npx sass --no-charset nidara-kit/styles/kit.scss nidara-kit/kit.css
   sed -i '/@charset/d' nidara-kit/kit.css
-  # The kit's modules (#108 phase 3), installed at /usr/share/nidara-kit/js. The
-  # installer does NOT import them (below).
+  # The kit's modules (#108 phase 3), installed at /usr/share/nidara-kit/js.
   node ../../scripts/bundle.mjs kit nidara-kit/build/js
   # No TS shell since #685, and no sheet of its own since #1204: nothing installed
   # reads one.
@@ -274,16 +272,6 @@ build() {
   node --experimental-strip-types ../../scripts/export-settings-data.mjs ../../build/settings-data
   SASS="$PWD/node_modules/.bin/sass" \
     node --experimental-strip-types ../../scripts/export-tokens.mjs ../../build/settings-data
-
-  # Installer — same arrangement, its own sheet. Built on every build: makepkg
-  # runs every package_*() (pacman 7 has no `--pkg`), and install.sh picks the
-  # packages it installs by name; it costs one sass call and one esbuild.
-  npx sass --no-charset ../installer/style.scss ../installer/style.css
-  sed -i '/@charset/d' ../installer/style.css
-  # Installer (ISO-only package — see package_nidara-installer)
-  cd ../installer
-  mkdir -p build
-  ../../scripts/bundle.sh app.ts build/nidara-installer --native-host=nidara-installer
 
   # nidara-input: zwlr_virtual_pointer_v1 client for the computer-use pointer
   # (mirrors install.sh §5 — wayland-scanner generates the protocol glue)
@@ -323,6 +311,9 @@ build() {
   cargo build --release --locked --offline -p nidara-file-chooser
   # The lock screen (#1195), started by Hyalo through /usr/bin/nidara-lock.
   cargo build --release --locked --offline -p nidara-lock
+  # The live medium's installer. `live` is what lets it write to a disk; every other build
+  # of it is a preview.
+  cargo build --release --locked --offline -p nidara-installer --features live
 
   # Hyalo. Offline: prepare() fetched everything.
   cd "$srcdir/nidara-desktop-$pkgver/hyalo"
@@ -612,26 +603,26 @@ package_nidara-kit() {
 # disk. Shipping it separately is what makes "the desktop does not contain the
 # installer" a fact about the package database rather than a claim.
 #
-# It depends on `nidara` and it is not shy about it: the window is drawn with the
-# desktop's kit, reads the running session's appearance, and expects the blank
-# `nidara` GTK theme to be installed. `archinstall` is the engine — this package
-# collects answers and hands them over; it partitions nothing itself.
+# `archinstall` is the engine: this package collects answers and hands them over to
+# nidara-iso's helper; it partitions nothing itself.
 #
 # What it installs is NOT here: /usr/share/nidara-installer/base.json is airootfs
 # content in nidara-iso, because the package list is a product decision and this
 # is a bundle of the desktop's toolkit. See nidara-iso/INSTALLER.md.
 package_nidara-installer() {
   pkgdesc="Nidara's graphical installer (live medium only)"
-  depends=(nidara-desktop archinstall)
+  depends=(nidara-desktop archinstall libxcrypt pciutils util-linux sudo python)
+  # Stripped here, before its digest is written: the ISO's build checks that the binary on the
+  # medium is the one that was packaged.
+  options=(!strip !debug)
 
   cd "$srcdir/nidara-desktop-$pkgver"
 
-  # The bundle is a self-contained executable (scripts/bundle.sh wraps the JS),
-  # so it goes straight in /usr/bin — no bin/ launcher of its own, unlike the
-  # shell, which needs one to find its assets.
-  install -Dm755 ui/installer/build/nidara-installer "$pkgdir/usr/bin/nidara-installer"
-  install -Dm755 build/nidara-host/nidara-installer "$pkgdir/usr/lib/nidara/nidara-installer"
-  install -Dm644 ui/installer/style.css "$pkgdir/usr/share/nidara/ui/installer/style.css"
+  install -Dm755 toolkit/target/release/nidara-installer "$pkgdir/usr/bin/nidara-installer"
+  strip "$pkgdir/usr/bin/nidara-installer"
+  install -d "$pkgdir/usr/share/nidara-installer"
+  sha256sum "$pkgdir/usr/bin/nidara-installer" | cut -d' ' -f1 \
+    > "$pkgdir/usr/share/nidara-installer/live.sha256"
   install -Dm644 packaging/nidara-installer/nidara-installer.desktop \
     "$pkgdir/usr/share/applications/nidara-installer.desktop"
 }

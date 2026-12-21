@@ -1,7 +1,9 @@
 # Nidara — The installer: packaging and who owns the disk
 
-Moved out of `SKILL.md` (2026-12-18). The installer (`ui/installer/`) is the one TypeScript
-bundle left; the long reference for it is `dev-workflow.md`. These are the rules that bite first.
+The installer that ships is the Rust one, `apps/installer/` (package `nidara-installer`). The old
+TypeScript one (`ui/installer/`) is still in the tree and in CI, but no package carries it; what
+`dev-workflow.md` says about `steps/run.ts`, `lib/disk-config.ts` or `lib/bootloader.ts` is about
+that one. These are the rules that bite first.
 
 ## The installer is a split package, never shipped with the desktop
 
@@ -27,30 +29,26 @@ not Calamares.
 
 ## archinstall owns the disk, in both modes
 
-⚠️ **archinstall owns the disk, in both modes.** Between 2026-08-28 and 2026-09-04 `steps/run.ts`
-ran `sgdisk`/`mkfs.*`/`mount` itself; #310 gave partitioning back, and `lib/disk-config.ts` now
-only EMITS the `disk_config` archinstall carries out. What the bundle still writes itself is the
-boot side, after archinstall: `lib/bootloader.ts` edits the loader entries, the kernel cmdline
-and the mkinitcpio hook. Read `references/dev-workflow.md` → "Who owns the disk — archinstall, in
-both modes" and "The installer runs in a VM, or it does not run" (the arming rule) before
-touching either file.
+⚠️ **archinstall owns the disk, in both modes.** The installer only EMITS the `disk_config` and
+the encryption that archinstall carries out (`apps/installer/src/lib.rs`). What happens after
+archinstall is nidara-iso's `install.py`: the boot entry's title and silent options, the desktop
+keyboard, the clock service and the download mirrors.
 
 ## Every refusal belongs on the page that asked
 
-⚠️ **Every refusal belongs on the page that asked, never on the run page.** `assemblePlan` is
-first called after Install is pressed, so a rule that lives only there refuses a disk the person
-already confirmed erasing. The size floor was that bug until 2026-09-17: the disk page now asks
-`entireDiskFits` (and `manualProblems` holds a manual `/` to the same `MIN_ROOT_MIB`), and the
-throw inside `entireDiskConfig` is the last word, not the first.
+⚠️ **Every refusal belongs on the page that asked, never on the run page.** A disk that is too
+small, a missing passphrase or an unusable drive is said on Disk, before anybody confirms an
+erase. The same check inside the plan and the helper is the last word, not the first.
 
-## Rust preview and offline QEMU execution
+## Preview, live and the helper
 
 `apps/installer/` is the Rust workspace member `nidara-installer`. The seven pages
 start at a full-width welcome. Continue shows Region and enables the step sidebar.
 The default build omits the writer and uses fixture disks, hardware and progress.
 Account validation and hashing are real in both modes. Use dummy credentials.
-With the qemu-offline feature, only the sole argument `--qemu-offline` can request
-execution. Use `--dry-run` or set NIDARA_INSTALLER_DRY_RUN=1 to force preview.
+The `live` feature compiles the real installation in, and only the sole argument `--live` on
+Nidara's own live medium (`/run/archiso/bootmnt/nidara/manifest.json` and the helper present) turns
+it on. `--dry-run` or NIDARA_INSTALLER_DRY_RUN=1 force preview.
 Preview never calls archinstall, even for validation. The language choice describes the target in the summary.
 The preview itself is in Spanish. Region uses the available page width after the
 sidebar. Below 730 logical pixels the two groups stack. Keep the dropdowns
@@ -85,32 +83,37 @@ and proposed partitions. Each card is an `nk::Group` whose whole child is one ra
 button: the kit gives it the card's corner and paints the chosen one (`choices.card`).
 Every drive shows the theme's `nd-drive-harddisk`; the card says NVMe, SSD or HDD in
 words. Never paint a card's state or a drive picture in the installer. Check 1100×680 and 1920×1080, including manual replacement
-and an empty drive. The preview has three synthetic drives (Windows, Linux, empty).
-Their device names and existing partitions are illustrative. Keep TargetKind::Preview
-with no identity and require explicit drive and method selection. Disk and Summary
-share the same slices and root bytes. Use Target::empty_root_mib for a verified
-whole disk. The EFI partition is 1 GiB (`ESP_MIB`), mounted at /boot:
+and an empty drive. The preview has three synthetic drives (Windows, Linux, empty) with real
+partition tables in memory. Keep TargetKind::Preview with no identity.
+Two methods, both computed by `Target::area(mode)`: `Entire` (the whole disk; asked explicitly
+when it holds data, chosen by itself on an empty one) and `Alongside` (the largest free gap; it
+never moves or shrinks a neighbour, and needs GPT). There is no manual partitioning. Disk and Summary
+share the same slices and root bytes. The EFI partition is 1 GiB (`ESP_MIB`), mounted at /boot:
 systemd-boot is the boot loader (owner, 2026-12-21) and keeps every kernel and its
-initramfs there, and no update can grow it later. nidara-iso's offline helper checks
-the same size. Never derive a real layout from the rounded labels or bar widths.
+initramfs there, and no update can grow it later. nidara-iso's helper checks
+the same size. It is always a new partition: Windows keeps its own, so systemd-boot does not list
+Windows and the page says to choose it from the firmware's menu. Never derive a real layout from the rounded labels or bar widths.
+The root is always Btrfs with the five subvolumes in `disk_config` (owner, 2026-09-05): snapshots
+need `@snapshots`, and adding it later means reinstalling. The page states it and never asks.
 
-In the QEMU guest, Disk starts a background inventory on entry and on explicit refresh. The live
+Encryption is LUKS over the root partition with its own passphrase (printable ASCII, so the early
+console can type it; eight characters or more). `LUKS_ITER_MS` is cryptsetup's default of 2 s:
+archinstall's own 10 s would be paid at every boot.
+
+On the live medium, Disk starts a background inventory on entry and on explicit refresh. The
 probe in `apps/installer/src/hardware.rs` requires archiso, UEFI and the ISO profile.
 Identify the physical boot device through the lsblk tree, including child mounts,
 archisosearchuuid and archisolabel (copytoram can unmount the USB). A loop mount
 alone does not establish the source. Never offer the source, or any target if
-the source cannot be identified. Show blocked disks with their reason. Only
-unmounted, writable disks without children, partition metadata or known signatures
-qualify. On the ISO only, the worker lists signatures with non-interactive sudo
-and `wipefs --no-act --json --output TYPE`. Failure means unavailable. Absence of
-signatures cannot rule out arbitrary raw data. Never claim that it can.
+the source cannot be identified. Show blocked disks with their reason: read-only, mounted,
+unreadable or too small. A disk with data is offered. lsblk's START counts 512-byte units
+whatever the logical sector size.
 
 The model tracks a selection by the full target, including DISK-SEQ, path, exact
 bytes and logical sector size. Rounded sizes are display-only.
-The sole installation target is an empty 32 GiB virtio /dev/vda with serial
-NIDARA-QEMU-TEST and 512-byte logical sectors. After explicit confirmation,
-repeat inventory, match the selection and GPUs and compile against live base.json.
-The helper independently checks guest, media, disk identity and signatures.
+After confirmation the helper repeats the inventory and compares it with the snapshot the person
+saw: path, identity, bytes, sector size and every partition. Any difference refuses before the
+first write.
 
 Account in `apps/installer/src/account.rs` derives initials and suggests login and host
 names until each is edited. Clearing an override resumes suggestions on the next edit.
@@ -132,29 +135,30 @@ advisory. Unknown firmware variables do not imply enforcement.
 
 Summary rebuilds an `InstallPlan` from the current validated choices and shares the
 allocation bar with Disk. The pure library in `apps/installer/src/lib.rs` compiles
-the ISO's base.json for offline archinstall 4.5. It takes a fresh target snapshot,
-rejects changed identities, preview devices, live media, partitions, occupied drives,
-manual layouts, alongside and encryption. Only a whole empty disk is supported.
+the ISO's base.json for offline archinstall 4.5.
 Keep the XKB layout and variant for desktop setup, distinct from the console map.
-The borrowed credential payload for archinstall --creds has one sudo user and
-no root password. It stays out of the config. Only the guest sends the
-verifier via stdin to the privileged helper, which creates private temporary
-files in /run for archinstall.
+The borrowed credential payload for archinstall --creds has one sudo user, no root password and,
+when encrypting, the passphrase. It stays out of the config. It goes once, over stdin, to
+`sudo -n python3 -I -B /usr/share/nidara-installer/offline/install.py`, which writes private
+temporary files in /run for archinstall and answers with one event per line: `disk`, `base`,
+`packages N TOTAL`, `desktop`, `finish`, `log …`, `complete`. Its full log is
+`/var/log/nidara-installer.log` on the live system. `NIDARA_PLAN_DUMP=DIR cargo test
+-p nidara-installer --lib dump_requests` writes real requests to feed to the helper's `validate`.
 
 Edit actions return directly to Summary after validation. Review::Confirm gates
 destructive choices including keyboard navigation. During real execution,
 backend.rs receives phase events and times them. Success requires completion
-and a clean exit. Use a fresh VM disk after a failed write. No automatic reboot.
+and a clean exit. A failure can be retried from the same screen: the helper unmounts what it left
+and the disk is read again. No automatic reboot.
 The 32-second simulation and its error examples are design fixtures.
 
 Build the interactive preview with
 `cd toolkit && cargo build --release --locked -p nidara-installer`.
 Always measure map interactions with optimizations enabled. CPU path rendering
 in debug builds can take hundreds of milliseconds per frame.
-For a disposable VM, use scripts/dev/build-qemu-installer.sh and follow OFFLINE.md
-in nidara-iso. The helper requires the NidaraOfflineTest DMI product, UEFI,
-QEMU/KVM and an offline archiso CD on /dev/sr0. Keep agent launches in a VM
-as above. The regular split PKGBUILD still ships ui/installer/ (GJS).
+`scripts/dev/build-installer-pkg.sh` packages this tree for a test ISO; follow OFFLINE.md in
+nidara-iso. The installer runs for real only in a VM or on the machine being installed, never on
+the development machine.
 
 The welcome mark uses the product SVG in white on dark and black on light,
 independent of the accent. The entrance starts at Configure, uses three times

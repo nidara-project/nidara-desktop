@@ -297,7 +297,7 @@ impl Page<'_> {
         let body = match model.step {
             Welcome => unreachable!("welcome has its own page"),
             Region => p.region(),
-            Disk => super::disk::view(look, &model.storage, model.room),
+            Disk => super::disk::view(look, &model.storage, model.room, model.keymap()),
             Account => super::account::view(
                 look,
                 &model.account,
@@ -312,7 +312,7 @@ impl Page<'_> {
         let (label, action) = match model.step {
             Summary if model.verifying => ("Comprobando destino…", "next"),
             Summary if model.review == Review::Details => ("Volver al resumen", "details"),
-            Summary if model.qemu => ("Instalar Nidara", "next"),
+            Summary if model.live => ("Instalar Nidara", "next"),
             Summary => ("Simular instalación", "next"),
             _ if model.review == Review::Editing => ("Volver al resumen", "next"),
 
@@ -412,17 +412,7 @@ impl Page<'_> {
         } else if model.step == Disk {
             let pad = room.padding();
             let top = if room.large() { 38. } else { 12. };
-            let gap = if !room.large()
-                && model
-                    .storage
-                    .plan()
-                    .is_some_and(|p| p.mode == super::disk::Mode::Manual)
-            {
-                Space::S2
-            } else {
-                room.gap()
-            };
-            body.gap(gap).margin_resolved(top, pad, 10., pad)
+            body.gap(room.gap()).margin_resolved(top, pad, 10., pad)
         } else if model.step == Region {
             let pad = model.atlas.padding();
             let top = if model.atlas.large() { 42. } else { 14. };

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Navigation and inventory state. The final progress screen is still simulated.
+//! Navigation and inventory state.
 use super::{atlas::Atlas, location::Detection, region::*};
 use nk::{Value, assemblies::SidebarLayout};
 use std::time::{Duration, Instant};
@@ -76,7 +76,7 @@ pub struct Model {
     minute: i64,
     pub storage: super::disk::Storage,
     pub verifying: bool,
-    pub qemu: bool,
+    pub live: bool,
     pub job: Option<super::backend::Job>,
     pub system: super::system::Setup,
     pub account: super::account::Profile,
@@ -87,14 +87,14 @@ pub struct Model {
 }
 
 impl Model {
-    pub fn new(qemu: bool) -> Self {
+    pub fn new(live: bool) -> Self {
         let mut m = Self {
-            qemu,
+            live,
             region: find("Europe/Madrid").unwrap().0,
             keyboard: suggested("ES"),
             ..Self::default()
         };
-        if !qemu {
+        if !live {
             m.storage.drives = super::disk::samples();
             m.system.preview(0);
         }
@@ -107,14 +107,14 @@ impl Model {
         m
     }
     pub fn busy(&self) -> bool {
-        self.verifying || self.job.as_ref().is_some_and(|job| job.result.is_none())
+        self.verifying || self.job.as_ref().is_some_and(super::backend::Job::running)
     }
     pub fn scanning(&self) -> bool {
         self.storage.scanning || self.verifying
     }
 
     pub fn inventory(&mut self, result: super::hardware::Scan, now: Instant) {
-        if !self.qemu || !self.scanning() {
+        if !self.live || !self.scanning() {
             return;
         }
         let verifying = std::mem::take(&mut self.verifying);
@@ -141,16 +141,14 @@ impl Model {
             && let Some(i) = fresh
             && let Some(plan) = self.storage.plan().and_then(|d| self.install_plan(&d))
         {
-            let Ok(creds) = self.account.credentials(&plan) else {
+            let Ok(creds) = self.account.credentials(&plan, self.storage.passphrase()) else {
                 self.enter(Account, now);
                 return;
             };
-            if super::backend::matches_disk(&plan.target)
-                && let Ok(config) =
-                    plan.offline_config(&inventory.base, &inventory.drives[i].target)
-            {
-                self.job = Some(super::backend::launch(&plan, &config, creds, now));
+            if let Ok(config) = plan.offline_config(&inventory.base, &inventory.drives[i].target) {
+                let job = super::backend::launch(&plan, &config, creds, now);
                 self.enter(Run, now);
+                self.job = Some(job);
                 return;
             }
             self.storage = Default::default();
@@ -169,7 +167,7 @@ impl Model {
         } else if inventory.drives.is_empty() {
             Some("No se han encontrado discos de destino. El medio de arranque está excluido.")
         } else if inventory.drives.iter().all(|d| d.blocked.is_some()) {
-            Some("No hay destinos disponibles. Conecta un disco vacío y vuelve a detectar.")
+            Some("No hay destinos disponibles. Conecta otro disco y vuelve a detectar.")
         } else {
             None
         };
@@ -184,6 +182,14 @@ impl Model {
         self.step = Disk;
     }
 
+    /// The console map in use while the disk is unlocked, before the desktop's keyboard.
+    pub fn keymap(&self) -> &'static str {
+        KEYBOARDS
+            .get(self.keyboard)
+            .and_then(|k| nidara_installer::Keyboard::new(k.code, self.variant))
+            .map_or("us", |k| k.console)
+    }
+
     /// The reviewed snapshot is independent of the later verification scan.
     pub fn install_plan(&self, disk: &super::disk::Plan) -> Option<nidara_installer::InstallPlan> {
         use nidara_installer::{InstallPlan, Kernel, Keyboard};
@@ -195,7 +201,6 @@ impl Model {
         Some(InstallPlan {
             target: disk.drive.target.clone(),
             mode: disk.mode,
-            filesystem: self.storage.root_fs(),
             encrypted: self.storage.encrypted,
             username: self.account.username.clone(),
             full_name: self.account.name.trim().into(),
@@ -231,7 +236,7 @@ impl Model {
                 && (step.index() <= Account.index() || self.account.problem().is_none()))
     }
     pub fn destructive(&self) -> bool {
-        self.qemu || self.storage.plan().is_some_and(|p| p.erased)
+        self.live || self.storage.plan().is_some_and(|p| p.erased)
     }
     pub fn forward(&self) -> Option<Step> {
         if self.review == Review::Editing {
@@ -258,7 +263,7 @@ impl Model {
         {
             return;
         }
-        if !self.qemu {
+        if !self.live {
             self.enter(step, now);
             return;
         }
@@ -280,9 +285,10 @@ impl Model {
         self.atlas.reset();
         self.detection = Detection::Idle;
         self.account.visible = [false; 2];
+        self.storage.visible = [false; 2];
         self.step = step;
         self.installation = Default::default();
-        if step == Run && !self.qemu {
+        if step == Run && !self.live {
             self.installation.start(now);
         }
     }
@@ -310,10 +316,25 @@ impl Model {
         self.step == Step::Run && self.installation.tick(now)
     }
     pub fn act(&mut self, action: &str, value: Option<Value>, now: Instant) {
-        if self.job.is_some() || self.scanning() {
+        if self.scanning() {
             return;
         }
-        if self.qemu && self.step == Disk && action == "rescan" {
+        if let Some(job) = &self.job {
+            use super::installation::End;
+            match (action, job.status().end) {
+                ("run-details", _) => self.installation.details = !self.installation.details,
+                ("restart" | "shutdown", Some(End::Done)) => super::backend::power(action),
+                // The disk has changed, so the choice starts again from a fresh inventory.
+                ("try-again", Some(End::Failed(..))) => {
+                    self.job = None;
+                    self.enter(Disk, now);
+                    self.storage.scanning = true;
+                }
+                _ => {}
+            }
+            return;
+        }
+        if self.live && self.step == Disk && action == "rescan" {
             self.storage.scanning = true;
             return;
         }
@@ -390,8 +411,8 @@ impl Model {
             }
             ("try-keyboard", Some(Value::Text(s))) => self.sample_text = s,
             (
-                key @ ("choose-disk" | "whole" | "alongside" | "manual" | "root" | "filesystem"
-                | "encryption"),
+                key @ ("choose-disk" | "whole" | "alongside" | "encryption" | "phrase"
+                | "phrase-confirm" | "phrase-reveal" | "phrase-repeat"),
                 v,
             ) if self.step == Disk => self.storage.act(key, v),
             (key @ ("kernel" | "nvidia" | "preview-gpu"), v) if self.step == System => {

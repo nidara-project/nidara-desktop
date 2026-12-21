@@ -36,8 +36,8 @@ panels), Settings, the lock and login screen and the file chooser live in `apps/
 settings are served by the session daemon's `Config1` (`session/daemon/src/config/`).
 
 **Current and historical paths.** TypeScript → GJS on GTK4 is what is left of the old desktop.
-Only the live medium's installer (`ui/installer/`) still ships from it, with the kit in
-`ui/lib/`. The old TS shell and Settings (`ui/shell/`, `ui/settings/`) were deleted in #1204;
+Only the old installer (`ui/installer/`, no longer packaged: the live medium carries
+`apps/installer/`) is left in the tree, with the kit in `ui/lib/`. The old TS shell and Settings (`ui/shell/`, `ui/settings/`) were deleted in #1204;
 Settings' strings live in `i18n/locales/`. Some of the skill's references still describe that
 TS desktop and Hyprland: read those passages as history (`.claude/skills/nidara/references/history.md`
 says what went).
@@ -55,7 +55,7 @@ their own desktop — and propose globally useful improvements back upstream.
 
 | Path | What |
 |---|---|
-| `ui/installer/` | The live medium's installer → `build/nidara-installer` (not shipped with the desktop) |
+| `ui/installer/` | The old TypeScript installer, no longer packaged (the live medium's is `apps/installer/`) |
 | `ui/lib/` | Shared code + `nidara-kit/`, the reusable widget kit (frozen: #818) |
 | `toolkit/` | The kit in Rust (#818), LGPL: its crates, tokens and gallery; start at `toolkit/CONTRACT.md` |
 | `apps/` | The desktop's Rust applications on the kit, GPL: `shell` (bar, dock, panels), `settings`, `lockscreen` (→ `nidara-lock`, also the login screen), `file-chooser` |

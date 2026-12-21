@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The QEMU path always requires explicit confirmation.
+//! A real installation always requires explicit confirmation.
 use super::{
     disk::{self, Mode, size},
     model::*,
@@ -23,12 +23,10 @@ pub fn view(look: &WindowStyle, m: &Model, mark: &nk_icons::Icon) -> Vec<Node> {
     let heading = look.types.style(Type::Title1, Weight::Semibold);
     let compact = m.compact;
     if m.review == Review::Confirm {
-        let question = if m.qemu {
-            "¿Instalar Nidara en el disco virtual?"
-        } else if plan.mode == Mode::Manual {
-            "¿Simular el formateo de la partición?"
-        } else {
-            "¿Simular el borrado del disco?"
+        let question = match (m.live, plan.erased) {
+            (true, true) => "¿Borrar el disco e instalar Nidara?",
+            (true, false) => "¿Instalar Nidara?",
+            (false, _) => "¿Simular el borrado del disco?",
         };
         return vec![
             nk::Column::new(
@@ -47,14 +45,17 @@ pub fn view(look: &WindowStyle, m: &Model, mark: &nk_icons::Icon) -> Vec<Node> {
                         .into(),
                     nk::Label::new(
                         "simulation",
-                        if m.qemu {
-                            "Se escribirá en /dev/vda. Esta acción no se puede deshacer."
+                        if m.live && plan.erased {
+                            "Haz antes una copia de lo que quieras guardar. Esta acción no se puede deshacer."
+                        } else if m.live {
+                            "La instalación empezará en cuanto confirmes."
                         } else {
                             "Esta simulación no modifica ningún disco."
                         },
                         small,
                     )
                     .ink(Ink::Secondary)
+                    .wrap()
                     .into(),
                     nk::Row::new(
                         "decide",
@@ -68,17 +69,19 @@ pub fn view(look: &WindowStyle, m: &Model, mark: &nk_icons::Icon) -> Vec<Node> {
                             .into(),
                             nk::Button::new(
                                 "confirm-erase",
-                                if m.qemu {
-                                    "Instalar en QEMU"
-                                } else if plan.mode == Mode::Manual {
-                                    "Simular formateo"
-                                } else {
-                                    "Simular borrado"
+                                match (m.live, plan.erased) {
+                                    (true, true) => "Borrar e instalar",
+                                    (true, false) => "Instalar",
+                                    (false, _) => "Simular borrado",
                                 },
                                 "confirm-erase",
                                 body,
                             )
-                            .appearance(nk::ButtonAppearance::Destructive)
+                            .appearance(if plan.erased {
+                                nk::ButtonAppearance::Destructive
+                            } else {
+                                nk::ButtonAppearance::Default
+                            })
                             .into(),
                         ],
                     )
@@ -123,7 +126,7 @@ pub fn view(look: &WindowStyle, m: &Model, mark: &nk_icons::Icon) -> Vec<Node> {
     )
     .gap(if compact { Space::S1 } else { Space::S2 })
     .align(Align::Center);
-    let fs = disk::filesystem(install.filesystem, install.encrypted);
+    let fs = disk::filesystem(install.encrypted);
     let subtitle = format!(
         "{} · {fs}{}",
         disk::mode_label(install.mode, drive),
@@ -259,11 +262,15 @@ fn details(
     install: &nidara_installer::InstallPlan,
 ) -> Vec<Node> {
     let small = look.types.style(Type::Small, Weight::Regular);
-    let efi = match install.mode {
-        Mode::Entire => &format!("Nueva · {} MiB · /boot", nidara_installer::ESP_MIB),
-        Mode::Alongside => "Existente · /boot · Se conserva",
-        Mode::Manual => "Por revisar en el particionado manual",
-    };
+    let efi = format!(
+        "Nueva · {} MiB · /boot{}",
+        nidara_installer::ESP_MIB,
+        if install.mode == Mode::Alongside {
+            " · La actual se conserva"
+        } else {
+            ""
+        }
+    );
     let values = [
         (
             "Origen",
@@ -271,11 +278,8 @@ fn details(
         ),
         ("Unidad", install.target.path.clone()),
         ("Espacio para Nidara", disk::capacity(plan.root_bytes)),
-        ("Partición EFI", efi.into()),
-        (
-            "Raíz (/)",
-            disk::filesystem(install.filesystem, install.encrypted),
-        ),
+        ("Partición EFI", efi),
+        ("Raíz (/)", disk::filesystem(install.encrypted).into()),
         ("Gestor de arranque", "systemd-boot".into()),
         ("Intercambio", "zram · zstd".into()),
         (
