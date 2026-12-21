@@ -39,5 +39,15 @@ features = [
 git = "https://github.com/Smithay/smithay.git"
 rev = "118e34f"
 
+# smithay-drm-extras reads EDID through libdisplay-info-rs, whose 0.3.0 release refuses the
+# system's libdisplay-info 0.4 (Arch moved to it). Until a release supports it, take the
+# bindings from Smithay/libdisplay-info-rs#21 (by a Smithay maintainer), PINNED by revision:
+# they detect 0.2, 0.3 or 0.4 at build time and keep the 0.3.0 API. Drop this block once
+# crates.io has a release that builds against 0.4.
+[patch.crates-io]
+libdisplay-info = { git = "https://github.com/PolyMeilex/libdisplay-info-rs.git", rev = "a2890463af474e4ec3f0037d54d53caba2b9f38b" }
+libdisplay-info-sys = { git = "https://github.com/PolyMeilex/libdisplay-info-rs.git", rev = "a2890463af474e4ec3f0037d54d53caba2b9f38b" }
+libdisplay-info-derive = { git = "https://github.com/PolyMeilex/libdisplay-info-rs.git", rev = "a2890463af474e4ec3f0037d54d53caba2b9f38b" }
+
 [profile.release]
 debug = "line-tables-only"
