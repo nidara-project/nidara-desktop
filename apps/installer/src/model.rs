@@ -87,13 +87,14 @@ impl Model {
     pub fn new() -> Self {
         Self {
             region: find("Europe/Madrid").unwrap().0,
-            account: super::account::Profile::sample(),
+
             ..Self::default()
         }
     }
     #[cfg(test)]
     pub fn sample() -> Self {
         let mut m = Self::new();
+        m.account = super::account::Profile::sample();
         m.storage.drives = super::disk::samples();
         m
     }
@@ -130,6 +131,10 @@ impl Model {
             && let Some(i) = fresh
             && let Some(plan) = self.storage.plan().and_then(|d| self.install_plan(&d))
         {
+            if self.account.credentials(&plan).is_err() {
+                self.enter(Account, now);
+                return;
+            }
             if plan
                 .offline_config(&inventory.base, &inventory.drives[i].target)
                 .is_ok()
@@ -234,6 +239,12 @@ impl Model {
             return;
         }
         if !self.available(step) {
+            return;
+        }
+        if self.step == Account
+            && step != Account
+            && !self.account.leave(step.index() > Account.index())
+        {
             return;
         }
         // Only unit tests can exercise the old mock layouts without a live scan.

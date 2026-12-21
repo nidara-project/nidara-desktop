@@ -41,6 +41,9 @@ fn sidebar_is_direct_and_choices_survive_navigation() {
         m.act(step.info().0, None, now);
         assert_eq!(m.step, step);
         m.act(action, Some(value), now);
+        if step == Step::Account {
+            fill_password(&mut m, "prueba", "prueba", now);
+        }
         if step == Step::Disk {
             m.act("whole", None, now);
         }
@@ -253,6 +256,11 @@ fn simulated_disk_plan_preserves_or_replaces_only_the_requested_space() {
     }
 }
 
+fn fill_password(m: &mut Model, password: &str, confirm: &str, now: Instant) {
+    for (key, value) in [("password", password), ("password-confirm", confirm)] {
+        m.act(key, Some(Value::Secret(value.to_owned().into())), now);
+    }
+}
 #[test]
 fn account_guards_navigation_and_resets_reveals() {
     let mut m = Model::sample();
@@ -261,14 +269,15 @@ fn account_guards_navigation_and_resets_reveals() {
     m.act("choose-disk", Some(Value::Index(0)), now);
     m.act("alongside", None, now);
     m.act("next", None, now);
-    for example in [1, 3] {
-        m.act("example", Some(Value::Index(example)), now);
+    m.act("change-password", None, now);
+    for (password, confirm) in [("", ""), ("clave", ""), ("clave", "otra")] {
+        fill_password(&mut m, password, confirm, now);
         for action in ["next", SidebarLayout::FORWARD, "system", "summary", "run"] {
             m.act(action, None, now);
             assert_eq!(m.step, Step::Account);
         }
     }
-    m.act("example", Some(Value::Index(2)), now);
+    fill_password(&mut m, "sol", "sol", now);
     m.act("repeat", None, now);
     assert_eq!(m.account.visible, [false, true]);
     m.act("next", None, now);

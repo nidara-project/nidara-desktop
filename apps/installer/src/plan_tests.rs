@@ -190,12 +190,12 @@ fn reject_bad_base_or_credentials_and_keep_hash_separate() {
         );
     }
     let hash = format!("$6$salt${}", "a".repeat(86));
-    assert_eq!(
+    assert!(matches!(
         p.credentials("plaintext"),
         Err(PlanError::InvalidCredential)
-    );
+    ));
     assert_eq!(
-        p.credentials(&hash).unwrap(),
+        serde_json::to_value(p.credentials(&hash).unwrap()).unwrap(),
         json!({"users":[{"username":"ana","sudo":true,"enc_password":hash}]})
     );
     assert!(
@@ -205,7 +205,10 @@ fn reject_bad_base_or_credentials_and_keep_hash_separate() {
             .contains(&hash)
     );
     p.username = "root".into();
-    assert_eq!(p.credentials(&hash), Err(PlanError::InvalidAccount));
+    assert!(matches!(
+        p.credentials(&hash),
+        Err(PlanError::InvalidAccount)
+    ));
     assert_eq!(
         p.offline_config(&base(), &p.target),
         Err(PlanError::InvalidAccount)

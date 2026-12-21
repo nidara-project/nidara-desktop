@@ -43,12 +43,12 @@ already confirmed erasing. The size floor was that bug until 2026-09-17: the dis
 `entireDiskFits` (and `manualProblems` holds a manual `/` to the same `MIN_ROOT_MIB`), and the
 throw inside `entireDiskConfig` is the last word, not the first.
 
-## Rust design preview
+## Rust installer and simulated execution
 
-`apps/installer/` is the Rust workspace member `nidara-installer`. For now it is a
-simulation with a full-width welcome and six further pages. Continue shows Region and enables the step sidebar. Its model owns the sample data and
-the simulated clock. The live preview reads hardware, but never collects real
-credentials or launches archinstall. The language choice describes the target in the summary.
+`apps/installer/` is the Rust workspace member `nidara-installer`. The seven pages
+start at a full-width welcome. Continue shows Region and enables the step sidebar.
+Hardware discovery and account credentials are real. Execution still uses the
+simulated clock and never launches archinstall. The language choice describes the target in the summary.
 The preview itself is in Spanish. Region draws the offline Natural Earth coastlines as dots
 with `DrawingArea` and places shortcut buttons in an `Overlay`. Refresh the mask and
 country-specific IANA zone points with `apps/installer/data/generate.py` (see its
@@ -81,8 +81,15 @@ recheck, explicit confirmation and offline medium preflight.
 
 Account in `apps/installer/src/account.rs` derives initials and suggests login and host
 names until each is edited. Clearing an override resumes suggestions on the next edit.
-Its reveal buttons show fixed examples only. Keep real passwords out of this model.
-Navigation after Account uses the same validation as the inline feedback.
+Start empty. Only accept `Value::Secret` from the two `PasswordEntry` fields.
+An empty or mismatched password blocks all routes forward. Below eight characters
+warn without blocking, as in the live TS installer. Reject embedded NUL, line
+breaks and inputs above libxcrypt's 511-byte limit without truncation. Leaving
+the page clears both inputs, rotates the retained field keys and hides both eyes.
+Keep only the salted SHA-512 crypt verifier in `nk::Secret`. A changed login or
+explicit password replacement invalidates it. The installer uses libxcrypt in
+process, with no password in command arguments, environment, files or reports.
+Use synthetic secrets for tests, including any VM preview.
 
 System uses the PCI display controllers from `lspci -Dnn`, including hybrid
 graphics. Only recognized NVIDIA chip families enable the Open option.
@@ -96,8 +103,8 @@ the ISO's base.json for offline archinstall 4.5. It takes a fresh target snapsho
 rejects changed identities, preview devices, live media, partitions, occupied drives,
 manual layouts, alongside and encryption. Only a whole empty disk is supported.
 Keep the XKB layout and variant for desktop setup, distinct from the console map.
-Credentials are built separately from a supplied SHA-512 crypt hash. The GUI
-does not collect or generate one. Planning does not establish that a device is safe
+The borrowed credential payload for archinstall --creds has one sudo user and
+no root password. It stays out of the config and is never written by the simulation. Planning does not establish that a device is safe
 or authorize writes. Final confirmation, media preflight and execution remain
 the responsibility of the future live integration.
 

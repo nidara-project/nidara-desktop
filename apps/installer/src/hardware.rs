@@ -501,8 +501,54 @@ mod tests {
         m.act("encryption", None, now);
         assert!(!m.storage.encrypted);
         m.act("run", None, now);
+        assert_eq!(m.step, Step::Disk);
+        m.act("account", None, now);
+        m.act("name", Some(Choice::Text("Ana".into())), now);
+        for action in ["password", "password-confirm"] {
+            m.act(
+                action,
+                Some(Choice::Secret("prueba de cuenta".to_owned().into())),
+                now,
+            );
+        }
+        m.act("run", None, now);
         assert_eq!(m.step, Step::Summary);
         m
+    }
+    #[test]
+    fn only_creds_carries_the_verifier_and_renaming_requires_a_new_password() {
+        let now = Instant::now();
+        let mut m = review(now);
+        let disk = m.storage.plan().unwrap();
+        let plan = m.install_plan(&disk).unwrap();
+        let creds = serde_json::to_value(m.account.credentials(&plan).unwrap()).unwrap();
+        let user = &creds["users"][0];
+        let hash = user["enc_password"].as_str().unwrap();
+        assert!(hash.starts_with("$6$"));
+        assert_eq!(user["username"], "ana");
+        assert_eq!(user["sudo"], true);
+        assert!(creds.get("root_enc_password").is_none());
+        assert!(!creds.to_string().contains("prueba de cuenta"));
+        let config = plan
+            .offline_config(&inventory(blank()).base, &disk.drive.target)
+            .unwrap();
+        for public in [
+            format!("{plan:?}"),
+            config.to_string(),
+            m.installation.report(),
+        ] {
+            assert!(!public.contains(hash) && !public.contains("prueba de cuenta"));
+        }
+        m.act("edit", Some(Choice::Index(Step::Account.index())), now);
+        m.act("hostname", Some(Choice::Text("equipo".into())), now);
+        m.act("next", None, now);
+        assert_eq!(m.step, Step::Summary);
+        assert!(m.account.credentials(&plan).is_ok());
+        m.act("edit", Some(Choice::Index(Step::Account.index())), now);
+        m.act("username", Some(Choice::Text("bea".into())), now);
+        m.act("next", None, now);
+        assert_eq!(m.step, Step::Account);
+        assert!(m.account.credentials(&plan).is_err());
     }
     #[test]
     fn recheck_uses_new_identity_and_requires_valid_base_and_same_gpu() {

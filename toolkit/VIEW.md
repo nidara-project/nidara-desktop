@@ -2157,7 +2157,9 @@ The input method receives the password hint and an empty surrounding text.
 The reader gets the password role and focus action. Paste replies are bound to
 the current control and revision. Copy and cut are unavailable. The app
 receives a `Value::Secret` when the value changes. This payload is redacted
-in Debug and excluded from serialization. The gallery's Text field page
+in Debug and excluded from serialization. `nk::Secret::from(owned_string)` moves
+an existing sensitive string into the same wipe-on-drop container without
+cloning it. This cannot clear earlier copies. The gallery's Text field page
 demonstrates the control.
 
 `.submit(label, action)` puts a button inside the field, at its end (#1195): the pointer's

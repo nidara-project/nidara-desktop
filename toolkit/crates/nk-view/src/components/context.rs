@@ -6,6 +6,14 @@ use crate::{Placed, Role, TextCache};
 #[derive(Clone, Default, PartialEq)]
 pub struct Secret(String);
 
+/// Move an owned sensitive string into the same redacted, wipe-on-drop
+/// container used by password fields. This does not erase any earlier copies.
+impl From<String> for Secret {
+    fn from(value: String) -> Self {
+        Self(value)
+    }
+}
+
 impl Secret {
     pub fn as_str(&self) -> &str {
         &self.0

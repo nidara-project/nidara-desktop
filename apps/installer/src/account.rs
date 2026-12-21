@@ -1,8 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Profile preview. Only fixed examples can be revealed, never user credentials.
-use nk::{Ink, Node, Padding, Space, Type, Value, Weight, WindowStyle, prelude::*};
+//! Only the two live fields hold plaintext. On departure keep the verifier alone.
+use super::credentials;
+use nidara_installer::{Credentials, InstallPlan, PlanError};
+use nk::{Ink, Node, Padding, Secret, Space, Type, Value, Weight, WindowStyle, prelude::*};
+
 use unicode_segmentation::UnicodeSegmentation;
 
+const ENTER_PASSWORD: &str = "Escribe una contraseña";
+const CONFIRM_PASSWORD: &str = "Repite la contraseña";
 const COLORS: [[u8; 3]; 6] = [
     [54, 90, 175],
     [122, 68, 177],
@@ -11,7 +16,6 @@ const COLORS: [[u8; 3]; 6] = [
     [23, 115, 91],
     [39, 105, 143],
 ];
-const EXAMPLES: [&str; 4] = ["Coinciden", "Vacías", "Corta", "Distintas"];
 #[derive(Default)]
 pub struct Profile {
     pub name: String,
@@ -22,7 +26,11 @@ pub struct Profile {
     color: usize,
     pub expanded: bool,
     pub visible: [bool; 2],
-    example: usize,
+    fields: [Secret; 2],
+    hash: Option<Secret>,
+    failed: bool,
+    revision: u64,
+    pub focus: Option<String>,
 }
 pub fn summary(name: &str, login: &str) -> String {
     match name.trim() {
@@ -31,9 +39,11 @@ pub fn summary(name: &str, login: &str) -> String {
     }
 }
 impl Profile {
+    #[cfg(test)]
     pub fn sample() -> Self {
         let mut p = Self::default();
         p.rename("Laura García".into());
+        p.hash = credentials::hash(&Secret::from("ejemplo de prueba".to_owned()));
         p
     }
     fn initials(&self) -> String {
@@ -93,13 +103,69 @@ impl Profile {
         }
     }
     pub fn problem(&self) -> Option<&'static str> {
-        nidara_installer::account_problem(&self.username, &self.hostname).or(match self.example {
-            1 => Some("Faltan las contraseñas de ejemplo"),
-            3 => Some("Las contraseñas no coinciden"),
-            _ => None,
-        })
+        if let Some(reason) = nidara_installer::account_problem(&self.username, &self.hostname) {
+            return Some(reason);
+        }
+        if self.hash.is_some() {
+            return None;
+        }
+        let password = self.fields[0].as_str();
+        if self.failed {
+            Some("No se pudo preparar la contraseña. Vuelve a escribirla.")
+        } else if password.is_empty() {
+            Some(ENTER_PASSWORD)
+        } else if password.len() > credentials::MAX_BYTES {
+            Some("La contraseña supera el límite de 511 bytes.")
+        } else if password.contains(['\0', '\n', '\r']) {
+            Some("La contraseña contiene caracteres no admitidos.")
+        } else if self.fields[1].as_str().is_empty() {
+            Some(CONFIRM_PASSWORD)
+        } else if self.fields[0] != self.fields[1] {
+            Some("Las contraseñas no coinciden")
+        } else {
+            None
+        }
+    }
+
+    fn clear_fields(&mut self) {
+        self.fields = Default::default();
+        self.visible = [false; 2];
+        self.focus = None;
+        self.failed = false;
+        self.revision = self.revision.wrapping_add(1);
+    }
+    pub fn leave(&mut self, forward: bool) -> bool {
+        let valid = self.problem().is_none();
+        if forward && !valid {
+            return false;
+        }
+        if self.hash.is_none() && valid {
+            self.hash = credentials::hash(&self.fields[0]);
+            if self.hash.is_none() && forward {
+                self.failed = true;
+                self.visible = [false; 2];
+                return false;
+            }
+        }
+        self.clear_fields();
+        true
+    }
+    pub fn credentials<'a>(&'a self, plan: &'a InstallPlan) -> Result<Credentials<'a>, PlanError> {
+        if self.username != plan.username {
+            return Err(PlanError::InvalidAccount);
+        }
+        plan.credentials(
+            self.hash
+                .as_ref()
+                .ok_or(PlanError::InvalidCredential)?
+                .as_str(),
+        )
+    }
+    fn field_key(&self, i: usize) -> String {
+        format!("password/{}/{i}", self.revision)
     }
     pub fn act(&mut self, key: &str, v: Option<Value>) -> bool {
+        let old_user = self.username.clone();
         match (key, v) {
             ("name", Some(Value::Text(s))) => self.rename(s),
             ("username", Some(Value::Text(s))) => {
@@ -113,15 +179,32 @@ impl Profile {
             }
             ("avatar", _) => self.color = (self.color + 1) % COLORS.len(),
             ("options", _) => self.expanded = !self.expanded,
-            ("example", Some(Value::Index(n))) if n < EXAMPLES.len() => {
-                self.example = n;
-                self.visible = [false; 2];
+            ("change-password", _) if self.hash.is_some() => {
+                self.hash = None;
+                self.clear_fields();
             }
-            ("reveal" | "repeat", _) if self.example != 1 => {
+            ("password" | "password-confirm", Some(Value::Secret(secret)))
+                if self.hash.is_none() =>
+            {
+                let i = usize::from(key == "password-confirm");
+                self.failed = false;
+                if secret.as_str().is_empty() {
+                    self.visible[i] = false;
+                }
+                self.fields[i] = secret;
+            }
+            ("reveal" | "repeat", _) if self.hash.is_none() => {
                 let i = usize::from(key == "repeat");
-                self.visible[i] = !self.visible[i];
+                if !self.fields[i].as_str().is_empty() {
+                    self.visible[i] = !self.visible[i];
+                    self.focus = Some(self.field_key(i));
+                }
             }
             _ => return false,
+        }
+        if old_user != self.username && self.hash.is_some() {
+            self.hash = None;
+            self.clear_fields();
         }
         true
     }
@@ -211,90 +294,50 @@ fn avatar(look: &WindowStyle, p: &Profile, d: f64) -> Node {
 }
 fn password(look: &WindowStyle, p: &Profile, i: usize) -> Node {
     let key = ["reveal", "repeat"][i];
-    let label = ["Contraseña", "Repite la contraseña"][i];
+    let label = ["Contraseña", "Confirmación"][i];
+    let action = ["password", "password-confirm"][i];
     let visible = p.visible[i];
-    let example = match (p.example, i) {
-        (1, _) => "",
-        (2, _) => "sol",
-        (3, 1) => "Nube-de-abril-24",
-        _ => "Nube-de-abril-42",
-    };
-    let text = if example.is_empty() {
-        label.into()
-    } else if visible {
-        example.into()
-    } else {
-        "•".repeat(example.len())
-    };
     let hint = format!(
-        "{} {} de ejemplo",
+        "{} {}",
         if visible { "Ocultar" } else { "Mostrar" },
-        if i == 0 {
-            "contraseña"
-        } else {
-            "confirmación"
-        }
+        label.to_lowercase()
     );
     let eye = nk::Button::with_child(
         key,
         &hint,
         key,
-        nk::Row::new(
-            format!("{key}/box"),
-            vec![
-                nk::Image::new(
-                    format!("{key}/icon"),
-                    if visible {
-                        "nd-view-conceal"
-                    } else {
-                        "nd-view-reveal"
-                    },
-                    16.,
-                )
-                .into(),
-            ],
-        )
-        .align(nk::Align::Center)
-        .justify(nk::Justify::Center),
+        nk::Image::new(
+            format!("{key}/icon"),
+            if visible {
+                "nd-view-conceal"
+            } else {
+                "nd-view-reveal"
+            },
+            16.,
+        ),
     )
     .width(34.)
     .height(34.)
-    .enabled(!example.is_empty())
+    .enabled(!p.fields[i].as_str().is_empty())
     .tooltip(hint);
-    nk::Group::new(
-        format!("{key}/group"),
-        nk::Row::new(
-            format!("{key}/line"),
-            vec![
-                nk::Column::new(format!("{key}/space"), vec![])
-                    .width(34.)
-                    .into(),
-                nk::Row::new(
-                    format!("{key}/center"),
-                    vec![
-                        nk::Label::new(
-                            format!("{key}/text"),
-                            text,
-                            look.types.style(Type::Body, Weight::Regular),
-                        )
-                        .ink(if example.is_empty() {
-                            Ink::Dim
-                        } else {
-                            Ink::Primary
-                        })
-                        .into(),
-                    ],
-                )
-                .justify(nk::Justify::Center)
-                .grow()
+    let controls = nk::Row::new(
+        format!("{key}/controls"),
+        vec![
+            nk::PasswordEntry::new(p.field_key(i), label, action)
+                .revealed(visible)
+                .width(174.)
                 .into(),
-                eye.into(),
-            ],
-        )
-        .align(nk::Align::Center)
-        .padding(Padding::symmetric(Space::S1, Space::S1)),
+            eye.into(),
+        ],
     )
-    .width(370.)
+    .align(nk::Align::Center)
+    .gap(Space::S1);
+    nk::ListRow::new(
+        format!("{key}/row"),
+        label,
+        look.types.style(Type::Body, Weight::Regular),
+    )
+    .trailing(controls)
     .into()
 }
 pub fn view(look: &WindowStyle, p: &Profile, compact: bool, encrypted: bool) -> Vec<Node> {
@@ -324,48 +367,62 @@ pub fn view(look: &WindowStyle, p: &Profile, compact: bool, encrypted: bool) -> 
             .centered(body.clone())
             .width(370.)
             .into(),
-        password(look, p, 0),
-        password(look, p, 1),
     ];
-    let problem = p.problem();
-    let short = p.example == 2;
-    let hint = problem.unwrap_or(if short {
-        "Contraseña corta · Coinciden"
-    } else {
-        "Contraseña fuerte · Coinciden"
-    });
-    let ink = if problem.is_some() {
-        Ink::Danger
-    } else if short {
-        Ink::Warning
-    } else {
-        Ink::Success
-    };
     let small = look.types.style(Type::Small, Weight::Regular);
-    let mut feedback = vec![];
-    if problem.is_none() {
-        for i in 0..4 {
-            feedback.push(
-                nk::Label::new(format!("strength/{i}"), "━", small.clone())
-                    .ink(if short && i > 0 { Ink::Dim } else { ink })
-                    .into(),
-            );
-        }
-    }
-    feedback.push(
-        nk::Label::new("feedback", hint, small.clone())
-            .ink(if problem.is_some() {
-                ink
-            } else {
-                Ink::Secondary
-            })
-            .wrap()
+    if p.hash.is_some() {
+        nodes.push(
+            nk::Group::new(
+                "saved-password",
+                nk::ListRow::new("saved", "Contraseña configurada", body.clone()).trailing(
+                    nk::Button::new(
+                        "change-password",
+                        "Cambiar",
+                        "change-password",
+                        body.clone(),
+                    ),
+                ),
+            )
+            .width(370.)
             .into(),
-    );
+        );
+    } else {
+        nodes.push(
+            nk::Group::new(
+                "passwords",
+                nk::Column::new(
+                    "password-fields",
+                    vec![password(look, p, 0), password(look, p, 1)],
+                ),
+            )
+            .width(370.)
+            .into(),
+        );
+    }
+    let untouched = p.name.is_empty()
+        && p.username.is_empty()
+        && !p.manual_user
+        && p.fields[0].as_str().is_empty();
+    let (hint, ink) = match p.problem() {
+        _ if untouched => (
+            "Elige un usuario y una contraseña para iniciar sesión.",
+            Ink::Secondary,
+        ),
+        Some(msg @ (ENTER_PASSWORD | CONFIRM_PASSWORD)) => (msg, Ink::Secondary),
+        Some(msg) => (msg, Ink::Danger),
+        None if p.hash.is_some() => (
+            "La contraseña se conserva al editar otros ajustes.",
+            Ink::Secondary,
+        ),
+        None if p.fields[0].as_str().chars().count() < 8 => (
+            "Coinciden · Se recomiendan al menos 8 caracteres.",
+            Ink::Warning,
+        ),
+        None => ("Las contraseñas coinciden", Ink::Success),
+    };
     nodes.push(
-        nk::Row::new("strength", feedback)
-            .gap(Space::S1)
-            .align(nk::Align::Center)
+        nk::Label::new("feedback", hint, small.clone())
+            .ink(ink)
+            .wrap()
             .into(),
     );
     if encrypted {
@@ -418,20 +475,6 @@ pub fn view(look: &WindowStyle, p: &Profile, compact: bool, encrypted: bool) -> 
                 )
                 .into(),
         );
-        nodes.push(
-            nk::ListRow::new("examples", "Contraseñas de ejemplo", body)
-                .trailing(
-                    nk::DropDown::new(
-                        "example",
-                        "Contraseñas de ejemplo",
-                        "example",
-                        EXAMPLES.iter().map(|s| s.to_string()).collect(),
-                        p.example,
-                    )
-                    .width(130.),
-                )
-                .into(),
-        );
     }
     nodes
 }
@@ -467,6 +510,36 @@ mod tests {
         }
         assert_eq!(p.color, 0);
     }
+    #[test]
+    fn leaving_clears_the_two_secrets_and_rotates_the_widget_keys() {
+        let mut p = Profile::default();
+        p.rename("Ana".into());
+        let key = p.field_key(0);
+        assert!(!p.act("password", Some(Value::Text("ordinary".into()))));
+        for action in ["password", "password-confirm"] {
+            p.act(
+                action,
+                Some(Value::Secret("  válida ñ  ".to_owned().into())),
+            );
+        }
+        p.act("reveal", None);
+        assert!(p.visible[0]);
+        assert!(p.leave(true));
+        assert!(p.hash.is_some());
+        assert!(p.fields.iter().all(|s| s.as_str().is_empty()));
+        assert_ne!(p.field_key(0), key);
+        assert!(!p.visible[0] && p.focus.is_none());
+        p.act("change-password", None);
+        assert!(p.hash.is_none() && !p.leave(true));
+        p.act(
+            "password",
+            Some(Value::Secret("incompleta".to_owned().into())),
+        );
+        assert!(p.leave(false));
+        assert!(p.fields.iter().all(|s| s.as_str().is_empty()));
+        assert!(p.problem().is_some());
+    }
+
     #[test]
     fn invalid_logins_and_hosts_are_blocked() {
         let mut p = Profile::sample();

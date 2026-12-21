@@ -2,6 +2,7 @@
 //! Independent, simulated Rust front end. The ISO still ships the GJS installer.
 mod account;
 mod atlas;
+mod credentials;
 mod disk;
 mod hardware;
 mod installation;
@@ -78,6 +79,9 @@ impl WindowModel for Preview {
         if std::mem::take(&mut self.reset_scroll) {
             host.set_navigation_visible(!matches!(m.step, Step::Welcome | Step::Run));
             host.to_top();
+        }
+        if let Some(key) = m.account.focus.take() {
+            host.focus_first_under(key);
         }
         let compact = size.1 < 660;
         let mut changed = scanned || m.compact != compact || m.reduced != reduced;

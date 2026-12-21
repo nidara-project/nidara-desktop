@@ -2,6 +2,19 @@
 //! Pure offline planning. No device discovery, IO, passwords or execution.
 use serde_json::{Value, json};
 
+/// Borrow the already protected hash until the backend writes --creds.
+/// Never attach this payload to the plan, diagnostics or the normal config.
+#[derive(serde::Serialize)]
+pub struct Credentials<'a> {
+    users: [User<'a>; 1],
+}
+#[derive(serde::Serialize)]
+struct User<'a> {
+    username: &'a str,
+    sudo: bool,
+    enc_password: &'a str,
+}
+
 const RESERVED: &[&str] = &[
     "root",
     "daemon",
@@ -323,8 +336,8 @@ impl InstallPlan {
         Ok(config)
     }
 
-    /// Only the future credential collector supplies a crypt hash. No root password.
-    pub fn credentials(&self, hash: &str) -> Result<Value, PlanError> {
+    /// A single administrative user. Leave the root password unset.
+    pub fn credentials<'a>(&'a self, hash: &'a str) -> Result<Credentials<'a>, PlanError> {
         if account_problem(&self.username, &self.hostname).is_some() {
             return Err(PlanError::InvalidAccount);
         }
@@ -340,7 +353,13 @@ impl InstallPlan {
         {
             return Err(PlanError::InvalidCredential);
         }
-        Ok(json!({"users":[{"username":self.username,"sudo":true,"enc_password":hash}]}))
+        Ok(Credentials {
+            users: [User {
+                username: &self.username,
+                sudo: true,
+                enc_password: hash,
+            }],
+        })
     }
 }
 
