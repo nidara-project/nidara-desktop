@@ -1080,6 +1080,9 @@ in an `Window`, in `nk::run_window` and on a shell surface, with no identifier t
 - **Optional pointer input.** Attach `.on_input(callback)` to a painted area for local
   `DrawingInput` hover, leave, press, captured drag, release and wheel events in logical
   pixels. Queue changes for `WindowModel::update_window`. Hover can repeat on layout.
+  Set `.cursors(hover, captured)` with `nk::CursorShape` for direct manipulation.
+  Window pages request the text cursor for editable fields. The Wayland surface
+  uses the pointer-enter serial and leaves popups and layers to their own cursor.
   Supply keyboard and reader equivalents with ordinary controls. The installer map in
   `apps/installer/src/atlas.rs` combines this with `Canvas::polygon` (even-odd rings).
 - **Repaint.** The painter runs whenever the window paints and must draw the same for the same

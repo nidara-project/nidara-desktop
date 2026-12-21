@@ -37,7 +37,7 @@ pub use scrollbar::ScrollbarStyle;
 mod auxiliary;
 pub use auxiliary::AuxiliaryWindow;
 mod window_loop;
-pub use nk_wayland::CloseRequest;
+pub use nk_wayland::{CloseRequest, CursorShape};
 pub use window_loop::{ActivationRequest, WindowModel, WindowOptions, run_window};
 mod transient;
 pub use transient::{TransientGroup, TransientRequest};

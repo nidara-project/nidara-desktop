@@ -1348,6 +1348,7 @@ impl Window {
         window: &mut Surface,
         mut rebuild: impl FnMut(&Self) -> WindowContent,
     ) -> Result<()> {
+        window.set_root_cursor(page_ref!(self).cursor());
         let mut convergence = std::mem::take(&mut self.convergence);
         let result = convergence.run(|again| {
             self.commit_once(window)?;

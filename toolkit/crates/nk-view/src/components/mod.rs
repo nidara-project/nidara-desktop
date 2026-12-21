@@ -292,6 +292,13 @@ pub trait Component: Any {
     fn step_value(&self, _cx: &mut Input<'_>, _value: f64) {}
     fn pointer_motion(&self, _cx: &mut Input<'_>, _at: (f64, f64)) {}
     fn pointer_leave(&self, _cx: &mut Input<'_>) {}
+    fn cursor(&self, _captured: bool) -> crate::CursorShape {
+        if self.edit_behavior().is_some() || self.owner_edits() {
+            crate::CursorShape::Text
+        } else {
+            crate::CursorShape::Default
+        }
+    }
     fn edit_behavior(&self) -> Option<Edit> {
         None
     }

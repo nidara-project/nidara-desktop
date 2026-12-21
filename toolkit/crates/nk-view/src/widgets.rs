@@ -1404,8 +1404,23 @@ impl DrawingArea {
                 description: String::new(),
                 size,
                 painter: crate::Painter::new(paint),
+                cursors: None,
             }),
         ))
+    }
+    /// Set the hover and captured-drag cursors of an interactive drawing.
+    pub fn cursors(self, hover: crate::CursorShape, drag: crate::CursorShape) -> Self {
+        self.map(|mut n| {
+            let part = match &mut n.kind {
+                Kind::Drawing(d) => Some(d.part.as_mut()),
+                Kind::Control(c) => c.part.as_deref_mut(),
+                _ => None,
+            };
+            if let Some(Part::Painted(p)) = part {
+                p.cursors = Some((hover, drag));
+            }
+            n
+        })
     }
     /// Opt in to local pointer input. Drain queued events in WindowModel::update_window.
     /// Provide ordinary keyboard and reader controls for the same choices.

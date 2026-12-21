@@ -91,6 +91,8 @@ pub struct Painted {
     pub size: (f64, f64),
     #[serde(skip)]
     pub painter: Painter,
+    #[serde(skip)]
+    pub cursors: Option<(crate::CursorShape, crate::CursorShape)>,
 }
 
 impl Painted {
@@ -106,6 +108,12 @@ impl Painted {
     }
 }
 impl Component for Painted {
+    fn cursor(&self, captured: bool) -> crate::CursorShape {
+        self.cursors
+            .map_or(crate::CursorShape::Default, |(hover, drag)| {
+                if captured { drag } else { hover }
+            })
+    }
     fn pointer_motion(&self, cx: &mut Input<'_>, at: (f64, f64)) {
         self.point(cx, at, DrawingInput::Hover);
     }
