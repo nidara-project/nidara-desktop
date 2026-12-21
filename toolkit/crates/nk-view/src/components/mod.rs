@@ -109,7 +109,7 @@ pub use cropper::{Crop, CropArea, Cropper};
 pub(crate) use level_bar::Level;
 pub use level_bar::{LevelBar, LevelMarks};
 pub use link::Link;
-pub use painted::{DrawingAreaFrame, Painted, Painter};
+pub use painted::{DrawingAreaFrame, DrawingInput, Painted, Painter};
 pub use paned::Divider;
 pub use picture::Picture;
 pub use picture_grid::{PictureGrid, PictureTile};

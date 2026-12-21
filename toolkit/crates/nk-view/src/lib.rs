@@ -8,8 +8,8 @@
 pub mod components;
 pub use components::{ArrangementItem, ArrangementProjection};
 pub use components::{
-    DrawingAreaFrame, ListSource, Painter, RowInfo, SortOrder, TableColumn, TableRow, TableSort,
-    TableSource,
+    DrawingAreaFrame, DrawingInput, ListSource, Painter, RowInfo, SortOrder, TableColumn, TableRow,
+    TableSort, TableSource,
 };
 pub mod diagnostics;
 pub mod transition;

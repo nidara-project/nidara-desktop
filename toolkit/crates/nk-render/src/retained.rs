@@ -11,6 +11,7 @@ pub(crate) enum Command {
     Around(Rect, Rect, f64, Color),
     Ring(Rect, f64, f64, Color),
     RingCorners(Rect, [f64; 4], f64, Color),
+    Polygon(Vec<Vec<(f64, f64)>>, Color),
     Line(Vec<(f64, f64)>, f64, Color),
     Arc((f64, f64), f64, f64, f64, f64, Color),
     Glyphs(GlyphRun, (f32, f32), Color),
@@ -35,6 +36,7 @@ impl Command {
             Self::RingCorners(r, radii, width, color) => {
                 canvas.rounded_ring_corners(*r, *radii, *width, *color);
             }
+            Self::Polygon(rings, color) => canvas.polygon(rings, *color),
             Self::Line(points, width, color) => canvas.polyline(points, *width, *color),
             Self::Arc(center, radius, width, start, fraction, color) => {
                 canvas.arc(*center, *radius, *width, *start, *fraction, *color);

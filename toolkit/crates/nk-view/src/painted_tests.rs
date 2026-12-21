@@ -213,3 +213,31 @@ fn a_reader_hears_an_image_with_its_name_and_description_unless_a_control_holds_
         "the control is what is said"
     );
 }
+
+#[test]
+fn interactive_slot_gets_local_coordinates_scroll_and_captured_drag() {
+    use DrawingInput::*;
+    let events = Rc::new(RefCell::new(Vec::new()));
+    let output = events.clone();
+    let area = DrawingArea::painted("slot", "Canvas", (120., 60.), |_, _| {})
+        .on_input(move |event| output.borrow_mut().push(event));
+    let mut state = laid(&page(area), (240., 200.), 1.);
+    let [x, y, w, _] = state.rect(&"slot".into()).unwrap();
+    let now = Instant::now();
+    state.pointer_motion(x + 9., y + 10.);
+    assert!(state.scroll(crate::state::ScrollBy::Pixels(15.)));
+    state.button(true, now);
+    state.pointer_motion(x + w + 8., y + 10.);
+    state.button(false, now);
+    let events = events.borrow();
+    for event in [
+        Hover(9., 10.),
+        Scroll(15.),
+        Press(9., 10.),
+        Drag(w + 8., 10.),
+        Leave,
+        Release(w + 8., 10.),
+    ] {
+        assert!(events.contains(&event), "{event:?} in {events:?}");
+    }
+}

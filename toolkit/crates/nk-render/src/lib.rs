@@ -425,6 +425,26 @@ impl Canvas {
         self.context.set_paint(color);
         self.context.stroke_path(&path);
     }
+    /// Fill closed rings using even-odd parity, including holes.
+    pub fn polygon(&mut self, rings: &[Vec<(f64, f64)>], color: Color) {
+        if self.record(None, || Command::Polygon(rings.to_vec(), color)) {
+            return;
+        }
+        let mut path = BezPath::new();
+        for ring in rings {
+            if let Some((first, rest)) = ring.split_first() {
+                path.move_to(*first);
+                for p in rest {
+                    path.line_to(*p);
+                }
+                path.close_path();
+            }
+        }
+        self.context.set_fill_rule(Fill::EvenOdd);
+        self.context.set_paint(color);
+        self.context.fill_path(&path);
+        self.context.set_fill_rule(Fill::NonZero);
+    }
     pub fn caret(&mut self, mut r: Rect, color: Color) {
         // Exactly one physical pixel at every fractional scale.
         r.x = ((r.x as f64 * self.scale).round() / self.scale) as f32;
@@ -776,6 +796,20 @@ mod tests {
         assert_eq!(renderer_coords(&run), [0, 8192]);
     }
 
+    #[test]
+    fn polygon_closes_rings_and_preserves_holes() {
+        let mut c = Canvas::new(12, 12, 1.);
+        c.polygon(
+            &[
+                vec![(1., 1.), (11., 1.), (11., 11.), (1., 11.)],
+                vec![(4., 4.), (8., 4.), (8., 8.), (4., 8.)],
+            ],
+            Color::WHITE,
+        );
+        let pixels = c.finish();
+        let alpha = |x: usize, y: usize| pixels[(y * 12 + x) * 4 + 3];
+        assert_eq!((alpha(0, 0), alpha(2, 2), alpha(6, 6)), (0, 255, 0));
+    }
     #[test]
     fn dots_land_on_whole_physical_pixels() {
         for scale in [1., 1.25, 1.5, 2.] {

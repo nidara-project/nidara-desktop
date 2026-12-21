@@ -1407,6 +1407,25 @@ impl DrawingArea {
             }),
         ))
     }
+    /// Opt in to local pointer input. Drain queued events in WindowModel::update_window.
+    /// Provide ordinary keyboard and reader controls for the same choices.
+    pub fn on_input(self, receive: impl Fn(crate::DrawingInput) + 'static) -> Self {
+        self.map(|mut n| {
+            if let Kind::Drawing(d) = &mut n.kind
+                && let Part::Painted(p) = d.part.as_mut()
+            {
+                p.painter.1 = Some(std::rc::Rc::new(receive));
+                let mut control =
+                    Node::control(n.key.clone(), p.name.clone(), "", *d.child.clone())
+                        .pointer_only();
+                if let Kind::Control(c) = &mut control.kind {
+                    c.part = Some(d.part.clone());
+                }
+                n.kind = control.kind;
+            }
+            n
+        })
+    }
     /// What a reader is told after a painted slot's name: what a chart shows, in words.
     pub fn description(self, text: impl Into<String>) -> Self {
         self.map(|mut n| {
