@@ -36,6 +36,8 @@ def close_box(a, b):
 def correlate(kit, nodes, findings):
     """Match only unambiguous boxes. Keep unmatched visible controls inspectable."""
     candidates = visibility.controls(nodes)
+    # A disabled control takes no focus and offers no action: any node on show may be it.
+    shown = [n for n in nodes if 'showing' in n['states']]
     matches = {}
     pending = []
     for view, items in kit['views'].items():
@@ -45,7 +47,8 @@ def correlate(kit, nodes, findings):
                 continue
             if min(item['visible'][2:]) <= 0:
                 continue
-            hits = [n for n in candidates if close_box(item['box'], n['box'])
+            pool = candidates if item.get('enabled', True) else shown
+            hits = [n for n in pool if close_box(item['box'], n['box'])
                     or close_box(item['visible'], n['box'])]
             pending.append((item, hits))
             for n in hits:

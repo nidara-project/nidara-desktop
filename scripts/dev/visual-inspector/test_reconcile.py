@@ -52,6 +52,13 @@ class Compare(unittest.TestCase):
         r.correlate(kit(control(), control()), [node()], findings)
         self.assertEqual([x['code'] for x in findings], ['ambiguous-control']*2)
 
+    def test_a_disabled_control_pairs_with_a_node_that_offers_nothing(self):
+        findings, inert = [], dict(node(), actions=[])
+        r.correlate(kit(control(enabled=False)), [inert], findings)
+        self.assertEqual(findings, [])
+        r.correlate(kit(control()), [dict(inert)], findings)
+        self.assertEqual([x['code'] for x in findings], ['kit-only'])
+
     def test_missing_and_decorative(self):
         findings = []
         r.correlate(kit(control(), control(presentation=True), control(visible=None)), [], findings)
