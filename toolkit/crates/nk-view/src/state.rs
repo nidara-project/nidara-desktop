@@ -1036,6 +1036,16 @@ impl ViewState {
     pub fn text(&self) -> &TextCache {
         &self.text
     }
+    pub(crate) fn cursor(&self) -> crate::CursorShape {
+        let captured = self.captured();
+        captured
+            .or_else(|| self.hover())
+            .and_then(|k| self.index(k))
+            .and_then(|i| self.placed[i].part())
+            .map_or(crate::CursorShape::Default, |p| {
+                p.component().cursor(captured.is_some())
+            })
+    }
     pub fn hover(&self) -> Option<&Key> {
         self.hover.as_ref()
     }
@@ -3260,7 +3270,7 @@ impl ViewState {
                     canvas.clip(rect(&visible));
                     canvas.rounded_rect(
                         rect(&p.rect),
-                        tokens.group_radius.min(p.rect[2].min(p.rect[3]) / 2.),
+                        crate::Group::CORNER.of(p.rect[2], p.rect[3], &tokens.radii),
                         ink(tokens.look.surface),
                     );
                     canvas.pop_clip();

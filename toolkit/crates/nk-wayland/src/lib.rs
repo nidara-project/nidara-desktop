@@ -591,6 +591,7 @@ pub struct Surface {
     /// every enter. Without it a surface shows whatever the last client left there — a
     /// drag's "+" stayed over the dock after the drop until the pointer left it.
     cursor_shape: Option<wp_cursor_shape_manager_v1::WpCursorShapeManagerV1>,
+    cursor_enter: Option<(u32, CursorShape)>,
     cursor_device: Option<wp_cursor_shape_device_v1::WpCursorShapeDeviceV1>,
     text_manager: Option<zwp_text_input_manager_v3::ZwpTextInputManagerV3>,
     text: Option<zwp_text_input_v3::ZwpTextInputV3>,
@@ -651,6 +652,9 @@ pub struct Surface {
     skip_material: bool,
     capabilities: Capabilities,
 }
+/// Standard pointer shapes supported by the surface's cursor protocol.
+pub use wp_cursor_shape_device_v1::Shape as CursorShape;
+
 impl Surface {
     /// Update the caller's translated title on an existing xdg toplevel.
     pub fn set_title(&mut self, title: &str) -> Result<()> {
@@ -732,6 +736,18 @@ impl Surface {
             self.redraw();
         }
         Ok(changed)
+    }
+    /// Change the root cursor only while focused. The protocol requires the
+    /// serial from pointer enter, even after subsequent key/button events.
+    pub fn set_root_cursor(&mut self, shape: CursorShape) {
+        if self.root_pointer_position().is_some()
+            && let Some((serial, current)) = &mut self.cursor_enter
+            && *current != shape
+            && let Some(d) = &self.cursor_device
+        {
+            d.set_shape(*serial, shape);
+            *current = shape;
+        }
     }
     /// Latest pointer focus on the root surface, in root-local logical coordinates.
     /// Modal menu filtering does not freeze this state. Query before closing a
@@ -1813,6 +1829,7 @@ fn run_inner(
         data_manager: None,
         cursor_shape: None,
         cursor_device: None,
+        cursor_enter: None,
         data: None,
         offers: Vec::new(),
         selection: None,
@@ -2611,6 +2628,7 @@ impl Dispatch<wl_seat::WlSeat, ()> for Surface {
                     w.pointer = Some(p.get_pointer(q, ()));
                 }
             } else if let Some(p) = w.pointer.take() {
+                w.cursor_enter = None;
                 if let Some(d) = w.cursor_device.take() {
                     d.destroy();
                 }
@@ -2764,6 +2782,7 @@ impl Dispatch<wl_pointer::WlPointer, ()> for Surface {
                 surface_y,
             } => {
                 w.serial = serial;
+                w.cursor_enter = Some((serial, CursorShape::Default));
                 if let (Some(m), Some(p)) = (&w.cursor_shape, &w.pointer) {
                     w.cursor_device
                         .get_or_insert_with(|| m.get_pointer(p, q, ()))
@@ -2781,6 +2800,7 @@ impl Dispatch<wl_pointer::WlPointer, ()> for Surface {
                 w.pointer_motion(surface_x, surface_y);
             }
             wl_pointer::Event::Leave { .. } => {
+                w.cursor_enter = None;
                 w.detents = [None; 2];
                 if let Some(id) = w.pointer_popup.take() {
                     w.events.push(Event::PopupOverlay {

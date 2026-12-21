@@ -266,6 +266,10 @@ pub struct Scroll {
     /// below it.
     #[serde(default)]
     pub floating: f64,
+    /// The child is at least as tall as the region, so a column in it can centre or spread
+    /// what it holds while it fits and still scrolls once it does not.
+    #[serde(default)]
+    pub fill: bool,
     /// When its chosen entry changes (a sidebar's page), the region brings it into view by
     /// as little as shows it, as keyboard focus does: a page opened from elsewhere (a link,
     /// back and forward, a launch on a page) is never chosen out of sight.
@@ -996,6 +1000,7 @@ impl Node {
             Kind::Scroll(Scroll {
                 child: Box::new(child),
                 floating: 0.,
+                fill: false,
                 follows_choice: false,
             }),
         )
@@ -1833,6 +1838,13 @@ impl Node {
     pub(crate) fn wash(mut self, w: Wash) -> Self {
         if let Kind::Control(c) = &mut self.kind {
             c.configure(crate::components::Configure::Wash(w));
+        }
+        self
+    }
+    /// A control that is a group's whole child: a card the person chooses (`nk::Group`).
+    pub(crate) fn card(mut self) -> Self {
+        if let Kind::Control(c) = &mut self.kind {
+            c.configure(crate::components::Configure::Card);
         }
         self
     }

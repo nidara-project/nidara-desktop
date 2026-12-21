@@ -420,7 +420,7 @@ mod tests {
     }
 
     /// The rules give, value for value, every set the old TS engine exported (all 108 inputs).
-    /// That engine is gone; `old_colors.json` is its last export, written compactly.
+    /// `old_colors.json` preserves the old rule outputs with the neutral tint substituted.
     #[test]
     fn the_rules_match_the_old_export() {
         let colors: Json = serde_json::from_str(include_str!("old_colors.json")).unwrap();

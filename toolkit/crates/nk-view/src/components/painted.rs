@@ -33,17 +33,28 @@ impl DrawingAreaFrame {
     }
 }
 
+/// Pointer coordinates are logical pixels relative to the painted area.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum DrawingInput {
+    Hover(f64, f64),
+    Leave,
+    Press(f64, f64),
+    Drag(f64, f64),
+    Release(f64, f64),
+    Scroll(f64),
+}
+
 type PaintFn = dyn Fn(&mut Canvas, &DrawingAreaFrame);
 
 /// The app's painting of a slot. It is called whenever the window paints, and must draw the
 /// same for the same data: the window keeps what it drew and repaints only where the drawing
 /// changed, so a slot whose data changes repaints only its own rectangle.
 #[derive(Clone)]
-pub struct Painter(Rc<PaintFn>);
+pub struct Painter(Rc<PaintFn>, pub(crate) Option<Rc<dyn Fn(DrawingInput)>>);
 
 impl Painter {
     pub fn new(paint: impl Fn(&mut Canvas, &DrawingAreaFrame) + 'static) -> Self {
-        Self(Rc::new(paint))
+        Self(Rc::new(paint), None)
     }
     fn paint(&self, canvas: &mut Canvas, frame: &DrawingAreaFrame) {
         (self.0)(canvas, frame);
@@ -80,9 +91,50 @@ pub struct Painted {
     pub size: (f64, f64),
     #[serde(skip)]
     pub painter: Painter,
+    #[serde(skip)]
+    pub cursors: Option<(crate::CursorShape, crate::CursorShape)>,
 }
 
+impl Painted {
+    fn send(&self, event: DrawingInput) {
+        if let Some(send) = &self.painter.1 {
+            send(event);
+        }
+    }
+    fn point(&self, cx: &Input<'_>, at: (f64, f64), kind: fn(f64, f64) -> DrawingInput) {
+        if let Some(r) = cx.context {
+            self.send(kind(at.0 - r.rect[0], at.1 - r.rect[1]));
+        }
+    }
+}
 impl Component for Painted {
+    fn cursor(&self, captured: bool) -> crate::CursorShape {
+        self.cursors
+            .map_or(crate::CursorShape::Default, |(hover, drag)| {
+                if captured { drag } else { hover }
+            })
+    }
+    fn pointer_motion(&self, cx: &mut Input<'_>, at: (f64, f64)) {
+        self.point(cx, at, DrawingInput::Hover);
+    }
+    fn pointer_leave(&self, _: &mut Input<'_>) {
+        self.send(DrawingInput::Leave);
+    }
+    fn press(&self, cx: &mut Input<'_>, at: (f64, f64)) {
+        cx.effects.capture = Capture::Take;
+        self.point(cx, at, DrawingInput::Press);
+    }
+    fn drag(&self, cx: &mut Input<'_>, at: (f64, f64)) {
+        self.point(cx, at, DrawingInput::Drag);
+    }
+    fn release(&self, cx: &mut Input<'_>, at: (f64, f64)) {
+        cx.effects.capture = Capture::Release;
+        self.point(cx, at, DrawingInput::Release);
+    }
+    fn scroll(&self, cx: &mut Input<'_>, pixels: f64) {
+        cx.effects.handled = true;
+        self.send(DrawingInput::Scroll(pixels));
+    }
     fn body(&self, cx: &Build<'_>) -> Node {
         Node::spacer(cx.key("room"))
             .width(self.size.0)

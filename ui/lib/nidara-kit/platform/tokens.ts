@@ -86,10 +86,8 @@ const cornerReach = (n: number) => Math.SQRT2 * (1 - Math.pow(2, -1 / n))
 /**
  * Canonical glass tint colors for all surfaces (Cairo painters & CSS token engine).
  *
- * Dark mode uses a vibrancy-style Deep Slate (#161622 / RGB 22, 22, 34):
- * a dark base with a subtle cool undertone that provides material body, avoids
- * muddy/dirty color degradation on warm or complex wallpapers, and unifies Cairo
- * surfaces (Bar/Dock/CC/Island) with CSS windows (Settings/About).
+ * Keep both faces in sync with toolkit/tokens/palette.json. Neutral bases let
+ * the backdrop supply colour through translucent materials.
  *
  * ⚠️ THE FLOATS AND THE STRINGS MUST NAME THE SAME COLOUR. They are two encodings
  * of one value for two consumers — the Cairo painters destructure `{r,g,b}`, the
@@ -115,11 +113,11 @@ const cornerReach = (n: number) => Math.SQRT2 * (1 - Math.pow(2, -1 / n))
  */
 export const GLASS_TINT = {
     dark: {
-        r: 22 / 255,
-        g: 22 / 255,
-        b: 34 / 255,
-        rgb: "22, 22, 34",
-        hex: "#161622",
+        r: 23 / 255,
+        g: 23 / 255,
+        b: 23 / 255,
+        rgb: "23, 23, 23",
+        hex: "#171717",
     },
     light: {
         r: 250 / 255,

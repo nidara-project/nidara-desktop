@@ -1077,3 +1077,34 @@ fn text_view_pointer_selects_across_a_break_and_page_keys_reveal_the_caret() {
     key(&mut s, 0xff55, "", false, false);
     assert!(s.text_input().cursor < input.cursor);
 }
+
+#[test]
+fn centered_entry_tracks_caret_and_recenters_after_overflow() {
+    let mut s = ViewState::new(100);
+    let style = crate::tests::types().style(Type::Title1, Weight::Regular);
+    for (text, width) in [
+        ("", 220.),
+        ("abc", 220.),
+        ("abcdefghijklmnopqrst", 90.),
+        ("a", 220.),
+    ] {
+        let n: Node = Entry::new("edit", "Name", "changed", text)
+            .bare()
+            .centered(style.clone())
+            .into();
+        lay(&mut s, &n, width);
+        s.request(&"edit".into(), false);
+        key(&mut s, 0xff57, "", false, false);
+        lay(&mut s, &n, width);
+        let end = s.text_input().rect[0];
+        assert!(end <= width as i32 + 1);
+        if width > 100. {
+            key(&mut s, 0xff50, "", false, false);
+            let start = s.text_input().rect[0];
+            assert!(
+                (start + end - width as i32).abs() < 4,
+                "{text} {start} {end}"
+            );
+        }
+    }
+}

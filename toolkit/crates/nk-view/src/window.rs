@@ -495,6 +495,19 @@ impl Window {
         self.page_fills_window = fill;
         self.lay(Instant::now());
     }
+    /// Before show(), choose whether the split layout supplies its sidebar,
+    /// toggle and history controls. Full-width pages keep the window's layers.
+    pub fn set_navigation_visible(&mut self, visible: bool) {
+        if let Some(layout) = &mut self.layout {
+            layout.set_navigation(
+                visible,
+                Instant::now(),
+                &self.look.tokens.motion,
+                self.reduced,
+            );
+        }
+    }
+
     /// The app's model changed: the page it shows now.
     pub fn show(&mut self, page: WindowContent) {
         self.page = Some(page);
@@ -1135,7 +1148,9 @@ impl Window {
             return Ok((true, out));
         }
         let history = match &event {
-            Event::Key(key) if self.layout.is_some() => SidebarLayout::history_key(key),
+            Event::Key(key) if self.layout.as_ref().is_some_and(|layout| layout.navigation) => {
+                SidebarLayout::history_key(key)
+            }
             _ => None,
         };
         if let Event::Key(key) = &event
@@ -1333,6 +1348,7 @@ impl Window {
         window: &mut Surface,
         mut rebuild: impl FnMut(&Self) -> WindowContent,
     ) -> Result<()> {
+        window.set_root_cursor(page_ref!(self).cursor());
         let mut convergence = std::mem::take(&mut self.convergence);
         let result = convergence.run(|again| {
             self.commit_once(window)?;

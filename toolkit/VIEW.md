@@ -454,6 +454,10 @@ Slider attaches `Drag` to its track and `Step` to its current value. The kit cap
 pointer from press to release and applies the same clamped, snapped range for both behaviours.
 Slider handles the reported values, including its optional live update and its final report.
 
+`Entry::centered(style)` centers a single line and its placeholder inside the viewport.
+Painting, selection, hit testing, IME and accessibility share the text origin. Overflow
+uses the ordinary scrolling editor. Size the field to fit the chosen type.
+
 EditableField (also used by SearchEntry), PasswordEntry and TimeField attach `Edit` through
 `Component::edit_behavior`. The behaviour translates keys to editing commands, and each
 component applies them to its own retained state. Text fields receive full IME batches.
@@ -817,6 +821,10 @@ centre's list used, over GTK's `ScrolledWindow`.
   scroll regions give up height first, each in proportion to its content, through any pane or
   control between them and the column; the rest of the column keeps its place. The NC's list
   under the calendar is that case.
+- **A page that fills it.** `Scroll::fill()` gives the child at least the region's height, as
+  `GtkScrolledWindow` gives its child the viewport: a column inside then centres a short page
+  with `justify` and still scrolls a long one (the installer's forms). Without it the child
+  keeps its own height, at the top.
 - **Its offset** is kept by key across rebuilds, clamped to the content and on the device grid.
   The child is placed at its full height, moved up by the offset and clipped to the region, as
   a reveal clips (§6): what is cut away is neither hit nor declared, and a card the viewport
@@ -1075,6 +1083,14 @@ in an `Window`, in `nk::run_window` and on a shell surface, with no identifier t
   fall on whole device pixels; `ink` is the window's `nk::InkStyle` (its text inks, accent and
   surface), so what the app draws follows the mode and the accent. The canvas is already cut to
   `clip`, what of the slot shows, and faded to `opacity`: never multiply it in again.
+- **Optional pointer input.** Attach `.on_input(callback)` to a painted area for local
+  `DrawingInput` hover, leave, press, captured drag, release and wheel events in logical
+  pixels. Queue changes for `WindowModel::update_window`. Hover can repeat on layout.
+  Set `.cursors(hover, captured)` with `nk::CursorShape` for direct manipulation.
+  Window pages request the text cursor for editable fields. The Wayland surface
+  uses the pointer-enter serial and leaves popups and layers to their own cursor.
+  Supply keyboard and reader equivalents with ordinary controls. The installer map in
+  `apps/installer/src/atlas.rs` combines this with `Canvas::polygon` (even-odd rings).
 - **Repaint.** The painter runs whenever the window paints and must draw the same for the same
   data. The window keeps what it drew (`nk-render` `RetainedFrame`) and compares it: a view
   rebuilt with the same data repaints nothing, and new data repaints only the slot's rectangle
@@ -1093,8 +1109,8 @@ in an `Window`, in `nk::run_window` and on a shell surface, with no identifier t
   chart says what it shows in words. An empty name is decoration, and a slot a control holds
   is said as that control.
 
-Not carried yet: input on the slot itself (a canvas you draw on, a game's keys). Put the slot
-in a control for a press; pointer positions and keys inside it are a later step.
+For a single press, put the slot inside a button. For local pointer gestures use
+`.on_input`. Keep keyboard actions on the surrounding controls.
 
 ### 12.4 Tile grid (piece 7)
 
@@ -1228,6 +1244,14 @@ Use `nk::run_window` (#1265) with `WindowOptions` and an initializer
 for a `WindowModel`. The app builds its content from the current
 `WindowStyle`, handles activations, and can poll for ready background results.
 The Kit supplies the window loop, fonts, glyphs, appearance refresh and recovery.
+For a resizable wizard, use `configure_window` once to attach a sidebar layout
+and `decorate` on each build to supply the sidebar, title and history state.
+After the first configure, `update_window` receives the host, logical size and
+reduced-motion preference before commit. Return true to rebuild. Shorten
+`poll_interval_ms` while motion or pending work needs it, then return
+`u32::MAX` to leave scheduling to the host. An explicit copy action can use
+`ActivationRequest::try_copy` and report failure to the user.
+
 The compositor's close button and an Escape left unhandled by the controls
 both call `WindowModel::close_requested`. The default accepts immediately.
 An editor can keep the `nk::CloseRequest` in its model, show a confirmation in
@@ -1283,6 +1307,15 @@ reference. What it does:
   placed by `controls_at` on the side the user chose. Its measures are the exported `header`
   component's (`toolkit/tokens/header.json`); an app passes its sidebar, its content and its
   title. A press on the band where nothing else is moves the window; two toggle maximised.
+- For a wizard with its own Back and Continue actions, use
+  `Window::with_layout(SidebarLayout::new(labels).without_history_buttons())`.
+  This keeps the sidebar toggle and keyboard shortcuts and omits the two header arrows.
+- **A full-width page in a split window.** Before `Window::show`, call
+  `set_navigation_visible(false)` to omit the sidebar, its toggle and the history
+  buttons and shortcuts. The setting persists across rebuilds. Pass true before
+  showing the regular page to restore navigation. The sidebar retains its choice
+  of open or closed and adapts to width changes even while hidden. An open sidebar
+  slides in on return unless motion is reduced. The window keeps the same layers.
 - **The sidebar is a layer of its own, over the page** (`Host::lift_pane`), as Settings'
   sidebar is, with the same glass (`PanelMaterial::at`, by its short side). A pane's glass is
   drawn under its whole surface, so a sidebar laid out as a pane of the window showed what is
@@ -1321,8 +1354,14 @@ reference. What it does:
   (Super+P) is one; the gallery opens one from its window page.
 - **Glass is for what lies over content** (owner, 2026-11-12): a sidebar, a menu, a popover, a
   tooltip, a button. A section of a page is a **group** (`nk::Group`), Settings' card on the
-  window's background (`--nidara-surface`, `common.groupRadius`), with its caption above it.
-  A row of a group has no glass, and the view paints its states (§4, "Off glass").
+  window's background (`--nidara-surface`, corner `Group::CORNER`, the radius scale's `md`,
+  which `common.groupRadius` exports for the TS kit), with its caption above it.
+  A row of a group has no glass, and the view paints its states (§4, "Off glass"). A group
+  whose whole child is one control (a card you choose, `Button::with_child`) gives that
+  control its own corner, so the hover, the press and the focus ring follow the card's edge,
+  never a button's pill. Marked (a radio of several cards, as the installer's disks), the view
+  paints it chosen: a border of the accent inside the card's edge over a fill of the accent
+  (`choices.card`). An app never paints that state itself.
 - **Two kinds of button, by where they lie.** Over content (a window's band, a toolbar over a
   page) a button is glass: a control in a pane, whose hover and press Hyalo draws. In a page's
   content it is `nk::Button` (`Part::Button`), Settings' row button from `components.json`
@@ -1443,7 +1482,7 @@ decides the rest. Each component has three layers, kept apart:
 | Date | each day is a button; arrows move the day, PgUp/PgDn the month | today marked | — |
 | Colour swatch | the swatch; opens the colour popover; chosen = 2 px ring | — | — |
 | List row | does not respond; its controls do | activatable: no (default) / navigates (`›`) / a choice (✓) / activates its control (as GNOME's switch row) | `rows` |
-| Settings group | does not respond; an opaque card with a footer | — | `common.groupRadius` |
+| Settings group | does not respond; an opaque card with a footer | — | `Group::CORNER` (`md`) |
 | Sidebar navigator | each entry, whole row, on press; ↑↓ Home End | selected: accent (default) | `list` |
 | Tabs, segmented choice | each segment, on press; ←→ | — | `choices` |
 | Disclosure | the whole header row; › turns 90°; → opens, ← closes | open | — |
@@ -2138,7 +2177,9 @@ The input method receives the password hint and an empty surrounding text.
 The reader gets the password role and focus action. Paste replies are bound to
 the current control and revision. Copy and cut are unavailable. The app
 receives a `Value::Secret` when the value changes. This payload is redacted
-in Debug and excluded from serialization. The gallery's Text field page
+in Debug and excluded from serialization. `nk::Secret::from(owned_string)` moves
+an existing sensitive string into the same wipe-on-drop container without
+cloning it. This cannot clear earlier copies. The gallery's Text field page
 demonstrates the control.
 
 `.submit(label, action)` puts a button inside the field, at its end (#1195): the pointer's

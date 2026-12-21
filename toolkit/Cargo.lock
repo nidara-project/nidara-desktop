@@ -1283,6 +1283,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "nidara-installer"
+version = "0.1.0"
+dependencies = [
+ "jiff",
+ "libc",
+ "nidara-kit",
+ "nk-icons",
+ "nk-render",
+ "nk-text",
+ "serde",
+ "serde_json",
+ "unicode-segmentation",
+]
+
+[[package]]
 name = "nidara-kit"
 version = "0.1.0"
 dependencies = [

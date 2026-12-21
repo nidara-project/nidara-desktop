@@ -24,6 +24,8 @@ pub struct SidebarLabels {
 pub struct SidebarLayout {
     labels: SidebarLabels,
     state: Sidebar,
+    pub(crate) navigation: bool,
+    history_buttons: bool,
 }
 
 impl SidebarLayout {
@@ -37,7 +39,15 @@ impl SidebarLayout {
         Self {
             labels,
             state: Sidebar::default(),
+            navigation: true,
+            history_buttons: true,
         }
+    }
+
+    /// Keep the sidebar toggle but omit the history pair when the page owns navigation.
+    pub fn without_history_buttons(mut self) -> Self {
+        self.history_buttons = false;
+        self
     }
 
     pub(crate) fn adapt(&mut self, width: f64, style: &WindowChromeStyle) {
@@ -45,15 +55,15 @@ impl SidebarLayout {
     }
 
     pub(crate) fn open(&self) -> bool {
-        self.state.open()
+        self.navigation && self.state.open()
     }
 
     pub(crate) fn over_content(&self) -> bool {
-        self.state.over_content()
+        self.navigation && self.state.over_content()
     }
 
     pub(crate) fn animating(&self, now: Instant, motion: &Motion) -> bool {
-        self.state.animating(now, motion)
+        self.navigation && self.state.animating(now, motion)
     }
 
     pub(crate) fn toggle(&mut self, now: Instant, motion: &Motion, reduced: bool) {
@@ -64,13 +74,39 @@ impl SidebarLayout {
         self.state.set(false, now, motion, reduced);
     }
 
+    fn shown(&self, now: Instant, motion: &Motion) -> f64 {
+        if self.navigation {
+            self.state.shown(now, motion)
+        } else {
+            0.
+        }
+    }
+
+    pub(crate) fn set_navigation(
+        &mut self,
+        visible: bool,
+        now: Instant,
+        motion: &Motion,
+        reduced: bool,
+    ) {
+        if self.navigation == visible {
+            return;
+        }
+        self.navigation = visible;
+        // Keep tracking window width and the user's preference while hidden.
+        if visible && self.state.open() {
+            self.state.set(false, now, motion, true);
+            self.state.set(true, now, motion, reduced);
+        }
+    }
+
     pub(crate) fn page_room(
         &self,
         style: &WindowChromeStyle,
         now: Instant,
         motion: &Motion,
     ) -> f64 {
-        style.room(self.state.shown(now, motion), self.state.narrow())
+        style.room(self.shown(now, motion), self.state.narrow())
     }
 
     pub(crate) fn content(
@@ -82,7 +118,7 @@ impl SidebarLayout {
         page: WindowContent,
         bar: Option<Node>,
     ) -> Node {
-        let shown = self.state.shown(now, motion);
+        let shown = self.shown(now, motion);
         let main = frame.page_view(frame.room(shown, self.state.narrow()), page.content, bar);
         frame.with_sidebar(size, shown, page.sidebar, main)
     }
@@ -96,13 +132,14 @@ impl SidebarLayout {
         page: &WindowContent,
         title: Node,
     ) -> Node {
-        frame.band(
+        frame.band_with_history(
+            self.history_buttons,
             size,
             edge,
             controls,
             HeaderBar {
                 title,
-                navigation: true,
+                navigation: self.navigation,
                 sidebar: if self.open() {
                     &self.labels.hide_sidebar
                 } else {
@@ -122,7 +159,7 @@ impl SidebarLayout {
         now: Instant,
         motion: &Motion,
     ) -> f64 {
-        style.slid(self.state.shown(now, motion))
+        style.slid(self.shown(now, motion))
     }
 
     pub(crate) fn pane(&self) -> crate::Key {
@@ -130,7 +167,7 @@ impl SidebarLayout {
     }
 
     pub(crate) fn is_toggle(&self, action: &Activated) -> bool {
-        action.action == Self::SIDEBAR
+        self.navigation && action.action == Self::SIDEBAR
     }
 
     pub(crate) fn choice_closes(&self, action: &Activated, view: &crate::ViewState) -> bool {
@@ -221,6 +258,16 @@ impl WindowChromeStyle {
         controls: Option<ControlsLayout>,
         band: HeaderBar<'_>,
     ) -> Node {
+        self.band_with_history(true, size, edge, controls, band)
+    }
+    fn band_with_history(
+        &self,
+        history: bool,
+        size: (f64, f64),
+        edge: f64,
+        controls: Option<ControlsLayout>,
+        band: HeaderBar<'_>,
+    ) -> Node {
         if !band.navigation {
             return self.title_band(size, controls, band.title);
         }
@@ -228,11 +275,6 @@ impl WindowChromeStyle {
         let (after_controls, right) = self.band_span(size, controls);
         let tx = (edge + self.inset).max(after_controls);
         let nx = tx + self.button + self.inset;
-        // Each navigation button as the bar's items are (#1156): as wide as its glyph and
-        // its pads, as high as the capsule less its edges; a rule between the two.
-        let nav_w = self.nav_icon + 2. * self.nav_pad;
-        let nw = 2. * self.nav_edge + 2. * nav_w + self.nav_gap;
-        let title_x = nx + nw + self.title_gap;
         let glyph = |key: String, name: &str, px: f64, side: f64, enabled: bool| {
             Node::row(
                 format!("{key}/row"),
@@ -265,6 +307,18 @@ impl WindowChromeStyle {
             .role(Role::Button)
             .corner(Corner::Pill),
         );
+        if !history {
+            let title = self.title_row(band.title, nx, right);
+            return self
+                .band_base(size.0)
+                .layer_at(tx, self.inset, toggle)
+                .layer_at(nx, 0., title);
+        }
+        // Each navigation button as the bar's items are (#1156): as wide as its glyph and
+        // its pads, as high as the capsule less its edges; a rule between the two.
+        let nav_w = self.nav_icon + 2. * self.nav_pad;
+        let nw = 2. * self.nav_edge + 2. * nav_w + self.nav_gap;
+        let title_x = nx + nw + self.title_gap;
         let nav_button = |key: &str, label: &str, action: &str, name: &str, enabled: bool| {
             Node::control(
                 key,

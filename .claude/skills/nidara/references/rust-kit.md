@@ -221,6 +221,14 @@ with a graded blur layer under it, so rows scroll under the glass and leave thro
 top blurred; `nk::Scroll::floating_top` starts the scroll bar and keyboard reveals below it.
 A slider row is a list row ending in `nk::SliderEnd`
 (§13.7): measures from `range.slider`, its value in room for its widest text (`nk::Label::room`).
+For a full-width introduction in a split window, call
+`Window::set_navigation_visible(false)` before `show`, then pass true before
+showing the first regular page. The window keeps the sidebar layer and
+tracks resize while hidden. The toggle and history controls return with the
+regular page. Use `SidebarLayout::without_history_buttons()` with `Window::with_layout`
+to keep the toggle and omit duplicate arrows when the footer owns navigation.
+See `toolkit/VIEW.md` §13.2.
+
 A window's sidebar is ONE kit component, `nk::SidebarList` (§13.8), holding `nk::SidebarEntry`
 rows: the selected one in the ACCENT (D1, a control's `accent` flag), never the neutral grey
 wash. The list owns the scrolling, padding, spacing and section headings. Never wrap the entries
@@ -325,6 +333,9 @@ picture (`Value::Crop`) and its zoom slider (`Value::Number`) report on one acti
 reader hears (`Component::image`), and pictures to choose one of, whose tiles are
 `Membership::Grid` (arrows move the focus across rows and down columns and never choose;
 choosing reports `Value::Index` as `nk::ListBox` does). Decode at `tokens.picture.grid.decode`.
+Use `nk::Entry::new(…).centered(style)` for a centered editable title. Give it enough
+height for the chosen type. The placeholder shares its alignment and longer text scrolls.
+
 A framed `nk::Entry` asks for five field
 heights of width (`FIELD_LEAST`, as `PasswordEntry` does), so at a row's end it never folds
 to its padding: give a field no width of its own. A spacer takes a stack's spare room
@@ -610,11 +621,14 @@ Both exporters take one folder or none (`build/settings-data`) and refuse an opt
 prints the usage. An option used to be taken for the folder: a stray `--help/` export was committed.
 
 **nk-view is the kit's one way to build, for apps too (#1079, `VIEW.md` §13).**
-For a single-page window, use `nk::run_window` (#1265) with
+For a single-page window or a wizard, use `nk::run_window` (#1265) with
 `WindowOptions` and a `WindowModel`. The Kit supplies the window loop,
 standard glyphs and fonts, appearance refresh and recovery, sizing and focus
 handoff. The Gallery shows a resizable page. About uses `fit_content` to size the
 same window from its content and `ActivationRequest` to launch Settings from an action.
+For a wizard, attach the layout in `configure_window`, build navigation in
+`decorate` and react to size and reduced motion in `update_window`. See
+`toolkit/VIEW.md` §13.2 and `apps/installer/src/main.rs`.
 For unsaved edits, keep the `nk::CloseRequest` in `WindowModel::close_requested`
 until the decision is ready. Accept it to close or cancel it to continue editing.
 An answer from another thread waits for the next event or idle poll. A client

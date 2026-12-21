@@ -50,8 +50,20 @@ if sorted(keys) != sorted(product([True, False], [False, True])):
 pieces = {frozenset(v['pieces']) for v in variants}
 if len(pieces) != 1 or 'panel' not in next(iter(pieces), ()):
     fail.append(f'glass: the variants carry different pieces, or no panel: {[sorted(p) for p in pieces]}')
+# Rust windows, GTK and the shell's solid glass share one tint per mode.
+tints = json.loads((repo / 'toolkit/tokens/palette.json').read_text())['glassTint']
+for mode, channels in tints.items():
+    tint = static['ts']['GLASS_TINT'][mode]
+    if (tint['hex'] != '#' + bytes(channels).hex() or tint['rgb'] != ', '.join(map(str, channels))
+            or [tint[k] for k in 'rgb'] != [c / 255 for c in channels]):
+        fail.append(f'GLASS_TINT.{mode} differs from palette.json')
 for v in variants:
+    mode = 'dark' if v['dark'] else 'light'
     for name, steps in v['pieces'].items():
+        if v['reduceTransparency']:
+            solid = dict(zip('rgb', (c / 255 for c in tints[mode])), a=1)
+            if any(st['tone']['wash'] != solid for st in steps):
+                fail.append(f'glass: solid {mode} {name} differs from palette.json')
         sides = [st['fromSide'] for st in steps]
         if not sides or sides[0] != 0 or sides != sorted(set(sides)):
             fail.append(f"glass: {name} (dark={v['dark']}) steps from {sides[:3]}…, want 0 and growing")

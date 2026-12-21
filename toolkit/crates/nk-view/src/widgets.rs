@@ -763,6 +763,15 @@ impl Scroll {
         }
         self
     }
+    /// Give the child at least the region's height (`GtkScrolledWindow` hands its child the
+    /// viewport): a column inside can then centre a short page with `justify` and still
+    /// scroll a long one.
+    pub fn fill(mut self) -> Self {
+        if let Kind::Scroll(s) = &mut self.0.kind {
+            s.fill = true;
+        }
+        self
+    }
 }
 widget!(
     /// Something that opens and closes in place, unrolling downward (`Gtk.Revealer`).
@@ -811,8 +820,19 @@ fn section_text(label: Label) -> Node {
     })
 }
 impl Group {
+    /// The radius of a group's card: `components.json` `common.groupRadius` is this step.
+    pub const CORNER: Corner = Corner::Token(crate::Radius::Md);
+    /// A control given as the whole child (a card that is one button) fills the card, so its
+    /// hover, press and focus take the card's corner rather than a button's pill; marked (a
+    /// radio of several cards), the view paints it chosen (`choices.card`).
     pub fn new(key: impl Into<Key>, child: impl Into<Node>) -> Self {
-        Self(Node::group(key, child.into()))
+        let child = child.into();
+        let child = if matches!(child.kind, Kind::Control(_)) {
+            child.card().corner(Self::CORNER)
+        } else {
+            child
+        };
+        Self(Node::group(key, child))
     }
 }
 widget!(
@@ -1404,8 +1424,42 @@ impl DrawingArea {
                 description: String::new(),
                 size,
                 painter: crate::Painter::new(paint),
+                cursors: None,
             }),
         ))
+    }
+    /// Set the hover and captured-drag cursors of an interactive drawing.
+    pub fn cursors(self, hover: crate::CursorShape, drag: crate::CursorShape) -> Self {
+        self.map(|mut n| {
+            let part = match &mut n.kind {
+                Kind::Drawing(d) => Some(d.part.as_mut()),
+                Kind::Control(c) => c.part.as_deref_mut(),
+                _ => None,
+            };
+            if let Some(Part::Painted(p)) = part {
+                p.cursors = Some((hover, drag));
+            }
+            n
+        })
+    }
+    /// Opt in to local pointer input. Drain queued events in WindowModel::update_window.
+    /// Provide ordinary keyboard and reader controls for the same choices.
+    pub fn on_input(self, receive: impl Fn(crate::DrawingInput) + 'static) -> Self {
+        self.map(|mut n| {
+            if let Kind::Drawing(d) = &mut n.kind
+                && let Part::Painted(p) = d.part.as_mut()
+            {
+                p.painter.1 = Some(std::rc::Rc::new(receive));
+                let mut control =
+                    Node::control(n.key.clone(), p.name.clone(), "", *d.child.clone())
+                        .pointer_only();
+                if let Kind::Control(c) = &mut control.kind {
+                    c.part = Some(d.part.clone());
+                }
+                n.kind = control.kind;
+            }
+            n
+        })
     }
     /// What a reader is told after a painted slot's name: what a chart shows, in words.
     pub fn description(self, text: impl Into<String>) -> Self {
@@ -1836,6 +1890,14 @@ impl Entry {
             },
             _ => None,
         }
+    }
+    /// Center the text and placeholder when they fit. Longer text scrolls with the caret.
+    pub fn centered(mut self, mut style: nk_text::TextStyle) -> Self {
+        style.alignment = nk_text::Alignment::Center;
+        if let Some(e) = self.editable() {
+            e.style = Some(Box::new(style));
+        }
+        self
     }
     /// FixedState, dimmed, while it is empty.
     pub fn placeholder(mut self, text: impl Into<String>) -> Self {

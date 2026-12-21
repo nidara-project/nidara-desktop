@@ -10,6 +10,9 @@ pub struct Surface {
     pub on: bool,
     pub surface: bool,
     pub accent: bool,
+    /// A group's whole child (`nk::Group`): a card the person chooses (`choices.card`).
+    #[serde(default)]
+    pub card: bool,
     pub corner: Corner,
     pub value: Option<Value>,
 }
@@ -22,6 +25,7 @@ impl Default for Surface {
             on: false,
             surface: false,
             accent: false,
+            card: false,
             corner: Corner::Pill,
             value: None,
         }
@@ -36,6 +40,7 @@ impl Surface {
             Configure::Surface => self.surface = true,
             Configure::Accent(v) => self.accent = v,
             Configure::Corner(v) => self.corner = v,
+            Configure::Card => self.card = true,
             Configure::Value(v) => self.value = Some(v),
             _ => {}
         }
@@ -124,7 +129,14 @@ impl Component for Surface {
             (washes.hover, washes.press)
         };
         let rest = [hover[0], hover[1], hover[2], 0.];
-        let well = self.surface.then(|| wash_of(tokens.look.surface));
+        let chosen = (self.card && self.marked).then(|| {
+            let c = tokens.card.selected;
+            wash_of(c.with_alpha(c.components[3] * tokens.card.fill as f32))
+        });
+        let well = self
+            .surface
+            .then(|| wash_of(tokens.look.surface))
+            .or(chosen);
         let on_well = |w| well.map_or(w, |s| over(w, s));
         let (priority, wash) = if self.on {
             (0, wash_of(tokens.look.on))
@@ -159,6 +171,15 @@ impl Component for Surface {
     fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
         if phase == PaintPhase::Under {
             self.under(cx);
+            if self.card && self.marked {
+                // The chosen card's border, inside its edge and over its fill and washes.
+                let card = &cx.look.tokens.card;
+                let r = cx.corner.of(cx.rect[2], cx.rect[3], &cx.look.tokens.radii);
+                let ink = cx.ink(card.selected);
+                cx.canvas.clip(rect(&cx.visible));
+                cx.canvas.rounded_ring(rect(&cx.rect), r, card.border, ink);
+                cx.canvas.pop_clip();
+            }
         }
     }
 }

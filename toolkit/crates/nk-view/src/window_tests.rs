@@ -229,3 +229,71 @@ fn menu_selections_belong_to_one_window_and_one_revision() {
     w.set_menu_bar(Some(build("save-copy", false)));
     assert!(save(&w, &w.menu_snapshot().unwrap()).is_none());
 }
+
+#[test]
+fn standalone_page_has_no_sidebar_or_history_and_restores_the_split_layout() {
+    let mut w = window().with_sidebar(SidebarLabels::default());
+    let wide = w.look.frame.sidebar + w.look.frame.content;
+    w.size.0 = wide;
+    w.set_navigation_visible(false);
+    w.layout.as_mut().unwrap().adapt(wide, &w.look.frame);
+    show(&mut w, vec![]);
+    let has_toggle = |w: &Window| {
+        w.views
+            .view(w.band_view)
+            .state()
+            .rect(&"band/sidebar".into())
+            .is_some()
+    };
+    assert!(!w.sidebar_open());
+    assert!(!has_toggle(&w));
+    assert_eq!(page_ref!(w).rect(&Window::CONTENT.into()).unwrap()[0], 0.);
+    w.set_navigation_visible(true);
+    show(&mut w, vec![]);
+    assert!(w.sidebar_open());
+    assert!(has_toggle(&w));
+    assert!(!w.layout_animating(Instant::now()));
+    assert_eq!(
+        page_ref!(w).rect(&Window::CONTENT.into()).unwrap()[0],
+        w.look.frame.sidebar
+    );
+    w.set_navigation_visible(false);
+    w.size.0 = wide - 1.;
+    w.layout.as_mut().unwrap().adapt(w.size.0, &w.look.frame);
+    w.set_navigation_visible(true);
+    show(&mut w, vec![]);
+    assert!(!w.sidebar_open());
+    assert!(has_toggle(&w));
+}
+
+#[test]
+fn restoring_navigation_slides_once_even_when_the_page_rebuilds() {
+    let w = window();
+    let mut layout = SidebarLayout::new(SidebarLabels::default());
+    let f = &w.look.frame;
+    let motion = &w.look.tokens.motion;
+    let now = Instant::now();
+    layout.adapt(f.sidebar + f.content, f);
+    layout.set_navigation(false, now, motion, false);
+    layout.set_navigation(true, now, motion, false);
+    assert_eq!(layout.page_room(f, now, motion), 0.);
+    let half = now + motion.base / 2;
+    layout.set_navigation(true, half, motion, false);
+    let room = layout.page_room(f, half, motion);
+    assert!(room > 0. && room < f.sidebar);
+    assert_eq!(layout.page_room(f, now + motion.base, motion), f.sidebar);
+}
+
+#[test]
+fn sidebar_toggle_can_stand_alone_without_history() {
+    let mut w = window()
+        .with_layout(SidebarLayout::new(SidebarLabels::default()).without_history_buttons());
+    for visible in [true, false, true] {
+        w.set_navigation_visible(visible);
+        show(&mut w, vec![]);
+        let band = w.views.view(w.band_view).state();
+        assert_eq!(band.rect(&"band/sidebar".into()).is_some(), visible);
+        assert!(band.rect(&"band/back".into()).is_none());
+        assert!(band.rect(&"band/forward".into()).is_none());
+    }
+}

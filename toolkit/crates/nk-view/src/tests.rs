@@ -46,7 +46,7 @@ pub(crate) fn tokens() -> Tokens {
         "--nidara-surface-hover": "rgba(255, 255, 255, 0.12)",
         "--nidara-surface-active": "rgba(255, 255, 255, 0.18)",
         "--nidara-surface-strong": "rgba(255, 255, 255, 0.30)", "--nidara-accent-fg": "#ffffff",
-        "--nidara-surface-back": "rgba(255, 255, 255, 0.04)", "--nidara-accent-30": "rgba(0, 136, 255, 0.3)", "--nidara-radius-pill": "9999px", "--nidara-bg": "rgba(22, 22, 34, 1.00)", "--nidara-danger":"#ff3b30", "--nidara-warning": "#ff9500", "--nidara-success": "#30d158"}});
+        "--nidara-surface-back": "rgba(255, 255, 255, 0.04)", "--nidara-accent-30": "rgba(0, 136, 255, 0.3)", "--nidara-radius-pill": "9999px", "--nidara-bg": "rgba(23, 23, 23, 1.00)", "--nidara-danger":"#ff3b30", "--nidara-warning": "#ff9500", "--nidara-success": "#30d158"}});
     Tokens {
         focus: focus_from(&serde_json::from_str::<serde_json::Value>(include_str!("../../../tokens/focus.json")).unwrap()["default"], &set).unwrap(),
         list: crate::tokens::ListStyle{inset:4.,hover_opacity:0.08,separator_px:1.,separator:nk_render::Color::new([1.,0.,0.,1.])},
@@ -146,6 +146,14 @@ pub(crate) fn tokens() -> Tokens {
             &set,
         )
         .unwrap(),
+        card: crate::tokens::card_from(
+            &serde_json::from_str::<serde_json::Value>(include_str!(
+                "../../../tokens/choices.json"
+            ))
+            .unwrap()["default"]["card"],
+            &set,
+        )
+        .unwrap(),
         disclosure: disclosure_from(&json!({"common":{"padding":12}, "list":{"highlight":{"hoverOpacity":0.08}}, "rows":serde_json::from_str::<serde_json::Value>(include_str!("../../../tokens/rows.json")).unwrap()["default"]}), &json!({"ts":{"ROW_HEIGHT":{"single":48}}})).unwrap(),
         entry: entry_from(&serde_json::from_str::<serde_json::Value>(include_str!("../../../tokens/search.json")).unwrap()["default"], &set, &serde_json::from_str::<serde_json::Value>(include_str!("../../../tokens/header.json")).unwrap()["default"]["navigation"]).unwrap(),
         tile: crate::tokens::tile_from(
@@ -177,7 +185,6 @@ pub(crate) fn tokens() -> Tokens {
         )
         .unwrap(),
         row_height: 48.,
-        group_radius: 16.,
     }
 }
 /// `components.json` `choices.segmented`, as `toolkit/tokens/choices.json` exports it.
@@ -3738,6 +3745,121 @@ fn a_group_is_painted_by_the_view_and_never_declared_as_glass() {
 }
 
 #[test]
+fn a_card_that_is_one_button_takes_the_groups_corner_for_its_states() {
+    let card = |key: &str| {
+        crate::Button::with_child(
+            key,
+            "Disk",
+            "pick",
+            Node::text(format!("{key}/t"), "Disk", style(14.)),
+        )
+    };
+    let view = Node::column(
+        "col",
+        vec![
+            crate::Group::new("g", card("in")).into(),
+            card("out").into(),
+        ],
+    );
+    let s = laid(&view, (300., 200.), 1.);
+    let corner = |key: &str| placed(&s, key).part().unwrap().component().corner();
+    // Hover, press and the focus ring are drawn from the control's corner: inside a group
+    // it is the card's own, so the state follows the card's edge, never a pill in it.
+    assert_eq!(corner("in"), crate::Group::CORNER);
+    assert_eq!(corner("out"), Corner::Pill);
+    let (g, b) = (rect(&s, "g"), rect(&s, "in"));
+    let radii = &tokens().radii;
+    assert_eq!(
+        corner("in").of(b[2], b[3], radii),
+        crate::Group::CORNER.of(g[2], g[3], radii),
+        "the button fills the card, so both curves are the same"
+    );
+}
+
+#[test]
+fn a_filling_scroll_lets_a_short_page_centre_and_a_long_one_scroll() {
+    let page = |key: &str, lines: usize| -> Node {
+        crate::Column::new(
+            format!("{key}/page"),
+            (0..lines)
+                .map(|i| Node::text(format!("{key}/{i}"), "Line", style(14.)).height(40.))
+                .collect(),
+        )
+        .justify(crate::Justify::Center)
+        .into()
+    };
+    let scroll = |key: &str, lines: usize, fill: bool| -> Node {
+        let s = crate::Scroll::new(key, page(key, lines));
+        (if fill { s.fill() } else { s }).grow().into()
+    };
+    let view = Node::row(
+        "row",
+        vec![
+            scroll("short", 2, true),
+            scroll("plain", 2, false),
+            scroll("long", 20, true),
+        ],
+    );
+    let s = laid(&view, (600., 400.), 1.);
+    // Filled, the page is the region's height and its two lines sit in its middle.
+    assert_eq!(rect(&s, "short/page")[3], 400.);
+    assert_eq!(rect(&s, "short/0")[1], 160.);
+    // Without it the page keeps its own height, its lines at the top.
+    assert_eq!(rect(&s, "plain/page")[3], 80.);
+    assert_eq!(rect(&s, "plain/0")[1], 0.);
+    // Taller than the region, the page keeps its height and still scrolls from the top.
+    assert_eq!(rect(&s, "long/page")[3], 800.);
+    assert_eq!(rect(&s, "long/0")[1], 0.);
+}
+
+#[test]
+fn a_chosen_card_is_painted_by_the_kit_with_a_border_and_fill_of_the_accent() {
+    let card = |key: &str, chosen: bool| -> Node {
+        crate::Group::new(
+            format!("{key}/card"),
+            crate::Button::with_child(
+                key,
+                "Disk",
+                "pick",
+                Node::text(format!("{key}/t"), "Disk", style(14.)).padding(Padding::all(Space::S5)),
+            )
+            .role(Role::Radio)
+            .marked(chosen),
+        )
+        .into()
+    };
+    let view = Node::row("r", vec![card("a", true), card("b", false)])
+        .gap(Space::S4)
+        .padding(Padding::all(Space::S2));
+    let (s, img) = painted(&view, 400, 120);
+    let (a, b) = (rect(&s, "a"), rect(&s, "b"));
+    let px = |at| bgra(&img, 400, at);
+    let accent = |p: [u8; 4]| p[0] > 200 && p[2] < 80 && p[3] > 200;
+    let edge = |r: Rect| (r[0] + 0.75, r[1] + r[3] / 2.);
+    let inside = |r: Rect| (r[0] + 6., r[1] + r[3] - 6.);
+    assert!(
+        accent(px(edge(a))),
+        "the chosen card's border: {:?}",
+        px(edge(a))
+    );
+    assert!(
+        !accent(px(edge(b))),
+        "the other card has none: {:?}",
+        px(edge(b))
+    );
+    assert_ne!(
+        px(inside(a)),
+        px(inside(b)),
+        "the chosen card is tinted with the accent"
+    );
+    let mut s2 = laid(&view, (400., 120.), 1.);
+    assert!(
+        s2.frame(&tokens(), Instant::now()).states.is_empty(),
+        "a card is not glass: nothing for Hyalo"
+    );
+}
+
+#[test]
 fn the_window_frame_floats_the_sidebar_and_lets_the_content_reach_the_edges() {
     let f = frame_style();
     let open = |shown: f64, narrow: bool| {
@@ -5085,7 +5207,7 @@ const SPEEDS: [&str; 3] = ["Slow", "Medium speed", "Fast"];
 fn the_dropdown_tokens_are_read_whole_or_refused() {
     let (set, radii, spacing) = (
         json!({"tokens": {"--nidara-text": "#ffffff", "--nidara-text-dim": "#aaaaaa",
-            "--nidara-accent": "#0088FF", "--nidara-accent-fg": "#ffffff", "--nidara-bg": "#161622",
+            "--nidara-accent": "#0088FF", "--nidara-accent-fg": "#ffffff", "--nidara-bg": "#171717",
             "--nidara-border": "#333333", "--nidara-surface": "#222222",
             "--nidara-surface-hover": "#2a2a2a", "--nidara-surface-active": "#303030"}}),
         Radii::from_static(&statics()).unwrap(),

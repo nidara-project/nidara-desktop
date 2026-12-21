@@ -30,6 +30,7 @@ impl Tokens {
             )?,
             segmented: segmented_from(&set.components["choices"]["segmented"], &colors, &radii)?,
             swatch: swatch_from(&set.components["choices"]["swatch"], &colors)?,
+            card: crate::tokens::card_from(&set.components["choices"]["card"], &colors)?,
             entry: entry_from(
                 &set.components["search"],
                 &colors,
@@ -70,10 +71,6 @@ impl Tokens {
                 .as_f64()
                 .filter(|v| v.is_finite() && *v > 0.)
                 .ok_or("static.json: no ROW_HEIGHT.single")?,
-            group_radius: set.components["common"]["groupRadius"]
-                .as_f64()
-                .filter(|v| v.is_finite() && *v >= 0.)
-                .ok_or("components.json: no common.groupRadius")?,
         })
     }
 }

@@ -8,8 +8,8 @@
 pub mod components;
 pub use components::{ArrangementItem, ArrangementProjection};
 pub use components::{
-    DrawingAreaFrame, ListSource, Painter, RowInfo, SortOrder, TableColumn, TableRow, TableSort,
-    TableSource,
+    DrawingAreaFrame, DrawingInput, ListSource, Painter, RowInfo, SortOrder, TableColumn, TableRow,
+    TableSort, TableSource,
 };
 pub mod diagnostics;
 pub mod transition;
@@ -37,7 +37,7 @@ pub use scrollbar::ScrollbarStyle;
 mod auxiliary;
 pub use auxiliary::AuxiliaryWindow;
 mod window_loop;
-pub use nk_wayland::CloseRequest;
+pub use nk_wayland::{CloseRequest, CursorShape};
 pub use window_loop::{ActivationRequest, WindowModel, WindowOptions, run_window};
 mod transient;
 pub use transient::{TransientGroup, TransientRequest};

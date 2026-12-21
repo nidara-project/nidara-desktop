@@ -1,0 +1,600 @@
+al		Albanés	us	-
+al	plisi	Plisi	us	-
+al	veqilharxhi	Veqilharxhi	us	-
+de		Alemán	de	AT,DE
+de	deadacute	Acento muerto · deadacute	de	AT,DE
+de	deadgraveacute	Acento grave muerto	de	AT,DE
+de	deadtilde	Acento muerto · deadtilde	de	AT,DE
+de	nodeadkeys	Sin teclas muertas	de-latin1-nodeadkeys	AT,DE
+de	e1	E1	de	AT,DE
+de	e2	E2	de	AT,DE
+de	T3	T3	de	AT,DE
+de	us	EEUU	de	AT,DE
+de	dvorak	Dvorak	de	AT,DE
+de	mac	Macintosh	de	AT,DE
+de	mac_nodeadkeys	Macintosh, sin teclas muertas	de	AT,DE
+de	neo	Neo 2	de	AT,DE
+de	qwerty	QWERTY	de	AT,DE
+de	dsb	Bajo sorabo	de	AT,DE
+de	dsb_qwertz	Bajo sorabo (QWERTZ)	de	AT,DE
+de	ro	Rumano (Alemania)	de	AT,DE
+de	ro_nodeadkeys	Rumano (Alemania, sin teclas muertas)	de	AT,DE
+de	ru	Ruso (Alemania, fonético)	de	AT,DE
+de	tr	Turco (Alemania)	de	AT,DE
+at		Alemán (Austria)	us	-
+at	nodeadkeys	Sin teclas muertas	us	-
+at	mac	Macintosh	us	-
+ch		Alemán (Suizo)	us	CH
+ch	de_nodeadkeys	Sin teclas muertas	sg	CH
+ch	de_mac	Macintosh	us	CH
+ch	legacy	Arcaico	us	CH
+ch	fr	Francés (Suizo)	fr_CH	CH
+ch	fr_nodeadkeys	Francés (Suizo, sin teclas muertas)	us	CH
+ch	fr_mac	Francés (Suizo, Macintosh)	us	CH
+et		Amharico	us	-
+am		Armenio	us	-
+am	phonetic	Fonético	us	-
+am	phonetic-alt	Fonético alternativo	us	-
+am	eastern	Oriental	us	-
+am	eastern-alt	Oriental alternativo	us	-
+am	western	Occidental	us	-
+az		Azerbaijaní	us	-
+az	cyrillic	Azerbajaní (cirílico)	us	-
+az	standard	Azerbaijani (standard)	us	-
+ma		Árabbe (Marruecos)	us	-
+ma	tifinagh	Bereber (Marruecos, tifinagh)	us	-
+ma	tifinagh-alt	Bereber (Marruecos, tifinagh alternativo)	us	-
+ma	tifinagh-alt-phonetic	Bereber (Marruecos, tifinagh fonético, alternativo)	us	-
+ma	tifinagh-extended	Bereber (Marruecos, tifinagh extendido)	us	-
+ma	tifinagh-phonetic	Bereber (Marruecos, tifinagh fonético)	us	-
+ma	tifinagh-extended-phonetic	Bereber (Marruecos, tifinagh fonético extendido)	us	-
+ma	french	Francés (Marruecos)	us	-
+ma	rif	Tarifit	us	-
+ara		Árabe	us	SA
+ara	digits	Numerales arábigos orientales	us	SA
+ara	azerty	AZERTY	us	SA
+ara	azerty_digits	AZERTY, numerales arábigos orientales	us	SA
+ara	buckwalter	Buckwalter	us	SA
+ara	mac	Macintosh	us	SA
+ara	mac-phonetic	Macintosh, fonético	us	SA
+ara	olpc	OLPC	us	SA
+eg		Árabe (Egipto)	us	-
+iq		Árabe (Iraq)	us	-
+iq	ku	Kurdo (Irak, latino Q)	us	-
+iq	ku_alt	Kurdo (Irak, latino Alt-Q)	us	-
+iq	ku_f	Kurdo (Irak, F)	us	-
+iq	ku_ara	Kurdo (Irak, arábigolatino)	us	-
+sy		Árabe (Siria)	us	-
+sy	syc	Sirio	us	-
+sy	syc_phonetic	Sirio (fonético)	us	-
+sy	ku	Kurdo (Siria, latino Q)	us	-
+sy	ku_alt	Kurdo (Siria, latino Alt-Q)	us	-
+sy	ku_f	Kurdo (Siria, F)	us	-
+ml		Bambara	us	-
+ml	fr-oss	Francés (Mali, alternativo)	us	-
+ml	us-mac	Inglés (Mali, Macintosh de EE. UU.)	us	-
+ml	us-intl	Inglés (Malí, EE. UU. internacional)	us	-
+bd		Bangladesh	us	-
+bd	probhat	Bengalí (Probhat)	us	-
+be		Belga	be-latin1	BE
+be	oss	Alternativo	be-latin1	BE
+be	oss_latin9	Alternativo, sólo latin-9	be-latin1	BE
+be	iso-alternate	ISO,alternativo	be-latin1	BE
+be	nodeadkeys	Sin teclas muertas	be-latin1	BE
+be	wang	Modelo AZERTY 724 de Wang	be-latin1	BE
+dz		Bereber (Argelia, Latin)	us	-
+dz	ber	Bereber (Marruecos, tifinagh)	us	-
+dz	azerty-deadkeys	Cabilio (distribución AZERTY, con teclas muertas)	us	-
+dz	qwerty-gb-deadkeys	Cabilio (QWERTY RU, teclas muertas)	us	-
+dz	qwerty-us-deadkeys	Cabilio (QWERTY EEUU, con teclas muertas)	us	-
+dz	ar	Árabe (Argelia)	us	-
+by		Bielorruso	by	BY
+by	legacy	Arcaico	by	BY
+by	latin	Latino	by	BY
+by	intl	Internacional	by	BY
+by	phonetic	Fonético	by	BY
+by	typographic	Belarusian (typo.)	by	BY
+by	ru	Ruso (Bielorrusia)	by	BY
+mm		Birmano	us	-
+mm	zawgyi	Zawgyi	us	-
+mm	mara	Mara	us	-
+mm	mnw	Mon	us	-
+mm	mnw-a1	Mon (A1)	us	-
+mm	shn	Shan	us	-
+mm	zgt	Shan (Zawgyi)	us	-
+ba		Bosnio	us	-
+ba	alternatequotes	Con guillemets	us	-
+ba	unicode	Con dígrafos bosnios · unicode	us	-
+ba	unicodeus	Con dígrafos bosnios · unicodeus	us	-
+ba	us	EEUU	us	-
+brai		Braille	us	-
+brai	left_hand	Una sola mano, izquierda	us	-
+brai	left_hand_invert	Una sola mano, izquierda, pulgar invertido	us	-
+brai	right_hand	Una sola mano, derecha	us	-
+brai	right_hand_invert	Una sola mano, derecha, pulgar invertido	us	-
+bg		Búlgaro	bg_pho-utf8	BG
+bg	phonetic	Fonética tradicional	bg_pho-utf8	BG
+bg	bas_phonetic	Fonética nueva	bg_pho-utf8	BG
+bg	bekl	Mejorado	bg_pho-utf8	BG
+cz		Checo	cz-us-qwertz	CZ
+cz	bksl	Contrabarra extra	cz-us-qwertz	CZ
+cz	qwerty	QWERTY	cz-lat2	CZ
+cz	qwerty_bksl	QWERTY, contrabarra extra	cz-us-qwertz	CZ
+cz	winkeys	QWERTZ, Windows	cz-us-qwertz	CZ
+cz	winkeys-qwerty	QWERTY, Windows	cz-us-qwertz	CZ
+cz	qwerty-mac	QWERTY, Macintosh	cz-us-qwertz	CZ
+cz	ucw	UCW, sólo teclas con tilde	cz-us-qwertz	CZ
+cz	dvorak-ucw	Dvorak EE. UU. con soporte UCW checo	cz-us-qwertz	CZ
+cz	rus	Ruso (Checo, fonético)	cz-us-qwertz	CZ
+cn		Chino	us	-
+cn	altgr-pinyin	Hanyu Pinyin (con teclas muertas por AltGr)	us	-
+cn	mon_trad	Mongol (Bichig)	us	-
+cn	mon_trad_todo	Mongol (Todo)	us	-
+cn	mon_trad_xibe	Mongol (Xibe)	us	-
+cn	mon_trad_manchu	Mongol (Manchu)	us	-
+cn	mon_trad_galik	Mongol (Galik)	us	-
+cn	mon_todo_galik	Mongol  (Todo Galik)	us	-
+cn	mon_manchu_galik	Mongol (Manchu Galik)	us	-
+cn	tib	Tibetano	us	-
+cn	tib_asciinum	Tibetano (con numerales ASCII)	us	-
+cn	ug	Uigur	us	-
+lk		Cingalés (fonético)	us	-
+lk	us	Sinhala (EEUU)	us	-
+lk	tam_unicode	Tamil (Sri Lanka, Tamilnet ' 99)	us	-
+lk	tam_TAB	Tamil (Tamilnet ' 99, codificación de tabulación)	us	-
+kr		Coreano	us	KR
+kr	kr104	101/104 teclas compatible	us	KR
+hr		Croata	croat	HR
+hr	alternatequotes	Con guillemets	croat	HR
+hr	unicode	Con dígrafos croatas · unicode	croat	HR
+hr	unicodeus	Con dígrafos croatas · unicodeus	croat	HR
+hr	us	EE. UU.	croat	HR
+dk		Danés	dk-latin1	DK
+dk	nodeadkeys	Sin teclas muertas	dk-latin1	DK
+dk	winkeys	Teclas Windows	dk-latin1	DK
+dk	mac	Macintosh	dk-latin1	DK
+dk	mac_nodeadkeys	Macintosh, sin teclas muertas	dk-latin1	DK
+dk	dvorak	Dvorak	dk-latin1	DK
+af		Dari	us	-
+af	ps	Pashto	us	-
+af	uz	Uzbeco (Afganistán)	us	-
+af	fa-olpc	Afganistán, OLPC	us	-
+af	ps-olpc	Pashto (Afganistán, OLPC)	us	-
+af	uz-olpc	Uzbeco (Afganistán, OLPC)	us	-
+mv		Dhivehi	us	-
+bt		Dzongkha	us	-
+sk		Eslovaco	sk-qwertz	SK
+sk	bksl	Contrabarra extra	sk-qwertz	SK
+sk	qwerty	QWERTY	sk-qwerty	SK
+sk	qwerty_bksl	QWERTY, contrabarra extra	sk-qwertz	SK
+si		Esloveno	slovene	SI
+si	alternatequotes	Con guillemets	slovene	SI
+si	us	EEUU	slovene	SI
+es		Español	es	ES
+es	nodeadkeys	Sin teclas muertas	es	ES
+es	deadtilde	Tilde muerta	es	ES
+es	winkeys	Teclas Windows	es	ES
+es	dvorak	Dvorak	dvorak-es	ES
+es	ast	Asturiano (España, H y L con punto bajo)	es	ES
+es	cat	Catalán (España, con L con punto medio)	es	ES
+latam		Español (latinoamericano)	la-latin1	419,AR,CL,CO,MX,PE,VE
+latam	nodeadkeys	Sin teclas muertas	la-latin1	419,AR,CL,CO,MX,PE,VE
+latam	deadtilde	Incluye tilde muerta	la-latin1	419,AR,CL,CO,MX,PE,VE
+latam	dvorak	Dvorak	la-latin1	419,AR,CL,CO,MX,PE,VE
+latam	colemak	Colemak	la-latin1	419,AR,CL,CO,MX,PE,VE
+epo		Esperanto	us	-
+epo	legacy	Arcaico	us	-
+ee		Estonio	et	EE
+ee	nodeadkeys	Sin teclas muertas	et	EE
+ee	dvorak	Dvorak	et	EE
+ee	us	EEUU	et	EE
+fo		Faroés	us	-
+fo	nodeadkeys	Sin teclas muertas	us	-
+ph		Filipino	us	-
+ph	qwerty-bay	QWERTY, Baybayin	us	-
+ph	capewell-dvorak	Capewell-Dvorak, latino	us	-
+ph	capewell-dvorak-bay	Capewell-Dvorak, Baybayin	us	-
+ph	capewell-qwerf2k6	Capewell-QWERF 2006, latino	us	-
+ph	capewell-qwerf2k6-bay	Capewell-QWERF 2006, Baybayin	us	-
+ph	colemak	Colemak latino	us	-
+ph	colemak-bay	Colemak baybayin	us	-
+ph	dvorak	Dvorak latino	us	-
+ph	dvorak-bay	Dvorak baybayin	us	-
+fi		Finlandés	fi	FI
+fi	winkeys	Teclas Windows	fi	FI
+fi	classic	Clásico	fi	FI
+fi	nodeadkeys	Clásico, sin teclas muertas	fi	FI
+fi	mac	Macintosh	fi	FI
+fi	smi	Lapón del norte (Finlandia)	fi	FI
+fr		Francés	fr	FR
+fr	nodeadkeys	Sin teclas muertas	fr	FR
+fr	oss	Alternativo	fr	FR
+fr	oss_nodeadkeys	Alternativo, sin teclas muertas	fr	FR
+fr	oss_latin9	Alternativo, sólo latin-9	fr	FR
+fr	latin9	Arcaico, alternativo	fr-latin9	FR
+fr	latin9_nodeadkeys	Arcaico, alternativo, sin teclas muertas	fr	FR
+fr	azerty	AZERTY	fr	FR
+fr	afnor	AZERTY, AFNOR	fr	FR
+fr	bepo	BEPO	fr	FR
+fr	bepo_latin9	BEPO, sólo latin-9	fr	FR
+fr	bepo_afnor	BEPO, AFNOR	fr	FR
+fr	dvorak	Dvorak	fr	FR
+fr	ergol	Ergo-L	fr	FR
+fr	ergol_iso	Ergo-L, variante ISO	fr	FR
+fr	mac	Macintosh	fr	FR
+fr	us	EEUU	fr	FR
+fr	bre	Breton (Francia)	fr	FR
+fr	oci	Occitano	fr	FR
+fr	geo	Georgiano (Francia, AZERTY tskapo)	fr	FR
+ca		Francés (Canadá)	cf	CA
+ca	fr-dvorak	Dvorak	cf	CA
+ca	fr-legacy	Arcaico	cf	CA
+ca	multix	Canadiense (CSA)	cf	CA
+ca	eng	Inglés (Canadá)	cf	CA
+ca	ike	Inuktitut	cf	CA
+cd		Francés (República Democrática del Congo)	us	-
+tg		Francés (Togo)	us	-
+ge		Georgiano	ge	GE
+ge	ergonomic	Ergonómico	ge	GE
+ge	mess	MESS	ge	GE
+ge	os	Osetio (Georgia)	ge	GE
+ge	ru	Ruso (Georgia)	ge	GE
+gr		Griego	gr	GR
+gr	simple	Simple	gr	GR
+gr	nodeadkeys	Sin teclas muertas	gr	GR
+gr	polytonic	Politónico	gr	GR
+il		Hebreo	il	IL
+il	si2	SI-1452-2	il	IL
+il	lyx	Lyx	il	IL
+il	phonetic	Fonético	il	IL
+il	biblical	Bíblico, tiro	il	IL
+nl		Holandés	nl	NL
+nl	us	EEUU	nl	NL
+nl	mac	Macintosh	nl	NL
+nl	std	Estándar	nl	NL
+hu		Húngaro	hu	HU
+hu	standard	Estándar	hu	HU
+hu	nodeadkeys	Sin teclas muertas	hu	HU
+hu	qwerty	QWERTY	hu101	HU
+hu	101_qwertz_comma_dead	101/QWERTZ/coma/teclas muertas	hu	HU
+hu	101_qwertz_comma_nodead	101/QWERTZ/coma/sin teclas muertas	hu	HU
+hu	101_qwertz_dot_dead	101/QWERTZ/punto/teclas muertas	hu	HU
+hu	101_qwertz_dot_nodead	101/QWERTZ/punto/sin teclas muertas	hu	HU
+hu	101_qwerty_comma_dead	101/QWERTY/coma/teclas muertas	hu	HU
+hu	101_qwerty_comma_nodead	101/QWERTY/coma/sin teclas muertas	hu	HU
+hu	101_qwerty_dot_dead	101/QWERTY/punto/teclas muertas	hu	HU
+hu	101_qwerty_dot_nodead	101/QWERTY/punto/sin teclas muertas	hu	HU
+hu	102_qwertz_comma_dead	102/QWERTZ/coma/teclas muertas	hu	HU
+hu	102_qwertz_comma_nodead	102/QWERTZ/coma/sin teclas muertas	hu	HU
+hu	102_qwertz_dot_dead	102/QWERTZ/punto/teclas muertas	hu	HU
+hu	102_qwertz_dot_nodead	102/QWERTZ/punto/sin teclas muertas	hu	HU
+hu	102_qwerty_comma_dead	102/QWERTY/coma/teclas muertas	hu	HU
+hu	102_qwerty_comma_nodead	102/QWERTY/coma/sin teclas muertas	hu	HU
+hu	102_qwerty_dot_dead	102/QWERTY/punto/teclas muertas	hu	HU
+hu	102_qwerty_dot_nodead	102/QWERTY/punto/sin teclas muertas	hu	HU
+in		Indio	us	-
+in	asm-kagapa	Asamés (fonético KaGaPa)	us	-
+in	ben	Bengalí (India)	us	-
+in	ben_probhat	Bengalí (India, Probhat)	us	-
+in	ben_baishakhi	Bengalí (India, Baishakhi)	us	-
+in	ben_bornona	Bengalí (India, Bornona)	us	-
+in	ben-kagapa	Bengalí (India, fonético KaGaPa)	us	-
+in	ben_gitanjali	Bengalí (India, Gitanjali)	us	-
+in	ben_inscript	Bengalí (India, Inscript Baishakhi)	us	-
+in	eng	Inglés (India, con signo de rupia)	us	-
+in	guj	Gujarati	us	-
+in	guj-kagapa	Gujarati (fonético KaGaPa)	us	-
+in	bolnagri	Hindi (bolnagri)	us	-
+in	hin-wx	Hindi (Wx)	us	-
+in	hin-kagapa	Hindi (fonético KaGaPa)	us	-
+in	kan	Kannada	us	-
+in	kan-kagapa	Canarés (fonético KaGaPa)	us	-
+in	mal	Malayalam	us	-
+in	mal_lalitha	Malayalam (lalitha)	us	-
+in	mal_enhanced	Malayalam (Inscript mejorado con signo de rupia)	us	-
+in	mal_poorna	Malayalam (Poorna, Inscript mejorado)	us	-
+in	mara	Mara	us	-
+in	mni	Manipuri (Meitei)	us	-
+in	mar-kagapa	Maratí (fonético KaGaPa)	us	-
+in	marathi	Malayalam (Inscript mejorado)	us	-
+in	ori	Oriya	us	-
+in	ori-bolnagri	Oriya (Bolnagri)	us	-
+in	ori-wx	Oriya (Wx)	us	-
+in	guru	Panyabí (gurmukhi)	us	-
+in	jhelum	Panyabí (gurmukhi jhelum)	us	-
+in	san-kagapa	Sánscrito (fonético KaGaPa)	us	-
+in	sat	Santali (Ol Chiki)	us	-
+in	tamilnet	Tamil (TamilNet '99)	us	-
+in	tamilnet_tamilnumbers	Tamil (Tamilnet ' 99 con números del Tamil)	us	-
+in	tamilnet_TAB	Tamil (Tamilnet ' 99, codificación de tabulación)	us	-
+in	tamilnet_TSCII	Tamil (Tamilnet ' 99, codificación TSCII)	us	-
+in	tam	Tamil (Inscript, con numerales Arábigos)	us	-
+in	tam_tamilnumbers	Tamil (InScript con números del Tamil)	us	-
+in	tel	Telugu	us	-
+in	tel-kagapa	Telugu (fonético KaPaGa)	us	-
+in	tel-sarala	Telugu (Sarala)	us	-
+in	urd-phonetic	Urdu (fonético)	us	-
+in	urd-phonetic3	Urdu (fonético alternativo)	us	-
+in	urd-winkeys	Urdu (teclas Windows)	us	-
+in	iipa	Índico IPA	us	-
+id		Indonés (Latino)	us	-
+id	melayu-phonetic	Indonés (Arabe malayo, fonético)	us	-
+id	melayu-phoneticx	Indonés (Arabe malayo, fonético extendido)	us	-
+id	pegon-phonetic	Indonés (Arabe Pegon, fonético)	us	-
+id	javanese	Javanés	us	-
+au		Inglés (Australia)	us	-
+cm		Inglés (Camerún)	us	-
+cm	french	Francés (Camerún)	us	-
+cm	qwerty	Camerunés multilingüe (QWERTY, internacional)	us	-
+cm	azerty	Camerunés (AZERTY, internacional)	us	-
+cm	dvorak	Camerunés (Dvorak,internacional)	us	-
+cm	mmuock	Mmuock	us	-
+us		Inglés (EE. UU.)	us	US
+us	euro	Inglés (EE. UU. con euro en el 5)	us	US
+us	intl	Inglés (EE. UU. internacional con teclas muertas)	us-acentos	US
+us	alt-intl	Inglés (EE. UU, internacional alternativo)	us	US
+us	altgr-intl	Inglés (internacional con teclas muertas por AltGr)	us	US
+us	mac	English (Macintosh, ABC, ANSI)	us	US
+us	mac-iso	English (Macintosh, ABC, ISO)	us	US
+us	colemak	Inglés (Colemak)	us	US
+us	colemak_dh	Inglés (Colemak-DH)	us	US
+us	colemak_dh_wide	Inglés (Colemak-DH ancho)	us	US
+us	colemak_dh_ortho	Inglés (Colemak-DH  Ortolineal)	us	US
+us	colemak_dh_iso	Inglés (Colemak-DH ISO)	us	US
+us	colemak_dh_wide_iso	Inglés (Colemak-DH Ancho ISO)	us	US
+us	dvorak	Inglés (Dvorak)	dvorak	US
+us	dvorak-intl	Inglés (Dvorak, internacional con teclas muertas)	us	US
+us	dvorak-alt-intl	Inglés (Dvorak,internacional alternativo)	dvorak	US
+us	dvorak-l	Inglés (Dvorak, una sola mano, izquierda)	us	US
+us	dvorak-r	Inglés (Dvorak, una sola mano, derecha)	us	US
+us	dvorak-classic	Inglés (Dvorak clásico)	us	US
+us	dvp	Inglés (Dvorak de programador)	us	US
+us	dvorak-mac	English (Dvorak, Macintosh, ANSI)	us	US
+us	dvorak-mac-iso	English (Dvorak, Macintosh, ISO)	us	US
+us	norman	Inglés (Norman)	us	US
+us	symbolic	Inglés (EE. UU. Simbólico)	us	US
+us	workman	Inglés (Workman)	us	US
+us	workman-intl	Inglés (Workman, internacional con teclas muertas)	us	US
+us	olpc2	Inglés (las teclas dividir/multiplicar cambian la distribución)	us	US
+us	chr	Cherokee	us	US
+us	haw	Hawaiano	us	US
+us	rus	Ruso (EE. UU., fonético)	us	US
+us	hbs	Serbocroata (EE. UU.)	us	US
+gh		Inglés (Ghana)	us	-
+gh	generic	Multilingüe	us	-
+gh	gillbt	GILLBT	us	-
+gh	akan	Akan	us	-
+gh	avn	Avatime	us	-
+gh	ewe	Ewe	us	-
+gh	fula	Fula	us	-
+gh	ga	Ga	us	-
+gh	hausa	Hausa (Ghana)	us	-
+ng		Inglés (Nigeria)	us	-
+ng	hausa	Hausa (Nigeria)	us	-
+ng	igbo	Igbo	us	-
+ng	yoruba	Yoruba	us	-
+nz		Inglés (Nueva Zelanda)	us	-
+nz	mao	Maorí	us	-
+gb		Inglés (RU)	uk	GB
+gb	extd	Extendido con teclas Windows	uk	GB
+gb	intl	Internacional con teclas muertas	uk	GB
+gb	dvorak	Dvorak	uk	GB
+gb	dvorakukp	Dvorak con puntuación para RU	uk	GB
+gb	mac	Macintosh	uk	GB
+gb	mac_intl	Macintosh, multilenguaje	uk	GB
+gb	colemak	Colemak	uk	GB
+gb	colemak_dh	Inglés (Colemak-DH)	uk	GB
+gb	gla	Gaélico Escosés	uk	GB
+gb	pl	Polaco (teclado británico)	uk	GB
+za		Inglés (Sudáfrica)	us	-
+ie		Irlandés	ie	IE
+ie	UnicodeExpert	UnicodeExperto	ie	IE
+ie	CloGaelach	Cló Gaelach	ie	IE
+ie	ogam	Ogham	ie	IE
+ie	ogam_is434	Ogam (IS434)	ie	IE
+is		Islandés	is-latin1	IS
+is	mac_legacy	Macintosh, arcaico	is-latin1	IS
+is	mac	Macintosh	is-latin1	IS
+is	dvorak	Dvorak	is-latin1	IS
+it		Italiano	it2	CH,IT
+it	nodeadkeys	Sin teclas muertas	it2	CH,IT
+it	winkeys	Teclas Windows	it2	CH,IT
+it	mac	Macintosh	it2	CH,IT
+it	us	EEUU	it2	CH,IT
+it	ibm	IBM 142	it2	CH,IT
+it	fur	Friulano (Italia)	it2	CH,IT
+it	scn	Siciliano	it2	CH,IT
+it	geo	Georgiano (Italia)	it2	CH,IT
+jp		Japones	jp106	JP
+jp	kana	Japonés (kana)	jp106	JP
+jp	OADG109A	Japonés (OADG 109A)	jp106	JP
+jp	mac	Japonés (Macintosh)	jp106	JP
+jp	dvorak	Japonés (Dvorak)	jp106	JP
+kz		Kazajo	kazakh	KZ
+kz	kazrus	Con ruso	kazakh	KZ
+kz	ext	Extendido	kazakh	KZ
+kz	latin	Latino	kazakh	KZ
+kz	ruskaz	Ruso (Kazajstán, con kazajo)	kazakh	KZ
+kh		Khmer (Camboya)	us	KH
+kg		Kirguí	us	-
+kg	phonetic	Fonético	us	-
+la		Lao	us	-
+la	stea	STEA	us	-
+lv		Letón	us	LV
+lv	apostrophe	Apóstrofo	lv	LV
+lv	tilde	Tilde	lv-tilde	LV
+lv	fkey	F	us	LV
+lv	modern	Latino moderno	us	LV
+lv	modern-cyr	Cirílico moderno	us	LV
+lv	ergonomic	Ergonómico, ŪGJRMV	us	LV
+lv	adapted	Adaptado	us	LV
+lt		Lituano	lt.baltic	LT
+lt	std	Estándar	lt.baltic	LT
+lt	us	EEUU	lt.baltic	LT
+lt	ibm	IBM	lt.baltic	LT
+lt	lekp	LEKP	lt.baltic	LT
+lt	lekpa	LEKPa	lt.baltic	LT
+lt	ratise	Ratise	lt.baltic	LT
+lt	sgs	Samogitio	lt.baltic	LT
+mk		Macedonio	mk-utf	MK
+mk	nodeadkeys	Sin teclas muertas	mk-utf	MK
+my		Malayo (Jawi, Teclado Arábigo)	us	-
+my	phonetic	Malayo (fonético)	us	-
+mt		Maltés	us	-
+mt	us	EEUU	us	-
+mt	alt-us	Distribución EEUU invalidada por AltGr	us	-
+mt	alt-gb	Distribución británica invalidada por AltGr	us	-
+md		Moldavo	us	-
+md	gag	Gagaúzia (Moldavia)	us	-
+mn		Mongol	us	-
+me		Montenegrino	us	-
+me	cyrillic	Cirílico	us	-
+me	cyrillicyz	Cirílico, ZE y ZHE intercambiados	us	-
+me	cyrillicalternatequotes	Cirílico, con guillemets	us	-
+me	latinunicode	Latino Unicode	us	-
+me	latinyz	Latino QWERTY	us	-
+me	latinunicodeyz	Latino Unicode, QWERTY	us	-
+me	latinalternatequotes	Latino, con guillemets	us	-
+gn		N'Ko  (azerty)	us	-
+np		Nepalí	us	-
+no		Noruego	no	NO
+no	nodeadkeys	Sin teclas muertas	no	NO
+no	winkeys	Teclas Windows	no	NO
+no	mac	Macintosh	no	NO
+no	mac_nodeadkeys	Macintosh, sin teclas muertas	no	NO
+no	colemak	Colemak	no	NO
+no	colemak_dh	Colemak-DH	no	NO
+no	colemak_dh_wide	Colemak-DH Ancho	no	NO
+no	dvorak	Dvorak	no	NO
+no	smi	Lapón del norte (Noruega)	no	NO
+no	smi_nodeadkeys	Lapón del norte (Noruego, sin teclas muertas)	no	NO
+ir		Persa	us	-
+ir	pes_keypad	Con teclado numérico persa	us	-
+ir	winkeys	Windows	us	-
+ir	azb	Azerbaijaní (Iran)	us	-
+ir	ku	Kurdo (Irán latino Q)	us	-
+ir	ku_alt	Kurdo (Irán, latino Alt-Q)	us	-
+ir	ku_f	Kurdo (Irán, F)	us	-
+ir	ku_ara	Kurdo (Irán, arábigolatino)	us	-
+pl		Polaco	pl2	PL
+pl	legacy	Arcaico	pl2	PL
+pl	qwertz	QWERTZ	pl2	PL
+pl	dvorak	Dvorak	pl2	PL
+pl	dvorak_quotes	Dvorak, comillas polacas en la tecla de comillas	pl2	PL
+pl	dvorak_altquotes	Dvorak, comillas polacas en la tecla 1	pl2	PL
+pl	dvp	Dvorak de programador	pl2	PL
+pl	csb	Casubio	pl2	PL
+pl	szl	Silesiano	pl2	PL
+pl	ru_phonetic_dvorak	Ruso (Polonia, Dvorak fonético)	pl2	PL
+pt		Portugués	pt-latin1	PT
+pt	nodeadkeys	Sin teclas muertas	pt-latin1	PT
+pt	mac	Macintosh	pt-latin1	PT
+pt	mac_nodeadkeys	Macintosh, sin teclas muertas	pt-latin1	PT
+pt	nativo	Nativo	pt-latin1	PT
+pt	nativo-us	Nativo para teclados de EE. UU.	pt-latin1	PT
+pt	nativo-epo	Esperanto (Portugal, Nativo)	pt-latin1	PT
+br		Portugués (Brasil)	br-abnt2	BR
+br	nodeadkeys	Sin teclas muertas	br-abnt2	BR
+br	dvorak	Dvorak	br-abnt2	BR
+br	nativo	Nativo	br-abnt2	BR
+br	nativo-us	Nativo para teclados de EE. UU.	br-abnt2	BR
+br	thinkpad	IBM/Lenovo ThinkPad	br-abnt2	BR
+br	thinkpad_nodeadkeys	Portuguese (Brazil, IBM/Lenovo ThinkPad, no dead keys)	br-abnt2	BR
+br	nativo-epo	Esperanto (Brasil, Nativo)	br-abnt2	BR
+br	rus	Ruso (Brasil, fonético)	br-abnt2	BR
+ro		Rumano	ro	RO
+ro	std	Estándar	ro_std	RO
+ro	winkeys	Teclas Windows	ro	RO
+ru		Ruso	ru	RU
+ru	phonetic	Fonético	ru	RU
+ru	phonetic_winkeys	Fonético, con teclas Windows	ru	RU
+ru	phonetic_YAZHERTY	Fonético, YAZERTY	ru	RU
+ru	phonetic_azerty	Fonético, AZERTY	ru	RU
+ru	phonetic_dvorak	Fonético, Dvorak 	ru	RU
+ru	typewriter	Máquina de escribir	ru	RU
+ru	ruchey_ru	Ingeniaria, RU	ru	RU
+ru	ruchey_en	Ingeniaria, EN	ru	RU
+ru	legacy	Arcaico	ru	RU
+ru	typewriter-legacy	Máquina de escribir, arcaico	ru	RU
+ru	dos	DOS	ru	RU
+ru	mac	Macintosh	ru	RU
+ru	ab	Azerbayano (Rusia)	ru	RU
+ru	bak	Bashkiriano	ru	RU
+ru	cv	Chuvash	ru	RU
+ru	cv_latin	Cuvash (latino)	ru	RU
+ru	xal	Calmuco	ru	RU
+ru	kom	Komi	ru	RU
+ru	chm	Mari	ru	RU
+ru	os_legacy	Osetio (arcaico)	ru	RU
+ru	os_winkeys	Osetio (teclas Windows)	ru	RU
+ru	srp	Serbio (Rusia)	ru	RU
+ru	tt	Tatar	ru	RU
+ru	udm	Udmurto	ru	RU
+ru	sah	Yakuto	ru	RU
+rs		Serbio	sr-cy	CYRL,LATN,RS
+rs	alternatequotes	Cirílico, con guillemets	sr-cy	CYRL,LATN,RS
+rs	yz	Cirílico, ZE y ZHE intercambiados	sr-cy	CYRL,LATN,RS
+rs	latin	Latino	sr-latin	CYRL,LATN,RS
+rs	latinalternatequotes	Latino, con guillemets	sr-cy	CYRL,LATN,RS
+rs	latinunicode	Latino Unicode	sr-cy	CYRL,LATN,RS
+rs	latinyz	Latino, QWERTY	sr-cy	CYRL,LATN,RS
+rs	latinunicodeyz	Latino Unicode, QWERTY	sr-cy	CYRL,LATN,RS
+rs	rue	Rusino de Panonia	sr-cy	CYRL,LATN,RS
+se		Sueco	sv-latin1	SE
+se	nodeadkeys	Sin teclas muertas	sv-latin1	SE
+se	dvorak	Dvorak	sv-latin1	SE
+se	us_dvorak	Dvorak, multilenguaje	sv-latin1	SE
+se	svdvorak	Svdvorak	sv-latin1	SE
+se	colemak	Swedish (Colemak)	sv-latin1	SE
+se	mac	Macintosh	sv-latin1	SE
+se	us	EEUU	sv-latin1	SE
+se	swl	Lenguaje de signos sueco	sv-latin1	SE
+se	smi	Lapón del norte (Suecia)	sv-latin1	SE
+se	rus	Ruso (sueco, fonético)	sv-latin1	SE
+ke		Swahili (Kenia)	us	-
+ke	kik	Kikuyu	us	-
+tz		Swahili (Tanzania)	us	-
+th		Tailandés	us	-
+th	tis	TIS-820.2538	us	-
+th	pat	Pattachote	us	-
+th	mnc	Thai (Manoonchai)	us	-
+tw		Taiwanés	us	-
+tw	indigenous	Autóctono	us	-
+tw	saisiyat	Saisiyat (Taiwán)	us	-
+tj		Tajico	tj_alt-UTF8	TJ
+tj	legacy	Arcaico	tj_alt-UTF8	TJ
+bw		Tswana	us	-
+tr		Turco	trq	TR
+tr	f	F	trq	TR
+tr	e	E	trq	TR
+tr	alt	Alt-Q	trq	TR
+tr	intl	Internacional con teclas muertas	trq	TR
+tr	ku	Kurdo (Turquía, latino Q)	trq	TR
+tr	ku_f	Kurdo (Turquía, F)	trq	TR
+tr	ku_alt	Kurdo (Turquía, latino Alt-Q)	trq	TR
+tm		Turkmenistano	us	-
+tm	alt	Alt-Q	us	-
+ua		Ucraniano	ua-utf	UA
+ua	phonetic	Fonético	ua-utf	UA
+ua	typewriter	Máquina de escribir	ua-utf	UA
+ua	winkeys	Teclas Windows	ua-utf	UA
+ua	winkeysenhanced	Ukrainian (Windows Enhanced)	ua-utf	UA
+ua	macOS	MacOS	ua-utf	UA
+ua	legacy	Arcaico	ua-utf	UA
+ua	homophonic	Homofónico	ua-utf	UA
+ua	crh	Tártaro de Crimea (Q turca)	ua-utf	UA
+ua	crh_f	Tártaro de Crimea (F turca)	ua-utf	UA
+ua	crh_alt	Tártaro de Crimea (Alt-Q turca)	ua-utf	UA
+pk		Urdu (Pakistán)	us	-
+pk	urd-crulp	CRULP	us	-
+pk	urd-nla	NLA	us	-
+pk	pak_urdu_phonetic	Urdu (Pak Urdu Phonetic)	us	-
+pk	ara	Árabe (Pakistán)	us	-
+pk	snd	Sindhi (M.B. Sindhi)	us	-
+pk	brahui	Brahui (Pakistan)	us	-
+uz		Uzbeco	us	-
+uz	latin	Latino	us	-
+vn		Vietnamita	us	-
+vn	us	EEUU	us	-
+vn	fr	Francés	us	-
+sn		Wolof	us	-
