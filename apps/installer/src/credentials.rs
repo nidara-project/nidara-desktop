@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Match the ISO's SHA-512 crypt format in process, using the same libxcrypt
 //! interface as Settings. No shell, arguments, temporary files or logging.
+use super::i18n::tf;
 use nk::{Secret, prelude::*};
 use std::ffi::{CStr, c_char, c_int, c_ulong, c_void};
 
@@ -84,10 +85,9 @@ pub struct Field<'a> {
 }
 pub fn field(look: &nk::WindowStyle, f: Field, width: f64) -> nk::Node {
     let key = f.reveal;
-    let hint = format!(
-        "{} {}",
-        if f.visible { "Ocultar" } else { "Mostrar" },
-        f.label.to_lowercase()
+    let hint = tf(
+        if f.visible { "hide" } else { "show" },
+        &[("label", f.label)],
     );
     let eye = nk::Button::with_child(
         key,

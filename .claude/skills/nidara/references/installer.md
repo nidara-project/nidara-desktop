@@ -49,16 +49,32 @@ Account validation and hashing are real in both modes. Use dummy credentials.
 The `live` feature compiles the real installation in, and only the sole argument `--live` on
 Nidara's own live medium (`/run/archiso/bootmnt/nidara/manifest.json` and the helper present) turns
 it on. `--dry-run` or NIDARA_INSTALLER_DRY_RUN=1 force preview.
-Preview never calls archinstall, even for validation. The language choice describes the target in the summary.
-The preview itself is in Spanish. Region uses the available page width after the
+Preview never calls archinstall, even for validation.
+
+**Languages.** The installer speaks the 12 languages of `i18n/locales/` (keys `installer.*`), embedded
+at build time by `apps/installer/src/i18n.rs`. It starts in the session's language and the Welcome
+choice changes every text at once, the installed system's locale, and the proposed region and keyboard
+until the person picks those by hand. `t`/`tf` take the key; its tests fail on a key that is unused,
+missing in a language or with other placeholders. Text only the preview shows stays in English,
+outside the catalogue. Names of countries, cities, layouts and variants are data, not catalogue:
+`data/names/<locale>.tsv`, each sorted in its own language, written by `data/names.py`. A model index
+always refers to the tables sorted by code; `region.rs` maps the dropdown's order. Look at every page
+in German and Russian (the widest) before calling a layout done: `LANG=de_DE.UTF-8`.
+
+**Region.** It uses the available page width after the
 sidebar. Below 730 logical pixels the two groups stack. Keep the dropdowns
 as the complete IANA picker, including small territories absent from the map.
 The panoramic map in atlas.rs paints and picks the same Natural Earth 1:50m
 rings. Regenerate countries.txt and zones.tsv with apps/installer/data/generate.py
-and the admin-0 countries GeoJSON. Local time uses Jiff with system tzdata.
-The typing field uses the current session layout. Never change the owner's
-keyboard to preview a selection. On the Arch builder refresh keyboards.tsv
-with apps/installer/data/keyboards.py. It joins xkeyboard-config base.lst,
+and the admin-0 countries GeoJSON, then names.py. Local time uses Jiff with system tzdata.
+On the live medium the chosen keyboard is applied to the session at once
+(`backend::keyboard` replaces only `[input.keyboard]` in the live user's `hyalo.toml`, which Hyalo
+rereads; nidara-iso's `nidara-live-setup` keeps the idle lock off in that same file): the passwords are typed
+with it, so a layout applied only to the target would lock the person out. The preview never changes
+the session's keyboard. A layout without Latin letters (`us` in keyboards.tsv) is installed second,
+after `us`, with Alt+Shift to switch (`Keyboard::xkb`): names and passwords need Latin letters. The
+page says so, and the login screen offers both. On the Arch builder refresh keyboards.tsv
+with apps/installer/data/keyboards.py, then names.py. It joins xkeyboard-config base.lst,
 the systemd bridge and installed kbd keymaps. Region and InstallPlan share
 the same table, preserving case in XKB codes and falling back to the base
 layout or us only for the console. Keep the offline helper in nidara-iso in
@@ -72,7 +88,8 @@ confirmation. Tests inject responses without contacting a service.
 
 Every step takes its measures from one `Room` (`apps/installer/src/room.rs`): the
 window's size less the open sidebar, measured on every frame. Region and Disk spread over
-its width. Account, System and Summary are forms: they stand in the middle of a filled
+its width. Columns and drive cards take equal widths from `Room::column`, so a long
+translation wraps instead of widening the page. Account, System and Summary are forms: they stand in the middle of a filled
 `nk::Scroll` (`Scroll::fill`) and their widths, avatar, logo and icons grow with
 `Room::scale` from the default 1100×680 window to a maximised 1920×1080, never past it.
 Welcome and Installation grow their logo and widths the same way. Type sizes never scale.

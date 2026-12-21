@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Offline map. Painting and picking share the projection and polygon rings.
-use super::region::{COUNTRIES, Zone};
+use super::{
+    i18n::{t, tf},
+    region::{COUNTRIES, Zone},
+};
 use nk::{DrawingInput, Node, Type, Weight, WindowStyle, prelude::*};
 use std::{cell::RefCell, rc::Rc, sync::LazyLock, time::Instant};
 
@@ -9,8 +12,14 @@ type Point = (f64, f64);
 fn zone((i, n): Place) -> &'static Zone {
     &COUNTRIES[i].zones[n]
 }
+/// A Chinese or Japanese letter takes the room of two.
+fn text_width(text: &str, letter: f64) -> f64 {
+    let wide = |c| matches!(c, '\u{2E80}'..='\u{FFEF}');
+    let units: usize = text.chars().map(|c| 1 + usize::from(wide(c))).sum();
+    units as f64 * letter
+}
 pub fn name(p: Place) -> String {
-    format!("{} · {}", COUNTRIES[p.0].name, zone(p).label())
+    format!("{} · {}", COUNTRIES[p.0].name(), zone(p).label())
 }
 
 struct Shape {
@@ -333,7 +342,7 @@ impl Atlas {
         let z = zone(p);
         let (x, y) = cam.project((z.lon, z.lat), size);
         let label = z.label();
-        let badge_width = (label.chars().count() as f64 * 8.5 + 24.).min(size.0);
+        let badge_width = (text_width(label, 8.5) + 24.).min(size.0);
         let badge_x = (x - badge_width / 2.).clamp(0., size.0 - badge_width);
         let show_label = x > 40. && x < size.0 - 40. && y > 46. && y < size.1;
         let surface = if dark {
@@ -343,7 +352,7 @@ impl Atlas {
         };
         let area = nk::DrawingArea::painted(
             "land",
-            format!("Mapa · {}", name(p)),
+            tf("map", &[("place", &name(p))]),
             size,
             move |canvas, f| {
                 let (ox, oy) = f.origin;
@@ -466,7 +475,9 @@ impl Atlas {
                     "hover-bg",
                     nk::Row::new(
                         "hover-row",
-                        vec![nk::Label::new("hover-name", COUNTRIES[i].name, style.clone()).into()],
+                        vec![
+                            nk::Label::new("hover-name", COUNTRIES[i].name(), style.clone()).into(),
+                        ],
                     )
                     .padding(nk::Padding::symmetric(nk::Space::S2, nk::Space::S3)),
                 ),
@@ -479,8 +490,7 @@ impl Atlas {
                 map = map.layer_at(
                     u - 65.,
                     v - 9.,
-                    nk::Label::new("ocean", "Atlántico Norte", style.clone())
-                        .ink(nk::Ink::Secondary),
+                    nk::Label::new("ocean", t("map.ocean"), style.clone()).ink(nk::Ink::Secondary),
                 );
             }
         }
@@ -491,7 +501,7 @@ impl Atlas {
             let Some([l, b, r, t]) = LABELS[i] else {
                 continue;
             };
-            let w = c.name.chars().count() as f64 * 7. + 12.;
+            let w = text_width(c.name(), 7.) + 12.;
             if (r - l) * cam.scale < w * 0.78 || (t - b) * cam.scale < 24. {
                 continue;
             }
@@ -522,7 +532,7 @@ impl Atlas {
                 nk::Row::new(
                     format!("text/{i}"),
                     vec![
-                        nk::Label::new(format!("country/{i}"), c.name, style.clone())
+                        nk::Label::new(format!("country/{i}"), c.name(), style.clone())
                             .ink(nk::Ink::Secondary)
                             .into(),
                     ],
@@ -532,9 +542,9 @@ impl Atlas {
             );
         }
         let tools = [
-            ("closer", "nd-zoom-in", "Ampliar"),
-            ("farther", "nd-zoom-out", "Reducir"),
-            ("world", "nd-globe", "Ver el mundo"),
+            ("closer", "nd-zoom-in", t("map.closer")),
+            ("farther", "nd-zoom-out", t("map.farther")),
+            ("world", "nd-globe", t("map.world")),
         ]
         .map(|(key, icon, hint)| {
             nk::Button::with_child(
@@ -567,13 +577,13 @@ impl Atlas {
                 "center",
                 format!(
                     "{}   ·   {}",
-                    COUNTRIES[p.0].name,
+                    COUNTRIES[p.0].name(),
                     z.time(jiff::Timestamp::now())
                 ),
                 "center",
                 style,
             )
-            .tooltip("Centrar selección"),
+            .tooltip(t("map.center")),
         )
         .into()
     }

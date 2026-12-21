@@ -1,11 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Refresh offline polygons with python3 generate.py ne_50m_admin_0_countries.geojson.
 Natural Earth 1:50m public domain, github.com/nvkelso/natural-earth-vector/tree/master/geojson
-IANA zone.tab and Node Intl.DisplayNames supply the zone picker. No runtime network.
+IANA zone.tab supplies the zones; run names.py afterwards. No runtime network.
 """
 import json
 from pathlib import Path
-import subprocess
 import sys
 
 out = Path(__file__).parent
@@ -22,15 +21,8 @@ for line in Path('/usr/share/zoneinfo/zone.tab').read_text().splitlines():
     lat = angle(coord[1:split], 2) * (-1 if coord[0]=='-' else 1)
     lon = angle(coord[split+1:], 3) * (-1 if coord[split]=='-' else 1)
     rows.append([code, zone, round(lon, 3), round(lat, 3)])
-# Sort countries, keeping tzdata's order within each country.
-js = """
-const data=JSON.parse(require('fs').readFileSync(0,'utf8'));
-const names=new Intl.DisplayNames(['es'],{type:'region'});
-for (const row of data) row.unshift(names.of(row[0]));
-data.sort((a,b)=>a[0].localeCompare(b[0],'es'));
-for (const row of data) console.log(row.join('\\t'));
-"""
-(out/'zones.tsv').write_bytes(subprocess.check_output(['node','-e',js], input=json.dumps(rows).encode()))
+rows.sort(key=lambda row: row[0])  # stable: tzdata's order inside a country
+(out/'zones.tsv').write_text(''.join('\t'.join(map(str, row))+'\n' for row in rows))
 
 # Separate islands grouped by Natural Earth that have their own zone.tab entry.
 def territory(props, point):

@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Navigation and inventory state.
-use super::{atlas::Atlas, location::Detection, region::*};
+use super::{
+    atlas::Atlas,
+    i18n::{self, LANGUAGES},
+    location::Detection,
+    region::*,
+};
 use nk::{Value, assemblies::SidebarLayout};
 use std::time::{Duration, Instant};
 
@@ -18,15 +23,16 @@ pub enum Step {
 use Step::*;
 pub const STEPS: [Step; 7] = [Welcome, Region, Disk, Account, System, Summary, Run];
 impl Step {
+    /// Its key, the key of its name and its icon.
     pub fn info(self) -> (&'static str, &'static str, &'static str) {
         match self {
-            Welcome => ("welcome", "Bienvenida", "nd-hand"),
-            Region => ("region", "Región", "nd-globe"),
-            Disk => ("disk", "Disco", "nd-drive-harddisk"),
-            Account => ("account", "Cuenta", "nd-avatar-default"),
-            System => ("system", "Sistema", "nd-cpu"),
-            Summary => ("summary", "Resumen", "nd-clipboard-list"),
-            Run => ("run", "Instalación", "nd-rocket"),
+            Welcome => ("welcome", "step.welcome", "nd-hand"),
+            Region => ("region", "step.region", "nd-globe"),
+            Disk => ("disk", "step.disk", "nd-drive-harddisk"),
+            Account => ("account", "step.account", "nd-avatar-default"),
+            System => ("system", "step.system", "nd-cpu"),
+            Summary => ("summary", "step.summary", "nd-clipboard-list"),
+            Run => ("run", "step.run", "nd-rocket"),
         }
     }
     pub fn index(self) -> usize {
@@ -34,20 +40,6 @@ impl Step {
     }
 }
 
-pub const LANGUAGES: [&str; 12] = [
-    "Español",
-    "English",
-    "Deutsch",
-    "Français",
-    "Italiano",
-    "Nederlands",
-    "Polski",
-    "Português (Brasil)",
-    "Português (Portugal)",
-    "Русский",
-    "中文（简体）",
-    "日本語",
-];
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Review {
     #[default]
@@ -70,6 +62,7 @@ pub struct Model {
     pub online: bool,
     pub detection: Detection,
     pub keyboard: usize,
+    manual_region: bool,
     manual_keyboard: bool,
     pub variant: usize,
     pub sample_text: String,
@@ -90,10 +83,9 @@ impl Model {
     pub fn new(live: bool) -> Self {
         let mut m = Self {
             live,
-            region: find("Europe/Madrid").unwrap().0,
-            keyboard: suggested("ES"),
             ..Self::default()
         };
+        m.speak(i18n::index());
         if !live {
             m.storage.drives = super::disk::samples();
             m.system.preview(0);
@@ -152,8 +144,7 @@ impl Model {
                 return;
             }
             self.storage = Default::default();
-            self.storage.notice =
-                Some("La configuración no es compatible con el perfil offline de la ISO.");
+            self.storage.notice = Some("scan.incompatible");
             self.step = Disk;
             self.review = Review::Overview;
             return;
@@ -161,13 +152,13 @@ impl Model {
         self.system.platform = inventory.platform;
         self.system.detect(inventory.adapters);
         let notice = if changed {
-            Some("La unidad ha cambiado o ya no está disponible. Selecciona de nuevo el destino.")
+            Some("scan.changed")
         } else if verifying {
-            Some("Ha cambiado el hardware. Revisa el disco y las opciones de sistema.")
+            Some("scan.hardware")
         } else if inventory.drives.is_empty() {
-            Some("No se han encontrado discos de destino. El medio de arranque está excluido.")
+            Some("scan.none")
         } else if inventory.drives.iter().all(|d| d.blocked.is_some()) {
-            Some("No hay destinos disponibles. Conecta otro disco y vuelve a detectar.")
+            Some("scan.unavailable")
         } else {
             None
         };
@@ -184,20 +175,16 @@ impl Model {
 
     /// The console map in use while the disk is unlocked, before the desktop's keyboard.
     pub fn keymap(&self) -> &'static str {
-        KEYBOARDS
-            .get(self.keyboard)
-            .and_then(|k| nidara_installer::Keyboard::new(k.code, self.variant))
-            .map_or("us", |k| k.console)
+        self.choice().map_or("us", |k| k.console)
+    }
+    pub fn choice(&self) -> Option<nidara_installer::Keyboard> {
+        nidara_installer::Keyboard::new(KEYBOARDS.get(self.keyboard)?.code, self.variant)
     }
 
     /// The reviewed snapshot is independent of the later verification scan.
     pub fn install_plan(&self, disk: &super::disk::Plan) -> Option<nidara_installer::InstallPlan> {
-        use nidara_installer::{InstallPlan, Kernel, Keyboard};
+        use nidara_installer::{InstallPlan, Kernel};
         self.account.problem().is_none().then_some(())?;
-        let locales = [
-            "es_ES", "en_US", "de_DE", "fr_FR", "it_IT", "nl_NL", "pl_PL", "pt_BR", "pt_PT",
-            "ru_RU", "zh_CN", "ja_JP",
-        ];
         Some(InstallPlan {
             target: disk.drive.target.clone(),
             mode: disk.mode,
@@ -206,8 +193,8 @@ impl Model {
             full_name: self.account.name.trim().into(),
             hostname: self.account.hostname.clone(),
             timezone: COUNTRIES.get(self.region)?.zones.get(self.zone)?.id,
-            locale: locales.get(self.language)?,
-            keyboard: Keyboard::new(KEYBOARDS.get(self.keyboard)?.code, self.variant)?,
+            locale: LANGUAGES.get(self.language)?.locale,
+            keyboard: self.choice()?,
             kernel: *[Kernel::Linux, Kernel::Lts, Kernel::Zen].get(self.system.kernel)?,
             nvidia: self.system.enabled(),
         })
@@ -292,7 +279,20 @@ impl Model {
             self.installation.start(now);
         }
     }
+    /// The language answers for the region, and the region for the keyboard, until the person does.
+    fn speak(&mut self, language: usize) {
+        self.language = language;
+        i18n::set(language);
+        if !self.manual_region {
+            let (country, zone) = find(LANGUAGES[language].zone).unwrap();
+            self.locate(country, zone);
+        }
+    }
     pub fn select_location(&mut self, country: usize, zone: usize) {
+        self.manual_region = true;
+        self.locate(country, zone);
+    }
+    fn locate(&mut self, country: usize, zone: usize) {
         self.atlas.center((country, zone), self.reduced);
         self.detection = Detection::Idle;
         self.region = country;
@@ -392,20 +392,20 @@ impl Model {
                 | "restart"),
                 v,
             ) if self.step == Run => self.installation.act(key, v, now),
-            ("language", Some(Value::Index(n))) if n < LANGUAGES.len() => self.language = n,
+            ("language", Some(Value::Index(n))) if n < LANGUAGES.len() => self.speak(n),
             ("choose-region", Some(Value::Index(n))) if n < COUNTRIES.len() => {
-                self.select_location(n, 0)
+                self.select_location(places().countries[n], 0)
             }
             ("choose-zone", Some(Value::Index(n))) if n < COUNTRIES[self.region].zones.len() => {
                 self.detection = Detection::Idle;
                 self.select_location(self.region, n)
             }
             ("layout", Some(Value::Index(n))) if n < KEYBOARDS.len() => {
-                self.keyboard = n;
+                self.keyboard = places().layouts[n];
                 self.manual_keyboard = true;
                 self.variant = 0;
             }
-            ("variant", Some(Value::Index(n))) if n < variants(self.keyboard).len() => {
+            ("variant", Some(Value::Index(n))) if n < KEYBOARDS[self.keyboard].len() => {
                 self.variant = n;
                 self.manual_keyboard = true;
             }

@@ -12,6 +12,7 @@ jiff = { version = "0.2", default-features = false, features = ["std", "tz-syste
 libc = "0.2"
 nidara-kit = { path = "../../toolkit/crates/nidara-kit" }
 nk-icons = { path = "../../toolkit/crates/nk-icons" }
+nk-platform = { path = "../../toolkit/crates/nk-platform" }
 nk-render = { path = "../../toolkit/crates/nk-render" }
 nk-text = { path = "../../toolkit/crates/nk-text", features = ["system-fonts"] }
 serde = { version = "1", features = ["derive"] }

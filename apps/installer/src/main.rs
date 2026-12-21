@@ -6,6 +6,7 @@ mod backend;
 mod credentials;
 mod disk;
 mod hardware;
+mod i18n;
 mod installation;
 mod location;
 mod model;
@@ -16,28 +17,33 @@ mod summary;
 mod system;
 mod welcome;
 
+use i18n::t;
 use model::{Model, Step};
 use nk::{Window, WindowContent, WindowModel, WindowStyle};
 use std::time::Instant;
 
+fn labels() -> nk::SidebarLabels {
+    nk::SidebarLabels {
+        show_sidebar: t("sidebar.show").into(),
+        hide_sidebar: t("sidebar.hide").into(),
+        back: t("sidebar.back").into(),
+        forward: t("sidebar.forward").into(),
+    }
+}
 struct Installer {
     model: Model,
     location: location::Location,
     worker: hardware::Worker,
     mark: nk_icons::Icon,
     reset_scroll: bool,
+    relabel: bool,
+    /// The keyboard the live session types with.
+    typing: (usize, usize),
 }
 impl WindowModel for Installer {
     fn configure_window(&self, host: Window) -> Window {
-        let mut host = host.with_layout(
-            nk::assemblies::SidebarLayout::new(nk::SidebarLabels {
-                show_sidebar: "Mostrar pasos".into(),
-                hide_sidebar: "Ocultar pasos".into(),
-                back: "Paso anterior".into(),
-                forward: "Paso siguiente".into(),
-            })
-            .without_history_buttons(),
-        );
+        let mut host = host
+            .with_layout(nk::assemblies::SidebarLayout::new(labels()).without_history_buttons());
         host.set_page_fills_window(true);
         host.set_navigation_visible(false);
         host
@@ -62,6 +68,7 @@ impl WindowModel for Installer {
     ) -> bool {
         let m = &mut self.model;
         let old = (m.step, m.review);
+        let language = m.language;
         if m.step == Step::Run && action.action == "copy-report" {
             m.installation.notice = Some(
                 if activation
@@ -72,15 +79,16 @@ impl WindowModel for Installer {
                     )
                     .is_ok()
                 {
-                    "Registro copiado"
+                    "run.copied"
                 } else {
-                    "No se pudo copiar el registro"
+                    "run.copy-failed"
                 },
             );
         } else {
             m.act(&action.action, action.value, Instant::now());
         }
-        self.reset_scroll |= old != (m.step, m.review);
+        self.relabel |= language != self.model.language;
+        self.reset_scroll |= old != (self.model.step, self.model.review);
         true
     }
     fn update_window(&mut self, host: &mut Window, size: (u32, u32), reduced: bool) -> bool {
@@ -94,6 +102,12 @@ impl WindowModel for Installer {
             m.inventory(result, now);
             scanned = true;
             self.reset_scroll = true;
+        }
+        if m.live && std::mem::replace(&mut self.typing, (m.keyboard, m.variant)) != self.typing {
+            backend::keyboard(&m.choice().unwrap());
+        }
+        if std::mem::take(&mut self.relabel) {
+            host.set_sidebar_labels(labels());
         }
         if std::mem::take(&mut self.reset_scroll) {
             host.set_navigation_visible(!matches!(m.step, Step::Welcome | Step::Run));
@@ -152,26 +166,31 @@ impl WindowModel for Installer {
 }
 fn main() -> Result<(), String> {
     let live = backend::armed();
+    i18n::set(i18n::system());
+    let mut title = t("install").to_owned();
+    if !live {
+        title.push_str(" · Preview");
+    }
     let options = nk::WindowOptions::new(
         if live {
             "nidara-installer"
         } else {
             "nidara-installer-preview"
         },
-        if live {
-            "Instalar Nidara"
-        } else {
-            "Instalar Nidara · Simulación"
-        },
+        &title,
         (1100, 680),
     );
     nk::run_window(options, |_| {
+        let model = Model::new(live);
+        let typing = (model.keyboard, model.variant);
         Ok(Installer {
-            model: Model::new(live),
+            model,
             worker: Default::default(),
             location: Default::default(),
             mark: nk_icons::Icon::parse(include_bytes!("../../../assets/brand/nidara-logo.svg"))?,
             reset_scroll: false,
+            relabel: false,
+            typing,
         })
     })
 }

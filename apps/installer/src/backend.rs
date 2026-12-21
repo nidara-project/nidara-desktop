@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The only way out of the simulation. The normal build omits the launcher entirely, and
 //! the live helper checks the medium and the target again immediately before writing.
-use super::installation::{End, PHASES, Status};
+use super::installation::{End, Status};
 use nidara_installer::{Credentials, InstallPlan};
 use serde_json::Value;
 use std::{
@@ -99,11 +99,8 @@ impl Job {
             2 | 3 => 0.08 + 0.80 * share,
             _ => 0.90,
         };
-        s.count = if matches!(s.phase, 2 | 3) && total > 0 {
-            format!("{} de {total} paquetes", n.min(total))
-        } else {
-            format!("Fase {} de {}", s.phase + 1, PHASES.len())
-        };
+        s.packages = (matches!(s.phase, 2 | 3) && total > 0)
+            .then_some((n.min(total) as usize, total as usize));
         if s.end == Some(End::Done) {
             s.fraction = 1.;
         }
@@ -131,15 +128,9 @@ impl Job {
                 Event::Failed => {
                     // Before the second phase nothing has been written.
                     self.status.end = Some(if self.status.phase == 0 {
-                        End::Failed(
-                            "No se pudo comprobar el medio de instalación o el disco.",
-                            "El disco de destino permanece intacto. Copia el registro para ver el motivo.",
-                        )
+                        End::Failed("run.check-failed", "run.untouched")
                     } else {
-                        End::Failed(
-                            "La instalación se detuvo antes de terminar.",
-                            "La preparación del disco ya había comenzado, así que Nidara no arrancará desde él. Copia el registro o vuelve a intentarlo.",
-                        )
+                        End::Failed("run.stopped", "run.disk-started")
                     });
                 }
             }
@@ -153,7 +144,7 @@ impl Job {
         true
     }
     pub fn report(&self) -> String {
-        let mut text = self.status.report("Nidara · Instalación");
+        let mut text = self.status.report("Nidara");
         for line in &self.log {
             text.push('\n');
             text.push_str(line);
@@ -173,14 +164,17 @@ pub fn launch(plan: &InstallPlan, config: &Value, creds: Credentials<'_>, now: I
             target: &'a nidara_installer::Target,
             layout: &'a str,
             variant: &'a str,
+            options: &'a str,
             full_name: &'a str,
         }
+        let [layout, variant, options] = plan.keyboard.xkb();
         let request = Request {
             config,
             creds,
             target: &plan.target,
-            layout: plan.keyboard.layout,
-            variant: plan.keyboard.variant,
+            layout: &layout,
+            variant: &variant,
+            options: &options,
             full_name: &plan.full_name,
         };
         if let Ok(json) = serde_json::to_string(&request) {
@@ -232,6 +226,51 @@ fn execute(input: nk::Secret, tx: &mpsc::Sender<Event>) -> std::io::Result<bool>
     Ok(child.wait()?.success() && sent && completed)
 }
 
+/// The live session types with the chosen keyboard at once, so the passwords given here are the
+/// ones the installed system will read. Hyalo rereads this file when it changes. The medium wrote
+/// it first, to keep the session from locking itself, so everything else in it stays. The preview
+/// never touches the session it runs in.
+pub fn keyboard(choice: &nidara_installer::Keyboard) {
+    #[cfg(all(feature = "live", not(test)))]
+    if armed()
+        && let Some(home) = std::env::var_os("HOME")
+    {
+        let dir = std::path::Path::new(&home).join(".config/nidara");
+        let (file, next) = (dir.join("hyalo.toml"), dir.join("hyalo.toml.new"));
+        let current = match std::fs::read_to_string(&file) {
+            Ok(text) => text,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+            Err(_) => return,
+        };
+        let _ = std::fs::create_dir_all(&dir)
+            .and_then(|()| std::fs::write(&next, input(&current, choice)))
+            .and_then(|()| std::fs::rename(&next, &file));
+    }
+    #[cfg(any(not(feature = "live"), test))]
+    let _ = choice;
+}
+/// `current` with its keyboard table replaced. The codes come from the generated table, which
+/// allows only letters, digits, `_` and `-`.
+#[cfg(any(feature = "live", test))]
+fn input(current: &str, k: &nidara_installer::Keyboard) -> String {
+    const TABLE: &str = "[input.keyboard]";
+    let mut ours = false;
+    let mut text = String::new();
+    for line in current.lines() {
+        if line.trim_start().starts_with('[') {
+            ours = line.trim() == TABLE;
+        }
+        if !ours || line.trim_start().starts_with('#') {
+            text.push_str(line);
+            text.push('\n');
+        }
+    }
+    let [layout, variant, options] = k.xkb();
+    text + &format!(
+        "{TABLE}\nlayout = \"{layout}\"\nvariant = \"{variant}\"\noptions = \"{options}\"\n"
+    )
+}
+
 /// The helper has already unmounted the target when this is offered.
 pub fn power(action: &str) {
     #[cfg(all(feature = "live", not(test)))]
@@ -265,6 +304,28 @@ mod tests {
         ));
         assert!(!requested(true, &["--dry-run".into()], false));
         assert!(requested(true, &args, false));
+    }
+
+    #[test]
+    fn the_live_keyboard_is_the_chosen_one() {
+        let k = nidara_installer::Keyboard::new("es", 1).unwrap();
+        assert!(!k.variant.is_empty());
+        let spanish = format!(
+            "[input.keyboard]\nlayout = \"es\"\nvariant = \"{}\"\noptions = \"\"\n",
+            k.variant
+        );
+        assert_eq!(input("", &k), spanish);
+        // What the medium wrote stays, in either order, and the keyboard is never there twice.
+        let medium = "# Live medium: no lock when idle.\n[idle]\nlock = 0\n";
+        let text = input(medium, &k);
+        assert_eq!(text, format!("{medium}{spanish}"));
+        let ru = nidara_installer::Keyboard::new("ru", 0).unwrap();
+        let russian = "[input.keyboard]\nlayout = \"us,ru\"\nvariant = \",\"\noptions = \"grp:alt_shift_toggle\"\n";
+        assert_eq!(input(&text, &ru), format!("{medium}{russian}"));
+        assert_eq!(
+            input(&format!("{spanish}{medium}"), &ru),
+            format!("{medium}{russian}")
+        );
     }
 
     #[test]
@@ -320,7 +381,7 @@ mod tests {
             let Some(End::Failed(_, advice)) = job.status().end else {
                 panic!("still running")
             };
-            assert_eq!(advice.contains("permanece intacto"), untouched);
+            assert_eq!(advice == "run.untouched", untouched);
             assert!(job.report().contains("motivo de prueba"));
         }
     }

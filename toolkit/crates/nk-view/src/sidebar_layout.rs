@@ -44,6 +44,10 @@ impl SidebarLayout {
         }
     }
 
+    pub(crate) fn set_labels(&mut self, labels: SidebarLabels) {
+        self.labels = labels;
+    }
+
     /// Keep the sidebar toggle but omit the history pair when the page owns navigation.
     pub fn without_history_buttons(mut self) -> Self {
         self.history_buttons = false;

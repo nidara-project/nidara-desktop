@@ -1290,6 +1290,7 @@ dependencies = [
  "libc",
  "nidara-kit",
  "nk-icons",
+ "nk-platform",
  "nk-render",
  "nk-text",
  "serde",

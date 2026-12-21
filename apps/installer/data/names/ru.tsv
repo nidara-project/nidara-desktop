@@ -1,0 +1,1265 @@
+c	AU	Австралия
+c	AT	Австрия
+c	AZ	Азербайджан
+c	AX	Аландские о-ва
+c	AL	Албания
+c	DZ	Алжир
+c	AS	Американское Самоа
+c	AI	Ангилья
+c	AO	Ангола
+c	AD	Андорра
+c	AQ	Антарктида
+c	AG	Антигуа и Барбуда
+c	AR	Аргентина
+c	AM	Армения
+c	AW	Аруба
+c	AF	Афганистан
+c	BS	Багамы
+c	BD	Бангладеш
+c	BB	Барбадос
+c	BH	Бахрейн
+c	BY	Беларусь
+c	BZ	Белиз
+c	BE	Бельгия
+c	BJ	Бенин
+c	BM	Бермудские о-ва
+c	BG	Болгария
+c	BO	Боливия
+c	BQ	Бонэйр, Синт-Эстатиус и Саба
+c	BA	Босния и Герцеговина
+c	BW	Ботсвана
+c	BR	Бразилия
+c	IO	Британская территория в Индийском океане
+c	BN	Бруней
+c	BF	Буркина-Фасо
+c	BI	Бурунди
+c	BT	Бутан
+c	VU	Вануату
+c	VA	Ватикан
+c	GB	Великобритания
+c	HU	Венгрия
+c	VE	Венесуэла
+c	VG	Виргинские о-ва (Великобритания)
+c	VI	Виргинские о-ва (США)
+c	UM	Внешние малые о-ва (США)
+c	TL	Восточный Тимор
+c	VN	Вьетнам
+c	GA	Габон
+c	HT	Гаити
+c	GY	Гайана
+c	GM	Гамбия
+c	GH	Гана
+c	GP	Гваделупа
+c	GT	Гватемала
+c	GN	Гвинея
+c	GW	Гвинея-Бисау
+c	DE	Германия
+c	GG	Гернси
+c	GI	Гибралтар
+c	HN	Гондурас
+c	HK	Гонконг (САР)
+c	GD	Гренада
+c	GL	Гренландия
+c	GR	Греция
+c	GE	Грузия
+c	GU	Гуам
+c	DK	Дания
+c	JE	Джерси
+c	DJ	Джибути
+c	DM	Доминика
+c	DO	Доминиканская Республика
+c	EG	Египет
+c	ZM	Замбия
+c	EH	Западная Сахара
+c	ZW	Зимбабве
+c	IL	Израиль
+c	IN	Индия
+c	ID	Индонезия
+c	JO	Иордания
+c	IQ	Ирак
+c	IR	Иран
+c	IE	Ирландия
+c	IS	Исландия
+c	ES	Испания
+c	IT	Италия
+c	YE	Йемен
+c	CV	Кабо-Верде
+c	KZ	Казахстан
+c	KH	Камбоджа
+c	CM	Камерун
+c	CA	Канада
+c	QA	Катар
+c	KE	Кения
+c	CY	Кипр
+c	KG	Киргизия
+c	KI	Кирибати
+c	CN	Китай
+c	KP	КНДР
+c	CC	Кокосовые о-ва
+c	CO	Колумбия
+c	KM	Коморы
+c	CG	Конго - Браззавиль
+c	CD	Конго - Киншаса
+c	CR	Коста-Рика
+c	CI	Кот-д’Ивуар
+c	CU	Куба
+c	KW	Кувейт
+c	CW	Кюрасао
+c	LA	Лаос
+c	LV	Латвия
+c	LS	Лесото
+c	LR	Либерия
+c	LB	Ливан
+c	LY	Ливия
+c	LT	Литва
+c	LI	Лихтенштейн
+c	LU	Люксембург
+c	MU	Маврикий
+c	MR	Мавритания
+c	MG	Мадагаскар
+c	YT	Майотта
+c	MO	Макао (САР)
+c	MW	Малави
+c	MY	Малайзия
+c	ML	Мали
+c	MV	Мальдивы
+c	MT	Мальта
+c	MA	Марокко
+c	MQ	Мартиника
+c	MH	Маршалловы о-ва
+c	MX	Мексика
+c	MZ	Мозамбик
+c	MD	Молдова
+c	MC	Монако
+c	MN	Монголия
+c	MS	Монтсеррат
+c	MM	Мьянма (Бирма)
+c	NA	Намибия
+c	NR	Науру
+c	NP	Непал
+c	NE	Нигер
+c	NG	Нигерия
+c	NL	Нидерланды
+c	NI	Никарагуа
+c	NU	Ниуэ
+c	NZ	Новая Зеландия
+c	NC	Новая Каледония
+c	NO	Норвегия
+c	IM	О-в Мэн
+c	NF	О-в Норфолк
+c	CX	О-в Рождества
+c	SH	О-в Св. Елены
+c	KY	О-ва Кайман
+c	CK	О-ва Кука
+c	PN	О-ва Питкэрн
+c	AE	ОАЭ
+c	OM	Оман
+c	PK	Пакистан
+c	PW	Палау
+c	PS	Палестинские территории
+c	PA	Панама
+c	PG	Папуа — Новая Гвинея
+c	PY	Парагвай
+c	PE	Перу
+c	PL	Польша
+c	PT	Португалия
+c	PR	Пуэрто-Рико
+c	KR	Республика Корея
+c	RE	Реюньон
+c	RU	Россия
+c	RW	Руанда
+c	RO	Румыния
+c	SV	Сальвадор
+c	WS	Самоа
+c	SM	Сан-Марино
+c	ST	Сан-Томе и Принсипи
+c	SA	Саудовская Аравия
+c	MK	Северная Македония
+c	MP	Северные Марианские о-ва
+c	SC	Сейшельские о-ва
+c	BL	Сен-Бартелеми
+c	MF	Сен-Мартен
+c	PM	Сен-Пьер и Микелон
+c	SN	Сенегал
+c	VC	Сент-Винсент и Гренадины
+c	KN	Сент-Китс и Невис
+c	LC	Сент-Люсия
+c	RS	Сербия
+c	SG	Сингапур
+c	SX	Синт-Мартен
+c	SY	Сирия
+c	SK	Словакия
+c	SI	Словения
+c	US	Соединенные Штаты
+c	SB	Соломоновы о-ва
+c	SO	Сомали
+c	SD	Судан
+c	SR	Суринам
+c	SL	Сьерра-Леоне
+c	TJ	Таджикистан
+c	TH	Таиланд
+c	TW	Тайвань
+c	TZ	Танзания
+c	TC	Тёркс и Кайкос
+c	TG	Того
+c	TK	Токелау
+c	TO	Тонга
+c	TT	Тринидад и Тобаго
+c	TV	Тувалу
+c	TN	Тунис
+c	TM	Туркменистан
+c	TR	Турция
+c	UG	Уганда
+c	UZ	Узбекистан
+c	UA	Украина
+c	WF	Уоллис и Футуна
+c	UY	Уругвай
+c	FO	Фарерские о-ва
+c	FM	Федеративные Штаты Микронезии
+c	FJ	Фиджи
+c	PH	Филиппины
+c	FI	Финляндия
+c	FK	Фолклендские о-ва
+c	FR	Франция
+c	GF	Французская Гвиана
+c	PF	Французская Полинезия
+c	TF	Французские Южные территории
+c	HR	Хорватия
+c	CF	Центрально-Африканская Республика
+c	TD	Чад
+c	ME	Черногория
+c	CZ	Чехия
+c	CL	Чили
+c	CH	Швейцария
+c	SE	Швеция
+c	SJ	Шпицберген и Ян-Майен
+c	LK	Шри-Ланка
+c	EC	Эквадор
+c	GQ	Экваториальная Гвинея
+c	ER	Эритрея
+c	SZ	Эсватини
+c	EE	Эстония
+c	ET	Эфиопия
+c	GS	Южная Георгия и Южные Сандвичевы о-ва
+c	ZA	Южно-Африканская Республика
+c	SS	Южный Судан
+c	JM	Ямайка
+c	JP	Япония
+z	Europe/Andorra	Андорра
+z	Asia/Dubai	Дубай
+z	Asia/Kabul	Кабул
+z	America/Antigua	Антигуа
+z	America/Anguilla	Ангилья
+z	Europe/Tirane	Тирана
+z	Asia/Yerevan	Ереван
+z	Africa/Luanda	Луанда
+z	Antarctica/McMurdo	Мак-Мердо
+z	Antarctica/Casey	Кейси
+z	Antarctica/Davis	Дейвис
+z	Antarctica/DumontDUrville	Дюмон-д’Юрвиль
+z	Antarctica/Mawson	Моусон
+z	Antarctica/Palmer	Палмер
+z	Antarctica/Rothera	Ротера
+z	Antarctica/Syowa	Сёва
+z	Antarctica/Troll	Тролль
+z	Antarctica/Vostok	Восток
+z	America/Argentina/Buenos_Aires	Буэнос-Айрес
+z	America/Argentina/Cordoba	Кордова
+z	America/Argentina/Salta	Сальта
+z	America/Argentina/Jujuy	Жужуй
+z	America/Argentina/Tucuman	Тукуман
+z	America/Argentina/Catamarca	Катамарка
+z	America/Argentina/La_Rioja	Ла-Риоха
+z	America/Argentina/San_Juan	Сан-Хуан
+z	America/Argentina/Mendoza	Мендоса
+z	America/Argentina/San_Luis	Сан-Луис
+z	America/Argentina/Rio_Gallegos	Рио-Гальегос
+z	America/Argentina/Ushuaia	Ушуая
+z	Pacific/Pago_Pago	Паго-Паго
+z	Europe/Vienna	Вена
+z	Australia/Lord_Howe	Лорд-Хау
+z	Antarctica/Macquarie	Маккуори
+z	Australia/Hobart	Хобарт
+z	Australia/Melbourne	Мельбурн
+z	Australia/Sydney	Сидней
+z	Australia/Broken_Hill	Брокен-Хилл
+z	Australia/Brisbane	Брисбен
+z	Australia/Lindeman	Линдеман
+z	Australia/Adelaide	Аделаида
+z	Australia/Darwin	Дарвин
+z	Australia/Perth	Перт
+z	Australia/Eucla	Юкла
+z	America/Aruba	Аруба
+z	Europe/Mariehamn	Мариехамн
+z	Asia/Baku	Баку
+z	Europe/Sarajevo	Сараево
+z	America/Barbados	Барбадос
+z	Asia/Dhaka	Дакка
+z	Europe/Brussels	Брюссель
+z	Africa/Ouagadougou	Уагадугу
+z	Europe/Sofia	София
+z	Asia/Bahrain	Бахрейн
+z	Africa/Bujumbura	Бужумбура
+z	Africa/Porto-Novo	Порто-Ново
+z	America/St_Barthelemy	Сен-Бартелеми
+z	Atlantic/Bermuda	Бермудские о-ва
+z	Asia/Brunei	Бруней
+z	America/La_Paz	Ла-Пас
+z	America/Kralendijk	Кралендейк
+z	America/Noronha	Норонья
+z	America/Belem	Белен
+z	America/Fortaleza	Форталеза
+z	America/Recife	Ресифи
+z	America/Araguaina	Арагуаина
+z	America/Maceio	Масейо
+z	America/Bahia	Баия
+z	America/Sao_Paulo	Сан-Паулу
+z	America/Campo_Grande	Кампу-Гранди
+z	America/Cuiaba	Куяба
+z	America/Santarem	Сантарен
+z	America/Porto_Velho	Порту-Велью
+z	America/Boa_Vista	Боа-Виста
+z	America/Manaus	Манаус
+z	America/Eirunepe	Эйрунепе
+z	America/Rio_Branco	Риу-Бранку
+z	America/Nassau	Нассау
+z	Asia/Thimphu	Тхимпху
+z	Africa/Gaborone	Габороне
+z	Europe/Minsk	Минск
+z	America/Belize	Белиз
+z	America/St_Johns	Сент-Джонс
+z	America/Halifax	Галифакс
+z	America/Glace_Bay	Глейс-Бей
+z	America/Moncton	Монктон
+z	America/Goose_Bay	Гус-Бей
+z	America/Blanc-Sablon	Бланк-Саблон
+z	America/Toronto	Торонто
+z	America/Iqaluit	Икалуит
+z	America/Atikokan	Корал-Харбор
+z	America/Winnipeg	Виннипег
+z	America/Resolute	Резольют
+z	America/Rankin_Inlet	Ранкин-Инлет
+z	America/Regina	Реджайна
+z	America/Swift_Current	Свифт-Керрент
+z	America/Edmonton	Эдмонтон
+z	America/Cambridge_Bay	Кеймбридж-Бей
+z	America/Inuvik	Инувик
+z	America/Vancouver	Ванкувер
+z	America/Creston	Крестон
+z	America/Dawson_Creek	Доусон-Крик
+z	America/Fort_Nelson	Форт Нельсон
+z	America/Whitehorse	Уайтхорс
+z	America/Dawson	Доусон
+z	Indian/Cocos	Кокосовые о-ва
+z	Africa/Kinshasa	Киншаса
+z	Africa/Lubumbashi	Лубумбаши
+z	Africa/Bangui	Банги
+z	Africa/Brazzaville	Браззавиль
+z	Europe/Zurich	Цюрих
+z	Africa/Abidjan	Абиджан
+z	Pacific/Rarotonga	Раротонга
+z	America/Santiago	Сантьяго
+z	America/Coyhaique	Койайке
+z	America/Punta_Arenas	Пунта-Аренас
+z	Pacific/Easter	о-в Пасхи
+z	Africa/Douala	Дуала
+z	Asia/Shanghai	Шанхай
+z	Asia/Urumqi	Урумчи
+z	America/Bogota	Богота
+z	America/Costa_Rica	Коста-Рика
+z	America/Havana	Гавана
+z	Atlantic/Cape_Verde	Кабо-Верде
+z	America/Curacao	Кюрасао
+z	Indian/Christmas	о-в Рождества
+z	Asia/Nicosia	Никосия
+z	Asia/Famagusta	Фамагуста
+z	Europe/Prague	Прага
+z	Europe/Berlin	Берлин
+z	Europe/Busingen	Бюзинген-на-Верхнем-Рейне
+z	Africa/Djibouti	Джибути
+z	Europe/Copenhagen	Копенгаген
+z	America/Dominica	Доминика
+z	America/Santo_Domingo	Санто-Доминго
+z	Africa/Algiers	Алжир
+z	America/Guayaquil	Гуаякиль
+z	Pacific/Galapagos	Галапагосские о-ва
+z	Europe/Tallinn	Таллин
+z	Africa/Cairo	Каир
+z	Africa/El_Aaiun	Эль-Аюн
+z	Africa/Asmara	Асмэра
+z	Europe/Madrid	Мадрид
+z	Africa/Ceuta	Сеута
+z	Atlantic/Canary	Канарские о-ва
+z	Africa/Addis_Ababa	Аддис-Абеба
+z	Europe/Helsinki	Хельсинки
+z	Pacific/Fiji	Фиджи
+z	Atlantic/Stanley	Стэнли
+z	Pacific/Chuuk	Трук
+z	Pacific/Pohnpei	Понпеи
+z	Pacific/Kosrae	Косрае
+z	Atlantic/Faroe	Фарерские о-ва
+z	Europe/Paris	Париж
+z	Africa/Libreville	Либревиль
+z	Europe/London	Лондон
+z	America/Grenada	Гренада
+z	Asia/Tbilisi	Тбилиси
+z	America/Cayenne	Кайенна
+z	Europe/Guernsey	Гернси
+z	Africa/Accra	Аккра
+z	Europe/Gibraltar	Гибралтар
+z	America/Nuuk	Нуук
+z	America/Danmarkshavn	Денмарксхавн
+z	America/Scoresbysund	Скорсбисунн
+z	America/Thule	Туле
+z	Africa/Banjul	Банжул
+z	Africa/Conakry	Конакри
+z	America/Guadeloupe	Гваделупа
+z	Africa/Malabo	Малабо
+z	Europe/Athens	Афины
+z	Atlantic/South_Georgia	Южная Георгия
+z	America/Guatemala	Гватемала
+z	Pacific/Guam	Гуам
+z	Africa/Bissau	Бисау
+z	America/Guyana	Гайана
+z	Asia/Hong_Kong	Гонконг
+z	America/Tegucigalpa	Тегусигальпа
+z	Europe/Zagreb	Загреб
+z	America/Port-au-Prince	Порт-о-Пренс
+z	Europe/Budapest	Будапешт
+z	Asia/Jakarta	Джакарта
+z	Asia/Pontianak	Понтианак
+z	Asia/Makassar	Макасар
+z	Asia/Jayapura	Джаяпура
+z	Europe/Dublin	Дублин
+z	Asia/Jerusalem	Иерусалим
+z	Europe/Isle_of_Man	о-в Мэн
+z	Asia/Kolkata	Калькутта
+z	Indian/Chagos	Чагос
+z	Asia/Baghdad	Багдад
+z	Asia/Tehran	Тегеран
+z	Atlantic/Reykjavik	Рейкьявик
+z	Europe/Rome	Рим
+z	Europe/Jersey	Джерси
+z	America/Jamaica	Ямайка
+z	Asia/Amman	Амман
+z	Asia/Tokyo	Токио
+z	Africa/Nairobi	Найроби
+z	Asia/Bishkek	Бишкек
+z	Asia/Phnom_Penh	Пномпень
+z	Pacific/Tarawa	Тарава
+z	Pacific/Kanton	о-в Кантон
+z	Pacific/Kiritimati	Киритимати
+z	Indian/Comoro	Коморы
+z	America/St_Kitts	Сент-Китс
+z	Asia/Pyongyang	Пхеньян
+z	Asia/Seoul	Сеул
+z	Asia/Kuwait	Кувейт
+z	America/Cayman	Острова Кайман
+z	Asia/Almaty	Алматы
+z	Asia/Qyzylorda	Кызылорда
+z	Asia/Qostanay	Костанай
+z	Asia/Aqtobe	Актобе
+z	Asia/Aqtau	Актау
+z	Asia/Atyrau	Атырау
+z	Asia/Oral	Уральск
+z	Asia/Vientiane	Вьентьян
+z	Asia/Beirut	Бейрут
+z	America/St_Lucia	Сент-Люсия
+z	Europe/Vaduz	Вадуц
+z	Asia/Colombo	Коломбо
+z	Africa/Monrovia	Монровия
+z	Africa/Maseru	Масеру
+z	Europe/Vilnius	Вильнюс
+z	Europe/Luxembourg	Люксембург
+z	Europe/Riga	Рига
+z	Africa/Tripoli	Триполи
+z	Africa/Casablanca	Касабланка
+z	Europe/Monaco	Монако
+z	Europe/Chisinau	Кишинев
+z	Europe/Podgorica	Подгорица
+z	America/Marigot	Мариго
+z	Indian/Antananarivo	Антананариву
+z	Pacific/Majuro	Маджуро
+z	Pacific/Kwajalein	Кваджалейн
+z	Europe/Skopje	Скопье
+z	Africa/Bamako	Бамако
+z	Asia/Yangon	Янгон
+z	Asia/Ulaanbaatar	Улан-Батор
+z	Asia/Hovd	Ховд
+z	Asia/Macau	Макао
+z	Pacific/Saipan	Сайпан
+z	America/Martinique	Мартиника
+z	Africa/Nouakchott	Нуакшот
+z	America/Montserrat	Монтсеррат
+z	Europe/Malta	Мальта
+z	Indian/Mauritius	Маврикий
+z	Indian/Maldives	Мальдивы
+z	Africa/Blantyre	Блантайр
+z	America/Mexico_City	Мехико
+z	America/Cancun	Канкун
+z	America/Merida	Мерида
+z	America/Monterrey	Монтеррей
+z	America/Matamoros	Матаморос
+z	America/Chihuahua	Чиуауа
+z	America/Ciudad_Juarez	Сьюдад-Хуарес
+z	America/Ojinaga	Охинага
+z	America/Mazatlan	Масатлан
+z	America/Bahia_Banderas	Баия-де-Бандерас
+z	America/Hermosillo	Эрмосильо
+z	America/Tijuana	Тихуана
+z	Asia/Kuala_Lumpur	Куала-Лумпур
+z	Asia/Kuching	Кучинг
+z	Africa/Maputo	Мапуту
+z	Africa/Windhoek	Виндхук
+z	Pacific/Noumea	Нумеа
+z	Africa/Niamey	Ниамей
+z	Pacific/Norfolk	Норфолк
+z	Africa/Lagos	Лагос
+z	America/Managua	Манагуа
+z	Europe/Amsterdam	Амстердам
+z	Europe/Oslo	Осло
+z	Asia/Kathmandu	Катманду
+z	Pacific/Nauru	Науру
+z	Pacific/Niue	Ниуэ
+z	Pacific/Auckland	Окленд
+z	Pacific/Chatham	Чатем
+z	Asia/Muscat	Маскат
+z	America/Panama	Панама
+z	America/Lima	Лима
+z	Pacific/Tahiti	Таити
+z	Pacific/Marquesas	Маркизские о-ва
+z	Pacific/Gambier	о-ва Гамбье
+z	Pacific/Port_Moresby	Порт-Морсби
+z	Pacific/Bougainville	Бугенвиль
+z	Asia/Manila	Манила
+z	Asia/Karachi	Карачи
+z	Europe/Warsaw	Варшава
+z	America/Miquelon	Микелон
+z	Pacific/Pitcairn	Питкэрн
+z	America/Puerto_Rico	Пуэрто-Рико
+z	Asia/Gaza	Газа
+z	Asia/Hebron	Хеврон
+z	Europe/Lisbon	Лиссабон
+z	Atlantic/Madeira	Мадейра
+z	Atlantic/Azores	Азорские о-ва
+z	Pacific/Palau	Палау
+z	America/Asuncion	Асунсьон
+z	Asia/Qatar	Катар
+z	Indian/Reunion	Реюньон
+z	Europe/Bucharest	Бухарест
+z	Europe/Belgrade	Белград
+z	Europe/Kaliningrad	Калининград
+z	Europe/Moscow	Москва
+z	Europe/Kirov	Киров
+z	Europe/Volgograd	Волгоград
+z	Europe/Astrakhan	Астрахань
+z	Europe/Saratov	Саратов
+z	Europe/Ulyanovsk	Ульяновск
+z	Europe/Samara	Самара
+z	Asia/Yekaterinburg	Екатеринбург
+z	Asia/Omsk	Омск
+z	Asia/Novosibirsk	Новосибирск
+z	Asia/Barnaul	Барнаул
+z	Asia/Tomsk	Томск
+z	Asia/Novokuznetsk	Новокузнецк
+z	Asia/Krasnoyarsk	Красноярск
+z	Asia/Irkutsk	Иркутск
+z	Asia/Chita	Чита
+z	Asia/Yakutsk	Якутск
+z	Asia/Khandyga	Хандыга
+z	Asia/Vladivostok	Владивосток
+z	Asia/Ust-Nera	Усть-Нера
+z	Asia/Magadan	Магадан
+z	Asia/Sakhalin	о-в Сахалин
+z	Asia/Srednekolymsk	Среднеколымск
+z	Asia/Kamchatka	Петропавловск-Камчатский
+z	Asia/Anadyr	Анадырь
+z	Africa/Kigali	Кигали
+z	Asia/Riyadh	Эр-Рияд
+z	Pacific/Guadalcanal	Гуадалканал
+z	Indian/Mahe	Маэ
+z	Africa/Khartoum	Хартум
+z	Europe/Stockholm	Стокгольм
+z	Asia/Singapore	Сингапур
+z	Atlantic/St_Helena	о-в Святой Елены
+z	Europe/Ljubljana	Любляна
+z	Arctic/Longyearbyen	Лонгйир
+z	Europe/Bratislava	Братислава
+z	Africa/Freetown	Фритаун
+z	Europe/San_Marino	Сан-Марино
+z	Africa/Dakar	Дакар
+z	Africa/Mogadishu	Могадишо
+z	America/Paramaribo	Парамарибо
+z	Africa/Juba	Джуба
+z	Africa/Sao_Tome	Сан-Томе
+z	America/El_Salvador	Сальвадор
+z	America/Lower_Princes	Лоуэр-Принс-Куотер
+z	Asia/Damascus	Дамаск
+z	Africa/Mbabane	Мбабане
+z	America/Grand_Turk	Гранд-Терк
+z	Africa/Ndjamena	Нджамена
+z	Indian/Kerguelen	Кергелен
+z	Africa/Lome	Ломе
+z	Asia/Bangkok	Бангкок
+z	Asia/Dushanbe	Душанбе
+z	Pacific/Fakaofo	Факаофо
+z	Asia/Dili	Дили
+z	Asia/Ashgabat	Ашхабад
+z	Africa/Tunis	Тунис
+z	Pacific/Tongatapu	Тонгатапу
+z	Europe/Istanbul	Стамбул
+z	America/Port_of_Spain	Порт-оф-Спейн
+z	Pacific/Funafuti	Фунафути
+z	Asia/Taipei	Тайбэй
+z	Africa/Dar_es_Salaam	Дар-эс-Салам
+z	Europe/Simferopol	Симферополь
+z	Europe/Kyiv	Киев
+z	Africa/Kampala	Кампала
+z	Pacific/Midway	о-ва Мидуэй
+z	Pacific/Wake	Уэйк
+z	America/New_York	Нью-Йорк
+z	America/Detroit	Детройт
+z	America/Kentucky/Louisville	Луисвилл
+z	America/Kentucky/Monticello	Монтиселло, Кентукки
+z	America/Indiana/Indianapolis	Индианаполис
+z	America/Indiana/Vincennes	Винсеннес
+z	America/Indiana/Winamac	Уинамак
+z	America/Indiana/Marengo	Маренго, Индиана
+z	America/Indiana/Petersburg	Питерсберг, Индиана
+z	America/Indiana/Vevay	Вевей, Индиана
+z	America/Chicago	Чикаго
+z	America/Indiana/Tell_City	Телл-Сити
+z	America/Indiana/Knox	Нокс, Индиана
+z	America/Menominee	Меномини
+z	America/North_Dakota/Center	Центр, Северная Дакота
+z	America/North_Dakota/New_Salem	Нью-Сейлем, Северная Дакота
+z	America/North_Dakota/Beulah	Бойла, Северная Дакота
+z	America/Denver	Денвер
+z	America/Boise	Бойсе
+z	America/Phoenix	Финикс
+z	America/Los_Angeles	Лос-Анджелес
+z	America/Anchorage	Анкоридж
+z	America/Juneau	Джуно
+z	America/Sitka	Ситка
+z	America/Metlakatla	Метлакатла
+z	America/Yakutat	Якутат
+z	America/Nome	Ном
+z	America/Adak	Адак
+z	Pacific/Honolulu	Гонолулу
+z	America/Montevideo	Монтевидео
+z	Asia/Samarkand	Самарканд
+z	Asia/Tashkent	Ташкент
+z	Europe/Vatican	Ватикан
+z	America/St_Vincent	Сент-Винсент
+z	America/Caracas	Каракас
+z	America/Tortola	Тортола
+z	America/St_Thomas	Сент-Томас
+z	Asia/Ho_Chi_Minh	Хошимин
+z	Pacific/Efate	Эфате
+z	Pacific/Wallis	Уоллис
+z	Pacific/Apia	Апиа
+z	Asia/Aden	Аден
+z	Indian/Mayotte	Майотта
+z	Africa/Johannesburg	Йоханнесбург
+z	Africa/Lusaka	Лусака
+z	Africa/Harare	Хараре
+k	az	Азербайджанская
+v	cyrillic	Кириллица
+v	standard	Azerbaijani (standard)
+k	al	Албанская
+v	plisi	Plisi
+v	veqilharxhi	Veqilharxhi
+k	et	Амхарская
+k	au	Английская (Австралия)
+k	gb	Английская (Великобритания)
+v	extd	Расширенная, Windows
+v	intl	Междунар., с спецклавишами
+v	dvorak	Дворак
+v	dvorakukp	Дворак, с английской пунктуацией
+v	mac	Macintosh
+v	mac_intl	Macintosh, междунар.
+v	colemak	Коулмак
+v	colemak_dh	Коулмак-DH
+v	gla	Гэльский шотландский
+v	pl	Польская (британская клавиатура)
+k	gh	Английская (Гана)
+v	generic	Многоязыковая
+v	gillbt	GILLBT
+v	akan	Аканская
+v	avn	Аватайм
+v	ewe	Ewe
+v	fula	Фулайская
+v	ga	Гайская
+v	hausa	Хауза (Гана)
+k	cm	Английская (Камерун)
+v	french	Французская (Камерун)
+v	qwerty	Камерунская многоязыковая (QWERTY, междунар.)
+v	azerty	Камерунская многоязыковая (AZERTY, междунар.)
+v	dvorak	Английская (Дворак, междунар.)
+v	mmuock	Mmuock
+k	ng	Английская (Нигерия)
+v	hausa	Хауза (Нигерия)
+v	igbo	Игбо
+v	yoruba	Йорубская
+k	nz	Английская (Новая Зеландия)
+v	mao	Маори
+k	us	Английская (США)
+v	euro	Евро на клавише 5
+v	intl	С спецклавишами
+v	alt-intl	Альт. междунар.
+v	altgr-intl	Английская (междунар. с спецклавишами (dead keys) AltGr)
+v	mac	English (Macintosh, ABC, ANSI)
+v	mac-iso	English (Macintosh, ABC, ISO)
+v	colemak	Английская (Коулмак)
+v	colemak_dh	Английская (Коулмак-DH)
+v	colemak_dh_wide	Английская (широкая Коулмак-DH)
+v	colemak_dh_ortho	Английская (ортолинейная Коулмак-DH)
+v	colemak_dh_iso	Английская (Коулмак-DH ISO)
+v	colemak_dh_wide_iso	Английская (широкая Коулмак-DH ISO)
+v	dvorak	Английская (Дворак)
+v	dvorak-intl	Английская (Дворак, междунар., с спецклавишами)
+v	dvorak-alt-intl	Английская (Дворак, альт. междунар.)
+v	dvorak-l	Английская (Дворак, под левую руку)
+v	dvorak-r	Английская (Дворак, под правую руку)
+v	dvorak-classic	Английская (Дворак, классическая)
+v	dvp	Английская (Дворак для программистов)
+v	dvorak-mac	English (Dvorak, Macintosh, ANSI)
+v	dvorak-mac-iso	English (Dvorak, Macintosh, ISO)
+v	norman	Английская (Норман)
+v	symbolic	Символьная
+v	workman	Английская (Воркман)
+v	workman-intl	Английская (Воркман, междунар., с спецклавишами)
+v	olpc2	Английская (переключение раскладки клавишами умножения/деления)
+v	chr	Черокская
+v	haw	Гавайская
+v	rus	Русская (США, фонетическая)
+v	hbs	Сербо-Хорватская (США)
+k	za	Английская (Южная Африка)
+k	ara	Арабская
+v	digits	Восточно-арабские цифры
+v	azerty	AZERTY
+v	azerty_digits	AZERTY с восточно-арабскими цифрами
+v	buckwalter	Buckwalter
+v	mac	Macintosh
+v	mac-phonetic	Macintosh, фонетическая
+v	olpc	OLPC
+k	eg	Арабская (Египет)
+k	iq	Арабская (Ирак)
+v	ku	Курдская (Ирак, латинская Q)
+v	ku_alt	Курдская (Ирак, латинская alt-Q)
+v	ku_f	Курдская (Ирак, F)
+v	ku_ara	Курдская (Ирак, арабо-латинская)
+k	ma	Арабская (Марокко)
+v	tifinagh	Берберская (Марокко, тифинагская)
+v	tifinagh-alt	Берберская (Марокко, альт. тифинагская)
+v	tifinagh-alt-phonetic	Берберская (Марокко, тифинагская фонетическая, альт.)
+v	tifinagh-extended	Берберская (Марокко, тифинагская расширенная)
+v	tifinagh-phonetic	Берберская (Марокко, тифинагская фонетическая)
+v	tifinagh-extended-phonetic	Берберская (Марокко, тифинагская расширенная фонетическая)
+v	french	Французская (Марокко)
+v	rif	Тарифитский
+k	sy	Арабская (Сирия)
+v	syc	Сирийская
+v	syc_phonetic	Сирийская (фонетическая)
+v	ku	Курдская (Сирия, латинская Q)
+v	ku_alt	Курдская (Сирия, латинская Alt-Q)
+v	ku_f	Курдская (Сирия, F)
+k	am	Армянская
+v	phonetic	Фонетическая
+v	phonetic-alt	Альт. фонетическая
+v	eastern	Восточная
+v	eastern-alt	Альт. восточная
+v	western	Западная
+k	ml	Баманская
+v	fr-oss	Французская (Мали, альт.)
+v	us-mac	Английская (Мали, США, Macintosh)
+v	us-intl	Английская (Мали, США, междунар.)
+k	by	Белорусская
+v	legacy	Устаревшая
+v	latin	Латиница
+v	intl	Междунар.
+v	phonetic	Фонетическая
+v	typographic	Belarusian (typo.)
+v	ru	Русская (Беларусь)
+k	be	Бельгийская
+v	oss	Альт.
+v	oss_latin9	Только Latin-9, альт.
+v	iso-alternate	ISO, альт.
+v	nodeadkeys	Без спецклавиш
+v	wang	Wang 724 AZERTY
+k	bd	Бенгальская
+v	probhat	Пробхат
+k	dz	Берберская (Алжир, латинский)
+v	ber	Берберская (Алжир, тифинагский)
+v	azerty-deadkeys	Кабильская (раскладка AZERTY, с спец. клавишами)
+v	qwerty-gb-deadkeys	Кабильская (раскладка QWERTY, Великобритания, с спец. клавишами)
+v	qwerty-us-deadkeys	Кабильская (раскладка QWERTY, США, с спец. клавишами)
+v	ar	Арабская (Алжир)
+k	mm	Бирманская
+v	zawgyi	Зоджи
+v	mara	Mara
+v	mnw	Mon
+v	mnw-a1	Mon (A1)
+v	shn	Шанский
+v	zgt	Шанский (Зоджи)
+k	bg	Болгарская
+v	phonetic	Традиционная фонетическая
+v	bas_phonetic	Новая фонетическая
+v	bekl	Расширенная
+k	ba	Боснийская
+v	alternatequotes	С кавычками ёлочками
+v	unicode	С боснийскими диграфами
+v	unicodeus	США, с боснийскими диграфами
+v	us	США
+k	brai	Брайля
+v	left_hand	Под левую руку
+v	left_hand_invert	Под левую руку с обратным большим пальцем
+v	right_hand	Под правую руку
+v	right_hand_invert	Под правую руку с обратным большим пальцем
+k	hu	Венгерская
+v	standard	Стандартная
+v	nodeadkeys	Без спецклавиш (dead keys)
+v	qwerty	QWERTZ
+v	101_qwertz_comma_dead	QWERTZ, 101 клавиша, запятая, спецклавиши
+v	101_qwertz_comma_nodead	QWERTZ, 101 клавиша, запятая, без спецклавиш
+v	101_qwertz_dot_dead	QWERTZ, 101 клавиша, точка, спецклавиши
+v	101_qwertz_dot_nodead	QWERTZ, 101 клавиша, точка, без спецклавиш
+v	101_qwerty_comma_dead	QWERTY, 101 клавиша, запятая, спецклавиши
+v	101_qwerty_comma_nodead	QWERTY, 101 клавиша, запятая, без спецклавиш
+v	101_qwerty_dot_dead	QWERTY, 101 клавиша, точка, спецклавиши
+v	101_qwerty_dot_nodead	QWERTY, 101 клавиша, точка, без спецклавиш
+v	102_qwertz_comma_dead	QWERTZ, 102 клавиши, запятая, спецклавиши
+v	102_qwertz_comma_nodead	QWERTZ, 102 клавиши, запятая, без спецклавиш
+v	102_qwertz_dot_dead	QWERTZ, 102 клавиши, точка, спецклавиши
+v	102_qwertz_dot_nodead	QWERTZ, 102 клавиши, точка, без спецклавиш
+v	102_qwerty_comma_dead	QWERTY, 102 клавиши, запятая, спецклавиши
+v	102_qwerty_comma_nodead	QWERTY, 102 клавиши, запятая, без спецклавиш
+v	102_qwerty_dot_dead	QWERTY, 102 клавиши, точка, спецклавиши
+v	102_qwerty_dot_nodead	QWERTY, 102 клавиши, точка, без спецклавиш
+k	sn	Волофская
+k	vn	Вьетнамская
+v	us	США
+v	fr	Франция
+k	nl	Голландская
+v	us	США
+v	mac	Macintosh
+v	std	Стандартная
+k	gr	Греческая
+v	simple	Простая
+v	nodeadkeys	Без спецклавиш (dead keys)
+v	polytonic	Полифоническая
+k	ge	Грузинская
+v	ergonomic	Georgian (эргономичная)
+v	mess	MESS
+v	os	Осетинская (Грузия)
+v	ru	Русская (Грузия)
+k	af	Дари
+v	ps	Пуштунская
+v	uz	Узбекская (Афганистан)
+v	fa-olpc	Афганистан, OLPC
+v	ps-olpc	Пуштунская (Афганистан, OLPC)
+v	uz-olpc	Узбекская (Афганистан, OLPC)
+k	dk	Датская
+v	nodeadkeys	Без спецклавиш
+v	winkeys	Windows
+v	mac	Macintosh
+v	mac_nodeadkeys	Macintosh, без спецклавиш
+v	dvorak	Дворак
+k	bt	Дзонг-кэ (dz
+k	mv	Дивехи
+k	il	Иврит
+v	si2	SI-1452-2
+v	lyx	Lyx
+v	phonetic	Фонетическая
+v	biblical	Библейский, Tiro
+k	in	Индийская
+v	asm-kagapa	Ассамская (KaGaPa, фонетическая)
+v	ben	Бенгальская (Индия)
+v	ben_probhat	Бенгальская (Индия, пробхат)
+v	ben_baishakhi	Бенгальская (Индия, байшакхи)
+v	ben_bornona	Бенгальская (Индия, борона)
+v	ben-kagapa	Бенгальская (Индия, KaGaPa, фонетическая)
+v	ben_gitanjali	Бенгальская (Индия, гитанжали)
+v	ben_inscript	Бенгальская (Индия, байшакхи InScript)
+v	eng	Английская (Индия, с рупией)
+v	guj	Гуджарати
+v	guj-kagapa	Гуджарати (KaGaPa, фонетическая)
+v	bolnagri	Хинди (Bolnagri)
+v	hin-wx	Хинди (Wx)
+v	hin-kagapa	Хинди (KaGaPa, фонетическая)
+v	kan	Каннада
+v	kan-kagapa	Каннадакская (KaGaPa, фонетическая)
+v	mal	Малайaлам
+v	mal_lalitha	Малайaламская (лалита)
+v	mal_enhanced	Малайaламская (улучшенная InScript, с символом рупии)
+v	mal_poorna	Малайaламская (Пурна, расширенный InScript)
+v	mara	Mara
+v	mni	Манипури (Meitei)
+v	mar-kagapa	Маратхийская (KaGaPa, фонетическая)
+v	marathi	Маратхи (улучшенная InScript)
+v	ori	Орийя
+v	ori-bolnagri	Орийя (Bolnagri)
+v	ori-wx	Орийя (Wx)
+v	guru	Пенджабская (гурмукхи)
+v	jhelum	Пенджабская (гурмукхи Jhelum)
+v	san-kagapa	Санскритическая (KaGaPa, фонетическая)
+v	sat	Санталийская (ол-чики)
+v	tamilnet	Тамильская (TamilNet '99)
+v	tamilnet_tamilnumbers	Тамильская (TamilNet '99 с тамильскими цифрами)
+v	tamilnet_TAB	Тамильская (TamilNet '99, кодировка TAB)
+v	tamilnet_TSCII	Тамильская (TamilNet '99, кодировка TSCII)
+v	tam	Тамильская (InScript с арабскими цифрами)
+v	tam_tamilnumbers	Тамильская (InScript с тамильскими цифрами)
+v	tel	Телугская
+v	tel-kagapa	Телугская (KaGaPa, фонетическая)
+v	tel-sarala	Телугская (Sarala)
+v	urd-phonetic	Урдская (фонетическая)
+v	urd-phonetic3	Урдская (альт. фонетическая)
+v	urd-winkeys	Урдcкая (Windows)
+v	iipa	Индоарийская (МФА)
+k	id	Индонезийская (латиница)
+v	melayu-phonetic	Индонезийская (арабско-малайская, фонетическая)
+v	melayu-phoneticx	Индонезийская (арабско-малайская, расширенная фонетическая)
+v	pegon-phonetic	Индонезийская (арабский пегон, фонетическая)
+v	javanese	Яванская
+k	ie	Ирландская
+v	UnicodeExpert	UnicodeExpert
+v	CloGaelach	CloGaelach
+v	ogam	Огхам
+v	ogam_is434	Огхам (IS434)
+k	is	Исландская
+v	mac_legacy	Macintosh, устаревшая
+v	mac	Macintosh
+v	dvorak	Дворак
+k	es	Испанская
+v	nodeadkeys	Без спецклавиш
+v	deadtilde	Dead tilde
+v	winkeys	Windows
+v	dvorak	Дворак
+v	ast	Астурлеонская (испанская, с нижними точками у H и L)
+v	cat	Каталонская (испанский вариант с точкой в L посередине)
+k	latam	Испанская (латиноамериканская)
+v	nodeadkeys	Без спецклавиш
+v	deadtilde	С dead tilde
+v	dvorak	Дворак
+v	colemak	Коулмак
+k	it	Итальянская
+v	nodeadkeys	Без спецклавиш (dead keys)
+v	winkeys	Windows
+v	mac	Macintosh
+v	us	США
+v	ibm	IBM 142
+v	fur	Фруильская (Италия)
+v	scn	Сицилийская
+v	geo	Грузинская (Италия)
+k	kz	Казахская
+v	kazrus	С русским
+v	ext	Расширенная
+v	latin	Латинская
+v	ruskaz	Русская (Казахстан, с казахской)
+k	kg	Киргизская
+v	phonetic	Фонетическая
+k	cn	Китайская
+v	altgr-pinyin	Ханьюй пиньинь алфавит (с спецклавишами AltGr)
+v	mon_trad	Монгольская (бичиг)
+v	mon_trad_todo	Монгольская (тодо)
+v	mon_trad_xibe	Монгольская (сибинский)
+v	mon_trad_manchu	Монгольская (маньчжурский)
+v	mon_trad_galik	Монгольская (галик)
+v	mon_todo_galik	Монгольская (тодо-галик)
+v	mon_manchu_galik	Монгольская (маньчжурский галик)
+v	tib	Тибетская
+v	tib_asciinum	Тибетская (с цифрами ASCII)
+v	ug	Уйгурская
+k	kr	Корейская
+v	kr104	Совместимая c 101/104 кнопочной
+k	kh	Кхмерская (Камбоджа)
+k	la	Лаосская
+v	stea	STEA
+k	lv	Латышская
+v	apostrophe	Апостроф
+v	tilde	Тильда
+v	fkey	F
+v	modern	Современная латинская
+v	modern-cyr	Современная кириллическая
+v	ergonomic	Эргономичная, ŪGJRMV
+v	adapted	Адаптированная
+k	lt	Литовская
+v	std	Стандартная
+v	us	США
+v	ibm	IBM
+v	lekp	LEKP
+v	lekpa	LEKPa
+v	ratise	Ratise
+v	sgs	Жемайтская
+k	mk	Македонская
+v	nodeadkeys	Без спецклавиш (dead keys)
+k	my	Малайская (джави, арабская клавиатура)
+v	phonetic	Малайская (джави, фонетическая)
+k	mt	Мальтийская
+v	us	США
+v	alt-us	США, с заменённым AltGr
+v	alt-gb	Великобритания, с заменённым AltGr
+k	md	Молдавская
+v	gag	Гагаузская (Молдавия)
+k	mn	Монгольская
+k	de	Немецкая
+v	deadacute	С акутом (dead acute)
+v	deadgraveacute	С dead grave acute
+v	deadtilde	С тильдой (dead tilde)
+v	nodeadkeys	Без спецклавиш
+v	e1	E1
+v	e2	E2
+v	T3	T3
+v	us	США
+v	dvorak	Дворак
+v	mac	Macintosh
+v	mac_nodeadkeys	Macintosh, без спецклавиш (dead keys)
+v	neo	Neo 2
+v	qwerty	QWERTZ
+v	dsb	Нижнелужицкая
+v	dsb_qwertz	Нижнелужицкая (QWERTZ)
+v	ro	Румынская (Германия)
+v	ro_nodeadkeys	Румынская (Германия, без спецклавиш)
+v	ru	Русская (Германия, фонетическая)
+v	tr	Турецкая (Германия)
+k	at	Немецкая (Австрия)
+v	nodeadkeys	Без спецклавиш
+v	mac	Macintosh
+k	ch	Немецкая (Швейцария)
+v	de_nodeadkeys	Без спецклавиш
+v	de_mac	Macintosh
+v	legacy	Устаревшая
+v	fr	Французская (Швейцария)
+v	fr_nodeadkeys	Французская (Швейцария, без спецклавиш)
+v	fr_mac	Французская (Швейцария, Macintosh)
+k	np	Непальская
+k	gn	Нко (AZERTY)
+k	no	Норвежская
+v	nodeadkeys	Без спецклавиш (dead keys)
+v	winkeys	Windows
+v	mac	Macintosh
+v	mac_nodeadkeys	Macintosh, без спецклавиш (dead keys)
+v	colemak	Коулмак
+v	colemak_dh	Коулмак-DH
+v	colemak_dh_wide	Широкая Коулмак-DH
+v	dvorak	Дворак
+v	smi	Северная Саамская (Норвегия)
+v	smi_nodeadkeys	Северная Саамская (норвежская, без спецклавиш)
+k	ir	Персидская
+v	pes_keypad	С персидской доп. панелью
+v	winkeys	Windows
+v	azb	Азербайджанская (Иран)
+v	ku	Курдская (Иран, латинская Q)
+v	ku_alt	Курдская (Иран, латинская Alt-Q)
+v	ku_f	Курдская (Иран, F)
+v	ku_ara	Курдская (Иран, арабо-латинская)
+k	pl	Польская
+v	legacy	Устаревшая
+v	qwertz	QWERTZ
+v	dvorak	Дворак
+v	dvorak_quotes	Дворак, польские кавычки на клавишах с кавычками
+v	dvorak_altquotes	Дворак, польские кавычки на клавише 1
+v	dvp	Дворак для программистов
+v	csb	Кашубская
+v	szl	Силезская
+v	ru_phonetic_dvorak	Русская (Польша, фонетическая, Дворак)
+k	pt	Португальская
+v	nodeadkeys	Без спецклавиш
+v	mac	Macintosh
+v	mac_nodeadkeys	Macintosh, без спецклавиш
+v	nativo	Nativo
+v	nativo-us	Nativo для клавиатур США
+v	nativo-epo	Эсперанто (Португалия, Nativo)
+k	br	Португальская (Бразилия)
+v	nodeadkeys	Без спецклавиш
+v	dvorak	Дворак
+v	nativo	Навито
+v	nativo-us	Навито для клавиатур США
+v	thinkpad	IBM/Lenovo ThinkPad
+v	thinkpad_nodeadkeys	Portuguese (Brazil, IBM/Lenovo ThinkPad, no dead keys)
+v	nativo-epo	Эсперанто (Бразилия, навито)
+v	rus	Русская (Бразилия, фонетическая)
+k	ro	Румынская
+v	std	Стандартная
+v	winkeys	Windows
+k	ru	Русская
+v	phonetic	Фонетическая
+v	phonetic_winkeys	Фонетическая, Windows
+v	phonetic_YAZHERTY	Фонетическая, ЯЖЕРТЫ
+v	phonetic_azerty	Фонетическая, АЗЕРТЫ
+v	phonetic_dvorak	Фонетическая, Дворак
+v	typewriter	Машинописная
+v	ruchey_ru	Инженерная, кириллица
+v	ruchey_en	Инженерная, латиница
+v	legacy	Устаревшая
+v	typewriter-legacy	Машинописная, устаревшая
+v	dos	DOS
+v	mac	Macintosh
+v	ab	Абхазская (Россия)
+v	bak	Башкирская
+v	cv	Чувашия
+v	cv_latin	Чувашская (латиница)
+v	xal	Калмыцкая
+v	kom	Коми
+v	chm	Марийская
+v	os_legacy	Осетинская (устаревшая)
+v	os_winkeys	Осетинская (Windows)
+v	srp	Сербская (Россия)
+v	tt	Татарская
+v	udm	Удмуртская
+v	sah	Якутская
+k	rs	Сербская
+v	alternatequotes	Кириллица, с кавычками ёлочками
+v	yz	Кириллица, З и Ж переставлены местами
+v	latin	Латинская
+v	latinalternatequotes	Латинская, с кавычками ёлочками
+v	latinunicode	Латинская, юникодная
+v	latinyz	Латинская, QWERTY
+v	latinunicodeyz	Латинская, юникодная, QWERTY
+v	rue	Паннонская русинская
+k	lk	Сингальская (фонетическая)
+v	us	Сингальская (США)
+v	tam_unicode	Тамильская (Шри-Ланка, TamilNet '99)
+v	tam_TAB	Тамильская (Шри-Ланка, TamilNet '99, кодировка TAB)
+k	sk	Словацкая
+v	bksl	Доп. backslash
+v	qwerty	QWERTY
+v	qwerty_bksl	QWERTY, доп. backslash
+k	si	Словенская
+v	alternatequotes	С кавычками ёлочками
+v	us	США
+k	ke	Суахильская (Кения)
+v	kik	Кикуйу
+k	tz	Суахильская (Танзания)
+k	tj	Таджикская
+v	legacy	Устаревшая
+k	tw	Тайваньская
+v	indigenous	Туземная
+v	saisiyat	Сайсьят (Тайвань)
+k	th	Тайская
+v	tis	TIS-820.2538
+v	pat	Паттачотская
+v	mnc	Thai (Manoonchai)
+k	bw	Тсванская
+k	tr	Турецкая
+v	f	F
+v	e	E
+v	alt	Alt-Q
+v	intl	Междунар., со спецклавишами
+v	ku	Курдская (Турция, латинская Q)
+v	ku_f	Курдская (Турция, F)
+v	ku_alt	Курдская (Турция, латинская Alt-Q)
+k	tm	Туркменская
+v	alt	Alt-Q
+k	uz	Узбекская
+v	latin	Латинская
+k	ua	Украинская
+v	phonetic	Фонетическая
+v	typewriter	Машинописная
+v	winkeys	Windows
+v	winkeysenhanced	Ukrainian (Windows Enhanced)
+v	macOS	MacOS
+v	legacy	Устаревшая
+v	homophonic	Омофоническая
+v	crh	Крымско-татарская (турецкая Q)
+v	crh_f	Крымско-татарская (турецкая F)
+v	crh_alt	Крымско-татарская (турецкая Alt-Q)
+k	pk	Урдская (Пакистан)
+v	urd-crulp	CRULP
+v	urd-nla	NLA
+v	pak_urdu_phonetic	Urdu (Pak Urdu Phonetic)
+v	ara	Арабская (Пакистан)
+v	snd	Sindhi (M.B. Sindhi)
+v	brahui	Brahui (Pakistan)
+k	fo	Фарерская
+v	nodeadkeys	Без спецклавиш (dead keys)
+k	ph	Филиппинская
+v	qwerty-bay	QWERTY, байбайинская
+v	capewell-dvorak	Кэйпвелл-Дворак, латинская
+v	capewell-dvorak-bay	Кэйпвелл-Дворак, байбайинcкая
+v	capewell-qwerf2k6	Кэйпвелл-QWERF 2006, латинская
+v	capewell-qwerf2k6-bay	Кэйпвелл-QWERF 2006, байбайинская
+v	colemak	Коулмак, латинская
+v	colemak-bay	Коулмак, байбайинская
+v	dvorak	Дворак, латинская
+v	dvorak-bay	Дворак, байбайинcкая
+k	fi	Финская
+v	winkeys	Windows
+v	classic	Классическая
+v	nodeadkeys	Классическая, без спецклавиш (dead keys)
+v	mac	Macintosh
+v	smi	Северная Саамская (Финляндия)
+k	fr	Французская
+v	nodeadkeys	Без спецклавиш
+v	oss	Альт.
+v	oss_nodeadkeys	Альт., без спецклавиш
+v	oss_latin9	Альт., только Latin-9
+v	latin9	Устаревшая, альт.
+v	latin9_nodeadkeys	Устаревшая, альт., без спецклавиш
+v	azerty	AZERTY
+v	afnor	AZERTY, AFNOR
+v	bepo	BEPO
+v	bepo_latin9	BEPO, только Latin-9
+v	bepo_afnor	BEPO, AFNOR
+v	dvorak	Дворак
+v	ergol	Ergo‑L
+v	ergol_iso	Ergo‑L, вариант ISO
+v	mac	Macintosh
+v	us	США
+v	bre	Бретонская (Франция)
+v	oci	Окситанский
+v	geo	Грузинская (Франция, AZERTY Tskapo)
+k	cd	Французская (Демократическая республика Конго)
+k	ca	Французская (Канада)
+v	fr-dvorak	Дворак
+v	fr-legacy	Устаревшая
+v	multix	Канадская (CSA)
+v	eng	Английская (Канада)
+v	ike	Иннуитская
+k	tg	Французская (Того)
+k	hr	Хорватская
+v	alternatequotes	С кавычками ёлочками
+v	unicode	С хорватскими диграфами
+v	unicodeus	США, с хорватскими диграфами
+v	us	США
+k	me	Черногорская
+v	cyrillic	Кириллица
+v	cyrillicyz	Кириллица, З и Ж переставлены местами
+v	cyrillicalternatequotes	Кириллица, с кавычками ёлочками
+v	latinunicode	Латинская, юникодная
+v	latinyz	Латинская, QWERTY
+v	latinunicodeyz	Латинская, юникодная, QWERTY
+v	latinalternatequotes	Латинская, с кавычками ёлочками
+k	cz	Чешская
+v	bksl	Доп. backslash
+v	qwerty	QWERTY
+v	qwerty_bksl	QWERTY, доп. backslash
+v	winkeys	QWERTZ, Windows
+v	winkeys-qwerty	QWERTY, Windows
+v	qwerty-mac	QWERTY, Macintosh
+v	ucw	UCW, только символы акцентов
+v	dvorak-ucw	США, Дворак, с поддержкой UCW
+v	rus	Русская (Чехия, фонетическая)
+k	se	Шведская
+v	nodeadkeys	Без спецклавиш
+v	dvorak	Дворак
+v	us_dvorak	Дворак, междунар.
+v	svdvorak	Svdvorak
+v	colemak	Коулмак
+v	mac	Macintosh
+v	us	США
+v	swl	Шведский язык жестов
+v	smi	Северная Саамская (Швеция)
+v	rus	Русская (Швеция, фонетическая)
+k	epo	Эсперанто
+v	legacy	Устаревшая
+k	ee	Эстонская
+v	nodeadkeys	Без спецклавиш
+v	dvorak	Дворак
+v	us	США
+k	jp	Японская
+v	kana	Кана
+v	OADG109A	OADG 109A
+v	mac	Macintosh
+v	dvorak	Дворак

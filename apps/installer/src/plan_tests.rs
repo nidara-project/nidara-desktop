@@ -148,12 +148,12 @@ fn shared() -> Target {
         bytes: 100 * 1024 * MIB,
         gpt: true,
         parts: vec![
-            part("/dev/vda1", 1, 100, Role::Efi),
-            part("/dev/vda2", 101, 16, Role::Reserved),
+            part("/dev/vda1", 1, 100, PartRole::Efi),
+            part("/dev/vda2", 101, 16, PartRole::Reserved),
             // Ends off a MiB boundary, as Windows often leaves it.
             Existing {
                 bytes: 59 * 1024 * MIB + 4096,
-                ..part("/dev/vda3", 200, 0, Role::Windows)
+                ..part("/dev/vda3", 200, 0, PartRole::Windows)
             },
         ],
         ..plan().target
@@ -278,7 +278,6 @@ fn reject_bad_base_or_credentials_and_keep_hash_separate() {
 fn xkb_pairs_are_unique_and_console_fallback_preserves_the_graphical_choice() {
     let mut pairs = std::collections::HashSet::new();
     for layout in KEYBOARDS.iter() {
-        assert_eq!(layout.labels.len(), layout.choices.len());
         for kb in &layout.choices {
             assert!(pairs.insert((kb.layout, kb.variant)));
             assert!(!kb.console.is_empty());

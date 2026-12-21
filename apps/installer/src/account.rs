@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Only the two live fields hold plaintext. On departure keep the verifier alone.
 use super::credentials;
+use super::i18n::t;
 use super::room::Room;
 use nidara_installer::{Credentials, InstallPlan, PlanError};
 use nk::{Ink, Node, Padding, Secret, Space, Type, Value, Weight, WindowStyle, prelude::*};
 
 use unicode_segmentation::UnicodeSegmentation;
 
-const ENTER_PASSWORD: &str = "Escribe una contraseña";
-const CONFIRM_PASSWORD: &str = "Repite la contraseña";
+const ENTER_PASSWORD: &str = "account.need-password";
+const CONFIRM_PASSWORD: &str = "account.need-confirm";
 const COLORS: [[u8; 3]; 6] = [
     [54, 90, 175],
     [122, 68, 177],
@@ -112,17 +113,17 @@ impl Profile {
         }
         let password = self.fields[0].as_str();
         if self.failed {
-            Some("No se pudo preparar la contraseña. Vuelve a escribirla.")
+            Some("account.failed")
         } else if password.is_empty() {
             Some(ENTER_PASSWORD)
         } else if password.len() > credentials::MAX_BYTES {
-            Some("La contraseña supera el límite de 511 bytes.")
+            Some("account.too-long")
         } else if password.contains(['\0', '\n', '\r']) {
-            Some("La contraseña contiene caracteres no admitidos.")
+            Some("account.bad-password")
         } else if self.fields[1].as_str().is_empty() {
             Some(CONFIRM_PASSWORD)
         } else if self.fields[0] != self.fields[1] {
-            Some("Las contraseñas no coinciden")
+            Some("account.differ")
         } else {
             None
         }
@@ -290,12 +291,12 @@ fn avatar(look: &WindowStyle, p: &Profile, d: f64) -> Node {
         Padding::default(),
         mark,
     );
-    nk::Button::with_child("avatar", "Cambiar color del avatar", "avatar", portrait)
+    nk::Button::with_child("avatar", t("account.avatar"), "avatar", portrait)
         .wash(nk::Wash::None)
         .width(d)
         .height(d)
         .corner(nk::Corner::Pill)
-        .tooltip("Cambiar color del avatar")
+        .tooltip(t("account.avatar"))
         .into()
 }
 fn password(look: &WindowStyle, p: &Profile, i: usize, width: f64) -> Node {
@@ -303,7 +304,7 @@ fn password(look: &WindowStyle, p: &Profile, i: usize, width: f64) -> Node {
         look,
         credentials::Field {
             key: &p.field_key(i),
-            label: ["Contraseña", "Confirmación"][i],
+            label: [t("account.password"), t("account.confirm")][i],
             action: ["password", "password-confirm"][i],
             reveal: ["reveal", "repeat"][i],
             filled: !p.fields[i].as_str().is_empty(),
@@ -328,20 +329,20 @@ pub fn view(
     let mut nodes = vec![
         nk::Label::new(
             "heading",
-            "Crea tu cuenta",
+            t("account.title"),
             look.types.style(Type::Title3, Weight::Semibold),
         )
         .into(),
         avatar(look, p, if compact { 92. } else { room.scale(112., 144.) }),
-        nk::Entry::new("name", "Nombre completo", "name", &p.name)
-            .placeholder("Nombre completo")
+        nk::Entry::new("name", t("account.name"), "name", &p.name)
+            .placeholder(t("account.name"))
             .bare()
             .centered(title)
             .width(width)
             .height(40.)
             .into(),
-        nk::Entry::new("username", "Nombre de usuario", "username", &p.username)
-            .placeholder("Nombre de usuario")
+        nk::Entry::new("username", t("account.login"), "username", &p.username)
+            .placeholder(t("account.login"))
             .bare()
             .centered(body.clone())
             .width(width)
@@ -352,10 +353,10 @@ pub fn view(
         nodes.push(
             nk::Group::new(
                 "saved-password",
-                nk::ListRow::new("saved", "Contraseña configurada", body.clone()).trailing(
+                nk::ListRow::new("saved", t("account.saved"), body.clone()).trailing(
                     nk::Button::new(
                         "change-password",
-                        "Cambiar",
+                        t("account.change"),
                         "change-password",
                         body.clone(),
                     ),
@@ -382,44 +383,31 @@ pub fn view(
         && !p.manual_user
         && p.fields[0].as_str().is_empty();
     let (hint, ink) = match p.problem() {
-        _ if untouched => (
-            "Elige un usuario y una contraseña para iniciar sesión.",
-            Ink::Secondary,
-        ),
+        _ if untouched => ("account.intro", Ink::Secondary),
         Some(msg @ (ENTER_PASSWORD | CONFIRM_PASSWORD)) => (msg, Ink::Secondary),
         Some(msg) => (msg, Ink::Danger),
-        None if p.hash.is_some() => (
-            "La contraseña se conserva al editar otros ajustes.",
-            Ink::Secondary,
-        ),
-        None if p.fields[0].as_str().chars().count() < 8 => (
-            "Coinciden · Se recomiendan al menos 8 caracteres.",
-            Ink::Warning,
-        ),
-        None => ("Las contraseñas coinciden", Ink::Success),
+        None if p.hash.is_some() => ("account.kept", Ink::Secondary),
+        None if p.fields[0].as_str().chars().count() < 8 => ("account.weak", Ink::Warning),
+        None => ("account.match", Ink::Success),
     };
     nodes.push(
-        nk::Label::new("feedback", hint, small.clone())
+        nk::Label::new("feedback", t(hint), small.clone())
             .ink(ink)
             .wrap()
             .into(),
     );
     if encrypted {
         nodes.push(
-            nk::Label::new(
-                "encryption-note",
-                "La contraseña de la cuenta y la clave de cifrado del disco son independientes.",
-                small,
-            )
-            .ink(Ink::Secondary)
-            .wrap()
-            .into(),
+            nk::Label::new("encryption-note", t("account.crypt-note"), small)
+                .ink(Ink::Secondary)
+                .wrap()
+                .into(),
         );
     }
     nodes.push(
         nk::Button::with_child(
             "options",
-            "Opciones adicionales",
+            t("account.more"),
             "options",
             nk::Row::new(
                 "disclosure",
@@ -434,7 +422,7 @@ pub fn view(
                         14.,
                     )
                     .into(),
-                    nk::Label::new("more", "Opciones adicionales", body.clone())
+                    nk::Label::new("more", t("account.more"), body.clone())
                         .ink(Ink::Secondary)
                         .into(),
                 ],
@@ -447,9 +435,9 @@ pub fn view(
     );
     if p.expanded {
         nodes.push(
-            nk::ListRow::new("host-row", "Nombre del equipo", body.clone())
+            nk::ListRow::new("host-row", t("account.host"), body.clone())
                 .trailing(
-                    nk::Entry::new("hostname", "Nombre del equipo", "hostname", &p.hostname)
+                    nk::Entry::new("hostname", t("account.host"), "hostname", &p.hostname)
                         .width(width - 196.),
                 )
                 .into(),

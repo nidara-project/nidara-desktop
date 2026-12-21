@@ -2,6 +2,7 @@
 //! A real installation always requires explicit confirmation.
 use super::{
     disk::{self, Mode, size},
+    i18n::{LANGUAGES, t, tf},
     model::*,
     region::*,
     welcome,
@@ -23,10 +24,10 @@ pub fn view(look: &WindowStyle, m: &Model, mark: &nk_icons::Icon) -> Vec<Node> {
     let heading = look.types.style(Type::Title1, Weight::Semibold);
     let compact = m.compact;
     if m.review == Review::Confirm {
-        let question = match (m.live, plan.erased) {
-            (true, true) => "¿Borrar el disco e instalar Nidara?",
-            (true, false) => "¿Instalar Nidara?",
-            (false, _) => "¿Simular el borrado del disco?",
+        let question = if plan.erased {
+            t("summary.ask-erase")
+        } else {
+            t("summary.ask")
         };
         return vec![
             nk::Column::new(
@@ -45,12 +46,12 @@ pub fn view(look: &WindowStyle, m: &Model, mark: &nk_icons::Icon) -> Vec<Node> {
                         .into(),
                     nk::Label::new(
                         "simulation",
-                        if m.live && plan.erased {
-                            "Haz antes una copia de lo que quieras guardar. Esta acción no se puede deshacer."
-                        } else if m.live {
-                            "La instalación empezará en cuanto confirmes."
+                        if !m.live {
+                            "Preview · No disk is changed."
+                        } else if plan.erased {
+                            t("summary.backup")
                         } else {
-                            "Esta simulación no modifica ningún disco."
+                            t("summary.starts")
                         },
                         small,
                     )
@@ -62,17 +63,17 @@ pub fn view(look: &WindowStyle, m: &Model, mark: &nk_icons::Icon) -> Vec<Node> {
                         vec![
                             nk::Button::new(
                                 "cancel-erase",
-                                "Cancelar",
+                                t("cancel"),
                                 "cancel-erase",
                                 body.clone(),
                             )
                             .into(),
                             nk::Button::new(
                                 "confirm-erase",
-                                match (m.live, plan.erased) {
-                                    (true, true) => "Borrar e instalar",
-                                    (true, false) => "Instalar",
-                                    (false, _) => "Simular borrado",
+                                if plan.erased {
+                                    t("summary.erase")
+                                } else {
+                                    t("summary.install")
                                 },
                                 "confirm-erase",
                                 body,
@@ -97,9 +98,14 @@ pub fn view(look: &WindowStyle, m: &Model, mark: &nk_icons::Icon) -> Vec<Node> {
     }
     let edit = |step: Step| {
         let (key, title, _) = step.info();
-        nk::Button::new(format!("edit-{key}"), "Editar", "edit", small.clone())
-            .value(Value::Index(step.index()))
-            .tooltip(format!("Editar {title}"))
+        nk::Button::new(
+            format!("edit-{key}"),
+            t("summary.edit"),
+            "edit",
+            small.clone(),
+        )
+        .value(Value::Index(step.index()))
+        .tooltip(tf("summary.edit-step", &[("step", t(title))]))
     };
     let hero = nk::Column::new(
         "review-heading",
@@ -111,31 +117,23 @@ pub fn view(look: &WindowStyle, m: &Model, mark: &nk_icons::Icon) -> Vec<Node> {
                 1.,
             )
             .into(),
-            nk::Label::new("heading", "Todo listo para instalar Nidara", heading)
+            nk::Label::new("heading", t("summary.title"), heading)
                 .wrap()
                 .into(),
-            nk::Label::new(
-                "intro",
-                "Revisa la configuración antes de comenzar la instalación.",
-                body.clone(),
-            )
-            .ink(Ink::Secondary)
-            .wrap()
-            .into(),
+            nk::Label::new("intro", t("summary.hint"), body.clone())
+                .ink(Ink::Secondary)
+                .wrap()
+                .into(),
         ],
     )
     .gap(if compact { Space::S1 } else { Space::S2 })
     .align(Align::Center);
     let fs = disk::filesystem(install.encrypted);
-    let subtitle = format!(
-        "{} · {fs}{}",
-        disk::mode_label(install.mode, drive),
-        if install.encrypted {
-            ""
-        } else {
-            " · Sin cifrado"
-        }
-    );
+    let mut subtitle = format!("{} · {fs}", disk::mode_label(install.mode, drive));
+    if !install.encrypted {
+        subtitle.push_str(" · ");
+        subtitle.push_str(t("crypt.off"));
+    }
     let target = nk::ListRow::new(
         "target",
         title,
@@ -187,7 +185,7 @@ pub fn view(look: &WindowStyle, m: &Model, mark: &nk_icons::Icon) -> Vec<Node> {
     let zone = &country.zones[m.zone];
     let row = |step: Step, text: String| -> Node {
         let (key, label, icon) = step.info();
-        nk::ListRow::new(format!("row/{key}"), label, body.clone())
+        nk::ListRow::new(format!("row/{key}"), t(label), body.clone())
             .leading(nk::Image::new(format!("icon/{key}"), icon, 20.))
             .trailing(
                 nk::Row::new(
@@ -214,8 +212,8 @@ pub fn view(look: &WindowStyle, m: &Model, mark: &nk_icons::Icon) -> Vec<Node> {
                     Step::Region,
                     format!(
                         "{} · {} · {}",
-                        country.name,
-                        LANGUAGES[m.language],
+                        country.name(),
+                        LANGUAGES[m.language].name,
                         zone.label()
                     ),
                 ),
@@ -227,7 +225,7 @@ pub fn view(look: &WindowStyle, m: &Model, mark: &nk_icons::Icon) -> Vec<Node> {
             ],
         ),
     );
-    let label = "Detalles de la instalación";
+    let label = t("details");
     let toggle = nk::Button::with_child(
         "details",
         label,
@@ -262,46 +260,36 @@ fn details(
     install: &nidara_installer::InstallPlan,
 ) -> Vec<Node> {
     let small = look.types.style(Type::Small, Weight::Regular);
-    let efi = format!(
-        "Nueva · {} MiB · /boot{}",
-        nidara_installer::ESP_MIB,
-        if install.mode == Mode::Alongside {
-            " · La actual se conserva"
-        } else {
-            ""
-        }
-    );
+    let new = disk::mib(nidara_installer::ESP_MIB);
+    let mut efi = tf("fact.efi-new", &[("size", &new)]) + " · /boot";
+    if install.mode == Mode::Alongside {
+        efi = format!("{efi} · {}", t("fact.efi-kept"));
+    }
     let values = [
+        (t("fact.source"), t("fact.source-value").to_string()),
+        (t("fact.drive"), install.target.path.clone()),
+        (t("fact.space"), disk::capacity(plan.root_bytes)),
+        (t("fact.efi"), efi),
+        (t("fact.root"), disk::filesystem(install.encrypted).into()),
+        (t("fact.bootloader"), "systemd-boot".into()),
+        (t("part.swap"), "zram · zstd".into()),
         (
-            "Origen",
-            "Repositorio local de la ISO · Sin conexión".to_string(),
-        ),
-        ("Unidad", install.target.path.clone()),
-        ("Espacio para Nidara", disk::capacity(plan.root_bytes)),
-        ("Partición EFI", efi),
-        ("Raíz (/)", disk::filesystem(install.encrypted).into()),
-        ("Gestor de arranque", "systemd-boot".into()),
-        ("Intercambio", "zram · zstd".into()),
-        (
-            "Paquetes destacados",
+            t("fact.packages"),
             "nidara-desktop · yay · base-devel".into(),
         ),
-        ("Núcleo y gráficos", m.system.summary(install)),
-        ("Zona horaria", install.timezone.into()),
+        (t("fact.kernel"), m.system.summary(install)),
+        (t("region.zone"), install.timezone.into()),
+        (t("fact.locale"), format!("{}.UTF-8", install.locale)),
         (
-            "Configuración regional",
-            format!("{}.UTF-8", install.locale),
-        ),
-        (
-            "Teclado",
+            t("region.keyboard"),
             format!(
                 "{} · {}",
-                KEYBOARDS[m.keyboard].name,
+                layout(m.keyboard),
                 variants(m.keyboard)[m.variant]
             ),
         ),
-        ("Teclado de consola", install.keyboard.console.into()),
-        ("Nombre del equipo", install.hostname.clone()),
+        (t("fact.console"), install.keyboard.console.into()),
+        (t("account.host"), install.hostname.clone()),
     ];
 
     let rows = values
@@ -331,7 +319,7 @@ fn details(
             vec![
                 nk::Label::new(
                     "detail-title",
-                    "Detalles de la instalación",
+                    t("details"),
                     look.types.style(Type::Title3, Weight::Semibold),
                 )
                 .into(),

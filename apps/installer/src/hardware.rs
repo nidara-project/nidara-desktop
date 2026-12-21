@@ -2,7 +2,7 @@
 //! Read-only inventory for the live ISO. No mounts, partitioning or installation.
 use super::{disk::Drive, system::Adapter};
 #[cfg(any(feature = "live", test))]
-use nidara_installer::{Existing, Mode, PlanError, Role, Target, TargetKind};
+use nidara_installer::{Existing, Mode, PartRole, PlanError, Target, TargetKind};
 use serde_json::Value;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 #[cfg(feature = "live")]
@@ -50,12 +50,11 @@ pub struct Inventory {
     pub base: Value,
 }
 pub type Scan = Result<Inventory, &'static str>;
-const FAILED: &str = "No se pudo leer el inventario de discos. Vuelve a detectar las unidades.";
+const FAILED: &str = "scan.failed";
 #[cfg(any(feature = "live", test))]
-const ORIGIN: &str =
-    "No se ha podido identificar el medio de arranque. La selección está bloqueada.";
+const ORIGIN: &str = "scan.origin";
 #[cfg(any(feature = "live", test))]
-const IN_USE: &str = "Unidad montada o en uso.";
+const IN_USE: &str = "scan.in-use";
 
 #[derive(Default)]
 pub struct Worker(Option<Receiver<Scan>>);
@@ -97,17 +96,15 @@ fn scan() -> Scan {
 #[cfg(feature = "live")]
 fn scan() -> Scan {
     if !super::backend::armed() {
-        return Err(
-            "La detección de discos solo está disponible al arrancar desde la ISO de Nidara.",
-        );
+        return Err("scan.not-live");
     }
     if !Path::new("/sys/firmware/efi").is_dir() {
-        return Err("Inicia la ISO en modo UEFI para instalar Nidara.");
+        return Err("scan.uefi");
     }
     let base = fs::read("/usr/share/nidara-installer/base.json")
         .ok()
         .and_then(|b| serde_json::from_slice(&b).ok())
-        .ok_or("Falta el perfil de instalación de la ISO o no se puede leer.")?;
+        .ok_or("scan.profile")?;
     let cmdline = fs::read_to_string("/proc/cmdline").map_err(|_| ORIGIN)?;
     let bytes = output(&[
         "/usr/bin/lsblk",
@@ -215,17 +212,17 @@ fn mounted(n: &Value) -> bool {
 
 /// GPT types and MBR codes, as `lsblk` prints them.
 #[cfg(any(feature = "live", test))]
-fn role(kind: &str, fs: &str) -> Role {
+fn role(kind: &str, fs: &str) -> PartRole {
     match (kind, fs) {
-        ("c12a7328-f81f-11d2-ba4b-00a0c93ec93b" | "0xef", _) => Role::Efi,
-        ("e3c9e316-0b5c-4db8-817d-f92df00215ae" | "0x5" | "0xf" | "0x85", _) => Role::Reserved,
-        ("de94bba4-06d1-4d40-a16a-bfd50179d6ac" | "0x27", _) => Role::Recovery,
-        (_, "swap") => Role::Swap,
+        ("c12a7328-f81f-11d2-ba4b-00a0c93ec93b" | "0xef", _) => PartRole::Efi,
+        ("e3c9e316-0b5c-4db8-817d-f92df00215ae" | "0x5" | "0xf" | "0x85", _) => PartRole::Reserved,
+        ("de94bba4-06d1-4d40-a16a-bfd50179d6ac" | "0x27", _) => PartRole::Recovery,
+        (_, "swap") => PartRole::Swap,
         (
             _,
             "ext2" | "ext3" | "ext4" | "btrfs" | "xfs" | "f2fs" | "crypto_LUKS" | "LVM2_member",
-        ) => Role::Linux,
-        _ => Role::Data,
+        ) => PartRole::Linux,
+        _ => PartRole::Data,
     }
 }
 /// `None` when a partition cannot be placed: such a disk is never offered.
@@ -250,12 +247,12 @@ fn partitions(disk: &Value) -> Option<Vec<Existing>> {
     // C: is the first NTFS partition of a disk that carries Microsoft's own ones.
     if parts
         .iter()
-        .any(|p| matches!(p.role, Role::Reserved | Role::Recovery))
+        .any(|p| matches!(p.role, PartRole::Reserved | PartRole::Recovery))
         && let Some(system) = parts
             .iter_mut()
-            .find(|p| p.role == Role::Data && matches!(p.fs.as_str(), "ntfs" | "BitLocker"))
+            .find(|p| p.role == PartRole::Data && matches!(p.fs.as_str(), "ntfs" | "BitLocker"))
     {
-        system.role = Role::Windows;
+        system.role = PartRole::Windows;
     }
     Some(parts)
 }
@@ -316,16 +313,16 @@ fn disks(
             parts: parts.clone().unwrap_or_default(),
         };
         let blocked = if n["ro"] != false && n["ro"] != 0 {
-            Some("Unidad de solo lectura o sin permisos verificables.")
+            Some("scan.readonly")
         } else if mounted(n) {
             Some(IN_USE)
         } else if parts.is_none() {
-            Some("No se han podido leer las particiones de la unidad.")
+            Some("scan.partitions")
         } else if let Err(e) = target.area(Mode::Entire) {
             Some(if e == PlanError::TooSmall {
-                "Capacidad insuficiente para instalar Nidara."
+                "scan.small"
             } else {
-                "No se ha podido verificar la identidad o geometría del disco."
+                "scan.identity"
             })
         } else {
             None
@@ -340,7 +337,7 @@ fn disks(
             "sata" if n["rota"] == true => "HDD SATA",
             "sata" => "SSD SATA",
             _ if name.starts_with("vd") => "VirtIO",
-            _ => "Disco",
+            _ => "",
         };
         let model = text(n, "model");
         let size = u32::try_from((bytes.saturating_add(500_000_000) / 1_000_000_000).max(1))
@@ -410,7 +407,7 @@ fn graphics(pci: &str) -> Vec<Adapter> {
         cards.push(card);
     }
     if cards.is_empty() {
-        cards.push(Unknown("Gráficos sin identificar".into()));
+        cards.push(Unknown(String::new()));
     }
     cards
 }
@@ -574,7 +571,12 @@ mod tests {
         assert_eq!(d.os(), Some("Windows"));
         assert_eq!(
             d.target.parts.iter().map(|p| p.role).collect::<Vec<_>>(),
-            [Role::Efi, Role::Reserved, Role::Windows, Role::Recovery]
+            [
+                PartRole::Efi,
+                PartRole::Reserved,
+                PartRole::Windows,
+                PartRole::Recovery
+            ]
         );
         let area = d.target.area(Mode::Alongside).unwrap();
         assert_eq!(area.start, 117 + 60 * 1024);

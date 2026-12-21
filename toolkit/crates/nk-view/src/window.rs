@@ -495,6 +495,13 @@ impl Window {
         self.page_fills_window = fill;
         self.lay(Instant::now());
     }
+    /// The split layout's names in another language, when the app changes it while open.
+    pub fn set_sidebar_labels(&mut self, labels: SidebarLabels) {
+        if let Some(layout) = &mut self.layout {
+            layout.set_labels(labels);
+            self.lay(Instant::now());
+        }
+    }
     /// Before show(), choose whether the split layout supplies its sidebar,
     /// toggle and history controls. Full-width pages keep the window's layers.
     pub fn set_navigation_visible(&mut self, visible: bool) {

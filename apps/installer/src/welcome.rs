@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-use super::model::{LANGUAGES, Model};
+use super::{
+    i18n::{LANGUAGES, t},
+    model::Model,
+};
 use nk::{Align, Ink, Justify, Padding, Space, Type, Weight, WindowStyle, prelude::*};
 
 pub fn logo(look: &WindowStyle, mark: &nk_icons::Icon, edge: f64, shown: f64) -> nk::DrawingArea {
@@ -44,19 +47,15 @@ pub fn content(look: &WindowStyle, model: &Model, mark: &nk_icons::Icon) -> nk::
         vec![
             nk::Label::new(
                 "title",
-                "Bienvenido a Nidara",
+                t("welcome.title"),
                 look.types.style(Type::Title1, Weight::Bold),
             )
             .wrap()
             .into(),
-            nk::Label::new(
-                "subtitle",
-                "Vamos a preparar tu nuevo escritorio.",
-                regular(Type::Body),
-            )
-            .ink(Ink::Secondary)
-            .wrap()
-            .into(),
+            nk::Label::new("subtitle", t("welcome.subtitle"), regular(Type::Body))
+                .ink(Ink::Secondary)
+                .wrap()
+                .into(),
         ],
     )
     .align(Align::Center)
@@ -69,9 +68,9 @@ pub fn content(look: &WindowStyle, model: &Model, mark: &nk_icons::Icon) -> nk::
                 .into(),
             nk::DropDown::new(
                 "language",
-                "Idioma",
+                t("language"),
                 "language",
-                LANGUAGES.iter().map(|s| s.to_string()).collect(),
+                LANGUAGES.iter().map(|l| l.name.into()).collect(),
                 model.language,
             )
             .into(),
@@ -82,7 +81,7 @@ pub fn content(look: &WindowStyle, model: &Model, mark: &nk_icons::Icon) -> nk::
     .gap(Space::S2);
     let next = nk::Button::new(
         "next",
-        "Continuar",
+        t("continue"),
         "next",
         look.types.style(Type::Body, Weight::Medium),
     )
@@ -96,13 +95,9 @@ pub fn content(look: &WindowStyle, model: &Model, mark: &nk_icons::Icon) -> nk::
     .align(Align::Center)
     .justify(Justify::Center)
     .grow();
-    let note = nk::Label::new(
-        "offline",
-        "Puedes instalar Nidara sin conexión a Internet.",
-        regular(Type::Small),
-    )
-    .ink(Ink::Secondary)
-    .wrap();
+    let note = nk::Label::new("offline", t("welcome.offline"), regular(Type::Small))
+        .ink(Ink::Secondary)
+        .wrap();
     nk::Column::new("welcome", vec![center.into(), note.into()])
         .align(Align::Center)
         .padding(Padding::all(Space::S8))

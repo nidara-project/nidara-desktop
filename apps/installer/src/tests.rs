@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-use super::{installation::DURATION, model::*};
+use super::{i18n::LANGUAGES, installation::DURATION, model::*};
 use nk::{Value, assemblies::SidebarLayout};
 use std::time::Instant;
 
@@ -31,9 +31,14 @@ fn footer_and_header_stop_at_the_ends() {
 fn sidebar_is_direct_and_choices_survive_navigation() {
     let mut m = Model::sample();
     let now = Instant::now();
+    let shown = super::region::places()
+        .countries
+        .iter()
+        .position(|c| *c == 2);
+    let shown = shown.unwrap();
     for (step, action, value) in [
         (Step::Disk, "choose-disk", Value::Index(1)),
-        (Step::Region, "choose-region", Value::Index(2)),
+        (Step::Region, "choose-region", Value::Index(shown)),
         (Step::Account, "username", Value::Text("ana".into())),
         (Step::System, "kernel", Value::Index(2)),
         (Step::Welcome, "language", Value::Index(3)),
@@ -140,7 +145,8 @@ fn region_and_manual_keyboard_survive_navigation() {
     assert_eq!(COUNTRIES[m.region].code, "MX");
     assert_eq!(KEYBOARDS[m.keyboard].code, "latam");
     let us = suggested("US");
-    m.act("layout", Some(Value::Index(us)), now);
+    let shown = places().layouts.iter().position(|k| *k == us).unwrap();
+    m.act("layout", Some(Value::Index(shown)), now);
     m.act("variant", Some(Value::Index(1)), now);
     m.select_location(find("Europe/Madrid").unwrap().0, 0);
     m.act("choose-zone", Some(Value::Index(2)), now);
@@ -389,4 +395,21 @@ fn preview_never_requests_inventory_or_a_real_job() {
             .area(nidara_installer::Mode::Entire)
             .is_err()
     );
+}
+
+#[test]
+fn the_language_answers_until_the_person_does() {
+    use super::region::*;
+    let now = Instant::now();
+    let mut m = Model::sample();
+    let at = |m: &Model| COUNTRIES[m.region].zones[m.zone].id;
+    for (i, language) in LANGUAGES.iter().enumerate() {
+        m.act("language", Some(Value::Index(i)), now);
+        assert_eq!(at(&m), language.zone);
+    }
+    assert_eq!(KEYBOARDS[m.keyboard].code, "jp");
+    m.select_location(find("Europe/Lisbon").unwrap().0, 0);
+    m.act("language", Some(Value::Index(2)), now);
+    assert_eq!(at(&m), "Europe/Lisbon");
+    assert_eq!(KEYBOARDS[m.keyboard].code, "pt");
 }

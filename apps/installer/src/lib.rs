@@ -47,29 +47,26 @@ const RESERVED: &[&str] = &[
     "live",
 ];
 
+/// The key of what is wrong, in the interface's catalogue.
 pub fn account_problem(u: &str, h: &str) -> Option<&'static str> {
     if u.is_empty() {
-        Some("Escribe un nombre de usuario")
+        Some("account.need-login")
     } else if RESERVED.contains(&u) {
-        Some("Este usuario está reservado. Elige otro.")
+        Some("account.reserved")
     } else if u.len() > 32
         || u.starts_with(|c: char| c == '-' || c.is_ascii_digit())
         || !u
             .bytes()
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, b'_' | b'-'))
     {
-        Some(
-            "Usuario de hasta 32 caracteres. Empieza con minúscula o guion bajo y usa minúsculas, números o guiones.",
-        )
+        Some("account.bad-login")
     } else if h.is_empty()
         || h.len() > 63
         || h.starts_with('-')
         || h.ends_with('-')
         || !h.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-')
     {
-        Some(
-            "Revisa el nombre del equipo en Opciones adicionales. Usa letras sin acentos, números y guiones interiores.",
-        )
+        Some("account.bad-host")
     } else {
         None
     }
@@ -114,7 +111,7 @@ pub enum TargetKind {
 
 /// What an existing partition is for, from its GPT type and its filesystem.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Role {
+pub enum PartRole {
     Efi,
     Windows,
     Linux,
@@ -133,7 +130,7 @@ pub struct Existing {
     pub bytes: u64,
     pub fs: String,
     #[serde(skip)]
-    pub role: Role,
+    pub role: PartRole,
 }
 
 /// The whole snapshot is compared again before writing, partitions included.
@@ -179,47 +176,64 @@ pub struct Keyboard {
     pub layout: &'static str,
     pub variant: &'static str,
     pub console: &'static str,
+    /// Whether it writes a to z, which a user name needs.
+    pub latin: bool,
 }
 /// One source for the choices shown by Region and the values in the plan.
 pub struct Layout {
     pub code: &'static str,
-    pub name: &'static str,
     pub regions: &'static str,
-    pub labels: Vec<&'static str>,
     choices: Vec<Keyboard>,
+}
+#[allow(clippy::len_without_is_empty)]
+impl Layout {
+    pub fn len(&self) -> usize {
+        self.choices.len()
+    }
+    /// The first one has no name: it is the layout itself.
+    pub fn variants(&self) -> impl Iterator<Item = &'static str> {
+        self.choices.iter().map(|k| k.variant)
+    }
 }
 pub static KEYBOARDS: std::sync::LazyLock<Vec<Layout>> = std::sync::LazyLock::new(|| {
     let mut list = Vec::new();
     for row in include_str!("../data/keyboards.tsv").lines() {
         let mut fields = row.split('\t');
         let mut field = || fields.next().expect("generated XKB table");
-        let (layout, variant, name, console, regions) =
+        let (layout, variant, console, companion, regions) =
             (field(), field(), field(), field(), field());
         if variant.is_empty() {
             list.push(Layout {
                 code: layout,
-                name,
                 regions,
-                labels: vec![],
                 choices: vec![],
             });
         }
         let group = list.last_mut().unwrap();
         assert_eq!(group.code, layout);
-        group.labels.push(if variant.is_empty() {
-            "Predeterminada"
-        } else {
-            name
-        });
         group.choices.push(Keyboard {
             layout,
             variant,
             console,
+            latin: companion == "latin",
         });
     }
     list
 });
 impl Keyboard {
+    /// XKB's layout, variant and options. A layout without Latin letters goes second to the US
+    /// one, with Alt+Shift between them: alone it could not type the account's name.
+    pub fn xkb(&self) -> [String; 3] {
+        if self.latin {
+            [self.layout.into(), self.variant.into(), String::new()]
+        } else {
+            [
+                format!("us,{}", self.layout),
+                format!(",{}", self.variant),
+                "grp:alt_shift_toggle".into(),
+            ]
+        }
+    }
     pub fn new(layout: &str, index: usize) -> Option<Self> {
         KEYBOARDS
             .iter()

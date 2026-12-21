@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+use super::i18n::{t, tf};
 use super::region::*;
 use super::{atlas, location::Detection, model::*};
 use nk::{Ink, Node, Padding, Space, Type, Weight, WindowContent, WindowStyle, prelude::*};
+
+/// Where a list in the language's own order shows a choice.
+fn shown(order: &[usize], choice: usize) -> usize {
+    order.iter().position(|&i| i == choice).unwrap_or(0)
+}
 
 struct Page<'a> {
     look: &'a WindowStyle,
@@ -54,23 +60,32 @@ impl Page<'_> {
         if m.online {
             match m.detection {
                 Detection::Idle => line.push(
-                    button("detect", "Detectar mi ubicación")
-                        .tooltip("Consulta la zona horaria aproximada por IP en geoip.kde.org")
+                    button("detect", t("region.detect"))
+                        .tooltip(t("region.detect-hint"))
                         .into(),
                 ),
-                Detection::Waiting => line.push(button("dismiss", "Cancelar detección").into()),
+                Detection::Waiting => {
+                    line.push(button("dismiss", t("region.detect-cancel")).into())
+                }
                 Detection::Failed => {
-                    line.push(label("failed", "Sin resultado").ink(Ink::Secondary).into());
-                    line.push(button("detect", "Reintentar").into());
+                    line.push(
+                        label("failed", t("region.detect-none"))
+                            .ink(Ink::Secondary)
+                            .into(),
+                    );
+                    line.push(button("detect", t("region.detect-retry")).into());
                 }
                 Detection::Suggest(p) => {
                     line = vec![
-                        label("suggestion", &format!("Sugerencia · {}", atlas::name(p)))
-                            .wrap()
-                            .grow()
-                            .into(),
-                        button("dismiss", "Descartar").into(),
-                        button("accept", "Usar")
+                        label(
+                            "suggestion",
+                            &tf("region.suggestion", &[("place", &atlas::name(p))]),
+                        )
+                        .wrap()
+                        .grow()
+                        .into(),
+                        button("dismiss", t("region.dismiss")).into(),
+                        button("accept", t("region.accept"))
                             .appearance(nk::ButtonAppearance::Default)
                             .into(),
                     ];
@@ -123,12 +138,7 @@ impl Page<'_> {
                     .into(),
             )
         };
-        let title = self
-            .intro(
-                "Región y teclado",
-                "Selecciona tu ubicación en el mapa o elige un país de la lista.",
-            )
-            .grow();
+        let title = self.intro(t("region.title"), t("region.hint")).grow();
         let mut head = vec![title];
         if m.online {
             head.push(self.detection());
@@ -141,26 +151,64 @@ impl Page<'_> {
         } else {
             nk::Column::new("region-intro", head).into()
         };
+        let mut keyboard = vec![
+            choice(
+                "layout",
+                t("region.layout"),
+                places().layouts.iter().map(|&k| layout(k).into()).collect(),
+                shown(&places().layouts, m.keyboard),
+            ),
+            choice(
+                "variant",
+                t("region.variant"),
+                variants(m.keyboard).iter().map(|s| s.to_string()).collect(),
+                m.variant,
+            ),
+        ];
+        if m.choice().is_some_and(|k| !k.latin) {
+            keyboard.push(
+                nk::Label::new("switch", t("region.switch"), self.style(Type::Small))
+                    .ink(Ink::Secondary)
+                    .wrap()
+                    .margin_resolved(0., 12., 4., 12.)
+                    .into(),
+            );
+        }
+        keyboard.push(
+            nk::Entry::new(
+                "try-keyboard",
+                t("region.try"),
+                "try-keyboard",
+                &m.sample_text,
+            )
+            .placeholder(t("region.try-hint"))
+            .margin_resolved(5., 12., 7., 12.)
+            .into(),
+        );
         let sections = vec![
             self.section(
                 "location",
-                "Ubicación",
+                t("region.location"),
                 vec![
                     choice(
                         "choose-region",
-                        "País o región",
-                        COUNTRIES.iter().map(|c| c.name.into()).collect(),
-                        m.region,
+                        t("region.country"),
+                        places()
+                            .countries
+                            .iter()
+                            .map(|&c| COUNTRIES[c].name().into())
+                            .collect(),
+                        shown(&places().countries, m.region),
                     ),
                     choice(
                         "choose-zone",
-                        "Zona horaria",
-                        c.zones.iter().map(Zone::label).collect(),
+                        t("region.zone"),
+                        c.zones.iter().map(|z| z.label().into()).collect(),
                         m.zone,
                     ),
                     row(
                         "clock",
-                        "Hora local",
+                        t("region.time"),
                         nk::Label::new(
                             "time",
                             zone.time(jiff::Timestamp::now()),
@@ -171,48 +219,30 @@ impl Page<'_> {
                     ),
                 ],
             ),
-            self.section(
-                "input",
-                "Teclado",
-                vec![
-                    choice(
-                        "layout",
-                        "Distribución",
-                        KEYBOARDS.iter().map(|k| k.name.into()).collect(),
-                        m.keyboard,
-                    ),
-                    choice(
-                        "variant",
-                        "Variante",
-                        variants(m.keyboard).iter().map(|s| s.to_string()).collect(),
-                        m.variant,
-                    ),
-                    nk::Entry::new(
-                        "try-keyboard",
-                        "Prueba del teclado",
-                        "try-keyboard",
-                        &m.sample_text,
-                    )
-                    .placeholder("Escribe aquí para probar tu teclado…")
-                    .margin_resolved(5., 12., 7., 12.)
-                    .into(),
-                ],
-            ),
+            self.section("input", t("region.keyboard"), keyboard),
         ];
+        let gap = if m.atlas.large() {
+            Space::S8
+        } else {
+            Space::S5
+        };
+        let half = m
+            .room
+            .column(2, m.atlas.padding(), self.look.tokens.spacing.px(gap));
         let settings: Node = if m.atlas.wide() {
             nk::Row::new(
                 "regional-settings",
                 sections
                     .into_iter()
                     .enumerate()
-                    .map(|(i, n)| nk::Column::new(format!("wrap/{i}"), vec![n]).grow().into())
+                    .map(|(i, n)| {
+                        nk::Column::new(format!("wrap/{i}"), vec![n])
+                            .width(half)
+                            .into()
+                    })
                     .collect(),
             )
-            .gap(if m.atlas.large() {
-                Space::S8
-            } else {
-                Space::S5
-            })
+            .gap(gap)
             .into()
         } else {
             nk::Column::new("regional-settings", sections)
@@ -235,7 +265,7 @@ pub fn decorate(look: &WindowStyle, model: &Model, page: &mut WindowContent) {
         let (key, title, icon) = step.info();
         nk::SidebarEntry::new(
             format!("steps/{key}"),
-            title,
+            t(title),
             icon,
             key,
             p.style(Type::Body),
@@ -247,9 +277,11 @@ pub fn decorate(look: &WindowStyle, model: &Model, page: &mut WindowContent) {
     let welcome = model.step == Welcome;
     let run = model.step == Run;
     page.sidebar = nk::SidebarList::new("steps").entries(nav).into();
-    if welcome {
-        page.title.clear();
-    }
+    page.title = if welcome {
+        String::new()
+    } else {
+        t("install").into()
+    };
     page.can_back = i > 0 && !run;
     page.can_forward = !welcome
         && model.review != Review::Confirm
@@ -310,23 +342,28 @@ impl Page<'_> {
             Run => unreachable!("installation has its own page"),
         };
         let (label, action) = match model.step {
-            Summary if model.verifying => ("Comprobando destino…", "next"),
-            Summary if model.review == Review::Details => ("Volver al resumen", "details"),
-            Summary if model.live => ("Instalar Nidara", "next"),
-            Summary => ("Simular instalación", "next"),
-            _ if model.review == Review::Editing => ("Volver al resumen", "next"),
+            Summary if model.verifying => (t("checking"), "next"),
+            Summary if model.review == Review::Details => (t("to-summary"), "details"),
+            Summary => (t("install"), "next"),
+            _ if model.review == Review::Editing => (t("to-summary"), "next"),
 
-            _ => ("Continuar", "next"),
+            _ => (t("continue"), "next"),
         };
-        let footer = nk::ActionBar::new("commands", "Navegación")
+        let footer = nk::ActionBar::new("commands", t("nav"))
             .start(
-                nk::Button::new("back", "Atrás", "back", p.style(Type::Body))
+                nk::Button::new("back", t("back"), "back", p.style(Type::Body))
                     .enabled(i > 0 && !model.scanning()),
             )
             .center(
                 nk::Label::new(
                     "counter",
-                    format!("{} de {}", i + 1, STEPS.len()),
+                    tf(
+                        "counter",
+                        &[
+                            ("n", &(i + 1).to_string()),
+                            ("total", &STEPS.len().to_string()),
+                        ],
+                    ),
                     p.style(Type::Small),
                 )
                 .ink(Ink::Secondary),

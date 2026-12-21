@@ -177,7 +177,9 @@ title band and lifts the requested pane where the surface supports layers. Setti
 chooser and the gallery opt in with `Window::with_layout`. `Window::with_sidebar` constructs
 the same assembly for existing callers. A `SidebarList` keeps its chosen entry in view: when
 the choice changes, from a click, a key or the app, the list scrolls to it once; while the
-choice stays the same, the user's own scroll is left alone (`Node::follows_choice`).
+choice stays the same, the user's own scroll is left alone (`Node::follows_choice`). An app that
+changes its language while open gives the assembly's own names (`SidebarLabels`) again with
+`Window::set_sidebar_labels`; the page shown and the history stay.
 
 ### API, in outline
 One view (`nk::HostView`, built):
