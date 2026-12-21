@@ -65,6 +65,7 @@ pub struct Model {
     pub region: usize,
     pub zone: usize,
     pub compact: bool,
+    pub disk_room: super::disk::Room,
     pub atlas: Atlas,
     pub online: bool,
     pub detection: Detection,

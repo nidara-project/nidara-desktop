@@ -297,7 +297,7 @@ impl Page<'_> {
         let body = match model.step {
             Welcome => unreachable!("welcome has its own page"),
             Region => p.region(),
-            Disk => super::disk::view(look, &model.storage, model.compact),
+            Disk => super::disk::view(look, &model.storage, model.disk_room),
             Account => {
                 super::account::view(look, &model.account, model.compact, model.storage.encrypted)
             }
@@ -394,23 +394,20 @@ impl Page<'_> {
                 ],
             )
         } else if model.step == Disk {
-            let gap = if model.compact { Space::S2 } else { Space::S3 };
-            nk::Column::new(
-                "disk-center",
-                vec![
-                    body.gap(gap)
-                        .padding(Padding::symmetric(
-                            if model.storage.selected.is_none() {
-                                Space::S10
-                            } else {
-                                gap
-                            },
-                            Space::S4,
-                        ))
-                        .centered_width(770.)
-                        .into(),
-                ],
-            )
+            let room = model.disk_room;
+            let pad = room.padding();
+            let top = if room.large() { 38. } else { 12. };
+            let gap = if !room.large()
+                && model
+                    .storage
+                    .plan()
+                    .is_some_and(|p| p.mode == super::disk::Mode::Manual)
+            {
+                Space::S2
+            } else {
+                room.gap()
+            };
+            body.gap(gap).margin_resolved(top, pad, 10., pad)
         } else if model.step == Region {
             let pad = model.atlas.padding();
             let top = if model.atlas.large() { 42. } else { 14. };

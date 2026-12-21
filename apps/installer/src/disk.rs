@@ -14,14 +14,21 @@ pub struct Drive {
 
 pub fn samples() -> Vec<Drive> {
     [
-        ("demo-1", 1000, "Windows 11", 720),
-        ("demo-2", 512, "Linux", 352),
-        ("demo-3", 2000, "", 0),
+        (
+            "Samsung 990 PRO",
+            "NVMe",
+            "/dev/nvme0n1",
+            1000,
+            "Windows 11",
+            720,
+        ),
+        ("Crucial MX500", "SSD SATA", "/dev/sda", 512, "Linux", 352),
+        ("Seagate BarraCuda", "HDD SATA", "/dev/sdb", 2000, "", 0),
     ]
     .into_iter()
-    .map(|(path, size, os, occupied)| Drive {
-        name: format!("Ejemplo · {path}"),
-        kind: "Simulación",
+    .map(|(name, kind, path, size, os, occupied)| Drive {
+        name: name.into(),
+        kind,
         size,
         os,
         occupied,
@@ -46,7 +53,7 @@ pub fn size(gb: u32) -> String {
     }
 }
 pub use nidara_installer::Mode;
-use nidara_installer::{Filesystem, Target};
+use nidara_installer::{ESP_MIB, Filesystem, Target, TargetKind};
 pub fn mode_label(mode: Mode, d: &Drive) -> String {
     match mode {
         Mode::Entire => "Usar todo el disco".into(),
@@ -69,7 +76,7 @@ pub struct Storage {
 pub struct Plan<'a> {
     pub drive: &'a Drive,
     pub mode: Mode,
-    pub volume: u32,
+    pub root_bytes: u64,
     pub erased: bool,
     pub message: String,
 }
@@ -91,7 +98,7 @@ impl Storage {
             .filter(|d| d.blocked.is_none())
     }
     pub fn ready(&self) -> bool {
-        !self.scanning && self.mode.is_some() && self.drive().is_some()
+        !self.scanning && self.plan().is_some()
     }
     pub fn root_fs(&self) -> Filesystem {
         if self.fs == 0 {
@@ -104,13 +111,12 @@ impl Storage {
         let drive = self.drive()?;
         let mode = self.mode?;
         let erased = drive.occupied > 0 && (mode == Mode::Entire || self.replace);
-        let volume = if mode == Mode::Entire {
-            drive.size
-        } else if self.replace {
-            drive.occupied
-        } else {
-            drive.size - drive.occupied
-        };
+        if drive.target.kind != TargetKind::Preview
+            && (mode != Mode::Entire || self.encrypted || self.replace || drive.occupied > 0)
+        {
+            return None;
+        }
+        let free = drive.size - drive.occupied;
         let message = if drive.occupied == 0 {
             "Se crearán las particiones de Nidara en la unidad vacía.".into()
         } else if self.replace {
@@ -127,13 +133,26 @@ impl Storage {
             format!(
                 "Se conservará {} y se usarán {} sin asignar.",
                 drive.os,
-                size(volume)
+                size(free)
             )
         };
         Some(Plan {
             drive,
             mode,
-            volume,
+            root_bytes: if drive.occupied == 0 || mode == Mode::Entire {
+                // Same initial and final GPT reservation as InstallPlan. Preview
+                // targets have no verified identity and are never real targets.
+                let mib = if drive.target.kind == TargetKind::Preview {
+                    (drive.target.bytes / MIB).checked_sub(ESP_MIB + 2)?
+                } else {
+                    drive.target.empty_root_mib().ok()?
+                };
+                mib * MIB
+            } else if self.replace {
+                drive.system_bytes()
+            } else {
+                u64::from(free) * GB
+            },
             erased,
             message,
         })
@@ -185,6 +204,26 @@ impl Storage {
     }
 }
 
+const GB: u64 = 1_000_000_000;
+const MIB: u64 = 1 << 20;
+const OLD_EFI: u64 = GB / 2;
+impl Drive {
+    fn system_bytes(&self) -> u64 {
+        u64::from(self.occupied) * GB - OLD_EFI - if self.os == "Windows 11" { GB } else { 0 }
+    }
+}
+pub fn capacity(bytes: u64) -> String {
+    if bytes < GB {
+        return format!("{} MB", bytes.div_ceil(1_000_000));
+    }
+    let tenths = (bytes + GB / 20) / (GB / 10);
+    if tenths.is_multiple_of(10) {
+        size((tenths / 10) as u32)
+    } else {
+        format!("{},{} GB", tenths / 10, tenths % 10)
+    }
+}
+
 pub fn drive_icon(key: &str, kind: &'static str) -> Node {
     if kind == "HDD SATA" {
         return nk::Image::new(key, "nd-drive-harddisk", 28.).into();
@@ -212,214 +251,313 @@ pub fn drive_icon(key: &str, kind: &'static str) -> Node {
     })
     .into()
 }
-struct Piece(&'static str, u32, nk_render::Color);
+/// Page size after sidebar allocation, in logical pixels.
+#[derive(Clone, Copy, Default, PartialEq)]
+pub struct Room(f64, f64);
+impl Room {
+    pub fn new((w, h): (f64, f64)) -> Self {
+        Self(w, h)
+    }
+    pub fn large(self) -> bool {
+        self.0 >= 1120. && self.1 >= 970.
+    }
+    fn wide(self) -> bool {
+        self.0 >= 770.
+    }
+    pub fn padding(self) -> f64 {
+        (self.0 / 30.).round().clamp(12., 68.)
+    }
+    pub fn gap(self) -> Space {
+        if self.large() {
+            Space::S6
+        } else if self.1 < 660. {
+            Space::S2
+        } else {
+            Space::S3
+        }
+    }
+    fn inset(self) -> Space {
+        if self.large() { Space::S6 } else { Space::S3 }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Part {
+    Efi,
+    Os,
+    Recovery,
+    Free,
+    Nidara,
+}
+struct Slice {
+    part: Part,
+    bytes: u64,
+    change: &'static str,
+}
+impl Slice {
+    fn new(part: Part, bytes: u64, change: &'static str) -> Self {
+        Self {
+            part,
+            bytes,
+            change,
+        }
+    }
+    fn name(&self, d: &Drive) -> &'static str {
+        match self.part {
+            Part::Efi => "Arranque EFI",
+            Part::Os => d.os,
+            Part::Recovery => "Recuperación",
+            Part::Free => "Sin asignar",
+            Part::Nidara => "Nidara",
+        }
+    }
+    fn color(&self, look: &WindowStyle) -> nk_render::Color {
+        let ink = look.tokens.look;
+        match self.part {
+            Part::Efi => ink.warning,
+            Part::Os => ink.secondary.with_alpha(0.68),
+            Part::Recovery => ink.danger,
+            Part::Free => ink.disabled,
+            Part::Nidara => ink.accent,
+        }
+    }
+    fn format(&self, d: &Drive, s: &Storage) -> String {
+        match self.part {
+            Part::Efi => "FAT32".into(),
+            Part::Os if d.os == "Linux" => "ext4".into(),
+            Part::Os | Part::Recovery => "NTFS".into(),
+            Part::Free => "—".into(),
+            Part::Nidara => format!(
+                "{}{}",
+                FILESYSTEMS[s.fs],
+                if s.encrypted { " · LUKS" } else { "" }
+            ),
+        }
+    }
+}
+
+/// Occupied disks only occur in the preview. Never invent partitions for
+/// blocked devices. The live plan only supports a verified empty disk.
+fn slices(d: &Drive, after: Option<&Plan>) -> Vec<Slice> {
+    use Part::*;
+    if d.blocked.is_some() {
+        return Vec::new();
+    }
+    if let Some(p) = after
+        && (d.occupied == 0 || p.mode == Mode::Entire)
+    {
+        return vec![
+            Slice::new(Efi, ESP_MIB * MIB, "Crear"),
+            Slice::new(Nidara, p.root_bytes, "Crear"),
+        ];
+    }
+    let mut parts = Vec::new();
+    if d.occupied > 0 {
+        parts.push(Slice::new(Efi, OLD_EFI, "Conservar"));
+        if let Some(p) = after
+            && p.erased
+        {
+            parts.push(Slice::new(Nidara, p.root_bytes, "Formatear"));
+        } else {
+            parts.push(Slice::new(Os, d.system_bytes(), "Conservar"));
+        }
+        if d.os == "Windows 11" {
+            parts.push(Slice::new(Recovery, GB, "Conservar"));
+        }
+    }
+    if let Some(p) = after
+        && !p.erased
+    {
+        parts.push(Slice::new(Nidara, p.root_bytes, "Crear"));
+    } else {
+        parts.push(Slice::new(
+            Free,
+            d.target.bytes - u64::from(d.occupied) * GB,
+            "Disponible",
+        ));
+    }
+    parts
+}
+
+fn bar(look: &WindowStyle, key: &str, parts: &[Slice], height: f64) -> Node {
+    let spans: Vec<_> = parts
+        .iter()
+        .map(|p| (p.bytes as f64, p.color(look), p.part == Part::Free))
+        .collect();
+    let total = spans.iter().map(|p| p.0).sum::<f64>().max(1.);
+    nk::DrawingArea::painted(key, "", (1., height), move |canvas, f| {
+        let [x, y, w, h] = f.rect();
+        let rect = |start: f64, width: f64| nk_text::Rect {
+            x: start as f32,
+            y: y as f32,
+            width: width as f32,
+            height: h as f32,
+        };
+        canvas.clip_rounded_rect(rect(x, w), h.min(16.) / 2.);
+        let min = if h <= 10. { 2. } else { 5. };
+        let mut start = x;
+        // Reserve a few pixels for tiny EFI and recovery slices.
+        let sum = spans
+            .iter()
+            .map(|(n, _, _)| (w * n / total).max(min))
+            .sum::<f64>();
+        for &(n, color, free) in &spans {
+            let width = w * (w * n / total).max(min) / sum;
+            let bounds = rect(start, (width - 1.).max(0.));
+            canvas.rect(bounds, color);
+            if free && h > 10. {
+                canvas.clip(bounds);
+                let mut a = start;
+                while a < start + width + h {
+                    canvas.polyline(
+                        &[(a - h / 2., y + h), (a, y)],
+                        1.5,
+                        f.ink.primary.with_alpha(0.11),
+                    );
+                    a += 7.;
+                }
+                canvas.pop_clip();
+            }
+            start += width;
+        }
+        canvas.pop_clip();
+    })
+    .into()
+}
+fn dot(key: &str, color: nk_render::Color) -> Node {
+    nk::DrawingArea::painted(key, "", (10., 10.), move |c, f| {
+        c.dot((f.origin.0 + 5., f.origin.1 + 5.), 9., color)
+    })
+    .into()
+}
+
 struct View<'a> {
     look: &'a WindowStyle,
     storage: &'a Storage,
-    compact: bool,
+    room: Room,
 }
 impl View<'_> {
     fn text(&self, key: &str, text: &str) -> nk::Label {
         nk::Label::new(
             key,
             text,
-            self.look.types.style(Type::Body, Weight::Regular),
+            self.look.types.style(
+                if self.room.large() {
+                    Type::Body
+                } else {
+                    Type::Small
+                },
+                Weight::Regular,
+            ),
         )
     }
-    fn small(&self, key: &str, text: &str) -> nk::Label {
+    fn heading(&self, key: &str, text: &str) -> nk::Label {
         nk::Label::new(
             key,
             text,
-            self.look.types.style(Type::Small, Weight::Regular),
+            self.look.types.style(Type::Body, Weight::Semibold),
         )
-        .ink(Ink::Secondary)
-    }
-    fn bar(&self, key: &str, d: &Drive, after: Option<&Plan>) -> Node {
-        let mut pieces = vec![];
-        let ink = self.look.tokens.look;
-        if d.occupied > 0 && after.is_none_or(|p| !p.erased) {
-            pieces.push(Piece(
-                d.os,
-                d.occupied,
-                if d.os == "Linux" {
-                    nk_render::rgba(171, 138, 238, 255)
-                } else {
-                    nk_render::rgba(82, 154, 245, 255)
-                },
-            ));
-        }
-        if let Some(plan) = after {
-            pieces.push(Piece("Nidara", plan.volume, ink.success));
-        }
-        let free = d.size - pieces.iter().map(|p| p.1).sum::<u32>();
-        if free > 0 {
-            pieces.push(Piece("Sin asignar", free, ink.disabled));
-        }
-        let legend = pieces
-            .iter()
-            .enumerate()
-            .map(|(i, Piece(name, n, color))| {
-                let k = format!("{key}/{i}");
-                let color = *color;
-                let dot =
-                    nk::DrawingArea::painted(format!("{k}/dot"), "", (8., 8.), move |canvas, f| {
-                        canvas.dot((f.origin.0 + 4., f.origin.1 + 4.), 8., color)
-                    });
-                nk::Row::new(
-                    format!("{k}/legend"),
-                    vec![
-                        dot.into(),
-                        self.small(&k, &format!("{name} · {}", size(*n))).into(),
-                    ],
-                )
-                .align(Align::Center)
-                .gap(Space::S1)
-                .into()
-            })
-            .collect();
-        let total = d.size as f64;
-        let track =
-            nk::DrawingArea::painted(format!("{key}/track"), "", (1., 8.), move |canvas, f| {
-                let [x, y, w, h] = f.rect();
-                let mut start = x;
-                for Piece(_, gb, color) in &pieces {
-                    let span = w * (*gb as f64) / total;
-                    canvas.rounded_rect(
-                        nk_text::Rect {
-                            x: start as f32,
-                            y: y as f32,
-                            width: (span - 1.).max(0.) as f32,
-                            height: h as f32,
-                        },
-                        (span / 2.).min(4.),
-                        *color,
-                    );
-                    start += span;
-                }
-            });
-        nk::Column::new(
-            key,
-            vec![
-                track.into(),
-                nk::Row::new(format!("{key}/keys"), legend)
-                    .gap(Space::S3)
-                    .into(),
-            ],
-        )
-        .gap(Space::S1)
-        .grow()
-        .into()
     }
     fn drive(&self, i: usize, d: &Drive) -> Node {
-        if let Some(reason) = d.blocked {
-            return nk::Group::new(
-                format!("blocked/{i}"),
-                nk::ListRow::new(
-                    format!("protected/{i}"),
-                    format!("{} · {} · {}", d.name, d.target.path, size(d.size)),
-                    self.look.types.style(Type::Body, Weight::Medium),
-                )
-                .leading(drive_icon(&format!("blocked-icon/{i}"), d.kind))
-                .subtitle(reason, self.look.types.style(Type::Small, Weight::Regular)),
-            )
-            .into();
-        }
         let active = self.storage.selected == Some(i);
-        let key = format!("drive/{i}");
-        let k = |s: &str| format!("{key}/{s}");
-        let mut lines = vec![
-            nk::Label::new(
-                k("name"),
-                d.name.as_str(),
-                self.look.types.style(Type::Body, Weight::Semibold),
-            )
-            .into(),
-        ];
-        if self.storage.selected.is_some() {
-            lines.push(
-                self.small(&k("kind"), &format!("{} · {}", d.kind, d.target.path))
-                    .into(),
-            );
-        } else {
-            lines.push(self.small(&k("kind"), d.kind).into());
-            lines.push(self.small(&k("path"), &d.target.path).into());
+        let k = |s: &str| format!("disk/{i}/{s}");
+        let mut details = vec![self.heading(&k("name"), &d.name).wrap().into()];
+        let full = self.room.large() || d.target.kind != TargetKind::Preview;
+        let mut label = format!("{} · {}", size(d.size), d.kind);
+        if full {
+            label.push_str(&format!(" · {}", d.target.path));
         }
-        let details = nk::Column::new(k("details"), lines).width(196.);
-        let content = nk::Row::new(
+        details.push(
+            self.text(&k("info"), &label)
+                .ink(Ink::Secondary)
+                .wrap()
+                .into(),
+        );
+        let status = if d.occupied == 0 {
+            "Disco vacío".into()
+        } else if full {
+            format!("{} · {} sin asignar", d.os, size(d.size - d.occupied))
+        } else {
+            d.os.into()
+        };
+        if !full {
+            details.push(self.text(&k("os"), &status).ink(Ink::Secondary).into());
+        }
+        let gap = if full { Space::S4 } else { Space::S2 };
+        let row = nk::Row::new(
             k("row"),
             vec![
                 drive_icon(&k("icon"), d.kind),
-                details.into(),
-                self.bar(&k("before"), d, None),
-                self.text(&k("size"), &size(d.size)).width(60.).into(),
+                nk::Column::new(k("details"), details)
+                    .gap(Space::S1)
+                    .grow()
+                    .into(),
                 nk::CheckButton::radio_drawn(k("mark"), active).into(),
             ],
         )
         .align(Align::Center)
-        .gap(Space::S4)
-        .padding(Padding::symmetric(
-            if self.compact { Space::S2 } else { Space::S3 },
-            Space::S4,
-        ));
+        .gap(gap);
+        let mut children = vec![row.into()];
+        if full {
+            children.push(bar(self.look, &k("mini"), &slices(d, None), 8.));
+            children.push(self.text(&k("os"), &status).ink(Ink::Secondary).into());
+        }
+        let content = nk::Column::new(k("content"), children)
+            .gap(Space::S2)
+            .padding(Padding::all(if self.room.large() {
+                Space::S5
+            } else {
+                Space::S3
+            }));
         let mut face = nk::Overlay::new(k("face"), content);
         if active {
-            let highlight = nk::DrawingArea::painted(k("highlight"), "", (1., 1.), |canvas, f| {
-                let [x, y, w, h] = f.rect();
-                let rect = nk_text::Rect {
-                    x: x as f32,
-                    y: y as f32,
-                    width: w as f32,
-                    height: h as f32,
-                };
-                canvas.push_opacity(0.55);
-                canvas.rounded_rect(rect, 16., f.ink.selected);
-                canvas.pop_opacity();
-                canvas.rounded_ring(rect, 16., 1., f.ink.accent);
-            });
             face = face.layer(
                 Align::Stretch,
                 Align::Stretch,
                 Padding::default(),
-                highlight,
+                nk::DrawingArea::painted(k("selected"), "", (1., 1.), |canvas, f| {
+                    let [x, y, w, h] = f.rect();
+                    let r = nk_text::Rect {
+                        x: x as f32,
+                        y: y as f32,
+                        width: w as f32,
+                        height: h as f32,
+                    };
+                    canvas.rounded_rect(r, 16., f.ink.accent.with_alpha(0.12));
+                    canvas.rounded_ring(r, 16., 1.5, f.ink.accent);
+                }),
             );
         }
-        let name = format!(
-            "{} · {} · {} · {}",
-            d.name,
-            d.kind,
-            d.target.path,
-            size(d.size)
-        );
+        let name = format!("{} · {} · {}", d.name, label, d.target.path);
         let button = nk::Button::with_child(k("select"), name, "choose-disk", face)
             .value(Value::Index(i))
             .role(nk::Role::Radio)
             .marked(active)
-            .description(if d.occupied == 0 {
-                "Unidad vacía".into()
-            } else {
-                format!("{} · {} sin asignar", d.os, size(d.size - d.occupied))
-            });
-        let mut children = vec![button.into()];
-        if active {
-            children.push(self.config(d));
-        }
-        nk::Group::new(key.clone(), nk::Column::new(k("stack"), children)).into()
+            .description(status);
+        nk::Group::new(k("card"), button).into()
     }
-    fn config(&self, d: &Drive) -> Node {
-        let s = self.storage;
-        let options = [
-            ("whole", Mode::Entire),
+    fn methods(&self, d: &Drive) -> Node {
+        let preview = d.target.kind == TargetKind::Preview;
+        let buttons = [
             ("alongside", Mode::Alongside),
+            ("whole", Mode::Entire),
             ("manual", Mode::Manual),
         ]
         .into_iter()
-        .map(|(id, mode)| {
-            let selected = s.mode == Some(mode);
+        .map(|(key, mode)| {
+            let selected = self.storage.mode == Some(mode);
             nk::Button::new(
-                id,
+                key,
                 mode_label(mode, d),
-                id,
-                self.look.types.style(Type::Small, Weight::Medium),
+                key,
+                self.look.types.style(
+                    if self.room.large() {
+                        Type::Body
+                    } else {
+                        Type::Small
+                    },
+                    Weight::Medium,
+                ),
             )
             .role(nk::Role::Radio)
             .marked(selected)
@@ -428,149 +566,330 @@ impl View<'_> {
             } else {
                 nk::ButtonAppearance::Normal
             })
-            .enabled(
-                mode == Mode::Entire
-                    || (d.target.kind == nidara_installer::TargetKind::Preview
-                        && (mode != Mode::Alongside || d.occupied > 0)),
-            )
-            .grow()
+            .enabled(mode == Mode::Entire || preview && (mode != Mode::Alongside || d.occupied > 0))
             .into()
         })
         .collect();
-        let mut nodes = vec![nk::Row::new("methods", options).gap(Space::S1).into()];
-        if let Some(plan) = s.plan() {
-            if plan.mode == Mode::Manual {
-                let mut roots = vec![format!("Sin asignar · {}", size(d.size - d.occupied))];
-                if d.occupied > 0 {
-                    roots.push(format!("Formatear {} · {}", d.os, size(d.occupied)));
-                }
-                nodes.push(
-                    nk::Row::new(
-                        "root-row",
-                        vec![
-                            self.text("root-title", "Destino de la raíz (/)")
-                                .grow()
-                                .into(),
-                            nk::DropDown::new(
-                                "root",
-                                "Destino de la raíz",
-                                "root",
-                                roots,
-                                s.replace as usize,
-                            )
-                            .width(275.)
-                            .into(),
-                        ],
-                    )
-                    .align(Align::Center)
-                    .into(),
+        let controls: Node = if self.room.0 < 580. {
+            nk::Column::new("methods", buttons).gap(Space::S1).into()
+        } else {
+            nk::Row::new("methods", buttons).gap(Space::S1).into()
+        };
+        let title = self.heading("method-title", "Método de instalación");
+        if self.room.wide() {
+            nk::Row::new("method-row", vec![title.grow().into(), controls])
+                .align(Align::Center)
+                .into()
+        } else {
+            nk::Column::new("method-row", vec![title.into(), controls])
+                .gap(Space::S2)
+                .into()
+        }
+    }
+    fn panel(&self, d: &Drive, plan: Option<&Plan>) -> Node {
+        let large = self.room.large();
+        let key = if plan.is_some() { "after" } else { "before" };
+        let k = |s: &str| format!("{key}/{s}");
+        let parts = slices(d, plan);
+        let (title, subtitle) = match plan {
+            Some(p) => (
+                "Después de instalar",
+                format!("{} para Nidara", capacity(p.root_bytes)),
+            ),
+            None => ("Distribución actual", d.target.path.clone()),
+        };
+        let mut children = vec![
+            nk::Row::new(
+                k("top"),
+                vec![
+                    self.heading(&k("title"), title).grow().into(),
+                    self.text(&k("note"), &subtitle).ink(Ink::Secondary).into(),
+                ],
+            )
+            .align(Align::Center)
+            .into(),
+            bar(self.look, &k("bar"), &parts, if large { 36. } else { 20. }),
+        ];
+        let mut rows = vec![];
+        for (i, p) in parts.iter().enumerate() {
+            let name = |s: &str| k(&format!("{i}/{s}"));
+            let mut cells = vec![
+                dot(&name("dot"), p.color(self.look)),
+                self.text(&name("label"), p.name(d)).into(),
+            ];
+            if large && self.room.0 >= 1400. && p.part != Part::Free {
+                let sep = if d.kind == "NVMe" { "p" } else { "" };
+                let device = d.target.path.trim_start_matches("/dev/");
+                cells.push(
+                    self.text(&name("device"), &format!("{device}{sep}{}", i + 1))
+                        .ink(Ink::Secondary)
+                        .into(),
                 );
             }
-            nodes.push(
-                nk::Row::new(
-                    "settings",
-                    vec![
-                        self.text("fs-title", "Sistema de archivos").into(),
-                        nk::DropDown::new(
-                            "filesystem",
-                            "Sistema de archivos",
-                            "filesystem",
-                            FILESYSTEMS.iter().map(|x| x.to_string()).collect(),
-                            s.fs,
-                        )
-                        .into(),
-                        nk::Column::new("flex", vec![]).grow().into(),
-                        self.text("enc-title", "Cifrar la instalación").into(),
-                        nk::Switch::new(
-                            "encryption",
-                            "Cifrar la instalación",
-                            "encryption",
-                            s.encrypted,
-                        )
-                        .enabled(d.target.kind == nidara_installer::TargetKind::Preview)
-                        .into(),
-                    ],
-                )
-                .align(Align::Center)
-                .gap(Space::S3)
-                .into(),
-            );
-            if s.encrypted {
-                nodes.push(self.small("mock-key","Contraseña de cifrado   ••••••••      Confirmación   ••••••••      (simulación)").wrap().into());
-            }
-            nodes.push(
-                nk::Row::new(
-                    "result",
-                    vec![
-                        self.text("after-label", "Después").into(),
-                        self.bar("after", d, Some(&plan)),
-                    ],
-                )
-                .gap(Space::S4)
-                .align(Align::Center)
-                .into(),
-            );
-            nodes.push(
-                self.small("impact", &plan.message)
-                    .ink(if plan.erased {
-                        Ink::Warning
-                    } else {
-                        Ink::Secondary
-                    })
-                    .wrap()
+            cells.push(nk::Spacer::new(name("space")).grow().into());
+            cells.push(
+                self.text(&name("type"), &p.format(d, self.storage))
+                    .ink(Ink::Secondary)
+                    .width(if large { 112. } else { 88. })
                     .into(),
             );
-        } else {
-            nodes.push(
-                self.small(
-                    "how",
-                    "Elige un tipo de instalación para ver cómo quedaría el disco.",
+            if large {
+                let action = if plan.is_some() {
+                    p.change.into()
+                } else if p.part == Part::Free {
+                    "Espacio libre".into()
+                } else {
+                    format!("Partición {}", i + 1)
+                };
+                cells.push(
+                    self.text(&name("action"), &action)
+                        .ink(Ink::Secondary)
+                        .width(106.)
+                        .into(),
+                );
+            }
+            cells.push(
+                nk::Row::new(
+                    name("amount"),
+                    vec![self.text(&name("size"), &capacity(p.bytes)).into()],
                 )
-                .wrap()
+                .justify(nk::Justify::End)
+                .width(if large { 96. } else { 72. })
+                .into(),
+            );
+            rows.push(
+                nk::Row::new(name("row"), cells)
+                    .height(if large {
+                        44.
+                    } else if self.room.1 < 660. {
+                        24.
+                    } else {
+                        30.
+                    })
+                    .gap(Space::S2)
+                    .align(Align::Center)
+                    .into(),
+            );
+        }
+        if d.occupied == 0 && plan.is_none() {
+            rows.push(self.text(&k("empty"),"Esta unidad no tiene particiones. Todo el espacio está disponible para Nidara.").ink(Ink::Secondary).wrap().margin_resolved(12.,0.,0.,0.).into());
+        }
+        children.push(nk::Column::new(k("parts"), rows).into());
+        let inset = self.room.inset();
+        nk::Group::new(
+            k("card"),
+            nk::Column::new(k("panel"), children)
+                .gap(if large {
+                    Space::S5
+                } else if self.room.1 < 660. {
+                    Space::S2
+                } else {
+                    Space::S3
+                })
+                .padding(Padding::all(inset)),
+        )
+        .grow()
+        .into()
+    }
+    fn config(&self, d: &Drive) -> Vec<Node> {
+        let s = self.storage;
+        let mut body = vec![self.methods(d)];
+        if s.mode == Some(Mode::Manual) {
+            let mut choices = vec![format!("Sin asignar · {}", size(d.size - d.occupied))];
+            if d.occupied > 0 {
+                choices.push(format!(
+                    "Formatear {} · {}",
+                    d.os,
+                    capacity(d.system_bytes())
+                ));
+            }
+            body.push(
+                nk::Row::new(
+                    "root-row",
+                    vec![
+                        self.text("root-title", "Destino de la raíz (/)")
+                            .grow()
+                            .into(),
+                        nk::DropDown::new(
+                            "root",
+                            "Destino de la raíz",
+                            "root",
+                            choices,
+                            s.replace as usize,
+                        )
+                        .width(if self.room.wide() { 336. } else { 270. })
+                        .into(),
+                    ],
+                )
+                .align(Align::Center)
                 .into(),
             );
         }
-        nk::Column::new("storage", nodes)
-            .padding(Padding::symmetric(Space::S2, Space::S4))
-            .gap(if self.compact { Space::S2 } else { Space::S3 })
+        let plan = s.plan();
+        let before = self.panel(d, None);
+        let after = if let Some(p) = &plan {
+            self.panel(d, Some(p))
+        } else {
+            nk::Group::new(
+                "pending",
+                nk::Column::new(
+                    "pending-content",
+                    vec![
+                        self.heading("after-title", "Después de instalar").into(),
+                        self.text(
+                            "how",
+                            "Selecciona un método de instalación para ver los cambios previstos.",
+                        )
+                        .ink(Ink::Secondary)
+                        .wrap()
+                        .into(),
+                    ],
+                )
+                .padding(Padding::all(self.room.inset()))
+                .gap(Space::S4),
+            )
+            .grow()
             .into()
+        };
+        if self.room.wide() {
+            let (gap, pixels) = if self.room.large() {
+                (Space::S8, 32.)
+            } else {
+                (Space::S6, 24.)
+            };
+            let width = ((self.room.0 - 2. * self.room.padding() - pixels) / 2.).floor();
+            let panel = |key: &str, n: Node| nk::Column::new(key, vec![n]).width(width).into();
+            let pair = nk::Row::new(
+                "compare",
+                vec![panel("left", before), panel("right", after)],
+            )
+            .gap(gap);
+            let arrow = nk::DrawingArea::painted("arrow", "", (18., 18.), |canvas, f| {
+                let (x, y) = f.origin;
+                canvas.polyline(&[(x + 2., y + 9.), (x + 16., y + 9.)], 1.6, f.ink.secondary);
+                canvas.polyline(
+                    &[(x + 10., y + 3.), (x + 16., y + 9.), (x + 10., y + 15.)],
+                    1.6,
+                    f.ink.secondary,
+                );
+            });
+            body.push(
+                nk::Overlay::new("pair", pair)
+                    .layer(Align::Center, Align::Center, Padding::default(), arrow)
+                    .into(),
+            );
+        } else {
+            body.extend([before, after]);
+        }
+        let Some(p) = plan else { return body };
+        let files = nk::Row::new(
+            "files",
+            vec![
+                self.text("fs-title", "Sistema de archivos").into(),
+                nk::DropDown::new(
+                    "filesystem",
+                    "Sistema de archivos",
+                    "filesystem",
+                    FILESYSTEMS.iter().map(|n| n.to_string()).collect(),
+                    s.fs,
+                )
+                .width(115.)
+                .into(),
+            ],
+        )
+        .gap(Space::S3)
+        .align(Align::Center);
+        let crypt = nk::Row::new(
+            "crypt",
+            vec![
+                self.text("enc-title", "Cifrar Nidara").into(),
+                nk::Switch::new("encryption", "Cifrar Nidara", "encryption", s.encrypted)
+                    .enabled(d.target.kind == TargetKind::Preview)
+                    .into(),
+            ],
+        )
+        .gap(Space::S2)
+        .align(Align::Center);
+        let inset = Padding::symmetric(
+            if self.room.large() {
+                Space::S4
+            } else {
+                Space::S2
+            },
+            self.room.inset(),
+        );
+        let settings: Node = if self.room.0 < 540. {
+            nk::Column::new("settings", vec![files.into(), crypt.into()])
+                .padding(inset)
+                .gap(Space::S2)
+                .into()
+        } else {
+            nk::Row::new("settings", vec![files.grow().into(), crypt.into()])
+                .padding(inset)
+                .align(Align::Center)
+                .into()
+        };
+        body.push(nk::Group::new("settings-card", settings).into());
+        body.push(
+            nk::Row::new(
+                "impact-row",
+                vec![
+                    nk::Image::new(
+                        "impact-icon",
+                        if p.erased {
+                            "nd-dialog-warning"
+                        } else {
+                            "nd-dialog-information"
+                        },
+                        18.,
+                    )
+                    .into(),
+                    self.text("impact", &p.message)
+                        .ink(if p.erased {
+                            Ink::Warning
+                        } else {
+                            Ink::Secondary
+                        })
+                        .wrap()
+                        .grow()
+                        .into(),
+                ],
+            )
+            .gap(Space::S2)
+            .align(Align::Center)
+            .into(),
+        );
+        body
     }
 }
-pub fn view(look: &WindowStyle, storage: &Storage, compact: bool) -> Vec<Node> {
+pub fn view(look: &WindowStyle, storage: &Storage, room: Room) -> Vec<Node> {
     let v = View {
         look,
         storage,
-        compact,
+        room,
     };
-    let mut hero = vec![];
-    if storage.selected.is_none() {
-        hero.push(nk::Image::new("hero-disk", "nd-drive-harddisk", 44.).into());
-    }
-    hero.push(
-        nk::Label::new(
-            "heading",
-            "¿Dónde quieres instalar Nidara?",
-            look.types.style(Type::Title1, Weight::Bold),
-        )
-        .wrap()
-        .into(),
-    );
-    if !compact || storage.selected.is_none() {
-        hero.push(
-            v.text(
-                "hint",
-                "Elige una unidad y cómo quieres utilizar su espacio.",
-            )
-            .ink(Ink::Secondary)
-            .wrap()
-            .into(),
-        );
-    }
     let mut body = vec![
-        nk::Column::new("disk-intro", hero)
-            .align(Align::Center)
-            .gap(Space::S2)
-            .into(),
+        nk::Column::new(
+            "disk-intro",
+            vec![
+                nk::Label::new(
+                    "heading",
+                    "Disco de instalación",
+                    look.types.style(Type::Title1, Weight::Bold),
+                )
+                .into(),
+                nk::Label::new(
+                    "hint",
+                    "Elige una unidad y comprueba cómo quedaría después de instalar Nidara.",
+                    look.types.style(Type::Body, Weight::Regular),
+                )
+                .ink(Ink::Secondary)
+                .wrap()
+                .into(),
+            ],
+        )
+        .gap(Space::S1)
+        .into(),
     ];
     if storage.scanning {
         body.push(
@@ -580,19 +899,66 @@ pub fn view(look: &WindowStyle, storage: &Storage, compact: bool) -> Vec<Node> {
         return body;
     }
     if let Some(notice) = storage.notice {
-        body.push(v.small("inventory-notice", notice).wrap().into());
+        body.push(v.text("inventory-notice", notice).wrap().into());
     }
-    body.extend(
-        storage
-            .drives
+    let available: Vec<_> = storage
+        .drives
+        .iter()
+        .enumerate()
+        .filter(|(_, d)| d.blocked.is_none())
+        .collect();
+    for (row, group) in available
+        .chunks(if room.wide() { 3 } else { 1 })
+        .enumerate()
+    {
+        let cards = group
             .iter()
-            .enumerate()
-            .map(|(i, d)| v.drive(i, d)),
-    );
+            .map(|&(i, d)| {
+                nk::Column::new(format!("slot/{i}"), vec![v.drive(i, d)])
+                    .grow()
+                    .into()
+            })
+            .collect();
+        body.push(
+            nk::Row::new(format!("drives/{row}"), cards)
+                .gap(room.gap())
+                .into(),
+        );
+    }
+    if let Some(d) = storage.drive() {
+        body.extend(v.config(d));
+    } else if !available.is_empty() {
+        body.push(
+            v.text(
+                "pick",
+                "Selecciona un disco para ver las opciones de instalación.",
+            )
+            .ink(Ink::Secondary)
+            .wrap()
+            .into(),
+        );
+    }
+    for (i, d) in storage.drives.iter().enumerate() {
+        if let Some(reason) = d.blocked {
+            body.push(
+                nk::Group::new(
+                    format!("blocked/{i}"),
+                    nk::ListRow::new(
+                        format!("protected/{i}"),
+                        format!("{} · {} · {}", d.name, d.target.path, size(d.size)),
+                        look.types.style(Type::Body, Weight::Medium),
+                    )
+                    .leading(drive_icon(&format!("blocked-icon/{i}"), d.kind))
+                    .subtitle(reason, look.types.style(Type::Small, Weight::Regular)),
+                )
+                .into(),
+            );
+        }
+    }
     if !storage
         .drives
         .iter()
-        .any(|d| d.target.kind == nidara_installer::TargetKind::Preview)
+        .any(|d| d.target.kind == TargetKind::Preview)
     {
         body.push(
             nk::Button::new(
@@ -604,30 +970,127 @@ pub fn view(look: &WindowStyle, storage: &Storage, compact: bool) -> Vec<Node> {
             .into(),
         );
     }
-    if storage.selected.is_none() && storage.drives.iter().any(|d| d.blocked.is_none()) {
-        body.push(
-            nk::Column::new(
-                "prompt",
-                vec![
-                    v.small(
-                        "pick",
-                        "Selecciona un disco para ver las opciones de instalación.",
-                    )
-                    .into(),
-                ],
-            )
-            .align(Align::Center)
-            .into(),
-        );
-    }
     body
 }
 
 pub fn allocation(look: &WindowStyle, storage: &Storage, compact: bool, plan: &Plan) -> Node {
-    View {
+    let d = plan.drive;
+    let parts = slices(d, Some(plan));
+    let v = View {
         look,
         storage,
-        compact,
+        room: Room::default(),
+    };
+    let labels = parts
+        .iter()
+        .enumerate()
+        .filter(|(_, p)| !matches!(p.part, Part::Efi | Part::Recovery))
+        .map(|(i, p)| {
+            nk::Row::new(
+                format!("legend/{i}"),
+                vec![
+                    dot(&format!("dot/{i}"), p.color(look)),
+                    v.text(
+                        &format!("slice/{i}"),
+                        &format!("{} · {}", p.name(d), capacity(p.bytes)),
+                    )
+                    .ink(Ink::Secondary)
+                    .into(),
+                ],
+            )
+            .align(Align::Center)
+            .gap(Space::S1)
+            .into()
+        })
+        .collect();
+    nk::Column::new(
+        "allocation",
+        vec![
+            bar(
+                look,
+                "allocation/track",
+                &parts,
+                if compact { 8. } else { 10. },
+            ),
+            nk::Row::new("allocation/legend", labels)
+                .gap(Space::S3)
+                .into(),
+        ],
+    )
+    .gap(Space::S1)
+    .into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn simulated_layouts_preserve_space_and_never_qualify_for_installation() {
+        let mut s = Storage {
+            drives: samples(),
+            ..Storage::default()
+        };
+        for (i, d) in s.drives.iter().enumerate() {
+            assert!(d.target.empty_root_mib().is_err());
+            assert_eq!(
+                slices(d, None).iter().map(|p| p.bytes).sum::<u64>(),
+                d.target.bytes
+            );
+            assert_eq!(d.target.kind, TargetKind::Preview);
+            assert_eq!(d.target.identity, None);
+            assert_eq!(d.occupied == 0, i == 2);
+        }
+        for (i, free) in [(0, 280), (1, 160)] {
+            s.act("choose-disk", Some(Value::Index(i)));
+            for method in ["alongside", "manual"] {
+                s.act(method, None);
+                if method == "manual" {
+                    s.act("root", Some(Value::Index(1)));
+                }
+                let plan = s.plan().unwrap();
+                let d = plan.drive;
+                assert_eq!(
+                    plan.root_bytes,
+                    if method == "manual" {
+                        d.system_bytes()
+                    } else {
+                        free * GB
+                    }
+                );
+                let parts = slices(d, Some(&plan));
+                assert_eq!(parts.iter().map(|p| p.bytes).sum::<u64>(), d.target.bytes);
+                assert_eq!(parts[0].bytes, OLD_EFI);
+                assert_eq!(parts.iter().any(|p| p.part == Part::Recovery), i == 0);
+            }
+        }
     }
-    .bar("allocation", plan.drive, Some(plan))
+
+    #[test]
+    fn verified_disk_uses_exact_geometry_and_rejects_preview_options() {
+        let mut s = Storage {
+            drives: samples(),
+            ..Storage::default()
+        };
+        let d = &mut s.drives[2];
+        d.target.kind = TargetKind::WholeDisk;
+        d.target.path = "/dev/vda".into();
+        d.target.bytes = 32 << 30;
+        d.target.identity = Some("vm-disk".into());
+        d.size = 34;
+        s.act("choose-disk", Some(Value::Index(2)));
+        s.act("manual", None);
+        assert!(!s.ready());
+        s.act("whole", None);
+        s.act("encryption", None);
+        assert!(!s.encrypted);
+        let plan = s.plan().unwrap();
+        assert_eq!(
+            plan.root_bytes,
+            plan.drive.target.empty_root_mib().unwrap() * MIB
+        );
+        assert_eq!(slices(plan.drive, Some(&plan))[0].bytes, ESP_MIB * MIB);
+        s.encrypted = true;
+        assert!(!s.ready());
+    }
 }

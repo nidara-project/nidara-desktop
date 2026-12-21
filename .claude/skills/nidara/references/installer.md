@@ -72,6 +72,14 @@ without `check`). Show detection only for `full`. Only a click requests a time z
 over HTTPS from KDE GeoIP via curl. Validate it against the catalog and require
 confirmation. Tests inject responses without contacting a service.
 
+Disk uses the content area after the sidebar to lay out drive cards and the current
+and proposed partitions. Check 1100×680 and 1920×1080, including manual replacement
+and an empty drive. The preview has three synthetic drives (Windows, Linux, empty).
+Their device names and existing partitions are illustrative. Keep TargetKind::Preview
+with no identity and require explicit drive and method selection. Disk and Summary
+share the same slices and root bytes. Use Target::empty_root_mib for a verified
+whole disk. Never derive a real layout from the rounded labels or bar widths.
+
 In the QEMU guest, Disk starts a background inventory on entry and on explicit refresh. The live
 probe in `apps/installer/src/hardware.rs` requires archiso, UEFI and the ISO profile.
 Identify the physical boot device through the lsblk tree, including child mounts,

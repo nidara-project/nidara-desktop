@@ -181,7 +181,7 @@ fn disk_requires_an_explicit_plan_even_with_sidebar_and_shortcuts() {
     assert!(!m.storage.ready());
     m.act("whole", None, now);
     let p = m.storage.plan().unwrap();
-    assert_eq!(p.volume, 2000);
+    assert_eq!(super::disk::capacity(p.root_bytes), "1999,5 GB");
     assert!(!p.erased);
     m.act("next", None, now);
     assert_eq!(m.step, Step::Account);
@@ -201,11 +201,25 @@ fn simulated_disk_plan_preserves_or_replaces_only_the_requested_space() {
         ] {
             s.act(action, None);
             let plan = s.plan().unwrap();
-            assert_eq!((plan.volume, plan.erased), (amount, wipes));
+            let bytes = u64::from(amount as u32) * 1_000_000_000;
+            if wipes {
+                assert_eq!(plan.root_bytes, (bytes / (1 << 20) - 514) * (1 << 20));
+            } else {
+                assert_eq!(plan.root_bytes, bytes);
+            }
+            assert_eq!(plan.erased, wipes);
         }
         s.act("root", Some(Value::Index(1)));
         let plan = s.plan().unwrap();
-        assert_eq!((plan.volume, plan.erased), (used, true));
+        assert_eq!(
+            plan.root_bytes,
+            if i == 0 {
+                718_500_000_000
+            } else {
+                351_500_000_000
+            }
+        );
+        assert!(plan.erased);
         assert!(plan.message.contains(&plan.drive.target.path));
         s.act("alongside", None);
         assert!(!s.plan().unwrap().erased);

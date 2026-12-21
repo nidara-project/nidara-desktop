@@ -265,7 +265,7 @@ fn details(
             "Repositorio local de la ISO · Sin conexión".to_string(),
         ),
         ("Unidad", install.target.path.clone()),
-        ("Espacio para Nidara", size(plan.volume)),
+        ("Espacio para Nidara", disk::capacity(plan.root_bytes)),
         ("Partición EFI", efi.into()),
         (
             "Raíz (/)",
