@@ -13,6 +13,8 @@ from interaction import distance
 # container rather than sized by its content.
 STRETCH_SLACK = 96
 STRETCH_RATIO = 2.5
+# A button this many times taller than its text holds more than a label.
+TILE = 2.5
 # Mean per-channel difference under which two crops of the same size look the same.
 ALIKE = 1.5
 # Spread of colours under which an icon slot shows nothing; smaller slots are spacers
@@ -53,6 +55,9 @@ def stretched(items, findings):
         right = max(b[0] + b[2] for b in inner)
         label = right - left
         width = item['box'][2]
+        # A tile (a window's picture over its title) is as wide as its picture, not its text.
+        if item['box'][3] > TILE * max(b[3] for b in inner):
+            continue
         if width - label > STRETCH_SLACK and width > STRETCH_RATIO * label:
             findings.append(dict(ref=item['ref'], code='stretched-button', kind='review',
                                  delta=round(width - label)))
