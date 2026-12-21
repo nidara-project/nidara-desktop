@@ -8568,3 +8568,69 @@ fn a_resolved_margin_keeps_the_room_a_strut_kept() {
         assert_eq!(rs, rm, "{k}");
     }
 }
+
+/// A sidebar keeps its chosen page in view when the choice changes, as a page opened from
+/// elsewhere would otherwise be chosen out of sight; the same choice laid out again leaves a
+/// scroll the user made where it is.
+#[test]
+fn a_sidebar_brings_a_new_choice_into_view_and_leaves_the_users_scroll_alone() {
+    let list = |chosen: usize| -> Node {
+        crate::widgets::SidebarList::new("side")
+            .entries((0..30).map(|i| {
+                crate::widgets::SidebarEntry::new(
+                    format!("side/{i}"),
+                    format!("Page {i}"),
+                    "nd-globe",
+                    format!("page:{i}"),
+                    style(14.),
+                    16.,
+                )
+                .selected(i == chosen)
+            }))
+            .into()
+    };
+    let shows = |s: &ViewState, i: usize| {
+        let r = rect(s, &format!("side/{i}"));
+        let v = rect(s, "side/scroll");
+        r[1] >= v[1] - 0.5 && r[1] + r[3] <= v[1] + v[3] + 0.5
+    };
+    let (t, ty) = (tokens(), types());
+    let mut s = ViewState::new(1000);
+    let lay = |s: &mut ViewState, n: &Node| {
+        s.layout(
+            n,
+            (240., 300.),
+            1.,
+            t.with_types(&ty),
+            &mut backend(),
+            Instant::now(),
+        )
+    };
+    lay(&mut s, &list(25));
+    assert!(shows(&s, 25), "a launch on a page far down shows it");
+    s.scroll_region(&"side/scroll".into(), ScrollBy::Pixels(-1e9));
+    lay(&mut s, &list(25));
+    assert!(shows(&s, 0) && !shows(&s, 25), "the user's scroll stays");
+    lay(&mut s, &list(20));
+    assert!(shows(&s, 20), "a new choice comes into view");
+    // A window first laid out taller, then at its own size, still shows its choice; a
+    // resize after the user scrolled it away leaves their scroll.
+    let mut s = ViewState::new(1000);
+    let at = |s: &mut ViewState, n: &Node, h: f64| {
+        s.layout(
+            n,
+            (240., h),
+            1.,
+            t.with_types(&ty),
+            &mut backend(),
+            Instant::now(),
+        )
+    };
+    at(&mut s, &list(29), 400.);
+    at(&mut s, &list(29), 300.);
+    assert!(shows(&s, 29), "a resize keeps the choice in view");
+    s.scroll_region(&"side/scroll".into(), ScrollBy::Pixels(-1e9));
+    at(&mut s, &list(29), 300.);
+    at(&mut s, &list(29), 280.);
+    assert!(!shows(&s, 29), "a resize leaves the user's scroll");
+}

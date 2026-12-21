@@ -477,6 +477,7 @@ pub enum What {
         offset: f64,
         content: f64,
         floating: f64,
+        follows_choice: bool,
     },
 }
 
@@ -1244,6 +1245,7 @@ impl Layouter<'_> {
                 offset: 0.,
                 content: m.children[0].h,
                 floating: s.floating,
+                follows_choice: s.follows_choice,
             },
         };
         let rect = if ctx.exact { r } else { self.snap(r) };
@@ -1321,14 +1323,15 @@ impl Layouter<'_> {
                         .unwrap_or(0.)
                         .clamp(0., (child.h - rect[3]).max(0.)),
                 );
-                let floating = match &n.kind {
-                    Kind::Scroll(s) => s.floating,
-                    _ => 0.,
+                let (floating, follows_choice) = match &n.kind {
+                    Kind::Scroll(s) => (s.floating, s.follows_choice),
+                    _ => (0., false),
                 };
                 out[index].what = What::Scroll {
                     offset,
                     content: child.h,
                     floating,
+                    follows_choice,
                 };
                 inner = inner.clipped(rect, rect);
                 inner.scroll = Some(index);

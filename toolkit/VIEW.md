@@ -175,7 +175,9 @@ and narrow mode (`NavigationSplitView`'s role). Adjustments to window width and 
 produce the contents and navigation of the split. `Window` places those trees in its page and
 title band and lifts the requested pane where the surface supports layers. Settings, the file
 chooser and the gallery opt in with `Window::with_layout`. `Window::with_sidebar` constructs
-the same assembly for existing callers.
+the same assembly for existing callers. A `SidebarList` keeps its chosen entry in view: when
+the choice changes, from a click, a key or the app, the list scrolls to it once; while the
+choice stays the same, the user's own scroll is left alone (`Node::follows_choice`).
 
 ### API, in outline
 One view (`nk::HostView`, built):

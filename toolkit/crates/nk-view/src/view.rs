@@ -266,6 +266,11 @@ pub struct Scroll {
     /// below it.
     #[serde(default)]
     pub floating: f64,
+    /// When its chosen entry changes (a sidebar's page), the region brings it into view by
+    /// as little as shows it, as keyboard focus does: a page opened from elsewhere (a link,
+    /// back and forward, a launch on a page) is never chosen out of sight.
+    #[serde(default)]
+    pub follows_choice: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -991,8 +996,17 @@ impl Node {
             Kind::Scroll(Scroll {
                 child: Box::new(child),
                 floating: 0.,
+                follows_choice: false,
             }),
         )
+    }
+    /// A scroll region that brings its chosen entry into view when the choice changes
+    /// (`Scroll::follows_choice`).
+    pub(crate) fn follows_choice(mut self) -> Self {
+        if let Kind::Scroll(s) = &mut self.kind {
+            s.follows_choice = true;
+        }
+        self
     }
     /// Room the surface paints in itself, `size` square: a picture, a mark, a gauge
     /// (VIEW.md §12.3). Placed, clipped and faded as any node; never a control.
