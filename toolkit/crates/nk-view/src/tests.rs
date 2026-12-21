@@ -8579,4 +8579,24 @@ fn a_sidebar_brings_a_new_choice_into_view_and_leaves_the_users_scroll_alone() {
     assert!(shows(&s, 0) && !shows(&s, 25), "the user's scroll stays");
     lay(&mut s, &list(20));
     assert!(shows(&s, 20), "a new choice comes into view");
+    // A window first laid out taller, then at its own size, still shows its choice; a
+    // resize after the user scrolled it away leaves their scroll.
+    let mut s = ViewState::new(1000);
+    let at = |s: &mut ViewState, n: &Node, h: f64| {
+        s.layout(
+            n,
+            (240., h),
+            1.,
+            t.with_types(&ty),
+            &mut backend(),
+            Instant::now(),
+        )
+    };
+    at(&mut s, &list(29), 400.);
+    at(&mut s, &list(29), 300.);
+    assert!(shows(&s, 29), "a resize keeps the choice in view");
+    s.scroll_region(&"side/scroll".into(), ScrollBy::Pixels(-1e9));
+    at(&mut s, &list(29), 300.);
+    at(&mut s, &list(29), 280.);
+    assert!(!shows(&s, 29), "a resize leaves the user's scroll");
 }
