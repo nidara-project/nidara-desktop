@@ -3232,6 +3232,10 @@ impl ViewState {
                         .unwrap_or(crate::Corner::Pill),
                     _ => crate::Corner::Fixed(0),
                 };
+                // Cut once, here, by what it scrolls in: a component need not remember to.
+                if let Some(cut) = p.clip {
+                    canvas.clip(rect(&cut));
+                }
                 component.component().paint(
                     &mut Paint {
                         canvas,
@@ -3257,6 +3261,9 @@ impl ViewState {
                     },
                     PaintPhase::Under,
                 );
+                if p.clip.is_some() {
+                    canvas.pop_clip();
+                }
                 continue;
             }
             match &p.what {
@@ -3373,6 +3380,9 @@ impl ViewState {
                         .unwrap_or(crate::Corner::Pill),
                     _ => crate::Corner::Fixed(0),
                 };
+                if let Some(cut) = p.clip {
+                    canvas.clip(rect(&cut));
+                }
                 component.component().paint(
                     &mut Paint {
                         canvas,
@@ -3398,6 +3408,9 @@ impl ViewState {
                     },
                     PaintPhase::Over,
                 );
+                if p.clip.is_some() {
+                    canvas.pop_clip();
+                }
             }
         }
         self.paint_focus(canvas, look, &part);

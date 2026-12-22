@@ -1825,6 +1825,7 @@ impl PopoverButton {
         if let Kind::Control(c) = &mut n.kind {
             c.part = Some(Box::new(Part::PopoverButton(
                 crate::components::PopoverButton {
+                    label: None,
                     glyph: glyph.into(),
                     title: name,
                     content: content.into(),
@@ -1832,6 +1833,16 @@ impl PopoverButton {
             )));
         }
         Self(n)
+    }
+    /// Shows `label` and an arrow in a field, as a `DropDown` does, in place of the glyph: a
+    /// value whose editor is the popover (a date with its calendar).
+    pub fn label(mut self, label: impl Into<String>) -> Self {
+        if let Kind::Control(c) = &mut self.0.kind
+            && let Some(Part::PopoverButton(b)) = c.part.as_deref_mut()
+        {
+            b.label = Some(label.into());
+        }
+        self
     }
     control_setters!();
 }

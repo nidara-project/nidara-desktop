@@ -166,3 +166,20 @@ fn its_content_is_measured_inside_the_tokens_widths_with_its_padding() {
     let (w, _) = crate::popover::measure(&mut v, &short, 1., t.with_types(&ty), &mut text, None);
     assert_eq!(f64::from(w), p.min_width.ceil());
 }
+
+#[test]
+fn a_labelled_button_shows_its_value_and_tells_it() {
+    let mut s = ViewState::new(100);
+    let button: Node = PopoverButton::new("date", "Date", "nd-pan-down", content(10.))
+        .label("22/12/2026")
+        .into();
+    lay(&mut s, &Node::column("page", vec![button]));
+    assert!(s.rect(&"date/label".into()).is_some());
+    let tree = s.semantics(nk_a11y::Node::new(1, nk_a11y::Role::Window, "W"), 2);
+    let node = tree.nodes.values().find(|n| n.name == "Date").unwrap();
+    assert_eq!(node.description, "22/12/2026");
+    assert!(node.states.expandable);
+    s.key(KeyInput::Tab);
+    s.key(KeyInput::Activate);
+    assert_eq!(opens(&mut s), ["date".into()]);
+}

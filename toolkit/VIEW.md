@@ -2530,7 +2530,10 @@ something and takes nothing (§27); a menu is a popover whose content is a list 
   it at once; what its controls do reaches the app as activations, as the page's own do. It
   stays open while its controls are used; a choice that ends its work closes it with
   `Window::dismiss_popover()` (`Gtk.Popover.popdown`). Its button disabled or gone, it
-  closes.
+  closes. It opens centred on the button; the pointer never enters a corner's arc.
+- **A value edited in a popover.** `.label(text)` draws the button as a drop-down, the text
+  and an arrow in a field, and tells a reader the text as its description: a date whose
+  popover is a `Calendar`.
 - **Size.** As wide as its content asks at its natural size, between `popover.json`'s
   `minWidth` and `maxWidth`, `padding` round it; as tall as its content at that width. A
   change in its content grows or shrinks it.
@@ -2972,7 +2975,8 @@ month buttons with `.heading(title, previous, next)` on each rebuild. The option
 The app supplies the day so that a change of time zone or midnight can update it.
 
 The month buttons are arrows named, and explained by a tooltip, with `previous` and `next`.
-A day is at least a square of a button's height, so the calendar fits a popover.
+A day is at least a square of a button's height, so the calendar fits a popover. Days are
+plain numbers: only the chosen one is filled, and another one while the pointer is on it.
 The month is a named group. Each valid day is a radio button named by its full
 date. Blank cells have no action. Tab visits the two month buttons and the selection.
 Left and Right move one day, Up and Down one week, Page Up and Page Down one month,

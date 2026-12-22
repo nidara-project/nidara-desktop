@@ -1579,7 +1579,7 @@ impl Host {
             content,
             crate::PopoverPlacement {
                 anchor: anchor_of(r),
-                side: nk_wayland::PopupSide::Below,
+                side: nk_wayland::PopupSide::BelowCentered,
                 grab: at.grab,
                 pointer: true,
                 align_end: false,
@@ -1647,7 +1647,7 @@ impl Host {
             return Ok(false);
         };
         popover.set_content(w, content, look, text)?;
-        popover.follow(w, anchor_of(r), nk_wayland::PopupSide::Below)?;
+        popover.follow(w, anchor_of(r), nk_wayland::PopupSide::BelowCentered)?;
         popover.sync(w, look, text, glyphs)
     }
 
@@ -1728,16 +1728,14 @@ impl Host {
         else {
             return;
         };
+        // One that points stands centred on what it names, as a popover does.
+        let side = if pointing {
+            nk_wayland::PopupSide::BelowCentered
+        } else {
+            nk_wayland::PopupSide::Below
+        };
         if self.tip.is_none() && due.as_ref() == Some(&key) {
-            match crate::Tooltip::open(
-                w,
-                look,
-                text,
-                &words,
-                anchor_of(rect),
-                nk_wayland::PopupSide::Below,
-                pointing,
-            ) {
+            match crate::Tooltip::open(w, look, text, &words, anchor_of(rect), side, pointing) {
                 Ok(tip) => {
                     self.tip = Some((tip, key));
                     self.tip_timing.shown();
@@ -1751,7 +1749,7 @@ impl Host {
         }
         if let Some((tip, _)) = self.tip.as_mut() {
             let result = tip
-                .follow(w, anchor_of(rect), nk_wayland::PopupSide::Below)
+                .follow(w, anchor_of(rect), side)
                 .and_then(|()| tip.sync(w, look));
             if let Err(error) = result {
                 crate::diagnostics::warning(format!("paint tooltip: {error}"));

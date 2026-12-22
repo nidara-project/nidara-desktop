@@ -8768,3 +8768,50 @@ fn a_sidebar_brings_a_new_choice_into_view_and_leaves_the_users_scroll_alone() {
     at(&mut s, &list(29), 280.);
     assert!(!shows(&s, 29), "a resize leaves the user's scroll");
 }
+
+#[test]
+fn a_component_scrolled_past_its_viewport_paints_nothing_outside_it() {
+    let parts: [(&str, Node); 3] = [
+        ("password", PasswordEntry::new("it", "Key", "key").into()),
+        ("field", Entry::new("it", "Name", "name", "Ada").into()),
+        (
+            "time",
+            TimeField::new("it", "Time", "time", "10:30", style(14.)).into(),
+        ),
+    ];
+    for (what, part) in parts {
+        // The viewport ends in the middle of it, over room that is another view's.
+        let page = Column::new(
+            "page",
+            vec![
+                Scroll::new(
+                    "scroll",
+                    Column::new("in", vec![Spacer::new("top").height(80.).into(), part]),
+                )
+                .height(96.)
+                .into(),
+                Spacer::new("below").height(104.).into(),
+            ],
+        )
+        .into();
+        let s = laid(&page, (200., 200.), 1.);
+        let r = s.rect(&"it".into()).unwrap();
+        assert!(r[1] < 96. && r[1] + r[3] > 100., "{what}: {r:?}");
+        let mut c = nk_render::Canvas::new(200, 200, 1.);
+        s.paint(
+            &mut c,
+            tokens().with_types(&types()),
+            &mut |_, _| None,
+            None,
+        )
+        .unwrap();
+        let pixels = c.finish();
+        let lit = |rows: std::ops::Range<usize>| {
+            pixels[rows.start * 800..rows.end * 800]
+                .chunks(4)
+                .any(|p| p[3] > 0)
+        };
+        assert!(lit(80..96), "{what} shows in its viewport");
+        assert!(!lit(96..200), "{what} is painted over what lies below");
+    }
+}

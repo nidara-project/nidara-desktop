@@ -9,6 +9,7 @@ pub struct Popovers {
     volume: f64,
     muted: bool,
     added: Option<&'static str>,
+    date: nk::calendar::Date,
 }
 impl Default for Popovers {
     fn default() -> Self {
@@ -16,6 +17,7 @@ impl Default for Popovers {
             volume: 60.,
             muted: false,
             added: None,
+            date: nk::calendar::Date::constant(2024, 2, 29),
         }
     }
 }
@@ -40,6 +42,12 @@ impl Popovers {
             }
             "pop-mute" => {
                 self.muted = !self.muted;
+                Some(false)
+            }
+            "pop-date" => {
+                if let Some(Value::Text(date)) = value {
+                    self.date = date.parse().unwrap_or(self.date);
+                }
                 Some(false)
             }
             _ => {
@@ -114,6 +122,15 @@ pub fn page(m: &Popovers, t: &TypeScale) -> Vec<Node> {
             nk::Column::new(
                 "pop/controls-col",
                 vec![
+                    nk::PopoverButton::new(
+                        "pop/date",
+                        "Date",
+                        "nd-pan-down",
+                        nk::Calendar::new("pop/calendar", "pop-date", m.date, body.clone()),
+                    )
+                    .label(m.date.to_string())
+                    .width(200.)
+                    .into(),
                     nk::Row::new(
                         "pop/player",
                         vec![

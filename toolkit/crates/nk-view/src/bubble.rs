@@ -16,6 +16,9 @@ pub const ARROW_H: f64 = 8.;
 /// How round the tip is, and the concave arc where the pointer meets the body.
 const TIP_R: f64 = 4.;
 const BASE_R: f64 = 8.;
+/// The straight edge kept between the pointer's base and a corner's arc: the concave arc
+/// takes half of it, and without the rest the two curves run into one crooked shoulder.
+const SHOULDER: f64 = 6.;
 
 /// A popup's size with room for its pointer on the side toward the anchor, and even
 /// across it: the compositor centres a popup by halving its size in whole pixels, so an
@@ -67,7 +70,7 @@ pub fn place(geometry: [i32; 4], anchor: [i32; 4], radius_max: f64) -> Option<([
         .min((edge - ARROW_W) / 2. - 2.)
         .max(4.);
     let aw = ARROW_W.min((edge - 2. * r - 4.).max(6.));
-    let max_off = ((edge - aw) / 2. - r - 2.).max(0.);
+    let max_off = ((edge - aw) / 2. - r - SHOULDER).max(0.);
     let off = if along {
         ax - (gx + x + bw / 2.)
     } else {
@@ -169,7 +172,19 @@ mod tests {
         // Never into the corner arc.
         let (_, pane) = place([0, -40, 100, 30], [900, -6, 64, 96], 13.).unwrap();
         let p = pane.pointer.unwrap();
-        assert!(p.base.0 + p.width / 2. <= 100. - pane.radius - 2. + 1e-9);
+        assert!(p.base.0 + p.width / 2. <= 100. - pane.radius - SHOULDER + 1e-9);
+    }
+
+    #[test]
+    fn the_pointer_keeps_a_straight_shoulder_beside_a_corner() {
+        // A panel lined up with a small button's left edge: the button's centre is under the
+        // corner, and the pointer stops short of it.
+        let (_, pane) = place([100, 60, 300, 200], [100, 30, 32, 30], 22.).unwrap();
+        let p = pane.pointer.unwrap();
+        assert!(p.base.0 - p.width / 2. >= pane.radius + BASE_R / 2. + 2.);
+        // Centred on the button, it points at its middle.
+        let (_, pane) = place([-34, 60, 300, 200], [100, 30, 32, 30], 22.).unwrap();
+        assert_eq!(pane.pointer.unwrap().tip.0 - 34., 116.);
     }
 
     #[test]

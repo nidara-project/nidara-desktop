@@ -7,6 +7,9 @@
 use super::*;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PopoverButton {
+    /// What it shows beside its arrow, as a drop-down does; None: the glyph alone.
+    #[serde(default)]
+    pub label: Option<String>,
     pub glyph: String,
     /// What a reader calls the popover.
     pub title: String,
@@ -30,12 +33,26 @@ impl PopoverButton {
 }
 impl Component for PopoverButton {
     fn body(&self, cx: &Build<'_>) -> Node {
-        super::menu_button::trigger_glyph(cx, &self.glyph)
+        match &self.label {
+            Some(label) => super::dropdown::trigger(cx, label.clone(), Vec::new()),
+            None => super::menu_button::trigger_glyph(cx, &self.glyph),
+        }
     }
     fn frame(&self, look: ComponentContext<'_>) -> FrameSpec {
         let (_, _, side) = look.tokens.dropdown.trigger.inset();
         FrameSpec {
-            least: (side, side),
+            least: (if self.label.is_some() { 0. } else { side }, side),
+        }
+    }
+    fn ink(&self, look: ComponentContext<'_>, _: Interaction, glyph: bool) -> Option<Color> {
+        let t = &look.tokens.dropdown.trigger;
+        self.label
+            .is_some()
+            .then_some(if glyph { t.arrow_color } else { t.text })
+    }
+    fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
+        if phase == PaintPhase::Under && self.label.is_some() {
+            super::dropdown::trigger_fill(cx);
         }
     }
     fn corner(&self) -> Corner {
@@ -77,6 +94,9 @@ impl Component for PopoverButton {
         Some((self.title.clone(), self.content.clone()))
     }
     fn semantics(&self, cx: &Read<'_>, n: &mut nk_a11y::Node, _children: &mut Vec<SemanticChild>) {
+        if let Some(label) = self.label.as_ref().filter(|_| n.description.is_empty()) {
+            n.description = label.clone();
+        }
         n.states.expandable = true;
         n.states.expanded = cx
             .state

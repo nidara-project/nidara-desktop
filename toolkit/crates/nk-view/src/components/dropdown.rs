@@ -49,33 +49,14 @@ impl Component for Dropdown {
         ))
     }
     fn body(&self, cx: &Build<'_>) -> Node {
-        let t = &cx.look.tokens.dropdown.trigger;
-        let (horizontal, vertical, _) = t.inset();
         let chosen = self.chosen.min(self.options.len().saturating_sub(1));
         let label = self.options.get(chosen).cloned().unwrap_or_default();
-        Node::row(
-            cx.key("row"),
-            vec![
-                Node::spacer(cx.key("margin")).width(t.label_margin),
-                Node::text(
-                    cx.key("label"),
-                    label,
-                    cx.look.types.style(t.font.0, t.font.1),
-                )
-                .room(if self.reserve_widest {
-                    self.options.clone()
-                } else {
-                    Vec::new()
-                })
-                .lines(1)
-                .grow(),
-                Node::spacer(cx.key("gap")).width(t.arrow_gap),
-                Node::icon(cx.key("arrow"), t.arrow.clone(), t.arrow_size).ink(crate::Ink::Dim),
-            ],
-        )
-        .align(crate::Align::Center)
-        .down(crate::Align::Center)
-        .margin_px(vertical, horizontal)
+        let room = if self.reserve_widest {
+            self.options.clone()
+        } else {
+            Vec::new()
+        };
+        trigger(cx, label, room)
     }
     fn frame(&self, look: ComponentContext<'_>) -> FrameSpec {
         let (_, _, height) = look.tokens.dropdown.trigger.inset();
@@ -173,38 +154,68 @@ impl Component for Dropdown {
         }
     }
     fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
-        if phase != PaintPhase::Under {
-            return;
+        if phase == PaintPhase::Under {
+            trigger_fill(cx);
         }
-        let t = &cx.look.tokens.dropdown.trigger;
-        let i = cx.interaction;
-        let fill = if i.enabled && i.pressed {
-            t.pressed
-        } else if i.enabled && i.hover {
-            t.hover
-        } else {
-            t.background
-        };
-        let a = if i.enabled {
-            1.
-        } else {
-            t.disabled_opacity as f32
-        };
-        let (r, b) = (cx.rect, t.border);
-        let inner = [
-            r[0] + b,
-            r[1] + b,
-            (r[2] - 2. * b).max(0.),
-            (r[3] - 2. * b).max(0.),
-        ];
-        cx.canvas.clip(rect(&cx.visible));
-        cx.canvas.rounded_rect(
-            rect(&inner),
-            (t.radius - b).max(0.),
-            cx.ink(fill.with_alpha(fill.components[3] * a)),
-        );
-        cx.canvas.pop_clip();
     }
+}
+
+/// What a drop-down shows closed, and a popover button with a label: the text and the arrow.
+/// `room`: the texts it keeps width for.
+pub(super) fn trigger(cx: &Build<'_>, label: String, room: Vec<String>) -> Node {
+    let t = &cx.look.tokens.dropdown.trigger;
+    let (horizontal, vertical, _) = t.inset();
+    Node::row(
+        cx.key("row"),
+        vec![
+            Node::spacer(cx.key("margin")).width(t.label_margin),
+            Node::text(
+                cx.key("label"),
+                label,
+                cx.look.types.style(t.font.0, t.font.1),
+            )
+            .room(room)
+            .lines(1)
+            .grow(),
+            Node::spacer(cx.key("gap")).width(t.arrow_gap),
+            Node::icon(cx.key("arrow"), t.arrow.clone(), t.arrow_size).ink(crate::Ink::Dim),
+        ],
+    )
+    .align(crate::Align::Center)
+    .down(crate::Align::Center)
+    .margin_px(vertical, horizontal)
+}
+
+/// The field they both draw behind it.
+pub(super) fn trigger_fill(cx: &mut Paint<'_>) {
+    let t = &cx.look.tokens.dropdown.trigger;
+    let i = cx.interaction;
+    let fill = if i.enabled && i.pressed {
+        t.pressed
+    } else if i.enabled && i.hover {
+        t.hover
+    } else {
+        t.background
+    };
+    let a = if i.enabled {
+        1.
+    } else {
+        t.disabled_opacity as f32
+    };
+    let (r, b) = (cx.rect, t.border);
+    let inner = [
+        r[0] + b,
+        r[1] + b,
+        (r[2] - 2. * b).max(0.),
+        (r[3] - 2. * b).max(0.),
+    ];
+    cx.canvas.clip(rect(&cx.visible));
+    cx.canvas.rounded_rect(
+        rect(&inner),
+        (t.radius - b).max(0.),
+        cx.ink(fill.with_alpha(fill.components[3] * a)),
+    );
+    cx.canvas.pop_clip();
 }
 
 /// The list a drop-down or a combo box opens: a row for each of `options`, `selected` marked.
