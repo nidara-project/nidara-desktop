@@ -180,6 +180,36 @@ intent holds for the Rust desktop too.
     → "The focus grab: the host holds it"); never call `Surface::set_focus_grab` beside a host. The input stays the glass, so the press also
     reaches the window under it. Whole-surface input is only the fallback without the grab.
 
+## Toolkit, library, apps: who decides what
+
+Three layers, each depending only on the one before it. Read this before adding or changing
+anything on screen.
+
+| Layer | Where | It decides |
+|---|---|---|
+| **Toolkit** | `toolkit/crates/nk-view` | how a piece works: states, keyboard, pointer, focus, readers, placing (GTK's part) |
+| **Library** | `toolkit/crates/nk-library` | Nidara's look and its ready-made pieces: sections, sidebars, avatars, cards (libadwaita's part) |
+| **Apps** | `apps/` | which pieces, with which words and data, and what happens; nothing else |
+
+- **A size, a text style, a width or a gap belongs to the piece, never to the screen that uses
+  it.** If a constructor asks each app for one, and every app passes the same or, worse, a
+  different one, the piece is wrong: take the argument out and settle it once. This is how a
+  row's icon came to be 18, 20, 24 and 28 px, and a two-line alert 800 px wide.
+- **When two screens differ, or one looks wrong, fix the piece.** Never the screen. Look for the
+  rule first (`toolkit/VIEW.md`, then this skill): if it is written, apply it; if it is not,
+  write it where the piece is, in the same change.
+- **An option is added to the piece only when two real uses need it**, with the usual case as
+  the default (`.chevron()`, `.icon(name)`, `DialogContent::wide`).
+- **Colour on glass is Hyalo's.** Never lay a filled shape over glass to tint it.
+- **The gallery only reflects the kit.** It builds each sample as an app would and assembles
+  nothing by hand; a sample that needs help shows a fault of the piece. Library pieces are on
+  the library's pages (`each_piece_is_in_its_layer`).
+- **A piece is finished** when it is in its layer and needs nothing from above; works whole by
+  itself; has its rule written in one place; the gallery shows it as it is, in every state, on
+  glass and off, light and dark; and `nk::audit` passes on it with pointer and keyboard,
+  enabled and disabled. Look at it on glass too: pictures once came out empty there while
+  every other sample was right.
+
 ## Stepped input in the Rust toolkit
 
 Slider attaches `Drag` and `Step` (#1200). The widget declares its axis, track and range.

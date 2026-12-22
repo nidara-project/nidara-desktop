@@ -44,6 +44,9 @@ pub struct WindowChromeStyle {
     /// The page's room the window layout keeps beside an open sidebar; narrower, the
     /// sidebar opens over the content (`WINDOW_LAYOUT.content`).
     pub content: f64,
+    /// How wide a dialog and an alert are, unless their answers need more.
+    pub dialog: f64,
+    pub alert: f64,
 }
 
 fn number(v: &serde_json::Value, what: &str) -> Result<f64, String> {
@@ -99,6 +102,8 @@ impl WindowChromeStyle {
                 &e.statics["ts"]["WINDOW_LAYOUT"]["content"],
                 "WINDOW_LAYOUT.content",
             )?,
+            dialog: number(&h["dialog"]["form"], "header.dialog.form")?,
+            alert: number(&h["dialog"]["alert"], "header.dialog.alert")?,
             blur: nk_wayland::Blur {
                 size: number(&blur["size"], "glass blur.panel.size")?,
                 passes: if reduce {

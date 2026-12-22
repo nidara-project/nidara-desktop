@@ -1664,6 +1664,9 @@ a piece is, not who used it first.
   (`Gtk.ListView`'s default, and every file list): its rows are many and its selection is the
   boundary.
 
+A field after a row's words keeps its preferred width while they can go on to another line, down
+to a third of the row, so the fields of a form stay in one column.
+
 ### 13.7 Slider row
 
 A list row (§13.6) that ends in `nk::SliderEnd::new(key, name, action, range)`

@@ -153,8 +153,11 @@ its own sake. The root owns the glass and content uses ordinary kit nodes.
 ## Size and tokens
 
 Measure the actual expanded content, title and response row using existing kit metrics.
-The existing form preferred width caps the request. Hyalo fits a parented dialog to the
-usable area of its output. For a parentless dialog the caller also supplies size limits.
+A dialog is `header.dialog.form` wide and an alert `header.dialog.alert`, narrower: it asks one
+thing. Long answers, as some languages have, widen either; an alert's title goes on to more
+lines. A dialog of pictures or columns returns `true` from `DialogContent::wide` and takes up
+to a page's width. Hyalo fits a parented dialog to the usable area of its output.
+For a parentless dialog the caller also supplies size limits.
 The body can scroll between the header and the response row. If it contains a
 scrolling list or another viewport that handles the body's scrolling,
 `DialogContent::body_has_scroll` must return `true`. Give the viewport a preferred

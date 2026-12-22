@@ -14,6 +14,7 @@
     "contentTopGap": 16,
     "navigation": { "button": 24, "edge": 4, "gap": 4, "height": 32, "icon": 16, "pad": 7 },
     "titleGap": 14,
+    "dialog": { "form": 480, "alert": 400 },
     "titleSize": 15,
     "titleWeight": 600,
     "search": { "width": 200, "padding": 14, "size": 13, "gap": 12 },

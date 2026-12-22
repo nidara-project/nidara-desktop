@@ -31,6 +31,10 @@ pub(crate) trait Prompt: Send + 'static {
     fn size_limit(&self, _host: &Window) -> (u32, u32) {
         dialog_options().size
     }
+    /// It shows pictures that need more width than a form.
+    fn wide(&self) -> bool {
+        false
+    }
     /// The title again, in a language that changed while it was open.
     fn title(&self, _exports: &Exports) -> Option<String> {
         None
@@ -60,6 +64,10 @@ impl<P: Prompt> DialogContent for Content<'_, P> {
 
     fn buttons(&self) -> Option<Vec<DialogButton>> {
         Some(self.prompt.buttons(self.exports))
+    }
+
+    fn wide(&self) -> bool {
+        self.prompt.wide()
     }
 
     fn withdrawn(&self) -> bool {

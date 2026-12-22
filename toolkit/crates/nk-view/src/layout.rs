@@ -1082,6 +1082,24 @@ impl Layouter<'_> {
                             nat[i] = nat[i].min(limit.max(min[i]));
                         }
                     }
+                    // A field keeps its width while the words beside it can go on to another
+                    // line, so the fields of a form stay in one column: the words give way
+                    // first, down to a third of it.
+                    let look = self.look;
+                    let field = s.children.iter().any(|c| {
+                        c.width.is_none()
+                            && !c.grow
+                            && crate::components::part(c)
+                                .is_some_and(|p| p.component().preferred_width(look) > 0.)
+                    });
+                    if field {
+                        let mut over = (nat.iter().sum::<f64>() - available).max(0.);
+                        for i in (0..nat.len()).filter(|&i| s.children[i].grow) {
+                            let give = (nat[i] - min[i].max(available / 3.)).clamp(0., over);
+                            nat[i] -= give;
+                            over -= give;
+                        }
+                    }
                 }
                 let total: f64 = nat.iter().sum::<f64>() + gaps;
                 let give: f64 = nat.iter().zip(&min).map(|(n, m)| n - m).sum();

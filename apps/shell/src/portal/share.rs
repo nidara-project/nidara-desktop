@@ -265,6 +265,10 @@ impl Prompt for Model {
         (host.look().frame.content.ceil() as u32, 640)
     }
 
+    fn wide(&self) -> bool {
+        true
+    }
+
     fn title(&self, exports: &Exports) -> Option<String> {
         Some(crate::i18n::text_for(exports, "share.title"))
     }

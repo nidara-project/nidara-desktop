@@ -321,6 +321,26 @@ fn a_margin_counts_once_when_a_row_shrinks() {
     assert_eq!(rect(&padded, "label"), [x + 16., y, width, height]);
 }
 
+#[test]
+fn a_forms_fields_keep_one_width_and_a_long_subtitle_wraps() {
+    let row = |key: &str, subtitle: &str| -> Node {
+        crate::ListRow::new(format!("{key}/row"), "Password")
+            .subtitle(subtitle)
+            .trailing(crate::PasswordEntry::new(key, "Password", "changed"))
+            .into()
+    };
+    let form = Node::column(
+        "form",
+        vec![
+            row("a", "Short"),
+            row("b", "Leave blank for a locked account"),
+        ],
+    );
+    let s = laid(&form, (460., 300.), 1.);
+    let (short, long) = (rect(&s, "a"), rect(&s, "b"));
+    assert_eq!((short[0], short[2]), (long[0], long[2]));
+}
+
 /// The acceptance check of VIEW.md §11: on every card, the icon's centre and the title's
 /// first line agree to one device pixel, at scale 1 and 1.25. Its control: `Center`.
 #[test]
