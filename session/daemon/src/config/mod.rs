@@ -213,11 +213,11 @@ impl Config1 {
                         changes.prompts.changed(&key);
                     }
                 } else {
-                    // The shell may write the dock's own keys (its dock menu), never the rest.
+                    // The shell may write what its own controls change, never the rest.
                     peer.authorize(Operation::Configure, consent)
                         .or_else(|e| {
-                            if key.starts_with("dock.") {
-                                peer.authorize(Operation::ConfigureDock, consent)
+                            if registry::shell_key(&key) {
+                                peer.authorize(Operation::ConfigureShell, consent)
                             } else {
                                 Err(e)
                             }

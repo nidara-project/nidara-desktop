@@ -955,6 +955,11 @@ client and carries no setting logic (`toolkit/PHASE1.md`, D1). Members, only eve
   provider/model/key) come with the Assistant's port (owner, 2026-11-29): nothing they guard
   runs in the Rust session. A Settings built from the tree is not the installed one, so it is
   refused the gates — that is the check working.
+- **What the shell's own controls change** (`registry::shell_key`: `dock.*`, `nightlight.*`,
+  `appearance.darkMode`) the installed shell writes with every gate closed
+  (`Operation::ConfigureShell`): the person presses them on the desktop. A new control of the
+  shell that writes a setting adds its key there, or it does nothing for everyone who keeps
+  "agents may change settings" off.
 - **Permission activation (#1069)**. Both Config1 setters check the caller before
   prompting and at the write. A grant also needs a fresh `auth_self` challenge on the
   system bus for that exact schema key. The shell's polkit agent handles the secret.
