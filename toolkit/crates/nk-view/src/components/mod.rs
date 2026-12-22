@@ -64,6 +64,7 @@ mod empty_state;
 mod feedback;
 pub use feedback::{FeedbackKind, InlineFeedback};
 mod combo_box;
+mod initials;
 mod level_bar;
 mod link;
 mod paned;
@@ -110,6 +111,7 @@ pub use combo_box::{ComboArrow, ComboBox};
 pub use control_area::{ControlArea, ControlRange};
 pub use count_badge::CountBadge;
 pub use cropper::{Crop, CropArea, Cropper};
+pub use initials::Initials;
 #[cfg(test)]
 pub(crate) use level_bar::Level;
 pub use level_bar::{LevelBar, LevelMarks};
@@ -646,6 +648,7 @@ pub enum Part {
     MapArea(MapArea),
     MapTools(MapTools),
     MapTool(MapTool),
+    Initials(Initials),
     CapacityBar(CapacityBar),
     CapacityTrack(CapacityTrack),
     CapacityDot(CapacityDot),
@@ -733,6 +736,7 @@ impl Part {
             Self::MapArea(c) => c,
             Self::MapTools(c) => c,
             Self::MapTool(c) => c,
+            Self::Initials(c) => c,
             Self::CapacityBar(c) => c,
             Self::CapacityTrack(c) => c,
             Self::CapacityDot(c) => c,

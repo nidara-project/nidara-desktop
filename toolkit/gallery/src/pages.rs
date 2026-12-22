@@ -3017,6 +3017,13 @@ fn icons(m: &Model, t: &TypeScale) -> Vec<Node> {
         "nd-system-shutdown",
     ];
     let sizes = [16., 20., 24., 32.];
+    let initials = |name: &str| {
+        let key = format!("i/initials/{name}");
+        let shown = if name.is_empty() { "No name yet" } else { name };
+        let body = t.style(Type::Body, Weight::Regular);
+        let avatar = nk::InitialsAvatar::new(format!("{key}/avatar"), name, 48., body);
+        sample(&key, shown, t, avatar.into())
+    };
     let rows = sizes
         .iter()
         .map(|s| {
@@ -3067,7 +3074,7 @@ fn icons(m: &Model, t: &TypeScale) -> Vec<Node> {
         section("i-inks", "Inks", t, inks),
         section(
             "i-avatars",
-            "Avatar: without a picture, and with the mark",
+            "Avatar: without a picture, with the mark, and with a name's initials",
             t,
             row(
                 "i/avatars",
@@ -3090,6 +3097,10 @@ fn icons(m: &Model, t: &TypeScale) -> Vec<Node> {
                         t,
                         nk::Avatar::new("i/avatar/marked", 48.).mark(true).into(),
                     ),
+                    initials("Ada Lovelace"),
+                    initials("Grace Hopper"),
+                    initials("山田 太郎"),
+                    initials(""),
                 ],
             ),
         ),
