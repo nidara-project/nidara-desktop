@@ -238,20 +238,13 @@ fn the_sidebar_closes_when_the_window_narrows_and_slides_when_toggled() {
 
 /// A sidebar of three entries on glass, `selected` the page shown.
 fn sidebar(selected: usize) -> Node {
-    let f = frame_style();
     let entries = ["General", "Display", "Sound"]
         .iter()
         .enumerate()
         .map(|(i, title)| {
-            SidebarEntry::new(
-                format!("nav/{i}"),
-                *title,
-                "nd-globe",
-                format!("page:{i}"),
-                f.icon,
-            )
-            .selected(i == selected)
-            .into()
+            SidebarEntry::new(format!("nav/{i}"), *title, "nd-globe", format!("page:{i}"))
+                .selected(i == selected)
+                .into()
         })
         .collect();
     Node::pane(
@@ -1177,7 +1170,6 @@ fn a_sidebar_brings_a_new_choice_into_view_and_leaves_the_users_scroll_alone() {
                     format!("Page {i}"),
                     "nd-globe",
                     format!("page:{i}"),
-                    16.,
                 )
                 .selected(i == chosen)
             }))
@@ -1305,4 +1297,10 @@ fn form_section_width_and_heading_follow_available_room_and_row_padding() {
         assert_eq!(rect("card")[2], capped - 24.);
         assert_eq!(rect("section/heading")[0], rect("item/title")[0]);
     }
+}
+
+#[test]
+fn a_sidebar_entrys_glyph_is_the_headers() {
+    let r = rect(&laid(&sidebar(0), (300., 200.), 1.), "nav/0/icon");
+    assert_eq!((r[2], r[3]), (frame_style().icon, frame_style().icon));
 }

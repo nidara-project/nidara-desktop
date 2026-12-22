@@ -58,7 +58,7 @@ fn status_text(s: &str) -> &'static str {
 }
 
 /// Each page: its id (what the check and `--page` name), its title and its glyph.
-pub const PAGES: [(&str, &str, &str); 50] = [
+pub const PAGES: [(&str, &str, &str); 55] = [
     // Overview
     ("status", "Status", "nd-emblem-default"),
     // Materials
@@ -74,7 +74,7 @@ pub const PAGES: [(&str, &str, &str); 50] = [
     ("slider", "Slider", "nd-display-brightness"),
     ("dropdown", "Dropdown", "nd-pan-down"),
     ("menu", "Menu", "nd-clipboard-list"),
-    ("swatches", "Colour", "nd-view-grid"),
+    ("color", "Colour editor", "nd-view-grid"),
     // Toolkit: writing
     ("entry", "Text field", "nd-input-keyboard"),
     ("search", "Search", "nd-system-search"),
@@ -91,13 +91,8 @@ pub const PAGES: [(&str, &str, &str); 50] = [
         "Drawing and marks",
         "nd-preferences-desktop-theme",
     ),
-    ("map", "Map", "nd-globe"),
     ("arrangement", "Arrangement", "nd-video-display"),
-    (
-        "waiting",
-        "Progress and messages",
-        "nd-preferences-system-time",
-    ),
+    ("waiting", "Progress", "nd-preferences-system-time"),
     // Toolkit: structure
     ("window", "Window", "nd-view-grid"),
     ("layout", "Layout", "nd-dock"),
@@ -108,7 +103,6 @@ pub const PAGES: [(&str, &str, &str); 50] = [
     ("adaptive", "Adaptive layout", "nd-view-grid"),
     ("reveal", "Reveal", "nd-pan-end"),
     ("deck", "Page deck", "nd-view-grid"),
-    ("navigation", "Navigation stack", "nd-pan-end"),
     ("tabs", "Tabs", "nd-folder"),
     ("popovers", "Popovers", "nd-audio-volume-high"),
     ("tooltips", "Tooltips", "nd-dialog-information"),
@@ -116,6 +110,13 @@ pub const PAGES: [(&str, &str, &str); 50] = [
     ("sidebar", "Sidebar", "nd-sidebar-show"),
     ("dialog", "Dialog and alert", "nd-dialog-information"),
     ("system-dialog", "System dialogs", "nd-dialog-information"),
+    ("sections", "Section", "nd-preferences-system"),
+    ("people", "People and photos", "nd-avatar-default"),
+    ("messages", "Messages", "nd-notifications"),
+    ("facts", "Badges and capacity", "nd-drive-harddisk"),
+    ("swatches", "Colour swatches", "nd-view-grid"),
+    ("map", "Map", "nd-globe"),
+    ("navigation", "Navigation stack", "nd-pan-end"),
     ("files", "Files", "nd-folder"),
     ("shortcuts", "Shortcuts dialog", "nd-input-keyboard"),
     // Shell
@@ -317,7 +318,7 @@ impl Default for Model {
     }
 }
 
-/// The kit's measures a page needs besides its type: the slider's, and the frame's glyph size.
+/// The kit's measures a page needs besides its type: the slider's.
 pub struct Measures<'a> {
     pub dropdown: &'a DropdownStyle,
     pub tile: &'a nk::TileStyle,
@@ -326,7 +327,6 @@ pub struct Measures<'a> {
     pub picture: &'a nk::PictureStyle,
     pub colors: &'a [(String, nk_render::Color)],
     pub content_width: f64,
-    pub glyph: f64,
     pub row_height: f64,
     pub list_window: Option<(f64, f64)>,
     pub disabled_list_window: Option<(f64, f64)>,
@@ -337,14 +337,8 @@ pub struct Measures<'a> {
 
 pub fn view(m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> View {
     let entry = |(i, (id, title, glyph)): (usize, &(&str, &str, &str))| {
-        nk::SidebarEntry::new(
-            format!("nav/{id}"),
-            *title,
-            *glyph,
-            format!("page:{id}"),
-            k.glyph,
-        )
-        .selected(m.page == i)
+        nk::SidebarEntry::new(format!("nav/{id}"), *title, *glyph, format!("page:{id}"))
+            .selected(m.page == i)
     };
     // The kit's sidebar, a section for each layer; the window's frame puts it in its glass.
     let sidebar = LAYERS.iter().enumerate().fold(
@@ -540,7 +534,7 @@ fn page(id: &str, m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> Ve
     match id {
         "status" => status(cat, t),
         "window" => window(t),
-        "sidebar" => sidebar(m, t, k),
+        "sidebar" => sidebar(m, t),
         "button" => buttons(m, t),
         "switch" => switches(m, t),
         "check" => checks(m, t),
@@ -571,7 +565,12 @@ fn page(id: &str, m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> Ve
             }));
             nodes
         }
-        "icons" => icons(m, t),
+        "icons" => icons(t),
+        "people" => people(m, t),
+        "messages" => messages(m, t),
+        "facts" => facts(t),
+        "sections" => sections(t),
+        "color" => color_editor(m, t),
         "pictures" => pictures(m, t, k.picture),
         "layout" => layout(m, t),
         "scroll" => scroll(t),
@@ -595,7 +594,7 @@ fn page(id: &str, m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> Ve
         "disclosure" => disclosures(m, t),
         "deck" => deck(m, t),
         "navigation" => navigation(m, t),
-        "waiting" => status_page(m, t),
+        "waiting" => progress(t),
         "adaptive" => adaptive_page(t),
         "editor" => vec![
             section(
@@ -652,7 +651,7 @@ fn page(id: &str, m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> Ve
         "focus" => focus_page(t, k),
         "dialog" => dialogs(m, t),
         "system-dialog" => system_dialogs(m, t),
-        "files" => m.files.view(t, k.row_height, k.files_window, k.glyph),
+        "files" => m.files.view(t, k.row_height, k.files_window),
         "plain-notes" => crate::plain_notes::gallery(),
         "hipstapaper" => crate::hipstapaper::gallery(),
         "table" => crate::table_page::page(
@@ -727,7 +726,7 @@ fn window(t: &TypeScale) -> Vec<Node> {
 
 /// The sidebar of a window of pages: this gallery's own, and one on its own as any app would
 /// place it.
-fn sidebar(m: &Model, t: &TypeScale, k: &Measures) -> Vec<Node> {
+fn sidebar(m: &Model, t: &TypeScale) -> Vec<Node> {
     let body = || t.style(Type::Body, Weight::Regular);
     let entry = |id: &str, title: &str, glyph: &str, on: bool| {
         nk::SidebarEntry::new(
@@ -735,7 +734,6 @@ fn sidebar(m: &Model, t: &TypeScale, k: &Measures) -> Vec<Node> {
             title,
             glyph,
             format!("win-side:{id}"),
-            k.glyph,
         )
         .selected(on)
     };
@@ -1866,8 +1864,8 @@ fn navigation(m: &Model, t: &TypeScale) -> Vec<Node> {
     )]
 }
 
-fn status_page(m: &Model, t: &TypeScale) -> Vec<Node> {
-    let body = t.style(Type::Body, Weight::Regular);
+/// `nk::Spinner`, `nk::LevelBar` and `nk::ProgressBar`.
+fn progress(t: &TypeScale) -> Vec<Node> {
     let spinners = nk::Row::new(
         "st/spinners",
         [16., 24., 32., 48.]
@@ -1877,6 +1875,36 @@ fn status_page(m: &Model, t: &TypeScale) -> Vec<Node> {
     )
     .gap(Space::S6)
     .align(Align::Center);
+    vec![
+        section(
+            "st-spinners",
+            "Spinners: 16, 24, 32 and 48 px",
+            t,
+            spinners.into(),
+        ),
+        section("st-levels", "Level bars", t, levels(t)),
+        on_glass("st", t, |k| {
+            vec![
+                nk::ProgressBar::new(k("progress"), 0.4)
+                    .name("Copying")
+                    .width(160.)
+                    .into(),
+                nk::LevelBar::new(k("level"), 0.18)
+                    .low(0.2, 0.1)
+                    .width(160.)
+                    .into(),
+                nk::Spinner::new(k("spinner"), 24.).into(),
+            ]
+        }),
+    ]
+}
+
+/// What an app tells the person where they are: `nk::InlineFeedback`, `nk::Toast` and
+/// `nk::EmptyState`.
+fn messages(m: &Model, t: &TypeScale) -> Vec<Node> {
+    let body = t.style(Type::Body, Weight::Regular);
+    let mail =
+        |key: &str| nk::Entry::new(key, "Email", "noop", "ann@").placeholder("name@example.org");
     let empty = if m.status_loading {
         nk::EmptyState::new("st/empty", "nd-folder", "Looking for Files")
             .loading()
@@ -1924,26 +1952,32 @@ fn status_page(m: &Model, t: &TypeScale) -> Vec<Node> {
     });
     vec![
         section(
-            "st-spinners",
-            "Spinners: 16, 24, 32 and 48 px",
+            "e-feedback",
+            "Inline feedback: under the field it is about",
             t,
-            spinners.into(),
+            nk::Column::new(
+                "e/feedback",
+                vec![
+                    mail("e/mail-error").into(),
+                    nk::InlineFeedback::error("e/mail-error/says", "This is not an address yet.")
+                        .for_field("e/mail-error")
+                        .into(),
+                    mail("e/mail-warning").into(),
+                    nk::InlineFeedback::warning(
+                        "e/mail-warning/says",
+                        "Mail to this address may arrive late.",
+                    )
+                    .for_field("e/mail-warning")
+                    .into(),
+                    mail("e/mail-info").into(),
+                    nk::InlineFeedback::info("e/mail-info/says", "We never share it.")
+                        .for_field("e/mail-info")
+                        .into(),
+                ],
+            )
+            .gap(Space::S2)
+            .into(),
         ),
-        section("st-levels", "Level bars", t, levels(t)),
-        on_glass("st", t, |k| {
-            vec![
-                nk::ProgressBar::new(k("progress"), 0.4)
-                    .name("Copying")
-                    .width(160.)
-                    .into(),
-                nk::LevelBar::new(k("level"), 0.18)
-                    .low(0.2, 0.1)
-                    .width(160.)
-                    .into(),
-                nk::Spinner::new(k("spinner"), 24.).into(),
-            ]
-        }),
-        section("st-capacity", "Capacity bar", t, capacity()),
         section("st-empty", "Empty state", t, empty.into()),
         section(
             "st-toast",
@@ -1951,6 +1985,20 @@ fn status_page(m: &Model, t: &TypeScale) -> Vec<Node> {
             t,
             nk::ToastOverlay::new("st/toast", demo, toast).into(),
         ),
+        on_tall_glass("e-feedback", 160., t, |k| {
+            vec![
+                nk::Column::new(
+                    k("notes"),
+                    vec![
+                        nk::InlineFeedback::error(k("error"), "This is not an address yet.").into(),
+                        nk::InlineFeedback::warning(k("warning"), "Mail may arrive late.").into(),
+                        nk::InlineFeedback::info(k("info"), "We never share it.").into(),
+                    ],
+                )
+                .gap(Space::S2)
+                .into(),
+            ]
+        }),
     ]
 }
 
@@ -1982,6 +2030,100 @@ fn capacity() -> Node {
     )
     .gap(Space::S4)
     .into()
+}
+
+/// Facts drawn beside what they are about: `nk::Badge` and `nk::CapacityBar`.
+fn facts(t: &TypeScale) -> Vec<Node> {
+    // A status badge beside a row's text, as Settings → Apps says how an app is confined.
+    let badge = |key: &str, text: &str| nk::Badge::new(key, text);
+    let badges = nk::Column::new(
+        "t/badges",
+        vec![
+            nk::ListRow::new("t/badge/flatpak", "A Flatpak")
+                .trailing(badge("t/badge/flatpak/badge", "Sandboxed").icon("nd-network-vpn"))
+                .into(),
+            nk::ListRow::new("t/badge/system", "A system package")
+                .trailing(
+                    badge("t/badge/system/badge", "Not sandboxed")
+                        .icon("nd-network-vpn-disconnected"),
+                )
+                .into(),
+            nk::ListRow::new("t/badge/plain", "Without a glyph")
+                .trailing(badge("t/badge/plain/badge", "Custom icon"))
+                .into(),
+        ],
+    );
+    vec![
+        section(
+            "t-badges",
+            "Status badge: a fact beside a row's text, never a control",
+            t,
+            badges.into(),
+        ),
+        section("st-capacity", "Capacity bar", t, capacity()),
+        on_glass("t-badges", t, |k| {
+            vec![
+                nk::Badge::new(k("badge"), "Automatic").into(),
+                nk::Badge::new(k("glyph"), "Sandboxed")
+                    .icon("nd-network-vpn")
+                    .into(),
+                nk::CapacityBar::new(
+                    k("capacity"),
+                    "Disk",
+                    vec![
+                        nk::CapacityPart::new("Used", 60., nk::CapacityInk::Accent),
+                        nk::CapacityPart::new("System", 15., nk::CapacityInk::Neutral),
+                        nk::CapacityPart::new("Free", 25., nk::CapacityInk::Free),
+                    ],
+                )
+                .width(180.)
+                .into(),
+            ]
+        }),
+    ]
+}
+
+/// `nk::Section`: a group of rows under its title, alone and with each note it can have.
+fn sections(t: &TypeScale) -> Vec<Node> {
+    let rows = |key: &str| -> Node {
+        nk::Column::new(
+            format!("se/{key}/rows"),
+            vec![
+                nk::ListRow::new(format!("se/{key}/one"), "Automatic updates")
+                    .trailing(nk::Switch::new(
+                        format!("se/{key}/one/sw"),
+                        "Automatic updates",
+                        "noop",
+                        true,
+                    ))
+                    .into(),
+                nk::ListRow::new(format!("se/{key}/two"), "Release notes")
+                    .chevron()
+                    .action("noop")
+                    .into(),
+            ],
+        )
+        .into()
+    };
+    vec![
+        rows_section("se-title", "A title over its group", rows("title")).into(),
+        rows_section("se-note", "With a note under it", rows("note"))
+            .footer("What the group is for, when its rows do not say it.")
+            .into(),
+        rows_section("se-warning", "With a note that warns", rows("warning"))
+            .footer_ink("Updates are paused on this connection.", Ink::Warning)
+            .into(),
+        on_tall_glass("se", 200., t, |k| {
+            vec![
+                Node::from(nk::Section::new(
+                    k("section"),
+                    "On glass",
+                    nk::Group::new(k("group"), rows("glass")),
+                ))
+                .width(320.),
+            ]
+        }),
+    ]
 }
 
 /// `nk::LevelBar`: a level the app measures, in its normal, warning and critical fills, both
@@ -2302,6 +2444,22 @@ fn swatches(m: &Model, t: &TypeScale, colors: &[(String, nk_render::Color)]) -> 
         ],
     )
     .gap(Space::S2);
+    vec![
+        section(
+            "sw-states",
+            "Colour swatches in every state",
+            t,
+            states.into(),
+        ),
+        section("sw-live", "Try it", t, live.into()),
+        on_glass("sw", t, |k| {
+            vec![nk::ColorSwatches::new(k("g"), "Accent colour", "noop", colors.to_vec(), 0).into()]
+        }),
+    ]
+}
+
+/// `nk::ColorEditor`: any colour, live, disabled and on glass.
+fn color_editor(m: &Model, t: &TypeScale) -> Vec<Node> {
     let any = nk::Column::new(
         "sw/any",
         vec![
@@ -2320,13 +2478,6 @@ fn swatches(m: &Model, t: &TypeScale, colors: &[(String, nk_render::Color)]) -> 
     )
     .gap(Space::S2);
     vec![
-        section(
-            "sw-states",
-            "Colour swatches in every state",
-            t,
-            states.into(),
-        ),
-        section("sw-live", "Try it", t, live.into()),
         section(
             "sw-any",
             "Any colour: drag the area or the hue, or use the arrows",
@@ -2457,91 +2608,60 @@ fn slider_rows(m: &Model) -> Node {
     .into()
 }
 
-/// The number field (`nk::NumberField`) and inline feedback (`nk::InlineFeedback`).
+/// The number field (`nk::NumberField`).
 fn numbers(m: &Model, t: &TypeScale) -> Vec<Node> {
     let number = |key: &str, name: &str, value: f64| {
         nk::NumberField::new(key, name, "noop", value)
             .range(1., 99.)
             .width(140.)
     };
-    let mail =
-        |key: &str| nk::Entry::new(key, "Email", "noop", "ann@").placeholder("name@example.org");
-    vec![
-        section(
-            "e-numbers",
-            "Number field: type it, or Up, Down, Page Up and Page Down, or its − and +",
-            t,
-            nk::Column::new(
-                "e/numbers",
-                vec![
-                    nk::Row::new(
-                        "e/copies/line",
-                        vec![
-                            nk::NumberField::new("e/copies", "Copies", "copies-set", m.copies)
-                                .range(1., 99.)
-                                .width(140.)
-                                .step_names("Fewer copies", "More copies")
-                                .into(),
-                            nk::Label::new(
-                                "e/copies/value",
-                                format!("Value: {}", m.copies),
-                                t.style(Type::Body, Weight::Regular),
-                            )
+    vec![section(
+        "e-numbers",
+        "Number field: type it, or Up, Down, Page Up and Page Down, or its − and +",
+        t,
+        nk::Column::new(
+            "e/numbers",
+            vec![
+                nk::Row::new(
+                    "e/copies/line",
+                    vec![
+                        nk::NumberField::new("e/copies", "Copies", "copies-set", m.copies)
+                            .range(1., 99.)
+                            .width(140.)
+                            .step_names("Fewer copies", "More copies")
                             .into(),
-                        ],
-                    )
-                    .gap(Space::S4)
-                    .align(Align::Center)
-                    .into(),
-                    nk::Row::new(
-                        "e/more-numbers",
-                        vec![
-                            nk::NumberField::new("e/scale", "Scale", "noop", 1.25)
-                                .range(0.5, 3.)
-                                .step(0.25)
-                                .digits(2)
-                                .width(140.)
-                                .into(),
-                            number("e/number-disabled", "Disabled", 12.)
-                                .enabled(false)
-                                .into(),
-                        ],
-                    )
-                    .gap(Space::S4)
-                    .into(),
-                ],
-            )
-            .gap(Space::S3)
-            .into(),
-        ),
-        section(
-            "e-feedback",
-            "Inline feedback: under the field it is about",
-            t,
-            nk::Column::new(
-                "e/feedback",
-                vec![
-                    mail("e/mail-error").into(),
-                    nk::InlineFeedback::error("e/mail-error/says", "This is not an address yet.")
-                        .for_field("e/mail-error")
+                        nk::Label::new(
+                            "e/copies/value",
+                            format!("Value: {}", m.copies),
+                            t.style(Type::Body, Weight::Regular),
+                        )
                         .into(),
-                    mail("e/mail-warning").into(),
-                    nk::InlineFeedback::warning(
-                        "e/mail-warning/says",
-                        "Mail to this address may arrive late.",
-                    )
-                    .for_field("e/mail-warning")
-                    .into(),
-                    mail("e/mail-info").into(),
-                    nk::InlineFeedback::info("e/mail-info/says", "We never share it.")
-                        .for_field("e/mail-info")
-                        .into(),
-                ],
-            )
-            .gap(Space::S2)
-            .into(),
-        ),
-    ]
+                    ],
+                )
+                .gap(Space::S4)
+                .align(Align::Center)
+                .into(),
+                nk::Row::new(
+                    "e/more-numbers",
+                    vec![
+                        nk::NumberField::new("e/scale", "Scale", "noop", 1.25)
+                            .range(0.5, 3.)
+                            .step(0.25)
+                            .digits(2)
+                            .width(140.)
+                            .into(),
+                        number("e/number-disabled", "Disabled", 12.)
+                            .enabled(false)
+                            .into(),
+                    ],
+                )
+                .gap(Space::S4)
+                .into(),
+            ],
+        )
+        .gap(Space::S3)
+        .into(),
+    )]
 }
 
 /// The password field in each form it has.
@@ -2747,25 +2867,6 @@ fn text(t: &TypeScale) -> Vec<Node> {
     let long = "Text from outside is wrapped to the lines it is given and ends in an ellipsis; \
         its whole text stays with the readers. An interface label is one line and never cut: \
         a label that does not fit is a wording problem, not a layout one.";
-    // A status badge beside a row's text, as Settings → Apps says how an app is confined.
-    let badge = |key: &str, text: &str| nk::Badge::new(key, text);
-    let badges = nk::Column::new(
-        "t/badges",
-        vec![
-            nk::ListRow::new("t/badge/flatpak", "A Flatpak")
-                .trailing(badge("t/badge/flatpak/badge", "Sandboxed").icon("nd-network-vpn"))
-                .into(),
-            nk::ListRow::new("t/badge/system", "A system package")
-                .trailing(
-                    badge("t/badge/system/badge", "Not sandboxed")
-                        .icon("nd-network-vpn-disconnected"),
-                )
-                .into(),
-            nk::ListRow::new("t/badge/plain", "Without a glyph")
-                .trailing(badge("t/badge/plain/badge", "Custom icon"))
-                .into(),
-        ],
-    );
     vec![
         section(
             "t-scale",
@@ -2774,12 +2875,6 @@ fn text(t: &TypeScale) -> Vec<Node> {
             nk::Column::new("t/scale/col", scale).into(),
         ),
         section("t-inks", "Inks", t, inks),
-        section(
-            "t-badges",
-            "Status badge: a fact beside a row's text, never a control",
-            t,
-            badges.into(),
-        ),
         section(
             "t-lines",
             "Wrapped to two lines",
@@ -3004,7 +3099,7 @@ fn pictures(m: &Model, t: &TypeScale, k: &nk::PictureStyle) -> Vec<Node> {
     ]
 }
 
-fn icons(m: &Model, t: &TypeScale) -> Vec<Node> {
+fn icons(t: &TypeScale) -> Vec<Node> {
     let names = [
         "nd-system-search",
         "nd-notifications",
@@ -3016,12 +3111,6 @@ fn icons(m: &Model, t: &TypeScale) -> Vec<Node> {
         "nd-system-shutdown",
     ];
     let sizes = [16., 20., 24., 32.];
-    let person = |name: &str| {
-        let key = format!("i/avatar/{name}");
-        let shown = if name.is_empty() { "No name yet" } else { name };
-        let avatar = nk::Avatar::new(format!("{key}/avatar"), name, 48.);
-        sample(&key, shown, t, avatar.into())
-    };
     let rows = sizes
         .iter()
         .map(|s| {
@@ -3065,6 +3154,18 @@ fn icons(m: &Model, t: &TypeScale) -> Vec<Node> {
             nk::Column::new("i/sizes", rows).gap(Space::S3).into(),
         ),
         section("i-inks", "Inks", t, inks),
+    ]
+}
+
+/// `nk::Avatar` and `nk::ImageCropper`.
+fn people(m: &Model, t: &TypeScale) -> Vec<Node> {
+    let person = |name: &str| {
+        let key = format!("i/avatar/{name}");
+        let shown = if name.is_empty() { "No name yet" } else { name };
+        let avatar = nk::Avatar::new(format!("{key}/avatar"), name, 48.);
+        sample(&key, shown, t, avatar.into())
+    };
+    vec![
         section(
             "i-avatars",
             "Avatar: the picture or, without one, the name's initials; with the mark",
@@ -3165,6 +3266,15 @@ fn icons(m: &Model, t: &TypeScale) -> Vec<Node> {
             .gap(Space::S5)
             .into(),
         ),
+        on_glass("i-avatars", t, |k| {
+            vec![
+                nk::Avatar::new(k("picture"), "Ada Lovelace", 48.)
+                    .picture(Some(AVATAR_ID))
+                    .into(),
+                nk::Avatar::new(k("initials"), "Ada Lovelace", 48.).into(),
+                nk::Avatar::new(k("none"), "", 48.).into(),
+            ]
+        }),
     ]
 }
 
@@ -4446,7 +4556,6 @@ fn focus_page(t: &TypeScale, k: &Measures) -> Vec<Node> {
                 name("Sidebar entry"),
                 "nd-preferences-system",
                 "noop",
-                k.glyph,
             )
             .width(240.)
             .shown(FixedState::Focus)
@@ -4793,7 +4902,6 @@ mod tests {
                         ("Blue".into(), nk_render::rgba(0, 128, 255, 255)),
                         ("Red".into(), nk_render::rgba(255, 0, 0, 255)),
                     ],
-                    glyph: 16.,
                     row_height: 40.,
                     list_window: None,
                     disabled_list_window: None,
@@ -4859,7 +4967,6 @@ mod tests {
                     icon_grid: &look.tokens.icon_grid(),
                     picture: &look.tokens.picture,
                     colors: &[("Blue".into(), nk_render::rgba(0, 128, 255, 255))],
-                    glyph: look.frame.icon,
                     row_height: look.tokens.row_height,
                     list_window: Some((0., 400.)),
                     disabled_list_window: Some((0., 400.)),
@@ -5123,6 +5230,12 @@ mod catalogue_tests {
             );
         }
         let made = ["Library", "Shell"];
+        let library: BTreeSet<String> = exported(
+            include_str!("../../crates/nk-library/src/lib.rs"),
+            "widgets",
+        )
+        .into_iter()
+        .collect();
         let cat = Catalogue::load().unwrap();
         for item in cat.groups.iter().flat_map(|g| &g.items) {
             // The overview is a tab view's other face, and is only seen on its page.
@@ -5132,7 +5245,10 @@ mod catalogue_tests {
             let at = PAGES.iter().position(|(id, _, _)| *id == page).unwrap();
             let layer = LAYERS[layer(at)].0;
             assert_eq!(
-                item.nk.iter().any(|n| n.starts_with("nk::assemblies::")),
+                item.nk.iter().any(|n| {
+                    let bare = n.trim_start_matches("nk::");
+                    bare.starts_with("assemblies::") || library.contains(bare)
+                }),
                 made.contains(&layer),
                 "{}: on the page {page:?} of {layer:?}",
                 item.name

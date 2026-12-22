@@ -841,7 +841,6 @@ impl Model {
                         .unwrap_or("nd-settings")
                         .trim_end_matches("-symbolic"),
                     format!("page:{}", p.id),
-                    host.look().frame.icon,
                 )
                 .selected(
                     !searching && self.selected().map(|id| top_of(id, e)) == Some(p.id.as_str()),

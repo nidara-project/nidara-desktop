@@ -3,7 +3,7 @@
 use crate::widgets::{SidebarEntry, SidebarList};
 use nk_view::{
     Align, Button, Column, Image, Ink, Key, Label, ListSource, ListView, Node, Row, RowInfo, Space,
-    Type, TypeStyle, Value, Weight, prelude::*,
+    Type, TypeScale, TypeStyle, Value, Weight, prelude::*,
 };
 
 use nk_files::{Entry, Place, PlaceKind};
@@ -20,25 +20,17 @@ pub struct PlacesSidebar<'a> {
     key: Key,
     places: &'a [Place],
     action: String,
-    glyph: f64,
     current: Option<&'a Path>,
     headings: [&'a str; 3],
 }
 
 impl<'a> PlacesSidebar<'a> {
-    /// Entries in `style` with glyphs at `glyph` (the frame's, as any sidebar's), headings in
-    /// `heading` (the caption type).
-    pub fn new(
-        key: impl Into<Key>,
-        places: &'a [Place],
-        action: impl Into<String>,
-        glyph: f64,
-    ) -> Self {
+    /// Pressing a place reports `action` with its index.
+    pub fn new(key: impl Into<Key>, places: &'a [Place], action: impl Into<String>) -> Self {
         Self {
             key: key.into(),
             places,
             action: action.into(),
-            glyph,
             current: None,
             headings: ["Places", "Bookmarks", "Drives"],
         }
@@ -74,7 +66,6 @@ impl From<PlacesSidebar<'_>> for Node {
                             &place.name,
                             icon,
                             &sidebar.action,
-                            sidebar.glyph,
                         )
                         .selected(
                             place
@@ -285,7 +276,7 @@ impl<'a> FileList<'a> {
         entries: &'a [Entry],
         changed: impl Into<String>,
         open: impl Into<String>,
-        style: TextStyle,
+        types: &TypeScale,
         row_height: f64,
     ) -> Self {
         Self {
@@ -295,7 +286,7 @@ impl<'a> FileList<'a> {
             open: open.into(),
             rows: FileRows {
                 entries,
-                style,
+                style: types.style(Type::Body, Weight::Regular),
                 zone: jiff::tz::TimeZone::system(),
                 thumbnails: None,
             },

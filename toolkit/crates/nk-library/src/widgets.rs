@@ -737,6 +737,8 @@ impl InlineFeedback {
         self
     }
 }
+/// The glyph of every sidebar entry: the header's buttons' (`header.icon`).
+const SIDEBAR_GLYPH: f64 = 16.;
 /// What a sidebar's entry says and reports.
 #[derive(Clone, Debug)]
 struct Entry {
@@ -751,12 +753,12 @@ struct Entry {
 /// Its glyph and its title, in the kit's padding (VIEW.md §13.8). The selected one is filled with
 /// the accent and drawn in the accent's foreground; a reader hears a toggle, checked when it is
 /// the page shown.
-fn sidebar_entry(key: Key, entry: Entry, glyph_size: f64) -> Node {
+fn sidebar_entry(key: Key, entry: Entry) -> Node {
     let k = |part: &str| format!("{}/{part}", key.0);
     let line = Node::row(
         k("row"),
         vec![
-            Node::icon(k("icon"), entry.glyph, glyph_size),
+            Node::icon(k("icon"), entry.glyph, SIDEBAR_GLYPH),
             Node::text(k("text"), entry.title.clone(), TypeStyle::BODY).lines(1),
         ],
     )
@@ -778,20 +780,18 @@ fn sidebar_entry(key: Key, entry: Entry, glyph_size: f64) -> Node {
 pub struct SidebarEntry {
     key: Key,
     entry: Entry,
-    glyph_size: f64,
     width: Option<f64>,
     shown: Option<FixedState>,
     enabled: bool,
     value: Option<Value>,
 }
 impl SidebarEntry {
-    /// Its glyph by `nd-` name at `glyph_size` (the frame's), `action` is reported when it is chosen.
+    /// Its glyph by `nd-` name, `action` is reported when it is chosen.
     pub fn new(
         key: impl Into<Key>,
         title: impl Into<String>,
         glyph: impl Into<String>,
         action: impl Into<String>,
-        glyph_size: f64,
     ) -> Self {
         Self {
             key: key.into(),
@@ -801,7 +801,6 @@ impl SidebarEntry {
                 action: action.into(),
                 selected: false,
             },
-            glyph_size,
             width: None,
             shown: None,
             enabled: true,
@@ -833,7 +832,7 @@ impl SidebarEntry {
 }
 impl From<SidebarEntry> for Node {
     fn from(s: SidebarEntry) -> Node {
-        let mut n = sidebar_entry(s.key, s.entry, s.glyph_size).enabled(s.enabled);
+        let mut n = sidebar_entry(s.key, s.entry).enabled(s.enabled);
         if let Some(value) = s.value {
             n = n.value(value);
         }

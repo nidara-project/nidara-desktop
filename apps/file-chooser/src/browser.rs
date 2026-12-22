@@ -764,7 +764,7 @@ impl Browser {
             entries,
             "cursor",
             "open-row",
-            body(),
+            &look.types,
             look.tokens.row_height,
         )
         .height(if self.grid {
@@ -965,7 +965,7 @@ impl Browser {
             .into(),
         );
         WindowContent {
-            sidebar: PlacesSidebar::new("chooser/places", &self.places, "place", look.frame.icon)
+            sidebar: PlacesSidebar::new("chooser/places", &self.places, "place")
                 .headings([
                     &self.strings.places,
                     &self.strings.bookmarks,

@@ -281,6 +281,8 @@ Poll `Listing` for sorted batches and keep selection by path when the snapshot c
 `nk::assemblies::PlacesSidebar`, `nk::assemblies::PathBar`, and virtualized `nk::assemblies::FileList` report snapshot indices;
 in multiple mode click replaces the selection, Ctrl+click and Space toggle, Shift+click
 extends from the anchor, and Ctrl+A selects all. Keep the cursor and anchor by path.
+`FileList` takes the `TypeScale` and picks its own type; give it `.headers(..)`, or nothing says what its
+columns are. No sidebar piece takes a glyph size: it is the kit's.
 File type icons use the application theme; places use the `nd-` interface spec.
 The date column currently uses a local calendar date in ISO order.
 `nidara-file-chooser` hosts the FileChooser portal (OpenFile, SaveFile, SaveFiles) in a separate process. Hyalo exports and

@@ -1437,9 +1437,9 @@ reference. What it does:
   its GTK4 and AppKit equivalents.
 - **The pages are in layers** (`LAYERS` in `gallery/src/pages.rs`), and a component is on one
   page, in its layer: the materials (glass, text, icons, focus), the toolkit's controls,
-  writing, content and structure, the library (`nk::assemblies`), the shell's own pieces, and
-  whole applications. `each_piece_is_in_its_layer` keeps `nk::assemblies` out of the toolkit's
-  pages.
+  writing, content and structure, the library, the shell's own pieces, and whole applications.
+  `each_piece_is_in_its_layer` holds every type `nk-library` exports, and `nk::assemblies`, to
+  the library's and the shell's pages.
 - **Glass is shown over a picture**, since it is seen by what is behind it.
 - **A status page** lists the whole catalogue (`toolkit/gallery/catalogue.json`): which
   components the kit has, which it lacks, and which surfaces use each one.
@@ -1691,9 +1691,9 @@ between sections, and the headings' ink are the kit's. Each app passes only the 
 `.search(SearchEntry)` puts a search field over them (Settings' search), in line with the
 entries and outside the scroll, so it stays while they move; what it finds is the app's to show.
 
-`nk::SidebarEntry::new(key, title, glyph, action, glyph_size).selected(..)`:
-a page a window's sidebar offers (`Gtk.StackSidebar`'s row), its glyph at the frame's glyph size
-(`WindowChromeStyle::icon`) and its title, in the kit's padding at the `sm` corner.
+`nk::SidebarEntry::new(key, title, glyph, action).selected(..)`:
+a page a window's sidebar offers (`Gtk.StackSidebar`'s row), its glyph in the one size every
+sidebar's has (the header's, `WindowChromeStyle::icon`) and its title, in the kit's padding at the `sm` corner.
 
 - **The selected entry is the accent** (owner, 2026-11-12, D1, as macOS's source list): its
   wash is `--nidara-accent`, declared to Hyalo on glass and painted by the view off it, and

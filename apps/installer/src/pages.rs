@@ -305,12 +305,12 @@ impl Page<'_> {
     }
 }
 
-pub fn decorate(look: &WindowStyle, model: &Model, page: &mut WindowContent) {
+pub fn decorate(model: &Model, page: &mut WindowContent) {
     use Step::*;
     let i = model.step.index();
     let nav = STEPS.iter().map(|step| {
         let (key, title, icon) = step.info();
-        nk::SidebarEntry::new(format!("steps/{key}"), t(title), icon, key, look.frame.icon)
+        nk::SidebarEntry::new(format!("steps/{key}"), t(title), icon, key)
             .enabled(!model.scanning() && model.available(*step))
             .selected(*step == model.step)
     });

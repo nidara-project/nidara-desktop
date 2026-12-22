@@ -76,7 +76,13 @@ impl Component for Swatch {
             let outside = [circle[0] - r, circle[1] - r, d + 2. * r, d + 2. * r];
             canvas.rounded_ring(rect(&outside), (d + 2. * r) / 2., b + r, fade(s.selected));
         } else if interaction.enabled && (interaction.hover || interaction.pressed) {
-            canvas.rounded_ring(rect(&circle), d / 2., b, fade(s.hover));
+            // Pressed, it already wears the chosen one's ink.
+            let ring = if interaction.pressed {
+                s.selected
+            } else {
+                s.hover
+            };
+            canvas.rounded_ring(rect(&circle), d / 2., b, fade(ring));
         }
         canvas.pop_clip();
     }

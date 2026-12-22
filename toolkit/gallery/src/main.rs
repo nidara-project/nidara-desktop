@@ -79,7 +79,6 @@ impl Gallery {
                 icon_grid: &look.tokens.icon_grid(),
                 picture: &look.tokens.picture,
                 colors,
-                glyph: look.frame.icon,
                 files_window: host
                     .scroll_window(&nk::assemblies::FileList::scroll_key(&model.files.key())),
                 row_height: look.tokens.row_height,

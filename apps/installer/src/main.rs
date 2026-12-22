@@ -52,8 +52,8 @@ impl WindowModel for Installer {
     fn content(&self, look: &WindowStyle) -> nk::Node {
         pages::content(look, &self.model, &self.mark)
     }
-    fn decorate(&self, look: &WindowStyle, page: &mut WindowContent) {
-        pages::decorate(look, &self.model, page);
+    fn decorate(&self, _look: &WindowStyle, page: &mut WindowContent) {
+        pages::decorate(&self.model, page);
     }
     fn close_requested(&mut self, request: nk::CloseRequest) {
         if self.model.busy() {
