@@ -277,6 +277,13 @@ impl Component for PasswordEntry {
         Some(super::editable::field_outline(cx, self.bare))
     }
 
+    fn preferred_width(&self, look: ComponentContext<'_>) -> f64 {
+        if self.bare {
+            0.
+        } else {
+            super::editable::field_width(look)
+        }
+    }
     fn frame(&self, look: ComponentContext<'_>) -> FrameSpec {
         let style = &look.tokens.entry;
         if self.bare {
@@ -532,7 +539,8 @@ impl Component for PasswordEntry {
         };
         cx.canvas.clip(rect(&clip));
         if drawn.text().is_empty() {
-            let _ = cx.canvas.layout(hint, xy, cx.ink(t.dim));
+            let ink = super::editable::placeholder_ink(cx.look, cx.interaction.enabled);
+            let _ = cx.canvas.layout(hint, xy, cx.ink(ink));
         } else {
             let _ = cx.canvas.layout(drawn, xy, cx.ink(color));
         }
@@ -660,6 +668,9 @@ impl Component for PasswordSubmit {
             .down(crate::Align::Center)
             .margin_px(t.border, t.padding_x + t.border)
     }
+    fn preferred_width(&self, look: ComponentContext<'_>) -> f64 {
+        super::editable::field_width(look)
+    }
     fn frame(&self, look: ComponentContext<'_>) -> FrameSpec {
         FrameSpec {
             least: (0., look.tokens.entry.min_height),
@@ -712,7 +723,10 @@ impl Component for SubmitButton {
             Glyph::Reveal => &t.reveal_icon,
             Glyph::Conceal => &t.conceal_icon,
         };
-        super::search::round_wash_body(cx, Node::icon(cx.key("glyph"), icon.clone(), t.icon_size))
+        super::search::round_wash_body(
+            cx,
+            Node::icon(cx.key("glyph"), icon.clone(), t.icon_size).ink(crate::Ink::Dim),
+        )
     }
     fn frame(&self, look: ComponentContext<'_>) -> FrameSpec {
         super::search::round_wash_frame(look)

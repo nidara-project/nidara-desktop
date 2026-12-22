@@ -83,6 +83,9 @@ impl Component for Search {
             .down(crate::Align::Center)
             .margin_px(t.border, t.border)
     }
+    fn preferred_width(&self, look: ComponentContext<'_>) -> f64 {
+        super::editable::field_width(look)
+    }
     fn frame(&self, look: ComponentContext<'_>) -> FrameSpec {
         FrameSpec {
             least: (0., look.tokens.entry.min_height),

@@ -589,6 +589,9 @@ impl Layouter<'_> {
             .map(|p| p.component().frame(self.look))
             .unwrap_or_default()
     }
+    fn preferred(&self, part: Option<&crate::Part>) -> f64 {
+        part.map_or(0., |p| p.component().preferred_width(self.look))
+    }
     /// Lays the view out in a `size` box at the origin; returns every node placed, in tree
     /// order. Texts whose key left the view are dropped from the cache.
     pub(crate) fn run(
@@ -627,13 +630,13 @@ impl Layouter<'_> {
         &mut self,
         body: &Node,
         width: f64,
-        f: FrameSpec,
+        (f, preferred): (FrameSpec, f64),
         previous: Option<Previous<'_>>,
     ) -> Measure {
         let c = self.measure(body, width, previous);
         let h = c.h.max(self.up(f.least.1));
         Measure {
-            w: c.w.max(self.up(f.least.0)),
+            w: c.w.max(self.up(f.least.0.max(preferred.min(width)))),
             h,
             first_line: c.first_line.map(|v| v + (h - c.h) / 2.),
             give: if f.least == (0., 0.) { c.give } else { 0. },
@@ -662,7 +665,10 @@ impl Layouter<'_> {
             Kind::Icon(i) => i.size,
             Kind::Spacer => 0.,
             Kind::Frame(p) => self.natural(&p.child),
-            Kind::Control(c) => self.natural(&c.child).max(self.control_frame(c).least.0),
+            Kind::Control(c) => self
+                .natural(&c.child)
+                .max(self.control_frame(c).least.0)
+                .max(self.preferred(c.part.as_deref())),
             Kind::Reveal(r) => self.natural(&r.child),
             Kind::Scroll(sc) => self.natural(&sc.child),
             Kind::Overlay(o) => self.natural(&o.base),
@@ -677,7 +683,9 @@ impl Layouter<'_> {
             Kind::Grid(g) => g.span(g.columns),
             Kind::Drawing(d) => {
                 let f = d.part.component().frame(self.look);
-                self.natural(&d.child).max(f.least.0)
+                self.natural(&d.child)
+                    .max(f.least.0)
+                    .max(self.preferred(Some(&d.part)))
             }
             Kind::Placeholder(_) => 0.,
             Kind::Stack(s) => {
@@ -808,7 +816,10 @@ impl Layouter<'_> {
             Kind::Drawing(d) => self.measure_frame(
                 &d.child,
                 width,
-                d.part.component().frame(self.look),
+                (
+                    d.part.component().frame(self.look),
+                    self.preferred(Some(&d.part)),
+                ),
                 prior(0),
             ),
             Kind::Text(t) => {
@@ -932,7 +943,8 @@ impl Layouter<'_> {
                 }
             }
             Kind::Control(ctl) => {
-                self.measure_frame(&ctl.child, width, self.control_frame(ctl), prior(0))
+                let frame = (self.control_frame(ctl), self.preferred(ctl.part.as_deref()));
+                self.measure_frame(&ctl.child, width, frame, prior(0))
             }
 
             Kind::Constraints(g) => {

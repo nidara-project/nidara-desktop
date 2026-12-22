@@ -2,7 +2,7 @@
 //! Match the ISO's SHA-512 crypt format in process, using the same libxcrypt
 //! interface as Settings. No shell, arguments, temporary files or logging.
 use super::i18n::tf;
-use nk::{Secret, prelude::*};
+use nk::Secret;
 use std::ffi::{CStr, c_char, c_int, c_ulong, c_void};
 
 #[link(name = "crypt")]
@@ -82,14 +82,13 @@ pub struct Field<'a> {
     pub reveal: &'a str,
     pub visible: bool,
 }
-pub fn field(f: Field, width: f64) -> nk::Node {
+pub fn field(f: Field) -> nk::Node {
     let label = [("label", f.label)];
     nk::ListRow::new(format!("{}/row", f.reveal), f.label)
         .trailing(
             nk::PasswordEntry::new(f.key, f.label, f.action)
                 .peek(tf("show", &label), tf("hide", &label), f.reveal)
-                .revealed(f.visible)
-                .width(width - 158.),
+                .revealed(f.visible),
         )
         .into()
 }

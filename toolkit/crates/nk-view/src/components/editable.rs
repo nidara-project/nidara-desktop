@@ -8,6 +8,20 @@ use unicode_segmentation::UnicodeSegmentation;
 /// A framed field's least width, in field heights: room for a few words even when it is
 /// empty, so a field at the end of a row never folds to its padding.
 pub(crate) const FIELD_LEAST: f64 = 5.;
+/// The width a framed field takes where there is room and the app says none, in field
+/// heights: a name, an address or a passphrase read without scrolling.
+const FIELD_PREFERRED: f64 = 7.5;
+pub(super) fn field_width(look: ComponentContext<'_>) -> f64 {
+    look.tokens.entry.min_height * FIELD_PREFERRED
+}
+/// What a field shows while it is empty: dimmed, and disabled with its field.
+pub(super) fn placeholder_ink(look: ComponentContext<'_>, enabled: bool) -> Color {
+    if enabled {
+        look.tokens.entry.dim
+    } else {
+        look.tokens.look.disabled
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct EditableField {
@@ -440,6 +454,9 @@ impl Component for EditableField {
         } else {
             viewport
         }
+    }
+    fn preferred_width(&self, look: ComponentContext<'_>) -> f64 {
+        if self.chrome { field_width(look) } else { 0. }
     }
     fn frame(&self, look: ComponentContext<'_>) -> FrameSpec {
         let s = &look.tokens.entry;
@@ -939,7 +956,7 @@ impl Component for EditableField {
                         viewport[0] as f32 + self.inset(viewport[2], p.measured_size().width),
                         xy.1,
                     ),
-                    cx.ink(t.dim),
+                    cx.ink(placeholder_ink(cx.look, cx.interaction.enabled)),
                 );
             }
         } else {

@@ -1777,8 +1777,15 @@ impl Node {
         self
     }
     pub(crate) fn enabled(mut self, on: bool) -> Self {
-        if let Kind::Control(c) = &mut self.kind {
-            c.enabled = on;
+        match &mut self.kind {
+            Kind::Control(c) => c.enabled = on,
+            // A password field with buttons inside is a drawing round its controls.
+            Kind::Drawing(d) => {
+                if let crate::Part::PasswordSubmit(p) = d.part.as_mut() {
+                    p.disabled = !on;
+                }
+            }
+            _ => {}
         }
         self
     }

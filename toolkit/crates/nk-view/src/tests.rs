@@ -5495,6 +5495,72 @@ fn a_disabled_slider_fades_as_one_and_no_track_shows_through_its_thumb() {
 }
 
 #[test]
+fn every_field_that_ends_a_row_takes_the_same_width_and_gives_way() {
+    let fields: [(&str, Node); 4] = [
+        ("e", crate::Entry::new("e", "Name", "noop", "").into()),
+        ("p", crate::PasswordEntry::new("p", "Key", "noop").into()),
+        (
+            "k",
+            crate::PasswordEntry::new("k", "Key", "noop")
+                .peek("Show", "Hide", "noop")
+                .into(),
+        ),
+        (
+            "s",
+            crate::SearchEntry::new("s", "Find", "noop", "", "Clear").into(),
+        ),
+    ];
+    for (key, field) in fields {
+        let row: Node = crate::ListRow::new("row", "A title of a few words to give way")
+            .trailing(field)
+            .into();
+        for (width, least, most) in [(600, 240., 240.), (300, 150., 225.)] {
+            let (s, _) = painted(&row, width, 80);
+            let w = s.rect(&key.into()).unwrap()[2];
+            assert!((least..=most).contains(&w), "{key} in {width}: {w}");
+        }
+    }
+}
+
+#[test]
+fn a_disabled_fields_hint_is_in_the_disabled_ink() {
+    for key in [false, true] {
+        let ink_of = |on: bool| {
+            let field: Node = if key {
+                crate::PasswordEntry::new("f", "Key", "noop")
+                    .placeholder("MMMM")
+                    .enabled(on)
+                    .into()
+            } else {
+                crate::Entry::new("f", "Name", "noop", "")
+                    .placeholder("MMMM")
+                    .enabled(on)
+                    .into()
+            };
+            let (_, px) = painted(&field, 240, 40);
+            px.chunks(4).map(|p| p[3]).max().unwrap()
+        };
+        assert!(ink_of(false) < ink_of(true), "password: {key}");
+    }
+    // With its buttons inside, whichever side of them it is disabled on.
+    for before in [false, true] {
+        let field = crate::PasswordEntry::new("f", "Key", "noop").placeholder("MMMM");
+        let field = if before { field.enabled(false) } else { field };
+        let field = field.peek("Show", "Hide", "peek").submit("Go", "go");
+        let field: Node = if before { field } else { field.enabled(false) }.into();
+        let (s, px) = painted(&field, 240, 40);
+        assert!(
+            px.chunks(4).all(|p| p[3] < 200),
+            "nothing at full ink: {before}"
+        );
+        // Tab reaches none of its parts.
+        let mut s = s;
+        s.key(KeyInput::Tab);
+        assert_eq!(s.focus(), None, "disabled before: {before}");
+    }
+}
+
+#[test]
 fn a_disabled_popover_button_is_in_the_disabled_ink() {
     let ink_of = |on: bool| {
         let b = crate::PopoverButton::new("t", "Date", "nd-pan-down", Node::spacer("c"))
@@ -5974,7 +6040,7 @@ fn an_entry_at_the_end_of_a_row_keeps_a_field_s_width() {
         1.,
     );
     let [_, _, w, h] = rect(&entry, "f");
-    assert_eq!(w, 5. * h, "empty, it is not folded to its padding");
+    assert_eq!(w, 7.5 * h, "empty, it is not folded to its padding");
     let password = laid(
         &row(crate::PasswordEntry::new("f", "Name", "edit").into()),
         (400., 100.),

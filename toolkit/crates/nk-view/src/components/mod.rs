@@ -354,6 +354,11 @@ pub trait Component: Any {
     fn row_width_limit(&self, _available: f64) -> f64 {
         f64::INFINITY
     }
+    /// The width it takes where there is room and nothing else says one; between it and
+    /// `frame`'s least it gives way. 0: what its content takes.
+    fn preferred_width(&self, _look: ComponentContext<'_>) -> f64 {
+        0.
+    }
     fn frame(&self, _look: ComponentContext<'_>) -> FrameSpec {
         FrameSpec::default()
     }

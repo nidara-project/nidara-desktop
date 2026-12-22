@@ -349,8 +349,8 @@ choosing reports `Value::Index` as `nk::ListBox` does). Decode at `tokens.pictur
 Use `nk::Entry::new(…).centered(style)` for a centered editable title. Give it enough
 height for the chosen type. The placeholder shares its alignment and longer text scrolls.
 
-A framed `nk::Entry` asks for five field
-heights of width (`FIELD_LEAST`, as `PasswordEntry` does), so at a row's end it never folds
+Every framed field (`Entry`, `PasswordEntry`, `SearchEntry`) prefers one width and gives way
+to a least one (`Component::preferred_width`, VIEW.md §12.2), so at a row's end it never folds
 to its padding: give a field no width of its own. A spacer takes a stack's spare room
 before any grower does: a composition that wants a grower gives its gaps fixed widths.
 Disclosure is the first new component on that interface: data comes in its constructor,

@@ -2456,9 +2456,7 @@ fn numbers(m: &Model, t: &TypeScale) -> Vec<Node> {
 fn passwords() -> Node {
     let line = |label: &str, field: nk::PasswordEntry| -> Node {
         let key = format!("e/password/{label}");
-        nk::ListRow::new(key, label)
-            .trailing(field.width(280.))
-            .into()
+        nk::ListRow::new(key, label).trailing(field).into()
     };
     let field = |key: &str| {
         nk::PasswordEntry::new(format!("e/{key}"), "Password", "noop").placeholder("Password")
@@ -2477,7 +2475,7 @@ fn passwords() -> Node {
                 "Made of glass, as the lock screen's",
                 peek(field("password-glass").submit("Unlock", "noop")).glass(),
             ),
-            line("Disabled", field("password-off").enabled(false)),
+            line("Disabled", peek(field("password-off")).enabled(false)),
         ],
     )
     .into()
@@ -3867,17 +3865,60 @@ fn entries(m: &Model, t: &TypeScale) -> Vec<Node> {
             nk::Column::new(
                 "e/states",
                 vec![
-                    field("e/empty", "").into(),
+                    field("e/empty", "").placeholder("Empty: its hint").into(),
                     field("e/text", "Nidara").into(),
                     field("e/focus", "Keyboard focus")
                         .shown(FixedState::Focus)
                         .into(),
                     field("e/disabled", "Disabled").enabled(false).into(),
+                    field("e/disabled-empty", "")
+                        .placeholder("Disabled and empty")
+                        .enabled(false)
+                        .into(),
                 ],
             )
             .gap(Space::S3)
             .into(),
         ),
+        section(
+            "entry-row",
+            "At the end of a row: every kind takes the same width, and gives way in a narrow one",
+            t,
+            nk::Column::new(
+                "e/rows",
+                vec![
+                    nk::ListRow::new("e/row/name", "Name")
+                        .trailing(field("e/row-name", "Nidara"))
+                        .into(),
+                    nk::ListRow::new("e/row/key", "Password")
+                        .trailing(
+                            nk::PasswordEntry::new("e/row-key", "Password", "noop")
+                                .placeholder("Password"),
+                        )
+                        .into(),
+                    nk::ListRow::new("e/row/find", "City")
+                        .trailing(
+                            nk::SearchEntry::new("e/row-find", "City", "noop", "", "Clear")
+                                .placeholder("Search"),
+                        )
+                        .into(),
+                ],
+            )
+            .into(),
+        ),
+        on_glass("e", t, |key| {
+            vec![
+                field(&key("text"), "Nidara").width(150.).into(),
+                field(&key("focus"), "Focus")
+                    .width(150.)
+                    .shown(FixedState::Focus)
+                    .into(),
+                field(&key("off"), "Disabled")
+                    .width(150.)
+                    .enabled(false)
+                    .into(),
+            ]
+        }),
     ]
 }
 fn search_field(m: &Model, t: &TypeScale) -> Vec<Node> {

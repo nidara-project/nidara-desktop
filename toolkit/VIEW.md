@@ -1091,6 +1091,12 @@ an app edits by itself and the kit only shows.
 
 - **A secret never enters the view.** The view is `Debug` and serializable, so `PasswordEntry`
   keeps its text apart. Its reader node is a `Password` with no text.
+- **Width.** Every framed field, a search and a password included, prefers 7.5 field heights
+  (240 px) and gives way to 5 where a row is short, so the fields of a form end up alike with
+  no measure from the app. In a stretching column it takes the column. `.width(px)` is for a
+  value of a known length (a number, a code) or a column of controls of one width.
+- **Its hint and its glyphs.** The placeholder and the buttons inside a field (clear, show,
+  submit, − and +) are in the dim ink, and in the disabled ink with their field.
 - **Focus.** A press or Tab focuses a field; a press never activates it. Enter activates the
   field's action (submit); Tab and Shift+Tab move on; Escape is the surface's.
 - **Look.** The caret is drawn while the field holds the focus, in the primary ink, 1 px wide and

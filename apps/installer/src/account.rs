@@ -196,17 +196,14 @@ fn avatar(p: &Profile, size: f64) -> Node {
         .find(|n| !n.trim().is_empty());
     nk::Avatar::new("avatar", name.map_or("", |n| n.as_str()), size).into()
 }
-fn password(p: &Profile, i: usize, width: f64) -> Node {
-    credentials::field(
-        credentials::Field {
-            key: &p.field_key(i),
-            label: [t("account.password"), t("account.confirm")][i],
-            action: ["password", "password-confirm"][i],
-            reveal: ["reveal", "repeat"][i],
-            visible: p.visible[i],
-        },
-        width,
-    )
+fn password(p: &Profile, i: usize) -> Node {
+    credentials::field(credentials::Field {
+        key: &p.field_key(i),
+        label: [t("account.password"), t("account.confirm")][i],
+        action: ["password", "password-confirm"][i],
+        reveal: ["reveal", "repeat"][i],
+        visible: p.visible[i],
+    })
 }
 pub fn view(
     look: &WindowStyle,
@@ -261,10 +258,7 @@ pub fn view(
         nodes.push(
             nk::Group::new(
                 "passwords",
-                nk::Column::new(
-                    "password-fields",
-                    vec![password(p, 0, width), password(p, 1, width)],
-                ),
+                nk::Column::new("password-fields", vec![password(p, 0), password(p, 1)]),
             )
             .width(width)
             .into(),
@@ -298,9 +292,12 @@ pub fn view(
                 .into(),
         );
     }
-    let host = nk::ListRow::new("host-row", t("account.host")).trailing(
-        nk::Entry::new("hostname", t("account.host"), "hostname", &p.hostname).width(width - 196.),
-    );
+    let host = nk::ListRow::new("host-row", t("account.host")).trailing(nk::Entry::new(
+        "hostname",
+        t("account.host"),
+        "hostname",
+        &p.hostname,
+    ));
     nodes.push(
         Node::from(
             nk::Expander::new("options", t("account.more"), "options", p.expanded).child(host),

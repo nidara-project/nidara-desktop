@@ -831,21 +831,17 @@ impl View<'_> {
     }
     fn phrase(&self) -> Vec<Node> {
         let s = self.storage;
-        let width = self.room.scale(370., 460.);
         let mut rows: Vec<Node> = PHRASE
             .iter()
             .enumerate()
             .map(|(i, &(key, label, action, reveal))| {
-                super::credentials::field(
-                    super::credentials::Field {
-                        key,
-                        label: t(label),
-                        action,
-                        reveal,
-                        visible: s.visible[i],
-                    },
-                    width,
-                )
+                super::credentials::field(super::credentials::Field {
+                    key,
+                    label: t(label),
+                    action,
+                    reveal,
+                    visible: s.visible[i],
+                })
             })
             .collect();
         let hint = tf("crypt.note", &[("keymap", self.keymap)]);
