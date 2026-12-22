@@ -11,6 +11,7 @@ mod files;
 mod hipstapaper;
 mod inspector;
 mod layer_panel;
+mod map_page;
 mod one_page;
 mod pages;
 mod plain_notes;
@@ -213,6 +214,9 @@ impl Gallery {
             return self.rebuild();
         }
         if action.starts_with("chooser-") && self.model.chooser.act(action, a.value.clone()) {
+            return self.rebuild();
+        }
+        if self.model.map.act(action, a.value.as_ref()) {
             return self.rebuild();
         }
         if action.starts_with("pop-")

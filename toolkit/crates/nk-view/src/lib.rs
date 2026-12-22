@@ -8,6 +8,9 @@
 pub mod components;
 pub use components::{ArrangementItem, ArrangementProjection};
 pub use components::{
+    CapacityInk, CapacityPart, MapLabels, MapMarker, MapPlace, MapShape, MapShapes, MapView,
+};
+pub use components::{
     DrawingAreaFrame, DrawingInput, ListSource, Painter, RowInfo, SortOrder, TableColumn, TableRow,
     TableSort, TableSource,
 };
@@ -90,7 +93,7 @@ pub use state::{
 };
 pub use tokens::{
     BadgeStyle, Bezier, ButtonStyle, CheckStyle, DisclosureStyle, DropdownStyle, EntryStyle,
-    FrameStyle, IconGridStyle, InkStyle, ListStyle, MenuStyle, Motion, NotificationStyle,
+    FrameStyle, IconGridStyle, InkStyle, ListStyle, MapStyle, MenuStyle, Motion, NotificationStyle,
     PictureGridStyle, PictureStyle, PopoverStyle, Radii, Radius, SegmentStyle, ShortcutStyle,
     SliderStyle, Space, Spacing, SwatchStyle, SwitchStyle, TileStyle, Tokens, TooltipStyle,
     TriggerStyle, Washes, parse_color,
@@ -112,14 +115,14 @@ pub mod calendar {
     pub use jiff::civil::{Date, Weekday};
 }
 pub use widgets::{
-    ActionBar, Adaptive, Arrangement, Avatar, Badge, Button, Calendar, CheckButton, ColorEditor,
-    ColorEditorLabels, ColorSwatches, Column, ComboBox, ConstraintLayout, ControlArea,
+    ActionBar, Adaptive, Arrangement, Avatar, Badge, Button, Calendar, CapacityBar, CheckButton,
+    ColorEditor, ColorEditorLabels, ColorSwatches, Column, ComboBox, ConstraintLayout, ControlArea,
     ControlRange, CountBadge, Crop, DeckPage, DrawingArea, DropDown, EmptyState, Entry, EntryState,
     EntryText, Expander, FlowBox, FontButton, Frame, Grid, Group, Image, ImageCropper,
-    InlineFeedback, Label, LevelBar, Link, ListBox, ListBoxOption, ListRow, ListView, MenuButton,
-    MenuItem, MenuSeparator, NavigationPage, NavigationStack, NumberField, Overlay, PageDeck,
-    Paned, PasswordEntry, Picture, PictureGrid, Placeholder, PopoverButton, ProgressBar, Revealer,
-    Row, Scroll, SearchEntry, Section, SegmentedControl, Separator, Shape, ShortcutHint,
+    InlineFeedback, Label, LevelBar, Link, ListBox, ListBoxOption, ListRow, ListView, Map,
+    MenuButton, MenuItem, MenuSeparator, NavigationPage, NavigationStack, NumberField, Overlay,
+    PageDeck, Paned, PasswordEntry, Picture, PictureGrid, Placeholder, PopoverButton, ProgressBar,
+    Revealer, Row, Scroll, SearchEntry, Section, SegmentedControl, Separator, Shape, ShortcutHint,
     SidebarEntry, SidebarList, Slider, SliderEnd, SliderRange, Spacer, Spinner, Switch, Tab,
     TabButton, TabView, Table, TextView, TimeField, Toast, ToastOverlay, Widget, hand_over,
     prelude,
@@ -162,6 +165,8 @@ mod host_dispatch_tests;
 #[cfg(test)]
 mod long_list_tests;
 
+#[cfg(test)]
+mod map_tests;
 #[cfg(test)]
 mod painted_tests;
 

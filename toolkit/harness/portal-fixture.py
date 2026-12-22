@@ -36,7 +36,7 @@ def call(connection, sender, path, interface, method, params, invocation):
         return
     invocation.return_value(GLib.Variant('(a{sa{sv}})', ({
         'org.freedesktop.appearance': {'accent-color': GLib.Variant('(ddd)', (0., 136/255, 1.)),
-                                     'color-scheme': GLib.Variant('u', 1), 'reduced-motion': GLib.Variant('u', 2)},
+                                     'color-scheme': GLib.Variant('u', 2 if os.environ.get('NK_HARNESS_SCHEME') == 'light' else 1), 'reduced-motion': GLib.Variant('u', 2)},
         'org.nidara.appearance': {'reduce-transparency': GLib.Variant('b', False),
                                   'window-background': GLib.Variant('s', 'opaque')},
         'org.gnome.desktop.interface': {'font-name': GLib.Variant('s', 'Noto Sans 11'),

@@ -89,6 +89,7 @@ pub fn page(t: &TypeScale) -> Vec<Node> {
                 "tt/field-col",
                 vec![
                     nk::Entry::new("tt/name", "Playlist name", "noop", String::new())
+                        .placeholder("Playlist name")
                         .tooltip("Up to 40 characters")
                         .into(),
                     nk::Button::new("tt/sync", "Sync library", "noop", body.clone())

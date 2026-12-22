@@ -111,6 +111,7 @@ pub fn page(week: usize, t: &TypeScale) -> Vec<Node> {
     let note = |key: &str, text: &str| -> Node {
         nk::Label::new(key, text, t.style(Type::Body, Weight::Regular))
             .ink(Ink::Secondary)
+            .wrap()
             .into()
     };
     let days = WEEKS[week];

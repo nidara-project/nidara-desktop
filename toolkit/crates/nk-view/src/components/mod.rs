@@ -81,9 +81,11 @@ pub use empty_state::{EmptyArt, EmptyState};
 pub(crate) use spinner::phase as spinner_phase;
 mod button;
 pub(crate) mod calendar;
+mod capacity_bar;
 mod check;
 mod color_plane;
 mod cropper;
+mod map;
 mod painted;
 mod picture;
 mod picture_grid;
@@ -99,6 +101,9 @@ mod tabs;
 mod window_chooser;
 pub use badge::Badge;
 pub use button::{Button, ButtonAppearance};
+#[cfg(test)]
+pub(crate) use capacity_bar::spans as capacity_spans;
+pub use capacity_bar::{CapacityBar, CapacityDot, CapacityInk, CapacityPart, CapacityTrack};
 pub use check::Check;
 pub use color_plane::{ColorPlane, Hsv};
 pub use combo_box::{ComboArrow, ComboBox};
@@ -109,6 +114,10 @@ pub use cropper::{Crop, CropArea, Cropper};
 pub(crate) use level_bar::Level;
 pub use level_bar::{LevelBar, LevelMarks};
 pub use link::Link;
+pub use map::{
+    MapArea, MapFrame, MapLabels, MapMarker, MapMove, MapPlace, MapShape, MapShapes, MapTool,
+    MapTools, MapView,
+};
 pub use painted::{DrawingAreaFrame, DrawingInput, Painted, Painter};
 pub use paned::Divider;
 pub use picture::Picture;
@@ -256,6 +265,10 @@ pub struct Input<'a> {
     pub effects: &'a mut Outcome,
     pub context: Option<Read<'a>>,
     pub(crate) capture_origin: Option<(f64, f64)>,
+    /// The instant laid out last: what a component that moves by itself measures from.
+    pub now: std::time::Instant,
+    /// Reduced motion: nothing glides.
+    pub reduced: bool,
 }
 /// What a group needs from the previous layout, before bodies are expanded.
 /// The group and page keys survive changes to the source and focus node keys.
@@ -629,6 +642,13 @@ pub enum Part {
     FlowBox(FlowBox),
     CountBadge(CountBadge),
     ControlArea(ControlArea),
+    Map(MapFrame),
+    MapArea(MapArea),
+    MapTools(MapTools),
+    MapTool(MapTool),
+    CapacityBar(CapacityBar),
+    CapacityTrack(CapacityTrack),
+    CapacityDot(CapacityDot),
 }
 impl Part {
     pub fn configured(&self, property: Configure) -> Self {
@@ -709,6 +729,13 @@ impl Part {
             Self::FlowBox(c) => c,
             Self::CountBadge(c) => c,
             Self::ControlArea(c) => c,
+            Self::Map(c) => c,
+            Self::MapArea(c) => c,
+            Self::MapTools(c) => c,
+            Self::MapTool(c) => c,
+            Self::CapacityBar(c) => c,
+            Self::CapacityTrack(c) => c,
+            Self::CapacityDot(c) => c,
         }
     }
 }
@@ -798,6 +825,8 @@ impl StateStore {
             effects,
             context: None,
             capture_origin: None,
+            now: std::time::Instant::now(),
+            reduced: false,
         });
     }
     pub fn input_context(
@@ -806,6 +835,7 @@ impl StateStore {
         effects: &mut Outcome,
         context: Read<'_>,
         capture_origin: Option<(f64, f64)>,
+        (now, reduced): (std::time::Instant, bool),
         f: impl FnOnce(&mut Input<'_>),
     ) {
         let state = self
@@ -817,6 +847,8 @@ impl StateStore {
             effects,
             context: Some(context),
             capture_origin,
+            now,
+            reduced,
         });
     }
     pub fn cancel(&mut self, key: &Key) {

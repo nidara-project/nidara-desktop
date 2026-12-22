@@ -435,6 +435,8 @@ pub struct SliderStyle {
     pub track: f64,
     pub thumb_radius: f64,
     pub fill_opacity: f64,
+    /// Of the track, the fill and the thumb while it takes no input.
+    pub disabled_opacity: f64,
     pub page_steps: f64,
 }
 
@@ -454,9 +456,11 @@ pub(crate) fn slider_from(range: &Value) -> Result<SliderStyle, String> {
         track: n("track")?,
         thumb_radius: n("thumbRadius")?,
         fill_opacity: n("fillOpacity")?,
+        disabled_opacity: n("disabledOpacity")?,
         page_steps: n("pageSteps")?,
     };
     if style.fill_opacity > 1.
+        || style.disabled_opacity > 1.
         || style.icon_opacity > 1.
         || style.thumb_radius <= 0.
         || style.width <= 2. * style.thumb_radius
@@ -933,6 +937,17 @@ pub struct StatusStyle {
     pub level_track: Color,
     pub level_warning: Color,
     pub level_critical: Color,
+    /// `nk::CapacityBar`: its height and most rounded corner, the room between parts and the
+    /// least a part is wide, the free room's hatching, a legend's dot, and how strong the
+    /// colour of an ordinary part is.
+    pub capacity_thickness: f64,
+    pub capacity_radius: f64,
+    pub capacity_gap: f64,
+    pub capacity_least: f64,
+    pub capacity_hatch: f64,
+    pub capacity_hatch_width: f64,
+    pub capacity_dot: f64,
+    pub capacity_neutral: f64,
     /// `nk::InlineFeedback`: its glyph's size and gap, the most lines its words wrap to, and
     /// its glyphs for a note and for a warning or an error.
     pub feedback_icon: f64,
@@ -1001,6 +1016,15 @@ pub fn status_from(component: &Value, set: &Value) -> Result<StatusStyle, String
         level_track: colour_in("level", "track")?,
         level_warning: colour_in("level", "warning")?,
         level_critical: colour_in("level", "critical")?,
+        capacity_thickness: n("capacity", "thickness")?,
+        capacity_radius: n("capacity", "radius")?,
+        capacity_gap: n("capacity", "gap")?,
+        capacity_least: n("capacity", "minPart")?,
+        // The hatching is drawn a step at a time: never none.
+        capacity_hatch: n("capacity", "hatch")?.max(1.),
+        capacity_hatch_width: n("capacity", "hatchWidth")?,
+        capacity_dot: n("capacity", "dot")?,
+        capacity_neutral: n("capacity", "neutralOpacity")?.min(1.),
         feedback_icon: n("feedback", "iconSize")?,
         feedback_gap: n("feedback", "gap")?,
         feedback_lines: (n("feedback", "lines")? as usize).max(1),
@@ -1207,6 +1231,71 @@ pub fn cropper_from(component: &Value) -> Result<CropperStyle, String> {
         edge: colour("edge")?,
         edge_width: n("edgeWidth")?,
         key_step: n("keyStep")?,
+    })
+}
+
+/// The map's (`components.json` `map`, from `toolkit/tokens/map.json`): `nk::Map`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MapStyle {
+    pub min_width: f64,
+    pub min_height: f64,
+    pub sea: Color,
+    pub land: Color,
+    pub hover: Color,
+    pub border: Color,
+    pub border_width: f64,
+    /// What a name or a button over the map lies on.
+    pub plate: Color,
+    pub plate_edge: Color,
+    pub plate_edge_width: f64,
+    pub marker: f64,
+    pub marker_ring: f64,
+    pub halo: f64,
+    pub halo_opacity: f64,
+    pub button: f64,
+    pub glyph: f64,
+    pub inset: f64,
+    /// Times closer, one press of a button or a key.
+    pub step: f64,
+    /// The share of the map an arrow moves it.
+    pub key_step: f64,
+    /// The closest it goes, in times the whole world's size.
+    pub max_zoom: f64,
+}
+pub fn map_from(component: &Value) -> Result<MapStyle, String> {
+    let n = |k: &str| {
+        component[k]
+            .as_f64()
+            .filter(|v| v.is_finite() && *v > 0.)
+            .ok_or_else(|| format!("map: no {k}"))
+    };
+    let colour = |k: &str| {
+        component[k]
+            .as_str()
+            .ok_or_else(|| format!("map: no {k}"))
+            .and_then(parse_color)
+    };
+    Ok(MapStyle {
+        min_width: n("minWidth")?,
+        min_height: n("minHeight")?,
+        sea: colour("sea")?,
+        land: colour("land")?,
+        hover: colour("hover")?,
+        border: colour("border")?,
+        border_width: n("borderWidth")?,
+        plate: colour("plate")?,
+        plate_edge: colour("plateEdge")?,
+        plate_edge_width: n("plateEdgeWidth")?,
+        marker: n("marker")?,
+        marker_ring: n("markerRing")?,
+        halo: n("halo")?,
+        halo_opacity: n("haloOpacity")?,
+        button: n("button")?,
+        glyph: n("glyph")?,
+        inset: n("inset")?,
+        step: n("step")?,
+        key_step: n("keyStep")?,
+        max_zoom: n("maxZoom")?,
     })
 }
 
@@ -1906,6 +1995,8 @@ pub struct Tokens {
     pub chooser: ChooserStyle,
     /// The image cropper's (`toolkit/tokens/cropper.json`).
     pub cropper: CropperStyle,
+    /// The map's (`toolkit/tokens/map.json`).
+    pub map: MapStyle,
     /// The colour editor's (`toolkit/tokens/color.json`).
     pub color: ColorStyle,
     pub check: CheckStyle,

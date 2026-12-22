@@ -35,6 +35,8 @@ cargo build --manifest-path toolkit/Cargo.toml -p nk-gallery --features visual-i
 scripts/dev/inspect-gallery --kit
 ```
 
+`NK_HARNESS_SCHEME=light` runs any mode in the light appearance (dark until then).
+
 The feature is off by default. Only the synthetic fixtures emit geometry.
 The trace includes stable fixture keys, parent and scroll indices, rectangles,
 clips, visibility, focus and outline bounds. Keep keys free of personal data.

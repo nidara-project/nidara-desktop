@@ -1162,7 +1162,7 @@ impl Node {
             k("row"),
             vec![
                 Self::icon(k("icon"), entry.glyph, glyph_size),
-                Self::text(k("text"), entry.title.clone(), entry.style),
+                Self::text(k("text"), entry.title.clone(), entry.style).lines(1),
             ],
         )
         .gap(Space::S2)
@@ -1897,6 +1897,13 @@ impl Node {
     pub(crate) fn keys_only(mut self) -> Self {
         if let Kind::Control(c) = &mut self.kind {
             c.pointer = false;
+        }
+        self
+    }
+    /// The component a control is.
+    pub(crate) fn part(mut self, part: crate::Part) -> Self {
+        if let Kind::Control(c) = &mut self.kind {
+            c.part = Some(Box::new(part));
         }
         self
     }

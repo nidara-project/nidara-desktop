@@ -116,6 +116,7 @@ const tooltip = JSON.parse(readFileSync(join(repo, "toolkit/tokens/tooltip.json"
 const popover = JSON.parse(readFileSync(join(repo, "toolkit/tokens/popover.json"), "utf8"))
 const chooser = JSON.parse(readFileSync(join(repo, "toolkit/tokens/chooser.json"), "utf8"))
 const cropper = JSON.parse(readFileSync(join(repo, "toolkit/tokens/cropper.json"), "utf8"))
+const map = JSON.parse(readFileSync(join(repo, "toolkit/tokens/map.json"), "utf8"))
 const color = JSON.parse(readFileSync(join(repo, "toolkit/tokens/color.json"), "utf8"))
 const check = JSON.parse(readFileSync(join(repo, "toolkit/tokens/check.json"), "utf8"))
 const wallpaper = JSON.parse(readFileSync(join(repo, "toolkit/tokens/wallpaper.json"), "utf8"))
@@ -184,6 +185,7 @@ for (const dark of [true, false])
             popover: variantFor(popover, dark, reduceTransparency),
             chooser: variantFor(chooser, dark, reduceTransparency),
             cropper: variantFor(cropper, dark, reduceTransparency),
+            map: variantFor(map, dark, reduceTransparency),
             color: variantFor(color, dark, reduceTransparency),
             check: variantFor(check, dark, reduceTransparency),
             rows: variantFor(rows, dark, reduceTransparency),
