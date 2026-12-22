@@ -157,6 +157,8 @@ mod tests {
         let mut data = exported();
         data["variants"][0]["pieces"]["panel"][0]["tone"]["wash"] = serde_json::json!([0, 0, 0, 0]);
         assert!(PanelMaterial::load(&data, "panel", true, false).is_err());
-        assert!(PanelMaterial::load(&serde_json::json!({"TONES":{}}), "panel", true, false).is_err());
+        assert!(
+            PanelMaterial::load(&serde_json::json!({"TONES":{}}), "panel", true, false).is_err()
+        );
     }
 }
