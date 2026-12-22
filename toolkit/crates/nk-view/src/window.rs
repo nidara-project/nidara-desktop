@@ -498,6 +498,11 @@ impl Window {
         self.page_fills_window = fill;
         self.lay(Instant::now());
     }
+    /// `set_page_fills_window`, as the window is made.
+    pub fn with_full_page(mut self) -> Self {
+        self.page_fills_window = true;
+        self
+    }
     /// Change the window's layout in place, when it is an `L`, and place the page again.
     pub fn edit_layout<L: WindowLayout>(&mut self, edit: impl FnOnce(&mut L)) {
         let Some(layout) = &mut self.layout else {

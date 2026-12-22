@@ -4,10 +4,7 @@
 //! are. Its model gives the tree and what a press means; the kit does the rest. On a thread
 //! and a connection of its own, as the one-page window is.
 use nk::layer::{Edges, KeyboardMode, ShellSurfaceLevel, ShellSurfacePlacement, ShellSurfaceSpec};
-use nk::{
-    Activated, Node, Padding, ShellSurfaceModel, ShellSurfaceOptions, Space, Type, Weight,
-    WindowStyle,
-};
+use nk::{Activated, Node, Padding, ShellSurfaceModel, ShellSurfaceOptions, Space, WindowStyle};
 
 struct Panel {
     presses: u32,
@@ -15,8 +12,7 @@ struct Panel {
 }
 
 impl ShellSurfaceModel for Panel {
-    fn content(&self, look: &WindowStyle) -> Node {
-        let body = look.types.style(Type::Body, Weight::Regular);
+    fn content(&self, _: &WindowStyle) -> Node {
         let said = match self.presses {
             0 => "Not pressed yet.".to_string(),
             1 => "Pressed once.".to_string(),
@@ -34,11 +30,10 @@ impl ShellSurfaceModel for Panel {
                         "layer-panel/about",
                         "A panel on a layer surface: its model gives the tree, the kit lays it \
                      out, routes the pointer and keys, and tells the reader.",
-                        body.clone(),
                     )
                     .lines(3)
                     .into(),
-                    nk::Label::new("layer-panel/count", said, body.clone()).into(),
+                    nk::Label::new("layer-panel/count", said).into(),
                     nk::Row::new(
                         "layer-panel/buttons",
                         vec![

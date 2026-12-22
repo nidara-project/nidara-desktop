@@ -280,7 +280,8 @@ impl Editor {
             nk::Row::new(
                 format!("{key}/row"),
                 vec![
-                    nk::Label::new(format!("{key}/t"), t, style.clone())
+                    nk::Label::new(format!("{key}/t"), t)
+                        .style(style.clone())
                         .lines(1)
                         .into(),
                 ],
@@ -407,7 +408,8 @@ impl Editor {
         let mut column: Vec<Node> = vec![nk::Scroll::new(SCROLL, content).grow().into()];
         if !self.error.is_empty() {
             column.push(
-                nk::Label::new("e:err", self.error_text(look), style.clone())
+                nk::Label::new("e:err", self.error_text(look))
+                    .style(style.clone())
                     .lines(2)
                     .reserve(2)
                     .into(),
@@ -442,23 +444,21 @@ impl Editor {
                     name.clone()
                 };
                 let mut lines: Vec<Node> = vec![
-                    nk::Label::new(format!("{key}/t"), shown, style.clone())
+                    nk::Label::new(format!("{key}/t"), shown)
+                        .style(style.clone())
                         .lines(1)
                         .into(),
                 ];
                 if !fits {
                     lines.push(
-                        nk::Label::new(
-                            format!("{key}/why"),
-                            Self::full_text(look),
-                            TextStyle {
+                        nk::Label::new(format!("{key}/why"), Self::full_text(look))
+                            .style(TextStyle {
                                 size: 10.,
                                 ..base.clone()
-                            },
-                        )
-                        .lines(1)
-                        .ink(Ink::Dim)
-                        .into(),
+                            })
+                            .lines(1)
+                            .ink(Ink::Dim)
+                            .into(),
                     );
                 }
                 rows.push(

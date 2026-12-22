@@ -177,7 +177,9 @@ impl From<NotificationCard<'_>> for Node {
         let pane = k("pane");
         let expanded = c.more.as_ref().is_some_and(|(open, _)| *open);
         let hero = c.hero.filter(|_| expanded);
-        let age = Label::new(k("age"), c.age.clone(), c.text(s.age, 400.)).ink(Ink::Dim);
+        let age = Label::new(k("age"), c.age.clone())
+            .style(c.text(s.age, 400.))
+            .ink(Ink::Dim);
         let age: Node = match &c.more {
             Some((open, action)) => Overlay::new(k("when"), age.hidden_with(pane.clone()))
                 .layer(
@@ -200,7 +202,8 @@ impl From<NotificationCard<'_>> for Node {
             None => age.into(),
         };
         let mut head: Vec<Node> = vec![
-            Label::new(k("title"), c.title.clone(), c.text(s.title, s.title_weight))
+            Label::new(k("title"), c.title.clone())
+                .style(c.text(s.title, s.title_weight))
                 .lines(1)
                 .grow()
                 .into(),
@@ -208,7 +211,8 @@ impl From<NotificationCard<'_>> for Node {
         ];
         if let Some(n) = c.count {
             head.push(
-                Label::new(k("count"), n.to_string(), c.text(s.count, s.count_weight))
+                Label::new(k("count"), n.to_string())
+                    .style(c.text(s.count, s.count_weight))
                     .ink(Ink::Secondary)
                     .into(),
             );
@@ -221,7 +225,8 @@ impl From<NotificationCard<'_>> for Node {
         ];
         if !c.body.is_empty() {
             text.push(
-                Label::new(k("body"), c.body.clone(), c.text(s.body, 400.))
+                Label::new(k("body"), c.body.clone())
+                    .style(c.text(s.body, 400.))
                     .lines(if expanded {
                         s.lines_open
                     } else {
@@ -246,13 +251,10 @@ impl From<NotificationCard<'_>> for Node {
                             Row::new(
                                 format!("{key}/pad"),
                                 vec![
-                                    Label::new(
-                                        format!("{key}/text"),
-                                        a.label.clone(),
-                                        c.text(s.action, 400.),
-                                    )
-                                    .lines(1)
-                                    .into(),
+                                    Label::new(format!("{key}/text"), a.label.clone())
+                                        .style(c.text(s.action, 400.))
+                                        .lines(1)
+                                        .into(),
                                 ],
                             )
                             .padding(Padding::symmetric(Space::S1, Space::S3)),
@@ -270,7 +272,8 @@ impl From<NotificationCard<'_>> for Node {
         }
         if !c.error.is_empty() {
             text.push(
-                Label::new(k("error"), c.error.clone(), c.text(s.error, 400.))
+                Label::new(k("error"), c.error.clone())
+                    .style(c.text(s.error, 400.))
                     .lines(s.lines_error)
                     .into(),
             );

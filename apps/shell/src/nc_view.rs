@@ -241,13 +241,10 @@ impl View {
                             nk::Row::new(
                                 "empty/pad",
                                 vec![
-                                    nk::Label::new(
-                                        "empty/text",
-                                        &m.strings.empty,
-                                        m.types.style(nk::Type::Small, nk::Weight::Regular),
-                                    )
-                                    .ink(Ink::Secondary)
-                                    .into(),
+                                    nk::Label::new("empty/text", &m.strings.empty)
+                                        .style(nk::Type::Small)
+                                        .ink(Ink::Secondary)
+                                        .into(),
                                 ],
                             )
                             .padding(Padding::symmetric(Space::S2, Space::S8)),
@@ -311,7 +308,7 @@ impl View {
                 let header = format!("g:{key}/header");
                 let h = height(&header, 40.);
                 let node = if near(y, h) {
-                    self.group_header(key, list_of, m)
+                    self.group_header(key, list_of)
                 } else {
                     nk::Placeholder::new(header, h).into()
                 };
@@ -371,14 +368,11 @@ impl View {
                 nk::Row::new(
                     "error/row",
                     vec![
-                        nk::Label::new(
-                            "error",
-                            m.error,
-                            m.types.style(nk::Type::Caption, nk::Weight::Regular),
-                        )
-                        .lines(2)
-                        .ink(Ink::Secondary)
-                        .into(),
+                        nk::Label::new("error", m.error)
+                            .style(nk::Type::Caption)
+                            .lines(2)
+                            .ink(Ink::Secondary)
+                            .into(),
                     ],
                 )
                 .justify(nk::Justify::Center)
@@ -400,12 +394,9 @@ impl View {
                                 nk::Row::new(
                                     "clear/pad",
                                     vec![
-                                        nk::Label::new(
-                                            "clear/text",
-                                            &m.strings.clear_all,
-                                            m.types.style(nk::Type::Small, nk::Weight::Regular),
-                                        )
-                                        .into(),
+                                        nk::Label::new("clear/text", &m.strings.clear_all)
+                                            .style(nk::Type::Small)
+                                            .into(),
                                     ],
                                 )
                                 .padding(Padding::symmetric(Space::S2, Space::S8)),
@@ -446,7 +437,6 @@ impl View {
     }
 
     fn calendar(&self, m: &Model<'_>) -> Node {
-        let body = m.types.style(nk::Type::Small, nk::Weight::Regular);
         let nav = |key: &str, name: &str, icon: &str| {
             nk::Button::with_child(
                 format!("cal/{key}"),
@@ -462,13 +452,10 @@ impl View {
         let header = nk::Row::new(
             "cal/header",
             vec![
-                nk::Label::new(
-                    "cal/month",
-                    m.month_name,
-                    m.types.style(nk::Type::Subtitle, nk::Weight::Bold),
-                )
-                .grow()
-                .into(),
+                nk::Label::new("cal/month", m.month_name)
+                    .style((nk::Type::Subtitle, nk::Weight::Bold))
+                    .grow()
+                    .into(),
                 nav(
                     "previous",
                     &crate::i18n::text("shell.nc.previous-month"),
@@ -482,12 +469,9 @@ impl View {
                     nk::Row::new(
                         "cal/today/pad",
                         vec![
-                            nk::Label::new(
-                                "cal/today/text",
-                                crate::i18n::text("shell.nc.today"),
-                                body.clone(),
-                            )
-                            .into(),
+                            nk::Label::new("cal/today/text", crate::i18n::text("shell.nc.today"))
+                                .style(nk::Type::Small)
+                                .into(),
                         ],
                     )
                     .padding(Padding::symmetric(Space::S1, Space::S2)),
@@ -514,7 +498,7 @@ impl View {
                 Align::Center,
                 Align::Center,
                 Padding::default(),
-                nk::Label::new(key, label, body.clone()).ink(ink),
+                nk::Label::new(key, label).style(nk::Type::Small).ink(ink),
             )
             .grow()
         };
@@ -568,7 +552,7 @@ impl View {
         .into()
     }
 
-    fn group_header(&self, key: &str, list: &[&Banner], m: &Model<'_>) -> Node {
+    fn group_header(&self, key: &str, list: &[&Banner]) -> Node {
         let name = list[0].notice.app_name.clone();
         let pane = format!("g:{key}/header");
         nk::Frame::new(
@@ -584,21 +568,15 @@ impl View {
                 nk::Row::new(
                     format!("g:{key}/row"),
                     vec![
-                        nk::Label::new(
-                            format!("g:{key}/name"),
-                            name,
-                            m.types.style(nk::Type::Small, nk::Weight::Bold),
-                        )
-                        .lines(1)
-                        .grow()
-                        .into(),
-                        nk::Label::new(
-                            format!("g:{key}/count"),
-                            list.len().to_string(),
-                            m.types.style(nk::Type::Mini, nk::Weight::Semibold),
-                        )
-                        .ink(Ink::Secondary)
-                        .into(),
+                        nk::Label::new(format!("g:{key}/name"), name)
+                            .style((nk::Type::Small, nk::Weight::Bold))
+                            .lines(1)
+                            .grow()
+                            .into(),
+                        nk::Label::new(format!("g:{key}/count"), list.len().to_string())
+                            .style((nk::Type::Mini, nk::Weight::Semibold))
+                            .ink(Ink::Secondary)
+                            .into(),
                         nk::Button::with_child(
                             format!("g:{key}/clear"),
                             crate::i18n::format(

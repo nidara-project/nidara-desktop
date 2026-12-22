@@ -418,23 +418,20 @@ pub fn now() -> i64 {
 }
 
 /// The Clock subpage's head: the bar's clock as it will read, ticking, and what it is.
-pub fn preview_rows(text: &str, types: &TypeScale, e: &Exports) -> Result<Node, String> {
+pub fn preview_rows(text: &str, e: &Exports) -> Result<Node, String> {
     Ok(nk::Group::new(
         "bar/clock/preview",
         nk::Column::new(
             "bar/clock/preview/rows",
             vec![
-                nk::Label::new(
-                    "bar/clock/preview/text",
-                    text,
-                    types.style(Type::Title3, Weight::Medium),
-                )
-                .into(),
+                nk::Label::new("bar/clock/preview/text", text)
+                    .style((Type::Title3, Weight::Medium))
+                    .into(),
                 nk::Label::new(
                     "bar/clock/preview/caption",
                     e.text("settings.region.preview")?,
-                    types.style(Type::Small, Weight::Regular),
                 )
+                .style(Type::Small)
                 .ink(nk::Ink::Dim)
                 .into(),
             ],

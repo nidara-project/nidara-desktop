@@ -106,12 +106,8 @@ impl Chooser {
 }
 
 pub fn page(m: &Chooser, t: &TypeScale) -> Vec<Node> {
-    let body = t.style(Type::Body, Weight::Regular);
     let note = |key: &str, text: &str| -> Node {
-        nk::Label::new(key, text, body.clone())
-            .ink(Ink::Secondary)
-            .wrap()
-            .into()
+        nk::Label::new(key, text).ink(Ink::Secondary).wrap().into()
     };
     let windows = WINDOWS
         .iter()
@@ -143,7 +139,7 @@ pub fn page(m: &Chooser, t: &TypeScale) -> Vec<Node> {
                         .columns(3),
                     )
                     .into(),
-                    nk::Label::new("chooser/chosen", chosen, body.clone()).into(),
+                    nk::Label::new("chooser/chosen", chosen).into(),
                     note(
                         "chooser/note",
                         "Each window is its picture over its title. The dock shows this in a \
@@ -195,7 +191,6 @@ pub fn page(m: &Chooser, t: &TypeScale) -> Vec<Node> {
                                 m.shared.map_or("Nothing shared yet".to_owned(), |n| {
                                     format!("Shared {}", WINDOWS[n].0)
                                 }),
-                                body.clone(),
                             )
                             .into(),
                         ],
@@ -240,10 +235,7 @@ pub fn page(m: &Chooser, t: &TypeScale) -> Vec<Node> {
 /// Shapes, a progress bar and a count placed over a picture: the drawing page's.
 pub fn marks_section(t: &TypeScale) -> Node {
     let note = |key: &str, text: &str| -> Node {
-        nk::Label::new(key, text, t.style(Type::Body, Weight::Regular))
-            .ink(Ink::Secondary)
-            .wrap()
-            .into()
+        nk::Label::new(key, text).ink(Ink::Secondary).wrap().into()
     };
     crate::pages::section(
         "chooser-marks",

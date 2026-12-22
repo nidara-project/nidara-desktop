@@ -237,7 +237,7 @@ struct Screen<'a> {
 }
 impl Screen<'_> {
     fn label(&self, key: &str, text: impl Into<String>, ty: Type) -> nk::Label {
-        nk::Label::new(key, text, self.look.types.style(ty, Weight::Regular))
+        nk::Label::new(key, text).style(self.look.types.style(ty, Weight::Regular))
     }
     fn button(&self, key: &str, text: &str) -> nk::Button {
         nk::Button::new(key, text, key)
@@ -325,12 +325,9 @@ impl Screen<'_> {
             Some(End::Failed(what, _)) => t(what).into(),
         };
         vec![
-            nk::Label::new(
-                "title",
-                t("details"),
-                self.look.types.style(Type::Title1, Weight::Semibold),
-            )
-            .into(),
+            nk::Label::new("title", t("details"))
+                .style((Type::Title1, Weight::Semibold))
+                .into(),
             self.label(
                 "device",
                 format!(
@@ -415,13 +412,10 @@ impl Screen<'_> {
         };
         let mut nodes = vec![
             icon,
-            nk::Label::new(
-                "heading",
-                title,
-                self.look.types.style(Type::Title1, Weight::Semibold),
-            )
-            .margin_resolved(10., 0., 0., 0.)
-            .into(),
+            nk::Label::new("heading", title)
+                .style((Type::Title1, Weight::Semibold))
+                .margin_resolved(10., 0., 0., 0.)
+                .into(),
             self.label("phase", t(phase), Type::Body)
                 .ink(Ink::Secondary)
                 .wrap()
@@ -434,14 +428,15 @@ impl Screen<'_> {
                 nk::Column::new(
                     "advice-box",
                     vec![
-                        nk::Label::new("advice", t(advice), {
-                            let mut style = self.look.types.style(Type::Small, Weight::Regular);
-                            style.alignment = nk_text::Alignment::Center;
-                            style
-                        })
-                        .ink(Ink::Secondary)
-                        .wrap()
-                        .into(),
+                        nk::Label::new("advice", t(advice))
+                            .style({
+                                let mut style = self.look.types.style(Type::Small, Weight::Regular);
+                                style.alignment = nk_text::Alignment::Center;
+                                style
+                            })
+                            .ink(Ink::Secondary)
+                            .wrap()
+                            .into(),
                     ],
                 )
                 .align(Align::Center)

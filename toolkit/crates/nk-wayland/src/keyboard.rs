@@ -19,6 +19,45 @@ pub struct Key {
     pub ctrl: bool,
     pub alt: bool,
 }
+impl Key {
+    /// Whether this press is `accelerator`, in GTK's syntax (`<Control>s`, `<Control><Shift>n`,
+    /// `F1`; shortcuts that do the same separated by spaces). A letter is the same with and
+    /// without Shift or Caps Lock, so Shift counts only as it is written; for a sign that Shift
+    /// itself makes (`<Control>question`) it does not have to be written.
+    pub fn matches(&self, accelerator: &str) -> bool {
+        accelerator
+            .split_whitespace()
+            .any(|one| self.is_one(one).unwrap_or(false))
+    }
+    /// None when `one` is not an accelerator.
+    fn is_one(&self, one: &str) -> Option<bool> {
+        let (mut ctrl, mut alt, mut shift, mut rest) = (false, false, false, one);
+        while let Some(after) = rest.strip_prefix('<') {
+            let (name, tail) = after.split_once('>')?;
+            match name.to_ascii_lowercase().as_str() {
+                "control" | "ctrl" | "ctl" | "primary" => ctrl = true,
+                "alt" | "mod1" => alt = true,
+                "shift" => shift = true,
+                // Super's shortcuts are the desktop's, never an app's.
+                _ => return None,
+            }
+            rest = tail;
+        }
+        let wanted = xkb::keysym_from_name(rest, xkb::KEYSYM_NO_FLAGS);
+        if wanted.raw() == 0 {
+            return None;
+        }
+        let lower = |sym: u32| {
+            let c = char::from_u32(xkb::keysym_to_utf32(sym.into()))?;
+            c.is_alphabetic().then(|| c.to_lowercase().next())?
+        };
+        let (letter, pressed) = (lower(wanted.raw()), lower(self.sym));
+        let same = self.sym == wanted.raw() || (letter.is_some() && letter == pressed);
+        let sign = letter.is_none() && xkb::keysym_to_utf32(wanted) > 0x20;
+        let held = self.shift == shift || (sign && self.shift);
+        Some(same && self.ctrl == ctrl && self.alt == alt && held)
+    }
+}
 #[derive(Clone, Copy, Debug, Default)]
 pub struct PointerModifiers {
     pub ctrl: bool,
@@ -217,6 +256,27 @@ mod tests {
         let mut file = keymap_file(&bytes);
         keyboard.set_keymap(file.try_clone().unwrap(), bytes.len() as u32);
         assert_eq!(file.stream_position().unwrap(), bytes.len() as u64);
+    }
+
+    #[test]
+    fn a_press_is_an_accelerator_whatever_the_caps_lock() {
+        let key = |sym: u32, ctrl, shift| Key {
+            serial: None,
+            sym,
+            text: String::new(),
+            shift,
+            ctrl,
+            alt: false,
+        };
+        assert!(key(0x73, true, false).matches("<Control>s"));
+        assert!(key(0x53, true, false).matches("<Primary>s"), "Caps Lock");
+        assert!(!key(0x53, true, true).matches("<Control>s"));
+        assert!(key(0x53, true, true).matches("<Control><Shift>s"));
+        assert!(!key(0x73, false, false).matches("<Control>s"));
+        assert!(key(0x3f, true, true).matches("F1 <Control>question"));
+        assert!(key(0xffbe, false, false).matches("F1 <Control>question"));
+        assert!(!key(0xffbe, false, true).matches("F1"));
+        assert!(!key(0x73, true, false).matches("<Super>s <Control nothing"));
     }
 
     #[test]

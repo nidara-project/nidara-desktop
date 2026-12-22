@@ -522,25 +522,17 @@ struct View<'a> {
 }
 impl View<'_> {
     fn text(&self, key: &str, text: &str) -> nk::Label {
-        nk::Label::new(
-            key,
-            text,
-            self.look.types.style(
-                if self.room.large() {
-                    Type::Body
-                } else {
-                    Type::Small
-                },
-                Weight::Regular,
-            ),
-        )
+        nk::Label::new(key, text).style(self.look.types.style(
+            if self.room.large() {
+                Type::Body
+            } else {
+                Type::Small
+            },
+            Weight::Regular,
+        ))
     }
     fn heading(&self, key: &str, text: &str) -> nk::Label {
-        nk::Label::new(
-            key,
-            text,
-            self.look.types.style(Type::Body, Weight::Semibold),
-        )
+        nk::Label::new(key, text).style((Type::Body, Weight::Semibold))
     }
     fn drive(&self, i: usize, d: &Drive, narrow: bool) -> Node {
         let active = self.storage.selected == Some(i);
@@ -961,20 +953,13 @@ pub fn view(look: &WindowStyle, storage: &Storage, room: Room, keymap: &str) -> 
         nk::Column::new(
             "disk-intro",
             vec![
-                nk::Label::new(
-                    "heading",
-                    t("disk.title"),
-                    look.types.style(Type::Title1, Weight::Bold),
-                )
-                .into(),
-                nk::Label::new(
-                    "hint",
-                    t("disk.hint"),
-                    look.types.style(Type::Body, Weight::Regular),
-                )
-                .ink(Ink::Secondary)
-                .wrap()
-                .into(),
+                nk::Label::new("heading", t("disk.title"))
+                    .style((Type::Title1, Weight::Bold))
+                    .into(),
+                nk::Label::new("hint", t("disk.hint"))
+                    .ink(Ink::Secondary)
+                    .wrap()
+                    .into(),
             ],
         )
         .gap(Space::S1)

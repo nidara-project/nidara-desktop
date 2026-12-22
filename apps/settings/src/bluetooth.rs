@@ -5,7 +5,7 @@
 //! search button and this computer can be found from a phone: leaving the page closes this
 //! client's connection, which releases both.
 use crate::exports::Exports;
-use nk::{Activated, Node, Space, Type, TypeScale, Value, Weight};
+use nk::{Activated, Node, Space, Value};
 use nk_platform::bluetooth::{
     self, IFACE, PATH, Snapshot, device_icon, device_name, items, named, text as item_text,
 };
@@ -361,7 +361,7 @@ impl Bluetooth {
         true
     }
 
-    pub fn rows(&self, types: &TypeScale, e: &Exports) -> Result<Vec<Node>, String> {
+    pub fn rows(&self, e: &Exports) -> Result<Vec<Node>, String> {
         let Some(snapshot) = &self.snapshot else {
             return Ok(vec![label(
                 "bluetooth/status",
@@ -370,7 +370,6 @@ impl Bluetooth {
                 } else {
                     "settings.native.loading"
                 },
-                types,
                 e,
             )?]);
         };
@@ -379,14 +378,13 @@ impl Bluetooth {
             return Ok(vec![label(
                 "bluetooth/status",
                 "settings.bluetooth.error.no-adapter",
-                types,
                 e,
             )?]);
         };
         let cx = Context(snapshot);
         let mut rows = Vec::new();
         if let Some(error) = self.error {
-            rows.push(label("bluetooth/error", error, types, e)?);
+            rows.push(label("bluetooth/error", error, e)?);
         }
         let path = item_text(radio, "path");
         let powered = radio["powered"] == true;
@@ -454,7 +452,6 @@ impl Bluetooth {
                 } else {
                     "settings.bluetooth.no-devices"
                 },
-                types,
                 e,
             )?);
         }
@@ -589,8 +586,8 @@ impl Context<'_> {
     }
 }
 
-fn label(key: &str, text: &str, types: &TypeScale, e: &Exports) -> Result<Node, String> {
-    Ok(nk::Label::new(key, e.text(text)?, types.style(Type::Body, Weight::Regular)).into())
+fn label(key: &str, text: &str, e: &Exports) -> Result<Node, String> {
+    Ok(nk::Label::new(key, e.text(text)?).into())
 }
 
 fn button(
@@ -710,17 +707,7 @@ mod tests {
                     .join("../../build/settings-data")
             });
         let e = Exports::load(&root).expect("generate settings-data before running Settings tests");
-        let appearance = nk_platform::portal::Appearance {
-            accent: [0., 136. / 255., 1.],
-            dark: true,
-            reduce_transparency: false,
-            window_background: "tinted".into(),
-            reduced_motion: false,
-            font: "Inter 11".into(),
-            text_scale: 1.,
-        };
-        let types = TypeScale::load(&e, &appearance).unwrap();
-        format!("{:?}", b.rows(&types, &e).unwrap())
+        format!("{:?}", b.rows(&e).unwrap())
     }
 
     #[test]

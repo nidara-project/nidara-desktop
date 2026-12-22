@@ -3,8 +3,8 @@
 //! headers, and a folder tree that opens and sorts by size. Fictional data.
 use crate::hipstapaper::{BOOKMARKS, Bookmark};
 use nk::{
-    Ink, Key, Node, SortOrder, Space, TableColumn, TableRow, TableSort, TableSource, Type,
-    TypeScale, Value, Weight,
+    Ink, Key, Node, SortOrder, Space, TableColumn, TableRow, TableSort, TableSource, TypeScale,
+    Value,
 };
 use std::collections::BTreeSet;
 
@@ -234,12 +234,8 @@ impl TableSource for FolderRows<'_> {
 
 /// The page: the bookmarks with their search, the folder tree, each with what it reports.
 pub fn page(m: &Tables, t: &TypeScale, row: f64, windows: (Window, Window)) -> Vec<Node> {
-    let body = t.style(Type::Body, Weight::Regular);
-    let note = |key: &str, text: String| -> Node {
-        nk::Label::new(key, text, body.clone())
-            .ink(Ink::Secondary)
-            .into()
-    };
+    let note =
+        |key: &str, text: String| -> Node { nk::Label::new(key, text).ink(Ink::Secondary).into() };
     let bookmarks = m.bookmarks();
     let chosen = m
         .chosen

@@ -78,11 +78,50 @@ impl<'a> WindowOptions<'a> {
     }
 }
 
+/// Keys that do in a window what one of its controls does.
+#[derive(Clone, Debug, PartialEq)]
+pub struct WindowShortcut {
+    accelerator: String,
+    action: String,
+}
+impl WindowShortcut {
+    /// `accelerator` in GTK's syntax (`<Control>s`; those that do the same separated by
+    /// spaces). `action` arrives at `WindowModel::activate` as a button's does, with no value.
+    pub fn new(accelerator: impl Into<String>, action: impl Into<String>) -> Self {
+        Self {
+            accelerator: accelerator.into(),
+            action: action.into(),
+        }
+    }
+}
+
+/// What `key` asks for among `shortcuts`. A repeat has no serial, and asks for nothing.
+fn shortcut(shortcuts: &[WindowShortcut], key: &nk_wayland::Key) -> Option<Activated> {
+    key.serial?;
+    let found = shortcuts.iter().find(|s| key.matches(&s.accelerator))?;
+    Some(Activated {
+        key: "".into(),
+        action: found.action.clone(),
+        value: None,
+    })
+}
+
 /// Content and actions for a window. Return true from an update to rebuild the page.
 pub trait WindowModel {
     /// Choose a layout before the first page is built.
     fn configure_window(&self, window: Window) -> Window {
         window
+    }
+
+    /// The window's sidebar, when it has the layout for one
+    /// (`nk::assemblies::SidebarLayout`): an `nk::SidebarList`.
+    fn sidebar(&self, _look: &WindowStyle) -> Option<Node> {
+        None
+    }
+
+    /// The title of what the page shows now, when it is not the window's own.
+    fn title(&self) -> Option<String> {
+        None
     }
 
     /// Supply navigation and band state around the page returned by content.
@@ -103,6 +142,12 @@ pub trait WindowModel {
     fn menu_bar(&self) -> Option<crate::menu::Model> {
         None
     }
+    /// The window's keyboard shortcuts, each with the action it stands for. The control with
+    /// the focus answers first: one it takes (a field's Ctrl+A) never arrives here. Holding the
+    /// keys does it once.
+    fn shortcuts(&self) -> Vec<WindowShortcut> {
+        vec![]
+    }
     fn content(&self, look: &WindowStyle) -> Node;
     fn activate(&mut self, action: Activated, activation: &mut ActivationRequest<'_>) -> bool;
 
@@ -116,7 +161,8 @@ pub trait WindowModel {
     }
 
     /// A question that stops the window until it is answered, with the control of the page
-    /// that asked it: the focus returns there. The loop opens it as a modal window over this
+    /// that asked it: the focus returns there. With an empty key it returns to where it was,
+    /// for a question no control asked (closing the window, a shortcut). The loop opens it as a modal window over this
     /// one once the page is committed, then calls `answered`. Return it from the state that
     /// waits for the answer, and None as soon as `answered` has taken it: it opens again
     /// while it is returned. An alert that cannot open answers `Cancel`.
@@ -137,6 +183,7 @@ pub struct ActivationRequest<'a> {
     pub(crate) window: &'a mut Surface,
     serial: Option<u32>,
     pending: &'a mut Option<PendingActivation>,
+    focus: &'a mut Option<crate::Key>,
 }
 
 struct PendingActivation {
@@ -145,6 +192,12 @@ struct PendingActivation {
 }
 
 impl ActivationRequest<'_> {
+    /// Moves the keyboard to the control `key`, or to the first one inside it, on the page
+    /// built after this action: what the user will go on with (the text of a note just made).
+    pub fn focus(&mut self, key: impl Into<crate::Key>) {
+        *self.focus = Some(key.into());
+    }
+
     /// Copy text in response to a user action.
     pub fn try_copy(&mut self, text: String) -> Result<()> {
         self.window.try_copy(text)
@@ -230,6 +283,7 @@ pub(crate) fn run_page<Model: WindowModel>(
         requested_size: initial_size,
         startup_token: options.startup_token,
         activation: None,
+        focus: None,
         dirty: false,
         configured: false,
         reduced_motion,
@@ -252,9 +306,11 @@ pub(crate) fn run_page<Model: WindowModel>(
 
 fn page(title: &str, model: &impl WindowModel, look: &WindowStyle) -> WindowContent {
     let mut page = WindowContent {
-        sidebar: Spacer::new("single-page/no-sidebar").into(),
+        sidebar: model
+            .sidebar(look)
+            .unwrap_or_else(|| Spacer::new("single-page/no-sidebar").into()),
         content: model.content(look),
-        title: title.into(),
+        title: model.title().unwrap_or_else(|| title.into()),
         can_back: false,
         can_forward: false,
     };
@@ -273,6 +329,7 @@ struct WindowLoop<'a, Model> {
     requested_size: (u32, u32),
     startup_token: Option<String>,
     activation: Option<PendingActivation>,
+    focus: Option<crate::Key>,
     dirty: bool,
     configured: bool,
     reduced_motion: bool,
@@ -284,6 +341,7 @@ impl<Model: WindowModel> WindowLoop<'_, Model> {
             window,
             serial,
             pending: &mut self.activation,
+            focus: &mut self.focus,
         };
         for action in actions {
             self.dirty |= self.model.activate(action, &mut activation);
@@ -334,6 +392,9 @@ impl<Model: WindowModel> WindowLoop<'_, Model> {
                     .update_window(&mut self.host, window.size(), self.reduced_motion);
         }
         self.refresh_if_dirty(window)?;
+        if let Some(key) = self.focus.take() {
+            self.host.focus_first_under(key);
+        }
         let (title, model) = (self.band_title, &self.model);
         self.host
             .commit(window, |host| page(title, model, host.look()))
@@ -460,9 +521,16 @@ impl<Model: WindowModel> Application for WindowLoop<'_, Model> {
                 (pending.then)(token);
             }
         }
-        let (taken, actions) = self.host.event(event, window)?;
+        let asked = match &event {
+            Event::Key(key) => shortcut(&self.model.shortcuts(), key),
+            _ => None,
+        };
+        let (taken, mut actions) = self.host.event(event, window)?;
         if escape && !taken {
             return window.request_close(self);
+        }
+        if !taken {
+            actions.extend(asked);
         }
         self.actions(actions, serial, window);
         self.commit(window)?;
@@ -479,5 +547,29 @@ impl<Model: WindowModel> Application for WindowLoop<'_, Model> {
 
     fn window_background(&self) -> Option<WindowBackground> {
         self.host.window_background()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_shortcut_asks_for_its_action_once_however_long_it_is_held() {
+        let shortcuts = [
+            WindowShortcut::new("<Control>n", "new"),
+            WindowShortcut::new("<Control>s", "save"),
+        ];
+        let mut key = nk_wayland::Key {
+            serial: Some(7),
+            sym: 0x73,
+            text: String::new(),
+            shift: false,
+            ctrl: true,
+            alt: false,
+        };
+        assert_eq!(shortcut(&shortcuts, &key).unwrap().action, "save");
+        key.serial = None;
+        assert!(shortcut(&shortcuts, &key).is_none());
     }
 }

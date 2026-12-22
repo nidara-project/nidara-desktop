@@ -109,12 +109,8 @@ fn labels() -> MapLabels {
 }
 
 pub fn page(m: &Maps, t: &TypeScale) -> Vec<Node> {
-    let body = t.style(Type::Body, Weight::Regular);
     let note = |key: &str, text: &str| -> Node {
-        nk::Label::new(key, text, body.clone())
-            .ink(Ink::Secondary)
-            .wrap()
-            .into()
+        nk::Label::new(key, text).ink(Ink::Secondary).wrap().into()
     };
     let map = |key: &str, title: &str| {
         nk::Map::new(key, title, "map-pick", nk_world::countries(), labels()).names(names())
@@ -153,7 +149,7 @@ pub fn page(m: &Maps, t: &TypeScale) -> Vec<Node> {
                         .description(format!("{said} is selected"))
                         .height(380.)
                         .into(),
-                    nk::Label::new("map/said", said, t.style(Type::Body, Weight::Semibold)).into(),
+                    nk::Label::new("map/said", said).style((Type::Body, Weight::Semibold)).into(),
                     nk::Row::new("map/cities", cities).gap(Space::S2).into(),
                     note(
                         "map/note",

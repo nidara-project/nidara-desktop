@@ -641,13 +641,16 @@ Both exporters take one folder or none (`build/settings-data`) and refuse an opt
 prints the usage. An option used to be taken for the folder: a stray `--help/` export was committed.
 
 **nk-view is the kit's one way to build, for apps too (#1079, `VIEW.md` §13).**
+Write pages in the short form (`nk::column![]`, `nk::text`, `nk::actions!`: `toolkit/VIEW.md` →
+"The short form"); `toolkit/gallery/src/one_page.rs` and `plain_notes.rs` are written in it.
 For a single-page window or a wizard, use `nk::run_window` (#1265) with
 `WindowOptions` and a `WindowModel`. The Kit supplies the window loop,
 standard glyphs and fonts, appearance refresh and recovery, sizing and focus
 handoff. The Gallery shows a resizable page. About uses `fit_content` to size the
 same window from its content and `ActivationRequest` to launch Settings from an action.
-For a wizard, attach the layout in `configure_window`, build navigation in
-`decorate` and react to size and reduced motion in `update_window`. See
+For a window with a sidebar, attach the layout in `configure_window`, return the list from
+`sidebar` and the page's name from `title`; `shortcuts` holds the window's keys. A wizard can
+build navigation in `decorate` and react to size and reduced motion in `update_window`. See
 `toolkit/VIEW.md` §13.2 and `apps/installer/src/main.rs`.
 For unsaved edits, keep the `nk::CloseRequest` in `WindowModel::close_requested`
 until the decision is ready. Accept it to close or cancel it to continue editing.

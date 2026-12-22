@@ -186,7 +186,7 @@ fn button(item: Item, b: [f64; 4], c: &Content<'_>) -> nk::Node {
     let text = |text: &str, key: &str| -> nk::Node {
         nk::Row::new(
             format!("{key}/box"),
-            vec![nk::Label::new(key, text, c.style.clone()).into()],
+            vec![nk::Label::new(key, text).style(c.style.clone()).into()],
         )
         .padding(nk::Padding {
             left: Some(nk::Space::S3),

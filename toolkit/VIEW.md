@@ -62,6 +62,43 @@ the tree with `.into()`. The setters every piece has (`grow`, `width`, `height`,
 | Single-selection list inside a group | `nk::ListBox`, `nk::ListBoxOption` |
 | A row of a list or a group of rows; a sidebar's page; a menu's row | `nk::ListRow`, `nk::SidebarEntry`, `nk::MenuItem` |
 
+**The short form (#1274).** A page says only what is its own:
+
+```rust,ignore
+nk::actions! {
+    enum Do { Name = "name", Save = "save" }
+}
+
+fn content(&self, _: &nk::WindowStyle) -> nk::Node {
+    nk::column![
+        nk::text("Your name is shown when you log in."),
+        nk::Entry::new("name", "Name", Do::Name, &self.name),
+        self.error.as_ref().map(|e| nk::text(e).ink(nk::Ink::Secondary)),
+        nk::Button::new("save", "Save", Do::Save).enabled(!self.name.is_empty()),
+    ]
+    .gap(nk::Space::S3)
+    .into()
+}
+
+fn activate(&mut self, action: nk::Activated, _: &mut nk::ActivationRequest<'_>) -> bool {
+    match action.of() {
+        Some(Do::Name) => self.name = action.text().unwrap_or_default().into(),
+        Some(Do::Save) => self.save(),
+        None => return false,
+    }
+    true
+}
+```
+
+- `nk::row![]`, `nk::column![]` and `nk::children![]` take pieces, an `Option` of one (nothing
+  when it is `None`) and a `Vec<Node>`, with no `.into()` each.
+- `nk::text(…)` is a `Label` with no key. A label is Body unless `.style(…)` says otherwise.
+- **A piece without a key is named by its place** (`parent/#2`). That is for what keeps nothing:
+  text, rows, columns, glyphs. What keeps focus, text, scroll or an open state (a control, a
+  field, a list) has a key of its own, or it passes what it keeps to whatever takes its place.
+- `nk::actions!` declares an app's actions once. The names in quotes are what menus, shortcuts and
+  agents use, so they do not change with the code. `Activated::of`, `text` and `index` read them.
+
 `Node` stays the tree's one value (what `Window` and `ViewState` take), but its constructors
 are the kit's own: the rest of this file names the public types.
 
@@ -1294,8 +1331,16 @@ Use `nk::run_window` (#1265) with `WindowOptions` and an initializer
 for a `WindowModel`. The app builds its content from the current
 `WindowStyle`, handles activations, and can poll for ready background results.
 The Kit supplies the window loop, fonts, glyphs, appearance refresh and recovery.
-For a resizable wizard, use `configure_window` once to attach a sidebar layout
-and `decorate` on each build to supply the sidebar, title and history state.
+For a window with a sidebar, attach the layout once in `configure_window`
+(`SidebarLayout::new(SidebarLabels::system())`), return an `nk::SidebarList` from `sidebar` and
+the page's name from `title`. `SidebarLayout::page_width` is the least the page needs beside the
+sidebar: in a narrower window the sidebar opens over the page. `Window::with_full_page` gives the
+page the window's height, for one that grows to it. `decorate` still supplies the history state.
+
+`shortcuts` returns the window's keys, each an `nk::WindowShortcut::new("<Control>s", Do::Save)`;
+the action arrives at `activate` as the button's does. The focused control answers first.
+`ActivationRequest::focus(key)` moves the keyboard on the page built after the action, to what
+the user goes on with: the text of the note just made.
 After the first configure, `update_window` receives the host, logical size and
 reduced-motion preference before commit. Return true to rebuild. Shorten
 `poll_interval_ms` while motion or pending work needs it, then return
@@ -1312,7 +1357,8 @@ If a worker saves the draft, the model can check its result in `poll` and
 answer there. Answering on the worker itself does not wake the window.
 The next event or idle poll delivers that decision.
 
-To confirm an action, return an `Alert` from `WindowModel::alert` with the control that asked,
+To confirm an action, return an `Alert` from `WindowModel::alert` with the control that asked
+(or an empty key when none did, as on closing: the focus returns to where it was),
 and take its answer in `answered`: the loop opens it as a modal window over this one
 (`toolkit/DIALOGS.md`). Never build a confirmation as a page. The installer's erase question
 is the example (`apps/installer/src/summary.rs`).

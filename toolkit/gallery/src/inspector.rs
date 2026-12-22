@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! A live view of the owner's current page. Only the page index crosses threads.
 use crate::{Gallery, PAGES};
-use nk::{
-    Activated, ActivationRequest, Node, Padding, Space, Type, Weight, WindowModel, WindowStyle,
-};
+use nk::{Activated, ActivationRequest, Node, Padding, Space, WindowModel, WindowStyle};
 use nk_wayland::{Event, Surface};
 use std::sync::{
     Arc,
@@ -17,16 +15,10 @@ struct Inspector {
 }
 
 impl WindowModel for Inspector {
-    fn content(&self, look: &WindowStyle) -> Node {
-        let body = look.types.style(Type::Body, Weight::Regular);
+    fn content(&self, _: &WindowStyle) -> Node {
         let (id, name, _) = PAGES[self.page];
         let mut rows = vec![
-            nk::Label::new(
-                "inspector/page",
-                format!("Current page: {name}"),
-                body.clone(),
-            )
-            .into(),
+            nk::Label::new("inspector/page", format!("Current page: {name}")).into(),
             nk::Button::new(
                 "inspector/toggle",
                 if self.details {
@@ -39,7 +31,7 @@ impl WindowModel for Inspector {
             .into(),
         ];
         if self.details {
-            rows.push(nk::Label::new("inspector/id", format!("Page ID: {id}"), body).into());
+            rows.push(nk::Label::new("inspector/id", format!("Page ID: {id}")).into());
         }
         nk::Column::new("inspector", rows)
             .gap(Space::S3)

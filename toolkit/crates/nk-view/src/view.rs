@@ -1233,6 +1233,46 @@ impl Node {
         walk(self, &mut vec![], &mut out);
         out
     }
+    /// Gives each child without a key its place as one (`form/#2`). A child that holds no state
+    /// needs no other: a control, a scroll or a reveal takes a key of its own.
+    pub(crate) fn name_children(&mut self) {
+        let parent = &self.key;
+        let name = |i: usize, child: &mut Node| {
+            if child.key.0.is_empty() {
+                child.key = Key(format!("{}/#{i}", parent.0));
+            }
+        };
+        match &mut self.kind {
+            Kind::Control(c) => name(0, &mut c.child),
+            Kind::Drawing(d) => name(0, &mut d.child),
+            Kind::Frame(p) => name(0, &mut p.child),
+            Kind::Group(g) => name(0, &mut g.child),
+            Kind::Reveal(r) => name(0, &mut r.child),
+            Kind::Scroll(s) => name(0, &mut s.child),
+            Kind::Stack(s) => {
+                for (i, c) in s.children.iter_mut().enumerate() {
+                    name(i, c);
+                }
+            }
+            Kind::Overlay(o) => {
+                name(0, &mut o.base);
+                for (i, l) in o.layers.iter_mut().enumerate() {
+                    name(i + 1, &mut l.child);
+                }
+            }
+            Kind::Constraints(g) => {
+                for (i, c) in g.items.iter_mut().enumerate() {
+                    name(i, &mut c.child);
+                }
+            }
+            Kind::Grid(g) => {
+                for (i, c) in g.cells.iter_mut().enumerate() {
+                    name(i, &mut c.child);
+                }
+            }
+            Kind::Text(_) | Kind::Icon(_) | Kind::Spacer | Kind::Placeholder(_) => {}
+        }
+    }
     /// Whether a control lies in this node.
     pub fn holds_control(&self) -> bool {
         match &self.kind {

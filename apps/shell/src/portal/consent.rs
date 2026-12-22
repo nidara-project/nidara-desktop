@@ -6,7 +6,7 @@
 //! (its permission store), not ours.
 use super::run::{Prompt, ask};
 use nk::assemblies::{Dialog, DialogAnswer, DialogButton};
-use nk::{Activated, CheckButton, Column, Image, Label, Node, Space, Type, Value, Weight, Window};
+use nk::{Activated, CheckButton, Column, Image, Label, Node, Space, Value, Window};
 use nk_platform::exports::Exports;
 use std::{
     collections::HashMap,
@@ -139,26 +139,21 @@ fn app_icon(app_id: &str, current: &dyn Fn() -> bool) -> Option<std::sync::Arc<n
 impl Prompt for Model {
     type Answer = Answer;
 
-    fn content(&mut self, host: &Window, _exports: &Exports) -> Node {
-        let body = host.look().types.style(Type::Body, Weight::Regular);
+    fn content(&mut self, _: &Window, _exports: &Exports) -> Node {
         let mut rows: Vec<Node> = Vec::new();
         if self.icon {
             rows.push(Image::new("consent/icon", ICON_ID, ICON).picture().into());
         }
         if !self.question.subtitle.is_empty() {
             rows.push(
-                Label::new(
-                    "consent/subtitle",
-                    self.question.subtitle.clone(),
-                    body.clone(),
-                )
-                .lines(4)
-                .into(),
+                Label::new("consent/subtitle", self.question.subtitle.clone())
+                    .lines(4)
+                    .into(),
             );
         }
         if !self.question.body.is_empty() {
             rows.push(
-                Label::new("consent/body", self.question.body.clone(), body.clone())
+                Label::new("consent/body", self.question.body.clone())
                     .lines(6)
                     .into(),
             );

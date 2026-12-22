@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! Source-port pilot for Plain's note-list selection. See ../PLAIN-NOTES.md.
 use nk::{
-    Activated, ActivationRequest, Key, Node, Padding, Space, Type, Value, Weight, WindowModel,
-    WindowOptions, WindowStyle,
+    Activated, ActivationRequest, Key, Node, Padding, Space, WindowModel, WindowOptions,
+    WindowStyle,
 };
 
 struct Note {
@@ -30,8 +30,12 @@ const NOTES: &[Note] = &[
     },
 ];
 
-const FILTER: &str = "notes/filter";
-const CHOOSE: &str = "notes/choose";
+nk::actions! {
+    enum Do {
+        Filter = "filter",
+        Choose = "choose",
+    }
+}
 
 #[derive(Default)]
 struct Notes {
@@ -74,63 +78,45 @@ impl Notes {
 }
 
 impl WindowModel for Notes {
-    fn content(&self, look: &WindowStyle) -> Node {
-        let body = look.types.style(Type::Body, Weight::Regular);
-        let search = nk::SearchEntry::new(
-            "notes/search",
-            "Buscar notas",
-            FILTER,
-            &self.query,
-            "Borrar búsqueda",
-        )
-        .placeholder("Buscar notas");
+    fn content(&self, _: &WindowStyle) -> Node {
         let visible: Vec<_> = self.visible().collect();
-        let results = if visible.is_empty() {
-            nk::Label::new("notes/empty", "Sin resultados", body.clone()).into()
+        let results: Node = if visible.is_empty() {
+            nk::text("Sin resultados").into()
         } else {
+            let options = visible.iter().map(|note| {
+                let option = nk::ListBoxOption::new(note.title).subtitle(note.body);
+                (note.id.into(), option)
+            });
+            let selected = self.selected_id.as_ref();
             nk::Group::new(
-                "notes/results",
-                nk::ListBox::with_keys(
-                    "notes/rows",
-                    "Notas",
-                    CHOOSE,
-                    visible
-                        .iter()
-                        .map(|note| {
-                            (
-                                note.id.into(),
-                                nk::ListBoxOption::new(note.title).subtitle(note.body),
-                            )
-                        })
-                        .collect(),
-                    self.selected_id.as_ref(),
-                ),
+                "results",
+                nk::ListBox::with_keys("rows", "Notas", Do::Choose, options.collect(), selected),
             )
             .into()
         };
-        let mut children = vec![search.into(), results];
-        if let Some(active) = self.active() {
-            children.push(
-                nk::Label::new(
-                    "notes/active",
-                    format!("Nota activa · {}", active.title),
-                    body,
-                )
-                .wrap()
-                .into(),
-            );
-        }
-        nk::Column::new("notes", children)
-            .gap(Space::S3)
-            .padding(Padding::all(Space::S4))
-            .into()
+        nk::column![
+            nk::SearchEntry::new(
+                "search",
+                "Buscar notas",
+                Do::Filter,
+                &self.query,
+                "Borrar búsqueda",
+            ),
+            results,
+            self.active()
+                .map(|note| nk::text(format!("Nota activa · {}", note.title)).wrap()),
+        ]
+        .gap(Space::S3)
+        .padding(Padding::all(Space::S4))
+        .into()
     }
 
     fn activate(&mut self, action: Activated, _: &mut ActivationRequest<'_>) -> bool {
-        match (action.action.as_str(), action.value) {
-            (FILTER, Some(Value::Text(query))) => self.set_query(query),
-            (CHOOSE, Some(Value::Text(id))) => self.choose(id),
-            _ => false,
+        let text = action.text().unwrap_or_default().to_owned();
+        match action.of() {
+            Some(Do::Filter) => self.set_query(text),
+            Some(Do::Choose) => self.choose(text),
+            None => false,
         }
     }
 }

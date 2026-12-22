@@ -861,7 +861,9 @@ impl Browser {
                 Row::new(
                     "chooser/name-row",
                     vec![
-                        Label::new("chooser/name-label", &self.strings.name, body()).into(),
+                        Label::new("chooser/name-label", &self.strings.name)
+                            .style(body())
+                            .into(),
                         Column::new(
                             "chooser/name-field",
                             vec![
@@ -943,7 +945,8 @@ impl Browser {
             .or_else(|| entries.is_empty().then(|| self.strings.empty.clone()));
         if let Some(message) = message {
             content.push(
-                Label::new("chooser/status", message, body())
+                Label::new("chooser/status", message)
+                    .style(body())
                     .ink(Ink::Secondary)
                     .lines(2)
                     .into(),

@@ -226,20 +226,17 @@ impl Editor {
                 !self.busy,
                 e,
             )?,
-            nk::Label::new(
-                "network/ip/title",
-                &self.target.name,
-                types.style(Type::Body, Weight::Medium),
-            )
-            .into(),
+            nk::Label::new("network/ip/title", &self.target.name)
+                .style((Type::Body, Weight::Medium))
+                .into(),
         ];
         if self.failed {
             rows.push(
                 nk::Label::new(
                     "network/ip/error",
                     e.text("settings.network.ip.error.save")?,
-                    body(),
                 )
+                .style(body())
                 .into(),
             );
         }
@@ -253,12 +250,9 @@ impl Editor {
                     e,
                 )?
             } else {
-                nk::Label::new(
-                    "network/ip/loading",
-                    e.text("settings.native.loading")?,
-                    body(),
-                )
-                .into()
+                nk::Label::new("network/ip/loading", e.text("settings.native.loading")?)
+                    .style(body())
+                    .into()
             });
             return Ok(rows);
         };
@@ -357,11 +351,9 @@ impl Editor {
                             &live[index]
                         };
                         nk::ListRow::new(format!("{key}/{field}/row"), e.text(label)?)
-                            .trailing(nk::Label::new(
-                                format!("{key}/{field}/value"),
-                                value,
-                                body(),
-                            ))
+                            .trailing(
+                                nk::Label::new(format!("{key}/{field}/value"), value).style(body()),
+                            )
                             .into()
                     });
                 }

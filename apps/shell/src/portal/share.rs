@@ -170,16 +170,10 @@ impl Model {
 impl Prompt for Model {
     type Answer = Option<usize>;
 
-    fn content(&mut self, host: &Window, exports: &Exports) -> Node {
+    fn content(&mut self, _: &Window, exports: &Exports) -> Node {
         let text = |key| crate::i18n::text_for(exports, key);
-        let types = &host.look().types;
-        let body = types.style(Type::Body, Weight::Regular);
-        let heading = types.style(Type::Body, Weight::Semibold);
-        let mut rows: Vec<Node> = vec![
-            Label::new("share/body", text("share.body"), body)
-                .lines(3)
-                .into(),
-        ];
+        let mut rows: Vec<Node> =
+            vec![Label::new("share/body", text("share.body")).lines(3).into()];
         for (kind, key, action, of) in [
             ("screens", "share.screens", "share/screen", &self.screens),
             ("windows", "share.windows", "share/window", &self.windows),
@@ -191,7 +185,8 @@ impl Prompt for Model {
                 Column::new(
                     format!("share/{kind}"),
                     vec![
-                        Label::new(format!("share/{kind}/heading"), text(key), heading.clone())
+                        Label::new(format!("share/{kind}/heading"), text(key))
+                            .style((Type::Body, Weight::Semibold))
                             .into(),
                         self.chooser(
                             &format!("share/{kind}/chooser"),

@@ -570,10 +570,18 @@ impl Display {
         };
         let mut rows = Vec::new();
         if self.state.error.is_some() {
-            rows.push(nk::Label::new("display/status", display_error(e), body()).into());
+            rows.push(
+                nk::Label::new("display/status", display_error(e))
+                    .style(body())
+                    .into(),
+            );
         }
         if self.state.owned.is_some() {
-            rows.push(nk::Label::new("display/pending", display_busy(e), body()).into());
+            rows.push(
+                nk::Label::new("display/pending", display_busy(e))
+                    .style(body())
+                    .into(),
+            );
             return Ok(rows);
         }
         // A row of actions at the page's end, as wide as its button, not a bar across it.
@@ -588,24 +596,18 @@ impl Display {
         let Some(snapshot) = self.state.snapshot.as_ref() else {
             if self.state.error.is_none() {
                 rows.push(
-                    nk::Label::new(
-                        "display/loading",
-                        e.text("settings.native.loading")?,
-                        body(),
-                    )
-                    .into(),
+                    nk::Label::new("display/loading", e.text("settings.native.loading")?)
+                        .style(body())
+                        .into(),
                 );
             }
             return Ok(rows);
         };
         if snapshot.outputs.is_empty() {
             rows.push(
-                nk::Label::new(
-                    "display/no-monitors",
-                    label(e, "error.no-monitors")?,
-                    body(),
-                )
-                .into(),
+                nk::Label::new("display/no-monitors", label(e, "error.no-monitors")?)
+                    .style(body())
+                    .into(),
             );
             return Ok(rows);
         }
@@ -613,7 +615,11 @@ impl Display {
             return Ok(rows);
         };
         if !snapshot.pending.token.is_empty() {
-            rows.push(nk::Label::new("display/busy", display_busy(e), body()).into());
+            rows.push(
+                nk::Label::new("display/busy", display_busy(e))
+                    .style(body())
+                    .into(),
+            );
         }
         let locked = self.locked(snapshot);
         let primary_text = label(e, "native.primary-label")?;
@@ -899,7 +905,8 @@ impl Display {
     pub fn selector_rows(&self, host: &Window, e: &Exports) -> Vec<Node> {
         let types = &host.look().types;
         let body = || types.style(Type::Body, Weight::Regular);
-        let note = |key: &str, text: &str| nk::Label::new(format!("display/{key}"), text, body());
+        let note =
+            |key: &str, text: &str| nk::Label::new(format!("display/{key}"), text).style(body());
         let mut rows = Vec::new();
         if self.state.error.is_some() {
             rows.push(note("status", display_error(e)).into());
@@ -971,12 +978,9 @@ impl Display {
         );
         let projection = label_or(e, "native.projection", "Projection mode");
         rows.push(
-            nk::Label::new(
-                "display/projection-title",
-                projection,
-                types.style(Type::Body, Weight::Medium),
-            )
-            .into(),
+            nk::Label::new("display/projection-title", projection)
+                .style((Type::Body, Weight::Medium))
+                .into(),
         );
         let choices = PRESETS
             .iter()

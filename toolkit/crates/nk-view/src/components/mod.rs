@@ -920,6 +920,7 @@ impl StateStore {
                     _ => unreachable!(),
                 }
             }
+            n.name_children();
             match &mut n.kind {
                 Kind::Control(c) => walk(&mut c.child, look, store, live, text),
                 Kind::Drawing(d) => walk(&mut d.child, look, store, live, text),
@@ -965,6 +966,9 @@ impl StateStore {
                 }
                 _ => {}
             }
+        }
+        if tree.key.0.is_empty() {
+            tree.key = "view".into();
         }
         walk(&mut tree, look, self, &mut live, text);
         // Gone state is dropped, unless it lies on a page a deck still holds but hides: that

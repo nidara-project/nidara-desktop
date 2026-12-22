@@ -109,10 +109,7 @@ fn said(week: usize) -> String {
 pub fn page(week: usize, t: &TypeScale) -> Vec<Node> {
     let week = week.min(WEEKS.len() - 1);
     let note = |key: &str, text: &str| -> Node {
-        nk::Label::new(key, text, t.style(Type::Body, Weight::Regular))
-            .ink(Ink::Secondary)
-            .wrap()
-            .into()
+        nk::Label::new(key, text).ink(Ink::Secondary).wrap().into()
     };
     let days = WEEKS[week];
     // The sample's own sizes: an app chooses how tall its chart is.
@@ -167,9 +164,7 @@ pub fn page(week: usize, t: &TypeScale) -> Vec<Node> {
                     spark.into(),
                     nk::Label::new(
                         "dr/spark-label",
-                        "42 today",
-                        t.style(Type::Body, Weight::Semibold),
-                    )
+                        "42 today").style((Type::Body, Weight::Semibold))
                     .into(),
                 ],
             )

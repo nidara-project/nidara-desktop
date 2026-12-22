@@ -4,54 +4,48 @@
 //! selector is. On a thread and a connection of its own, as the system dialog samples are.
 use crate::Gallery;
 use nk::{
-    Activated, ActivationRequest, Node, Padding, Space, Type, Weight, WindowModel, WindowOptions,
-    WindowStyle,
+    Activated, ActivationRequest, Node, Padding, Space, WindowModel, WindowOptions, WindowStyle,
 };
 
 const SIZES: [&str; 3] = ["Small", "Medium", "Large"];
+
+nk::actions! {
+    enum Do {
+        Size = "size",
+    }
+}
 
 struct OnePage {
     chosen: usize,
 }
 
 impl WindowModel for OnePage {
-    fn content(&self, look: &WindowStyle) -> Node {
-        let body = look.types.style(Type::Body, Weight::Regular);
-        nk::Column::new(
-            "one-page",
-            vec![
-                nk::Label::new(
-                    "one-page/about",
-                    "A window of one page: no sidebar, nowhere to go back to, so its band holds \
-                     the title alone. Escape closes it.",
-                    body.clone(),
-                )
-                .lines(3)
-                .into(),
-                nk::ListBox::new(
-                    "one-page/size",
-                    "Size",
-                    "one-page-size",
-                    SIZES.iter().map(|s| nk::ListBoxOption::new(*s)).collect(),
-                )
-                .selected(Some(self.chosen))
-                .into(),
-            ],
-        )
+    fn content(&self, _: &WindowStyle) -> Node {
+        nk::column![
+            nk::text(
+                "A window of one page: no sidebar, nowhere to go back to, so its band holds \
+                 the title alone. Escape closes it.",
+            )
+            .lines(3),
+            nk::ListBox::new(
+                "size",
+                "Size",
+                Do::Size,
+                SIZES.iter().map(|s| nk::ListBoxOption::new(*s)).collect(),
+            )
+            .selected(Some(self.chosen)),
+        ]
         .gap(Space::S3)
         .padding(Padding::all(Space::S3))
         .into()
     }
 
     fn activate(&mut self, action: Activated, _: &mut ActivationRequest<'_>) -> bool {
-        if action.action == "one-page-size"
-            && let Some(nk::Value::Index(index)) = action.value
-            && index != self.chosen
-        {
-            self.chosen = index;
-            return true;
+        match (action.of(), action.index()) {
+            (Some(Do::Size), Some(index)) if index != self.chosen => self.chosen = index,
+            _ => return false,
         }
-        false
+        true
     }
 }
 

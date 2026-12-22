@@ -160,8 +160,6 @@ impl<U: FnMut() -> Result<DialogUpdate, String>> DialogContent for Draft<U> {
 
     fn content(&mut self, host: &Window) -> Node {
         let look = host.look();
-        let body = look.types.style(Type::Body, Weight::Regular);
-        let heading = look.types.style(Type::Caption, Weight::Semibold);
         let search = SearchEntry::new(
             "shortcuts/search",
             &self.labels.search,
@@ -172,7 +170,7 @@ impl<U: FnMut() -> Result<DialogUpdate, String>> DialogContent for Draft<U> {
         .placeholder(&self.labels.search);
         let matching = self.matching();
         let list: Node = if matching.is_empty() {
-            Label::new("shortcuts/no-matches", &self.labels.no_matches, body)
+            Label::new("shortcuts/no-matches", &self.labels.no_matches)
                 .ink(Ink::Secondary)
                 .into()
         } else {
@@ -200,13 +198,10 @@ impl<U: FnMut() -> Result<DialogUpdate, String>> DialogContent for Draft<U> {
                     let mut parts = vec![];
                     if !section.title.is_empty() {
                         parts.push(
-                            Label::new(
-                                format!("shortcuts/{s}/title"),
-                                &section.title,
-                                heading.clone(),
-                            )
-                            .ink(Ink::Secondary)
-                            .into(),
+                            Label::new(format!("shortcuts/{s}/title"), &section.title)
+                                .style((Type::Caption, Weight::Semibold))
+                                .ink(Ink::Secondary)
+                                .into(),
                         );
                     }
                     parts.push(group);

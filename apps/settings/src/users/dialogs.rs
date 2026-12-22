@@ -7,7 +7,7 @@ use super::accounts::{Change, Crypted, Event, Facts, Failure, Watch};
 use super::passwd::{self, Outcome};
 use crate::exports::Exports;
 use nk::assemblies::{DialogAnswer, DialogButton, DialogContent, DialogUpdate};
-use nk::{Activated, Node, Secret, Space, Type, Value, Weight, Window, WindowStyle};
+use nk::{Activated, Node, Secret, Space, Type, Value, Window, WindowStyle};
 
 pub type Result<T> = std::result::Result<T, String>;
 /// The window's appearance when it changed since last asked.
@@ -82,13 +82,8 @@ fn group(key: &str, rows: Vec<Node>) -> Node {
     .into()
 }
 
-fn message(key: &str, text: &str, host: &Window) -> Node {
-    nk::Label::new(
-        key,
-        text,
-        host.look().types.style(Type::Small, Weight::Regular),
-    )
-    .into()
+fn message(key: &str, text: &str) -> Node {
+    nk::Label::new(key, text).style(Type::Small).into()
 }
 
 fn secret(value: Option<&Value>) -> Option<Secret> {
@@ -191,7 +186,7 @@ impl<'a> AddUser<'a> {
 }
 
 impl DialogContent for AddUser<'_> {
-    fn content(&mut self, host: &Window) -> Node {
+    fn content(&mut self, _: &Window) -> Node {
         let e = self.e;
         let t = |k: &str| e.text(k).unwrap_or(k).to_owned();
         let free = self.asked.is_none();
@@ -260,7 +255,7 @@ impl DialogContent for AddUser<'_> {
         ];
         let mut content = vec![group("users/add", rows)];
         if let Some(complaint) = self.complaint() {
-            content.push(message("users/add/error", &t(complaint), host));
+            content.push(message("users/add/error", &t(complaint)));
         }
         nk::Column::new("users/add/content", content)
             .gap(Space::S2)
@@ -394,7 +389,7 @@ impl<'a> SetPassword<'a> {
 }
 
 impl DialogContent for SetPassword<'_> {
-    fn content(&mut self, host: &Window) -> Node {
+    fn content(&mut self, _: &Window) -> Node {
         let t = |k: &str| self.e.text(k).unwrap_or(k).to_owned();
         let free = self.asked.is_none();
         let mut content = vec![group(
@@ -429,7 +424,7 @@ impl DialogContent for SetPassword<'_> {
             .then_some("settings.users.other.err.pwmatch")
             .or(self.error)
         {
-            content.push(message("users/password/error", &t(complaint), host));
+            content.push(message("users/password/error", &t(complaint)));
         }
         nk::Column::new("users/password/content", content)
             .gap(Space::S2)
@@ -538,7 +533,7 @@ impl<'a> OwnPassword<'a> {
 }
 
 impl DialogContent for OwnPassword<'_> {
-    fn content(&mut self, host: &Window) -> Node {
+    fn content(&mut self, _: &Window) -> Node {
         let t = |k: &str| self.e.text(k).unwrap_or(k).to_owned();
         let free = self.change.is_none();
         let n = self.attempt;
@@ -568,7 +563,7 @@ impl DialogContent for OwnPassword<'_> {
             .then_some("settings.users.other.err.pwmatch")
             .or(self.error)
         {
-            content.push(message("users/own/error", &t(complaint), host));
+            content.push(message("users/own/error", &t(complaint)));
         }
         nk::Column::new("users/own/content", content)
             .gap(Space::S2)
@@ -671,7 +666,7 @@ impl<'a> Frame<'a> {
 }
 
 impl DialogContent for Frame<'_> {
-    fn content(&mut self, host: &Window) -> Node {
+    fn content(&mut self, _: &Window) -> Node {
         let t = |k: &str| self.e.text(k).unwrap_or(k).to_owned();
         nk::Column::new(
             "users/crop/content",
@@ -687,11 +682,7 @@ impl DialogContent for Frame<'_> {
                 )
                 .description(t("settings.users.avatar.crop.hint"))
                 .into(),
-                message(
-                    "users/crop/hint",
-                    &t("settings.users.avatar.crop.hint"),
-                    host,
-                ),
+                message("users/crop/hint", &t("settings.users.avatar.crop.hint")),
             ],
         )
         .gap(Space::S2)

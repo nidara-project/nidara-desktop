@@ -16,12 +16,10 @@ pub fn view(look: &WindowStyle, m: &Model, mark: &nk_icons::Icon) -> Vec<Node> {
         .install_plan(&plan)
         .expect("review requires validated choices");
     if m.review == Review::Details {
-        return details(look, m, &plan, &install);
+        return details(m, &plan, &install);
     }
     let drive = plan.drive;
     let title = format!("{} · {}", drive.name, size(drive.size));
-    let body = look.types.style(Type::Body, Weight::Regular);
-    let heading = look.types.style(Type::Title1, Weight::Semibold);
     let compact = m.compact;
     let edit = |step: Step| {
         let (key, title, _) = step.info();
@@ -39,10 +37,11 @@ pub fn view(look: &WindowStyle, m: &Model, mark: &nk_icons::Icon) -> Vec<Node> {
                 1.,
             )
             .into(),
-            nk::Label::new("heading", t("summary.title"), heading)
+            nk::Label::new("heading", t("summary.title"))
+                .style((Type::Title1, Weight::Semibold))
                 .wrap()
                 .into(),
-            nk::Label::new("intro", t("summary.hint"), body.clone())
+            nk::Label::new("intro", t("summary.hint"))
                 .ink(Ink::Secondary)
                 .wrap()
                 .into(),
@@ -86,7 +85,7 @@ pub fn view(look: &WindowStyle, m: &Model, mark: &nk_icons::Icon) -> Vec<Node> {
                 nk::Row::new(
                     format!("choice/{key}"),
                     vec![
-                        nk::Label::new(format!("value/{key}"), text, body.clone())
+                        nk::Label::new(format!("value/{key}"), text)
                             .ink(Ink::Secondary)
                             .lines(1)
                             .into(),
@@ -167,13 +166,7 @@ pub fn question(m: &Model) -> Option<Alert> {
     })
 }
 
-fn details(
-    look: &WindowStyle,
-    m: &Model,
-    plan: &disk::Plan,
-    install: &nidara_installer::InstallPlan,
-) -> Vec<Node> {
-    let small = look.types.style(Type::Small, Weight::Regular);
+fn details(m: &Model, plan: &disk::Plan, install: &nidara_installer::InstallPlan) -> Vec<Node> {
     let new = disk::mib(nidara_installer::ESP_MIB);
     let mut efi = tf("fact.efi-new", &[("size", &new)]) + " · /boot";
     if install.mode == Mode::Alongside {
@@ -213,7 +206,8 @@ fn details(
             nk::ListRow::new(format!("fact/{i}"), key)
                 .title_style(nk::TypeStyle::SMALL)
                 .trailing(
-                    nk::Label::new(format!("fact-value/{i}"), value, small.clone())
+                    nk::Label::new(format!("fact-value/{i}"), value)
+                        .style(Type::Small)
                         .ink(Ink::Secondary)
                         .wrap(),
                 )
@@ -224,12 +218,9 @@ fn details(
         nk::Row::new(
             "detail-header",
             vec![
-                nk::Label::new(
-                    "detail-title",
-                    t("details"),
-                    look.types.style(Type::Title3, Weight::Semibold),
-                )
-                .into(),
+                nk::Label::new("detail-title", t("details"))
+                    .style((Type::Title3, Weight::Semibold))
+                    .into(),
             ],
         )
         .justify(nk::Justify::Center)

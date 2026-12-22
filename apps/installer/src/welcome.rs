@@ -45,14 +45,12 @@ pub fn content(look: &WindowStyle, model: &Model, mark: &nk_icons::Icon) -> nk::
     let headline = nk::Column::new(
         "copy",
         vec![
-            nk::Label::new(
-                "title",
-                t("welcome.title"),
-                look.types.style(Type::Title1, Weight::Bold),
-            )
-            .wrap()
-            .into(),
-            nk::Label::new("subtitle", t("welcome.subtitle"), regular(Type::Body))
+            nk::Label::new("title", t("welcome.title"))
+                .style((Type::Title1, Weight::Bold))
+                .wrap()
+                .into(),
+            nk::Label::new("subtitle", t("welcome.subtitle"))
+                .style(regular(Type::Body))
                 .ink(Ink::Secondary)
                 .wrap()
                 .into(),
@@ -90,7 +88,8 @@ pub fn content(look: &WindowStyle, model: &Model, mark: &nk_icons::Icon) -> nk::
     .align(Align::Center)
     .justify(Justify::Center)
     .grow();
-    let note = nk::Label::new("offline", t("welcome.offline"), regular(Type::Small))
+    let note = nk::Label::new("offline", t("welcome.offline"))
+        .style(regular(Type::Small))
         .ink(Ink::Secondary)
         .wrap();
     nk::Column::new("welcome", vec![center.into(), note.into()])

@@ -1092,7 +1092,7 @@ fn tile_view(
     let on = active(id, status);
     let (title, sub) = look.map_or((id.to_string(), String::new()), |l| texts(id, status, l));
     let text = |part: &str, t: String, size: f32, weight: f32| {
-        nk::Label::new(k(part), t, sized(base, size, weight))
+        nk::Label::new(k(part), t).style(sized(base, size, weight))
     };
     let detail = has_detail(id).then(|| key_of(Target::OpenDetail(id)).unwrap());
     let said =
@@ -1179,7 +1179,8 @@ fn tile_view(
                                 k("state-row"),
                                 vec![
                                     strut(k("state-l"), 12.).into(),
-                                    nk::Label::new(k("state"), state, centre)
+                                    nk::Label::new(k("state"), state)
+                                        .style(centre)
                                         .lines(2)
                                         .ink(Ink::Dim)
                                         .grow()

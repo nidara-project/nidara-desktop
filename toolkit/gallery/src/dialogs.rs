@@ -30,12 +30,9 @@ impl ListSource for Rows<'_> {
         }
     }
     fn build(&self, index: usize, key: &Key) -> Node {
-        nk::Label::new(
-            format!("{}/label", key.0),
-            format!("Choice {}", index + 1),
-            self.0.style(Type::Body, Weight::Regular),
-        )
-        .into()
+        nk::Label::new(format!("{}/label", key.0), format!("Choice {}", index + 1))
+            .style(self.0.style(Type::Body, Weight::Regular))
+            .into()
     }
 }
 struct Draft<'a> {
@@ -79,12 +76,9 @@ impl DialogContent for Draft<'_> {
                     .activate("draft-open"),
                 )
                 .shrinkable_height(look.tokens.row_height * 4., look.tokens.row_height),
-                nk::Label::new(
-                    "draft/opened",
-                    format!("Rows opened: {}", self.opened),
-                    look.types.style(Type::Small, Weight::Regular),
-                )
-                .into(),
+                nk::Label::new("draft/opened", format!("Rows opened: {}", self.opened))
+                    .style(Type::Small)
+                    .into(),
             ],
         )
         .gap(Space::S3)

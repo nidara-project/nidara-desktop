@@ -1005,16 +1005,18 @@ impl Window {
         if self.suspended || self.modal_frame.is_some() {
             return Ok(cancelled(launcher, "another modal host is already active"));
         }
-        let Some(lease) = self
-            .views
-            .view_mut(self.page_view)
-            .state_mut()
-            .focus_lease(launcher)
-        else {
-            return Ok(cancelled(
-                launcher,
-                "dialog launcher is not an eligible retained control",
-            ));
+        let page = self.views.view_mut(self.page_view).state_mut();
+        let lease = if launcher.0.is_empty() {
+            page.focus().cloned().and_then(|key| page.focus_lease(&key))
+        } else {
+            let lease = page.focus_lease(launcher);
+            if lease.is_none() {
+                return Ok(cancelled(
+                    launcher,
+                    "dialog launcher is not an eligible retained control",
+                ));
+            }
+            lease
         };
         self.close_menu(window);
         let snapshot = Rc::new(RefCell::new(self.semantic_tree(window)));
@@ -1033,7 +1035,7 @@ impl Window {
         let (mut child, limits) = match prepared {
             Ok(prepared) => prepared,
             Err(error) => {
-                self.focus_restore = Some(lease);
+                self.focus_restore = lease;
                 return Ok(cancelled(launcher, error));
             }
         };
@@ -1089,7 +1091,7 @@ impl Window {
         if !window.is_closed() {
             self.active = window.has_keyboard_focus();
             self.show(parent_page(self));
-            self.focus_restore = Some(lease);
+            self.focus_restore = lease;
             // Retire the modal publication even when focus has not returned yet.
             self.commit(window, &mut *parent_page)?;
         }

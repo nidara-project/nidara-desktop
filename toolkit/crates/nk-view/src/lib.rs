@@ -41,7 +41,7 @@ mod auxiliary;
 pub use auxiliary::AuxiliaryWindow;
 mod window_loop;
 pub use nk_wayland::{CloseRequest, CursorShape};
-pub use window_loop::{ActivationRequest, WindowModel, WindowOptions, run_window};
+pub use window_loop::{ActivationRequest, WindowModel, WindowOptions, WindowShortcut, run_window};
 mod transient;
 pub use transient::{TransientGroup, TransientRequest};
 mod state;
@@ -71,7 +71,8 @@ mod window_layout;
 pub use host::{Glyphs, Type, TypeScale, TypeStyle, Weight};
 pub use layout::{Fitted, Placed, Rect, TextCache, What, first_line_centre};
 pub use state::{
-    Activated, Declaration, DeclaredPane, KeyInput, ScrollBy, Ticked, TooltipAt, ViewState,
+    Activated, AppAction, Declaration, DeclaredPane, KeyInput, ScrollBy, Ticked, TooltipAt,
+    ViewState,
 };
 pub use tokens::{
     Bezier, ButtonStyle, CheckStyle, DisclosureStyle, DropdownStyle, EntryStyle, FrameStyle,
@@ -97,14 +98,14 @@ pub mod calendar {
     pub use jiff::civil::{Date, Weekday};
 }
 pub use widgets::{
-    ActionBar, Adaptive, Arrangement, Button, Calendar, CheckButton, ColorEditor,
+    ActionBar, Adaptive, Arrangement, Button, Calendar, CheckButton, Children, ColorEditor,
     ColorEditorLabels, Column, ComboBox, ConstraintLayout, ControlArea, ControlRange, DeckPage,
     DrawingArea, DropDown, Entry, Expander, FlowBox, Frame, Grid, Group, Image, Label, LevelBar,
     Link, ListBox, ListBoxOption, ListRow, ListView, MenuButton, MenuItem, MenuSeparator,
     NumberField, Overlay, PageDeck, Paned, PasswordEntry, Picture, PictureGrid, Placeholder,
     PopoverButton, ProgressBar, Revealer, Row, Scroll, SearchEntry, SegmentedControl, Separator,
     Shape, ShortcutHint, Slider, SliderEnd, SliderRange, Spacer, Spinner, Switch, Tab, TabCover,
-    TabView, Table, TextView, TimeField, Widget, hand_over, prelude,
+    TabView, Table, TextView, TimeField, Widget, hand_over, prelude, text,
 };
 pub use window::{Window, WindowContent, WindowStyle};
 mod window_appearance;

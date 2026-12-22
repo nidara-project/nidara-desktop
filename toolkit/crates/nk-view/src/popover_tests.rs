@@ -162,7 +162,7 @@ fn its_content_is_measured_inside_the_tokens_widths_with_its_padding() {
     assert!(f64::from(h) > 2. * p.padding, "it holds its content: {h}");
     // A short label alone: the least width.
     let mut v = ViewState::new(3_000_000);
-    let short: Node = Label::new("l", "Hi", style(14.)).into();
+    let short: Node = Label::new("l", "Hi").style(style(14.)).into();
     let (w, _) = crate::popover::measure(&mut v, &short, 1., t.with_types(&ty), &mut text, None);
     assert_eq!(f64::from(w), p.min_width.ceil());
 }

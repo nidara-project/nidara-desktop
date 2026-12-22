@@ -341,7 +341,8 @@ impl Launcher {
             nk::Column::new(
                 "empty",
                 vec![
-                    nk::Label::new("empty/text", text("app-grid.no-results"), base.clone())
+                    nk::Label::new("empty/text", text("app-grid.no-results"))
+                        .style(base.clone())
                         .ink(nk::Ink::Secondary)
                         .into(),
                 ],

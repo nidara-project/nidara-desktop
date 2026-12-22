@@ -85,7 +85,8 @@ impl From<IconItem<'_>> for Node {
                 DrawingArea::new(k("top"), s.top).into(),
                 icon,
                 DrawingArea::new(k("gap"), s.name_gap).into(),
-                Label::new(k("name"), i.name.clone(), name)
+                Label::new(k("name"), i.name.clone())
+                    .style(name)
                     .lines(s.lines)
                     .into(),
             ],

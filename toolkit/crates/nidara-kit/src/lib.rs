@@ -6,12 +6,16 @@
 //! the tree with `.into()`. Start every file that builds an interface with
 //! `use nk::prelude::*;`.
 //!
-//! ```ignore
-//! nk::Column::new("page", vec![
-//!     nk::Label::new("page/title", "Profile", title).into(),
-//!     nk::Button::new("page/save", "Save", "save").into(),
-//! ])
+//! ```
+//! nk::actions! {
+//!     enum Do { Save = "save" }
+//! }
+//! let page: nk::Node = nk::column![
+//!     nk::text("Profile").style(nk::Type::Title2),
+//!     nk::Button::new("save", "Save", Do::Save),
+//! ]
 //! .gap(nk::Space::S3)
+//! .into();
 //! ```
 //!
 //! Two layers live behind this one name (VIEW.md, "The toolkit and the library"): the toolkit

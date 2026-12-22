@@ -12,7 +12,7 @@
 //! page's.
 use crate::exports::Exports;
 use crate::permissions::{Change, DECISIONS, Event, Facts, INSTALL, PORTAL, Portal, Watch};
-use nk::{Activated, Node, Space, Type, TypeScale, Weight};
+use nk::{Activated, Node, Space, Type, Weight};
 use nk_platform::applications::{
     self as service, Snapshot, Update, dict, flag, number, records, text,
 };
@@ -1066,9 +1066,9 @@ impl Applications {
     }
 
     /// Installed apps: a search, and every app a person opens, each leading to its own page.
-    pub fn icons_rows(&self, types: &TypeScale, e: &Exports) -> Result<Vec<Node>, String> {
+    pub fn icons_rows(&self, e: &Exports) -> Result<Vec<Node>, String> {
         if self.catalogue.is_none() {
-            return Ok(vec![self.status(types, e)?]);
+            return Ok(vec![self.status(e)?]);
         }
         let mut rows = vec![
             nk::SearchEntry::new(
@@ -1090,8 +1090,8 @@ impl Applications {
                     nk::Label::new(
                         format!("{key}/own"),
                         e.text("settings.apps.badge.override")?,
-                        types.style(Type::Small, Weight::Regular),
                     )
+                    .style(Type::Small)
                     .ink(nk::Ink::Secondary)
                     .into(),
                 );
@@ -1123,12 +1123,7 @@ impl Applications {
             body.push(row.into());
         }
         if body.is_empty() {
-            body.push(label(
-                "apps/icons/empty",
-                "settings.autostart.no-match",
-                types,
-                e,
-            )?);
+            body.push(label("apps/icons/empty", "settings.autostart.no-match", e)?);
         }
         rows.push(
             nk::Group::new("apps/icons/group", nk::Column::new("apps/icons/rows", body)).into(),
@@ -1137,20 +1132,14 @@ impl Applications {
     }
 
     /// An app's own page: who it is and where it comes from, and its icon.
-    pub fn app_rows(
-        &self,
-        page: &str,
-        types: &TypeScale,
-        e: &Exports,
-    ) -> Result<Vec<Node>, String> {
+    pub fn app_rows(&self, page: &str, e: &Exports) -> Result<Vec<Node>, String> {
         let Some(c) = &self.catalogue else {
-            return Ok(vec![self.status(types, e)?]);
+            return Ok(vec![self.status(e)?]);
         };
         let Some(app) = app_of(page).and_then(|id| c.apps.iter().find(|a| a.id == id)) else {
             return Ok(vec![label(
                 "apps/app/missing",
                 "settings.apps.detail.missing",
-                types,
                 e,
             )?]);
         };
@@ -1182,10 +1171,10 @@ impl Applications {
             .into(),
         ];
         if let Some(p) = self.permissions.as_ref().filter(|p| p.app == app.id) {
-            rows.extend(permission_rows(c, p, types, e)?);
+            rows.extend(permission_rows(c, p, e)?);
         }
         if let Some(error) = self.icon_error {
-            rows.push(label("apps/app/error", error, types, e)?);
+            rows.push(label("apps/app/error", error, e)?);
         }
         let own = self.own_icon(app);
         let free = c.icons_writable && !self.iconing.contains_key(&app.id);
@@ -1290,13 +1279,13 @@ impl Applications {
     }
 
     /// Default apps: each kind of file or link, the app that opens it, and the others to choose.
-    pub fn default_rows(&self, types: &TypeScale, e: &Exports) -> Result<Vec<Node>, String> {
+    pub fn default_rows(&self, e: &Exports) -> Result<Vec<Node>, String> {
         let Some(c) = &self.catalogue else {
-            return Ok(vec![self.status(types, e)?]);
+            return Ok(vec![self.status(e)?]);
         };
         let mut rows = Vec::new();
         if let Some(error) = self.default_error {
-            rows.push(label("apps/default/error", error, types, e)?);
+            rows.push(label("apps/default/error", error, e)?);
         }
         for (group, categories) in GROUPS {
             let short = group.rsplit('.').next().unwrap_or(group);
@@ -1323,7 +1312,6 @@ impl Applications {
             rows.push(label(
                 "apps/default/empty",
                 "settings.defaultapps.empty",
-                types,
                 e,
             )?);
         }
@@ -1377,13 +1365,13 @@ impl Applications {
     }
 
     /// Startup apps: what opens at login, each with Remove, and the way to add one.
-    pub fn startup_rows(&self, types: &TypeScale, e: &Exports) -> Result<Vec<Node>, String> {
+    pub fn startup_rows(&self, e: &Exports) -> Result<Vec<Node>, String> {
         let Some(c) = &self.catalogue else {
-            return Ok(vec![self.status(types, e)?]);
+            return Ok(vec![self.status(e)?]);
         };
         let mut rows = Vec::new();
         if let Some(error) = self.error {
-            rows.push(label("apps/startup/error", error, types, e)?);
+            rows.push(label("apps/startup/error", error, e)?);
         }
         let mut body = Vec::new();
         for app in self.starting() {
@@ -1397,12 +1385,7 @@ impl Applications {
             body.push(self.app_row(&key, app, "", Some(remove.into())));
         }
         if body.is_empty() {
-            body.push(label(
-                "apps/startup/empty",
-                "settings.autostart.empty",
-                types,
-                e,
-            )?);
+            body.push(label("apps/startup/empty", "settings.autostart.empty", e)?);
         }
         rows.push(
             crate::section::section(
@@ -1433,9 +1416,9 @@ impl Applications {
     }
 
     /// The picker: a search, and the apps it finds that do not open at login yet.
-    pub fn picker_rows(&self, types: &TypeScale, e: &Exports) -> Result<Vec<Node>, String> {
+    pub fn picker_rows(&self, e: &Exports) -> Result<Vec<Node>, String> {
         let Some(c) = &self.catalogue else {
-            return Ok(vec![self.status(types, e)?]);
+            return Ok(vec![self.status(e)?]);
         };
         let mut rows = vec![
             nk::SearchEntry::new(
@@ -1471,18 +1454,13 @@ impl Applications {
             body.push(self.app_row(&key, app, details, Some(add.into())));
         }
         if body.is_empty() {
-            body.push(label(
-                "apps/add/empty",
-                "settings.autostart.no-match",
-                types,
-                e,
-            )?);
+            body.push(label("apps/add/empty", "settings.autostart.no-match", e)?);
         }
         rows.push(nk::Group::new("apps/add/group", nk::Column::new("apps/add/rows", body)).into());
         Ok(rows)
     }
 
-    fn status(&self, types: &TypeScale, e: &Exports) -> Result<Node, String> {
+    fn status(&self, e: &Exports) -> Result<Node, String> {
         label(
             "apps/status",
             if self.loaded {
@@ -1490,7 +1468,6 @@ impl Applications {
             } else {
                 "settings.autostart.loading"
             },
-            types,
             e,
         )
     }
@@ -1589,18 +1566,13 @@ fn permission_change(p: &Permissions, verb: &str, value: Option<&nk::Value>) -> 
 
 /// A Flatpak's permissions: what the portal asks for, and what it was given at install.
 /// Nothing until they are first read; a layer that cannot be read is left out.
-fn permission_rows(
-    c: &Catalogue,
-    p: &Permissions,
-    types: &TypeScale,
-    e: &Exports,
-) -> Result<Vec<Node>, String> {
+fn permission_rows(c: &Catalogue, p: &Permissions, e: &Exports) -> Result<Vec<Node>, String> {
     let Some(shown) = p.shown() else {
         return Ok(Vec::new());
     };
     let mut rows = Vec::new();
     if let Some(error) = p.error {
-        rows.push(label("apps/app/permissions/error", error, types, e)?);
+        rows.push(label("apps/app/permissions/error", error, e)?);
     }
     if let Some(decisions) = shown.portal {
         let options = [
@@ -1732,8 +1704,8 @@ fn fold(text: &str) -> String {
         .collect()
 }
 
-fn label(key: &str, text: &str, types: &TypeScale, e: &Exports) -> Result<Node, String> {
-    Ok(nk::Label::new(key, e.text(text)?, types.style(Type::Body, Weight::Regular)).into())
+fn label(key: &str, text: &str, e: &Exports) -> Result<Node, String> {
+    Ok(nk::Label::new(key, e.text(text)?).into())
 }
 
 #[cfg(test)]
@@ -1789,25 +1761,14 @@ mod tests {
         ])
     }
 
-    fn exports() -> (Exports, TypeScale) {
+    fn exports() -> Exports {
         let root = std::env::var_os("NK_SETTINGS_DATA")
             .map(std::path::PathBuf::from)
             .unwrap_or_else(|| {
                 std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
                     .join("../../build/settings-data")
             });
-        let e = Exports::load(&root).expect("generate settings-data before running Settings tests");
-        let appearance = nk_platform::portal::Appearance {
-            accent: [0., 136. / 255., 1.],
-            dark: true,
-            reduce_transparency: false,
-            window_background: "tinted".into(),
-            reduced_motion: false,
-            font: "Inter 11".into(),
-            text_scale: 1.,
-        };
-        let types = TypeScale::load(&e, &appearance).unwrap();
-        (e, types)
+        Exports::load(&root).expect("generate settings-data before running Settings tests")
     }
 
     fn pressed(action: String) -> Activated {
@@ -1820,13 +1781,13 @@ mod tests {
 
     #[test]
     fn startup_apps_lists_what_opens_at_login_and_the_picker_the_rest() {
-        let (e, types) = exports();
+        let e = exports();
         let a = sample();
-        let list = format!("{:?}", a.startup_rows(&types, &e).unwrap());
+        let list = format!("{:?}", a.startup_rows(&e).unwrap());
         assert!(list.contains("Signal") && list.contains("|remove|org.signal.Signal.desktop"));
         assert!(!list.contains("Firefox"));
         assert!(list.contains(&format!("page:{ADD}")));
-        let picker = format!("{:?}", a.picker_rows(&types, &e).unwrap());
+        let picker = format!("{:?}", a.picker_rows(&e).unwrap());
         assert!(picker.contains("|add|firefox.desktop") && !picker.contains("Signal"));
         assert!(
             !picker.contains("Network applet"),
@@ -1841,14 +1802,14 @@ mod tests {
 
     #[test]
     fn the_search_ignores_case_and_accents() {
-        let (e, types) = exports();
+        let e = exports();
         let mut a = sample();
         a.activate(&Activated {
             key: "k".into(),
             action: SEARCH.into(),
             value: Some(nk::Value::Text("ANIMA".into())),
         });
-        let picker = format!("{:?}", a.picker_rows(&types, &e).unwrap());
+        let picker = format!("{:?}", a.picker_rows(&e).unwrap());
         assert!(picker.contains("Ánima") && !picker.contains("Firefox"));
     }
 
@@ -1930,9 +1891,9 @@ mod tests {
 
     #[test]
     fn default_apps_shows_each_category_with_the_app_that_opens_it() {
-        let (e, types) = exports();
+        let e = exports();
         let a = with_defaults();
-        let page = format!("{:?}", a.default_rows(&types, &e).unwrap());
+        let page = format!("{:?}", a.default_rows(&e).unwrap());
         // Grouped as the page always was, only categories the service names.
         assert!(page.contains(e.text("settings.defaultapps.group.web").unwrap()));
         assert!(page.contains(e.text("settings.defaultapps.images").unwrap()));
@@ -1947,7 +1908,7 @@ mod tests {
             e.text("settings.defaultapps.none").unwrap()
         )));
         let a = shown(vec![]);
-        let empty = format!("{:?}", a.default_rows(&types, &e).unwrap());
+        let empty = format!("{:?}", a.default_rows(&e).unwrap());
         assert!(empty.contains(e.text("settings.defaultapps.empty").unwrap()));
     }
 
@@ -2013,8 +1974,8 @@ mod tests {
         assert!(a.choosing.is_empty());
         assert_eq!(a.default_error, Some("settings.defaultapps.error"));
         assert_eq!(a.error, None);
-        let (e, types) = exports();
-        let startup = format!("{:?}", a.startup_rows(&types, &e).unwrap());
+        let e = exports();
+        let startup = format!("{:?}", a.startup_rows(&e).unwrap());
         assert!(!startup.contains(e.text("settings.defaultapps.error").unwrap()));
     }
 
@@ -2133,9 +2094,9 @@ mod tests {
 
     #[test]
     fn app_icons_lists_every_app_a_person_opens_each_leading_to_its_page() {
-        let (e, types) = exports();
+        let e = exports();
         let a = with_icons();
-        let list = format!("{:?}", a.icons_rows(&types, &e).unwrap());
+        let list = format!("{:?}", a.icons_rows(&e).unwrap());
         // Every app a person opens, startup apps and those that cannot open at login alike.
         for name in ["Signal", "Firefox", "Ánima", "Files"] {
             assert!(list.contains(name), "{name}");
@@ -2155,7 +2116,7 @@ mod tests {
 
     #[test]
     fn app_icons_search_finds_an_app_by_name_or_desktop_id() {
-        let (e, types) = exports();
+        let e = exports();
         let mut a = with_icons();
         let search = |a: &mut Applications, text: &str| {
             a.activate(&Activated {
@@ -2165,26 +2126,26 @@ mod tests {
             })
         };
         assert_eq!(search(&mut a, "NAUTILUS"), Effect::Redraw);
-        let list = format!("{:?}", a.icons_rows(&types, &e).unwrap());
+        let list = format!("{:?}", a.icons_rows(&e).unwrap());
         assert!(list.contains("Files") && !list.contains("Firefox"));
         // Its own search: the startup picker's is not touched.
         assert!(a.query.is_empty());
         search(&mut a, "anima");
-        let list = format!("{:?}", a.icons_rows(&types, &e).unwrap());
+        let list = format!("{:?}", a.icons_rows(&e).unwrap());
         assert!(list.contains("Ánima") && !list.contains("Files"));
         search(&mut a, "zzz");
-        let list = format!("{:?}", a.icons_rows(&types, &e).unwrap());
+        let list = format!("{:?}", a.icons_rows(&e).unwrap());
         assert!(list.contains(e.text("settings.autostart.no-match").unwrap()));
     }
 
     #[test]
     fn an_app_s_page_says_who_it_is_and_offers_its_icon() {
-        let (e, types) = exports();
+        let e = exports();
         let mut a = with_icons();
         let c = a.catalogue.clone().unwrap();
         let signal = app_page("org.signal.Signal.desktop");
         assert_eq!(a.app_title(&signal), Some("Signal"));
-        let page = format!("{:?}", a.app_rows(&signal, &types, &e).unwrap());
+        let page = format!("{:?}", a.app_rows(&signal, &e).unwrap());
         assert!(page.contains(&format!(
             "org.signal.Signal.desktop · {}",
             e.text("settings.apps.origin.flatpak").unwrap()
@@ -2202,18 +2163,18 @@ mod tests {
         ));
         // A package from the system says it is not sandboxed; its own icon can be restored.
         let firefox = app_page("firefox.desktop");
-        let page = format!("{:?}", a.app_rows(&firefox, &types, &e).unwrap());
+        let page = format!("{:?}", a.app_rows(&firefox, &e).unwrap());
         assert!(page.contains(e.text("settings.apps.badge.unsandboxed").unwrap()));
         assert!(enabled(&page, &action(&c, "restore", "firefox.desktop")));
         // A service that cannot change icons offers neither.
         a.catalogue.as_mut().unwrap().icons_writable = false;
-        let page = format!("{:?}", a.app_rows(&firefox, &types, &e).unwrap());
+        let page = format!("{:?}", a.app_rows(&firefox, &e).unwrap());
         assert!(!enabled(&page, &action(&c, "icon", "firefox.desktop")));
         assert!(!enabled(&page, &action(&c, "restore", "firefox.desktop")));
         // An app no longer there says so.
         let gone = app_page("gone.desktop");
         assert_eq!(a.app_title(&gone), None);
-        let page = format!("{:?}", a.app_rows(&gone, &types, &e).unwrap());
+        let page = format!("{:?}", a.app_rows(&gone, &e).unwrap());
         assert!(page.contains(e.text("settings.apps.detail.missing").unwrap()));
     }
 
@@ -2238,7 +2199,7 @@ mod tests {
 
     #[test]
     fn an_icon_change_shows_as_asked_until_a_snapshot_says_what_is_true() {
-        let (e, types) = exports();
+        let e = exports();
         let mut a = with_icons();
         let c = a.catalogue.clone().unwrap();
         // No client: nothing is asked of a service that is not there.
@@ -2260,9 +2221,9 @@ mod tests {
             },
         );
         let signal = app_page("org.signal.Signal.desktop");
-        let page = format!("{:?}", a.app_rows(&signal, &types, &e).unwrap());
+        let page = format!("{:?}", a.app_rows(&signal, &e).unwrap());
         // As asked meanwhile, and nothing more is asked while it is under way.
-        let list = format!("{:?}", a.icons_rows(&types, &e).unwrap());
+        let list = format!("{:?}", a.icons_rows(&e).unwrap());
         assert_eq!(
             list.matches(e.text("settings.apps.badge.override").unwrap())
                 .count(),
@@ -2297,7 +2258,7 @@ mod tests {
 
     #[test]
     fn a_failed_icon_change_is_said_on_the_app_s_page_only() {
-        let (e, types) = exports();
+        let e = exports();
         let mut a = with_icons();
         a.iconing.insert(
             "firefox.desktop".into(),
@@ -2324,11 +2285,10 @@ mod tests {
         let error = e.text("settings.apps.icon.error").unwrap();
         let page = format!(
             "{:?}",
-            a.app_rows(&app_page("firefox.desktop"), &types, &e)
-                .unwrap()
+            a.app_rows(&app_page("firefox.desktop"), &e).unwrap()
         );
         assert!(page.contains(error));
-        let startup = format!("{:?}", a.startup_rows(&types, &e).unwrap());
+        let startup = format!("{:?}", a.startup_rows(&e).unwrap());
         assert!(!startup.contains(error));
     }
 
@@ -2391,23 +2351,22 @@ mod tests {
     /// the section's title).
     #[test]
     fn no_two_nodes_of_an_apps_page_share_a_key() {
-        let (e, types) = exports();
+        let e = exports();
         let a = with_permissions();
         let pages = [
-            ("icons", a.icons_rows(&types, &e).unwrap()),
+            ("icons", a.icons_rows(&e).unwrap()),
             (
                 "flatpak",
-                a.app_rows(&app_page("org.signal.Signal.desktop"), &types, &e)
+                a.app_rows(&app_page("org.signal.Signal.desktop"), &e)
                     .unwrap(),
             ),
             (
                 "system",
-                a.app_rows(&app_page("firefox.desktop"), &types, &e)
-                    .unwrap(),
+                a.app_rows(&app_page("firefox.desktop"), &e).unwrap(),
             ),
-            ("defaults", a.default_rows(&types, &e).unwrap()),
-            ("startup", a.startup_rows(&types, &e).unwrap()),
-            ("picker", a.picker_rows(&types, &e).unwrap()),
+            ("defaults", a.default_rows(&e).unwrap()),
+            ("startup", a.startup_rows(&e).unwrap()),
+            ("picker", a.picker_rows(&e).unwrap()),
         ];
         for (page, rows) in pages {
             assert!(!rows.is_empty(), "{page}: nothing built");
@@ -2441,12 +2400,12 @@ mod tests {
 
     #[test]
     fn a_flatpak_s_page_shows_what_the_portal_asks_and_what_it_was_given() {
-        let (e, types) = exports();
+        let e = exports();
         let a = with_permissions();
         let c = a.catalogue.clone().unwrap();
         let page = format!(
             "{:?}",
-            a.app_rows(&app_page("org.signal.Signal.desktop"), &types, &e)
+            a.app_rows(&app_page("org.signal.Signal.desktop"), &e)
                 .unwrap()
         );
         for key in [
@@ -2483,8 +2442,7 @@ mod tests {
         // Not a Flatpak: nothing of the kind.
         let firefox = format!(
             "{:?}",
-            a.app_rows(&app_page("firefox.desktop"), &types, &e)
-                .unwrap()
+            a.app_rows(&app_page("firefox.desktop"), &e).unwrap()
         );
         assert!(!firefox.contains(e.text("settings.apps.permissions.group").unwrap()));
         assert!(!firefox.contains(e.text("settings.apps.install.group").unwrap()));
@@ -2545,7 +2503,7 @@ mod tests {
     #[test]
     fn a_permission_change_shows_as_asked_until_the_worker_reads_it_back() {
         use crate::permissions::{Decision, Install};
-        let (e, types) = exports();
+        let e = exports();
         let mut a = with_permissions();
         let c = a.catalogue.clone().unwrap();
         let id = "org.signal.Signal.desktop";
@@ -2557,7 +2515,7 @@ mod tests {
         assert_eq!(permission_change(p, "install-reset", None), None);
         // The portal's are another store.
         assert!(permission_change(p, "portal-wallpaper", Some(&nk::Value::Index(2))).is_some());
-        let page = format!("{:?}", a.app_rows(&app_page(id), &types, &e).unwrap());
+        let page = format!("{:?}", a.app_rows(&app_page(id), &e).unwrap());
         assert!(!enabled(&page, &action(&c, "install-network", id)));
         assert!(!enabled(&page, &action(&c, "install-reset", id)));
         assert!(enabled(&page, &action(&c, "portal-wallpaper", id)));
@@ -2579,7 +2537,7 @@ mod tests {
             error: "denied".into(),
         }]);
         assert_eq!(p.error, Some("settings.apps.permissions.error"));
-        let page = format!("{:?}", a.app_rows(&app_page(id), &types, &e).unwrap());
+        let page = format!("{:?}", a.app_rows(&app_page(id), &e).unwrap());
         assert!(page.contains(e.text("settings.apps.permissions.error").unwrap()));
     }
 

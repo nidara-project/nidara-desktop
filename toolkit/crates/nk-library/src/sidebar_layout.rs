@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! Optional application split layout, including the sidebar, its navigation and its motion.
+use nk_platform::exports::Exports;
 use nk_view::making::Make;
 use nk_view::{
     Activated, Align, Corner, Ink, Justify, Key, LayoutTime, Motion, Node, Role, ViewState, Window,
@@ -18,6 +19,25 @@ pub struct SidebarLabels {
     pub hide_sidebar: String,
     pub back: String,
     pub forward: String,
+}
+impl SidebarLabels {
+    /// The desktop's own names for them, in the session's language: an app writes its own only
+    /// when its sidebar is something else (an installer's steps).
+    pub fn system() -> Self {
+        let exports = Exports::load(&Exports::root()).ok();
+        let text = |key: &str, english: &str| {
+            let exports = exports.as_ref();
+            let text = exports.and_then(|e| e.text(key).ok());
+            text.unwrap_or(english).to_owned()
+        };
+        let toggle = text("settings.window.sidebar-toggle", "Show or hide the sidebar");
+        Self {
+            show_sidebar: toggle.clone(),
+            hide_sidebar: toggle,
+            back: text("settings.nav.back", "Back"),
+            forward: text("settings.nav.forward", "Forward"),
+        }
+    }
 }
 
 /// A floating sidebar, its toggle and the navigation actions for the content it accompanies.
@@ -48,6 +68,14 @@ impl SidebarLayout {
     /// Keep the sidebar toggle but omit the history pair when the page owns navigation.
     pub fn without_history_buttons(mut self) -> Self {
         self.history_buttons = false;
+        self
+    }
+
+    /// The least width its page needs beside the open sidebar (`Adw.NavigationSplitView`'s
+    /// breakpoint). In a narrower window the sidebar opens over the page. A page of settings'
+    /// width unless given.
+    pub fn page_width(mut self, px: f64) -> Self {
+        self.state.page = Some(px);
         self
     }
 
@@ -404,6 +432,7 @@ pub struct HeaderBar<'a> {
 pub struct Sidebar {
     open: bool,
     narrow: Option<bool>,
+    page: Option<f64>,
     from: f64,
     start: Option<Instant>,
 }
@@ -412,7 +441,7 @@ impl Sidebar {
     /// Follows the window's width: crossing the layout's width for a sidebar and a page,
     /// it closes (narrower) or opens (wider), at once. True when that changed anything.
     pub fn adapt(&mut self, width: f64, style: &WindowChromeStyle) -> bool {
-        let narrow = width < style.sidebar + style.content;
+        let narrow = width < style.sidebar + self.page.unwrap_or(style.content);
         if self.narrow == Some(narrow) {
             return false;
         }

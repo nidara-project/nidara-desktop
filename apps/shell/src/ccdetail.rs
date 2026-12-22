@@ -353,10 +353,8 @@ impl Detail {
     }
 
     /// The view: one control per row, in a region that scrolls when the output is short.
-    fn tree(&self, types: &nk::TypeScale, labels: &[String], remove: &str) -> nk::Node {
-        use nk::{Corner, Ink, Node, Padding, Radius, Role, Space, Type, Weight};
-        let body = types.style(Type::Body, Weight::Regular);
-        let small = types.style(Type::Caption, Weight::Regular);
+    fn tree(&self, labels: &[String], remove: &str) -> nk::Node {
+        use nk::{Corner, Ink, Node, Padding, Radius, Role, Space, Type};
         let rows = self
             .rows
             .iter()
@@ -366,7 +364,7 @@ impl Detail {
                 let id = row.id;
                 let k = move |part: &str| format!("r{id}/{part}");
                 let enabled = row.action.is_some();
-                let title = nk::Label::new(k("label"), label.clone(), body.clone()).lines(1);
+                let title = nk::Label::new(k("label"), label.clone()).lines(1);
                 if let Some((min, max, current)) = row.value {
                     // A slider row: its name and value over its track; the track is the control.
                     let step = if matches!(
@@ -381,13 +379,10 @@ impl Detail {
                         k("head"),
                         vec![
                             title.grow().into(),
-                            nk::Label::new(
-                                k("value"),
-                                value_text(&row.action, current),
-                                small.clone(),
-                            )
-                            .ink(Ink::Secondary)
-                            .into(),
+                            nk::Label::new(k("value"), value_text(&row.action, current))
+                                .style(Type::Caption)
+                                .ink(Ink::Secondary)
+                                .into(),
                         ],
                     )
                     .gap(Space::S2);
@@ -422,7 +417,8 @@ impl Detail {
                 let mut text: Vec<Node> = vec![title.into()];
                 if !row.description.is_empty() {
                     text.push(
-                        nk::Label::new(k("sub"), row.description.clone(), small.clone())
+                        nk::Label::new(k("sub"), row.description.clone())
+                            .style(Type::Caption)
                             .lines(1)
                             .ink(Ink::Secondary)
                             .into(),
@@ -456,7 +452,7 @@ impl Detail {
                             k("remove"),
                             remove,
                             "remove",
-                            nk::Label::new(k("x"), "×", body.clone()),
+                            nk::Label::new(k("x"), "×"),
                         )
                         .corner(Corner::Pill)
                         .into(),
@@ -497,10 +493,10 @@ impl Detail {
         remove: &str,
         panel: [f64; 4],
     ) {
-        let Some(types) = view.types().cloned() else {
+        if view.types().is_none() {
             return;
-        };
-        let tree = self.tree(&types, labels, remove);
+        }
+        let tree = self.tree(labels, remove);
         let room = (self.max_height - panel[1]).max(ROW_MIN);
         let mut bounds = [panel[0], panel[1], panel[2], room];
         view.show(&tree, bounds, self.scale, text);

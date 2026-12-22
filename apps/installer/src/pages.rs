@@ -21,14 +21,12 @@ impl Page<'_> {
         nk::Column::new(
             "intro",
             vec![
-                nk::Label::new(
-                    "heading",
-                    title,
-                    self.look.types.style(Type::Title1, Weight::Bold),
-                )
-                .wrap()
-                .into(),
-                nk::Label::new("hint", hint, self.style(Type::Body))
+                nk::Label::new("heading", title)
+                    .style((Type::Title1, Weight::Bold))
+                    .wrap()
+                    .into(),
+                nk::Label::new("hint", hint)
+                    .style(self.style(Type::Body))
                     .ink(Ink::Secondary)
                     .wrap()
                     .into(),
@@ -53,7 +51,7 @@ impl Page<'_> {
         let m = self.model;
         let body = self.style(Type::Body);
         let Ok(now) = m.clock.now().in_tz(zone.id) else {
-            return nk::Label::new("time", "—", body).into();
+            return nk::Label::new("time", "—").style(body).into();
         };
         let words = places();
         let date = now.date();
@@ -84,7 +82,7 @@ impl Page<'_> {
     }
     fn detection(&self) -> Node {
         let m = self.model;
-        let label = |id: &str, text: &str| nk::Label::new(id, text, self.style(Type::Body));
+        let label = |id: &str, text: &str| nk::Label::new(id, text).style(self.style(Type::Body));
         let button = |id: &str, text: &str| nk::Button::new(id, text, id);
         let mut line = Vec::new();
         if m.online {
@@ -163,7 +161,8 @@ impl Page<'_> {
             nk::Row::new(
                 format!("row/{id}"),
                 vec![
-                    nk::Label::new(format!("label/{id}"), title, self.style(Type::Body))
+                    nk::Label::new(format!("label/{id}"), title)
+                        .style(self.style(Type::Body))
                         .grow()
                         .into(),
                     end,
@@ -375,7 +374,7 @@ impl Page<'_> {
                 model.compact,
                 model.storage.encrypted,
             ),
-            System => super::system::view(look, &model.system, model.room, model.compact),
+            System => super::system::view(&model.system, model.room, model.compact),
             Summary => super::summary::view(look, model, mark),
             Run => unreachable!("installation has its own page"),
         };
@@ -399,8 +398,8 @@ impl Page<'_> {
                             ("total", &STEPS.len().to_string()),
                         ],
                     ),
-                    p.style(Type::Small),
                 )
+                .style(p.style(Type::Small))
                 .ink(Ink::Secondary),
             )
             .end(

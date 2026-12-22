@@ -34,6 +34,63 @@ pub struct Activated {
     pub value: Option<Value>,
 }
 
+impl Activated {
+    /// Which of an app's own actions this is ([`actions!`](crate::actions)).
+    pub fn of<A: AppAction>(&self) -> Option<A> {
+        A::ALL.iter().copied().find(|a| a.name() == self.action)
+    }
+    /// The text it carries: what was typed, or the key that was chosen.
+    pub fn text(&self) -> Option<&str> {
+        match &self.value {
+            Some(Value::Text(t)) => Some(t),
+            _ => None,
+        }
+    }
+    /// The place it carries: which of several was chosen.
+    pub fn index(&self) -> Option<usize> {
+        match self.value {
+            Some(Value::Index(i)) => Some(i),
+            _ => None,
+        }
+    }
+}
+
+/// An app's own actions, each with the fixed name that its menus, its shortcuts, a test and an
+/// agent call it by. [`actions!`](crate::actions) writes it.
+pub trait AppAction: Copy + 'static {
+    const ALL: &'static [Self];
+    fn name(self) -> &'static str;
+}
+/// Names an app's actions once, as an enum that every piece takes where it asks for an action:
+///
+/// ```
+/// nk_view::actions! {
+///     enum Do { New = "new", Filter = "filter" }
+/// }
+/// let button = nk_view::Button::new("new", "New note", Do::New);
+/// let pressed = nk_view::Activated { key: "new".into(), action: "new".into(), value: None };
+/// assert!(matches!(pressed.of(), Some(Do::New)));
+/// ```
+#[macro_export]
+macro_rules! actions {
+    ($(#[$m:meta])* $v:vis enum $name:ident { $($(#[$am:meta])* $action:ident = $id:literal),* $(,)? }) => {
+        $(#[$m])*
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        $v enum $name { $($(#[$am])* $action),* }
+        impl $crate::AppAction for $name {
+            const ALL: &'static [Self] = &[$(Self::$action),*];
+            fn name(self) -> &'static str {
+                match self { $(Self::$action => $id),* }
+            }
+        }
+        impl From<$name> for String {
+            fn from(action: $name) -> String {
+                $crate::AppAction::name(action).into()
+            }
+        }
+    };
+}
+
 /// The keys that move focus, activate or scroll.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum KeyInput {

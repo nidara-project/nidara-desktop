@@ -9,12 +9,11 @@ use std::{
     sync::Arc,
     time::{Duration, Instant},
 };
-struct Source<'a> {
-    types: &'a TypeScale,
+struct Source {
     built: Cell<usize>,
     items: Cell<usize>,
 }
-impl ListSource for Source<'_> {
+impl ListSource for Source {
     fn item(&self, index: usize) -> RowInfo {
         self.items.set(self.items.get() + 1);
         RowInfo {
@@ -24,12 +23,7 @@ impl ListSource for Source<'_> {
     }
     fn build(&self, index: usize, key: &Key) -> Node {
         self.built.set(self.built.get() + 1);
-        Label::new(
-            format!("{}/label", key.0),
-            format!("Record {}", index + 1),
-            self.types.style(Type::Body, Weight::Regular),
-        )
-        .into()
+        Label::new(format!("{}/label", key.0), format!("Record {}", index + 1)).into()
     }
 }
 fn ms(d: Duration) -> f64 {
@@ -54,7 +48,6 @@ fn main() -> Result<(), String> {
         state.set_slides(false);
         state.set_profile(true);
         let source = Source {
-            types: &look.types,
             built: Cell::new(0),
             items: Cell::new(0),
         };
