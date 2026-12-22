@@ -1263,3 +1263,24 @@ v	phonetic	Phonetisch
 v	typographic	Typo.
 v	ru	Russisch (Weißrussland)
 k	sn	Wolof
+m	1	Januar
+m	2	Februar
+m	3	März
+m	4	April
+m	5	Mai
+m	6	Juni
+m	7	Juli
+m	8	August
+m	9	September
+m	10	Oktober
+m	11	November
+m	12	Dezember
+w	1	Mo
+w	2	Di
+w	3	Mi
+w	4	Do
+w	5	Fr
+w	6	Sa
+w	7	So
+f	week	1
+f	date	%d.%m.%Y

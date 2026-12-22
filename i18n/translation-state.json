@@ -1231,13 +1231,12 @@
     "installer.region.location": "d219c681",
     "installer.region.country": "9127196a",
     "installer.region.zone": "eea79afd",
-    "installer.region.time": "14ca4803",
     "installer.region.keyboard": "6662c40b",
     "installer.region.layout": "972ad8d8",
     "installer.region.variant": "cc91b1ea",
     "installer.region.default": "808d7dca",
     "installer.region.try": "87873edb",
-    "installer.region.try-hint": "5ee84662",
+    "installer.region.try-hint": "4563a3ca",
     "installer.region.detect": "649cfe61",
     "installer.region.detect-hint": "dd1abd45",
     "installer.region.detect-cancel": "4c6d2467",
@@ -1246,6 +1245,13 @@
     "installer.region.suggestion": "3914ae8e",
     "installer.region.dismiss": "70afe9ef",
     "installer.region.accept": "1d4d43cc",
+    "installer.region.clock": "07c9c3a5",
+    "installer.region.date": "b5d882a1",
+    "installer.region.previous": "46a29921",
+    "installer.region.next": "8abf7cf1",
+    "installer.region.clock-synced": "58e57721",
+    "installer.region.clock-manual": "065a1bd4",
+    "installer.region.clock-failed": "2696bb59",
     "installer.map": "3606aa54",
     "installer.map.closer": "4fc05f27",
     "installer.map.farther": "a4ae4b24",
@@ -1273,6 +1279,9 @@
     "installer.disk.after": "172a235e",
     "installer.disk.for-nidara": "13fdbb80",
     "installer.disk.no-parts": "c4f45fa0",
+    "installer.disk.keep": "ca329151",
+    "installer.disk.keep-data": "f7041111",
+    "installer.disk.erase": "89d94c1f",
     "installer.part.efi": "ce63fd52",
     "installer.part.recovery": "ea924f72",
     "installer.part.reserved": "67a6ff10",
@@ -1288,8 +1297,8 @@
     "installer.region.switch": "4dc80204",
     "installer.crypt.on": "5d44f816",
     "installer.crypt.off": "d73cf4ac",
-    "installer.crypt.fs": "31253aec",
     "installer.crypt.switch": "0a444b43",
+    "installer.crypt.hint": "a3c37b9b",
     "installer.crypt.phrase": "9169fe6b",
     "installer.crypt.again": "277d3790",
     "installer.crypt.need": "d7106906",
@@ -1321,7 +1330,6 @@
     "installer.account.title": "4046b581",
     "installer.account.name": "eeb69208",
     "installer.account.login": "84c29015",
-    "installer.account.avatar": "87141825",
     "installer.account.password": "8be3c943",
     "installer.account.confirm": "04a21221",
     "installer.account.saved": "676101c8",
@@ -1438,8 +1446,8 @@
   },
   "locales": {
     "de": {
-      "translated": 1110,
-      "of": 1435,
+      "translated": 1117,
+      "of": 1442,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -1767,17 +1775,21 @@
         "workspace.mode.floating",
         "workspace.mode.tiling"
       ],
-      "stale": []
+      "stale": [
+        "installer.region.try-hint"
+      ]
     },
     "es": {
-      "translated": 1435,
-      "of": 1435,
+      "translated": 1442,
+      "of": 1442,
       "untranslated": [],
-      "stale": []
+      "stale": [
+        "installer.region.try-hint"
+      ]
     },
     "fr": {
-      "translated": 1110,
-      "of": 1435,
+      "translated": 1117,
+      "of": 1442,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -2105,11 +2117,13 @@
         "workspace.mode.floating",
         "workspace.mode.tiling"
       ],
-      "stale": []
+      "stale": [
+        "installer.region.try-hint"
+      ]
     },
     "it": {
-      "translated": 1110,
-      "of": 1435,
+      "translated": 1117,
+      "of": 1442,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -2437,11 +2451,13 @@
         "workspace.mode.floating",
         "workspace.mode.tiling"
       ],
-      "stale": []
+      "stale": [
+        "installer.region.try-hint"
+      ]
     },
     "ja": {
-      "translated": 1110,
-      "of": 1435,
+      "translated": 1117,
+      "of": 1442,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -2769,11 +2785,13 @@
         "workspace.mode.floating",
         "workspace.mode.tiling"
       ],
-      "stale": []
+      "stale": [
+        "installer.region.try-hint"
+      ]
     },
     "nl": {
-      "translated": 1110,
-      "of": 1435,
+      "translated": 1117,
+      "of": 1442,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -3101,11 +3119,13 @@
         "workspace.mode.floating",
         "workspace.mode.tiling"
       ],
-      "stale": []
+      "stale": [
+        "installer.region.try-hint"
+      ]
     },
     "pl": {
-      "translated": 1110,
-      "of": 1435,
+      "translated": 1117,
+      "of": 1442,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -3433,11 +3453,13 @@
         "workspace.mode.floating",
         "workspace.mode.tiling"
       ],
-      "stale": []
+      "stale": [
+        "installer.region.try-hint"
+      ]
     },
     "pt-BR": {
-      "translated": 1110,
-      "of": 1435,
+      "translated": 1117,
+      "of": 1442,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -3765,11 +3787,13 @@
         "workspace.mode.floating",
         "workspace.mode.tiling"
       ],
-      "stale": []
+      "stale": [
+        "installer.region.try-hint"
+      ]
     },
     "pt-PT": {
-      "translated": 1110,
-      "of": 1435,
+      "translated": 1117,
+      "of": 1442,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -4097,11 +4121,13 @@
         "workspace.mode.floating",
         "workspace.mode.tiling"
       ],
-      "stale": []
+      "stale": [
+        "installer.region.try-hint"
+      ]
     },
     "ru": {
-      "translated": 1110,
-      "of": 1435,
+      "translated": 1117,
+      "of": 1442,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -4429,11 +4455,13 @@
         "workspace.mode.floating",
         "workspace.mode.tiling"
       ],
-      "stale": []
+      "stale": [
+        "installer.region.try-hint"
+      ]
     },
     "zh-CN": {
-      "translated": 1110,
-      "of": 1435,
+      "translated": 1117,
+      "of": 1442,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -4761,7 +4789,9 @@
         "workspace.mode.floating",
         "workspace.mode.tiling"
       ],
-      "stale": []
+      "stale": [
+        "installer.region.try-hint"
+      ]
     }
   }
 }

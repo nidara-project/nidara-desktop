@@ -60,6 +60,7 @@ pub struct Model {
     /// How often the map was asked to look at the chosen place.
     pub look: u64,
     pub online: bool,
+    pub clock: super::clock::Clock,
     pub detection: Detection,
     pub keyboard: usize,
     manual_region: bool,
@@ -87,7 +88,7 @@ impl Model {
         };
         m.speak(i18n::index());
         if !live {
-            m.storage.drives = super::disk::samples();
+            m.storage.drives = super::disk::preview();
             m.system.preview(0);
         }
         m
@@ -306,7 +307,7 @@ impl Model {
     }
     pub fn tick(&mut self, now: Instant) -> bool {
         if self.step == Step::Region {
-            let minute = jiff::Timestamp::now().as_second().div_euclid(60);
+            let minute = self.clock.now().as_second().div_euclid(60);
             return std::mem::replace(&mut self.minute, minute) != minute;
         }
         if let Some(job) = &mut self.job {
@@ -368,6 +369,10 @@ impl Model {
                     self.go(step, now);
                     self.review = Review::Editing;
                 }
+            }
+            ("clock" | "date", Some(Value::Text(text))) if self.step == Region => {
+                let zone = COUNTRIES[self.region].zones[self.zone].id;
+                self.clock.choose(&text, zone, now)
             }
             ("map-place", Some(Value::Place(at))) if self.step == Region => {
                 if let Some((country, zone)) = proposed(&at) {

@@ -2,6 +2,7 @@
 //! Safe preview by default. Only the ISO's own build, on a running medium, can install.
 mod account;
 mod backend;
+mod clock;
 mod credentials;
 mod disk;
 mod hardware;
@@ -112,8 +113,15 @@ impl WindowModel for Installer {
             host.set_navigation_visible(!matches!(m.step, Step::Welcome | Step::Run));
             host.to_top();
         }
-        if let Some(key) = m.account.focus.take().or_else(|| m.storage.focus.take()) {
+        if let Some(key) = m.account.focus.take() {
             host.focus_first_under(key);
+        }
+        // The passphrase's fields appear with the switch: they take the focus once built.
+        if let Some(key) = m.storage.focus.take()
+            && !host.focus_first_under(key.as_str())
+            && m.step == Step::Disk
+        {
+            m.storage.focus = Some(key);
         }
         let compact = size.1 < 660;
         let mut changed = scanned || m.compact != compact || m.reduced != reduced;
@@ -133,6 +141,7 @@ impl WindowModel for Installer {
         if !m.live {
             changed |= self.location.update(m, now);
         }
+        changed |= m.clock.update(m.live, m.step == Step::Region, now);
         changed | m.tick(now)
     }
     fn poll_interval_ms(&self) -> u32 {
@@ -147,12 +156,22 @@ impl WindowModel for Installer {
             } else {
                 33
             }
-        } else if m.step == Step::Region || m.scanning() || m.busy() {
+        } else if m.step == Step::Region || m.scanning() || m.busy() || m.clock.busy(m.live) {
             200
         } else {
             u32::MAX
         }
     }
+}
+const SIZE: (u32, u32) = (1100, 680);
+/// NIDARA_INSTALLER_SIZE=1600x1000 opens the preview at another size.
+fn preview_size() -> (u32, u32) {
+    let size = std::env::var("NIDARA_INSTALLER_SIZE").ok();
+    size.and_then(|s| {
+        let (w, h) = s.split_once('x')?;
+        Some((w.parse().ok()?, h.parse().ok()?))
+    })
+    .unwrap_or(SIZE)
 }
 fn main() -> Result<(), String> {
     let live = backend::armed();
@@ -168,7 +187,7 @@ fn main() -> Result<(), String> {
             "nidara-installer-preview"
         },
         &title,
-        (1100, 680),
+        if live { SIZE } else { preview_size() },
     );
     nk::run_window(options, |_| {
         let model = Model::new(live);

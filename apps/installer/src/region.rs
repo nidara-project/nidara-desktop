@@ -179,6 +179,13 @@ pub struct Places {
     /// Indices of `COUNTRIES` and `KEYBOARDS`, as the lists show them.
     pub countries: Vec<usize>,
     pub layouts: Vec<usize>,
+    pub months: Vec<&'static str>,
+    /// Short names, from Monday.
+    pub weekdays: Vec<&'static str>,
+    /// Days after Monday the week starts.
+    pub week: usize,
+    /// The short date, as strftime writes it.
+    pub date: &'static str,
 }
 static PLACES: [LazyLock<Places>; 12] = {
     macro_rules! each { ($($n:literal)*) => { [$(LazyLock::new(|| load($n))),*] } }
@@ -206,6 +213,10 @@ fn load(language: usize) -> Places {
                 p.layouts
                     .extend(KEYBOARDS.iter().position(|k| k.code == id));
             }
+            "m" => p.months.push(name),
+            "w" => p.weekdays.push(name),
+            "f" if id == "week" => p.week = name.parse::<usize>().expect("first day") - 1,
+            "f" => p.date = name,
             _ => {
                 p.keyboards.insert((layout, id), name);
             }

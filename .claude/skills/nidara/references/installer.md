@@ -68,6 +68,12 @@ The map is the kit's (`nk::Map`, VIEW.md §43) over the countries of `nk-world`;
 says what is chosen and where to look. `region::proposed` turns a click into a country and a zone:
 the nearest reference city, islands and exclaves left out on the mainland (`main_zone` answers the list). Refresh zones.tsv
 with apps/installer/data/zones.py, then names.py. Local time uses Jiff with system tzdata.
+names.py also writes the month and weekday names, the first day of the week and the short date.
+The date and time are `clock.rs`. While `timedatectl` says the clock is not synchronised they can be
+corrected; the system takes the correction a second after the last edit (`backend::clock`: network
+time off, set, on again, so the next connection corrects it) and the computer's own clock with it.
+Once synchronised they are only shown. It needs `systemd-timesyncd` enabled in nidara-iso's live
+medium. The preview keeps its correction to itself: it never changes the clock of the machine it runs on.
 On the live medium the chosen keyboard is applied to the session at once
 (`backend::keyboard` replaces only `[input.keyboard]` in the live user's `hyalo.toml`, which Hyalo
 rereads; nidara-iso's `nidara-live-setup` keeps the idle lock off in that same file): the passwords are typed
@@ -99,6 +105,9 @@ Check a new page at both sizes.
 Disk uses the content area after the sidebar to lay out drive cards and the current
 and proposed partitions. Each card is an `nk::Group` whose whole child is one radio
 button: the kit gives it the card's corner and paints the chosen one (`choices.card`).
+The drives stand in as many columns as fit, in even rows (`disk::columns`: four are two and two),
+and the page scrolls down: a sideways strip would hide drives in a choice that can erase one. The
+two methods are cards as well, each saying what it does to the disk or why it cannot be chosen.
 Every drive shows the theme's `nd-drive-harddisk`; the card says NVMe, SSD or HDD in
 words. Never paint a card's state or a drive picture in the installer. Check 1100×680 and 1920×1080, including manual replacement
 and an empty drive. The preview has three synthetic drives (Windows, Linux, empty) with real
@@ -112,7 +121,8 @@ initramfs there, and no update can grow it later. nidara-iso's helper checks
 the same size. It is always a new partition: Windows keeps its own, so systemd-boot does not list
 Windows and the page says to choose it from the firmware's menu. Never derive a real layout from the rounded labels or bar widths.
 The root is always Btrfs with the five subvolumes in `disk_config` (owner, 2026-09-05): snapshots
-need `@snapshots`, and adding it later means reinstalling. The page states it and never asks.
+need `@snapshots`, and adding it later means reinstalling. The page shows it in the plan and never asks;
+the card under the plan is only about encryption.
 
 Encryption is LUKS over the root partition with its own passphrase (printable ASCII, so the early
 console can type it; eight characters or more). `LUKS_ITER_MS` is cryptsetup's default of 2 s:
@@ -133,7 +143,7 @@ After confirmation the helper repeats the inventory and compares it with the sna
 saw: path, identity, bytes, sector size and every partition. Any difference refuses before the
 first write.
 
-Account in `apps/installer/src/account.rs` derives initials and suggests login and host
+Account in `apps/installer/src/account.rs` shows the name's `nk::InitialsAvatar` and suggests login and host
 names until each is edited. Clearing an override resumes suggestions on the next edit.
 Start empty. Only accept `Value::Secret` from the two `PasswordEntry` fields.
 An empty or mismatched password blocks all routes forward. Below eight characters
@@ -171,7 +181,9 @@ and the disk is read again. No automatic reboot.
 The 32-second simulation and its error examples are design fixtures.
 
 Build the interactive preview with
-`cd toolkit && cargo build --release --locked -p nidara-installer`.
+`cd toolkit && cargo build --release --locked -p nidara-installer`. The preview (never the live
+installer) reads NIDARA_INSTALLER_SIZE=1800x960, NIDARA_INSTALLER_DISKS=6 and
+NIDARA_INSTALLER_OFFLINE=1 (as if there were no network), to look at a page in other conditions.
 Always measure map interactions with optimizations enabled. CPU path rendering
 in debug builds can take hundreds of milliseconds per frame.
 `scripts/dev/build-installer-pkg.sh` packages this tree for a test ISO; follow OFFLINE.md in

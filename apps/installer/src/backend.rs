@@ -190,6 +190,39 @@ pub fn launch(plan: &InstallPlan, config: &Value, creds: Credentials<'_>, now: I
     Job::new(rx, now)
 }
 
+/// Corrects the clock of the live system and of the computer itself, then leaves it to the
+/// network again: it synchronises as soon as there is one. True when the time was set.
+pub fn clock(to: jiff::Timestamp) -> bool {
+    #[cfg(all(feature = "live", not(test)))]
+    if armed() {
+        let run = |args: &[&str]| {
+            std::process::Command::new("/usr/bin/sudo")
+                .args(["-n", "/usr/bin/timedatectl"])
+                .args(args)
+                .output()
+                .is_ok_and(|o| o.status.success())
+        };
+        let started = Instant::now();
+        run(&["set-ntp", "false"]);
+        // The time is refused while the service that was keeping it is still stopping.
+        let set = (0..10).any(|_| {
+            let now = to
+                .saturating_add(started.elapsed())
+                .unwrap_or(to)
+                .strftime("%Y-%m-%d %H:%M:%S UTC")
+                .to_string();
+            run(&["set-time", &now]) || {
+                std::thread::sleep(Duration::from_millis(300));
+                false
+            }
+        });
+        run(&["set-ntp", "true"]);
+        return set;
+    }
+    let _ = to;
+    false
+}
+
 #[cfg(all(feature = "live", not(test)))]
 fn execute(input: nk::Secret, tx: &mpsc::Sender<Event>) -> std::io::Result<bool> {
     use std::{

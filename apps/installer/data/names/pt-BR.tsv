@@ -1263,3 +1263,24 @@ k	vn	Vietnamês
 v	us	EUA
 v	fr	Vietnamita (França)
 k	sn	Wolof
+m	1	janeiro
+m	2	fevereiro
+m	3	março
+m	4	abril
+m	5	maio
+m	6	junho
+m	7	julho
+m	8	agosto
+m	9	setembro
+m	10	outubro
+m	11	novembro
+m	12	dezembro
+w	1	seg.
+w	2	ter.
+w	3	qua.
+w	4	qui.
+w	5	sex.
+w	6	sáb.
+w	7	dom.
+f	week	7
+f	date	%d/%m/%Y

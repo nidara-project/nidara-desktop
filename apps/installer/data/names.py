@@ -4,7 +4,8 @@
 Run after zones.py or keyboards.py. Countries come from Node's Intl, zone cities from ICU
 (both CLDR) and keyboards from xkeyboard-config's own translations, so nobody translates them by
 hand. Needs node, g++ and icu. Each file lists countries (c) and layouts (k) in the order its
-language sorts them; a layout's variants (v) follow it in the order of keyboards.tsv.
+language sorts them; a layout's variants (v) follow it in the order of keyboards.tsv. Months (m),
+weekdays (w) and the way dates are written (f) close it.
 """
 from collections import Counter
 import gettext
@@ -96,11 +97,23 @@ def keyboards(loc):
 
 SORT = """
 const d=JSON.parse(require('fs').readFileSync(0,'utf8')), out={};
+// The calendar: months (m), short weekdays from Monday (w), and in f the first day of the week
+// and the short date as strftime writes it.
+function dates(loc) {
+  const say=(o,d)=>new Intl.DateTimeFormat(loc,{timeZone:'UTC',...o}).format(d);
+  const part={day:'%d',month:'%m',year:'%Y'};
+  const short=new Intl.DateTimeFormat(loc,{day:'2-digit',month:'2-digit',year:'numeric'});
+  const locale=new Intl.Locale(loc), week=locale.getWeekInfo?.() ?? locale.weekInfo;
+  return [...Array.from({length:12},(_,i)=>['m',`${i+1}`,say({month:'long'},Date.UTC(2024,i,1))]),
+          ...Array.from({length:7},(_,i)=>['w',`${i+1}`,say({weekday:'short'},Date.UTC(2024,0,i+1))]),
+          ['f','week',`${week.firstDay}`],
+          ['f','date',short.formatToParts(0).map(p=>part[p.type]??p.value).join('')]];
+}
 for (const [loc,k] of Object.entries(d.keyboards)) {
   const names=new Intl.DisplayNames([loc],{type:'region'}), by=new Intl.Collator(loc).compare;
   const upper=s=>s.charAt(0).toLocaleUpperCase(loc)+s.slice(1);
   out[loc]={c:d.codes.map(c=>[c,upper(names.of(c))]).sort((a,b)=>by(a[1],b[1])),
-            k:k.sort((a,b)=>by(a[1],b[1]))};
+            k:k.sort((a,b)=>by(a[1],b[1])), d:dates(loc)};
 }
 console.log(JSON.stringify(out));
 """
@@ -115,6 +128,7 @@ for loc, table in tables.items():
     for code, name in ordered[loc]["k"]:
         rows.append(("k", code, name))
         rows += [("v", v, n) for c, v, n in table if c == code and v]
+    rows += [tuple(row) for row in ordered[loc]["d"]]
     text = "".join("\t".join(row) + "\n" for row in rows)
     assert all(len(r) == 3 and all(r) for r in rows), loc
     (here / "names" / f"{loc}.tsv").write_text(text)

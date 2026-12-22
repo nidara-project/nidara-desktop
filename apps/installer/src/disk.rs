@@ -11,8 +11,18 @@ pub struct Drive {
     pub blocked: Option<&'static str>,
 }
 
-/// The preview's drives. Without an identity they never qualify for installation.
-pub fn samples() -> Vec<Drive> {
+/// The preview's drives: three, or as many as NIDARA_INSTALLER_DISKS says.
+pub fn preview() -> Vec<Drive> {
+    let n = std::env::var("NIDARA_INSTALLER_DISKS").ok();
+    let n = n.and_then(|n| n.parse().ok()).unwrap_or(3);
+    let mut drives: Vec<_> = std::iter::repeat_with(samples).flatten().take(n).collect();
+    for (i, d) in drives.iter_mut().enumerate().skip(3) {
+        d.target.path = format!("/dev/sd{}", char::from(b'c' + (i - 3) as u8 % 24));
+    }
+    drives
+}
+/// Without an identity they never qualify for installation.
+fn samples() -> Vec<Drive> {
     use PartRole::*;
     type Sample = (&'static str, u64, PartRole);
     let windows: &[Sample] = &[
@@ -204,6 +214,8 @@ impl Storage {
                 self.encrypted = !self.encrypted;
                 self.phrase = Default::default();
                 self.visible = [false; 2];
+                // What it asks for next, brought into view.
+                self.focus = self.encrypted.then(|| PHRASE[0].0.into());
             }
             ("phrase" | "phrase-confirm", Some(Value::Secret(secret))) if self.encrypted => {
                 let i = usize::from(action == "phrase-confirm");
@@ -518,6 +530,7 @@ impl View<'_> {
         }
         let content = nk::Column::new(k("content"), children)
             .gap(Space::S2)
+            .justify(nk::Justify::Center)
             .padding(Padding::all(if self.room.large() {
                 Space::S5
             } else {
@@ -531,80 +544,107 @@ impl View<'_> {
             .description(status);
         nk::Group::new(k("card"), button).into()
     }
+    /// The two ways to use a disk that holds something, each with what it does to it.
     fn methods(&self, d: &Drive) -> Node {
-        let buttons = [("alongside", Mode::Alongside), ("whole", Mode::Entire)]
-            .into_iter()
-            .map(|(key, mode)| {
-                let selected = self.storage.mode == Some(mode);
-                nk::Button::new(
-                    key,
-                    mode_label(mode, d),
-                    key,
-                    self.look.types.style(
-                        if self.room.large() {
-                            Type::Body
-                        } else {
-                            Type::Small
-                        },
-                        Weight::Medium,
-                    ),
-                )
-                .role(nk::Role::Radio)
-                .marked(selected)
-                .appearance(if selected {
-                    nk::ButtonAppearance::Default
-                } else {
-                    nk::ButtonAppearance::Normal
-                })
-                .enabled(d.area(mode).is_ok())
-                .into()
-            })
-            .collect();
-        let controls: Node = if self.room.width() < 580. {
-            nk::Column::new("methods", buttons).gap(Space::S1).into()
-        } else {
-            nk::Row::new("methods", buttons).gap(Space::S1).into()
-        };
-        let title = self.heading("method-title", t("disk.method"));
-        let row: Node = if self.room.wide() {
-            nk::Row::new("method-row", vec![title.grow().into(), controls])
-                .align(Align::Center)
-                .into()
-        } else {
-            nk::Column::new("method-row", vec![title.into(), controls])
-                .gap(Space::S2)
-                .into()
-        };
-        let Err(reason) = d.area(Mode::Alongside) else {
-            return row;
-        };
-        // Say why the option that keeps the other system is off, and how to get it.
-        let reason = if reason == PlanError::TooSmall {
-            let size = capacity((MIN_ROOT_MIB + ESP_MIB + 1) * MIB);
-            format!(
-                "{} {}",
-                tf("disk.no-room", &[("size", &size)]),
-                if d.os() == Some("Windows") {
-                    t("disk.shrink-windows")
-                } else {
-                    t("disk.shrink-other")
+        let keep = match d.area(Mode::Alongside) {
+            Ok(area) => {
+                let size = capacity((area.root + ESP_MIB) * MIB);
+                match d.os() {
+                    Some(os) => tf("disk.keep", &[("os", os), ("size", &size)]),
+                    None => tf("disk.keep-data", &[("size", &size)]),
                 }
-            )
-        } else {
-            t("disk.mbr").into()
+            }
+            // Why the way that keeps the other system is off, and how to get it.
+            Err(PlanError::TooSmall) => {
+                let size = capacity((MIN_ROOT_MIB + ESP_MIB + 1) * MIB);
+                format!(
+                    "{} {}",
+                    tf("disk.no-room", &[("size", &size)]),
+                    if d.os() == Some("Windows") {
+                        t("disk.shrink-windows")
+                    } else {
+                        t("disk.shrink-other")
+                    }
+                )
+            }
+            Err(_) => t("disk.mbr").into(),
         };
+        let ways = [
+            ("alongside", Mode::Alongside, keep),
+            ("whole", Mode::Entire, t("disk.erase").into()),
+        ];
+        let columns = if self.room.wide() { 2 } else { 1 };
+        let cards = ways.into_iter().map(|(key, mode, what)| {
+            let k = |s: &str| format!("{key}/{s}");
+            let on = self.storage.mode == Some(mode);
+            let able = d.area(mode).is_ok();
+            let ink = if able { Ink::Primary } else { Ink::Disabled };
+            let words = nk::Column::new(
+                k("words"),
+                vec![
+                    self.heading(&k("title"), &mode_label(mode, d))
+                        .ink(ink)
+                        .wrap()
+                        .into(),
+                    self.text(&k("what"), &what)
+                        .ink(Ink::Secondary)
+                        .wrap()
+                        .into(),
+                ],
+            )
+            .gap(Space::S1)
+            .grow();
+            let content = nk::Row::new(
+                k("row"),
+                vec![
+                    words.into(),
+                    nk::CheckButton::radio_drawn(k("mark"), on).into(),
+                ],
+            )
+            .align(Align::Center)
+            .gap(Space::S3)
+            .padding(Padding::symmetric(Space::S2, self.room.inset()));
+            nk::Group::new(
+                k("card"),
+                nk::Button::with_child(key, mode_label(mode, d), key, content)
+                    .role(nk::Role::Radio)
+                    .marked(on)
+                    .description(what)
+                    .enabled(able),
+            )
+            .into()
+        });
+        let cards = self.cards("methods", cards.collect(), columns);
         nk::Column::new(
             "method",
-            vec![
-                row,
-                self.text("method-hint", &reason)
-                    .ink(Ink::Secondary)
-                    .wrap()
-                    .into(),
-            ],
+            [self.heading("method-title", t("disk.method")).into()]
+                .into_iter()
+                .chain(cards)
+                .collect(),
         )
         .gap(Space::S2)
         .into()
+    }
+    /// Cards in rows of `columns`, all as wide, and in a row all as tall.
+    fn cards(&self, key: &str, cards: Vec<Node>, columns: usize) -> Vec<Node> {
+        let (room, gap) = (self.room, self.room.gap());
+        let width = room.column(columns, room.padding(), self.look.tokens.spacing.px(gap));
+        let mut cards = cards.into_iter().enumerate().peekable();
+        let mut rows = Vec::new();
+        while cards.peek().is_some() {
+            let row = cards
+                .by_ref()
+                .take(columns)
+                .map(|(i, card)| {
+                    nk::Column::new(format!("{key}/slot/{i}"), vec![card.grow()])
+                        .width(width)
+                        .into()
+                })
+                .collect();
+            let row = nk::Row::new(format!("{key}/{}", rows.len()), row).gap(gap);
+            rows.push(row.into());
+        }
+        rows
     }
     fn panel(&self, d: &Drive, plan: Option<&Plan>) -> Node {
         let large = self.room.large();
@@ -756,6 +796,9 @@ impl View<'_> {
             body.push(self.methods(d));
         }
         let plan = s.plan();
+        if let Some(p) = &plan {
+            body.push(self.impact(p));
+        }
         let before = self.panel(d, None);
         let after = if let Some(p) = &plan {
             self.panel(d, Some(p))
@@ -791,15 +834,7 @@ impl View<'_> {
                 vec![panel("left", before), panel("right", after)],
             )
             .gap(gap);
-            let arrow = nk::DrawingArea::painted("arrow", "", (18., 18.), |canvas, f| {
-                let (x, y) = f.origin;
-                canvas.polyline(&[(x + 2., y + 9.), (x + 16., y + 9.)], 1.6, f.ink.secondary);
-                canvas.polyline(
-                    &[(x + 10., y + 3.), (x + 16., y + 9.), (x + 10., y + 15.)],
-                    1.6,
-                    f.ink.secondary,
-                );
-            });
+            let arrow = nk::Image::new("arrow", "nd-pan-end", 18.).ink(Ink::Secondary);
             body.push(
                 nk::Overlay::new("pair", pair)
                     .layer(Align::Center, Align::Center, Padding::default(), arrow)
@@ -808,80 +843,64 @@ impl View<'_> {
         } else {
             body.extend([before, after]);
         }
-        let Some(p) = plan else { return body };
-        let files = nk::Row::new(
-            "files",
-            vec![
-                self.text("fs-title", t("crypt.fs")).into(),
-                self.text("fs", "Btrfs").ink(Ink::Secondary).into(),
-            ],
-        )
-        .gap(Space::S3)
-        .align(Align::Center);
-        let crypt = nk::Row::new(
+        if plan.is_some() {
+            body.push(self.encryption());
+        }
+        body
+    }
+    fn encryption(&self) -> Node {
+        let s = self.storage;
+        let label = t("crypt.switch");
+        let switch = nk::ListRow::new(
             "crypt",
-            vec![
-                self.text("enc-title", t("crypt.switch")).into(),
-                nk::Switch::new("encryption", t("crypt.switch"), "encryption", s.encrypted).into(),
-            ],
+            label,
+            self.look.types.style(Type::Body, Weight::Semibold),
         )
-        .gap(Space::S2)
-        .align(Align::Center);
-        let inset = Padding::symmetric(
-            if self.room.large() {
-                Space::S4
-            } else {
-                Space::S2
-            },
-            self.room.inset(),
-        );
-        let settings: Node = if self.room.width() < 540. {
-            nk::Column::new("settings", vec![files.into(), crypt.into()])
-                .padding(inset)
-                .gap(Space::S2)
-                .into()
-        } else {
-            nk::Row::new("settings", vec![files.grow().into(), crypt.into()])
-                .padding(inset)
-                .align(Align::Center)
-                .into()
-        };
-        let mut card = vec![settings];
+        .subtitle(
+            t("crypt.hint"),
+            self.look.types.style(Type::Small, Weight::Regular),
+        )
+        .trailing(nk::Switch::new(
+            "encryption",
+            label,
+            "encryption",
+            s.encrypted,
+        ));
+        let mut card = vec![switch.into()];
         if s.encrypted {
             card.extend(self.phrase());
         }
-        body.push(nk::Group::new("settings-card", nk::Column::new("options", card)).into());
-        body.push(
-            nk::Row::new(
-                "impact-row",
-                vec![
-                    nk::Image::new(
-                        "impact-icon",
-                        if p.erased {
-                            "nd-dialog-warning"
-                        } else {
-                            "nd-dialog-information"
-                        },
-                        18.,
-                    )
-                    .into(),
-                    self.text("impact", &p.message)
-                        .ink(if p.erased {
-                            Ink::Warning
-                        } else {
-                            Ink::Secondary
-                        })
-                        .wrap()
-                        .grow()
-                        .into(),
-                ],
-            )
-            .gap(Space::S2)
-            .align(Align::Center)
-            .into(),
-        );
-        body
+        nk::Group::new("encryption-card", nk::Column::new("options", card)).into()
     }
+    fn impact(&self, p: &Plan) -> Node {
+        let (icon, ink) = if p.erased {
+            ("nd-dialog-warning", Ink::Warning)
+        } else {
+            ("nd-dialog-information", Ink::Secondary)
+        };
+        nk::Row::new(
+            "impact-row",
+            vec![
+                nk::Image::new("impact-icon", icon, 18.).ink(ink).into(),
+                self.text("impact", &p.message)
+                    .ink(ink)
+                    .wrap()
+                    .grow()
+                    .into(),
+            ],
+        )
+        .gap(Space::S2)
+        .align(Align::Center)
+        .into()
+    }
+}
+/// How many drives stand in a row: as many as fit, in rows as even as they can be (four are
+/// two and two, never three and one). The page scrolls down for the rest.
+fn columns(drives: usize, width: f64, gap: f64) -> usize {
+    const LEAST: f64 = 236.;
+    let fit = (((width + gap) / (LEAST + gap)) as usize).clamp(1, 4);
+    let rows = drives.div_ceil(fit).max(1);
+    drives.div_ceil(rows).max(1)
 }
 pub fn view(look: &WindowStyle, storage: &Storage, room: Room, keymap: &str) -> Vec<Node> {
     let v = View {
@@ -926,27 +945,13 @@ pub fn view(look: &WindowStyle, storage: &Storage, room: Room, keymap: &str) -> 
         .enumerate()
         .filter(|(_, d)| d.blocked.is_none())
         .collect();
-    let per_row = if room.wide() {
-        available.len().clamp(1, 3)
-    } else {
-        1
-    };
-    let gap = look.tokens.spacing.px(room.gap());
-    for (row, group) in available.chunks(per_row).enumerate() {
-        let cards = group
-            .iter()
-            .map(|&(i, d)| {
-                nk::Column::new(format!("slot/{i}"), vec![v.drive(i, d)])
-                    .width(room.column(per_row, room.padding(), gap))
-                    .into()
-            })
-            .collect();
-        body.push(
-            nk::Row::new(format!("drives/{row}"), cards)
-                .gap(room.gap())
-                .into(),
-        );
-    }
+    let cards = available.iter().map(|&(i, d)| v.drive(i, d)).collect();
+    let columns = columns(
+        available.len(),
+        room.width() - 2. * room.padding(),
+        look.tokens.spacing.px(room.gap()),
+    );
+    body.extend(v.cards("drives", cards, columns));
     if let Some(d) = storage.drive() {
         body.extend(v.config(d));
     } else if !available.is_empty() {
@@ -1044,6 +1049,15 @@ mod tests {
         }
         s.act("choose-disk", Some(Value::Index(2)));
         assert!(s.ready() && !s.plan().unwrap().erased);
+    }
+
+    #[test]
+    fn any_number_of_drives_fills_even_rows() {
+        let row = |width| [1, 2, 3, 4, 5, 6, 7, 9].map(|n| columns(n, width, 12.));
+        assert_eq!(row(794.), [1, 2, 3, 2, 3, 3, 3, 3]);
+        assert_eq!(row(1500.), [1, 2, 3, 4, 3, 3, 4, 3]);
+        assert_eq!(row(500.), [1, 2, 2, 2, 2, 2, 2, 2]);
+        assert_eq!(row(300.), [1; 8]);
     }
 
     #[test]

@@ -1263,3 +1263,24 @@ v	us	VS
 v	swl	Zweedse gebarentaal
 v	smi	Noord-Samisch (Zweden)
 v	rus	Russisch (Zweden, fonetisch)
+m	1	januari
+m	2	februari
+m	3	maart
+m	4	april
+m	5	mei
+m	6	juni
+m	7	juli
+m	8	augustus
+m	9	september
+m	10	oktober
+m	11	november
+m	12	december
+w	1	ma
+w	2	di
+w	3	wo
+w	4	do
+w	5	vr
+w	6	za
+w	7	zo
+f	week	1
+f	date	%d-%m-%Y

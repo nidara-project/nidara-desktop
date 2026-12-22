@@ -37,7 +37,7 @@ impl Page<'_> {
         .gap(Space::S2)
         .into()
     }
-    fn section(&self, id: &str, title: &str, rows: Vec<Node>) -> Node {
+    fn section(&self, id: &str, title: &str, rows: Vec<Node>) -> nk::Section {
         nk::Section::new(
             format!("{id}/section"),
             nk::Label::new(
@@ -50,7 +50,57 @@ impl Page<'_> {
                 nk::Column::new(format!("{id}/rows"), rows),
             ),
         )
-        .into()
+    }
+    /// The date with its calendar and the time, as wide as the choices above them. They can be
+    /// corrected until the network keeps the clock.
+    fn clock(&self, zone: &Zone, width: f64) -> Node {
+        let m = self.model;
+        let body = self.style(Type::Body);
+        let Ok(now) = m.clock.now().in_tz(zone.id) else {
+            return nk::Label::new("time", "—", body).into();
+        };
+        let words = places();
+        let date = now.date();
+        let day = nk::Label::new(
+            "date-text",
+            now.strftime(words.date).to_string(),
+            body.clone(),
+        )
+        .ink(if m.clock.synced {
+            Ink::Secondary
+        } else {
+            Ink::Primary
+        })
+        .grow();
+        let mut line: Vec<Node> = vec![day.into()];
+        if !m.clock.synced {
+            let days = std::array::from_fn(|i| words.weekdays[(i + words.week) % 7].into());
+            let first = nk::calendar::Weekday::Monday.wrapping_add(words.week as i64);
+            let (year, month) = (date.year(), words.months[date.month() as usize - 1]);
+            // Where the year is written first, the heading is too.
+            let title = if words.date.starts_with("%Y") {
+                format!("{year}年{month}")
+            } else {
+                format!("{month} {year}")
+            };
+            let calendar = nk::Calendar::new("calendar", "date", date, body.clone())
+                .weekdays(first, days)
+                .heading(title, t("region.previous"), t("region.next"));
+            line.push(
+                nk::PopoverButton::new("date", t("region.date"), "nd-pan-down", calendar).into(),
+            );
+        }
+        let time = now.strftime("%H:%M").to_string();
+        line.push(
+            nk::TimeField::new("time", t("region.clock"), "clock", &time, body)
+                .enabled(!m.clock.synced)
+                .into(),
+        );
+        nk::Row::new("clock-fields", line)
+            .align(nk::Align::Center)
+            .gap(Space::S2)
+            .width(width)
+            .into()
     }
     fn detection(&self) -> Node {
         let m = self.model;
@@ -106,11 +156,17 @@ impl Page<'_> {
         // the two panels and their spacing.
         let (h, room) = (m.room.height(), m.room);
         let reserved = if room.wide() {
-            401. + ((h - 680.) * 0.30).clamp(0., 120.)
+            445. + ((h - 680.) * 0.30).clamp(0., 120.)
         } else {
-            575.
+            625.
         };
-        let now = zone(place).time(jiff::Timestamp::now());
+        // The note on switching keyboards may take a second line.
+        let reserved = if m.choice().is_some_and(|k| !k.latin) {
+            reserved + 18.
+        } else {
+            reserved
+        };
+        let now = zone(place).time(m.clock.now());
         map(place, m.look)
             .back(
                 format!("{}   ·   {now}", COUNTRIES[place.0].name()),
@@ -146,16 +202,17 @@ impl Page<'_> {
             ))
             .into()
         };
+        let field = if m.room.wide() {
+            ((m.room.width() - 2. * m.room.padding()) * 0.26).clamp(190., 410.)
+        } else {
+            190.
+        };
         let choice = |id: &str, title: &str, items: Vec<String>, selected: usize| -> Node {
             row(
                 id,
                 title,
                 nk::DropDown::new(id, title, id, items, selected)
-                    .width(if m.room.wide() {
-                        ((m.room.width() - 2. * m.room.padding()) * 0.26).clamp(151., 410.)
-                    } else {
-                        170.
-                    })
+                    .width(field)
                     .into(),
             )
         };
@@ -172,7 +229,10 @@ impl Page<'_> {
         } else {
             nk::Column::new("region-intro", head).into()
         };
-        let mut keyboard = vec![
+        let note = |id: &str, text: &str, ink: Ink| {
+            nk::Label::new(id, text, self.style(Type::Small)).ink(ink)
+        };
+        let keyboard = vec![
             choice(
                 "layout",
                 t("region.layout"),
@@ -185,27 +245,31 @@ impl Page<'_> {
                 variants(m.keyboard).iter().map(|s| s.to_string()).collect(),
                 m.variant,
             ),
-        ];
-        if m.choice().is_some_and(|k| !k.latin) {
-            keyboard.push(
-                nk::Label::new("switch", t("region.switch"), self.style(Type::Small))
-                    .ink(Ink::Secondary)
-                    .wrap()
-                    .margin_resolved(0., 12., 4., 12.)
-                    .into(),
-            );
-        }
-        keyboard.push(
-            nk::Entry::new(
-                "try-keyboard",
+            row(
+                "try",
                 t("region.try"),
-                "try-keyboard",
-                &m.sample_text,
-            )
-            .placeholder(t("region.try-hint"))
-            .margin_resolved(5., 12., 7., 12.)
-            .into(),
-        );
+                nk::Entry::new(
+                    "try-keyboard",
+                    t("region.try"),
+                    "try-keyboard",
+                    &m.sample_text,
+                )
+                .placeholder(t("region.try-hint"))
+                .width(field)
+                .into(),
+            ),
+        ];
+        let mut input = self.section("input", t("region.keyboard"), keyboard);
+        if m.choice().is_some_and(|k| !k.latin) {
+            input = input.footer(note("switch", t("region.switch"), Ink::Secondary));
+        }
+        let (clock, ink) = if m.clock.failed {
+            ("region.clock-failed", Ink::Danger)
+        } else if m.clock.synced {
+            ("region.clock-synced", Ink::Secondary)
+        } else {
+            ("region.clock-manual", Ink::Secondary)
+        };
         let sections = vec![
             self.section(
                 "location",
@@ -227,20 +291,11 @@ impl Page<'_> {
                         c.zones.iter().map(|z| z.label().into()).collect(),
                         m.zone,
                     ),
-                    row(
-                        "clock",
-                        t("region.time"),
-                        nk::Label::new(
-                            "time",
-                            zone.time(jiff::Timestamp::now()),
-                            self.style(Type::Body),
-                        )
-                        .ink(Ink::Secondary)
-                        .into(),
-                    ),
+                    row("clock", t("region.clock"), self.clock(zone, field)),
                 ],
-            ),
-            self.section("input", t("region.keyboard"), keyboard),
+            )
+            .footer(note("clock-note", t(clock), ink)),
+            input,
         ];
         let gap = if m.room.large() { Space::S8 } else { Space::S5 };
         let half = m
@@ -253,7 +308,7 @@ impl Page<'_> {
                     .into_iter()
                     .enumerate()
                     .map(|(i, n)| {
-                        nk::Column::new(format!("wrap/{i}"), vec![n])
+                        nk::Column::new(format!("wrap/{i}"), vec![n.into()])
                             .width(half)
                             .into()
                     })
@@ -262,9 +317,12 @@ impl Page<'_> {
             .gap(gap)
             .into()
         } else {
-            nk::Column::new("regional-settings", sections)
-                .gap(Space::S3)
-                .into()
+            nk::Column::new(
+                "regional-settings",
+                sections.into_iter().map(Node::from).collect(),
+            )
+            .gap(Space::S3)
+            .into()
         };
         vec![header, self.map(), settings]
     }

@@ -1263,3 +1263,24 @@ v	fur	Friulski (Włochy)
 v	scn	Sycylijski
 v	geo	Gruziński (Włochy)
 k	sn	Wolof
+m	1	styczeń
+m	2	luty
+m	3	marzec
+m	4	kwiecień
+m	5	maj
+m	6	czerwiec
+m	7	lipiec
+m	8	sierpień
+m	9	wrzesień
+m	10	październik
+m	11	listopad
+m	12	grudzień
+w	1	pon.
+w	2	wt.
+w	3	śr.
+w	4	czw.
+w	5	pt.
+w	6	sob.
+w	7	niedz.
+f	week	1
+f	date	%d.%m.%Y

@@ -4,20 +4,10 @@ use super::credentials;
 use super::i18n::t;
 use super::room::Room;
 use nidara_installer::{Credentials, InstallPlan, PlanError};
-use nk::{Ink, Node, Padding, Secret, Space, Type, Value, Weight, WindowStyle, prelude::*};
-
-use unicode_segmentation::UnicodeSegmentation;
+use nk::{Ink, Node, Secret, Space, Type, Value, Weight, WindowStyle, prelude::*};
 
 const ENTER_PASSWORD: &str = "account.need-password";
 const CONFIRM_PASSWORD: &str = "account.need-confirm";
-const COLORS: [[u8; 3]; 6] = [
-    [54, 90, 175],
-    [122, 68, 177],
-    [166, 55, 107],
-    [173, 79, 38],
-    [23, 115, 91],
-    [39, 105, 143],
-];
 #[derive(Default)]
 pub struct Profile {
     pub name: String,
@@ -25,7 +15,6 @@ pub struct Profile {
     pub hostname: String,
     manual_user: bool,
     manual_host: bool,
-    color: usize,
     pub expanded: bool,
     pub visible: [bool; 2],
     fields: [Secret; 2],
@@ -47,18 +36,6 @@ impl Profile {
         p.rename("Laura García".into());
         p.hash = credentials::hash(&Secret::from("ejemplo de prueba".to_owned()));
         p
-    }
-    fn initials(&self) -> String {
-        let mut words = self.name.split_whitespace();
-        let first = words
-            .next()
-            .or_else(|| self.username.split_whitespace().next());
-        first
-            .into_iter()
-            .chain(words.next_back())
-            .filter_map(|s| s.graphemes(true).next())
-            .map(str::to_uppercase)
-            .collect()
     }
     fn rename(&mut self, name: String) {
         self.name = name;
@@ -184,7 +161,6 @@ impl Profile {
                 self.manual_host = !s.is_empty();
                 self.hostname = s;
             }
-            ("avatar", _) => self.color = (self.color + 1) % COLORS.len(),
             ("options", _) => self.expanded = !self.expanded,
             ("change-password", _) if self.hash.is_some() => {
                 self.hash = None;
@@ -217,87 +193,18 @@ impl Profile {
     }
 }
 
-fn avatar(look: &WindowStyle, p: &Profile, d: f64) -> Node {
-    let dark = look.dark;
-    let base = COLORS[p.color];
-    let face = nk::DrawingArea::painted("portrait", "", (d, d), move |canvas, f| {
-        let (x, y) = f.origin;
-        canvas.clip_rounded_rect(
-            nk_text::Rect {
-                x: x as _,
-                y: y as _,
-                width: d as _,
-                height: d as _,
-            },
-            d / 2.,
-        );
-        for i in 0..d as i32 {
-            let t = i as f64 / d;
-            let [r, g, b] = base
-                .map(|v| {
-                    let v = v as f64;
-                    if dark {
-                        v * (1. - 0.2 * t) + 32. * (1. - t)
-                    } else {
-                        255. - (255. - v) * (0.22 + 0.22 * t)
-                    }
-                })
-                .map(|v| v as u8);
-            canvas.rect(
-                nk_text::Rect {
-                    x: x as _,
-                    y: (y + i as f64) as _,
-                    width: d as _,
-                    height: 1.,
-                },
-                nk_render::rgba(r, g, b, 255),
-            );
-        }
-        canvas.pop_clip();
-        let center = (x + d * 0.88, y + d * 0.88);
-        canvas.dot(
-            center,
-            24.,
-            if dark {
-                nk_render::rgba(23, 23, 23, 255)
-            } else {
-                nk_render::Color::WHITE
-            },
-        );
-        for (i, [r, g, b]) in COLORS.iter().copied().enumerate() {
-            let angle = i as f64 * std::f64::consts::TAU / 6.;
-            canvas.dot(
-                (center.0 + 4. * angle.cos(), center.1 + 4. * angle.sin()),
-                7.,
-                nk_render::rgba(
-                    r.saturating_add(65),
-                    g.saturating_add(65),
-                    b.saturating_add(65),
-                    255,
-                ),
-            );
-        }
-    });
-    let initials = p.initials();
-    let style = look.types.style(Type::Title1, Weight::Bold);
-    let mark: Node = if initials.is_empty() {
-        nk::Image::new("person", "nd-avatar-default", d * 0.45).into()
-    } else {
-        nk::Label::new("initials", initials, style).into()
-    };
-    let portrait = nk::Overlay::new("face", face).layer(
-        nk::Align::Center,
-        nk::Align::Center,
-        Padding::default(),
-        mark,
-    );
-    nk::Button::with_child("avatar", t("account.avatar"), "avatar", portrait)
-        .wash(nk::Wash::None)
-        .width(d)
-        .height(d)
-        .corner(nk::Corner::Pill)
-        .tooltip(t("account.avatar"))
-        .into()
+/// The person as the desktop will show them until they choose a picture.
+fn avatar(look: &WindowStyle, p: &Profile, size: f64) -> Node {
+    let name = [&p.name, &p.username]
+        .into_iter()
+        .find(|n| !n.trim().is_empty());
+    nk::InitialsAvatar::new(
+        "avatar",
+        name.map_or("", |n| n.as_str()),
+        size,
+        look.types.style(Type::Title1, Weight::Bold),
+    )
+    .into()
 }
 fn password(look: &WindowStyle, p: &Profile, i: usize, width: f64) -> Node {
     credentials::field(
@@ -452,15 +359,12 @@ mod tests {
     #[test]
     fn profile_tracks_edits_until_overridden() {
         let mut p = Profile::sample();
-        assert_eq!(p.initials(), "LG");
         p.rename("  Ángela de León ".into());
-        assert_eq!(p.initials(), "ÁL");
         assert_eq!(p.hostname, "angela-nidara");
         p.act("username", Some(Value::Text("_ana_s".into())));
         assert_eq!(p.hostname, "ana-s-nidara");
         p.act("hostname", Some(Value::Text("casa".into())));
         p.rename("A\u{301}ngel".into());
-        assert_eq!(p.initials(), "A\u{301}");
         assert_eq!(p.username, "_ana_s");
         assert_eq!(p.hostname, "casa");
         for key in ["hostname", "username"] {
@@ -469,13 +373,8 @@ mod tests {
         p.rename("María".into());
         assert_eq!(p.hostname, "maria-nidara");
         p.rename(String::new());
-        assert_eq!(p.initials(), "");
         p.act("username", Some(Value::Text("ana".into())));
         assert_eq!(summary(&p.name, &p.username), "ana");
-        for _ in COLORS {
-            p.act("avatar", None);
-        }
-        assert_eq!(p.color, 0);
     }
     #[test]
     fn leaving_clears_the_two_secrets_and_rotates_the_widget_keys() {
