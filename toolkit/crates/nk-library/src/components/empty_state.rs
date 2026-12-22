@@ -4,7 +4,7 @@
 //! about it, centred in what it is given (VIEW.md §22). Its measures are the tokens'
 //! (`toolkit/tokens/status.json`), so it is a component, which reads them as it builds.
 use super::*;
-use nk_view::{Align, Ink, Justify};
+use nk_view::{Align, Ink, Justify, Type, Weight};
 
 /// What an empty state shows above its title.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -18,8 +18,7 @@ pub enum EmptyArt {
 pub struct EmptyState {
     pub art: EmptyArt,
     pub title: String,
-    pub title_style: nk_text::TextStyle,
-    pub description: Option<(String, nk_text::TextStyle)>,
+    pub description: Option<String>,
     /// What it offers to do about it: the app's node, usually a button.
     pub offer: Option<Box<Node>>,
     pub compact: bool,
@@ -40,8 +39,8 @@ impl Component for EmptyState {
         let gap = |name: &str, space: nk_view::Space| -> Node {
             Node::row(cx.key(name), vec![]).height(tokens.spacing.px(space))
         };
-        let centred = |style: &nk_text::TextStyle| {
-            let mut style = style.clone();
+        let centred = |step, weight| {
+            let mut style = cx.look.types.style(step, weight);
             style.alignment = nk_text::Alignment::Center;
             style
         };
@@ -61,16 +60,20 @@ impl Component for EmptyState {
             Node::text(
                 cx.key("title"),
                 self.title.clone(),
-                centred(&self.title_style),
+                centred(Type::Title2, Weight::Bold),
             )
             .lines(usize::MAX),
         );
-        if let Some((text, style)) = &self.description {
+        if let Some(text) = &self.description {
             body.push(gap("text-gap", t.text_gap));
             body.push(
-                Node::text(cx.key("description"), text.clone(), centred(style))
-                    .lines(usize::MAX)
-                    .ink(Ink::Dim),
+                Node::text(
+                    cx.key("description"),
+                    text.clone(),
+                    centred(Type::Body, Weight::Regular),
+                )
+                .lines(usize::MAX)
+                .ink(Ink::Dim),
             );
         }
         if let Some(offer) = &self.offer {

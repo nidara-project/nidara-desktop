@@ -7,7 +7,7 @@
 //! of its own (#1146), `wallpaper_page`.
 use crate::{Value, exports::Exports, manifest::Item, session::Session};
 use nk::assemblies::{FontChoice, FontSize};
-use nk::{FontFace, Node, Type, TypeScale, Weight};
+use nk::{FontFace, Node, TypeScale};
 use nk_platform::font_description::{Attributes, Description};
 
 /// The keys this page writes besides its ordinary rows.
@@ -116,15 +116,11 @@ impl Row<'_> {
             || item.sensitive_when().is_some_and(|p| !p.holds(s))
     }
     fn row(&self, key: &str, title: &str, subtitle: Option<String>, end: Node, off: bool) -> Node {
-        let mut row = nk::ListRow::new(
-            self.id.clone(),
-            title,
-            self.types.style(Type::Body, Weight::Regular),
-        )
-        .trailing(end)
-        .enabled(!off);
+        let mut row = nk::ListRow::new(self.id.clone(), title)
+            .trailing(end)
+            .enabled(!off);
         if let Some(line) = (self.error)(key).or(subtitle) {
-            row = row.subtitle(line, self.types.style(Type::Small, Weight::Regular));
+            row = row.subtitle(line);
         }
         row.into()
     }
@@ -248,7 +244,6 @@ impl Row<'_> {
                 title,
                 format!("appearance:time:{key}"),
                 &time,
-                self.types.style(Type::Body, Weight::Regular),
             )
             .enabled(!off);
             rows.push(

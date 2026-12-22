@@ -544,14 +544,13 @@ impl Display {
                     format!("display/{key}"),
                     label(e, text)?,
                     format!("{PREFIX}{key}"),
-                    body(),
                 )
                 .enabled(enabled)
                 .into(),
             )
         };
         let row = |id: &str, text: &str, end: Node| {
-            nk::ListRow::new(format!("display/row/{id}"), text, body())
+            nk::ListRow::new(format!("display/row/{id}"), text)
                 .trailing(end)
                 .into()
         };
@@ -647,7 +646,6 @@ impl Display {
                 label(e, "group.all")?,
                 "display:output",
                 options,
-                body(),
             )
             .selected(
                 snapshot
@@ -678,7 +676,6 @@ impl Display {
                 size,
                 projection,
                 items,
-                body(),
             ));
         }
         let presets = PRESETS
@@ -861,14 +858,8 @@ impl Display {
                 settings.push(row(
                     "brightness",
                     text,
-                    nk::SliderEnd::new(
-                        "display/brightness",
-                        text,
-                        "display:brightness",
-                        range,
-                        body(),
-                    )
-                    .into(),
+                    nk::SliderEnd::new("display/brightness", text, "display:brightness", range)
+                        .into(),
                 ));
             }
             rows.push(
@@ -930,7 +921,6 @@ impl Display {
                 "display/refresh",
                 label_or(e, "native.refresh", "Refresh displays"),
                 format!("{PREFIX}refresh"),
-                body(),
             )
             .enabled(!self.busy)
             .into(),
@@ -977,7 +967,6 @@ impl Display {
                 label_or(e, "group.all", "All displays"),
                 "display:output",
                 monitors,
-                body(),
             )
             .selected(
                 snapshot
@@ -1009,7 +998,6 @@ impl Display {
                 projection,
                 format!("{PREFIX}projection"),
                 choices,
-                body(),
             )
             .selected(self.current_projection())
             .enabled(!locked)

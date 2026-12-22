@@ -3889,9 +3889,9 @@ fn setting(
 ) -> ListRow {
     ListRow {
         title: title.into(),
-        title_style: style(14.),
+        title_style: style(14.).into(),
         subtitle: subtitle.map(Into::into),
-        subtitle_style: style(12.),
+        subtitle_style: style(12.).into(),
         trailing,
         leading: None,
         action: action.map(Into::into),
@@ -4057,7 +4057,7 @@ fn slider_row(value: f64, icons: bool, disabled: bool) -> Node {
         name: "Brightness".into(),
         action: "bright".into(),
         slider: Slider::new(0., 100., 1., value).unit(" %"),
-        value_style: style(14.),
+        value_style: style(14.).into(),
         icons: icons.then(|| {
             [
                 "nd-display-brightness-low".into(),
@@ -4468,7 +4468,7 @@ fn a_long_dropdown_fits_its_list_row_without_losing_options_or_the_title() {
                     "row",
                     ListRow {
                         title: "Keyboard layout".into(),
-                        title_style: style(14.),
+                        title_style: style(14.).into(),
                         trailing: Some(Node::dropdown(
                             "d",
                             Dropdown {
@@ -5879,7 +5879,6 @@ fn keyed_list_box_marks_the_model_key_and_reports_it_even_with_duplicate_labels(
             keys.iter()
                 .map(|&key| (key.into(), crate::ListBoxOption::new("Ideas")))
                 .collect(),
-            style(14.),
             Some(&active),
         )
         .into()
@@ -5919,7 +5918,6 @@ fn list_box_moves_focus_before_activating_and_publishes_one_selected_row() {
                 .into_iter()
                 .map(crate::ListBoxOption::new)
                 .collect(),
-            style(14.),
         )
         .selected(Some(selected))
         .into()
@@ -5972,7 +5970,6 @@ fn a_list_box_option_that_cannot_be_chosen_is_skipped_and_named_so() {
             crate::ListBoxOption::new("Duplicate").enabled(false),
             crate::ListBoxOption::new("Extend"),
         ],
-        style(14.),
     )
     .selected(Some(0))
     .into();
@@ -6012,9 +6009,7 @@ fn down_from_a_search_reaches_its_suggestions_and_up_comes_back() {
                     crate::ListBoxOption::new("Madrid").subtitle("Europe"),
                     crate::ListBoxOption::new("Managua").subtitle("Americas"),
                 ],
-                style(14.),
             )
-            .subtitle_style(style(12.))
             .into(),
         ],
     )
@@ -6043,7 +6038,6 @@ fn down_from_a_search_reaches_its_suggestions_and_up_comes_back() {
                 "Matching cities",
                 "choose",
                 vec![crate::ListBoxOption::new("Madrid")],
-                style(14.),
             )
             .into(),
         ],
@@ -6070,11 +6064,7 @@ fn separator_at(px: &[u8], width: usize, y: f64) -> bool {
 #[test]
 fn the_kit_draws_a_separator_between_list_rows_and_nowhere_else() {
     let t = tokens();
-    let row = |k: &str| -> Node {
-        crate::ListRow::new(k, k, style(14.))
-            .subtitle("under it", style(12.))
-            .into()
-    };
+    let row = |k: &str| -> Node { crate::ListRow::new(k, k).subtitle("under it").into() };
     let view = Node::column(
         "list",
         vec![
@@ -6122,7 +6112,7 @@ fn the_kit_draws_a_separator_between_list_rows_and_nowhere_else() {
         .into_iter()
         .map(crate::ListBoxOption::new)
         .collect();
-    let view: Node = crate::ListBox::new("lb", "Choices", "pick", options, style(14.))
+    let view: Node = crate::ListBox::new("lb", "Choices", "pick", options)
         .selected(Some(1))
         .into();
     let s = laid(&view, (300., 400.), 1.);
@@ -6150,11 +6140,7 @@ fn a_list_row_wraps_its_text_to_its_width_and_never_widens_it() {
     let long = "a second line far longer than the column it sits in, so that it has to wrap";
     let view = Node::column(
         "list",
-        vec![
-            crate::ListRow::new("a", "A title", style(14.))
-                .subtitle(long, style(12.))
-                .into(),
-        ],
+        vec![crate::ListRow::new("a", "A title").subtitle(long).into()],
     );
     let s = laid(&view, (200., 400.), 1.);
     let row = rect(&s, "a");
@@ -6228,8 +6214,8 @@ fn a_time_field_steps_and_types_its_hours_and_minutes() {
     let view: Node = crate::Column::new(
         "root",
         vec![
-            crate::TimeField::new("from", "Turns on", "set", "23:30", style(14.)).into(),
-            crate::Button::new("after", "After", "after", style(14.)).into(),
+            crate::TimeField::new("from", "Turns on", "set", "23:30").into(),
+            crate::Button::new("after", "After", "after").into(),
         ],
     )
     .into();
@@ -6296,8 +6282,7 @@ fn arrangement_reports_logical_drag_and_can_cancel_it() {
     }];
     let size = (220., 120.);
     let projection = crate::ArrangementProjection::fit(&items, size, 10.);
-    let node =
-        crate::Arrangement::view("arrangement", size, projection, items, TextStyle::default());
+    let node = crate::Arrangement::view("arrangement", size, projection, items);
     let mut state = ViewState::new(1);
     let now = Instant::now();
     state.layout(
@@ -6351,8 +6336,7 @@ fn an_offset_drag_stays_anchored_to_the_press_outside_the_control() {
         movable: true,
     }];
     let projection = crate::ArrangementProjection::fit(&items, size, 10.);
-    let node =
-        crate::Arrangement::view("arrangement", size, projection, items, TextStyle::default());
+    let node = crate::Arrangement::view("arrangement", size, projection, items);
     let mut state = laid(&node, size, 1.);
     let now = Instant::now();
     state.pointer_motion(50., 40.);
@@ -6400,7 +6384,7 @@ fn an_arrangement_names_each_display_in_the_middle_of_its_rectangle() {
     })
     .collect::<Vec<_>>();
     let projection = crate::ArrangementProjection::fit(&items, size, 10.);
-    let node = crate::Arrangement::view("arrangement", size, projection, items, style(14.));
+    let node = crate::Arrangement::view("arrangement", size, projection, items);
     let view = laid(&node, size, 1.);
     for i in 0..2 {
         let display = view.rect(&format!("monitor-{i}").into()).unwrap();
@@ -6435,7 +6419,7 @@ fn arrangement_has_pointer_states_and_a_keyboard_choice_group() {
         })
         .collect::<Vec<_>>();
     let projection = crate::ArrangementProjection::fit(&items, size, 10.);
-    let node = crate::Arrangement::view("arrangement", size, projection, items, style(14.));
+    let node = crate::Arrangement::view("arrangement", size, projection, items);
     let mut view = laid(&node, size, 1.);
     let tree = view.semantics(nk_a11y::Node::new(1, nk_a11y::Role::Window, "Displays"), 2);
     for (i, name) in ["Display 1", "Display 2"].into_iter().enumerate() {
@@ -6885,7 +6869,7 @@ mod constraint_tests;
 #[cfg(feature = "visual-inspector")]
 #[test]
 fn inspection_reports_rings_without_exporting_text_or_commands() {
-    let view: Node = Button::new("probe", "Private sample", "private-action", style(14.)).into();
+    let view: Node = Button::new("probe", "Private sample", "private-action").into();
     let mut state = laid(&view, (240., 80.), 1.);
     let before = state.inspection_geometry();
     let dump = serde_json::to_string(&before).unwrap();
@@ -6955,10 +6939,7 @@ fn a_component_scrolled_past_its_viewport_paints_nothing_outside_it() {
     let parts: [(&str, Node); 3] = [
         ("password", PasswordEntry::new("it", "Key", "key").into()),
         ("field", Entry::new("it", "Name", "name", "Ada").into()),
-        (
-            "time",
-            TimeField::new("it", "Time", "time", "10:30", style(14.)).into(),
-        ),
+        ("time", TimeField::new("it", "Time", "time", "10:30").into()),
     ];
     for (what, part) in parts {
         // The viewport ends in the middle of it, over room that is another view's.
@@ -7000,7 +6981,7 @@ fn a_component_scrolled_past_its_viewport_paints_nothing_outside_it() {
 /// The accent of a default button made of glass is asked of Hyalo, never painted over it.
 #[test]
 fn a_default_glass_button_asks_the_glass_for_its_accent() {
-    let view: Node = crate::Button::new("ok", "Save", "save", style(14.))
+    let view: Node = crate::Button::new("ok", "Save", "save")
         .appearance(crate::ButtonAppearance::Default)
         .glass()
         .into();
@@ -7025,7 +7006,7 @@ fn a_default_glass_button_asks_the_glass_for_its_accent() {
 #[test]
 fn glass_is_tinted_and_what_lies_on_it_or_is_on_is_exact() {
     let tk = tokens();
-    let button = || crate::Button::new("it", "Save", "x", style(14.));
+    let button = || crate::Button::new("it", "Save", "x");
     let asked = |view: Node, on_glass: bool| {
         let mut s = laid(&view, (120., 60.), 1.);
         s.set_on_glass(on_glass);
@@ -7066,11 +7047,7 @@ fn glass_is_tinted_and_what_lies_on_it_or_is_on_is_exact() {
 /// Whatever fills itself with a colour, on glass it asks Hyalo for it and paints none.
 #[test]
 fn on_glass_a_fill_is_asked_of_hyalo_and_never_painted() {
-    let button = |key: &str, a| -> Node {
-        crate::Button::new(key, "", "x", style(14.))
-            .appearance(a)
-            .into()
-    };
+    let button = |key: &str, a| -> Node { crate::Button::new(key, "", "x").appearance(a).into() };
     let parts: Vec<(&str, Node)> = vec![
         ("normal", button("it", crate::ButtonAppearance::Normal)),
         ("default", button("it", crate::ButtonAppearance::Default)),

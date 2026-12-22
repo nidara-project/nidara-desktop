@@ -9,7 +9,7 @@ use nk_view::Ink;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Badge {
     pub text: String,
-    pub style: nk_text::TextStyle,
+    pub style: nk_view::TypeStyle,
     /// A glyph before the text, by its `nd-` name, when the fact has a symbol of its own.
     pub icon: Option<String>,
 }

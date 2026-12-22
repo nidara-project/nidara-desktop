@@ -240,12 +240,7 @@ impl Screen<'_> {
         nk::Label::new(key, text, self.look.types.style(ty, Weight::Regular))
     }
     fn button(&self, key: &str, text: &str) -> nk::Button {
-        nk::Button::new(
-            key,
-            text,
-            key,
-            self.look.types.style(Type::Body, Weight::Medium),
-        )
+        nk::Button::new(key, text, key).style((Type::Body, Weight::Medium))
     }
     fn progress(&self) -> Node {
         let s = self.status;
@@ -297,34 +292,30 @@ impl Screen<'_> {
                         tf("seconds", &[("n", &n)])
                     }
                 };
-                nk::ListRow::new(
-                    format!("phase/{i}"),
-                    t(title),
-                    self.look.types.style(Type::Body, Weight::Regular),
-                )
-                .trailing(
-                    nk::Row::new(
-                        format!("result/{i}"),
-                        vec![
-                            self.label(&format!("state/{i}"), t(state), Type::Small)
-                                .ink(ink)
+                nk::ListRow::new(format!("phase/{i}"), t(title))
+                    .trailing(
+                        nk::Row::new(
+                            format!("result/{i}"),
+                            vec![
+                                self.label(&format!("state/{i}"), t(state), Type::Small)
+                                    .ink(ink)
+                                    .into(),
+                                nk::Row::new(
+                                    format!("time/{i}/column"),
+                                    vec![
+                                        self.label(&format!("time/{i}"), duration, Type::Small)
+                                            .into(),
+                                    ],
+                                )
+                                .justify(Justify::End)
+                                .width(64.)
                                 .into(),
-                            nk::Row::new(
-                                format!("time/{i}/column"),
-                                vec![
-                                    self.label(&format!("time/{i}"), duration, Type::Small)
-                                        .into(),
-                                ],
-                            )
-                            .justify(Justify::End)
-                            .width(64.)
-                            .into(),
-                        ],
+                            ],
+                        )
+                        .align(Align::Center)
+                        .gap(Space::S5),
                     )
-                    .align(Align::Center)
-                    .gap(Space::S5),
-                )
-                .into()
+                    .into()
             })
             .collect();
         let drive = m.storage.drive().expect("installation requires a drive");

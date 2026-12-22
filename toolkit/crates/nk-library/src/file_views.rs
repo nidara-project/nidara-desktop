@@ -3,7 +3,7 @@
 use crate::widgets::{SidebarEntry, SidebarList};
 use nk_view::{
     Align, Button, Column, Image, Ink, Key, Label, ListSource, ListView, Node, Row, RowInfo, Space,
-    Value, prelude::*,
+    Type, TypeStyle, Value, Weight, prelude::*,
 };
 
 use nk_files::{Entry, Place, PlaceKind};
@@ -20,8 +20,6 @@ pub struct PlacesSidebar<'a> {
     key: Key,
     places: &'a [Place],
     action: String,
-    style: TextStyle,
-    heading: TextStyle,
     glyph: f64,
     current: Option<&'a Path>,
     headings: [&'a str; 3],
@@ -34,16 +32,12 @@ impl<'a> PlacesSidebar<'a> {
         key: impl Into<Key>,
         places: &'a [Place],
         action: impl Into<String>,
-        style: TextStyle,
-        heading: TextStyle,
         glyph: f64,
     ) -> Self {
         Self {
             key: key.into(),
             places,
             action: action.into(),
-            style,
-            heading,
             glyph,
             current: None,
             headings: ["Places", "Bookmarks", "Drives"],
@@ -80,7 +74,6 @@ impl From<PlacesSidebar<'_>> for Node {
                             &place.name,
                             icon,
                             &sidebar.action,
-                            sidebar.style.clone(),
                             sidebar.glyph,
                         )
                         .selected(
@@ -93,7 +86,7 @@ impl From<PlacesSidebar<'_>> for Node {
                     })
                 })
                 .collect::<Vec<_>>();
-            list = list.section(heading, sidebar.heading.clone(), entries);
+            list = list.section(heading, entries);
         }
         list.into()
     }
@@ -105,20 +98,13 @@ pub struct PathBar<'a> {
     key: Key,
     path: &'a Path,
     action: String,
-    style: TextStyle,
 }
 impl<'a> PathBar<'a> {
-    pub fn new(
-        key: impl Into<Key>,
-        path: &'a Path,
-        action: impl Into<String>,
-        style: TextStyle,
-    ) -> Self {
+    pub fn new(key: impl Into<Key>, path: &'a Path, action: impl Into<String>) -> Self {
         Self {
             key: key.into(),
             path,
             action: action.into(),
-            style,
         }
     }
 
@@ -146,7 +132,6 @@ impl From<PathBar<'_>> for Node {
                     format!("{}/part/{index}", bar.key.0),
                     text.as_ref(),
                     &bar.action,
-                    bar.style.clone(),
                 )
                 .value(Value::Index(index))
                 .into()
@@ -220,7 +205,7 @@ impl ListSource for FileRows<'_> {
             key.clone(),
             Some(icon),
             [entry.name.clone(), size, date],
-            &self.style,
+            &self.style.clone().into(),
             f64::from(self.style.size),
             Ink::Primary,
         )
@@ -234,7 +219,7 @@ fn columns(
     key: Key,
     icon: Option<Node>,
     [name, size, date]: [String; 3],
-    style: &TextStyle,
+    style: &TypeStyle,
     em: f64,
     ink: Ink,
 ) -> Node {
@@ -290,7 +275,7 @@ pub struct FileList<'a> {
     height: f64,
     fill_height: bool,
     viewport: Option<(f64, f64)>,
-    headers: Option<([String; 3], TextStyle)>,
+    headers: Option<[String; 3]>,
 }
 
 impl<'a> FileList<'a> {
@@ -324,10 +309,10 @@ impl<'a> FileList<'a> {
             headers: None,
         }
     }
-    /// In the list, a row naming the columns: the name, the size and the date modified, in
-    /// `style` (a caption type). Without it nothing says what the numbers are (#1148).
-    pub fn headers(mut self, name: &str, size: &str, modified: &str, style: TextStyle) -> Self {
-        self.headers = Some(([name.into(), size.into(), modified.into()], style));
+    /// In the list, a row naming the columns: the name, the size and the date
+    /// modified. Without it nothing says what the numbers are (#1148).
+    pub fn headers(mut self, name: &str, size: &str, modified: &str) -> Self {
+        self.headers = Some([name.into(), size.into(), modified.into()]);
         self
     }
     /// Use the same retained selection and scroll model in a grid of square tiles,
@@ -398,12 +383,12 @@ impl From<FileList<'_>> for Node {
         if let Some(multi) = list.multiple {
             view = view.multiple(multi.selected, multi.anchor, multi.changed);
         }
-        if let (Some(([name, size, date], style)), 1) = (list.headers, list.columns) {
+        if let (Some([name, size, date]), 1) = (list.headers, list.columns) {
             view = view.header(columns(
                 "file-list-header".into(),
                 None,
                 [name, size, date],
-                &style,
+                &(Type::Caption, Weight::Medium).into(),
                 f64::from(list.rows.style.size),
                 Ink::Secondary,
             ));

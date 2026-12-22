@@ -360,7 +360,6 @@ impl Users {
     /// Users: you, then the others.
     pub fn rows(&self, types: &TypeScale, e: &Exports) -> Result<Vec<Node>, String> {
         let body = || types.style(Type::Body, Weight::Regular);
-        let small = || types.style(Type::Small, Weight::Regular);
         if let Some(status) = self.status(types, e)? {
             return Ok(vec![status]);
         }
@@ -376,7 +375,6 @@ impl Users {
                         "users/you/picture/change",
                         e.text("settings.users.avatar.change")?,
                         "users:photo",
-                        body(),
                     )
                     .enabled(self.photo.is_none() && !busy(|a| matches!(a, Asked::Photo)))
                     .into(),
@@ -392,35 +390,33 @@ impl Users {
                 .as_deref()
                 .map(dialogs::plain_name)
                 .is_some_and(|n| !n.is_empty() && n != you.name);
-            let name_row =
-                nk::ListRow::new("users/you/name", e.text("settings.users.name")?, body())
-                    .subtitle(e.text("settings.users.name.desc")?, small())
-                    .trailing(
-                        nk::Row::new(
-                            "users/you/name/controls",
-                            vec![
-                                nk::Entry::new(
-                                    "users/you/name/entry",
-                                    e.text("settings.users.name")?,
-                                    "users:name",
-                                    name,
-                                )
-                                .submit("users:name-apply")
-                                .enabled(!naming)
-                                .into(),
-                                nk::Button::new(
-                                    "users/you/name/apply",
-                                    e.text("settings.users.name.apply")?,
-                                    "users:name-apply",
-                                    body(),
-                                )
-                                .enabled(changed && !naming)
-                                .into(),
-                            ],
-                        )
-                        .gap(Space::S2)
-                        .align(nk::Align::Center),
-                    );
+            let name_row = nk::ListRow::new("users/you/name", e.text("settings.users.name")?)
+                .subtitle(e.text("settings.users.name.desc")?)
+                .trailing(
+                    nk::Row::new(
+                        "users/you/name/controls",
+                        vec![
+                            nk::Entry::new(
+                                "users/you/name/entry",
+                                e.text("settings.users.name")?,
+                                "users:name",
+                                name,
+                            )
+                            .submit("users:name-apply")
+                            .enabled(!naming)
+                            .into(),
+                            nk::Button::new(
+                                "users/you/name/apply",
+                                e.text("settings.users.name.apply")?,
+                                "users:name-apply",
+                            )
+                            .enabled(changed && !naming)
+                            .into(),
+                        ],
+                    )
+                    .gap(Space::S2)
+                    .align(nk::Align::Center),
+                );
             group(
                 &mut rows,
                 "users/you",
@@ -428,7 +424,7 @@ impl Users {
                 vec![
                     picture.into(),
                     name_row.into(),
-                    nk::ListRow::new("users/you/user", e.text("settings.users.username")?, body())
+                    nk::ListRow::new("users/you/user", e.text("settings.users.username")?)
                         .trailing(
                             nk::Label::new("users/you/user/value", &you.user, body())
                                 .ink(nk::Ink::Dim),
@@ -449,14 +445,12 @@ impl Users {
                     nk::ListRow::new(
                         "users/security/password",
                         e.text("settings.users.password")?,
-                        body(),
                     )
-                    .subtitle(e.text("settings.users.password.subtitle")?, small())
+                    .subtitle(e.text("settings.users.password.subtitle")?)
                     .trailing(nk::Button::new(
                         "users/security/password/change",
                         e.text("settings.users.password.change")?,
                         "users:password",
-                        body(),
                     ))
                     .into(),
                 ],
@@ -474,8 +468,8 @@ impl Users {
                 } else {
                     p.user.clone()
                 };
-                Ok(nk::ListRow::new(key.clone(), &p.name, body())
-                    .subtitle(subtitle, small())
+                Ok(nk::ListRow::new(key.clone(), &p.name)
+                    .subtitle(subtitle)
                     .leading(avatar(&format!("{key}/picture"), p, SMALL))
                     .trailing(nk::Image::new(format!("{key}/more"), "nd-pan-end", 16.).alpha(0.4))
                     .action(format!("page:{}", person_page(p.uid)))
@@ -484,23 +478,14 @@ impl Users {
             .collect::<Result<_, String>>()?;
         if others.is_empty() {
             others.push(
-                nk::ListRow::new(
-                    "users/other/none",
-                    e.text("settings.users.other.empty")?,
-                    body(),
-                )
-                .into(),
+                nk::ListRow::new("users/other/none", e.text("settings.users.other.empty")?).into(),
             );
         }
         others.push(
-            nk::ListRow::new(
-                "users/other/add",
-                e.text("settings.users.other.add")?,
-                body(),
-            )
-            .leading(nk::Image::new("users/other/add/icon", "nd-contact-new", 20.).alpha(0.7))
-            .action("users:add")
-            .into(),
+            nk::ListRow::new("users/other/add", e.text("settings.users.other.add")?)
+                .leading(nk::Image::new("users/other/add/icon", "nd-contact-new", 20.).alpha(0.7))
+                .action("users:add")
+                .into(),
         );
         group(
             &mut rows,
@@ -520,8 +505,6 @@ impl Users {
         types: &TypeScale,
         e: &Exports,
     ) -> Result<Vec<Node>, String> {
-        let body = || types.style(Type::Body, Weight::Regular);
-        let small = || types.style(Type::Small, Weight::Regular);
         if let Some(status) = self.status(types, e)? {
             return Ok(vec![status]);
         }
@@ -542,14 +525,11 @@ impl Users {
                 nk::Column::new(
                     format!("{key}/header/rows"),
                     vec![
-                        nk::ListRow::new(
-                            format!("{key}/header"),
-                            &p.name,
-                            types.style(Type::Body, Weight::Medium),
-                        )
-                        .subtitle(&p.user, small())
-                        .leading(avatar(&format!("{key}/picture"), p, HEADER))
-                        .into(),
+                        nk::ListRow::new(format!("{key}/header"), &p.name)
+                            .title_style((Type::Body, Weight::Medium))
+                            .subtitle(&p.user)
+                            .leading(avatar(&format!("{key}/picture"), p, HEADER))
+                            .into(),
                     ],
                 ),
             )
@@ -559,9 +539,8 @@ impl Users {
             nk::ListRow::new(
                 format!("{key}/admin"),
                 e.text("settings.users.other.admin")?,
-                body(),
             )
-            .subtitle(e.text("settings.users.other.admin.desc")?, small())
+            .subtitle(e.text("settings.users.other.admin.desc")?)
             .trailing(
                 nk::Switch::new(
                     format!("{key}/admin/switch"),
@@ -575,14 +554,12 @@ impl Users {
             nk::ListRow::new(
                 format!("{key}/password"),
                 e.text("settings.users.password")?,
-                body(),
             )
             .trailing(
                 nk::Button::new(
                     format!("{key}/password/change"),
                     e.text("settings.users.password.change")?,
                     format!("users:password:{}", p.uid),
-                    body(),
                 )
                 .enabled(!deleting),
             )
@@ -606,7 +583,6 @@ impl Users {
                         format!("{key}/delete"),
                         e.text("settings.users.other.delete")?,
                         format!("users:delete:{}", p.uid),
-                        body(),
                     )
                     .appearance(nk::ButtonAppearance::Destructive)
                     .enabled(!deleting)

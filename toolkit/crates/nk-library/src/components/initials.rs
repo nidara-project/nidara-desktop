@@ -10,7 +10,6 @@ use unicode_segmentation::UnicodeSegmentation;
 pub struct Initials {
     pub name: String,
     pub size: f64,
-    pub style: nk_text::TextStyle,
 }
 
 /// The first letter of the first word, and of the last when there is more than one.
@@ -46,9 +45,11 @@ impl Component for Initials {
             )
             .ink(nk_view::Ink::Secondary)
         } else {
-            let mut style = self.style.clone();
+            let mut style = cx
+                .look
+                .types
+                .style(nk_view::Type::Body, nk_view::Weight::Semibold);
             style.size = (self.size * ratio.avatar_text).round() as f32;
-            style.weight = style.weight.max(600.);
             Node::text(cx.key("text"), text, style).ink(nk_view::Ink::OnColor)
         };
         Node::row(cx.key("disc"), vec![inner.presentational()])

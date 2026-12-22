@@ -15,7 +15,6 @@ use crate::popup::Look;
 use crate::status::{Status, Volume, volume_icon};
 use nk_a11y::{NodeId, Role};
 use nk_render::{Canvas, Color};
-use nk_text::TextStyle;
 use nk_wayland::{Group, Pane, StateRegion};
 
 /// Its view's state regions, clear of the Control Center's, the centre's and the banners'.
@@ -101,9 +100,9 @@ impl Panel {
         })
     }
 
-    /// Volume's tree for this status, its text from `base`.
-    pub fn tree(&self, status: &Status, base: &TextStyle) -> nk::Node {
-        volume(status.volume, base)
+    /// Volume's tree for this status.
+    pub fn tree(&self, status: &Status) -> nk::Node {
+        volume(status.volume)
     }
 
     /// Laid out under its capsule, inside `room` (left, right): its style read again when the
@@ -136,7 +135,7 @@ impl Panel {
                 _ => view.clear_style(),
             }
         }
-        let tree = self.tree(status, &look.base);
+        let tree = self.tree(status);
         view.show_under(&tree, self.under, room, scale, &mut look.text);
     }
 
@@ -377,7 +376,7 @@ impl Panel {
 }
 
 /// Volume: mute, the level and its value, one row on the panel's glass.
-fn volume(v: Option<Volume>, base: &TextStyle) -> nk::Node {
+fn volume(v: Option<Volume>) -> nk::Node {
     let v = v.unwrap_or(Volume {
         level: 0.,
         muted: false,
@@ -396,7 +395,6 @@ fn volume(v: Option<Volume>, base: &TextStyle) -> nk::Node {
         crate::i18n::text("cc.volume.name"),
         "level",
         nk::SliderRange::new(0., 100., 1., (v.level * 100.).round()).unit(" %"),
-        base.clone(),
     );
     nk::Frame::new(
         "volume",
@@ -433,7 +431,7 @@ mod tests {
         let mut text =
             nk_text::ParleyBackend::new(Arc::new(nk_text::FontSet::discover_required().ok()?))
                 .ok()?;
-        let tree = p.tree(s, &TextStyle::default());
+        let tree = p.tree(s);
         assert!(
             host.view_mut(id)
                 .show_under(&tree, p.under, (4., 1916.), 1., &mut text)

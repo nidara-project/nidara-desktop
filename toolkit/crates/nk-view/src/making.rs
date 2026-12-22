@@ -2,13 +2,13 @@
 //! The door for crates that MAKE pieces (`nk-library`): the constructors and settings of a bare
 //! `Node`, which an app never uses. `nidara-kit` hides this module, so an app's code that
 //! assembles a piece by hand does not compile (VIEW.md, "The toolkit and the library").
+use crate::TypeStyle;
 use crate::components::{ButtonAppearance, ColorPlane, MenuButton, RowMark};
 use crate::view::{
     Align, Cell, Corner, Dropdown, FixedState, GlassKind, Ink, Justify, Key, Kind, ListRow, Node,
     Padding, RegionRole, Role, SegmentedControl, Slider, SliderEnd, Wash,
 };
 use crate::{Part, Space, Value};
-use nk_text::TextStyle;
 
 /// What the toolkit's own controls answer and draw with, so a piece made elsewhere answers the
 /// same way.
@@ -38,14 +38,14 @@ door! {
         frame(key: impl Into<Key>, corner: Corner, child: Node);
         pane(key: impl Into<Key>, corner: Corner, child: Node);
         group(key: impl Into<Key>, child: Node);
-        text(key: impl Into<Key>, text: impl Into<String>, style: TextStyle);
+        text(key: impl Into<Key>, text: impl Into<String>, style: impl Into<TypeStyle>);
         icon(key: impl Into<Key>, name: impl Into<String>, size: f64);
         reveal(key: impl Into<Key>, open: bool, child: Node);
         overlay(key: impl Into<Key>, base: Node);
         grid(key: impl Into<Key>, columns: usize, unit: f64, gap: f64, cells: Vec<Cell>);
         scroll(key: impl Into<Key>, child: Node);
         slot(key: impl Into<Key>, size: f64);
-        shortcut_hint(key: impl Into<Key>, accelerator: &str, style: TextStyle);
+        shortcut_hint(key: impl Into<Key>, accelerator: &str, style: impl Into<TypeStyle>);
         spinner(key: impl Into<Key>, size: f64);
         switch(key: impl Into<Key>, on: bool);
         switch_control(key: impl Into<Key>, name: impl Into<String>, action: impl Into<String>, on: bool);
@@ -60,7 +60,7 @@ door! {
         spacer(key: impl Into<Key>);
         control(key: impl Into<Key>, name: impl Into<String>, action: impl Into<String>, child: Node);
         drawing(key: impl Into<Key>, part: Part);
-        button(key: impl Into<Key>, label: impl Into<String>, action: impl Into<String>, style: TextStyle);
+        button(key: impl Into<Key>, label: impl Into<String>, action: impl Into<String>, style: impl Into<TypeStyle>);
         dropdown(key: impl Into<Key>, d: Dropdown);
         segmented(key: impl Into<Key>, s: SegmentedControl);
         menu_button(key: impl Into<Key>, name: impl Into<String>, action: impl Into<String>, b: MenuButton);

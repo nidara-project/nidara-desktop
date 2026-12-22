@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 use crate::{
     calendar::{Date, Weekday},
-    tests::style,
     *,
 };
 use std::time::Instant;
 
 fn lay(s: &mut ViewState, date: &str, enabled: bool) {
-    let calendar = Calendar::new("cal", "choose", date.parse().unwrap(), style(14.))
+    let calendar = Calendar::new("cal", "choose", date.parse().unwrap())
         .today(Date::new(2024, 2, 14).unwrap(), "Today")
         .weekdays(
             Weekday::Sunday,
@@ -18,7 +17,7 @@ fn lay(s: &mut ViewState, date: &str, enabled: bool) {
         "page",
         vec![
             calendar.into(),
-            Button::new("after", "After", "after", style(14.)).into(),
+            Button::new("after", "After", "after").into(),
         ],
     )
     .into();
@@ -38,7 +37,7 @@ fn lay(s: &mut ViewState, date: &str, enabled: bool) {
 }
 #[test]
 fn a_calendar_in_a_popover_shows_every_day_whole() {
-    let calendar: Node = Calendar::new("cal", "choose", "2024-02-29".parse().unwrap(), style(14.))
+    let calendar: Node = Calendar::new("cal", "choose", "2024-02-29".parse().unwrap())
         .heading("septiembre 2024", "Mes anterior", "Mes siguiente")
         .into();
     let mut s = ViewState::new(100);
@@ -152,12 +151,7 @@ fn calendar_stops_at_the_supported_years() {
 #[test]
 fn calendar_partial_weeks_align_with_full_weeks_when_stretched() {
     let mut s = ViewState::new(100);
-    let calendar = Calendar::new(
-        "wide",
-        "choose",
-        Date::new(2024, 2, 29).unwrap(),
-        style(14.),
-    );
+    let calendar = Calendar::new("wide", "choose", Date::new(2024, 2, 29).unwrap());
     let view = Node::group("card", Node::column("content", vec![calendar.into()]));
     for scale in [1., 1.25] {
         s.layout(

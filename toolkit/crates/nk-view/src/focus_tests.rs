@@ -354,8 +354,7 @@ fn form_editors_lend_one_small_corner_outline_and_lock_glass_keeps_its_pill() {
     let password = || crate::PasswordEntry::new("field", "Password", "edit");
     for (node, key, glass) in [
         (
-            crate::TimeField::new("field", "Time", "edit", "12:00", crate::tests::style(14.))
-                .into(),
+            crate::TimeField::new("field", "Time", "edit", "12:00").into(),
             "field",
             false,
         ),

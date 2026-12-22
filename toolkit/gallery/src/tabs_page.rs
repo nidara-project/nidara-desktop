@@ -159,7 +159,7 @@ pub fn page(m: &Tabs, t: &TypeScale) -> Vec<Node> {
                 nk::Row::new(
                     "tb2/bar",
                     vec![
-                        nk::Button::new("tb2/new", "New tab", "tabs-new", body.clone())
+                        nk::Button::new("tb2/new", "New tab", "tabs-new")
                             .enabled(!all_open)
                             .into(),
                         nk::TabButton::new(

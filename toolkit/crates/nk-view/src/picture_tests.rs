@@ -25,7 +25,7 @@ fn grid(
         "page",
         vec![
             g.into(),
-            crate::Button::new("after", "After", "after", Default::default()).into(),
+            crate::Button::new("after", "After", "after").into(),
         ],
     )
     .padding(Padding::all(Space::S3))

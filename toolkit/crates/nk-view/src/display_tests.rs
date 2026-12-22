@@ -139,7 +139,7 @@ fn a_level_turns_warning_then_critical_past_its_marks_either_way() {
 fn a_link_is_a_control_a_reader_hears_as_a_link_with_its_address() {
     let view = Node::column(
         "page",
-        vec![Link::new("site", "Nidara", "https://nidara.org", style(14.)).into()],
+        vec![Link::new("site", "Nidara", "https://nidara.org").into()],
     );
     let mut s = lay(&view);
     let tree = tree(&mut s);
@@ -153,4 +153,37 @@ fn a_link_is_a_control_a_reader_hears_as_a_link_with_its_address() {
             .baseline(&"site/label".into())
             .is_some_and(|b| b > 0.)
     );
+}
+
+/// A piece names its step and the window's type scale sizes it, so one view follows the
+/// user's font size; what an app asks for by name wins over the piece's own step.
+#[test]
+fn a_piece_brings_its_type_and_follows_the_windows_scale() {
+    let view: Node = Column::new(
+        "root",
+        vec![
+            Button::new("own", "Restart now", "noop").into(),
+            Button::new("small", "Restart now", "noop")
+                .style(TypeStyle::SMALL)
+                .into(),
+        ],
+    )
+    .align(Align::Start)
+    .into();
+    let width = |size: f32, key: &str| {
+        let (tokens, types) = (crate::tests::tokens(), crate::tests::types_with(size));
+        let mut s = ViewState::new(100);
+        s.layout(
+            &view,
+            (400., 200.),
+            1.,
+            tokens.with_types(&types),
+            &mut crate::tests::backend(),
+            Instant::now(),
+        );
+        let key: Key = format!("{key}/label").into();
+        s.placed().iter().find(|p| p.key == key).unwrap().rect[2]
+    };
+    assert!(width(28., "own") > width(14., "own") * 1.8);
+    assert!(width(14., "small") < width(14., "own"));
 }

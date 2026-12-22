@@ -38,7 +38,6 @@ fn inline_feedback_takes_its_kinds_colour_and_an_error_marks_its_field_invalid()
     let mut s = lay(&view(InlineFeedback::error(
         "bad",
         "This is not an address.",
-        style(12.),
     )));
     let glyph = s.placed().iter().find(|p| p.key.0 == "bad/glyph").unwrap();
     assert!(matches!(&glyph.what, What::Icon(i) if i.ink == Ink::Danger));
@@ -69,11 +68,7 @@ fn inline_feedback_takes_its_kinds_colour_and_an_error_marks_its_field_invalid()
         vec![nk_a11y::Relation::DescriptionFor(mail.id)]
     );
 
-    let mut s = lay(&view(InlineFeedback::info(
-        "note",
-        "We never share it.",
-        style(12.),
-    )));
+    let mut s = lay(&view(InlineFeedback::info("note", "We never share it.")));
     let tree = tree(&mut s);
     let mail = tree.nodes.values().find(|n| n.name == "Email").unwrap();
     assert!(!mail.states.invalid, "a note is no error");

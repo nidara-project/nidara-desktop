@@ -36,8 +36,8 @@ struct CachedFit {
     fitted: Fitted,
 }
 impl CachedFit {
-    fn matches(&self, text: &crate::view::Text) -> bool {
-        self.text == text.text && self.style == text.style && self.lines == text.lines
+    fn matches(&self, text: &crate::view::Text, style: &TextStyle) -> bool {
+        self.text == text.text && self.style == *style && self.lines == text.lines
     }
 }
 struct CachedRoom {
@@ -56,19 +56,20 @@ impl CachedText {
         &mut self,
         backend: &mut dyn TextBackend,
         text: &crate::view::Text,
+        style: &TextStyle,
         width: f32,
         shaped: &mut usize,
     ) -> Option<&mut CachedFit> {
         let fresh = self
             .fitted
             .as_ref()
-            .is_some_and(|entry| entry.matches(text) && entry.width == width);
+            .is_some_and(|entry| entry.matches(text, style) && entry.width == width);
         if !fresh {
-            let (fitted, layouts) = fit(backend, &text.text, &text.style, text.lines, width)?;
+            let (fitted, layouts) = fit(backend, &text.text, style, text.lines, width)?;
             *shaped += layouts;
             self.fitted = Some(CachedFit {
                 text: text.text.clone(),
-                style: text.style.clone(),
+                style: style.clone(),
                 lines: text.lines,
                 width,
                 narrowed_from: None,
@@ -134,12 +135,13 @@ impl TextCache {
         backend: &mut dyn TextBackend,
         key: &Key,
         text: &crate::view::Text,
+        style: &TextStyle,
         width: f32,
     ) -> (Option<&Fitted>, bool) {
         let e = self.entries.entry(key.clone()).or_default();
         if e.fitted
             .as_ref()
-            .is_some_and(|entry| entry.matches(text) && entry.narrowed_from == Some(width))
+            .is_some_and(|entry| entry.matches(text, style) && entry.narrowed_from == Some(width))
         {
             return (e.fitted.as_ref().map(|entry| &entry.fitted), false);
         }
@@ -147,13 +149,13 @@ impl TextCache {
         // Aligned text is fitted a second time in its own narrower box.
         // Remember the original constraint so a remeasurement can reuse that fit.
         let aligned = matches!(
-            text.style.alignment,
+            style.alignment,
             nk_text::Alignment::Center | nk_text::Alignment::End
         );
         let mut failed = false;
         let mut fit_width = width;
         if aligned {
-            if let Some(entry) = e.fit_at(backend, text, width, &mut self.shaped) {
+            if let Some(entry) = e.fit_at(backend, text, style, width, &mut self.shaped) {
                 let widest = entry
                     .fitted
                     .layout
@@ -167,7 +169,7 @@ impl TextCache {
             }
         }
         let fitted = e
-            .fit_at(backend, text, fit_width, &mut self.shaped)
+            .fit_at(backend, text, style, fit_width, &mut self.shaped)
             .map(|entry| {
                 entry.narrowed_from = (aligned && !failed).then_some(width);
                 &entry.fitted
@@ -181,6 +183,7 @@ impl TextCache {
         backend: &mut dyn TextBackend,
         key: &Key,
         text: &crate::view::Text,
+        style: &TextStyle,
     ) -> (f64, bool) {
         if text.room.is_empty() {
             return (0., false);
@@ -188,14 +191,14 @@ impl TextCache {
         let entry = self.entries.entry(key.clone()).or_default();
         if let Some(room) = &entry.room
             && room.samples == text.room
-            && room.style == text.style
+            && room.style == *style
         {
             return (room.width, false);
         }
         let mut width: f64 = 0.;
         let mut failed = false;
         for sample in &text.room {
-            match backend.layout(sample, &text.style, UNBOUNDED) {
+            match backend.layout(sample, style, UNBOUNDED) {
                 Ok(layout) => {
                     width = width.max(natural_width(&layout));
                     self.shaped += 1;
@@ -206,7 +209,7 @@ impl TextCache {
         if !failed {
             entry.room = Some(CachedRoom {
                 samples: text.room.clone(),
-                style: text.style.clone(),
+                style: style.clone(),
                 width,
             });
         }
@@ -652,7 +655,8 @@ impl Layouter<'_> {
         match &n.kind {
             Kind::Group(g) => self.natural(&g.child),
             Kind::Text(t) => {
-                let own = self.cache.natural(self.text, &n.key, &t.text, &t.style);
+                let style = t.style.of(self.look.types);
+                let own = self.cache.natural(self.text, &n.key, &t.text, style);
                 own.max(self.room(&n.key, t))
             }
             Kind::Icon(i) => i.size,
@@ -684,7 +688,8 @@ impl Layouter<'_> {
         }
     }
     fn room(&mut self, key: &Key, text: &crate::view::Text) -> f64 {
-        let (width, failed) = self.cache.room(self.text, key, text);
+        let style = text.style.of(self.look.types);
+        let (width, failed) = self.cache.room(self.text, key, text, style);
         self.text_failed |= failed;
         width
     }
@@ -807,7 +812,10 @@ impl Layouter<'_> {
                 prior(0),
             ),
             Kind::Text(t) => {
-                let (fitted, failed) = self.cache.fit_text(self.text, &n.key, t, width as f32);
+                let style = t.style.of(self.look.types);
+                let (fitted, failed) =
+                    self.cache
+                        .fit_text(self.text, &n.key, t, style, width as f32);
                 self.text_failed |= failed;
                 let (w, h, first) = match fitted {
                     Some(f) => {
@@ -815,10 +823,10 @@ impl Layouter<'_> {
                         let line = f.layout.lines().first().map(|l| l.bounds);
                         let first = line.map(|l| (l.y + l.height / 2.) as f64);
                         // An empty label keeps its room too: a line of its style.
-                        let line_height = line.map_or(
-                            f64::from(t.style.size) * f64::from(t.style.line_height),
-                            |l| l.height as f64,
-                        );
+                        let line_height = line
+                            .map_or(f64::from(style.size) * f64::from(style.line_height), |l| {
+                                l.height as f64
+                            });
                         let reserved = line_height * t.reserve as f64;
                         let h = (size.height as f64).max(reserved);
                         (natural_width(&f.layout).max(0.), h, first)

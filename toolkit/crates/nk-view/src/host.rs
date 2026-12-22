@@ -7,6 +7,7 @@ use crate::tokens::{
     dropdown_from, entry_from, list_from, scrollbar_from, segmented_from, slider_from, switch_from,
 };
 use nk_platform::{exports::Exports, portal::Appearance};
+use serde::{Deserialize, Serialize};
 use std::{collections::HashMap, sync::Arc};
 
 impl Tokens {
@@ -228,7 +229,7 @@ impl Glyphs {
 }
 
 /// A step of the type scale (`$fse-*`): sizes relative to the user's interface font.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Type {
     Mini,
     Caption,
@@ -265,7 +266,7 @@ impl Type {
 }
 
 /// A weight of the scale (`$fw-*`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Weight {
     Regular,
     Medium,
@@ -289,13 +290,43 @@ impl Weight {
     }
 }
 
+/// How a text is written: a step and weight of the type scale, which every piece has of its
+/// own (VIEW.md, "Every piece brings its type"), or a style given whole. It is found in the
+/// window's scale when the text is laid out, so a view names it without having the scale.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum TypeStyle {
+    Scale(Type, Weight),
+    Given(Box<nk_text::TextStyle>),
+}
+impl TypeStyle {
+    pub const BODY: Self = Self::Scale(Type::Body, Weight::Regular);
+    pub const SMALL: Self = Self::Scale(Type::Small, Weight::Regular);
+    pub const CAPTION: Self = Self::Scale(Type::Caption, Weight::Regular);
+    pub fn of<'a>(&'a self, types: &'a TypeScale) -> &'a nk_text::TextStyle {
+        match self {
+            Self::Scale(t, w) => types.step(*t, *w),
+            Self::Given(style) => style,
+        }
+    }
+}
+impl From<nk_text::TextStyle> for TypeStyle {
+    fn from(style: nk_text::TextStyle) -> Self {
+        Self::Given(Box::new(style))
+    }
+}
+impl From<(Type, Weight)> for TypeStyle {
+    fn from((t, w): (Type, Weight)) -> Self {
+        Self::Scale(t, w)
+    }
+}
+
 /// The type scale on the user's interface font: `style(Type::Small, Weight::Medium)` is
 /// that font at `$fse-small` and `$fw-medium`. A text's size is never a number in a view.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TypeScale {
     base: nk_text::TextStyle,
-    sizes: [f32; 8],
-    weights: [f32; 4],
+    /// Every step at every weight.
+    steps: Vec<nk_text::TextStyle>,
     /// `$fs-display` (px) and `$fw-display`: the hero clock's register, outside the ramp.
     display: (f32, f32),
 }
@@ -330,22 +361,22 @@ impl TypeScale {
             sizes[i] = read(t.token(), "em")?;
         }
         let mut weights = [0.; 4];
-        for (i, w) in [
-            Weight::Regular,
-            Weight::Medium,
-            Weight::Semibold,
-            Weight::Bold,
-        ]
-        .iter()
-        .enumerate()
-        {
+        for (i, w) in Weight::ALL.iter().enumerate() {
             weights[i] = read(w.token(), "")?;
         }
         let display = (read("fs-display", "px")?, read("fw-display", "")?);
+        let steps = sizes
+            .iter()
+            .flat_map(|size| weights.iter().map(move |weight| (size, weight)))
+            .map(|(size, weight)| nk_text::TextStyle {
+                size: base.size * size,
+                weight: *weight,
+                ..base.clone()
+            })
+            .collect();
         Ok(Self {
             base,
-            sizes,
-            weights,
+            steps,
             display,
         })
     }
@@ -361,20 +392,9 @@ impl TypeScale {
         }
     }
     pub fn style(&self, t: Type, w: Weight) -> nk_text::TextStyle {
-        let i = Type::ALL.iter().position(|x| *x == t).unwrap_or(3);
-        let j = [
-            Weight::Regular,
-            Weight::Medium,
-            Weight::Semibold,
-            Weight::Bold,
-        ]
-        .iter()
-        .position(|x| *x == w)
-        .unwrap_or(0);
-        nk_text::TextStyle {
-            size: self.base.size * self.sizes[i],
-            weight: self.weights[j],
-            ..self.base.clone()
-        }
+        self.step(t, w).clone()
+    }
+    fn step(&self, t: Type, w: Weight) -> &nk_text::TextStyle {
+        &self.steps[t as usize * Weight::ALL.len() + w as usize]
     }
 }

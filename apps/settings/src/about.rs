@@ -114,21 +114,17 @@ impl About {
         };
         let later = |v: &Option<String>| v.as_deref().map_or_else(|| "…".to_owned(), shown);
         let row = |id: &str, title: &str, subtitle: &str, value: String| -> Node {
-            nk::ListRow::new(
-                format!("about/{id}"),
-                title,
-                types.style(Type::Body, Weight::Regular),
-            )
-            .subtitle(subtitle, types.style(Type::Small, Weight::Regular))
-            .trailing(
-                nk::Label::new(
-                    format!("about/{id}/value"),
-                    value,
-                    types.style(Type::Body, Weight::Regular),
+            nk::ListRow::new(format!("about/{id}"), title)
+                .subtitle(subtitle)
+                .trailing(
+                    nk::Label::new(
+                        format!("about/{id}/value"),
+                        value,
+                        types.style(Type::Body, Weight::Regular),
+                    )
+                    .ink(Ink::Secondary),
                 )
-                .ink(Ink::Secondary),
-            )
-            .into()
+                .into()
         };
         let t = |k: &str| e.text(k);
 

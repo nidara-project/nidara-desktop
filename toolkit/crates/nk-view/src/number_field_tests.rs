@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! The number field (VIEW.md §36): one Tab stop that steps, types and reports a number in its
 //! range, which a reader hears as a spin button.
-use crate::{components::Request, tests::style, *};
+use crate::{components::Request, *};
 use std::time::Instant;
 
 fn view(value: f64) -> Node {
@@ -12,7 +12,7 @@ fn view(value: f64) -> Node {
                 .range(2., 20.)
                 .width(160.)
                 .into(),
-            Button::new("after", "After", "after", style(14.)).into(),
+            Button::new("after", "After", "after").into(),
         ],
     )
     .into()

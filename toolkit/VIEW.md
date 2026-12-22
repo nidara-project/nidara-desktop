@@ -125,6 +125,31 @@ Rules that follow:
 - **An assembly can always be done without.** Whatever it does, an app can also build from the
   widgets it uses. A window without a sidebar is a window, not a "simple" one.
 
+### Every piece brings its type
+
+A piece writes its own text in its own step of the type scale; an app never hands it one. The
+step is part of what the piece is, as its padding is, so a row, a badge or an empty state reads
+the same in every program:
+
+| Step | Pieces |
+|---|---|
+| Body | `Button`, `Link`, `TimeField`, `Calendar` (today in Bold), `SliderEnd`'s value, `ListRow`'s title (so `ListBox` too), `SidebarEntry`, `PathBar`, `Toast`, `EmptyState`'s description, `Arrangement`, the back button of `NavigationStack::with_header` |
+| Small | `ListRow`'s second line, `InlineFeedback` |
+| Caption | `ShortcutHint`; at Medium, `Badge`, a `SidebarList` section's heading and `FileList`'s column titles |
+| Title2 at Bold | `EmptyState`'s title |
+| Title3 at Medium | the title of `NavigationStack::with_header` |
+| Its own size | `InitialsAvatar`, from its disc |
+
+- **It is an `nk::TypeStyle`**: a step and a weight, `(Type, Weight)`, or one of its names
+  (`TypeStyle::BODY`, `SMALL`, `CAPTION`). It is looked up in the window's type scale when the
+  text is laid out, so a view needs no scale to be written and follows the user's font size.
+- **`nk::Label` is the one piece that asks**: what a text is for is the app's to say. It takes
+  an `nk::TypeStyle` or a whole `TextStyle`.
+- **An exception is asked for by name**, after the piece is made: `Button::style`,
+  `ListRow::title_style`, `SliderEnd::value_style`, `InlineFeedback::style`. Where a piece has no such setter, its step is not the app's to change.
+- **`FileList` still takes a whole style**, which also sizes its columns. The desktop's tiles,
+  icon grid and notification card take the `base` they scale their own sizes from.
+
 ### Where each piece is today
 
 What this table records:
@@ -138,7 +163,7 @@ What this table records:
 |---|---|---|
 | 0 | `nk-wayland` (toplevel, layer shell, popups, `nidara-layers-v1` sublayers, session lock), `nk-render`, `nk-text` (`TextStyle`, `FontFace`), `nk-a11y`, `nk-icons`, `nk-platform` (portal appearance, token exports, materials), `nk-files`, `nk-world` (the countries `nk::Map` draws, added by the apps that show one) | In place. → `TextStyle` and `FontFace` are re-exported to apps; they should come through a host or a widget |
 | 1 | Nodes `Stack` (`Row`, `Column`), `Grid`, `Constraints`, `Overlay` (with its `OverlayChild` items), `Scroll`, `Reveal`, `Text`, `Icon`, `Spacer`, `Frame` (glass or painted), `Drawing` and `DrawingArea` (`Painter`); `Align`, `Axis`, `Justify`, `Padding`, `Corner`, `Space`, `Ink`, `Wash`; `Key`, `Role`, `Notice`; `ViewState` with its input, focus and motion (`Activated`, `KeyInput`, `ScrollBy`, `Ticked`, `Transition`); `Tokens`, `Radii`, `Motion`, `Bezier` | `view.rs`, `state.rs`, `layout.rs`, `motion.rs`, `transition.rs`, `tokens.rs`. → `Kind::Group` ("Settings' card") is a widget: level 2, made from a level 1 box with a background. → `Kind::Control` grows with every widget: split into #1200's pieces. → `Kind::Placeholder` belongs to `ListView`. → Five ways to place: one (#1200, "The pieces a widget is made from") |
-| 2 | `Label`, `Image`, `Picture`, `Avatar`, `InitialsAvatar`, `Spinner`, `Badge`, `ShortcutHint`, `Separator`, `LevelBar`, `ProgressIndicator`, `CapacityBar`, `InlineFeedback`; `Button`, `Link`, `CheckButton`, `Switch`, `Slider`, `SliderEnd`, `SegmentedControl`, `ColorSwatches`, `DropDown`, `ComboBox`, `MenuButton`, `PopoverButton`, `FontButton`, `TimeField`, `Calendar`, `NumberField`; `Entry`, `TextView`, `PasswordEntry`, `SearchEntry`; `Expander`, `Revealer`; `Group`, `ListRow`, `ListBox`, `ListView`, `Table`, `PictureGrid`, `FlowBox`, `Paned`, `ActionBar`, `ImageCropper`, `Map`, `ColorEditor`, `Arrangement`, `Adaptive`; `TabView`, `Tab`, `TabButton`, `PageDeck`, `NavigationStack`, `SidebarList`; `Popover`, `PopupMenu` and `MenuItem`, `Tooltip`, `Toast`, `ToastOverlay`, `EmptyState`; the scroll bar | Made three ways: builders in `widgets.rs`, retained components in `components/`, and modules of their own (`popover.rs`, `popup_menu.rs`, `tooltip.rs`). → One way: #1200's component base. → ✅ `LayerMenu` is `PopupMenu` again for surfaces without popups: one menu, placed by its host. ✅ The `*_from` style loaders (`button_from`…) left the public API: the host's `Tokens` carries every widget's measures, and the six a surface with no kit host reads itself (or a test) are `TooltipStyle::from_tokens`, `TileStyle`, `IconGridStyle`, `NotificationStyle`, `PictureStyle`, `DropdownStyle` alike. → A widget reading its style from its host itself, not passed in, comes with #1200's base |
+| 2 | `Label`, `Image`, `Picture`, `Avatar`, `InitialsAvatar`, `Spinner`, `Badge`, `ShortcutHint`, `Separator`, `LevelBar`, `ProgressIndicator`, `CapacityBar`, `InlineFeedback`; `Button`, `Link`, `CheckButton`, `Switch`, `Slider`, `SliderEnd`, `SegmentedControl`, `ColorSwatches`, `DropDown`, `ComboBox`, `MenuButton`, `PopoverButton`, `FontButton`, `TimeField`, `Calendar`, `NumberField`; `Entry`, `TextView`, `PasswordEntry`, `SearchEntry`; `Expander`, `Revealer`; `Group`, `ListRow`, `ListBox`, `ListView`, `Table`, `PictureGrid`, `FlowBox`, `Paned`, `ActionBar`, `ImageCropper`, `Map`, `ColorEditor`, `Arrangement`, `Adaptive`; `TabView`, `Tab`, `TabButton`, `PageDeck`, `NavigationStack`, `SidebarList`; `Popover`, `PopupMenu` and `MenuItem`, `Tooltip`, `Toast`, `ToastOverlay`, `EmptyState`; the scroll bar | Made three ways: builders in `widgets.rs`, retained components in `components/`, and modules of their own (`popover.rs`, `popup_menu.rs`, `tooltip.rs`). → One way: #1200's component base. → ✅ `LayerMenu` is `PopupMenu` again for surfaces without popups: one menu, placed by its host. ✅ The `*_from` style loaders (`button_from`…) left the public API: the host's `Tokens` carries every widget's measures, and the six a surface with no kit host reads itself (or a test) are `TooltipStyle::from_tokens`, `TileStyle`, `IconGridStyle`, `NotificationStyle`, `PictureStyle`, `DropdownStyle` alike. ✅ A widget reads its measures and its type from its host, never passed in ("Every piece brings its type") |
 | 3 | The floating sidebar and navigation (`nk::assemblies::SidebarLayout`); `Dialog`, `Alert`, `FontDialog`, `ColorDialog`, `ShortcutsDialog`, `About`; `FileList`, `PathBar`, `PlacesSidebar`; `TabOverview`; `WindowChooser`; `NotificationCard`; `Tile`, `SliderTile`; `IconItem`, `IconGridLayout` | ✅ The sidebar assembly can be placed inside a window (`NavigationSplitView`'s role). ✅ All of them are in `nk::assemblies` (#1296 point 5), off the root beside `Button`, under today's names: #1294 decides the names (`IconGridLayout` is proposed as `IconGridLayout`) |
 | Host | The window (`AppWindow` with `run_single_page`; `nk::Window` and `run_window` from #1295); popups opened by a window | → Only a toplevel has one. Every other surface is hosted by hand: the shell's control centre (`cc.rs`, `ccedit.rs`, `ccdetail.rs`), launcher, notification centre and banners, and the lock screen. Each keeps its own `ViewState`, paint, reader tree, pointer and keys, and the catalogue's "Desktop layer" row says "hand". → One host for every surface kind |
 
@@ -1574,7 +1599,7 @@ Not carried yet: the mixed (indeterminate) checkbox; no surface asks for it.
 
 ### 13.6 List row
 
-`nk::ListRow::new(key, title, style)`, with `.subtitle(..)`, `.trailing(..)`, `.action(..)`
+`nk::ListRow::new(key, title)`, with `.subtitle(..)`, `.trailing(..)`, `.action(..)`
 and `.enabled(..)`:
 The kit's general row in a list or a group of rows, in any app and for anything
 (`Adw.ActionRow`, a row of a SwiftUI `List`): its title, an optional second line under it in
@@ -1619,7 +1644,7 @@ a piece is, not who used it first.
 
 ### 13.7 Slider row
 
-A list row (§13.6) that ends in `nk::SliderEnd::new(key, name, action, range, value_style)`
+A list row (§13.6) that ends in `nk::SliderEnd::new(key, name, action, range)`
 (with `.icons(..)` and `.enabled(..)`): Settings' slider row (`NidaraSliderRow`).
 
 - **The slider at the kit's width** (`range.slider.width`), its value after it at `valueGap`,
@@ -1637,13 +1662,13 @@ A list row (§13.6) that ends in `nk::SliderEnd::new(key, name, action, range, v
 ### 13.8 Sidebar entry
 
 A window's sidebar is `nk::SidebarList::new(key)`, with `.entries(..)` for a section without a
-heading and `.section(heading, caption_style, ..)` for a titled one. The list scrolls on its
+heading and `.section(heading, ..)` for a titled one. The list scrolls on its
 own, so the wheel over it never scrolls the page. Its padding, the space between entries and
 between sections, and the headings' ink are the kit's. Each app passes only the entries.
 `.search(SearchEntry)` puts a search field over them (Settings' search), in line with the
 entries and outside the scroll, so it stays while they move; what it finds is the app's to show.
 
-`nk::SidebarEntry::new(key, title, glyph, action, style, glyph_size).selected(..)`:
+`nk::SidebarEntry::new(key, title, glyph, action, glyph_size).selected(..)`:
 a page a window's sidebar offers (`Gtk.StackSidebar`'s row), its glyph at the frame's glyph size
 (`WindowChromeStyle::icon`) and its title, in the kit's padding at the `sm` corner.
 
@@ -2329,7 +2354,7 @@ is popping.
   comes in from the end, the page under it comes back from the start.
 - **Back and the title.** In a window, the frame serves it: the app sets `Page { title: <top
   page's title>, can_back: path.len() > 1 }` and pops on `SidebarLayout::BACK`. Where there is no frame to
-  do it (a dialog), `NavigationStack::with_header(key, path, back, title_style, label_style)`
+  do it (a dialog), `NavigationStack::with_header(key, path, back)`
   draws a header above the pages: a back button named "Back to <page under>" holding the
   `nd-pan-start` glyph and that page's title, which reports `back`, and the top page's title.
   The header is made of `nk::Button`, `nk::Row`, `nk::Image` and `nk::Label`; its text is the
@@ -2357,9 +2382,9 @@ as it handles `back`), the swipe gesture, and a page that asks not to be popped.
   size with a floor, the arc's length, the period of a turn, the text colour (never the accent,
   which marks selection) over a ring in the border colour.
 
-`nk::EmptyState::new(key, icon, title, title_style)` is a view with nothing to show yet
+`nk::EmptyState::new(key, icon, title)` is a view with nothing to show yet
 (`Adw.StatusPage`, SwiftUI's `ContentUnavailableView`): a large dim glyph, the title, then
-optionally `.description(text, style)` dimmer under it and `.child(node)` — what it offers to do
+optionally `.description(text)` dimmer under it and `.child(node)` — what it offers to do
 about it, usually an `nk::Button`, which stays a live control. `.loading()` puts a spinner in
 place of the glyph, `.no_icon()` leaves both out, `.compact()` takes the smaller glyph for a pane
 or a popup.
@@ -2379,7 +2404,7 @@ app says it in its label), and an empty state's own scroll when its texts outgro
 
 `nk::ToastOverlay::new(key, content, toast)` is a view with room for a toast at its bottom
 (`Adw.ToastOverlay`): `content` as it is, and over it the `nk::Toast` the app has on show, if
-any. `nk::Toast::new(id, title, style, dismiss, close)` is the message; `.button(label, action)`
+any. `nk::Toast::new(id, title, dismiss, close)` is the message; `.button(label, action)`
 adds one to act on it (Undo), `.timeout(d)` changes how long it stays, `.stays()` keeps it until
 the app takes it away.
 
@@ -2599,7 +2624,7 @@ drawing), and one on a side other than below in an app window.
 
 ## 29. Shortcut hint and shortcuts dialog (#1275)
 
-**The hint.** `nk::ShortcutHint::new(key, accelerator, style)` draws the keys of a keyboard
+**The hint.** `nk::ShortcutHint::new(key, accelerator)` draws the keys of a keyboard
 shortcut, each on a keycap: `Gtk.ShortcutLabel`, a menu's key equivalent in AppKit. It is never
 a control (no pointer, no Tab stop, no hover).
 
@@ -2610,8 +2635,7 @@ a control (no pointer, no Tab stop, no hover).
 - **What it shows.** The modifiers first, always in one order (Super, Ctrl, Alt, Shift)
   whatever order they were written in, then the key: a letter as printed on the key, the
   arrows as arrows, `Page_Down` as "Page Down". A keycap is never narrower than it is tall.
-  Measures and colours are `toolkit/tokens/shortcut.json`'s; the text style is the caller's
-  (Caption, as the dialog's).
+  Measures and colours are `toolkit/tokens/shortcut.json`'s; its text is Caption.
 - **What a reader hears.** One label for the whole hint, "Ctrl+Shift+N" (the arrows by their
   names), not one word per keycap. This is the drawings' `Component::label`, beside
   `Component::image`: a drawing in no control that says something is a label or an image, and
@@ -2850,7 +2874,7 @@ signal, a disk, a password's strength (`Gtk.LevelBar`, `NSLevelIndicator`, Swift
 same bar with the accent as its fill, heard as a progress bar with its percent (or
 `.value_text(text)`). `nk::ProgressBar` (§34) is the one drawn over a picture, with a dark rim.
 
-`nk::Link::new(key, label, uri, style)` is text that goes to an address (`Gtk.LinkButton`,
+`nk::Link::new(key, label, uri)` is text that goes to an address (`Gtk.LinkButton`,
 SwiftUI's `Link`).
 
 - **Its host opens it.** Activated (a press, Enter, Space or a reader), it asks its host
@@ -2898,7 +2922,7 @@ Three more of the catalogue's missing pieces: two level 2 widgets and a level 3 
 - **Its glyphs** are `search.json`'s `decreaseIcon` and `increaseIcon` (`nd-value-decrease`,
   `nd-value-increase`), with the field's round wash on hover.
 
-`nk::InlineFeedback::{info, warning, error}(key, text, style)` is a short message next to what it
+`nk::InlineFeedback::{info, warning, error}(key, text)` is a short message next to what it
 is about (`Gtk.Label` with `.error` and a described-by relation; AppKit's inline validation text).
 
 - **Its kind is its colour**: a note dim with the information glyph, a warning in
@@ -3004,7 +3028,7 @@ Modeless companions are covered in §40. Independent document lifetimes remain p
 
 ## 38. Calendar (#1370)
 
-`nk::Calendar::new(key, changed, date, style)` is a level 2 single-date picker
+`nk::Calendar::new(key, changed, date)` is a level 2 single-date picker
 (Gtk.Calendar, the graphical NSDatePicker, SwiftUI's graphical DatePicker). Supply
 an `nk::calendar::Date` and rebuild with the ISO date in `Value::Text`. The app
 owns the selection. Moving to a different month selects the same day or that
@@ -3147,10 +3171,10 @@ rule and its vertical rule. References use the child's own key.
 use nk::constraint::{Item, Rule::*};
 
 let toolbar = nk::ConstraintLayout::new("tools", vec![
-    Item::new(nk::Button::new("back", "Back", "back", style.clone()), Start, Center),
-    Item::new(nk::Label::new("title", title, style.clone()).wrap(),
+    Item::new(nk::Button::new("back", "Back", "back"), Start, Center),
+    Item::new(nk::Label::new("title", title, nk::TypeStyle::BODY).wrap(),
         Between("back".into(), "save".into(), nk::Space::S3), Center),
-    Item::new(nk::Button::new("save", "Save", "save", style), End, Center),
+    Item::new(nk::Button::new("save", "Save", "save"), End, Center),
 ])?;
 ```
 
@@ -3234,7 +3258,7 @@ of a whole. Read only. The gallery shows it under Waiting and levels.
 
 ## 45. Initials avatar
 
-`nk::InitialsAvatar::new(key, name, size, style)` (level 2) is a person with no picture: the
+`nk::InitialsAvatar::new(key, name, size)` (level 2) is a person with no picture: the
 first letters of the first and last words of the name, white on a disc. The colour is one of
 the palette's accents, chosen by the name (the same in every program) and darkened until white
 reads on it (`nk_platform::colors::under_white`). An empty name shows the default glyph on a

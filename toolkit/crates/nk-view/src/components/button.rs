@@ -12,7 +12,7 @@ pub struct Button {
     #[serde(default)]
     pub appearance: ButtonAppearance,
     pub label: String,
-    pub style: nk_text::TextStyle,
+    pub style: crate::TypeStyle,
     pub selected: bool,
     pub corner: Corner,
     /// What activating it reports with its action (`Button::value`): which crumb, which row.

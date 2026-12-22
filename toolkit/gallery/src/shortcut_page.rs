@@ -47,7 +47,6 @@ pub fn sections() -> Vec<ShortcutsSection> {
 /// The keys of a shortcut on keycaps: the text page's.
 pub fn hints(t: &TypeScale) -> Node {
     let body = t.style(Type::Body, Weight::Regular);
-    let caption = t.style(Type::Caption, Weight::Regular);
     let note = |key: &str, text: &str| -> Node {
         nk::Label::new(key, text, body.clone())
             .ink(Ink::Secondary)
@@ -55,12 +54,8 @@ pub fn hints(t: &TypeScale) -> Node {
             .into()
     };
     let hint = |key: &str, title: &str, accel: &str| -> Node {
-        nk::ListRow::new(format!("sc/{key}"), title, body.clone())
-            .trailing(nk::ShortcutHint::new(
-                format!("sc/{key}/keys"),
-                accel,
-                caption.clone(),
-            ))
+        nk::ListRow::new(format!("sc/{key}"), title)
+            .trailing(nk::ShortcutHint::new(format!("sc/{key}/keys"), accel))
             .into()
     };
     crate::pages::section(
@@ -121,13 +116,9 @@ pub fn page(t: &TypeScale, closed: usize) -> Vec<Node> {
                 nk::Row::new(
                     "sc/dialog/row",
                     vec![
-                        nk::Button::new(
-                            "sc/open",
-                            "Keyboard shortcuts",
-                            "shortcuts-open",
-                            t.style(Type::Small, Weight::Medium),
-                        )
-                        .into(),
+                        nk::Button::new("sc/open", "Keyboard shortcuts", "shortcuts-open")
+                            .style((Type::Small, Weight::Medium))
+                            .into(),
                         nk::Label::new("sc/opened", opened, body.clone()).into(),
                     ],
                 )

@@ -837,7 +837,6 @@ impl View<'_> {
             .enumerate()
             .map(|(i, &(key, label, action, reveal))| {
                 super::credentials::field(
-                    self.look,
                     super::credentials::Field {
                         key,
                         label: t(label),
@@ -920,21 +919,15 @@ impl View<'_> {
     fn encryption(&self) -> Node {
         let s = self.storage;
         let label = t("crypt.switch");
-        let switch = nk::ListRow::new(
-            "crypt",
-            label,
-            self.look.types.style(Type::Body, Weight::Semibold),
-        )
-        .subtitle(
-            t("crypt.hint"),
-            self.look.types.style(Type::Small, Weight::Regular),
-        )
-        .trailing(nk::Switch::new(
-            "encryption",
-            label,
-            "encryption",
-            s.encrypted,
-        ));
+        let switch = nk::ListRow::new("crypt", label)
+            .title_style((Type::Body, Weight::Semibold))
+            .subtitle(t("crypt.hint"))
+            .trailing(nk::Switch::new(
+                "encryption",
+                label,
+                "encryption",
+                s.encrypted,
+            ));
         let mut card = vec![switch.into()];
         if s.encrypted {
             card.extend(self.phrase());
@@ -943,11 +936,10 @@ impl View<'_> {
     }
     /// What the chosen method's card has not said: what is lost, or how to reach Windows.
     fn impact(&self, p: &Plan) -> Option<Node> {
-        let small = self.look.types.style(Type::Small, Weight::Regular);
         if p.erased {
-            Some(nk::InlineFeedback::warning("impact", p.message.as_str(), small).into())
+            Some(nk::InlineFeedback::warning("impact", p.message.as_str()).into())
         } else if p.mode == Mode::Alongside && p.drive.os().is_some() {
-            Some(nk::InlineFeedback::info("impact", t("impact.boot"), small).into())
+            Some(nk::InlineFeedback::info("impact", t("impact.boot")).into())
         } else {
             None
         }
@@ -1033,10 +1025,10 @@ pub fn view(look: &WindowStyle, storage: &Storage, room: Room, keymap: &str) -> 
                     nk::ListRow::new(
                         format!("protected/{i}"),
                         format!("{} · {} · {}", d.name, d.target.path, size(d.size)),
-                        look.types.style(Type::Body, Weight::Medium),
                     )
+                    .title_style((Type::Body, Weight::Medium))
                     .leading(drive_icon(&format!("blocked-icon/{i}")))
-                    .subtitle(t(reason), look.types.style(Type::Small, Weight::Regular)),
+                    .subtitle(t(reason)),
                 )
                 .into(),
             );
@@ -1048,13 +1040,9 @@ pub fn view(look: &WindowStyle, storage: &Storage, room: Room, keymap: &str) -> 
         .any(|d| d.target.kind == TargetKind::Preview)
     {
         body.push(
-            nk::Button::new(
-                "rescan",
-                t("disk.rescan"),
-                "rescan",
-                look.types.style(Type::Small, Weight::Medium),
-            )
-            .into(),
+            nk::Button::new("rescan", t("disk.rescan"), "rescan")
+                .style((Type::Small, Weight::Medium))
+                .into(),
         );
     }
     body

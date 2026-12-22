@@ -19,7 +19,7 @@ pub enum FeedbackKind {
 pub struct InlineFeedback {
     pub kind: FeedbackKind,
     pub text: String,
-    pub style: nk_text::TextStyle,
+    pub style: nk_view::TypeStyle,
     /// The field it is about: described by it, and invalid while it is an error.
     pub field: Option<Key>,
 }

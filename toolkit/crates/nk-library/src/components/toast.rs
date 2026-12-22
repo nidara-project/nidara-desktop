@@ -23,7 +23,7 @@ pub struct ToastSpec {
     /// The app's own name for this toast; what its dismiss action carries.
     pub id: String,
     pub title: String,
-    pub style: nk_text::TextStyle,
+    pub style: nk_view::TypeStyle,
     /// A button's label and its action.
     pub button: Option<(String, String)>,
     /// What a reader calls the close button.

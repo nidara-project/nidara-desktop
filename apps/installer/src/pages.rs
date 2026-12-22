@@ -70,7 +70,7 @@ impl Page<'_> {
         } else {
             format!("{month} {year}")
         };
-        let calendar = nk::Calendar::new("calendar", "date", date, body.clone())
+        let calendar = nk::Calendar::new("calendar", "date", date)
             .weekdays(first, days)
             .heading(title, t("region.previous"), t("region.next"));
         let date = nk::PopoverButton::new("date", t("region.date"), "nd-pan-down", calendar)
@@ -78,8 +78,8 @@ impl Page<'_> {
             .enabled(!m.clock.synced)
             .grow();
         let time = now.strftime("%H:%M").to_string();
-        let time = nk::TimeField::new("time", t("region.clock"), "clock", &time, body)
-            .enabled(!m.clock.synced);
+        let time =
+            nk::TimeField::new("time", t("region.clock"), "clock", &time).enabled(!m.clock.synced);
         nk::Row::new("clock-fields", vec![date.into(), time.into()])
             .align(nk::Align::Center)
             .gap(Space::S2)
@@ -89,7 +89,8 @@ impl Page<'_> {
     fn detection(&self) -> Node {
         let m = self.model;
         let label = |id: &str, text: &str| nk::Label::new(id, text, self.style(Type::Body));
-        let button = |id: &str, text: &str| nk::Button::new(id, text, id, self.style(Type::Small));
+        let button =
+            |id: &str, text: &str| nk::Button::new(id, text, id).style(nk::TypeStyle::SMALL);
         let mut line = Vec::new();
         if m.online {
             match m.detection {
@@ -314,20 +315,12 @@ impl Page<'_> {
 
 pub fn decorate(look: &WindowStyle, model: &Model, page: &mut WindowContent) {
     use Step::*;
-    let p = Page { look, model };
     let i = model.step.index();
     let nav = STEPS.iter().map(|step| {
         let (key, title, icon) = step.info();
-        nk::SidebarEntry::new(
-            format!("steps/{key}"),
-            t(title),
-            icon,
-            key,
-            p.style(Type::Body),
-            look.frame.icon,
-        )
-        .enabled(!model.scanning() && model.available(*step))
-        .selected(*step == model.step)
+        nk::SidebarEntry::new(format!("steps/{key}"), t(title), icon, key, look.frame.icon)
+            .enabled(!model.scanning() && model.available(*step))
+            .selected(*step == model.step)
     });
     let welcome = model.step == Welcome;
     let run = model.step == Run;
@@ -403,10 +396,7 @@ impl Page<'_> {
             _ => (t("continue"), "next"),
         };
         let footer = nk::ActionBar::new("commands", t("nav"))
-            .start(
-                nk::Button::new("back", t("back"), "back", p.style(Type::Body))
-                    .enabled(i > 0 && !model.scanning()),
-            )
+            .start(nk::Button::new("back", t("back"), "back").enabled(i > 0 && !model.scanning()))
             .center(
                 nk::Label::new(
                     "counter",
@@ -422,25 +412,22 @@ impl Page<'_> {
                 .ink(Ink::Secondary),
             )
             .end(
-                nk::Button::new(
-                    "continue",
-                    label,
-                    action,
-                    look.types.style(Type::Body, Weight::Medium),
-                )
-                .enabled(
-                    !model.scanning() && model.forward().is_none_or(|step| model.available(step)),
-                )
-                .appearance(
-                    if model.step == Summary
-                        && model.destructive()
-                        && model.review != Review::Details
-                    {
-                        nk::ButtonAppearance::Destructive
-                    } else {
-                        nk::ButtonAppearance::Default
-                    },
-                ),
+                nk::Button::new("continue", label, action)
+                    .style((Type::Body, Weight::Medium))
+                    .enabled(
+                        !model.scanning()
+                            && model.forward().is_none_or(|step| model.available(step)),
+                    )
+                    .appearance(
+                        if model.step == Summary
+                            && model.destructive()
+                            && model.review != Review::Details
+                        {
+                            nk::ButtonAppearance::Destructive
+                        } else {
+                            nk::ButtonAppearance::Default
+                        },
+                    ),
             );
         let body = nk::Column::new(format!("body/{}", model.step.info().0), body);
         let room = model.room;

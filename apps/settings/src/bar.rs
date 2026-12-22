@@ -212,17 +212,12 @@ impl Rows<'_> {
                 .is_some_and(|k| k.available && k.writable())
     }
     fn row(&self, id: &str, title: &str, lead: Node, end: Option<Node>, key: Option<&str>) -> Node {
-        let mut row = nk::ListRow::new(
-            format!("bar/row/{id}"),
-            title,
-            self.types.style(Type::Body, Weight::Regular),
-        )
-        .leading(lead);
+        let mut row = nk::ListRow::new(format!("bar/row/{id}"), title).leading(lead);
         if let Some(end) = end {
             row = row.trailing(end);
         }
         if let Some(line) = key.and_then(|k| (self.error)(k)) {
-            row = row.subtitle(line, self.types.style(Type::Small, Weight::Regular));
+            row = row.subtitle(line);
         }
         row.into()
     }
@@ -230,14 +225,9 @@ impl Rows<'_> {
         nk::Image::new(format!("bar/icon/{id}"), name, ICON).into()
     }
     fn button(&self, id: &str, label: String, action: &str, on: bool) -> Node {
-        nk::Button::new(
-            format!("bar/button/{id}"),
-            label,
-            action,
-            self.types.style(Type::Body, Weight::Regular),
-        )
-        .enabled(on)
-        .into()
+        nk::Button::new(format!("bar/button/{id}"), label, action)
+            .enabled(on)
+            .into()
     }
 
     /// The bar's own items, right to left.

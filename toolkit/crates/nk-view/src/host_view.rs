@@ -1985,7 +1985,7 @@ mod tests {
         crate::Frame::new(
             format!("{key}/pane"),
             Corner::Pill,
-            crate::Button::new(format!("{key}/ok"), "OK", "ok", crate::tests::style(14.)),
+            crate::Button::new(format!("{key}/ok"), "OK", "ok"),
         )
         .glass()
         .into()

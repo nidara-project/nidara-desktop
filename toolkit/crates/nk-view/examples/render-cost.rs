@@ -66,28 +66,20 @@ impl ListSource for Rows<'_> {
 
 /// A settings page: a group with a text field and two buttons, and three groups of rows
 /// ending in switches.
-fn page(t: &TypeScale, name: &str) -> Node {
-    let body = t.style(Type::Body, Weight::Regular);
+fn page(name: &str) -> Node {
     let mut groups: Vec<Node> = (0..3)
         .map(|g| {
             let rows = (0..6)
                 .map(|r| {
-                    ListRow::new(
-                        format!("g{g}/r{r}"),
-                        format!("Setting {}", r + 1),
-                        body.clone(),
-                    )
-                    .subtitle(
-                        "What this setting changes, in a few words",
-                        t.style(Type::Small, Weight::Regular),
-                    )
-                    .trailing(Switch::new(
-                        format!("g{g}/r{r}/sw"),
-                        format!("Setting {}", r + 1),
-                        "noop",
-                        r % 2 == 0,
-                    ))
-                    .into()
+                    ListRow::new(format!("g{g}/r{r}"), format!("Setting {}", r + 1))
+                        .subtitle("What this setting changes, in a few words")
+                        .trailing(Switch::new(
+                            format!("g{g}/r{r}/sw"),
+                            format!("Setting {}", r + 1),
+                            "noop",
+                            r % 2 == 0,
+                        ))
+                        .into()
                 })
                 .collect();
             Group::new(format!("g{g}"), Column::new(format!("g{g}/col"), rows)).into()
@@ -105,8 +97,8 @@ fn page(t: &TypeScale, name: &str) -> Node {
                     Row::new(
                         "form/buttons",
                         vec![
-                            Button::new("cancel", "Cancel", "noop", body.clone()).into(),
-                            Button::new("save", "Save", "noop", body.clone()).into(),
+                            Button::new("cancel", "Cancel", "noop").into(),
+                            Button::new("save", "Save", "noop").into(),
                         ],
                     )
                     .into(),
@@ -266,7 +258,7 @@ fn main() -> Result<(), String> {
                 let mut passes = 0;
                 loop {
                     let node: Node = if scene == "page" {
-                        page(&look.types, &name)
+                        page(&name)
                     } else {
                         ListView::new("records", "Records", "select", &rows, 5000, 0, height)
                             .window(state.window(&ListView::scroll_key(&"records".into())))

@@ -82,20 +82,16 @@ pub struct Field<'a> {
     pub reveal: &'a str,
     pub visible: bool,
 }
-pub fn field(look: &nk::WindowStyle, f: Field, width: f64) -> nk::Node {
+pub fn field(f: Field, width: f64) -> nk::Node {
     let label = [("label", f.label)];
-    nk::ListRow::new(
-        format!("{}/row", f.reveal),
-        f.label,
-        look.types.style(nk::Type::Body, nk::Weight::Regular),
-    )
-    .trailing(
-        nk::PasswordEntry::new(f.key, f.label, f.action)
-            .peek(tf("show", &label), tf("hide", &label), f.reveal)
-            .revealed(f.visible)
-            .width(width - 158.),
-    )
-    .into()
+    nk::ListRow::new(format!("{}/row", f.reveal), f.label)
+        .trailing(
+            nk::PasswordEntry::new(f.key, f.label, f.action)
+                .peek(tf("show", &label), tf("hide", &label), f.reveal)
+                .revealed(f.visible)
+                .width(width - 158.),
+        )
+        .into()
 }
 
 #[cfg(test)]

@@ -679,17 +679,11 @@ fn button(
     title: &str,
     action: String,
     enabled: bool,
-    types: &TypeScale,
     e: &Exports,
 ) -> Result<Node, String> {
-    Ok(nk::Button::new(
-        key,
-        e.text(title)?,
-        action,
-        types.style(Type::Body, Weight::Regular),
-    )
-    .enabled(enabled)
-    .into())
+    Ok(nk::Button::new(key, e.text(title)?, action)
+        .enabled(enabled)
+        .into())
 }
 
 fn group(
@@ -716,11 +710,10 @@ fn group(
     Ok(())
 }
 
-fn row(key: &str, title: &str, details: &str, controls: Vec<Node>, types: &TypeScale) -> Node {
-    let body = types.style(Type::Body, Weight::Regular);
-    let mut row = nk::ListRow::new(key, title, body);
+fn row(key: &str, title: &str, details: &str, controls: Vec<Node>) -> Node {
+    let mut row = nk::ListRow::new(key, title);
     if !details.is_empty() {
-        row = row.subtitle(details, types.style(Type::Small, Weight::Regular));
+        row = row.subtitle(details);
     }
     if !controls.is_empty() {
         row = row.trailing(nk::Row::new(format!("{key}/actions"), controls).gap(Space::S2));
@@ -796,7 +789,7 @@ impl Network {
             .enabled(data["wirelessHardwareEnabled"] == true && !self.pending.contains_key("radio"))
             .into(),
         ];
-        let mut wireless = vec![row("network/wifi/power-row", title, "", controls, types)];
+        let mut wireless = vec![row("network/wifi/power-row", title, "", controls)];
         if enabled {
             for device in adapters {
                 let path = item_text(device, "path");
@@ -810,7 +803,6 @@ impl Network {
                             "settings.network.ap.scan",
                             cx.action("scan", path, ""),
                             !self.pending.contains_key("scan"),
-                            types,
                             e,
                         )?,
                         button(
@@ -818,11 +810,9 @@ impl Network {
                             "settings.network.ap.other",
                             cx.action("join-open", path, ""),
                             !self.pending.contains_key("connect"),
-                            types,
                             e,
                         )?,
                     ],
-                    types,
                 ));
             }
         }
@@ -858,7 +848,6 @@ impl Network {
                     "settings.network.ap.details",
                     cx.action("ip-wifi", uuid, path),
                     !self.pending.contains_key("ip"),
-                    types,
                     e,
                 )?);
                 if !current {
@@ -867,7 +856,6 @@ impl Network {
                         "settings.network.ap.forget",
                         cx.action("forget", uuid, ""),
                         !self.pending.contains_key("forget"),
-                        types,
                         e,
                     )?);
                 }
@@ -878,7 +866,6 @@ impl Network {
                     "settings.network.ap.disconnect",
                     cx.action("disconnect", path, ""),
                     !self.pending.contains_key("disconnect"),
-                    types,
                     e,
                 )?);
             } else {
@@ -887,7 +874,6 @@ impl Network {
                     "settings.network.ap.connect",
                     cx.action("connect", path, ap_path),
                     !self.pending.contains_key("connect"),
-                    types,
                     e,
                 )?);
             }
@@ -904,7 +890,7 @@ impl Network {
             if let Some(state) = state {
                 detail.push_str(&format!(" · {}", e.text(state)?));
             }
-            nearby.push(row(&key, ssid, &detail, controls, types));
+            nearby.push(row(&key, ssid, &detail, controls));
         }
         if nearby.is_empty() {
             nearby.push(label(
@@ -937,7 +923,6 @@ impl Network {
                 "settings.network.ap.details",
                 cx.action("ip-wifi", uuid, device),
                 !self.pending.contains_key("ip"),
-                types,
                 e,
             )?];
             if let Some(active) = active {
@@ -946,7 +931,6 @@ impl Network {
                     "settings.network.ap.disconnect",
                     cx.action("deactivate", item_text(active, "path"), ""),
                     !self.pending.contains_key("disconnect"),
-                    types,
                     e,
                 )?);
             } else {
@@ -955,7 +939,6 @@ impl Network {
                     "settings.network.ap.connect",
                     cx.action("activate", uuid, ""),
                     !self.pending.contains_key("connect"),
-                    types,
                     e,
                 )?);
                 controls.push(button(
@@ -963,11 +946,10 @@ impl Network {
                     "settings.network.ap.forget",
                     cx.action("forget", uuid, ""),
                     !self.pending.contains_key("forget"),
-                    types,
                     e,
                 )?);
             }
-            saved.push(row(&key, item_text(p, "name"), "", controls, types));
+            saved.push(row(&key, item_text(p, "name"), "", controls));
         }
         group(
             rows,
@@ -1022,11 +1004,9 @@ impl Network {
                         "settings.network.ethernet.details",
                         cx.action("ip-wired", path, ""),
                         !self.pending.contains_key("ip"),
-                        types,
                         e,
                     )?,
                 ],
-                types,
             ));
         }
         group(
@@ -1071,15 +1051,7 @@ impl Network {
                 &key,
                 item_text(profile, "name"),
                 "",
-                vec![button(
-                    &format!("{key}/action"),
-                    title,
-                    action,
-                    free,
-                    types,
-                    e,
-                )?],
-                types,
+                vec![button(&format!("{key}/action"), title, action, free, e)?],
             ));
         }
         group(

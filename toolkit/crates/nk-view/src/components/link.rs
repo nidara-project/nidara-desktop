@@ -10,7 +10,7 @@ use super::*;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Link {
     pub label: String,
-    pub style: nk_text::TextStyle,
+    pub style: crate::TypeStyle,
     pub uri: String,
     /// The app takes it: activating reports the control's action with the address, and the
     /// host opens nothing.

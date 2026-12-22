@@ -241,9 +241,7 @@ pub(super) fn run() -> Result<(), String> {
     )
 }
 
-pub(super) fn gallery(types: &TypeScale) -> Vec<Node> {
-    let body = types.style(Type::Body, Weight::Regular);
-    let subtitle = types.style(Type::Small, Weight::Regular);
+pub(super) fn gallery() -> Vec<Node> {
     let entries = [
         (
             "Direct",
@@ -262,18 +260,11 @@ pub(super) fn gallery(types: &TypeScale) -> Vec<Node> {
             "Selection and focus in the original macOS app were compared against source only.",
         ),
     ];
-    let mut children = vec![
-        nk::Button::new(
-            "hipstapaper/open",
-            "Open bookmarks",
-            "hipstapaper-open",
-            body.clone(),
-        )
-        .into(),
-    ];
+    let mut children =
+        vec![nk::Button::new("hipstapaper/open", "Open bookmarks", "hipstapaper-open").into()];
     children.extend(entries.into_iter().map(|(title, detail)| {
-        nk::ListRow::new(format!("hipstapaper/{title}"), title, body.clone())
-            .subtitle(detail, subtitle.clone())
+        nk::ListRow::new(format!("hipstapaper/{title}"), title)
+            .subtitle(detail)
             .into()
     }));
     children

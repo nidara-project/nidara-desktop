@@ -190,21 +190,14 @@ impl Profile {
 }
 
 /// The person as the desktop will show them until they choose a picture.
-fn avatar(look: &WindowStyle, p: &Profile, size: f64) -> Node {
+fn avatar(p: &Profile, size: f64) -> Node {
     let name = [&p.name, &p.username]
         .into_iter()
         .find(|n| !n.trim().is_empty());
-    nk::InitialsAvatar::new(
-        "avatar",
-        name.map_or("", |n| n.as_str()),
-        size,
-        look.types.style(Type::Title1, Weight::Bold),
-    )
-    .into()
+    nk::InitialsAvatar::new("avatar", name.map_or("", |n| n.as_str()), size).into()
 }
-fn password(look: &WindowStyle, p: &Profile, i: usize, width: f64) -> Node {
+fn password(p: &Profile, i: usize, width: f64) -> Node {
     credentials::field(
-        look,
         credentials::Field {
             key: &p.field_key(i),
             label: [t("account.password"), t("account.confirm")][i],
@@ -235,7 +228,7 @@ pub fn view(
             look.types.style(Type::Title3, Weight::Semibold),
         )
         .into(),
-        avatar(look, p, if compact { 92. } else { room.scale(112., 144.) }),
+        avatar(p, if compact { 92. } else { room.scale(112., 144.) }),
         nk::Entry::new("name", t("account.name"), "name", &p.name)
             .placeholder(t("account.name"))
             .bare()
@@ -255,14 +248,11 @@ pub fn view(
         nodes.push(
             nk::Group::new(
                 "saved-password",
-                nk::ListRow::new("saved", t("account.saved"), body.clone()).trailing(
-                    nk::Button::new(
-                        "change-password",
-                        t("account.change"),
-                        "change-password",
-                        body.clone(),
-                    ),
-                ),
+                nk::ListRow::new("saved", t("account.saved")).trailing(nk::Button::new(
+                    "change-password",
+                    t("account.change"),
+                    "change-password",
+                )),
             )
             .width(width)
             .into(),
@@ -273,7 +263,7 @@ pub fn view(
                 "passwords",
                 nk::Column::new(
                     "password-fields",
-                    vec![password(look, p, 0, width), password(look, p, 1, width)],
+                    vec![password(p, 0, width), password(p, 1, width)],
                 ),
             )
             .width(width)
@@ -293,8 +283,8 @@ pub fn view(
         None => ("account.match", Ink::Success),
     };
     nodes.push(match ink {
-        Ink::Danger => nk::InlineFeedback::error("feedback", t(hint), small.clone()).into(),
-        Ink::Warning => nk::InlineFeedback::warning("feedback", t(hint), small.clone()).into(),
+        Ink::Danger => nk::InlineFeedback::error("feedback", t(hint)).into(),
+        Ink::Warning => nk::InlineFeedback::warning("feedback", t(hint)).into(),
         _ => nk::Label::new("feedback", t(hint), small.clone())
             .ink(ink)
             .wrap()
@@ -308,7 +298,7 @@ pub fn view(
                 .into(),
         );
     }
-    let host = nk::ListRow::new("host-row", t("account.host"), body).trailing(
+    let host = nk::ListRow::new("host-row", t("account.host")).trailing(
         nk::Entry::new("hostname", t("account.host"), "hostname", &p.hostname).width(width - 196.),
     );
     nodes.push(

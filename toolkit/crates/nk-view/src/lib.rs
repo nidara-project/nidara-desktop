@@ -68,7 +68,7 @@ mod sheet;
 pub mod testing;
 pub use sheet::{Sheet, SheetStyle};
 mod window_layout;
-pub use host::{Glyphs, Type, TypeScale, Weight};
+pub use host::{Glyphs, Type, TypeScale, TypeStyle, Weight};
 pub use layout::{Fitted, Placed, Rect, TextCache, What, first_line_centre};
 pub use state::{
     Activated, Declaration, DeclaredPane, KeyInput, ScrollBy, Ticked, TooltipAt, ViewState,

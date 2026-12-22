@@ -146,8 +146,8 @@ pub fn view(look: &WindowStyle, s: &Setup, room: Room, compact: bool) -> Vec<Nod
     )
     .align(nk::Align::Center)
     .gap(Space::S2);
-    let kernel = nk::ListRow::new("kernel-row", t("system.kernel"), body.clone())
-        .subtitle(t(KERNELS[s.kernel].1), small.clone())
+    let kernel = nk::ListRow::new("kernel-row", t("system.kernel"))
+        .subtitle(t(KERNELS[s.kernel].1))
         .trailing(
             nk::DropDown::new(
                 "kernel",
@@ -172,13 +172,13 @@ pub fn view(look: &WindowStyle, s: &Setup, room: Room, compact: bool) -> Vec<Nod
                 Unknown(name) if name.is_empty() => (t("system.unidentified"), t("system.unknown")),
                 Unknown(name) => (name.as_str(), t("system.unknown")),
             };
-            let row = nk::ListRow::new(format!("gpu/{i}"), name, body.clone())
+            let row = nk::ListRow::new(format!("gpu/{i}"), name)
                 .leading(nk::Image::new(
                     format!("gpu/{i}/icon"),
                     "nd-video-display",
                     28.,
                 ))
-                .subtitle(desc, small.clone());
+                .subtitle(desc);
             if Some(i) == first_open {
                 row.trailing(nk::Switch::new(
                     "nvidia",
@@ -198,15 +198,15 @@ pub fn view(look: &WindowStyle, s: &Setup, room: Room, compact: bool) -> Vec<Nod
     ];
     if let Some(text) = note {
         let note = if ink == Ink::Warning {
-            nk::InlineFeedback::warning("driver-note", text, small.clone())
+            nk::InlineFeedback::warning("driver-note", text)
         } else {
-            nk::InlineFeedback::info("driver-note", text, small.clone())
+            nk::InlineFeedback::info("driver-note", text)
         };
         cards.push(note.margin_resolved(0., 12., 0., 12.).into());
     }
     if let Some(i) = s.preview {
         cards.push(
-            nk::ListRow::new("examples", "Preview computer", body.clone())
+            nk::ListRow::new("examples", "Preview computer")
                 .trailing(
                     nk::DropDown::new(
                         "preview-gpu",
@@ -258,7 +258,7 @@ pub fn view(look: &WindowStyle, s: &Setup, room: Room, compact: bool) -> Vec<Nod
     ] {
         if show {
             cards.push(
-                nk::InlineFeedback::warning(id, msg, small.clone())
+                nk::InlineFeedback::warning(id, msg)
                     .margin_resolved(0., 12., 0., 12.)
                     .into(),
             );

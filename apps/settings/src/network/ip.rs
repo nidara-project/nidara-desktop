@@ -224,7 +224,6 @@ impl Editor {
                 "settings.nav.back",
                 cx.action("ip-back", "", ""),
                 !self.busy,
-                types,
                 e,
             )?,
             nk::Label::new(
@@ -251,7 +250,6 @@ impl Editor {
                     "settings.network.ip.revert",
                     cx.action("ip-revert", "", ""),
                     !self.busy,
-                    types,
                     e,
                 )?
             } else {
@@ -299,7 +297,7 @@ impl Editor {
             let key = format!("network/ip/{digit}");
             let method_label = e.text(&format!("settings.network.ip.method{digit}"))?;
             let mut fields = vec![
-                nk::ListRow::new(format!("{key}/method-row"), method_label, body())
+                nk::ListRow::new(format!("{key}/method-row"), method_label)
                     .trailing(
                         nk::DropDown::new(
                             format!("{key}/method"),
@@ -350,7 +348,6 @@ impl Editor {
                             "",
                             errors[index],
                             !self.busy,
-                            types,
                             e,
                         )?
                     } else {
@@ -359,7 +356,7 @@ impl Editor {
                         } else {
                             &live[index]
                         };
-                        nk::ListRow::new(format!("{key}/{field}/row"), e.text(label)?, body())
+                        nk::ListRow::new(format!("{key}/{field}/row"), e.text(label)?)
                             .trailing(nk::Label::new(
                                 format!("{key}/{field}/value"),
                                 value,
@@ -379,7 +376,6 @@ impl Editor {
                     "settings.network.ip.renew.btn",
                     cx.action("ip-renew", "", ""),
                     !self.busy,
-                    types,
                     e,
                 )?);
             }
@@ -413,7 +409,6 @@ impl Editor {
                     dns_hint,
                     form.dns_error(),
                     !self.busy,
-                    types,
                     e,
                 )?,
                 entry(
@@ -424,7 +419,6 @@ impl Editor {
                     &live_values("domains"),
                     form.search_error(),
                     !self.busy,
-                    types,
                     e,
                 )?,
             ],
@@ -440,7 +434,6 @@ impl Editor {
                         "settings.network.ip.revert",
                         cx.action("ip-revert", "", ""),
                         !self.busy && self.dirty(),
-                        types,
                         e,
                     )?,
                     button(
@@ -448,7 +441,6 @@ impl Editor {
                         "settings.network.ip.apply",
                         cx.action("ip-apply", "", ""),
                         !self.busy && self.dirty() && form.valid(),
-                        types,
                         e,
                     )?,
                 ],
@@ -469,19 +461,17 @@ fn entry(
     hint: &str,
     error: Option<&str>,
     enabled: bool,
-    types: &TypeScale,
     e: &Exports,
 ) -> Result<Node, String> {
     let key = format!("network/ip/field/{field}");
-    let body = types.style(Type::Body, Weight::Regular);
     let title = e.text(label)?;
-    let mut row = nk::ListRow::new(format!("{key}/row"), title, body.clone()).trailing(
+    let mut row = nk::ListRow::new(format!("{key}/row"), title).trailing(
         nk::Entry::new(key.clone(), title, cx.action("ip-edit", field, ""), value)
             .placeholder(hint)
             .enabled(enabled),
     );
     if let Some(error) = error {
-        row = row.subtitle(e.text(error)?, types.style(Type::Small, Weight::Regular));
+        row = row.subtitle(e.text(error)?);
     }
     Ok(row.into())
 }

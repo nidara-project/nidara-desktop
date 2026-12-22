@@ -92,7 +92,7 @@ pub fn page(t: &TypeScale) -> Vec<Node> {
                         .placeholder("Playlist name")
                         .tooltip("Up to 40 characters")
                         .into(),
-                    nk::Button::new("tt/sync", "Sync library", "noop", body.clone())
+                    nk::Button::new("tt/sync", "Sync library", "noop")
                         .tooltip(
                             "Looks for new songs in the Music folder and in the folders you \
                              added, and removes the ones that are gone. Your playlists stay \

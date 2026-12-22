@@ -376,7 +376,7 @@ impl<U: FnMut() -> Result<DialogUpdate, String>> DialogContent for Draft<U> {
                 self.face,
             );
             content.push(
-                ListRow::new("font/style-row", &self.labels.style, body.clone())
+                ListRow::new("font/style-row", &self.labels.style)
                     .trailing(styles)
                     .into(),
             );
@@ -384,7 +384,7 @@ impl<U: FnMut() -> Result<DialogUpdate, String>> DialogContent for Draft<U> {
         let size_label = format!("{} ({})", self.labels.size, self.size.suffix());
         let size = Entry::new("font/size", &size_label, "font-size", &self.size_text);
         content.push(
-            ListRow::new("font/size-row", size_label, body.clone())
+            ListRow::new("font/size-row", size_label)
                 .trailing(size)
                 .into(),
         );

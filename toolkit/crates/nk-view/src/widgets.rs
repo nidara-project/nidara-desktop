@@ -7,6 +7,7 @@
 //!
 //! Each type offers only the setters that mean something for it. The setters every piece has
 //! (its size and how it shares a stack's room) are `Widget`'s, in `nk::prelude`.
+use crate::TypeStyle;
 pub use crate::components::Arrangement;
 use crate::components::{
     ButtonAppearance, Disclosure, EditableField, ListSource, LongList, RowMark, Search,
@@ -19,7 +20,6 @@ use crate::view::{
     SliderEnd as EndSpec, Wash,
 };
 use crate::{Part, Value};
-use nk_text::TextStyle;
 
 /// What every piece of the kit can be asked, whatever it is.
 pub trait Widget: Into<Node> + Sized {
@@ -588,7 +588,7 @@ widget!(
     Label
 );
 impl Label {
-    pub fn new(key: impl Into<Key>, text: impl Into<String>, style: TextStyle) -> Self {
+    pub fn new(key: impl Into<Key>, text: impl Into<String>, style: impl Into<TypeStyle>) -> Self {
         Self(Node::text(key, text, style))
     }
     /// Wrap the whole label, including individual long words when needed.
@@ -643,10 +643,9 @@ widget!(
 );
 impl ShortcutHint {
     /// `accelerator` in GTK's syntax (`<Control><Shift>n`, `<Primary>q`, `F1`; shortcuts that
-    /// do the same separated by spaces), in `style`: the type scale's Caption, as the
-    /// shortcuts dialog's are.
-    pub fn new(key: impl Into<Key>, accelerator: &str, style: TextStyle) -> Self {
-        Self(Node::shortcut_hint(key, accelerator, style))
+    /// do the same separated by spaces).
+    pub fn new(key: impl Into<Key>, accelerator: &str) -> Self {
+        Self(Node::shortcut_hint(key, accelerator, TypeStyle::CAPTION))
     }
 }
 widget!(
@@ -938,13 +937,17 @@ widget!(
     Button
 );
 impl Button {
-    pub fn new(
-        key: impl Into<Key>,
-        label: impl Into<String>,
-        action: impl Into<String>,
-        style: TextStyle,
-    ) -> Self {
-        Self(Node::button(key, label, action, style))
+    pub fn new(key: impl Into<Key>, label: impl Into<String>, action: impl Into<String>) -> Self {
+        Self(Node::button(key, label, action, TypeStyle::BODY))
+    }
+    /// Its label in another step than the kit's Body: a smaller button beside small text.
+    pub fn style(mut self, style: impl Into<TypeStyle>) -> Self {
+        if let Kind::Control(c) = &mut self.0.kind
+            && let Some(Part::Button(b)) = c.part.as_deref_mut()
+        {
+            b.style = style.into();
+        }
+        self
     }
     /// `name` is what a reader calls it; `action` is reported when it is pressed.
     pub fn with_child(
@@ -1229,13 +1232,12 @@ pub struct SliderEnd {
     end: EndSpec,
 }
 impl SliderEnd {
-    /// `name` is its row's title; the value is drawn in `value_style`.
+    /// `name` is its row's title.
     pub fn new(
         key: impl Into<Key>,
         name: impl Into<String>,
         action: impl Into<String>,
         range: SliderRange,
-        value_style: TextStyle,
     ) -> Self {
         Self {
             key: key.into(),
@@ -1243,7 +1245,7 @@ impl SliderEnd {
                 name: name.into(),
                 action: action.into(),
                 slider: range,
-                value_style,
+                value_style: TypeStyle::BODY,
                 icons: None,
                 disabled: false,
             },
@@ -1252,6 +1254,11 @@ impl SliderEnd {
     /// The glyphs at its lesser and greater ends (`nd-` names).
     pub fn icons(mut self, icons: [String; 2]) -> Self {
         self.end.icons = Some(icons);
+        self
+    }
+    /// The value beside the track in another step than the kit's Body.
+    pub fn value_style(mut self, style: impl Into<TypeStyle>) -> Self {
+        self.end.value_style = style.into();
         self
     }
     pub fn enabled(mut self, on: bool) -> Self {
@@ -1452,14 +1459,13 @@ impl TimeField {
         name: impl Into<String>,
         changed: impl Into<String>,
         time: &str,
-        style: TextStyle,
     ) -> Self {
         let (hour, minute) = crate::components::parse_time(time).unwrap_or((0, 0));
         Self(
             crate::components::TimeField {
                 hour,
                 minute,
-                style,
+                style: TypeStyle::BODY,
             }
             .node(key, name, changed),
         )
@@ -2024,12 +2030,11 @@ pub struct ListRow {
 impl ListRow {
     /// The room between a row's edge and its text, for what lines up with it.
     pub const INSET: Space = crate::view::ROW_INSET;
-    pub fn new(key: impl Into<Key>, title: impl Into<String>, title_style: TextStyle) -> Self {
+    pub fn new(key: impl Into<Key>, title: impl Into<String>) -> Self {
         Self {
             key: key.into(),
             row: crate::view::ListRow {
                 title: title.into(),
-                title_style,
                 ..Default::default()
             },
             role: None,
@@ -2038,9 +2043,13 @@ impl ListRow {
         }
     }
     /// The second line, under its title.
-    pub fn subtitle(mut self, text: impl Into<String>, style: TextStyle) -> Self {
+    pub fn subtitle(mut self, text: impl Into<String>) -> Self {
         self.row.subtitle = Some(text.into());
-        self.row.subtitle_style = style;
+        self
+    }
+    /// Its title in another step than the kit's Body: one that heads the rows under it.
+    pub fn title_style(mut self, style: impl Into<TypeStyle>) -> Self {
+        self.row.title_style = style.into();
         self
     }
     /// What it starts with, before its title: an icon (`Adw.ActionRow`'s prefix).
@@ -2137,8 +2146,6 @@ pub struct ListBox {
     action: String,
     options: Vec<ListBoxOption>,
     option_keys: Option<Vec<Key>>,
-    style: TextStyle,
-    subtitle_style: Option<TextStyle>,
     selected: Option<usize>,
     enabled: bool,
 }
@@ -2148,7 +2155,6 @@ impl ListBox {
         name: impl Into<String>,
         action: impl Into<String>,
         options: Vec<ListBoxOption>,
-        style: TextStyle,
     ) -> Self {
         Self {
             key: key.into(),
@@ -2156,8 +2162,6 @@ impl ListBox {
             action: action.into(),
             options,
             option_keys: None,
-            style,
-            subtitle_style: None,
             selected: None,
             enabled: true,
         }
@@ -2171,7 +2175,6 @@ impl ListBox {
         name: impl Into<String>,
         action: impl Into<String>,
         options: Vec<(Key, ListBoxOption)>,
-        style: TextStyle,
         selected: Option<&Key>,
     ) -> Self {
         let (keys, options): (Vec<_>, Vec<_>) = options.into_iter().unzip();
@@ -2179,17 +2182,12 @@ impl ListBox {
             crate::diagnostics::critical(
                 "keyed list box requires unique option keys. Using index selection.".into(),
             );
-            return Self::new(key, name, action, options, style);
+            return Self::new(key, name, action, options);
         }
         let index = selected.and_then(|selected| keys.iter().position(|key| key == selected));
-        let mut list = Self::new(key, name, action, options, style).selected(index);
+        let mut list = Self::new(key, name, action, options).selected(index);
         list.option_keys = Some(keys);
         list
-    }
-    /// The style of the options' subtitles (the title's when not given).
-    pub fn subtitle_style(mut self, style: TextStyle) -> Self {
-        self.subtitle_style = Some(style);
-        self
     }
     pub fn selected(mut self, index: Option<usize>) -> Self {
         self.selected = index;
@@ -2216,14 +2214,13 @@ impl From<ListBox> for Node {
                 };
                 let selected = list.selected == Some(index);
                 let enabled = list.enabled && option.enabled;
-                let mut row = ListRow::new(key.clone(), option.title, list.style.clone())
+                let mut row = ListRow::new(key.clone(), option.title)
                     .action(&list.action)
                     .role(Role::Option)
                     .enabled(enabled)
                     .marked(selected);
                 if let Some(text) = option.subtitle {
-                    let style = list.subtitle_style.clone();
-                    row = row.subtitle(text, style.unwrap_or_else(|| list.style.clone()));
+                    row = row.subtitle(text);
                 }
                 let ink = if enabled { Ink::Primary } else { Ink::Disabled };
                 row.row.leading = option
@@ -2434,13 +2431,8 @@ widget!(
     Link
 );
 impl Link {
-    /// `label` in `style`, going to `uri` (an absolute address: `https:`, `mailto:`…).
-    pub fn new(
-        key: impl Into<Key>,
-        label: impl Into<String>,
-        uri: impl Into<String>,
-        style: TextStyle,
-    ) -> Self {
+    /// `label`, going to `uri` (an absolute address: `https:`, `mailto:`…).
+    pub fn new(key: impl Into<Key>, label: impl Into<String>, uri: impl Into<String>) -> Self {
         let key = key.into();
         let label = label.into();
         let mut n = Node::control(
@@ -2454,7 +2446,7 @@ impl Link {
         if let Kind::Control(c) = &mut n.kind {
             c.part = Some(Box::new(Part::Link(crate::components::Link {
                 label,
-                style,
+                style: TypeStyle::BODY,
                 uri: uri.into(),
                 reports: false,
             })));
@@ -2684,7 +2676,6 @@ pub struct Calendar {
     action: String,
     date: crate::calendar::Date,
     today: Option<crate::calendar::Date>,
-    style: TextStyle,
     first: crate::calendar::Weekday,
     days: [String; 7],
     title: String,
@@ -2698,14 +2689,12 @@ impl Calendar {
         key: impl Into<Key>,
         action: impl Into<String>,
         date: crate::calendar::Date,
-        style: TextStyle,
     ) -> Self {
         Self {
             key: key.into(),
             action: action.into(),
             date,
             today: None,
-            style,
             first: crate::calendar::Weekday::Monday,
             days: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(String::from),
             title: date.strftime("%B %Y").to_string(),
@@ -2770,7 +2759,7 @@ impl From<Calendar> for Node {
                     month("previous", &c.previous, "nd-pan-start", -1),
                     Node::row(
                         key("heading"),
-                        vec![Node::text(key("title"), c.title.clone(), c.style.clone())],
+                        vec![Node::text(key("title"), c.title.clone(), TypeStyle::BODY)],
                     )
                     .justify(Justify::Center)
                     .grow(),
@@ -2788,7 +2777,7 @@ impl From<Calendar> for Node {
                         Node::row(
                             key(&format!("column/{i}")),
                             vec![
-                                Node::text(key(&format!("weekday/{i}")), name, c.style.clone())
+                                Node::text(key(&format!("weekday/{i}")), name, TypeStyle::BODY)
                                     .ink(Ink::Dim),
                             ],
                         )
@@ -2821,19 +2810,21 @@ impl From<Calendar> for Node {
                     .expect("day in displayed month");
                 let selected = date == c.date;
                 let today = Some(date) == c.today;
-                let mut style = c.style.clone();
-                if today {
-                    style.weight = style.weight.max(700.);
-                }
+                let weight = if today {
+                    crate::Weight::Bold
+                } else {
+                    crate::Weight::Regular
+                };
                 let id = if selected {
                     key("selected")
                 } else {
                     key(&date.to_string())
                 };
-                let mut node = Node::button(id, day.to_string(), &c.action, style)
-                    .role(Role::Radio)
-                    .marked(selected)
-                    .enabled(c.enabled);
+                let mut node =
+                    Node::button(id, day.to_string(), &c.action, (crate::Type::Body, weight))
+                        .role(Role::Radio)
+                        .marked(selected)
+                        .enabled(c.enabled);
                 if selected {
                     node = node.button_appearance(ButtonAppearance::Default);
                 } else {

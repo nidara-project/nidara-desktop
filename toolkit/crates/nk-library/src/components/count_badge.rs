@@ -10,7 +10,7 @@ use super::*;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct CountBadge {
     pub text: String,
-    pub style: nk_text::TextStyle,
+    pub style: nk_view::TypeStyle,
     pub figure: Rect,
 }
 

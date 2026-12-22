@@ -1099,7 +1099,7 @@ impl Applications {
             // Only the sandboxed are marked in the list: "Not sandboxed" on nearly every row
             // would be noise, and the app's own page says it either way.
             if app.origin == "flatpak" {
-                ends.push(isolation(&key, app, types, e)?);
+                ends.push(isolation(&key, app, e)?);
             }
             ends.push(
                 nk::Image::new(format!("{key}/more"), "nd-pan-end", 16.)
@@ -1107,27 +1107,23 @@ impl Applications {
                     .into(),
             );
             body.push(
-                nk::ListRow::new(
-                    key.as_str(),
-                    &app.name,
-                    types.style(Type::Body, Weight::Regular),
-                )
-                .subtitle(&app.id, types.style(Type::Small, Weight::Regular))
-                .leading(
-                    nk::Image::new(
-                        format!("{key}/icon"),
-                        picture(&app.id, app.generation, ICON),
-                        ICON,
+                nk::ListRow::new(key.as_str(), &app.name)
+                    .subtitle(&app.id)
+                    .leading(
+                        nk::Image::new(
+                            format!("{key}/icon"),
+                            picture(&app.id, app.generation, ICON),
+                            ICON,
+                        )
+                        .picture(),
                     )
-                    .picture(),
-                )
-                .trailing(
-                    nk::Row::new(format!("{key}/ends"), ends)
-                        .gap(Space::S4)
-                        .align(nk::Align::Center),
-                )
-                .action(format!("page:{}", app_page(&app.id)))
-                .into(),
+                    .trailing(
+                        nk::Row::new(format!("{key}/ends"), ends)
+                            .gap(Space::S4)
+                            .align(nk::Align::Center),
+                    )
+                    .action(format!("page:{}", app_page(&app.id)))
+                    .into(),
             );
         }
         if body.is_empty() {
@@ -1175,15 +1171,12 @@ impl Applications {
             None => app.id.clone(),
         };
         // Who the app is: not a control.
-        let mut header = nk::ListRow::new(
-            "apps/app/header",
-            &app.name,
-            types.style(Type::Body, Weight::Medium),
-        )
-        .subtitle(subtitle, types.style(Type::Small, Weight::Regular))
-        .leading(nk::Image::new("apps/app/header/icon", shown.clone(), HEADER).picture());
+        let mut header = nk::ListRow::new("apps/app/header", &app.name)
+            .title_style((Type::Body, Weight::Medium))
+            .subtitle(subtitle)
+            .leading(nk::Image::new("apps/app/header/icon", shown.clone(), HEADER).picture());
         if matches!(app.origin.as_str(), "flatpak" | "system" | "user") {
-            header = header.trailing(isolation("apps/app/header", app, types, e)?);
+            header = header.trailing(isolation("apps/app/header", app, e)?);
         }
         let mut rows = vec![
             nk::Group::new(
@@ -1207,7 +1200,6 @@ impl Applications {
                     "apps/app/icon/choose",
                     e.text("settings.apps.choose-image")?,
                     action(c, "icon", &app.id),
-                    types.style(Type::Body, Weight::Regular),
                 )
                 .appearance(nk::ButtonAppearance::Default)
                 .enabled(free)
@@ -1216,7 +1208,6 @@ impl Applications {
                     "apps/app/icon/restore",
                     e.text("settings.apps.restore")?,
                     action(c, "restore", &app.id),
-                    types.style(Type::Body, Weight::Regular),
                 )
                 .enabled(free && own)
                 .into(),
@@ -1233,18 +1224,11 @@ impl Applications {
                 vec![
                     // Not `apps/app/icon`: a row's title is keyed `<row>/title`, which is
                     // the section's title above.
-                    nk::ListRow::new(
-                        "apps/app/icon/row",
-                        e.text("settings.apps.dialog.icon")?,
-                        types.style(Type::Body, Weight::Regular),
-                    )
-                    .subtitle(
-                        e.text("settings.apps.detail.icon.desc")?,
-                        types.style(Type::Small, Weight::Regular),
-                    )
-                    .leading(nk::Image::new("apps/app/icon/preview", shown, PREVIEW).picture())
-                    .trailing(buttons)
-                    .into(),
+                    nk::ListRow::new("apps/app/icon/row", e.text("settings.apps.dialog.icon")?)
+                        .subtitle(e.text("settings.apps.detail.icon.desc")?)
+                        .leading(nk::Image::new("apps/app/icon/preview", shown, PREVIEW).picture())
+                        .trailing(buttons)
+                        .into(),
                 ],
                 types,
             )
@@ -1325,14 +1309,7 @@ impl Applications {
             let mut body = Vec::new();
             for (id, title, details) in *categories {
                 if let Some(k) = c.categories.iter().find(|k| k.id == *id) {
-                    body.push(self.category_row(
-                        c,
-                        k,
-                        e.text(title)?,
-                        e.text(details)?,
-                        types,
-                        e,
-                    )?);
+                    body.push(self.category_row(c, k, e.text(title)?, e.text(details)?, e)?);
                 }
             }
             if body.is_empty() {
@@ -1367,7 +1344,6 @@ impl Applications {
         k: &Category,
         title: &str,
         details: &str,
-        types: &TypeScale,
         e: &Exports,
     ) -> Result<Node, String> {
         let key = format!("apps/default/{}", k.id);
@@ -1392,13 +1368,9 @@ impl Applications {
         .enabled(
             c.choosable && !self.choosing.contains_key(&k.id) && apps.len() + usize::from(none) > 1,
         );
-        let mut row = nk::ListRow::new(
-            key.as_str(),
-            title,
-            types.style(Type::Body, Weight::Regular),
-        )
-        .subtitle(details, types.style(Type::Small, Weight::Regular))
-        .trailing(choice);
+        let mut row = nk::ListRow::new(key.as_str(), title)
+            .subtitle(details)
+            .trailing(choice);
         if let Some(app) = apps.iter().find(|a| a.id == chosen) {
             row = row.leading(
                 nk::Image::new(
@@ -1428,10 +1400,9 @@ impl Applications {
                 format!("{key}/remove"),
                 e.text("settings.autostart.tooltip.remove")?,
                 action(c, "remove", &app.id),
-                types.style(Type::Body, Weight::Regular),
             )
             .enabled(c.writable && app.available && !self.pending.contains_key(&app.id));
-            body.push(self.app_row(&key, app, "", Some(remove.into()), types));
+            body.push(self.app_row(&key, app, "", Some(remove.into())));
         }
         if body.is_empty() {
             body.push(label(
@@ -1468,7 +1439,6 @@ impl Applications {
                         "apps/startup/add",
                         e.text("settings.autostart.add-app")?,
                         format!("page:{ADD}"),
-                        types.style(Type::Body, Weight::Regular),
                     )
                     .enabled(c.writable)
                     .into(),
@@ -1512,11 +1482,10 @@ impl Applications {
                 format!("{key}/add"),
                 e.text("settings.autostart.add")?,
                 action(c, "add", &app.id),
-                types.style(Type::Body, Weight::Regular),
             )
             .appearance(nk::ButtonAppearance::Default)
             .enabled(c.writable && app.available && !self.pending.contains_key(&app.id));
-            body.push(self.app_row(&key, app, details, Some(add.into()), types));
+            body.push(self.app_row(&key, app, details, Some(add.into())));
         }
         if body.is_empty() {
             body.push(label(
@@ -1543,25 +1512,17 @@ impl Applications {
         )
     }
 
-    fn app_row(
-        &self,
-        key: &str,
-        app: &App,
-        details: &str,
-        control: Option<Node>,
-        types: &TypeScale,
-    ) -> Node {
-        let mut row = nk::ListRow::new(key, &app.name, types.style(Type::Body, Weight::Regular))
-            .leading(
-                nk::Image::new(
-                    format!("{key}/icon"),
-                    picture(&app.id, app.generation, ICON),
-                    ICON,
-                )
-                .picture(),
-            );
+    fn app_row(&self, key: &str, app: &App, details: &str, control: Option<Node>) -> Node {
+        let mut row = nk::ListRow::new(key, &app.name).leading(
+            nk::Image::new(
+                format!("{key}/icon"),
+                picture(&app.id, app.generation, ICON),
+                ICON,
+            )
+            .picture(),
+        );
         if !details.is_empty() {
-            row = row.subtitle(details, types.style(Type::Small, Weight::Regular));
+            row = row.subtitle(details);
         }
         if let Some(control) = control {
             row =
@@ -1603,7 +1564,7 @@ fn picture(id: &str, generation: u64, size: f64) -> String {
 /// Whether the app runs sandboxed, as a badge: a Flatpak reaches the camera, the microphone
 /// and the files only through the portals, so what Settings allows binds it; anything else
 /// runs unconfined. A Snap's confinement varies, so it is called neither.
-fn isolation(key: &str, app: &App, types: &TypeScale, e: &Exports) -> Result<Node, String> {
+fn isolation(key: &str, app: &App, e: &Exports) -> Result<Node, String> {
     let (text, glyph) = if app.origin == "flatpak" {
         ("settings.apps.badge.sandboxed", "nd-network-vpn")
     } else {
@@ -1612,13 +1573,9 @@ fn isolation(key: &str, app: &App, types: &TypeScale, e: &Exports) -> Result<Nod
             "nd-network-vpn-disconnected",
         )
     };
-    Ok(nk::Badge::new(
-        format!("{key}/isolation"),
-        e.text(text)?,
-        types.style(Type::Caption, Weight::Medium),
-    )
-    .icon(glyph)
-    .into())
+    Ok(nk::Badge::new(format!("{key}/isolation"), e.text(text)?)
+        .icon(glyph)
+        .into())
 }
 
 /// What a press on a permission's control asks for; none when it changes nothing, or a
@@ -1658,7 +1615,6 @@ fn permission_rows(
     let Some(shown) = p.shown() else {
         return Ok(Vec::new());
     };
-    let body = || types.style(Type::Body, Weight::Regular);
     let small = || types.style(Type::Small, Weight::Regular);
     let mut rows = Vec::new();
     if let Some(error) = p.error {
@@ -1679,7 +1635,7 @@ fn permission_rows(
             let name = e.text(&format!("settings.apps.permissions.{}", permission.name()))?;
             let index = DECISIONS.iter().position(|d| *d == decision).unwrap_or(0);
             body_rows.push(
-                nk::ListRow::new(key.as_str(), name, body())
+                nk::ListRow::new(key.as_str(), name)
                     .trailing(
                         nk::DropDown::new(
                             format!("{key}/choice"),
@@ -1722,8 +1678,8 @@ fn permission_rows(
                 "settings.apps.install.not-requested"
             };
             body_rows.push(
-                nk::ListRow::new(key.as_str(), name, body())
-                    .subtitle(e.text(asked)?, small())
+                nk::ListRow::new(key.as_str(), name)
+                    .subtitle(e.text(asked)?)
                     .trailing(
                         nk::Switch::new(
                             format!("{key}/switch"),
@@ -1740,15 +1696,13 @@ fn permission_rows(
             nk::ListRow::new(
                 "apps/app/install/reset",
                 e.text("settings.apps.install.restore")?,
-                body(),
             )
-            .subtitle(e.text("settings.apps.install.restore.desc")?, small())
+            .subtitle(e.text("settings.apps.install.restore.desc")?)
             .trailing(
                 nk::Button::new(
                     "apps/app/install/reset/button",
                     e.text("settings.apps.restore")?,
                     action(c, "install-reset", &p.app),
-                    body(),
                 )
                 .enabled(free && g.changed()),
             )

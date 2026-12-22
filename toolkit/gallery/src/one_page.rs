@@ -33,7 +33,6 @@ impl WindowModel for OnePage {
                     "Size",
                     "one-page-size",
                     SIZES.iter().map(|s| nk::ListBoxOption::new(*s)).collect(),
-                    body,
                 )
                 .selected(Some(self.chosen))
                 .into(),

@@ -9,7 +9,7 @@
 //! ```ignore
 //! nk::Column::new("page", vec![
 //!     nk::Label::new("page/title", "Profile", title).into(),
-//!     nk::Button::new("page/save", "Save", "save", body).into(),
+//!     nk::Button::new("page/save", "Save", "save").into(),
 //! ])
 //! .gap(nk::Space::S3)
 //! ```

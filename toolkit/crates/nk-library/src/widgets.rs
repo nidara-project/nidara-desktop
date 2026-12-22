@@ -6,11 +6,11 @@ use crate::components::{
     CapacityInk, CapacityPart, Crop, MapLabels, MapMarker, MapShapes, MapView,
 };
 use crate::style::LibraryTokens;
-use nk_text::TextStyle;
 use nk_view::making::Make;
 use nk_view::{
     Align, Button, Column, Corner, DeckPage, FixedState, Group, Image, Ink, Key, Kind, Label, Node,
-    Padding, PageDeck, Part, Radius, Role, Row, SearchEntry, Space, Value, Wash, Widget,
+    Padding, PageDeck, Part, Radius, Role, Row, SearchEntry, Space, Type, TypeStyle, Value, Wash,
+    Weight, Widget,
 };
 
 /// A piece that is one node, with what every piece can be asked.
@@ -113,8 +113,6 @@ impl NavigationStack {
         key: impl Into<Key>,
         path: Vec<NavigationPage>,
         back: impl Into<String>,
-        title: TextStyle,
-        label: TextStyle,
     ) -> Self {
         let key = key.into();
         let (deck, titles) = Self::deck(key.clone(), path);
@@ -130,7 +128,7 @@ impl NavigationStack {
                         k("back/content"),
                         vec![
                             Image::new(k("back/glyph"), "nd-pan-start", 16.).into(),
-                            Label::new(k("back/label"), under.clone(), label).into(),
+                            Label::new(k("back/label"), under.clone(), TypeStyle::BODY).into(),
                         ],
                     )
                     .gap(Space::S1)
@@ -140,7 +138,11 @@ impl NavigationStack {
             );
         }
         if let Some(top) = titles.last() {
-            header.push(Label::new(k("title"), top.clone(), title).lines(1).into());
+            header.push(
+                Label::new(k("title"), top.clone(), (Type::Title3, Weight::Medium))
+                    .lines(1)
+                    .into(),
+            );
         }
         let header = Row::new(k("header"), header)
             .gap(Space::S3)
@@ -270,13 +272,12 @@ widget!(
     Badge
 );
 impl Badge {
-    /// `text` in `style`: the type scale's Caption at Medium weight, as the kit's own are.
-    pub fn new(key: impl Into<Key>, text: impl Into<String>, style: TextStyle) -> Self {
+    pub fn new(key: impl Into<Key>, text: impl Into<String>) -> Self {
         Self(Node::drawing(
             key,
             Part::custom(crate::components::Badge {
                 text: text.into(),
-                style,
+                style: (Type::Caption, Weight::Medium).into(),
                 icon: None,
             }),
         ))
@@ -300,21 +301,14 @@ widget!(
     EmptyState
 );
 impl EmptyState {
-    /// `title` in `title_style` (the type scale's Title2 at Bold, as `Adw.StatusPage`'s
-    /// title), under the glyph named `icon` (an `nd-` interface name).
-    pub fn new(
-        key: impl Into<Key>,
-        icon: impl Into<String>,
-        title: impl Into<String>,
-        title_style: TextStyle,
-    ) -> Self {
+    /// `title` under the glyph named `icon` (an `nd-` interface name).
+    pub fn new(key: impl Into<Key>, icon: impl Into<String>, title: impl Into<String>) -> Self {
         Self(
             Node::drawing(
                 key,
                 Part::custom(crate::components::EmptyState {
                     art: crate::components::EmptyArt::Icon(icon.into()),
                     title: title.into(),
-                    title_style,
                     description: None,
                     offer: None,
                     compact: false,
@@ -332,9 +326,9 @@ impl EmptyState {
         self
     }
     /// A line or two under the title, dimmer: what happened, or what to do.
-    pub fn description(self, text: impl Into<String>, style: TextStyle) -> Self {
+    pub fn description(self, text: impl Into<String>) -> Self {
         let text = text.into();
-        self.edit(|e| e.description = Some((text, style)))
+        self.edit(|e| e.description = Some(text))
     }
     /// What it offers to do about it, under the texts: usually a button.
     pub fn child(self, node: impl Into<Node>) -> Self {
@@ -366,14 +360,13 @@ impl Toast {
     pub fn new(
         id: impl Into<String>,
         title: impl Into<String>,
-        style: TextStyle,
         dismiss: impl Into<String>,
         close: impl Into<String>,
     ) -> Self {
         Self(crate::components::ToastSpec {
             id: id.into(),
             title: title.into(),
-            style,
+            style: TypeStyle::BODY,
             button: None,
             close: close.into(),
             dismiss: dismiss.into(),
@@ -459,14 +452,12 @@ widget!(
     InitialsAvatar
 );
 impl InitialsAvatar {
-    /// `style` gives the family; the size and the least weight are the avatar's.
-    pub fn new(key: impl Into<Key>, name: impl Into<String>, size: f64, style: TextStyle) -> Self {
+    pub fn new(key: impl Into<Key>, name: impl Into<String>, size: f64) -> Self {
         Self(Node::drawing(
             key,
             Part::custom(crate::components::Initials {
                 name: name.into(),
                 size,
-                style,
             }),
         ))
     }
@@ -637,14 +628,10 @@ widget!(
 impl FontButton {
     pub fn new(key: impl Into<Key>, font: &FontChoice, action: impl Into<String>) -> Self {
         Self(
-            Button::new(
-                key,
-                font.caption(),
-                action,
-                font.text_style(TextStyle::default()),
-            )
-            .corner(Corner::Pill)
-            .into(),
+            Button::new(key, font.caption(), action)
+                .style(font.text_style(nk_text::TextStyle::default()))
+                .corner(Corner::Pill)
+                .into(),
         )
     }
     control_setters!();
@@ -702,29 +689,37 @@ impl InlineFeedback {
         kind: crate::components::FeedbackKind,
         key: impl Into<Key>,
         text: impl Into<String>,
-        style: TextStyle,
     ) -> Self {
         Self(
             crate::components::InlineFeedback {
                 kind,
                 text: text.into(),
-                style,
+                style: TypeStyle::SMALL,
                 field: None,
             }
             .node(key),
         )
     }
     /// Something to know: dim, with the information glyph.
-    pub fn info(key: impl Into<Key>, text: impl Into<String>, style: TextStyle) -> Self {
-        Self::of(crate::components::FeedbackKind::Info, key, text, style)
+    pub fn info(key: impl Into<Key>, text: impl Into<String>) -> Self {
+        Self::of(crate::components::FeedbackKind::Info, key, text)
     }
     /// Something to watch, in the warning colour.
-    pub fn warning(key: impl Into<Key>, text: impl Into<String>, style: TextStyle) -> Self {
-        Self::of(crate::components::FeedbackKind::Warning, key, text, style)
+    pub fn warning(key: impl Into<Key>, text: impl Into<String>) -> Self {
+        Self::of(crate::components::FeedbackKind::Warning, key, text)
     }
     /// What is wrong, in the danger colour.
-    pub fn error(key: impl Into<Key>, text: impl Into<String>, style: TextStyle) -> Self {
-        Self::of(crate::components::FeedbackKind::Error, key, text, style)
+    pub fn error(key: impl Into<Key>, text: impl Into<String>) -> Self {
+        Self::of(crate::components::FeedbackKind::Error, key, text)
+    }
+    /// In another step than the kit's Small, where it stands as a page's own message.
+    pub fn style(mut self, style: impl Into<TypeStyle>) -> Self {
+        if let Kind::Drawing(d) = &mut self.0.kind
+            && let Some(f) = d.part.as_custom_mut::<crate::components::InlineFeedback>()
+        {
+            f.style = style.into();
+        }
+        self
     }
     /// The field it is about: the key of its control (a number field's is `"{key}/input"`).
     pub fn for_field(mut self, field: impl Into<Key>) -> Self {
@@ -746,7 +741,6 @@ struct Entry {
     action: String,
     /// It is the page shown.
     selected: bool,
-    style: TextStyle,
 }
 /// Its glyph and its title, in the kit's padding (VIEW.md §13.8). The selected one is filled with
 /// the accent and drawn in the accent's foreground; a reader hears a toggle, checked when it is
@@ -757,7 +751,7 @@ fn sidebar_entry(key: Key, entry: Entry, glyph_size: f64) -> Node {
         k("row"),
         vec![
             Node::icon(k("icon"), entry.glyph, glyph_size),
-            Node::text(k("text"), entry.title.clone(), entry.style).lines(1),
+            Node::text(k("text"), entry.title.clone(), TypeStyle::BODY).lines(1),
         ],
     )
     .gap(Space::S2)
@@ -785,14 +779,12 @@ pub struct SidebarEntry {
     value: Option<Value>,
 }
 impl SidebarEntry {
-    /// Its glyph by `nd-` name at `glyph_size` (the frame's), its title in `style`; `action` is
-    /// reported when it is chosen.
+    /// Its glyph by `nd-` name at `glyph_size` (the frame's), `action` is reported when it is chosen.
     pub fn new(
         key: impl Into<Key>,
         title: impl Into<String>,
         glyph: impl Into<String>,
         action: impl Into<String>,
-        style: TextStyle,
         glyph_size: f64,
     ) -> Self {
         Self {
@@ -802,7 +794,6 @@ impl SidebarEntry {
                 glyph: glyph.into(),
                 action: action.into(),
                 selected: false,
-                style,
             },
             glyph_size,
             width: None,
@@ -860,8 +851,8 @@ pub struct SidebarList {
     sections: Vec<SidebarSection>,
     search: Option<Node>,
 }
-/// A section of a sidebar: its heading and that heading's type, if any, and its entries.
-type SidebarSection = (Option<(String, TextStyle)>, Vec<Node>);
+/// A section of a sidebar: its heading, if any, and its entries.
+type SidebarSection = (Option<String>, Vec<Node>);
 impl SidebarList {
     pub fn new(key: impl Into<Key>) -> Self {
         Self {
@@ -882,16 +873,14 @@ impl SidebarList {
             .push((None, entries.into_iter().map(Node::from).collect()));
         self
     }
-    /// A section under `heading` (Places, Bookmarks), in `style`, the app's caption type. An
-    /// empty section is left out, its heading too.
+    /// A section under `heading` (Places, Bookmarks). An empty section is left out, its heading too.
     pub fn section(
         mut self,
         heading: impl Into<String>,
-        style: TextStyle,
         entries: impl IntoIterator<Item = SidebarEntry>,
     ) -> Self {
         self.sections.push((
-            Some((heading.into(), style)),
+            Some(heading.into()),
             entries.into_iter().map(Node::from).collect(),
         ));
         self
@@ -908,10 +897,14 @@ impl From<SidebarList> for Node {
             .filter(|(_, (_, entries))| !entries.is_empty())
             .map(|(i, (heading, mut entries))| {
                 let section = format!("{key}/section/{i}");
-                if let Some((text, style)) = heading {
+                if let Some(text) = heading {
                     // In line with the entries' glyphs (their padding), dimmer than they are.
-                    let label =
-                        Node::text(format!("{section}/heading"), text, style).ink(Ink::Secondary);
+                    let label = Node::text(
+                        format!("{section}/heading"),
+                        text,
+                        (Type::Caption, Weight::Medium),
+                    )
+                    .ink(Ink::Secondary);
                     entries.insert(
                         0,
                         Node::row(format!("{section}/heading-row"), vec![label]).padding(Padding {

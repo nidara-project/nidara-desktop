@@ -30,7 +30,7 @@ fn view(enabled: bool, value: f64) -> Node {
             PopoverButton::new("vol", "Volume", "nd-audio-volume-high", content(value))
                 .enabled(enabled)
                 .into(),
-            Button::new("other", "Other", "other", style(14.)).into(),
+            Button::new("other", "Other", "other").into(),
         ],
     )
 }

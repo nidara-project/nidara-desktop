@@ -2679,7 +2679,7 @@ impl Dock {
                 [bx, by, width, pill],
                 nk::CountBadge {
                     text,
-                    style,
+                    style: style.into(),
                     figure,
                 },
             ));

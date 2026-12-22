@@ -18,7 +18,7 @@ use crate::{
     image_load::{Budget, Load, Operation, Request, StartError},
     session::Session,
 };
-use nk::{Align, Node, Type, TypeScale, Weight};
+use nk::{Align, Node, TypeScale};
 use nk_render::{ImageFit, Raster};
 use serde_json::{Map, Value as Json, json};
 use std::{
@@ -422,18 +422,12 @@ impl Rows<'_> {
             _ => COLOR,
         }
     }
-    fn body(&self) -> nk_text::TextStyle {
-        self.types.style(Type::Body, Weight::Regular)
-    }
-    fn small(&self) -> nk_text::TextStyle {
-        self.types.style(Type::Small, Weight::Regular)
-    }
     fn row(&self, id: &str, title: &str, subtitle: Option<String>, end: Node, on: bool) -> Node {
-        let mut row = nk::ListRow::new(format!("wallpaper/row/{id}"), title, self.body())
+        let mut row = nk::ListRow::new(format!("wallpaper/row/{id}"), title)
             .trailing(end)
             .enabled(on);
         if let Some(line) = subtitle {
-            row = row.subtitle(line, self.small());
+            row = row.subtitle(line);
         }
         row.into()
     }
@@ -543,7 +537,6 @@ impl Rows<'_> {
                     "wallpaper/browse",
                     self.t("settings.appearance.browse")?,
                     "wallpaper:browse",
-                    self.body(),
                 )
                 .enabled(pictures_on)
                 .into(),
@@ -640,7 +633,6 @@ impl Rows<'_> {
                         "wallpaper/folder",
                         self.t("settings.wallpaper.folder.choose")?,
                         "wallpaper:folder",
-                        self.body(),
                     )
                     .enabled(on)
                     .into(),

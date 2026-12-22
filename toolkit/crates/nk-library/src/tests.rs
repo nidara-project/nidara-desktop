@@ -15,10 +15,8 @@ fn a_badge_is_a_pill_around_its_text_that_readers_hear_and_tab_passes_by() {
     let view = Node::column(
         "col",
         vec![
-            Badge::new("b", "Sandboxed", style(12.)).into(),
-            Badge::new("i", "Custom icon", style(12.))
-                .icon("nd-network-vpn")
-                .into(),
+            Badge::new("b", "Sandboxed").into(),
+            Badge::new("i", "Custom icon").icon("nd-network-vpn").into(),
             Node::button("after", "After", "after", style(14.)),
         ],
     );
@@ -250,7 +248,6 @@ fn sidebar(selected: usize) -> Node {
                 *title,
                 "nd-globe",
                 format!("page:{i}"),
-                style(14.),
                 f.icon,
             )
             .selected(i == selected)
@@ -687,8 +684,8 @@ fn a_path_crumb_and_a_switch_report_their_value_when_clicked() {
     let view: Node = Column::new(
         "root",
         vec![
-            PathBar::new("bar", &path, "crumb", style(14.)).into(),
-            ListRow::new("row", "Hidden", style(14.))
+            PathBar::new("bar", &path, "crumb").into(),
+            ListRow::new("row", "Hidden")
                 .trailing(Switch::new("sw", "Hidden", "hidden", false))
                 .into(),
         ],
@@ -915,7 +912,7 @@ fn nav(pushed: bool) -> Node {
             Node::text("item/line", "Size", style(14.)),
         ));
     }
-    NavigationStack::with_header("nav", path, "back", style(16.), style(14.)).into()
+    NavigationStack::with_header("nav", path, "back").into()
 }
 
 #[test]
@@ -973,17 +970,11 @@ fn a_navigation_stacks_back_button_is_named_after_the_page_under_it() {
 }
 
 fn empty(width: f64, offer: bool) -> ViewState {
-    let mut e = EmptyState::new("empty", "nd-folder", "No Files Here", style(20.)).description(
+    let mut e = EmptyState::new("empty", "nd-folder", "No Files Here").description(
         "Files you put in this folder show up here. Drag some in, or make a new one from the menu.",
-        style(14.),
     );
     if offer {
-        e = e.child(Button::new(
-            "empty/new",
-            "New Folder",
-            "new-folder",
-            style(14.),
-        ));
+        e = e.child(Button::new("empty/new", "New Folder", "new-folder"));
     }
     laid(&e.into(), (width, 600.), 1.)
 }
@@ -1023,7 +1014,7 @@ fn an_empty_states_offer_is_a_live_control_under_its_texts() {
 
 #[test]
 fn a_loading_empty_state_shows_a_spinner_instead_of_its_glyph() {
-    let e = EmptyState::new("empty", "nd-folder", "Loading Files", style(20.)).loading();
+    let e = EmptyState::new("empty", "nd-folder", "Loading Files").loading();
     let s = laid(&e.into(), (600., 600.), 1.);
     assert!(s.rect(&Key::from("empty/icon")).is_none());
     assert!(s.rect(&Key::from("empty/spinner")).is_some());
@@ -1035,7 +1026,7 @@ fn toasted(toast: Option<Toast>) -> Node {
         "page",
         Node::column(
             "content",
-            vec![Button::new("content/go", "Go", "go", style(14.)).into()],
+            vec![Button::new("content/go", "Go", "go").into()],
         ),
         toast,
     )
@@ -1043,7 +1034,7 @@ fn toasted(toast: Option<Toast>) -> Node {
 }
 
 fn saved() -> Toast {
-    Toast::new("saved", "File saved", style(14.), "dismiss", "Close").button("Undo", "undo")
+    Toast::new("saved", "File saved", "dismiss", "Close").button("Undo", "undo")
 }
 
 #[test]
@@ -1062,8 +1053,8 @@ fn a_toast_reports_its_dismiss_action_with_its_id_when_its_time_is_up() {
         "reported once, until the app takes it away"
     );
     // A new toast in its place starts its own time.
-    let next = Toast::new("moved", "File moved", style(14.), "dismiss", "Close")
-        .timeout(Duration::from_secs(1));
+    let next =
+        Toast::new("moved", "File moved", "dismiss", "Close").timeout(Duration::from_secs(1));
     relaid(&mut s, &toasted(Some(next)), t0 + after * 2);
     assert!(
         s.due(t0 + after * 2 + Duration::from_millis(900))
@@ -1186,7 +1177,6 @@ fn a_sidebar_brings_a_new_choice_into_view_and_leaves_the_users_scroll_alone() {
                     format!("Page {i}"),
                     "nd-globe",
                     format!("page:{i}"),
-                    style(14.),
                     16.,
                 )
                 .selected(i == chosen)
@@ -1247,7 +1237,7 @@ fn a_section_keeps_its_heading_and_note_close_and_sections_apart() {
             Label::new(format!("{k}/heading"), "Group", style(14.)),
             Group::new(
                 format!("{k}/card"),
-                ListRow::new(format!("{k}/item"), "Item", style(14.)),
+                ListRow::new(format!("{k}/item"), "Item"),
             ),
         )
         .footer(Label::new(format!("{k}/note"), note, style(12.)))
@@ -1290,7 +1280,7 @@ fn form_section_width_and_heading_follow_available_room_and_row_padding() {
     let section = Section::new(
         "section",
         Label::new("heading", "Group", style(14.)),
-        Group::new("card", ListRow::new("item", "Item", style(14.))),
+        Group::new("card", ListRow::new("item", "Item")),
     );
     let form = Column::new("form", vec![section.into()])
         .padding(Padding::all(Space::S3))

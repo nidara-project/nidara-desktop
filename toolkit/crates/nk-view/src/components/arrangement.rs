@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 use super::*;
 use crate::{Align, Label, Overlay, Padding, Role, Space};
-use nk_text::TextStyle;
 
 /// A named rectangle in a shared logical coordinate system.
 pub struct ArrangementItem {
@@ -55,7 +54,6 @@ impl Arrangement {
         size: (f64, f64),
         projection: ArrangementProjection,
         items: Vec<ArrangementItem>,
-        style: TextStyle,
     ) -> Node {
         let key = key.into();
         let base = Node::spacer(format!("{}/base", key.0))
@@ -67,10 +65,13 @@ impl Arrangement {
             // Keep the painted controls inside the arrangement even while the pointer
             // moves beyond its edges. The app still receives the full displacement.
             let [x, y, width, height] = item.bounds;
-            let label: Node =
-                Label::new(format!("{}/label", item.key.0), item.label, style.clone())
-                    .lines(1)
-                    .into();
+            let label: Node = Label::new(
+                format!("{}/label", item.key.0),
+                item.label,
+                crate::TypeStyle::BODY,
+            )
+            .lines(1)
+            .into();
             let width = (width * projection.scale).clamp(1., size.0.max(1.));
             let height = (height * projection.scale).clamp(1., size.1.max(1.));
             let mut node = Node::control(item.key, item.name, item.action, label)

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! The view: a value a surface builds from its model on each change (VIEW.md §2).
+use crate::TypeStyle;
 use crate::tokens::{Radii, Radius, Space};
-use nk_text::TextStyle;
 use serde::{Deserialize, Serialize};
 
 /// A node's identity, taken from the surface's model (a notification's id, a group's key),
@@ -138,12 +138,12 @@ pub enum Kind {
 /// A list row (VIEW.md §13.6): the kit's general row in a list or a group of rows, in any
 /// app and for anything — its title, an optional second line under it, what it starts and
 /// ends with. Settings was its first user; the name says what it is (#1156).
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct ListRow {
     pub title: String,
-    pub title_style: TextStyle,
+    pub title_style: TypeStyle,
     pub subtitle: Option<String>,
-    pub subtitle_style: TextStyle,
+    pub subtitle_style: TypeStyle,
     /// What the row ends with. In a row that is not activatable: a control that responds on its
     /// own (`switch_control`, a button, a slider). In an activatable one: what it shows, drawn
     /// only (`Node::switch`, a mark, a chevron), since the row is then the control.
@@ -155,6 +155,21 @@ pub struct ListRow {
     pub disabled: bool,
 }
 
+impl Default for ListRow {
+    fn default() -> Self {
+        Self {
+            title: String::new(),
+            title_style: TypeStyle::BODY,
+            subtitle: None,
+            subtitle_style: TypeStyle::SMALL,
+            trailing: None,
+            leading: None,
+            action: None,
+            disabled: false,
+        }
+    }
+}
+
 /// What a list row ends with when its control is a slider (VIEW.md §13.7): Settings' slider
 /// row.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -164,7 +179,7 @@ pub struct SliderEnd {
     /// Reported on every change; read the value with `ViewState::value`.
     pub action: String,
     pub slider: Slider,
-    pub value_style: TextStyle,
+    pub value_style: TypeStyle,
     /// The glyphs at its lesser and greater ends (`nd-` names), as Brightness has.
     pub icons: Option<[String; 2]>,
     pub disabled: bool,
@@ -508,7 +523,7 @@ pub enum Ink {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Text {
     pub text: String,
-    pub style: TextStyle,
+    pub style: TypeStyle,
     pub ink: Ink,
     /// None: an interface label, one line, never cut (a label that does not fit is a wording
     /// problem). Some(n): text from outside, wrapped to n lines and ended in an ellipsis; its
@@ -930,12 +945,16 @@ impl Node {
             }),
         )
     }
-    pub(crate) fn text(key: impl Into<Key>, text: impl Into<String>, style: TextStyle) -> Self {
+    pub(crate) fn text(
+        key: impl Into<Key>,
+        text: impl Into<String>,
+        style: impl Into<TypeStyle>,
+    ) -> Self {
         Self::new(
             key,
             Kind::Text(Text {
                 text: text.into(),
-                style,
+                style: style.into(),
                 ink: Ink::Primary,
                 lines: None,
                 reserve: 0,
@@ -1022,10 +1041,17 @@ impl Node {
     }
     /// A shortcut hint (`nk::ShortcutHint`): the keys of `accelerator`, in GTK's syntax, each
     /// on a keycap; drawn, never a control (VIEW.md §29).
-    pub(crate) fn shortcut_hint(key: impl Into<Key>, accelerator: &str, style: TextStyle) -> Self {
+    pub(crate) fn shortcut_hint(
+        key: impl Into<Key>,
+        accelerator: &str,
+        style: impl Into<TypeStyle>,
+    ) -> Self {
         Self::drawing(
             key,
-            crate::Part::ShortcutHint(crate::components::ShortcutHint::new(accelerator, style)),
+            crate::Part::ShortcutHint(crate::components::ShortcutHint::new(
+                accelerator,
+                style.into(),
+            )),
         )
     }
     /// A spinner (`nk::Spinner`), `size` across: drawn, never a control (VIEW.md §22).
@@ -1337,7 +1363,7 @@ impl Node {
         key: impl Into<Key>,
         label: impl Into<String>,
         action: impl Into<String>,
-        style: TextStyle,
+        style: impl Into<TypeStyle>,
     ) -> Self {
         let key = key.into();
         let label = label.into();
@@ -1352,7 +1378,7 @@ impl Node {
             c.part = Some(Box::new(crate::Part::Button(crate::components::Button {
                 appearance: crate::components::ButtonAppearance::Normal,
                 label,
-                style,
+                style: style.into(),
                 selected: false,
                 corner: Corner::Token(Radius::Sm),
                 value: None,

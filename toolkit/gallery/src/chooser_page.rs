@@ -186,15 +186,10 @@ pub fn page(m: &Chooser, t: &TypeScale) -> Vec<Node> {
                     nk::Row::new(
                         "chooser/marking-row",
                         vec![
-                            nk::Button::new(
-                                "chooser/share",
-                                "Share",
-                                "chooser-share",
-                                body.clone(),
-                            )
-                            .appearance(nk::ButtonAppearance::Default)
-                            .enabled(m.marked.is_some())
-                            .into(),
+                            nk::Button::new("chooser/share", "Share", "chooser-share")
+                                .appearance(nk::ButtonAppearance::Default)
+                                .enabled(m.marked.is_some())
+                                .into(),
                             nk::Label::new(
                                 "chooser/shared",
                                 m.shared.map_or("Nothing shared yet".to_owned(), |n| {
@@ -322,7 +317,7 @@ fn marks(t: &TypeScale) -> Node {
         [61., 10., 23., 23.],
         CountBadge {
             text: "3".into(),
-            style: figure,
+            style: figure.into(),
             figure: [7.5, 2., 23., 19.],
         }
         .node("chooser/marks/count"),

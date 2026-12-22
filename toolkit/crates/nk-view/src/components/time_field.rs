@@ -9,7 +9,7 @@ use super::*;
 pub struct TimeField {
     pub hour: u8,
     pub minute: u8,
-    pub style: nk_text::TextStyle,
+    pub style: crate::TypeStyle,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

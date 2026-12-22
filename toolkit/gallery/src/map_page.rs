@@ -131,15 +131,7 @@ pub fn page(m: &Maps, t: &TypeScale) -> Vec<Node> {
     let cities = PLACES
         .iter()
         .enumerate()
-        .map(|(i, c)| {
-            nk::Button::new(
-                format!("map/city/{i}"),
-                c.1,
-                format!("map-city:{i}"),
-                body.clone(),
-            )
-            .into()
-        })
+        .map(|(i, c)| nk::Button::new(format!("map/city/{i}"), c.1, format!("map-city:{i}")).into())
         .collect();
     vec![
         crate::pages::section(

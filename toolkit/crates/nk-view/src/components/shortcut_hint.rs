@@ -17,11 +17,11 @@ pub struct ShortcutHint {
     pub keys: Vec<Vec<String>>,
     /// What a reader hears: the keys joined by "+", the shortcuts by ", ".
     pub spoken: String,
-    pub style: nk_text::TextStyle,
+    pub style: crate::TypeStyle,
 }
 
 impl ShortcutHint {
-    pub fn new(accelerator: &str, style: nk_text::TextStyle) -> Self {
+    pub fn new(accelerator: &str, style: crate::TypeStyle) -> Self {
         let keys = parse(accelerator);
         let spoken = keys
             .iter()
@@ -247,7 +247,7 @@ mod tests {
 
     #[test]
     fn a_reader_hears_one_label_with_the_arrows_by_name() {
-        let style = nk_text::TextStyle::default();
+        let style = crate::TypeStyle::CAPTION;
         assert_eq!(
             ShortcutHint::new("<Shift><Control>n", style.clone()).spoken,
             "Ctrl+Shift+N"

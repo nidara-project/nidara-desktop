@@ -11,20 +11,18 @@ fn view(disabled: bool) -> Node {
             Node::row(
                 "bar",
                 vec![
-                    Button::new("save", "Save", "save", style(14.))
+                    Button::new("save", "Save", "save")
                         .tooltip("Save the document")
                         .into(),
-                    Button::new("print", "Print", "print", style(14.))
+                    Button::new("print", "Print", "print")
                         .enabled(!disabled)
                         .tooltip("Print it")
                         .into(),
-                    Button::new("plain", "Plain", "plain", style(14.)).into(),
+                    Button::new("plain", "Plain", "plain").into(),
                 ],
             )
             .tooltip("The document's commands"),
-            Button::new("same", "Undo", "undo", style(14.))
-                .tooltip("Undo")
-                .into(),
+            Button::new("same", "Undo", "undo").tooltip("Undo").into(),
             Node::text("note", "A note", style(14.)),
         ],
     )
@@ -136,13 +134,13 @@ fn a_reader_hears_a_tooltip_as_the_description_unless_it_repeats_the_name() {
 
 #[test]
 fn an_empty_tooltip_is_none() {
-    let n: Node = Button::new("b", "B", "b", style(14.)).tooltip("").into();
+    let n: Node = Button::new("b", "B", "b").tooltip("").into();
     assert_eq!(n.tooltip, None);
 }
 
 #[test]
 fn a_pointing_tooltip_says_so_and_a_later_plain_one_does_not() {
-    let n: Node = Button::new("dock", "Files", "open", style(14.))
+    let n: Node = Button::new("dock", "Files", "open")
         .pointing_tooltip("Files")
         .into();
     assert!(n.tooltip_points);
@@ -154,8 +152,6 @@ fn a_pointing_tooltip_says_so_and_a_later_plain_one_does_not() {
     let n = n.tooltip("Files");
     assert!(!n.tooltip_points);
     // An empty one points at nothing.
-    let n: Node = Button::new("b", "B", "b", style(14.))
-        .pointing_tooltip("")
-        .into();
+    let n: Node = Button::new("b", "B", "b").pointing_tooltip("").into();
     assert!(!n.tooltip_points);
 }

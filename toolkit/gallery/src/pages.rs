@@ -342,7 +342,6 @@ pub fn view(m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> View {
             *title,
             *glyph,
             format!("page:{id}"),
-            t.style(Type::Body, Weight::Regular),
             k.glyph,
         )
         .selected(m.page == i)
@@ -352,11 +351,7 @@ pub fn view(m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> View {
         nk::SidebarList::new("side/pages"),
         |list, (at, (name, _))| {
             let pages = PAGES.iter().enumerate().filter(|(i, _)| layer(*i) == at);
-            list.section(
-                *name,
-                t.style(Type::Caption, Weight::Medium),
-                pages.map(entry),
-            )
+            list.section(*name, pages.map(entry))
         },
     );
     let (id, title, _) = PAGES[m.page.min(PAGES.len() - 1)];
@@ -424,13 +419,9 @@ fn elsewhere(id: &str, cat: &Catalogue, t: &TypeScale) -> Option<Node> {
                 "GTK: {} · AppKit: {} · SwiftUI: {}",
                 i.gtk, i.appkit, i.swiftui
             );
-            nk::ListRow::new(
-                format!("else/{n}"),
-                &i.name,
-                t.style(Type::Body, Weight::Regular),
-            )
-            .subtitle(names, t.style(Type::Small, Weight::Regular))
-            .into()
+            nk::ListRow::new(format!("else/{n}"), &i.name)
+                .subtitle(names)
+                .into()
         })
         .collect::<Vec<_>>();
     (!rows.is_empty()).then(|| {
@@ -518,8 +509,8 @@ fn row(key: &str, children: Vec<Node>) -> Node {
 }
 
 /// A button in a page's content: the kit's own, no glass under it (VIEW.md §13.2).
-fn content_button(key: &str, text: &str, action: &str, t: &TypeScale) -> nk::Button {
-    nk::Button::new(key, text, action, t.style(Type::Small, Weight::Medium))
+fn content_button(key: &str, text: &str, action: &str) -> nk::Button {
+    nk::Button::new(key, text, action).style((Type::Small, Weight::Medium))
 }
 
 fn page(id: &str, m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> Vec<Node> {
@@ -607,7 +598,7 @@ fn page(id: &str, m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> Ve
         ],
         "entry" => {
             let mut nodes = entries(m, t);
-            nodes.push(section("e-passwords", "Password", t, passwords(t)));
+            nodes.push(section("e-passwords", "Password", t, passwords()));
             nodes.extend(numbers(m, t));
             nodes
         }
@@ -617,15 +608,15 @@ fn page(id: &str, m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> Ve
             "arr",
             "Try it: drag a display, or choose it and use the arrows",
             t,
-            arrangement(m, t),
+            arrangement(m),
         )],
         "list" => long_list(m, t, k),
         "focus" => focus_page(t, k),
         "dialog" => dialogs(m, t),
         "system-dialog" => system_dialogs(m, t),
         "files" => m.files.view(t, k.row_height, k.files_window, k.glyph),
-        "plain-notes" => crate::plain_notes::gallery(t),
-        "hipstapaper" => crate::hipstapaper::gallery(t),
+        "plain-notes" => crate::plain_notes::gallery(),
+        "hipstapaper" => crate::hipstapaper::gallery(),
         "table" => crate::table_page::page(
             &m.tables,
             t,
@@ -672,20 +663,10 @@ fn window(t: &TypeScale) -> Vec<Node> {
             nk::Row::new(
                 "win/inspector",
                 vec![
-                    nk::Button::new(
-                        "win/open-inspector",
-                        "Open inspector",
-                        "inspector-open",
-                        body(),
-                    )
-                    .into(),
-                    nk::Button::new(
-                        "win/close-inspector",
-                        "Close inspector",
-                        "inspector-close",
-                        body(),
-                    )
-                    .into(),
+                    nk::Button::new("win/open-inspector", "Open inspector", "inspector-open")
+                        .into(),
+                    nk::Button::new("win/close-inspector", "Close inspector", "inspector-close")
+                        .into(),
                 ],
             )
             .gap(Space::S2)
@@ -695,25 +676,13 @@ fn window(t: &TypeScale) -> Vec<Node> {
             "win-one",
             "A window of one page (no sidebar, no back and forward), as the display selector is",
             t,
-            nk::Button::new(
-                "win/one",
-                "Open a window of one page",
-                "one-page-open",
-                body(),
-            )
-            .into(),
+            nk::Button::new("win/one", "Open a window of one page", "one-page-open").into(),
         ),
         section(
             "win-layer",
             "A panel on a layer surface, above the windows, as the shell's panels are",
             t,
-            nk::Button::new(
-                "win/layer",
-                "Open a layer panel",
-                "layer-panel-open",
-                body(),
-            )
-            .into(),
+            nk::Button::new("win/layer", "Open a layer panel", "layer-panel-open").into(),
         ),
     ]
 }
@@ -728,7 +697,6 @@ fn sidebar(m: &Model, t: &TypeScale, k: &Measures) -> Vec<Node> {
             title,
             glyph,
             format!("win-side:{id}"),
-            body(),
             k.glyph,
         )
         .selected(on)
@@ -756,7 +724,6 @@ fn sidebar(m: &Model, t: &TypeScale, k: &Measures) -> Vec<Node> {
         ])
         .section(
             "Folders",
-            t.style(Type::Caption, Weight::Medium),
             [
                 entry("documents", "Documents", "nd-folder", chosen == "documents"),
                 entry(
@@ -832,8 +799,8 @@ fn status(cat: &Catalogue, t: &TypeScale) -> Vec<Node> {
                 if !i.users.is_empty() {
                     about.push_str(&format!(" · used by {}", i.users));
                 }
-                nk::ListRow::new(k.clone(), &i.name, t.style(Type::Body, Weight::Regular))
-                    .subtitle(about, t.style(Type::Small, Weight::Regular))
+                nk::ListRow::new(k.clone(), &i.name)
+                    .subtitle(about)
                     .trailing(
                         nk::Label::new(
                             format!("{k}/status"),
@@ -887,7 +854,7 @@ fn buttons(m: &Model, t: &TypeScale) -> Vec<Node> {
             ("Disabled", None, false),
         ];
         type Make<'a> = &'a dyn Fn(String) -> nk::Button;
-        let text = |key: String, name: &str| content_button(&key, name, "noop", t);
+        let text = |key: String, name: &str| content_button(&key, name, "noop");
         let kinds: [(&str, Make<'_>); 5] = [
             ("Normal", &|k| text(k, "Browse").appearance(Normal)),
             ("Default", &|k| text(k, "Save").appearance(Default)),
@@ -947,7 +914,7 @@ fn buttons(m: &Model, t: &TypeScale) -> Vec<Node> {
                 "b/count",
                 &format!("Pressed {} times", m.presses),
                 t,
-                content_button("b/count", "Press me", "press", t).into(),
+                content_button("b/count", "Press me", "press").into(),
             ),
             sample(
                 "b/toggle",
@@ -957,7 +924,7 @@ fn buttons(m: &Model, t: &TypeScale) -> Vec<Node> {
                     "Toggle: off"
                 },
                 t,
-                content_button("b/toggle", "Toggle", "toggle", t)
+                content_button("b/toggle", "Toggle", "toggle")
                     .role(Role::Toggle)
                     .marked(m.toggle)
                     .into(),
@@ -980,13 +947,11 @@ fn buttons(m: &Model, t: &TypeScale) -> Vec<Node> {
 /// `nk::Link`: text that goes to an address, opened by its host through the portal; one the
 /// app takes itself; its states.
 fn links(t: &TypeScale) -> Node {
-    let body = t.style(Type::Body, Weight::Regular);
     let link = |k: &str, label: &str| {
         nk::Link::new(
             format!("b/link/{k}"),
             label,
             "https://github.com/nidara-project/nidara-desktop",
-            body.clone(),
         )
     };
     let state =
@@ -1026,27 +991,21 @@ fn switch_row(
     label: &str,
     on: bool,
     action: &str,
-    t: &TypeScale,
     f: &dyn Fn(nk::Switch) -> nk::Switch,
 ) -> Node {
     let switch: Node = f(nk::Switch::new(format!("{key}/switch"), label, action, on)).into();
     let disabled = matches!(&switch.kind, nk::Kind::Control(c) if !c.enabled);
-    setting(key, label, None, t)
+    setting(key, label, None)
         .trailing(switch)
         .enabled(!disabled)
         .into()
 }
 
 /// A list row's text in the kit's styles: the title in the body, the second line small.
-fn setting(
-    key: impl Into<nk::Key>,
-    title: &str,
-    subtitle: Option<&str>,
-    t: &TypeScale,
-) -> nk::ListRow {
-    let row = nk::ListRow::new(key, title, t.style(Type::Body, Weight::Regular));
+fn setting(key: impl Into<nk::Key>, title: &str, subtitle: Option<&str>) -> nk::ListRow {
+    let row = nk::ListRow::new(key, title);
     match subtitle {
-        Some(sub) => row.subtitle(sub, t.style(Type::Small, Weight::Regular)),
+        Some(sub) => row.subtitle(sub),
         None => row,
     }
 }
@@ -1056,19 +1015,17 @@ fn rows(m: &Model, t: &TypeScale) -> Vec<Node> {
     let plain = nk::Column::new(
         "rw/plain",
         vec![
-            setting("rw/p/title", "Title only", None, t).into(),
+            setting("rw/p/title", "Title only", None).into(),
             setting(
                 "rw/p/sub",
                 "With a second line",
                 Some("What the setting does, in a word or two"),
-                t,
             )
             .into(),
             setting(
                 "rw/p/switch",
                 "Ending in a switch",
                 Some("Only the switch responds"),
-                t,
             )
             .trailing(nk::Switch::new(
                 "rw/p/switch/sw",
@@ -1077,17 +1034,17 @@ fn rows(m: &Model, t: &TypeScale) -> Vec<Node> {
                 true,
             ))
             .into(),
-            setting("rw/p/button", "Ending in a button", None, t)
-                .trailing(content_button("rw/p/button/b", "Browse", "noop", t))
+            setting("rw/p/button", "Ending in a button", None)
+                .trailing(content_button("rw/p/button/b", "Browse", "noop"))
                 .into(),
-            setting("rw/p/off", "Disabled", Some("Its text says so too"), t)
+            setting("rw/p/off", "Disabled", Some("Its text says so too"))
                 .trailing(nk::Switch::new("rw/p/off/sw", "Disabled", "noop", false).enabled(false))
                 .enabled(false)
                 .into(),
         ],
     );
     let activatable = |k: &str, label: &str, f: &dyn Fn(nk::ListRow) -> nk::ListRow| -> Node {
-        f(setting(format!("rw/a/{k}"), label, None, t)
+        f(setting(format!("rw/a/{k}"), label, None)
             .trailing(chevron(&format!("rw/a/{k}")))
             .action("noop"))
         .into()
@@ -1105,21 +1062,16 @@ fn rows(m: &Model, t: &TypeScale) -> Vec<Node> {
     let live = nk::Column::new(
         "rw/live",
         vec![
-            setting("rw/live/open", "Displays", Some("Opens its page"), t)
+            setting("rw/live/open", "Displays", Some("Opens its page"))
                 .trailing(chevron("rw/live/open"))
                 .action("row-open")
                 .into(),
-            setting(
-                "rw/live/flip",
-                "Bluetooth",
-                Some("The whole row flips it"),
-                t,
-            )
-            .trailing(nk::Switch::drawn("rw/live/flip/sw", m.row_on))
-            .action("row-flip")
-            .role(Role::Toggle)
-            .marked(m.row_on)
-            .into(),
+            setting("rw/live/flip", "Bluetooth", Some("The whole row flips it"))
+                .trailing(nk::Switch::drawn("rw/live/flip/sw", m.row_on))
+                .action("row-flip")
+                .role(Role::Toggle)
+                .marked(m.row_on)
+                .into(),
             nk::Label::new(
                 "rw/live/said",
                 format!(
@@ -1175,7 +1127,6 @@ fn rows(m: &Model, t: &TypeScale) -> Vec<Node> {
                     nk::ListBoxOption::new("Balanced").icon("nd-power-profile-balanced"),
                     nk::ListBoxOption::new("Power Saver").icon("nd-power-profile-power-saver"),
                 ],
-                t.style(Type::Body, Weight::Regular),
             )
             .selected(Some(m.profile))
             .into(),
@@ -1185,18 +1136,18 @@ fn rows(m: &Model, t: &TypeScale) -> Vec<Node> {
 
 fn switches(m: &Model, t: &TypeScale) -> Vec<Node> {
     let rows = vec![
-        switch_row("sw/off", "Off", false, "noop", t, &|n| n),
-        switch_row("sw/on", "On", true, "noop", t, &|n| n),
-        switch_row("sw/hover", "Hover", false, "noop", t, &|n| {
+        switch_row("sw/off", "Off", false, "noop", &|n| n),
+        switch_row("sw/on", "On", true, "noop", &|n| n),
+        switch_row("sw/hover", "Hover", false, "noop", &|n| {
             n.shown(FixedState::Hover)
         }),
-        switch_row("sw/press", "Pressed", false, "noop", t, &|n| {
+        switch_row("sw/press", "Pressed", false, "noop", &|n| {
             n.shown(FixedState::Press)
         }),
-        switch_row("sw/focus", "Focus", true, "noop", t, &|n| {
+        switch_row("sw/focus", "Focus", true, "noop", &|n| {
             n.shown(FixedState::Focus)
         }),
-        switch_row("sw/disabled", "Disabled", true, "noop", t, &|n| {
+        switch_row("sw/disabled", "Disabled", true, "noop", &|n| {
             n.enabled(false)
         }),
     ];
@@ -1211,7 +1162,7 @@ fn switches(m: &Model, t: &TypeScale) -> Vec<Node> {
             "sw-live",
             "Try it",
             t,
-            switch_row("sw/live", "Wi-Fi", m.switch, "switch", t, &|n| n),
+            switch_row("sw/live", "Wi-Fi", m.switch, "switch", &|n| n),
         ),
     ]
 }
@@ -1400,7 +1351,7 @@ fn dropdowns(m: &Model, t: &TypeScale, dd: &DropdownStyle) -> Vec<Node> {
     let one =
         |k: &str, label: &str, f: &dyn Fn(nk::DropDown) -> nk::DropDown, disabled: bool| -> Node {
             let key = format!("dd/s/{k}");
-            setting(key.clone(), label, None, t)
+            setting(key.clone(), label, None)
                 .trailing(f(nk::DropDown::new(
                     format!("{key}/d"),
                     label,
@@ -1461,7 +1412,6 @@ fn dropdowns(m: &Model, t: &TypeScale, dd: &DropdownStyle) -> Vec<Node> {
                 "dd/live/row",
                 "Animation speed",
                 Some("Click, or Enter, Space or an arrow, to open its list"),
-                t,
             )
             .trailing(nk::DropDown::new(
                 "dd/live/d",
@@ -1502,7 +1452,7 @@ fn dropdowns(m: &Model, t: &TypeScale, dd: &DropdownStyle) -> Vec<Node> {
             nk::Column::new(
                 "dd/combo",
                 vec![
-                    setting("dd/combo/row", "Font", None, t)
+                    setting("dd/combo/row", "Font", None)
                         .trailing(
                             nk::ComboBox::new(
                                 "dd/combo/c",
@@ -1619,13 +1569,7 @@ fn menus(m: &Model, t: &TypeScale, dd: &DropdownStyle) -> Vec<Node> {
                     )
                     .grow()
                     .into(),
-                    nk::Button::new(
-                        "mn/reset",
-                        "Reset example",
-                        "menu-reset",
-                        t.style(Type::Body, Weight::Regular),
-                    )
-                    .into(),
+                    nk::Button::new("mn/reset", "Reset example", "menu-reset").into(),
                 ],
             )
             .gap(Space::S3)
@@ -1690,7 +1634,7 @@ fn deck(m: &Model, t: &TypeScale) -> Vec<Node> {
                 "dk/drafts",
                 (1..=4)
                     .map(|n| {
-                        setting(format!("dk/drafts/{n}"), &format!("Draft {n}"), None, t).into()
+                        setting(format!("dk/drafts/{n}"), &format!("Draft {n}"), None).into()
                     })
                     .collect(),
             )
@@ -1759,7 +1703,6 @@ fn navigation(m: &Model, t: &TypeScale) -> Vec<Node> {
                     format!("nv/{k}/open"),
                     format!("Open Folder {depth}"),
                     "nav-push",
-                    t.style(Type::Body, Weight::Regular),
                 )
                 .into(),
             );
@@ -1780,13 +1723,7 @@ fn navigation(m: &Model, t: &TypeScale) -> Vec<Node> {
             }
         })
         .collect();
-    let stack = nk::NavigationStack::with_header(
-        "nv/stack",
-        path,
-        "nav-back",
-        t.style(Type::Title3, Weight::Medium),
-        t.style(Type::Body, Weight::Regular),
-    );
+    let stack = nk::NavigationStack::with_header("nv/stack", path, "nav-back");
     vec![section(
         "nv-live",
         "Try it: open folders, then go back",
@@ -1807,42 +1744,25 @@ fn status_page(m: &Model, t: &TypeScale) -> Vec<Node> {
     .gap(Space::S6)
     .align(Align::Center);
     let empty = if m.status_loading {
-        nk::EmptyState::new(
-            "st/empty",
-            "nd-folder",
-            "Looking for Files",
-            t.style(Type::Title2, Weight::Bold),
-        )
-        .loading()
-        .description("This takes a moment on a slow disk.", body.clone())
-        .child(nk::Button::new(
-            "st/empty/stop",
-            "Stop",
-            "status-toggle",
-            body.clone(),
-        ))
+        nk::EmptyState::new("st/empty", "nd-folder", "Looking for Files")
+            .loading()
+            .description("This takes a moment on a slow disk.")
+            .child(nk::Button::new("st/empty/stop", "Stop", "status-toggle"))
     } else {
-        nk::EmptyState::new(
-            "st/empty",
-            "nd-folder",
-            "No Files Here",
-            t.style(Type::Title2, Weight::Bold),
-        )
-        .description(
-            "Files you put in this folder show up here. Look again to show the loading state.",
-            body.clone(),
-        )
-        .child(nk::Button::new(
-            "st/empty/look",
-            "Look Again",
-            "status-toggle",
-            body.clone(),
-        ))
+        nk::EmptyState::new("st/empty", "nd-folder", "No Files Here")
+            .description(
+                "Files you put in this folder show up here. Look again to show the loading state.",
+            )
+            .child(nk::Button::new(
+                "st/empty/look",
+                "Look Again",
+                "status-toggle",
+            ))
     };
     let demo = nk::Column::new(
         "st/toast/demo",
         vec![
-            nk::Button::new("st/toast/save", "Save", "toast-show", body.clone()).into(),
+            nk::Button::new("st/toast/save", "Save", "toast-show",).into(),
             nk::Label::new(
                 "st/toast/note",
                 if m.toast_note.is_empty() {
@@ -1863,7 +1783,6 @@ fn status_page(m: &Model, t: &TypeScale) -> Vec<Node> {
         nk::Toast::new(
             format!("saved-{n}"),
             format!("Document {n} saved"),
-            body.clone(),
             "toast-dismiss",
             "Close",
         )
@@ -1988,7 +1907,7 @@ fn adaptive_page(t: &TypeScale) -> Vec<Node> {
     let card = |k: &str, title: &str| -> Node {
         nk::Group::new(
             format!("ad/{k}"),
-            Node::from(nk::ListRow::new(format!("ad/{k}/row"), title, body.clone())),
+            Node::from(nk::ListRow::new(format!("ad/{k}/row"), title)),
         )
         .into()
     };
@@ -2064,7 +1983,7 @@ fn segmenteds(m: &Model, t: &TypeScale) -> Vec<Node> {
     let sizes = || SIZES.map(String::from).to_vec();
     let one = |k: &str, label: &str, shown: &[(usize, FixedState)], disabled: bool| -> Node {
         let key = format!("sg/s/{k}");
-        setting(key.clone(), label, None, t)
+        setting(key.clone(), label, None)
             .trailing(segments_shown(
                 nk::SegmentedControl::new(format!("{key}/g"), label, "noop", sizes(), 1)
                     .enabled(!disabled),
@@ -2101,7 +2020,6 @@ fn segmenteds(m: &Model, t: &TypeScale) -> Vec<Node> {
                 "sg/live/row",
                 "Dock size",
                 Some("Click, or Tab to it and move the choice with the arrows"),
-                t,
             )
             .trailing(nk::SegmentedControl::new(
                 "sg/live/g",
@@ -2175,7 +2093,7 @@ fn swatches(m: &Model, t: &TypeScale, colors: &[(String, nk_render::Color)]) -> 
         for (index, shown) in shown {
             samples = samples.sample_state(*index, *shown);
         }
-        setting(format!("sw/{key}"), name, None, t)
+        setting(format!("sw/{key}"), name, None)
             .trailing(samples)
             .enabled(!disabled)
             .into()
@@ -2208,7 +2126,6 @@ fn swatches(m: &Model, t: &TypeScale, colors: &[(String, nk_render::Color)]) -> 
                 "sw/live/row",
                 "Accent colour",
                 Some("Choose a colour, or use Tab and the arrow keys"),
-                t,
             )
             .trailing(nk::ColorSwatches::new(
                 "sw/live/g",
@@ -2338,14 +2255,14 @@ fn sliders(m: &Model, t: &TypeScale) -> Vec<Node> {
             )
             .into(),
         ),
-        section("sl-rows", "In a list row", t, slider_rows(m, t)),
+        section("sl-rows", "In a list row", t, slider_rows(m)),
         section("sl-states", "States", t, states.into()),
     ]
 }
 
 /// Settings' slider rows (VIEW.md §13.7): the kit's slider and its value at a row's end,
 /// with its glyphs when it has them; the row itself does not respond.
-fn slider_rows(m: &Model, t: &TypeScale) -> Node {
+fn slider_rows(m: &Model) -> Node {
     let row =
         |k: &str, title: &str, action: &str, value: f64, icons: bool, disabled: bool| -> Node {
             let key = format!("sl/r/{k}");
@@ -2354,7 +2271,6 @@ fn slider_rows(m: &Model, t: &TypeScale) -> Node {
                 title,
                 action,
                 nk::SliderRange::new(0., 100., 1., value).unit(" %"),
-                t.style(Type::Body, Weight::Regular),
             )
             .enabled(!disabled);
             if icons {
@@ -2363,7 +2279,7 @@ fn slider_rows(m: &Model, t: &TypeScale) -> Node {
                     "nd-display-brightness".into(),
                 ]);
             }
-            setting(key.clone(), title, None, t)
+            setting(key.clone(), title, None)
                 .trailing(end)
                 .enabled(!disabled)
                 .into()
@@ -2381,7 +2297,6 @@ fn slider_rows(m: &Model, t: &TypeScale) -> Node {
 
 /// The number field (`nk::NumberField`) and inline feedback (`nk::InlineFeedback`).
 fn numbers(m: &Model, t: &TypeScale) -> Vec<Node> {
-    let small = t.style(Type::Small, Weight::Regular);
     let number = |key: &str, name: &str, value: f64| {
         nk::NumberField::new(key, name, "noop", value)
             .range(1., 99.)
@@ -2445,23 +2360,18 @@ fn numbers(m: &Model, t: &TypeScale) -> Vec<Node> {
                 "e/feedback",
                 vec![
                     mail("e/mail-error").into(),
-                    nk::InlineFeedback::error(
-                        "e/mail-error/says",
-                        "This is not an address yet.",
-                        small.clone(),
-                    )
-                    .for_field("e/mail-error")
-                    .into(),
+                    nk::InlineFeedback::error("e/mail-error/says", "This is not an address yet.")
+                        .for_field("e/mail-error")
+                        .into(),
                     mail("e/mail-warning").into(),
                     nk::InlineFeedback::warning(
                         "e/mail-warning/says",
                         "Mail to this address may arrive late.",
-                        small.clone(),
                     )
                     .for_field("e/mail-warning")
                     .into(),
                     mail("e/mail-info").into(),
-                    nk::InlineFeedback::info("e/mail-info/says", "We never share it.", small)
+                    nk::InlineFeedback::info("e/mail-info/says", "We never share it.")
                         .for_field("e/mail-info")
                         .into(),
                 ],
@@ -2473,10 +2383,10 @@ fn numbers(m: &Model, t: &TypeScale) -> Vec<Node> {
 }
 
 /// The password field in each form it has.
-fn passwords(t: &TypeScale) -> Node {
+fn passwords() -> Node {
     let line = |label: &str, field: nk::PasswordEntry| -> Node {
         let key = format!("e/password/{label}");
-        nk::ListRow::new(key, label, t.style(Type::Body, Weight::Regular))
+        nk::ListRow::new(key, label)
             .trailing(field.width(280.))
             .into()
     };
@@ -2672,34 +2582,22 @@ fn text(t: &TypeScale) -> Vec<Node> {
         its whole text stays with the readers. An interface label is one line and never cut: \
         a label that does not fit is a wording problem, not a layout one.";
     // A status badge beside a row's text, as Settings → Apps says how an app is confined.
-    let badge =
-        |key: &str, text: &str| nk::Badge::new(key, text, t.style(Type::Caption, Weight::Medium));
+    let badge = |key: &str, text: &str| nk::Badge::new(key, text);
     let badges = nk::Column::new(
         "t/badges",
         vec![
-            nk::ListRow::new(
-                "t/badge/flatpak",
-                "A Flatpak",
-                t.style(Type::Body, Weight::Regular),
-            )
-            .trailing(badge("t/badge/flatpak/badge", "Sandboxed").icon("nd-network-vpn"))
-            .into(),
-            nk::ListRow::new(
-                "t/badge/system",
-                "A system package",
-                t.style(Type::Body, Weight::Regular),
-            )
-            .trailing(
-                badge("t/badge/system/badge", "Not sandboxed").icon("nd-network-vpn-disconnected"),
-            )
-            .into(),
-            nk::ListRow::new(
-                "t/badge/plain",
-                "Without a glyph",
-                t.style(Type::Body, Weight::Regular),
-            )
-            .trailing(badge("t/badge/plain/badge", "Custom icon"))
-            .into(),
+            nk::ListRow::new("t/badge/flatpak", "A Flatpak")
+                .trailing(badge("t/badge/flatpak/badge", "Sandboxed").icon("nd-network-vpn"))
+                .into(),
+            nk::ListRow::new("t/badge/system", "A system package")
+                .trailing(
+                    badge("t/badge/system/badge", "Not sandboxed")
+                        .icon("nd-network-vpn-disconnected"),
+                )
+                .into(),
+            nk::ListRow::new("t/badge/plain", "Without a glyph")
+                .trailing(badge("t/badge/plain/badge", "Custom icon"))
+                .into(),
         ],
     );
     vec![
@@ -2952,8 +2850,7 @@ fn icons(m: &Model, t: &TypeScale) -> Vec<Node> {
     let initials = |name: &str| {
         let key = format!("i/initials/{name}");
         let shown = if name.is_empty() { "No name yet" } else { name };
-        let body = t.style(Type::Body, Weight::Regular);
-        let avatar = nk::InitialsAvatar::new(format!("{key}/avatar"), name, 48., body);
+        let avatar = nk::InitialsAvatar::new(format!("{key}/avatar"), name, 48.);
         sample(&key, shown, t, avatar.into())
     };
     let rows = sizes
@@ -3215,13 +3112,7 @@ fn layout(m: &Model, t: &TypeScale) -> Vec<Node> {
     );
     // `nk::ActionBar`: commands at its start, middle and end, its line above it.
     let command = |k: &str, label: &str| -> Node {
-        nk::Button::new(
-            format!("l/bar/{k}"),
-            label,
-            "noop",
-            t.style(Type::Body, Weight::Regular),
-        )
-        .into()
+        nk::Button::new(format!("l/bar/{k}"), label, "noop").into()
     };
     out.push(
         nk::Column::new(
@@ -3264,13 +3155,9 @@ fn layout(m: &Model, t: &TypeScale) -> Vec<Node> {
             tags.iter()
                 .enumerate()
                 .map(|(i, tag)| {
-                    nk::Button::new(
-                        format!("l/flow/{i}"),
-                        *tag,
-                        "noop",
-                        t.style(Type::Small, Weight::Regular),
-                    )
-                    .into()
+                    nk::Button::new(format!("l/flow/{i}"), *tag, "noop")
+                        .style(nk::TypeStyle::SMALL)
+                        .into()
                 })
                 .collect(),
         )
@@ -3323,7 +3210,7 @@ fn constraints(m: &Model, t: &TypeScale) -> Vec<Node> {
         "rel/layout",
         vec![
             Item::new(
-                content_button("rel/back", "Reset", "short-title", t).enabled(m.long_title),
+                content_button("rel/back", "Reset", "short-title").enabled(m.long_title),
                 Start,
                 Center,
             ),
@@ -3333,7 +3220,7 @@ fn constraints(m: &Model, t: &TypeScale) -> Vec<Node> {
                 Center,
             ),
             Item::new(
-                content_button("rel/toggle", toggle, "toggle-title", t),
+                content_button("rel/toggle", toggle, "toggle-title"),
                 End,
                 Center,
             ),
@@ -3794,13 +3681,7 @@ fn reveal(m: &Model, t: &TypeScale) -> Vec<Node> {
         nk::Row::new(
             "r/toggle/line",
             vec![
-                content_button(
-                    "r/toggle",
-                    if m.open { "Close" } else { "Open" },
-                    "reveal",
-                    t,
-                )
-                .into(),
+                content_button("r/toggle", if m.open { "Close" } else { "Open" }, "reveal").into(),
             ],
         )
         .into(),
@@ -3868,7 +3749,7 @@ fn disclosures(m: &Model, t: &TypeScale) -> Vec<Node> {
                 )
                 .lines(2)
                 .into(),
-                content_button("d/child", "Revealed action", "press", t).into(),
+                content_button("d/child", "Revealed action", "press").into(),
             ],
         )
         .gap(Space::S3)
@@ -3986,9 +3867,7 @@ fn search_field(m: &Model, t: &TypeScale) -> Vec<Node> {
                     .iter()
                     .map(|&i| nk::ListBoxOption::new(CITIES[i].0).subtitle(CITIES[i].1))
                     .collect(),
-                t.style(Type::Body, Weight::Regular),
             )
-            .subtitle_style(t.style(Type::Small, Weight::Regular))
             .into(),
         );
     }
@@ -4036,9 +3915,7 @@ fn search_field(m: &Model, t: &TypeScale) -> Vec<Node> {
 
 fn time_field(m: &Model, t: &TypeScale) -> Vec<Node> {
     let body = t.style(Type::Body, Weight::Regular);
-    let specimen = |key: &str, name: &str, time: &str| {
-        nk::TimeField::new(key, name, "noop", time, body.clone())
-    };
+    let specimen = |key: &str, name: &str, time: &str| nk::TimeField::new(key, name, "noop", time);
     vec![
         section(
             "time-live",
@@ -4047,8 +3924,7 @@ fn time_field(m: &Model, t: &TypeScale) -> Vec<Node> {
             nk::Column::new(
                 "t/live",
                 vec![
-                    nk::TimeField::new("t/time", "Turns on", "time-set", &m.time, body.clone())
-                        .into(),
+                    nk::TimeField::new("t/time", "Turns on", "time-set", &m.time).into(),
                     nk::Label::new("t/value", format!("Value: {}", m.time), body.clone()).into(),
                 ],
             )
@@ -4081,7 +3957,7 @@ fn time_field(m: &Model, t: &TypeScale) -> Vec<Node> {
             nk::Column::new(
                 "t/date",
                 vec![
-                    nk::Calendar::new("t/calendar", "date-set", m.date, body.clone())
+                    nk::Calendar::new("t/calendar", "date-set", m.date)
                         .today(nk::calendar::Date::new(2024, 2, 14).unwrap(), "Today")
                         .into(),
                     nk::Label::new("t/selected", format!("Selected: {}", m.date), body.clone())
@@ -4117,8 +3993,8 @@ pub fn city_matches(query: &str) -> Vec<usize> {
         .collect()
 }
 
-struct Records<'a>(&'a TypeScale);
-impl nk::ListSource for Records<'_> {
+struct Records;
+impl nk::ListSource for Records {
     fn item(&self, index: usize) -> nk::RowInfo {
         nk::RowInfo {
             key: format!("record-{index}").into(),
@@ -4127,16 +4003,11 @@ impl nk::ListSource for Records<'_> {
     }
     fn build(&self, index: usize, key: &nk::Key) -> Node {
         // The same row as in a group: a long list holds `nk::ListRow`s too.
-        nk::ListRow::new(
-            format!("{}/row", key.0),
-            format!("Record {}", index + 1),
-            self.0.style(Type::Body, Weight::Regular),
-        )
-        .into()
+        nk::ListRow::new(format!("{}/row", key.0), format!("Record {}", index + 1)).into()
     }
 }
 fn long_list(m: &Model, t: &TypeScale, k: &Measures) -> Vec<Node> {
-    let source = Records(t);
+    let source = Records;
     vec![
         section(
             "long-list",
@@ -4248,7 +4119,7 @@ fn focus_page(t: &TypeScale, k: &Measures) -> Vec<Node> {
         )
         .sample_state(0, FixedState::Focus);
         let samples: Vec<Node> = vec![
-            content_button(&key("button"), &name("Button"), "noop", t)
+            content_button(&key("button"), &name("Button"), "noop")
                 .shown(FixedState::Focus)
                 .into(),
             nk::Switch::new(key("switch"), name("Switch"), "noop", true)
@@ -4312,7 +4183,6 @@ fn focus_page(t: &TypeScale, k: &Measures) -> Vec<Node> {
                 name("Sidebar entry"),
                 "nd-preferences-system",
                 "noop",
-                t.style(Type::Body, Weight::Regular),
                 k.glyph,
             )
             .width(240.)
@@ -4327,7 +4197,7 @@ fn focus_page(t: &TypeScale, k: &Measures) -> Vec<Node> {
                 key("list"),
                 name("List"),
                 "noop",
-                &Records(t),
+                &Records,
                 3,
                 0,
                 k.row_height,
@@ -4341,7 +4211,7 @@ fn focus_page(t: &TypeScale, k: &Measures) -> Vec<Node> {
                 key("empty"),
                 name("Empty list"),
                 "noop",
-                &Records(t),
+                &Records,
                 0,
                 0,
                 k.row_height,
@@ -4350,7 +4220,7 @@ fn focus_page(t: &TypeScale, k: &Measures) -> Vec<Node> {
             .width(240.)
             .shown(FixedState::Focus)
             .into(),
-            content_button(&key("disabled"), &name("Disabled, no ring"), "noop", t)
+            content_button(&key("disabled"), &name("Disabled, no ring"), "noop")
                 .enabled(false)
                 .shown(FixedState::Focus)
                 .into(),
@@ -4386,7 +4256,7 @@ fn focus_page(t: &TypeScale, k: &Measures) -> Vec<Node> {
 
 fn dialogs(m: &Model, t: &TypeScale) -> Vec<Node> {
     let open = |key: &str, label: &str, action: &str| -> Node {
-        content_button(&format!("dialogs/{key}"), label, action, t).into()
+        content_button(&format!("dialogs/{key}"), label, action).into()
     };
     vec![
         section(
@@ -4425,24 +4295,18 @@ fn dialogs(m: &Model, t: &TypeScale) -> Vec<Node> {
             nk::Column::new(
                 "dialogs/ready",
                 vec![
-                    setting("dialogs/font-row", "Font", None, t)
+                    setting("dialogs/font-row", "Font", None)
                         .trailing(nk::FontButton::new("dialogs/font", &m.font, "font-open"))
                         .into(),
-                    setting("dialogs/color-row", "Colour", Some(&m.color.hex()), t)
+                    setting("dialogs/color-row", "Colour", Some(&m.color.hex()))
                         .trailing(content_button(
                             "dialogs/color",
                             "Choose a colour…",
                             "color-open",
-                            t,
                         ))
                         .into(),
-                    setting("dialogs/about-row", "About", None, t)
-                        .trailing(content_button(
-                            "dialogs/about",
-                            "Open About",
-                            "about-open",
-                            t,
-                        ))
+                    setting("dialogs/about-row", "About", None)
+                        .trailing(content_button("dialogs/about", "Open About", "about-open"))
                         .into(),
                 ],
             )
@@ -4477,21 +4341,18 @@ fn system_dialogs(m: &Model, t: &TypeScale) -> Vec<Node> {
                     "system-dialogs/open",
                     "Open system dialog",
                     "system-dialog-open",
-                    t,
                 )
                 .into(),
                 content_button(
                     "system-dialogs/alert",
                     "Open system alert",
                     "system-alert-open",
-                    t,
                 )
                 .into(),
                 content_button(
                     "system-dialogs/timed",
                     "Open timed system alert",
                     "system-alert-timed",
-                    t,
                 )
                 .into(),
                 nk::Label::new(
@@ -5100,7 +4961,7 @@ mod catalogue_tests {
     }
 }
 
-fn arrangement(model: &Model, types: &TypeScale) -> Vec<Node> {
+fn arrangement(model: &Model) -> Vec<Node> {
     let size = (360., 180.);
     let mut items: Vec<_> = [[0., 0., 1920., 1080.], [1920., 0., 1280., 1024.]]
         .into_iter()
@@ -5130,7 +4991,6 @@ fn arrangement(model: &Model, types: &TypeScale) -> Vec<Node> {
         size,
         projection,
         items,
-        types.style(Type::Body, Weight::Regular),
     )]
 }
 

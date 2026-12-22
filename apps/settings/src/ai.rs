@@ -51,11 +51,8 @@ pub fn fact(
     };
     let body = types.style(Type::Body, Weight::Regular);
     Ok(Some(
-        nk::ListRow::new(id, e.text(i18n)?, body.clone())
-            .subtitle(
-                e.text(&format!("{i18n}.desc"))?,
-                types.style(Type::Small, Weight::Regular),
-            )
+        nk::ListRow::new(id, e.text(i18n)?)
+            .subtitle(e.text(&format!("{i18n}.desc"))?)
             .trailing(nk::Label::new(format!("{id}/value"), value, body).ink(Ink::Dim))
             .into(),
     ))

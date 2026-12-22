@@ -171,15 +171,7 @@ impl About {
             );
         }
         if let Some((label, uri)) = &self.website {
-            brand.push(
-                Link::new(
-                    "about/website",
-                    label,
-                    uri,
-                    types.style(Type::Body, Weight::Regular),
-                )
-                .into(),
-            );
+            brand.push(Link::new("about/website", label, uri).into());
         }
         let mut parts = vec![
             Column::new("about/brand", brand)
@@ -215,13 +207,9 @@ impl About {
                 Column::new(
                     "about/actions",
                     vec![
-                        Button::new(
-                            "about/more",
-                            label,
-                            action,
-                            types.style(Type::Body, Weight::Medium),
-                        )
-                        .into(),
+                        Button::new("about/more", label, action)
+                            .style((Type::Body, Weight::Medium))
+                            .into(),
                     ],
                 )
                 .align(Align::Center)

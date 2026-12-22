@@ -21,19 +21,14 @@ pub fn view(look: &WindowStyle, m: &Model, mark: &nk_icons::Icon) -> Vec<Node> {
     let drive = plan.drive;
     let title = format!("{} · {}", drive.name, size(drive.size));
     let body = look.types.style(Type::Body, Weight::Regular);
-    let small = look.types.style(Type::Small, Weight::Regular);
     let heading = look.types.style(Type::Title1, Weight::Semibold);
     let compact = m.compact;
     let edit = |step: Step| {
         let (key, title, _) = step.info();
-        nk::Button::new(
-            format!("edit-{key}"),
-            t("summary.edit"),
-            "edit",
-            small.clone(),
-        )
-        .value(Value::Index(step.index()))
-        .tooltip(tf("summary.edit-step", &[("step", t(title))]))
+        nk::Button::new(format!("edit-{key}"), t("summary.edit"), "edit")
+            .style(nk::TypeStyle::SMALL)
+            .value(Value::Index(step.index()))
+            .tooltip(tf("summary.edit-step", &[("step", t(title))]))
     };
     let hero = nk::Column::new(
         "review-heading",
@@ -62,18 +57,15 @@ pub fn view(look: &WindowStyle, m: &Model, mark: &nk_icons::Icon) -> Vec<Node> {
         subtitle.push_str(" · ");
         subtitle.push_str(t("crypt.off"));
     }
-    let target = nk::ListRow::new(
-        "target",
-        title,
-        look.types.style(Type::Body, Weight::Semibold),
-    )
-    .leading(disk::drive_icon("device-icon"))
-    .subtitle(subtitle, small.clone())
-    .trailing(edit(Step::Disk));
+    let target = nk::ListRow::new("target", title)
+        .title_style((Type::Body, Weight::Semibold))
+        .leading(disk::drive_icon("device-icon"))
+        .subtitle(subtitle)
+        .trailing(edit(Step::Disk));
     let impact = if plan.erased {
-        nk::InlineFeedback::warning("impact", &plan.message, body.clone())
+        nk::InlineFeedback::warning("impact", &plan.message).style(nk::TypeStyle::BODY)
     } else {
-        nk::InlineFeedback::info("impact", &plan.message, body.clone())
+        nk::InlineFeedback::info("impact", &plan.message).style(nk::TypeStyle::BODY)
     };
     let distribution = nk::Column::new(
         "distribution",
@@ -89,7 +81,7 @@ pub fn view(look: &WindowStyle, m: &Model, mark: &nk_icons::Icon) -> Vec<Node> {
     let zone = &country.zones[m.zone];
     let row = |step: Step, text: String| -> Node {
         let (key, label, icon) = step.info();
-        nk::ListRow::new(format!("row/{key}"), t(label), body.clone())
+        nk::ListRow::new(format!("row/{key}"), t(label))
             .leading(nk::Image::new(format!("icon/{key}"), icon, 20.))
             .trailing(
                 nk::Row::new(
@@ -129,7 +121,7 @@ pub fn view(look: &WindowStyle, m: &Model, mark: &nk_icons::Icon) -> Vec<Node> {
             ],
         ),
     );
-    let toggle = nk::Button::new("details", t("details"), "details", body);
+    let toggle = nk::Button::new("details", t("details"), "details");
     vec![
         hero.into(),
         disk_card.into(),
@@ -230,7 +222,8 @@ fn details(
         .into_iter()
         .enumerate()
         .map(|(i, (key, value))| {
-            nk::ListRow::new(format!("fact/{i}"), key, small.clone())
+            nk::ListRow::new(format!("fact/{i}"), key)
+                .title_style(nk::TypeStyle::SMALL)
                 .trailing(
                     nk::Label::new(format!("fact-value/{i}"), value, small.clone())
                         .ink(Ink::Secondary)

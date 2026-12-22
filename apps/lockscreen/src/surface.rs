@@ -540,8 +540,7 @@ impl LockView {
             children.push(nk::Spacer::new("lock/below").into());
             if !shared.login {
                 let suspend: Node =
-                    nk::Button::new("lock/suspend", text("lock.suspend"), SUSPEND, body.clone())
-                        .into();
+                    nk::Button::new("lock/suspend", text("lock.suspend"), SUSPEND).into();
                 // D8: Switch user beside it, while the login manager can put a login
                 // screen up.
                 children.push(if shared.can_switch {
@@ -553,7 +552,6 @@ impl LockView {
                                 "lock/switch-user",
                                 text("lock.switch-user"),
                                 SWITCH_USER,
-                                body,
                             )
                             .into(),
                         ],

@@ -79,7 +79,7 @@ pub fn page(m: &Popovers, t: &TypeScale) -> Vec<Node> {
             )
             .enabled(!m.muted)
             .into(),
-            nk::ListRow::new("pop/volume/mute", "Mute", body.clone())
+            nk::ListRow::new("pop/volume/mute", "Mute")
                 .trailing(nk::Switch::new(
                     "pop/volume/mute/switch",
                     "Mute",
@@ -95,13 +95,7 @@ pub fn page(m: &Popovers, t: &TypeScale) -> Vec<Node> {
         PLAYLISTS
             .iter()
             .map(|&(key, name)| {
-                nk::Button::new(
-                    format!("pop/add/{key}"),
-                    name,
-                    format!("pop-add:{key}"),
-                    body.clone(),
-                )
-                .into()
+                nk::Button::new(format!("pop/add/{key}"), name, format!("pop-add:{key}")).into()
             })
             .collect(),
     )
@@ -126,7 +120,7 @@ pub fn page(m: &Popovers, t: &TypeScale) -> Vec<Node> {
                         "pop/date",
                         "Date",
                         "nd-pan-down",
-                        nk::Calendar::new("pop/calendar", "pop-date", m.date, body.clone()),
+                        nk::Calendar::new("pop/calendar", "pop-date", m.date),
                     )
                     .label(m.date.to_string())
                     .width(200.)

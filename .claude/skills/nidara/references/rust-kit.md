@@ -181,7 +181,7 @@ page (a section, a card, a row of actions) stands `Section::SPACING` from the ne
 Display's arrangement is one too: the diagram and its presets in a card under the heading.
 `scripts/ci/kit-usage-check.mjs` holds the apps to the kit: no surface loop of their own
 (`nk::run_window`, `nk::run_shell_surface`), no reader role on a node they build (only the
-root's), no text sized by numbers (`TypeScale::style`), no empty `DrawingArea` as a spacer (a step of
+root's), no text sized by numbers (a label takes an `nk::TypeStyle`; every other piece brings its own), no empty `DrawingArea` as a spacer (a step of
 the spacing scale is `gap`, `padding` or `margin`; a surface's own measured room, such as the
 lock screen's `clock_top`, is `margin_resolved(top, right, bottom, left)` on the piece it keeps apart),
 no colour literal (a painter takes `DrawingAreaFrame::ink`, a shell painter the look's

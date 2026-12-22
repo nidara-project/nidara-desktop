@@ -102,9 +102,10 @@ so in the port's notes when the rounding moves something by more than 2 px. A co
 a font size in the source is dropped: the Kit's tokens decide them, and the user's appearance
 changes them.
 
-**Text style is chosen, not inherited.** Each `nk::Label` takes a `TextStyle`
-(`look().types.style(Type::Body, Weight::Regular)`). Map GTK's title classes and libadwaita's
-`title-*`/`heading`/`caption` to the matching `Type`. #1274 proposes inheriting it.
+**Only a label chooses its type.** Each `nk::Label` takes an `nk::TypeStyle`
+(`nk::TypeStyle::BODY`, or `(Type::Title2, Weight::Bold)`). Map GTK's title classes and
+libadwaita's `title-*`/`heading`/`caption` to the matching `Type`. Every other piece brings its
+own (`toolkit/VIEW.md` → "Every piece brings its type"): drop the classes a port finds on them.
 
 ## Signals and actions
 

@@ -161,7 +161,6 @@ impl<U: FnMut() -> Result<DialogUpdate, String>> DialogContent for Draft<U> {
     fn content(&mut self, host: &Window) -> Node {
         let look = host.look();
         let body = look.types.style(Type::Body, Weight::Regular);
-        let caption = look.types.style(Type::Caption, Weight::Regular);
         let heading = look.types.style(Type::Caption, Weight::Semibold);
         let search = SearchEntry::new(
             "shortcuts/search",
@@ -184,15 +183,11 @@ impl<U: FnMut() -> Result<DialogUpdate, String>> DialogContent for Draft<U> {
                         .into_iter()
                         .map(|(i, sc)| {
                             let key = format!("shortcuts/{s}/{i}");
-                            let mut row = ListRow::new(&key, &sc.title, body.clone()).trailing(
-                                ShortcutHint::new(
-                                    format!("{key}/keys"),
-                                    &sc.accelerator,
-                                    caption.clone(),
-                                ),
+                            let mut row = ListRow::new(&key, &sc.title).trailing(
+                                ShortcutHint::new(format!("{key}/keys"), &sc.accelerator),
                             );
                             if let Some(sub) = &sc.subtitle {
-                                row = row.subtitle(sub, caption.clone());
+                                row = row.subtitle(sub);
                             }
                             row.into()
                         })
