@@ -1527,6 +1527,7 @@ impl Window {
             self.views.show(self.band_view, self.has_band());
         }
         self.views.lower_pane(window, self.page_view);
+        self.views.drop_over(window, self.page_view);
         if let Some(id) = self.blur_layer.take()
             && let Err(error) = window.destroy_layer(id)
         {
@@ -1627,9 +1628,11 @@ impl Window {
     /// The window's glass and washes, with the lifted content presented on its own layer.
     /// A hidden projection leaves its layer empty and out of the pointer's way.
     fn take_frame(&mut self, window: &mut Surface) -> Result<()> {
-        if self.band_layer.is_none() {
+        if self.has_band() && self.band_layer.is_none() {
             return Ok(());
         }
+        self.views
+            .place_over(window, self.page_view, self.blur_layer)?;
         self.last = page!(self).frame(&self.look.tokens, Instant::now());
         let (tokens, types, glyphs) = (&self.look.tokens, &self.look.types, &mut self.glyphs);
         let look = &self.look;
@@ -1641,6 +1644,15 @@ impl Window {
             |f| look.glass(f),
             |c, state| state.paint_with_glyphs(c, tokens.with_types(types), glyphs, None, true),
         )?;
+        let painted = self.views.sync_over(
+            window,
+            self.page_view,
+            |f| look.glass(f),
+            |c, state, key| {
+                let look = tokens.with_types(types);
+                state.paint_over(key, c, look, &mut |n, s| glyphs.get(n, s))
+            },
+        )? && painted;
         // A layer with both buffers busy: tried again on the next turn.
         self.paint_dirty |= !painted;
         Ok(())

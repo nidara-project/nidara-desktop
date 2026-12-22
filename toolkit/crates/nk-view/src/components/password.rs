@@ -501,6 +501,12 @@ impl Component for PasswordEntry {
         node.actions = vec![nk_a11y::Action::Focus];
     }
 
+    fn glass(&self, cx: &Read<'_>) -> Glass {
+        if self.bare {
+            return Glass::default();
+        }
+        super::editable::chrome_glass(cx)
+    }
     fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
         if phase != PaintPhase::Under {
             return;
@@ -659,6 +665,9 @@ impl Component for PasswordSubmit {
             least: (0., look.tokens.entry.min_height),
         }
     }
+    fn glass(&self, cx: &Read<'_>) -> Glass {
+        super::editable::chrome_glass(cx)
+    }
     fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
         if phase == PaintPhase::Under {
             super::editable::chrome(cx);
@@ -690,26 +699,7 @@ impl Component for SubmitButton {
     }
     /// On glass (its field made of glass, or in a pane) its hover and press are Hyalo's.
     fn glass(&self, cx: &Read<'_>) -> Glass {
-        if !cx.over_glass() {
-            return Glass::default();
-        }
-        let washes = &cx.look.tokens.washes;
-        let rest = [washes.hover[0], washes.hover[1], washes.hover[2], 0.];
-        let lit = if !cx.interaction.enabled {
-            (4, rest)
-        } else if cx.interaction.pressed {
-            (0, washes.press)
-        } else if cx.interaction.hover {
-            (1, washes.hover)
-        } else if cx.fading {
-            (2, rest)
-        } else {
-            (4, rest)
-        };
-        Glass {
-            lit: Some(lit),
-            levels: None,
-        }
+        super::search::round_wash_glass(cx)
     }
     fn focus_outline(&self, cx: &Read<'_>) -> Option<FocusOutline> {
         let bounds = self.silhouette(cx);
@@ -731,13 +721,6 @@ impl Component for SubmitButton {
         if phase != PaintPhase::Under {
             return;
         }
-        if cx.read.over_glass() {
-            return;
-        }
-        let r = super::search::round_wash(&cx.read);
-        if cx.interaction.enabled && (cx.interaction.hover || cx.interaction.pressed) {
-            cx.canvas
-                .rounded_rect(rect(&r), r[3] / 2., cx.ink(cx.look.tokens.button.hover));
-        }
+        super::search::round_wash_paint(cx);
     }
 }

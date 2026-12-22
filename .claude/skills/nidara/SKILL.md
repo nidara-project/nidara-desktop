@@ -130,8 +130,8 @@ intent holds for the Rust desktop too.
     `nidara-material-v1`; the window controls are Hyalo's entirely (`nidara-window-controls-v1`).
     The app draws content and owns input, focus and accessibility; it paints glass or a wash
     itself only as the fallback when the protocol is absent. Missing a capability → extend the
-    protocol, never copy it in the client (owner, 2026-10-26). Full rule and the known
-    departures: `references/design-system.md`, "Who draws what on glass".
+    protocol, never copy it in the client (owner, 2026-10-26). **And no colour is laid over
+    glass**: a component asks for glass of that colour. All the rules: `toolkit/GLASS.md`.
 
 13. **Only kit components. Never a widget by hand.** (Owner's decision, 2026-11-12, #1079.) Every
     interface (a shell surface, a Settings page, a dialog, an outside app) is built only from the

@@ -456,6 +456,9 @@ pub struct Frame {
     /// Hyalo glass, not a painted background.
     #[serde(default = "yes")]
     pub glass: bool,
+    /// Glass over what its own surface draws (`Node::over_content`).
+    #[serde(default)]
+    pub over: bool,
     /// Its glass and content are formed at this, times a reveal's or a swipe's (§12.7).
     #[serde(default = "one")]
     pub opacity: f64,
@@ -915,11 +918,20 @@ impl Node {
             Kind::Frame(Frame {
                 corner,
                 glass: true,
+                over: false,
                 opacity: 1.,
                 notice: None,
                 child: Box::new(child),
             }),
         )
+    }
+    /// A pane that lies over what its own surface draws (a map's buttons): its host puts it on
+    /// a layer of its own, so its glass shows that content and not what is behind the window.
+    pub(crate) fn over_content(mut self) -> Self {
+        if let Kind::Frame(p) = &mut self.kind {
+            p.over = true;
+        }
+        self
     }
     /// A group: a card on the window's background, not glass (see `Kind::Group`).
     pub(crate) fn group(key: impl Into<Key>, child: Node) -> Self {

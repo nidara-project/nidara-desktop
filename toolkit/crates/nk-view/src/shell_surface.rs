@@ -278,23 +278,32 @@ impl ShellSurface {
         &mut self,
         w: &mut Surface,
         shown: bool,
-        glass: impl FnOnce(&Declaration) -> Option<Material>,
+        mut glass: impl FnMut(&Declaration) -> Option<Material>,
         icons: Icons<'_>,
     ) -> nk_wayland::Result<()> {
+        self.host.place_over(w, self.view, None)?;
         let view = self.host.view_mut(self.view);
         let (Some(tokens), Some(types)) = (view.tokens().cloned(), view.types().cloned()) else {
             return Ok(());
         };
         self.last = view.state_mut().frame(&tokens, Instant::now());
         let look = tokens.with_types(&types);
-        let painted =
-            self.host
-                .sync_pane(w, self.view, shown, &mut self.last, glass, |c, state| {
-                    state.paint_lifted(c, look, icons)
-                });
+        let painted = self.host.sync_pane(
+            w,
+            self.view,
+            shown,
+            &mut self.last,
+            &mut glass,
+            |c, state| state.paint_lifted(c, look, icons),
+        );
+        let over = self
+            .host
+            .sync_over(w, self.view, &mut glass, |c, state, key| {
+                state.paint_over(key, c, look, icons)
+            });
         w.redraw();
         // Both of the pane's buffers in use: painted again on the next turn.
-        self.pane_due = !painted?;
+        self.pane_due = !(painted? && over?);
         Ok(())
     }
 

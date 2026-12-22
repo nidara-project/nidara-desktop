@@ -879,6 +879,12 @@ impl Component for EditableField {
             std::iter::once(0..e.text().len()).collect(),
         ));
     }
+    fn glass(&self, cx: &Read<'_>) -> Glass {
+        if !self.chrome {
+            return Glass::default();
+        }
+        chrome_glass(cx)
+    }
     fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
         if phase != PaintPhase::Under {
             return;
@@ -943,12 +949,22 @@ pub(super) fn chrome_with_radius(cx: &mut Paint<'_>, radius: f64) {
     if cx.read.is_glass() {
         return;
     }
+    let over_glass = cx.read.over_glass();
     let t = &cx.look.tokens.entry;
     let r = cx.rect;
-    cx.canvas
-        .rounded_rect(rect(&r), radius, cx.ink(t.background));
+    if !over_glass {
+        cx.canvas
+            .rounded_rect(rect(&r), radius, cx.ink(t.background));
+    }
     cx.canvas
         .rounded_ring(rect(&r), radius, t.border, cx.ink(t.border_color));
+}
+/// A field's ground on glass: a part of that glass in its colour, asked of Hyalo.
+pub(super) fn chrome_glass(cx: &Read<'_>) -> Glass {
+    if cx.is_glass() || !cx.over_glass() {
+        return Glass::default();
+    }
+    super::menu_row::tinted(3, cx.look.tokens.entry.background)
 }
 pub(super) fn intersection(a: Rect, b: Rect) -> Option<Rect> {
     let (x, y) = (a[0].max(b[0]), a[1].max(b[1]));

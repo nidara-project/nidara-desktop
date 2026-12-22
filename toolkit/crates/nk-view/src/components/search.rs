@@ -90,6 +90,9 @@ impl Component for Search {
             least: (0., look.tokens.entry.min_height),
         }
     }
+    fn glass(&self, cx: &Read<'_>) -> Glass {
+        super::editable::chrome_glass(cx)
+    }
     fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
         if phase == PaintPhase::Under {
             super::editable::chrome_with_radius(cx, search_radius(cx.look, cx.rect));
@@ -144,15 +147,14 @@ impl Component for Clear {
     fn activate(&self, cx: &mut Input<'_>) {
         self.clear(cx)
     }
+    fn glass(&self, cx: &Read<'_>) -> Glass {
+        round_wash_glass(cx)
+    }
     fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
         if phase != PaintPhase::Under {
             return;
         }
-        let r = round_wash(&cx.read);
-        if cx.interaction.enabled && (cx.interaction.hover || cx.interaction.pressed) {
-            cx.canvas
-                .rounded_rect(rect(&r), r[3] / 2., cx.ink(cx.look.tokens.button.hover));
-        }
+        round_wash_paint(cx);
     }
 }
 
@@ -175,6 +177,24 @@ pub(super) fn round_wash_frame(look: ComponentContext<'_>) -> FrameSpec {
     FrameSpec {
         least: (side, side),
     }
+}
+/// Its hover and press on glass, asked of Hyalo.
+pub(super) fn round_wash_glass(cx: &Read<'_>) -> Glass {
+    if !cx.over_glass() {
+        return Glass::default();
+    }
+    let washes = &cx.look.tokens.washes;
+    super::button::answer(cx, washes.hover, washes.press)
+}
+/// Off glass, painted.
+pub(super) fn round_wash_paint(cx: &mut Paint<'_>) {
+    let i = cx.interaction;
+    if cx.read.over_glass() || !i.enabled || !(i.hover || i.pressed) {
+        return;
+    }
+    let r = round_wash(&cx.read);
+    let fill = cx.ink(cx.look.tokens.button.hover);
+    cx.canvas.rounded_rect(rect(&r), r[3] / 2., fill);
 }
 /// Where the wash was placed.
 pub(super) fn round_wash(cx: &Read<'_>) -> Rect {

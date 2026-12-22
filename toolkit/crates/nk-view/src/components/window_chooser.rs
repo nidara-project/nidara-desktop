@@ -240,19 +240,24 @@ impl Component for WindowTile {
             m.text
         })
     }
+    fn glass(&self, cx: &Read<'_>) -> Glass {
+        if !cx.over_glass() || !self.lit(cx.interaction) {
+            return Glass::default();
+        }
+        let m = &cx.look.tokens.dropdown.menu;
+        super::menu_row::tinted(0, super::menu_row::lit_fill(m, cx.interaction))
+    }
+    fn corner(&self) -> crate::Corner {
+        super::menu_row::ROW_CORNER
+    }
     fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
         let m = cx.look.tokens.dropdown.menu.clone();
         let t = cx.look.tokens.chooser;
         cx.canvas.clip(rect(&cx.visible));
         match phase {
             PaintPhase::Under => {
-                if self.lit(cx.interaction) {
-                    let mut bg = m.accent;
-                    if cx.interaction.pressed {
-                        for v in &mut bg.components[..3] {
-                            *v *= 1. - m.pressed_black as f32;
-                        }
-                    }
+                if self.lit(cx.interaction) && !cx.read.over_glass() {
+                    let bg = super::menu_row::lit_fill(&m, cx.interaction);
                     cx.canvas
                         .rounded_rect(rect(&cx.rect), m.row_radius, cx.ink(bg));
                 }

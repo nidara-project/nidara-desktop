@@ -122,6 +122,18 @@ impl Component for Disclosure {
         node.states.expandable = true;
         node.states.expanded = self.current(cx.state);
     }
+    fn glass(&self, cx: &Read<'_>) -> Glass {
+        let i = cx.interaction;
+        if !cx.over_glass() || !i.enabled || !(i.hover || i.pressed) {
+            return Glass::default();
+        }
+        let t = &cx.look.tokens.disclosure;
+        let ink = cx.look.tokens.look.primary;
+        super::menu_row::tinted(1, ink.with_alpha(t.hover_opacity as f32))
+    }
+    fn corner(&self) -> Corner {
+        Corner::Token(crate::Radius::Sm)
+    }
     fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
         if phase != PaintPhase::Under {
             return;
@@ -134,7 +146,10 @@ impl Component for Disclosure {
             cx.look.tokens.look.disabled
         };
         cx.canvas.clip(rect(&cx.visible));
-        if cx.interaction.enabled && (cx.interaction.hover || cx.interaction.pressed) {
+        if !cx.read.over_glass()
+            && cx.interaction.enabled
+            && (cx.interaction.hover || cx.interaction.pressed)
+        {
             cx.canvas.rounded_rect(
                 rect(&r),
                 cx.look.tokens.radii.px(crate::Radius::Sm),

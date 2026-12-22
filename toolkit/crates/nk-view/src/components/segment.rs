@@ -93,6 +93,25 @@ impl Component for Segment {
                 },
         ))
     }
+    /// Its part of the glass, as the group's outline: `segmented`'s `radius`.
+    fn corner(&self) -> crate::Corner {
+        crate::Corner::Token(crate::Radius::Sm)
+    }
+    fn glass(&self, cx: &Read<'_>) -> Glass {
+        let i = cx.interaction;
+        if !cx.over_glass() || !(i.marked || i.enabled && (i.hover || i.pressed)) {
+            return Glass::default();
+        }
+        let s = &cx.look.tokens.segmented;
+        let fill = choice_fill(s, i);
+        let share = if i.enabled {
+            1.
+        } else {
+            s.disabled_opacity as f32
+        };
+        let fill = fill.with_alpha(fill.components[3] * share);
+        super::menu_row::tinted(u8::from(!i.marked), fill)
+    }
     fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
         if phase != PaintPhase::Under {
             return;
@@ -103,6 +122,7 @@ impl Component for Segment {
         let interaction = cx.interaction;
         let alpha = cx.alpha;
         let ink = |c: Color| c.with_alpha(c.components[3] * alpha as f32);
+        let over_glass = cx.read.over_glass();
         let canvas = &mut *cx.canvas;
 
         // A segment (VIEW.md §13.10): its tone inside the group's outline, cut to
@@ -126,7 +146,9 @@ impl Component for Segment {
         let outline = [r[0] - before, r[1], r[2] + before + after, r[3]];
         canvas.clip(rect(&visible));
         canvas.clip(rect(&r));
-        canvas.rounded_rect(rect(&outline), round, faded(fill));
+        if !over_glass {
+            canvas.rounded_rect(rect(&outline), round, faded(fill));
+        }
         if !interaction.marked && s.border > 0. {
             canvas.rounded_ring(rect(&outline), round, s.border, faded(s.border_color));
             if self.join_before {

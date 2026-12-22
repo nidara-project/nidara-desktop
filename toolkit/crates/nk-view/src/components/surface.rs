@@ -159,7 +159,6 @@ impl Component for Surface {
         };
         Glass {
             lit: Some((priority, wash)),
-            levels: None,
         }
     }
     fn semantics(&self, cx: &Read<'_>, n: &mut nk_a11y::Node, _: &mut Vec<SemanticChild>) {

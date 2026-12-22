@@ -867,6 +867,9 @@ impl Frame {
         notice(name: impl Into<String>, description: impl Into<String>, alert: bool);
         /// One piece of Hyalo glass, in place of its painted background and border.
         glass();
+        /// With `glass`, over what its own surface draws: a toolbar on a picture, a map's
+        /// buttons. The glass then shows that content.
+        over_content();
     }
 }
 widget!(

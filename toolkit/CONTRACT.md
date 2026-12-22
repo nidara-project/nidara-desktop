@@ -649,13 +649,8 @@ is `toolkit/harness/check-headless.sh`.
 
 ## Who draws what on glass
 
-The rule is the skill's (`references/design-system.md`, "Who draws what on glass"); here, what
-it means for the toolkit:
+The rules of glass are [GLASS.md](GLASS.md). What else the compositor draws:
 
-- With `nidara-material-v1` and layers (D7), a control capsule's glass, its washes (hover,
-  press, destructive) and its ink are Hyalo's: `CapsuleComposition` declares shapes,
-  `add_state_region` per button and `add_ink_coverage`, and paints only the glyphs and icons.
-  `capsule_fallback` paints washes in the client ONLY when layers are absent (D5).
 - With `nidara-window-controls-v1`, an app's window controls are Hyalo's: the tree reserves the
   layout Hyalo sends (`set_server_controls`) and places it (`place_window_controls`); it creates
   no buttons of its own for them (the native Settings still do: #936). Without the protocol (a
@@ -663,10 +658,6 @@ it means for the toolkit:
   for `xdg-decoration`'s server-side mode instead, and the compositor draws its own title bar
   and buttons; the kit draws none. A compositor offering neither leaves the window without
   buttons, said once on stderr.
-- Rows, lists, menus' rows, selection, the scroll bar and the focus ring are content: the app
-  draws them, over glass or not.
-- No widget paints a blur, tone, rim or shadow imitating glass while the protocol is offered. A
-  state Hyalo cannot express is a request added to the protocol (v1), not a client painting.
 
 ## nk-view — shared views and components (#1048, #1079, #1103)
 

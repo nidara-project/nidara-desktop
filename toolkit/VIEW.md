@@ -654,31 +654,11 @@ The surface receives only the effect: `Activated(key, action)`.
 
 **Who draws what** (CONTRACT.md "Who draws what on glass"; commandment 12):
 
-- **Hover and press are Hyalo's washes.** For each glass `Frame`, `nk-view` produces that pane's
-  `StateRegion`s (`nk-wayland::control_material`), with the wash and fade taken from the exported
-  glass tokens (`tokens/glass.json`, its `states`: hover 8 %, press, destructive hover and
-  press, 150 ms), as the old Tree's control recipe read them. A surface writes
-  no wash value. The bar's client-painted 8 % goes away when the bar is ported.
-- **The focus ring is content**, drawn by `nk-view`, as `nk-widgets` did (D8). It follows the
-  control's shape and spends no wash.
-- **Without the material protocol (D5)**, `nk-view` paints the same washes in the client, from
-  the same tokens: one fallback path, not one per surface.
-- **Off glass, the view paints them** (owner, 2026-11-12). Hyalo draws a wash only where there
-  is glass (`add_state_region` in `nidara-material-v1`), so a control with no glass `Frame` above it, a
-  row of a group, gets its hover, press and marked wash painted by `nk-view` under its content,
-  from the same tokens and with the same fade. It declares nothing to Hyalo and spends no
-  budget. This is not imitating the compositor: there is no glass there for it to draw on, and
-  the protocol is not to be extended for it.
-- **Glass is a property** (owner, 2026-11-27, #1195). Any component can be made of glass,
-  as it is: `nk::Button::new(…).glass()`, `nk::PasswordEntry::new(…).glass()`, a row. The kit
-  puts a pane in the component's own shape under it when it expands the tree (key
-  `<key>/glass`, presentational, taking the component's place in its stack: grow, width,
-  height); the component sees `Read::is_glass()` and stops painting its rest (fill, border:
-  the glass is that), its hover and press are Hyalo's states on that glass, and its focus ring
-  follows the same outline, because there is one. A part inside it (`Read::over_glass()`, a
-  field's submit button) takes Hyalo's states too. A default button keeps its accent fill on
-  the glass. Wrapping a control in a glass `Frame` by hand to get glass is the mistake this replaces:
-  two outlines, and the ring on the inner one. A glass `Frame` is for a card that holds things.
+- **On glass, hover, press and any fill are asked of Hyalo; off glass the view paints them**, from
+  the same tokens (`tokens/glass.json`, its `states`) and with the same fade. The rules, glass as
+  a property of a component and glass over the window's own content are in
+  [GLASS.md](GLASS.md).
+- **The focus ring is content**, drawn by `nk-view`. It follows the control's shape.
 - **Disabled is content.** An enabled-`false` control that has an action draws its text and
   glyphs in `--nidara-text-disabled`. One with no action is a marker (the NC's today), drawn as
   it is.
@@ -3184,9 +3164,8 @@ with a click. Offline and without tiles. The gallery's Map page shows it.
 - **Names** are written the largest area first, at the middle of the area's widest part (found
   from the outline: the centre of the bounds can be at sea), only where they fit, meet no other
   and do not lie over a neighbour. The pointed area is named in the corner.
-- **Colours and measures** are `toolkit/tokens/map.json`. The buttons and names lie on a plate
-  the map paints, not on glass: the map is the window's own content, and Hyalo's glass lies
-  under all of that.
+- **Colours and measures** are `toolkit/tokens/map.json`. The buttons are glass over the map
+  (`.over_content()`, GLASS.md); the names lie on a plate the map paints.
 - A component that moves by itself uses `Input::now` and `Input::reduced` from `arrange`, and
   asks for the next step with `effects.redraw`.
 

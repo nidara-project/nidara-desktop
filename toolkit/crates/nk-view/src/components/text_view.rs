@@ -545,6 +545,9 @@ impl Component for Document {
         };
         n.text = Some(editable::text_info(e, origin(cx, s), lines));
     }
+    fn glass(&self, cx: &Read<'_>) -> Glass {
+        super::editable::chrome_glass(cx)
+    }
     fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
         if phase != PaintPhase::Under {
             return;

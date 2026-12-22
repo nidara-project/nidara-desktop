@@ -305,6 +305,14 @@ pub struct ViewState {
     /// A pane drawn on a layer of its own over the surface (`lift`): a window's sidebar,
     /// whose glass must show the page under it.
     lifted: Option<Key>,
+    /// All of the view lies on the glass of its surface (`set_on_glass`).
+    on_glass: bool,
+    /// The panes over the surface's own content that the host put on layers.
+    over: HashSet<Key>,
+    /// Their glass and washes, in each layer's coordinates (`frame` sets them).
+    over_glass: Vec<(Key, Declaration)>,
+    /// The washes on such panes the view paints itself, no layer to be had.
+    over_painted: HashMap<Key, Vec<StateRegion>>,
     capture: Option<PointerCapture>,
     host_requests: Vec<HostRequest>,
     clicks: u8,
@@ -313,6 +321,9 @@ pub struct ViewState {
     /// Semantic item targets retain their owner key, component identity and value.
     options: HashMap<NodeId, (Key, std::any::TypeId, Value)>,
 }
+
+/// The room round a pane on a layer of its own for a focus ring outside it.
+const OVER_ROOM: f64 = 8.;
 
 impl ViewState {
     /// `id_base`: where this view's region ids start, so they never meet the surface's
@@ -369,6 +380,10 @@ impl ViewState {
             slides: true,
             whole: false,
             lifted: None,
+            on_glass: false,
+            over: HashSet::new(),
+            over_glass: vec![],
+            over_painted: HashMap::new(),
             capture: None,
             host_requests: Vec::new(),
             clicks: 1,
@@ -387,6 +402,11 @@ impl ViewState {
     /// layer's pointer on in window coordinates.
     pub fn lift(&mut self, key: Option<Key>) {
         self.lifted = key;
+    }
+    /// Says the whole surface is one glass its host declares (a menu's, a popover's): what
+    /// its controls ask of the glass comes in `frame`'s states, for that glass.
+    pub fn set_on_glass(&mut self, on: bool) {
+        self.on_glass = on;
     }
     fn lifted_root(&self) -> Option<usize> {
         let key = self.lifted.as_ref()?;
@@ -433,7 +453,11 @@ impl ViewState {
     /// back in the layer's coordinates.
     pub fn lift_out(&self, frame: &mut Declaration) -> Option<Declaration> {
         let root = self.lifted_root()?;
-        let o = self.lifted_rect()?;
+        Some(self.take_out(root, self.lifted_rect()?, frame))
+    }
+    /// The glass and washes of the pane `root` and what it holds, out of `frame` and into
+    /// the coordinates of a layer at `o`.
+    fn take_out(&self, root: usize, o: Rect, frame: &mut Declaration) -> Declaration {
         let keys: HashSet<&Key> = (0..self.placed.len())
             .filter(|&i| self.under(i, root))
             .map(|i| &self.placed[i].key)
@@ -452,7 +476,7 @@ impl ViewState {
             .into_iter()
             .partition(|s| ids.contains(&s.id));
         frame.states = kept;
-        Some(Declaration {
+        Declaration {
             panes: panes
                 .into_iter()
                 .map(|mut p| {
@@ -470,7 +494,71 @@ impl ViewState {
                     s
                 })
                 .collect(),
+        }
+    }
+
+    /// The panes over the surface's own content that show now, for the host to put on layers.
+    pub(crate) fn over_panes(&self) -> Vec<Key> {
+        let sidebar = self.lifted_root();
+        (0..self.placed.len())
+            .filter(|&i| {
+                let p = &self.placed[i];
+                p.over
+                    && p.alpha > 0.
+                    && self.shown(i)
+                    && !sidebar.is_some_and(|root| self.under(i, root))
+            })
+            .map(|i| self.placed[i].key.clone())
+            .collect()
+    }
+    /// Which of them are on layers.
+    pub(crate) fn set_over(&mut self, keys: HashSet<Key>) {
+        self.over = keys;
+    }
+    pub(crate) fn over_glass(&self, key: &Key) -> Option<&Declaration> {
+        self.over_glass
+            .iter()
+            .find(|(k, _)| k == key)
+            .map(|(_, d)| d)
+    }
+    /// The place of such a pane's layer in the surface, with room for a focus ring, and what
+    /// of it may show.
+    pub(crate) fn over_rect(&self, key: &Key) -> Option<(Rect, Option<Rect>)> {
+        let p = &self.placed[self.index(key)?];
+        let r = p.rect;
+        let (x, y) = ((r[0] - OVER_ROOM).floor(), (r[1] - OVER_ROOM).floor());
+        let right = (r[0] + r[2] + OVER_ROOM).ceil();
+        let bottom = (r[1] + r[3] + OVER_ROOM).ceil();
+        Some(([x, y, right - x, bottom - y], p.clip))
+    }
+    /// The pane on a layer that node `i` is drawn with. None: the surface.
+    fn layer_of(&self, i: usize) -> Option<usize> {
+        let sidebar = self.lifted_root();
+        std::iter::successors(Some(i), |&j| self.placed[j].parent).find(|&j| {
+            let p = &self.placed[j];
+            Some(j) == sidebar || (p.over && self.over.contains(&p.key))
         })
+    }
+    /// Takes the glass over the surface's own content out of the surface's.
+    fn split_over(&mut self, frame: &mut Declaration) {
+        self.over_glass.clear();
+        self.over_painted.clear();
+        let sidebar = self.lifted_root();
+        for i in 0..self.placed.len() {
+            if !self.placed[i].over || sidebar.is_some_and(|root| self.under(i, root)) {
+                continue;
+            }
+            let key = self.placed[i].key.clone();
+            if self.over.contains(&key) {
+                if let Some((rect, _)) = self.over_rect(&key) {
+                    let glass = self.take_out(i, rect, frame);
+                    self.over_glass.push((key, glass));
+                }
+            } else {
+                let glass = self.take_out(i, [0.; 4], frame);
+                self.over_painted.insert(key, glass.states);
+            }
+        }
     }
 
     /// Enable measurement clocks for explicit CPU probes; normal layout leaves them off.
@@ -1137,6 +1225,7 @@ impl ViewState {
             clicks: self.clicks,
             owns_mark: self.holds_mark(i),
             fading: self.fading.contains_key(&p.key),
+            on_glass: self.on_glass,
             state: self.components.get(&p.key),
             placed: &self.placed,
             text: &self.text,
@@ -1207,6 +1296,7 @@ impl ViewState {
             clicks: self.clicks,
             owns_mark,
             fading: self.fading.contains_key(&key),
+            on_glass: self.on_glass,
             state: None,
             placed: &self.placed,
             text: &self.text,
@@ -2579,8 +2669,7 @@ impl ViewState {
             })
             .collect();
         // (priority, pane, control, wash); priority 4 is rest.
-        type Lit = (u8, Option<usize>, usize, [f64; 4], Option<[f64; 6]>);
-        let mut regions: Vec<Lit> = vec![];
+        let mut regions: Vec<(u8, Option<usize>, usize, [f64; 4])> = vec![];
         for i in self.controls().collect::<Vec<_>>() {
             if !self.shown(i)
                 || !self.placed[i]
@@ -2589,24 +2678,28 @@ impl ViewState {
             {
                 continue;
             }
-            let Some(((priority, wash), levels)) = self.placed[i].part().and_then(|p| {
+            let Some((priority, wash)) = self.placed[i].part().and_then(|p| {
                 let read = self.context(i);
                 let glass = p.component().glass(&Read {
                     look: tokens.with_types(read.look.types),
                     ..read
                 });
-                glass.lit.map(|lit| (lit, glass.levels))
+                glass.lit
             }) else {
                 continue;
             };
-            regions.push((priority, self.placed[i].pane, i, wash, levels));
+            regions.push((priority, self.placed[i].pane, i, wash));
         }
         regions.sort_by_key(|r| r.0);
         let mut spent: HashMap<Option<usize>, usize> = HashMap::new();
         let mut dropped = 0;
         let mut over = None;
+        let on_glass = self.on_glass;
         // Hyalo's budget is per pane of glass; what is off glass the view paints, unbudgeted.
-        for r in regions.iter_mut().filter(|r| r.0 < 4 && r.1.is_some()) {
+        for r in regions
+            .iter_mut()
+            .filter(|r| r.0 < 4 && (r.1.is_some() || on_glass))
+        {
             let n = spent.entry(r.1).or_default();
             if *n >= crate::Frame::BUDGET {
                 r.3[3] = 0.;
@@ -2627,7 +2720,7 @@ impl ViewState {
         let mut states = vec![];
         let mut lit = HashSet::new();
         self.painted.clear();
-        for (_, pane, i, wash, levels) in regions {
+        for (_, pane, i, wash) in regions {
             let key = self.placed[i].key.clone();
             if wash[3] > 0. {
                 lit.insert(key.clone());
@@ -2641,10 +2734,14 @@ impl ViewState {
                 .part()
                 .map(|p| p.component().corner())
                 .unwrap_or(crate::Corner::Pill);
-            if pane.is_none() {
+            // A field that frames its editor has that frame's corner.
+            let radius = self.placed[i]
+                .part()
+                .and_then(|p| p.component().editor_radius(self.context(i).look, r))
+                .unwrap_or_else(|| corner.of(r[2], r[3], &tokens.radii));
+            if pane.is_none() && !on_glass {
                 if wash[3] > 0. {
-                    self.painted
-                        .insert(i, (r, corner.of(r[2], r[3], &tokens.radii), wash));
+                    self.painted.insert(i, (r, radius, wash));
                 }
                 continue;
             }
@@ -2656,14 +2753,16 @@ impl ViewState {
                     width: r[2],
                     height: r[3],
                 },
-                radius: corner.of(r[2], r[3], &tokens.radii),
+                radius,
                 wash,
-                levels: levels.or_else(|| washes.levels_of(wash)),
+                levels: washes.levels_of(wash),
                 fade_ms: washes.fade_ms,
             });
         }
         self.lit = lit;
-        Declaration { panes, states }
+        let mut frame = Declaration { panes, states };
+        self.split_over(&mut frame);
+        frame
     }
 
     /// The semantic tree: `root` holds a panel per pane and, in tree order, each control (by
@@ -3056,7 +3155,7 @@ impl ViewState {
         icons: &mut dyn FnMut(&str, f64) -> Option<std::sync::Arc<nk_icons::Icon>>,
         fallback: Option<&Declaration>,
     ) -> Result<(), String> {
-        self.paint_part(canvas, look, icons, fallback, false, None)
+        self.paint_part(canvas, look, icons, fallback, None, None)
     }
     /// What `paint` leaves out: the lifted pane and what it holds, in window coordinates, for
     /// a canvas whose origin is the layer's (`Canvas::at` with `lifted_rect`).
@@ -3066,7 +3165,23 @@ impl ViewState {
         look: ComponentContext<'_>,
         icons: &mut dyn FnMut(&str, f64) -> Option<std::sync::Arc<nk_icons::Icon>>,
     ) -> Result<(), String> {
-        self.paint_part(canvas, look, icons, None, true, None)
+        let Some(root) = self.lifted_root() else {
+            return Ok(());
+        };
+        self.paint_part(canvas, look, icons, None, Some(root), None)
+    }
+    /// The pane `key` over the surface's own content, for its layer.
+    pub(crate) fn paint_over(
+        &self,
+        key: &Key,
+        canvas: &mut Canvas,
+        look: ComponentContext<'_>,
+        icons: &mut dyn FnMut(&str, f64) -> Option<std::sync::Arc<nk_icons::Icon>>,
+    ) -> Result<(), String> {
+        let Some(root) = self.index(key) else {
+            return Ok(());
+        };
+        self.paint_part(canvas, look, icons, None, Some(root), None)
     }
     /// `paint`, with the pictures and application icons `glyphs` holds as well as its
     /// interface glyphs.
@@ -3078,13 +3193,21 @@ impl ViewState {
         fallback: Option<&Declaration>,
         lifted: bool,
     ) -> Result<(), String> {
+        let layer = if lifted {
+            let Some(root) = self.lifted_root() else {
+                return Ok(());
+            };
+            Some(root)
+        } else {
+            None
+        };
         let mut app_icons = glyphs.clone();
         self.paint_part(
             canvas,
             look,
             &mut |n, s| glyphs.get(n, s),
             fallback,
-            lifted,
+            layer,
             Some(&mut app_icons),
         )
     }
@@ -3148,15 +3271,11 @@ impl ViewState {
         look: ComponentContext<'_>,
         icons: &mut dyn FnMut(&str, f64) -> Option<std::sync::Arc<nk_icons::Icon>>,
         fallback: Option<&Declaration>,
-        lifted: bool,
+        layer: Option<usize>,
         mut app_icons: Option<&mut crate::Glyphs>,
     ) -> Result<(), String> {
         let tokens = look.tokens;
-        let root = self.lifted_root();
-        let part = |i: usize| match root {
-            Some(r) => self.under(i, r) == lifted,
-            None => !lifted,
-        };
+        let part = |i: usize| self.layer_of(i) == layer;
         if let Some(frame) = fallback {
             for s in frame.states.iter().filter(|s| s.wash[3] > 0.) {
                 let c = nk_render::Color::new([
@@ -3316,6 +3435,21 @@ impl ViewState {
                 continue;
             }
             match &p.what {
+                What::Pane(corner) if p.over && layer.is_none() => {
+                    // Glass over the surface's own content with no layer to be had: a ground
+                    // that hides it, as a menu's without the compositor's glass, and its washes.
+                    let m = &tokens.dropdown.menu;
+                    let r = corner.of(p.rect[2], p.rect[3], &tokens.radii);
+                    canvas.clip(rect(&visible));
+                    canvas.rounded_rect(rect(&p.rect), r, ink(m.background));
+                    canvas.rounded_ring(rect(&p.rect), r, m.border, ink(m.border_color));
+                    for s in self.over_painted.get(&p.key).into_iter().flatten() {
+                        let b = [s.bounds.x, s.bounds.y, s.bounds.width, s.bounds.height];
+                        let wash = nk_render::Color::new(s.wash.map(|v| v as f32));
+                        canvas.rounded_rect(rect(&b), s.radius, ink(wash));
+                    }
+                    canvas.pop_clip();
+                }
                 What::Frame(corner) => {
                     // A frame without glass: its background, and its border inside its edge.
                     let f = &tokens.frame;

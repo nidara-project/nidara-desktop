@@ -55,6 +55,14 @@ impl Component for Link {
             .down(crate::Align::Center)
             .margin_px(b.link_padding.0, b.link_padding.1)
     }
+    fn glass(&self, cx: &Read<'_>) -> Glass {
+        let i = cx.interaction;
+        if !cx.over_glass() || !i.enabled || !(i.hover || i.pressed) {
+            return Glass::default();
+        }
+        let b = &cx.look.tokens.button;
+        super::menu_row::tinted(1, if i.pressed { b.pressed } else { b.hover })
+    }
     fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
         if phase != PaintPhase::Under {
             return;
@@ -72,7 +80,10 @@ impl Component for Link {
             .and_then(|(key, _)| cx.read.text.baseline(key));
         let text = cx.look.tokens.look.primary;
         cx.canvas.clip(rect(&visible));
-        if interaction.enabled && (interaction.pressed || interaction.hover) {
+        if !cx.read.over_glass()
+            && interaction.enabled
+            && (interaction.pressed || interaction.hover)
+        {
             let tone = if interaction.pressed {
                 b.pressed
             } else {

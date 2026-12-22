@@ -152,6 +152,10 @@ impl Surface {
         layer.pending = true;
         Ok(())
     }
+    /// Whether the compositor paints glass for its surfaces.
+    pub fn supports_material(&self) -> bool {
+        self.materials.is_some()
+    }
     pub fn supports_layers(&self) -> bool {
         self.layers_manager.is_some()
             && self.subcompositor.is_some()
@@ -224,6 +228,14 @@ impl Surface {
             self.pointer_layer = None;
             self.pointer_inside = false;
         }
+        Ok(())
+    }
+    /// Puts a layer just under another of the same window; a new one starts on top.
+    pub fn place_layer_below(&mut self, id: LayerId, other: LayerId) -> Result<()> {
+        let sibling = self.layer(other)?.surface.clone();
+        let layer = self.layer(id)?;
+        layer.subsurface.place_below(&sibling);
+        layer.pending = true;
         Ok(())
     }
     pub fn set_layer_size(&mut self, id: LayerId, size: (u32, u32)) -> Result<()> {

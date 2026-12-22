@@ -50,13 +50,22 @@ impl Component for PopoverButton {
             .is_some()
             .then_some(if glyph { t.arrow_color } else { t.text })
     }
+    fn glass(&self, cx: &Read<'_>) -> Glass {
+        if self.label.is_none() {
+            return Glass::default();
+        }
+        super::dropdown::trigger_glass(cx)
+    }
     fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
         if phase == PaintPhase::Under && self.label.is_some() {
             super::dropdown::trigger_fill(cx);
         }
     }
     fn corner(&self) -> Corner {
-        Corner::Pill
+        match self.label {
+            Some(_) => super::dropdown::TRIGGER_CORNER,
+            None => Corner::Pill,
+        }
     }
     fn state(&self) -> Option<Box<dyn Any>> {
         Some(Box::<State>::default())

@@ -153,6 +153,12 @@ impl Component for Dropdown {
             });
         }
     }
+    fn corner(&self) -> Corner {
+        TRIGGER_CORNER
+    }
+    fn glass(&self, cx: &Read<'_>) -> Glass {
+        trigger_glass(cx)
+    }
     fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
         if phase == PaintPhase::Under {
             trigger_fill(cx);
@@ -186,8 +192,10 @@ pub(super) fn trigger(cx: &Build<'_>, label: String, room: Vec<String>) -> Node 
     .margin_px(vertical, horizontal)
 }
 
-/// The field they both draw behind it.
-pub(super) fn trigger_fill(cx: &mut Paint<'_>) {
+/// The corner of a trigger's field: `dropdown.trigger`'s `radius`.
+pub(super) const TRIGGER_CORNER: Corner = Corner::Token(crate::Radius::Sm);
+/// The fill of the field behind it, as it answers the pointer.
+fn trigger_colour(cx: &Read<'_>) -> Color {
     let t = &cx.look.tokens.dropdown.trigger;
     let i = cx.interaction;
     let fill = if i.enabled && i.pressed {
@@ -202,6 +210,24 @@ pub(super) fn trigger_fill(cx: &mut Paint<'_>) {
     } else {
         t.disabled_opacity as f32
     };
+    fill.with_alpha(fill.components[3] * a)
+}
+/// That field on glass: a glass of its colour, asked of Hyalo.
+pub(super) fn trigger_glass(cx: &Read<'_>) -> Glass {
+    if !cx.over_glass() {
+        return Glass::default();
+    }
+    let i = cx.interaction;
+    let priority = if i.pressed || i.hover { 1 } else { 3 };
+    super::menu_row::tinted(priority, trigger_colour(cx))
+}
+/// Off glass, drawn behind it.
+pub(super) fn trigger_fill(cx: &mut Paint<'_>) {
+    if cx.read.over_glass() {
+        return;
+    }
+    let t = &cx.look.tokens.dropdown.trigger;
+    let fill = cx.ink(trigger_colour(&cx.read));
     let (r, b) = (cx.rect, t.border);
     let inner = [
         r[0] + b,
@@ -210,11 +236,8 @@ pub(super) fn trigger_fill(cx: &mut Paint<'_>) {
         (r[3] - 2. * b).max(0.),
     ];
     cx.canvas.clip(rect(&cx.visible));
-    cx.canvas.rounded_rect(
-        rect(&inner),
-        (t.radius - b).max(0.),
-        cx.ink(fill.with_alpha(fill.components[3] * a)),
-    );
+    cx.canvas
+        .rounded_rect(rect(&inner), (t.radius - b).max(0.), fill);
     cx.canvas.pop_clip();
 }
 

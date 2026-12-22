@@ -985,9 +985,10 @@ controls and Hyalo's own window controls on the same paths:
   (same id, after it) gives the glass's own levels inside it, `c → lift + (gain − lift)·c` per
   channel, so the backdrop keeps its detail and the ink stays the glass's — close's red is a red
   glass (lift ≈ 0.30/0.04/0.05, gain 1/0.42/0.44, picked over five backdrops), lighter over a
-  light header, deep over a dark one. Without levels the region is its colour at opacity a —
-  which is the same formula with lift = gain = the colour (`material::tone_of`), so a neutral
-  white wash at a IS lift a, gain 1; what a wash cannot do is a slope per channel, the tint. Its
+  light header, deep over a dark one. Without levels Hyalo takes them from
+  the region's colour and strength (`material::tone_of`, `TINT_DARKER`, `TINT_LIGHTER`): at full
+  strength a glass of that colour, never the colour itself, so no client can cover the glass; a
+  faint neutral hover is the change it always was. The rules: `toolkit/GLASS.md`. With levels, its
   a > 0 then only says the state is on; turning off it fades keeping its levels.
 - **Easing** (`material::Presenting`, in `Current`): each answer by shape index, each wash by id.
   A first answer and a new id show at once; a change eases linearly over `settle_ms` / `fade_ms`

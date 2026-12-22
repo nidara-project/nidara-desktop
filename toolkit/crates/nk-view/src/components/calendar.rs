@@ -45,6 +45,17 @@ impl Component for Day {
             least: (side, side),
         }
     }
+    fn glass(&self, cx: &Read<'_>) -> Glass {
+        if self.button.selected {
+            return self.button.glass(cx);
+        }
+        let i = cx.interaction;
+        if !cx.over_glass() || !i.enabled || !(i.hover || i.pressed) {
+            return Glass::default();
+        }
+        let b = &cx.look.tokens.button;
+        super::menu_row::tinted(1, if i.pressed { b.pressed } else { b.hover })
+    }
     fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
         // A month is read as a table of numbers: only the chosen day is filled, and another
         // one while the pointer is on it.
@@ -52,7 +63,11 @@ impl Component for Day {
             return self.button.paint(cx, phase);
         }
         let i = cx.interaction;
-        if phase == PaintPhase::Under && i.enabled && (i.hover || i.pressed) {
+        if phase == PaintPhase::Under
+            && !cx.read.over_glass()
+            && i.enabled
+            && (i.hover || i.pressed)
+        {
             let b = &cx.look.tokens.button;
             let radius = cx.corner.of(cx.rect[2], cx.rect[3], &cx.look.tokens.radii);
             let fill = cx.ink(if i.pressed { b.pressed } else { b.hover });

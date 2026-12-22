@@ -735,15 +735,18 @@ impl Component for MapFrame {
                 .tooltip(name)
         };
         let l = &self.labels;
-        let tools = Node::drawing(
-            k("tools"),
-            Part::MapTools(MapTools {
-                tools: vec![
-                    tool("zoom-in", &l.zoom_in, MapMove::ZoomIn),
-                    tool("zoom-out", &l.zoom_out, MapMove::ZoomOut),
-                    tool("world", &l.world, MapMove::World),
-                ],
-            }),
+        // Controls over content: one piece of glass over the map, as a toolbar's.
+        let plate = |part: &str, tools: Vec<Node>| {
+            let column = Node::column(k(&format!("{part}/column")), tools);
+            Node::pane(k(part), Corner::Token(Radius::Sm), column).over_content()
+        };
+        let tools = plate(
+            "tools",
+            vec![
+                tool("zoom-in", &l.zoom_in, MapMove::ZoomIn),
+                tool("zoom-out", &l.zoom_out, MapMove::ZoomOut),
+                tool("world", &l.world, MapMove::World),
+            ],
         )
         .margin_px(t.inset, t.inset);
         let map = Node::overlay(cx.key("map"), area).layer(
@@ -766,41 +769,8 @@ impl Component for MapFrame {
             .description(back.text.clone())
             .pointer_only()
             .tooltip(back.name.clone());
-        let plate = Node::drawing(
-            k("back/plate"),
-            Part::MapTools(MapTools {
-                tools: vec![button],
-            }),
-        )
-        .margin_px(t.inset, t.inset);
-        map.layer(Align::Start, Align::End, crate::Padding::default(), plate)
-    }
-}
-
-/// The plate the buttons share.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct MapTools {
-    pub tools: Vec<Node>,
-}
-impl Component for MapTools {
-    fn contains_controls(&self) -> bool {
-        true
-    }
-    fn body(&self, cx: &Build<'_>) -> Node {
-        Node::column(cx.key("column"), self.tools.clone())
-    }
-    fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
-        if phase == PaintPhase::Under {
-            let r = cx.rect;
-            let radius = Corner::Token(Radius::Sm).of(r[2], r[3], &cx.look.tokens.radii);
-            let t = cx.look.tokens.map;
-            let (plate, edge) = (cx.ink(t.plate), cx.ink(t.plate_edge));
-            cx.canvas.clip(rect(&cx.visible));
-            cx.canvas.rounded_rect(rect(&r), radius, plate);
-            cx.canvas
-                .rounded_ring(rect(&r), radius, t.plate_edge_width, edge);
-            cx.canvas.pop_clip();
-        }
+        let back = plate("back/plate", vec![button]).margin_px(t.inset, t.inset);
+        map.layer(Align::Start, Align::End, crate::Padding::default(), back)
     }
 }
 
@@ -856,15 +826,8 @@ impl Component for MapTool {
             request: Request::Map(self.step),
         });
     }
-    fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
-        if phase != PaintPhase::Under || !cx.interaction.enabled {
-            return;
-        }
-        if cx.interaction.hover || cx.interaction.pressed {
-            let r = cx.rect;
-            let radius = self.corner().of(r[2], r[3], &cx.look.tokens.radii);
-            let wash = cx.ink(cx.look.tokens.button.hover);
-            cx.canvas.rounded_rect(rect(&r), radius, wash);
-        }
+    fn glass(&self, cx: &Read<'_>) -> Glass {
+        let washes = &cx.look.tokens.washes;
+        super::button::answer(cx, washes.hover, washes.press)
     }
 }

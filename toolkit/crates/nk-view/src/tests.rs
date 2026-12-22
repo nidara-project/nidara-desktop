@@ -8814,26 +8814,163 @@ fn a_component_scrolled_past_its_viewport_paints_nothing_outside_it() {
     }
 }
 
-/// The accent of a default button made of glass is the glass's own colour, asked of Hyalo.
+/// The accent of a default button made of glass is asked of Hyalo, never painted over it.
 #[test]
-fn a_default_glass_button_declares_its_accent_as_levels_of_the_glass() {
+fn a_default_glass_button_asks_the_glass_for_its_accent() {
     let view: Node = crate::Button::new("ok", "Save", "save", style(14.))
         .appearance(crate::ButtonAppearance::Default)
         .glass()
         .into();
     let mut s = laid(&view, (200., 60.), 1.);
     let tk = tokens();
-    let glass = tk.button.primary_glass;
+    let b = tk.button.primary;
     let at = |s: &mut ViewState| {
         let f = s.frame(&tk, Instant::now());
         assert_eq!(f.states.len(), 1);
-        assert!(f.states[0].wash[3] > 0.);
-        f.states[0].levels
+        f.states[0].wash
     };
-    assert_eq!(at(&mut s), Some(glass[0]));
+    let of = |c: nk_render::Color| c.components.map(f64::from);
+    assert_eq!(at(&mut s), of(b.background));
     let r = rect(&s, "ok");
     s.pointer_motion(r[0] + 4., r[1] + 4.);
-    assert_eq!(at(&mut s), Some(glass[1]));
+    assert_eq!(at(&mut s), of(b.hover));
     s.button(true, Instant::now());
-    assert_eq!(at(&mut s), Some(glass[2]));
+    assert_eq!(at(&mut s), of(b.pressed));
+}
+
+/// Whatever fills itself with a colour, on glass it asks Hyalo for it and paints none.
+#[test]
+fn on_glass_a_fill_is_asked_of_hyalo_and_never_painted() {
+    let button = |key: &str, a| -> Node {
+        crate::Button::new(key, "", "x", style(14.))
+            .appearance(a)
+            .into()
+    };
+    let parts: Vec<(&str, Node)> = vec![
+        ("normal", button("it", crate::ButtonAppearance::Normal)),
+        ("default", button("it", crate::ButtonAppearance::Default)),
+        ("red", button("it", crate::ButtonAppearance::Destructive)),
+        ("menu row", {
+            let mut n = Node::button("it", "", "x", style(14.));
+            let Kind::Control(c) = &mut n.kind else {
+                unreachable!()
+            };
+            c.part = Some(Box::new(crate::Part::MenuRow(crate::components::MenuRow {
+                label: String::new(),
+                selected: false,
+                mark: crate::components::RowMark::Action,
+            })));
+            n
+        }),
+    ];
+    let tk = tokens();
+    for (what, node) in parts {
+        let mut s = laid(&node.width(80.).height(40.), (80., 40.), 1.);
+        s.pointer_motion(40., 20.);
+        let middle = |s: &ViewState| {
+            let mut c = nk_render::Canvas::new(80, 40, 1.);
+            s.paint(&mut c, tk.with_types(&types()), &mut |_, _| None, None)
+                .unwrap();
+            c.finish()[(20 * 80 + 10) * 4 + 3]
+        };
+        assert!(s.frame(&tk, Instant::now()).states.is_empty(), "{what}");
+        assert!(middle(&s) > 0, "{what} paints itself off glass");
+        s.set_on_glass(true);
+        let f = s.frame(&tk, Instant::now());
+        assert_eq!(f.states.len(), 1, "{what}");
+        assert!(f.states[0].wash[3] > 0., "{what}");
+        assert_eq!(middle(&s), 0, "{what} lays a colour over the glass");
+    }
+}
+
+/// A pane over what its own surface draws goes to a layer of its own, with its glass and what
+/// is asked of it; without one the view paints it on a ground, so it never floats unseen.
+#[test]
+fn a_pane_over_content_has_a_layer_or_a_ground() {
+    let tk = tokens();
+    let look = tk.clone();
+    let press = Node::button("press", "", "x", style(14.));
+    let view = Node::overlay("w", Node::column("page", vec![]).width(200.).height(100.)).layer_at(
+        20.,
+        30.,
+        Node::pane("over", Corner::Fixed(8), press.width(60.).height(40.)).over_content(),
+    );
+    let mut s = laid(&view, (200., 100.), 1.);
+    s.pointer_motion(50., 50.);
+    let alpha = |s: &ViewState| {
+        let mut c = nk_render::Canvas::new(200, 100, 1.);
+        s.paint(&mut c, look.with_types(&types()), &mut |_, _| None, None)
+            .unwrap();
+        c.finish()[(50 * 200 + 30) * 4 + 3]
+    };
+    let key = Key::from("over");
+    assert_eq!(s.over_panes(), vec![key.clone()]);
+    let f = s.frame(&tk, Instant::now());
+    assert!(
+        f.panes.is_empty() && f.states.is_empty(),
+        "not the window's"
+    );
+    assert!(alpha(&s) > 0, "painted on a ground");
+    s.set_over([key.clone()].into());
+    let f = s.frame(&tk, Instant::now());
+    assert!(
+        f.panes.is_empty() && f.states.is_empty(),
+        "not the window's"
+    );
+    let (layer, _) = s.over_rect(&key).unwrap();
+    assert_eq!(layer, [12., 22., 76., 56.]);
+    let own = s.over_glass(&key).unwrap();
+    assert_eq!((own.panes[0].pane.x, own.panes[0].pane.y), (8., 8.));
+    assert_eq!(own.states.len(), 1, "the press is its layer's");
+    assert_eq!(alpha(&s), 0, "the window draws none of it");
+}
+
+/// A component that paints a fill of its own says what it does on glass (`over_glass`), or is
+/// here because what it paints is its content and not a colour on the glass.
+#[test]
+fn every_fill_of_a_component_answers_for_the_glass() {
+    let content = [
+        ("arrangement", "a drawing of the displays"),
+        ("badge", "a label's plate"),
+        ("capacity_bar", "a gauge"),
+        ("check", "its mark"),
+        ("color_plane", "the colours to choose from"),
+        ("count_badge", "a label's plate"),
+        ("cropper", "a picture and its frame"),
+        ("field", "the text's selection and caret"),
+        ("level_bar", "a gauge"),
+        ("long_list", "rows of a page's list, any number of them"),
+        ("map", "the map"),
+        ("paned", "the divider's line"),
+        ("password", "the caret and the hidden characters"),
+        ("picture", "a picture"),
+        ("picture_grid", "tiles of a page"),
+        ("progress_bar", "a gauge"),
+        ("shape", "a drawing"),
+        ("shortcut_hint", "a key's cap"),
+        ("slider", "a track and its thumb"),
+        ("surface", "washes the view hands it off glass only"),
+        ("swatch", "the colour to choose"),
+        ("switch", "a track and its thumb"),
+        ("tab_overview", "cards of a page"),
+        ("text_view", "the text's selection and caret"),
+        ("time_field", "the text's selection"),
+    ];
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/src/components");
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().is_none_or(|e| e != "rs") {
+            continue;
+        }
+        let name = path.file_stem().unwrap().to_string_lossy().into_owned();
+        let source = std::fs::read_to_string(&path).unwrap();
+        let fills = source.contains(".rounded_rect(") || source.contains("canvas.rect(");
+        let answers = source.contains("over_glass()");
+        let listed = content.iter().any(|(n, _)| *n == name);
+        assert!(
+            !fills || answers || listed,
+            "{name} paints a fill and never asks whether it lies on glass (toolkit/GLASS.md)"
+        );
+        assert!(!listed || (fills && !answers), "{name} needs no exception");
+    }
 }

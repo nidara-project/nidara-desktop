@@ -404,6 +404,8 @@ pub struct Placed {
     pub what: What,
     pub progress: Option<f64>,
     pub parent: Option<usize>,
+    /// A pane over what its own surface draws (`Node::over_content`).
+    pub over: bool,
     /// The nearest pane this node lies in.
     pub pane: Option<usize>,
     /// The nearest control this node lies in (itself for a control).
@@ -1264,6 +1266,7 @@ impl Layouter<'_> {
                 .map(|t| self.reveals.get(&n.key).copied().unwrap_or(t)),
             what,
             parent: ctx.parent,
+            over: matches!(&n.kind, Kind::Frame(p) if p.glass && p.over),
             pane: ctx.pane,
             control: if matches!(n.kind, Kind::Control(_)) {
                 Some(index)

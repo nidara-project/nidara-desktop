@@ -2,7 +2,7 @@
   "$comment": [
     "The map of the native toolkit (nk::Map, VIEW.md §43): areas of the world drawn from their outlines, moved and zoomed in place, with markers and three buttons over it. Proposed values; final values require owner live review.",
     "Default applies to every dark/reduceTransparency variant; variants override whole fields like list.json. Exported once as map in each components.json mode variant.",
-    "The colours lie over the window's own ground, by mode. plate is what the names of markers and the buttons lie on: over the map, so nearly solid. step and keyStep: how much a button or a key zooms, and the share of the map an arrow moves it. maxZoom: times the whole world's size."
+    "The colours lie over the window's own ground, by mode. plate is what the names of markers lie on: over the map, so nearly solid. The buttons are glass (GLASS.md). step and keyStep: how much a button or a key zooms, and the share of the map an arrow moves it. maxZoom: times the whole world's size."
   ],
   "default": {
     "minWidth": 240,

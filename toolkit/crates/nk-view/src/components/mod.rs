@@ -118,7 +118,7 @@ pub use level_bar::{LevelBar, LevelMarks};
 pub use link::Link;
 pub use map::{
     MapArea, MapBack, MapFrame, MapLabels, MapMarker, MapMove, MapPlace, MapShape, MapShapes,
-    MapTool, MapTools, MapView,
+    MapTool, MapView,
 };
 pub use painted::{DrawingAreaFrame, DrawingInput, Painted, Painter};
 pub use paned::Divider;
@@ -244,10 +244,9 @@ pub enum Membership {
 /// another selected wash or draw the focus ring through the mark.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Glass {
+    /// Its priority and the colour asked of the glass, at a strength: Hyalo makes it a glass of
+    /// that colour, never a colour laid over it.
     pub lit: Option<(u8, [f64; 4])>,
-    /// The state as levels of the glass itself (lift, then gain), when the wash is not one
-    /// of the shared ones, which carry their own.
-    pub levels: Option<[f64; 6]>,
 }
 /// Effects compose: a later host component can change a value, redraw and capture in one
 /// event. Input borrows only its own state and effects, never the whole ViewState.
@@ -649,7 +648,6 @@ pub enum Part {
     ControlArea(ControlArea),
     Map(MapFrame),
     MapArea(MapArea),
-    MapTools(MapTools),
     MapTool(MapTool),
     Initials(Initials),
     CapacityBar(CapacityBar),
@@ -737,7 +735,6 @@ impl Part {
             Self::ControlArea(c) => c,
             Self::Map(c) => c,
             Self::MapArea(c) => c,
-            Self::MapTools(c) => c,
             Self::MapTool(c) => c,
             Self::Initials(c) => c,
             Self::CapacityBar(c) => c,
