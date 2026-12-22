@@ -596,13 +596,11 @@ impl Users {
     }
 }
 
-/// A person's picture, or the default glyph.
+/// A person's picture, or their initials.
 fn avatar(key: &str, p: &Person, size: f64) -> Node {
-    let avatar = nk::Avatar::new(key, size);
-    match &p.picture {
-        Some(id) => avatar.picture(id.clone()).into(),
-        None => avatar.into(),
-    }
+    nk::Avatar::new(key, &p.name, size)
+        .picture(p.picture.as_ref())
+        .into()
 }
 
 fn label(key: &str, text: &str, types: &TypeScale, e: &Exports) -> Result<Node, String> {

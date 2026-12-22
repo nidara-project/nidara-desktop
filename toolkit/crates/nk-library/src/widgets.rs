@@ -413,56 +413,46 @@ impl ToastOverlay {
     }
 }
 widget!(
-    /// A person's picture, `size` across, cut to a circle (`Adw.Avatar`): the raster supplied
-    /// under `picture`'s identifier when there is one, the default avatar glyph when there is
-    /// not. Decoration to a reader: the name next to it, or the button it is in, says who.
+    /// A person (`Adw.Avatar`), `size` across: their picture cut to a circle, or, without one,
+    /// the initials of their name on a disc whose colour is the name's own and the same
+    /// everywhere. With no name yet, the default avatar glyph. Decoration to a reader: the name
+    /// next to it, or the button it is in, says who.
     Avatar
 );
 impl Avatar {
-    pub fn new(key: impl Into<Key>, size: f64) -> Self {
-        let mut node = Node::icon(key, AVATAR_GLYPH, size).presentational();
-        if let Kind::Icon(icon) = &mut node.kind {
-            icon.round = true;
-        }
-        Self(node)
+    pub fn new(key: impl Into<Key>, name: impl Into<String>, size: f64) -> Self {
+        Self(
+            Node::drawing(
+                key,
+                Part::custom(crate::components::Avatar {
+                    name: name.into(),
+                    size,
+                    picture: None,
+                    mark: false,
+                }),
+            )
+            .presentational(),
+        )
     }
-    /// The raster supplied to the surface under `id` (`Window::set_pictures`,
-    /// `Glyphs::set_pictures`); the default glyph while it is missing.
-    pub fn picture(mut self, id: impl Into<String>) -> Self {
-        if let Kind::Icon(icon) = &mut self.0.kind {
-            icon.name = id.into();
-            icon.picture = true;
-            icon.app_fallback = Some(AVATAR_GLYPH.into());
+    fn edit(mut self, f: impl FnOnce(&mut crate::components::Avatar)) -> Self {
+        if let Kind::Drawing(d) = &mut self.0.kind
+            && let Some(a) = d.part.as_custom_mut::<crate::components::Avatar>()
+        {
+            f(a);
         }
         self
+    }
+    /// Their picture, by the identifier the surface was supplied it under
+    /// (`Window::set_pictures`, `Glyphs::set_pictures`); none when they have none.
+    pub fn picture(self, id: Option<impl Into<String>>) -> Self {
+        self.edit(|a| a.picture = id.map(Into::into))
     }
     /// A dot on its lower right: something about the person shown on their picture (on the
     /// login screen, that their session is open). Say it to readers too.
-    pub fn mark(mut self, on: bool) -> Self {
-        if let Kind::Icon(icon) = &mut self.0.kind {
-            icon.mark = on;
-        }
-        self
+    pub fn mark(self, on: bool) -> Self {
+        self.edit(|a| a.mark = on)
     }
 }
-widget!(
-    /// A person with no picture (`Adw.Avatar`'s text): the initials of their name on a disc
-    /// `size` across, whose colour is the name's own and the same everywhere. With no name
-    /// yet, the default avatar glyph. Decoration to a reader, as `Avatar` is.
-    InitialsAvatar
-);
-impl InitialsAvatar {
-    pub fn new(key: impl Into<Key>, name: impl Into<String>, size: f64) -> Self {
-        Self(Node::drawing(
-            key,
-            Part::custom(crate::components::Initials {
-                name: name.into(),
-                size,
-            }),
-        ))
-    }
-}
-const AVATAR_GLYPH: &str = "nd-avatar-default";
 /// A picture framed for an avatar (GNOME Settings' crop area; AppKit's `IKPictureTaker`):
 /// the picture in a square, veiled outside the circle the avatar shows, moved by dragging it
 /// or with the arrows; under it the zoom slider, between the zoom glyphs. The app owns the

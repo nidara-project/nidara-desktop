@@ -102,10 +102,9 @@ pub use widgets::{
     DrawingArea, DropDown, Entry, Expander, FlowBox, Frame, Grid, Group, Image, Label, LevelBar,
     Link, ListBox, ListBoxOption, ListRow, ListView, MenuButton, MenuItem, MenuSeparator,
     NumberField, Overlay, PageDeck, Paned, PasswordEntry, Picture, PictureGrid, Placeholder,
-    PopoverButton, ProgressBar, ProgressIndicator, Revealer, Row, Scroll, SearchEntry,
-    SegmentedControl, Separator, Shape, ShortcutHint, Slider, SliderEnd, SliderRange, Spacer,
-    Spinner, Switch, Tab, TabCover, TabView, Table, TextView, TimeField, Widget, hand_over,
-    prelude,
+    PopoverButton, ProgressBar, Revealer, Row, Scroll, SearchEntry, SegmentedControl, Separator,
+    Shape, ShortcutHint, Slider, SliderEnd, SliderRange, Spacer, Spinner, Switch, Tab, TabCover,
+    TabView, Table, TextView, TimeField, Widget, hand_over, prelude,
 };
 pub use window::{Window, WindowContent, WindowStyle};
 mod window_appearance;

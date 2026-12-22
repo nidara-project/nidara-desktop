@@ -8,13 +8,13 @@ use nk_view::{Corner, Key, Kind, Node, Rect, Tokens, Value};
 use serde::{Deserialize, Serialize};
 use std::{any::Any, collections::HashMap};
 
+mod avatar;
 mod badge;
 mod capacity_bar;
 mod count_badge;
 mod cropper;
 mod empty_state;
 mod feedback;
-mod initials;
 pub(crate) mod map;
 mod swatch;
 mod swatches;
@@ -22,6 +22,7 @@ mod tab_overview;
 mod toast;
 mod window_chooser;
 
+pub use avatar::Avatar;
 pub use badge::Badge;
 #[cfg(test)]
 pub(crate) use capacity_bar::spans as capacity_spans;
@@ -30,7 +31,6 @@ pub use count_badge::CountBadge;
 pub use cropper::{Crop, CropArea, Cropper};
 pub use empty_state::{EmptyArt, EmptyState};
 pub use feedback::{FeedbackKind, InlineFeedback};
-pub use initials::Initials;
 pub use map::{
     MapArea, MapBack, MapFrame, MapLabels, MapMarker, MapPlace, MapShape, MapShapes, MapView,
 };

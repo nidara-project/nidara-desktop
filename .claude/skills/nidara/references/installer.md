@@ -143,7 +143,7 @@ After confirmation the helper repeats the inventory and compares it with the sna
 saw: path, identity, bytes, sector size and every partition. Any difference refuses before the
 first write.
 
-Account in `apps/installer/src/account.rs` shows the name's `nk::InitialsAvatar` and suggests login and host
+Account in `apps/installer/src/account.rs` shows the name's `nk::Avatar` and suggests login and host
 names until each is edited. Clearing an override resumes suggestions on the next edit.
 Start empty. Only accept `Value::Secret` from the two `PasswordEntry` fields.
 An empty or mismatched password blocks all routes forward. Below eight characters

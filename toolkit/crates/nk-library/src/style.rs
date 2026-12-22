@@ -615,7 +615,7 @@ impl NotificationStyle {
 
 /// What the pieces that tell something are measured by (`components.json` `status`, from
 /// `toolkit/tokens/status.json`): `nk::EmptyState` (VIEW.md §22), `nk::Toast` (§23),
-/// `nk::CapacityBar`, `nk::InitialsAvatar` and `nk::InlineFeedback`.
+/// `nk::CapacityBar`, `nk::Avatar` and `nk::InlineFeedback`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct NoticeStyle {
     pub empty_icon: f64,
@@ -644,7 +644,7 @@ pub struct NoticeStyle {
     pub capacity_hatch_width: f64,
     pub capacity_dot: f64,
     pub capacity_neutral: f64,
-    /// `nk::InitialsAvatar`: its text's and its glyph's size, over its own.
+    /// `nk::Avatar`: its text's and its glyph's size, over its own.
     pub avatar_text: f64,
     pub avatar_glyph: f64,
     /// `nk::InlineFeedback`: its glyph's size and gap, the most lines its words wrap to, and

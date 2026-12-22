@@ -257,7 +257,7 @@ pub fn marks_section(t: &TypeScale) -> Node {
                     "chooser/marks-note",
                     "Pieces placed over a picture the app draws, as the dock does on its \
                      icons: a dot under it and a ring around it (nk::Shape), a progress bar \
-                     along its foot (nk::ProgressBar) and a count in its corner \
+                     along its foot (nk::ProgressBar::over_picture) and a count in its corner \
                      (nk::CountBadge). Each is placed exactly where the app puts it, off \
                      the pixel grid if it must glide. nk::Shape::Line, a one-pixel line, is \
                      not shown: it is placed in pixels of the app's own surface. Each icon \
@@ -298,12 +298,7 @@ fn marks(t: &TypeScale) -> Node {
     .layer_in([20., 10., 64., 64.], icon("one"))
     .layer_in(
         [27.68, 60.6, 48.64, 5.76],
-        nk::ProgressBar {
-            value: 0.6,
-            thickness: 5.76,
-            ink: white(255),
-        }
-        .node("chooser/marks/progress"),
+        nk::ProgressBar::new("chooser/marks/progress", 0.6).over_picture(white(255)),
     )
     .layer_in(
         [49.5, 80., 5., 5.],

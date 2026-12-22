@@ -6,10 +6,7 @@
 //! (its permission store), not ours.
 use super::run::{Prompt, ask};
 use nk::assemblies::{Dialog, DialogAnswer, DialogButton};
-use nk::{
-    Activated, Align, CheckButton, Column, Image, Label, Node, Row, Space, Type, Value, Weight,
-    Widget, Window,
-};
+use nk::{Activated, CheckButton, Column, Image, Label, Node, Space, Type, Value, Weight, Window};
 use nk_platform::exports::Exports;
 use std::{
     collections::HashMap,
@@ -167,26 +164,8 @@ impl Prompt for Model {
             );
         }
         for (i, choice) in self.question.choices.iter().enumerate() {
-            // The box is the control and its label beside it, as a settings page's (§13.5).
             let key = format!("consent/choice/{i}");
-            rows.push(
-                Row::new(
-                    format!("consent/choice-row/{i}"),
-                    vec![
-                        CheckButton::new(key.clone(), choice.label.clone(), key, choice.on).into(),
-                        Label::new(
-                            format!("consent/choice-label/{i}"),
-                            choice.label.clone(),
-                            body.clone(),
-                        )
-                        .grow()
-                        .into(),
-                    ],
-                )
-                .gap(Space::S2)
-                .align(Align::Center)
-                .into(),
-            );
+            rows.push(CheckButton::new(key.clone(), choice.label.clone(), key, choice.on).into());
         }
         Column::new("consent", rows).gap(Space::S3).into()
     }

@@ -244,7 +244,7 @@ impl Screen<'_> {
     }
     fn progress(&self) -> Node {
         let s = self.status;
-        let bar = nk::ProgressIndicator::new("bar", s.fraction)
+        let bar = nk::ProgressBar::new("bar", s.fraction)
             .name(t("run.installing"))
             .value_text(percent(s));
         let metrics = nk::Row::new(

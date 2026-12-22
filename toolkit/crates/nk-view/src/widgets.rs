@@ -13,7 +13,7 @@ use crate::components::{
     ButtonAppearance, Disclosure, EditableField, ListSource, LongList, RowMark, Search,
     TableColumn, TableMode, TableSort, TableSource,
 };
-pub use crate::components::{ControlArea, ControlRange, ProgressBar, Shape, hand_over};
+pub use crate::components::{ControlArea, ControlRange, Shape, hand_over};
 use crate::tokens::Space;
 use crate::view::{
     Align, Cell, Corner, FixedState, Ink, Justify, Key, Kind, Node, Padding, Role,
@@ -1000,27 +1000,57 @@ impl Switch {
     control_setters!();
 }
 widget!(
-    /// A checkbox, or a radio of a group (`Gtk.CheckButton`). A group's radios go next to each
-    /// other: the arrows move the choice and Tab stops at the group once.
+    /// A checkbox, or a radio of a group (`Gtk.CheckButton`), with its text: a click on either
+    /// marks it. A group's radios go next to each other: the arrows move the choice and Tab
+    /// stops at the group once.
     CheckButton
 );
 impl CheckButton {
     pub fn new(
         key: impl Into<Key>,
-        name: impl Into<String>,
+        label: impl Into<String>,
         action: impl Into<String>,
         on: bool,
     ) -> Self {
-        Self(Node::check_control(key, name, action, on))
+        let label = label.into();
+        Self::labelled(Node::check_control(key, label.clone(), action, on), label)
     }
     /// One radio of a group; `action` is reported when it is chosen.
     pub fn radio(
         key: impl Into<Key>,
-        name: impl Into<String>,
+        label: impl Into<String>,
         action: impl Into<String>,
         chosen: bool,
     ) -> Self {
-        Self(Node::radio_control(key, name, action, chosen))
+        let label = label.into();
+        Self::labelled(
+            Node::radio_control(key, label.clone(), action, chosen),
+            label,
+        )
+    }
+    /// The mark, then the text beside its first line, no wider than they are: the room left in
+    /// the row does not answer.
+    fn labelled(mut node: Node, label: String) -> Self {
+        let key = node.key.0.clone();
+        if let Kind::Control(c) = &mut node.kind {
+            let mark = std::mem::replace(&mut *c.child, Node::spacer(""));
+            let text = Node::text(format!("{key}/label"), label, TypeStyle::BODY).lines(usize::MAX);
+            *c.child = Node::row(format!("{key}/content"), vec![mark, text])
+                .gap(Space::S2)
+                .align(Align::FirstLine);
+        }
+        Self(node.across(Align::Start))
+    }
+    /// Only the mark, for one whose text stands elsewhere (a table's column, a tile): the
+    /// label is then what a reader calls it.
+    pub fn mark_only(mut self) -> Self {
+        if let Kind::Control(c) = &mut self.0.kind
+            && let Kind::Stack(row) = &mut c.child.kind
+            && !row.children.is_empty()
+        {
+            *c.child = row.children.remove(0);
+        }
+        self
     }
     /// The checkbox's mark as drawn only.
     pub fn drawn(key: impl Into<Key>, on: bool) -> Self {
@@ -2352,7 +2382,6 @@ impl LevelBar {
                 marks: None,
                 name: None,
                 text: None,
-                progress: false,
             }),
         ))
     }
@@ -2402,24 +2431,48 @@ impl LevelBar {
     }
 }
 widget!(
-    /// How far a task has come, among a page's content (`Gtk.ProgressBar`,
-    /// `NSProgressIndicator`, SwiftUI's `ProgressView(value:)`): an installation, a copy. A
-    /// level bar whose fill is the accent and which a reader hears as progress. Over a picture
-    /// it is [ProgressBar] (VIEW.md §35).
-    ProgressIndicator
+    /// How far a task has come (`Gtk.ProgressBar`, `NSProgressIndicator`, SwiftUI's
+    /// `ProgressView(value:)`): an installation, a copy. It fills with the accent, and a reader
+    /// hears it as progress (VIEW.md §35). `.over_picture(ink)` is the same bar on an icon or a
+    /// photograph.
+    ProgressBar
 );
-impl ProgressIndicator {
+impl ProgressBar {
     /// `value` is the share done, 0..=1.
     pub fn new(key: impl Into<Key>, value: f64) -> Self {
-        Self(LevelBar::new(key, value).edit(|l| l.progress = true).0)
+        Self(Node::drawing(
+            key,
+            Part::ProgressBar(crate::components::ProgressBar {
+                value,
+                name: None,
+                text: None,
+                over: None,
+            }),
+        ))
+    }
+    fn edit(mut self, f: impl FnOnce(&mut crate::components::ProgressBar)) -> Self {
+        if let Kind::Drawing(d) = &mut self.0.kind
+            && let Part::ProgressBar(b) = d.part.as_mut()
+        {
+            f(b);
+        }
+        self
     }
     /// What a reader calls it, when no label beside it says what is under way.
     pub fn name(self, name: impl Into<String>) -> Self {
-        Self(LevelBar(self.0).name(name).0)
+        let name = name.into();
+        self.edit(|b| b.name = Some(name))
     }
     /// What a reader hears as its value ("Step 2 of 5"); by default its share, in percent.
     pub fn value_text(self, text: impl Into<String>) -> Self {
-        Self(LevelBar(self.0).value_text(text).0)
+        let text = text.into();
+        self.edit(|b| b.text = Some(text))
+    }
+    /// Over a picture (GTK's `.osd`): a dark rim keeps it readable on anything, `ink` fills it
+    /// and it is as thick as the rectangle it is placed in (`Overlay::layer_in`). Silent to a
+    /// reader: the control the picture belongs to says it.
+    pub fn over_picture(self, ink: [u8; 4]) -> Self {
+        Self(self.edit(|b| b.over = Some(ink)).0.presentational())
     }
 }
 widget!(

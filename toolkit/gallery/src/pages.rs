@@ -1167,45 +1167,26 @@ fn switches(m: &Model, t: &TypeScale) -> Vec<Node> {
     ]
 }
 
-/// A checkbox or a radio and its label (VIEW.md §13.5): the mark responds, the label names
-/// it and does not. `f` sets the mark's state for the samples.
-fn mark_row(key: &str, label: &str, mark: impl Into<Node>, t: &TypeScale) -> Node {
-    let mark = mark.into();
-    let enabled = !matches!(&mark.kind, nk::Kind::Control(c) if !c.enabled);
-    let text = nk::Label::new(
-        format!("{key}/text"),
-        label,
-        t.style(Type::Body, Weight::Regular),
-    )
-    .ink(if enabled { Ink::Primary } else { Ink::Disabled })
-    .grow();
-    nk::Row::new(key, vec![mark, text.into()])
-        .gap(Space::S2)
-        .align(Align::Center)
-        .padding(Padding::symmetric(Space::S2, Space::S2))
-        .into()
-}
-
 fn checks(m: &Model, t: &TypeScale) -> Vec<Node> {
     let states = |kind: &str, make: &dyn Fn(String, &str, bool) -> nk::CheckButton| {
-        let one =
-            |k: &str, label: &str, on: bool, f: &dyn Fn(nk::CheckButton) -> nk::CheckButton| {
-                let key = format!("{kind}/{k}");
-                mark_row(&key, label, f(make(format!("{key}/mark"), label, on)), t)
-            };
+        let one = |k: &str, label: &str, on: bool| make(format!("{kind}/{k}"), label, on);
         nk::Column::new(
             format!("{kind}/states"),
             vec![
-                one("off", "Off", false, &|n| n),
-                one("on", "On", true, &|n| n),
-                one("hover", "Hover", false, &|n| n.shown(FixedState::Hover)),
-                one("press", "Pressed", false, &|n| n.shown(FixedState::Press)),
-                one("focus", "Focus", true, &|n| n.shown(FixedState::Focus)),
-                one("disabled", "Disabled", false, &|n| n.enabled(false)),
-                one("disabled-on", "Disabled, on", true, &|n| n.enabled(false)),
+                one("off", "Off", false).into(),
+                one("on", "On", true).into(),
+                one("hover", "Hover", false).shown(FixedState::Hover).into(),
+                one("press", "Pressed", false)
+                    .shown(FixedState::Press)
+                    .into(),
+                one("focus", "Focus", true).shown(FixedState::Focus).into(),
+                one("disabled", "Disabled", false).enabled(false).into(),
+                one("disabled-on", "Disabled, on", true)
+                    .enabled(false)
+                    .into(),
             ],
         )
-        .gap(Space::S1)
+        .gap(Space::S4)
     };
     let checkbox =
         |key: String, label: &str, on: bool| nk::CheckButton::new(key, label, "noop", on);
@@ -1215,31 +1196,22 @@ fn checks(m: &Model, t: &TypeScale) -> Vec<Node> {
         .iter()
         .enumerate()
         .map(|(i, label)| {
-            mark_row(
-                &format!("ck/live/r{i}"),
-                label,
-                nk::CheckButton::radio(
-                    format!("ck/live/r{i}/mark"),
-                    *label,
-                    format!("choice:{i}"),
-                    m.choice == i,
-                )
-                .value(nk::Value::Index(i)),
-                t,
+            nk::CheckButton::radio(
+                format!("ck/live/r{i}"),
+                *label,
+                format!("choice:{i}"),
+                m.choice == i,
             )
+            .value(nk::Value::Index(i))
+            .into()
         })
         .collect();
     let live = nk::Column::new(
         "ck/live",
         vec![
-            mark_row(
-                "ck/live/check",
-                "Show hidden files",
-                nk::CheckButton::new("ck/live/check/mark", "Show hidden files", "check", m.check),
-                t,
-            ),
+            nk::CheckButton::new("ck/live/check", "Show hidden files", "check", m.check).into(),
             nk::Column::new("ck/live/group", group)
-                .gap(Space::S1)
+                .gap(Space::S3)
                 .into(),
             nk::Label::new(
                 "ck/live/said",
@@ -1248,17 +1220,31 @@ fn checks(m: &Model, t: &TypeScale) -> Vec<Node> {
                     if m.check { "shown" } else { "hidden" },
                     options[m.choice.min(options.len() - 1)]
                 ),
-                t.style(Type::Small, Weight::Regular),
+                nk::TypeStyle::SMALL,
             )
             .ink(Ink::Secondary)
             .into(),
         ],
     )
-    .gap(Space::S2);
+    .gap(Space::S4);
+    let alone = row(
+        "ck/alone",
+        vec![
+            nk::CheckButton::new("ck/alone/off", "Wi-Fi", "noop", false)
+                .mark_only()
+                .into(),
+            nk::CheckButton::new("ck/alone/on", "Bluetooth", "noop", true)
+                .mark_only()
+                .into(),
+            nk::CheckButton::radio("ck/alone/radio", "Automatic", "noop", true)
+                .mark_only()
+                .into(),
+        ],
+    );
     vec![
         section(
             "ck-check",
-            "Checkbox (only the box responds; the label does not)",
+            "Checkbox (a click on the box or on its text)",
             t,
             states("ck/c", &checkbox).into(),
         ),
@@ -1267,6 +1253,12 @@ fn checks(m: &Model, t: &TypeScale) -> Vec<Node> {
             "Radio (one Tab stop per group; the arrows move the choice)",
             t,
             states("ck/r", &radio).into(),
+        ),
+        section(
+            "ck-alone",
+            "Without text (its label is what a reader hears)",
+            t,
+            alone,
         ),
         section("ck-live", "Try it", t, live.into()),
     ]
@@ -1838,7 +1830,7 @@ fn capacity() -> Node {
 }
 
 /// `nk::LevelBar`: a level the app measures, in its normal, warning and critical fills, both
-/// ways (low is bad, high is bad), and `nk::ProgressIndicator`, how far a task has come.
+/// ways (low is bad, high is bad), and `nk::ProgressBar`, how far a task has come.
 fn levels(t: &TypeScale) -> Node {
     let level = |k: &str, caption: &str, bar: nk::LevelBar| {
         sample(&format!("st/level/{k}"), caption, t, bar.width(160.).into())
@@ -1889,7 +1881,7 @@ fn levels(t: &TypeScale) -> Node {
                         "st/level/progress",
                         "Progress 40%",
                         t,
-                        nk::ProgressIndicator::new("st/level/copying", 0.4)
+                        nk::ProgressBar::new("st/level/copying", 0.4)
                             .name("Copying")
                             .width(160.)
                             .into(),
@@ -2847,10 +2839,10 @@ fn icons(m: &Model, t: &TypeScale) -> Vec<Node> {
         "nd-system-shutdown",
     ];
     let sizes = [16., 20., 24., 32.];
-    let initials = |name: &str| {
-        let key = format!("i/initials/{name}");
+    let person = |name: &str| {
+        let key = format!("i/avatar/{name}");
         let shown = if name.is_empty() { "No name yet" } else { name };
-        let avatar = nk::InitialsAvatar::new(format!("{key}/avatar"), name, 48.);
+        let avatar = nk::Avatar::new(format!("{key}/avatar"), name, 48.);
         sample(&key, shown, t, avatar.into())
     };
     let rows = sizes
@@ -2903,33 +2895,46 @@ fn icons(m: &Model, t: &TypeScale) -> Vec<Node> {
         section("i-inks", "Inks", t, inks),
         section(
             "i-avatars",
-            "Avatar: without a picture, with the mark, and with a name's initials",
+            "Avatar: the picture or, without one, the name's initials; with the mark",
             t,
             row(
                 "i/avatars",
                 vec![
                     sample(
-                        "i/avatar/plain",
+                        "i/avatar/large",
                         "80 px",
                         t,
-                        nk::Avatar::new("i/avatar/80", 80.).into(),
+                        nk::Avatar::new("i/avatar/80", "Ada Lovelace", 80.).into(),
                     ),
                     sample(
-                        "i/avatar/small",
-                        "48 px",
+                        "i/avatar/picture",
+                        "Picture",
                         t,
-                        nk::Avatar::new("i/avatar/48", 48.).into(),
+                        nk::Avatar::new("i/avatar/pic", "Ada Lovelace", 48.)
+                            .picture(Some(AVATAR_ID))
+                            .into(),
                     ),
                     sample(
                         "i/avatar/mark",
                         "Marked",
                         t,
-                        nk::Avatar::new("i/avatar/marked", 48.).mark(true).into(),
+                        nk::Avatar::new("i/avatar/marked", "Ada Lovelace", 48.)
+                            .picture(Some(AVATAR_ID))
+                            .mark(true)
+                            .into(),
                     ),
-                    initials("Ada Lovelace"),
-                    initials("Grace Hopper"),
-                    initials("山田 太郎"),
-                    initials(""),
+                    sample(
+                        "i/avatar/mark-initials",
+                        "Marked, no picture",
+                        t,
+                        nk::Avatar::new("i/avatar/marked-initials", "Ada Lovelace", 48.)
+                            .mark(true)
+                            .into(),
+                    ),
+                    person("Ada Lovelace"),
+                    person("Grace Hopper"),
+                    person("山田 太郎"),
+                    person(""),
                 ],
             ),
         ),
@@ -2961,8 +2966,8 @@ fn icons(m: &Model, t: &TypeScale) -> Vec<Node> {
                                     m.crop.side, m.crop.x, m.crop.y
                                 ),
                                 t,
-                                nk::Avatar::new("i/cropper/avatar/pic", 96.)
-                                    .picture(AVATAR_ID)
+                                nk::Avatar::new("i/cropper/avatar/pic", "", 96.)
+                                    .picture(Some(AVATAR_ID))
                                     .into(),
                             ),
                         ],

@@ -67,7 +67,7 @@ pub enum Role {
     Link,
     /// A level within a range, read only: carries `Node::value` (`nk::LevelBar`).
     LevelBar,
-    /// How far a task has come, read only: carries `Node::value` (`nk::ProgressIndicator`).
+    /// How far a task has come, read only: carries `Node::value` (`nk::ProgressBar`).
     ProgressBar,
     /// A row of commands (`nk::ActionBar`).
     ToolBar,

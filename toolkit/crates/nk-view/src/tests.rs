@@ -3762,6 +3762,44 @@ fn a_checkbox_responds_only_on_its_box_and_a_reader_finds_it_checked() {
     assert!(boxes[0].states.checked);
 }
 
+/// VIEW.md §13.5: the text belongs to the checkbox, the room after it does not, and the ring
+/// is the mark's; without its text, only the mark is there and the text is what is heard.
+#[test]
+fn a_checkbox_answers_on_its_text_and_not_past_it() {
+    let make = || crate::CheckButton::new("wrap", "Wrap lines", "wrap", false);
+    let view: Node = crate::Column::new("page", vec![make().into()]).into();
+    let mut s = laid(&view, (300., 40.), 1.);
+    let (label, mark, own) = (
+        rect(&s, "wrap/label"),
+        rect(&s, "wrap/mark"),
+        rect(&s, "wrap"),
+    );
+    assert_eq!((mark[2], mark[3]), (18., 18.));
+    assert!(
+        (mark[1] + 9. - (label[1] + label[3] / 2.)).abs() <= 1.,
+        "level"
+    );
+    let mut click = |x: f64| {
+        s.pointer_motion(x, label[1] + label[3] / 2.);
+        s.button(true, Instant::now());
+        s.button(false, Instant::now()).map(|a| a.action)
+    };
+    assert_eq!(click(label[0] + label[2] - 2.).as_deref(), Some("wrap"));
+    assert_eq!(click(mark[0] + 9.).as_deref(), Some("wrap"));
+    assert_eq!(
+        click(own[0] + own[2] + 30.),
+        None,
+        "the room after its text"
+    );
+    let alone: Node = crate::Column::new("page", vec![make().mark_only().into()]).into();
+    let mut s = laid(&alone, (300., 40.), 1.);
+    assert_eq!(rect(&s, "wrap")[2], 18.);
+    assert!(s.placed().iter().all(|p| p.key.0 != "wrap/label"));
+    let tree = s.semantics(nk_a11y::Node::new(1, nk_a11y::Role::Window, "W"), 2);
+    let named = |n: &nk_a11y::Node| n.role == nk_a11y::Role::CheckBox && n.name == "Wrap lines";
+    assert_eq!(tree.nodes.values().filter(|n| named(n)).count(), 1);
+}
+
 #[test]
 fn a_checked_box_is_the_accent_with_a_tick_and_a_chosen_radio_a_dot_in_a_band() {
     let row = |on: bool, radio: bool| {

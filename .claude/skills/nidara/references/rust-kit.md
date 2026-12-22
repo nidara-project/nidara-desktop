@@ -127,7 +127,7 @@ See `toolkit/gallery/src/layer_panel.rs` on the gallery's Window page.
 `nidara-kit` package (`toolkit/crates/nidara-kit`, lib name `nk`) and build with its types:
 `nk::Row`/`nk::Column` (not `Box`), `nk::Label`, `nk::Image`, `nk::Button` (`with_child` for any
 content), `nk::Switch`, `nk::CheckButton`, `nk::DropDown`, `nk::SegmentedControl`, `nk::Slider`,
-`nk::Scroll`, `nk::Expander`, `nk::PageDeck` (§20), `nk::NavigationStack` (§21), `nk::Spinner` and `nk::EmptyState` (§22), `nk::Separator`, `nk::LevelBar` and `nk::Link` (§35), `nk::NumberField`, `nk::InlineFeedback` and `nk::assemblies::About` (§36), `nk::Paned`, `nk::ActionBar`, `nk::FlowBox` and `nk::ComboBox` (§37), `nk::ToastOverlay` (§23), `nk::Adaptive` (§24), `nk::Table` (§25), `nk::TabView` (§26) with `nk::assemblies::TabOverview` and `nk::TabButton` (§30), `.tooltip(text)` and `.pointing_tooltip(text)` (§27), `nk::PopoverButton` and `nk::Popover` (§28), `nk::ShortcutHint` and `nk::assemblies::ShortcutsDialog` (§29), `nk::assemblies::WindowChooser` (§31), `nk::DrawingArea::painted` (§12.3), `nk::CapacityBar` (§44), `nk::InitialsAvatar` (§45), `nk::Map` (§43, its countries in the opt-in crate `nk-world`), `nk::ListView`, `nk::ListRow`… (table in `VIEW.md`, "How an app
+`nk::Scroll`, `nk::Expander`, `nk::PageDeck` (§20), `nk::NavigationStack` (§21), `nk::Spinner` and `nk::EmptyState` (§22), `nk::Separator`, `nk::LevelBar` and `nk::Link` (§35), `nk::NumberField`, `nk::InlineFeedback` and `nk::assemblies::About` (§36), `nk::Paned`, `nk::ActionBar`, `nk::FlowBox` and `nk::ComboBox` (§37), `nk::ToastOverlay` (§23), `nk::Adaptive` (§24), `nk::Table` (§25), `nk::TabView` (§26) with `nk::assemblies::TabOverview` and `nk::TabButton` (§30), `.tooltip(text)` and `.pointing_tooltip(text)` (§27), `nk::PopoverButton` and `nk::Popover` (§28), `nk::ShortcutHint` and `nk::assemblies::ShortcutsDialog` (§29), `nk::assemblies::WindowChooser` (§31), `nk::DrawingArea::painted` (§12.3), `nk::CapacityBar` (§44), `nk::Avatar` (§45), `nk::Map` (§43, its countries in the opt-in crate `nk-world`), `nk::ListView`, `nk::ListRow`… (table in `VIEW.md`, "How an app
 writes it"). One form: `new` + setters + `.into()` into a `Vec<Node>`; `use nk::prelude::*` for
 `grow`/`width`/`height`. `Node`'s constructors are crate-private. A new component is born as an
 `nk::` type, never as a `Node::` function: in `crates/nk-view/src/widgets.rs` when it is the
@@ -167,7 +167,7 @@ the row around it is the control (`Role::Toggle`, `marked(on)`). It slides over 
 both ways, faded at `disabledOpacity` while its row is disabled (`VIEW.md` §12.6). A setting
 that is on or off ends its row with one; a choice among several keeps its mark slot.
 `nk::CheckButton::new` / `nk::CheckButton::radio` are the CheckButton (`components.json` `check`,
-`VIEW.md` §13.5): the mark is the control, its label is not; off glass, so nk-view paints every
+`VIEW.md` §13.5): the text comes with it and a click on either marks it (`.mark_only()` leaves the box alone, its label then only heard); off glass, so nk-view paints every
 state; the radios next to each other are one group, one Tab stop, the arrows moving the choice.
 For a form in WindowContent use `nk::Column::centered_width(host.look().frame.content)`
 with the default stretch alignment. This caps the page including padding.

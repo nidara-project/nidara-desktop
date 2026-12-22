@@ -55,7 +55,7 @@ pub struct Person {
     /// The full name; the login name when it has none.
     pub name: String,
     pub admin: bool,
-    /// The picture's identifier among the window's pictures; none draws the default glyph.
+    /// The picture's identifier among the window's pictures; none draws their initials.
     pub picture: Option<String>,
 }
 

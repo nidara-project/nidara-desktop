@@ -152,7 +152,7 @@ impl Glyphs {
         inner.own.insert(name.to_owned(), Arc::new(icon));
         Ok(())
     }
-    /// Rasters an `nk::Image::picture` or an `nk::Avatar` names, by identifier: what a
+    /// Rasters an `nk::Image::picture` or a component names, by identifier: what a
     /// surface that is not an `Window` supplies itself (the lock screen's avatars).
     pub fn set_pictures(&mut self, pictures: HashMap<String, Arc<nk_render::Raster>>) {
         self.inner.borrow_mut().pictures = pictures;

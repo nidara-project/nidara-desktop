@@ -29,8 +29,8 @@ pub use style::{
 pub use tab_overview::TabButton;
 pub use widgets::{
     Avatar, Badge, CapacityBar, ColorSwatches, EmptyState, FontButton, ImageCropper,
-    InitialsAvatar, InlineFeedback, Map, NavigationPage, NavigationStack, Section, SidebarEntry,
-    SidebarList, Toast, ToastOverlay,
+    InlineFeedback, Map, NavigationPage, NavigationStack, Section, SidebarEntry, SidebarList,
+    Toast, ToastOverlay,
 };
 
 /// Ready-made assemblies, for the kind of app or surface that wants one, never the shape every

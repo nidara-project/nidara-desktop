@@ -139,6 +139,13 @@ pub struct Kit {
     pub pictures: std::collections::HashMap<String, Arc<Raster>>,
 }
 
+impl Kit {
+    /// What a person's picture is supplied under, when they have one.
+    fn picture(&self, login: &str) -> Option<String> {
+        Some(picture_id(login)).filter(|id| self.pictures.contains_key(id))
+    }
+}
+
 /// What a person's picture is supplied to the view under.
 pub fn picture_id(login: &str) -> String {
     format!("avatar/{login}")
@@ -457,8 +464,8 @@ impl LockView {
             // picture and in words under the name.
             let open = shared.login && shared.open.contains(&user.login);
             children.push(
-                nk::Avatar::new(AVATAR, m.avatar)
-                    .picture(picture_id(&user.login))
+                nk::Avatar::new(AVATAR, &user.name, m.avatar)
+                    .picture(self.kit.picture(&user.login))
                     .mark(open)
                     .into(),
             );
@@ -535,7 +542,7 @@ impl LockView {
             ));
             // L1: the other people under the field, each their picture and name, a press away.
             if shared.login && shared.users.len() > 1 {
-                children.push(above(others(&shared, types, m), m.others_gap));
+                children.push(above(others(&shared, &self.kit, types), m.others_gap));
             }
             children.push(nk::Spacer::new("lock/below").into());
             if !shared.login {
@@ -1224,7 +1231,8 @@ fn bar(shared: &crate::Shared, types: &nk::TypeScale) -> Node {
 /// The login screen's other people (L1): one button each, its picture over its name, in the
 /// order of their accounts. Its name to a reader is the person's, and that their session is
 /// open, when it is.
-fn others(shared: &crate::Shared, types: &nk::TypeScale, m: &Measures) -> Node {
+fn others(shared: &crate::Shared, kit: &Kit, types: &nk::TypeScale) -> Node {
+    let m = &kit.measures;
     let buttons = shared
         .users
         .iter()
@@ -1236,8 +1244,8 @@ fn others(shared: &crate::Shared, types: &nk::TypeScale, m: &Measures) -> Node {
             let face = nk::Column::new(
                 format!("{key}/face"),
                 vec![
-                    nk::Avatar::new(format!("{key}/avatar"), m.others)
-                        .picture(picture_id(&u.login))
+                    nk::Avatar::new(format!("{key}/avatar"), &u.name, m.others)
+                        .picture(kit.picture(&u.login))
                         .mark(open)
                         .into(),
                     nk::Label::new(

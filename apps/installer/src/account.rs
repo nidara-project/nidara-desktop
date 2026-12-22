@@ -194,7 +194,7 @@ fn avatar(p: &Profile, size: f64) -> Node {
     let name = [&p.name, &p.username]
         .into_iter()
         .find(|n| !n.trim().is_empty());
-    nk::InitialsAvatar::new("avatar", name.map_or("", |n| n.as_str()), size).into()
+    nk::Avatar::new("avatar", name.map_or("", |n| n.as_str()), size).into()
 }
 fn password(p: &Profile, i: usize, width: f64) -> Node {
     credentials::field(

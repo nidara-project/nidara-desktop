@@ -93,11 +93,7 @@ fn a_level_bar_fills_its_share_and_a_reader_hears_its_value() {
 fn a_reader_hears_progress_with_its_share() {
     let mut s = lay(&Node::column(
         "page",
-        vec![
-            crate::ProgressIndicator::new("copy", 0.4)
-                .name("Copying")
-                .into(),
-        ],
+        vec![crate::ProgressBar::new("copy", 0.4).name("Copying").into()],
     ));
     let tree = tree(&mut s);
     assert!(said(&tree, nk_a11y::Role::LevelBar).is_empty());
@@ -105,6 +101,21 @@ fn a_reader_hears_progress_with_its_share() {
     assert_eq!(bars.len(), 1);
     assert_eq!(bars[0].name, "Copying");
     assert_eq!(bars[0].value.as_ref().unwrap().text, "40%");
+}
+
+/// Over a picture the control it belongs to says it, and it is as big as it was placed.
+#[test]
+fn progress_over_a_picture_is_silent_and_takes_its_rectangle() {
+    let base = Node::spacer("icon").width(48.).height(48.);
+    let mut s = lay(&Overlay::new("dock", base)
+        .layer_in(
+            [6., 40., 36., 4.],
+            crate::ProgressBar::new("copy", 0.4).over_picture([255; 4]),
+        )
+        .into());
+    let bar = s.placed().iter().find(|p| p.key.0 == "copy").unwrap().rect;
+    assert_eq!((bar[2], bar[3]), (36., 4.));
+    assert!(said(&tree(&mut s), nk_a11y::Role::ProgressBar).is_empty());
 }
 
 #[test]
@@ -121,7 +132,6 @@ fn a_level_turns_warning_then_critical_past_its_marks_either_way() {
         }),
         name: None,
         text: None,
-        progress: false,
     };
     use crate::components::Level;
     assert_eq!(bar(50., false).level(), Level::Normal);

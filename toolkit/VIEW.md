@@ -44,7 +44,7 @@ the tree with `.into()`. The setters every piece has (`grow`, `width`, `height`,
 | A header that shows what follows; a long list | `nk::Expander`, `nk::ListView` |
 | Pages of which one shows at a time (§20); pages pushed over one another (§21) | `nk::PageDeck` of `nk::DeckPage`s; `nk::NavigationStack` of `nk::NavigationPage`s |
 | Work of unknown length; a view with nothing to show yet (§22) | `nk::Spinner`, `nk::EmptyState` |
-| A line between two things; a level the app measures; text that goes to an address (§35) | `nk::Separator`, `nk::LevelBar`, `nk::ProgressIndicator`, `nk::Link` |
+| A line between two things; a level the app measures; text that goes to an address (§35) | `nk::Separator`, `nk::LevelBar`, `nk::ProgressBar`, `nk::Link` |
 | A number typed or stepped; a message under a field; an app's About (§36) | `nk::NumberField`, `nk::InlineFeedback`, `nk::assemblies::About` |
 | Two panes and the divider between them; a row of commands along an edge; children that go on to a new line; a text field that offers texts to choose from (§37) | `nk::Paned`, `nk::ActionBar`, `nk::FlowBox`, `nk::ComboBox` |
 | A short message that goes by itself (§23) | `nk::ToastOverlay` with an `nk::Toast` |
@@ -138,7 +138,7 @@ the same in every program:
 | Caption | `ShortcutHint`; at Medium, `Badge`, a `SidebarList` section's heading and `FileList`'s column titles |
 | Title2 at Bold | `EmptyState`'s title |
 | Title3 at Medium | the title of `NavigationStack::with_header` |
-| Its own size | `InitialsAvatar`, from its disc |
+| Its own size | `Avatar`, from its disc |
 
 - **It is an `nk::TypeStyle`**: a step and a weight, `(Type, Weight)`, or one of its names
   (`TypeStyle::BODY`, `SMALL`, `CAPTION`). It is looked up in the window's type scale when the
@@ -163,7 +163,7 @@ What this table records:
 |---|---|---|
 | 0 | `nk-wayland` (toplevel, layer shell, popups, `nidara-layers-v1` sublayers, session lock), `nk-render`, `nk-text` (`TextStyle`, `FontFace`), `nk-a11y`, `nk-icons`, `nk-platform` (portal appearance, token exports, materials), `nk-files`, `nk-world` (the countries `nk::Map` draws, added by the apps that show one) | In place. → `TextStyle` and `FontFace` are re-exported to apps; they should come through a host or a widget |
 | 1 | Nodes `Stack` (`Row`, `Column`), `Grid`, `Constraints`, `Overlay` (with its `OverlayChild` items), `Scroll`, `Reveal`, `Text`, `Icon`, `Spacer`, `Frame` (glass or painted), `Drawing` and `DrawingArea` (`Painter`); `Align`, `Axis`, `Justify`, `Padding`, `Corner`, `Space`, `Ink`, `Wash`; `Key`, `Role`, `Notice`; `ViewState` with its input, focus and motion (`Activated`, `KeyInput`, `ScrollBy`, `Ticked`, `Transition`); `Tokens`, `Radii`, `Motion`, `Bezier` | `view.rs`, `state.rs`, `layout.rs`, `motion.rs`, `transition.rs`, `tokens.rs`. → `Kind::Group` ("Settings' card") is a widget: level 2, made from a level 1 box with a background. → `Kind::Control` grows with every widget: split into #1200's pieces. → `Kind::Placeholder` belongs to `ListView`. → Five ways to place: one (#1200, "The pieces a widget is made from") |
-| 2 | `Label`, `Image`, `Picture`, `Avatar`, `InitialsAvatar`, `Spinner`, `Badge`, `ShortcutHint`, `Separator`, `LevelBar`, `ProgressIndicator`, `CapacityBar`, `InlineFeedback`; `Button`, `Link`, `CheckButton`, `Switch`, `Slider`, `SliderEnd`, `SegmentedControl`, `ColorSwatches`, `DropDown`, `ComboBox`, `MenuButton`, `PopoverButton`, `FontButton`, `TimeField`, `Calendar`, `NumberField`; `Entry`, `TextView`, `PasswordEntry`, `SearchEntry`; `Expander`, `Revealer`; `Group`, `ListRow`, `ListBox`, `ListView`, `Table`, `PictureGrid`, `FlowBox`, `Paned`, `ActionBar`, `ImageCropper`, `Map`, `ColorEditor`, `Arrangement`, `Adaptive`; `TabView`, `Tab`, `TabButton`, `PageDeck`, `NavigationStack`, `SidebarList`; `Popover`, `PopupMenu` and `MenuItem`, `Tooltip`, `Toast`, `ToastOverlay`, `EmptyState`; the scroll bar | Made three ways: builders in `widgets.rs`, retained components in `components/`, and modules of their own (`popover.rs`, `popup_menu.rs`, `tooltip.rs`). → One way: #1200's component base. → ✅ `LayerMenu` is `PopupMenu` again for surfaces without popups: one menu, placed by its host. ✅ The `*_from` style loaders (`button_from`…) left the public API: the host's `Tokens` carries every widget's measures, and the six a surface with no kit host reads itself (or a test) are `TooltipStyle::from_tokens`, `TileStyle`, `IconGridStyle`, `NotificationStyle`, `PictureStyle`, `DropdownStyle` alike. ✅ A widget reads its measures and its type from its host, never passed in ("Every piece brings its type") |
+| 2 | `Label`, `Image`, `Picture`, `Avatar`, `Spinner`, `Badge`, `ShortcutHint`, `Separator`, `LevelBar`, `ProgressBar`, `CapacityBar`, `InlineFeedback`; `Button`, `Link`, `CheckButton`, `Switch`, `Slider`, `SliderEnd`, `SegmentedControl`, `ColorSwatches`, `DropDown`, `ComboBox`, `MenuButton`, `PopoverButton`, `FontButton`, `TimeField`, `Calendar`, `NumberField`; `Entry`, `TextView`, `PasswordEntry`, `SearchEntry`; `Expander`, `Revealer`; `Group`, `ListRow`, `ListBox`, `ListView`, `Table`, `PictureGrid`, `FlowBox`, `Paned`, `ActionBar`, `ImageCropper`, `Map`, `ColorEditor`, `Arrangement`, `Adaptive`; `TabView`, `Tab`, `TabButton`, `PageDeck`, `NavigationStack`, `SidebarList`; `Popover`, `PopupMenu` and `MenuItem`, `Tooltip`, `Toast`, `ToastOverlay`, `EmptyState`; the scroll bar | Made three ways: builders in `widgets.rs`, retained components in `components/`, and modules of their own (`popover.rs`, `popup_menu.rs`, `tooltip.rs`). → One way: #1200's component base. → ✅ `LayerMenu` is `PopupMenu` again for surfaces without popups: one menu, placed by its host. ✅ The `*_from` style loaders (`button_from`…) left the public API: the host's `Tokens` carries every widget's measures, and the six a surface with no kit host reads itself (or a test) are `TooltipStyle::from_tokens`, `TileStyle`, `IconGridStyle`, `NotificationStyle`, `PictureStyle`, `DropdownStyle` alike. ✅ A widget reads its measures and its type from its host, never passed in ("Every piece brings its type") |
 | 3 | The floating sidebar and navigation (`nk::assemblies::SidebarLayout`); `Dialog`, `Alert`, `FontDialog`, `ColorDialog`, `ShortcutsDialog`, `About`; `FileList`, `PathBar`, `PlacesSidebar`; `TabOverview`; `WindowChooser`; `NotificationCard`; `Tile`, `SliderTile`; `IconItem`, `IconGridLayout` | ✅ The sidebar assembly can be placed inside a window (`NavigationSplitView`'s role). ✅ All of them are in `nk::assemblies` (#1296 point 5), off the root beside `Button`, under today's names: #1294 decides the names (`IconGridLayout` is proposed as `IconGridLayout`) |
 | Host | The window (`AppWindow` with `run_single_page`; `nk::Window` and `run_window` from #1295); popups opened by a window | → Only a toplevel has one. Every other surface is hosted by hand: the shell's control centre (`cc.rs`, `ccedit.rs`, `ccdetail.rs`), launcher, notification centre and banners, and the lock screen. Each keeps its own `ViewState`, paint, reader tree, pointer and keys, and the catalogue's "Desktop layer" row says "hand". → One host for every surface kind |
 
@@ -1569,16 +1569,19 @@ decides the rest. Each component has three layers, kept apart:
 
 ### 13.5 Checkbox and radio
 
-`nk::CheckButton::new(key, name, action, on)` and `nk::CheckButton::radio(key, name, action,
-chosen)`: a `Gtk.CheckButton`, alone or grouped. Put the control first in a `nk::Row` with its
-label after it, as a settings page does.
+`nk::CheckButton::new(key, label, action, on)` and `nk::CheckButton::radio(key, label, action,
+chosen)`: a `Gtk.CheckButton`, alone or grouped, with its text beside it.
 
-- **The mark is the control, not its row** (owner, 2026-11-12, as the switch's, §12.6). The
-  control (`Role::Check` or `Role::Radio`, `marked(on)`) holds the drawn mark
-  (`nk::CheckButton::drawn(key/mark, on)` or `nk::CheckButton::radio_drawn(key/mark, chosen)`); only it takes hover, press
-  and the click. The label does nothing and takes `Ink::Disabled` itself when the control is
-  disabled. A reader hears one check box or radio button, named by the row, with its checked
-  state.
+- **The text is part of it** (§13.4, rule 1). The control (`Role::Check` or `Role::Radio`,
+  `marked(on)`) holds the drawn mark and the label, and a click on either marks it. It is no
+  wider than the two: the room left in the row does nothing. Hover, press and the focus ring
+  show on the mark only, and disabled the label takes `Ink::Disabled` with it. A long label
+  wraps beside the mark, which stays on its first line. Never put a label of your own beside
+  one.
+- **`.mark_only()` leaves the box alone**, for one whose text stands elsewhere (a table's
+  column, a tile). Only the box answers, and the label is what a reader calls it.
+  `nk::CheckButton::drawn(key, on)` and `radio_drawn` are the mark with no control, inside a
+  row or a card that is itself the control.
 - **Off glass, the view paints every state** (§13.2): no wash and nothing for Hyalo. The box
   is the surface with its border, lifted under the pointer (`hover`, `hoverBorder`) and darker
   while pressed; checked, it fills with the accent and carries a tick in its foreground; a
@@ -2806,8 +2809,8 @@ never controls, so a reader hears none of them; the control they belong to says 
   draws none of its own).
 - `nk::Shape::Line`: one device pixel across its rectangle, handed from one pixel to the next
   (`nk::hand_over`) as it moves rather than split across two, which reads as a blurred line.
-- `nk::ProgressBar` (`Gtk.ProgressBar`): how far something has come, filling along its width: a
-  dark rim and a faint track, so it reads over any picture, and the fill.
+- `nk::ProgressBar::over_picture(ink)` (GTK's `.osd`): the progress bar of §35 drawn over a
+  picture, with a dark rim and a faint track so it reads on anything.
 - `nk::CountBadge` (SwiftUI's `.badge(n)`): how many wait, a pill in `--nidara-danger`
   (`Look::danger`) with the figure in the primary ink. Not `nk::Badge`, which states a fact.
 - `nk::ControlArea`: a control with no look, placed over what the drawing shows, so the keyboard
@@ -2870,9 +2873,9 @@ signal, a disk, a password's strength (`Gtk.LevelBar`, `NSLevelIndicator`, Swift
   the spinner (content, never the accent); `--nidara-warning` and `--nidara-danger` past the
   marks. A sliver of fill keeps its rounded ends.
 
-`nk::ProgressIndicator::new(key, share)` is how far a task has come, among a page's content: the
-same bar with the accent as its fill, heard as a progress bar with its percent (or
-`.value_text(text)`). `nk::ProgressBar` (§34) is the one drawn over a picture, with a dark rim.
+`nk::ProgressBar::new(key, share)` (`Gtk.ProgressBar`) is how far a task has come: in a page,
+the same bar with the accent as its fill, heard as a progress bar with its percent (or
+`.value_text(text)`). `.over_picture(ink)` is that bar over an icon or a photograph (§34).
 
 `nk::Link::new(key, label, uri)` is text that goes to an address (`Gtk.LinkButton`,
 SwiftUI's `Link`).
@@ -3256,14 +3259,16 @@ of a whole. Read only. The gallery shows it under Waiting and levels.
   `CapacityBar::dot(key, ink)` in its rows. `.thickness(px)` fits it to its place.
 - **A reader** hears one image, its name and every part in words, legend or not.
 
-## 45. Initials avatar
+## 45. Avatar
 
-`nk::InitialsAvatar::new(key, name, size)` (level 2) is a person with no picture: the
-first letters of the first and last words of the name, white on a disc. The colour is one of
-the palette's accents, chosen by the name (the same in every program) and darkened until white
-reads on it (`nk_platform::colors::under_white`). An empty name shows the default glyph on a
-neutral disc. `nk::Avatar` is the one with a picture. Decoration to a reader: the name beside
-it says who. Text over a fill of its own uses `Ink::OnColor`, white in either mode.
+`nk::Avatar::new(key, name, size)` (level 2, `Adw.Avatar`) is a person. With
+`.picture(Some(id))` it is their picture cut to a circle. Without one it is the first letters
+of the first and last words of the name, white on a disc: the colour is one of the palette's
+accents, chosen by the name (the same in every program) and darkened until white reads on it
+(`nk_platform::colors::under_white`). An empty name shows the default glyph on a neutral disc.
+`.mark(true)` puts a dot on its lower right. Pass `None` for a person who has no picture, never
+an identifier the surface was not given. Decoration to a reader: the name beside it says who.
+Text over a fill of its own uses `Ink::OnColor`, white in either mode.
 
 ## 46. The live inspector
 
