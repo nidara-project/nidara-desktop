@@ -497,6 +497,18 @@ pub struct ButtonPaintStyle {
     pub pressed: Color,
     pub text: Color,
 }
+impl ButtonPaintStyle {
+    /// Its fill while the pointer is on it or holds it; none at rest or disabled.
+    pub(crate) fn answering(&self, i: crate::components::Interaction) -> Option<Color> {
+        if !i.enabled {
+            None
+        } else if i.pressed {
+            Some(self.pressed)
+        } else {
+            i.hover.then_some(self.hover)
+        }
+    }
+}
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ButtonStyle {
     pub primary: ButtonPaintStyle,

@@ -52,6 +52,8 @@ pub(crate) struct Tried {
     pub on_press: bool,
     /// It already is what a click would make it.
     pub selected: bool,
+    /// Where it shows its states: its focus outline, a checkbox's mark.
+    pub shows: crate::Rect,
 }
 
 struct Page<'a> {
@@ -225,6 +227,17 @@ pub fn focus(
     out
 }
 
+/// Whether a person would see the change from `a` to `b`: a tone that only shows at an edge,
+/// under an opaque fill, is no answer.
+fn seen(a: &[u8], b: &[u8]) -> bool {
+    let moved: u64 = a
+        .iter()
+        .zip(b)
+        .map(|(a, b)| u64::from(a.abs_diff(*b)))
+        .sum();
+    moved as f64 / a.len().max(1) as f64 >= 0.5
+}
+
 /// Tries the pointer rules on every control of `tree`, `width` wide:
 /// - what can be pressed changes under the pointer, and again while held;
 /// - release over it acts; leaving first does nothing, and leaves it as it was;
@@ -249,8 +262,11 @@ pub fn pointer(
         let mut say = |what: &str| out.broken.push(format!("{} {what}", c.key.0));
         page.start();
         let rest = page.drawn(c.rect);
+        let unlit = page.drawn(c.shows);
         page.host.motion(c.at);
         let hover = page.drawn(c.rect);
+        // What answers is the mark, where it is less than all of the control.
+        let lit = page.drawn(c.shows);
         if !c.enabled {
             if hover != rest {
                 say("is disabled and changes under the pointer");
@@ -270,7 +286,7 @@ pub fn pointer(
         if !c.presses {
             continue;
         }
-        if hover == rest && !c.selected {
+        if !seen(&unlit, &lit) && !c.selected {
             say("shows no hover");
         }
         let acted = page.press(c.at);
@@ -284,7 +300,7 @@ pub fn pointer(
         if acted {
             say("acts before the release");
         }
-        if page.drawn(c.rect) == hover {
+        if !seen(&lit, &page.drawn(c.shows)) && !c.selected {
             say("does not show the press");
         }
         page.host.motion(AWAY);

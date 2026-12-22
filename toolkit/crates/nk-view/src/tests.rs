@@ -4095,7 +4095,6 @@ fn slider_row(value: f64, icons: bool, disabled: bool) -> Node {
         name: "Brightness".into(),
         action: "bright".into(),
         slider: Slider::new(0., 100., 1., value).unit(" %"),
-        value_style: style(14.).into(),
         icons: icons.then(|| {
             [
                 "nd-display-brightness-low".into(),
@@ -4388,7 +4387,8 @@ const SPEEDS: [&str; 3] = ["Slow", "Medium speed", "Fast"];
 fn the_dropdown_tokens_are_read_whole_or_refused() {
     let (set, radii, spacing) = (
         json!({"tokens": {"--nidara-text": "#ffffff", "--nidara-text-dim": "#aaaaaa",
-            "--nidara-accent": "#0088FF", "--nidara-accent-fg": "#ffffff", "--nidara-bg": "#171717",
+            "--nidara-accent": "#0088FF", "--nidara-accent-fg": "#ffffff", "--nidara-bg": "#171717", "--nidara-popover-bg": "#171717",
+            "--nidara-popover-border": "rgba(255, 255, 255, 0.2)", "--nidara-surface-back": "rgba(255, 255, 255, 0.04)",
             "--nidara-border": "#333333", "--nidara-surface": "#222222",
             "--nidara-surface-hover": "#2a2a2a", "--nidara-surface-active": "#303030"}}),
         Radii::from_static(&statics()).unwrap(),
@@ -5468,6 +5468,33 @@ fn row_and_tile_sliders_paint_their_track_thumb_and_fill() {
         bgra(&tile, 100, (50., 25.))[3],
         0,
         "the unfilled tile stays clear"
+    );
+}
+
+#[test]
+fn a_disabled_slider_fades_as_one_and_no_track_shows_through_its_thumb() {
+    let slider = crate::Slider::new("s", "Volume", "volume", Slider::new(0., 100., 1., 50.));
+    let (_, px) = painted(&slider.enabled(false).into(), 200, 40);
+    let (left, right) = (bgra(&px, 200, (96., 20.)), bgra(&px, 200, (104., 20.)));
+    let above = bgra(&px, 200, (100., 14.));
+    assert_eq!(
+        (left, right),
+        (above, above),
+        "over the fill, the track and neither"
+    );
+    assert!(above[3] > 60 && above[3] < 200, "faded: {above:?}");
+}
+
+#[test]
+fn a_drop_down_fills_to_its_edges_as_the_button_beside_it() {
+    let drop = crate::DropDown::new("d", "Speed", "speed", vec!["Normal".into()], 0);
+    let (s, px) = painted(&drop.into(), 200, 60);
+    let r = rect(&s, "d");
+    let mid = r[0] + r[2] / 2.;
+    assert!(bgra(&px, 200, (mid, r[1]))[3] > 0, "its top row");
+    assert!(
+        bgra(&px, 200, (mid, r[1] + r[3] - 1.))[3] > 0,
+        "its last row"
     );
 }
 

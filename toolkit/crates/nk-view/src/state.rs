@@ -1752,9 +1752,23 @@ impl ViewState {
                     at,
                     enabled,
                     roomy: roomy && takes(0., reach),
-                    presses: part.press_behavior().is_some(),
+                    // A plain control (a switch, a checkbox, a card) is pressed as a whole; one
+                    // that is swiped away follows the pointer instead.
+                    presses: self.control(i).swipe.is_none()
+                        && (part.press_behavior().is_some()
+                            || matches!(self.placed[i].part(), Some(crate::Part::Surface(_)))),
                     on_press: part.activates_on_press(),
-                    selected: part.selected(),
+                    // A toggle that is on still flips; a choice already made does nothing, and
+                    // neither does the one an accent fill marks (a sidebar's page).
+                    selected: part.selected()
+                        && (matches!(self.placed[i].part(), Some(crate::Part::Surface(s)) if s.accent)
+                            || !matches!(
+                                self.control(i).role,
+                                crate::Role::Toggle | crate::Role::Check
+                            )),
+                    shows: part
+                        .focus_outline(&self.context(i))
+                        .map_or(rect, |outline| outline.bounds),
                 })
             })
             .collect()

@@ -249,7 +249,9 @@ control whose part drops it) prints `nk-CRITICAL: …` once. It panics under the
 control "does nothing when clicked", run the app with that variable before writing a test.
 **Focus, hover, press and disabled are checked, not eyed**: `nk::audit::focus` and `pointer` try
 every control of a page (VIEW.md §13.4); the gallery, installer and Settings tests run them on
-all of theirs. Move the focus from code with `HostRequest::Focus`: `ViewState::request` is the reader's
+all of theirs, plain controls (a switch, a checkbox, a card) included. A state counts only if a person
+would see it: an opaque accent fill hides the hover drawn under it, so a control that is on answers in
+the accent itself (`ButtonPaintStyle::answering`). Move the focus from code with `HostRequest::Focus`: `ViewState::request` is the reader's
 and always shows the ring. The shell's own panels are not walked yet.
 `nk::ListBox` is the short single-selection list inside a `Group`: Up/Down move focus,
 Enter/Space choose a row and report its index, and the caller supplies the selected index.

@@ -278,9 +278,13 @@ impl Component for SliderControl {
             let centre = thumb[0] + thumb[2] / 2.;
             let ink_of = |a: f64| {
                 let c = tokens.look.ink(FILL_INK);
-                ink(c.with_alpha(c.components[3] * a as f32))
+                c.with_alpha(c.components[3] * a as f32)
             };
             cx.canvas.clip(rect(&visible));
+            // Faded whole: the track never shows through the thumb.
+            if alpha < 1. {
+                cx.canvas.push_opacity(alpha);
+            }
             cx.canvas
                 .rounded_rect(rect(&track), s.track / 2., ink_of(0.18));
             cx.canvas.rounded_rect(
@@ -291,6 +295,9 @@ impl Component for SliderControl {
             let inner = [thumb[0] + 1., thumb[1] + 1., thumb[2] - 2., thumb[3] - 2.];
             cx.canvas
                 .rounded_rect(rect(&inner), inner[2] / 2., ink_of(1.));
+            if alpha < 1. {
+                cx.canvas.pop_opacity();
+            }
             cx.canvas.pop_clip();
         }
     }

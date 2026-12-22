@@ -179,7 +179,6 @@ pub struct SliderEnd {
     /// Reported on every change; read the value with `ViewState::value`.
     pub action: String,
     pub slider: Slider,
-    pub value_style: TypeStyle,
     /// The glyphs at its lesser and greater ends (`nd-` names), as Brightness has.
     pub icons: Option<[String; 2]>,
     pub disabled: bool,

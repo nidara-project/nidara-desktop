@@ -1465,7 +1465,6 @@ impl Model {
                                     })
                                     .transpose()?;
                                 let end = nk::SliderEnd::new(name, title, action, slider)
-                                    .value_style(nk::TypeStyle::SMALL)
                                     .enabled(!disabled);
                                 match icons {
                                     Some(icons) => end.icons(icons).into(),

@@ -1286,7 +1286,6 @@ impl SliderEnd {
                 name: name.into(),
                 action: action.into(),
                 slider: range,
-                value_style: TypeStyle::BODY,
                 icons: None,
                 disabled: false,
             },
@@ -1295,11 +1294,6 @@ impl SliderEnd {
     /// The glyphs at its lesser and greater ends (`nd-` names).
     pub fn icons(mut self, icons: [String; 2]) -> Self {
         self.end.icons = Some(icons);
-        self
-    }
-    /// The value beside the track in another step than the kit's Body.
-    pub fn value_style(mut self, style: impl Into<TypeStyle>) -> Self {
-        self.end.value_style = style.into();
         self
     }
     pub fn enabled(mut self, on: bool) -> Self {

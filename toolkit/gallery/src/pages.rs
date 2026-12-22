@@ -471,6 +471,27 @@ fn samples(key: &str, title: &str, t: &TypeScale, nodes: Vec<Node>) -> Node {
     )
 }
 
+/// `samples` in a glass panel over a picture, as a panel of the desktop holds them.
+fn on_glass(
+    page: &str,
+    t: &TypeScale,
+    samples: impl Fn(&dyn Fn(&str) -> String) -> Vec<Node>,
+) -> Node {
+    let key = format!("{page}/glass");
+    let content = samples(&|id| format!("{key}/{id}"));
+    let row = nk::Row::new(format!("{key}/row"), content)
+        .gap(Space::S5)
+        .align(Align::Center)
+        .padding(Padding::all(Space::S5));
+    let panel = nk::Frame::new(format!("{key}/panel"), Corner::Token(Radius::Lg), row).glass();
+    section(
+        &format!("{page}-glass"),
+        "In a glass panel",
+        t,
+        over_picture(&key, (760., 120.), panel.into()),
+    )
+}
+
 /// Glass is seen by what is behind it: its samples lie over a picture of this size.
 fn over_picture(key: &str, size: (f64, f64), child: Node) -> Node {
     nk::Overlay::new(
@@ -1136,6 +1157,12 @@ fn switches(m: &Model, t: &TypeScale) -> Vec<Node> {
         switch_row("sw/press", "Pressed", false, "noop", &|n| {
             n.shown(FixedState::Press)
         }),
+        switch_row("sw/hover-on", "On, hover", true, "noop", &|n| {
+            n.shown(FixedState::Hover)
+        }),
+        switch_row("sw/press-on", "On, pressed", true, "noop", &|n| {
+            n.shown(FixedState::Press)
+        }),
         switch_row("sw/focus", "Focus", true, "noop", &|n| {
             n.shown(FixedState::Focus)
         }),
@@ -1150,6 +1177,18 @@ fn switches(m: &Model, t: &TypeScale) -> Vec<Node> {
             t,
             nk::Column::new("sw/states", rows).gap(Space::S1).into(),
         ),
+        on_glass("sw", t, |k| {
+            let one = |id: &str, on: bool| nk::Switch::new(k(id), id, "noop", on);
+            vec![
+                one("off", false).into(),
+                one("on", true).into(),
+                one("hover", false).shown(FixedState::Hover).into(),
+                one("hover-on", true).shown(FixedState::Hover).into(),
+                one("press", false).shown(FixedState::Press).into(),
+                one("focus", true).shown(FixedState::Focus).into(),
+                one("disabled", true).enabled(false).into(),
+            ]
+        }),
         section(
             "sw-live",
             "Try it",
@@ -1169,6 +1208,12 @@ fn checks(m: &Model, t: &TypeScale) -> Vec<Node> {
                 one("on", "On", true).into(),
                 one("hover", "Hover", false).shown(FixedState::Hover).into(),
                 one("press", "Pressed", false)
+                    .shown(FixedState::Press)
+                    .into(),
+                one("hover-on", "On, hover", true)
+                    .shown(FixedState::Hover)
+                    .into(),
+                one("press-on", "On, pressed", true)
                     .shown(FixedState::Press)
                     .into(),
                 one("focus", "Focus", true).shown(FixedState::Focus).into(),
@@ -1252,6 +1297,19 @@ fn checks(m: &Model, t: &TypeScale) -> Vec<Node> {
             t,
             alone,
         ),
+        on_glass("ck", t, |k| {
+            vec![
+                nk::CheckButton::new(k("off"), "Off", "noop", false).into(),
+                nk::CheckButton::new(k("on"), "On", "noop", true).into(),
+                nk::CheckButton::new(k("hover"), "Hover", "noop", false)
+                    .shown(FixedState::Hover)
+                    .into(),
+                nk::CheckButton::radio(k("radio"), "Radio", "noop", true).into(),
+                nk::CheckButton::new(k("disabled"), "Disabled", "noop", true)
+                    .enabled(false)
+                    .into(),
+            ]
+        }),
         section("ck-live", "Try it", t, live.into()),
     ]
 }
@@ -1422,6 +1480,16 @@ fn dropdowns(m: &Model, t: &TypeScale, dd: &DropdownStyle) -> Vec<Node> {
             t,
             states.into(),
         ),
+        on_glass("dd", t, |k| {
+            let one = |id: &str| nk::DropDown::new(k(id), id, "noop", speeds(), 1);
+            vec![
+                one("rest").into(),
+                one("hover").shown(FixedState::Hover).into(),
+                one("press").shown(FixedState::Press).into(),
+                one("focus").shown(FixedState::Focus).into(),
+                one("disabled").enabled(false).into(),
+            ]
+        }),
         section(
             "dd-list",
             "Its list (the pointer or the keyboard in the accent; the chosen one ticked)",
@@ -2030,6 +2098,10 @@ fn segmenteds(m: &Model, t: &TypeScale) -> Vec<Node> {
             t,
             states.into(),
         ),
+        on_glass("sg", t, |k| {
+            let one = |id: &str| nk::SegmentedControl::new(k(id), id, "noop", sizes(), 1);
+            vec![one("rest").into(), one("disabled").enabled(false).into()]
+        }),
         section("sg-live", "Try it", t, live.into()),
     ]
 }
@@ -2241,6 +2313,17 @@ fn sliders(m: &Model, t: &TypeScale) -> Vec<Node> {
         ),
         section("sl-rows", "In a list row", t, slider_rows(m)),
         section("sl-states", "States", t, states.into()),
+        on_glass("sl", t, |k| {
+            let one = |id: &str, v: f64| {
+                nk::Slider::new(k(id), id, "noop", nk::SliderRange::new(0., 100., 1., v))
+                    .width(150.)
+            };
+            vec![
+                one("rest", 40.).into(),
+                one("focus", 60.).shown(FixedState::Focus).into(),
+                one("disabled", 50.).enabled(false).into(),
+            ]
+        }),
     ]
 }
 

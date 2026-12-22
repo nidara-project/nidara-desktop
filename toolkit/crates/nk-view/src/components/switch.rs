@@ -57,8 +57,11 @@ impl Component for Switch {
         let (w, h) = (s.width.min(r[2]), s.height.min(r[3]));
         let r = [r[0] + (r[2] - w) / 2., r[1] + (r[3] - h) / 2., w, h];
         let radius = r[3] / 2.;
+        // On, it answers as a default button does; off, the control's own hover shows under it.
+        let accent = &tokens.button.primary;
+        let checked = accent.answering(interaction).unwrap_or(s.checked);
         canvas.clip(rect(&visible));
-        canvas.rounded_rect(rect(&r), radius, fade(mix(s.track, s.checked, t)));
+        canvas.rounded_rect(rect(&r), radius, fade(mix(s.track, checked, t)));
         if s.border > 0. {
             let edge = mix(s.border_color, s.checked_border_color, t);
             canvas.rounded_ring(rect(&r), radius, s.border, fade(edge));

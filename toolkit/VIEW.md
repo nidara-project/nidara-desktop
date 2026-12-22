@@ -146,7 +146,7 @@ the same in every program:
 - **`nk::Label` is the one piece that asks**: what a text is for is the app's to say. It takes
   an `nk::TypeStyle` or a whole `TextStyle`.
 - **An exception is asked for by name**, after the piece is made:
-  `ListRow::title_style`, `SliderEnd::value_style`, `InlineFeedback::style`. Where a piece has no such setter, its step is not the app's to change.
+  `ListRow::title_style`, `InlineFeedback::style`. Where a piece has no such setter, its step is not the app's to change.
 - **`FileList` still takes a whole style**, which also sizes its columns. The desktop's tiles,
   icon grid and notification card take the `base` they scale their own sizes from.
 
@@ -1068,7 +1068,7 @@ its stepping, clamping and keys are written once:
 - **Keys.** Left/Down a step back, Right/Up a step on, Page Up/Down `pageSteps` (10), Home/End
   the ends, as Settings has them.
 - **Disabled.** The track, the fill and the thumb at `range.slider.disabledOpacity`, as the
-  switch's and the check's.
+  switch's and the check's, faded as one: the track never shows through the thumb.
 - **Readers.** An AT-SPI slider with its value, minimum, maximum and step and the value's text;
   `SetValue` is a change like any other.
 - **What the surface gets.** `Activated { key, action }` carrying the new value, on every change
@@ -1190,8 +1190,8 @@ in the owner's session with their OK.
 picks one of several things keeps its check mark (§12.3); a switch is for a setting that is
 on or off.
 
-- **The switch is the control, not its row** (owner, 2026-11-12, #1079). A list row is
-  `nk::Row` holding its text and `nk::Switch::new(key, name, action, on)`: a control
+- **The switch is the control, not its row** (owner, 2026-11-12, #1079). A list row ends with
+  it (`nk::ListRow::trailing`, §13.6): `nk::Switch::new(key, name, action, on)` is a control
   (`Role::Toggle`, `marked(on)`, pill corner) that holds the drawn track
   (`nk::Switch::drawn(key/track, on)`). Only the switch takes hover, press and the click; the
   row's text does nothing, and takes `Ink::Disabled` itself when the switch is disabled, since
@@ -1199,6 +1199,9 @@ on or off.
   by the row (`name`) with its checked state, as GTK says a switch. A row that activates as a
   whole is an app's choice (a row property), never the default.
 - **Focus** follows the track via the shared external outline (§13.4).
+- **On, it answers in the accent**: lighter under the pointer, darker while held, as a default
+  button does (`button.primary`). Its fill covers the hover drawn under it, so without this it
+  would show none. The checkbox and the radio do the same (§13.5).
 - **Measures and colours are the native switch's** (`components.json` `switch`,
   `toolkit/tokens/switch.json`): 44×24, a pill track in `trackColor` turning `checkedColor`,
   its 1 px border in `borderColor` turning `checkedBorderColor`, a thumb in `thumbColor` kept
@@ -1467,7 +1470,8 @@ decides the rest. Each component has three layers, kept apart:
 
    **These rules are tried, not eyed.** `nk::audit::focus` clicks, tabs to and presses Enter
    on every control of a page; `nk::audit::pointer` tries rules 2, 3, 5 and 8: hover shows,
-   press shows and differs from it, release acts, leaving first does not, the control goes
+   press shows and differs from it (by a change a person sees, on the part that shows it: a
+   checkbox's mark), release acts, leaving first does not, the control goes
    back to rest, a disabled one answers nothing, and a click 12 px off the middle finds a
    control. Both report what breaks. The gallery, the installer and Settings run them in
    their tests (`every_control_of_every_*`); a new page is covered by being in one of them. `NK_SETTINGS_SCHEMA` (a saved `nidara-ipc describeConfig`)
@@ -1584,7 +1588,8 @@ chosen)`: a `Gtk.CheckButton`, alone or grouped, with its text beside it.
   row or a card that is itself the control.
 - **Off glass, the view paints every state** (§13.2): no wash and nothing for Hyalo. The box
   is the surface with its border, lifted under the pointer (`hover`, `hoverBorder`) and darker
-  while pressed; checked, it fills with the accent and carries a tick in its foreground; a
+  while pressed; checked, it fills with the accent, which answers the pointer as the switch's
+  does (§12.6), and carries a tick in its foreground; a
   chosen radio keeps a band of the window's background inside its border, leaving the accent
   as its dot. Disabled, all of it is drawn at `disabledOpacity`. Its focus uses the shared
   external outline (§13.4), outside the border, as the switch's does.
@@ -1654,6 +1659,7 @@ A list row (§13.6) that ends in `nk::SliderEnd::new(key, name, action, range)`
   and, when it has them, a glyph either side of it (`icons`: the lesser end's, the greater
   end's, as Brightness has) at `iconSize`, `iconGap` away, its ink at `iconOpacity`
   (`nk::Image::alpha`). All of it from the exported `range.slider`, read into `SliderStyle`.
+- **The value is in Body**, the row's own step, everywhere.
 - **The value never moves the slider.** Its text is laid out as wide as the widest of the
   range's ends (`nk::Label::room`), so 5 % and 100 % take the same room.
 - **The row does not respond**; the slider does (§13.6). A reader finds one slider named by the
@@ -1689,7 +1695,7 @@ a page a window's sidebar offers (`Gtk.StackSidebar`'s row), its glyph at the fr
 option with an arrow; a list row ends with it (§13.6).
 
 - **The trigger is off glass** (§13.2, `Part::Dropdown`): the view fills it with
-  `dropdown.trigger`'s tone inside its border, lighter under the pointer and darker while
+  `dropdown.trigger`'s tone to its edges, as tall as the button beside it, lighter under the pointer and darker while
   pressed; its focus ring is the shared external outline (§13.4). Its label is the chosen option after the
   `labelMargin`, the arrow (`nd-pan-down`) at the end inside the padding. The selected label sets its preferred
   width. Use `.reserve_widest()` to keep that width stable across choices. Beside an
@@ -1725,7 +1731,7 @@ option with an arrow; a list row ends with it (§13.6).
   an option chooses it whether the list is open or not. While it is open, the options have their
   rows' places in the popup, and the row the keyboard is on is the focused one.
 - **Measures, tones and fonts** are `components.json` `dropdown` (`toolkit/tokens/dropdown.json`),
-  read into `DropdownStyle`: the trigger's 14 × 4 padding in a 2 border, at the `sm` corner,
+  read into `DropdownStyle`: the trigger's 14 × 4 padding and 2 more on every side, at the `sm` corner,
   `fse-small` at `fw-medium`; the list's rows 9 × 6, `inset` 6 from a 1 border at the `md`
   corner, the tick 14 in a `check.ts` stroke of 2.2. Nothing is a default.
 

@@ -43,7 +43,8 @@ fn colors() -> serde_json::Value {
         "--nidara-surface-hover": "rgba(255, 255, 255, 0.12)",
         "--nidara-surface-active": "rgba(255, 255, 255, 0.18)",
         "--nidara-surface-strong": "rgba(255, 255, 255, 0.30)", "--nidara-accent-fg": "#ffffff",
-        "--nidara-surface-back": "rgba(255, 255, 255, 0.04)", "--nidara-accent-30": "rgba(0, 136, 255, 0.3)", "--nidara-radius-pill": "9999px", "--nidara-bg": "rgba(23, 23, 23, 1.00)", "--nidara-danger":"#ff3b30", "--nidara-warning": "#ff9500", "--nidara-success": "#30d158"}})
+        "--nidara-surface-back": "rgba(255, 255, 255, 0.04)", "--nidara-accent-30": "rgba(0, 136, 255, 0.3)", "--nidara-radius-pill": "9999px", "--nidara-bg": "rgba(23, 23, 23, 1.00)",
+        "--nidara-popover-bg": "rgba(23, 23, 23, 1.00)", "--nidara-popover-border": "rgba(255, 255, 255, 0.2)", "--nidara-danger":"#ff3b30", "--nidara-warning": "#ff9500", "--nidara-success": "#30d158"}})
 }
 pub fn tokens() -> Tokens {
     let set = colors();
@@ -201,31 +202,19 @@ pub fn shortcut() -> serde_json::Value {
 }
 /// `components.json` `check`, as `toolkit/tokens/check.json` exports it.
 pub fn check() -> serde_json::Value {
-    json!({"size": 18, "border": 1.5, "radius": "xs", "background": "--nidara-surface",
-        "borderColor": "--nidara-border", "hover": "--nidara-surface-hover",
-        "hoverBorder": "--nidara-surface-strong", "pressed": "--nidara-surface-active",
-        "checked": "--nidara-accent", "tick": "--nidara-accent-fg", "tickWidth": 2,
-        "dotBand": 4, "dotBandColor": "--nidara-bg", "disabledOpacity": 0.45})
+    exported(include_str!("../../../tokens/check.json"))
 }
 /// `components.json` `button`, as `toolkit/tokens/button.json` exports it.
 pub fn button() -> serde_json::Value {
-    serde_json::from_str::<serde_json::Value>(include_str!("../../../tokens/button.json")).unwrap()
-        ["default"]
-        .clone()
+    exported(include_str!("../../../tokens/button.json"))
+}
+/// A token file's default, the one every mode without its own value takes.
+fn exported(file: &str) -> serde_json::Value {
+    serde_json::from_str::<serde_json::Value>(file).unwrap()["default"].clone()
 }
 /// `components.json` `dropdown`, as `toolkit/tokens/dropdown.json` exports it.
 pub fn dropdown() -> serde_json::Value {
-    json!({"trigger": {"paddingX": 14, "paddingY": 4, "border": 2, "minContentHeight": 20,
-        "radius": "sm", "fontSize": "fse-small", "fontWeight": "fw-medium",
-        "labelMargin": "space-2", "arrowSize": 16, "arrowGap": 6, "arrow": "nd-pan-down",
-        "background": "--nidara-surface", "hover": "--nidara-surface-hover",
-        "pressed": "--nidara-surface-active", "text": "--nidara-text",
-        "arrowColor": "--nidara-text-dim", "focus": "--nidara-accent", "disabledOpacity": 0.45},
-        "menu": {"border": 1, "radius": "md", "inset": 6, "paddingX": 9, "paddingY": 6,
-        "rowRadius": "sm", "fontSize": "fse-small", "fontWeight": "fw-regular", "checkSize": 14,
-        "checkGap": 8, "checkStroke": 2.2, "background": "--nidara-bg",
-        "borderColor": "--nidara-border", "text": "--nidara-text", "accent": "--nidara-accent",
-        "accentText": "--nidara-accent-fg", "pressedBlack": 0.15}})
+    exported(include_str!("../../../tokens/dropdown.json"))
 }
 /// `components.json` `scrollbar`, as `toolkit/tokens/scrollbar.json` exports it.
 pub fn scrollbar() -> serde_json::Value {

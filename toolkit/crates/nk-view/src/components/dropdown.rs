@@ -228,16 +228,10 @@ pub(super) fn trigger_fill(cx: &mut Paint<'_>) {
     }
     let t = &cx.look.tokens.dropdown.trigger;
     let fill = cx.ink(trigger_colour(&cx.read));
-    let (r, b) = (cx.rect, t.border);
-    let inner = [
-        r[0] + b,
-        r[1] + b,
-        (r[2] - 2. * b).max(0.),
-        (r[3] - 2. * b).max(0.),
-    ];
+    // To its edges, as tall as the button beside it.
+    let r = cx.rect;
     cx.canvas.clip(rect(&cx.visible));
-    cx.canvas
-        .rounded_rect(rect(&inner), (t.radius - b).max(0.), fill);
+    cx.canvas.rounded_rect(rect(&r), t.radius, fill);
     cx.canvas.pop_clip();
 }
 
