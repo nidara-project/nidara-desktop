@@ -35,6 +35,7 @@ impl Component for SegmentedRow {
                         group: cx.key.clone(),
                         join_before: index > 0,
                         join_after: index + 1 < count,
+                        after_chosen: index == self.chosen + 1,
                         selected: index == self.chosen,
                         value: index,
                     })));

@@ -6,6 +6,8 @@ pub struct Segment {
     pub group: Key,
     pub join_before: bool,
     pub join_after: bool,
+    /// The chosen one is before it: its rounded end needs no line beside it.
+    pub after_chosen: bool,
     pub selected: bool,
     pub value: usize,
 }
@@ -126,12 +128,18 @@ impl Component for Segment {
         let canvas = &mut *cx.canvas;
 
         // A segment (VIEW.md §13.10): its tone inside the group's outline, cut to
-        // it, so only the group's two ends are rounded. The chosen one is the accent
-        // to its edges; another draws the outline's border and the line before it.
+        // it, so only the group's two ends are rounded, with the outline's border and a
+        // line between two that are not chosen. The chosen one lies on it as a piece of
+        // its own, rounded on every side: the shape it has on glass.
         // Its ring is drawn after every segment (below), so a neighbour never covers it.
         let s = &tokens.segmented;
 
         let fill = choice_fill(s, interaction);
+        let track = if interaction.marked {
+            s.background
+        } else {
+            fill
+        };
         let a = if interaction.enabled {
             1.
         } else {
@@ -147,17 +155,20 @@ impl Component for Segment {
         canvas.clip(rect(&visible));
         canvas.clip(rect(&r));
         if !over_glass {
-            canvas.rounded_rect(rect(&outline), round, faded(fill));
+            canvas.rounded_rect(rect(&outline), round, faded(track));
         }
-        if !interaction.marked && s.border > 0. {
+        if !(interaction.marked && over_glass) && s.border > 0. {
             canvas.rounded_ring(rect(&outline), round, s.border, faded(s.border_color));
-            if self.join_before {
+            if self.join_before && !self.after_chosen && !interaction.marked {
                 canvas.rounded_rect(
                     rect(&[r[0], r[1], s.border, r[3]]),
                     0.,
                     faded(s.border_color),
                 );
             }
+        }
+        if interaction.marked && !over_glass {
+            canvas.rounded_rect(rect(&r), round, faded(fill));
         }
         canvas.pop_clip();
         canvas.pop_clip();

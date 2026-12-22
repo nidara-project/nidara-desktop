@@ -4870,13 +4870,13 @@ fn a_segmented_choice_is_one_tab_stop_the_arrows_move_its_choice_and_a_reader_he
 #[test]
 fn a_segmented_choice_is_painted_off_glass_the_chosen_one_in_the_accent() {
     let t = tokens();
-    let view = |shown: &[(usize, FixedState)]| {
+    let choosing = |chosen: usize, shown: &[(usize, FixedState)]| {
         let mut n = Node::segmented(
             "g",
             SegmentedControl {
                 name: "Dock size".into(),
                 options: ["Small", "Medium", "Large"].map(String::from).to_vec(),
-                chosen: 1,
+                chosen,
                 action: "size".into(),
                 disabled: false,
             },
@@ -4886,6 +4886,7 @@ fn a_segmented_choice_is_painted_off_glass_the_chosen_one_in_the_accent() {
         }
         Node::row("r", vec![n]).padding(Padding::all(Space::S2))
     };
+    let view = |shown: &[(usize, FixedState)]| choosing(1, shown);
     let (s, rest) = painted(&view(&[]), 400, 60);
     let (a, b, c) = (rect(&s, "g/0"), rect(&s, "g/1"), rect(&s, "g/2"));
     let mid = |r: Rect, dx: f64| (r[0] + dx, r[1] + r[3] / 2.);
@@ -4900,22 +4901,30 @@ fn a_segmented_choice_is_painted_off_glass_the_chosen_one_in_the_accent() {
         !accent(px(&rest, mid(a, 5.))) && px(&rest, mid(a, 5.))[3] > 0,
         "another: its tone"
     );
-    assert_ne!(
+    assert_eq!(
         px(&rest, mid(c, 0.)),
         px(&rest, mid(c, 5.)),
-        "the line after the chosen one"
+        "no line beside the chosen one"
     );
-    // Only the group's ends are rounded.
+    let (_, first) = painted(&choosing(0, &[]), 400, 60);
+    assert_ne!(
+        px(&first, mid(c, 0.)),
+        px(&first, mid(c, 5.)),
+        "a line between two others"
+    );
+    // The group's ends are rounded, and the chosen one on every side.
     assert_eq!(
         px(&rest, (a[0] + 0.5, a[1] + 0.5))[3],
         0,
         "the first's outer corner"
     );
-    assert!(
-        accent(px(&rest, (b[0] + 0.5, b[1] + 0.5))),
-        "a join is square: {:?} at {b:?}",
-        px(&rest, (b[0] + 0.5, b[1] + 0.5))
-    );
+    for at in [
+        (b[0] + 0.5, b[1] + 0.5),
+        (b[0] + b[2] - 0.5, b[1] + b[3] - 0.5),
+    ] {
+        let corner = px(&rest, at);
+        assert!(!accent(corner) && corner[3] > 0, "the track: {corner:?}");
+    }
     let mut s2 = laid(&view(&[]), (400., 60.), 1.);
     assert!(
         s2.frame(&t, Instant::now()).states.is_empty(),

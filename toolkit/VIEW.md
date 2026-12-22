@@ -1079,8 +1079,9 @@ its stepping, clamping and keys are written once:
   The release still reports the final value.
 - **Look.** Two, from tokens, never numbers in the surface: the **row slider** of a list
   (`components.json` `range.slider`: track 6, thumb 9, fill at 0.9, its value said beside it), and
-  the **tile slider** of the CC (§12.4), which fills its tile as today. Hover, press and focus are
-  §4's; the thumb is the hover's silhouette.
+  the **tile slider** of the CC (§12.4), which fills its tile as today. Focus is §4's. It shows
+  no hover and no press of its own: its thumb is opaque and it answers by moving, from the press
+  (§13.4, rule 3). On glass the thumb is the silhouette Hyalo is told of.
 
 ### 12.2 Text field
 
@@ -1755,7 +1756,9 @@ Settings' dock size and gaming mode presets are this.
   as a button, with no gap between. The view paints each one's tone inside the group's outline
   cut to it, so only the group's two ends are rounded (`radius`) and the joins are square. An
   unchosen segment is `background`, `hover` under the pointer, `pressed` while pressed, with the
-  outline's `border` and a line before it; the chosen one is `selectedColor` to its edges with
+  outline's `border` and a line between two of them. The chosen one lies on that outline as a
+  piece of its own, as tall as it and rounded on every side (`radius`), the shape it has on
+  glass, with no line beside it: `selectedColor` with
   `selectedText`, lighter by `selectedHoverWhite` under the pointer and darker by
   `selectedPressedBlack` while pressed. Disabled, all of it is at `disabledOpacity`.
 - **The focus ring** goes round the whole control at its rounded ends, with the shared gap

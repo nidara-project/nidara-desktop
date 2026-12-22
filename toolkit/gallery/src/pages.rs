@@ -2272,12 +2272,6 @@ fn sliders(m: &Model, t: &TypeScale) -> Vec<Node> {
             line("mid", "At 50", s("mid", 50.).into()).into(),
             line("max", "At 100", s("max", 100.).into()).into(),
             line(
-                "hover",
-                "Hover",
-                s("hover", 30.).shown(FixedState::Hover).into(),
-            )
-            .into(),
-            line(
                 "focus",
                 "Focus",
                 s("focus", 70.).shown(FixedState::Focus).into(),
