@@ -146,8 +146,9 @@ lays a view in part of its surface; `semantic_keys` + `request` answer a reader;
 several cards off in turn and reports once. The NC is the first consumer and the only NC:
 `apps/shell/src/nc_view.rs` (#1048), separate glass cards with the calendar as one more;
 `nc.rs` keeps only the month shown, the bulk-dismissal targets and the age and group names.
-`nk::Slider` is the Settings slider's rules (one `ValueRange`); `nk::EntryText` only SHOWS a
-field (the owner edits it, and a secret reaches the view as bullets, never its text);
+`nk::Slider` is the Settings slider's rules (one `ValueRange`);
+glass has a KIND (`Frame::glass_kind`, `nk::GlassKind`): the Control Center's keeps white text in
+both modes because the piece carries it, so never fix a tile's colour from a surface;
 `nk::DrawingArea::new` is room the surface paints itself, `nk::DrawingArea::painted` room an app paints from its own painter (`VIEW.md` §12.3). The CC's detail pages are the
 second consumer: `ccdetail.rs` keeps the detail model, and its rows act on
 release, like every nk-view control (`apps/shell/CC.md`). The CC's grid is the third:
@@ -372,8 +373,8 @@ bounds unchanged and clip rings at ancestor/list viewports. Keyboard/reader scro
 includes the original control box plus its external outline; do not reveal only the box
 and cut the ring at the viewport edge. Geometry must remain available for offscreen
 marks before reveal; clipping is applied by paint. The renderer bounds the inward stroke:
-CPU rasterization can otherwise emit tails outside its rectangle. Frameless DisplayField
-lends the existing entry metrics around its text; input bounds do not grow. See VIEW.md §13.4.
+CPU rasterization can otherwise emit tails outside its rectangle.
+See VIEW.md §13.4.
 LongList (#1103 step 5, VIEW.md §18) builds only a uniform-height scroll range from a
 transient ListSource; its selected offscreen metadata stays fresh without building content.
 Apply Index actions and supply a Page builder to Window::commit. The host owns the

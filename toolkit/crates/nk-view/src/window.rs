@@ -119,6 +119,8 @@ pub struct WindowStyle {
     pub tokens: Tokens,
     pub types: TypeScale,
     pub panel: PanelMaterial,
+    /// The Control Center's kind of glass, one in both modes (`GlassKind::ControlCenter`).
+    pub control_center: PanelMaterial,
     pub frame: WindowChromeStyle,
     pub background: [f64; 3],
     pub dark: bool,
@@ -130,26 +132,36 @@ impl WindowStyle {
         Ok(Self {
             tokens: Tokens::load(e, a)?,
             types: TypeScale::load(e, a)?,
-            panel: PanelMaterial::load(e.glass.clone(), a.dark, a.reduce_transparency)?,
+            panel: PanelMaterial::load(&e.glass, "panel", a.dark, a.reduce_transparency)?,
+            control_center: PanelMaterial::load(
+                &e.glass,
+                "controlCenter",
+                true,
+                a.reduce_transparency,
+            )?,
             frame: WindowChromeStyle::load(e, a)?,
             background: [bg[0] as f64, bg[1] as f64, bg[2] as f64],
             dark: a.dark,
         })
     }
-    /// What a frame declares to Hyalo: each pane's glass in its own step of the panel
+    /// What a frame declares to Hyalo: each pane's glass in its own step of its kind's
     /// material, by its short side, and the frame's washes.
     pub fn glass(&self, frame: &Declaration) -> Option<Material> {
         let base = self.panel.at(0.).ok()?;
         let groups = frame
-            .groups(base.tone, base.shadow)
+            .kinds(base.tone, base.shadow)
             .into_iter()
-            .map(|mut g| {
+            .map(|(kind, mut g)| {
                 let side = g
                     .shapes
                     .iter()
                     .map(|s| s.width.min(s.height))
                     .fold(f64::INFINITY, f64::min);
-                if let Ok(m) = self.panel.at(side) {
+                let glass = match kind {
+                    crate::GlassKind::Panel => &self.panel,
+                    crate::GlassKind::ControlCenter => &self.control_center,
+                };
+                if let Ok(m) = glass.at(side) {
                     g.tone = m.tone;
                     g.shadow = m.shadow;
                 }

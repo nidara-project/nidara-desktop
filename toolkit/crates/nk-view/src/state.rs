@@ -135,32 +135,45 @@ pub struct DeclaredPane {
     pub pane: Pane,
     pub clip: Option<Rect>,
     pub opacity: f64,
+    pub kind: crate::GlassKind,
 }
 impl Declaration {
     /// The panes as material groups in the surface's tone and shadow, in order: one group
     /// per run of panes that share a clip and an opacity (`add_shape_clipped`).
     pub fn groups(&self, tone: Tone, shadow: Shadow) -> Vec<Group> {
-        let mut out: Vec<(Option<Rect>, f64, Vec<Pane>)> = vec![];
+        self.kinds(tone, shadow).into_iter().map(|g| g.1).collect()
+    }
+    /// The same, each group with its kind of glass: a run of one kind is one group.
+    pub fn kinds(&self, tone: Tone, shadow: Shadow) -> Vec<(crate::GlassKind, Group)> {
+        type Run = (crate::GlassKind, Option<Rect>, f64, Vec<Pane>);
+        let mut out: Vec<Run> = vec![];
         for p in &self.panes {
             match out.last_mut() {
-                Some((clip, opacity, shapes)) if *clip == p.clip && *opacity == p.opacity => {
+                Some((kind, clip, opacity, shapes))
+                    if *kind == p.kind && *clip == p.clip && *opacity == p.opacity =>
+                {
                     shapes.push(p.pane)
                 }
-                _ => out.push((p.clip, p.opacity, vec![p.pane])),
+                _ => out.push((p.kind, p.clip, p.opacity, vec![p.pane])),
             }
         }
         out.into_iter()
-            .map(|(clip, opacity, shapes)| Group {
-                clip: clip.map(|c| MaterialRect {
-                    x: c[0],
-                    y: c[1],
-                    width: c[2],
-                    height: c[3],
-                }),
-                opacity,
-                tone,
-                shadow,
-                shapes,
+            .map(|(kind, clip, opacity, shapes)| {
+                (
+                    kind,
+                    Group {
+                        clip: clip.map(|c| MaterialRect {
+                            x: c[0],
+                            y: c[1],
+                            width: c[2],
+                            height: c[3],
+                        }),
+                        opacity,
+                        tone,
+                        shadow,
+                        shapes,
+                    },
+                )
             })
             .collect()
     }
@@ -1167,31 +1180,6 @@ impl ViewState {
         self.control(i).enabled
     }
 
-    /// A focused display component whose owner handles its editor.
-    pub fn editing(&self) -> Option<&Key> {
-        let key = self.focus.as_ref()?;
-        self.index(key)
-            .filter(|&i| {
-                self.placed[i]
-                    .part()
-                    .is_some_and(|p| p.component().owner_edits())
-            })
-            .map(|_| key)
-    }
-    pub fn caret(&self, key: &Key) -> Option<Rect> {
-        let i = self.index(key)?;
-        self.placed[i].part()?.component().caret(&self.context(i))
-    }
-    #[cfg(test)]
-    pub(crate) fn selection(&self, key: &Key) -> Vec<Rect> {
-        self.index(key)
-            .and_then(|i| {
-                self.placed[i]
-                    .part()
-                    .map(|p| p.component().selection(&self.context(i)))
-            })
-            .unwrap_or_default()
-    }
     pub fn typed_value(&self, key: &Key) -> Option<Value> {
         let i = self.index(key)?;
         self.placed[i]
@@ -1214,7 +1202,8 @@ impl ViewState {
                 .tokens
                 .as_ref()
                 .expect("laid view")
-                .with_types(self.types.as_ref().expect("laid type scale")),
+                .with_types(self.types.as_ref().expect("laid type scale"))
+                .on(p.glass_kind),
             rect: p.rect,
             visible: p.visible().unwrap_or(p.rect),
             interaction: self.interaction(i),
@@ -1281,7 +1270,11 @@ impl ViewState {
         let p = &self.placed[i];
         let read = Read {
             key: &p.key,
-            look: self.tokens.as_ref()?.with_types(self.types.as_ref()?),
+            look: self
+                .tokens
+                .as_ref()?
+                .with_types(self.types.as_ref()?)
+                .on(p.glass_kind),
             rect: p.rect,
             visible: p.visible().unwrap_or(p.rect),
             interaction,
@@ -2030,7 +2023,7 @@ impl ViewState {
             })?;
             self.press = effects.arm.then_some(key.clone());
             self.focus_visible = false;
-            if self.editing().is_some() || self.text_input().focused {
+            if self.text_input().focused {
                 if self.focus.as_ref() != Some(&key) {
                     self.blur_key(self.focus.clone());
                 }
@@ -2667,6 +2660,7 @@ impl ViewState {
                         }
                         .filter(|c| *c != r),
                         opacity: p.formed,
+                        kind: p.glass_kind,
                     })
                 }
                 _ => None,
@@ -2692,7 +2686,9 @@ impl ViewState {
             let Some(((priority, wash), solid)) = self.placed[i].part().and_then(|p| {
                 let read = self.context(i);
                 let glass = p.component().glass(&Read {
-                    look: tokens.with_types(read.look.types),
+                    look: tokens
+                        .with_types(read.look.types)
+                        .on(self.placed[i].glass_kind),
                     ..read
                 });
                 glass.lit.map(|lit| (lit, glass.solid))
@@ -2782,7 +2778,7 @@ impl ViewState {
                 levels: if solid {
                     Some(StateRegion::solid(wash))
                 } else {
-                    washes.levels_of(wash)
+                    tokens.on(self.placed[i].glass_kind).washes.levels_of(wash)
                 },
                 fade_ms: washes.fade_ms,
             });
@@ -3245,7 +3241,6 @@ impl ViewState {
         look: ComponentContext<'_>,
         part: &dyn Fn(usize) -> bool,
     ) {
-        let tokens = look.tokens;
         for (i, p) in self.placed.iter().enumerate() {
             if !part(i)
                 || !matches!(p.what, What::Control(_))
@@ -3259,6 +3254,7 @@ impl ViewState {
             if !interaction.enabled || !interaction.focus_ring {
                 continue;
             }
+            let look = look.on(p.glass_kind);
             let cx = Read {
                 look,
                 ..self.context(i)
@@ -3273,7 +3269,7 @@ impl ViewState {
                 if let Some(clip) = outline.clip {
                     canvas.clip(rect(&clip));
                 }
-                let style = &tokens.focus;
+                let style = &look.tokens.focus;
                 let out = style.gap + style.width;
                 let bounds = style.outside(outline.bounds);
                 canvas.rounded_ring_corners(
@@ -3341,6 +3337,9 @@ impl ViewState {
             let Some(visible) = p.visible().filter(|_| p.alpha > 0.) else {
                 continue;
             };
+            // What lies on glass takes that glass's colours (`Tokens::on`).
+            let look = look.on(p.glass_kind);
+            let tokens = look.tokens;
             let ink = |c: nk_render::Color| c.with_alpha(c.components[3] * p.alpha as f32);
             // A rule: the same line along its longer side, hidden next to a lit neighbour.
             if p.rule {
@@ -3584,6 +3583,7 @@ impl ViewState {
             if let (Some(component), Some(visible)) =
                 (p.part(), p.visible().filter(|_| p.alpha > 0.))
             {
+                let look = look.on(p.glass_kind);
                 let corner = match &p.what {
                     What::Control(_) => p
                         .part()
@@ -3629,7 +3629,7 @@ impl ViewState {
             if let (Some(bar), Some(g)) = (self.bars.get(&self.placed[s].key), self.bar_geometry(s))
             {
                 bar.paint(
-                    &tokens.scrollbar,
+                    &tokens.on(self.placed[s].glass_kind).scrollbar,
                     &g,
                     nk_text::Point { x: 0., y: 0. },
                     canvas,

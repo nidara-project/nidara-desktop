@@ -513,6 +513,7 @@ impl Component for LongList {
                     .align(crate::Align::Center),
                 )
                 .height(self.row_height)
+                .enabled(cx.enabled)
                 .pointer_only()
                 .presentational();
                 if let Kind::Control(c) = &mut cell.kind {
@@ -819,18 +820,9 @@ impl Component for LongList {
             cx.effects.handled = true;
         }
     }
-    fn content_ink(&self, cx: &Read<'_>, at: Rect, ink: Color) -> Color {
+    fn content_ink(&self, cx: &Read<'_>, _at: Rect, ink: Color) -> Color {
         if !cx.interaction.enabled {
             return cx.look.tokens.look.disabled;
-        }
-        let point = (at[0] + at[2] / 2., at[1] + at[3] / 2.);
-        if self.rows.iter().any(|row| {
-            self.is_selected(row.index, cx.state)
-                && self
-                    .row_rect(cx, &row.item)
-                    .is_some_and(|r| inside(r, point))
-        }) {
-            return cx.look.tokens.look.accent_fg;
         }
         ink
     }
@@ -946,6 +938,15 @@ impl Component for ListViewRow {
             owner: self.owner.clone(),
             item: self.item,
         })
+    }
+    /// Its text over the accent the list fills the chosen row with.
+    fn content_ink(&self, cx: &Read<'_>, _at: Rect, ink: Color) -> Color {
+        let look = &cx.look.tokens.look;
+        match (cx.interaction.enabled, self.selected) {
+            (false, _) => look.disabled,
+            (true, true) => look.accent_fg,
+            (true, false) => ink,
+        }
     }
     fn focus_outline(&self, _cx: &Read<'_>) -> Option<FocusOutline> {
         None

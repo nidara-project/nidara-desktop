@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
-use crate::view::EntryState;
 use crate::{components::*, *};
 use std::time::{Duration, Instant};
 fn view(text: &str) -> Node {
@@ -538,37 +537,6 @@ fn editor_search_escape_boundary_and_clear_are_composed_through_the_host() {
         .0
     );
 }
-#[test]
-fn owner_edited_secret_field_cannot_enter_the_retained_editor_or_input_method() {
-    let n = Node::field(
-        "secret",
-        "Password",
-        "secret-edit",
-        EntryState {
-            shown: "●●●".into(),
-            caret: 9,
-            anchor: 9,
-            secret: true,
-        },
-        nk_text::TextStyle::default(),
-    );
-    let mut s = ViewState::new(100);
-    lay(&mut s, &n, 180.);
-    s.request(&"secret".into(), false);
-    assert!(!s.text_input().focused);
-    s.ime(&nk_wayland::ImeBatch {
-        commit: Some("wrong".into()),
-        ..Default::default()
-    });
-    let n = tree(&mut s)
-        .nodes
-        .into_values()
-        .find(|n| n.name == "Password")
-        .unwrap();
-    assert_eq!(n.role, nk_a11y::Role::Password);
-    assert!(n.text.unwrap().text.is_empty());
-}
-
 fn pixels(s: &ViewState) -> Vec<u8> {
     let t = crate::tests::tokens();
     let mut c = nk_render::Canvas::new(180, 120, 1.);

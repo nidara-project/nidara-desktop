@@ -2025,6 +2025,9 @@ pub struct Tokens {
     /// How long after a press a second one in the same place counts as a double click
     /// (`toolkit/tokens/header.json` `titlebar.doubleClickMs`): the same on every surface.
     pub double_click: std::time::Duration,
+    /// The dark appearance's, while this one is light: for what lies on glass that is dark in
+    /// both modes (`Tokens::on`). None when these are dark.
+    pub dark: Option<std::sync::Arc<Tokens>>,
 }
 
 pub(crate) fn double_click_from(header: &Value) -> Result<std::time::Duration, String> {

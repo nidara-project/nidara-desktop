@@ -6,7 +6,7 @@ use crate::tokens::{
     segmented_from, slider_from, swatch_from, switch_from,
 };
 use crate::view::{
-    ColorSwatches, Dropdown, EntryState, ListRow, SegmentedControl, SidebarEntry, Slider, SliderEnd,
+    ColorSwatches, Dropdown, ListRow, SegmentedControl, SidebarEntry, Slider, SliderEnd,
 };
 use nk_text::{FontSet, ParleyBackend, TextStyle};
 use serde_json::json;
@@ -48,6 +48,7 @@ pub(crate) fn tokens() -> Tokens {
         "--nidara-surface-strong": "rgba(255, 255, 255, 0.30)", "--nidara-accent-fg": "#ffffff",
         "--nidara-surface-back": "rgba(255, 255, 255, 0.04)", "--nidara-accent-30": "rgba(0, 136, 255, 0.3)", "--nidara-radius-pill": "9999px", "--nidara-bg": "rgba(23, 23, 23, 1.00)", "--nidara-danger":"#ff3b30", "--nidara-warning": "#ff9500", "--nidara-success": "#30d158"}});
     Tokens {
+        dark: None,
         focus: focus_from(&serde_json::from_str::<serde_json::Value>(include_str!("../../../tokens/focus.json")).unwrap()["default"], &set).unwrap(),
         list: crate::tokens::ListStyle{inset:4.,hover_opacity:0.08,separator_px:1.,separator:nk_render::Color::new([1.,0.,0.,1.])},
         spacing: Spacing::from_static(&statics()).unwrap(),
@@ -1823,6 +1824,14 @@ fn frame_groups_share_a_group_per_clip_and_opacity() {
     let t = tokens();
     let mut s = laid(&swipe_list(&["a", "b"]), (360., 800.), 1.);
     let f = s.frame(&t, Instant::now());
+    let (tone, shadow) = plain_glass();
+    let g = f.groups(tone, shadow);
+    assert_eq!(g.len(), 1);
+    assert_eq!(g[0].shapes.len(), 2);
+    assert!(g[0].clip.is_none() && g[0].opacity == 1.);
+}
+
+fn plain_glass() -> (nk_wayland::Tone, nk_wayland::Shadow) {
     let tone = nk_wayland::Tone {
         saturation: 1.,
         ceiling: 1.,
@@ -1840,10 +1849,7 @@ fn frame_groups_share_a_group_per_clip_and_opacity() {
         blur_large: 0.,
         offset: 0.,
     };
-    let g = f.groups(tone, shadow);
-    assert_eq!(g.len(), 1);
-    assert_eq!(g[0].shapes.len(), 2);
-    assert!(g[0].clip.is_none() && g[0].opacity == 1.);
+    (tone, shadow)
 }
 
 fn feed_of(rows: Vec<Node>) -> Node {
@@ -3212,89 +3218,6 @@ fn a_sliders_hover_lights_its_thumb_not_its_track() {
     assert_eq!((b.width, b.height), (18., 18.));
     assert!((b.x + 9. - centre).abs() < 1e-9, "{b:?}");
     assert_eq!(lit[0].radius, 9.);
-}
-
-fn field_view(shown: &str, caret: usize, anchor: usize, secret: bool) -> Node {
-    Node::pane(
-        "p",
-        Corner::Token(Radius::Lg),
-        Node::column(
-            "c",
-            vec![
-                Node::field(
-                    "pw",
-                    "Password",
-                    "join",
-                    EntryState {
-                        shown: shown.into(),
-                        caret,
-                        anchor,
-                        secret,
-                    },
-                    style(13.),
-                ),
-                Node::control("b", "Join", "join", Node::text("b/t", "Join", style(12.))),
-            ],
-        )
-        .padding(Padding::all(Space::S4)),
-    )
-}
-
-#[test]
-fn a_press_on_a_field_types_into_it_and_activates_nothing() {
-    let mut s = laid(&field_view("ab", 2, 2, false), (360., 400.), 1.);
-    let r = rect(&s, "pw");
-    s.pointer_motion(r[0] + 4., r[1] + r[3] / 2.);
-    assert!(s.button(true, Instant::now()).is_none());
-    assert!(
-        s.button(false, Instant::now()).is_none(),
-        "a release activates nothing"
-    );
-    let pw = Key::from("pw");
-    assert_eq!(s.editing(), Some(&pw));
-    // Enter is its action.
-    let a = s.key(KeyInput::Activate).expect("Enter");
-    assert_eq!((a.key, a.action.as_str()), (pw.clone(), "join"));
-    // A press elsewhere ends the typing.
-    let b = rect(&s, "b");
-    s.pointer_motion(b[0] + 2., b[1] + b[3] / 2.);
-    s.button(true, Instant::now());
-    assert!(s.editing().is_none());
-}
-
-#[test]
-fn a_fields_caret_stands_after_the_text_it_follows() {
-    let mut s = laid(&field_view("abc", 0, 0, false), (360., 400.), 1.);
-    let pw = Key::from("pw");
-    let at0 = s.caret(&pw).expect("a caret");
-    let text = rect(&s, "pw/text");
-    assert!((at0[0] - text[0]).abs() < 0.5, "{at0:?} {text:?}");
-    assert_eq!(at0[2], 1.);
-    s = laid(&field_view("abc", 3, 3, false), (360., 400.), 1.);
-    let at3 = s.caret(&pw).unwrap();
-    assert!(at3[0] > at0[0] + 10., "{at0:?} {at3:?}");
-    assert!(s.selection(&pw).is_empty());
-    s = laid(&field_view("abc", 3, 1, false), (360., 400.), 1.);
-    let sel = s.selection(&pw);
-    assert_eq!(sel.len(), 1);
-    assert!(sel[0][0] > at0[0] && (sel[0][0] + sel[0][2] - at3[0]).abs() < 0.5);
-}
-
-#[test]
-fn a_reader_hears_a_secret_field_as_a_password_with_no_text() {
-    let mut s = laid(&field_view("●●●", 9, 9, true), (360., 400.), 1.);
-    let tree = s.semantics(nk_a11y::Node::new(1, nk_a11y::Role::Panel, "root"), 10);
-    let n = tree.nodes.values().find(|n| n.name == "Password").unwrap();
-    assert_eq!(n.role, nk_a11y::Role::Password);
-    let t = n.text.as_ref().unwrap();
-    assert_eq!((t.text.as_str(), t.caret), ("", 0));
-    assert!(n.actions.contains(&nk_a11y::Action::SetText));
-    let mut s = laid(&field_view("me", 2, 0, false), (360., 400.), 1.);
-    let tree = s.semantics(nk_a11y::Node::new(1, nk_a11y::Role::Panel, "root"), 10);
-    let n = tree.nodes.values().find(|n| n.name == "Password").unwrap();
-    assert_eq!(n.role, nk_a11y::Role::TextInput);
-    let t = n.text.as_ref().unwrap();
-    assert_eq!((t.text.as_str(), t.caret, t.anchor), ("me", 2, 0));
 }
 
 /// The CC's grid: four cells of 76 across, 20 apart (VIEW.md §12.4).
@@ -6510,43 +6433,6 @@ fn marks_do_not_request_a_second_surface_wash() {
 }
 
 #[test]
-fn a_display_field_paints_the_owner_selection_and_caret_without_editing_its_text() {
-    let mut s = laid(&field_view("  ", 2, 0, false), (360., 100.), 1.);
-    let key = Key::from("pw");
-    s.request(&key, false);
-    s.hide_ring();
-    let caret = s.caret(&key).unwrap();
-    let selection = s.selection(&key)[0];
-    let mut c = nk_render::Canvas::new(360, 100, 1.);
-    s.frame(&tokens(), Instant::now());
-    s.paint(
-        &mut c,
-        tokens().with_types(&types()),
-        &mut |_, _| None,
-        None,
-    )
-    .unwrap();
-    let pixels = c.finish();
-    let at = (
-        selection[0] + selection[2] / 2.,
-        selection[1] + selection[3] / 2.,
-    );
-    let selected = bgra(&pixels, 360, at);
-    assert!(
-        (65..85).contains(&selected[3]) && selected[0] > selected[2],
-        "selection is the translucent accent: {selected:?}"
-    );
-    let y = caret[1] + caret[3] / 2.;
-    let alpha = [caret[0].floor(), caret[0].ceil()]
-        .into_iter()
-        .map(|x| bgra(&pixels, 360, (x, y))[3])
-        .max()
-        .unwrap();
-    assert!(alpha > 100, "the owner caret is painted: {alpha}");
-    assert_eq!(s.text().get(&Key::from("pw/text")).unwrap().shown, "  ");
-}
-
-#[test]
 fn row_and_tile_sliders_paint_their_track_thumb_and_fill() {
     let (_, row) = painted(
         &Node::slider("slider", "Volume", "volume", Slider::new(0., 100., 1., 50.)),
@@ -6589,7 +6475,9 @@ fn row_and_tile_sliders_paint_their_track_thumb_and_fill() {
 fn semantic_keys_bind_the_actual_component_role_and_retire_old_bindings() {
     let owner = Key::from("pw");
     let root = || nk_a11y::Node::new(1, nk_a11y::Role::Window, "W");
-    let mut s = laid(&field_view("●●●", 9, 9, true), (360., 100.), 1.);
+    let secret: Node = crate::PasswordEntry::new("pw", "Password", "typed").into();
+    let plain: Node = crate::Entry::new("pw", "Password", "typed", "abc").into();
+    let mut s = laid(&secret, (360., 100.), 1.);
     let tree = s.semantics(root(), 2);
     let password = tree
         .nodes
@@ -6603,7 +6491,7 @@ fn semantic_keys_bind_the_actual_component_role_and_retire_old_bindings() {
         "requests use the actual role published by the component"
     );
     s.layout(
-        &field_view("abc", 3, 3, false),
+        &plain,
         (360., 100.),
         1.,
         tokens().with_types(&types()),
@@ -9030,4 +8918,69 @@ fn every_fill_of_a_component_answers_for_the_glass() {
         );
         assert!(!listed || (fills && !answers), "{name} needs no exception");
     }
+}
+
+/// The Control Center's kind of glass has white text in both modes (`toolkit/GLASS.md`), and it
+/// is the kind that says so: no tile or card asks for a colour.
+#[test]
+fn what_lies_on_the_control_centers_glass_is_white_in_the_light_appearance_too() {
+    let mut light = tokens();
+    light.look.primary = nk_render::Color::new([0., 0., 0., 1.]);
+    light.dark = Some(Arc::new(tokens()));
+    let of = |kind: crate::GlassKind| -> Node {
+        crate::Frame::new(
+            "card",
+            Corner::Token(Radius::Lg),
+            Node::text("card/t", "Wi-Fi", style(14.)),
+        )
+        .glass_kind(kind)
+        .into()
+    };
+    let brightest = |kind| {
+        let s = laid(&of(kind), (120., 30.), 1.);
+        let mut c = nk_render::Canvas::new(120, 30, 1.);
+        s.paint(&mut c, light.with_types(&types()), &mut |_, _| None, None)
+            .unwrap();
+        let drawn = c.finish();
+        assert!(drawn.chunks(4).any(|p| p[3] > 200), "the text is drawn");
+        drawn.chunks(4).map(|p| p[0]).max().unwrap()
+    };
+    assert_eq!(brightest(crate::GlassKind::Panel), 0, "follows the mode");
+    assert!(brightest(crate::GlassKind::ControlCenter) > 200);
+}
+
+#[test]
+fn a_surface_declares_each_kind_of_glass_apart() {
+    let frame = |key: &str, kind| -> Node {
+        crate::Frame::new(
+            key,
+            Corner::Pill,
+            Node::text(format!("{key}/t"), "Wi-Fi", style(14.)),
+        )
+        .glass_kind(kind)
+        .into()
+    };
+    let view = Node::row(
+        "r",
+        vec![
+            frame("a", crate::GlassKind::Panel),
+            frame("b", crate::GlassKind::ControlCenter),
+            frame("c", crate::GlassKind::ControlCenter),
+        ],
+    );
+    let mut s = laid(&view, (300., 40.), 1.);
+    let frame = s.frame(&tokens(), Instant::now());
+    let (tone, shadow) = plain_glass();
+    let kinds: Vec<_> = frame
+        .kinds(tone, shadow)
+        .into_iter()
+        .map(|(kind, group)| (kind, group.shapes.len()))
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            (crate::GlassKind::Panel, 1),
+            (crate::GlassKind::ControlCenter, 2)
+        ]
+    );
 }

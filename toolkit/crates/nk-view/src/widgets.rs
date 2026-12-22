@@ -867,6 +867,9 @@ impl Frame {
         notice(name: impl Into<String>, description: impl Into<String>, alert: bool);
         /// One piece of Hyalo glass, in place of its painted background and border.
         glass();
+        /// Glass of this kind; `glass()` is `GlassKind::Panel`. What lies on it takes the
+        /// colours that kind asks for, whatever the appearance.
+        glass_kind(kind: crate::GlassKind);
         /// With `glass`, over what its own surface draws: a toolbar on a picture, a map's
         /// buttons. The glass then shows that content.
         over_content();
@@ -1988,26 +1991,6 @@ impl From<SliderEnd> for Node {
     fn from(s: SliderEnd) -> Node {
         Node::slider_end(s.key, s.end)
     }
-}
-widget!(
-    /// One line of text the app owns and edits itself: what it shows, its caret and selection.
-    /// A secret one is handed over as its bullets, never its text.
-    EntryText
-);
-/// What an `EntryText` shows.
-pub use crate::view::EntryState;
-impl EntryText {
-    /// `action` is its Enter.
-    pub fn new(
-        key: impl Into<Key>,
-        name: impl Into<String>,
-        action: impl Into<String>,
-        state: EntryState,
-        style: TextStyle,
-    ) -> Self {
-        Self(Node::field(key, name, action, state, style))
-    }
-    control_setters!();
 }
 widget!(
     /// One line of text the kit edits: caret, selection, clipboard and input methods

@@ -334,7 +334,8 @@ mod tests {
         WindowStyle {
             tokens: crate::tests::tokens(),
             types: crate::tests::types(),
-            panel: PanelMaterial::load(glass, true, false).unwrap(),
+            control_center: PanelMaterial::load(&glass, "panel", true, false).unwrap(),
+            panel: PanelMaterial::load(&glass, "panel", true, false).unwrap(),
             frame: crate::tests::frame_style(),
             background: [0.; 3],
             dark: true,

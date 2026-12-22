@@ -423,7 +423,7 @@ impl From<Tile<'_>> for Node {
         };
         // The pane is glass only: its controls are what a reader meets.
         Frame::new(format!("p:{}", t.id), corner, content)
-            .glass()
+            .glass_kind(crate::GlassKind::ControlCenter)
             .presentational()
             .into()
     }
@@ -561,7 +561,7 @@ impl From<SliderTile<'_>> for Node {
                 .into()
         };
         Frame::new(format!("p:{id}"), corner, content)
-            .glass()
+            .glass_kind(crate::GlassKind::ControlCenter)
             .presentational()
             .into()
     }

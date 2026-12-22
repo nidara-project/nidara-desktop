@@ -409,6 +409,8 @@ pub struct Placed {
     pub over: bool,
     /// The nearest pane this node lies in.
     pub pane: Option<usize>,
+    /// The kind of glass it is or lies in: whose colours it takes (`Tokens::on`).
+    pub glass_kind: crate::GlassKind,
     /// The nearest control this node lies in (itself for a control).
     pub control: Option<usize>,
     /// What of it may show: the reveals it lies in, intersected. None: all of it.
@@ -490,6 +492,7 @@ pub enum What {
 struct Ctx {
     parent: Option<usize>,
     pane: Option<usize>,
+    glass_kind: crate::GlassKind,
     control: Option<usize>,
     clip: Option<Rect>,
     focus_clip: Option<Rect>,
@@ -597,6 +600,7 @@ impl Layouter<'_> {
         let ctx = Ctx {
             parent: None,
             pane: None,
+            glass_kind: crate::GlassKind::Panel,
             control: None,
             clip: None,
             focus_clip: None,
@@ -1274,6 +1278,10 @@ impl Layouter<'_> {
             parent: ctx.parent,
             over: matches!(&n.kind, Kind::Frame(p) if p.glass && (p.over || on_card)),
             pane: ctx.pane,
+            glass_kind: match &n.kind {
+                Kind::Frame(p) if p.glass => p.kind,
+                _ => ctx.glass_kind,
+            },
             control: if matches!(n.kind, Kind::Control(_)) {
                 Some(index)
             } else {
@@ -1295,6 +1303,7 @@ impl Layouter<'_> {
             Kind::Frame(p) => {
                 if p.glass {
                     inner.pane = Some(index);
+                    inner.glass_kind = p.kind;
                 }
                 out[index].alpha *= p.opacity;
                 inner.alpha *= p.opacity;

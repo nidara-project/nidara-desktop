@@ -40,7 +40,7 @@ the tree with `.into()`. The setters every piece has (`grow`, `width`, `height`,
 | On/off; checkbox or radio | `nk::Switch`, `nk::CheckButton` |
 | One of several; one of a few; colour samples | `nk::DropDown`, `nk::SegmentedControl`, `nk::ColorSwatches` |
 | A value in a range; one at a list row's end | `nk::Slider` (`nk::SliderRange`), `nk::SliderEnd` |
-| Text the kit edits; text the app edits; search | `nk::Entry`, `nk::EntryText`, `nk::SearchEntry` |
+| Text the kit edits; search | `nk::Entry`, `nk::SearchEntry` |
 | A header that shows what follows; a long list | `nk::Expander`, `nk::ListView` |
 | Pages of which one shows at a time (§20); pages pushed over one another (§21) | `nk::PageDeck` of `nk::DeckPage`s; `nk::NavigationStack` of `nk::NavigationPage`s |
 | Work of unknown length; a view with nothing to show yet (§22) | `nk::Spinner`, `nk::EmptyState` |
@@ -105,7 +105,7 @@ What this table records:
 |---|---|---|
 | 0 | `nk-wayland` (toplevel, layer shell, popups, `nidara-layers-v1` sublayers, session lock), `nk-render`, `nk-text` (`TextStyle`, `FontFace`), `nk-a11y`, `nk-icons`, `nk-platform` (portal appearance, token exports, materials), `nk-files`, `nk-world` (the countries `nk::Map` draws, added by the apps that show one) | In place. → `TextStyle` and `FontFace` are re-exported to apps; they should come through a host or a widget |
 | 1 | Nodes `Stack` (`Row`, `Column`), `Grid`, `Constraints`, `Overlay` (with its `OverlayChild` items), `Scroll`, `Reveal`, `Text`, `Icon`, `Spacer`, `Frame` (glass or painted), `Drawing` and `DrawingArea` (`Painter`); `Align`, `Axis`, `Justify`, `Padding`, `Corner`, `Space`, `Ink`, `Wash`; `Key`, `Role`, `Notice`; `ViewState` with its input, focus and motion (`Activated`, `KeyInput`, `ScrollBy`, `Ticked`, `Transition`); `Tokens`, `Radii`, `Motion`, `Bezier` | `view.rs`, `state.rs`, `layout.rs`, `motion.rs`, `transition.rs`, `tokens.rs`. → `Kind::Group` ("Settings' card") is a widget: level 2, made from a level 1 box with a background. → `Kind::Control` grows with every widget: split into #1200's pieces. → `Kind::Placeholder` belongs to `ListView`. → Five ways to place: one (#1200, "The pieces a widget is made from") |
-| 2 | `Label`, `Image`, `Picture`, `Avatar`, `InitialsAvatar`, `Spinner`, `Badge`, `ShortcutHint`, `Separator`, `LevelBar`, `ProgressIndicator`, `CapacityBar`, `InlineFeedback`; `Button`, `Link`, `CheckButton`, `Switch`, `Slider`, `SliderEnd`, `SegmentedControl`, `ColorSwatches`, `DropDown`, `ComboBox`, `MenuButton`, `PopoverButton`, `FontButton`, `TimeField`, `Calendar`, `NumberField`; `Entry`, `TextView`, `PasswordEntry`, `SearchEntry`, `EntryText`; `Expander`, `Revealer`; `Group`, `ListRow`, `ListBox`, `ListView`, `Table`, `PictureGrid`, `FlowBox`, `Paned`, `ActionBar`, `ImageCropper`, `Map`, `ColorEditor`, `Arrangement`, `Adaptive`; `TabView`, `Tab`, `TabButton`, `PageDeck`, `NavigationStack`, `SidebarList`; `Popover`, `PopupMenu` and `MenuItem`, `Tooltip`, `Toast`, `ToastOverlay`, `EmptyState`; the scroll bar | Made three ways: builders in `widgets.rs`, retained components in `components/`, and modules of their own (`popover.rs`, `popup_menu.rs`, `tooltip.rs`). → One way: #1200's component base. → ✅ `LayerMenu` is `PopupMenu` again for surfaces without popups: one menu, placed by its host. ✅ The `*_from` style loaders (`button_from`…) left the public API: the host's `Tokens` carries every widget's measures, and the six a surface with no kit host reads itself (or a test) are `TooltipStyle::from_tokens`, `TileStyle`, `IconGridStyle`, `NotificationStyle`, `PictureStyle`, `DropdownStyle` alike. → A widget reading its style from its host itself, not passed in, comes with #1200's base |
+| 2 | `Label`, `Image`, `Picture`, `Avatar`, `InitialsAvatar`, `Spinner`, `Badge`, `ShortcutHint`, `Separator`, `LevelBar`, `ProgressIndicator`, `CapacityBar`, `InlineFeedback`; `Button`, `Link`, `CheckButton`, `Switch`, `Slider`, `SliderEnd`, `SegmentedControl`, `ColorSwatches`, `DropDown`, `ComboBox`, `MenuButton`, `PopoverButton`, `FontButton`, `TimeField`, `Calendar`, `NumberField`; `Entry`, `TextView`, `PasswordEntry`, `SearchEntry`; `Expander`, `Revealer`; `Group`, `ListRow`, `ListBox`, `ListView`, `Table`, `PictureGrid`, `FlowBox`, `Paned`, `ActionBar`, `ImageCropper`, `Map`, `ColorEditor`, `Arrangement`, `Adaptive`; `TabView`, `Tab`, `TabButton`, `PageDeck`, `NavigationStack`, `SidebarList`; `Popover`, `PopupMenu` and `MenuItem`, `Tooltip`, `Toast`, `ToastOverlay`, `EmptyState`; the scroll bar | Made three ways: builders in `widgets.rs`, retained components in `components/`, and modules of their own (`popover.rs`, `popup_menu.rs`, `tooltip.rs`). → One way: #1200's component base. → ✅ `LayerMenu` is `PopupMenu` again for surfaces without popups: one menu, placed by its host. ✅ The `*_from` style loaders (`button_from`…) left the public API: the host's `Tokens` carries every widget's measures, and the six a surface with no kit host reads itself (or a test) are `TooltipStyle::from_tokens`, `TileStyle`, `IconGridStyle`, `NotificationStyle`, `PictureStyle`, `DropdownStyle` alike. → A widget reading its style from its host itself, not passed in, comes with #1200's base |
 | 3 | The floating sidebar and navigation (`nk::assemblies::SidebarLayout`); `Dialog`, `Alert`, `FontDialog`, `ColorDialog`, `ShortcutsDialog`, `About`; `FileList`, `PathBar`, `PlacesSidebar`; `TabOverview`; `WindowChooser`; `NotificationCard`; `Tile`, `SliderTile`; `IconItem`, `IconGridLayout` | ✅ The sidebar assembly can be placed inside a window (`NavigationSplitView`'s role). ✅ All of them are in `nk::assemblies` (#1296 point 5), off the root beside `Button`, under today's names: #1294 decides the names (`IconGridLayout` is proposed as `IconGridLayout`) |
 | Host | The window (`AppWindow` with `run_single_page`; `nk::Window` and `run_window` from #1295); popups opened by a window | → Only a toplevel has one. Every other surface is hosted by hand: the shell's control centre (`cc.rs`, `ccedit.rs`, `ccdetail.rs`), launcher, notification centre and banners, and the lock screen. Each keeps its own `ViewState`, paint, reader tree, pointer and keys, and the catalogue's "Desktop layer" row says "hand". → One host for every surface kind |
 
@@ -572,7 +572,7 @@ The node kinds are closed:
 | Kind | What it is | Children |
 |---|---|---|
 | `Stack` | Places its children along one axis, with gap, padding and alignment | any |
-| `Frame` | A frame around its child: with `.glass()` one piece of Hyalo glass, a card with its own state budget (§4); without, a background and border the view paints (`FrameStyle`, `toolkit/tokens/frame.json`) | one |
+| `Frame` | A frame around its child: with `.glass()` one piece of Hyalo glass, a card with its own state budget (§4), of the common kind or of the one `.glass_kind(nk::GlassKind)` names (`GLASS.md`, "The kinds"); without, a background and border the view paints (`FrameStyle`, `toolkit/tokens/frame.json`) | one |
 | `Text` | One `nk-text` layout: a style token and a string | none |
 | `Icon` | An interface glyph (`nd-` name) or a shared app icon (`icon_memory.rs`) | none |
 | `Spacer` | Takes the space left on the main axis, shared equally between spacers | none |
@@ -1025,23 +1025,14 @@ its stepping, clamping and keys are written once:
 
 ### 12.2 Text field
 
-`nk::EntryText::new(key, name, action, EntryState { shown, caret, anchor, secret }, style)`: one line of text being
-typed. nk-view **shows** it (its text, the caret and the selection), focuses it, gives the input
-method the caret's rect and gives readers the field. It does **not edit** it: the text belongs to
-whoever owns it, which edits it with its own rules. In Settings that is `nk-text`'s `Editor`; in
-the CC it is `ccauth`'s password form, which bounds the length, refuses a paste that outlived its
-question or field, and has no way to copy. Those rules are tested and guard secrets, so moving
-the CC does not rewrite them.
+`nk::Entry`, `nk::PasswordEntry` and `nk::SearchEntry` edit their own text: caret, selection,
+clipboard and the input method are the kit's, and the app hears the new text. There is no field
+an app edits by itself and the kit only shows.
 
-- **A secret never enters the view.** The view is `Debug` and serializable, so a secret field is
-  handed over as its bullets, one per character as typed, with the caret and the selection as
-  offsets into them. Its reader node is a `Password` with EditableText and no text.
-- **Focus.** A press or Tab focuses a field; a press never activates it. While a field has the
-  focus, `ViewState::editing()` names it (a press anywhere else ends that), and the surface sends typed keys and the input
-  method's text to its editor before §4's keys. Enter activates the field's action (submit);
-  Tab and Shift+Tab move on; Escape is the surface's.
-- **Input method.** `ViewState::caret(key)` is the caret's rect on the surface, for
-  `TextInput`.
+- **A secret never enters the view.** The view is `Debug` and serializable, so `PasswordEntry`
+  keeps its text apart. Its reader node is a `Password` with no text.
+- **Focus.** A press or Tab focuses a field; a press never activates it. Enter activates the
+  field's action (submit); Tab and Shift+Tab move on; Escape is the surface's.
 - **Look.** The caret is drawn while the field holds the focus, in the primary ink, 1 px wide and
   a line tall; the selection in the accent at 30 %, as the `search` component has it.
 - **Blinking.** The cursor of every field blinks as GTK's, on every surface, and no app turns
@@ -1374,6 +1365,12 @@ reference. What it does:
 - **A page per component**, showing each of its states (normal, hover, pressed, focus,
   disabled, on, checked, mixed) side by side. A page names the component's CATALOG.md entry and
   its GTK4 and AppKit equivalents.
+- **The pages are in layers** (`LAYERS` in `gallery/src/pages.rs`), and a component is on one
+  page, in its layer: the materials (glass, text, icons, focus), the toolkit's controls,
+  writing, content and structure, the library (`nk::assemblies`), the shell's own pieces, and
+  whole applications. `each_piece_is_in_its_layer` keeps `nk::assemblies` out of the toolkit's
+  pages.
+- **Glass is shown over a picture**, since it is seen by what is behind it.
 - **A status page** lists the whole catalogue (`toolkit/gallery/catalogue.json`): which
   components the kit has, which it lacks, and which surfaces use each one.
 - **It follows the user's appearance** (light, dark, reduced transparency, accent) and runs at
@@ -1425,10 +1422,8 @@ decides the rest. Each component has three layers, kept apart:
    whole chrome to its inner editor. Fields keep their
    normal border on focus: only this ring is a focus signal. Menu rows retain their
    accent selection and opt out. Disabled, hidden and pointer-only focus have no ring.
-   Frameless DisplayField lends the union of its control box and the text box padded
-   by entry.padding_x + entry.border and entry.min_height; its input/reader bounds
-   stay unchanged, and the outline must not cross glyphs or the caret. The renderer
-   clips the inward stroke to its own bounds: CPU stroke tails must not escape them.
+   The outline must not cross glyphs or the caret. The renderer clips the inward stroke to its
+   own bounds: CPU stroke tails must not escape them.
 
 5. **Disabled**: no hover, press or Tab stop; faded to the component's `disabledOpacity`, its
    text in the disabled ink; readers still find it, as unavailable.

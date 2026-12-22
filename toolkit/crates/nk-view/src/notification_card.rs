@@ -338,7 +338,7 @@ impl From<NotificationCard<'_>> for Node {
                 close,
             ),
         )
-        .glass();
+        .glass_kind(crate::GlassKind::ControlCenter);
         match announced {
             Some((name, said, alert)) => pane.notice(name, said, alert).into(),
             None => pane.into(),

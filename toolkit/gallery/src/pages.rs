@@ -5,7 +5,7 @@
 use nk::prelude::*;
 use nk::{
     Align, Cell, Corner, DropdownStyle, FixedState, Ink, Justify, Node, Padding, Radius, Role,
-    Space, Type, TypeScale, Wash, Weight,
+    Space, Type, TypeScale, Weight,
 };
 use serde::Deserialize;
 
@@ -58,61 +58,99 @@ fn status_text(s: &str) -> &'static str {
 }
 
 /// Each page: its id (what the check and `--page` name), its title and its glyph.
-pub const PAGES: [(&str, &str, &str); 49] = [
+pub const PAGES: [(&str, &str, &str); 50] = [
+    // Overview
     ("status", "Status", "nd-emblem-default"),
-    ("window", "Window", "nd-sidebar-show"),
+    // Materials
+    ("glass", "Glass and frames", "nd-preferences-desktop-theme"),
+    ("text", "Text", "nd-clipboard-list"),
+    ("icons", "Icons", "nd-globe"),
+    ("focus", "Focus", "nd-input-keyboard"),
+    // Toolkit: controls
     ("button", "Button", "nd-hand"),
     ("switch", "Switch", "nd-light-mode"),
     ("check", "Checkbox and radio", "nd-preferences-desktop"),
+    ("segmented", "Segmented control", "nd-view-grid"),
+    ("slider", "Slider", "nd-display-brightness"),
     ("dropdown", "Dropdown", "nd-pan-down"),
     ("menu", "Menu", "nd-clipboard-list"),
-    ("segmented", "Segmented control", "nd-view-grid"),
-    ("swatches", "Colour swatches", "nd-view-grid"),
+    ("swatches", "Colour", "nd-view-grid"),
+    // Toolkit: writing
+    ("entry", "Text field", "nd-input-keyboard"),
+    ("search", "Search", "nd-system-search"),
+    ("editor", "Text editor", "nd-input-keyboard"),
+    ("time", "Time field", "nd-preferences-system-time"),
+    // Toolkit: content
     ("row", "List row", "nd-preferences-system"),
-    ("slider", "Slider", "nd-display-brightness"),
-    ("glass", "Frames", "nd-preferences-desktop-theme"),
-    ("text", "Text", "nd-clipboard-list"),
-    ("icons", "Icons", "nd-globe"),
-    ("pictures", "Pictures", "nd-preferences-desktop-wallpaper"),
-    ("layout", "Layout", "nd-dock"),
-    ("scroll", "Scroll", "nd-pan-down"),
-    ("overlay", "Overlay", "nd-sidebar-show"),
-    ("constraints", "Constraint layout", "nd-view-grid"),
-    ("grid", "Grid", "nd-control-center"),
-    ("tile", "Tile", "nd-control-center"),
-    ("notification", "Notification card", "nd-notifications"),
-    ("icongrid", "Icon item", "nd-view-grid"),
-    ("reveal", "Reveal", "nd-pan-end"),
+    ("list", "Long list", "nd-clipboard-list"),
+    ("table", "Table and tree", "nd-clipboard-list"),
     ("disclosure", "Disclosure", "nd-pan-end"),
-    ("deck", "Page deck", "nd-view-grid"),
-    ("navigation", "Navigation stack", "nd-pan-end"),
+    ("pictures", "Pictures", "nd-preferences-desktop-wallpaper"),
+    (
+        "drawing",
+        "Drawing and marks",
+        "nd-preferences-desktop-theme",
+    ),
+    ("map", "Map", "nd-globe"),
+    ("arrangement", "Arrangement", "nd-video-display"),
     (
         "waiting",
         "Progress and messages",
         "nd-preferences-system-time",
     ),
+    // Toolkit: structure
+    ("window", "Window", "nd-view-grid"),
+    ("layout", "Layout", "nd-dock"),
+    ("grid", "Grid", "nd-control-center"),
+    ("scroll", "Scroll", "nd-pan-down"),
+    ("overlay", "Overlay", "nd-sidebar-show"),
+    ("constraints", "Constraint layout", "nd-view-grid"),
     ("adaptive", "Adaptive layout", "nd-view-grid"),
-    ("entry", "Text field", "nd-input-keyboard"),
-    ("editor", "Text editor", "nd-input-keyboard"),
-    ("search", "Search", "nd-system-search"),
-    ("time", "Time field", "nd-preferences-system-time"),
-    ("arrangement", "Arrangement", "nd-video-display"),
-    ("list", "Long list", "nd-clipboard-list"),
-    ("focus", "Focus", "nd-input-keyboard"),
+    ("reveal", "Reveal", "nd-pan-end"),
+    ("deck", "Page deck", "nd-view-grid"),
+    ("navigation", "Navigation stack", "nd-pan-end"),
+    ("tabs", "Tabs", "nd-folder"),
+    ("popovers", "Popovers", "nd-audio-volume-high"),
+    ("tooltips", "Tooltips", "nd-dialog-information"),
+    // Library
+    ("sidebar", "Sidebar", "nd-sidebar-show"),
     ("dialog", "Dialog and alert", "nd-dialog-information"),
     ("system-dialog", "System dialogs", "nd-dialog-information"),
     ("files", "Files", "nd-folder"),
+    ("shortcuts", "Shortcuts dialog", "nd-input-keyboard"),
+    // Shell
+    ("tile", "Control Center tiles", "nd-control-center"),
+    ("notification", "Notification card", "nd-notifications"),
+    ("icongrid", "App icon", "nd-view-grid"),
+    ("chooser", "Window chooser", "nd-view-grid"),
+    // Apps
     ("plain-notes", "Plain notes", "nd-clipboard-list"),
     ("hipstapaper", "Hipstapaper", "nd-clipboard-list"),
-    ("table", "Table and tree", "nd-clipboard-list"),
-    ("drawing", "Drawing area", "nd-preferences-desktop-theme"),
-    ("map", "Map", "nd-globe"),
-    ("tabs", "Tabs", "nd-folder"),
-    ("chooser", "Window chooser", "nd-view-grid"),
-    ("tooltips", "Tooltips", "nd-dialog-information"),
-    ("popovers", "Popovers", "nd-audio-volume-high"),
-    ("shortcuts", "Shortcuts", "nd-input-keyboard"),
 ];
+
+/// The layers of the desktop, each with its first page in `PAGES`: what the glass, the type and
+/// the glyphs are; the toolkit, which any application could use; the library
+/// (`nk::assemblies`), what Nidara's windows are put together from; the shell's own pieces; and
+/// whole applications. A component has one page, in its layer (`each_piece_is_in_its_layer`).
+pub const LAYERS: [(&str, &str); 9] = [
+    ("Overview", "status"),
+    ("Materials", "glass"),
+    ("Toolkit: controls", "button"),
+    ("Toolkit: writing", "entry"),
+    ("Toolkit: content", "row"),
+    ("Toolkit: structure", "window"),
+    ("Library", "sidebar"),
+    ("Shell", "tile"),
+    ("Apps", "plain-notes"),
+];
+
+/// The layer a page is in.
+pub fn layer(page: usize) -> usize {
+    LAYERS
+        .iter()
+        .rposition(|(_, first)| PAGES[..=page].iter().any(|(id, _, _)| id == first))
+        .unwrap_or(0)
+}
 
 /// What the view is built from: the page, and what the live samples hold.
 pub struct Model {
@@ -298,7 +336,7 @@ pub struct Measures<'a> {
 }
 
 pub fn view(m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> View {
-    let nav = PAGES.iter().enumerate().map(|(i, (id, title, glyph))| {
+    let entry = |(i, (id, title, glyph)): (usize, &(&str, &str, &str))| {
         nk::SidebarEntry::new(
             format!("nav/{id}"),
             *title,
@@ -308,12 +346,23 @@ pub fn view(m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> View {
             k.glyph,
         )
         .selected(m.page == i)
-    });
-    // The kit's sidebar; the window's frame (nk-view WindowChromeStyle) puts it in its glass.
-    let sidebar = nk::SidebarList::new("side/pages").entries(nav);
+    };
+    // The kit's sidebar, a section for each layer; the window's frame puts it in its glass.
+    let sidebar = LAYERS.iter().enumerate().fold(
+        nk::SidebarList::new("side/pages"),
+        |list, (at, (name, _))| {
+            let pages = PAGES.iter().enumerate().filter(|(i, _)| layer(*i) == at);
+            list.section(
+                *name,
+                t.style(Type::Caption, Weight::Medium),
+                pages.map(entry),
+            )
+        },
+    );
     let (id, title, _) = PAGES[m.page.min(PAGES.len() - 1)];
-    let mut body = vec![header(id, cat, t)];
+    let mut body: Vec<Node> = header(id, cat, t).into_iter().collect();
     body.extend(page(id, m, cat, t, k));
+    body.extend(elsewhere(id, cat, t));
     let content = nk::Column::new(format!("page/{id}"), body)
         .gap(Space::S5)
         .padding(Padding {
@@ -353,51 +402,45 @@ fn page_types<'a>(items: &[&'a Item]) -> Vec<&'a str> {
         .collect()
 }
 
-/// What a page answers in the catalogue; its title is the band's.
-fn header(id: &str, cat: &Catalogue, t: &TypeScale) -> Node {
+/// The kit's types a page shows, at its head; its title is the band's.
+fn header(id: &str, cat: &Catalogue, t: &TypeScale) -> Option<Node> {
+    let types = page_types(&cat.on_page(id)).join(", ");
+    (!types.is_empty()).then(|| {
+        nk::Label::new("head/nk", types, t.style(Type::Body, Weight::Semibold))
+            .ink(Ink::Secondary)
+            .wrap()
+            .into()
+    })
+}
+
+/// What each component of the page is called in other toolkits, at its foot.
+fn elsewhere(id: &str, cat: &Catalogue, t: &TypeScale) -> Option<Node> {
     let items = cat.on_page(id);
-    let mut lines: Vec<Node> = vec![];
-    if !items.is_empty() {
-        let names = items.iter().map(|i| i.name.as_str()).collect::<Vec<_>>();
-        let types = page_types(&items);
-        let gtk = items.iter().map(|i| i.gtk.as_str()).collect::<Vec<_>>();
-        let appkit = items.iter().map(|i| i.appkit.as_str()).collect::<Vec<_>>();
-        let swiftui = items.iter().map(|i| i.swiftui.as_str()).collect::<Vec<_>>();
-        let statuses = items
-            .iter()
-            .map(|i| format!("{}: {}", i.name, status_text(&i.status)))
-            .collect::<Vec<_>>();
-        if !types.is_empty() {
-            lines.push(
-                nk::Label::new(
-                    "head/nk",
-                    types.join(", "),
-                    t.style(Type::Body, Weight::Semibold),
-                )
-                .lines(2)
-                .into(),
+    let rows = items
+        .iter()
+        .enumerate()
+        .map(|(n, i)| {
+            let names = format!(
+                "GTK: {} · AppKit: {} · SwiftUI: {}",
+                i.gtk, i.appkit, i.swiftui
             );
-        }
-        for (k, text) in [
-            ("names", format!("Catalogue: {}", names.join(", "))),
-            ("gtk", format!("GTK: {}", gtk.join(", "))),
-            ("appkit", format!("AppKit: {}", appkit.join(", "))),
-            ("swiftui", format!("SwiftUI: {}", swiftui.join(", "))),
-            ("status", statuses.join(" · ")),
-        ] {
-            lines.push(
-                nk::Label::new(
-                    format!("head/{k}"),
-                    text,
-                    t.style(Type::Small, Weight::Regular),
-                )
-                .ink(Ink::Secondary)
-                .lines(3)
-                .into(),
-            );
-        }
-    }
-    nk::Column::new("head", lines).gap(Space::S1).into()
+            nk::ListRow::new(
+                format!("else/{n}"),
+                &i.name,
+                t.style(Type::Body, Weight::Regular),
+            )
+            .subtitle(names, t.style(Type::Small, Weight::Regular))
+            .into()
+        })
+        .collect::<Vec<_>>();
+    (!rows.is_empty()).then(|| {
+        section(
+            "elsewhere",
+            "In other toolkits",
+            t,
+            nk::Column::new("else/rows", rows).into(),
+        )
+    })
 }
 
 /// One labelled section, as Settings' groups: the caption over a card on the window's
@@ -422,6 +465,28 @@ pub(crate) fn section(key: &str, caption: &str, t: &TypeScale, child: Node) -> N
         ],
     )
     .gap(Space::S2)
+    .into()
+}
+
+/// A section holding samples one under the other.
+fn samples(key: &str, title: &str, t: &TypeScale, nodes: Vec<Node>) -> Node {
+    section(
+        &format!("{key}-samples"),
+        title,
+        t,
+        nk::Column::new(format!("{key}/samples"), nodes)
+            .gap(Space::S3)
+            .into(),
+    )
+}
+
+/// Glass is seen by what is behind it: its samples lie over a picture of this size.
+fn over_picture(key: &str, size: (f64, f64), child: Node) -> Node {
+    nk::Overlay::new(
+        format!("{key}/over"),
+        nk::Picture::new(format!("{key}/behind"), PHOTO_ID, "A landscape", size),
+    )
+    .layer(Align::Center, Align::Center, Padding::default(), child)
     .into()
 }
 
@@ -457,32 +522,11 @@ fn content_button(key: &str, text: &str, action: &str, t: &TypeScale) -> nk::But
     nk::Button::new(key, text, action, t.style(Type::Small, Weight::Medium))
 }
 
-/// A text button as the NC builds one today (VIEW.md §13: the kit's own button function is
-/// #1079 step 3).
-fn button(key: &str, text: &str, action: &str, t: &TypeScale) -> nk::Button {
-    nk::Button::with_child(
-        key,
-        text,
-        action,
-        nk::Row::new(
-            format!("{key}/row"),
-            vec![
-                nk::Label::new(
-                    format!("{key}/text"),
-                    text,
-                    t.style(Type::Body, Weight::Medium),
-                )
-                .into(),
-            ],
-        )
-        .padding(Padding::symmetric(Space::S1, Space::S2)),
-    )
-}
-
 fn page(id: &str, m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> Vec<Node> {
     match id {
         "status" => status(cat, t),
-        "window" => window(m, t, k),
+        "window" => window(t),
+        "sidebar" => sidebar(m, t, k),
         "button" => buttons(m, t),
         "switch" => switches(m, t),
         "check" => checks(m, t),
@@ -493,18 +537,32 @@ fn page(id: &str, m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> Ve
         "row" => rows(m, t),
         "slider" => sliders(m, t),
         "glass" => glass(t),
-        "text" => text(t),
+        "text" => {
+            let mut nodes = text(t);
+            nodes.push(crate::shortcut_page::hints(t));
+            nodes
+        }
         "icons" => icons(m, t),
         "pictures" => pictures(m, t, k.picture),
         "layout" => layout(m, t),
         "scroll" => scroll(t),
-        "overlay" => overlay(t),
-        "constraints" => constraints(m, t),
-        "grid" => grid(t, k.tile),
+        "overlay" => vec![samples("o", "Layers over a base", t, overlay(t))],
+        "constraints" => vec![samples(
+            "rel",
+            "A title between two buttons",
+            t,
+            constraints(m, t),
+        )],
+        "grid" => vec![samples(
+            "gr",
+            "Cells and what spans them",
+            t,
+            grid(t, k.tile),
+        )],
         "tile" => tiles(m, t, k.tile),
         "notification" => notifications(m, t, k),
         "icongrid" => icon_items(m, t, k.icon_grid),
-        "reveal" => reveal(m, t),
+        "reveal" => vec![samples("r", "Try it: open and close", t, reveal(m, t))],
         "disclosure" => disclosures(m, t),
         "deck" => deck(m, t),
         "navigation" => navigation(m, t),
@@ -547,46 +605,20 @@ fn page(id: &str, m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> Ve
                 .into(),
             ),
         ],
-        // One text field page (#1156): the kit's field, then the CC's password field
-        // that still uses the old one.
         "entry" => {
             let mut nodes = entries(m, t);
-            nodes.push(
-                nk::PasswordEntry::new("e/password", "Password", "noop")
-                    .placeholder("Password")
-                    .into(),
-            );
-            // The same with the eye that shows its characters, as a form has it.
-            nodes.push(
-                nk::PasswordEntry::new("e/password-peek", "Password", "noop")
-                    .placeholder("Password")
-                    .peek("Show password", "Hide password", "noop")
-                    .into(),
-            );
-            // The lock screen's field, with its button inside (#1195).
-            nodes.push(
-                nk::PasswordEntry::new("e/password-submit", "Password", "noop")
-                    .placeholder("Password")
-                    .submit("Unlock", "noop")
-                    .into(),
-            );
-            // The same field made of glass, as the lock screen has it (#1195), with the eye
-            // that shows the characters.
-            nodes.push(
-                nk::PasswordEntry::new("e/password-glass", "Password", "noop")
-                    .placeholder("Password")
-                    .submit("Unlock", "noop")
-                    .peek("Show password", "Hide password", "noop")
-                    .glass()
-                    .into(),
-            );
-            nodes.extend(fields(t));
+            nodes.push(section("e-passwords", "Password", t, passwords(t)));
             nodes.extend(numbers(m, t));
             nodes
         }
         "search" => search_field(m, t),
         "time" => time_field(m, t),
-        "arrangement" => arrangement(m, t),
+        "arrangement" => vec![samples(
+            "arr",
+            "Try it: drag a display, or choose it and use the arrows",
+            t,
+            arrangement(m, t),
+        )],
         "list" => long_list(m, t, k),
         "focus" => focus_page(t, k),
         "dialog" => dialogs(m, t),
@@ -601,7 +633,11 @@ fn page(id: &str, m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> Ve
             (k.bookmarks_window, k.folders_window),
         ),
         "map" => crate::map_page::page(&m.map, t),
-        "drawing" => crate::drawing_page::page(m.drawing_week, t),
+        "drawing" => {
+            let mut nodes = crate::drawing_page::page(m.drawing_week, t);
+            nodes.push(crate::chooser_page::marks_section(t));
+            nodes
+        }
         "tabs" => crate::tabs_page::page(&m.tabs, t),
         "chooser" => crate::chooser_page::page(&m.chooser, t),
         "tooltips" => crate::tooltip_page::page(t),
@@ -611,56 +647,9 @@ fn page(id: &str, m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> Ve
     }
 }
 
-/// The window itself: this gallery is an `nk::Window`, and its sidebar an `nk::SidebarList`,
-/// shown here on its own as any app would place one.
-fn window(m: &Model, t: &TypeScale, k: &Measures) -> Vec<Node> {
+/// The window itself: this gallery is an `nk::Window`.
+fn window(t: &TypeScale) -> Vec<Node> {
     let body = || t.style(Type::Body, Weight::Regular);
-    let entry = |id: &str, title: &str, glyph: &str, on: bool| {
-        nk::SidebarEntry::new(
-            format!("win/side/{id}"),
-            title,
-            glyph,
-            format!("win-side:{id}"),
-            body(),
-            k.glyph,
-        )
-        .selected(on)
-    };
-    let chosen = m.window_side.as_str();
-    let list = nk::SidebarList::new("win/side")
-        .search(
-            nk::SearchEntry::new(
-                "win/side/search",
-                "Search",
-                "win-side-search",
-                m.window_search.clone(),
-                "Clear search",
-            )
-            .placeholder("Search"),
-        )
-        .entries([
-            entry("home", "Home", "nd-home", chosen == "home"),
-            entry(
-                "recent",
-                "Recent",
-                "nd-preferences-system-time",
-                chosen == "recent",
-            ),
-        ])
-        .section(
-            "Folders",
-            t.style(Type::Caption, Weight::Medium),
-            [
-                entry("documents", "Documents", "nd-folder", chosen == "documents"),
-                entry(
-                    "pictures",
-                    "Pictures",
-                    "nd-preferences-desktop-wallpaper",
-                    chosen == "pictures",
-                ),
-                entry("music", "Music", "nd-audio-x-generic", chosen == "music"),
-            ],
-        );
     vec![
         section(
             "win-this",
@@ -669,8 +658,8 @@ fn window(m: &Model, t: &TypeScale, k: &Measures) -> Vec<Node> {
             nk::Label::new(
                 "win/this",
                 "This gallery is an nk::Window: the title band (the sidebar button, back and \
-                 forward, the page's title), the content scrolling under it, the floating glass \
-                 sidebar on the left (an nk::SidebarList), and Hyalo's window controls.",
+                 forward, the page's title), the content scrolling under it, and Hyalo's \
+                 window controls.",
                 body(),
             )
             .lines(4)
@@ -724,6 +713,74 @@ fn window(m: &Model, t: &TypeScale, k: &Measures) -> Vec<Node> {
                 "layer-panel-open",
                 body(),
             )
+            .into(),
+        ),
+    ]
+}
+
+/// The sidebar of a window of pages: this gallery's own, and one on its own as any app would
+/// place it.
+fn sidebar(m: &Model, t: &TypeScale, k: &Measures) -> Vec<Node> {
+    let body = || t.style(Type::Body, Weight::Regular);
+    let entry = |id: &str, title: &str, glyph: &str, on: bool| {
+        nk::SidebarEntry::new(
+            format!("win/side/{id}"),
+            title,
+            glyph,
+            format!("win-side:{id}"),
+            body(),
+            k.glyph,
+        )
+        .selected(on)
+    };
+    let chosen = m.window_side.as_str();
+    let list = nk::SidebarList::new("win/side")
+        .search(
+            nk::SearchEntry::new(
+                "win/side/search",
+                "Search",
+                "win-side-search",
+                m.window_search.clone(),
+                "Clear search",
+            )
+            .placeholder("Search"),
+        )
+        .entries([
+            entry("home", "Home", "nd-home", chosen == "home"),
+            entry(
+                "recent",
+                "Recent",
+                "nd-preferences-system-time",
+                chosen == "recent",
+            ),
+        ])
+        .section(
+            "Folders",
+            t.style(Type::Caption, Weight::Medium),
+            [
+                entry("documents", "Documents", "nd-folder", chosen == "documents"),
+                entry(
+                    "pictures",
+                    "Pictures",
+                    "nd-preferences-desktop-wallpaper",
+                    chosen == "pictures",
+                ),
+                entry("music", "Music", "nd-audio-x-generic", chosen == "music"),
+            ],
+        );
+    vec![
+        section(
+            "side-this",
+            "This window's",
+            t,
+            nk::Label::new(
+                "side/this",
+                "The floating glass pane on the left is nk::assemblies::SidebarLayout: it opens \
+                 and closes with its button, and lies over the page when the window is narrow. \
+                 What it holds is an nk::SidebarList.",
+                body(),
+            )
+            .wrap()
             .into(),
         ),
         section(
@@ -818,119 +875,71 @@ fn status(cat: &Catalogue, t: &TypeScale) -> Vec<Node> {
 }
 
 fn buttons(m: &Model, t: &TypeScale) -> Vec<Node> {
-    let in_page = |k: &str, label: &str, f: &dyn Fn(nk::Button) -> nk::Button| {
-        sample(
-            &format!("b/p/{k}"),
-            label,
-            t,
-            f(content_button(&format!("b/p/{k}"), "Browse", "noop", t)).into(),
-        )
-    };
-    let page = row(
-        "b/page",
-        vec![
-            in_page("rest", "Rest", &|n| n),
-            in_page("hover", "Hover", &|n| n.shown(FixedState::Hover)),
-            in_page("press", "Pressed", &|n| n.shown(FixedState::Press)),
-            in_page("focus", "Focus", &|n| n.shown(FixedState::Focus)),
-            in_page("off", "Disabled", &|n| n.enabled(false)),
-        ],
-    );
-    // The page's own action in the accent, and one that deletes in red (#1156).
-    let kind = |k: &str, text: &str, label: &str, a: nk::ButtonAppearance| {
-        sample(
-            &format!("b/a/{k}"),
-            label,
-            t,
-            content_button(&format!("b/a/{k}"), text, "noop", t)
-                .appearance(a)
-                .into(),
-        )
-    };
-    let appearances = row(
-        "b/appearances",
-        vec![
-            kind("normal", "Cancel", "Normal", nk::ButtonAppearance::Normal),
-            kind("default", "Save", "Default", nk::ButtonAppearance::Default),
-            kind(
-                "destructive",
-                "Delete",
-                "Destructive",
-                nk::ButtonAppearance::Destructive,
-            ),
-        ],
-    );
-    // The same three, made of glass: one component, two materials (`.glass()`).
-    let glass_kind = |k: &str, text: &str, label: &str, a: nk::ButtonAppearance| {
-        sample(
-            &format!("b/g/{k}"),
-            label,
-            t,
-            content_button(&format!("b/g/{k}"), text, "noop", t)
-                .appearance(a)
-                .glass()
-                .into(),
-        )
-    };
-    let glass_appearances = row(
-        "b/glass-appearances",
-        vec![
-            glass_kind("normal", "Cancel", "Normal", nk::ButtonAppearance::Normal),
-            glass_kind("default", "Save", "Default", nk::ButtonAppearance::Default),
-            glass_kind(
-                "destructive",
-                "Delete",
-                "Destructive",
-                nk::ButtonAppearance::Destructive,
-            ),
-        ],
-    );
-    let state = |k: &str, label: &str, f: &dyn Fn(nk::Button) -> nk::Button| {
-        sample(
-            &format!("b/{k}"),
-            label,
-            t,
-            f(button(&format!("b/{k}"), "Button", "noop", t))
-                .glass()
-                .into(),
-        )
-    };
-    let states = row(
-        "b/states",
-        vec![
-            state("rest", "Rest", &|n| n),
-            state("hover", "Hover", &|n| n.shown(FixedState::Hover)),
-            state("press", "Pressed", &|n| n.shown(FixedState::Press)),
-            state("focus", "Focus", &|n| n.shown(FixedState::Focus)),
-            state("off", "Disabled", &|n| n.enabled(false)),
-        ],
-    );
-    let kinds = row(
-        "b/kinds",
-        vec![
-            state("on", "On", &|n| n.on(true)),
-            state("danger", "Destructive (hover)", &|n| {
-                n.wash(Wash::Destructive).shown(FixedState::Hover)
+    use nk::ButtonAppearance::{Default, Destructive, Normal};
+    // One component in two materials: every kind down, every state across, in both.
+    let table = |glass: bool| -> Node {
+        let at = if glass { "b/g" } else { "b/p" };
+        let states: [(&str, Option<FixedState>, bool); 5] = [
+            ("Rest", None, true),
+            ("Hover", Some(FixedState::Hover), true),
+            ("Pressed", Some(FixedState::Press), true),
+            ("Focus", Some(FixedState::Focus), true),
+            ("Disabled", None, false),
+        ];
+        type Make<'a> = &'a dyn Fn(String) -> nk::Button;
+        let text = |key: String, name: &str| content_button(&key, name, "noop", t);
+        let kinds: [(&str, Make<'_>); 5] = [
+            ("Normal", &|k| text(k, "Browse").appearance(Normal)),
+            ("Default", &|k| text(k, "Save").appearance(Default)),
+            ("Destructive", &|k| {
+                text(k, "Delete").appearance(Destructive)
             }),
-            sample(
-                "b/icon",
-                "Icon only",
-                t,
-                nk::Button::with_child(
-                    "b/icon",
-                    "Search",
-                    "noop",
-                    nk::Row::new(
-                        "b/icon/row",
-                        vec![nk::Image::new("b/icon/glyph", "nd-system-search", 16.).into()],
-                    )
-                    .padding(Padding::all(Space::S2)),
-                )
-                .glass()
-                .into(),
-            ),
-        ],
-    );
+            ("On", &|k| text(k, "Bold").role(Role::Toggle).marked(true)),
+            ("Icon", &|k| {
+                let glyph = nk::Image::new(format!("{k}/glyph"), "nd-system-search", 16.);
+                let body = nk::Row::new(format!("{k}/row"), vec![glyph.into()])
+                    .padding(Padding::all(Space::S2));
+                nk::Button::with_child(k, "Search", "noop", body)
+            }),
+        ];
+        let label = |key: String, said: &str| -> Node {
+            nk::Label::new(key, said, t.style(Type::Caption, Weight::Regular))
+                .ink(Ink::Secondary)
+                .into()
+        };
+        // One width for every cell, so the states line up.
+        let line = |key: &str, cells: Vec<Node>| -> Node {
+            let cells = cells.into_iter().enumerate().map(|(i, n)| {
+                nk::Row::new(format!("{at}/{key}/cell{i}"), vec![n])
+                    .width(96.)
+                    .into()
+            });
+            nk::Row::new(format!("{at}/{key}/line"), cells.collect())
+                .align(Align::Center)
+                .into()
+        };
+        let mut head = vec![label(format!("{at}/corner"), " ")];
+        head.extend(
+            states
+                .iter()
+                .map(|(state, ..)| label(format!("{at}/{state}/head"), state)),
+        );
+        let mut lines = vec![line("head", head)];
+        for (kind, make) in kinds {
+            let mut cells = vec![label(format!("{at}/{kind}/kind"), kind)];
+            cells.extend(states.iter().map(|(state, shown, enabled)| {
+                let mut b = make(format!("{at}/{kind}/{state}")).enabled(*enabled);
+                if let Some(shown) = shown {
+                    b = b.shown(*shown);
+                }
+                if glass { b.glass().into() } else { b.into() }
+            }));
+            lines.push(line(kind, cells));
+        }
+        nk::Column::new(format!("{at}/table"), lines)
+            .gap(Space::S3)
+            .into()
+    };
     let live = row(
         "b/live",
         vec![
@@ -948,36 +957,22 @@ fn buttons(m: &Model, t: &TypeScale) -> Vec<Node> {
                     "Toggle: off"
                 },
                 t,
-                button("b/toggle", "Toggle", "toggle", t)
+                content_button("b/toggle", "Toggle", "toggle", t)
                     .role(Role::Toggle)
                     .marked(m.toggle)
-                    .glass()
                     .into(),
             ),
         ],
     );
     vec![
-        section("b-page", "In a page (no glass)", t, page),
-        section(
-            "b-appearance",
-            "In a page: what it does (.appearance)",
-            t,
-            appearances,
-        ),
+        section("b-live", "Try it", t, live),
+        section("b-page", "On a page: the kit paints it", t, table(false)),
         section(
             "b-glass",
-            "The same buttons made of glass (.glass())",
+            "Over content, with .glass(): Hyalo draws it",
             t,
-            glass_appearances,
+            over_picture("b/g", (640., 260.), table(true)),
         ),
-        section(
-            "b-states",
-            "Over content (glass: a window's band, a toolbar over a page)",
-            t,
-            states,
-        ),
-        section("b-kinds", "Over content: kinds", t, kinds),
-        section("b-live", "Try it", t, live),
         section("b-links", "Links", t, links(t)),
     ]
 }
@@ -1394,6 +1389,7 @@ fn menu_buttons(m: &Model, t: &TypeScale) -> nk::Column {
                 ],
             )
             .gap(Space::S3)
+            .align(Align::Center)
             .into(),
         ],
     )
@@ -1532,12 +1528,6 @@ fn dropdowns(m: &Model, t: &TypeScale, dd: &DropdownStyle) -> Vec<Node> {
             .gap(Space::S2)
             .into(),
         ),
-        section(
-            "dd-menu-button",
-            "Menu button (a glyph that opens commands; each row reports itself, every time)",
-            t,
-            menu_buttons(m, t).into(),
-        ),
     ]
 }
 
@@ -1640,6 +1630,12 @@ fn menus(m: &Model, t: &TypeScale, dd: &DropdownStyle) -> Vec<Node> {
             )
             .gap(Space::S3)
             .into(),
+        ),
+        section(
+            "mn-button",
+            "Menu button (a glyph that opens commands; each row reports itself, every time)",
+            t,
+            menu_buttons(m, t).into(),
         ),
         section(
             "mn-rows",
@@ -2249,7 +2245,6 @@ fn swatches(m: &Model, t: &TypeScale, colors: &[(String, nk_render::Color)]) -> 
             )
             .ink(Ink::Secondary)
             .into(),
-            content_button("sw/any/dialog", "Choose a colour…", "color-open", t).into(),
         ],
     )
     .gap(Space::S2);
@@ -2319,31 +2314,7 @@ fn sliders(m: &Model, t: &TypeScale) -> Vec<Node> {
         ],
     )
     .gap(Space::S3);
-    let tile = nk::Grid::new(
-        "sl/tile",
-        2,
-        96.,
-        12.,
-        vec![Cell {
-            at: (0, 0),
-            span: (1, 1),
-            child: nk::Frame::new(
-                "sl/tile/pane",
-                Corner::Token(Radius::Lg),
-                nk::Slider::new(
-                    "sl/tile/slider",
-                    "Brightness",
-                    "tile",
-                    nk::SliderRange::new(0., 100., 1., m.tile).fill(),
-                )
-                .corner(Corner::Token(Radius::Lg)),
-            )
-            .glass()
-            .into(),
-        }],
-    );
     vec![
-        section("sl-states", "States", t, states.into()),
         section(
             "sl-live",
             &format!("Try it: {:.0} %", m.slider),
@@ -2368,7 +2339,7 @@ fn sliders(m: &Model, t: &TypeScale) -> Vec<Node> {
             .into(),
         ),
         section("sl-rows", "In a list row", t, slider_rows(m, t)),
-        section("sl-tile", "Tile slider (the CC's)", t, tile.into()),
+        section("sl-states", "States", t, states.into()),
     ]
 }
 
@@ -2501,180 +2472,131 @@ fn numbers(m: &Model, t: &TypeScale) -> Vec<Node> {
     ]
 }
 
-fn fields(t: &TypeScale) -> Vec<Node> {
-    let f = |k: &str, shown: &str, caret: usize, anchor: usize, secret: bool| {
-        nk::EntryText::new(
-            format!("f/{k}"),
-            k,
-            "noop",
-            nk::EntryState {
-                shown: shown.into(),
-                caret,
-                anchor,
-                secret,
-            },
-            t.style(Type::Body, Weight::Regular),
-        )
+/// The password field in each form it has.
+fn passwords(t: &TypeScale) -> Node {
+    let line = |label: &str, field: nk::PasswordEntry| -> Node {
+        let key = format!("e/password/{label}");
+        nk::ListRow::new(key, label, t.style(Type::Body, Weight::Regular))
+            .trailing(field.width(280.))
+            .into()
     };
-    let line = |k: &str, label: &str, field: Node| {
-        nk::Row::new(
-            format!("f/{k}/line"),
-            vec![
-                nk::Label::new(
-                    format!("f/{k}/label"),
-                    label,
-                    t.style(Type::Body, Weight::Regular),
-                )
-                .into(),
-                field.grow(),
-            ],
-        )
-        .gap(Space::S4)
-        .align(Align::Center)
+    let field = |key: &str| {
+        nk::PasswordEntry::new(format!("e/{key}"), "Password", "noop").placeholder("Password")
     };
-    let text = "Nidara";
-    let dots = "●●●●●●";
-    let states = nk::Column::new(
-        "f/states",
+    let peek = |f: nk::PasswordEntry| f.peek("Show password", "Hide password", "noop");
+    nk::Column::new(
+        "e/passwords",
         vec![
-            line("empty", "Empty", f("empty", "", 0, 0, false).into()).into(),
-            line("text", "With text", f("text", text, 6, 6, false).into()).into(),
+            line("Plain", field("password")),
+            line("With the eye that shows it", peek(field("password-peek"))),
             line(
-                "focus",
-                "Focus",
-                f("focus", text, 6, 6, false)
-                    .shown(FixedState::Focus)
-                    .into(),
-            )
-            .into(),
-            line("secret", "Password", f("secret", dots, 18, 18, true).into()).into(),
+                "With its button inside",
+                field("password-submit").submit("Unlock", "noop"),
+            ),
             line(
-                "off",
-                "Disabled",
-                f("off", text, 6, 6, false).enabled(false).into(),
-            )
-            .into(),
+                "Made of glass, as the lock screen's",
+                peek(field("password-glass").submit("Unlock", "noop")).glass(),
+            ),
+            line("Disabled", field("password-off").enabled(false)),
         ],
     )
-    .gap(Space::S3);
-    vec![
-        section(
-            "f-states",
-            "Password (nk::EntryText, old: the CC's, until nk::Entry has a password mode)",
-            t,
-            states.into(),
-        ),
-        nk::Label::new(
-            "f/note",
-            "nk::EntryText is the old field whose owner does the typing (VIEW.md §12.2). It goes when nk::Entry has a password mode and the CC moves to it.",
-            t.style(Type::Small, Weight::Regular),
-        )
-        .ink(Ink::Secondary)
-        .lines(3).into(),
-    ]
+    .into()
 }
 
 fn glass(t: &TypeScale) -> Vec<Node> {
-    let card = |k: &str, label: &str, corner: Corner, opacity: f64| {
+    let card = |k: &str, label: &str, corner: Corner| {
+        let text = nk::Label::new(
+            format!("g/{k}/text"),
+            label,
+            t.style(Type::Body, Weight::Medium),
+        );
         nk::Frame::new(
             format!("g/{k}"),
             corner,
-            nk::Column::new(
-                format!("g/{k}/col"),
-                vec![
-                    nk::Label::new(
-                        format!("g/{k}/text"),
-                        label,
-                        t.style(Type::Body, Weight::Medium),
-                    )
-                    .into(),
-                ],
-            )
-            .padding(Padding::all(Space::S5)),
+            nk::Column::new(format!("g/{k}/col"), vec![text.into()])
+                .padding(Padding::all(Space::S5)),
         )
-        .glass()
-        .opacity(opacity)
+    };
+    let line = |key: &str, frames: Vec<nk::Frame>| -> Node {
+        nk::Row::new(key, frames.into_iter().map(Node::from).collect())
+            .gap(Space::S4)
+            .into()
     };
     let corners = [
-        ("xs", "Corner xs", Corner::Token(Radius::Xs)),
-        ("sm", "Corner sm", Corner::Token(Radius::Sm)),
-        ("md", "Corner md", Corner::Token(Radius::Md)),
-        ("lg", "Corner lg", Corner::Token(Radius::Lg)),
-        ("xl", "Corner xl", Corner::Token(Radius::Xl)),
+        ("xs", "xs", Corner::Token(Radius::Xs)),
+        ("sm", "sm", Corner::Token(Radius::Sm)),
+        ("md", "md", Corner::Token(Radius::Md)),
+        ("lg", "lg", Corner::Token(Radius::Lg)),
+        ("xl", "xl", Corner::Token(Radius::Xl)),
         ("pill", "Pill", Corner::Pill),
     ];
+    let lg = Corner::Token(Radius::Lg);
     vec![
-        nk::Row::new(
-            "g/corners",
-            corners
-                .iter()
-                .map(|(k, l, c)| card(k, l, *c, 1.))
-                .map(Node::from)
-                .collect(),
-        )
-        .gap(Space::S4)
-        .into(),
-        // A pane formed part-way is not a lighter material: it is how the CC's edit mode shows
-        // a free cell (`ccedit.rs`, 16 %), and how every pane looks while it reveals.
-        nk::Row::new(
-            "g/opacity",
-            [
-                ("o100", "Formed", Corner::Token(Radius::Lg), 1.),
-                ("o16", "Free cell", Corner::Pill, 0.16),
-            ]
-            .iter()
-            .map(|(k, l, c, o)| card(k, l, *c, *o))
-            .map(Node::from)
-            .collect(),
-        )
-        .gap(Space::S4)
-        .into(),
-        nk::Label::new(
-            "g/opacity/note",
-            "Formed part-way: the CC edit mode's free cell at 16 %, and any pane while it reveals.",
-            t.style(Type::Small, Weight::Regular),
-        )
-        .ink(Ink::Secondary)
-        .into(),
-        // The same frame without `.glass()`: the view paints its background and its border
-        // (`toolkit/tokens/frame.json`), as `Gtk.Frame` and SwiftUI's `GroupBox` do.
-        nk::Row::new(
-            "g/painted",
-            [
-                ("p-md", "Painted, corner md", Corner::Token(Radius::Md)),
-                ("p-pill", "Painted, pill", Corner::Pill),
-            ]
-            .iter()
-            .map(|(k, l, c)| {
-                nk::Frame::new(
-                    format!("g/{k}"),
-                    *c,
-                    nk::Column::new(
-                        format!("g/{k}/col"),
-                        vec![
-                            nk::Label::new(
-                                format!("g/{k}/text"),
-                                *l,
-                                t.style(Type::Body, Weight::Medium),
-                            )
-                            .into(),
-                        ],
-                    )
-                    .padding(Padding::all(Space::S5)),
-                )
-            })
-            .map(Node::from)
-            .collect(),
-        )
-        .gap(Space::S4)
-        .into(),
-        nk::Label::new(
-            "g/painted/note",
-            "Without .glass(): a background and a border the view paints, for a frame on content.",
-            t.style(Type::Small, Weight::Regular),
-        )
-        .ink(Ink::Secondary)
-        .into(),
+        section(
+            "g-kinds",
+            "The kinds a frame is made of: the common one follows the mode, the Control Center's never does",
+            t,
+            over_picture(
+                "g/kinds",
+                (640., 150.),
+                line(
+                    "g/kinds/row",
+                    vec![
+                        card("panel", "GlassKind::Panel", lg).glass(),
+                        card("cc", "GlassKind::ControlCenter", lg)
+                            .glass_kind(nk::GlassKind::ControlCenter),
+                    ],
+                ),
+            ),
+        ),
+        section(
+            "g-corners",
+            "Corners",
+            t,
+            over_picture(
+                "g/corners",
+                (640., 150.),
+                line(
+                    "g/corners/row",
+                    corners
+                        .iter()
+                        .map(|(k, l, c)| card(k, l, *c).glass())
+                        .collect(),
+                ),
+            ),
+        ),
+        // A pane formed part-way is not a lighter material: it is how every pane looks while
+        // it reveals, and how an edit mode shows a free cell.
+        section(
+            "g-formed",
+            "Formed, half-way and at 16 %, as a pane is while it appears",
+            t,
+            over_picture(
+                "g/formed",
+                (640., 150.),
+                line(
+                    "g/formed/row",
+                    vec![
+                        card("o100", "100 %", lg).glass(),
+                        card("o50", "50 %", lg).glass().opacity(0.5),
+                        card("o16", "16 %", lg).glass().opacity(0.16),
+                    ],
+                ),
+            ),
+        ),
+        // `toolkit/tokens/frame.json`, as `Gtk.Frame` and SwiftUI's `GroupBox` do.
+        section(
+            "g-painted",
+            "Without .glass(): a background and a border the kit paints, for a frame on a page",
+            t,
+            line(
+                "g/painted",
+                vec![
+                    card("p-md", "Corner md", Corner::Token(Radius::Md)),
+                    card("p-pill", "Pill", Corner::Pill),
+                ],
+            ),
+        ),
     ]
 }
 
@@ -3356,7 +3278,20 @@ fn layout(m: &Model, t: &TypeScale) -> Vec<Node> {
         .width(360.)
         .into(),
     );
-    out
+    // One section for each thing shown, in the order they were made above.
+    let mut out = out.into_iter();
+    [
+        ("Gaps, from the spacing tokens", Space::ALL.len()),
+        ("Start, centre, end, and a spacer between", 4),
+        ("Separators", 1),
+        ("Paned: two panes and the line between them", 1),
+        ("Action bar", 1),
+        ("Flow box: goes on to a new line when the row is full", 1),
+    ]
+    .into_iter()
+    .enumerate()
+    .map(|(i, (title, n))| samples(&format!("l{i}"), title, t, out.by_ref().take(n).collect()))
+    .collect()
 }
 
 fn scroll(t: &TypeScale) -> Vec<Node> {
@@ -3510,7 +3445,7 @@ fn grid(t: &TypeScale, s: &nk::TileStyle) -> Vec<Node> {
         .into(),
         nk::Label::new(
             "gr/note",
-            "The Control Center's grid and its five tile sizes: 1×1, 2×1, 1×2, 2×2 and 4×1. Square cells; where each tile goes is the surface's to decide (VIEW.md §12.4).",
+            "Square cells, and pieces of one or more of them: 1×1, 2×1, 1×2, 2×2 and 4×1. Where each goes is the surface's to decide (VIEW.md §12.4).",
             t.style(Type::Small, Weight::Regular),
         )
         .ink(Ink::Secondary)
@@ -3643,10 +3578,14 @@ fn notifications(m: &Model, t: &TypeScale, k: &Measures) -> Vec<Node> {
             "no-cards",
             "Folded, open with its actions, fronting a group, with an error, as a banner",
             t,
-            nk::Column::new("no/list", cards)
-                .gap(Space::S4)
-                .width(width)
-                .into(),
+            over_picture(
+                "no/list",
+                (width + 48., 560.),
+                nk::Column::new("no/list", cards)
+                    .gap(Space::S4)
+                    .width(width)
+                    .into(),
+            ),
         ),
         nk::Label::new(
             "no/note",
@@ -3665,6 +3604,11 @@ fn notifications(m: &Model, t: &TypeScale, k: &Measures) -> Vec<Node> {
 /// The kit's tiles (#1156 step 4): `nk::assemblies::Tile` in each of its contents and `nk::assemblies::SliderTile`, on
 /// the tile grid with its tokens (`toolkit/tokens/tile.json`) — the Control Center's tiles,
 /// usable by any surface. Pictures and values are slots its surface paints (here: empty).
+/// Room for `columns` × `rows` tiles and a margin around them.
+fn grid_size(s: &nk::TileStyle, columns: usize, rows: usize) -> (f64, f64) {
+    let side = |n: usize| n as f64 * s.cell + (n - 1) as f64 * s.gap + 48.;
+    (side(columns), side(rows))
+}
 fn tiles(m: &Model, t: &TypeScale, s: &nk::TileStyle) -> Vec<Node> {
     use nk::assemblies::{TileAction, TileContent, TileSize};
     let base = t.style(Type::Body, Weight::Regular);
@@ -3825,7 +3769,12 @@ fn tiles(m: &Model, t: &TypeScale, s: &nk::TileStyle) -> Vec<Node> {
         ],
     );
     vec![
-        section("ti-grid", "Every content and size, on the tile grid", t, grid.into()),
+        section(
+            "ti-grid",
+            "Every content and size, on the tile grid: white text in both modes",
+            t,
+            over_picture("ti/grid", grid_size(s, 4, 5), grid.into()),
+        ),
         nk::Label::new(
             "ti/note",
             format!(
@@ -4302,9 +4251,6 @@ fn focus_page(t: &TypeScale, k: &Measures) -> Vec<Node> {
             content_button(&key("button"), &name("Button"), "noop", t)
                 .shown(FixedState::Focus)
                 .into(),
-            button(&key("capsule"), &name("Capsule"), "noop", t)
-                .shown(FixedState::Focus)
-                .into(),
             nk::Switch::new(key("switch"), name("Switch"), "noop", true)
                 .shown(FixedState::Focus)
                 .into(),
@@ -4332,20 +4278,6 @@ fn focus_page(t: &TypeScale, k: &Measures) -> Vec<Node> {
                 nk::SliderRange::new(0., 100., 1., 50.),
             )
             .width(240.)
-            .shown(FixedState::Focus)
-            .into(),
-            nk::EntryText::new(
-                key("display"),
-                name("Display field"),
-                "noop",
-                nk::EntryState {
-                    shown: "Nidara".into(),
-                    caret: 0,
-                    anchor: 0,
-                    secret: false,
-                },
-                t.style(Type::Body, Weight::Regular),
-            )
             .shown(FixedState::Focus)
             .into(),
             nk::Expander::new(key("disclosure"), name("Disclosure"), "noop", false)
@@ -4453,45 +4385,84 @@ fn focus_page(t: &TypeScale, k: &Measures) -> Vec<Node> {
 }
 
 fn dialogs(m: &Model, t: &TypeScale) -> Vec<Node> {
-    vec![section(
-        "dialogs",
-        "A modal window owned by this window",
-        t,
-        nk::Column::new(
-            "dialogs/samples",
-            vec![
-                content_button("dialogs/open", "Open dialog", "dialog-open", t).into(),
-                setting("dialogs/font-row", "Font", None, t)
-                    .trailing(nk::FontButton::new("dialogs/font", &m.font, "font-open"))
+    let open = |key: &str, label: &str, action: &str| -> Node {
+        content_button(&format!("dialogs/{key}"), label, action, t).into()
+    };
+    vec![
+        section(
+            "dialogs",
+            "Dialog and alert: a modal window owned by this window",
+            t,
+            nk::Column::new(
+                "dialogs/samples",
+                vec![
+                    nk::Row::new(
+                        "dialogs/kinds",
+                        vec![
+                            open("open", "Open dialog", "dialog-open"),
+                            open("alert", "Open alert", "alert-open"),
+                            open("timed", "Open timed alert", "alert-timed"),
+                            open("destructive", "Open destructive alert", "alert-delete"),
+                        ],
+                    )
+                    .gap(Space::S2)
                     .into(),
-                content_button("dialogs/alert", "Open alert", "alert-open", t).into(),
-                content_button("dialogs/about", "Open About", "about-open", t).into(),
-                content_button("dialogs/timed", "Open timed alert", "alert-timed", t).into(),
-                content_button(
-                    "dialogs/destructive",
-                    "Open destructive alert",
-                    "alert-delete",
-                    t,
-                )
-                .into(),
-                content_button(
-                    "dialogs/invalid",
+                    nk::Label::new(
+                        "dialogs/result",
+                        format!("Dialog answers: {} · {}", m.modal_answers, m.modal_result),
+                        t.style(Type::Body, Weight::Regular),
+                    )
+                    .into(),
+                ],
+            )
+            .gap(Space::S3)
+            .into(),
+        ),
+        section(
+            "dialogs-ready",
+            "Ready-made: a font, a colour, an application's About",
+            t,
+            nk::Column::new(
+                "dialogs/ready",
+                vec![
+                    setting("dialogs/font-row", "Font", None, t)
+                        .trailing(nk::FontButton::new("dialogs/font", &m.font, "font-open"))
+                        .into(),
+                    setting("dialogs/color-row", "Colour", Some(&m.color.hex()), t)
+                        .trailing(content_button(
+                            "dialogs/color",
+                            "Choose a colour…",
+                            "color-open",
+                            t,
+                        ))
+                        .into(),
+                    setting("dialogs/about-row", "About", None, t)
+                        .trailing(content_button(
+                            "dialogs/about",
+                            "Open About",
+                            "about-open",
+                            t,
+                        ))
+                        .into(),
+                ],
+            )
+            .into(),
+        ),
+        section(
+            "dialogs-refused",
+            "Refused: a destructive answer may not be the default",
+            t,
+            nk::Row::new(
+                "dialogs/refused",
+                vec![open(
+                    "invalid",
                     "Reject destructive default",
                     "dialog-invalid",
-                    t,
-                )
-                .into(),
-                nk::Label::new(
-                    "dialogs/result",
-                    format!("Dialog answers: {} · {}", m.modal_answers, m.modal_result),
-                    t.style(Type::Body, Weight::Regular),
-                )
-                .into(),
-            ],
-        )
-        .gap(Space::S3)
-        .into(),
-    )]
+                )],
+            )
+            .into(),
+        ),
+    ]
 }
 
 fn system_dialogs(m: &Model, t: &TypeScale) -> Vec<Node> {
@@ -4922,6 +4893,36 @@ mod catalogue_tests {
     /// The gallery is the kit's proof (#1156): every public component of the kit is shown on
     /// a page, under its `nk::` name, and the catalogue names no type the kit does not have.
     /// The chooser built its own sidebar because the kit's was on no page; this fails first.
+    /// The pages follow the packages: what an application puts together itself is the
+    /// toolkit's, what `nk::assemblies` gives made is the library's or the shell's.
+    #[test]
+    fn each_piece_is_in_its_layer() {
+        for (name, first) in LAYERS {
+            assert!(
+                PAGES.iter().any(|(id, _, _)| *id == first),
+                "{name}: no page {first:?}"
+            );
+        }
+        let made = ["Library", "Shell"];
+        let cat = Catalogue::load().unwrap();
+        for item in cat.groups.iter().flat_map(|g| &g.items) {
+            // The overview is a tab view's other face, and is only seen on its page.
+            let Some(page) = item.page.as_deref().filter(|p| *p != "tabs") else {
+                continue;
+            };
+            let at = PAGES.iter().position(|(id, _, _)| *id == page).unwrap();
+            let layer = LAYERS[layer(at)].0;
+            assert_eq!(
+                item.nk.iter().any(|n| n.starts_with("nk::assemblies::")),
+                made.contains(&layer),
+                "{}: on the page {page:?} of {layer:?}",
+                item.name
+            );
+        }
+        let titles: BTreeSet<&str> = PAGES.iter().map(|(_, title, _)| *title).collect();
+        assert_eq!(titles.len(), PAGES.len(), "two pages of one name");
+    }
+
     #[test]
     fn every_public_component_of_the_kit_is_on_a_page() {
         let lib = include_str!("../../crates/nk-view/src/lib.rs");

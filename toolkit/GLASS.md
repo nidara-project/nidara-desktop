@@ -40,7 +40,11 @@ towards the light face as the backdrop gets light, and its shadow grows with the
 
 - The bar's capsules and the dock follow the system's mode, not the backdrop. The bar's is
   provisional.
-- The Control Center and the notifications always have white text.
+- The Control Center and the notifications always have white text. The kind says so, not the
+  surface: a frame of `nk::GlassKind::ControlCenter` (every `Tile`, `SliderTile` and
+  `NotificationCard`) draws what lies on it in the dark appearance's colours, in any window and
+  in both modes. No tile and no surface asks for a colour. The veil is the panel's, not the
+  tile's: a tile in a window has none.
 - Reduce transparency makes every pane solid, in the colour of its mode.
 
 ## The rules

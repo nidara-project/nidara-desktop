@@ -14,6 +14,17 @@ impl Tokens {
     /// The kit's tokens in `appearance`, from the exported settings data. The shell passes
     /// its always-dark skin; an application passes the portal's appearance as it is.
     pub fn load(e: &Exports, appearance: &Appearance) -> Result<Self, String> {
+        let mut own = Self::load_one(e, appearance)?;
+        if !appearance.dark {
+            let dark = Appearance {
+                dark: true,
+                ..appearance.clone()
+            };
+            own.dark = Some(std::sync::Arc::new(Self::load_one(e, &dark)?));
+        }
+        Ok(own)
+    }
+    fn load_one(e: &Exports, appearance: &Appearance) -> Result<Self, String> {
         let set = e.tokens(appearance)?;
         let colors = serde_json::json!({ "tokens": set.colors });
         let radii = Radii::from_static(&e.statics)?;
@@ -68,6 +79,7 @@ impl Tokens {
                 &Radii::from_static(&e.statics)?,
             )?,
 
+            dark: None,
             row_height: e.statics["ts"]["ROW_HEIGHT"]["single"]
                 .as_f64()
                 .filter(|v| v.is_finite() && *v > 0.)

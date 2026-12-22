@@ -111,6 +111,13 @@ pub(crate) fn drawn(state: &dyn Any) -> Option<String> {
 }
 
 impl PasswordEntry {
+    fn caret(&self, cx: &Read<'_>) -> Option<Rect> {
+        let state = cx.state?.downcast_ref::<State>()?;
+        let xy = self.origin(cx, state, state.drawn.as_ref()?);
+        let r = nk_render::offset(self.caret_in(state)?, xy);
+        Some([r.x, r.y, r.width, r.height].map(f64::from))
+    }
+
     fn update(&self, cx: &mut Input<'_>, edit: impl FnOnce(&mut State) -> bool) {
         let Some(state) = cx
             .state
@@ -486,13 +493,6 @@ impl Component for PasswordEntry {
             state.revision += 1;
             state.dragging = false;
         }
-    }
-
-    fn caret(&self, cx: &Read<'_>) -> Option<Rect> {
-        let state = cx.state?.downcast_ref::<State>()?;
-        let xy = self.origin(cx, state, state.drawn.as_ref()?);
-        let r = nk_render::offset(self.caret_in(state)?, xy);
-        Some([r.x, r.y, r.width, r.height].map(f64::from))
     }
 
     fn semantics(&self, _cx: &Read<'_>, node: &mut nk_a11y::Node, _: &mut Vec<SemanticChild>) {

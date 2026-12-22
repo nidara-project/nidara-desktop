@@ -20,11 +20,18 @@ pub struct Button {
     pub value: Option<Value>,
 }
 impl Button {
+    /// What it is drawn as: one that is on takes the accent, as a chosen segment does.
+    fn drawn(&self) -> ButtonAppearance {
+        match self.appearance {
+            ButtonAppearance::Normal if self.selected => ButtonAppearance::Default,
+            other => other,
+        }
+    }
     fn colours<'a>(
         &self,
         b: &'a crate::ButtonStyle,
     ) -> Option<&'a crate::tokens::ButtonPaintStyle> {
-        match self.appearance {
+        match self.drawn() {
             ButtonAppearance::Normal => None,
             ButtonAppearance::Default => Some(&b.primary),
             ButtonAppearance::Destructive => Some(&b.destructive),
@@ -74,7 +81,7 @@ impl Component for Button {
         Some(Press)
     }
     fn ink(&self, look: ComponentContext<'_>, _: Interaction, _: bool) -> Option<Color> {
-        match self.appearance {
+        match self.drawn() {
             ButtonAppearance::Normal => None,
             ButtonAppearance::Default => Some(look.tokens.button.primary.text),
             ButtonAppearance::Destructive => Some(look.tokens.button.destructive.text),
@@ -99,7 +106,7 @@ impl Component for Button {
         }
         let washes = &cx.look.tokens.washes;
         if cx.is_glass() {
-            match self.appearance {
+            match self.drawn() {
                 ButtonAppearance::Default => {}
                 ButtonAppearance::Destructive => {
                     return answer(cx, washes.destructive_hover, washes.destructive_press);
@@ -107,7 +114,7 @@ impl Component for Button {
                 ButtonAppearance::Normal => return answer(cx, washes.hover, washes.press),
             }
         }
-        let priority = match (cx.interaction, self.appearance) {
+        let priority = match (cx.interaction, self.drawn()) {
             (i, _) if i.enabled && i.pressed => 0,
             (i, _) if i.enabled && i.hover => 1,
             (_, ButtonAppearance::Normal) => 3,

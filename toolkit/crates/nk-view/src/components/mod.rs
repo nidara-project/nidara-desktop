@@ -38,9 +38,7 @@ mod slider_end;
 pub use slider_end::SliderRow;
 mod slider;
 pub use slider::SliderControl;
-mod field;
 pub(crate) mod password;
-pub use field::DisplayField;
 pub(crate) use password::{PasswordEntry, PasswordSubmit, Peek, SubmitButton};
 mod time_field;
 pub use time_field::{TimeField, parse_time};
@@ -144,7 +142,24 @@ pub struct ComponentContext<'a> {
     pub tokens: &'a Tokens,
     pub types: &'a TypeScale,
 }
+impl<'a> ComponentContext<'a> {
+    /// The look of what lies on glass of `kind`.
+    pub fn on(self, kind: crate::GlassKind) -> Self {
+        Self {
+            tokens: self.tokens.on(kind),
+            ..self
+        }
+    }
+}
 impl Tokens {
+    /// What lies on glass of `kind` is drawn from these: the Control Center's kind is dark in
+    /// both modes.
+    pub fn on(&self, kind: crate::GlassKind) -> &Tokens {
+        match kind {
+            crate::GlassKind::Panel => self,
+            crate::GlassKind::ControlCenter => self.dark.as_deref().unwrap_or(self),
+        }
+    }
     pub fn with_types<'a>(&'a self, types: &'a TypeScale) -> ComponentContext<'a> {
         ComponentContext {
             tokens: self,
@@ -172,6 +187,8 @@ pub struct Build<'a> {
     pub state: Option<&'a dyn Any>,
     /// The width of the view being expanded: what an adaptive form is chosen by (§24).
     pub width: f64,
+    /// Whether the control itself answers: its rows are off with it.
+    pub enabled: bool,
 }
 impl Build<'_> {
     pub fn key(&self, suffix: &str) -> Key {
@@ -312,7 +329,7 @@ pub trait Component: Any {
     fn pointer_motion(&self, _cx: &mut Input<'_>, _at: (f64, f64)) {}
     fn pointer_leave(&self, _cx: &mut Input<'_>) {}
     fn cursor(&self, _captured: bool) -> crate::CursorShape {
-        if self.edit_behavior().is_some() || self.owner_edits() {
+        if self.edit_behavior().is_some() {
             crate::CursorShape::Text
         } else {
             crate::CursorShape::Default
@@ -526,15 +543,6 @@ pub trait Component: Any {
     fn content_ink(&self, _cx: &Read<'_>, _at: Rect, ink: Color) -> Color {
         ink
     }
-    fn owner_edits(&self) -> bool {
-        false
-    }
-    fn caret(&self, _cx: &Read<'_>) -> Option<Rect> {
-        None
-    }
-    fn selection(&self, _cx: &Read<'_>) -> Vec<Rect> {
-        Vec::new()
-    }
     fn value(&self, _state: Option<&dyn Any>) -> Option<Value> {
         None
     }
@@ -598,7 +606,6 @@ pub enum Part {
     Surface(Surface),
     Slider(SliderControl),
     SliderRow(SliderRow),
-    Field(DisplayField),
     Dropdown(Dropdown),
     MenuRow(MenuRow),
     MenuButton(MenuButton),
@@ -685,7 +692,6 @@ impl Part {
             Self::Surface(c) => c,
             Self::Slider(c) => c,
             Self::SliderRow(c) => c,
-            Self::Field(c) => c,
             Self::Dropdown(c) => c,
             Self::MenuRow(c) => c,
             Self::MenuButton(c) => c,
@@ -926,9 +932,9 @@ impl StateStore {
                 let component = part.component();
                 store.see(&n.key, component);
                 live.keys.insert(n.key.clone());
-                let child = match &n.kind {
-                    Kind::Control(c) => &*c.child,
-                    Kind::Drawing(d) => &*d.child,
+                let (child, enabled) = match &n.kind {
+                    Kind::Control(c) => (&*c.child, c.enabled),
+                    Kind::Drawing(d) => (&*d.child, true),
                     _ => unreachable!(),
                 };
                 let entry = store.entries.get_mut(&n.key).unwrap();
@@ -958,6 +964,7 @@ impl StateStore {
                     child,
                     state: store.get(&n.key),
                     width: store.width,
+                    enabled,
                 });
                 match &mut n.kind {
                     Kind::Control(c) => *c.child = body,

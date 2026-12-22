@@ -447,6 +447,16 @@ impl Corner {
     }
 }
 
+/// Which of the kinds of glass a frame is made of (`toolkit/GLASS.md`, "The kinds").
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum GlassKind {
+    /// The common glass: it follows the appearance's mode.
+    #[default]
+    Panel,
+    /// The Control Center's tiles and the notifications: one tone in both modes, and what
+    /// lies on it is always in the dark appearance's colours (white text).
+    ControlCenter,
+}
 /// A frame around its child (`Gtk.Frame`, `NSBox`, SwiftUI's `GroupBox`): its bounds are its
 /// child's (VIEW.md §5). With `glass` it is one piece of Hyalo glass, declared to the compositor;
 /// without, the view paints its background and border (`FrameStyle`) under the child.
@@ -459,6 +469,9 @@ pub struct Frame {
     /// Glass over what its own surface draws (`Node::over_content`).
     #[serde(default)]
     pub over: bool,
+    /// Which glass it is, with `glass` (`toolkit/GLASS.md`, "The kinds").
+    #[serde(default)]
+    pub kind: GlassKind,
     /// Its glass and content are formed at this, times a reveal's or a swipe's (§12.7).
     #[serde(default = "one")]
     pub opacity: f64,
@@ -657,17 +670,6 @@ pub enum FixedState {
 }
 fn yes() -> bool {
     true
-}
-
-/// What a text field shows (VIEW.md §12.2). The owner of the text edits it; the view only
-/// shows it. A secret field is handed over as its bullets, never its text.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct EntryState {
-    pub shown: String,
-    /// The caret and the selection's other end, as byte offsets into `shown`.
-    pub caret: usize,
-    pub anchor: usize,
-    pub secret: bool,
 }
 
 /// What a slider holds: its value in a range, and how the value is said. The rules (steps,
@@ -919,6 +921,7 @@ impl Node {
                 corner,
                 glass: true,
                 over: false,
+                kind: GlassKind::Panel,
                 opacity: 1.,
                 notice: None,
                 child: Box::new(child),
@@ -930,6 +933,14 @@ impl Node {
     pub(crate) fn over_content(mut self) -> Self {
         if let Kind::Frame(p) = &mut self.kind {
             p.over = true;
+        }
+        self
+    }
+    /// Which glass a frame is made of; it is glass from then on.
+    pub(crate) fn glass_kind(mut self, kind: GlassKind) -> Self {
+        if let Kind::Frame(p) = &mut self.kind {
+            p.glass = true;
+            p.kind = kind;
         }
         self
     }
@@ -1601,33 +1612,6 @@ impl Node {
             format!("{}/cropper", cropper.owner.0),
             crate::Part::Cropper(cropper),
         )
-    }
-    /// A text field (VIEW.md §12.2), its text in `style`; `action` is its Enter.
-    pub(crate) fn field(
-        key: impl Into<Key>,
-        name: impl Into<String>,
-        action: impl Into<String>,
-        field: EntryState,
-        style: TextStyle,
-    ) -> Self {
-        let key = key.into();
-        let text = Self::text(
-            format!("{}/text", key.0),
-            field.shown.clone(),
-            style.clone(),
-        );
-        let mut n = Self::control(key, name, action, text);
-        if let Kind::Control(c) = &mut n.kind {
-            c.role = Role::Field;
-            c.part = Some(Box::new(crate::Part::Field(
-                crate::components::DisplayField {
-                    field,
-                    style: style.clone(),
-                    surface: crate::components::Surface::default(),
-                },
-            )));
-        }
-        n
     }
 
     /// An application payload for a plain/surface control; intrinsic component values

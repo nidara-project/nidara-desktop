@@ -158,30 +158,6 @@ pub fn page(m: &Chooser, t: &TypeScale) -> Vec<Node> {
             .into(),
         ),
         crate::pages::section(
-            "chooser-marks",
-            "Shapes, progress and counts over a picture",
-            t,
-            nk::Column::new(
-                "chooser/marks-col",
-                vec![
-                    nk::Group::new("chooser/marks-group", marks(t)).into(),
-                    note(
-                        "chooser/marks-note",
-                        "Pieces placed over a picture the app draws, as the dock does on its \
-                         icons: a dot under it and a ring around it (nk::Shape), a progress bar \
-                         along its foot (nk::ProgressBar) and a count in its corner \
-                         (nk::CountBadge). Each is placed exactly where the app puts it, off \
-                         the pixel grid if it must glide. nk::Shape::Line, a one-pixel line, is \
-                         not shown: it is placed in pixels of the app's own surface. Each icon \
-                         is an nk::ControlArea a reader hears by its name and state; it paints \
-                         nothing, and the ring shows its focus.",
-                    ),
-                ],
-            )
-            .gap(Space::S3)
-            .into(),
-        ),
-        crate::pages::section(
             "chooser-marking",
             "Marked, then taken",
             t,
@@ -264,6 +240,40 @@ pub fn page(m: &Chooser, t: &TypeScale) -> Vec<Node> {
             .into(),
         ),
     ]
+}
+
+/// Shapes, a progress bar and a count placed over a picture: the drawing page's.
+pub fn marks_section(t: &TypeScale) -> Node {
+    let note = |key: &str, text: &str| -> Node {
+        nk::Label::new(key, text, t.style(Type::Body, Weight::Regular))
+            .ink(Ink::Secondary)
+            .wrap()
+            .into()
+    };
+    crate::pages::section(
+        "chooser-marks",
+        "Shapes, progress and counts over a picture",
+        t,
+        nk::Column::new(
+            "chooser/marks-col",
+            vec![
+                nk::Group::new("chooser/marks-group", marks(t)).into(),
+                note(
+                    "chooser/marks-note",
+                    "Pieces placed over a picture the app draws, as the dock does on its \
+                     icons: a dot under it and a ring around it (nk::Shape), a progress bar \
+                     along its foot (nk::ProgressBar) and a count in its corner \
+                     (nk::CountBadge). Each is placed exactly where the app puts it, off \
+                     the pixel grid if it must glide. nk::Shape::Line, a one-pixel line, is \
+                     not shown: it is placed in pixels of the app's own surface. Each icon \
+                     is an nk::ControlArea a reader hears by its name and state; it paints \
+                     nothing, and the ring shows its focus.",
+                ),
+            ],
+        )
+        .gap(Space::S3)
+        .into(),
+    )
 }
 
 /// Two of the editor's icons as the dock draws them, with every mark: the first focused, at
