@@ -190,6 +190,7 @@ pub(crate) fn tokens() -> Tokens {
         )
         .unwrap(),
         row_height: 48.,
+        double_click: std::time::Duration::from_millis(400),
     }
 }
 /// `components.json` `choices.segmented`, as `toolkit/tokens/choices.json` exports it.

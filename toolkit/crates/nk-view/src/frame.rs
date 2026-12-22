@@ -127,11 +127,7 @@ impl WindowChromeStyle {
                 .min(1.)
             },
             opaque: reduce,
-            double_click_ms: h["titlebar"]["doubleClickMs"]
-                .as_u64()
-                .filter(|v| *v > 0)
-                .and_then(|v| v.try_into().ok())
-                .ok_or("components.json: no header.titlebar.doubleClickMs")?,
+            double_click_ms: crate::tokens::double_click_from(h)?.as_millis() as u32,
         };
         if 2. * style.inset >= style.sidebar || style.band < style.inset {
             return Err("components.json: the header's inset does not fit its sidebar".into());

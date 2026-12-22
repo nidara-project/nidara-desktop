@@ -45,6 +45,11 @@ impl Component for Search {
         let mut field = self.field.clone();
         field.chrome = false;
         field.escape_clears = true;
+        field.search_glyph = Some(if self.disabled {
+            crate::Ink::Disabled
+        } else {
+            crate::Ink::Dim
+        });
         let mut input = field
             .node(cx.key("input"), self.name.clone(), self.changed.clone())
             .enabled(!self.disabled)
@@ -52,15 +57,7 @@ impl Component for Search {
         if let Some((0, shown)) = self.shown {
             input = input.shown(shown);
         }
-        let mut nodes = vec![
-            Node::icon(cx.key("icon"), t.icon.clone(), t.icon_size).ink(if self.disabled {
-                crate::Ink::Disabled
-            } else {
-                crate::Ink::Dim
-            }),
-            Node::row(cx.key("icon-gap"), vec![]).width(t.icon_gap),
-            input,
-        ];
+        let mut nodes = vec![input];
         if !editable::normalize_single_line(&self.field.text).is_empty() {
             let mut clear = Node::control(
                 cx.key("clear"),
@@ -80,10 +77,11 @@ impl Component for Search {
             }
             nodes.push(clear);
         }
+        nodes.push(Node::row(cx.key("end"), vec![]).width(t.padding_x));
         Node::row(cx.key("body"), nodes)
             .align(crate::Align::Center)
             .down(crate::Align::Center)
-            .margin_px(t.border, t.padding_x + t.border)
+            .margin_px(t.border, t.border)
     }
     fn frame(&self, look: ComponentContext<'_>) -> FrameSpec {
         FrameSpec {

@@ -317,6 +317,7 @@ pub struct ViewState {
     host_requests: Vec<HostRequest>,
     clicks: u8,
     last_click: Option<(Key, Instant, (f64, f64))>,
+    /// A test's own span; otherwise the tokens' (`Tokens::double_click`).
     double_click: Option<Duration>,
     /// Semantic item targets retain their owner key, component identity and value.
     options: HashMap<NodeId, (Key, std::any::TypeId, Value)>,
@@ -1393,7 +1394,9 @@ impl ViewState {
     pub fn component_errors(&self) -> Vec<(Key, String)> {
         self.components.errors()
     }
-    pub fn set_double_click_ms(&mut self, ms: u32) {
+    /// Another span than the tokens', for a test's presses.
+    #[cfg(test)]
+    pub(crate) fn set_double_click_ms(&mut self, ms: u32) {
         self.double_click = Some(Duration::from_millis(ms.into()));
     }
     #[cfg(feature = "ime-gates")]
@@ -1993,6 +1996,7 @@ impl ViewState {
                 k == &key
                     && self
                         .double_click
+                        .or_else(|| self.tokens.as_ref().map(|t| t.double_click))
                         .is_some_and(|span| now.saturating_duration_since(*t) <= span)
                     && (pt.0 - at.0).abs() <= 4.
                     && (pt.1 - at.1).abs() <= 4.

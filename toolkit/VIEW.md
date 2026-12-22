@@ -1925,8 +1925,10 @@ layout, motion or host.
 Raw keys (symbol, text, Ctrl/Shift/Alt) reach the focused component before the common
 navigation mapping. Typed Unicode, visual and word movement, Home/End, extended selection,
 Backspace/Delete, select-all, undo/redo and cut/copy/paste reuse Editor. Pointer press focuses
-and captures; drag extends; a double press selects a word. Window passes the existing
-header double-click interval. Blur is a separate component callback from cancellation,
+and captures; drag extends; a double press selects a word. How long a double
+press takes is `Tokens::double_click`, so every view knows it: a dialog's, the lock screen's
+and the shell's panels as well as a window's page. The search glyph is part of its field: a
+press on it is a press at the text's start. Blur is a separate component callback from cancellation,
 so retiring an editor's composition does not discard another control's pending input.
 Disabling, hiding or removing the focused field ends its IME context and makes stale replies
 ineligible.

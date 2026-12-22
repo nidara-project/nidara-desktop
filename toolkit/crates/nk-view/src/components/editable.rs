@@ -25,6 +25,10 @@ pub struct EditableField {
     /// arrow, any of which it takes as its text; anything else may still be typed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub options: Option<Vec<String>>,
+    /// The search glyph before the text, in this ink. It is part of the field: a press on it
+    /// is a press at the text's start, and a selection may begin there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub search_glyph: Option<crate::Ink>,
 }
 
 /// What a number field's input holds: a number from `min` to `max`, stepped by `step`, shown
@@ -74,6 +78,7 @@ impl EditableField {
             escape_clears: false,
             number: None,
             options: None,
+            search_glyph: None,
         }
     }
     pub(crate) fn node(
@@ -415,6 +420,18 @@ impl Component for EditableField {
         if self.chrome {
             let s = &cx.look.tokens.entry;
             viewport.margin_px(s.border, s.padding_x + s.border)
+        } else if let Some(ink) = self.search_glyph {
+            let s = &cx.look.tokens.entry;
+            Node::row(
+                cx.key("searching"),
+                vec![
+                    Node::row(cx.key("start"), vec![]).width(s.padding_x),
+                    Node::icon(cx.key("icon"), s.icon.clone(), s.icon_size).ink(ink),
+                    Node::row(cx.key("icon-gap"), vec![]).width(s.icon_gap),
+                    viewport.grow(),
+                ],
+            )
+            .align(crate::Align::Center)
         } else {
             viewport
         }

@@ -1309,3 +1309,65 @@ fn centered_entry_tracks_caret_and_recenters_after_overflow() {
         }
     }
 }
+
+fn selected(s: &ViewState) -> (usize, usize) {
+    let i = s.text_input();
+    (i.anchor.min(i.cursor), i.anchor.max(i.cursor))
+}
+
+/// Two quick presses, without a word from the surface about what is quick: a dialog, the lock
+/// screen and the shell's panels are views as a window's page is.
+#[test]
+fn a_double_press_selects_in_a_view_no_surface_told_anything() {
+    let now = Instant::now();
+    let twice = |view: Node, key: &str, typed: bool| {
+        let key = Key::from(key);
+        let mut s = ViewState::new(100);
+        lay(&mut s, &view, 520.);
+        s.request(&key, false);
+        if typed {
+            type_in(&mut s, "abcd");
+            lay(&mut s, &view, 520.);
+        }
+        let r = s.rect(&key).unwrap();
+        s.pointer_motion(r[0] + 24., r[1] + r[3] / 2.);
+        for _ in 0..2 {
+            s.button(true, now);
+            s.button(false, now);
+        }
+        s
+    };
+    let s = twice(
+        crate::Entry::new("f", "Name", "edit", "Nidara").into(),
+        "f",
+        false,
+    );
+    assert_eq!(selected(&s), (0, 6));
+    let mut s = twice(
+        crate::PasswordEntry::new("f", "Key", "edit").into(),
+        "f",
+        true,
+    );
+    // A password says nothing of its selection to the input method; typing over it shows it.
+    let change = s.ime(&nk_wayland::ImeBatch {
+        commit: Some("z".into()),
+        ..Default::default()
+    });
+    assert!(matches!(change.unwrap().value, Some(Value::Secret(ref s)) if s.as_str() == "z"));
+}
+
+/// The magnifier is the field's: a selection may start on it.
+#[test]
+fn a_selection_may_start_on_the_search_glyph() {
+    let view: Node = crate::SearchEntry::new("f", "Search", "edit", "abcd", "Clear").into();
+    let mut s = ViewState::new(100);
+    lay(&mut s, &view, 520.);
+    let icon = s.rect(&"f/input/icon".into()).unwrap();
+    let text = s.rect(&"f/input/viewport".into()).unwrap();
+    let y = icon[1] + icon[3] / 2.;
+    s.pointer_motion(icon[0] + 2., y);
+    s.button(true, Instant::now());
+    s.pointer_motion(text[0] + 200., y);
+    s.button(false, Instant::now());
+    assert_eq!(selected(&s), (0, 4));
+}

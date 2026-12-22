@@ -2022,6 +2022,17 @@ pub struct Tokens {
     pub picture: PictureStyle,
     /// A list row's least height (`static.json` `ts.ROW_HEIGHT.single`).
     pub row_height: f64,
+    /// How long after a press a second one in the same place counts as a double click
+    /// (`toolkit/tokens/header.json` `titlebar.doubleClickMs`): the same on every surface.
+    pub double_click: std::time::Duration,
+}
+
+pub(crate) fn double_click_from(header: &Value) -> Result<std::time::Duration, String> {
+    header["titlebar"]["doubleClickMs"]
+        .as_u64()
+        .filter(|v| (1..=u64::from(u32::MAX)).contains(v))
+        .map(std::time::Duration::from_millis)
+        .ok_or_else(|| "components.json: no header.titlebar.doubleClickMs".into())
 }
 
 /// The kit's tiles (`components.json` `tile`, from `toolkit/tokens/tile.json`): `nk::Tile` and

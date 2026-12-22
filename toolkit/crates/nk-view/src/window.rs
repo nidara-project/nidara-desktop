@@ -638,7 +638,6 @@ impl Window {
         // the model, a reveal opening, still slides what it moved.
         let framed = self.sliding || self.layout_animating(now) || self.size != self.laid_size;
         page!(self).set_slides(!framed);
-        page!(self).set_double_click_ms(f.double_click_ms);
         self.laid_size = self.size;
         let opened = self.take_previews(&main);
         let f = &self.look.frame;

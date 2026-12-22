@@ -72,6 +72,7 @@ impl Tokens {
                 .as_f64()
                 .filter(|v| v.is_finite() && *v > 0.)
                 .ok_or("static.json: no ROW_HEIGHT.single")?,
+            double_click: crate::tokens::double_click_from(&set.components["header"])?,
         })
     }
 }
