@@ -500,6 +500,9 @@ pub struct ButtonPaintStyle {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ButtonStyle {
     pub primary: ButtonPaintStyle,
+    /// The default button made of glass: the glass's own levels (lift, then gain) in the
+    /// accent, at rest, under the pointer and pressed.
+    pub primary_glass: [[f64; 6]; 3],
     pub destructive: ButtonPaintStyle,
     pub padding_x: f64,
     pub padding_y: f64,
@@ -570,6 +573,13 @@ pub(crate) fn button_from(component: &Value, set: &Value) -> Result<ButtonStyle,
             accent.components[3],
         ])
     };
+    let lift = f64::from(fraction(primary, "glassLift")?);
+    let glass_white = f64::from(fraction(primary, "glassWhite")?);
+    let levels = |c: Color| {
+        let [r, g, b, _] = c.components.map(f64::from);
+        let gain = |v: f64| v + (1. - v) * glass_white;
+        [r * lift, g * lift, b * lift, gain(r), gain(g), gain(b)]
+    };
     let destructive = &component["destructive"];
     let red = colour_at(destructive, "color")?;
     let link = |k: &str| {
@@ -579,6 +589,11 @@ pub(crate) fn button_from(component: &Value, set: &Value) -> Result<ButtonStyle,
             .ok_or_else(|| format!("button: no link.{k}"))
     };
     Ok(ButtonStyle {
+        primary_glass: [
+            levels(accent),
+            levels(mix(white, 1.)),
+            levels(mix(black, 0.)),
+        ],
         primary: ButtonPaintStyle {
             background: accent,
             border: accent.with_alpha(fraction(primary, "borderAlpha")?),

@@ -908,7 +908,6 @@ fn buttons(m: &Model, t: &TypeScale) -> Vec<Node> {
     let kinds = row(
         "b/kinds",
         vec![
-            state("surface", "Surface", &|n| n.surface()),
             state("on", "On", &|n| n.on(true)),
             state("danger", "Destructive (hover)", &|n| {
                 n.wash(Wash::Destructive).shown(FixedState::Hover)

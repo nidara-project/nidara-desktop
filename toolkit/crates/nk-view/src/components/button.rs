@@ -45,6 +45,26 @@ impl Component for Button {
         if !cx.is_glass() {
             return Glass::default();
         }
+        if self.appearance == ButtonAppearance::Default {
+            // The accent is the glass's own colour, Hyalo's to paint; the wash is only the
+            // fallback's. Disabled, a faint wash of it.
+            let b = &cx.look.tokens.button;
+            let wash = |c: Color| c.components.map(f64::from);
+            let (priority, wash, levels) = if !cx.interaction.enabled {
+                let faint = b.primary.background.with_alpha(b.disabled_opacity as f32);
+                (3, wash(faint), None)
+            } else if cx.interaction.pressed {
+                (0, wash(b.primary.pressed), Some(b.primary_glass[2]))
+            } else if cx.interaction.hover {
+                (1, wash(b.primary.hover), Some(b.primary_glass[1]))
+            } else {
+                (0, wash(b.primary.background), Some(b.primary_glass[0]))
+            };
+            return Glass {
+                lit: Some((priority, wash)),
+                levels,
+            };
+        }
         let washes = &cx.look.tokens.washes;
         let (hover, press) = if self.appearance == ButtonAppearance::Destructive {
             (washes.destructive_hover, washes.destructive_press)
@@ -62,7 +82,10 @@ impl Component for Button {
         } else {
             (4, [hover[0], hover[1], hover[2], 0.])
         };
-        Glass { lit: Some(lit) }
+        Glass {
+            lit: Some(lit),
+            levels: None,
+        }
     }
     fn configure(&self, p: Configure) -> Option<Part> {
         let mut next = self.clone();
@@ -116,15 +139,11 @@ impl Component for Button {
             ButtonAppearance::Default => Some(&b.primary),
             ButtonAppearance::Destructive => Some(&b.destructive),
         };
-        // Glass itself: the glass is its rest and Hyalo its hover and press. Only the default
-        // button keeps its accent fill on it, the glass tinted as the action the page is for.
-        let glass = cx.read.is_glass();
-        if glass && self.appearance != ButtonAppearance::Default {
+        // Glass itself: all of it is Hyalo's, the default button's accent included.
+        if cx.read.is_glass() {
             return;
         }
-        let fill = if glass {
-            b.primary.background
-        } else if interaction.pressed {
+        let fill = if interaction.pressed {
             appearance.map_or(b.pressed, |a| a.pressed)
         } else if interaction.hover {
             appearance.map_or(b.hover, |a| a.hover)
@@ -143,7 +162,7 @@ impl Component for Button {
         canvas.clip(rect(&visible));
         // Each tone replaces the rest one, as the stylesheet's do.
         canvas.rounded_rect(rect(&r), radius, faded(fill));
-        if b.border > 0. && !glass {
+        if b.border > 0. {
             canvas.rounded_ring(
                 rect(&r),
                 radius,

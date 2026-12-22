@@ -2579,7 +2579,8 @@ impl ViewState {
             })
             .collect();
         // (priority, pane, control, wash); priority 4 is rest.
-        let mut regions: Vec<(u8, Option<usize>, usize, [f64; 4])> = vec![];
+        type Lit = (u8, Option<usize>, usize, [f64; 4], Option<[f64; 6]>);
+        let mut regions: Vec<Lit> = vec![];
         for i in self.controls().collect::<Vec<_>>() {
             if !self.shown(i)
                 || !self.placed[i]
@@ -2588,43 +2589,45 @@ impl ViewState {
             {
                 continue;
             }
-            let Some((priority, wash)) = self.placed[i].part().and_then(|p| {
+            let Some(((priority, wash), levels)) = self.placed[i].part().and_then(|p| {
                 let read = self.context(i);
-                p.component()
-                    .glass(&Read {
-                        look: tokens.with_types(read.look.types),
-                        ..read
-                    })
-                    .lit
+                let glass = p.component().glass(&Read {
+                    look: tokens.with_types(read.look.types),
+                    ..read
+                });
+                glass.lit.map(|lit| (lit, glass.levels))
             }) else {
                 continue;
             };
-            regions.push((priority, self.placed[i].pane, i, wash));
+            regions.push((priority, self.placed[i].pane, i, wash, levels));
         }
         regions.sort_by_key(|r| r.0);
         let mut spent: HashMap<Option<usize>, usize> = HashMap::new();
         let mut dropped = 0;
+        let mut over = None;
         // Hyalo's budget is per pane of glass; what is off glass the view paints, unbudgeted.
         for r in regions.iter_mut().filter(|r| r.0 < 4 && r.1.is_some()) {
             let n = spent.entry(r.1).or_default();
             if *n >= crate::Frame::BUDGET {
                 r.3[3] = 0.;
                 dropped += 1;
+                over = r.1;
             } else {
                 *n += 1;
             }
         }
         if dropped > 0 && !self.overflow_logged {
             eprintln!(
-                "nk-view: {dropped} state washes over the budget of {} per pane were dropped",
-                crate::Frame::BUDGET
+                "nk-view: {dropped} state washes over the budget of {} per pane were dropped ({})",
+                crate::Frame::BUDGET,
+                over.map_or("", |i| self.placed[i].key.0.as_str())
             );
             self.overflow_logged = true;
         }
         let mut states = vec![];
         let mut lit = HashSet::new();
         self.painted.clear();
-        for (_, pane, i, wash) in regions {
+        for (_, pane, i, wash, levels) in regions {
             let key = self.placed[i].key.clone();
             if wash[3] > 0. {
                 lit.insert(key.clone());
@@ -2655,7 +2658,7 @@ impl ViewState {
                 },
                 radius: corner.of(r[2], r[3], &tokens.radii),
                 wash,
-                levels: washes.levels_of(wash),
+                levels: levels.or_else(|| washes.levels_of(wash)),
                 fade_ms: washes.fade_ms,
             });
         }

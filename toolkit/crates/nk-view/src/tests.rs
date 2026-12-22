@@ -8813,3 +8813,27 @@ fn a_component_scrolled_past_its_viewport_paints_nothing_outside_it() {
         assert!(!lit(96..200), "{what} is painted over what lies below");
     }
 }
+
+/// The accent of a default button made of glass is the glass's own colour, asked of Hyalo.
+#[test]
+fn a_default_glass_button_declares_its_accent_as_levels_of_the_glass() {
+    let view: Node = crate::Button::new("ok", "Save", "save", style(14.))
+        .appearance(crate::ButtonAppearance::Default)
+        .glass()
+        .into();
+    let mut s = laid(&view, (200., 60.), 1.);
+    let tk = tokens();
+    let glass = tk.button.primary_glass;
+    let at = |s: &mut ViewState| {
+        let f = s.frame(&tk, Instant::now());
+        assert_eq!(f.states.len(), 1);
+        assert!(f.states[0].wash[3] > 0.);
+        f.states[0].levels
+    };
+    assert_eq!(at(&mut s), Some(glass[0]));
+    let r = rect(&s, "ok");
+    s.pointer_motion(r[0] + 4., r[1] + 4.);
+    assert_eq!(at(&mut s), Some(glass[1]));
+    s.button(true, Instant::now());
+    assert_eq!(at(&mut s), Some(glass[2]));
+}

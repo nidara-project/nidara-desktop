@@ -245,6 +245,9 @@ pub enum Membership {
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Glass {
     pub lit: Option<(u8, [f64; 4])>,
+    /// The state as levels of the glass itself (lift, then gain), when the wash is not one
+    /// of the shared ones, which carry their own.
+    pub levels: Option<[f64; 6]>,
 }
 /// Effects compose: a later host component can change a value, redraw and capture in one
 /// event. Input borrows only its own state and effects, never the whole ViewState.

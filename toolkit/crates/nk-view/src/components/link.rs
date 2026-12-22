@@ -18,6 +18,10 @@ pub struct Link {
 }
 
 impl Component for Link {
+    /// Its tones and its focus ring share one corner.
+    fn corner(&self) -> Corner {
+        Corner::Token(crate::tokens::Radius::Sm)
+    }
     fn press_behavior(&self) -> Option<Press> {
         Some(Press)
     }
@@ -56,7 +60,7 @@ impl Component for Link {
             return;
         }
         let b = cx.look.tokens.button;
-        let radius = cx.look.tokens.radii.px(crate::tokens::Radius::Sm);
+        let radius = cx.corner.of(cx.rect[2], cx.rect[3], &cx.look.tokens.radii);
         let interaction = cx.interaction;
         let alpha = cx.alpha as f32;
         let ink = |c: nk_render::Color| c.with_alpha(c.components[3] * alpha);

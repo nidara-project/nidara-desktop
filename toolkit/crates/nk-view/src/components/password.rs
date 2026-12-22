@@ -706,7 +706,10 @@ impl Component for SubmitButton {
         } else {
             (4, rest)
         };
-        Glass { lit: Some(lit) }
+        Glass {
+            lit: Some(lit),
+            levels: None,
+        }
     }
     fn focus_outline(&self, cx: &Read<'_>) -> Option<FocusOutline> {
         let bounds = self.silhouette(cx);

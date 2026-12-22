@@ -1377,7 +1377,9 @@ reference. What it does:
   paints it chosen: a border of the accent inside the card's edge over a fill of the accent
   (`choices.card`). An app never paints that state itself.
 - **Two kinds of button, by where they lie.** Over content (a window's band, a toolbar over a
-  page) a button is glass: a control in a pane, whose hover and press Hyalo draws. In a page's
+  page) a button is glass: a control in a pane, whose hover and press Hyalo draws. The default
+  button's accent is Hyalo's too: levels of the glass (`Glass::levels`, `button.json`
+  `primary.glassLift` and `glassWhite`), never a fill the view paints over it. In a page's
   content it is `nk::Button` (`Part::Button`), Settings' row button from `components.json`
   `button` (`toolkit/tokens/button.json`): the surface fill, a 1 px border, the `sm` corner, the
   label in 14 × 5 of padding and at least 32 tall, hover and pressed in the surface's own tones
@@ -2836,7 +2838,8 @@ SwiftUI's `Link`).
 - **A reader hears a link**, by its label, with its address as the `uri` attribute.
 - **Its look** (`button.json` `link`): its text in the primary ink, underlined `underline` px
   thick, `underlineGap` px under the first line's baseline (`TextCache::baseline`); the button's
-  hover and pressed tones fill the room around the text. Its focus ring is the kit's.
+  hover and pressed tones fill the room around the text (`paddingX`, `paddingY`), with the `sm`
+  corner its focus ring also takes.
 
 Not carried yet: a link inside running text (`Gtk.Label`'s markup links), a visited state, a
 level bar in discrete blocks (`Gtk.LevelBar`'s discrete mode), and a separator with a title.
