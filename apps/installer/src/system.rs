@@ -173,11 +173,7 @@ pub fn view(look: &WindowStyle, s: &Setup, room: Room, compact: bool) -> Vec<Nod
                 Unknown(name) => (name.as_str(), t("system.unknown")),
             };
             let row = nk::ListRow::new(format!("gpu/{i}"), name)
-                .leading(nk::Image::new(
-                    format!("gpu/{i}/icon"),
-                    "nd-video-display",
-                    28.,
-                ))
+                .icon("nd-video-display")
                 .subtitle(desc);
             if Some(i) == first_open {
                 row.trailing(nk::Switch::new(

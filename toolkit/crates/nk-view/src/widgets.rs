@@ -2089,7 +2089,13 @@ impl ListRow {
         self.row.title_style = style.into();
         self
     }
-    /// What it starts with, before its title: an icon (`Adw.ActionRow`'s prefix).
+    /// The interface glyph it starts with, in the one size every row's has.
+    pub fn icon(self, name: impl Into<String>) -> Self {
+        let glyph = Node::icon(format!("{}/icon", self.key.0), name, crate::view::ROW_GLYPH);
+        self.leading(glyph)
+    }
+    /// What it starts with, before its title, when it is not a glyph (`icon`): an
+    /// application's icon, a person's picture (`Adw.ActionRow`'s prefix).
     pub fn leading(mut self, start: impl Into<Node>) -> Self {
         self.row.leading = Some(start.into());
         self
@@ -2266,9 +2272,9 @@ impl From<ListBox> for Node {
                     row = row.subtitle(text);
                 }
                 let ink = if enabled { Ink::Primary } else { Ink::Disabled };
-                row.row.leading = option
-                    .icon
-                    .map(|name| Node::icon(format!("{key}/icon"), name, 20.).ink(ink));
+                row.row.leading = option.icon.map(|name| {
+                    Node::icon(format!("{key}/icon"), name, crate::view::ROW_GLYPH).ink(ink)
+                });
                 if selected {
                     row = row.trailing(
                         Node::icon(format!("{key}/check"), "nd-emblem-default", 16.).ink(ink),

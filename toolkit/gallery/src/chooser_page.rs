@@ -274,7 +274,6 @@ pub fn marks_section(t: &TypeScale) -> Node {
 /// Two of the editor's icons as the dock draws them, with every mark: the first focused, at
 /// work and with a count; the second running.
 fn marks(t: &TypeScale) -> Node {
-    use nk::Widget;
     use nk::{ControlArea, CountBadge};
     let white = |a: u8| [255, 255, 255, a];
     let icon = |key: &str| nk::Image::new(format!("chooser/marks/{key}"), ICON_ID, 64.).picture();
@@ -282,9 +281,12 @@ fn marks(t: &TypeScale) -> Node {
     figure.size = 14.;
     nk::Overlay::new(
         "chooser/marks",
-        nk::Spacer::new("chooser/marks/room")
-            .width(240.)
-            .height(100.),
+        nk::Picture::new(
+            "chooser/marks/behind",
+            crate::pages::PHOTO_ID,
+            "A landscape",
+            (240., 100.),
+        ),
     )
     .layer_in(
         [17., 7., 70., 70.],

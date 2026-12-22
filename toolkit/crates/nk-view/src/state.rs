@@ -3303,18 +3303,20 @@ impl ViewState {
         };
         self.paint_part(canvas, look, icons, None, Some(root), None)
     }
-    /// The pane `key` over the surface's own content, for its layer.
+    /// The pane `key` over the surface's own content, for its layer; `app_icons` holds the
+    /// pictures and application icons in it.
     pub(crate) fn paint_over(
         &self,
         key: &Key,
         canvas: &mut Canvas,
         look: ComponentContext<'_>,
         icons: &mut dyn FnMut(&str, f64) -> Option<std::sync::Arc<nk_icons::Icon>>,
+        app_icons: Option<&mut crate::Glyphs>,
     ) -> Result<(), String> {
         let Some(root) = self.index(key) else {
             return Ok(());
         };
-        self.paint_part(canvas, look, icons, None, Some(root), None)
+        self.paint_part(canvas, look, icons, None, Some(root), app_icons)
     }
     /// `paint`, with the pictures and application icons `glyphs` holds as well as its
     /// interface glyphs.

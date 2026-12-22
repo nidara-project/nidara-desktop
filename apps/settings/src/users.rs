@@ -481,7 +481,7 @@ impl Users {
         }
         others.push(
             nk::ListRow::new("users/other/add", e.text("settings.users.other.add")?)
-                .leading(nk::Image::new("users/other/add/icon", "nd-contact-new", 20.).alpha(0.7))
+                .icon("nd-contact-new")
                 .action("users:add")
                 .into(),
         );

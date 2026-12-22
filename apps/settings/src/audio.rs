@@ -467,12 +467,13 @@ fn node_rows(
 ) -> Result<Node, String> {
     let id = identity(graph, &node.path);
     let key = format!("audio/{id}");
-    let image = if node.kind == "playback" && !node.icon.is_empty() {
-        nk::Image::new(format!("{key}/icon"), &node.icon, 24.).app_theme(icon)
+    let heading = nk::ListRow::new(format!("{key}/name"), &node.name);
+    let mut heading = if node.kind == "playback" && !node.icon.is_empty() {
+        // The application that plays, by its own icon.
+        heading.leading(nk::Image::new(format!("{key}/icon"), &node.icon, 24.).app_theme(icon))
     } else {
-        nk::Image::new(format!("{key}/icon"), icon, 18.)
+        heading.icon(icon)
     };
-    let mut heading = nk::ListRow::new(format!("{key}/name"), &node.name).leading(image);
     let mut controls: Vec<Node> = Vec::new();
     if node.path == default {
         heading = heading.subtitle(exports.text("settings.audio.default")?);

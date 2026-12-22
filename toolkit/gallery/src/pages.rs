@@ -554,6 +554,15 @@ fn page(id: &str, m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> Ve
         "text" => {
             let mut nodes = text(t);
             nodes.push(crate::shortcut_page::hints(t));
+            nodes.push(on_glass("t-inks", t, |k| {
+                INKS.iter()
+                    .map(|(ink, n)| {
+                        nk::Label::new(k(n), *n, t.style(Type::Body, Weight::Regular))
+                            .ink(*ink)
+                            .into()
+                    })
+                    .collect()
+            }));
             nodes.push(on_glass("sc", t, |k| {
                 vec![
                     nk::ShortcutHint::new(k("one"), "<Control>n").into(),
@@ -1063,7 +1072,7 @@ fn rows(m: &Model, t: &TypeScale) -> Vec<Node> {
             )
             .into(),
             setting("rw/p/icon", "Starting with an icon", None)
-                .leading(nk::Image::new("rw/p/icon/glyph", "nd-globe", 20.))
+                .icon("nd-globe")
                 .into(),
             setting(
                 "rw/p/switch",
@@ -2661,6 +2670,17 @@ fn glass(t: &TypeScale) -> Vec<Node> {
     ]
 }
 
+/// Every ink that follows the mode. `Ink::OnColor` is for what lies on a filled disc or pill.
+const INKS: [(Ink, &str); 7] = [
+    (Ink::Primary, "Primary"),
+    (Ink::Secondary, "Secondary"),
+    (Ink::Dim, "Dim"),
+    (Ink::Disabled, "Disabled"),
+    (Ink::Success, "Success"),
+    (Ink::Warning, "Warning"),
+    (Ink::Danger, "Danger"),
+];
+
 fn text(t: &TypeScale) -> Vec<Node> {
     let types = [
         (Type::Title1, "Title 1"),
@@ -2712,22 +2732,17 @@ fn text(t: &TypeScale) -> Vec<Node> {
     ];
     let inks = row(
         "t/inks",
-        [
-            (Ink::Primary, "Primary"),
-            (Ink::Secondary, "Secondary"),
-            (Ink::Dim, "Dim"),
-        ]
-        .iter()
-        .map(|(ink, n)| {
-            nk::Label::new(
-                format!("t/ink/{n}"),
-                *n,
-                t.style(Type::Body, Weight::Regular),
-            )
-            .ink(*ink)
-        })
-        .map(Node::from)
-        .collect(),
+        INKS.iter()
+            .map(|(ink, n)| {
+                nk::Label::new(
+                    format!("t/ink/{n}"),
+                    *n,
+                    t.style(Type::Body, Weight::Regular),
+                )
+                .ink(*ink)
+            })
+            .map(Node::from)
+            .collect(),
     );
     let long = "Text from outside is wrapped to the lines it is given and ends in an ellipsis; \
         its whole text stays with the readers. An interface label is one line and never cut: \
@@ -2972,6 +2987,9 @@ fn pictures(m: &Model, t: &TypeScale, k: &nk::PictureStyle) -> Vec<Node> {
             t,
             live.into(),
         ),
+        on_tall_glass("pg", 200., t, |_| {
+            vec![grid("glass", Some(0), true, &[], "noop")]
+        }),
         nk::Label::new(
             "pic/note",
             format!(
@@ -3026,23 +3044,18 @@ fn icons(m: &Model, t: &TypeScale) -> Vec<Node> {
         .collect();
     let inks = row(
         "i/inks",
-        [
-            (Ink::Primary, "Primary"),
-            (Ink::Secondary, "Secondary"),
-            (Ink::Dim, "Dim"),
-        ]
-        .iter()
-        .map(|(ink, n)| {
-            sample(
-                &format!("i/ink/{n}"),
-                n,
-                t,
-                nk::Image::new(format!("i/ink/{n}"), "nd-ai", 24.)
-                    .ink(*ink)
-                    .into(),
-            )
-        })
-        .collect(),
+        INKS.iter()
+            .map(|(ink, n)| {
+                sample(
+                    &format!("i/ink/{n}"),
+                    n,
+                    t,
+                    nk::Image::new(format!("i/ink/{n}"), "nd-ai", 24.)
+                        .ink(*ink)
+                        .into(),
+                )
+            })
+            .collect(),
     );
     vec![
         section(
@@ -3296,6 +3309,13 @@ fn layout(m: &Model, t: &TypeScale) -> Vec<Node> {
                     )
                     .end(command("done", "Done"))
                     .into(),
+                nk::Spacer::new("l/bar/between").height(24.).into(),
+                nk::ActionBar::new("l/top", "Sample commands over their content")
+                    .top()
+                    .start(nk::Button::new("l/top/new", "New", "noop"))
+                    .end(nk::Button::new("l/top/sort", "Sort", "noop"))
+                    .into(),
+                block("l/top/content", "Under it, with .top()", t),
             ],
         )
         .into(),

@@ -58,7 +58,7 @@ pub fn view(look: &WindowStyle, m: &Model, mark: &nk_icons::Icon) -> Vec<Node> {
     }
     let target = nk::ListRow::new("target", title)
         .title_style((Type::Body, Weight::Semibold))
-        .leading(disk::drive_icon("device-icon"))
+        .icon(disk::DRIVE)
         .subtitle(subtitle)
         .trailing(edit(Step::Disk));
     let impact = if plan.erased {
@@ -81,7 +81,7 @@ pub fn view(look: &WindowStyle, m: &Model, mark: &nk_icons::Icon) -> Vec<Node> {
     let row = |step: Step, text: String| -> Node {
         let (key, label, icon) = step.info();
         nk::ListRow::new(format!("row/{key}"), t(label))
-            .leading(nk::Image::new(format!("icon/{key}"), icon, 20.))
+            .icon(icon)
             .trailing(
                 nk::Row::new(
                     format!("choice/{key}"),

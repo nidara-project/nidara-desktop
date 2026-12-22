@@ -369,8 +369,9 @@ pub fn capacity(bytes: u64) -> String {
 }
 
 /// The theme's disk: the card already says the kind of drive (NVMe, SSD, HDD) in words.
+pub const DRIVE: &str = "nd-drive-harddisk";
 pub fn drive_icon(key: &str) -> Node {
-    nk::Image::new(key, "nd-drive-harddisk", 28.).into()
+    nk::Image::new(key, DRIVE, 28.).into()
 }
 #[derive(Clone, Copy, PartialEq)]
 enum Part {
@@ -1023,7 +1024,7 @@ pub fn view(look: &WindowStyle, storage: &Storage, room: Room, keymap: &str) -> 
                         format!("{} · {} · {}", d.name, d.target.path, size(d.size)),
                     )
                     .title_style((Type::Body, Weight::Medium))
-                    .leading(drive_icon(&format!("blocked-icon/{i}")))
+                    .icon(DRIVE)
                     .subtitle(t(reason)),
                 )
                 .into(),

@@ -1668,7 +1668,14 @@ impl Window {
             |f| look.glass(f),
             |c, state, key| {
                 let look = tokens.with_types(types);
-                state.paint_over(key, c, look, &mut |n, s| glyphs.get(n, s))
+                let mut app_icons = glyphs.clone();
+                state.paint_over(
+                    key,
+                    c,
+                    look,
+                    &mut |n, s| glyphs.get(n, s),
+                    Some(&mut app_icons),
+                )
             },
         )? && painted;
         // A layer with both buffers busy: tried again on the next turn.

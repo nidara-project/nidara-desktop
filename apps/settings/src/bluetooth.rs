@@ -619,7 +619,7 @@ fn group(
 fn row(key: &str, title: &str, details: &str, icon: Option<&str>, controls: Vec<Node>) -> Node {
     let mut row = nk::ListRow::new(key, title);
     if let Some(icon) = icon {
-        row = row.leading(nk::Image::new(format!("{key}/icon"), icon, 18.));
+        row = row.icon(icon);
     }
     if !details.is_empty() {
         row = row.subtitle(details);

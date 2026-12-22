@@ -18,7 +18,8 @@ impl Component for CountBadge {
     fn body(&self, cx: &Build<'_>) -> Node {
         Node::overlay(cx.key("count"), Node::spacer(cx.key("room"))).layer_in(
             self.figure,
-            Node::text(cx.key("figure"), self.text.clone(), self.style.clone()),
+            Node::text(cx.key("figure"), self.text.clone(), self.style.clone())
+                .ink(nk_view::Ink::OnColor),
         )
     }
     fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {

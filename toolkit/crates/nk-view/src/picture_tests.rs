@@ -302,3 +302,58 @@ fn a_picture_fills_its_frame_and_is_heard_as_an_image() {
     let mid = bgra(&bare, 220, (r[0] + 0.25 * r[2], r[1] + r[3] / 2.));
     assert!(mid[2] < 60, "no picture, no red: {mid:?}");
 }
+
+#[test]
+fn a_glass_pane_over_the_content_shows_its_pictures() {
+    let pane = crate::Overlay::new("page", crate::Spacer::new("behind").height(100.)).layer(
+        Align::Start,
+        Align::Start,
+        Padding::default(),
+        crate::Frame::new(
+            "pane",
+            Corner::Fixed(0),
+            crate::Picture::new("p", "chroma", "Half red", (80., 60.)),
+        )
+        .glass(),
+    );
+    // Glass over what the window paints is what goes on a layer: here, over a card.
+    let view: Node = crate::Frame::new("card", Corner::Fixed(8), pane).into();
+    let (mut s, _) = painted(&view, (200, 100), &[]);
+    s.set_over([Key::from("pane")].into());
+    let t = tokens();
+    let mut glyphs = crate::Glyphs::new(
+        nk_icons::Icons::new(
+            "",
+            &[],
+            &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../assets/icons/nidara"),
+        )
+        .unwrap(),
+    );
+    glyphs.set_pictures([("chroma".to_owned(), halves())].into());
+    let mut c = nk_render::Canvas::new(200, 100, 1.);
+    s.paint_over(
+        &"pane".into(),
+        &mut c,
+        t.with_types(&types()),
+        &mut |_, _| None,
+        Some(&mut glyphs),
+    )
+    .unwrap();
+    let r = rect(&s, "p");
+    let at = (r[0] + r[2] / 4., r[1] + r[3] / 2.);
+    assert_eq!(bgra(&c.finish(), 200, at), [0, 0, 255, 255]);
+}
+
+#[test]
+fn a_row_starts_with_one_size_of_glyph() {
+    let view: Node = crate::Column::new(
+        "page",
+        vec![crate::ListRow::new("row", "Region").icon("nd-globe").into()],
+    )
+    .into();
+    let r = rect(&laid(&view, (300., 80.)), "row/icon");
+    assert_eq!(
+        (r[2], r[3]),
+        (crate::view::ROW_GLYPH, crate::view::ROW_GLYPH)
+    );
+}

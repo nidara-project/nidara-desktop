@@ -299,7 +299,7 @@ impl ShellSurface {
         let over = self
             .host
             .sync_over(w, self.view, &mut glass, |c, state, key| {
-                state.paint_over(key, c, look, icons)
+                state.paint_over(key, c, look, icons, None)
             });
         w.redraw();
         // Both of the pane's buffers in use: painted again on the next turn.

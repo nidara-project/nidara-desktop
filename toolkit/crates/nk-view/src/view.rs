@@ -315,6 +315,8 @@ pub struct Padding {
     pub left: Option<Space>,
 }
 pub(crate) const ROW_INSET: Space = Space::S3;
+/// The glyph a row starts with.
+pub(crate) const ROW_GLYPH: f64 = 20.;
 
 impl Padding {
     /// No side set.

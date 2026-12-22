@@ -749,35 +749,30 @@ impl Model {
                     .into(),
             ]);
         }
-        let rows =
-            found
-                .iter()
-                .enumerate()
-                .map(|(i, m)| {
-                    let key = format!("search/result/{i}");
-                    // A subpage without a glyph of its own shows its sidebar entry's.
-                    let icon = [m.page.as_str(), top_of(&m.page, e)]
-                        .into_iter()
-                        .find_map(|id| e.page(id).and_then(|p| p.icon.as_deref()))
-                        .unwrap_or("nd-settings")
-                        .trim_end_matches("-symbolic");
-                    let mut row =
-                        nk::ListRow::new(key.clone(), &m.label)
-                            .leading(
-                                nk::Image::new(format!("{key}/icon"), icon, 18.)
-                                    .alpha(if m.is_page { 1. } else { 0.6 }),
-                            )
-                            .action(format!("page:{}", m.page));
-                    if !m.subtitle.is_empty() {
-                        row = row.subtitle(&m.subtitle);
-                    }
-                    // A page's own result would only repeat its name.
-                    if !m.is_page {
-                        row = row.trailing(nk::Badge::new(format!("{key}/page"), &m.page_label));
-                    }
-                    row.chevron().into()
-                })
-                .collect();
+        let rows = found
+            .iter()
+            .enumerate()
+            .map(|(i, m)| {
+                let key = format!("search/result/{i}");
+                // A subpage without a glyph of its own shows its sidebar entry's.
+                let icon = [m.page.as_str(), top_of(&m.page, e)]
+                    .into_iter()
+                    .find_map(|id| e.page(id).and_then(|p| p.icon.as_deref()))
+                    .unwrap_or("nd-settings")
+                    .trim_end_matches("-symbolic");
+                let mut row = nk::ListRow::new(key.clone(), &m.label)
+                    .icon(icon)
+                    .action(format!("page:{}", m.page));
+                if !m.subtitle.is_empty() {
+                    row = row.subtitle(&m.subtitle);
+                }
+                // A page's own result would only repeat its name.
+                if !m.is_page {
+                    row = row.trailing(nk::Badge::new(format!("{key}/page"), &m.page_label));
+                }
+                row.chevron().into()
+            })
+            .collect();
         Ok(vec![
             nk::Group::new("search/group", nk::Column::new("search/rows", rows)).into(),
         ])

@@ -197,6 +197,8 @@ whole row is the control and what it ends with must be drawn only (a chevron, `n
 The kit draws the separator between two `nk::ListRow`s next to each other (a group's rows, an
 `nk::ListBox`) and hides it next to a lit row: never draw one by hand, and use `nk::ListRow`
 (not a hand-built `nk::Row` of labels) for anything shaped like a row, or it gets none.
+A row that starts with a glyph takes it from `.icon(name)`, one size everywhere; `.leading(..)` is
+for an application's icon or a person's picture.
 A tile on the tile grid is `nk::assemblies::Tile` (#1156 step 4; the CC's, any surface's): a glass pane,
 the whole of it one control, sized `nk::assemblies::TileSize` (1×1, 2×1, 2×2, 1×2, 4×1), its content an
 icon, a badge with its titles, a picture with up to three actions (a player, a download), or the

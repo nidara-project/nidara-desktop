@@ -1635,6 +1635,8 @@ a piece is, not who used it first.
   `nk::Switch::drawn`, a mark): a control inside a control would be two things to press, and the
   builder refuses it in debug builds. A row that flips a setting it shows takes
   `Role::Toggle` and `marked(on)`, so a reader hears a toggle.
+- **A row that starts with a glyph takes it from `.icon(name)`**: one size for every row and list
+  option. `.leading(..)` is for what is not a glyph: an application's icon, a person's picture.
 - **A row that opens something ends in `.chevron()`**, a page or a dialog: the kit's arrow, dim,
   after whatever else the row ends with, and in the disabled ink with its row. `nk::Expander`'s
   is the same arrow, turned while open. An app never places one itself.
