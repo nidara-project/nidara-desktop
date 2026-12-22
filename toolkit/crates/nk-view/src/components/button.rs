@@ -12,7 +12,10 @@ pub struct Button {
     #[serde(default)]
     pub appearance: ButtonAppearance,
     pub label: String,
-    pub style: crate::TypeStyle,
+    /// The tokens' (`button` `fontSize` and `fontWeight`) unless its piece writes in another: a
+    /// calendar's day, a font shown in itself.
+    #[serde(default)]
+    pub style: Option<crate::TypeStyle>,
     pub selected: bool,
     pub corner: Corner,
     /// What activating it reports with its action (`Button::value`): which crumb, which row.
@@ -145,7 +148,8 @@ impl Component for Button {
     }
     fn body(&self, cx: &Build<'_>) -> Node {
         let b = &cx.look.tokens.button;
-        Node::text(cx.key("label"), self.label.clone(), self.style.clone())
+        let style = self.style.clone().unwrap_or(b.font.into());
+        Node::text(cx.key("label"), self.label.clone(), style)
             .lines(1)
             .across(crate::Align::Center)
             .down(crate::Align::Center)

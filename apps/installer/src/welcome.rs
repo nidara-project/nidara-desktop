@@ -80,7 +80,6 @@ pub fn content(look: &WindowStyle, model: &Model, mark: &nk_icons::Icon) -> nk::
     .justify(Justify::Center)
     .gap(Space::S2);
     let next = nk::Button::new("next", t("continue"), "next")
-        .style((Type::Body, Weight::Medium))
         .appearance(nk::ButtonAppearance::Default)
         .width(look.frame.icon * 10.);
     let center = nk::Column::new(

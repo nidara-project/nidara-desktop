@@ -116,9 +116,7 @@ pub fn page(t: &TypeScale, closed: usize) -> Vec<Node> {
                 nk::Row::new(
                     "sc/dialog/row",
                     vec![
-                        nk::Button::new("sc/open", "Keyboard shortcuts", "shortcuts-open")
-                            .style((Type::Small, Weight::Medium))
-                            .into(),
+                        nk::Button::new("sc/open", "Keyboard shortcuts", "shortcuts-open").into(),
                         nk::Label::new("sc/opened", opened, body.clone()).into(),
                     ],
                 )

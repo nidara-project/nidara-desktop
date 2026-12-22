@@ -166,16 +166,14 @@ fn a_link_is_a_control_a_reader_hears_as_a_link_with_its_address() {
 }
 
 /// A piece names its step and the window's type scale sizes it, so one view follows the
-/// user's font size; what an app asks for by name wins over the piece's own step.
+/// user's font size; a label is written in the step its app asks for.
 #[test]
 fn a_piece_brings_its_type_and_follows_the_windows_scale() {
     let view: Node = Column::new(
         "root",
         vec![
             Button::new("own", "Restart now", "noop").into(),
-            Button::new("small", "Restart now", "noop")
-                .style(TypeStyle::SMALL)
-                .into(),
+            Label::new("body", "Restart now", TypeStyle::BODY).into(),
         ],
     )
     .align(Align::Start)
@@ -191,9 +189,46 @@ fn a_piece_brings_its_type_and_follows_the_windows_scale() {
             &mut crate::tests::backend(),
             Instant::now(),
         );
-        let key: Key = format!("{key}/label").into();
+        let key: Key = key.into();
         s.placed().iter().find(|p| p.key == key).unwrap().rect[2]
     };
-    assert!(width(28., "own") > width(14., "own") * 1.8);
-    assert!(width(14., "small") < width(14., "own"));
+    assert!(width(28., "own/label") > width(14., "own/label") * 1.8);
+    assert!(width(28., "body") > width(14., "body"));
+}
+
+/// Every labelled button is written in the tokens' step, the dropdown's beside it, whatever its
+/// appearance; the icon one is as tall as they are, and square.
+#[test]
+fn buttons_share_one_type_and_one_height() {
+    let tokens = crate::tests::tokens();
+    assert_eq!(
+        tokens.button.font,
+        (crate::Type::Small, crate::Weight::Medium)
+    );
+    assert_eq!(tokens.button.font, tokens.dropdown.trigger.font);
+    let make = |key: &str| Button::new(key, "Restart", "go");
+    let mut s = lay(&crate::Row::new(
+        "root",
+        vec![
+            make("normal").into(),
+            make("default")
+                .appearance(crate::ButtonAppearance::Default)
+                .into(),
+            make("off").enabled(false).into(),
+            Button::icon("icon", "Search", "nd-system-search", "go").into(),
+        ],
+    )
+    .align(Align::Start)
+    .into());
+    let rect = |s: &ViewState, key: &str| s.placed().iter().find(|p| p.key.0 == key).unwrap().rect;
+    let normal = rect(&s, "normal");
+    assert_eq!(rect(&s, "default")[2..], normal[2..]);
+    assert_eq!(rect(&s, "off")[2..], normal[2..]);
+    assert_eq!(rect(&s, "icon")[2..], [normal[3]; 2]);
+    let tree = tree(&mut s);
+    let names: Vec<_> = said(&tree, nk_a11y::Role::Button)
+        .iter()
+        .map(|n| n.name.clone())
+        .collect();
+    assert_eq!(names, ["Restart", "Restart", "Restart", "Search"]);
 }

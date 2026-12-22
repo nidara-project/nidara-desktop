@@ -932,22 +932,33 @@ impl DrawingArea {
     }
 }
 widget!(
-    /// A button (`Gtk.Button`). `new` gives a labelled one in a page's content; `with_child`
-    /// one whose content is anything (a tile, a card, a row), on glass when it is in a pane.
+    /// A button (`Gtk.Button`). `new` gives a labelled one, `icon` one with only a glyph, and
+    /// `with_child` one whose content is anything (a tile, a card, a row).
     Button
 );
 impl Button {
     pub fn new(key: impl Into<Key>, label: impl Into<String>, action: impl Into<String>) -> Self {
-        Self(Node::button(key, label, action, TypeStyle::BODY))
-    }
-    /// Its label in another step than the kit's Body: a smaller button beside small text.
-    pub fn style(mut self, style: impl Into<TypeStyle>) -> Self {
-        if let Kind::Control(c) = &mut self.0.kind
+        let mut node = Node::button(key, label, action, TypeStyle::BODY);
+        if let Kind::Control(c) = &mut node.kind
             && let Some(Part::Button(b)) = c.part.as_deref_mut()
         {
-            b.style = style.into();
+            b.style = None;
         }
-        self
+        Self(node)
+    }
+    /// Only a glyph (`gtk_button_new_from_icon_name`, `.flat`): round, as tall as a labelled
+    /// button, with nothing drawn until the pointer is on it. `name` is what a reader calls it.
+    pub fn icon(
+        key: impl Into<Key>,
+        name: impl Into<String>,
+        glyph: impl Into<String>,
+        action: impl Into<String>,
+    ) -> Self {
+        let key = key.into();
+        let glyph = Node::icon(format!("{}/glyph", key.0), glyph, 16.);
+        let content =
+            Node::row(format!("{}/row", key.0), vec![glyph]).padding(Padding::all(Space::S2));
+        Self::with_child(key, name, action, content)
     }
     /// `name` is what a reader calls it; `action` is reported when it is pressed.
     pub fn with_child(

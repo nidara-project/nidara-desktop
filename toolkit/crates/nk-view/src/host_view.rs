@@ -117,7 +117,9 @@ impl HostView {
         let width = probe.natural_size(text).0.clamp(1., span);
         probe.layout_in(tree, [room.0, at.1, width, 1.], scale, look, text, now);
         let height = probe.natural_size(text).1.max(1.);
-        let x = (at.0 - width / 2.).clamp(room.0, (room.1 - width).max(room.0));
+        // On a device pixel, where its panes land: an odd width would leave it half a one off.
+        let x = ((at.0 - width / 2.) * scale).round() / scale;
+        let x = x.clamp(room.0, (room.1 - width).max(room.0));
         self.show(tree, [x, at.1, width, height], scale, text)
     }
 
@@ -2025,7 +2027,7 @@ mod tests {
         );
         assert!(b[3] > 1., "its natural height: {b:?}");
         assert!(
-            (b[0] + b[2] / 2. - 500.).abs() < 0.5,
+            (b[0] + b[2] / 2. - 500.).abs() <= 0.5,
             "centred under the point: {b:?}"
         );
         assert_eq!(b[1], 40.);

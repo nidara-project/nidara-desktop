@@ -406,20 +406,20 @@ impl ModalFrame {
             .ordered()
             .into_iter()
             .map(|b| {
-                Node::button(
+                crate::Button::new(
                     format!("dialog/response/{}", b.id),
                     b.label.clone(),
                     format!("dialog:response:{}", b.id),
-                    look.types.style(Type::Small, Weight::Medium),
                 )
                 .enabled(b.enabled)
-                .button_appearance(if b.destructive {
+                .appearance(if b.destructive {
                     crate::components::ButtonAppearance::Destructive
                 } else if b.default {
                     crate::components::ButtonAppearance::Default
                 } else {
                     crate::components::ButtonAppearance::Normal
                 })
+                .into()
             })
             .collect();
         let body = Node::column("dialog/content", vec![page.content.clone()]);

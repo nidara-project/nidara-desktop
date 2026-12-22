@@ -1039,11 +1039,7 @@ pub fn view(look: &WindowStyle, storage: &Storage, room: Room, keymap: &str) -> 
         .iter()
         .any(|d| d.target.kind == TargetKind::Preview)
     {
-        body.push(
-            nk::Button::new("rescan", t("disk.rescan"), "rescan")
-                .style((Type::Small, Weight::Medium))
-                .into(),
-        );
+        body.push(nk::Button::new("rescan", t("disk.rescan"), "rescan").into());
     }
     body
 }

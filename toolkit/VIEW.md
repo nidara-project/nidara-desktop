@@ -133,8 +133,8 @@ the same in every program:
 
 | Step | Pieces |
 |---|---|
-| Body | `Button`, `Link`, `TimeField`, `Calendar` (today in Bold), `SliderEnd`'s value, `ListRow`'s title (so `ListBox` too), `SidebarEntry`, `PathBar`, `Toast`, `EmptyState`'s description, `Arrangement`, the back button of `NavigationStack::with_header` |
-| Small | `ListRow`'s second line, `InlineFeedback` |
+| Body | `Link`, `TimeField`, `Calendar` (today in Bold), `SliderEnd`'s value, `ListRow`'s title (so `ListBox` too), `SidebarEntry`, `PathBar`, `Toast`, `EmptyState`'s description, `Arrangement`, the back button of `NavigationStack::with_header` |
+| Small | `ListRow`'s second line, `InlineFeedback`; at Medium, `Button`, `DropDown` and `SegmentedControl`, from their tokens |
 | Caption | `ShortcutHint`; at Medium, `Badge`, a `SidebarList` section's heading and `FileList`'s column titles |
 | Title2 at Bold | `EmptyState`'s title |
 | Title3 at Medium | the title of `NavigationStack::with_header` |
@@ -145,7 +145,7 @@ the same in every program:
   text is laid out, so a view needs no scale to be written and follows the user's font size.
 - **`nk::Label` is the one piece that asks**: what a text is for is the app's to say. It takes
   an `nk::TypeStyle` or a whole `TextStyle`.
-- **An exception is asked for by name**, after the piece is made: `Button::style`,
+- **An exception is asked for by name**, after the piece is made:
   `ListRow::title_style`, `SliderEnd::value_style`, `InlineFeedback::style`. Where a piece has no such setter, its step is not the app's to change.
 - **`FileList` still takes a whole style**, which also sizes its columns. The desktop's tiles,
   icon grid and notification card take the `base` they scale their own sizes from.
@@ -3285,3 +3285,23 @@ those notes. A build without the feature
 has none of it. `ViewState` does it, so a window, its band and its popovers all have it; an open
 menu, which takes the pointer itself, does not. The private inspector
 (`scripts/dev/visual-inspector/README.md`) stays the automatic one.
+
+## 47. Button
+
+`nk::Button` (`Gtk.Button`) in its three forms:
+
+- **`new(key, label, action)`**: labelled. The label's step is the tokens' (`button.json`
+  `fontSize` and `fontWeight`: Small, Medium), the same as the dropdown and the segmented
+  control beside it, whatever the button's place or importance. An app cannot change it:
+  importance is `.appearance(Default)`, never a bigger letter.
+- **`icon(key, name, glyph, action)`**: only a glyph, round, as tall as a labelled one, with
+  nothing drawn at rest. `name` is what a reader calls it. Never build one with a row and a
+  padding.
+- **`with_child(key, name, action, child)`**: a card, a tile or a row that is one control. Its
+  content draws itself.
+
+`.appearance` is `Normal`, `Default` (the action the page is for) or `Destructive`. `.glass()`
+makes it glass over content, and its states are then Hyalo's (§13.2). As a toggle it is
+`.role(Role::Toggle).marked(on)`, in the accent while on. Disabled, its fill, border and label
+fade and it answers nothing. `buttons_share_one_type_and_one_height` holds the measures; its
+states are tried in every page by `nk::audit` (§13.4).

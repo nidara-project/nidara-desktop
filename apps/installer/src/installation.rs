@@ -240,7 +240,7 @@ impl Screen<'_> {
         nk::Label::new(key, text, self.look.types.style(ty, Weight::Regular))
     }
     fn button(&self, key: &str, text: &str) -> nk::Button {
-        nk::Button::new(key, text, key).style((Type::Body, Weight::Medium))
+        nk::Button::new(key, text, key)
     }
     fn progress(&self) -> Node {
         let s = self.status;

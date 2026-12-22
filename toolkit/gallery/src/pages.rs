@@ -508,11 +508,6 @@ fn row(key: &str, children: Vec<Node>) -> Node {
         .into()
 }
 
-/// A button in a page's content: the kit's own, no glass under it (VIEW.md §13.2).
-fn content_button(key: &str, text: &str, action: &str) -> nk::Button {
-    nk::Button::new(key, text, action).style((Type::Small, Weight::Medium))
-}
-
 fn page(id: &str, m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> Vec<Node> {
     match id {
         "status" => status(cat, t),
@@ -854,7 +849,7 @@ fn buttons(m: &Model, t: &TypeScale) -> Vec<Node> {
             ("Disabled", None, false),
         ];
         type Make<'a> = &'a dyn Fn(String) -> nk::Button;
-        let text = |key: String, name: &str| content_button(&key, name, "noop");
+        let text = |key: String, name: &str| nk::Button::new(&key, name, "noop");
         let kinds: [(&str, Make<'_>); 5] = [
             ("Normal", &|k| text(k, "Browse").appearance(Normal)),
             ("Default", &|k| text(k, "Save").appearance(Default)),
@@ -863,10 +858,7 @@ fn buttons(m: &Model, t: &TypeScale) -> Vec<Node> {
             }),
             ("On", &|k| text(k, "Bold").role(Role::Toggle).marked(true)),
             ("Icon", &|k| {
-                let glyph = nk::Image::new(format!("{k}/glyph"), "nd-system-search", 16.);
-                let body = nk::Row::new(format!("{k}/row"), vec![glyph.into()])
-                    .padding(Padding::all(Space::S2));
-                nk::Button::with_child(k, "Search", "noop", body)
+                nk::Button::icon(k, "Search", "nd-system-search", "noop")
             }),
         ];
         let label = |key: String, said: &str| -> Node {
@@ -914,7 +906,7 @@ fn buttons(m: &Model, t: &TypeScale) -> Vec<Node> {
                 "b/count",
                 &format!("Pressed {} times", m.presses),
                 t,
-                content_button("b/count", "Press me", "press").into(),
+                nk::Button::new("b/count", "Press me", "press").into(),
             ),
             sample(
                 "b/toggle",
@@ -924,7 +916,7 @@ fn buttons(m: &Model, t: &TypeScale) -> Vec<Node> {
                     "Toggle: off"
                 },
                 t,
-                content_button("b/toggle", "Toggle", "toggle")
+                nk::Button::new("b/toggle", "Toggle", "toggle")
                     .role(Role::Toggle)
                     .marked(m.toggle)
                     .into(),
@@ -1035,7 +1027,7 @@ fn rows(m: &Model, t: &TypeScale) -> Vec<Node> {
             ))
             .into(),
             setting("rw/p/button", "Ending in a button", None)
-                .trailing(content_button("rw/p/button/b", "Browse", "noop"))
+                .trailing(nk::Button::new("rw/p/button/b", "Browse", "noop"))
                 .into(),
             setting("rw/p/off", "Disabled", Some("Its text says so too"))
                 .trailing(nk::Switch::new("rw/p/off/sw", "Disabled", "noop", false).enabled(false))
@@ -3159,11 +3151,7 @@ fn layout(m: &Model, t: &TypeScale) -> Vec<Node> {
             "l/flow",
             tags.iter()
                 .enumerate()
-                .map(|(i, tag)| {
-                    nk::Button::new(format!("l/flow/{i}"), *tag, "noop")
-                        .style(nk::TypeStyle::SMALL)
-                        .into()
-                })
+                .map(|(i, tag)| nk::Button::new(format!("l/flow/{i}"), *tag, "noop").into())
                 .collect(),
         )
         .name("Sample tags")
@@ -3215,7 +3203,7 @@ fn constraints(m: &Model, t: &TypeScale) -> Vec<Node> {
         "rel/layout",
         vec![
             Item::new(
-                content_button("rel/back", "Reset", "short-title").enabled(m.long_title),
+                nk::Button::new("rel/back", "Reset", "short-title").enabled(m.long_title),
                 Start,
                 Center,
             ),
@@ -3225,7 +3213,7 @@ fn constraints(m: &Model, t: &TypeScale) -> Vec<Node> {
                 Center,
             ),
             Item::new(
-                content_button("rel/toggle", toggle, "toggle-title"),
+                nk::Button::new("rel/toggle", toggle, "toggle-title"),
                 End,
                 Center,
             ),
@@ -3260,24 +3248,7 @@ fn overlay(t: &TypeScale) -> Vec<Node> {
         .padding(Padding::all(Space::S5)),
     );
     // What lies over the base is glass, as anything over content is.
-    let tag = |k: &str, glyph: &str| {
-        nk::Frame::new(
-            format!("o/{k}/glass"),
-            Corner::Pill,
-            nk::Button::with_child(
-                format!("o/{k}"),
-                k,
-                "noop",
-                nk::Row::new(
-                    format!("o/{k}/row"),
-                    vec![nk::Image::new(format!("o/{k}/icon"), glyph, 16.).into()],
-                )
-                .padding(Padding::all(Space::S1)),
-            )
-            .corner(Corner::Pill),
-        )
-        .glass()
-    };
+    let tag = |k: &str, glyph: &str| nk::Button::icon(format!("o/{k}"), k, glyph, "noop").glass();
     let layered = nk::Overlay::new("o/overlay", base)
         .layer(
             Align::End,
@@ -3686,7 +3657,7 @@ fn reveal(m: &Model, t: &TypeScale) -> Vec<Node> {
         nk::Row::new(
             "r/toggle/line",
             vec![
-                content_button("r/toggle", if m.open { "Close" } else { "Open" }, "reveal").into(),
+                nk::Button::new("r/toggle", if m.open { "Close" } else { "Open" }, "reveal").into(),
             ],
         )
         .into(),
@@ -3754,7 +3725,7 @@ fn disclosures(m: &Model, t: &TypeScale) -> Vec<Node> {
                 )
                 .lines(2)
                 .into(),
-                content_button("d/child", "Revealed action", "press").into(),
+                nk::Button::new("d/child", "Revealed action", "press").into(),
             ],
         )
         .gap(Space::S3)
@@ -4124,7 +4095,7 @@ fn focus_page(t: &TypeScale, k: &Measures) -> Vec<Node> {
         )
         .sample_state(0, FixedState::Focus);
         let samples: Vec<Node> = vec![
-            content_button(&key("button"), &name("Button"), "noop")
+            nk::Button::new(key("button"), name("Button"), "noop")
                 .shown(FixedState::Focus)
                 .into(),
             nk::Switch::new(key("switch"), name("Switch"), "noop", true)
@@ -4225,7 +4196,7 @@ fn focus_page(t: &TypeScale, k: &Measures) -> Vec<Node> {
             .width(240.)
             .shown(FixedState::Focus)
             .into(),
-            content_button(&key("disabled"), &name("Disabled, no ring"), "noop")
+            nk::Button::new(key("disabled"), name("Disabled, no ring"), "noop")
                 .enabled(false)
                 .shown(FixedState::Focus)
                 .into(),
@@ -4261,7 +4232,7 @@ fn focus_page(t: &TypeScale, k: &Measures) -> Vec<Node> {
 
 fn dialogs(m: &Model, t: &TypeScale) -> Vec<Node> {
     let open = |key: &str, label: &str, action: &str| -> Node {
-        content_button(&format!("dialogs/{key}"), label, action).into()
+        nk::Button::new(format!("dialogs/{key}"), label, action).into()
     };
     vec![
         section(
@@ -4304,14 +4275,14 @@ fn dialogs(m: &Model, t: &TypeScale) -> Vec<Node> {
                         .trailing(nk::FontButton::new("dialogs/font", &m.font, "font-open"))
                         .into(),
                     setting("dialogs/color-row", "Colour", Some(&m.color.hex()))
-                        .trailing(content_button(
+                        .trailing(nk::Button::new(
                             "dialogs/color",
                             "Choose a colour…",
                             "color-open",
                         ))
                         .into(),
                     setting("dialogs/about-row", "About", None)
-                        .trailing(content_button("dialogs/about", "Open About", "about-open"))
+                        .trailing(nk::Button::new("dialogs/about", "Open About", "about-open"))
                         .into(),
                 ],
             )
@@ -4342,19 +4313,19 @@ fn system_dialogs(m: &Model, t: &TypeScale) -> Vec<Node> {
         nk::Column::new(
             "system-dialogs/samples",
             vec![
-                content_button(
+                nk::Button::new(
                     "system-dialogs/open",
                     "Open system dialog",
                     "system-dialog-open",
                 )
                 .into(),
-                content_button(
+                nk::Button::new(
                     "system-dialogs/alert",
                     "Open system alert",
                     "system-alert-open",
                 )
                 .into(),
-                content_button(
+                nk::Button::new(
                     "system-dialogs/timed",
                     "Open timed system alert",
                     "system-alert-timed",

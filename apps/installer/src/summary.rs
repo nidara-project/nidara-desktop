@@ -26,7 +26,6 @@ pub fn view(look: &WindowStyle, m: &Model, mark: &nk_icons::Icon) -> Vec<Node> {
     let edit = |step: Step| {
         let (key, title, _) = step.info();
         nk::Button::new(format!("edit-{key}"), t("summary.edit"), "edit")
-            .style(nk::TypeStyle::SMALL)
             .value(Value::Index(step.index()))
             .tooltip(tf("summary.edit-step", &[("step", t(title))]))
     };

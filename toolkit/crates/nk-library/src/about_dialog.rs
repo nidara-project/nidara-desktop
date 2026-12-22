@@ -206,11 +206,7 @@ impl About {
             parts.push(
                 Column::new(
                     "about/actions",
-                    vec![
-                        Button::new("about/more", label, action)
-                            .style((Type::Body, Weight::Medium))
-                            .into(),
-                    ],
+                    vec![Button::new("about/more", label, action).into()],
                 )
                 .align(Align::Center)
                 .into(),

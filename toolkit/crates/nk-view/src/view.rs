@@ -1370,7 +1370,7 @@ impl Node {
             c.part = Some(Box::new(crate::Part::Button(crate::components::Button {
                 appearance: crate::components::ButtonAppearance::Normal,
                 label,
-                style: style.into(),
+                style: Some(style.into()),
                 selected: false,
                 corner: Corner::Token(Radius::Sm),
                 value: None,

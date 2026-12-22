@@ -1284,7 +1284,7 @@ fn others(shared: &crate::Shared, kit: &Kit, types: &nk::TypeScale) -> Node {
 }
 
 /// What is playing: the title, the artist, and previous / play or pause / next as the kit's
-/// icon buttons (the gallery's "Icon only"), each named for readers.
+/// icon buttons, each named for readers.
 fn media_view(now: &crate::media::Now, types: &nk::TypeScale, width: f64) -> Node {
     let line = |key: &str, text: &str, weight: Weight| -> Node {
         nk::Label::new(key, text.to_owned(), types.style(Type::Body, weight))
@@ -1293,18 +1293,9 @@ fn media_view(now: &crate::media::Now, types: &nk::TypeScale, width: f64) -> Nod
             .into()
     };
     let button = |key: &str, name: &str, action: &str, glyph: &str, on: bool| -> Node {
-        nk::Button::with_child(
-            key,
-            text(name),
-            action,
-            nk::Row::new(
-                format!("{key}/row"),
-                vec![nk::Image::new(format!("{key}/glyph"), glyph, 16.).into()],
-            )
-            .padding(nk::Padding::all(Space::S2)),
-        )
-        .enabled(on)
-        .into()
+        nk::Button::icon(key, text(name), glyph, action)
+            .enabled(on)
+            .into()
     };
     let play = if now.playing {
         "nd-media-playback-pause"

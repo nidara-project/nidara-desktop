@@ -92,12 +92,8 @@ impl Component for ToastOverlay {
                         .grow(),
                 ];
                 if let Some((label, action)) = &toast.button {
-                    row.push(Node::button(
-                        cx.key("button"),
-                        label.clone(),
-                        action.clone(),
-                        toast.style.clone(),
-                    ));
+                    let key = cx.key("button");
+                    row.push(nk_view::Button::new(key, label.clone(), action.clone()).into());
                 }
                 row.push(
                     Node::control(

@@ -33,7 +33,7 @@ impl Component for Day {
         Node::text(
             cx.key("label"),
             self.button.label.clone(),
-            self.button.style.clone(),
+            self.button.style.clone().unwrap_or(b.font.into()),
         )
         .across(crate::Align::Center)
         .down(crate::Align::Center)

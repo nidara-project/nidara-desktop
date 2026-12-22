@@ -618,10 +618,13 @@ widget!(
 impl FontButton {
     pub fn new(key: impl Into<Key>, font: &FontChoice, action: impl Into<String>) -> Self {
         Self(
-            Button::new(key, font.caption(), action)
-                .style(font.text_style(nk_text::TextStyle::default()))
-                .corner(Corner::Pill)
-                .into(),
+            Node::button(
+                key,
+                font.caption(),
+                action,
+                font.text_style(nk_text::TextStyle::default()),
+            )
+            .corner(Corner::Pill),
         )
     }
     control_setters!();

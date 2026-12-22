@@ -89,8 +89,7 @@ impl Page<'_> {
     fn detection(&self) -> Node {
         let m = self.model;
         let label = |id: &str, text: &str| nk::Label::new(id, text, self.style(Type::Body));
-        let button =
-            |id: &str, text: &str| nk::Button::new(id, text, id).style(nk::TypeStyle::SMALL);
+        let button = |id: &str, text: &str| nk::Button::new(id, text, id);
         let mut line = Vec::new();
         if m.online {
             match m.detection {
@@ -413,7 +412,6 @@ impl Page<'_> {
             )
             .end(
                 nk::Button::new("continue", label, action)
-                    .style((Type::Body, Weight::Medium))
                     .enabled(
                         !model.scanning()
                             && model.forward().is_none_or(|step| model.available(step)),

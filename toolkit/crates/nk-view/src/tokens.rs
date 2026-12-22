@@ -505,6 +505,7 @@ pub struct ButtonStyle {
     pub padding_y: f64,
     pub border: f64,
     pub min_content_height: f64,
+    pub font: (Type, Weight),
     pub background: Color,
     pub border_color: Color,
     pub hover: Color,
@@ -578,7 +579,24 @@ pub(crate) fn button_from(component: &Value, set: &Value) -> Result<ButtonStyle,
             .filter(|v| v.is_finite() && *v >= 0.)
             .ok_or_else(|| format!("button: no link.{k}"))
     };
+    let step = |k: &str| {
+        component[k]
+            .as_str()
+            .ok_or_else(|| format!("button: no {k}"))
+    };
+    let (size, weight) = (step("fontSize")?, step("fontWeight")?);
+    let font = (
+        Type::ALL
+            .into_iter()
+            .find(|x| x.token() == size)
+            .ok_or_else(|| format!("button: {size:?} is not a type step"))?,
+        Weight::ALL
+            .into_iter()
+            .find(|x| x.token() == weight)
+            .ok_or_else(|| format!("button: {weight:?} is not a weight"))?,
+    );
     Ok(ButtonStyle {
+        font,
         primary: ButtonPaintStyle {
             background: accent,
             border: accent.with_alpha(fraction(primary, "borderAlpha")?),

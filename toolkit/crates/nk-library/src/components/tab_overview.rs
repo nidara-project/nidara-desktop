@@ -77,14 +77,7 @@ impl Component for TabGrid {
             if bar.is_empty() {
                 bar.push(Node::spacer(cx.key("room")).grow());
             }
-            bar.push(Node::button(
-                cx.key("new"),
-                label.clone(),
-                action.clone(),
-                cx.look
-                    .types
-                    .style(nk_view::Type::Small, nk_view::Weight::Medium),
-            ));
+            bar.push(nk_view::Button::new(cx.key("new"), label.clone(), action.clone()).into());
         }
         let body = if self.cards.is_empty() {
             Node::text(
