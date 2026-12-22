@@ -19,6 +19,7 @@ mod welcome;
 
 use i18n::t;
 use model::{Model, Step};
+use nk::prelude::*;
 use nk::{Window, WindowContent, WindowModel, WindowStyle};
 use std::time::Instant;
 

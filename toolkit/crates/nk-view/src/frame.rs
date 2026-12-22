@@ -136,7 +136,7 @@ impl WindowChromeStyle {
     }
 
     /// The page scrolls to the window edges and starts below its title band.
-    pub(crate) fn page_view(&self, leading: f64, content: Node, bar: Option<Node>) -> Node {
+    pub fn page_view(&self, leading: f64, content: Node, bar: Option<Node>) -> Node {
         let top = self.content_gap + if bar.is_some() { 0. } else { self.band };
         let scroll = Node::scroll(
             "frame/content",
@@ -173,11 +173,7 @@ impl WindowChromeStyle {
         )
     }
 
-    pub(crate) fn band_span(
-        &self,
-        size: (f64, f64),
-        controls: Option<ControlsLayout>,
-    ) -> (f64, f64) {
+    pub fn band_span(&self, size: (f64, f64), controls: Option<ControlsLayout>) -> (f64, f64) {
         let at = controls.map(|c| (c, self.controls_at(size, c)));
         let start = match at {
             Some((c, (x, _))) if c.side == ControlsSide::Left => x + c.width + self.gap,
@@ -190,7 +186,7 @@ impl WindowChromeStyle {
         (start, end)
     }
 
-    pub(crate) fn band_base(&self, width: f64) -> Node {
+    pub fn band_base(&self, width: f64) -> Node {
         Node::overlay(
             "band",
             Node::column("band/base", vec![])
@@ -199,14 +195,14 @@ impl WindowChromeStyle {
         )
     }
 
-    pub(crate) fn title_row(&self, title: Node, start: f64, end: f64) -> Node {
+    pub fn title_row(&self, title: Node, start: f64, end: f64) -> Node {
         Node::row("band/title", vec![title.grow()])
             .align(Align::Center)
             .width((end - start).max(0.))
             .height(self.band)
     }
 
-    pub(crate) fn title_band(
+    pub fn title_band(
         &self,
         size: (f64, f64),
         controls: Option<ControlsLayout>,

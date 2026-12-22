@@ -4,8 +4,7 @@
 use crate::state::KeyInput;
 use crate::tokens::{
     InkStyle, Motion, Radii, Spacing, Tokens, Washes, button_from, check_from, disclosure_from,
-    dropdown_from, entry_from, list_from, scrollbar_from, segmented_from, slider_from, swatch_from,
-    switch_from,
+    dropdown_from, entry_from, list_from, scrollbar_from, segmented_from, slider_from, switch_from,
 };
 use nk_platform::{exports::Exports, portal::Appearance};
 use std::{collections::HashMap, sync::Arc};
@@ -40,7 +39,6 @@ impl Tokens {
                 &Spacing::from_static(&e.statics)?,
             )?,
             segmented: segmented_from(&set.components["choices"]["segmented"], &colors, &radii)?,
-            swatch: swatch_from(&set.components["choices"]["swatch"], &colors)?,
             card: crate::tokens::card_from(&set.components["choices"]["card"], &colors)?,
             entry: entry_from(
                 &set.components["search"],
@@ -55,7 +53,6 @@ impl Tokens {
             scrollbar: scrollbar_from(&set.components["scrollbar"], &colors)?,
             slider: slider_from(&set.components["range"])?,
             switch: switch_from(&set.components["switch"], &colors)?,
-            badge: crate::tokens::badge_from(&set.components["badge"], &colors)?,
             shortcut: crate::tokens::shortcut_from(&set.components["shortcut"], &colors)?,
             frame: crate::tokens::frame_from(&set.components["frame"], &colors)?,
             status: crate::tokens::status_from(&set.components["status"], &colors)?,
@@ -65,14 +62,8 @@ impl Tokens {
             tabs: crate::tokens::tabs_from(&set.components["tabs"])?,
             tooltip: crate::tokens::tooltip_from(&set.components["tooltip"])?,
             popover: crate::tokens::popover_from(&set.components["popover"])?,
-            chooser: crate::tokens::chooser_from(&set.components["chooser"], &colors)?,
-            cropper: crate::tokens::cropper_from(&set.components["cropper"])?,
-            map: crate::tokens::map_from(&set.components["map"])?,
             color: crate::tokens::color_from(&set.components["color"])?,
             button: button_from(&set.components["button"], &colors)?,
-            tile: crate::tokens::tile_from(&set.components["tile"])?,
-            notification: crate::tokens::notification_from(&set.components["notification"])?,
-            icon_grid: crate::tokens::icon_grid_from(&set.components["iconGrid"])?,
             picture: crate::tokens::picture_from(
                 &set.components["picture"],
                 &colors,
@@ -80,6 +71,7 @@ impl Tokens {
             )?,
 
             dark: None,
+            sheet: crate::Sheet::new(set.components.clone(), colors),
             row_height: e.statics["ts"]["ROW_HEIGHT"]["single"]
                 .as_f64()
                 .filter(|v| v.is_finite() && *v > 0.)

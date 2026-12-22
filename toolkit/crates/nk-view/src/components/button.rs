@@ -58,7 +58,7 @@ impl Button {
     }
 }
 /// A glass control's hover and press, asked of Hyalo.
-pub(crate) fn answer(cx: &Read<'_>, hover: [f64; 4], press: [f64; 4]) -> Glass {
+pub fn answer(cx: &Read<'_>, hover: [f64; 4], press: [f64; 4]) -> Glass {
     let rest = [hover[0], hover[1], hover[2], 0.];
     let lit = if !cx.interaction.enabled {
         (4, rest)

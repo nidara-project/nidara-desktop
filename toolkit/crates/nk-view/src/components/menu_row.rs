@@ -28,9 +28,9 @@ impl MenuRow {
     }
 }
 /// A lit row's corner: `dropdown.menu`'s `rowRadius`.
-pub(super) const ROW_CORNER: crate::Corner = crate::Corner::Token(crate::Radius::Sm);
+pub const ROW_CORNER: crate::Corner = crate::Corner::Token(crate::Radius::Sm);
 /// The colour of a lit row of a menu, darker while pressed.
-pub(super) fn lit_fill(m: &crate::MenuStyle, i: Interaction) -> Color {
+pub fn lit_fill(m: &crate::MenuStyle, i: Interaction) -> Color {
     let mut fill = m.accent;
     if i.pressed {
         for v in &mut fill.components[..3] {
@@ -40,7 +40,7 @@ pub(super) fn lit_fill(m: &crate::MenuStyle, i: Interaction) -> Color {
     fill
 }
 /// A fill of what lies on glass: this very colour, drawn by Hyalo as part of the glass.
-pub(super) fn filled(priority: u8, fill: Color) -> Glass {
+pub fn filled(priority: u8, fill: Color) -> Glass {
     Glass {
         solid: true,
         ..tinted(priority, fill)

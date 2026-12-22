@@ -279,8 +279,11 @@ waste real time when forgotten:
 `toolkit/VIEW.md` → "How an app writes it", and `references/rust-kit.md` → "Shell views (nk-view)"
 lists them with their sections). One form: `new` + setters + `.into()` into a `Vec<Node>`;
 `use nk::prelude::*` for `grow`/`width`/`height`. `Node`'s constructors are crate-private. A new
-component is born as an `nk::` type in `crates/nk-view/src/widgets.rs`, never as a `Node::`
-function.
+component is born as an `nk::` type, never as a `Node::` function. **Two packages stand behind
+`nk::`**: the toolkit (`crates/nk-view`, how a piece works, as GTK) and Nidara's library over it
+(`crates/nk-library`, its own pieces and `nk::assemblies`, as libadwaita). The toolkit cannot name
+the library; decide which one a piece belongs to first (`toolkit/VIEW.md` → "The toolkit and the
+library").
 
 The rest — native structural widgets, `nk-platform` appearance, every component's rules
 (lists, fields, focus, pictures, the file chooser, dialogs), **glass only for what lies over

@@ -319,7 +319,7 @@ impl Component for TabItem {
 
 /// A tab's close button, in the strip or on an overview's card: a control of its own,
 /// `label` its name, closing `tab` on a release over it. The keys pass it by.
-pub(crate) fn tab_close(
+pub fn tab_close(
     key: Key,
     label: String,
     action: String,
@@ -404,4 +404,10 @@ impl Component for TabClose {
         cx.canvas.rounded_rect(rect(&r), r[2].min(r[3]) / 2., fill);
         cx.canvas.pop_clip();
     }
+}
+
+/// The identifier a tab's page is kept under once seen: the view's key and the tab's.
+pub fn thumbnail_id(view: &Key, tab: &Key) -> String {
+    let part = |key: &Key| key.0.replace('%', "%25").replace('/', "%2F");
+    format!("nk:tab/{}/{}", part(view), part(tab))
 }

@@ -7,13 +7,14 @@ license.workspace = true
 publish.workspace = true
 
 [features]
+# `nk_view::testing`, for the tests of the crates over this one.
+testing = []
 visual-inspector = []
 ime-gates = []
 
 [dependencies]
 async-io = "2.6"
 futures-lite = "2.6"
-nk-files = { path = "../nk-files" }
 jiff = { version = "0.2", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }
 nk-text = { path = "../nk-text" }
 nk-render = { path = "../nk-render" }

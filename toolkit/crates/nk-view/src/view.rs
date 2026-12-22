@@ -170,19 +170,6 @@ pub struct SliderEnd {
     pub disabled: bool,
 }
 
-/// An entry of a window's sidebar (VIEW.md §13.8): a page the app can show.
-#[derive(Clone, Debug)]
-pub struct SidebarEntry {
-    pub title: String,
-    /// Its glyph's `nd-` name.
-    pub glyph: String,
-    /// Reported when it is chosen.
-    pub action: String,
-    /// It is the page shown.
-    pub selected: bool,
-    pub style: TextStyle,
-}
-
 /// Something that opens and closes in place, unrolling downward (VIEW.md §6).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Reveal {
@@ -617,7 +604,7 @@ impl Control {
     pub fn selected(&self) -> bool {
         self.part.as_ref().is_some_and(|p| p.component().selected())
     }
-    fn configure(&mut self, property: crate::components::Configure) {
+    pub fn configure(&mut self, property: crate::components::Configure) {
         match &self.part {
             Some(part) => self.part = Some(Box::new(part.configured(property))),
             None => crate::diagnostics::critical(format!(
@@ -626,16 +613,6 @@ impl Control {
         }
     }
 }
-/// Colour samples: one radio group, each choice reports `"{action}:{n}"`.
-#[derive(Clone, Debug)]
-pub struct ColorSwatches {
-    pub name: String,
-    pub colors: Vec<(String, nk_render::Color)>,
-    pub chosen: usize,
-    pub action: String,
-    pub disabled: bool,
-}
-
 /// A segmented choice (VIEW.md §13.10, GTK's linked toggle buttons): one choice of a few, all
 /// shown side by side, the chosen one in the accent. Choosing one reports `"{action}:{n}"`.
 #[derive(Clone, Debug)]
@@ -1043,17 +1020,6 @@ impl Node {
     pub(crate) fn slot(key: impl Into<Key>, size: f64) -> Self {
         Self::icon(key, "", size)
     }
-    /// A status badge (`nk::Badge`): `text` in `style`, in its pill; drawn, never a control.
-    pub(crate) fn badge(key: impl Into<Key>, text: impl Into<String>, style: TextStyle) -> Self {
-        Self::drawing(
-            key,
-            crate::Part::Badge(crate::components::Badge {
-                text: text.into(),
-                style,
-                icon: None,
-            }),
-        )
-    }
     /// A shortcut hint (`nk::ShortcutHint`): the keys of `accelerator`, in GTK's syntax, each
     /// on a keycap; drawn, never a control (VIEW.md §29).
     pub(crate) fn shortcut_hint(key: impl Into<Key>, accelerator: &str, style: TextStyle) -> Self {
@@ -1175,32 +1141,6 @@ impl Node {
             format!("{}/end", owner.0),
             crate::Part::SliderRow(crate::components::SliderRow { owner, end }),
         )
-    }
-    /// An entry of a window's sidebar (VIEW.md §13.8, GTK's `StackSidebar` row): its glyph at
-    /// `glyph_size` (the frame's, `WindowChromeStyle::icon`) and its title, in the kit's padding. The
-    /// selected one is filled with the accent and drawn in the accent's foreground (D1); a
-    /// reader hears a toggle, checked when it is the page shown.
-    pub(crate) fn sidebar_entry(key: impl Into<Key>, entry: SidebarEntry, glyph_size: f64) -> Self {
-        let key = key.into();
-        let k = |part: &str| format!("{}/{part}", key.0);
-        let line = Self::row(
-            k("row"),
-            vec![
-                Self::icon(k("icon"), entry.glyph, glyph_size),
-                Self::text(k("text"), entry.title.clone(), entry.style).lines(1),
-            ],
-        )
-        .gap(Space::S2)
-        .align(Align::Center)
-        .padding(Padding::symmetric(Space::S2, Space::S3));
-        let mut n = Self::control(key, entry.title, entry.action, line)
-            .role(Role::Toggle)
-            .marked(entry.selected)
-            .corner(Corner::Token(Radius::Sm));
-        if let Kind::Control(c) = &mut n.kind {
-            c.configure(crate::components::Configure::Accent(true));
-        }
-        n
     }
     /// Each node directly inside this one, in tree order.
     pub(crate) fn each_child<'a>(&'a self, f: &mut dyn FnMut(&'a Node)) {
@@ -1462,24 +1402,6 @@ impl Node {
             }),
         )
     }
-    /// A row of colour samples, with the exported swatch geometry and independent radio membership.
-    pub(crate) fn swatches(key: impl Into<Key>, s: ColorSwatches) -> Self {
-        Self::drawing(
-            key,
-            crate::Part::ColorSwatches(crate::components::SwatchRow {
-                name: s.name,
-                colors: s
-                    .colors
-                    .into_iter()
-                    .map(|(name, color)| (name, color.components))
-                    .collect(),
-                chosen: s.chosen,
-                action: s.action,
-                disabled: s.disabled,
-                shown: Vec::new(),
-            }),
-        )
-    }
     /// A row of a dropdown's open list: `label` and room for the tick after it, in the row's
     /// padding (`style`, the exported `dropdown.menu`). `chosen` ticks it.
     /// A button with a glyph that opens a list of commands (`Gtk.MenuButton`): row `n`
@@ -1573,22 +1495,6 @@ impl Node {
         n
     }
 
-    /// An image cropper's picture (`nk::ImageCropper`): a control a reader hears as the image
-    /// it is, moved by dragging it or with the arrows.
-    pub(crate) fn crop_area(
-        key: impl Into<Key>,
-        name: impl Into<String>,
-        action: impl Into<String>,
-        area: crate::components::CropArea,
-    ) -> Self {
-        let key = key.into();
-        let body = Key(format!("{}/body", key.0));
-        let mut n = Self::control(key, name, action, Self::spacer(body));
-        if let Kind::Control(c) = &mut n.kind {
-            c.part = Some(Box::new(crate::Part::CropArea(area)));
-        }
-        n
-    }
     /// A colour editor's saturation and brightness area (`nk::ColorEditor`): a control a
     /// reader hears as a slider whose value says both.
     pub(crate) fn color_plane(
@@ -1605,13 +1511,6 @@ impl Node {
             c.part = Some(Box::new(crate::Part::ColorPlane(plane)));
         }
         n
-    }
-    /// The whole image cropper (`nk::ImageCropper`): its picture and its zoom slider.
-    pub(crate) fn cropper(cropper: crate::components::Cropper) -> Self {
-        Self::drawing(
-            format!("{}/cropper", cropper.owner.0),
-            crate::Part::Cropper(cropper),
-        )
     }
 
     /// An application payload for a plain/surface control; intrinsic component values

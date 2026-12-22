@@ -69,14 +69,12 @@ pub enum Value {
     Text(String),
     #[serde(skip)]
     Secret(Secret),
-    /// The square of a picture an image cropper keeps (`nk::ImageCropper`).
-    Crop(super::Crop),
     /// A table's column by position: a reader activating its header (`nk::Table`).
     Column(usize),
     /// A colour a colour editor holds (`nk::ColorEditor`).
     Color(super::Hsv),
-    /// What was chosen on a map (`nk::Map`).
-    Place(super::MapPlace),
+    /// What another crate's component reports (`Value::custom`).
+    Custom(super::CustomValue),
 }
 impl Value {
     pub fn number(&self) -> Option<f64> {
@@ -106,8 +104,6 @@ pub enum Request {
     SetSelection(std::ops::Range<usize>),
     /// A number field's input moves this many steps (its − and + buttons).
     Step(i32),
-    /// A map moves (its buttons).
-    Map(super::MapMove),
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Configure {
@@ -281,4 +277,12 @@ pub trait RequestSink {
 pub struct RevealRect {
     pub region: Key,
     pub rect: Rect,
+}
+
+/// A component's countdown: its identity, how long, and what it reports at the end.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Timer {
+    pub id: String,
+    pub after: std::time::Duration,
+    pub action: String,
 }

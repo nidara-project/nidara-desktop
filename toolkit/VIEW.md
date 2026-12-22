@@ -51,7 +51,7 @@ the tree with `.into()`. The setters every piece has (`grow`, `width`, `height`,
 | A part of a view in other forms at other widths (§24) | `nk::Adaptive` |
 | Rows of cells under columns, sorted from the headers; a tree of them (§25) | `nk::Table` (`nk::TableColumn`, `nk::TableRow`, `nk::TableSource`, `nk::TableSort`) |
 | Pages chosen from a strip of tabs that the app opens and closes (§26) | `nk::TabView` of `nk::Tab`s |
-| Every tab as a card with its page's picture, and the button that opens it (§30) | `TabView::overview(nk::assemblies::TabOverview)`, `nk::TabButton` |
+| Every tab as a card with its page's picture, and the button that opens it (§30) | `nk::assemblies::TabOverview::over(tab_view)`, `nk::TabButton` |
 | An app's windows, each its picture over its title, to choose one (§31) | `nk::assemblies::WindowChooser` of `nk::assemblies::WindowEntry`s |
 | What a node says of itself when the pointer rests on it (§27) | `.tooltip(text)` on any node, `.pointing_tooltip(text)` with a pointer; `nk::Tooltip` and `nk::TooltipTiming` on a surface of its own |
 | A popup of controls the user acts on, opened by a button and pointing at it (§28) | `nk::PopoverButton`; `nk::Popover` on a surface of its own |
@@ -64,6 +64,39 @@ the tree with `.into()`. The setters every piece has (`grow`, `width`, `height`,
 
 `Node` stays the tree's one value (what `Window` and `ViewState` take), but its constructors
 are the kit's own: the rest of this file names the public types.
+
+## The toolkit and the library
+
+Two packages stand behind the one name `nk::`, as libadwaita stands over GTK:
+
+| Package | What it is | What goes in it |
+|---|---|---|
+| `crates/nk-view`, **the toolkit** | How each piece works: layout, input, focus, the reader, motion, the window and its dialogs | A piece GTK itself has, or one the others need |
+| `crates/nk-library`, **the library** | Nidara's own pieces and ready-made assemblies: `Badge`, `EmptyState`, `Toast`, `Section`, `Map`, `ImageCropper`, the sidebar, the tab overview, the file views, the tiles, the notification card | A piece GTK leaves to libadwaita or to the app |
+| `crates/nidara-kit`, **`nk::`** | Both, re-exported; the only one an app depends on | Nothing of its own |
+
+- **Mixing them does not compile.** The library depends on the toolkit, so the toolkit cannot
+  name a library piece. When the toolkit needs something from one, the toolkit gains a general
+  mechanism and the library uses it; never the reverse.
+- **An app cannot make pieces.** `nk_view::making::Make` is the door to `Node`'s constructors for
+  the crates that make pieces. `nidara-kit` hides it, and a `compile_fail` test there keeps it
+  hidden.
+- **What the toolkit offers a piece made outside it:**
+  - `Part::custom(component)` puts any `Component` in a node; `Part::as_custom::<T>()` reads it
+    back. `Value::custom(v)` and `Value::as_custom::<T>()` carry a value the toolkit does not
+    know (a `Crop`, a `MapPlace`).
+  - `tokens.sheet.style::<T>()` reads a style of the piece's own (`SheetStyle`), once per
+    appearance. The library's are methods of `Tokens` through `LibraryTokens` (`tokens.tile()`,
+    `tokens.badge()`), in `nk::prelude`. They are read when first drawn, so
+    `every_style_reads_from_the_generated_export` tries them all against the real export.
+  - `WindowLayout` lays a window's content its own way (`Window::with_layout`,
+    `Window::edit_layout`); `SidebarLayout` is the library's.
+  - `TabView::cover` shows a page over a tab view's pages; `TabOverview::over(view)` uses it.
+- **Dialog and Alert are the toolkit's** (GTK has `GtkAlertDialog`; they are tied to the window's
+  modal host), as are `Group` and `ListRow`, which `ListBox` is made from. `nk::assemblies` still
+  lists the dialogs, whose types live in `nk_view::dialogs`.
+- **Tests** of a library piece live in `nk-library`, over the shared helpers of
+  `nk_view::testing` (feature `testing`, for tests only).
 
 ## The kit's levels (#1296, owner 2026-12-06)
 
@@ -543,6 +576,7 @@ It has to be rebuilt anyway, and it is the surface with the most visible faults.
 
 ```
 toolkit/crates/nk-view     nk-view → nk-text, nk-render, nk-a11y, nk-wayland (material types)
+toolkit/crates/nk-library  nk-library → nk-view and the crates it uses, nk-files, nk-platform
 ```
 
 - `nk-view` depends on nothing in `apps/shell`. The shell depends on it.
@@ -2600,7 +2634,7 @@ app's own shortcut (the app binds Ctrl+? itself).
 
 ## 30. Tab overview and tab button (#1275)
 
-`TabView::overview(nk::assemblies::TabOverview::new(open, toggle, name))` shows every tab of the view as a
+`nk::assemblies::TabOverview::new(open, toggle, name).over(tab_view)` shows every tab of the view as a
 card in a grid, in the view's place while `open` (`Adw.TabOverview`; Safari's and Firefox's tab
 overview). Each card holds the tab's page as it was last seen, above its glyph and title, and a
 close button when the tab closes. `nk::TabButton::new(key, name, count, action)` is the button
@@ -3162,7 +3196,7 @@ with a click. Offline and without tiles. The gallery's Map page shows it.
   `.back(text, name)` gives the person that way back: a button in the lower corner saying what
   is chosen. The names keep clear of it, as they do of the other buttons, so an app never lays a
   control of its own over the map.
-- **Choosing** reports the action with `Value::Place(MapPlace)`: the area, and the longitude and
+- **Choosing** reports the action with a `MapPlace` (`value.as_custom::<nk::MapPlace>()`): the area, and the longitude and
   latitude of the click, for an app that tells apart two places of one area. The sea reports
   nothing. `MapShapes::mainland(longitude, latitude)` says whether that is the area's largest
   piece, for an app that answers differently on its islands. An island smaller than ten pixels is taken from beside it.

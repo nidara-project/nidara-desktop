@@ -452,7 +452,7 @@ impl ViewState {
             .position(|p| &p.key == key)
             .is_some_and(|i| self.under(i, root))
     }
-    pub(crate) fn is_in_subtree(&self, key: &Key, root: &Key) -> bool {
+    pub fn is_in_subtree(&self, key: &Key, root: &Key) -> bool {
         let Some(root) = self.index(root) else {
             return false;
         };
@@ -637,7 +637,7 @@ impl ViewState {
     }
     /// Ask only the focused component about Enter; no unconditional activation
     /// fallback. A modal/default-action host owns the unhandled case.
-    pub(crate) fn enter(&mut self) -> (bool, Option<Activated>) {
+    pub fn enter(&mut self) -> (bool, Option<Activated>) {
         let Some(i) = self
             .focus
             .as_ref()
@@ -897,16 +897,15 @@ impl ViewState {
     /// Keep a countdown for each placed component that asks for one: a new one, or one for
     /// another identity, starts now; one whose component left stops.
     fn count_down(&mut self) {
-        let fallback = self
-            .tokens
-            .as_ref()
-            .map_or(Duration::from_secs(5), |t| t.status.toast_timeout);
+        let Some(tokens) = self.tokens.as_ref() else {
+            return;
+        };
         let mut next = HashMap::new();
         for p in &self.placed {
-            let Some(timer) = p.part().and_then(|part| part.component().timer()) else {
+            let Some(timer) = p.part().and_then(|part| part.component().timer(tokens)) else {
                 continue;
             };
-            let after = timer.after.unwrap_or(fallback);
+            let after = timer.after;
             let kept = self
                 .timers
                 .remove(&p.key)
@@ -1506,7 +1505,7 @@ impl ViewState {
         part.component().reports_drag().then(|| key.clone())
     }
 
-    pub(crate) fn take_drag_change(&mut self) -> Option<Activated> {
+    pub fn take_drag_change(&mut self) -> Option<Activated> {
         let key = self.reported_drag()?;
         let action = self.control(self.index(&key)?).action.clone();
         let value = self.components.take_changed(&key)?;
@@ -2447,8 +2446,8 @@ impl ViewState {
         };
         self.scroll_by(s, by.pixels(self.placed[s].rect[3]))
     }
-    #[cfg(test)]
-    pub(crate) fn component_instance(&self, key: &Key) -> u64 {
+    #[cfg(any(test, feature = "testing"))]
+    pub fn component_instance(&self, key: &Key) -> u64 {
         self.components.instance(key)
     }
     /// A region's offset: what was asked since the last layout, else what was laid out.

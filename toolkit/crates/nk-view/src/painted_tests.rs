@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! `nk::DrawingArea::painted` (#1273): room an app paints itself, its frame, its cut, its reader and
 //! the repaint of only its rectangle when its drawing changes.
-use crate::tests::{backend, tokens, types};
+use crate::testing::{backend, glyphs, tokens, types};
 use crate::*;
 use std::{cell::RefCell, rc::Rc, time::Instant};
 
@@ -54,12 +54,6 @@ fn laid(view: &Node, size: (f64, f64), scale: f64) -> ViewState {
         Instant::now(),
     );
     s
-}
-
-pub(crate) fn glyphs() -> Glyphs {
-    let reference =
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../assets/icons/nidara");
-    Glyphs::new(nk_icons::Icons::new("", &[], &reference).unwrap())
 }
 
 /// `view` painted into `frame` at `scale`, as an `Window` paints its root surface.

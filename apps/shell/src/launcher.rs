@@ -30,7 +30,8 @@ use crate::model::App;
 use crate::popup::Look;
 use nidara_shell_ipc::drag;
 use nk::assemblies::IconGridLayout;
-use nk::{Activated, Align, Cell, Corner, Node, Padding, Widget};
+use nk::prelude::*;
+use nk::{Activated, Align, Cell, Corner, Node, Padding};
 use nk_render::{Canvas, ImageFit};
 use nk_text::{Rect, TextStyle};
 use nk_wayland::{
@@ -325,8 +326,8 @@ impl Launcher {
         self.look = Some(look);
     }
 
-    fn style(&self) -> Option<&nk::IconGridStyle> {
-        Some(&self.kit.as_ref()?.tokens.icon_grid)
+    fn style(&self) -> Option<std::sync::Arc<nk::IconGridStyle>> {
+        Some(self.kit.as_ref()?.tokens.icon_grid())
     }
 
     /// The view: the panel's glass, the grid scrolling to its edges, and the search
@@ -361,7 +362,7 @@ impl Launcher {
                         item_key(i),
                         e.name.clone(),
                         format!("{LAUNCH}{i}"),
-                        s,
+                        &s,
                         base,
                     );
                     if e.is_new {
@@ -433,7 +434,7 @@ impl Launcher {
 
     /// Builds the view from the model and lays it out in the panel.
     fn relayout(&mut self) {
-        let Some(s) = self.style().cloned() else {
+        let Some(s) = self.style() else {
             return;
         };
         if self.size.0 == 0 {
@@ -793,7 +794,7 @@ impl Launcher {
     fn sync_layers(&mut self, w: &mut Surface) -> nk_wayland::Result<()> {
         let hidden = self.dragging || !self.icons_presented;
         if let (Some(blur_layer), Some(l), Some(kit)) = (self.blur_layer, self.layout, &self.kit) {
-            let s = &kit.tokens.icon_grid;
+            let s = kit.tokens.icon_grid();
             // The blur: across the panel inside its corners (the grid never reaches them),
             // from its top edge to the search's bottom, strongest at the top.
             // Only while rows are under the search: at rest there is nothing to blur, and the

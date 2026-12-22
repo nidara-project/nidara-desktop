@@ -1481,7 +1481,7 @@ mod tests {
     }
     #[test]
     fn response_row_tracks_the_bottom_with_either_scroll_owner() {
-        let host = crate::window::tests::window();
+        let host = crate::testing::window();
         let mut frame = test_frame();
         let mut state = ViewState::new(1);
         let mut text = crate::tests::backend();

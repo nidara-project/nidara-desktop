@@ -210,7 +210,7 @@ impl Cc {
             self.detail_scale,
         );
         self.tiles = self.editor.tiles.clone();
-        let tree = grid_tree(&self.tiles, status, Some(look), &base, &tokens.tile);
+        let tree = grid_tree(&self.tiles, status, Some(look), &base, &tokens.tile());
         self.lay_tree(view, &tree, &mut look.text);
     }
     fn lay_tree(&mut self, view: &mut HostView, tree: &nk::Node, text: &mut dyn TextBackend) {
@@ -852,7 +852,7 @@ impl Cc {
         placed.rect[0] = 6.;
         placed.rect[1] = 6.;
         let base = look.base.clone();
-        let tree = tile_view(&placed, status, Some(look), &base, &tokens.tile);
+        let tree = tile_view(&placed, status, Some(look), &base, &tokens.tile());
         let state = self.layers.entry(id).or_insert_with(|| {
             let mut s = nk::ViewState::new(REGIONS);
             s.set_slides(false);
@@ -2415,7 +2415,7 @@ mod tests {
         cc.host
             .view_mut(cc.id)
             .set_style(tokens.clone(), crate::nc_view::exported_types()?, false);
-        let tree = grid_tree(&cc.tiles, s, None, &TextStyle::default(), &tokens.tile);
+        let tree = grid_tree(&cc.tiles, s, None, &TextStyle::default(), &tokens.tile());
         let mut text =
             nk_text::ParleyBackend::new(Arc::new(nk_text::FontSet::discover_required().unwrap()))
                 .unwrap();
@@ -2640,7 +2640,7 @@ mod tests {
         let Some((_, tokens)) = laid(&status(), &Default::default()) else {
             return;
         };
-        let t = &tokens.tile;
+        let t = &tokens.tile();
         assert_eq!((layout::UNIT, layout::GAP), (t.cell, t.gap));
         assert_eq!(SQUARE_RADIUS, t.corner_square);
         assert_eq!((TEXT, SMALL, BOLD), (t.title, t.small, t.title_weight));
@@ -2652,7 +2652,7 @@ mod tests {
         let Some((mut cc, tokens)) = laid(&s, &Default::default()) else {
             return;
         };
-        let t = &tokens.tile;
+        let t = &tokens.tile();
         // Appearance at 2×1: the whole capsule.
         let dark = placed(&cc, "dark_mode");
         assert_eq!(click(&mut cc, centre(dark.rect), &s), Some(Act::Dark(true)));
@@ -2836,7 +2836,7 @@ mod tests {
         let Some((mut cc, tokens)) = laid(&s, &stored) else {
             return;
         };
-        let t = &tokens.tile;
+        let t = &tokens.tile();
         let washes = |cc: &mut Laid| {
             cc.host.view_mut(cc.id).declare();
             cc.m.states(cc.host.view(cc.id), &s)

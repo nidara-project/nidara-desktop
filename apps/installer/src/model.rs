@@ -374,8 +374,9 @@ impl Model {
                 let zone = COUNTRIES[self.region].zones[self.zone].id;
                 self.clock.choose(&text, zone, now)
             }
-            ("map-place", Some(Value::Place(at))) if self.step == Region => {
-                if let Some((country, zone)) = proposed(&at) {
+            ("map-place", Some(value)) if self.step == Region => {
+                let place = value.as_custom::<nk::MapPlace>();
+                if let Some((country, zone)) = place.and_then(proposed) {
                     self.select_location(country, zone);
                 }
             }

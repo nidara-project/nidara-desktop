@@ -130,7 +130,9 @@ content), `nk::Switch`, `nk::CheckButton`, `nk::DropDown`, `nk::SegmentedControl
 `nk::Scroll`, `nk::Expander`, `nk::PageDeck` (§20), `nk::NavigationStack` (§21), `nk::Spinner` and `nk::EmptyState` (§22), `nk::Separator`, `nk::LevelBar` and `nk::Link` (§35), `nk::NumberField`, `nk::InlineFeedback` and `nk::assemblies::About` (§36), `nk::Paned`, `nk::ActionBar`, `nk::FlowBox` and `nk::ComboBox` (§37), `nk::ToastOverlay` (§23), `nk::Adaptive` (§24), `nk::Table` (§25), `nk::TabView` (§26) with `nk::assemblies::TabOverview` and `nk::TabButton` (§30), `.tooltip(text)` and `.pointing_tooltip(text)` (§27), `nk::PopoverButton` and `nk::Popover` (§28), `nk::ShortcutHint` and `nk::assemblies::ShortcutsDialog` (§29), `nk::assemblies::WindowChooser` (§31), `nk::DrawingArea::painted` (§12.3), `nk::CapacityBar` (§44), `nk::InitialsAvatar` (§45), `nk::Map` (§43, its countries in the opt-in crate `nk-world`), `nk::ListView`, `nk::ListRow`… (table in `VIEW.md`, "How an app
 writes it"). One form: `new` + setters + `.into()` into a `Vec<Node>`; `use nk::prelude::*` for
 `grow`/`width`/`height`. `Node`'s constructors are crate-private. A new component is born as an
-`nk::` type in `crates/nk-view/src/widgets.rs`, never as a `Node::` function.
+`nk::` type, never as a `Node::` function: in `crates/nk-view/src/widgets.rs` when it is the
+toolkit's, in `crates/nk-library/src/widgets.rs` when it is the library's (`VIEW.md` → "The
+toolkit and the library" says which).
 
 New shell surfaces and ports are built on `toolkit/crates/nk-view` (#1048), not by placing,
 hit-testing and painting by hand. Its contract is `toolkit/VIEW.md` and its README covers the
@@ -336,7 +338,7 @@ PaintPhase::Over is over the current normal/lifted pass; 0..1 targets honour red
 A component that paints a picture names it (`Component::picture`) and gets the surface's
 raster as `Paint::picture`, never a raster of its own. `nk::ImageCropper` (#1103 8i) is
 the first: the app owns its `nk::Crop` (a square in the picture's own pixels), both the
-picture (`Value::Crop`) and its zoom slider (`Value::Number`) report on one action, and
+picture (a `Crop`, `value.as_custom::<nk::Crop>()`) and its zoom slider (`Value::Number`) report on one action, and
 `ImageCropper::apply` turns either into the square. `nk::Picture` and `nk::PictureGrid`
 (#1146, `VIEW.md` §13.12) are the others: a picture at its caller's size, the one drawing a
 reader hears (`Component::image`), and pictures to choose one of, whose tiles are
@@ -736,8 +738,8 @@ drawing for icon"). **The gallery (`nk-gallery`, installed as `nidara-kit-galler
 entry in Apps) is where a component is proven**: a page per component with its states side by side
 (`Control::shown`, gallery only), and `toolkit/gallery/catalogue.json` says where each catalogue
 entry stands, naming its `nk::` types (`"nk": [...]`), which the page shows under its title. A
-component is done when it is in nk-view with a page there. **Enforced** (#1156): the gallery's
-`every_public_component_of_the_kit_is_on_a_page` test fails when a public component of nk-view
+component is done when it is in nk-view or nk-library with a page there. **Enforced** (#1156): the gallery's
+`every_public_component_of_the_kit_is_on_a_page` test fails when a public component of either crate
 (`pub use widgets::{…}`, `file_views::{…}`, the window and font types) is on no page, or when the
 catalogue names a type the kit lacks. Every `view` entry needs a page and at least one
 `nk::` type of its own. For a built-in feature, name the host or assemblies that provide it

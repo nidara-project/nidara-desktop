@@ -61,21 +61,6 @@ fn cases() -> Vec<(&'static str, Node, &'static str)> {
             "c/1",
         ),
         (
-            "swatch",
-            Node::swatches(
-                "c",
-                crate::view::ColorSwatches {
-                    colors: vec![("Blue".into(), nk_render::rgba(0, 136, 255, 255))],
-                    chosen: 0,
-                    disabled: false,
-                    action: "noop".into(),
-                    name: "Swatch".into(),
-                },
-            )
-            .sample_state(0, FixedState::Focus),
-            "c/0",
-        ),
-        (
             "slider",
             Node::slider("c", "Slider", "noop", Slider::new(0., 100., 1., 50.)),
             "c",
@@ -446,7 +431,6 @@ fn focus_tokens_are_shared_and_private_painters_stay_removed() {
         include_str!("components/button.rs"),
         include_str!("components/surface.rs"),
         include_str!("components/segment.rs"),
-        include_str!("components/swatch.rs"),
         include_str!("components/disclosure.rs"),
         include_str!("components/dropdown.rs"),
         include_str!("components/long_list.rs"),

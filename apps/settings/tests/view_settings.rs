@@ -9,6 +9,7 @@ use nidara_settings::{
     view_settings::{IconFor, Model, SEARCH, listed, ordinary},
 };
 use nk::Activated;
+use nk::prelude::*;
 use serde_json::json;
 use std::{
     path::PathBuf,

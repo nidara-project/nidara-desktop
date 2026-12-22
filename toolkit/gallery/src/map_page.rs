@@ -75,7 +75,9 @@ impl Default for Maps {
 impl Maps {
     /// What an action of the page does; false when it is not the page's.
     pub fn act(&mut self, action: &str, value: Option<&Value>) -> bool {
-        if let ("map-pick", Some(Value::Place(p))) = (action, value) {
+        if action == "map-pick"
+            && let Some(p) = value.and_then(Value::as_custom::<MapPlace>)
+        {
             self.place = p.clone();
             self.city = None;
             return true;
@@ -192,7 +194,7 @@ mod tests {
     fn a_click_names_the_country_and_a_button_the_city() {
         let mut m = Maps::default();
         assert_eq!(m.label(), "Madrid");
-        let click = Value::Place(MapPlace {
+        let click = Value::custom(MapPlace {
             area: "JP".into(),
             longitude: 138.,
             latitude: 36.,

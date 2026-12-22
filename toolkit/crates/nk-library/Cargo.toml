@@ -1,0 +1,27 @@
+[package]
+name = "nk-library"
+description = "Nidara's library over the toolkit: its look, its own pieces and the ready-made assemblies"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+ime-gates = ["nk-view/ime-gates"]
+
+[dependencies]
+nk-view = { path = "../nk-view" }
+nk-files = { path = "../nk-files" }
+nk-text = { path = "../nk-text" }
+nk-render = { path = "../nk-render" }
+nk-a11y = { path = "../nk-a11y" }
+nk-wayland = { path = "../nk-wayland" }
+nk-platform = { path = "../nk-platform" }
+jiff = { version = "0.2", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+unicode-segmentation = "1.12"
+
+[dev-dependencies]
+nk-view = { path = "../nk-view", features = ["testing"] }

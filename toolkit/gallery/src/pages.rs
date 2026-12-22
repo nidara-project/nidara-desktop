@@ -4744,9 +4744,9 @@ mod tests {
                 &Measures {
                     content_width: look.frame.content,
                     dropdown: &look.tokens.dropdown,
-                    tile: &look.tokens.tile,
-                    notification: &look.tokens.notification,
-                    icon_grid: &look.tokens.icon_grid,
+                    tile: &look.tokens.tile(),
+                    notification: &look.tokens.notification(),
+                    icon_grid: &look.tokens.icon_grid(),
                     picture: &look.tokens.picture,
                     colors: &[("Blue".into(), nk_render::rgba(0, 128, 255, 255))],
                     glyph: look.frame.icon,
@@ -4874,6 +4874,10 @@ mod catalogue_tests {
             "when a surface that is no app window (the dock) shows the tooltip it opens",
         ),
         ("assemblies::WindowEntry", "a window a WindowChooser offers"),
+        (
+            "TabCover",
+            "what an assembly lays over a TabView's pages (the TabOverview)",
+        ),
         ("ControlRange", "the value an adjusting ControlArea holds"),
         (
             "hand_over",
@@ -4904,7 +4908,7 @@ mod catalogue_tests {
         ),
     ];
 
-    /// The names in `pub use <module>::{…};` of nk-view's lib.rs.
+    /// The names in `pub use <module>::{…};` of a lib.rs.
     fn exported(lib: &str, module: &str) -> Vec<String> {
         let start = format!("pub use {module}::{{");
         let at = lib
@@ -4920,12 +4924,12 @@ mod catalogue_tests {
             .collect()
     }
 
-    /// The names `pub mod assemblies { … }` of nk-view's lib.rs re-exports, written
+    /// The names `pub mod module { … }` of a lib.rs re-exports, as an app reaches them:
     /// `assemblies::Name` (level 3, VIEW.md "The levels").
-    fn assemblies(lib: &str) -> Vec<String> {
+    fn assemblies(lib: &str, module: &str) -> Vec<String> {
         let at = lib
-            .find("pub mod assemblies {")
-            .expect("no assemblies module in lib.rs");
+            .find(&format!("pub mod {module} {{"))
+            .unwrap_or_else(|| panic!("no {module} module in lib.rs"));
         let body = &lib[at..at + lib[at..].find("\n}").expect("an unclosed module")];
         body.split("pub use ")
             .skip(1)
@@ -5031,8 +5035,12 @@ mod catalogue_tests {
     #[test]
     fn every_public_component_of_the_kit_is_on_a_page() {
         let lib = include_str!("../../crates/nk-view/src/lib.rs");
+        let library = include_str!("../../crates/nk-library/src/lib.rs");
         let mut public: BTreeSet<String> = exported(lib, "widgets").into_iter().collect();
-        public.extend(assemblies(lib));
+        public.extend(exported(library, "widgets"));
+        public.extend(["TabButton", "CountBadge", "Crop"].map(String::from));
+        public.extend(assemblies(lib, "dialogs"));
+        public.extend(assemblies(library, "assemblies"));
         public.extend(exported(lib, "popup_menu"));
         public.extend(exported(lib, "tooltip"));
         public.extend(exported(lib, "popover"));

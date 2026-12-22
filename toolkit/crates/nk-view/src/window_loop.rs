@@ -120,11 +120,11 @@ pub trait WindowModel {
     /// one once the page is committed, then calls `answered`. Return it from the state that
     /// waits for the answer, and None as soon as `answered` has taken it: it opens again
     /// while it is returned. An alert that cannot open answers `Cancel`.
-    fn alert(&self) -> Option<(crate::Key, crate::assemblies::Alert)> {
+    fn alert(&self) -> Option<(crate::Key, crate::dialogs::Alert)> {
         None
     }
     /// The answer to `alert`. The page is rebuilt after it.
-    fn answered(&mut self, _answer: crate::assemblies::DialogAnswer) {}
+    fn answered(&mut self, _answer: crate::dialogs::DialogAnswer) {}
 
     /// Read any ready background results without blocking.
     fn poll(&mut self) -> bool {
@@ -358,7 +358,7 @@ impl<Model: WindowModel> WindowLoop<'_, Model> {
                 if let Some((_, reduced)) = &appearance {
                     *reduced_motion = *reduced;
                 }
-                Ok(crate::assemblies::DialogUpdate {
+                Ok(crate::dialogs::DialogUpdate {
                     appearance,
                     ..Default::default()
                 })

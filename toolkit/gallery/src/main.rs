@@ -22,6 +22,7 @@ mod tabs_page;
 mod tooltip_page;
 
 use nk::assemblies::SidebarLayout;
+use nk::prelude::*;
 use nk::{Activated, Glyphs, SidebarLabels, Window, WindowContent, WindowStyle};
 use nk_platform::{exports::Exports, portal::Portal};
 use nk_text::{FontSet, ParleyBackend};
@@ -73,9 +74,9 @@ impl Gallery {
             &pages::Measures {
                 content_width: look.frame.content,
                 dropdown: &look.tokens.dropdown,
-                tile: &look.tokens.tile,
-                notification: &look.tokens.notification,
-                icon_grid: &look.tokens.icon_grid,
+                tile: &look.tokens.tile(),
+                notification: &look.tokens.notification(),
+                icon_grid: &look.tokens.icon_grid(),
                 picture: &look.tokens.picture,
                 colors,
                 glyph: look.frame.icon,

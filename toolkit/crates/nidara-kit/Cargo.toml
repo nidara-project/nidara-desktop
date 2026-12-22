@@ -13,9 +13,10 @@ name = "nk"
 
 [features]
 visual-inspector = ["nk-view/visual-inspector"]
-ime-gates = ["nk-view/ime-gates"]
+ime-gates = ["nk-library/ime-gates"]
 
 [dependencies]
 nk-files = { path = "../nk-files" }
+nk-library = { path = "../nk-library" }
 nk-view = { path = "../nk-view" }
 nk-text = { path = "../nk-text" }

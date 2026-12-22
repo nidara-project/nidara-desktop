@@ -55,14 +55,10 @@ pub use surface::Surface;
 mod context;
 pub use context::*;
 mod adaptive;
-mod badge;
 mod control_area;
-mod count_badge;
-mod empty_state;
-mod feedback;
-pub use feedback::{FeedbackKind, InlineFeedback};
+mod custom;
+pub use custom::{CustomPart, CustomValue, Foreign};
 mod combo_box;
-mod initials;
 mod level_bar;
 mod link;
 mod paned;
@@ -71,53 +67,31 @@ mod separator;
 mod shape;
 mod shortcut_hint;
 mod structure;
-mod toast;
 pub use adaptive::{Adaptive, WidthClass};
-pub use toast::{Timer, ToastOverlay, ToastSpec, ToastTimeout};
 mod spinner;
-pub use empty_state::{EmptyArt, EmptyState};
 #[cfg(test)]
 pub(crate) use spinner::phase as spinner_phase;
 mod button;
 pub(crate) mod calendar;
-mod capacity_bar;
 mod check;
 mod color_plane;
-mod cropper;
-mod map;
 mod painted;
 mod picture;
 mod picture_grid;
 mod segmented;
 pub use segmented::SegmentedRow;
-mod swatches;
-pub use swatches::SwatchRow;
 mod segment;
-mod swatch;
 mod switch;
-mod tab_overview;
 mod tabs;
-mod window_chooser;
-pub use badge::Badge;
 pub use button::{Button, ButtonAppearance};
-#[cfg(test)]
-pub(crate) use capacity_bar::spans as capacity_spans;
-pub use capacity_bar::{CapacityBar, CapacityDot, CapacityInk, CapacityPart, CapacityTrack};
 pub use check::Check;
 pub use color_plane::{ColorPlane, Hsv};
 pub use combo_box::{ComboArrow, ComboBox};
 pub use control_area::{ControlArea, ControlRange};
-pub use count_badge::CountBadge;
-pub use cropper::{Crop, CropArea, Cropper};
-pub use initials::Initials;
 #[cfg(test)]
 pub(crate) use level_bar::Level;
 pub use level_bar::{LevelBar, LevelMarks};
 pub use link::Link;
-pub use map::{
-    MapArea, MapBack, MapFrame, MapLabels, MapMarker, MapMove, MapPlace, MapShape, MapShapes,
-    MapTool, MapView,
-};
 pub use painted::{DrawingAreaFrame, DrawingInput, Painted, Painter};
 pub use paned::Divider;
 pub use picture::Picture;
@@ -129,11 +103,15 @@ pub use shape::{Shape, hand_over};
 pub use shortcut_hint::ShortcutHint;
 pub use spinner::Spinner;
 pub use structure::{ActionBar, FlowBox};
-pub use swatch::Swatch;
 pub use switch::Switch;
-pub use tab_overview::{TabButton, TabCard, TabCardSpec, TabGrid, thumbnail_id};
-pub use tabs::{TabClose, TabItem, TabKeys, TabPreviews, TabSpec, TabStrip};
-pub use window_chooser::{WindowChooser, WindowEntry, WindowTile};
+pub use tabs::{TabClose, TabItem, TabKeys, TabPreviews, TabSpec, TabStrip, thumbnail_id};
+
+pub(crate) mod made {
+    pub use super::button::answer;
+    pub use super::menu_row::{ROW_CORNER, filled, lit_fill};
+    pub use super::rect;
+    pub use super::tabs::tab_close;
+}
 
 /// Tokens and type scale belong to the same window appearance. Never infer a font scale
 /// from geometry tokens or keep an expanded body across a look rebuild.
@@ -582,7 +560,7 @@ pub trait Component: Any {
     }
     /// A countdown the view keeps for it while it is placed (a toast's): the view reports its
     /// action when it ends (`ViewState::due`).
-    fn timer(&self) -> Option<Timer> {
+    fn timer(&self, _tokens: &Tokens) -> Option<Timer> {
         None
     }
     /// What a reader is told, politely, when it changes (a toast's message).
@@ -597,12 +575,10 @@ pub enum Part {
     ArrangementRect(ArrangementRect),
     Button(Button),
     Segment(Segment),
-    Swatch(Swatch),
     ColorPlane(ColorPlane),
     Switch(Switch),
     Check(Check),
     SegmentedControl(SegmentedRow),
-    ColorSwatches(SwatchRow),
     Surface(Surface),
     Slider(SliderControl),
     SliderRow(SliderRow),
@@ -620,26 +596,15 @@ pub enum Part {
     Search(Search),
     SearchClear(Clear),
     Number(NumberField),
-    Feedback(InlineFeedback),
     NumberStep(number_field::NumberStep),
     CalendarDay(calendar::Day),
-    Badge(Badge),
     ShortcutHint(ShortcutHint),
     Spinner(Spinner),
     Painted(Painted),
     TabStrip(TabStrip),
     TabItem(TabItem),
     TabClose(TabClose),
-    TabGrid(TabGrid),
-    TabCard(TabCard),
-    TabButton(TabButton),
-    WindowChooser(WindowChooser),
-    WindowTile(WindowTile),
-    EmptyState(EmptyState),
-    ToastOverlay(ToastOverlay),
     Adaptive(Adaptive),
-    CropArea(CropArea),
-    Cropper(Cropper),
     Picture(Picture),
     PictureGrid(PictureGrid),
     PictureTile(PictureTile),
@@ -653,15 +618,9 @@ pub enum Part {
     ComboArrow(ComboArrow),
     ActionBar(ActionBar),
     FlowBox(FlowBox),
-    CountBadge(CountBadge),
     ControlArea(ControlArea),
-    Map(MapFrame),
-    MapArea(MapArea),
-    MapTool(MapTool),
-    Initials(Initials),
-    CapacityBar(CapacityBar),
-    CapacityTrack(CapacityTrack),
-    CapacityDot(CapacityDot),
+    /// A component of another crate.
+    Custom(CustomPart),
 }
 impl Part {
     pub fn configured(&self, property: Configure) -> Self {
@@ -683,12 +642,10 @@ impl Part {
             Self::ArrangementRect(c) => c,
             Self::Button(c) => c,
             Self::Segment(c) => c,
-            Self::Swatch(c) => c,
             Self::ColorPlane(c) => c,
             Self::Switch(c) => c,
             Self::Check(c) => c,
             Self::SegmentedControl(c) => c,
-            Self::ColorSwatches(c) => c,
             Self::Surface(c) => c,
             Self::Slider(c) => c,
             Self::SliderRow(c) => c,
@@ -706,26 +663,15 @@ impl Part {
             Self::Search(c) => c,
             Self::SearchClear(c) => c,
             Self::Number(c) => c,
-            Self::Feedback(c) => c,
             Self::NumberStep(c) => c,
             Self::CalendarDay(c) => c,
-            Self::Badge(c) => c,
             Self::ShortcutHint(c) => c,
             Self::Spinner(c) => c,
             Self::Painted(c) => c,
             Self::TabStrip(c) => c,
             Self::TabItem(c) => c,
             Self::TabClose(c) => c,
-            Self::TabGrid(c) => c,
-            Self::TabCard(c) => c,
-            Self::TabButton(c) => c,
-            Self::WindowChooser(c) => c,
-            Self::WindowTile(c) => c,
-            Self::EmptyState(c) => c,
-            Self::ToastOverlay(c) => c,
             Self::Adaptive(c) => c,
-            Self::CropArea(c) => c,
-            Self::Cropper(c) => c,
             Self::Picture(c) => c,
             Self::PictureGrid(c) => c,
             Self::PictureTile(c) => c,
@@ -739,15 +685,8 @@ impl Part {
             Self::ComboArrow(c) => c,
             Self::ActionBar(c) => c,
             Self::FlowBox(c) => c,
-            Self::CountBadge(c) => c,
             Self::ControlArea(c) => c,
-            Self::Map(c) => c,
-            Self::MapArea(c) => c,
-            Self::MapTool(c) => c,
-            Self::Initials(c) => c,
-            Self::CapacityBar(c) => c,
-            Self::CapacityTrack(c) => c,
-            Self::CapacityDot(c) => c,
+            Self::Custom(c) => c.component(),
         }
     }
 }
@@ -1069,7 +1008,7 @@ pub(crate) fn part(n: &Node) -> Option<&Part> {
         _ => None,
     }
 }
-pub(crate) fn rect(r: &Rect) -> nk_text::Rect {
+pub fn rect(r: &Rect) -> nk_text::Rect {
     nk_text::Rect {
         x: r[0] as f32,
         y: r[1] as f32,
