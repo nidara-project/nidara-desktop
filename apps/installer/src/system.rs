@@ -197,28 +197,12 @@ pub fn view(look: &WindowStyle, s: &Setup, room: Room, compact: bool) -> Vec<Nod
         nk::Group::new("graphics", nk::Column::new("adapters", rows)).into(),
     ];
     if let Some(text) = note {
-        let mut line = vec![];
-        if ink == Ink::Warning {
-            line.push(nk::Image::new("warning", "nd-dialog-warning", 18.).into());
-        }
-        line.push(
-            nk::Label::new("driver-note", text, small.clone())
-                .ink(if ink == Ink::Warning && !look.dark {
-                    Ink::Primary
-                } else {
-                    ink
-                })
-                .wrap()
-                .grow()
-                .into(),
-        );
-        cards.push(
-            nk::Row::new("driver-feedback", line)
-                .gap(Space::S2)
-                .align(nk::Align::Center)
-                .margin_resolved(0., 12., 0., 12.)
-                .into(),
-        );
+        let note = if ink == Ink::Warning {
+            nk::InlineFeedback::warning("driver-note", text, small.clone())
+        } else {
+            nk::InlineFeedback::info("driver-note", text, small.clone())
+        };
+        cards.push(note.margin_resolved(0., 12., 0., 12.).into());
     }
     if let Some(i) = s.preview {
         cards.push(
@@ -274,9 +258,8 @@ pub fn view(look: &WindowStyle, s: &Setup, room: Room, compact: bool) -> Vec<Nod
     ] {
         if show {
             cards.push(
-                nk::Label::new(id, msg, small.clone())
-                    .ink(Ink::Warning)
-                    .wrap()
+                nk::InlineFeedback::warning(id, msg, small.clone())
+                    .margin_resolved(0., 12., 0., 12.)
                     .into(),
             );
         }

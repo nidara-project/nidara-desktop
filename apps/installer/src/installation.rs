@@ -249,17 +249,9 @@ impl Screen<'_> {
     }
     fn progress(&self) -> Node {
         let s = self.status;
-        let bar = nk::ProgressBar {
-            value: s.fraction,
-            thickness: 7.,
-            ink: self
-                .look
-                .tokens
-                .look
-                .accent
-                .components
-                .map(|v| (v * 255.).round() as u8),
-        };
+        let bar = nk::ProgressIndicator::new("bar", s.fraction)
+            .name(t("run.installing"))
+            .value_text(percent(s));
         let metrics = nk::Row::new(
             "metrics",
             vec![
@@ -279,7 +271,7 @@ impl Screen<'_> {
         )
         .gap(Space::S4)
         .align(Align::Center);
-        nk::Column::new("meter", vec![bar.node("bar").height(7.), metrics.into()])
+        nk::Column::new("meter", vec![bar.into(), metrics.into()])
             .gap(Space::S2)
             .width(self.room.scale(420., 560.))
             .margin_resolved(12., 0., 8., 0.)
@@ -305,21 +297,33 @@ impl Screen<'_> {
                         tf("seconds", &[("n", &n)])
                     }
                 };
-                nk::Row::new(
+                nk::ListRow::new(
                     format!("phase/{i}"),
-                    vec![
-                        self.label(&format!("title/{i}"), t(title), Type::Body)
-                            .grow()
-                            .into(),
-                        self.label(&format!("state/{i}"), t(state), Type::Small)
-                            .ink(ink)
-                            .into(),
-                        self.label(&format!("time/{i}"), duration, Type::Small)
-                            .into(),
-                    ],
+                    t(title),
+                    self.look.types.style(Type::Body, Weight::Regular),
                 )
-                .align(Align::Center)
-                .gap(Space::S5)
+                .trailing(
+                    nk::Row::new(
+                        format!("result/{i}"),
+                        vec![
+                            self.label(&format!("state/{i}"), t(state), Type::Small)
+                                .ink(ink)
+                                .into(),
+                            nk::Row::new(
+                                format!("time/{i}/column"),
+                                vec![
+                                    self.label(&format!("time/{i}"), duration, Type::Small)
+                                        .into(),
+                                ],
+                            )
+                            .justify(Justify::End)
+                            .width(64.)
+                            .into(),
+                        ],
+                    )
+                    .align(Align::Center)
+                    .gap(Space::S5),
+                )
                 .into()
             })
             .collect();
@@ -330,7 +334,12 @@ impl Screen<'_> {
             Some(End::Failed(what, _)) => t(what).into(),
         };
         vec![
-            self.label("title", t("details"), Type::Title1).into(),
+            nk::Label::new(
+                "title",
+                t("details"),
+                self.look.types.style(Type::Title1, Weight::Semibold),
+            )
+            .into(),
             self.label(
                 "device",
                 format!(
@@ -343,15 +352,9 @@ impl Screen<'_> {
             )
             .ink(Ink::Secondary)
             .into(),
-            nk::Group::new(
-                "timings",
-                nk::Column::new("phases", rows)
-                    .gap(Space::S5)
-                    .padding(Padding::all(Space::S5))
-                    .grow(),
-            )
-            .width(self.room.scale(510., 640.))
-            .into(),
+            nk::Group::new("timings", nk::Column::new("phases", rows))
+                .width(self.room.scale(510., 640.))
+                .into(),
             self.label("status", status, Type::Small)
                 .ink(Ink::Secondary)
                 .wrap()
@@ -437,14 +440,21 @@ impl Screen<'_> {
             nodes.push(self.progress());
         } else {
             nodes.push(
-                nk::Label::new("advice", t(advice), {
-                    let mut style = self.look.types.style(Type::Small, Weight::Regular);
-                    style.alignment = nk_text::Alignment::Center;
-                    style
-                })
-                .ink(Ink::Secondary)
+                nk::Column::new(
+                    "advice-box",
+                    vec![
+                        nk::Label::new("advice", t(advice), {
+                            let mut style = self.look.types.style(Type::Small, Weight::Regular);
+                            style.alignment = nk_text::Alignment::Center;
+                            style
+                        })
+                        .ink(Ink::Secondary)
+                        .wrap()
+                        .into(),
+                    ],
+                )
+                .align(Align::Center)
                 .width(m.room.scale(470., 600.))
-                .wrap()
                 .into(),
             );
             let timing = if success {
@@ -490,26 +500,7 @@ impl Screen<'_> {
         } else {
             t("run.error-details")
         };
-        nodes.push(
-            nk::Button::with_child(
-                "run-details",
-                more,
-                "run-details",
-                nk::Row::new(
-                    "more",
-                    vec![
-                        nk::Image::new("arrow", "nd-pan-end", 14.).into(),
-                        self.label("detail-label", more, Type::Small)
-                            .ink(Ink::Secondary)
-                            .into(),
-                    ],
-                )
-                .align(Align::Center)
-                .gap(Space::S1),
-            )
-            .height(32.)
-            .into(),
-        );
+        nodes.push(self.button("run-details", more).into());
         nodes
     }
 }

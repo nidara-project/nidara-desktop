@@ -326,7 +326,7 @@ pub fn decorate(look: &WindowStyle, model: &Model, page: &mut WindowContent) {
             p.style(Type::Body),
             look.frame.icon,
         )
-        .enabled(!model.scanning() && model.review != Review::Confirm && model.available(*step))
+        .enabled(!model.scanning() && model.available(*step))
         .selected(*step == model.step)
     });
     let welcome = model.step == Welcome;
@@ -338,9 +338,7 @@ pub fn decorate(look: &WindowStyle, model: &Model, page: &mut WindowContent) {
         t("install").into()
     };
     page.can_back = i > 0 && !run;
-    page.can_forward = !welcome
-        && model.review != Review::Confirm
-        && model.forward().is_some_and(|s| model.available(s));
+    page.can_forward = !welcome && model.forward().is_some_and(|s| model.available(s));
 }
 
 pub fn content(look: &WindowStyle, model: &Model, mark: &nk_icons::Icon) -> Node {
@@ -436,7 +434,7 @@ impl Page<'_> {
                 .appearance(
                     if model.step == Summary
                         && model.destructive()
-                        && model.review == Review::Overview
+                        && model.review != Review::Details
                     {
                         nk::ButtonAppearance::Destructive
                     } else {
@@ -522,10 +520,6 @@ impl Page<'_> {
         let centred = matches!(model.step, Summary | System | Account);
         let scroll = nk::Scroll::new(format!("scroll/{i}"), body);
         let scroll = if centred { scroll.fill() } else { scroll };
-        let mut children = vec![scroll.grow().into()];
-        if model.review != Review::Confirm {
-            children.push(footer.into());
-        }
-        nk::Column::new("page", children)
+        nk::Column::new("page", vec![scroll.grow().into(), footer.into()])
     }
 }

@@ -4,7 +4,7 @@ use super::credentials;
 use super::i18n::t;
 use super::room::Room;
 use nidara_installer::{Credentials, InstallPlan, PlanError};
-use nk::{Ink, Node, Secret, Space, Type, Value, Weight, WindowStyle, prelude::*};
+use nk::{Ink, Node, Secret, Type, Value, Weight, WindowStyle, prelude::*};
 
 const ENTER_PASSWORD: &str = "account.need-password";
 const CONFIRM_PASSWORD: &str = "account.need-confirm";
@@ -26,6 +26,7 @@ pub struct Profile {
 pub fn summary(name: &str, login: &str) -> String {
     match name.trim() {
         "" => login.to_owned(),
+        name if name == login => login.to_owned(),
         name => format!("{name} · {login}"),
     }
 }
@@ -171,17 +172,12 @@ impl Profile {
             {
                 let i = usize::from(key == "password-confirm");
                 self.failed = false;
-                if secret.as_str().is_empty() {
-                    self.visible[i] = false;
-                }
                 self.fields[i] = secret;
             }
             ("reveal" | "repeat", _) if self.hash.is_none() => {
                 let i = usize::from(key == "repeat");
-                if !self.fields[i].as_str().is_empty() {
-                    self.visible[i] = !self.visible[i];
-                    self.focus = Some(self.field_key(i));
-                }
+                self.visible[i] = !self.visible[i];
+                self.focus = Some(self.field_key(i));
             }
             _ => return false,
         }
@@ -214,7 +210,6 @@ fn password(look: &WindowStyle, p: &Profile, i: usize, width: f64) -> Node {
             label: [t("account.password"), t("account.confirm")][i],
             action: ["password", "password-confirm"][i],
             reveal: ["reveal", "repeat"][i],
-            filled: !p.fields[i].as_str().is_empty(),
             visible: p.visible[i],
         },
         width,
@@ -297,12 +292,14 @@ pub fn view(
         None if p.fields[0].as_str().chars().count() < 8 => ("account.weak", Ink::Warning),
         None => ("account.match", Ink::Success),
     };
-    nodes.push(
-        nk::Label::new("feedback", t(hint), small.clone())
+    nodes.push(match ink {
+        Ink::Danger => nk::InlineFeedback::error("feedback", t(hint), small.clone()).into(),
+        Ink::Warning => nk::InlineFeedback::warning("feedback", t(hint), small.clone()).into(),
+        _ => nk::Label::new("feedback", t(hint), small.clone())
             .ink(ink)
             .wrap()
             .into(),
-    );
+    });
     if encrypted {
         nodes.push(
             nk::Label::new("encryption-note", t("account.crypt-note"), small)
@@ -311,45 +308,15 @@ pub fn view(
                 .into(),
         );
     }
-    nodes.push(
-        nk::Button::with_child(
-            "options",
-            t("account.more"),
-            "options",
-            nk::Row::new(
-                "disclosure",
-                vec![
-                    nk::Image::new(
-                        "arrow",
-                        if p.expanded {
-                            "nd-pan-down"
-                        } else {
-                            "nd-pan-end"
-                        },
-                        14.,
-                    )
-                    .into(),
-                    nk::Label::new("more", t("account.more"), body.clone())
-                        .ink(Ink::Secondary)
-                        .into(),
-                ],
-            )
-            .gap(Space::S1)
-            .align(nk::Align::Center),
-        )
-        .height(34.)
-        .into(),
+    let host = nk::ListRow::new("host-row", t("account.host"), body).trailing(
+        nk::Entry::new("hostname", t("account.host"), "hostname", &p.hostname).width(width - 196.),
     );
-    if p.expanded {
-        nodes.push(
-            nk::ListRow::new("host-row", t("account.host"), body.clone())
-                .trailing(
-                    nk::Entry::new("hostname", t("account.host"), "hostname", &p.hostname)
-                        .width(width - 196.),
-                )
-                .into(),
-        );
-    }
+    nodes.push(
+        Node::from(
+            nk::Expander::new("options", t("account.more"), "options", p.expanded).child(host),
+        )
+        .width(width),
+    );
     nodes
 }
 

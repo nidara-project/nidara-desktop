@@ -11,20 +11,66 @@ pub struct Drive {
     pub blocked: Option<&'static str>,
 }
 
-/// The preview's drives: three, or as many as NIDARA_INSTALLER_DISKS says.
+/// The preview's drives: three, or as many as NIDARA_INSTALLER_DISKS says. Eight show every
+/// case a disk can be in.
 pub fn preview() -> Vec<Drive> {
     let n = std::env::var("NIDARA_INSTALLER_DISKS").ok();
     let n = n.and_then(|n| n.parse().ok()).unwrap_or(3);
-    let mut drives: Vec<_> = std::iter::repeat_with(samples).flatten().take(n).collect();
+    let mut drives: Vec<_> = std::iter::repeat_with(|| samples().into_iter().chain(cases()))
+        .flatten()
+        .take(n)
+        .collect();
     for (i, d) in drives.iter_mut().enumerate().skip(3) {
         d.target.path = format!("/dev/sd{}", char::from(b'c' + (i - 3) as u8 % 24));
     }
     drives
 }
-/// Without an identity they never qualify for installation.
+type Sample = (&'static str, u64, PartRole);
+type SampleDrive<'a> = (&'static str, &'static str, &'static str, u32, &'a [Sample]);
+/// Disks harder to place Nidara on than the first three.
+fn cases() -> Vec<Drive> {
+    use PartRole::*;
+    let shared = |files| {
+        [
+            ("vfat", GB / 2, Efi),
+            ("", 16 * MIB, Reserved),
+            ("ntfs", 400 * GB, Windows),
+            ("ntfs", GB, Recovery),
+            ("ext4", 200 * GB, Linux),
+            ("ntfs", files, Data),
+        ]
+    };
+    let mut drives = build(&[
+        (
+            "Kingston KC3000",
+            "NVMe",
+            "/dev/sdc",
+            1000,
+            &shared(393 * GB),
+        ),
+        ("WD Blue SN580", "NVMe", "/dev/sdd", 2000, &shared(900 * GB)),
+        (
+            "Toshiba P300",
+            "HDD SATA",
+            "/dev/sde",
+            1000,
+            &[("ntfs", 800 * GB, Data)],
+        ),
+        ("SanDisk Ultra", "USB", "/dev/sdf", 16, &[]),
+        (
+            "Intel 660p",
+            "NVMe",
+            "/dev/sdg",
+            512,
+            &[("", 16 * MIB, Reserved), ("ntfs", 511 * GB, Windows)],
+        ),
+    ]);
+    drives[2].target.gpt = false;
+    drives[3].blocked = Some("scan.small");
+    drives
+}
 fn samples() -> Vec<Drive> {
     use PartRole::*;
-    type Sample = (&'static str, u64, PartRole);
     let windows: &[Sample] = &[
         ("vfat", GB / 2, Efi),
         ("", 16 * MIB, Reserved),
@@ -32,47 +78,50 @@ fn samples() -> Vec<Drive> {
         ("ntfs", GB, Recovery),
     ];
     let linux: &[Sample] = &[("vfat", GB / 2, Efi), ("ext4", 351 * GB, Linux)];
-    [
+    build(&[
         ("Samsung 990 PRO", "NVMe", "/dev/nvme0n1", 1000, windows),
         ("Crucial MX500", "SSD SATA", "/dev/sda", 512, linux),
         ("Seagate BarraCuda", "HDD SATA", "/dev/sdb", 2000, &[]),
-    ]
-    .into_iter()
-    .map(|(name, kind, path, size, content)| {
-        let mut start = MIB;
-        let parts = content
-            .iter()
-            .enumerate()
-            .map(|(i, &(fs, bytes, role))| {
-                let part = Existing {
-                    path: format!("{path}{}{}", if kind == "NVMe" { "p" } else { "" }, i + 1),
-                    start,
-                    bytes,
-                    fs: fs.into(),
-                    role,
-                };
-                start += bytes;
-                part
-            })
-            .collect();
-        Drive {
-            name: name.into(),
-            kind,
-            size,
-            blocked: None,
-            target: Target {
-                path: path.into(),
-                identity: None,
-                bytes: u64::from(size) * GB,
-                sector_bytes: 512,
-                kind: TargetKind::Preview,
-                gpt: true,
-                data: false,
-                parts,
-            },
-        }
-    })
-    .collect()
+    ])
+}
+/// Without an identity they never qualify for installation.
+fn build(list: &[SampleDrive]) -> Vec<Drive> {
+    list.iter()
+        .map(|&(name, kind, path, size, content)| {
+            let mut start = MIB;
+            let parts = content
+                .iter()
+                .enumerate()
+                .map(|(i, &(fs, bytes, role))| {
+                    let part = Existing {
+                        path: format!("{path}{}{}", if kind == "NVMe" { "p" } else { "" }, i + 1),
+                        start,
+                        bytes,
+                        fs: fs.into(),
+                        role,
+                    };
+                    start += bytes;
+                    part
+                })
+                .collect();
+            Drive {
+                name: name.into(),
+                kind,
+                size,
+                blocked: None,
+                target: Target {
+                    path: path.into(),
+                    identity: None,
+                    bytes: u64::from(size) * GB,
+                    sector_bytes: 512,
+                    kind: TargetKind::Preview,
+                    gpt: true,
+                    data: false,
+                    parts,
+                },
+            }
+        })
+        .collect()
 }
 pub fn size(gb: u32) -> String {
     if gb.is_multiple_of(1000) {
@@ -155,6 +204,17 @@ impl Storage {
             None
         }
     }
+    /// A Windows on another disk that has no EFI partition of its own: it may start from the
+    /// one on `erased`.
+    fn loses_boot(&self, erased: &Drive) -> Option<&Drive> {
+        self.drives.iter().find(|d| {
+            erased.has(PartRole::Efi)
+                && d.target.path != erased.target.path
+                && d.target.gpt
+                && d.has(PartRole::Windows)
+                && !d.has(PartRole::Efi)
+        })
+    }
     pub fn plan(&self) -> Option<Plan<'_>> {
         let drive = self.drive()?;
         let mode = self.mode?;
@@ -162,23 +222,24 @@ impl Storage {
         let root_bytes = area.root * MIB;
         let erased = !drive.target.empty() && mode == Mode::Entire;
         let path = &drive.target.path;
-        let message = match (drive.os(), mode) {
+        let size = || capacity(root_bytes + ESP_MIB * MIB);
+        let mut message = match (drive.os(), mode) {
             _ if drive.target.empty() => t("impact.empty").into(),
             (Some(os), Mode::Entire) => tf("impact.erase-os", &[("path", path), ("os", os)]),
             (None, Mode::Entire) => tf("impact.erase", &[("path", path)]),
-            (Some("Windows"), Mode::Alongside) => format!(
-                "{} {}",
-                tf(
-                    "impact.windows",
-                    &[("size", &capacity(root_bytes + ESP_MIB * MIB))],
-                ),
-                t("impact.boot")
-            ),
-            (_, Mode::Alongside) => tf(
-                "impact.beside",
-                &[("size", &capacity(root_bytes + ESP_MIB * MIB))],
-            ),
+            (Some("Windows"), Mode::Alongside) => tf("impact.windows", &[("size", &size())]),
+            (_, Mode::Alongside) => tf("impact.beside", &[("size", &size())]),
         };
+        if mode == Mode::Alongside && drive.os().is_some() {
+            message = format!("{message} {}", t("impact.boot"));
+        }
+        if erased && let Some(other) = self.loses_boot(drive) {
+            let other = tf(
+                "impact.boot-lost",
+                &[("path", &other.target.path), ("os", "Windows")],
+            );
+            message = format!("{message} {other}");
+        }
         Some(Plan {
             drive,
             mode,
@@ -223,17 +284,12 @@ impl Storage {
             }
             ("phrase" | "phrase-confirm", Some(Value::Secret(secret))) if self.encrypted => {
                 let i = usize::from(action == "phrase-confirm");
-                if secret.as_str().is_empty() {
-                    self.visible[i] = false;
-                }
                 self.phrase[i] = secret;
             }
             ("phrase-reveal" | "phrase-repeat", _) if self.encrypted => {
                 let i = usize::from(action == "phrase-repeat");
-                if !self.phrase[i].as_str().is_empty() {
-                    self.visible[i] = !self.visible[i];
-                    self.focus = Some(PHRASE[i].0.into());
-                }
+                self.visible[i] = !self.visible[i];
+                self.focus = Some(PHRASE[i].0.into());
             }
             _ => {}
         }
@@ -259,12 +315,15 @@ impl Drive {
     }
     /// What the disk boots today, as far as its partitions tell.
     pub fn os(&self) -> Option<&'static str> {
-        let has = |role| self.target.parts.iter().any(|p| p.role == role);
-        if has(PartRole::Windows) {
-            Some("Windows")
-        } else {
-            has(PartRole::Linux).then_some("Linux")
+        match (self.has(PartRole::Windows), self.has(PartRole::Linux)) {
+            (true, true) => Some("Windows + Linux"),
+            (true, false) => Some("Windows"),
+            (false, true) => Some("Linux"),
+            (false, false) => None,
         }
+    }
+    fn has(&self, role: PartRole) -> bool {
+        self.target.parts.iter().any(|p| p.role == role)
     }
     fn free(&self) -> u64 {
         self.target
@@ -570,7 +629,7 @@ impl View<'_> {
                 format!(
                     "{} {}",
                     tf("disk.no-room", &[("size", &size)]),
-                    if d.os() == Some("Windows") {
+                    if d.has(PartRole::Windows) {
                         t("disk.shrink-windows")
                     } else {
                         t("disk.shrink-other")
@@ -781,7 +840,6 @@ impl View<'_> {
                         label: t(label),
                         action,
                         reveal,
-                        filled: !s.phrase[i].as_str().is_empty(),
                         visible: s.visible[i],
                     },
                     width,
@@ -882,25 +940,14 @@ impl View<'_> {
     }
     /// What the chosen method's card has not said: what is lost, or how to reach Windows.
     fn impact(&self, p: &Plan) -> Option<Node> {
-        let (icon, ink, text) = if p.erased {
-            ("nd-dialog-warning", Ink::Warning, p.message.as_str())
-        } else if p.mode == Mode::Alongside && p.drive.os() == Some("Windows") {
-            ("nd-dialog-information", Ink::Secondary, t("impact.boot"))
+        let small = self.look.types.style(Type::Small, Weight::Regular);
+        if p.erased {
+            Some(nk::InlineFeedback::warning("impact", p.message.as_str(), small).into())
+        } else if p.mode == Mode::Alongside && p.drive.os().is_some() {
+            Some(nk::InlineFeedback::info("impact", t("impact.boot"), small).into())
         } else {
-            return None;
-        };
-        Some(
-            nk::Row::new(
-                "impact-row",
-                vec![
-                    nk::Image::new("impact-icon", icon, 18.).ink(ink).into(),
-                    self.text("impact", text).ink(ink).wrap().grow().into(),
-                ],
-            )
-            .gap(Space::S2)
-            .align(Align::Center)
-            .into(),
-        )
+            None
+        }
     }
 }
 /// How many drives stand in a row: as many as fit, in rows as even as they can be (four are
@@ -1071,6 +1118,59 @@ mod tests {
         assert_eq!(row(1500.), [1, 2, 3, 4, 3, 3, 4, 3]);
         assert_eq!(row(500.), [1, 2, 2, 2, 2, 2, 2, 2]);
         assert_eq!(row(300.), [1; 8]);
+    }
+
+    #[test]
+    fn every_system_on_a_disk_is_named_and_the_free_space_decides() {
+        let mut s = Storage {
+            drives: cases(),
+            ..Storage::default()
+        };
+        // 5 GB free beside Windows, Linux and files: only the whole disk, saying what goes.
+        s.act("choose-disk", Some(Value::Index(0)));
+        s.act("alongside", None);
+        assert!(s.plan().is_none(), "nothing is chosen for the person");
+        assert!(matches!(
+            s.drives[0].area(Mode::Alongside),
+            Err(PlanError::TooSmall)
+        ));
+        s.act("whole", None);
+        let message = s.plan().unwrap().message;
+        assert!(message.contains("Windows") && message.contains("Linux"));
+        // With room, every partition stays and Nidara takes the free part alone.
+        s.act("choose-disk", Some(Value::Index(1)));
+        s.act("alongside", None);
+        let plan = s.plan().unwrap();
+        assert!(!plan.erased && plan.message.contains(t("impact.boot")));
+        let end = plan.drive.target.parts.last().unwrap();
+        assert!(plan.start >= end.start + end.bytes);
+        // MBR: the whole disk or nothing. Too small: not offered.
+        s.act("choose-disk", Some(Value::Index(2)));
+        s.act("alongside", None);
+        assert!(s.plan().is_none());
+        s.act("choose-disk", Some(Value::Index(3)));
+        assert_eq!(s.selected, Some(2));
+    }
+
+    #[test]
+    fn erasing_the_boot_partition_of_a_windows_elsewhere_is_said() {
+        let mut s = Storage {
+            drives: cases(),
+            ..Storage::default()
+        };
+        let other = s.drives[4].target.path.clone();
+        for (i, said) in [(0, true), (2, false), (4, false)] {
+            s.act("choose-disk", Some(Value::Index(i)));
+            s.act("whole", None);
+            let message = s.plan().unwrap().message;
+            // A disk's own erase names its own path once.
+            assert_eq!(message.contains(&other) && i != 4, said, "{message}");
+        }
+        s.act("choose-disk", Some(Value::Index(1)));
+        s.act("alongside", None);
+        assert!(!s.plan().unwrap().message.contains(&other));
+        s.act("whole", None);
+        assert!(s.plan().unwrap().message.contains(&other));
     }
 
     #[test]

@@ -1310,7 +1310,8 @@
     "installer.impact.erase-os": "0e315aa3",
     "installer.impact.erase": "70a45246",
     "installer.impact.windows": "3c1c5ce9",
-    "installer.impact.boot": "c8acd009",
+    "installer.impact.boot": "357d3f6e",
+    "installer.impact.boot-lost": "dfffd2e4",
     "installer.impact.beside": "a3f509be",
     "installer.scan.failed": "bea947a3",
     "installer.scan.origin": "a15a413d",
@@ -1446,8 +1447,8 @@
   },
   "locales": {
     "de": {
-      "translated": 1117,
-      "of": 1442,
+      "translated": 1118,
+      "of": 1443,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -1775,23 +1776,17 @@
         "workspace.mode.floating",
         "workspace.mode.tiling"
       ],
-      "stale": [
-        "installer.impact.windows",
-        "installer.region.try-hint"
-      ]
+      "stale": []
     },
     "es": {
-      "translated": 1442,
-      "of": 1442,
+      "translated": 1443,
+      "of": 1443,
       "untranslated": [],
-      "stale": [
-        "installer.impact.windows",
-        "installer.region.try-hint"
-      ]
+      "stale": []
     },
     "fr": {
-      "translated": 1117,
-      "of": 1442,
+      "translated": 1118,
+      "of": 1443,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -2119,14 +2114,11 @@
         "workspace.mode.floating",
         "workspace.mode.tiling"
       ],
-      "stale": [
-        "installer.impact.windows",
-        "installer.region.try-hint"
-      ]
+      "stale": []
     },
     "it": {
-      "translated": 1117,
-      "of": 1442,
+      "translated": 1118,
+      "of": 1443,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -2454,14 +2446,11 @@
         "workspace.mode.floating",
         "workspace.mode.tiling"
       ],
-      "stale": [
-        "installer.impact.windows",
-        "installer.region.try-hint"
-      ]
+      "stale": []
     },
     "ja": {
-      "translated": 1117,
-      "of": 1442,
+      "translated": 1118,
+      "of": 1443,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -2789,14 +2778,11 @@
         "workspace.mode.floating",
         "workspace.mode.tiling"
       ],
-      "stale": [
-        "installer.impact.windows",
-        "installer.region.try-hint"
-      ]
+      "stale": []
     },
     "nl": {
-      "translated": 1117,
-      "of": 1442,
+      "translated": 1118,
+      "of": 1443,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -3124,14 +3110,11 @@
         "workspace.mode.floating",
         "workspace.mode.tiling"
       ],
-      "stale": [
-        "installer.impact.windows",
-        "installer.region.try-hint"
-      ]
+      "stale": []
     },
     "pl": {
-      "translated": 1117,
-      "of": 1442,
+      "translated": 1118,
+      "of": 1443,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -3459,14 +3442,11 @@
         "workspace.mode.floating",
         "workspace.mode.tiling"
       ],
-      "stale": [
-        "installer.impact.windows",
-        "installer.region.try-hint"
-      ]
+      "stale": []
     },
     "pt-BR": {
-      "translated": 1117,
-      "of": 1442,
+      "translated": 1118,
+      "of": 1443,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -3794,14 +3774,11 @@
         "workspace.mode.floating",
         "workspace.mode.tiling"
       ],
-      "stale": [
-        "installer.impact.windows",
-        "installer.region.try-hint"
-      ]
+      "stale": []
     },
     "pt-PT": {
-      "translated": 1117,
-      "of": 1442,
+      "translated": 1118,
+      "of": 1443,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -4129,14 +4106,11 @@
         "workspace.mode.floating",
         "workspace.mode.tiling"
       ],
-      "stale": [
-        "installer.impact.windows",
-        "installer.region.try-hint"
-      ]
+      "stale": []
     },
     "ru": {
-      "translated": 1117,
-      "of": 1442,
+      "translated": 1118,
+      "of": 1443,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -4464,14 +4438,11 @@
         "workspace.mode.floating",
         "workspace.mode.tiling"
       ],
-      "stale": [
-        "installer.impact.windows",
-        "installer.region.try-hint"
-      ]
+      "stale": []
     },
     "zh-CN": {
-      "translated": 1117,
-      "of": 1442,
+      "translated": 1118,
+      "of": 1443,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -4799,10 +4770,7 @@
         "workspace.mode.floating",
         "workspace.mode.tiling"
       ],
-      "stale": [
-        "installer.impact.windows",
-        "installer.region.try-hint"
-      ]
+      "stale": []
     }
   }
 }

@@ -74,65 +74,27 @@ fn derive(secret: &Secret, setting: &CStr) -> Option<Secret> {
     result
 }
 
-/// One row of a pair of secret fields: the entry and the button that shows it.
+/// One row of a pair of secret fields: its name and the entry, with the eye inside.
 pub struct Field<'a> {
     pub key: &'a str,
     pub label: &'a str,
     pub action: &'a str,
     pub reveal: &'a str,
-    pub filled: bool,
     pub visible: bool,
 }
 pub fn field(look: &nk::WindowStyle, f: Field, width: f64) -> nk::Node {
-    let key = f.reveal;
-    let hint = tf(
-        if f.visible { "hide" } else { "show" },
-        &[("label", f.label)],
-    );
-    let eye = nk::Button::with_child(
-        key,
-        &hint,
-        key,
-        nk::Row::new(
-            format!("{key}/face"),
-            vec![
-                nk::Image::new(
-                    format!("{key}/icon"),
-                    if f.visible {
-                        "nd-view-conceal"
-                    } else {
-                        "nd-view-reveal"
-                    },
-                    16.,
-                )
-                .into(),
-            ],
-        )
-        .align(nk::Align::Center)
-        .justify(nk::Justify::Center),
-    )
-    .width(34.)
-    .height(34.)
-    .enabled(f.filled)
-    .tooltip(hint);
-    let controls = nk::Row::new(
-        format!("{key}/controls"),
-        vec![
-            nk::PasswordEntry::new(f.key, f.label, f.action)
-                .revealed(f.visible)
-                .width(width - 196.)
-                .into(),
-            eye.into(),
-        ],
-    )
-    .align(nk::Align::Center)
-    .gap(nk::Space::S1);
+    let label = [("label", f.label)];
     nk::ListRow::new(
-        format!("{key}/row"),
+        format!("{}/row", f.reveal),
         f.label,
         look.types.style(nk::Type::Body, nk::Weight::Regular),
     )
-    .trailing(controls)
+    .trailing(
+        nk::PasswordEntry::new(f.key, f.label, f.action)
+            .peek(tf("show", &label), tf("hide", &label), f.reveal)
+            .revealed(f.visible)
+            .width(width - 158.),
+    )
     .into()
 }
 

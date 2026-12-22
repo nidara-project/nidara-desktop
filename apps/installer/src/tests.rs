@@ -311,6 +311,12 @@ fn erase_requires_a_separate_confirmation_on_every_route() {
         for action in ["run", SidebarLayout::FORWARD, "next"] {
             m.act(action, None, now);
             assert_eq!(m.review, Review::Confirm);
+            let alert = crate::summary::question(&m).unwrap();
+            let [cancel, erase] = &alert.buttons[..] else {
+                panic!("two answers")
+            };
+            assert!(cancel.cancel && !cancel.destructive);
+            assert!(erase.id == "confirm-erase" && erase.destructive && !erase.default);
             for other in ["next", "run", SidebarLayout::FORWARD, "disk", "details"] {
                 m.act(other, None, now);
                 assert_eq!(m.step, Step::Summary);

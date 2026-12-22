@@ -91,6 +91,21 @@ impl WindowModel for Installer {
         self.reset_scroll |= old != (self.model.step, self.model.review);
         true
     }
+    fn alert(&self) -> Option<(nk::Key, nk::assemblies::Alert)> {
+        (self.model.review == model::Review::Confirm)
+            .then(|| summary::question(&self.model))
+            .flatten()
+            .map(|alert| ("continue".into(), alert))
+    }
+    fn answered(&mut self, answer: nk::assemblies::DialogAnswer) {
+        let action = match answer {
+            nk::assemblies::DialogAnswer::Button(id) => id,
+            nk::assemblies::DialogAnswer::Cancel => "cancel-erase".into(),
+        };
+        let step = self.model.step;
+        self.model.act(&action, None, Instant::now());
+        self.reset_scroll |= step != self.model.step;
+    }
     fn update_window(&mut self, host: &mut Window, size: (u32, u32), reduced: bool) -> bool {
         let now = Instant::now();
         let m = &mut self.model;

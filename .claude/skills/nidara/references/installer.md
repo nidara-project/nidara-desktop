@@ -174,15 +174,17 @@ temporary files in /run for archinstall and answers with one event per line: `di
 -p nidara-installer --lib dump_requests` writes real requests to feed to the helper's `validate`.
 
 Edit actions return directly to Summary after validation. Review::Confirm gates
-destructive choices including keyboard navigation. During real execution,
+destructive choices including keyboard navigation; its question is a kit `Alert` over the
+window (`summary::question`, `WindowModel::alert`), never a page. During real execution,
 backend.rs receives phase events and times them. Success requires completion
 and a clean exit. A failure can be retried from the same screen: the helper unmounts what it left
 and the disk is read again. No automatic reboot.
 The 32-second simulation and its error examples are design fixtures.
 
 Build the interactive preview with
-`cd toolkit && cargo build --release --locked -p nidara-installer`. The preview (never the live
-installer) reads NIDARA_INSTALLER_SIZE=1800x960, NIDARA_INSTALLER_DISKS=6 and
+`cd toolkit && cargo build --release --locked -p nidara-installer` and open it with
+`scripts/dev/preview-installer.sh`. The preview (never the live
+installer) reads NIDARA_INSTALLER_SIZE=1800x960, NIDARA_INSTALLER_DISKS=8 (every case a disk can be in) and
 NIDARA_INSTALLER_OFFLINE=1 (as if there were no network), to look at a page in other conditions.
 Always measure map interactions with optimizations enabled. CPU path rendering
 in debug builds can take hundreds of milliseconds per frame.
