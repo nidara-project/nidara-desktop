@@ -115,8 +115,8 @@ pub(crate) use level_bar::Level;
 pub use level_bar::{LevelBar, LevelMarks};
 pub use link::Link;
 pub use map::{
-    MapArea, MapFrame, MapLabels, MapMarker, MapMove, MapPlace, MapShape, MapShapes, MapTool,
-    MapTools, MapView,
+    MapArea, MapBack, MapFrame, MapLabels, MapMarker, MapMove, MapPlace, MapShape, MapShapes,
+    MapTool, MapTools, MapView,
 };
 pub use painted::{DrawingAreaFrame, DrawingInput, Painted, Painter};
 pub use paned::Divider;

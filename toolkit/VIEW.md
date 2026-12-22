@@ -3143,13 +3143,17 @@ with a click. Offline and without tiles. The gallery's Map page shows it.
   map's own size.
 - **What the map keeps**: where it looks once the person moves it. It glides to a new
   `look_at`, and back to the same one when `request` changes. No timer or event queue in the app.
+  `.back(text, name)` gives the person that way back: a button in the lower corner saying what
+  is chosen. The names keep clear of it, as they do of the other buttons, so an app never lays a
+  control of its own over the map.
 - **Choosing** reports the action with `Value::Place(MapPlace)`: the area, and the longitude and
   latitude of the click, for an app that tells apart two places of one area. The sea reports
-  nothing. An island smaller than ten pixels is taken from beside it.
+  nothing. `MapShapes::mainland(longitude, latitude)` says whether that is the area's largest
+  piece, for an app that answers differently on its islands. An island smaller than ten pixels is taken from beside it.
 - **Pointer.** A drag past three pixels moves it; the wheel zooms round the pointer and, at
   either end of the zoom, scrolls the page again.
-- **Keyboard.** One Tab stop. The arrows move it, + and − zoom, Home shows the whole world, and
-  Enter chooses what is under the cross, which shows at the middle while the keyboard has it.
+- **Keyboard.** One Tab stop. The arrows move it, + and − zoom, Home shows the whole world, End goes
+  back to `look_at` (with `.back()`), and Enter chooses what is under the cross, which shows at the middle while the keyboard has it.
 - **Readers** hear an image that takes the focus, described by the app's `.description()` and,
   focused, by the name of the area under the cross; and the three buttons, named by
   `MapLabels`. A map is not the only way to choose: give the same choice in a list too.
@@ -3174,6 +3178,7 @@ of a whole. Read only. The gallery shows it under Waiting and levels.
   the others in use, `Warning`, `Danger`, `Success`, and `Free`, which is hatched.
 - **A tiny part stays visible**: none is drawn under `capacity.minPart`, and the rest give up
   that room in proportion. The bar is therefore not a ruler; the details carry the numbers.
-- `.legend()` names each part under the bar beside its dot. An app with a table of its own uses
+- `.legend()` names each part under the bar beside its dot, but one marked
+  `CapacityPart::unlisted()`, which is only drawn and said. An app with a table of its own uses
   `CapacityBar::dot(key, ink)` in its rows. `.thickness(px)` fits it to its place.
 - **A reader** hears one image, its name and every part in words, legend or not.

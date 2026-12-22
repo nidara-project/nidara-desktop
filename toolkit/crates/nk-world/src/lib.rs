@@ -53,6 +53,9 @@ mod tests {
         ] {
             assert_eq!(world.at(at.0, at.1), code, "{name}");
         }
+        assert!(world.mainland(-3.7, 40.4));
+        assert!(!world.mainland(-15.6, 27.95), "an island");
+        assert!(!world.mainland(-35., 35.), "the sea");
     }
 
     #[test]

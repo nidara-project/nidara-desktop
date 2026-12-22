@@ -1361,6 +1361,7 @@ impl Map {
                     markers: vec![],
                     look: MapView::WORLD,
                     request: 0,
+                    back: None,
                 },
             }),
         ))
@@ -1401,6 +1402,16 @@ impl Map {
         self.edit(|m| {
             m.area.look = view;
             m.area.request = request;
+        })
+    }
+    /// A button in the lower corner that goes back to where [Map::look_at] looks: `text` is
+    /// what it says (the chosen place), `name` what it does.
+    pub fn back(self, text: impl Into<String>, name: impl Into<String>) -> Self {
+        self.edit(|m| {
+            m.area.back = Some(crate::components::MapBack {
+                text: text.into(),
+                name: name.into(),
+            })
         })
     }
     /// What a reader is told after its name: what is chosen, how it is moved.
