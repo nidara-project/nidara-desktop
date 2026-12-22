@@ -170,10 +170,7 @@ pub fn view(look: &WindowStyle, m: &Model, mark: &nk_icons::Icon) -> Vec<Node> {
     .align(Align::Center);
     let distribution = nk::Column::new(
         "distribution",
-        vec![
-            disk::allocation(look, &m.storage, compact, &plan),
-            impact.into(),
-        ],
+        vec![disk::allocation(compact, &plan), impact.into()],
     )
     .gap(if compact { Space::S2 } else { Space::S3 })
     .margin_resolved(0., 16., 12., 16.);

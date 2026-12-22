@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Navigation and inventory state.
 use super::{
-    atlas::Atlas,
     i18n::{self, LANGUAGES},
     location::Detection,
     region::*,
@@ -58,7 +57,8 @@ pub struct Model {
     pub zone: usize,
     pub compact: bool,
     pub room: super::room::Room,
-    pub atlas: Atlas,
+    /// How often the map was asked to look at the chosen place.
+    pub look: u64,
     pub online: bool,
     pub detection: Detection,
     pub keyboard: usize,
@@ -269,7 +269,6 @@ impl Model {
     }
     fn enter(&mut self, step: Step, now: Instant) {
         self.review = Review::Overview;
-        self.atlas.reset();
         self.detection = Detection::Idle;
         self.account.visible = [false; 2];
         self.storage.visible = [false; 2];
@@ -293,7 +292,7 @@ impl Model {
         self.locate(country, zone);
     }
     fn locate(&mut self, country: usize, zone: usize) {
-        self.atlas.center((country, zone), self.reduced);
+        self.look += 1;
         self.detection = Detection::Idle;
         self.region = country;
         self.zone = zone;
@@ -370,8 +369,10 @@ impl Model {
                     self.review = Review::Editing;
                 }
             }
-            (key @ ("world" | "closer" | "farther" | "center"), _) if self.step == Region => {
-                self.atlas.tool(key, (self.region, self.zone), self.reduced)
+            ("map-place", Some(Value::Place(at))) if self.step == Region => {
+                if let Some((country, zone)) = proposed(&at) {
+                    self.select_location(country, zone);
+                }
             }
             ("detect", _) if self.step == Region && self.online => {
                 self.detection = Detection::Waiting
@@ -394,7 +395,8 @@ impl Model {
             ) if self.step == Run => self.installation.act(key, v, now),
             ("language", Some(Value::Index(n))) if n < LANGUAGES.len() => self.speak(n),
             ("choose-region", Some(Value::Index(n))) if n < COUNTRIES.len() => {
-                self.select_location(places().countries[n], 0)
+                let (country, zone) = proposed_in(places().countries[n]);
+                self.select_location(country, zone)
             }
             ("choose-zone", Some(Value::Index(n))) if n < COUNTRIES[self.region].zones.len() => {
                 self.detection = Detection::Idle;

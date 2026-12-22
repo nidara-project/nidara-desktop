@@ -924,7 +924,6 @@
     "installer.map.farther": "Verkleinern",
     "installer.map.world": "Ganze Welt zeigen",
     "installer.map.center": "Auswahl zentrieren",
-    "installer.map.ocean": "Nordatlantik",
     "installer.disk.title": "Installationsdatenträger",
     "installer.disk.hint": "Wähle ein Laufwerk und sieh dir an, wie es nach der Installation von Nidara aussehen würde.",
     "installer.disk.loading": "Laufwerke und Grafikkarten werden gesucht …",

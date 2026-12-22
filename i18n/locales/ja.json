@@ -924,7 +924,6 @@
     "installer.map.farther": "縮小",
     "installer.map.world": "世界を表示",
     "installer.map.center": "選択した場所を中央に表示",
-    "installer.map.ocean": "北大西洋",
     "installer.disk.title": "インストール先のディスク",
     "installer.disk.hint": "ドライブを選び、Nidara のインストール後の状態を確認してください。",
     "installer.disk.loading": "ドライブとグラフィックカードを検索中…",

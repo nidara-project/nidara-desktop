@@ -336,14 +336,14 @@ impl Slice {
             Part::Nidara => "Nidara",
         }
     }
-    fn color(&self, look: &WindowStyle) -> nk_render::Color {
-        let ink = look.tokens.look;
+    fn ink(&self) -> nk::CapacityInk {
+        use nk::CapacityInk::*;
         match self.part {
-            Part::Existing(PartRole::Efi) | Part::Boot => ink.warning,
-            Part::Existing(PartRole::Recovery) => ink.danger,
-            Part::Existing(_) => ink.secondary.with_alpha(0.68),
-            Part::Free => ink.disabled,
-            Part::Nidara => ink.accent,
+            Part::Existing(PartRole::Efi) | Part::Boot => Warning,
+            Part::Existing(PartRole::Recovery) => Danger,
+            Part::Existing(_) => Neutral,
+            Part::Free => Free,
+            Part::Nidara => Accent,
         }
     }
     fn format(&self) -> &str {
@@ -419,56 +419,19 @@ fn slices(d: &Drive, after: Option<&Plan>) -> Vec<Slice> {
     parts
 }
 
-fn bar(look: &WindowStyle, key: &str, parts: &[Slice], height: f64) -> Node {
-    let spans: Vec<_> = parts
+fn bar(key: &str, parts: &[Slice], height: f64) -> nk::CapacityBar {
+    let parts = parts
         .iter()
-        .map(|p| (p.bytes as f64, p.color(look), p.part == Part::Free))
-        .collect();
-    let total = spans.iter().map(|p| p.0).sum::<f64>().max(1.);
-    nk::DrawingArea::painted(key, "", (1., height), move |canvas, f| {
-        let [x, y, w, h] = f.rect();
-        let rect = |start: f64, width: f64| nk_text::Rect {
-            x: start as f32,
-            y: y as f32,
-            width: width as f32,
-            height: h as f32,
-        };
-        canvas.clip_rounded_rect(rect(x, w), h.min(16.) / 2.);
-        let min = if h <= 10. { 2. } else { 5. };
-        let mut start = x;
-        // Reserve a few pixels for tiny EFI and recovery slices.
-        let sum = spans
-            .iter()
-            .map(|(n, _, _)| (w * n / total).max(min))
-            .sum::<f64>();
-        for &(n, color, free) in &spans {
-            let width = w * (w * n / total).max(min) / sum;
-            let bounds = rect(start, (width - 1.).max(0.));
-            canvas.rect(bounds, color);
-            if free && h > 10. {
-                canvas.clip(bounds);
-                let mut a = start;
-                while a < start + width + h {
-                    canvas.polyline(
-                        &[(a - h / 2., y + h), (a, y)],
-                        1.5,
-                        f.ink.primary.with_alpha(0.11),
-                    );
-                    a += 7.;
-                }
-                canvas.pop_clip();
+        .map(|p| {
+            let part =
+                nk::CapacityPart::new(p.name(), p.bytes as f64, p.ink()).detail(capacity(p.bytes));
+            match p.part {
+                Part::Boot | Part::Existing(PartRole::Efi | PartRole::Recovery) => part.unlisted(),
+                _ => part,
             }
-            start += width;
-        }
-        canvas.pop_clip();
-    })
-    .into()
-}
-fn dot(key: &str, color: nk_render::Color) -> Node {
-    nk::DrawingArea::painted(key, "", (10., 10.), move |c, f| {
-        c.dot((f.origin.0 + 5., f.origin.1 + 5.), 9., color)
-    })
-    .into()
+        })
+        .collect();
+    nk::CapacityBar::new(key, t("step.disk"), parts).thickness(height)
 }
 
 struct View<'a> {
@@ -545,7 +508,7 @@ impl View<'_> {
         .gap(gap);
         let mut children = vec![row.into()];
         if full {
-            children.push(bar(self.look, &k("mini"), &slices(d, None), 8.));
+            children.push(bar(&k("mini"), &slices(d, None), 8.).into());
             children.push(
                 self.text(&k("os"), &status)
                     .ink(Ink::Secondary)
@@ -665,13 +628,13 @@ impl View<'_> {
             )
             .align(Align::Center)
             .into(),
-            bar(self.look, &k("bar"), &parts, if large { 36. } else { 20. }),
+            bar(&k("bar"), &parts, if large { 36. } else { 20. }).into(),
         ];
         let mut rows = vec![];
         for (i, p) in parts.iter().enumerate() {
             let name = |s: &str| k(&format!("{i}/{s}"));
             let mut cells = vec![
-                dot(&name("dot"), p.color(self.look)),
+                nk::CapacityBar::dot(name("dot"), p.ink()),
                 self.text(&name("label"), p.name()).into(),
             ];
             if large && self.room.width() >= 1400. && !p.path.is_empty() {
@@ -1029,58 +992,11 @@ pub fn view(look: &WindowStyle, storage: &Storage, room: Room, keymap: &str) -> 
     body
 }
 
-pub fn allocation(look: &WindowStyle, storage: &Storage, compact: bool, plan: &Plan) -> Node {
-    let d = plan.drive;
-    let parts = slices(d, Some(plan));
-    let v = View {
-        look,
-        storage,
-        room: Room::default(),
-        keymap: "",
-    };
-    let labels = parts
-        .iter()
-        .enumerate()
-        .filter(|(_, p)| {
-            !matches!(
-                p.part,
-                Part::Boot | Part::Existing(PartRole::Efi | PartRole::Recovery)
-            )
-        })
-        .map(|(i, p)| {
-            nk::Row::new(
-                format!("legend/{i}"),
-                vec![
-                    dot(&format!("dot/{i}"), p.color(look)),
-                    v.text(
-                        &format!("slice/{i}"),
-                        &format!("{} · {}", p.name(), capacity(p.bytes)),
-                    )
-                    .ink(Ink::Secondary)
-                    .into(),
-                ],
-            )
-            .align(Align::Center)
-            .gap(Space::S1)
-            .into()
-        })
-        .collect();
-    nk::Column::new(
-        "allocation",
-        vec![
-            bar(
-                look,
-                "allocation/track",
-                &parts,
-                if compact { 8. } else { 10. },
-            ),
-            nk::Row::new("allocation/legend", labels)
-                .gap(Space::S3)
-                .into(),
-        ],
-    )
-    .gap(Space::S1)
-    .into()
+pub fn allocation(compact: bool, plan: &Plan) -> Node {
+    let parts = slices(plan.drive, Some(plan));
+    bar("allocation", &parts, if compact { 8. } else { 10. })
+        .legend()
+        .into()
 }
 
 #[cfg(test)]

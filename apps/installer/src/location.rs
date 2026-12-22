@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! NetworkManager's cached connectivity is local. Only a button press starts GeoIP.
 use super::{
-    atlas::Place,
     model::{Model, Step},
-    region::find,
+    region::{Place, find},
 };
 use std::{
     process::Command,

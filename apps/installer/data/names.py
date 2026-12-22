@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Refresh names/<locale>.tsv: what the region page calls countries, zones and keyboards.
 
-Run after generate.py or keyboards.py. Countries come from Node's Intl, zone cities from ICU
+Run after zones.py or keyboards.py. Countries come from Node's Intl, zone cities from ICU
 (both CLDR) and keyboards from xkeyboard-config's own translations, so nobody translates them by
 hand. Needs node, g++ and icu. Each file lists countries (c) and layouts (k) in the order its
 language sorts them; a layout's variants (v) follow it in the order of keyboards.tsv.

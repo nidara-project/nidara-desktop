@@ -924,7 +924,6 @@
     "installer.map.farther": "缩小",
     "installer.map.world": "显示全球",
     "installer.map.center": "居中所选位置",
-    "installer.map.ocean": "北大西洋",
     "installer.disk.title": "安装磁盘",
     "installer.disk.hint": "选择一个驱动器，并查看安装 Nidara 后的分区情况。",
     "installer.disk.loading": "正在查找驱动器和显卡…",

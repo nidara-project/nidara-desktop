@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 use super::i18n::{t, tf};
 use super::region::*;
-use super::{atlas, location::Detection, model::*};
+use super::{location::Detection, model::*};
 use nk::{Ink, Node, Padding, Space, Type, Weight, WindowContent, WindowStyle, prelude::*};
 
 /// Where a list in the language's own order shows a choice.
@@ -79,7 +79,7 @@ impl Page<'_> {
                     line = vec![
                         label(
                             "suggestion",
-                            &tf("region.suggestion", &[("place", &atlas::name(p))]),
+                            &tf("region.suggestion", &[("place", &name(p))]),
                         )
                         .wrap()
                         .grow()
@@ -96,6 +96,27 @@ impl Page<'_> {
             .align(nk::Align::Center)
             .gap(Space::S3)
             .padding(Padding::symmetric(Space::S1, Space::S3))
+            .into()
+    }
+    /// The map, and in its corner the chosen country with its time.
+    fn map(&self) -> Node {
+        let m = self.model;
+        let place = (m.region, m.zone);
+        // The extra height goes primarily to the map. Leave room for the chrome, the heading,
+        // the two panels and their spacing.
+        let (h, room) = (m.room.height(), m.room);
+        let reserved = if room.wide() {
+            401. + ((h - 680.) * 0.30).clamp(0., 120.)
+        } else {
+            575.
+        };
+        let now = zone(place).time(jiff::Timestamp::now());
+        map(place, m.look)
+            .back(
+                format!("{}   ·   {now}", COUNTRIES[place.0].name()),
+                t("map.center"),
+            )
+            .height((h - reserved).max(190.))
             .into()
     }
     fn region(&self) -> Vec<Node> {
@@ -116,7 +137,7 @@ impl Page<'_> {
             .padding(Padding::symmetric(
                 if m.compact {
                     Space::S1
-                } else if m.atlas.large() {
+                } else if m.room.large() {
                     Space::S3
                 } else {
                     Space::S2
@@ -130,8 +151,8 @@ impl Page<'_> {
                 id,
                 title,
                 nk::DropDown::new(id, title, id, items, selected)
-                    .width(if m.atlas.wide() {
-                        ((m.atlas.room.0 - 2. * m.atlas.padding()) * 0.26).clamp(151., 410.)
+                    .width(if m.room.wide() {
+                        ((m.room.width() - 2. * m.room.padding()) * 0.26).clamp(151., 410.)
                     } else {
                         170.
                     })
@@ -143,7 +164,7 @@ impl Page<'_> {
         if m.online {
             head.push(self.detection());
         }
-        let header: Node = if m.atlas.wide() {
+        let header: Node = if m.room.wide() {
             nk::Row::new("region-intro", head)
                 .align(nk::Align::Center)
                 .gap(Space::S2)
@@ -221,15 +242,11 @@ impl Page<'_> {
             ),
             self.section("input", t("region.keyboard"), keyboard),
         ];
-        let gap = if m.atlas.large() {
-            Space::S8
-        } else {
-            Space::S5
-        };
+        let gap = if m.room.large() { Space::S8 } else { Space::S5 };
         let half = m
             .room
-            .column(2, m.atlas.padding(), self.look.tokens.spacing.px(gap));
-        let settings: Node = if m.atlas.wide() {
+            .column(2, m.room.padding(), self.look.tokens.spacing.px(gap));
+        let settings: Node = if m.room.wide() {
             nk::Row::new(
                 "regional-settings",
                 sections
@@ -249,11 +266,7 @@ impl Page<'_> {
                 .gap(Space::S3)
                 .into()
         };
-        vec![
-            header,
-            m.atlas.view(self.look, (m.region, m.zone)),
-            settings,
-        ]
+        vec![header, self.map(), settings]
     }
 }
 
@@ -451,9 +464,9 @@ impl Page<'_> {
             let top = if room.large() { 38. } else { 12. };
             body.gap(room.gap()).margin_resolved(top, pad, 10., pad)
         } else if model.step == Region {
-            let pad = model.atlas.padding();
-            let top = if model.atlas.large() { 42. } else { 14. };
-            body.gap(if model.atlas.large() {
+            let pad = model.room.padding();
+            let top = if model.room.large() { 42. } else { 14. };
+            body.gap(if model.room.large() {
                 Space::S8
             } else {
                 Space::S4

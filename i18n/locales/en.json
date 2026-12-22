@@ -1249,7 +1249,6 @@
     "installer.map.farther": "Zoom out",
     "installer.map.world": "Show the world",
     "installer.map.center": "Center selection",
-    "installer.map.ocean": "North Atlantic",
     "installer.disk.title": "Installation disk",
     "installer.disk.hint": "Choose a drive and check how it would look after installing Nidara.",
     "installer.disk.loading": "Looking for drives and graphics cards…",

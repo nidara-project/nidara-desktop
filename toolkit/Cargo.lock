@@ -1293,6 +1293,7 @@ dependencies = [
  "nk-platform",
  "nk-render",
  "nk-text",
+ "nk-world",
  "serde",
  "serde_json",
  "unicode-segmentation",

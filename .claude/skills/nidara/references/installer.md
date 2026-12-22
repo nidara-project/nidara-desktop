@@ -64,9 +64,10 @@ in German and Russian (the widest) before calling a layout done: `LANG=de_DE.UTF
 **Region.** It uses the available page width after the
 sidebar. Below 730 logical pixels the two groups stack. Keep the dropdowns
 as the complete IANA picker, including small territories absent from the map.
-The panoramic map in atlas.rs paints and picks the same Natural Earth 1:50m
-rings. Regenerate countries.txt and zones.tsv with apps/installer/data/generate.py
-and the admin-0 countries GeoJSON, then names.py. Local time uses Jiff with system tzdata.
+The map is the kit's (`nk::Map`, VIEW.md §43) over the countries of `nk-world`; the page only
+says what is chosen and where to look. `region::proposed` turns a click into a country and a zone:
+the nearest reference city, islands and exclaves left out on the mainland (`main_zone` answers the list). Refresh zones.tsv
+with apps/installer/data/zones.py, then names.py. Local time uses Jiff with system tzdata.
 On the live medium the chosen keyboard is applied to the session at once
 (`backend::keyboard` replaces only `[input.keyboard]` in the live user's `hyalo.toml`, which Hyalo
 rereads; nidara-iso's `nidara-live-setup` keeps the idle lock off in that same file): the passwords are typed

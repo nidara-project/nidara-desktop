@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Safe preview by default. Only the ISO's own build, on a running medium, can install.
 mod account;
-mod atlas;
 mod backend;
 mod credentials;
 mod disk;
@@ -128,18 +127,9 @@ impl WindowModel for Installer {
         } else {
             0.
         };
-        let room = (w - sidebar, size.1 as f64);
-        let next = room::Room::new(room);
+        let next = room::Room::new((w - sidebar, size.1 as f64));
         changed |= next != m.room;
         m.room = next;
-        if m.step == Step::Region {
-            let (dirty, choice) = m.atlas.update(room, (m.region, m.zone), now, reduced);
-            changed |= dirty;
-            if let Some((country, zone)) = choice {
-                m.select_location(country, zone);
-                changed = true;
-            }
-        }
         if !m.live {
             changed |= self.location.update(m, now);
         }
@@ -147,7 +137,7 @@ impl WindowModel for Installer {
     }
     fn poll_interval_ms(&self) -> u32 {
         let m = &self.model;
-        if m.logo < 1. || m.atlas.animating() {
+        if m.logo < 1. {
             16
         } else if m.step == Step::Run
             && (m.installation.running() || m.job.as_ref().is_some_and(backend::Job::running))
