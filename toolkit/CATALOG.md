@@ -150,7 +150,7 @@ accelerators, anchored content and the tooltip remain catalogue targets.
 
 | Nidara Kit | GTK4 | AppKit | AT-SPI role | Agent view (proposal) | Glass | Phase |
 |---|---|---|---|---|---|---|
-| Task progress **(proposal)** | [Gtk.ProgressBar]; determinate/activity modes | [NSProgressIndicator]; determinate/indeterminate modes and styles | `PROGRESS_BAR`, value/busy state as applicable | Read progress: `none`; cancellation is a separate command with its own effect | no | 1 |
+| `nk::ProgressIndicator` (task progress, determinate; VIEW.md §35) | [Gtk.ProgressBar]; determinate/activity modes | [NSProgressIndicator]; determinate/indeterminate modes and styles | `PROGRESS_BAR`, value/busy state as applicable | Read progress: `none`; cancellation is a separate command with its own effect | no | 1 |
 | Busy signal **(proposal)** | [Gtk.Spinner]; indeterminate activity | Indeterminate [NSProgressIndicator]; not a separate spinner class | `PROGRESS_BAR`, indeterminate/busy state | Read busy state: `none`; no agent start/stop animation action | no | 1 |
 | `nk::LevelBar` (level display; VIEW.md §35) | [Gtk.LevelBar]; level, not editable range | [NSLevelIndicator]; read-only level feedback | `LEVEL_BAR`, value/range | Read level: `none` | no | later |
 | `nk::Badge` (status badge) | [Gtk.Label] composition; no dedicated badge class in this mapping | Noneditable [NSTextField] composition; no dedicated badge class in this mapping | its text a `LABEL` where it stands; part of the row's name in an activatable row | Read status: `none`; no default action | no | 1 |

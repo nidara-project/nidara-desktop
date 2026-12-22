@@ -216,7 +216,11 @@ impl WindowChromeStyle {
         controls: Option<ControlsLayout>,
         title: Node,
     ) -> Node {
-        let (start, end) = self.band_span(size, controls);
+        let (mut start, end) = self.band_span(size, controls);
+        if start <= self.inset {
+            // Nothing before it in the band: where the content of a card at the inset starts.
+            start += self.title_gap;
+        }
         self.band_base(size.0)
             .layer_at(start, 0., self.title_row(title, start, end))
     }

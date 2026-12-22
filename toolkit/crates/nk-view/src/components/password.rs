@@ -424,7 +424,8 @@ impl Component for PasswordEntry {
     }
 }
 
-/// A password field with its submit button inside it, at its end: the pointer's way to do
+/// A password field with buttons inside it, at its end: one that shows or hides its
+/// characters, one that submits it, or both. The submit button is the pointer's way to do
 /// what Enter does (#1195: "Unlock" on the lock screen, "Log in" on the login screen). The
 /// field reports `changed` with the secret, as `PasswordEntry`; the button reports `submit`.
 /// Enter itself is the host's, as for every single-line field.
@@ -433,7 +434,8 @@ pub struct PasswordSubmit {
     pub name: String,
     pub changed: String,
     pub submit_label: String,
-    pub submit: String,
+    /// Its submit button's action. None: it has no such button.
+    pub submit: Option<String>,
     pub disabled: bool,
     /// A button before the submit one that shows or hides the characters (GTK's
     /// `show-peek-icon`): its action, and its names for readers while they are hidden and
@@ -504,19 +506,22 @@ impl Component for PasswordSubmit {
             }
             peek
         });
-        let mut submit = Node::control(
-            cx.key("submit"),
-            self.submit_label.clone(),
-            self.submit.clone(),
-            Node::spacer(cx.key("submit/body")),
-        )
-        .enabled(!self.disabled);
-        if let Kind::Control(c) = &mut submit.kind {
-            c.part = Some(Box::new(Part::SubmitButton(SubmitButton::default())));
-        }
-        let children = std::iter::once(input).chain(peek).chain([submit]).collect();
+        let submit = self.submit.as_ref().map(|action| {
+            let mut submit = Node::control(
+                cx.key("submit"),
+                self.submit_label.clone(),
+                action.clone(),
+                Node::spacer(cx.key("submit/body")),
+            )
+            .enabled(!self.disabled);
+            if let Kind::Control(c) = &mut submit.kind {
+                c.part = Some(Box::new(Part::SubmitButton(SubmitButton::default())));
+            }
+            submit
+        });
+        let children = std::iter::once(input).chain(peek).chain(submit).collect();
         let t = &cx.look.tokens.entry;
-        // The button sits at the end, as close to the edge as Search's clear button.
+        // The last button sits at the end, as close to the edge as Search's clear button.
         Node::row(cx.key("body"), children)
             .align(crate::Align::Center)
             .down(crate::Align::Center)

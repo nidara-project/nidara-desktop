@@ -90,6 +90,24 @@ fn a_level_bar_fills_its_share_and_a_reader_hears_its_value() {
 }
 
 #[test]
+fn a_reader_hears_progress_with_its_share() {
+    let mut s = lay(&Node::column(
+        "page",
+        vec![
+            crate::ProgressIndicator::new("copy", 0.4)
+                .name("Copying")
+                .into(),
+        ],
+    ));
+    let tree = tree(&mut s);
+    assert!(said(&tree, nk_a11y::Role::LevelBar).is_empty());
+    let bars = said(&tree, nk_a11y::Role::ProgressBar);
+    assert_eq!(bars.len(), 1);
+    assert_eq!(bars[0].name, "Copying");
+    assert_eq!(bars[0].value.as_ref().unwrap().text, "40%");
+}
+
+#[test]
 fn a_level_turns_warning_then_critical_past_its_marks_either_way() {
     use crate::components::{LevelBar, LevelMarks};
     let bar = |value, high| LevelBar {
@@ -103,6 +121,7 @@ fn a_level_turns_warning_then_critical_past_its_marks_either_way() {
         }),
         name: None,
         text: None,
+        progress: false,
     };
     use crate::components::Level;
     assert_eq!(bar(50., false).level(), Level::Normal);

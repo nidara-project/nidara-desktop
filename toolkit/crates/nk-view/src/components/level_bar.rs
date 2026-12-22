@@ -27,6 +27,9 @@ pub struct LevelBar {
     pub name: Option<String>,
     /// What a reader hears as its value; by default its share of the range, in percent.
     pub text: Option<String>,
+    /// How far a task has come (`nk::ProgressIndicator`): its fill is the accent.
+    #[serde(default)]
+    pub progress: bool,
 }
 
 /// Which fill a level takes.
@@ -82,7 +85,11 @@ impl Component for LevelBar {
         self.name.as_deref()
     }
     fn role(&self) -> Option<nk_a11y::Role> {
-        Some(nk_a11y::Role::LevelBar)
+        Some(if self.progress {
+            nk_a11y::Role::ProgressBar
+        } else {
+            nk_a11y::Role::LevelBar
+        })
     }
     fn semantics(&self, _cx: &Read<'_>, n: &mut nk_a11y::Node, _: &mut Vec<SemanticChild>) {
         let text = self
@@ -107,6 +114,7 @@ impl Component for LevelBar {
         let bar = [r[0], r[1] + (r[3] - thick) / 2., r[2], thick];
         let radius = thick / 2.;
         let fill = match self.level() {
+            Level::Normal if self.progress => cx.look.tokens.look.accent,
             Level::Normal => t.level,
             Level::Warning => t.level_warning,
             Level::Critical => t.level_critical,

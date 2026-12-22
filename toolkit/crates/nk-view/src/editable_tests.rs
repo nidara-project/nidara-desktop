@@ -931,6 +931,36 @@ fn a_password_with_a_submit_button_reports_the_secret_and_the_submit() {
     );
 }
 
+/// The eye alone, in either state: inside the field, at its end, with no submit button.
+#[test]
+fn a_password_with_only_an_eye_has_it_inside_and_no_submit() {
+    for (revealed, name) in [(false, "Show"), (true, "Hide")] {
+        let mut state = ViewState::new(100);
+        let field: Node = crate::PasswordEntry::new("pass", "Password", "changed")
+            .placeholder("Password")
+            .peek("Show", "Hide", "reveal")
+            .revealed(revealed)
+            .into();
+        lay(&mut state, &field, 260.);
+        let field = state.rect(&"pass".into()).unwrap();
+        let eye = state.rect(&"pass/peek".into()).unwrap();
+        assert!(state.rect(&"pass/submit".into()).is_none());
+        assert!(eye[0] > field[0] + field[2] / 2. && eye[0] + eye[2] <= field[0] + field[2]);
+        assert!(eye[1] >= field[1] && eye[1] + eye[3] <= field[1] + field[3]);
+        state.pointer_motion(eye[0] + eye[2] / 2., eye[1] + eye[3] / 2.);
+        assert!(state.button(true, Instant::now()).is_none());
+        let pressed = state.button(false, Instant::now()).unwrap();
+        assert_eq!(pressed.action, "reveal");
+        assert!(pressed.value.is_none());
+        let tree = tree(&mut state);
+        assert!(
+            tree.nodes
+                .values()
+                .any(|n| n.name == name && n.role == nk_a11y::Role::Button)
+        );
+    }
+}
+
 fn document(text: &str) -> ViewState {
     let mut s = ViewState::new(100);
     document_layout(&mut s, text, 220.);

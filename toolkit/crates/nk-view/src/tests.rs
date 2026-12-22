@@ -4042,7 +4042,7 @@ fn a_band_of_one_page_holds_the_title_alone() {
     }
     assert!(s.frame(&tokens(), Instant::now()).panes.is_empty());
     let t = rect(&s, "band/title");
-    assert_eq!((t[0], t[0] + t[2]), (8., 1018. - 12.));
+    assert_eq!((t[0], t[0] + t[2]), (8. + 14., 1018. - 12.));
     let t = rect(&band_of(&f, 0., Some(Left), false), "band/title");
     assert_eq!((t[0], t[0] + t[2]), (10. + 72. + 12., 1100. - 8.));
 }

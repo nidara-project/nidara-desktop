@@ -67,6 +67,8 @@ pub enum Role {
     Link,
     /// A level within a range, read only: carries `Node::value` (`nk::LevelBar`).
     LevelBar,
+    /// How far a task has come, read only: carries `Node::value` (`nk::ProgressIndicator`).
+    ProgressBar,
     /// A row of commands (`nk::ActionBar`).
     ToolBar,
     /// Two panes and the divider between them (`nk::Paned`); the divider is a `Separator`

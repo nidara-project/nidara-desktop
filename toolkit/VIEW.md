@@ -44,7 +44,7 @@ the tree with `.into()`. The setters every piece has (`grow`, `width`, `height`,
 | A header that shows what follows; a long list | `nk::Expander`, `nk::ListView` |
 | Pages of which one shows at a time (§20); pages pushed over one another (§21) | `nk::PageDeck` of `nk::DeckPage`s; `nk::NavigationStack` of `nk::NavigationPage`s |
 | Work of unknown length; a view with nothing to show yet (§22) | `nk::Spinner`, `nk::EmptyState` |
-| A line between two things; a level the app measures; text that goes to an address (§35) | `nk::Separator`, `nk::LevelBar`, `nk::Link` |
+| A line between two things; a level the app measures; text that goes to an address (§35) | `nk::Separator`, `nk::LevelBar`, `nk::ProgressIndicator`, `nk::Link` |
 | A number typed or stepped; a message under a field; an app's About (§36) | `nk::NumberField`, `nk::InlineFeedback`, `nk::assemblies::About` |
 | Two panes and the divider between them; a row of commands along an edge; children that go on to a new line; a text field that offers texts to choose from (§37) | `nk::Paned`, `nk::ActionBar`, `nk::FlowBox`, `nk::ComboBox` |
 | A short message that goes by itself (§23) | `nk::ToastOverlay` with an `nk::Toast` |
@@ -105,7 +105,7 @@ What this table records:
 |---|---|---|
 | 0 | `nk-wayland` (toplevel, layer shell, popups, `nidara-layers-v1` sublayers, session lock), `nk-render`, `nk-text` (`TextStyle`, `FontFace`), `nk-a11y`, `nk-icons`, `nk-platform` (portal appearance, token exports, materials), `nk-files`, `nk-world` (the countries `nk::Map` draws, added by the apps that show one) | In place. → `TextStyle` and `FontFace` are re-exported to apps; they should come through a host or a widget |
 | 1 | Nodes `Stack` (`Row`, `Column`), `Grid`, `Constraints`, `Overlay` (with its `OverlayChild` items), `Scroll`, `Reveal`, `Text`, `Icon`, `Spacer`, `Frame` (glass or painted), `Drawing` and `DrawingArea` (`Painter`); `Align`, `Axis`, `Justify`, `Padding`, `Corner`, `Space`, `Ink`, `Wash`; `Key`, `Role`, `Notice`; `ViewState` with its input, focus and motion (`Activated`, `KeyInput`, `ScrollBy`, `Ticked`, `Transition`); `Tokens`, `Radii`, `Motion`, `Bezier` | `view.rs`, `state.rs`, `layout.rs`, `motion.rs`, `transition.rs`, `tokens.rs`. → `Kind::Group` ("Settings' card") is a widget: level 2, made from a level 1 box with a background. → `Kind::Control` grows with every widget: split into #1200's pieces. → `Kind::Placeholder` belongs to `ListView`. → Five ways to place: one (#1200, "The pieces a widget is made from") |
-| 2 | `Label`, `Image`, `Picture`, `Avatar`, `InitialsAvatar`, `Spinner`, `Badge`, `ShortcutHint`, `Separator`, `LevelBar`, `CapacityBar`, `InlineFeedback`; `Button`, `Link`, `CheckButton`, `Switch`, `Slider`, `SliderEnd`, `SegmentedControl`, `ColorSwatches`, `DropDown`, `ComboBox`, `MenuButton`, `PopoverButton`, `FontButton`, `TimeField`, `Calendar`, `NumberField`; `Entry`, `TextView`, `PasswordEntry`, `SearchEntry`, `EntryText`; `Expander`, `Revealer`; `Group`, `ListRow`, `ListBox`, `ListView`, `Table`, `PictureGrid`, `FlowBox`, `Paned`, `ActionBar`, `ImageCropper`, `Map`, `ColorEditor`, `Arrangement`, `Adaptive`; `TabView`, `Tab`, `TabButton`, `PageDeck`, `NavigationStack`, `SidebarList`; `Popover`, `PopupMenu` and `MenuItem`, `Tooltip`, `Toast`, `ToastOverlay`, `EmptyState`; the scroll bar | Made three ways: builders in `widgets.rs`, retained components in `components/`, and modules of their own (`popover.rs`, `popup_menu.rs`, `tooltip.rs`). → One way: #1200's component base. → ✅ `LayerMenu` is `PopupMenu` again for surfaces without popups: one menu, placed by its host. ✅ The `*_from` style loaders (`button_from`…) left the public API: the host's `Tokens` carries every widget's measures, and the six a surface with no kit host reads itself (or a test) are `TooltipStyle::from_tokens`, `TileStyle`, `IconGridStyle`, `NotificationStyle`, `PictureStyle`, `DropdownStyle` alike. → A widget reading its style from its host itself, not passed in, comes with #1200's base |
+| 2 | `Label`, `Image`, `Picture`, `Avatar`, `InitialsAvatar`, `Spinner`, `Badge`, `ShortcutHint`, `Separator`, `LevelBar`, `ProgressIndicator`, `CapacityBar`, `InlineFeedback`; `Button`, `Link`, `CheckButton`, `Switch`, `Slider`, `SliderEnd`, `SegmentedControl`, `ColorSwatches`, `DropDown`, `ComboBox`, `MenuButton`, `PopoverButton`, `FontButton`, `TimeField`, `Calendar`, `NumberField`; `Entry`, `TextView`, `PasswordEntry`, `SearchEntry`, `EntryText`; `Expander`, `Revealer`; `Group`, `ListRow`, `ListBox`, `ListView`, `Table`, `PictureGrid`, `FlowBox`, `Paned`, `ActionBar`, `ImageCropper`, `Map`, `ColorEditor`, `Arrangement`, `Adaptive`; `TabView`, `Tab`, `TabButton`, `PageDeck`, `NavigationStack`, `SidebarList`; `Popover`, `PopupMenu` and `MenuItem`, `Tooltip`, `Toast`, `ToastOverlay`, `EmptyState`; the scroll bar | Made three ways: builders in `widgets.rs`, retained components in `components/`, and modules of their own (`popover.rs`, `popup_menu.rs`, `tooltip.rs`). → One way: #1200's component base. → ✅ `LayerMenu` is `PopupMenu` again for surfaces without popups: one menu, placed by its host. ✅ The `*_from` style loaders (`button_from`…) left the public API: the host's `Tokens` carries every widget's measures, and the six a surface with no kit host reads itself (or a test) are `TooltipStyle::from_tokens`, `TileStyle`, `IconGridStyle`, `NotificationStyle`, `PictureStyle`, `DropdownStyle` alike. → A widget reading its style from its host itself, not passed in, comes with #1200's base |
 | 3 | The floating sidebar and navigation (`nk::assemblies::SidebarLayout`); `Dialog`, `Alert`, `FontDialog`, `ColorDialog`, `ShortcutsDialog`, `About`; `FileList`, `PathBar`, `PlacesSidebar`; `TabOverview`; `WindowChooser`; `NotificationCard`; `Tile`, `SliderTile`; `IconItem`, `IconGridLayout` | ✅ The sidebar assembly can be placed inside a window (`NavigationSplitView`'s role). ✅ All of them are in `nk::assemblies` (#1296 point 5), off the root beside `Button`, under today's names: #1294 decides the names (`IconGridLayout` is proposed as `IconGridLayout`) |
 | Host | The window (`AppWindow` with `run_single_page`; `nk::Window` and `run_window` from #1295); popups opened by a window | → Only a toplevel has one. Every other surface is hosted by hand: the shell's control centre (`cc.rs`, `ccedit.rs`, `ccdetail.rs`), launcher, notification centre and banners, and the lock screen. Each keeps its own `ViewState`, paint, reader tree, pointer and keys, and the catalogue's "Desktop layer" row says "hand". → One host for every surface kind |
 
@@ -1268,6 +1268,11 @@ If a worker saves the draft, the model can check its result in `poll` and
 answer there. Answering on the worker itself does not wake the window.
 The next event or idle poll delivers that decision.
 
+To confirm an action, return an `Alert` from `WindowModel::alert` with the control that asked,
+and take its answer in `answered`: the loop opens it as a modal window over this one
+(`toolkit/DIALOGS.md`). Never build a confirmation as a page. The installer's erase question
+is the example (`apps/installer/src/summary.rs`).
+
 `WindowOptions::new` starts a resizable window, as in
 `toolkit/gallery/src/one_page.rs`. `fit_content` gives a close-only window
 that recomputes its logical size from its content, tokens and output scale,
@@ -2175,7 +2180,8 @@ primary/destructive records; ordinary button and shared focus recipes are preser
 `nk::PasswordEntry` keeps the secret in retained state and lays out a dot per character,
 "●" (U+25CF), GTK's own choice for its password entries; "•" was too small to count.
 `.submit(label, action)` puts a submit button inside it, at its end, and `.peek(show, hide,
-action)` an eye before it (GTK's `show-peek-icon`): it reports `action`, the app flips
+action)` an eye, alone or before that button (GTK's `show-peek-icon`). Never put a button of
+your own beside the field for it. The eye reports `action`, the app flips
 `.revealed(bool)`, and the characters are then drawn as typed. Readers and the input method
 still get a password with no text. The app gives the focus back to the field after the eye
 (the lock screen does), as GTK's peek icon never takes it.
@@ -2808,6 +2814,10 @@ signal, a disk, a password's strength (`Gtk.LevelBar`, `NSLevelIndicator`, Swift
   `minWidth` wide, rounded; the fill in the text colour over a track in the border colour, as
   the spinner (content, never the accent); `--nidara-warning` and `--nidara-danger` past the
   marks. A sliver of fill keeps its rounded ends.
+
+`nk::ProgressIndicator::new(key, share)` is how far a task has come, among a page's content: the
+same bar with the accent as its fill, heard as a progress bar with its percent (or
+`.value_text(text)`). `nk::ProgressBar` (§34) is the one drawn over a picture, with a dark rim.
 
 `nk::Link::new(key, label, uri, style)` is text that goes to an address (`Gtk.LinkButton`,
 SwiftUI's `Link`).

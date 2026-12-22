@@ -205,6 +205,7 @@ fn role(n: &Node) -> AtRole {
         Role::Tab => AtRole::PageTab,
         Role::Link => AtRole::Link,
         Role::LevelBar => AtRole::LevelBar,
+        Role::ProgressBar => AtRole::ProgressBar,
         Role::ToolBar => AtRole::ToolBar,
         Role::SplitPane => AtRole::SplitPane,
         Role::Grouping => AtRole::Grouping,

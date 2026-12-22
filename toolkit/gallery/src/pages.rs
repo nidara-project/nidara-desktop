@@ -556,6 +556,13 @@ fn page(id: &str, m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> Ve
                     .placeholder("Password")
                     .into(),
             );
+            // The same with the eye that shows its characters, as a form has it.
+            nodes.push(
+                nk::PasswordEntry::new("e/password-peek", "Password", "noop")
+                    .placeholder("Password")
+                    .peek("Show password", "Hide password", "noop")
+                    .into(),
+            );
             // The lock screen's field, with its button inside (#1195).
             nodes.push(
                 nk::PasswordEntry::new("e/password-submit", "Password", "noop")
@@ -1922,7 +1929,7 @@ fn capacity() -> Node {
 }
 
 /// `nk::LevelBar`: a level the app measures, in its normal, warning and critical fills, both
-/// ways (low is bad, high is bad).
+/// ways (low is bad, high is bad), and `nk::ProgressIndicator`, how far a task has come.
 fn levels(t: &TypeScale) -> Node {
     let level = |k: &str, caption: &str, bar: nk::LevelBar| {
         sample(&format!("st/level/{k}"), caption, t, bar.width(160.).into())
@@ -1968,6 +1975,15 @@ fn levels(t: &TypeScale) -> Node {
                             .range(0., 100.)
                             .high(80., 95.)
                             .value_text("97 of 100 GB"),
+                    ),
+                    sample(
+                        "st/level/progress",
+                        "Progress 40%",
+                        t,
+                        nk::ProgressIndicator::new("st/level/copying", 0.4)
+                            .name("Copying")
+                            .width(160.)
+                            .into(),
                     ),
                 ],
             ),

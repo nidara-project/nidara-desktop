@@ -100,6 +100,7 @@
       "name": "Feedback and dialogs",
       "items": [
         {"name": "Progress bar", "nk": ["nk::ProgressBar"], "gtk": "Gtk.ProgressBar", "appkit": "NSProgressIndicator (bar)", "swiftui": "ProgressView(value:)", "status": "view", "users": "the dock (#1296), this gallery", "page": "chooser"},
+        {"name": "Progress indicator", "nk": ["nk::ProgressIndicator"], "gtk": "Gtk.ProgressBar", "appkit": "NSProgressIndicator (bar)", "swiftui": "ProgressView(value:)", "status": "view", "users": "the installer, this gallery", "page": "waiting"},
         {"name": "Spinner", "nk": ["nk::Spinner"], "gtk": "Gtk.Spinner / Adw.Spinner", "appkit": "NSProgressIndicator (spinning)", "swiftui": "ProgressView()", "status": "view", "users": "this gallery", "page": "waiting"},
         {"name": "Capacity bar", "nk": ["nk::CapacityBar"], "gtk": "no equivalent", "appkit": "no equivalent (Storage draws its own)", "swiftui": "Chart with stacked BarMark", "status": "view", "users": "this gallery; the installer's Disk page next", "page": "waiting"},
         {"name": "Level bar", "nk": ["nk::LevelBar"], "gtk": "Gtk.LevelBar", "appkit": "NSLevelIndicator", "swiftui": "Gauge", "status": "view", "users": "this gallery", "page": "waiting"},

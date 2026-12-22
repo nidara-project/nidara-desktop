@@ -2088,29 +2088,42 @@ impl PasswordEntry {
         }
         Self(node)
     }
+    /// The field with room for buttons inside it: `{key}/input` is then the editor.
+    fn with_buttons(self, f: impl FnOnce(&mut crate::components::PasswordSubmit)) -> Self {
+        let mut node = match &self.0.kind {
+            Kind::Control(control) => {
+                let (revealed, placeholder) = match control.part.as_deref() {
+                    Some(Part::Password(e)) => (e.revealed, e.placeholder.clone()),
+                    _ => Default::default(),
+                };
+                crate::components::PasswordSubmit {
+                    name: control.name.clone(),
+                    changed: control.action.clone(),
+                    submit_label: String::new(),
+                    submit: None,
+                    disabled: !control.enabled,
+                    peek: None,
+                    revealed,
+                    placeholder,
+                }
+                .node(self.0.key.clone())
+            }
+            _ => self.0,
+        };
+        if let Kind::Drawing(d) = &mut node.kind
+            && let Part::PasswordSubmit(p) = d.part.as_mut()
+        {
+            f(p);
+        }
+        Self(node)
+    }
     /// A button inside the field, at its end, that reports `action` (#1195): the pointer's
     /// way to do what Enter does. `label` is its name for readers ("Unlock", "Log in").
     pub fn submit(self, label: impl Into<String>, action: impl Into<String>) -> Self {
-        let Kind::Control(control) = &self.0.kind else {
-            return self;
-        };
-        let part = crate::components::PasswordSubmit {
-            name: control.name.clone(),
-            changed: control.action.clone(),
-            submit_label: label.into(),
-            submit: action.into(),
-            disabled: !control.enabled,
-            peek: None,
-            revealed: control
-                .part
-                .as_deref()
-                .is_some_and(|p| matches!(p, Part::Password(e) if e.revealed)),
-            placeholder: match control.part.as_deref() {
-                Some(Part::Password(e)) => e.placeholder.clone(),
-                _ => String::new(),
-            },
-        };
-        Self(part.node(self.0.key.clone()))
+        self.with_buttons(|p| {
+            p.submit_label = label.into();
+            p.submit = Some(action.into());
+        })
     }
     /// What it shows while empty, dimmed; a reader hears it as the field's description.
     pub fn placeholder(mut self, text: impl Into<String>) -> Self {
@@ -2147,26 +2160,23 @@ impl PasswordEntry {
         }
         self
     }
-    /// A button inside the field, before the submit one, that shows the characters or
-    /// hides them again (GTK's `show-peek-icon`); it reports `action`, and the app flips
-    /// `revealed`. `show` and `hide` are its names for readers in each state. It goes with
-    /// `submit`, whose row it shares; call it after.
+    /// A button inside the field, at its end or before the submit one, that shows the
+    /// characters or hides them again (GTK's `show-peek-icon`); it reports `action`, and the
+    /// app flips `revealed`. `show` and `hide` are its names for readers in each state. Set
+    /// the field's size and whether it is enabled after its buttons.
     pub fn peek(
-        mut self,
+        self,
         show: impl Into<String>,
         hide: impl Into<String>,
         action: impl Into<String>,
     ) -> Self {
-        if let Kind::Drawing(d) = &mut self.0.kind
-            && let Part::PasswordSubmit(p) = d.part.as_mut()
-        {
+        self.with_buttons(|p| {
             p.peek = Some(crate::components::Peek {
                 action: action.into(),
                 show_label: show.into(),
                 hide_label: hide.into(),
             });
-        }
-        self
+        })
     }
     control_setters!();
 }
@@ -3349,6 +3359,7 @@ impl LevelBar {
                 marks: None,
                 name: None,
                 text: None,
+                progress: false,
             }),
         ))
     }
@@ -3395,6 +3406,27 @@ impl LevelBar {
     pub fn value_text(self, text: impl Into<String>) -> Self {
         let text = text.into();
         self.edit(|l| l.text = Some(text))
+    }
+}
+widget!(
+    /// How far a task has come, among a page's content (`Gtk.ProgressBar`,
+    /// `NSProgressIndicator`, SwiftUI's `ProgressView(value:)`): an installation, a copy. A
+    /// level bar whose fill is the accent and which a reader hears as progress. Over a picture
+    /// it is [ProgressBar] (VIEW.md §35).
+    ProgressIndicator
+);
+impl ProgressIndicator {
+    /// `value` is the share done, 0..=1.
+    pub fn new(key: impl Into<Key>, value: f64) -> Self {
+        Self(LevelBar::new(key, value).edit(|l| l.progress = true).0)
+    }
+    /// What a reader calls it, when no label beside it says what is under way.
+    pub fn name(self, name: impl Into<String>) -> Self {
+        Self(LevelBar(self.0).name(name).0)
+    }
+    /// What a reader hears as its value ("Step 2 of 5"); by default its share, in percent.
+    pub fn value_text(self, text: impl Into<String>) -> Self {
+        Self(LevelBar(self.0).value_text(text).0)
     }
 }
 widget!(
