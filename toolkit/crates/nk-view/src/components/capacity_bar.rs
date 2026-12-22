@@ -42,6 +42,8 @@ pub struct CapacityPart {
     pub ink: CapacityInk,
     /// How much it is, in words: "120 GB".
     pub detail: String,
+    /// Left out of the legend.
+    pub unlisted: bool,
 }
 impl CapacityPart {
     pub fn new(name: impl Into<String>, amount: f64, ink: CapacityInk) -> Self {
@@ -50,11 +52,18 @@ impl CapacityPart {
             amount,
             ink,
             detail: String::new(),
+            unlisted: false,
         }
     }
     /// How much it is, in words, after its name in the legend and for a reader.
     pub fn detail(mut self, text: impl Into<String>) -> Self {
         self.detail = text.into();
+        self
+    }
+    /// Drawn and said to a reader, but left out of the legend: a small part that would only
+    /// crowd the ones the person chooses by.
+    pub fn unlisted(mut self) -> Self {
+        self.unlisted = true;
         self
     }
     fn said(&self) -> String {
@@ -126,6 +135,7 @@ impl Component for CapacityBar {
                 .parts
                 .iter()
                 .enumerate()
+                .filter(|(_, p)| !p.unlisted)
                 .map(|(i, p)| {
                     let k = |s: &str| cx.key(&format!("{i}/{s}"));
                     Node::row(

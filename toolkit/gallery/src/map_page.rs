@@ -155,6 +155,7 @@ pub fn page(m: &Maps, t: &TypeScale) -> Vec<Node> {
                             label: m.label(),
                         }])
                         .look_at(m.look, m.asked)
+                        .back(m.label(), "Back to the chosen place")
                         .description(format!("{said} is selected"))
                         .height(380.)
                         .into(),
@@ -163,7 +164,7 @@ pub fn page(m: &Maps, t: &TypeScale) -> Vec<Node> {
                     note(
                         "map/note",
                         "A button glides to its city, again if you have moved the map away. Drag to move, turn the wheel to zoom, click a country to choose it. \
-                         From the keyboard: arrows, + and −, Home for the whole world, and \
+                         From the keyboard: arrows, + and −, Home for the whole world, End for the chosen place, and \
                          Enter for what is under the cross.",
                     ),
                 ],

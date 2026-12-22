@@ -37,12 +37,22 @@ pub struct MapLabels {
     pub world: String,
 }
 
+/// The button that goes back to where the app asked the map to look: what it says, and what
+/// it does, for its tooltip and for readers.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct MapBack {
+    pub text: String,
+    pub name: String,
+}
+
 /// A move asked of a map by one of its buttons.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum MapMove {
     ZoomIn,
     ZoomOut,
     World,
+    /// Where the app asked it to look.
+    Back,
 }
 
 /// A name as shaped, and its size.
@@ -96,6 +106,7 @@ struct State {
     /// The names, shaped once: by area, then the markers' in their order.
     names: HashMap<String, Written>,
     labels: Vec<Option<Written>>,
+    back: Option<Written>,
     style: Option<nk_text::TextStyle>,
 }
 
@@ -110,6 +121,7 @@ pub struct MapArea {
     pub look: MapView,
     /// Counts the app's requests to go back to `look`.
     pub request: u64,
+    pub back: Option<MapBack>,
 }
 
 fn state<'a>(cx: &'a mut Input<'_>) -> Option<&'a mut State> {
@@ -182,6 +194,7 @@ impl MapArea {
             MapMove::ZoomIn => lens.zoomed(t.step, middle, t.max_zoom),
             MapMove::ZoomOut => lens.zoomed(1. / t.step, middle, t.max_zoom),
             MapMove::World => MapView::WORLD,
+            MapMove::Back => self.look,
         };
         cx.effects.handled = true;
         self.glide(cx, view);
@@ -239,9 +252,17 @@ impl Component for MapArea {
         if s.style.as_ref() != Some(&style) {
             s.names.clear();
             s.labels.clear();
+            s.back = None;
             s.style = Some(style.clone());
         }
         let mut shape = |text: &str| Written::new(text, &style, &mut *cx.text);
+        match &self.back {
+            None => s.back = None,
+            Some(b) if s.back.as_ref().is_none_or(|l| l.layout.text() != b.text) => {
+                s.back = Some(shape(&b.text)?);
+            }
+            _ => {}
+        }
         s.names.retain(|id, _| self.names.contains_key(id));
         for (id, name) in &self.names {
             if !name.is_empty() && s.names.get(id).is_none_or(|l| l.layout.text() != name) {
@@ -398,6 +419,10 @@ impl Component for MapArea {
                 cx.effects.keyboard_focus = true;
                 return self.go(cx, MapMove::World);
             }
+            KeyInput::End | KeyInput::LineEnd if self.back.is_some() => {
+                cx.effects.keyboard_focus = true;
+                return self.go(cx, MapMove::Back);
+            }
             KeyInput::Activate => {
                 cx.effects.handled = true;
                 cx.effects.keyboard_focus = true;
@@ -455,6 +480,10 @@ impl Component for MapArea {
         self.paint_land(cx.canvas, &lens, r, &t, look.accent, pointed);
         // What is written on it, the first to take its room first.
         let mut taken = vec![tools_room(r, &t)];
+        if let Some(back) = &s.back {
+            let bottom = r[1] + r[3] - t.inset - t.button;
+            taken.push([r[0] + t.inset, bottom, plate(back, cx.look).0, t.button]);
+        }
         let live = cx.interaction.enabled;
         let ink = |ink: Ink| look.ink(if live { ink } else { Ink::Disabled });
         for (m, label) in self.markers.iter().zip(&s.labels) {
@@ -698,6 +727,7 @@ impl Component for MapFrame {
                 .part(Part::MapTool(MapTool {
                     owner: self.owner.clone(),
                     step,
+                    text: None,
                     enabled: !self.disabled,
                 }))
                 .enabled(!self.disabled)
@@ -716,12 +746,34 @@ impl Component for MapFrame {
             }),
         )
         .margin_px(t.inset, t.inset);
-        Node::overlay(cx.key("map"), area).layer(
+        let map = Node::overlay(cx.key("map"), area).layer(
             Align::End,
             Align::Start,
             crate::Padding::default(),
             tools,
+        );
+        let Some(back) = &self.area.back else {
+            return map;
+        };
+        let button = Node::control(k("back"), back.name.clone(), "", Node::spacer(k("tool")))
+            .part(Part::MapTool(MapTool {
+                owner: self.owner.clone(),
+                step: MapMove::Back,
+                text: Some(back.text.clone()),
+                enabled: !self.disabled,
+            }))
+            .enabled(!self.disabled)
+            .description(back.text.clone())
+            .pointer_only()
+            .tooltip(back.name.clone());
+        let plate = Node::drawing(
+            k("back/plate"),
+            Part::MapTools(MapTools {
+                tools: vec![button],
+            }),
         )
+        .margin_px(t.inset, t.inset);
+        map.layer(Align::Start, Align::End, crate::Padding::default(), plate)
     }
 }
 
@@ -756,22 +808,32 @@ impl Component for MapTools {
 pub struct MapTool {
     pub owner: Key,
     pub step: MapMove,
+    /// What it says, instead of a glyph.
+    pub text: Option<String>,
     pub enabled: bool,
 }
 impl Component for MapTool {
     fn body(&self, cx: &Build<'_>) -> Node {
         let t = &cx.look.tokens.map;
+        let ink = if self.enabled {
+            Ink::Primary
+        } else {
+            Ink::Disabled
+        };
+        if let Some(text) = &self.text {
+            let style = cx.look.types.style(Type::Small, Weight::Medium);
+            return Node::text(cx.key("text"), text.clone(), style)
+                .ink(ink)
+                .down(Align::Center)
+                .margin_px(0., cx.look.tokens.spacing.px(crate::Space::S3));
+        }
         let glyph = match self.step {
             MapMove::ZoomIn => "nd-zoom-in",
             MapMove::ZoomOut => "nd-zoom-out",
-            MapMove::World => "nd-globe",
+            MapMove::World | MapMove::Back => "nd-globe",
         };
         Node::icon(cx.key("glyph"), glyph, t.glyph)
-            .ink(if self.enabled {
-                Ink::Primary
-            } else {
-                Ink::Disabled
-            })
+            .ink(ink)
             .across(Align::Center)
             .down(Align::Center)
     }

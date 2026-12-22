@@ -225,4 +225,14 @@ fn a_capacity_bar_keeps_its_tiny_parts_and_says_them_all() {
     assert_eq!(bars[0].description, "Windows · 300 GB, Free · 200 GB");
     // The legend is not heard a second time.
     assert!(said(&tree, nk_a11y::Role::Label).is_empty());
+
+    let part = |name: &str| CapacityPart::new(name, 1., CapacityInk::Neutral);
+    let dots = |parts: Vec<CapacityPart>| {
+        let bar = CapacityBar::new("disk", "Disk", parts).legend();
+        let s = lay(&Column::new("page", vec![bar.into()]).into());
+        let placed = s.placed().iter();
+        placed.filter(|p| p.key.0.ends_with("/entry")).count()
+    };
+    assert_eq!(dots(vec![part("a"), part("b")]), 2);
+    assert_eq!(dots(vec![part("a").unlisted(), part("b")]), 1);
 }

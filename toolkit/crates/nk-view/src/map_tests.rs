@@ -230,6 +230,48 @@ fn it_glides_to_where_the_app_looks_and_jumps_with_reduced_motion() {
 }
 
 #[test]
+fn its_button_and_a_key_go_back_to_where_the_app_looks() {
+    let east = MapView {
+        longitude: 50.,
+        latitude: 0.,
+        zoom: 6.,
+    };
+    let mut b = Bench::new(|m| m.look_at(east, 0).back("East", "Back to the chosen place"));
+    b.s.set_reduced_motion(true);
+    let r = b.s.rect(&"map".into()).unwrap();
+    let middle = (r[0] + r[2] / 2., r[1] + r[3] / 2.);
+    let button = b.s.rect(&"map/back".into()).unwrap();
+    assert!(button[0] < r[0] + 20. && button[1] + button[3] > r[1] + r[3] - 20.);
+    let text = b.s.placed().iter().find(|p| p.key.0 == "map/back/text");
+    let text = text.unwrap().rect;
+    assert!(
+        text[0] >= button[0] + 10. && text[2] + 20. <= button[2],
+        "{text:?}"
+    );
+    for by_key in [false, true] {
+        b.s.respond(&"map".into(), Request::Map(components::MapMove::World));
+        b.pass(16);
+        assert_eq!(b.click(middle), None);
+        if by_key {
+            b.key(KeyInput::LineEnd);
+        } else {
+            // It chooses nothing under it.
+            assert_eq!(b.click((button[0] + 5., button[1] + 5.)), None);
+            for asked in b.s.take_host_requests() {
+                if let HostRequest::Respond { owner, request } = asked {
+                    b.s.respond(&owner, request);
+                }
+            }
+        }
+        b.pass(16);
+        assert!(
+            b.click(middle).is_some_and(|p| p.area == "E"),
+            "by key: {by_key}"
+        );
+    }
+}
+
+#[test]
 fn it_takes_nothing_while_disabled() {
     let mut b = Bench::new(|m| m.enabled(false));
     assert_eq!(b.click(b.at(50., 10.)), None);

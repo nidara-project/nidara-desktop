@@ -174,6 +174,13 @@ impl MapShapes {
         let a = self.0.areas.get(area)?;
         Some(*a.heart.get_or_init(|| self.0.land[a.main].heart()))
     }
+    /// Whether a place lies on its area's largest piece, not on an island or an exclave of it:
+    /// an app may answer differently there (the Canaries keep another time than Madrid).
+    pub fn mainland(&self, longitude: f64, latitude: f64) -> bool {
+        self.at(longitude, latitude)
+            .and_then(|id| self.0.areas.get(id))
+            .is_some_and(|a| self.0.land[a.main].holds((longitude, latitude)))
+    }
     pub(super) fn land(&self) -> &[Land] {
         &self.0.land
     }
