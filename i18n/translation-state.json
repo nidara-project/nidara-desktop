@@ -1278,7 +1278,6 @@
     "installer.disk.before": "281f7451",
     "installer.disk.after": "172a235e",
     "installer.disk.for-nidara": "13fdbb80",
-    "installer.disk.no-parts": "c4f45fa0",
     "installer.disk.keep": "ca329151",
     "installer.disk.keep-data": "f7041111",
     "installer.disk.erase": "89d94c1f",
@@ -1310,7 +1309,8 @@
     "installer.impact.empty": "3a27c594",
     "installer.impact.erase-os": "0e315aa3",
     "installer.impact.erase": "70a45246",
-    "installer.impact.windows": "b24c94ab",
+    "installer.impact.windows": "3c1c5ce9",
+    "installer.impact.boot": "c8acd009",
     "installer.impact.beside": "a3f509be",
     "installer.scan.failed": "bea947a3",
     "installer.scan.origin": "a15a413d",
@@ -1776,6 +1776,7 @@
         "workspace.mode.tiling"
       ],
       "stale": [
+        "installer.impact.windows",
         "installer.region.try-hint"
       ]
     },
@@ -1784,6 +1785,7 @@
       "of": 1442,
       "untranslated": [],
       "stale": [
+        "installer.impact.windows",
         "installer.region.try-hint"
       ]
     },
@@ -2118,6 +2120,7 @@
         "workspace.mode.tiling"
       ],
       "stale": [
+        "installer.impact.windows",
         "installer.region.try-hint"
       ]
     },
@@ -2452,6 +2455,7 @@
         "workspace.mode.tiling"
       ],
       "stale": [
+        "installer.impact.windows",
         "installer.region.try-hint"
       ]
     },
@@ -2786,6 +2790,7 @@
         "workspace.mode.tiling"
       ],
       "stale": [
+        "installer.impact.windows",
         "installer.region.try-hint"
       ]
     },
@@ -3120,6 +3125,7 @@
         "workspace.mode.tiling"
       ],
       "stale": [
+        "installer.impact.windows",
         "installer.region.try-hint"
       ]
     },
@@ -3454,6 +3460,7 @@
         "workspace.mode.tiling"
       ],
       "stale": [
+        "installer.impact.windows",
         "installer.region.try-hint"
       ]
     },
@@ -3788,6 +3795,7 @@
         "workspace.mode.tiling"
       ],
       "stale": [
+        "installer.impact.windows",
         "installer.region.try-hint"
       ]
     },
@@ -4122,6 +4130,7 @@
         "workspace.mode.tiling"
       ],
       "stale": [
+        "installer.impact.windows",
         "installer.region.try-hint"
       ]
     },
@@ -4456,6 +4465,7 @@
         "workspace.mode.tiling"
       ],
       "stale": [
+        "installer.impact.windows",
         "installer.region.try-hint"
       ]
     },
@@ -4790,6 +4800,7 @@
         "workspace.mode.tiling"
       ],
       "stale": [
+        "installer.impact.windows",
         "installer.region.try-hint"
       ]
     }

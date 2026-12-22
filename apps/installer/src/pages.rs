@@ -61,42 +61,26 @@ impl Page<'_> {
         };
         let words = places();
         let date = now.date();
-        let day = nk::Label::new(
-            "date-text",
-            now.strftime(words.date).to_string(),
-            body.clone(),
-        )
-        .ink(if m.clock.synced {
-            Ink::Secondary
+        let days = std::array::from_fn(|i| words.weekdays[(i + words.week) % 7].into());
+        let first = nk::calendar::Weekday::Monday.wrapping_add(words.week as i64);
+        let (year, month) = (date.year(), words.months[date.month() as usize - 1]);
+        // Where the year is written first, the heading is too.
+        let title = if words.date.starts_with("%Y") {
+            format!("{year}年{month}")
         } else {
-            Ink::Primary
-        })
-        .grow();
-        let mut line: Vec<Node> = vec![day.into()];
-        if !m.clock.synced {
-            let days = std::array::from_fn(|i| words.weekdays[(i + words.week) % 7].into());
-            let first = nk::calendar::Weekday::Monday.wrapping_add(words.week as i64);
-            let (year, month) = (date.year(), words.months[date.month() as usize - 1]);
-            // Where the year is written first, the heading is too.
-            let title = if words.date.starts_with("%Y") {
-                format!("{year}年{month}")
-            } else {
-                format!("{month} {year}")
-            };
-            let calendar = nk::Calendar::new("calendar", "date", date, body.clone())
-                .weekdays(first, days)
-                .heading(title, t("region.previous"), t("region.next"));
-            line.push(
-                nk::PopoverButton::new("date", t("region.date"), "nd-pan-down", calendar).into(),
-            );
-        }
+            format!("{month} {year}")
+        };
+        let calendar = nk::Calendar::new("calendar", "date", date, body.clone())
+            .weekdays(first, days)
+            .heading(title, t("region.previous"), t("region.next"));
+        let date = nk::PopoverButton::new("date", t("region.date"), "nd-pan-down", calendar)
+            .label(now.strftime(words.date).to_string())
+            .enabled(!m.clock.synced)
+            .grow();
         let time = now.strftime("%H:%M").to_string();
-        line.push(
-            nk::TimeField::new("time", t("region.clock"), "clock", &time, body)
-                .enabled(!m.clock.synced)
-                .into(),
-        );
-        nk::Row::new("clock-fields", line)
+        let time = nk::TimeField::new("time", t("region.clock"), "clock", &time, body)
+            .enabled(!m.clock.synced);
+        nk::Row::new("clock-fields", vec![date.into(), time.into()])
             .align(nk::Align::Center)
             .gap(Space::S2)
             .width(width)

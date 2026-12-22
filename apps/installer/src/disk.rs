@@ -166,9 +166,13 @@ impl Storage {
             _ if drive.target.empty() => t("impact.empty").into(),
             (Some(os), Mode::Entire) => tf("impact.erase-os", &[("path", path), ("os", os)]),
             (None, Mode::Entire) => tf("impact.erase", &[("path", path)]),
-            (Some("Windows"), Mode::Alongside) => tf(
-                "impact.windows",
-                &[("size", &capacity(root_bytes + ESP_MIB * MIB))],
+            (Some("Windows"), Mode::Alongside) => format!(
+                "{} {}",
+                tf(
+                    "impact.windows",
+                    &[("size", &capacity(root_bytes + ESP_MIB * MIB))],
+                ),
+                t("impact.boot")
             ),
             (_, Mode::Alongside) => tf(
                 "impact.beside",
@@ -475,7 +479,7 @@ impl View<'_> {
             self.look.types.style(Type::Body, Weight::Semibold),
         )
     }
-    fn drive(&self, i: usize, d: &Drive) -> Node {
+    fn drive(&self, i: usize, d: &Drive, narrow: bool) -> Node {
         let active = self.storage.selected == Some(i);
         let k = |s: &str| format!("disk/{i}/{s}");
         let mut details = vec![self.heading(&k("name"), &d.name).wrap().into()];
@@ -497,8 +501,14 @@ impl View<'_> {
         );
         let status = d.status();
         if !full {
+            // Three in a row leave no width for both: each on a line of its own.
+            let lines = if narrow {
+                status.replace(" · ", "\n")
+            } else {
+                status.clone()
+            };
             details.push(
-                self.text(&k("os"), &status)
+                self.text(&k("os"), &lines)
                     .ink(Ink::Secondary)
                     .wrap()
                     .into(),
@@ -614,7 +624,7 @@ impl View<'_> {
             )
             .into()
         });
-        let cards = self.cards("methods", cards.collect(), columns);
+        let cards = self.cards("methods", cards.collect(), columns, self.pair_gap());
         nk::Column::new(
             "method",
             [self.heading("method-title", t("disk.method")).into()]
@@ -625,9 +635,20 @@ impl View<'_> {
         .gap(Space::S2)
         .into()
     }
+    /// Between the disk now and as it will be, with the arrow in it. The methods above keep it
+    /// too, so that the edges of the four cards meet.
+    fn pair_gap(&self) -> Space {
+        if self.room.large() {
+            Space::S8
+        } else if self.room.wide() {
+            Space::S6
+        } else {
+            self.room.gap()
+        }
+    }
     /// Cards in rows of `columns`, all as wide, and in a row all as tall.
-    fn cards(&self, key: &str, cards: Vec<Node>, columns: usize) -> Vec<Node> {
-        let (room, gap) = (self.room, self.room.gap());
+    fn cards(&self, key: &str, cards: Vec<Node>, columns: usize, gap: Space) -> Vec<Node> {
+        let room = self.room;
         let width = room.column(columns, room.padding(), self.look.tokens.spacing.px(gap));
         let mut cards = cards.into_iter().enumerate().peekable();
         let mut rows = Vec::new();
@@ -722,19 +743,10 @@ impl View<'_> {
                     } else if self.room.height() < 660. {
                         24.
                     } else {
-                        30.
+                        26.
                     })
                     .gap(Space::S2)
                     .align(Align::Center)
-                    .into(),
-            );
-        }
-        if d.target.empty() && plan.is_none() {
-            rows.push(
-                self.text(&k("empty"), t("disk.no-parts"))
-                    .ink(Ink::Secondary)
-                    .wrap()
-                    .margin_resolved(12., 0., 0., 0.)
                     .into(),
             );
         }
@@ -796,9 +808,7 @@ impl View<'_> {
             body.push(self.methods(d));
         }
         let plan = s.plan();
-        if let Some(p) = &plan {
-            body.push(self.impact(p));
-        }
+        body.extend(plan.as_ref().and_then(|p| self.impact(p)));
         let before = self.panel(d, None);
         let after = if let Some(p) = &plan {
             self.panel(d, Some(p))
@@ -822,12 +832,10 @@ impl View<'_> {
             .into()
         };
         if self.room.wide() {
-            let (gap, pixels) = if self.room.large() {
-                (Space::S8, 32.)
-            } else {
-                (Space::S6, 24.)
-            };
-            let width = self.room.column(2, self.room.padding(), pixels);
+            let gap = self.pair_gap();
+            let width = self
+                .room
+                .column(2, self.room.padding(), self.look.tokens.spacing.px(gap));
             let panel = |key: &str, n: Node| nk::Column::new(key, vec![n]).width(width).into();
             let pair = nk::Row::new(
                 "compare",
@@ -872,26 +880,27 @@ impl View<'_> {
         }
         nk::Group::new("encryption-card", nk::Column::new("options", card)).into()
     }
-    fn impact(&self, p: &Plan) -> Node {
-        let (icon, ink) = if p.erased {
-            ("nd-dialog-warning", Ink::Warning)
+    /// What the chosen method's card has not said: what is lost, or how to reach Windows.
+    fn impact(&self, p: &Plan) -> Option<Node> {
+        let (icon, ink, text) = if p.erased {
+            ("nd-dialog-warning", Ink::Warning, p.message.as_str())
+        } else if p.mode == Mode::Alongside && p.drive.os() == Some("Windows") {
+            ("nd-dialog-information", Ink::Secondary, t("impact.boot"))
         } else {
-            ("nd-dialog-information", Ink::Secondary)
+            return None;
         };
-        nk::Row::new(
-            "impact-row",
-            vec![
-                nk::Image::new("impact-icon", icon, 18.).ink(ink).into(),
-                self.text("impact", &p.message)
-                    .ink(ink)
-                    .wrap()
-                    .grow()
-                    .into(),
-            ],
+        Some(
+            nk::Row::new(
+                "impact-row",
+                vec![
+                    nk::Image::new("impact-icon", icon, 18.).ink(ink).into(),
+                    self.text("impact", text).ink(ink).wrap().grow().into(),
+                ],
+            )
+            .gap(Space::S2)
+            .align(Align::Center)
+            .into(),
         )
-        .gap(Space::S2)
-        .align(Align::Center)
-        .into()
     }
 }
 /// How many drives stand in a row: as many as fit, in rows as even as they can be (four are
@@ -945,13 +954,17 @@ pub fn view(look: &WindowStyle, storage: &Storage, room: Room, keymap: &str) -> 
         .enumerate()
         .filter(|(_, d)| d.blocked.is_none())
         .collect();
-    let cards = available.iter().map(|&(i, d)| v.drive(i, d)).collect();
     let columns = columns(
         available.len(),
         room.width() - 2. * room.padding(),
         look.tokens.spacing.px(room.gap()),
     );
-    body.extend(v.cards("drives", cards, columns));
+    let narrow = columns > 2 && !room.large();
+    let cards = available
+        .iter()
+        .map(|&(i, d)| v.drive(i, d, narrow))
+        .collect();
+    body.extend(v.cards("drives", cards, columns, room.gap()));
     if let Some(d) = storage.drive() {
         body.extend(v.config(d));
     } else if !available.is_empty() {
