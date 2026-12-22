@@ -196,6 +196,9 @@ impl Storage {
             Some(("crypt.plain", Ink::Danger))
         } else if phrase.len() < 8 {
             Some(("crypt.short", Ink::Secondary))
+        } else if phrase.len() > super::credentials::MAX_BYTES {
+            // cryptsetup reads no more than 512 bytes of a typed passphrase.
+            Some(("account.too-long", Ink::Danger))
         } else if again.is_empty() {
             Some(("crypt.need-again", Ink::Secondary))
         } else if phrase != again {
@@ -1211,6 +1214,17 @@ mod tests {
             s.act("phrase", secret(first));
             s.act("phrase-confirm", secret(second));
             assert_eq!(s.ready(), ready, "{first} / {second}");
+        }
+        for (length, ready) in [(511, true), (512, false)] {
+            let mut s = Storage {
+                drives: samples(),
+                ..Storage::default()
+            };
+            s.act("choose-disk", Some(Value::Index(2)));
+            s.act("encryption", None);
+            s.act("phrase", secret(&"a".repeat(length)));
+            s.act("phrase-confirm", secret(&"a".repeat(length)));
+            assert_eq!(s.ready(), ready, "{length} bytes");
         }
         assert_eq!(s.passphrase(), Some("clave de prueba"));
         s.act("encryption", None);
