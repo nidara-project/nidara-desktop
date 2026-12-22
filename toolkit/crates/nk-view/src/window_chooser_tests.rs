@@ -63,6 +63,43 @@ fn it_lays_at_most_the_tokens_columns_and_grows_in_rows() {
 }
 
 #[test]
+fn a_page_narrower_than_the_row_gets_fewer_columns() {
+    let tokens = crate::tests::tokens();
+    let mut s = ViewState::new(100);
+    let wide = widgets::WindowChooser::width(&tokens, 3);
+    for (width, across) in [(wide, 3), (wide - 1., 2), (10., 1)] {
+        s.layout(
+            &view(6),
+            (width, 700.),
+            1.,
+            tokens.with_types(&crate::tests::types()),
+            &mut crate::tests::backend(),
+            Instant::now(),
+        );
+        let top = s.rect(&tile(0)).unwrap()[1];
+        let first = (0..6).filter(|i| s.rect(&tile(*i)).unwrap()[1] == top);
+        assert_eq!(first.count(), across, "{width} px");
+    }
+}
+
+#[test]
+fn an_app_can_ask_for_fewer_across_and_the_arrows_follow() {
+    let windows = (0..6)
+        .map(|i| WindowEntry::new(format!("Window {i}"), None))
+        .collect();
+    let view: Node = WindowChooser::new("wc", "Files", "window", windows, None)
+        .columns(3)
+        .into();
+    let mut s = ViewState::new(100);
+    lay(&mut s, &view);
+    let r = |i| s.rect(&tile(i)).unwrap();
+    assert!(r(2)[1] == r(0)[1] && r(3)[1] > r(0)[1] && r(3)[0] == r(0)[0]);
+    s.request(&tile(1), false);
+    s.key(KeyInput::Down);
+    assert_eq!(s.focus(), Some(&tile(4)));
+}
+
+#[test]
 fn the_arrows_walk_the_rows_and_enter_chooses_the_window() {
     let mut s = ViewState::new(100);
     lay(&mut s, &view(6));

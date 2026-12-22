@@ -72,6 +72,7 @@ impl Component for Search {
             if let Kind::Control(c) = &mut clear.kind {
                 c.part = Some(Box::new(Part::SearchClear(Clear {
                     owner: cx.key("input"),
+                    disabled: self.disabled,
                 })));
             }
             if let Some((1, shown)) = self.shown {
@@ -98,6 +99,10 @@ impl Component for Search {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Clear {
     pub owner: Key,
+    /// It reports nothing of its own, so the view cannot tell it from a marker: its glyph
+    /// takes the disabled ink here.
+    #[serde(default)]
+    pub disabled: bool,
 }
 impl Clear {
     fn clear(&self, cx: &mut Input<'_>) {
@@ -123,7 +128,11 @@ impl Component for Clear {
         let t = &cx.look.tokens.entry;
         round_wash_body(
             cx,
-            Node::icon(cx.key("glyph"), t.clear_icon.clone(), t.icon_size).ink(crate::Ink::Dim),
+            Node::icon(cx.key("glyph"), t.clear_icon.clone(), t.icon_size).ink(if self.disabled {
+                crate::Ink::Disabled
+            } else {
+                crate::Ink::Dim
+            }),
         )
     }
     fn frame(&self, look: ComponentContext<'_>) -> FrameSpec {

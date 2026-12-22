@@ -10,6 +10,7 @@
       "thumbRadius": 9,
       "valueGap": 12,
       "fillOpacity": 0.9,
+      "disabledOpacity": 0.45,
       "pageSteps": 10,
       "iconSize": 16,
       "iconOpacity": 0.5,

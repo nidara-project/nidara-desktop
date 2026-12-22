@@ -668,8 +668,19 @@ impl WindowChooser {
                 icon,
                 marks: false,
                 chosen: None,
+                across: None,
             }),
         ))
+    }
+    /// At most `n` across (`Gtk.FlowBox`'s max-children-per-line), for a place narrower than
+    /// the view that holds it: the chooser sees only the view's width.
+    pub fn columns(mut self, n: usize) -> Self {
+        if let Kind::Drawing(d) = &mut self.0.kind
+            && let Part::WindowChooser(c) = d.part.as_mut()
+        {
+            c.across = Some(n);
+        }
+        self
     }
     /// It marks its choice instead of taking it, `chosen` the marked window: a share
     /// dialog's first step, whose own button takes it (#1194). Choosing still reports
@@ -1967,8 +1978,29 @@ impl PasswordEntry {
                 .part
                 .as_deref()
                 .is_some_and(|p| matches!(p, Part::Password(e) if e.revealed)),
+            placeholder: match control.part.as_deref() {
+                Some(Part::Password(e)) => e.placeholder.clone(),
+                _ => String::new(),
+            },
         };
         Self(part.node(self.0.key.clone()))
+    }
+    /// What it shows while empty, dimmed; a reader hears it as the field's description.
+    pub fn placeholder(mut self, text: impl Into<String>) -> Self {
+        match &mut self.0.kind {
+            Kind::Control(c) => {
+                if let Some(Part::Password(e)) = c.part.as_deref_mut() {
+                    e.placeholder = text.into();
+                }
+            }
+            Kind::Drawing(d) => {
+                if let Part::PasswordSubmit(p) = d.part.as_mut() {
+                    p.placeholder = text.into();
+                }
+            }
+            _ => {}
+        }
+        self
     }
     /// Draw the characters as typed instead of as dots. The app keeps this, as it keeps a
     /// switch's state, and changes it on the `peek` action.

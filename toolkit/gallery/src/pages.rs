@@ -70,11 +70,7 @@ pub const PAGES: [(&str, &str, &str); 48] = [
     ("swatches", "Colour swatches", "nd-view-grid"),
     ("row", "List row", "nd-preferences-system"),
     ("slider", "Slider", "nd-display-brightness"),
-    (
-        "glass",
-        "Frames: glass and painted",
-        "nd-preferences-desktop-theme",
-    ),
+    ("glass", "Frames", "nd-preferences-desktop-theme"),
     ("text", "Text", "nd-clipboard-list"),
     ("icons", "Icons", "nd-globe"),
     ("pictures", "Pictures", "nd-preferences-desktop-wallpaper"),
@@ -92,7 +88,7 @@ pub const PAGES: [(&str, &str, &str); 48] = [
     ("navigation", "Navigation stack", "nd-pan-end"),
     (
         "waiting",
-        "Spinner, empty state and toast",
+        "Progress and messages",
         "nd-preferences-system-time",
     ),
     ("adaptive", "Adaptive layout", "nd-view-grid"),
@@ -100,11 +96,7 @@ pub const PAGES: [(&str, &str, &str); 48] = [
     ("editor", "Text editor", "nd-input-keyboard"),
     ("search", "Search", "nd-system-search"),
     ("time", "Time field", "nd-preferences-system-time"),
-    (
-        "arrangement",
-        "Arrangement",
-        "nd-preferences-system-display",
-    ),
+    ("arrangement", "Arrangement", "nd-video-display"),
     ("list", "Long list", "nd-clipboard-list"),
     ("focus", "Focus", "nd-input-keyboard"),
     ("dialog", "Dialog and alert", "nd-dialog-information"),
@@ -556,10 +548,15 @@ fn page(id: &str, m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> Ve
         // that still uses the old one.
         "entry" => {
             let mut nodes = entries(m, t);
-            nodes.push(nk::PasswordEntry::new("e/password", "Password", "noop").into());
+            nodes.push(
+                nk::PasswordEntry::new("e/password", "Password", "noop")
+                    .placeholder("Password")
+                    .into(),
+            );
             // The lock screen's field, with its button inside (#1195).
             nodes.push(
                 nk::PasswordEntry::new("e/password-submit", "Password", "noop")
+                    .placeholder("Password")
                     .submit("Unlock", "noop")
                     .into(),
             );
@@ -567,6 +564,7 @@ fn page(id: &str, m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> Ve
             // that shows the characters.
             nodes.push(
                 nk::PasswordEntry::new("e/password-glass", "Password", "noop")
+                    .placeholder("Password")
                     .submit("Unlock", "noop")
                     .peek("Show password", "Hide password", "noop")
                     .glass()
@@ -741,7 +739,7 @@ fn status(cat: &Catalogue, t: &TypeScale) -> Vec<Node> {
         .count();
     let count = |s: &str| all.iter().filter(|i| i.status == s).count();
     let summary = format!(
-        "{done} of {} components are in the kit with a page here. In the kit: {}. By hand: {}. Missing: {}.",
+        "{done} of {} components are in the kit with a page here. In the kit: {}. By hand: {}. Missing: {}. This counts the components the kit offers, not the surfaces that still draw their own.",
         all.len(),
         count("view"),
         count("hand"),
@@ -1743,8 +1741,11 @@ fn navigation(m: &Model, t: &TypeScale) -> Vec<Node> {
             nk::Label::new(
                 format!("nv/{k}/note"),
                 format!(
-                    "{} levels deep. Open one below, then go back: the page under it comes back as you left it.",
-                    depth
+                    "{} deep. Open one below, then go back: the page under it comes back as you left it.",
+                    match depth {
+                        1 => "1 level".to_owned(),
+                        n => format!("{n} levels"),
+                    }
                 ),
                 t.style(Type::Body, Weight::Regular),
             )
@@ -1952,7 +1953,11 @@ fn adaptive_page(t: &TypeScale) -> Vec<Node> {
     };
     // The field has one key in every form: type in it, resize the window, and it keeps its
     // text and its focus.
-    let field = || -> Node { nk::Entry::new("ad/field", "Search", "ad-search", "").into() };
+    let field = || -> Node {
+        nk::Entry::new("ad/field", "Search", "ad-search", "")
+            .placeholder("Search")
+            .into()
+    };
     let note = |k: &str, text: &str| -> Node {
         nk::Label::new(format!("ad/{k}/note"), text, body.clone())
             .wrap()
@@ -2230,6 +2235,8 @@ fn sliders(m: &Model, t: &TypeScale) -> Vec<Node> {
                     label,
                     t.style(Type::Body, Weight::Regular),
                 )
+                // One column of labels, so every track starts at the same place.
+                .room(vec!["Disabled".into()])
                 .into(),
                 s.grow(),
             ],
@@ -3055,30 +3062,35 @@ fn icons(m: &Model, t: &TypeScale) -> Vec<Node> {
             "i-cropper",
             "Image cropper: drag the picture or use the arrows, the slider zooms; the avatar shows the square",
             t,
-            row(
+            nk::Column::new(
                 "i/cropper",
                 vec![
-                    nk::ImageCropper::new(
-                        "i/cropper/live",
-                        "Photo",
-                        "Zoom",
-                        "crop",
-                        PHOTO_ID,
-                        PHOTO,
-                        m.crop,
-                    )
-                    .description("Drag it, or use the arrow keys")
-                    .into(),
-                    sample(
-                        "i/cropper/avatar",
-                        &format!(
-                            "{:.0} px from {:.0}, {:.0}",
-                            m.crop.side, m.crop.x, m.crop.y
-                        ),
-                        t,
-                        nk::Avatar::new("i/cropper/avatar/pic", 96.)
-                            .picture(AVATAR_ID)
+                    row(
+                        "i/cropper/live-row",
+                        vec![
+                            nk::ImageCropper::new(
+                                "i/cropper/live",
+                                "Photo",
+                                "Zoom",
+                                "crop",
+                                PHOTO_ID,
+                                PHOTO,
+                                m.crop,
+                            )
+                            .description("Drag it, or use the arrow keys")
                             .into(),
+                            sample(
+                                "i/cropper/avatar",
+                                &format!(
+                                    "{:.0} px from {:.0}, {:.0}",
+                                    m.crop.side, m.crop.x, m.crop.y
+                                ),
+                                t,
+                                nk::Avatar::new("i/cropper/avatar/pic", 96.)
+                                    .picture(AVATAR_ID)
+                                    .into(),
+                            ),
+                        ],
                     ),
                     sample(
                         "i/cropper/off",
@@ -3097,7 +3109,9 @@ fn icons(m: &Model, t: &TypeScale) -> Vec<Node> {
                         .into(),
                     ),
                 ],
-            ),
+            )
+            .gap(Space::S5)
+            .into(),
         ),
     ]
 }
@@ -3464,6 +3478,9 @@ fn icon_items(m: &Model, t: &TypeScale, s: &nk::IconGridStyle) -> Vec<Node> {
         ("Apps", "nd-view-grid"),
         ("A name far too long to fit", "nd-hand"),
     ];
+    // As many across as the page has room for at the window's first size, as the panel of Apps
+    // does on a small output.
+    let columns = s.columns.min(5);
     let cells = items
         .iter()
         .enumerate()
@@ -3471,19 +3488,19 @@ fn icon_items(m: &Model, t: &TypeScale, s: &nk::IconGridStyle) -> Vec<Node> {
             let item = nk::assemblies::IconItem::new(format!("ig-{n}"), *name, "press", s, &base)
                 .icon(*icon);
             nk::Cell {
-                at: (n % s.columns, n / s.columns),
+                at: (n % columns, n / columns),
                 span: (1, 1),
                 child: if n == 1 { item.new_mark("new") } else { item }.into(),
             }
         })
         .collect();
-    let width = s.columns as f64 * s.cell + (s.columns as f64 - 1.) * s.gap;
+    let width = columns as f64 * s.cell + (columns as f64 - 1.) * s.gap;
     vec![
         section(
             "ig-grid",
-            "A row of icon items, one marked new, one name too long",
+            "Icon items, one marked new, one name too long",
             t,
-            nk::Grid::new("ig/grid", s.columns, s.cell, s.gap, cells)
+            nk::Grid::new("ig/grid", columns, s.cell, s.gap, cells)
                 .width(width)
                 .into(),
         ),
@@ -3503,25 +3520,27 @@ fn icon_items(m: &Model, t: &TypeScale, s: &nk::IconGridStyle) -> Vec<Node> {
 
 /// The kit's notification card (#1156 step 3, point 5): `nk::assemblies::NotificationCard` folded, open
 /// with its actions, fronting a group and with an error, at the notification centre's width
-/// (the tile grid's) with its tokens (`toolkit/tokens/notification.json`). The app icons,
-/// thumbnails and pictures are slots its surface paints (here: empty).
+/// (the tile grid's) with its tokens (`toolkit/tokens/notification.json`). Here the
+/// icons are themed glyphs and the thumbnail a sample picture; a surface can paint those slots
+/// itself.
 fn notifications(m: &Model, t: &TypeScale, k: &Measures) -> Vec<Node> {
     let base = t.style(Type::Body, Weight::Regular);
     let s = k.notification;
     let width = 4. * k.tile.cell + 3. * k.tile.gap;
-    let card = |id: &str, title: &str, age: &str| {
+    let card = |id: &str, title: &str, age: &str, icon: &str| {
         nk::assemblies::NotificationCard::new(format!("no-{id}"), title, age, s, &base)
+            .icon(icon)
             .open("press", title)
             .close("press", "Close notification")
     };
     let body = "The quarterly report is ready to review. Open it to see the figures and the notes left for you.";
     let cards: Vec<Node> = vec![
-        card("folded", "Report ready", "5 min")
+        card("folded", "Report ready", "5 min", "nd-folder")
             .body(body)
             .more(false, "press")
-            .thumbnail()
+            .thumbnail_picture(sample_id(0))
             .into(),
-        card("open", "New message", "now")
+        card("open", "New message", "now", "nd-notifications")
             .body("Are we still on for tomorrow at ten?")
             .more(true, "press")
             .actions(vec![
@@ -3537,15 +3556,15 @@ fn notifications(m: &Model, t: &TypeScale, k: &Measures) -> Vec<Node> {
                 },
             ])
             .into(),
-        card("group", "Download complete", "1 h")
+        card("group", "Download complete", "1 h", "nd-clipboard-list")
             .body("Report.pdf, 40 MB")
             .count(3)
             .into(),
-        card("error", "Backup", "2 h")
+        card("error", "Backup", "2 h", "nd-dialog-information")
             .body("Nightly backup to the external disk.")
             .error("The disk could not be found.")
             .into(),
-        card("banner", "Incoming call", "now")
+        card("banner", "Incoming call", "now", "nd-hand")
             .body("Ana is calling.")
             .actions(vec![
                 nk::assemblies::NotificationAction {

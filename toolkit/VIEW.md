@@ -1024,6 +1024,8 @@ its stepping, clamping and keys are written once:
   a drag keeps doing so, past the ends too; the release ends it. The press never starts a swipe.
 - **Keys.** Left/Down a step back, Right/Up a step on, Page Up/Down `pageSteps` (10), Home/End
   the ends, as Settings has them.
+- **Disabled.** The track, the fill and the thumb at `range.slider.disabledOpacity`, as the
+  switch's and the check's.
 - **Readers.** An AT-SPI slider with its value, minimum, maximum and step and the value's text;
   `SetValue` is a change like any other.
 - **What the surface gets.** `Activated { key, action }` carrying the new value, on every change
@@ -1489,7 +1491,7 @@ decides the rest. Each component has three layers, kept apart:
 | Back and forward | each half of one glass capsule, shaped as the bar's items (pad + glyph + pad wide, the capsule less its edges high), a rule between them; Alt+← / Alt+→ | enabled by history | `header` |
 | Title bar | its buttons; the rest moves the window; two presses maximise | — | `header` |
 | Text field | the whole field; caret, word and line selection; focus = the shared external ring | placeholder | `search` |
-| Password field | as a text field, plus a reveal button; Caps Lock warning; readers never read it | — | `search` |
+| Password field | as a text field, plus a reveal button; Caps Lock warning; readers never read it | placeholder |  `search` |
 | Search field | as a text field; the ✕ clears; Escape clears, then leaves; Ctrl+F focuses | — | `search` |
 | Link | its text; underline on hover; Enter | — | — |
 | Label | does not respond | selectable: no (default) | — |
@@ -2179,7 +2181,8 @@ the current control and revision. Copy and cut are unavailable. The app
 receives a `Value::Secret` when the value changes. This payload is redacted
 in Debug and excluded from serialization. `nk::Secret::from(owned_string)` moves
 an existing sensitive string into the same wipe-on-drop container without
-cloning it. This cannot clear earlier copies. The gallery's Text field page
+cloning it. This cannot clear earlier copies. `.placeholder(text)` shows a dimmed text while
+nothing is typed, and a reader hears it as the field's description. The gallery's Text field page
 demonstrates the control.
 
 `.submit(label, action)` puts a button inside the field, at its end (#1195): the pointer's
@@ -2671,7 +2674,8 @@ gallery's does).
   `hoverColor`, as a wallpaper tile's), and the focus has the kit's shared outline (§13.4).
   Seen in the share dialog (#1194): with the focus's fill, the first screen looked chosen
   while Share was still off. A reader hears a list box of options, the marked one
-  `selected`. A marking chooser reduces the column count to fit a narrow view.
+  `selected`. A view narrower than the row gets fewer columns, and `.columns(n)` asks for at
+  most `n` across where the chooser sits in only part of the view.
   The page or dialog scrolls the whole group to reveal keyboard focus, so
   neighbouring lists share one viewport. The gallery's page shows one with a Share button.
 - **In the dock.** `apps/shell/src/chooser.rs` holds the windows, their pictures (taken once,
@@ -2685,6 +2689,9 @@ Not carried yet: closing a window from its tile, a live picture (Hyalo drawing t
 windows, not captures), and the chooser growing out of the app's icon.
 
 ## 32. The notification card as a banner (#1186)
+
+A card's `{id}/app` and `{id}/thumb` are slots its surface paints, unless the app gives them:
+`.icon(name)`, a themed icon, and `.thumbnail_picture(id)`, a picture of the host's.
 
 The banners are the notification centre's card, `nk::assemblies::NotificationCard`, with two setters for
 what a banner is that a listed card is not:

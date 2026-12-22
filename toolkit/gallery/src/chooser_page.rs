@@ -139,7 +139,8 @@ pub fn page(m: &Chooser, t: &TypeScale) -> Vec<Node> {
                             "chooser-window",
                             windows,
                             Some(ICON_ID.to_owned()),
-                        ),
+                        )
+                        .columns(3),
                     )
                     .into(),
                     nk::Label::new("chooser/chosen", chosen, body.clone()).into(),
