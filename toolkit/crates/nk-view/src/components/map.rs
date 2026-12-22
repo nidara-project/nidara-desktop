@@ -735,10 +735,10 @@ impl Component for MapFrame {
                 .tooltip(name)
         };
         let l = &self.labels;
-        // Controls over content: one piece of glass over the map, as a toolbar's.
+        // Controls over content: one capsule of glass over the map, as a toolbar's.
         let plate = |part: &str, tools: Vec<Node>| {
             let column = Node::column(k(&format!("{part}/column")), tools);
-            Node::pane(k(part), Corner::Token(Radius::Sm), column).over_content()
+            Node::pane(k(part), Corner::Pill, column).over_content()
         };
         let tools = plate(
             "tools",
@@ -814,7 +814,7 @@ impl Component for MapTool {
         }
     }
     fn corner(&self) -> Corner {
-        Corner::Token(Radius::Sm)
+        Corner::Pill
     }
     fn press_behavior(&self) -> Option<Press> {
         Some(Press)
