@@ -2982,7 +2982,10 @@ impl ViewState {
     }
 
     pub(crate) fn caret_phase(&self, now: Instant) -> (bool, Option<Instant>) {
-        if still() || !self.text_input().focused {
+        let writing = self.text_input().focused;
+        #[cfg(feature = "visual-inspector")]
+        let writing = writing || self.inspector_writing();
+        if still() || !writing {
             return (true, None);
         }
         let since = now.saturating_duration_since(self.caret_since);

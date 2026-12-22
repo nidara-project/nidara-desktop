@@ -3217,9 +3217,10 @@ it says who. Text over a fill of its own uses `Ink::OnColor`, white in either mo
 
 A program built with `--features visual-inspector` and started through
 `scripts/dev/inspect-live [gallery|installer|settings]` can be inspected in the person's own
-session. F12 turns pointing on: the innermost thing under the pointer is outlined with its
-component and size, and a click numbers it instead of activating it. What is typed next is that
-mark's note, until Enter or another mark. Each mark goes to
+session. F12 turns pointing on: the control under the pointer is outlined and a click chooses
+it instead of activating it. A panel at the window's corner then takes the note: Enter saves it,
+Escape drops it, Up takes what holds the chosen thing. A saved mark is a number on its corner;
+pressing it opens it again, to change it or remove it with Delete. Each mark goes to
 `marks.jsonl` in the local directory the script prints, with its key, its rect, what holds it
 and the view's geometry. A press in a text field also writes where the pointer was and where
 the cursor landed. No text, value or name of a control is written, only
