@@ -1188,6 +1188,25 @@ impl Avatar {
         self
     }
 }
+widget!(
+    /// A person with no picture (`Adw.Avatar`'s text): the initials of their name on a disc
+    /// `size` across, whose colour is the name's own and the same everywhere. With no name
+    /// yet, the default avatar glyph. Decoration to a reader, as `Avatar` is.
+    InitialsAvatar
+);
+impl InitialsAvatar {
+    /// `style` gives the family; the size and the least weight are the avatar's.
+    pub fn new(key: impl Into<Key>, name: impl Into<String>, size: f64, style: TextStyle) -> Self {
+        Self(Node::drawing(
+            key,
+            Part::Initials(crate::components::Initials {
+                name: name.into(),
+                size,
+                style,
+            }),
+        ))
+    }
+}
 const AVATAR_GLYPH: &str = "nd-avatar-default";
 widget!(
     /// A picture shown at a size (`Gtk.Picture`; AppKit's `NSImageView`): the raster supplied
@@ -3690,9 +3709,18 @@ impl From<Calendar> for Node {
     fn from(c: Calendar) -> Node {
         use jiff::ToSpan;
         let key = |s: &str| format!("{}/{s}", c.key.0);
-        let month = |suffix: &str, label: &str, by: i32| {
+        // Arrows: the months' names are long in many languages, and a reader hears them.
+        let month = |suffix: &str, label: &str, glyph: &str, by: i32| {
             let date = c.date.checked_add(by.months()).ok();
-            Node::button(key(suffix), label, &c.action, c.style.clone())
+            let arrow = Node::icon(key(&format!("{suffix}/arrow")), glyph, 16.);
+            let face = Node::row(key(&format!("{suffix}/face")), vec![arrow])
+                .align(Align::Center)
+                .justify(Justify::Center);
+            Node::control(key(suffix), label, &c.action, face)
+                .role(Role::Button)
+                .tooltip(label)
+                .width(32.)
+                .height(32.)
                 .value(Value::Text(date.unwrap_or(c.date).to_string()))
                 .enabled(c.enabled && date.is_some())
         };
@@ -3700,14 +3728,14 @@ impl From<Calendar> for Node {
             Node::row(
                 key("header"),
                 vec![
-                    month("previous", &c.previous, -1),
+                    month("previous", &c.previous, "nd-pan-start", -1),
                     Node::row(
                         key("heading"),
                         vec![Node::text(key("title"), c.title.clone(), c.style.clone())],
                     )
                     .justify(Justify::Center)
                     .grow(),
-                    month("next", &c.next, 1),
+                    month("next", &c.next, "nd-pan-end", 1),
                 ],
             )
             .align(Align::Center)

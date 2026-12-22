@@ -498,6 +498,8 @@ pub enum Ink {
     /// Something good (`--nidara-success`), whatever the accent: a battery charging, a check
     /// that passed.
     Success,
+    /// White in either mode: what lies on a disc or a pill filled with a colour of its own.
+    OnColor,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

@@ -259,6 +259,7 @@ impl InkStyle {
             crate::Ink::Warning => self.warning,
             crate::Ink::Danger => self.danger,
             crate::Ink::Success => self.success,
+            crate::Ink::OnColor => Color::WHITE,
         }
     }
 }
@@ -948,6 +949,9 @@ pub struct StatusStyle {
     pub capacity_hatch_width: f64,
     pub capacity_dot: f64,
     pub capacity_neutral: f64,
+    /// `nk::InitialsAvatar`: its text's and its glyph's size, over its own.
+    pub avatar_text: f64,
+    pub avatar_glyph: f64,
     /// `nk::InlineFeedback`: its glyph's size and gap, the most lines its words wrap to, and
     /// its glyphs for a note and for a warning or an error.
     pub feedback_icon: f64,
@@ -1025,6 +1029,8 @@ pub fn status_from(component: &Value, set: &Value) -> Result<StatusStyle, String
         capacity_hatch_width: n("capacity", "hatchWidth")?,
         capacity_dot: n("capacity", "dot")?,
         capacity_neutral: n("capacity", "neutralOpacity")?.min(1.),
+        avatar_text: n("avatar", "textRatio")?,
+        avatar_glyph: n("avatar", "glyphRatio")?,
         feedback_icon: n("feedback", "iconSize")?,
         feedback_gap: n("feedback", "gap")?,
         feedback_lines: (n("feedback", "lines")? as usize).max(1),

@@ -36,6 +36,30 @@ fn lay(s: &mut ViewState, date: &str, enabled: bool) {
         s.component_errors()
     );
 }
+#[test]
+fn a_calendar_in_a_popover_shows_every_day_whole() {
+    let calendar: Node = Calendar::new("cal", "choose", "2024-02-29".parse().unwrap(), style(14.))
+        .heading("septiembre 2024", "Mes anterior", "Mes siguiente")
+        .into();
+    let mut s = ViewState::new(100);
+    let page = Row::new(
+        "page",
+        vec![Column::new("popover", vec![calendar]).width(300.).into()],
+    );
+    s.layout(
+        &page.into(),
+        (400., 500.),
+        1.,
+        crate::tests::tokens().with_types(&crate::tests::types()),
+        &mut crate::tests::backend(),
+        Instant::now(),
+    );
+    let label = s.rect(&"cal/2024-02-28/label".into()).unwrap();
+    let day = s.rect(&"cal/2024-02-28".into()).unwrap();
+    assert!(label[0] >= day[0] && label[0] + label[2] <= day[0] + day[2]);
+    assert!(label[2] > 14., "both figures: {label:?}");
+    assert!(day[2] >= 32. && day[3] >= 32., "{day:?}");
+}
 fn expect(a: Option<Activated>, date: &str) {
     let a = a.expect("date reported");
     assert_eq!(a.action, "choose");

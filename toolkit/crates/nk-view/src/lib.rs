@@ -119,13 +119,13 @@ pub use widgets::{
     ColorEditor, ColorEditorLabels, ColorSwatches, Column, ComboBox, ConstraintLayout, ControlArea,
     ControlRange, CountBadge, Crop, DeckPage, DrawingArea, DropDown, EmptyState, Entry, EntryState,
     EntryText, Expander, FlowBox, FontButton, Frame, Grid, Group, Image, ImageCropper,
-    InlineFeedback, Label, LevelBar, Link, ListBox, ListBoxOption, ListRow, ListView, Map,
-    MenuButton, MenuItem, MenuSeparator, NavigationPage, NavigationStack, NumberField, Overlay,
-    PageDeck, Paned, PasswordEntry, Picture, PictureGrid, Placeholder, PopoverButton, ProgressBar,
-    Revealer, Row, Scroll, SearchEntry, Section, SegmentedControl, Separator, Shape, ShortcutHint,
-    SidebarEntry, SidebarList, Slider, SliderEnd, SliderRange, Spacer, Spinner, Switch, Tab,
-    TabButton, TabView, Table, TextView, TimeField, Toast, ToastOverlay, Widget, hand_over,
-    prelude,
+    InitialsAvatar, InlineFeedback, Label, LevelBar, Link, ListBox, ListBoxOption, ListRow,
+    ListView, Map, MenuButton, MenuItem, MenuSeparator, NavigationPage, NavigationStack,
+    NumberField, Overlay, PageDeck, Paned, PasswordEntry, Picture, PictureGrid, Placeholder,
+    PopoverButton, ProgressBar, Revealer, Row, Scroll, SearchEntry, Section, SegmentedControl,
+    Separator, Shape, ShortcutHint, SidebarEntry, SidebarList, Slider, SliderEnd, SliderRange,
+    Spacer, Spinner, Switch, Tab, TabButton, TabView, Table, TextView, TimeField, Toast,
+    ToastOverlay, Widget, hand_over, prelude,
 };
 pub use window::{Window, WindowContent, WindowStyle};
 mod window_appearance;

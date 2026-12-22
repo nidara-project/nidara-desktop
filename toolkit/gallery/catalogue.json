@@ -63,7 +63,7 @@
         {"name": "Link", "nk": ["nk::Link"], "gtk": "Gtk.LinkButton", "appkit": "NSTextField (link)", "swiftui": "Link", "status": "view", "users": "this gallery", "page": "button"},
         {"name": "Icon", "nk": ["nk::Image"], "gtk": "Gtk.Image", "appkit": "NSImageView (symbol)", "swiftui": "Image(systemName:)", "status": "view", "users": "everything", "page": "icons"},
         {"name": "Picture", "nk": ["nk::Picture"], "gtk": "Gtk.Picture", "appkit": "NSImageView", "swiftui": "Image / AsyncImage", "status": "view", "users": "Settings' Wallpaper (#1146); a square one is an nk::Image picture (file chooser preview, icon grid); NC artwork and dock by hand", "page": "pictures"},
-        {"name": "Avatar", "nk": ["nk::Avatar"], "gtk": "Adw.Avatar", "appkit": "NSImageView (circular)", "swiftui": "Image with .clipShape(Circle())", "status": "view", "users": "Lock and login screens (#1195)", "page": "icons"},
+        {"name": "Avatar", "nk": ["nk::Avatar", "nk::InitialsAvatar"], "gtk": "Adw.Avatar", "appkit": "NSImageView (circular)", "swiftui": "Image with .clipShape(Circle())", "status": "view", "users": "Lock and login screens (#1195); the installer's account page (initials)", "page": "icons"},
         {"name": "Image cropper", "nk": ["nk::ImageCropper", "nk::Crop"], "gtk": "no equivalent (GNOME Settings' crop area)", "appkit": "IKPictureTaker", "swiftui": "no equivalent", "status": "view", "users": "Settings' Users (#1103 8i)", "page": "icons"},
         {"name": "Shortcut hint", "nk": ["nk::ShortcutHint"], "gtk": "Gtk.ShortcutLabel", "appkit": "menu key equivalent", "swiftui": ".keyboardShortcut (drawn by the menu)", "status": "view", "users": "the shortcuts dialog, this gallery", "page": "shortcuts"}
       ]

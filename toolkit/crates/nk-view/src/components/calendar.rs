@@ -28,10 +28,22 @@ impl Component for Day {
         Some(Press)
     }
     fn body(&self, cx: &Build<'_>) -> Node {
-        self.button.body(cx)
+        // Two figures always fit: a cell keeps no more room round them than its border.
+        let b = &cx.look.tokens.button;
+        Node::text(
+            cx.key("label"),
+            self.button.label.clone(),
+            self.button.style.clone(),
+        )
+        .across(crate::Align::Center)
+        .down(crate::Align::Center)
+        .margin_px(b.padding_y + b.border, b.border)
     }
     fn frame(&self, look: ComponentContext<'_>) -> FrameSpec {
-        self.button.frame(look)
+        let side = look.tokens.button.min_height();
+        FrameSpec {
+            least: (side, side),
+        }
     }
     fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
         self.button.paint(cx, phase)

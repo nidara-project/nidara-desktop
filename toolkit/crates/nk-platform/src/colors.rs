@@ -98,6 +98,15 @@ fn white_contrast(c: [u8; 3]) -> f64 {
     1.05 / (luminance(c) + 0.05)
 }
 
+/// `c`, darkened as little as white text needs to read on it (4.5:1).
+pub fn under_white(c: [u8; 3]) -> [u8; 3] {
+    (0..=100)
+        .rev()
+        .map(|k| c.map(|v| (u32::from(v) * k / 100) as u8))
+        .find(|c| white_contrast(*c) >= 4.5)
+        .unwrap_or_default()
+}
+
 fn rgb_list(c: [u8; 3]) -> String {
     format!("{}, {}, {}", c[0], c[1], c[2])
 }
@@ -370,6 +379,14 @@ mod tests {
     fn the_palette_reads() {
         let p = Palette::get();
         assert_eq!(p.accents.len(), 9);
+        for a in &p.accents {
+            let c = under_white(a.rgb);
+            assert!(
+                white_contrast(c) >= 4.5 && c.iter().max() > Some(&100),
+                "{c:?}"
+            );
+        }
+        assert_eq!(under_white([0, 0, 90]), [0, 0, 90]);
         assert_eq!(
             p.accent_named([0, 0x88, 0xff]).map(|a| a.key.as_str()),
             Some("blue")
