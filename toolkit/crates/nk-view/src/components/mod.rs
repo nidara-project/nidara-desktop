@@ -244,9 +244,11 @@ pub enum Membership {
 /// another selected wash or draw the focus ring through the mark.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Glass {
-    /// Its priority and the colour asked of the glass, at a strength: Hyalo makes it a glass of
-    /// that colour, never a colour laid over it.
+    /// Its priority and the colour asked of Hyalo, at a strength.
     pub lit: Option<(u8, [f64; 4])>,
+    /// The colour is exactly that one: what lies on glass, or is on or chosen. Otherwise the
+    /// glass is tinted with it, and what is behind still shows in it (toolkit/GLASS.md).
+    pub solid: bool,
 }
 /// Effects compose: a later host component can change a value, redraw and capture in one
 /// event. Input borrows only its own state and effects, never the whole ViewState.

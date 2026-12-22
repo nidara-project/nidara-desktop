@@ -1,25 +1,19 @@
 #!/usr/bin/env node
-// The design tokens the native Settings paints with (toolkit/PHASE1.md D4), computed by the
-// SAME code that paints the current desktop — no number copied, no formula ported:
+// The design tokens the native Settings paints with (toolkit/PHASE1.md D4), from
+// the toolkit's own token files and the old kit's sheet:
 //
 //   <out>/tokens/static.json   mode-independent: every variable of the kit's `_tokens.scss`
 //                              (sass enumerates them itself, `meta.module-variables`) and
 //                              every plain-data export of `platform/tokens.ts`
-//   <out>/tokens/glass.json    the shell's glass as the kit's material answers it (toolkit/PHASE1.md
-//                              D7): each piece's tone, ink tone and shadow by the pane's shorter
-//                              side, dark/light × reduce transparency, its glass parameters and
-//                              blur. Asked of `registerGlassMaterial`'s own source with a host
-//                              that says the mode and the switch — the sizing, the solid face of
-//                              reduce transparency and the popover's extra pass are the kit's
-//                              code running, not numbers read off its tables. Each step of the
-//                              control piece also carries `toolkit/tokens/control.json` — how a
-//                              control answers its backdrop, its states' washes, its inks — for
-//                              the variant it is in: the native kit's own source, not the kit's.
+//   <out>/tokens/glass.json    the glass, from toolkit/tokens/glass.json: each kind of pane's tone,
+//                              ink tone and shadow by its shorter side, dark/light × reduce
+//                              transparency, its lens, ink, veil and blur. Each step of the
+//                              control piece also carries `toolkit/tokens/control.json`: how a
+//                              control answers its backdrop, its states' washes, its inks.
 //   <out>/tokens/components.json common geometry, named content widths and D8 list data,
 //                              per dark/light × reduce transparency, separate from material.
 //
-// The engine (`platform/theme-tokens.ts`) imports Gio/GLib for its file helpers only; a loader
-// stubs `gi://` and resolves the kit's extension-less imports, so the kit (frozen, #818) is
+// A loader stubs `gi://` and resolves the kit's extension-less imports, so the kit (frozen, #818) is
 // run as it is, untouched.
 // usage: node --experimental-strip-types scripts/export-tokens.mjs [OUT]   (default build/settings-data)
 //        SASS="…" overrides the compiler (default: npx --yes sass@1.97.3, as the styles job)
@@ -45,18 +39,7 @@ register("data:text/javascript," + encodeURIComponent(`
     import { existsSync } from "node:fs"
     import { fileURLToPath } from "node:url"
     export async function resolve(spec, ctx, next) {
-        // GLib: the material's dev tuning file is looked for only under ~/.config/nidara/.dev,
-        // which this says is not there. Gtk: a Popover is all the material asks it (its blur).
-        const stub = body => ({ url: "data:text/javascript," + encodeURIComponent(body), shortCircuit: true })
-        if (spec.startsWith("gi://GLib"))
-            return stub("export default { get_home_dir: () => '/nonexistent', file_test: () => false, FileTest: { EXISTS: 16 } }")
-        if (spec.startsWith("gi://Gtk")) return stub("export default { Popover: class {} }")
         if (spec.startsWith("gi://")) return { url: "data:text/javascript,export default {}", shortCircuit: true }
-        // The material keeps the source it is given in material.ts, a GTK module; here it is
-        // handed to the exporter instead.
-        if (spec === "./material" && ctx.parentURL?.endsWith("/platform/glass-material.ts"))
-            return stub("export function setMaterialSource(s) { globalThis.__nidaraMaterialSource = s; return () => {} }; "
-                + "export function inkFollowsMode() { return false }")
         if (/^\\.\\.?\\//.test(spec) && !/\\.[cm]?[jt]s$/.test(spec) && ctx.parentURL?.startsWith("file:")) {
             const u = new URL(spec + ".ts", ctx.parentURL)
             if (existsSync(fileURLToPath(u))) return { url: u.href, shortCircuit: true }
@@ -77,21 +60,30 @@ const ts = Object.fromEntries(Object.entries(tsTokens).filter(([, v]) => typeof 
 write(join(out, "tokens/static.json"), { scss, ts })
 
 // ── glass ────────────────────────────────────────────────────────────────
-const engine = await import(pathToFileURL(join(kit, "platform/theme-tokens.ts")).href)
-// The old shell's host in a Hyalo session (its `blurBaseline`): the
-// material's own blur; the mode and reduce transparency are what each variant says.
-const material = await import(pathToFileURL(join(kit, "platform/glass-material.ts")).href)
-const state = { light: false, reduce: false }
-const changed = []
-material.registerGlassMaterial({
-    reduceTransparency: () => state.reduce,
-    panelBlur: () => ({ ...engine.GLASS_BLUR }),
-    lightMode: () => state.light,
-    onChange: cb => { changed.push(cb); return () => {} },
+// The glass's values and their sources: toolkit/tokens/glass.json; its rules: toolkit/GLASS.md.
+const glass = JSON.parse(readFileSync(join(repo, "toolkit/tokens/glass.json"), "utf8"))
+/** One face of a piece's tone at a shorter side of `side` px, as the protocol takes it. */
+const faceOf = (piece, face, side, reduceTransparency) => {
+    const { sizedCeiling, ...faces } = glass.pieces[piece]
+    let t = { saturation: 1, ceiling: 1, lift: 0, gain: 1, wash: [0, 0, 0, 0], ambient: 0, ambientLift: 0, ambientGain: 1 }
+    if (reduceTransparency) t.wash = [...glass.solid[face], glass.solid.opacity]
+    else {
+        t = { ...t, ...faces[face] }
+        if (sizedCeiling && face === "dark") {
+            const c = glass.sizedCeiling
+            const grown = Math.min(Math.max((side - c.smallSide) / (c.largeSide - c.smallSide), 0), 1)
+            t.ceiling = c.small + (c.large - c.small) * grown
+        }
+    }
+    const [r, g, b, a] = t.wash
+    return { ...t, wash: { r, g, b, a } }
+}
+/** A pane of `piece` in a mode: its tone, the light one its text's ink takes, its shadow. */
+const paneTone = (piece, light, side, reduceTransparency) => ({
+    tone: faceOf(piece, light ? "light" : "dark", side, reduceTransparency),
+    inkTone: light ? null : faceOf(piece, "light", side, reduceTransparency),
+    shadow: glass.shadows[glass.pieces[piece].shadow]?.[light ? "light" : "dark"] ?? null,
 })
-const source = globalThis.__nidaraMaterialSource
-source.onChange(() => {})   // hooks the material's cache of tones to `changed`
-const Gtk = (await import("gi://Gtk?version=4.0")).default
 // Every whole side from 0 to past the widest ramp the material sizes by; a step where the
 // answer changes, so a reader takes the last step at or under its pane's side (rounded, as the
 // material rounds it).
@@ -144,13 +136,11 @@ const variants = []
 const componentVariants = []
 for (const dark of [true, false])
     for (const reduceTransparency of [false, true]) {
-        Object.assign(state, { light: !dark, reduce: reduceTransparency })
-        for (const cb of changed) cb()
         const pieces = {}
-        for (const piece of Object.keys(material.GLASS_TONES)) {
+        for (const piece of Object.keys(glass.pieces)) {
             const steps = []
             for (let side = 0; side <= SIDES; side++) {
-                const answer = JSON.stringify(source.tone(null, piece, !dark, side))
+                const answer = JSON.stringify(paneTone(piece, !dark, side, reduceTransparency))
                 if (steps.at(-1)?.answer !== answer) steps.push({ side, answer })
             }
             if (steps.at(-1).side === SIDES) throw new Error(`glass: ${piece} still changes at ${SIDES} px`)
@@ -160,8 +150,9 @@ for (const dark of [true, false])
         // The ink: when a pane's text turns dark (Hyalo measures the darkest point under it, WCAG
         // luminance), as the shell asks it — null with reduce transparency (no ink). The veil the
         // Control Center's panes lie on (`trackVeilRegion`) — null with reduce transparency too.
-        variants.push({ dark, reduceTransparency, glass: source.glass(null), ink: source.ink(null),
-            veil: source.veil(null), pieces })
+        const lens = reduceTransparency ? { ...glass.lens, refraction: 0, lensing: 0 } : glass.lens
+        variants.push({ dark, reduceTransparency, glass: lens, ink: reduceTransparency ? null : glass.ink,
+            veil: reduceTransparency ? null : glass.veil, pieces })
         const pixels = key => {
             const value = Number.parseFloat(scss[key])
             if (!Number.isFinite(value)) throw new Error(`missing component geometry: ${key}`)
@@ -209,7 +200,7 @@ for (const dark of [true, false])
     }
 write(join(out, "tokens/glass.json"), {
     inputs: { dark: "appearance.darkMode", reduceTransparency: "accessibility.reduceTransparency" },
-    blur: { panel: source.blur({}), popover: source.blur(new Gtk.Popover()) },
+    blur: glass.blur,
     variants,
 })
 

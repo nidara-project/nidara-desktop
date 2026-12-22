@@ -2668,8 +2668,15 @@ impl ViewState {
                 _ => None,
             })
             .collect();
-        // (priority, pane, control, wash); priority 4 is rest.
-        let mut regions: Vec<(u8, Option<usize>, usize, [f64; 4])> = vec![];
+        // What one control asks of the glass; priority 4 is rest.
+        struct Asked {
+            priority: u8,
+            pane: Option<usize>,
+            control: usize,
+            wash: [f64; 4],
+            solid: bool,
+        }
+        let mut regions: Vec<Asked> = vec![];
         for i in self.controls().collect::<Vec<_>>() {
             if !self.shown(i)
                 || !self.placed[i]
@@ -2678,19 +2685,25 @@ impl ViewState {
             {
                 continue;
             }
-            let Some((priority, wash)) = self.placed[i].part().and_then(|p| {
+            let Some(((priority, wash), solid)) = self.placed[i].part().and_then(|p| {
                 let read = self.context(i);
                 let glass = p.component().glass(&Read {
                     look: tokens.with_types(read.look.types),
                     ..read
                 });
-                glass.lit
+                glass.lit.map(|lit| (lit, glass.solid))
             }) else {
                 continue;
             };
-            regions.push((priority, self.placed[i].pane, i, wash));
+            regions.push(Asked {
+                priority,
+                pane: self.placed[i].pane,
+                control: i,
+                wash,
+                solid,
+            });
         }
-        regions.sort_by_key(|r| r.0);
+        regions.sort_by_key(|r| r.priority);
         let mut spent: HashMap<Option<usize>, usize> = HashMap::new();
         let mut dropped = 0;
         let mut over = None;
@@ -2698,13 +2711,13 @@ impl ViewState {
         // Hyalo's budget is per pane of glass; what is off glass the view paints, unbudgeted.
         for r in regions
             .iter_mut()
-            .filter(|r| r.0 < 4 && (r.1.is_some() || on_glass))
+            .filter(|r| r.priority < 4 && (r.pane.is_some() || on_glass))
         {
-            let n = spent.entry(r.1).or_default();
+            let n = spent.entry(r.pane).or_default();
             if *n >= crate::Frame::BUDGET {
-                r.3[3] = 0.;
+                r.wash[3] = 0.;
                 dropped += 1;
-                over = r.1;
+                over = r.pane;
             } else {
                 *n += 1;
             }
@@ -2720,7 +2733,14 @@ impl ViewState {
         let mut states = vec![];
         let mut lit = HashSet::new();
         self.painted.clear();
-        for (_, pane, i, wash) in regions {
+        for Asked {
+            pane,
+            control: i,
+            wash,
+            solid,
+            ..
+        } in regions
+        {
             let key = self.placed[i].key.clone();
             if wash[3] > 0. {
                 lit.insert(key.clone());
@@ -2755,7 +2775,11 @@ impl ViewState {
                 },
                 radius,
                 wash,
-                levels: washes.levels_of(wash),
+                levels: if solid {
+                    Some(StateRegion::solid(wash))
+                } else {
+                    washes.levels_of(wash)
+                },
                 fade_ms: washes.fade_ms,
             });
         }

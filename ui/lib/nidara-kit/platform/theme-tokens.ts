@@ -183,7 +183,7 @@ export function asWindowBackground(v: unknown): WindowBackground {
 export const GLASS_FROST = 0.04
 
 /** The compositor's blur: Hyalo's per surface (a large pane one pass further,
- *  `pieceBlur` in glass-material.ts), Hyprland's `decoration:blur` for everything — which is
+ *  `pieceBlur` in toolkit/tokens/glass.json), Hyprland's `decoration:blur` for everything — which is
  *  what `config/hypr/hyprland.lua` ships, so the shell pushes nothing there. */
 export const GLASS_BLUR = { size: 2, passes: 2 }
 

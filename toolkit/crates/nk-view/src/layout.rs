@@ -404,7 +404,8 @@ pub struct Placed {
     pub what: What,
     pub progress: Option<f64>,
     pub parent: Option<usize>,
-    /// A pane over what its own surface draws (`Node::over_content`).
+    /// A pane over what its own surface draws: it says so (`Node::over_content`) or lies in a
+    /// painted card.
     pub over: bool,
     /// The nearest pane this node lies in.
     pub pane: Option<usize>,
@@ -1251,6 +1252,11 @@ impl Layouter<'_> {
             },
         };
         let rect = if ctx.exact { r } else { self.snap(r) };
+        // Glass inside a card the view paints lies over what this surface draws, whether or
+        // not it says so: the card would be laid over glass left under the surface.
+        let on_card = ctx.pane.is_none()
+            && std::iter::successors(ctx.parent, |&i| out[i].parent)
+                .any(|i| matches!(out[i].what, What::Frame(_) | What::Group));
         out.push(Placed {
             key: n.key.clone(),
             presentation: n.presentation,
@@ -1266,7 +1272,7 @@ impl Layouter<'_> {
                 .map(|t| self.reveals.get(&n.key).copied().unwrap_or(t)),
             what,
             parent: ctx.parent,
-            over: matches!(&n.kind, Kind::Frame(p) if p.glass && p.over),
+            over: matches!(&n.kind, Kind::Frame(p) if p.glass && (p.over || on_card)),
             pane: ctx.pane,
             control: if matches!(n.kind, Kind::Control(_)) {
                 Some(index)

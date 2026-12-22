@@ -130,8 +130,9 @@ intent holds for the Rust desktop too.
     `nidara-material-v1`; the window controls are Hyalo's entirely (`nidara-window-controls-v1`).
     The app draws content and owns input, focus and accessibility; it paints glass or a wash
     itself only as the fallback when the protocol is absent. Missing a capability → extend the
-    protocol, never copy it in the client (owner, 2026-10-26). **And no colour is laid over
-    glass**: a component asks for glass of that colour. All the rules: `toolkit/GLASS.md`.
+    protocol, never copy it in the client (owner, 2026-10-26). **A piece of
+    glass is tinted; what lies on glass, or is on or chosen, has its exact colour, and Hyalo
+    draws both.** All the rules, the kinds and which piece uses what: `toolkit/GLASS.md`.
 
 13. **Only kit components. Never a widget by hand.** (Owner's decision, 2026-11-12, #1079.) Every
     interface (a shell surface, a Settings page, a dialog, an outside app) is built only from the
@@ -205,7 +206,7 @@ Before doing anything that touches code:
 - **Working on independent Settings** → `references/architecture.md` → "Settings is its own application" (the bus entry, process role, IPC, rollback). It is the Rust app since #1103 8z; `bin/nidara-settings` starts it.
 - **Changing dock/bar/CC behaviour** → the Rust shell, `apps/shell/` (its `SESSION.md`, `ICONS.md`, `B3.*.md`) and `toolkit/VIEW.md`; `references/architecture.md` and `references/state-and-ipc.md` for IPC and the rules that outlived the TS shell.
 - **Editing SCSS, restyling anything, working on the design tokens** → read `references/design-system.md`.
-- **Anything about how the glass behaves** (its kinds, shadows, veil, a control's answer to its backdrop) → `references/design-system.md` → "The glass material": the ONE base and its exceptions. Do not give a piece behaviour of its own.
+- **Anything about how the glass behaves** (its kinds, shadows, veil, a control's answer to its backdrop) → `toolkit/GLASS.md`, the one page: the kinds and their exceptions, and which colour each piece takes; the values in `toolkit/tokens/glass.json`. Do not give a piece behaviour of its own.
 - **Adding a session service or a setting** → the session daemon, `session/daemon/` (`Config1` in `src/config/`), and `references/state-and-ipc.md`.
 - **Working on the build or session boot** → read `references/dev-workflow.md`.
 - **Touching the Assistant** (`bin/nidara-agent`, a wire lane, or what it can perceive) → read `references/dev-workflow.md`: the fake-brain walk, the wire-lane re-sync procedure, and the terminal bench for perception claims (a model that answers from a stale read looks identical in the island — only the log tells you).

@@ -219,7 +219,7 @@ pub(super) fn trigger_glass(cx: &Read<'_>) -> Glass {
     }
     let i = cx.interaction;
     let priority = if i.pressed || i.hover { 1 } else { 3 };
-    super::menu_row::tinted(priority, trigger_colour(cx))
+    super::menu_row::filled(priority, trigger_colour(cx))
 }
 /// Off glass, drawn behind it.
 pub(super) fn trigger_fill(cx: &mut Paint<'_>) {

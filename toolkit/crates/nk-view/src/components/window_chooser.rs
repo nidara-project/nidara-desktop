@@ -245,7 +245,7 @@ impl Component for WindowTile {
             return Glass::default();
         }
         let m = &cx.look.tokens.dropdown.menu;
-        super::menu_row::tinted(0, super::menu_row::lit_fill(m, cx.interaction))
+        super::menu_row::filled(0, super::menu_row::lit_fill(m, cx.interaction))
     }
     fn corner(&self) -> crate::Corner {
         super::menu_row::ROW_CORNER

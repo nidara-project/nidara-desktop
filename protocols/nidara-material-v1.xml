@@ -562,7 +562,9 @@
         means the state is on (the levels at full strength), a = 0 off, and
         the change eases over its fade_ms both ways, keeping the levels it
         had while it fades out. Without this request the compositor takes the
-        levels from the region's colour and strength. Clients without the
+        levels from the region's colour and strength. With lift and gain the
+        same, the region is that very colour: what is on or chosen, or lies
+        on the glass. Clients without the
         compositor's glass still paint their own fallback from r, g, b, a.
       </description>
       <arg name="id" type="uint"/>

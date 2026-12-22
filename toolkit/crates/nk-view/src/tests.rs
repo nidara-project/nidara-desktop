@@ -8838,6 +8838,48 @@ fn a_default_glass_button_asks_the_glass_for_its_accent() {
     assert_eq!(at(&mut s), of(b.pressed));
 }
 
+/// A piece of glass is tinted; what lies on glass, or is on, has its exact colour.
+#[test]
+fn glass_is_tinted_and_what_lies_on_it_or_is_on_is_exact() {
+    let tk = tokens();
+    let button = || crate::Button::new("it", "Save", "x", style(14.));
+    let asked = |view: Node, on_glass: bool| {
+        let mut s = laid(&view, (120., 60.), 1.);
+        s.set_on_glass(on_glass);
+        let r = rect(&s, "it");
+        s.pointer_motion(r[0] + 4., r[1] + 4.);
+        let state = s.frame(&tk, Instant::now()).states[0];
+        (state.wash, state.levels)
+    };
+    let exact = |(wash, levels): ([f64; 4], Option<[f64; 6]>)| {
+        assert!(wash[3] > 0.);
+        levels == Some(nk_wayland::StateRegion::solid(wash))
+    };
+    for a in [
+        crate::ButtonAppearance::Normal,
+        crate::ButtonAppearance::Default,
+    ] {
+        assert_eq!(
+            asked(button().appearance(a).glass().into(), false).1,
+            None,
+            "glass itself: {a:?}"
+        );
+        assert!(
+            exact(asked(button().appearance(a).into(), true)),
+            "on glass: {a:?}"
+        );
+    }
+    let tile = |on: bool| {
+        let face = Node::spacer("face").width(60.).height(40.);
+        let control = Node::control("it", "Focus", "focus", face).on(on);
+        Node::pane("tile", Corner::Fixed(8), control)
+    };
+    let on = asked(tile(true), false);
+    assert_eq!(on.0, tk.look.on.components.map(f64::from));
+    assert!(exact(on));
+    assert_eq!(asked(tile(false), false).1, None);
+}
+
 /// Whatever fills itself with a colour, on glass it asks Hyalo for it and paints none.
 #[test]
 fn on_glass_a_fill_is_asked_of_hyalo_and_never_painted() {
@@ -8895,6 +8937,20 @@ fn a_pane_over_content_has_a_layer_or_a_ground() {
         30.,
         Node::pane("over", Corner::Fixed(8), press.width(60.).height(40.)).over_content(),
     );
+    // Glass in a painted card needs not say it.
+    for (card, over) in [(true, 1), (false, 0)] {
+        let glass = Node::pane(
+            "glass",
+            Corner::Fixed(8),
+            Node::spacer("in").width(40.).height(20.),
+        );
+        let inside = if card {
+            Node::frame("card", Corner::Fixed(8), glass)
+        } else {
+            Node::column("plain", vec![glass])
+        };
+        assert_eq!(laid(&inside, (200., 100.), 1.).over_panes().len(), over);
+    }
     let mut s = laid(&view, (200., 100.), 1.);
     s.pointer_motion(50., 50.);
     let alpha = |s: &ViewState| {

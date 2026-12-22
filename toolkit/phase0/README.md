@@ -185,7 +185,7 @@ ARGB8888, premultiplied sRGB; only a released shm slot is written. Fractional sc
 changes buffer dimensions and viewport destination together. The app supplies
 `Material` (glass, tone, shadow and shapes) with its frame; `nk-wayland` only
 transmits it, without panel look defaults. Phase 0's measured panel values live
-in `src/material.rs`, referencing `glass-material.ts`. Material shapes,
+in `src/material.rs`, referencing `toolkit/tokens/glass.json`. Material shapes,
 input and IME rectangles remain in logical pixels and land with the same commit.
 
 Keymap descriptors can share their file offset with the compositor and later

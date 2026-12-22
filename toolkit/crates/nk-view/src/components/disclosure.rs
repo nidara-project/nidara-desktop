@@ -129,7 +129,7 @@ impl Component for Disclosure {
         }
         let t = &cx.look.tokens.disclosure;
         let ink = cx.look.tokens.look.primary;
-        super::menu_row::tinted(1, ink.with_alpha(t.hover_opacity as f32))
+        super::menu_row::filled(1, ink.with_alpha(t.hover_opacity as f32))
     }
     fn corner(&self) -> Corner {
         Corner::Token(crate::Radius::Sm)

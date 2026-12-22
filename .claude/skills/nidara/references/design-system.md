@@ -1385,7 +1385,7 @@ What the pin's machinery taught, and what still uses it:
   and both encodings of `GLASS_TINT` in `ui/lib/nidara-kit/platform/tokens.ts` in sync.
   The latter feeds the GTK installer and the shell's exported solid glass when
   transparency is reduced. Translucent shell materials have their own tone curves
-  in `glass-material.ts` and take colour from the backdrop. Check the export with
+  in `toolkit/tokens/glass.json` and take colour from the backdrop. Check the export with
   `scripts/ci/settings-tokens-check.py`.
 - **Light-mode text ramp is nudged up:** `--nidara-text-secondary`/`-dim` are `rgba(fg, 0.85/0.72)`
   in light vs `0.8/0.6` in dark. Black ink over translucent light glass (on an arbitrary
@@ -1563,101 +1563,24 @@ supply); making it coherent is a policy decision, deferred — see tech-debt #24
 icons match every other bar icon. The click→window-focus wiring (PID-first match, `is_menu`,
 `activate` fallback) lives in architecture.md under `bar/Tray.tsx`.
 
-## The glass material: one base per kind, then the exceptions (owner, 2026-10-21)
+## The glass material: one base per kind, then the exceptions
 
-🔑 **This is the ONE definition of how the glass behaves.** Everything else — the kit, the
-toolkit (`toolkit/CONTRACT.md`), Hyalo (`references/hyalo.md`) — implements it and points here;
-none of them defines a behaviour of its own. Owner: "a common behaviour, then the exceptions,
-if any — never different paths; the bases may not differ." It may change (the top bar's
-behaviour is the first candidate); when it does, it changes HERE first.
+🔑 **The rules of glass are one page: `toolkit/GLASS.md`**: what is glass, its kinds, their
+exceptions, and which colour each piece takes (a piece of glass is tinted; what lies on it, or is
+on or chosen, has its exact colour). The values are `toolkit/tokens/glass.json`. Read the page
+before any piece that is glass or lies on it; do not restate it here.
 
-**What is glass.** The topmost layer of the interface — the bar and its capsules, the panels,
-menus and popovers, the dock, the Control Center, the notifications — and the elements of a
-window that float over its content: buttons, control capsules, sidebars. **A window is not
-glass**: its shadow and its backdrop blur are the window's decoration (`references/hyalo.md`,
-the window's look), outside this section.
+### Who draws what on glass: the compositor, never an imitation
 
-**The mechanics are the same for every piece** (Hyalo paints them all): its kind's tone over
-the blurred backdrop; its shadow, if its kind casts one, outside its shape and cut out of it,
-and never seen by its own glass (#908); a veil behind it where its kind has one; hover and press
-as a wash inside the glass, faded; it materializes rather than fades (#764). A piece takes the
-values of its KIND, never values of its own.
+Hyalo exists so that the glass and how it behaves are one thing across the desktop; a client's copy
+always drifts (#952: the toolkit's window glyphs were 3–9 % off Hyalo's, with another hover). A
+capability it lacks is added to the protocol, never copied in the client.
 
-**The kinds** (`GlassPiece`; values in `glass-material.ts`, exported to `tokens/glass.json`):
-
-| kind | what | tone | shadow | veil behind |
-|---|---|---|---|---|
-| `control` | bar capsules, island, window buttons, toolkit controls | measured, by size | measured law, by size (2026-10-12) | none |
-| `panel` | menus, popovers, Prism, system menu, app grid, toolkit sidebars | measured, by size | measured law, by size (2026-10-12) | none |
-| `dock` | the dock | measured | none — measured (2026-10-08: a 1 px outline only) | none |
-| `controlCenter` | the CC's tiles and the notifications, in their panel and as they come up (owner 2026-10-21) | measured | none — measured (2026-10-08) | ≈10 % black, measured (2026-10-11) |
-
-A value with no source does not exist: "none" means measured none, never "not measured". The
-2026-10-08 run's "no shadow at rest" for an app's glass was wrong — that window was inactive
-(corrected 2026-10-12, the `control`/`panel` law); the Dock and the CC are the system's own
-surfaces, not an app's window, so that cause does not apply to them. They were not re-measured.
-
-**The base of `control`** — every control, whoever draws it:
-1. **Tone**: the control's, mixed towards its ink tone by its answer to the backdrop it stands on
-   (r from the measured luminance, c from its deviation: `set_response`).
-2. **Ink** (glyphs and text): mixed by the same answer.
-3. **Shadow**: the measured law by size, its opacity growing with the same answer
-   (`shadow_white`, `shadow_text`).
-4. **States**: hover and press as states OF the glass (its own levels, `set_state_levels`), faded
-   over the export's duration; the destructive button a red glass, its ink still the glass's.
-
-**There is no older path** (owner, 2026-10-21): a piece that behaves differently does so as a
-declared case below, through the same mechanism — never on code left over from before the base.
-
-**Special case: the bar's capsules** (owner, 2026-10-21). By design they are a case of their own
-— their grouping, their separation, their behaviour — and how the top bar behaves is still to be
-redefined. Until it is, what they do is what is listed under the exceptions; whatever it becomes
-is written here, and it goes through the base's mechanism.
-
-**Exceptions — the owner's, dated; nothing else departs from the base:**
-- The bar's capsules take their ink from the system MODE, not from the backdrop (2026-10-09).
-  Provisional: how the top bar behaves may change.
-- The Control Center and the notifications keep white text always (2026-10-08).
-- The dock follows the system mode (`trackModeGlass`, `skinFromMode`).
-
-**Where the code still departs (to be removed, not new exceptions):**
-- The bar's capsules (TypeScript kit) run the older path — the binary ink and a fixed shadow.
-  It goes when their special case above is defined; the kit is frozen (#818), and the owner has
-  ruled that no older path may stay.
-
-**Settled sources:** menus and large panels are glass (owner, 2026-10-10: the large ones are the
-same glass, thicker — not a solid panel), so they take the reference's glass law (2026-10-12).
-The 2026-10-08 run's menu (`0 4 15`, α .23/.27) and large-panel (`0 18 38`, α .39/.68) shadows
-are of the reference's OPAQUE menus and panels (98–100 % fill): a different object, which
-Nidara does not have.
-
-### Who draws what on glass: the compositor, never an imitation (owner, 2026-10-26)
-
-🔑 Owner: "we cannot have some buttons drawn by the compositor one way and others drawn by the
-app as an imitation. We built our own compositor to control these things." Hyalo exists so that
-the glass and how it behaves are ONE thing across the desktop; a client copy always drifts (seen
-in #952: the toolkit's window glyphs 3–9 % off Hyalo's, with another hover).
-
-- 🔑 **The rules of glass are one page: `toolkit/GLASS.md`** (owner, 2026-12-22: no colour is
-  ever laid over glass, a component can only ask for glass of a colour). Read it before any piece
-  that is glass or lies on it; do not restate it here.
 - 🔑 **A text field's caret blinks only where its host wakes for it** (`ViewState::set_caret_blink`
   + a wake at `caret_deadline`; the lock screen does). Off, it is drawn steady. Never turn it
   on in a host that does not wake on time: the caret would be left hidden. A centred or
   end-aligned text is laid out again across its widest line, so its box and its drawing agree
   (before, a centred label in a narrower column was drawn off centre).
-- **The window controls are Hyalo's entirely** — glyphs, clicks, which buttons show and on
-  which side (`nidara-window-controls-v1`). An app with its own header reserves the room the
-  layout gives it and says where; it draws none of them.
-  Each button is a glass circle of its own (24 across, 12 apart) and its hover and press tint
-  the whole circle, close's red included (#1128): never a dot inside a button, never one
-  capsule round them.
-**Where the code still departs (2026-10-26 audit; to be removed, not new exceptions):**
-- The native Settings draw their own window controls: Hyalo's glass and washes under them, but
-  the glyphs, the clicks and the layout are the app's (#934). Moving to Hyalo's: #936 / #952.
-- The TypeScript shell never declares state regions: every hover over its glass (the bar's icon
-  circles, the Control Center's tiles, the dock…) is a CSS background GTK paints. Frozen kit
-  (#818): it goes when the shell moves to the native toolkit; nothing new is built on it.
 
 ## The shell's glass, as a painter asks for it (`common/ShellGlass.ts`)
 

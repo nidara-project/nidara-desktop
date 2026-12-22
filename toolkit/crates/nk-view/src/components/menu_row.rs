@@ -39,10 +39,18 @@ pub(super) fn lit_fill(m: &crate::MenuStyle, i: Interaction) -> Color {
     }
     fill
 }
-/// A fill asked of the glass: Hyalo makes that part of it a glass of this colour.
+/// A fill of what lies on glass: this very colour, drawn by Hyalo as part of the glass.
+pub(super) fn filled(priority: u8, fill: Color) -> Glass {
+    Glass {
+        solid: true,
+        ..tinted(priority, fill)
+    }
+}
+/// A piece that is glass itself, in a colour: its glass is tinted with it.
 pub(super) fn tinted(priority: u8, fill: Color) -> Glass {
     Glass {
         lit: Some((priority, fill.components.map(f64::from))),
+        solid: false,
     }
 }
 impl Component for MenuRow {
@@ -103,7 +111,7 @@ impl Component for MenuRow {
         if !cx.over_glass() || !self.lit(cx) {
             return Glass::default();
         }
-        tinted(0, lit_fill(&cx.look.tokens.dropdown.menu, cx.interaction))
+        filled(0, lit_fill(&cx.look.tokens.dropdown.menu, cx.interaction))
     }
     fn corner(&self) -> crate::Corner {
         ROW_CORNER

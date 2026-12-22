@@ -225,7 +225,7 @@ impl TabItem {
 impl Component for TabItem {
     fn glass(&self, cx: &Read<'_>) -> Glass {
         match self.fill(cx).filter(|_| cx.over_glass()) {
-            Some((priority, fill)) => super::menu_row::tinted(priority, fill),
+            Some((priority, fill)) => super::menu_row::filled(priority, fill),
             None => Glass::default(),
         }
     }
@@ -375,7 +375,7 @@ impl TabClose {
 impl Component for TabClose {
     fn glass(&self, cx: &Read<'_>) -> Glass {
         match Self::fill(cx).filter(|_| cx.over_glass()) {
-            Some(fill) => super::menu_row::tinted(1, fill),
+            Some(fill) => super::menu_row::filled(1, fill),
             None => Glass::default(),
         }
     }

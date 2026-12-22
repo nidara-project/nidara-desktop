@@ -1,0 +1,48 @@
+{
+  "$comment": [
+    "The values of the glass: each kind of pane's tone and shadow, and what is the same for all. The rules, the kinds and their exceptions are toolkit/GLASS.md; what each stage of a tone does is .claude/skills/nidara/references/hyalo.md, The tone. scripts/export-tokens.mjs sizes them into the exported tokens/glass.json.",
+    "A tone is five stages, in order: saturation; ceiling (where white lands); levels lift and gain; wash (r, g, b, opacity); ambient (opacity, lift, gain), which Hyalo sizes: none up to 64 px of shorter side. A field left out is neutral.",
+    "control and panel are one material, read from the reference's own filter (glass-probe catalogue run 38116434211) and checked against its pixels: the toolbar's groups within 0.03, the menu within 0.006. Only their dark ceiling differs, and it follows the pane's size, not its kind (sizedCeiling: 0.6 up to 64 px of shorter side, 0.35 from 104, linear between; exact at every 8 pt, run 38180489443). The light ambient fits no blend that was tried (up to 0.03 on a large pane), so it carries none.",
+    "dock: fitted to the real one over nine greys (run 38104320473): dark within 0.002, light within 0.001. controlCenter: fitted to the real tiles over black, mid grey and white with the veil behind them (0.125 / 0.431 / 0.729 on the real shell against 0.125 / 0.430 / 0.731); one face, the same in both modes. The saturation of both is the controls', unmeasured.",
+    "shadow: black, blurred and moved down, outside the glass only (run 38201914917, within 0.0012 at every size from 80 to 400 pt): opacity and blur grow from small (64 px of shorter side) to large (160). None on the dock and the Control Center: measured none (2026-10-08).",
+    "solid: every pane with Reduce transparency, a wash of the skin's own colour; no refraction, ink or veil.",
+    "lens: refraction is the bevel's width, logical px, held to half the shorter side and to 30; lensing a share of the shorter side where that is more; rim the light on the edge. Chosen in the glass lab, 2026-10-05.",
+    "ink: the text turns dark where the darkest point under it is brighter than darkAbove (WCAG luminance, the backdrop blurred and saturated) and back below lightBelow; the gap keeps it from flickering.",
+    "veil: what the Control Center and the notifications lie on, fitted within 0.006 (runs 38119286883 and 38119289287, 2026-10-12): 0.10 between the tiles, falling in a straight line from 34 px inside their box over 155 px.",
+    "blur: kawase offset (logical px) and passes, only for a surface whose glass its client paints; Hyalo's own glass has the measured blur, by size."
+  ],
+  "pieces": {
+    "control": {
+      "sizedCeiling": true,
+      "dark": { "saturation": 1.3, "ceiling": 0.6, "lift": 0.125, "gain": 1.125, "ambient": 0.8, "ambientLift": 0.125, "ambientGain": 0.5 },
+      "light": { "saturation": 1.2, "ceiling": 0.94, "lift": 0.4, "gain": 1.03, "wash": [1, 1, 1, 0.2] },
+      "shadow": "floating"
+    },
+    "panel": {
+      "sizedCeiling": true,
+      "dark": { "saturation": 1.3, "ceiling": 0.35, "lift": 0.125, "gain": 1.125, "ambient": 0.8, "ambientLift": 0.125, "ambientGain": 0.5 },
+      "light": { "saturation": 1.2, "ceiling": 0.94, "lift": 0.4, "gain": 1.03, "wash": [1, 1, 1, 0.2] },
+      "shadow": "floating"
+    },
+    "dock": {
+      "dark": { "saturation": 1.3, "ceiling": 0.745, "lift": 0.048, "gain": 0.908 },
+      "light": { "saturation": 1.2, "ceiling": 1, "lift": 0.15, "gain": 0.899 }
+    },
+    "controlCenter": {
+      "dark": { "saturation": 1.3, "ceiling": 0.985, "lift": 0.125, "gain": 0.809 },
+      "light": { "saturation": 1.3, "ceiling": 0.985, "lift": 0.125, "gain": 0.809 }
+    }
+  },
+  "sizedCeiling": { "small": 0.6, "large": 0.35, "smallSide": 64, "largeSide": 104 },
+  "shadows": {
+    "floating": {
+      "dark": { "opacitySmall": 0.013, "opacityLarge": 0.175, "blurSmall": 2, "blurLarge": 17, "offset": 8 },
+      "light": { "opacitySmall": 0.013, "opacityLarge": 0.115, "blurSmall": 2, "blurLarge": 17, "offset": 8 }
+    }
+  },
+  "solid": { "dark": [0.09019607843137255, 0.09019607843137255, 0.09019607843137255], "light": [0.9803921568627451, 0.9803921568627451, 0.9803921568627451], "opacity": 1 },
+  "lens": { "refraction": 40, "lensing": 0.15, "rim": 0.5 },
+  "ink": { "darkAbove": 0.35, "lightBelow": 0.25 },
+  "veil": { "strength": 0.1, "falloff": 155, "exponent": 1, "inset": 34 },
+  "blur": { "panel": { "size": 2, "passes": 2 }, "popover": { "size": 2, "passes": 3 } }
+}

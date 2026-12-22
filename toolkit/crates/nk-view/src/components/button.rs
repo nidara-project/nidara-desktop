@@ -64,7 +64,10 @@ pub(crate) fn answer(cx: &Read<'_>, hover: [f64; 4], press: [f64; 4]) -> Glass {
     } else {
         (4, rest)
     };
-    Glass { lit: Some(lit) }
+    Glass {
+        lit: Some(lit),
+        solid: false,
+    }
 }
 impl Component for Button {
     fn press_behavior(&self) -> Option<Press> {
@@ -88,8 +91,8 @@ impl Component for Button {
     }
     /// A glass button (`Node::glass`): its hover and press are Hyalo's, on its own glass; a
     /// destructive one takes the destructive washes. A button for content declares nothing.
-    /// On glass its fill is Hyalo's: a glass of the button's colour. One that is glass
-    /// itself has no fill of its own at rest unless it is the default one.
+    /// On glass its fill is Hyalo's, in the button's colour. One that is glass itself
+    /// tints that glass, and has no colour at rest unless it is the default one.
     fn glass(&self, cx: &Read<'_>) -> Glass {
         if !cx.over_glass() {
             return Glass::default();
@@ -110,7 +113,11 @@ impl Component for Button {
             (_, ButtonAppearance::Normal) => 3,
             _ => 2,
         };
-        super::menu_row::tinted(priority, self.fill(cx))
+        if cx.is_glass() {
+            super::menu_row::tinted(priority, self.fill(cx))
+        } else {
+            super::menu_row::filled(priority, self.fill(cx))
+        }
     }
     fn configure(&self, p: Configure) -> Option<Part> {
         let mut next = self.clone();

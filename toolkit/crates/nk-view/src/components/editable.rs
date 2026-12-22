@@ -964,7 +964,7 @@ pub(super) fn chrome_glass(cx: &Read<'_>) -> Glass {
     if cx.is_glass() || !cx.over_glass() {
         return Glass::default();
     }
-    super::menu_row::tinted(3, cx.look.tokens.entry.background)
+    super::menu_row::filled(3, cx.look.tokens.entry.background)
 }
 pub(super) fn intersection(a: Rect, b: Rect) -> Option<Rect> {
     let (x, y) = (a[0].max(b[0]), a[1].max(b[1]));

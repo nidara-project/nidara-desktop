@@ -110,7 +110,7 @@ impl Component for Segment {
             s.disabled_opacity as f32
         };
         let fill = fill.with_alpha(fill.components[3] * share);
-        super::menu_row::tinted(u8::from(!i.marked), fill)
+        super::menu_row::filled(u8::from(!i.marked), fill)
     }
     fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
         if phase != PaintPhase::Under {

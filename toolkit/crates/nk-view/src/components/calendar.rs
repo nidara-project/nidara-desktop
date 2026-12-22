@@ -54,7 +54,7 @@ impl Component for Day {
             return Glass::default();
         }
         let b = &cx.look.tokens.button;
-        super::menu_row::tinted(1, if i.pressed { b.pressed } else { b.hover })
+        super::menu_row::filled(1, if i.pressed { b.pressed } else { b.hover })
     }
     fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
         // A month is read as a table of numbers: only the chosen day is filled, and another

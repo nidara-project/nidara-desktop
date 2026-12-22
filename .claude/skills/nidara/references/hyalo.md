@@ -47,7 +47,7 @@ match the file you are in by hand.
 | `bin/nidara-hyalo-session`, `config/wayland-sessions/nidara-hyalo.desktop` | the preview session |
 | `crates/nidara-hyalo-ipc` | the IPC's types, socket and client, shared by Hyalo and every Rust client (below) |
 | `apps/shell/src/hyalo.rs` | the shell's side: the window list the dock reads, from Hyalo's event stream (the TS shell's `core/hyalo-ipc.ts` went in #1204) |
-| `ui/lib/nidara-kit/platform/material.ts`, `ui/lib/nidara-kit/platform/glass-material.ts` | the glass's client half: the shapes, and THE material's numbers — one for every bundle; the Rust programs read the same numbers from the export (`tokens/glass.json`, `nk-platform`) |
+| `ui/lib/nidara-kit/platform/material.ts` (frozen), `toolkit/tokens/glass.json` | the glass's client half: the shapes, and THE material's numbers — one for every bundle; the Rust programs read the same numbers from the export (`tokens/glass.json`, `nk-platform`) |
 
 ## The IPC's types are one crate (#1071)
 
@@ -243,7 +243,7 @@ Every pane of the shell's glass tells the compositor exactly where it is:
 sends them in the frame clock's LAYOUT phase — after GTK allocated, before it paints and
 commits, so they land with the buffer they describe. A paint-only frame (an animation that only
 queues draws) skips that phase, so every before-paint asks for it. The source of the glass's
-numbers is the material's (`ui/lib/nidara-kit/platform/glass-material.ts`, registered by each bundle — the shell from AppearanceSync through `core/CompositorGlass.ts`, the lock from its `app.ts`);
+numbers is `toolkit/tokens/glass.json`;
 on Hyprland nothing offers the protocol and all of it is a no-op.
 
 **A painter asks `compositorPaintsGlass(itsWidget)`** and, when true, paints only content and
@@ -284,12 +284,13 @@ What is sent is what the toolkit SHOWS (`add_shape_clipped`):
 
 (`NIDARA_MATERIAL=0`, the switch that turned the client half off, went with #762: the shell
 no longer paints its panes' glass itself, so nothing would be left to show.)
-`NIDARA_MATERIAL_DEBUG=1` logs every surface's shapes as they change. On a dev install,
+`NIDARA_MATERIAL_DEBUG=1` logs every surface's shapes as they change. The TS
+material went on 2026-12-22 with its last user, and with it `glass-tuning.conf`: every mention
+of that file in this reference is history. It was, on a dev install,
 `~/.config/nidara/glass-tuning.conf` (`key = value`: `refraction lensing rim inkDarkAbove
 inkLightBelow veilStrength veilFalloff veilExponent`, one stage of one tone as `PIECE.FACE.STAGE`
 (`dock.light.gain = 0.9`), `blur`/`popoverBlur = SIZE:PASSES` (glass the client paints), `glass = off` / `ink = off` /
-`tone = off` for the A/B; the full list is `glass-material.ts`'s header) is re-read as it is saved
-— it is how the numbers are tuned with the owner on screen.
+`tone = off` for the A/B) re-read as it was saved.
 A blur's `SIZE:PASSES` means the SAME blur on Hyalo as on Hyprland — the numbers are shared
 (`GLASS_BLUR`). Hyalo's dual kawase is Hyprland's: the down-sample's taps
 at `size` source texels, the up-sample's at ¼ and ½ of that. Until 2026-10-02 the up-sample's sat
@@ -397,7 +398,7 @@ closer than the spacing are joined by a bridge that grows as they approach and b
 part, and one bevel, one refraction and one rim follow the whole silhouette. The shell declares
 it with **`trackFusionGroup(container, group?)`** (`material.ts`, the same container pattern as
 `trackInkGroup`): every pane inside the container fuses with the others of `group`; the spacing
-is the material's `fusion` (`glass-material.ts`, live in `glass-tuning.conf`, 0 = off). On the
+is the material's `fusion` (`toolkit/tokens/glass.json`, live in `glass-tuning.conf`, 0 = off). On the
 wire it is `set_fusion(group, spacing)`, inside v1: it holds for the shapes added AFTER it, until
 the next one — not "the last shape", because the library drops a shape whose opacity is 0 and the
 request would then land on the shape before it.
@@ -525,7 +526,7 @@ the factory's), GSettings in memory (ThemeManager writes keys), its own greeter-
   Until that day the lab ran a COPY of the shader with its layers, which had to be kept in step by
   hand and whose values were relative to the factory it was copied from.
 - **A recipe goes to the factory** by changing the number a hook wraps (and the lab's neutral in
-  `lab.ts`) and the client's defaults in `glass-material.ts`; then the parity check: the preset
+  `lab.ts`) and the client's defaults in `toolkit/tokens/glass.json`; then the parity check: the preset
   in the lab before, the factory after, the same scenes, ≤ 2/255 apart — and a control that
   shows the comparison can fail (the shader before the change differs).
 - ⚠️ **Presets are relative to the factory they were saved against.** `lab[]` holds offsets from
@@ -818,7 +819,7 @@ text keeps it white.
   `darkInkFor` first, so Cairo painters follow; the subtree is redrawn.
 - A group no longer declared keeps its decision on both ends (a panel reopens as it closed);
   `clear_ink` makes every group light on both ends.
-- Thresholds: `glass-material.ts` (0.35 / 0.25, the owner's in the glass lab, 2026-10-05 — 0.80
+- Thresholds: `toolkit/tokens/glass.json` (0.35 / 0.25, the owner's in the glass lab, 2026-10-05 — 0.80
   never turned a page of text: its black letters are always the darkest point under the text),
   live in `glass-tuning.conf` (`inkDarkAbove`, `inkLightBelow`, `ink = off`).
   `NIDARA_MATERIAL_DEBUG=1` logs every ink decision.
@@ -867,13 +868,13 @@ botched replica by eye … it doesn't add up"). The owner's call: copy the MACHI
   wide blur is 17 taps over the blurred capture, which reaches only as far as the glass's own
   blur (past it, the capture's edge repeats). A shape whose ink group turned dark takes its ink
   tone. A fusion group is one pane: its first member's tone.
-- **The values** (`TONES` in `glass-material.ts`, each number with its source). Each kind of pane
+- **The values** (`pieces` in `toolkit/tokens/glass.json`, each number with its source). Each kind of pane
   (`GlassPiece`, `trackGlassPiece`: `control`, `panel`, `controlCenter`, `dock`; a popover's
   panes are panels) has a dark and a light face. Owner: the reference's values AS THEY ARE.
   `control` and `panel` were READ from the reference's filter (catalogue run 38116434211: every
   glass layer's inputs) — small controls and large floating glass are ONE material: they share
   everything but the dark ceiling, and that one follows the pane's SIZE, not its kind
-  (`darkCeilingFor` in `glass-material.ts`: 0.6 up to 64 px of shorter side, 0.35 from 104,
+  (`sizedCeiling` in `toolkit/tokens/glass.json`: 0.6 up to 64 px of shorter side, 0.35 from 104,
   linearly between — read back at every 8 pt from 64 to 112, exact, glass-probe `tweak-tone`,
   run 38180489443; a shorter ramp than the blur's). A dark menu over white lands at ≈ 0.48, the
   reference's own grey;
@@ -955,7 +956,7 @@ and holding after: opacity 0.013 → **0.175** dark / 0.115 light, deviation 2 �
 windows. Not the shadow UNDER the glass the owner took out on 2026-10-09 (that made up for a tint):
 this one is outside the glass only.
 - **Declared** per pane, like its tone (`nidara_material_v1.set_shadow`, inside v1 — lib + Hyalo
-  together): the kit's `SHADOWS` in `glass-material.ts`, by piece and face (the face the tone
+  together): the kit's `shadows` in `toolkit/tokens/glass.json`, by piece and face (the face the tone
   takes). Only `control` and `panel` cast one: the Dock and the Control Center were not measured.
   `shadow = off` in `glass-tuning.conf` takes them all away.
 - **Drawn** by `render/scrim.rs`, in the veils' pass (same floor, maximum, dither): Φ of the
@@ -967,8 +968,8 @@ this one is outside the glass only.
 
 ### A control answers its backdrop (#889, toolkit/CONTRACT.md "Floating control capsule")
 
-How a control BEHAVES — the base every control follows and the owner's exceptions — is
-design-system.md, "The glass material"; this section is how Hyalo paints it.
+How a control BEHAVES — the base every control follows and the exceptions — is
+`toolkit/GLASS.md`; this section is how Hyalo paints it.
 
 Four requests inside material v1 (lib + Hyalo together; appended, no `since`), the toolkit's
 controls and Hyalo's own window controls on the same paths:
@@ -987,8 +988,9 @@ controls and Hyalo's own window controls on the same paths:
   glass (lift ≈ 0.30/0.04/0.05, gain 1/0.42/0.44, picked over five backdrops), lighter over a
   light header, deep over a dark one. Without levels Hyalo takes them from
   the region's colour and strength (`material::tone_of`, `TINT_DARKER`, `TINT_LIGHTER`): at full
-  strength a glass of that colour, never the colour itself, so no client can cover the glass; a
-  faint neutral hover is the change it always was. The rules: `toolkit/GLASS.md`. With levels, its
+  strength a glass of that colour, where what is behind still shows. Lift and gain the same are
+  that very colour (`StateRegion::solid` in the kit): what is on or chosen, or lies on the
+  glass. Which piece asks for which: `toolkit/GLASS.md`. With levels, its
   a > 0 then only says the state is on; turning off it fades keeping its levels.
 - **Easing** (`material::Presenting`, in `Current`): each answer by shape index, each wash by id.
   A first answer and a new id show at once; a change eases linearly over `settle_ms` / `fade_ms`

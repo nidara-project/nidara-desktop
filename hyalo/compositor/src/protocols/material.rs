@@ -118,9 +118,9 @@ pub struct StateRegion {
 const TINT_DARKER: f64 = 0.2;
 const TINT_LIGHTER: f64 = 0.1;
 
-/// The tone a state asks for: with levels, those at full strength while it is on; without, a
-/// glass of its colour. A colour is never laid over the glass: whatever its opacity, what is
-/// behind still shows in it. A faint one (a hover) is as faint a change of the glass.
+/// The tone a state asks for: with levels, those at full strength while it is on (a colour that
+/// is exactly itself is levels too: its lift and its gain are one); without, a glass of its
+/// colour, where what is behind still shows. A faint one (a hover) is as faint a change of it.
 pub fn tone_of(wash: [f64; 4], levels: Option<[f64; 6]>) -> [f64; 7] {
     match levels {
         Some(l) => [if wash[3] > 0.0 { 1.0 } else { 0.0 }, l[0], l[1], l[2], l[3], l[4], l[5]],
