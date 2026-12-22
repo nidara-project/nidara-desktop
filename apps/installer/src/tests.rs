@@ -419,3 +419,57 @@ fn the_language_answers_until_the_person_does() {
     assert_eq!(at(&m), "Europe/Lisbon");
     assert_eq!(KEYBOARDS[m.keyboard].code, "pt");
 }
+
+/// The focus rules (`nk::audit`) on every control of every step, plain and encrypted.
+#[test]
+fn every_control_of_every_step_keeps_the_focus_rules() {
+    let root = std::env::var_os("NK_SETTINGS_DATA").map_or_else(
+        || std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../build/settings-data"),
+        std::path::PathBuf::from,
+    );
+    let exports = nk_platform::exports::Exports::load(&root).expect("export settings-data first");
+    let look = nk::WindowStyle::load(
+        &exports,
+        &nk_platform::portal::Appearance {
+            accent: [0., 0.5, 1.],
+            dark: true,
+            reduce_transparency: false,
+            window_background: "opaque".into(),
+            reduced_motion: true,
+            font: "Inter 11".into(),
+            text_scale: 1.,
+        },
+    )
+    .unwrap();
+    let mark =
+        nk_icons::Icon::parse(include_bytes!("../../../assets/brand/nidara-logo.svg")).unwrap();
+    let fonts = nk_text::FontSet::discover_required().unwrap();
+    let mut text = nk_text::ParleyBackend::new(std::sync::Arc::new(fonts)).unwrap();
+    let now = Instant::now();
+    let mut broken = vec![];
+    let mut clicked = 0;
+    let mut m = Model::sample();
+    for step in STEPS {
+        if step == Step::Run {
+            // Reached by confirming; the page is the same.
+            m.step = step;
+        }
+        assert_eq!(m.step, step);
+        if step == Step::Disk {
+            m.act("choose-disk", Some(Value::Index(1)), now);
+            m.act("whole", None, now);
+            m.act("encryption", None, now);
+            for key in ["phrase", "phrase-confirm"] {
+                let secret = Value::Secret("clave de prueba".to_owned().into());
+                m.act(key, Some(secret), now);
+            }
+        }
+        let tree = super::pages::content(&look, &m, &mark);
+        let found = nk::audit::focus(&tree, 800., &look.tokens, &look.types, &mut text);
+        clicked += found.clicked;
+        broken.extend(found.broken.into_iter().map(|b| format!("{step:?}: {b}")));
+        m.act("next", None, now);
+    }
+    assert!(clicked > 20, "{clicked} clicked");
+    assert!(broken.is_empty(), "{}", broken.join("\n"));
+}

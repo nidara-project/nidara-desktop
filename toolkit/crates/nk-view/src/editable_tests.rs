@@ -515,7 +515,7 @@ fn editor_search_escape_boundary_and_clear_are_composed_through_the_host() {
                 assert_eq!(a.value, Some(Value::Text(String::new())));
             }
             HostRequest::Focus { owner } => {
-                s.request(&owner, false);
+                s.focus_automatically(&owner);
             }
             _ => {}
         }

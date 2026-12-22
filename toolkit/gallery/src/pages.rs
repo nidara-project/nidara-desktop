@@ -4702,6 +4702,83 @@ mod tests {
         }
     }
 
+    /// The focus rules (`nk::audit`) on every control of every page, clicked and tabbed to.
+    #[test]
+    fn every_control_of_every_page_keeps_the_focus_rules() {
+        let root = std::env::var_os("NK_SETTINGS_DATA").map_or_else(
+            || {
+                std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                    .join("../../build/settings-data")
+            },
+            std::path::PathBuf::from,
+        );
+        let exports =
+            nk_platform::exports::Exports::load(&root).expect("export settings-data first");
+        let look = nk::WindowStyle::load(
+            &exports,
+            &nk_platform::portal::Appearance {
+                accent: [0., 0.5, 1.],
+                dark: true,
+                reduce_transparency: false,
+                window_background: "opaque".into(),
+                reduced_motion: true,
+                font: "Inter 11".into(),
+                text_scale: 1.,
+            },
+        )
+        .unwrap();
+        let cat = Catalogue::load().unwrap();
+        let fonts = nk_text::FontSet::discover_required().unwrap();
+        let mut text = nk_text::ParleyBackend::new(std::sync::Arc::new(fonts)).unwrap();
+        let mut broken = vec![];
+        let (mut clicked, mut tabbed) = (0, 0);
+        for (i, (id, _, _)) in PAGES.iter().enumerate() {
+            let m = Model {
+                page: i,
+                open: true,
+                ..Default::default()
+            };
+            let v = view(
+                &m,
+                &cat,
+                &look.types,
+                &Measures {
+                    content_width: look.frame.content,
+                    dropdown: &look.tokens.dropdown,
+                    tile: &look.tokens.tile,
+                    notification: &look.tokens.notification,
+                    icon_grid: &look.tokens.icon_grid,
+                    picture: &look.tokens.picture,
+                    colors: &[("Blue".into(), nk_render::rgba(0, 128, 255, 255))],
+                    glyph: look.frame.icon,
+                    row_height: look.tokens.row_height,
+                    list_window: Some((0., 400.)),
+                    disabled_list_window: Some((0., 400.)),
+                    files_window: Some((0., 400.)),
+                    bookmarks_window: Some((0., 400.)),
+                    folders_window: Some((0., 400.)),
+                },
+            );
+            let found = nk::audit::focus(&v.content, 800., &look.tokens, &look.types, &mut text);
+            clicked += found.clicked;
+            tabbed += found.tabbed;
+            // A control area draws nothing: what lies under it shows the focus, and this sample's
+            // drawing is fixed.
+            let fixed = |b: &String| b.starts_with("nothing shows") && b.contains("chooser/marks/");
+            let found = found.broken.into_iter().filter(|b| !fixed(b));
+            broken.extend(found.map(|b| format!("{id}: {b}")));
+        }
+        assert!(
+            clicked > 200 && tabbed > 200,
+            "{clicked} clicked, {tabbed} tabbed"
+        );
+        assert!(
+            broken.is_empty(),
+            "{clicked} clicked, {tabbed} tabbed\n{}",
+            broken.join("\n")
+        );
+    }
+
     #[test]
     fn only_the_menu_page_installs_the_application_bar() {
         let cat = Catalogue::load().unwrap();

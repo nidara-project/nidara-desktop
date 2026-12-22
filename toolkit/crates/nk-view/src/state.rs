@@ -596,7 +596,7 @@ impl ViewState {
     pub(crate) fn focus_first_under(&mut self, root: &Key) -> bool {
         let key = self.first_focusable_under(root);
         if let Some(key) = key {
-            self.request(&key, false);
+            self.focus_automatically(&key);
             true
         } else {
             false
@@ -1445,6 +1445,7 @@ impl ViewState {
             return (true, None);
         }
         self.wake_caret();
+        let ring = self.focus_visible;
         if let Some(i) = self
             .focus
             .as_ref()
@@ -1453,6 +1454,7 @@ impl ViewState {
             && let Some(effects) = self.component_input(i, |c, cx| c.key_event(cx, key))
             && effects.handled
         {
+            self.focus_visible = ring || effects.keyboard_focus;
             return (true, self.activated(i, effects));
         }
         match crate::KeyInput::from_key(key) {
@@ -1701,6 +1703,44 @@ impl ViewState {
                     && self.placed[i].visible().is_some_and(|r| inside(r, pt))
             })
             .last()
+    }
+
+    /// What `audit` clicks: every control the pointer reaches at its middle, and where. A
+    /// sample held in one state (`shown`) is a picture of a control.
+    pub(crate) fn audit_targets(&self) -> Vec<(Key, (f64, f64))> {
+        self.controls()
+            .filter(|&i| self.enabled(i) && self.control(i).shown.is_none())
+            .filter_map(|i| {
+                let r = self.placed[i].visible()?;
+                let at = (r[0] + r[2] / 2., r[1] + r[3] / 2.);
+                (self.hit(at) == Some(i)).then(|| (self.placed[i].key.clone(), at))
+            })
+            .collect()
+    }
+    /// The controls Tab must stop at: all that take keys, but for a group's, which is one stop.
+    pub(crate) fn audit_stops(&self) -> Vec<Key> {
+        self.controls()
+            .filter(|&i| {
+                self.enabled(i)
+                    && self.control(i).keys
+                    && self.shown(i)
+                    && matches!(self.membership(i), Membership::None)
+            })
+            .map(|i| self.placed[i].key.clone())
+            .collect()
+    }
+    /// Whether the ring has an outline to draw on `key`.
+    pub(crate) fn audit_ring(&self, key: &Key) -> bool {
+        self.index(key).is_some_and(|i| {
+            // A sample held in one state already shows it.
+            if self.control(i).shown.is_some() {
+                return true;
+            }
+            self.placed[i]
+                .part()
+                .and_then(|p| p.component().focus_outline(&self.context(i)))
+                .is_some()
+        })
     }
 
     /// The tooltip due where the pointer is, or else on what the keyboard focused: the
@@ -2086,6 +2126,7 @@ impl ViewState {
         result
     }
     fn key_inner(&mut self, k: KeyInput) -> Option<Activated> {
+        let ring = self.focus_visible;
         if let Some(i) = self.focus.as_ref().and_then(|key| self.index(key))
             && let Some(effects) = self.component_input(i, |c, cx| {
                 if let Some(press) = c.press_behavior() {
@@ -2098,7 +2139,8 @@ impl ViewState {
             })
             && effects.handled
         {
-            self.focus_visible |= effects.keyboard_focus;
+            // A key never hides the ring, even where it moves the focus as a press would.
+            self.focus_visible = ring || effects.keyboard_focus;
             return self.activated(i, effects);
         }
         if let Some(chosen) = self.strip_end(k) {
@@ -3134,6 +3176,11 @@ impl ViewState {
     /// Whether the focus ring is showing: the keyboard brought the focus.
     pub fn ring_shown(&self) -> bool {
         self.focus_visible
+    }
+
+    /// A popover opened from the keyboard: its first control shows where the keys are.
+    pub(crate) fn show_ring(&mut self) {
+        self.focus_visible = self.focus.is_some();
     }
 
     pub fn hide_ring(&mut self) {

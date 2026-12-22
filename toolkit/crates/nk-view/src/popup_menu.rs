@@ -839,7 +839,7 @@ impl Rows {
         );
         if let Some(f) = self.view.focus().cloned() {
             // The lit row in view, as the menu opens or is given another size.
-            self.view.request(&f, false);
+            self.view.focus_automatically(&f);
         }
         self.dirty = true;
     }

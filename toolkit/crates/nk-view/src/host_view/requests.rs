@@ -143,7 +143,7 @@ impl Host {
             }
             HostRequest::Focus { owner } => {
                 let state = self.view_mut(id).state_mut();
-                state.request(&owner, false);
+                state.focus_automatically(&owner);
                 if state.focus() == Some(&owner) {
                     self.focus(Some(id));
                     out.changed = true;

@@ -5,6 +5,9 @@
 //! derives hover, press and focus, and gives back what Hyalo draws (a pane per card and its
 //! state regions), the semantics, and the content paint. The surface keeps only its model
 //! and what an `Activated` means.
+/// The rules of behaviour, tried on whole pages by tests.
+#[doc(hidden)]
+pub mod audit;
 pub mod components;
 pub use components::{ArrangementItem, ArrangementProjection};
 pub use components::{

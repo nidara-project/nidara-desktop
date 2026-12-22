@@ -1400,6 +1400,15 @@ decides the rest. Each component has three layers, kept apart:
    tabs, a list, a menu) is one stop, moved within by the arrows. The ring shows only after
    keyboard use or an explicit reader focus request. A dialog's initial focus and
    later automatic focus changes preserve the current visibility of the indicator.
+   So a click never shows the ring, wherever it sends the focus (a search's clear button
+   gives it back to the field); a key never hides it; and every stop of Tab shows
+   something: the ring, or the fill of a menu's row. Only a reader's request goes through
+   `ViewState::request`; a component asks with `HostRequest::Focus`, which keeps the
+   indicator as it is. `nk::audit::focus` clicks, tabs to and presses Enter on every control
+   of a page and reports what breaks this. The gallery, the installer and Settings run it
+   in their tests (`every_control_of_every_*_keeps_the_focus_rules`); a new page is covered
+   by being in one of them. `NK_SETTINGS_SCHEMA` (a saved `nidara-ipc describeConfig`)
+   makes the Settings test try every page of the manifest.
 
    **One focus ring (#1103 step 5b).** The view paints it after all component content
    in the current normal/lifted pass. Components return `FocusOutline` geometry only

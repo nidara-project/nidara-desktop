@@ -433,8 +433,8 @@ impl Popover {
         };
         popover.lay_out(tokens, text);
         let root: Key = popover.content.key.clone();
-        if !popover.view.focus_first_under(&root) || !keys {
-            popover.view.hide_ring();
+        if popover.view.focus_first_under(&root) && keys {
+            popover.view.show_ring();
         }
         Ok(popover)
     }
