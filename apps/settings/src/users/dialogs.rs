@@ -13,21 +13,10 @@ pub type Result<T> = std::result::Result<T, String>;
 /// The window's appearance when it changed since last asked.
 pub type Appearance<'a> = &'a mut dyn FnMut() -> Result<Option<(WindowStyle, bool)>>;
 
-fn button(
-    e: &Exports,
-    id: &str,
-    label: &str,
-    default: bool,
-    enabled: bool,
-) -> Result<DialogButton> {
-    Ok(DialogButton {
-        id: id.into(),
-        label: e.text(label)?.to_owned(),
-        default,
-        cancel: id == "cancel",
-        destructive: false,
-        enabled,
-    })
+/// Every dialog here leaves by the same answer.
+fn cancel(e: &Exports) -> Result<DialogButton> {
+    let label = e.text("settings.users.other.cancel")?;
+    Ok(DialogButton::cancel("cancel", label))
 }
 
 pub fn delete_alert(e: &Exports, name: &str, user: &str) -> Result<nk::assemblies::Alert> {
@@ -40,11 +29,8 @@ pub fn delete_alert(e: &Exports, name: &str, user: &str) -> Result<nk::assemblie
         detail: Some(detail.replace("{0}", user)),
         countdown: None,
         buttons: vec![
-            button(e, "cancel", "settings.users.other.cancel", false, true)?,
-            DialogButton {
-                destructive: true,
-                ..button(e, "delete", "settings.users.other.delete", false, true)?
-            },
+            cancel(e)?,
+            DialogButton::destructive("delete", e.text("settings.users.other.delete")?),
         ],
     })
 }
@@ -179,8 +165,9 @@ impl<'a> AddUser<'a> {
                 .to_owned(),
             close_label: e.text("settings.window.close")?.to_owned(),
             buttons: vec![
-                button(e, "cancel", "settings.users.other.cancel", false, true)?,
-                button(e, "create", "settings.users.other.create", true, false)?,
+                cancel(e)?,
+                DialogButton::accept("create", e.text("settings.users.other.create")?)
+                    .enabled(false),
             ],
         })
     }
@@ -294,15 +281,9 @@ impl DialogContent for AddUser<'_> {
     fn buttons(&self) -> Option<Vec<DialogButton>> {
         let e = self.e;
         Some(vec![
-            button(e, "cancel", "settings.users.other.cancel", false, true).ok()?,
-            button(
-                e,
-                "create",
-                "settings.users.other.create",
-                true,
-                self.ready(),
-            )
-            .ok()?,
+            cancel(e).ok()?,
+            DialogButton::accept("create", e.text("settings.users.other.create").ok()?)
+                .enabled(self.ready()),
         ])
     }
     fn respond(&mut self, answer: &DialogAnswer, _: Option<&str>) -> nk_wayland::Result<bool> {
@@ -399,8 +380,9 @@ impl<'a> SetPassword<'a> {
             title: format!("{} · {name}", e.text("settings.users.other.pw.change")?),
             close_label: e.text("settings.window.close")?.to_owned(),
             buttons: vec![
-                button(e, "cancel", "settings.users.other.cancel", false, true)?,
-                button(e, "apply", "settings.users.other.pw.apply", true, false)?,
+                cancel(e)?,
+                DialogButton::accept("apply", e.text("settings.users.other.pw.apply")?)
+                    .enabled(false),
             ],
         })
     }
@@ -465,15 +447,9 @@ impl DialogContent for SetPassword<'_> {
     fn buttons(&self) -> Option<Vec<DialogButton>> {
         let e = self.e;
         Some(vec![
-            button(e, "cancel", "settings.users.other.cancel", false, true).ok()?,
-            button(
-                e,
-                "apply",
-                "settings.users.other.pw.apply",
-                true,
-                self.ready(),
-            )
-            .ok()?,
+            cancel(e).ok()?,
+            DialogButton::accept("apply", e.text("settings.users.other.pw.apply").ok()?)
+                .enabled(self.ready()),
         ])
     }
     fn respond(&mut self, answer: &DialogAnswer, _: Option<&str>) -> nk_wayland::Result<bool> {
@@ -547,8 +523,9 @@ impl<'a> OwnPassword<'a> {
             title: e.text("settings.users.other.pw.change")?.to_owned(),
             close_label: e.text("settings.window.close")?.to_owned(),
             buttons: vec![
-                button(e, "cancel", "settings.users.other.cancel", false, true)?,
-                button(e, "apply", "settings.users.other.pw.apply", true, false)?,
+                cancel(e)?,
+                DialogButton::accept("apply", e.text("settings.users.other.pw.apply")?)
+                    .enabled(false),
             ],
         })
     }
@@ -610,15 +587,9 @@ impl DialogContent for OwnPassword<'_> {
     fn buttons(&self) -> Option<Vec<DialogButton>> {
         let e = self.e;
         Some(vec![
-            button(e, "cancel", "settings.users.other.cancel", false, true).ok()?,
-            button(
-                e,
-                "apply",
-                "settings.users.other.pw.apply",
-                true,
-                self.ready(),
-            )
-            .ok()?,
+            cancel(e).ok()?,
+            DialogButton::accept("apply", e.text("settings.users.other.pw.apply").ok()?)
+                .enabled(self.ready()),
         ])
     }
     fn respond(&mut self, answer: &DialogAnswer, _: Option<&str>) -> nk_wayland::Result<bool> {
@@ -692,8 +663,8 @@ impl<'a> Frame<'a> {
             title: e.text("settings.users.avatar.crop.title")?.to_owned(),
             close_label: e.text("settings.window.close")?.to_owned(),
             buttons: vec![
-                button(e, "cancel", "settings.users.other.cancel", false, true)?,
-                button(e, "use", "settings.users.avatar.crop.use", true, true)?,
+                cancel(e)?,
+                DialogButton::accept("use", e.text("settings.users.avatar.crop.use")?),
             ],
         })
     }

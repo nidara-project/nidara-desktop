@@ -9,6 +9,9 @@ use std::{
     sync::atomic::{AtomicU32, Ordering},
 };
 
+/// One answer of a dialog or an alert. Made by what it does, which also places and colours
+/// it: `cancel` first, `accept` last in the accent, `destructive` in red.
+#[non_exhaustive]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DialogButton {
     pub id: String,
@@ -17,6 +20,44 @@ pub struct DialogButton {
     pub cancel: bool,
     pub destructive: bool,
     pub enabled: bool,
+}
+impl DialogButton {
+    /// An answer like any other.
+    pub fn new(id: impl Into<String>, label: impl Into<String>) -> Self {
+        Self {
+            id: id.into(),
+            label: label.into(),
+            default: false,
+            cancel: false,
+            destructive: false,
+            enabled: true,
+        }
+    }
+    /// Leaves everything as it was: also what Escape and the window's close answer.
+    pub fn cancel(id: impl Into<String>, label: impl Into<String>) -> Self {
+        Self {
+            cancel: true,
+            ..Self::new(id, label)
+        }
+    }
+    /// What the dialog is for: Enter answers it.
+    pub fn accept(id: impl Into<String>, label: impl Into<String>) -> Self {
+        Self {
+            default: true,
+            ..Self::new(id, label)
+        }
+    }
+    /// Loses something: never answered by Enter unless it is focused.
+    pub fn destructive(id: impl Into<String>, label: impl Into<String>) -> Self {
+        Self {
+            destructive: true,
+            ..Self::new(id, label)
+        }
+    }
+    pub fn enabled(mut self, on: bool) -> Self {
+        self.enabled = on;
+        self
+    }
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DialogAnswer {
@@ -423,10 +464,16 @@ impl ModalFrame {
             })
             .collect();
         let body = Node::column("dialog/content", vec![page.content.clone()]);
+        // The viewport reaches a step past the title and the responses, so the rings of the
+        // controls at its edges fit in it and what it holds still lines up with both.
+        let edge = Padding {
+            left: Some(Space::S1),
+            right: Some(Space::S1),
+            ..Padding::default()
+        };
         let body = if self.body_has_scroll {
-            body
+            body.margin(edge)
         } else {
-            // Leave space inside the viewport for the first and last controls' rings.
             Node::scroll("dialog/scroll", body.padding(Padding::all(Space::S1)))
         };
         Node::pane(
@@ -437,17 +484,19 @@ impl ModalFrame {
                 vec![
                     Node::row("dialog/header", header)
                         .gap(Space::S3)
-                        .align(crate::Align::Center),
+                        .align(crate::Align::Center)
+                        .margin(edge),
                     // Keep the footer at the bottom, including when the body
                     // supplies its own viewport. Natural and minimum sizes stay intact.
                     body.grow(),
                     Node::row("dialog/responses", responses)
                         .gap(Space::S2)
-                        .justify(crate::Justify::End),
+                        .justify(crate::Justify::End)
+                        .margin(edge),
                 ],
             )
             .gap(Space::S3)
-            .padding(Padding::all(Space::S3)),
+            .padding(Padding::symmetric(Space::S3, Space::S2)),
         )
     }
 }
@@ -1281,7 +1330,8 @@ impl DialogContent for AlertContent<'_> {
                     detail.clone(),
                     host.look.types.style(Type::Small, Weight::Regular),
                 )
-                .lines(usize::MAX),
+                .lines(usize::MAX)
+                .ink(crate::Ink::Dim),
             );
         }
         if let AlertBody::Content(body) = &mut self.body {
@@ -1315,6 +1365,26 @@ impl DialogContent for AlertContent<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_response_is_made_by_what_it_does() {
+        let dialog = Dialog {
+            title: "Delete?".into(),
+            close_label: "Close".into(),
+            buttons: vec![
+                DialogButton::accept("ok", "OK"),
+                DialogButton::new("other", "Other"),
+                DialogButton::cancel("no", "Cancel"),
+            ],
+        };
+        dialog.validate().unwrap();
+        let order: Vec<_> = dialog.ordered().iter().map(|b| b.id.as_str()).collect();
+        assert_eq!(order, ["no", "other", "ok"]);
+        assert_eq!(dialog.initial_response().unwrap().id, "ok");
+        assert_eq!(dialog.answer("no"), Some(DialogAnswer::Cancel));
+        let red = DialogButton::destructive("delete", "Delete").enabled(false);
+        assert!(red.destructive && !red.default && !red.enabled);
+    }
+
     fn button(id: &str, default: bool, cancel: bool, destructive: bool) -> DialogButton {
         DialogButton {
             id: id.into(),

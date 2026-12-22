@@ -704,6 +704,9 @@ Their app-modal dialogs poll the same reader and update with their parent. A sig
 starts one background read with a two-second deadline. A failed read or token
 selection retries after one second, even without another signal. The first look
 requires valid portal data and tokens.
+A dialog's answers are `DialogButton::cancel`, `accept`, `destructive` or `new` (id, label), plus
+`.enabled(..)`: the kit orders and colours them (`toolkit/VIEW.md` → "Modal dialog and alert").
+
 Wi-Fi, Bluetooth and polkit prompts and system alerts use
 `WindowAppearance::start_dark`.
 The fixed skin applies at launch and on refresh, while other appearance

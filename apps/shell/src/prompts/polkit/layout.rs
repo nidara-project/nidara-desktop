@@ -96,21 +96,8 @@ impl Form<'_> {
 }
 pub fn buttons(text: impl Fn(&str) -> String, enabled: bool) -> Vec<DialogButton> {
     vec![
-        DialogButton {
-            id: "cancel".into(),
-            label: text("settings.native.cancel"),
-            default: false,
-            cancel: true,
-            destructive: false,
-            enabled: true,
-        },
-        DialogButton {
-            id: "authenticate".into(),
-            label: text("shell.prompt.polkit.authenticate"),
-            default: true,
-            cancel: false,
-            destructive: false,
-            enabled,
-        },
+        DialogButton::cancel("cancel", text("settings.native.cancel")),
+        DialogButton::accept("authenticate", text("shell.prompt.polkit.authenticate"))
+            .enabled(enabled),
     ]
 }

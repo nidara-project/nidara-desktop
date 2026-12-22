@@ -194,30 +194,20 @@ impl Prompt for Model {
     fn buttons(&self, exports: &Exports) -> Vec<DialogButton> {
         let text = |key| crate::i18n::text_for(exports, key);
         vec![
-            DialogButton {
-                id: "deny".into(),
-                label: self
-                    .question
+            DialogButton::cancel(
+                "deny",
+                self.question
                     .deny
                     .clone()
                     .unwrap_or_else(|| text("consent.deny")),
-                default: false,
-                cancel: true,
-                destructive: false,
-                enabled: true,
-            },
-            DialogButton {
-                id: "grant".into(),
-                label: self
-                    .question
+            ),
+            DialogButton::accept(
+                "grant",
+                self.question
                     .grant
                     .clone()
                     .unwrap_or_else(|| text("consent.allow")),
-                default: true,
-                cancel: false,
-                destructive: false,
-                enabled: true,
-            },
+            ),
         ]
     }
 

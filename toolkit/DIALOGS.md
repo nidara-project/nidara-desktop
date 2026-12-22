@@ -8,7 +8,8 @@ The first commit records the contract; implementation and local acceptance follo
 One nk-view modal host owned by Window, content built with kit nodes, title and
 buttons from the application. Alert composes that host with a message and optional detail.
 One answer: a response button, or cancellation. At most one default and one cancel;
-destructive+default is a construction error. Cancel first, default last at the trailing
+destructive+default is a construction error. A response is built with `DialogButton::cancel`,
+`accept`, `destructive` or `new`, never by setting its flags. Cancel first, default last at the trailing
 end. A dialog has only close (cancel); an alert has no window controls. Outside presses
 do not dismiss. File/font/colour choosers, Settings' legacy DialogTree, sheets and extra
 nested-modal capabilities are outside this step. #1128 and #1130 remain separate.

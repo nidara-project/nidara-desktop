@@ -265,22 +265,9 @@ impl<U> Draft<U> {
 
     fn responses(&self) -> Vec<DialogButton> {
         vec![
-            DialogButton {
-                id: "choose".into(),
-                label: self.labels.choose.clone(),
-                default: true,
-                cancel: false,
-                destructive: false,
-                enabled: self.choice().is_some(),
-            },
-            DialogButton {
-                id: "cancel".into(),
-                label: self.labels.cancel.clone(),
-                default: false,
-                cancel: true,
-                destructive: false,
-                enabled: true,
-            },
+            DialogButton::accept("choose", self.labels.choose.clone())
+                .enabled(self.choice().is_some()),
+            DialogButton::cancel("cancel", self.labels.cancel.clone()),
         ]
     }
     fn answer(&self, response: DialogAnswer) -> Option<FontChoice> {

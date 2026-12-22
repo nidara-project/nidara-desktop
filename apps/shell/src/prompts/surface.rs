@@ -373,23 +373,15 @@ impl DialogContent for Prompt {
         } else {
             ("cancel", "settings.native.cancel")
         };
-        let mut buttons = vec![DialogButton {
-            id: id.into(),
-            label: crate::i18n::text_for(&self.exports, label),
-            default: false,
-            cancel: true,
-            destructive: false,
-            enabled: !self.busy,
-        }];
+        let mut buttons = vec![
+            DialogButton::cancel(id, crate::i18n::text_for(&self.exports, label))
+                .enabled(!self.busy),
+        ];
         if let Some(key) = self.body.submit_label() {
-            buttons.push(DialogButton {
-                id: "submit".into(),
-                label: crate::i18n::text_for(&self.exports, key),
-                default: true,
-                cancel: false,
-                destructive: false,
-                enabled: !self.busy && self.body.ready(),
-            });
+            buttons.push(
+                DialogButton::accept("submit", crate::i18n::text_for(&self.exports, key))
+                    .enabled(!self.busy && self.body.ready()),
+            );
         }
         Some(buttons)
     }

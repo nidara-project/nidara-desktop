@@ -4494,20 +4494,6 @@ fn dialogs(m: &Model, t: &TypeScale) -> Vec<Node> {
             )
             .into(),
         ),
-        section(
-            "dialogs-refused",
-            "Refused: a destructive answer may not be the default",
-            t,
-            nk::Row::new(
-                "dialogs/refused",
-                vec![open(
-                    "invalid",
-                    "Reject destructive default",
-                    "dialog-invalid",
-                )],
-            )
-            .into(),
-        ),
     ]
 }
 

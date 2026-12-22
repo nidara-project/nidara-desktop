@@ -129,22 +129,8 @@ fn alert(exports: &Exports, kind: Kind) -> Result<Alert> {
         message: String::new(),
         detail: None,
         buttons: vec![
-            DialogButton {
-                id: "cancel".into(),
-                label: crate::i18n::text_for(exports, cancel),
-                default: false,
-                cancel: true,
-                destructive: false,
-                enabled: true,
-            },
-            DialogButton {
-                id: "accept".into(),
-                label: crate::i18n::text_for(exports, accept),
-                default: true,
-                cancel: false,
-                destructive: false,
-                enabled: true,
-            },
+            DialogButton::cancel("cancel", crate::i18n::text_for(exports, cancel)),
+            DialogButton::accept("accept", crate::i18n::text_for(exports, accept)),
         ],
         countdown: Some(AlertCountdown {
             deadline,

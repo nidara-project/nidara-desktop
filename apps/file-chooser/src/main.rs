@@ -77,22 +77,8 @@ impl Dialog {
                     detail: None,
                     countdown: None,
                     buttons: vec![
-                        DialogButton {
-                            id: "cancel".into(),
-                            label: s.cancel.clone(),
-                            default: false,
-                            cancel: true,
-                            destructive: false,
-                            enabled: true,
-                        },
-                        DialogButton {
-                            id: "replace".into(),
-                            label: s.replace.clone(),
-                            default: false,
-                            cancel: false,
-                            destructive: true,
-                            enabled: true,
-                        },
+                        DialogButton::cancel("cancel", s.cancel.clone()),
+                        DialogButton::destructive("replace", s.replace.clone()),
                     ],
                 };
                 let browser = &self.browser;

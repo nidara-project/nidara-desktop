@@ -151,28 +151,17 @@ pub fn question(m: &Model) -> Option<Alert> {
     } else {
         "Preview · No disk is changed."
     };
-    let button = |id: &str, label: &'static str| DialogButton {
-        id: id.into(),
-        label: t(label).into(),
-        default: false,
-        cancel: false,
-        destructive: false,
-        enabled: true,
-    };
     Some(Alert {
         title: t(title).into(),
         message: format!("{device}\n{}", plan.message),
         detail: Some(then.into()),
         countdown: None,
         buttons: vec![
-            DialogButton {
-                cancel: true,
-                ..button("cancel-erase", "cancel")
-            },
-            DialogButton {
-                default: !plan.erased,
-                destructive: plan.erased,
-                ..button("confirm-erase", action)
+            DialogButton::cancel("cancel-erase", t("cancel")),
+            if plan.erased {
+                DialogButton::destructive("confirm-erase", t(action))
+            } else {
+                DialogButton::accept("confirm-erase", t(action))
             },
         ],
     })

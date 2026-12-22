@@ -2219,6 +2219,12 @@ host with a message, optional detail and appearance-update callback. Both return
 `gallery/src/dialogs.rs` is the public-API example. Settings' older `DialogTree` and font
 chooser remain unchanged until their conversion step.
 
+A response is made by what it does: `DialogButton::cancel`, `accept`, `destructive` or `new`,
+each with an id and a label, and `.enabled(false)` while it cannot answer. That also places and
+colours it, so an application never sets a button's looks or order. The title, the body and the
+responses share one left and one right edge. An alert's message is Body and its detail Small in
+the dim ink.
+
 Response IDs must be unique. At most one cancel (first) and one default (last) are allowed;
 a destructive response cannot be default. Content consumes Enter before the default:
 IME composition, a field's own submit and list row opening retain their behavior. Escape

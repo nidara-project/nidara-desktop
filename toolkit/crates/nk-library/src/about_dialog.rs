@@ -286,14 +286,7 @@ impl<U: FnMut() -> Result<DialogUpdate, String>> DialogContent for Draft<U> {
             self.about
                 .action
                 .iter()
-                .map(|(label, action)| DialogButton {
-                    id: action.clone(),
-                    label: label.clone(),
-                    default: false,
-                    cancel: false,
-                    destructive: false,
-                    enabled: true,
-                })
+                .map(|(label, action)| DialogButton::new(action.clone(), label.clone()))
                 .collect(),
         )
     }

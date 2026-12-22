@@ -230,22 +230,8 @@ impl Prompt for Model {
     fn buttons(&self, exports: &Exports) -> Vec<DialogButton> {
         let text = |key| crate::i18n::text_for(exports, key);
         vec![
-            DialogButton {
-                id: "cancel".into(),
-                label: text("share.cancel"),
-                default: false,
-                cancel: true,
-                destructive: false,
-                enabled: true,
-            },
-            DialogButton {
-                id: "share".into(),
-                label: text("share.share"),
-                default: true,
-                cancel: false,
-                destructive: false,
-                enabled: self.chosen.is_some(),
-            },
+            DialogButton::cancel("cancel", text("share.cancel")),
+            DialogButton::accept("share", text("share.share")).enabled(self.chosen.is_some()),
         ]
     }
 
