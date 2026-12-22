@@ -937,6 +937,17 @@ pub struct StatusStyle {
     pub level_track: Color,
     pub level_warning: Color,
     pub level_critical: Color,
+    /// `nk::CapacityBar`: its height and most rounded corner, the room between parts and the
+    /// least a part is wide, the free room's hatching, a legend's dot, and how strong the
+    /// colour of an ordinary part is.
+    pub capacity_thickness: f64,
+    pub capacity_radius: f64,
+    pub capacity_gap: f64,
+    pub capacity_least: f64,
+    pub capacity_hatch: f64,
+    pub capacity_hatch_width: f64,
+    pub capacity_dot: f64,
+    pub capacity_neutral: f64,
     /// `nk::InlineFeedback`: its glyph's size and gap, the most lines its words wrap to, and
     /// its glyphs for a note and for a warning or an error.
     pub feedback_icon: f64,
@@ -1005,6 +1016,15 @@ pub fn status_from(component: &Value, set: &Value) -> Result<StatusStyle, String
         level_track: colour_in("level", "track")?,
         level_warning: colour_in("level", "warning")?,
         level_critical: colour_in("level", "critical")?,
+        capacity_thickness: n("capacity", "thickness")?,
+        capacity_radius: n("capacity", "radius")?,
+        capacity_gap: n("capacity", "gap")?,
+        capacity_least: n("capacity", "minPart")?,
+        // The hatching is drawn a step at a time: never none.
+        capacity_hatch: n("capacity", "hatch")?.max(1.),
+        capacity_hatch_width: n("capacity", "hatchWidth")?,
+        capacity_dot: n("capacity", "dot")?,
+        capacity_neutral: n("capacity", "neutralOpacity")?.min(1.),
         feedback_icon: n("feedback", "iconSize")?,
         feedback_gap: n("feedback", "gap")?,
         feedback_lines: (n("feedback", "lines")? as usize).max(1),

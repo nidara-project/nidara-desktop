@@ -1880,6 +1880,7 @@ fn status_page(m: &Model, t: &TypeScale) -> Vec<Node> {
             spinners.into(),
         ),
         section("st-levels", "Level bars", t, levels(t)),
+        section("st-capacity", "Capacity bar", t, capacity()),
         section("st-empty", "Empty state", t, empty.into()),
         section(
             "st-toast",
@@ -1888,6 +1889,36 @@ fn status_page(m: &Model, t: &TypeScale) -> Vec<Node> {
             nk::ToastOverlay::new("st/toast", demo, toast).into(),
         ),
     ]
+}
+
+/// `nk::CapacityBar`: a disk shared with another system, with its legend; the same thin, as in
+/// a row; and one with nothing in it.
+fn capacity() -> Node {
+    use nk::{CapacityInk as I, CapacityPart as P};
+    let parts = || {
+        vec![
+            P::new("Startup", 0.5, I::Warning).detail("512 MB"),
+            P::new("Windows", 420., I::Neutral).detail("420 GB"),
+            P::new("Nidara", 380., I::Accent).detail("380 GB"),
+            P::new("Recovery", 1., I::Danger).detail("1 GB"),
+            P::new("Free", 198.5, I::Free).detail("198 GB"),
+        ]
+    };
+    nk::Column::new(
+        "st/capacity",
+        vec![
+            nk::CapacityBar::new("st/capacity/disk", "Disk, 1 TB", parts())
+                .thickness(24.)
+                .legend()
+                .into(),
+            nk::CapacityBar::new("st/capacity/thin", "Disk, 1 TB, in a row", parts())
+                .thickness(8.)
+                .into(),
+            nk::CapacityBar::new("st/capacity/empty", "A disk with no parts", vec![]).into(),
+        ],
+    )
+    .gap(Space::S4)
+    .into()
 }
 
 /// `nk::LevelBar`: a level the app measures, in its normal, warning and critical fills, both

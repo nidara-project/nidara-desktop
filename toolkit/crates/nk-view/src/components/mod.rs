@@ -81,6 +81,7 @@ pub use empty_state::{EmptyArt, EmptyState};
 pub(crate) use spinner::phase as spinner_phase;
 mod button;
 pub(crate) mod calendar;
+mod capacity_bar;
 mod check;
 mod color_plane;
 mod cropper;
@@ -100,6 +101,9 @@ mod tabs;
 mod window_chooser;
 pub use badge::Badge;
 pub use button::{Button, ButtonAppearance};
+#[cfg(test)]
+pub(crate) use capacity_bar::spans as capacity_spans;
+pub use capacity_bar::{CapacityBar, CapacityDot, CapacityInk, CapacityPart, CapacityTrack};
 pub use check::Check;
 pub use color_plane::{ColorPlane, Hsv};
 pub use combo_box::{ComboArrow, ComboBox};
@@ -642,6 +646,9 @@ pub enum Part {
     MapArea(MapArea),
     MapTools(MapTools),
     MapTool(MapTool),
+    CapacityBar(CapacityBar),
+    CapacityTrack(CapacityTrack),
+    CapacityDot(CapacityDot),
 }
 impl Part {
     pub fn configured(&self, property: Configure) -> Self {
@@ -726,6 +733,9 @@ impl Part {
             Self::MapArea(c) => c,
             Self::MapTools(c) => c,
             Self::MapTool(c) => c,
+            Self::CapacityBar(c) => c,
+            Self::CapacityTrack(c) => c,
+            Self::CapacityDot(c) => c,
         }
     }
 }

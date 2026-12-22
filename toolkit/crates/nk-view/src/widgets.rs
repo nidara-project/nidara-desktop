@@ -13,8 +13,8 @@ use crate::components::{
     ButtonAppearance, Disclosure, EditableField, ListSource, LongList, RowMark, Search,
     TableColumn, TableMode, TableSort, TableSource,
 };
+use crate::components::{CapacityInk, CapacityPart, MapLabels, MapMarker, MapShapes, MapView};
 pub use crate::components::{ControlArea, ControlRange, CountBadge, ProgressBar, Shape, hand_over};
-use crate::components::{MapLabels, MapMarker, MapShapes, MapView};
 use crate::tokens::Space;
 use crate::view::{
     Align, Cell, Corner, FixedState, Ink, Justify, Key, Kind, Node, Padding, Role,
@@ -3248,6 +3248,45 @@ impl Separator {
             key,
             Part::Separator(crate::components::Separator { vertical: true }),
         ))
+    }
+}
+widget!(
+    /// What something finite is divided into, in order (a disk's partitions, what fills a
+    /// phone): each part as long as its share, free room hatched. Read only. A reader hears an
+    /// image with every part in words (VIEW.md §44).
+    CapacityBar
+);
+impl CapacityBar {
+    pub fn new(key: impl Into<Key>, name: impl Into<String>, parts: Vec<CapacityPart>) -> Self {
+        Self(Node::drawing(
+            key,
+            Part::CapacityBar(crate::components::CapacityBar {
+                name: name.into(),
+                parts,
+                thickness: None,
+                legend: false,
+            }),
+        ))
+    }
+    fn edit(mut self, f: impl FnOnce(&mut crate::components::CapacityBar)) -> Self {
+        if let Kind::Drawing(d) = &mut self.0.kind
+            && let Part::CapacityBar(b) = d.part.as_mut()
+        {
+            f(b);
+        }
+        self
+    }
+    /// Each part named under the bar beside its colour, on as many lines as it takes.
+    pub fn legend(self) -> Self {
+        self.edit(|b| b.legend = true)
+    }
+    /// How tall the bar is, when not the tokens' own: thin in a row, thick as a page's subject.
+    pub fn thickness(self, px: f64) -> Self {
+        self.edit(|b| b.thickness = Some(px))
+    }
+    /// A part's colour as a dot: for an app that lists the parts in a table of its own.
+    pub fn dot(key: impl Into<Key>, ink: CapacityInk) -> Node {
+        crate::components::CapacityDot(ink).node(key)
     }
 }
 widget!(

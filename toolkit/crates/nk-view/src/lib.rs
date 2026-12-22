@@ -8,10 +8,12 @@
 pub mod components;
 pub use components::{ArrangementItem, ArrangementProjection};
 pub use components::{
+    CapacityInk, CapacityPart, MapLabels, MapMarker, MapPlace, MapShape, MapShapes, MapView,
+};
+pub use components::{
     DrawingAreaFrame, DrawingInput, ListSource, Painter, RowInfo, SortOrder, TableColumn, TableRow,
     TableSort, TableSource,
 };
-pub use components::{MapLabels, MapMarker, MapPlace, MapShape, MapShapes, MapView};
 pub mod diagnostics;
 pub mod transition;
 pub use transition::{Transition, TransitionState, TransitionStyle};
@@ -113,8 +115,8 @@ pub mod calendar {
     pub use jiff::civil::{Date, Weekday};
 }
 pub use widgets::{
-    ActionBar, Adaptive, Arrangement, Avatar, Badge, Button, Calendar, CheckButton, ColorEditor,
-    ColorEditorLabels, ColorSwatches, Column, ComboBox, ConstraintLayout, ControlArea,
+    ActionBar, Adaptive, Arrangement, Avatar, Badge, Button, Calendar, CapacityBar, CheckButton,
+    ColorEditor, ColorEditorLabels, ColorSwatches, Column, ComboBox, ConstraintLayout, ControlArea,
     ControlRange, CountBadge, Crop, DeckPage, DrawingArea, DropDown, EmptyState, Entry, EntryState,
     EntryText, Expander, FlowBox, FontButton, Frame, Grid, Group, Image, ImageCropper,
     InlineFeedback, Label, LevelBar, Link, ListBox, ListBoxOption, ListRow, ListView, Map,

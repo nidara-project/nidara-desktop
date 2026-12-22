@@ -195,3 +195,34 @@ fn inline_feedback_takes_its_kinds_colour_and_an_error_marks_its_field_invalid()
         "We never share it."
     );
 }
+
+#[test]
+fn a_capacity_bar_keeps_its_tiny_parts_and_says_them_all() {
+    use crate::components::capacity_spans as spans;
+    let w = spans(&[1., 1000., 1., 998.], 200., 5.);
+    assert!((w.iter().sum::<f64>() - 200.).abs() < 1e-9, "{w:?}");
+    assert_eq!((w[0], w[2]), (5., 5.));
+    assert!((w[1] / w[3] - 1000. / 998.).abs() < 1e-9);
+    // More parts than fit, an empty one, and no number at all: still inside the bar.
+    assert_eq!(spans(&[1., 1.], 4., 5.), [2., 2.]);
+    assert_eq!(spans(&[0., f64::NAN], 100., 5.), [5., 5.]);
+    assert!(spans(&[], 100., 5.).is_empty());
+
+    let bar = CapacityBar::new(
+        "disk",
+        "Disk",
+        vec![
+            CapacityPart::new("Windows", 300., CapacityInk::Neutral).detail("300 GB"),
+            CapacityPart::new("Free", 200., CapacityInk::Free).detail("200 GB"),
+        ],
+    )
+    .legend();
+    let mut s = lay(&Column::new("page", vec![bar.into()]).into());
+    let tree = tree(&mut s);
+    let bars = said(&tree, nk_a11y::Role::Image);
+    assert_eq!(bars.len(), 1);
+    assert_eq!(bars[0].name, "Disk");
+    assert_eq!(bars[0].description, "Windows · 300 GB, Free · 200 GB");
+    // The legend is not heard a second time.
+    assert!(said(&tree, nk_a11y::Role::Label).is_empty());
+}

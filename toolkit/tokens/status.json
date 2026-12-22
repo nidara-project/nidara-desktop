@@ -5,6 +5,7 @@
     "spinner: an arc of arcFraction of the circle turning once every periodMs over a full ring (track); its stroke is strokeRatio of the spinner's size, never under minStroke px. Content, not material: text colour, never the accent, which marks selection. It keeps turning with reduced motion, as GTK's and AppKit's do: it is the only sign the work goes on.",
     "toast: a short message on glass at the bottom of a view, inset space steps from its edge, padding steps inside, gap steps between its text, its button and its close button; its text wraps at maxWidth; it goes by itself after timeoutMs unless the app says otherwise, and the wait starts again while the pointer or the focus is on it. closeIconSize is the close glyph.",
     "empty: the icon above the title, iconSize across (compactIconSize in an empty state made compact), in --nidara-text-dim; the texts at most maxWidth wide, centred. Gaps are Space steps (4 px each): iconGap under the icon, textGap between title and description, childGap above what it offers (a button).",
+    "capacity: nk::CapacityBar, what something finite is divided into (a disk): a bar thickness px tall, its parts gap px apart and none under minPart px wide; an ordinary part is the secondary text at neutralOpacity, free room is hatched every hatch px over the level's track. Proposed values; final values require owner live review.",
     "level: nk::LevelBar, a level within a range (a battery, a signal, a password's strength): a bar thickness px tall, at least minWidth px wide, its fill in color over a track; below the app's warning mark the fill is warning, below its critical mark critical. Content, not material: text colour, never the accent, as the spinner. Proposed values; final values require owner live review.",
     "feedback: an inline message (nk::InlineFeedback): its glyph's size and gap to the words, the most lines its words wrap to, and the glyphs for a note and for a warning or an error. Its colours are the inks: dim, --nidara-warning, --nidara-danger."
   ],
@@ -41,6 +42,16 @@
       "track": "--nidara-border",
       "warning": "--nidara-warning",
       "critical": "--nidara-danger"
+    },
+    "capacity": {
+      "thickness": 12,
+      "radius": 8,
+      "gap": 1,
+      "minPart": 5,
+      "hatch": 7,
+      "hatchWidth": 1.5,
+      "dot": 9,
+      "neutralOpacity": 0.68
     },
     "feedback": {
       "iconSize": 14,
