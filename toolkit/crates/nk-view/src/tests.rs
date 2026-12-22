@@ -58,7 +58,7 @@ pub(crate) fn tokens() -> Tokens {
         scrollbar: scrollbar_from(&scrollbar(), &set).unwrap(),
         slider: slider_from(
             &json!({"slider": {"width": 140, "track": 6, "thumbRadius": 9,
-            "valueGap": 12, "fillOpacity": 0.9, "pageSteps": 10, "iconSize": 16,
+            "valueGap": 12, "fillOpacity": 0.9, "disabledOpacity": 0.45, "pageSteps": 10, "iconSize": 16,
             "iconOpacity": 0.5, "iconGap": 12}}),
         )
         .unwrap(),
@@ -4805,9 +4805,16 @@ fn a_slider_rows_glyphs_flank_it_faded_and_disabled_dims_all_of_it() {
 
 #[test]
 fn the_slider_tokens_need_the_row_measures() {
-    for k in ["width", "valueGap", "iconSize", "iconOpacity", "iconGap"] {
+    for k in [
+        "width",
+        "valueGap",
+        "iconSize",
+        "iconOpacity",
+        "iconGap",
+        "disabledOpacity",
+    ] {
         let mut v = json!({"slider": {"width": 140, "track": 6, "thumbRadius": 9, "valueGap": 12,
-            "fillOpacity": 0.9, "pageSteps": 10, "iconSize": 16, "iconOpacity": 0.5, "iconGap": 12}});
+            "fillOpacity": 0.9, "disabledOpacity": 0.45, "pageSteps": 10, "iconSize": 16, "iconOpacity": 0.5, "iconGap": 12}});
         assert!(slider_from(&v).is_ok());
         v["slider"].as_object_mut().unwrap().remove(k);
         assert!(slider_from(&v).is_err(), "{k} missing");

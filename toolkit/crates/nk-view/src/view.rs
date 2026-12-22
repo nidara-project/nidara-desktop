@@ -1162,7 +1162,7 @@ impl Node {
             k("row"),
             vec![
                 Self::icon(k("icon"), entry.glyph, glyph_size),
-                Self::text(k("text"), entry.title.clone(), entry.style),
+                Self::text(k("text"), entry.title.clone(), entry.style).lines(1),
             ],
         )
         .gap(Space::S2)

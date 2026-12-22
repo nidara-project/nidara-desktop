@@ -784,6 +784,36 @@ fn editor_finishing_a_close_animation_retires_focus_and_cannot_take_hidden_input
 }
 
 #[test]
+fn an_empty_password_shows_its_placeholder_and_the_first_key_replaces_it() {
+    let shown = |s: &ViewState| {
+        s.text()
+            .get(&"password/text".into())
+            .map(|t| t.shown.clone())
+    };
+    let password: Node = crate::PasswordEntry::new("password", "Password", "changed")
+        .placeholder("At least 8 characters")
+        .into();
+    let mut state = ViewState::new(100);
+    lay(&mut state, &password, 260.);
+    assert_eq!(shown(&state).as_deref(), Some("At least 8 characters"));
+    let node = tree(&mut state)
+        .nodes
+        .into_values()
+        .find(|n| n.name == "Password")
+        .unwrap();
+    assert_eq!(node.description, "At least 8 characters");
+    assert!(node.text.is_none());
+    state.request(&"password".into(), false);
+    let change = key(&mut state, 0x61, "a", false, false).unwrap();
+    let Some(Value::Secret(ref secret)) = change.value else {
+        panic!("password payload")
+    };
+    assert_eq!(secret.as_str(), "a");
+    lay(&mut state, &password, 260.);
+    assert_eq!(shown(&state).as_deref(), Some("●"));
+}
+
+#[test]
 fn password_retains_only_bullets_in_the_view_and_keeps_the_secret_out_of_external_channels() {
     let mut state = ViewState::new(100);
     let password: Node = crate::PasswordEntry::new("password", "Wi-Fi password", "changed").into();

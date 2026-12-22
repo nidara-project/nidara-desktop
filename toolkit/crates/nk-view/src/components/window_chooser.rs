@@ -46,12 +46,17 @@ pub struct WindowChooser {
     pub marks: bool,
     #[serde(default)]
     pub chosen: Option<usize>,
+    /// At most this many across, for a place narrower than the view.
+    #[serde(default)]
+    pub across: Option<usize>,
 }
 
 impl WindowChooser {
     /// How many across: the windows, up to the tokens' columns.
     pub fn columns(&self, look: ComponentContext<'_>) -> usize {
-        self.windows.len().clamp(1, look.tokens.chooser.columns)
+        let most = look.tokens.chooser.columns;
+        let most = self.across.map_or(most, |n| n.clamp(1, most));
+        self.windows.len().clamp(1, most)
     }
 
     /// A window's title, or its app's name when it has none: a tile is never nameless.
@@ -72,14 +77,14 @@ impl Component for WindowChooser {
         let mut columns = self.columns(cx.look);
         let f = &cx.look.tokens.focus;
         let outline = f.gap + f.width;
-        if self.marks {
-            // A dialog can be narrower than the dock's popover. Reflow the
-            // tiles and use that same column count for keyboard navigation.
-            let t = cx.look.tokens.chooser;
-            let room = (cx.width - 2. * outline).max(0.);
-            let fit = (room / (t.picture.0 + 2. * t.padding)).floor() as usize;
-            columns = columns.min(fit.max(1));
-        }
+        // A dialog or a page can be narrower than the dock's popover. Reflow the
+        // tiles and use that same column count for keyboard navigation.
+        let t = cx.look.tokens.chooser;
+        let edge = if self.marks { 2. * outline } else { 0. };
+        let room = (cx.width - edge).max(0.);
+        // The dock's popover is exactly its tiles wide: a rounding error is not a column less.
+        let fit = (room / (t.picture.0 + 2. * t.padding) + 1e-6).floor() as usize;
+        columns = columns.min(fit.max(1));
         let rows = self
             .windows
             .chunks(columns)

@@ -18,6 +18,9 @@ pub struct PasswordEntry {
     /// Readers and the input method still get a password with no text.
     #[serde(default)]
     pub revealed: bool,
+    /// What it shows while empty. Never part of the secret.
+    #[serde(default)]
+    pub placeholder: String,
 }
 
 #[derive(Default)]
@@ -184,9 +187,19 @@ impl Component for PasswordEntry {
             .style(crate::Type::Body, crate::Weight::Regular);
         style.alignment = nk_text::Alignment::Left;
         let t = &cx.look.tokens.entry;
-        let text = Node::text(cx.key("text"), text, style)
+        // With nothing typed the caret and a press are at the start of either text.
+        let empty = text.is_empty();
+        let text = if empty {
+            super::editable::normalize_single_line(&self.placeholder).into_owned()
+        } else {
+            text
+        };
+        let mut text = Node::text(cx.key("text"), text, style)
             .lines(1)
             .down(crate::Align::Center);
+        if empty {
+            text = text.ink(crate::Ink::Dim);
+        }
         if self.bare {
             text
         } else {
@@ -395,6 +408,7 @@ impl Component for PasswordEntry {
 
     fn semantics(&self, _cx: &Read<'_>, node: &mut nk_a11y::Node, _: &mut Vec<SemanticChild>) {
         node.role = nk_a11y::Role::Password;
+        node.description = super::editable::normalize_single_line(&self.placeholder).into_owned();
         node.actions = vec![nk_a11y::Action::Focus];
     }
 
@@ -428,6 +442,8 @@ pub struct PasswordSubmit {
     pub peek: Option<Peek>,
     #[serde(default)]
     pub revealed: bool,
+    #[serde(default)]
+    pub placeholder: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -462,6 +478,7 @@ impl Component for PasswordSubmit {
             c.part = Some(Box::new(Part::Password(PasswordEntry {
                 bare: true,
                 revealed: self.revealed,
+                placeholder: self.placeholder.clone(),
             })));
         }
         let peek = self.peek.as_ref().map(|p| {

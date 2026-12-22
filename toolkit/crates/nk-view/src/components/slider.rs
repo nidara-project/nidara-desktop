@@ -226,7 +226,12 @@ impl Component for SliderControl {
         let r = cx.rect;
         let visible = cx.visible;
         let tokens = cx.look.tokens;
-        let alpha = cx.alpha;
+        let disabled = !cx.interaction.enabled;
+        let alpha = if disabled {
+            cx.alpha * tokens.slider.disabled_opacity
+        } else {
+            cx.alpha
+        };
         let ink = |c: Color| c.with_alpha(c.components[3] * alpha as f32);
         if let Some(top) = self.top(&cx.read) {
             let primary = tokens.look.ink(FILL_INK);

@@ -39,7 +39,9 @@ pub struct NotificationCard<'a> {
     count: Option<usize>,
     more: Option<(bool, String)>,
     actions: Vec<NotificationAction>,
+    icon: String,
     thumbnail: bool,
+    thumbnail_picture: Option<String>,
     hero: Option<f64>,
     announced: Option<bool>,
     actions_shown: bool,
@@ -69,7 +71,9 @@ impl<'a> NotificationCard<'a> {
             count: None,
             more: None,
             actions: vec![],
+            icon: String::new(),
             thumbnail: false,
+            thumbnail_picture: None,
             hero: None,
             announced: None,
             actions_shown: false,
@@ -119,9 +123,20 @@ impl<'a> NotificationCard<'a> {
         self.actions = actions;
         self
     }
+    /// The app's icon by its themed name, instead of the slot its surface paints.
+    pub fn icon(mut self, name: impl Into<String>) -> Self {
+        self.icon = name.into();
+        self
+    }
     /// A thumbnail right of the text (`{id}/thumb`), unless a picture spans the card.
     pub fn thumbnail(mut self) -> Self {
         self.thumbnail = true;
+        self
+    }
+    /// The thumbnail, from a picture the host was given under `id`.
+    pub fn thumbnail_picture(mut self, id: impl Into<String>) -> Self {
+        self.thumbnail = true;
+        self.thumbnail_picture = Some(id.into());
         self
     }
     /// Open, a picture `height` tall across the card under its text (`{id}/hero`), with the
@@ -260,11 +275,14 @@ impl From<NotificationCard<'_>> for Node {
             );
         }
         let mut row: Vec<Node> = vec![
-            Image::new(k("app"), "", s.art).into(),
+            Image::new(k("app"), c.icon, s.art).into(),
             Column::new(k("text"), text).gap(Space::S1).grow().into(),
         ];
         if hero.is_none() && c.thumbnail {
-            row.push(Image::new(k("thumb"), "", s.art).into());
+            row.push(match c.thumbnail_picture {
+                Some(id) => Image::new(k("thumb"), id, s.art).picture().into(),
+                None => Image::new(k("thumb"), "", s.art).into(),
+            });
         }
         let mut body: Vec<Node> = vec![
             Row::new(k("row"), row)

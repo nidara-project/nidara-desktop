@@ -435,6 +435,8 @@ pub struct SliderStyle {
     pub track: f64,
     pub thumb_radius: f64,
     pub fill_opacity: f64,
+    /// Of the track, the fill and the thumb while it takes no input.
+    pub disabled_opacity: f64,
     pub page_steps: f64,
 }
 
@@ -454,9 +456,11 @@ pub(crate) fn slider_from(range: &Value) -> Result<SliderStyle, String> {
         track: n("track")?,
         thumb_radius: n("thumbRadius")?,
         fill_opacity: n("fillOpacity")?,
+        disabled_opacity: n("disabledOpacity")?,
         page_steps: n("pageSteps")?,
     };
     if style.fill_opacity > 1.
+        || style.disabled_opacity > 1.
         || style.icon_opacity > 1.
         || style.thumb_radius <= 0.
         || style.width <= 2. * style.thumb_radius

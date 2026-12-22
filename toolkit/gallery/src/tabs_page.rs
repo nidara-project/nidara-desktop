@@ -126,6 +126,7 @@ pub fn page(m: &Tabs, t: &TypeScale) -> Vec<Node> {
                             format!("tabs-note:{key}"),
                             m.notes.get(key).cloned().unwrap_or_default(),
                         )
+                        .placeholder("A note on this folder")
                         .into(),
                     ],
                 )
