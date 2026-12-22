@@ -105,6 +105,20 @@ pub struct PopupMenu {
 }
 
 impl PopupMenu {
+    /// The panel of a menu or of a list with `rows` in it, drawn in place and not opened: for
+    /// a page that shows what one looks like.
+    pub fn drawn(key: impl Into<Key>, rows: Vec<Node>, style: &crate::MenuStyle) -> crate::Frame {
+        let key = key.into();
+        let rows = Node::column(format!("{}/rows", key.0), rows);
+        let edge = style.edge();
+        crate::Frame::new(
+            key,
+            crate::Corner::Fixed(style.radius.round() as u32),
+            rows.margin_px(edge, edge),
+        )
+        .glass()
+    }
+
     /// Opens `rows` in a popup of `window`, its reader's ids from `first_id` on (the host
     /// keeps a range of its own for them). `title` is what a reader calls the menu.
     pub fn open(

@@ -5495,6 +5495,56 @@ fn a_disabled_slider_fades_as_one_and_no_track_shows_through_its_thumb() {
 }
 
 #[test]
+fn a_disabled_popover_button_is_in_the_disabled_ink() {
+    let ink_of = |on: bool| {
+        let b = crate::PopoverButton::new("t", "Date", "nd-pan-down", Node::spacer("c"))
+            .label("Today")
+            .enabled(on);
+        let (_, px) = painted(&b.into(), 200, 60);
+        px.chunks(4).map(|p| p[3]).max().unwrap()
+    };
+    let (on, off) = (ink_of(true), ink_of(false));
+    assert!(on > 200 && off < 120, "on {on}, off {off}");
+}
+
+#[test]
+fn what_opened_a_list_or_a_popover_shows_as_held_until_it_closes() {
+    let t = tokens();
+    let list = || vec!["One".to_owned(), "Two".into()];
+    let triggers: [Node; 4] = [
+        crate::DropDown::new("t", "Speed", "speed", list(), 0).into(),
+        crate::MenuButton::new("t", "Power", "power", "nd-system-shutdown", list()).into(),
+        crate::PopoverButton::new("t", "Volume", "nd-audio-volume-high", Node::spacer("c")).into(),
+        crate::PopoverButton::new("t", "Date", "nd-pan-down", Node::spacer("c"))
+            .label("Today")
+            .into(),
+    ];
+    for view in triggers {
+        let mut s = laid(&view, (200., 60.), 1.);
+        let r = rect(&s, "t");
+        let draw = |s: &mut ViewState| {
+            s.frame(&t, Instant::now());
+            let mut c = nk_render::Canvas::new(200, 60, 1.);
+            s.paint(&mut c, t.with_types(&types()), &mut |_, _| None, None)
+                .unwrap();
+            c.finish()
+        };
+        let rest = draw(&mut s);
+        s.pointer_motion(r[0] + r[2] / 2., r[1] + r[3] / 2.);
+        s.button(true, Instant::now());
+        let held = draw(&mut s);
+        s.button(false, Instant::now());
+        s.pointer_leave();
+        s.blur();
+        s.set_expanded(Some("t".into()));
+        let open = draw(&mut s);
+        assert!(open == held && open != rest, "held while open: {view:?}");
+        s.set_expanded(None);
+        assert!(draw(&mut s) == rest, "at rest once closed: {view:?}");
+    }
+}
+
+#[test]
 fn a_drop_down_fills_to_its_edges_as_the_button_beside_it() {
     let drop = crate::DropDown::new("d", "Speed", "speed", vec!["Normal".into()], 0);
     let (s, px) = painted(&drop.into(), 200, 60);

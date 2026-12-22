@@ -216,7 +216,12 @@ impl EditableField {
             .map(|e| e.text().to_owned())
             .unwrap_or_else(|| self.text.clone());
         let selected = options.iter().position(|o| *o == text);
-        Some(super::dropdown::options_list(cx.look, options, selected))
+        Some(super::dropdown::options_list(
+            cx.look,
+            options,
+            selected,
+            |n| Some(n) == selected,
+        ))
     }
     /// A number field set to `v`, within its range.
     fn set_number(&self, cx: &mut Input<'_>, v: f64) {

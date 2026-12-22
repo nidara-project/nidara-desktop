@@ -472,7 +472,7 @@ fn samples(key: &str, title: &str, t: &TypeScale, nodes: Vec<Node>) -> Node {
 }
 
 /// `samples` in a glass panel over a picture, as a panel of the desktop holds them.
-fn on_glass(
+pub fn on_glass(
     page: &str,
     t: &TypeScale,
     samples: impl Fn(&dyn Fn(&str) -> String) -> Vec<Node>,
@@ -1426,26 +1426,21 @@ fn dropdowns(m: &Model, t: &TypeScale, dd: &DropdownStyle) -> Vec<Node> {
             ))
             .into()
         };
-    let list = nk::Frame::new(
+    let list = nk::PopupMenu::drawn(
         "dd/menu",
-        Corner::Fixed(dd.menu.radius.round() as u32),
-        nk::Column::new(
-            "dd/menu/rows",
-            vec![
-                row("rest", "Rest", false, &|n| n),
-                row("chosen", "Chosen", true, &|n| n),
-                row("lit", "Under the pointer", false, &|n| {
-                    n.shown(FixedState::Hover)
-                }),
-                row("press", "Pressed", false, &|n| n.shown(FixedState::Press)),
-                row("lit-chosen", "Chosen, under the keyboard", true, &|n| {
-                    n.shown(FixedState::Focus)
-                }),
-            ],
-        )
-        .padding(Padding::all(Space::S2)),
+        vec![
+            row("rest", "Rest", false, &|n| n),
+            row("chosen", "Chosen", true, &|n| n),
+            row("lit", "Under the pointer", false, &|n| {
+                n.shown(FixedState::Hover)
+            }),
+            row("press", "Pressed", false, &|n| n.shown(FixedState::Press)),
+            row("lit-chosen", "Chosen, under the keyboard", true, &|n| {
+                n.shown(FixedState::Focus)
+            }),
+        ],
+        &dd.menu,
     )
-    .glass()
     .width(280.);
     let live = nk::Column::new(
         "dd/live",
@@ -1575,36 +1570,31 @@ pub fn menu_bar(m: &Model) -> Option<nk::menu::Model> {
 /// A menu of commands (`nk::PopupMenu`): its rows as its popup shows them, on the same panel
 /// glass as a dropdown's list. The dock's and the bar's menus open it.
 fn menus(m: &Model, t: &TypeScale, dd: &DropdownStyle) -> Vec<Node> {
-    let rows = nk::Frame::new(
+    let rows = nk::PopupMenu::drawn(
         "mn/menu",
-        Corner::Fixed(dd.menu.radius.round() as u32),
-        nk::Column::new(
-            "mn/menu/rows",
-            vec![
-                nk::MenuItem::action("mn/open", "Open", "noop").into(),
-                nk::MenuItem::action("mn/lit", "Under the pointer", "noop")
-                    .shown(FixedState::Hover)
-                    .into(),
-                nk::MenuItem::action("mn/press", "Pressed", "noop")
-                    .shown(FixedState::Press)
-                    .into(),
-                nk::MenuItem::action("mn/off", "Unavailable", "noop")
-                    .enabled(false)
-                    .into(),
-                nk::MenuSeparator::new("mn/sep1").into(),
-                nk::MenuItem::check("mn/keep", "Check, on", "noop", true).into(),
-                nk::MenuItem::check("mn/login", "Check, off", "noop", false).into(),
-                nk::MenuItem::check("mn/keep-lit", "Check, on, under the keyboard", "noop", true)
-                    .shown(FixedState::Focus)
-                    .into(),
-                nk::MenuSeparator::new("mn/sep2").into(),
-                nk::MenuItem::radio("mn/one", "Radio, the one in use", "noop", true).into(),
-                nk::MenuItem::radio("mn/two", "Radio, another", "noop", false).into(),
-            ],
-        )
-        .padding(Padding::all(Space::S2)),
+        vec![
+            nk::MenuItem::action("mn/open", "Open", "noop").into(),
+            nk::MenuItem::action("mn/lit", "Under the pointer", "noop")
+                .shown(FixedState::Hover)
+                .into(),
+            nk::MenuItem::action("mn/press", "Pressed", "noop")
+                .shown(FixedState::Press)
+                .into(),
+            nk::MenuItem::action("mn/off", "Unavailable", "noop")
+                .enabled(false)
+                .into(),
+            nk::MenuSeparator::new("mn/sep1").into(),
+            nk::MenuItem::check("mn/keep", "Check, on", "noop", true).into(),
+            nk::MenuItem::check("mn/login", "Check, off", "noop", false).into(),
+            nk::MenuItem::check("mn/keep-lit", "Check, on, under the keyboard", "noop", true)
+                .shown(FixedState::Focus)
+                .into(),
+            nk::MenuSeparator::new("mn/sep2").into(),
+            nk::MenuItem::radio("mn/one", "Radio, the one in use", "noop", true).into(),
+            nk::MenuItem::radio("mn/two", "Radio, another", "noop", false).into(),
+        ],
+        &dd.menu,
     )
-    .glass()
     .width(280.);
     vec![
         section(
@@ -1624,6 +1614,7 @@ fn menus(m: &Model, t: &TypeScale, dd: &DropdownStyle) -> Vec<Node> {
                     nk::Button::new("mn/reset", "Reset example", "menu-reset").into(),
                 ],
             )
+            .align(Align::Center)
             .gap(Space::S3)
             .into(),
         ),
@@ -1633,6 +1624,24 @@ fn menus(m: &Model, t: &TypeScale, dd: &DropdownStyle) -> Vec<Node> {
             t,
             menu_buttons(m, t).into(),
         ),
+        on_glass("mb", t, |k| {
+            let one = |id: &str| {
+                nk::MenuButton::new(
+                    k(id),
+                    id,
+                    "noop",
+                    "nd-system-shutdown",
+                    COMMANDS.map(String::from).to_vec(),
+                )
+            };
+            vec![
+                one("rest").into(),
+                one("hover").shown(FixedState::Hover).into(),
+                one("press").shown(FixedState::Press).into(),
+                one("focus").shown(FixedState::Focus).into(),
+                one("disabled").enabled(false).into(),
+            ]
+        }),
         section(
             "mn-rows",
             "Menu (commands in a popup; the host hears only the row chosen)",

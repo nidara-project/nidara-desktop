@@ -1232,10 +1232,16 @@ impl ViewState {
         };
         let c = self.control(owner);
         let key = Some(&self.placed[owner].key);
+        let open = self.enabled(owner)
+            && self.placed[owner].part().is_some_and(|p| {
+                p.component()
+                    .open(self.components.get(&self.placed[owner].key))
+            });
         Interaction {
             hover: self.hover.as_ref() == key || c.shown == Some(FixedState::Hover),
             pressed: (self.press.as_ref() == key && self.hover.as_ref() == key)
-                || c.shown == Some(FixedState::Press),
+                || c.shown == Some(FixedState::Press)
+                || open,
             focus_ring: (self.focus_visible && self.focus.as_ref() == key)
                 || c.shown == Some(FixedState::Focus),
             enabled: self.enabled(owner),
@@ -3501,10 +3507,13 @@ impl ViewState {
                 let Some(owner) = p.control.filter(|&o| o != i) else {
                     return ink(c);
                 };
-                // A disabled control's text and glyphs, in the disabled ink. One without an
-                // action is a marker, not a control turned off (the NC's today).
+                // A disabled control's text and glyphs, in the disabled ink. A plain one
+                // without an action is a marker, not a control turned off (the NC's today); a
+                // popover's button reports none and is a control all the same.
                 let o = self.control(owner);
-                if !o.enabled && !o.action.is_empty() {
+                let marker = o.action.is_empty()
+                    && matches!(self.placed[owner].part(), Some(crate::Part::Surface(_)));
+                if !o.enabled && !marker {
                     return ink(tokens.look.disabled);
                 }
                 let c = self.placed[owner]

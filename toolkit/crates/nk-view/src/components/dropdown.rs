@@ -19,7 +19,7 @@ impl Dropdown {
             .and_then(|s| s.set)
             .unwrap_or(self.chosen)
     }
-    fn open(&self, cx: &mut Input<'_>) {
+    fn ask(&self, cx: &mut Input<'_>) {
         let Some(read) = cx.context else {
             return;
         };
@@ -38,6 +38,11 @@ impl Dropdown {
     }
 }
 impl Component for Dropdown {
+    fn open(&self, state: Option<&dyn Any>) -> bool {
+        state
+            .and_then(|s| s.downcast_ref::<State>())
+            .is_some_and(|s| s.expanded)
+    }
     fn row_width_limit(&self, available: f64) -> f64 {
         // Leave at least half the usable line for the setting's title.
         available / 2.
@@ -83,18 +88,18 @@ impl Component for Dropdown {
         Some(Press)
     }
     fn activate(&self, cx: &mut Input<'_>) {
-        self.open(cx);
+        self.ask(cx);
     }
     /// Up and Down open it too, as a combo box does; Enter and Space are `Press`'s.
     fn key(&self, cx: &mut Input<'_>, key: crate::KeyInput) {
         if matches!(key, crate::KeyInput::Up | crate::KeyInput::Down) {
             cx.effects.keyboard_focus = true;
-            self.open(cx);
+            self.ask(cx);
         }
     }
     fn request(&self, cx: &mut Input<'_>, request: Request) {
         match request {
-            Request::Activate => self.open(cx),
+            Request::Activate => self.ask(cx),
             Request::Expanded(on) => {
                 if let Some(s) = cx
                     .state
@@ -130,14 +135,12 @@ impl Component for Dropdown {
             cx.look,
             &self.options,
             Some(self.current(cx.state)),
+            |n| n == self.current(cx.state),
         ))
     }
     fn semantics(&self, cx: &Read<'_>, n: &mut nk_a11y::Node, children: &mut Vec<SemanticChild>) {
         n.states.expandable = true;
-        n.states.expanded = cx
-            .state
-            .and_then(|s| s.downcast_ref::<State>())
-            .is_some_and(|s| s.expanded);
+        n.states.expanded = self.open(cx.state);
         let chosen = self.current(cx.state);
         for (index, name) in self.options.iter().enumerate() {
             let mut node = nk_a11y::Node::new(0, nk_a11y::Role::Option, name.clone());
@@ -235,12 +238,14 @@ pub(super) fn trigger_fill(cx: &mut Paint<'_>) {
     cx.canvas.pop_clip();
 }
 
-/// The list a drop-down or a combo box opens: a row for each of `options`, `selected` marked.
+/// The list a drop-down, a combo box or a menu button opens: a row for each of `options`, the
+/// `ticked` ones marked; `selected` is the one lit first from the keyboard.
 /// The host puts it under its owner and answers with `Request::Set(Value::Index(n))`.
 pub(crate) fn options_list(
     look: ComponentContext<'_>,
     options: &[String],
     selected: Option<usize>,
+    ticked: impl Fn(usize) -> bool,
 ) -> ListSpec {
     let m = &look.tokens.dropdown.menu;
     let items: Vec<_> = options
@@ -255,14 +260,7 @@ pub(crate) fn options_list(
     let rows = options
         .iter()
         .enumerate()
-        .map(|(n, name)| {
-            Node::menu_row(
-                format!("menu/row/{n}"),
-                name.clone(),
-                "choose",
-                Some(n) == selected,
-            )
-        })
+        .map(|(n, name)| Node::menu_row(format!("menu/row/{n}"), name.clone(), "choose", ticked(n)))
         .collect();
     ListSpec {
         node: Node::scroll("menu/scroll", Node::column("menu/rows", rows)),

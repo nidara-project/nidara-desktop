@@ -21,7 +21,7 @@ struct State {
     expanded: bool,
 }
 impl PopoverButton {
-    fn open(&self, cx: &mut Input<'_>) {
+    fn ask(&self, cx: &mut Input<'_>) {
         let Some(read) = cx.context else {
             return;
         };
@@ -32,6 +32,11 @@ impl PopoverButton {
     }
 }
 impl Component for PopoverButton {
+    fn open(&self, state: Option<&dyn Any>) -> bool {
+        state
+            .and_then(|s| s.downcast_ref::<State>())
+            .is_some_and(|s| s.expanded)
+    }
     fn body(&self, cx: &Build<'_>) -> Node {
         match &self.label {
             Some(label) => super::dropdown::trigger(cx, label.clone(), Vec::new()),
@@ -79,18 +84,18 @@ impl Component for PopoverButton {
         Some(Press)
     }
     fn activate(&self, cx: &mut Input<'_>) {
-        self.open(cx);
+        self.ask(cx);
     }
     /// Up and Down open it too, as a combo box does; Enter and Space are `Press`'s.
     fn key(&self, cx: &mut Input<'_>, key: crate::KeyInput) {
         if matches!(key, crate::KeyInput::Up | crate::KeyInput::Down) {
             cx.effects.keyboard_focus = true;
-            self.open(cx);
+            self.ask(cx);
         }
     }
     fn request(&self, cx: &mut Input<'_>, request: Request) {
         match request {
-            Request::Activate => self.open(cx),
+            Request::Activate => self.ask(cx),
             Request::Expanded(on) => {
                 if let Some(s) = cx
                     .state
@@ -112,9 +117,6 @@ impl Component for PopoverButton {
             n.description = label.clone();
         }
         n.states.expandable = true;
-        n.states.expanded = cx
-            .state
-            .and_then(|s| s.downcast_ref::<State>())
-            .is_some_and(|s| s.expanded);
+        n.states.expanded = self.open(cx.state);
     }
 }

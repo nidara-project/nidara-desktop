@@ -1705,6 +1705,10 @@ option with an arrow; a list row ends with it (§13.6).
   Its single line ellipsizes before the arrow. The list and the semantic tree retain
   every full option. Disabled, its fill
   is at `disabledOpacity` and what it holds in `Ink::Disabled`.
+- **What opened something shows as held until it closes**: a drop-down, a menu button and a
+  popover's button take their pressed tone while their list or popover is open, wherever the
+  pointer goes (GTK's `:checked` menu button; a menu bar's heading does it in the accent).
+  `Component::open` says it, once for all of them.
 - **Its list is the window's** (`Window`). Activated (a click, Enter, Space, Up or Down, or a
   reader), the trigger does not report: the window opens its list in a popup
   (`open_menu_popup`) below it, at least as wide as the trigger and measured against the widest row.
@@ -2296,6 +2300,8 @@ commands and the host owns it.
   the dropdown's rows (`Part::MenuRow`, `dropdown.menu`), so the row under the pointer or the
   keyboard is filled with the accent; a disabled row is drawn in `look.disabled` and is never
   lit. A separator is a 1 px rule with `S1` above and below it.
+- **Its panel is one**: `PopupMenu::drawn(key, rows, style)` is the same panel drawn in place,
+  for a page that shows what a menu looks like. Never build it from a `Frame`.
 - **Placement** (`MenuPlacement`): the anchor in the host surface's coordinates, the side,
   the grab serial, whether it was opened from the keyboard (its first command is lit at once;
   opened by the pointer, nothing is until it moves), `pointer` for a glass bubble pointing at

@@ -284,6 +284,10 @@ pub struct PreviewGroup<'a> {
 }
 
 pub trait Component: Any {
+    /// What it opened (its list, its popover) is still open: it shows as held until it closes.
+    fn open(&self, _state: Option<&dyn Any>) -> bool {
+        false
+    }
     fn previews(&self, _tokens: &Tokens) -> Option<PreviewGroup<'_>> {
         None
     }
