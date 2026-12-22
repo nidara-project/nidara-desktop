@@ -12,12 +12,12 @@
 //! row under the field, each a button that chooses them.
 //!
 //! Layout, hover, focus, Tab, the field's editing and input methods and the reader are the
-//! kit's (`nk::ViewState`); this says what the view is and acts on what is activated.
+//! kit's (`nk::shell::ViewState`); this says what the view is and acts on what is activated.
 use crate::power::Power;
 use crate::{Msg, World};
+use nk::shell::{MenuOutcome, OverlayRequest};
 use nk::{
-    Activated, Align, Corner, Ink, Key, MenuOutcome, Node, OverlayRequest, Padding, Space, Type,
-    Weight, Widget, WindowStyle,
+    Activated, Align, Corner, Ink, Key, Node, Padding, Space, Type, Weight, Widget, WindowStyle,
 };
 use nk_platform::clock::{self, Order, Region};
 use nk_platform::exports::Exports;
@@ -321,11 +321,11 @@ struct LockView {
     /// The interface glyphs and the people's pictures.
     glyphs: Option<nk::Glyphs>,
     /// The surface's view: the screen.
-    host: nk::Host,
+    host: nk::shell::Host,
     /// The last frame, kept so the next repaints only what changed.
     raster: nk_render::RetainedFrame,
-    screen: nk::ViewId,
-    last: nk::Declaration,
+    screen: nk::shell::ViewId,
+    last: nk::shell::Declaration,
     size: (u32, u32),
     scale: f64,
     /// The shared state's revision this view was built from.
@@ -366,10 +366,10 @@ impl LockView {
                 g.set_pictures(kit.pictures.clone());
                 g
             });
-        let mut host = nk::Host::new();
-        let mut screen = nk::HostView::new(1);
+        let mut host = nk::shell::Host::new();
+        let mut screen = nk::shell::HostView::new(1);
         screen.state_mut().set_reduced_motion(false);
-        let screen = host.add(screen, nk::Takes::Bounds);
+        let screen = host.add(screen, nk::shell::Takes::Bounds);
         host.focus(Some(screen));
         // A reader's request wakes the surface, so it is answered at once.
         host.wake_on_reader(waker);
@@ -382,7 +382,7 @@ impl LockView {
             host,
             raster: nk_render::RetainedFrame::default(),
             screen,
-            last: nk::Declaration::default(),
+            last: nk::shell::Declaration::default(),
             size: (0, 0),
             scale: 1.,
             seen: u64::MAX,
@@ -764,7 +764,7 @@ impl LockView {
                     }
                     let kit = self.kit.clone();
                     let surface = (f64::from(self.size.0), f64::from(self.size.1));
-                    let at = nk::ListOpening {
+                    let at = nk::shell::ListOpening {
                         grab: None,
                         keys: self.keys,
                         reduced: false,
@@ -822,9 +822,9 @@ impl LockView {
             MenuOutcome::Tab(back) => {
                 self.close_menu(w);
                 let key = if back {
-                    nk::KeyInput::ShiftTab
+                    nk::shell::KeyInput::ShiftTab
                 } else {
-                    nk::KeyInput::Tab
+                    nk::shell::KeyInput::Tab
                 };
                 if let Some(a) = self.host.view_mut(self.screen).state_mut().key(key) {
                     self.route(a);
@@ -846,7 +846,7 @@ impl LockView {
         let mut root = nk_a11y::Node::new(ROOT, nk_a11y::Role::Window, text("lock.title"));
         root.states.active = self.active;
         let tree = self.host.view_mut(self.screen).semantics(root, ROOT + 1);
-        self.host.publish(tree, nk::ReaderRevision::Shape);
+        self.host.publish(tree, nk::shell::ReaderRevision::Shape);
     }
 
     /// A screen reader's requests, answered by the screen's controls (the host keeps only

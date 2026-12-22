@@ -134,7 +134,7 @@ search or blur layer fails. Retire both layers and restore the whole frame and
 text input to the root.
 The Rust bar (B1) is the same process, started with `--bar`: `apps/shell/BAR.md`. Its
 check is `apps/shell/check-bar-headless.sh` (the dock's check plus the bar).
-Its row of capsules is a view of the bar's `nk::Host` (`bar_row.rs`, #1296 step 2b): kit
+Its row of capsules is a view of the bar's `nk::shell::Host` (`bar_row.rs`, #1296 step 2b): kit
 `Button`s in three glass `Frame`s placed at barmodel's points, hit-tested, washed and read by the kit,
 acting on release. Never paint a hover pill or hit-test an item by hand again; a picture in a
 host view goes through `HostView::paint_with_glyphs`. `BAR.md` → "The row on the kit".
@@ -213,7 +213,7 @@ Out-of-grid moves are no-op/rollback; only capacity refusals use cc.menu.size-fu
   separator menu and the chooser steps each cost a round to this).
 - A popup the compositor dismisses (Done) must still be closed by the client
   (`close_menu_popup`); a stale overlay makes the next menu fail with "menu parent must
-  be the active popup". The tooltip is the Kit's (`nk::Tooltip`, VIEW.md §27), a passive
+  be the active popup". The tooltip is the Kit's (`nk::shell::Tooltip`, VIEW.md §27), a passive
   popup (`open_passive_popup`): no grab, and only while no other popup is open.
 - Modal menus filter root motion/leave delivery. On close, sample
   `Window::root_pointer_position()` before destroying the popup and reconcile

@@ -32,8 +32,8 @@ const DOT_EMPTY: f32 = 0.18;
 
 /// The row's view. A capsule that grows moves to barmodel's new point at once, as the row
 /// always has: its items never slide from where they were.
-pub fn view() -> nk::HostView {
-    let mut view = nk::HostView::new(REGIONS);
+pub fn view() -> nk::shell::HostView {
+    let mut view = nk::shell::HostView::new(REGIONS);
     view.state_mut().set_slides(false);
     view
 }
@@ -254,7 +254,7 @@ fn button(item: Item, b: [f64; 4], c: &Content<'_>) -> nk::Node {
 }
 
 /// The dots, centred in the island's capsule from `origin`.
-fn paint_dots(c: &mut Canvas, origin: (f64, f64), dots: &[Dot], inks: &nk::InkStyle) {
+fn paint_dots(c: &mut Canvas, origin: (f64, f64), dots: &[Dot], inks: &nk::shell::InkStyle) {
     let mut x = origin.0 + m::PILL_PAD;
     let y = origin.1 + (m::CAPSULE_H - m::DOT) / 2.;
     for d in dots {
@@ -306,7 +306,7 @@ pub fn pictures(
 /// island opening nothing yet). The panes and the rows that place the items are the kit's
 /// layout, not anything a reader reaches. Gives the tree and which item each id is.
 pub fn semantics(
-    view: &mut nk::HostView,
+    view: &mut nk::shell::HostView,
     root: nk_a11y::Node,
     items: &[(Item, [f64; 4])],
     hidden: bool,
@@ -437,13 +437,16 @@ mod tests {
 
     /// The row on a host as the bar has it, laid out with the exported tokens; None (skipped)
     /// without them.
-    fn laid(width: f64, status: &crate::status::Status) -> Option<(nk::Host, nk::ViewId, Layout)> {
+    fn laid(
+        width: f64,
+        status: &crate::status::Status,
+    ) -> Option<(nk::shell::Host, nk::shell::ViewId, Layout)> {
         let tokens = crate::nc_view::exported_tokens()?;
         let types = crate::nc_view::exported_types()?;
         let mut text = text()?;
         let layout = layout(width);
-        let mut host = nk::Host::new();
-        let id = host.add(view(), nk::Takes::Panes);
+        let mut host = nk::shell::Host::new();
+        let id = host.add(view(), nk::shell::Takes::Panes);
         host.view_mut(id).set_style(tokens, types, false);
         let tree = row(&layout, status, width);
         assert!(
@@ -551,7 +554,7 @@ mod tests {
         let gap = (layout.glass[0][0] + layout.glass[0][2] + 2., 20.);
         assert_eq!(host.at(gap), None);
         // A hovered item is lit by Hyalo's wash; the island never is.
-        let mut view = nk::HostView::new(0);
+        let mut view = nk::shell::HostView::new(0);
         std::mem::swap(&mut view, host.view_mut(id));
         let frame = view.declare().clone();
         assert!(!frame.states.is_empty(), "the row declares its washes");

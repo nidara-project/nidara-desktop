@@ -10,7 +10,8 @@
 //! Only layer roots bind it. A transparent background layer lives for one
 //! bounded batch. No screenshot goes to a file or another process.
 use super::run::{Prompt, ask};
-use nk::assemblies::{Dialog, DialogAnswer, DialogButton, WindowChooser, WindowEntry};
+use nk::assemblies::{Dialog, DialogAnswer, DialogButton};
+use nk::shell::{WindowChooser, WindowEntry};
 use nk::{Activated, Column, Label, Node, Space, Type, Value, Weight, Window};
 use nk_platform::exports::Exports;
 use nk_render::Raster;

@@ -179,7 +179,8 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use nk::{Glyphs, ViewState, Window};
+    use nk::shell::ViewState;
+    use nk::{Glyphs, Window};
     use nk_platform::portal::Appearance;
     use nk_text::{FontSet, ParleyBackend};
     use std::{sync::Arc, time::Instant};

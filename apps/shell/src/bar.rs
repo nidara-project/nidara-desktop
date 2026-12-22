@@ -187,11 +187,11 @@ pub struct Bar {
     /// The kit's host for the views on this surface (#1296): it holds them, routes the
     /// pointer to the one under it and answers a reader for each. The notification centre
     /// sits under the banners, so a banner over the open centre takes the press.
-    host: nk::Host,
+    host: nk::shell::Host,
     /// The last frame, kept so the next repaints only what changed.
     raster: nk_render::RetainedFrame,
     /// The row of capsules (`bar_row.rs`), under every panel.
-    row_id: nk::ViewId,
+    row_id: nk::shell::ViewId,
     /// The appearance the row's style was read for.
     row_look: Option<nk_platform::portal::Appearance>,
     /// The row's glyphs and pictures: the mark, the launcher's picture, the tray's icons.
@@ -200,12 +200,12 @@ pub struct Bar {
     row_launcher: bool,
     /// Which item each of the row's reader ids is, as last published.
     row_items: std::collections::HashMap<NodeId, Item>,
-    banner_id: nk::ViewId,
-    nc_id: nk::ViewId,
+    banner_id: nk::shell::ViewId,
+    nc_id: nk::shell::ViewId,
     /// The control centre's grid; its detail pages and edit mode route their own pointer.
-    cc_id: nk::ViewId,
+    cc_id: nk::shell::ViewId,
     /// A widget's own panel (`bar_panel.rs`, #1305), never the Control Center.
-    panel_id: nk::ViewId,
+    panel_id: nk::shell::ViewId,
     widget_panel: Option<crate::bar_panel::Panel>,
     /// It appearing and going, as the Control Center (`nk::Transition`).
     panel_appear: nk::Transition,
@@ -247,7 +247,7 @@ pub struct Bar {
     clock: String,
     order: m::Order,
     input: Vec<[i32; 4]>,
-    transients: nk::TransientGroup<BarPanel>,
+    transients: nk::shell::TransientGroup<BarPanel>,
     /// A menu of the bar or the tray, while open.
     /// What the rows of the menu open do; the menu itself is the host's (`Host::hold`).
     menu: Option<Popup>,
@@ -299,7 +299,7 @@ enum BarPanel {
 
 /// A tray menu level, read off the bar's thread.
 struct TrayReply {
-    request: nk::TransientRequest,
+    request: nk::shell::TransientRequest,
     item: usize,
     serial: Option<u32>,
     // Only an OpenMenu reply owns a new session. ReadMenu borrows the active one.
@@ -336,28 +336,28 @@ impl Bar {
             .ok()
             .and_then(|d| d.format("%x").ok())
             .map_or(m::Order::DayFirst, |s| m::order_of(&s));
-        let mut host = nk::Host::new();
+        let mut host = nk::shell::Host::new();
         // A reader's request wakes the bar, so it is answered at once.
         host.wake_on_reader(waker.clone());
         // First, so every panel and banner is over it.
-        let row_id = host.add(crate::bar_row::view(), nk::Takes::Panes);
-        let cc_id = host.add(crate::cc::grid_view(), nk::Takes::Bounds);
+        let row_id = host.add(crate::bar_row::view(), nk::shell::Takes::Panes);
+        let cc_id = host.add(crate::cc::grid_view(), nk::shell::Takes::Bounds);
         host.show(cc_id, false);
         // A capsule's own panel, then the Notification Center: the host paints them, and
         // stacks their glass, in this order.
         let panel_id = host.add(
-            nk::HostView::new(crate::bar_panel::REGIONS),
-            nk::Takes::Bounds,
+            nk::shell::HostView::new(crate::bar_panel::REGIONS),
+            nk::shell::Takes::Bounds,
         );
         host.show(panel_id, false);
         let nc_id = host.add(
-            nk::HostView::new(crate::nc_view::REGIONS),
-            nk::Takes::Bounds,
+            nk::shell::HostView::new(crate::nc_view::REGIONS),
+            nk::shell::Takes::Bounds,
         );
         host.show(nc_id, false);
         let banner_id = host.add(
-            nk::HostView::new(crate::banner_view::REGIONS),
-            nk::Takes::Panes,
+            nk::shell::HostView::new(crate::banner_view::REGIONS),
+            nk::shell::Takes::Panes,
         );
         Self {
             locale_generation: crate::i18n::generation(),
@@ -403,7 +403,7 @@ impl Bar {
             clock: String::new(),
             order,
             input: vec![],
-            transients: nk::TransientGroup::default(),
+            transients: nk::shell::TransientGroup::default(),
             menu: None,
             popups: 0,
             pending: None,
@@ -1055,7 +1055,7 @@ impl Bar {
         };
         let under = (r[0] + r[2] / 2., m::TOP + m::CAPSULE_H + crate::cc::HANG);
         // Another widget's panel goes at once: this one is new, not that one moving.
-        *self.host.view_mut(self.panel_id) = nk::HostView::new(crate::bar_panel::REGIONS);
+        *self.host.view_mut(self.panel_id) = nk::shell::HostView::new(crate::bar_panel::REGIONS);
         self.panel_generation += 1;
         let mut panel = crate::bar_panel::Panel::new(which, under, self.panel_generation);
         panel.max_height = self.output_height as f64;
@@ -1220,7 +1220,7 @@ impl Bar {
         );
         match opened {
             Ok((p, menu)) => {
-                self.host.hold(w, nk::Held::Menu(menu));
+                self.host.hold(w, nk::shell::Held::Menu(menu));
                 self.menu = Some(p);
                 self.activate_panel(BarPanel::Menu, w);
                 self.refresh(w);
@@ -1643,7 +1643,7 @@ impl Bar {
         }
     }
     fn nc_view_key(&mut self, key: &nk_wayland::Key, w: &mut Surface) {
-        use nk::KeyInput as K;
+        use nk::shell::KeyInput as K;
         let input = match key.sym {
             0xff09 if key.shift => K::ShiftTab,
             0xff09 => K::Tab,
@@ -2219,9 +2219,9 @@ impl Bar {
         self.host.publish(
             tree,
             if renew {
-                nk::ReaderRevision::Every
+                nk::shell::ReaderRevision::Every
             } else {
-                nk::ReaderRevision::Shape
+                nk::shell::ReaderRevision::Shape
             },
         );
     }
@@ -2505,7 +2505,7 @@ pub(crate) fn paint_battery(
     c: &mut Canvas,
     r: Rect,
     b: crate::status::Battery,
-    inks: &nk::InkStyle,
+    inks: &nk::shell::InkStyle,
 ) {
     const LOW: f64 = 0.15;
     let (x0, y0) = (f64::from(r.x), f64::from(r.y));
@@ -2559,7 +2559,7 @@ impl Application for Bar {
                     .widget_panel
                     .as_ref()
                     .is_some_and(|p| p.animating(self.host.view(self.panel_id))))
-            || self.host.held().is_some_and(nk::Held::animating)
+            || self.host.held().is_some_and(nk::shell::Held::animating)
             || self.cc_appear.moving(std::time::Instant::now())
             || self.nc_appear.moving(std::time::Instant::now())
             || self.panel_appear.moving(std::time::Instant::now())
@@ -2894,7 +2894,7 @@ impl Application for Bar {
                 self.refresh(w);
             }
             Event::Key(key) if self.card_keyboard => {
-                use nk::KeyInput as K;
+                use nk::shell::KeyInput as K;
                 let input = match key.sym {
                     0xff09 if key.shift => Some(K::ShiftTab),
                     0xff09 => Some(K::Tab),
@@ -3137,7 +3137,7 @@ impl Application for Bar {
         if self.menu.is_none() && self.look.as_mut().is_some_and(Look::refresh) {
             self.refresh(w);
         }
-        if self.host.held().is_some_and(nk::Held::animating) {
+        if self.host.held().is_some_and(nk::shell::Held::animating) {
             self.sync_popup(w);
         }
         if self.cc_appear.moving(std::time::Instant::now()) {
@@ -3434,12 +3434,12 @@ impl Application for Bar {
             if id == self.row_id {
                 // The row's hover and press washes: the kit's, on its capsules (commandment 12).
                 return (!self.frame.hidden)
-                    .then(|| nk::ViewGlass::new(vec![], view.frame().states.clone()));
+                    .then(|| nk::shell::ViewGlass::new(vec![], view.frame().states.clone()));
             }
             if id == self.cc_id {
                 let (groups, veils) = self.cc.glass(tokens, reduce);
                 let states = self.cc.states(view, &self.frame.status);
-                return Some(nk::ViewGlass {
+                return Some(nk::shell::ViewGlass {
                     groups,
                     states,
                     veils,
@@ -3447,12 +3447,12 @@ impl Application for Bar {
             }
             if id == self.panel_id {
                 let (groups, states) = self.widget_panel.as_ref()?.glass(view, tokens, reduce);
-                return Some(nk::ViewGlass::new(groups, states));
+                return Some(nk::shell::ViewGlass::new(groups, states));
             }
             if id == self.nc_id {
                 let nc = nc_piece.as_ref()?;
                 let (groups, states) = self.nc_view.glass(view, nc.tone, nc.shadow);
-                return Some(nk::ViewGlass::new(groups, states));
+                return Some(nk::shell::ViewGlass::new(groups, states));
             }
             let card = banner_piece.as_ref()?;
             let (mut groups, states) = self.banners.glass(view, card.tone, card.shadow);
@@ -3464,7 +3464,7 @@ impl Application for Bar {
                     })
                 });
             }
-            Some(nk::ViewGlass::new(groups, states))
+            Some(nk::shell::ViewGlass::new(groups, states))
         });
         material.groups.extend(glass.groups);
         material.states.extend(glass.states);

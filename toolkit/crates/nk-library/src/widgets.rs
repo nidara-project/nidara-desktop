@@ -679,6 +679,7 @@ impl ColorSwatches {
         self
     }
     /// Gallery fixture: sample `index` shown in `shown` for good.
+    #[doc(hidden)]
     pub fn sample_state(self, index: usize, shown: FixedState) -> Self {
         Self(self.0.sample_state(index, shown))
     }

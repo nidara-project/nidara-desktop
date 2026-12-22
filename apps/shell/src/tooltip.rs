@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The dock's tooltip (DOCK.md §6): the Kit's (`nk::Tooltip`, VIEW.md §27), pointing: an
+//! The dock's tooltip (DOCK.md §6): the Kit's (`nk::shell::Tooltip`, VIEW.md §27), pointing: an
 //! item's name on a glass bubble with a pointer at it, which says which of the row's alike
 //! icons it names, after the pointer rests on it; moving to the next item
 //! while one shows, or just after, names it at once. It never takes the pointer, the keyboard
@@ -11,7 +11,7 @@ use nk_wayland::{PopupEvent, PopupId, PopupSide, Surface};
 use std::time::{Duration, Instant};
 
 pub struct Tooltip {
-    tip: nk::Tooltip,
+    tip: nk::shell::Tooltip,
     pub id: PopupId,
     /// The item it names, by key.
     pub anchor: String,
@@ -26,7 +26,7 @@ impl Tooltip {
         rect: [i32; 4],
         side: PopupSide,
     ) -> Result<Self, String> {
-        let tip = nk::Tooltip::open(w, &look.window, &mut look.text, text, rect, side, true)
+        let tip = nk::shell::Tooltip::open(w, &look.window, &mut look.text, text, rect, side, true)
             .map_err(|e| e.to_string())?;
         Ok(Self {
             id: tip.id(),
@@ -58,17 +58,17 @@ impl Tooltip {
     }
 }
 
-/// Where the pointer rests and whether its tooltip may show (`nk::TooltipTiming`), with the
+/// Where the pointer rests and whether its tooltip may show (`nk::shell::TooltipTiming`), with the
 /// Kit's timing once the dock has its look; until then none is due.
 #[derive(Default)]
 pub struct Hover {
-    timing: nk::TooltipTiming<String>,
-    style: Option<nk::TooltipStyle>,
+    timing: nk::shell::TooltipTiming<String>,
+    style: Option<nk::shell::TooltipStyle>,
 }
 
 impl Hover {
     /// The Kit's timing, from the dock's look.
-    pub fn set_style(&mut self, style: nk::TooltipStyle) {
+    pub fn set_style(&mut self, style: nk::shell::TooltipStyle) {
         self.style = Some(style);
     }
     /// The pointer is over `key` (None: over no item). True when it changed item.

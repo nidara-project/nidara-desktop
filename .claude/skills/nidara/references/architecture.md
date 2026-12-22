@@ -1245,7 +1245,7 @@ monitor hot-plugged mid-session, which nothing else currently handles.
 ### The lock screen: Hyalo locks, `nidara-lock` only draws (#1195)
 
 Since #1195 the lock screen is Rust: `apps/lockscreen` → `/usr/lib/nidara/nidara-lock`, a
-client of `ext-session-lock-v1` built from the kit (`nk::ViewState`, `nk-wayland`'s
+client of `ext-session-lock-v1` built from the kit (`nk::shell::ViewState`, `nk-wayland`'s
 `lock_session`). The TS bundle `ui/lockscreen/` and everything it worked around on Hyprland —
 `hideForLock`, the `lock` submap, its own blurred `GlassBackdrop` — are gone.
 
@@ -2405,7 +2405,7 @@ picks in NIDARA's picker:
   is Hyalo's (the one the dock captures by). The title can hold parentheses: the identifier is the
   LAST group. A line not understood is not offered.
 - **The picker** (owner, 2026-12-12: choose, then Share) is a system dialog of the kit, in the
-  prompt slot, with two `nk::assemblies::WindowChooser`s that MARK their choice
+  prompt slot, with two `nk::shell::WindowChooser`s that MARK their choice
   (`.marking(chosen)`, VIEW.md §31): Screens and Windows, one choice across both. Share, the
   default button, stays disabled until a tile is marked; Cancel, Escape or closing answer -1 and
   the portal returns 1 (cancelled by the user).
@@ -3615,7 +3615,7 @@ through its one-shot finished-composition boundary.
 
 ### Menus of commands (#959 B, #1103 8z)
 
-The shell's menus (dock, bar, tray, Apps) are the kit's `nk::PopupMenu` (`toolkit/VIEW.md`
+The shell's menus (dock, bar, tray, Apps) are the kit's `nk::shell::PopupMenu` (`toolkit/VIEW.md`
 §19): `nk::MenuItem::{action, check, radio}` rows and `nk::MenuSeparator`s on nk-wayland's
 `open_menu_popup`, not the exclusive-parent `run_popup` dropdown loop. The popup overlay
 transport admits one nonmodal Suggestions popup OR sixteen modal parented xdg popups on the

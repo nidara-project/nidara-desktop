@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The dock's popup (DOCK.md §8): one at a time, a menu of rows (menu.rs) in the kit's menu
-//! (`nk::PopupMenu`, VIEW.md §19) on a popup of the dock's own layer surface, on the dock's
+//! (`nk::shell::PopupMenu`, VIEW.md §19) on a popup of the dock's own layer surface, on the dock's
 //! own event queue: no nested loop, so the dock keeps drawing and Hyalo keeps answering while
 //! it is open. Hyalo paints its glass; the rows are the kit's.
 //!
@@ -8,7 +8,8 @@
 //! and the text scale follow the appearance portal, and no portal is an error said once, never
 //! a guessed palette (PHASE1.md D4).
 use crate::menu::{Command, Label, Mark, Row};
-use nk::{AppearanceRefresh, MenuOutcome, MenuPlacement, PopupMenu, WindowStyle};
+use nk::shell::{MenuOutcome, MenuPlacement, PopupMenu};
+use nk::{AppearanceRefresh, WindowStyle};
 use nk_a11y::NodeId;
 use nk_platform::exports::Exports;
 use nk_platform::portal::Appearance;
@@ -122,7 +123,7 @@ pub enum Outcome {
     Chosen(Command, Option<u32>),
 }
 
-/// A menu of rows open on a host (`nk::Host::hold`): the kit's menu is the host's, this is
+/// A menu of rows open on a host (`nk::shell::Host::hold`): the kit's menu is the host's, this is
 /// what its rows do and the item it belongs to.
 pub struct Popup {
     commands: Commands,
@@ -148,7 +149,7 @@ pub struct Request<'a> {
     pub pointer: bool,
     /// `rect`'s right edge is the popup's right edge, not its left (the bar's right side).
     pub align_end: bool,
-    /// The span it is kept inside, left to right (`nk::PopoverPlacement::room`).
+    /// The span it is kept inside, left to right (`nk::shell::PopoverPlacement::room`).
     pub room: Option<(i32, i32)>,
 }
 
@@ -230,18 +231,18 @@ impl Popup {
 }
 
 /// The menu a host holds, if that is what it holds.
-pub fn held_menu(host: &mut nk::Host) -> Option<&mut PopupMenu> {
+pub fn held_menu(host: &mut nk::shell::Host) -> Option<&mut PopupMenu> {
     match host.held_mut()? {
-        nk::Held::Menu(m) => Some(m),
-        nk::Held::Popover(_) => None,
+        nk::shell::Held::Menu(m) => Some(m),
+        nk::shell::Held::Popover(_) => None,
     }
 }
 
 /// The popover a host holds, if that is what it holds.
-pub fn held_popover(host: &mut nk::Host) -> Option<&mut nk::Popover> {
+pub fn held_popover(host: &mut nk::shell::Host) -> Option<&mut nk::shell::Popover> {
     match host.held_mut()? {
-        nk::Held::Popover(p) => Some(p),
-        nk::Held::Menu(_) => None,
+        nk::shell::Held::Popover(p) => Some(p),
+        nk::shell::Held::Menu(_) => None,
     }
 }
 
@@ -253,10 +254,10 @@ pub enum Overlay {
 }
 
 impl Overlay {
-    pub fn id(&self, host: &nk::Host) -> Option<PopupId> {
+    pub fn id(&self, host: &nk::shell::Host) -> Option<PopupId> {
         match host.held()? {
-            nk::Held::Menu(m) => m.id(),
-            nk::Held::Popover(p) => Some(p.id()),
+            nk::shell::Held::Menu(m) => m.id(),
+            nk::shell::Held::Popover(p) => Some(p.id()),
         }
     }
     pub fn anchor(&self) -> Option<&String> {
@@ -267,7 +268,7 @@ impl Overlay {
     }
     pub fn follow(
         &mut self,
-        host: &mut nk::Host,
+        host: &mut nk::shell::Host,
         w: &mut Surface,
         rect: [i32; 4],
         side: PopupSide,
@@ -279,10 +280,14 @@ impl Overlay {
             }
         }
     }
-    pub fn close(self, host: &mut nk::Host, w: &mut Surface) {
+    pub fn close(self, host: &mut nk::shell::Host, w: &mut Surface) {
         host.close_held(w);
     }
-    pub fn event(&mut self, host: &mut nk::Host, event: PopupEvent) -> Result<Outcome, String> {
+    pub fn event(
+        &mut self,
+        host: &mut nk::shell::Host,
+        event: PopupEvent,
+    ) -> Result<Outcome, String> {
         Ok(match self {
             Overlay::Menu(p) => {
                 held_menu(host).map_or(Outcome::None, |m| p.outcome(m.event(event)))
@@ -292,7 +297,7 @@ impl Overlay {
     }
     pub fn request(
         &mut self,
-        host: &mut nk::Host,
+        host: &mut nk::shell::Host,
         id: NodeId,
         activate: bool,
     ) -> Result<Outcome, String> {
@@ -305,20 +310,20 @@ impl Overlay {
             }
         })
     }
-    pub fn owns(&self, host: &nk::Host, id: NodeId) -> bool {
+    pub fn owns(&self, host: &nk::shell::Host, id: NodeId) -> bool {
         match host.held() {
-            Some(nk::Held::Menu(m)) => m.owns(id),
-            Some(nk::Held::Popover(p)) => p.owns(id),
+            Some(nk::shell::Held::Menu(m)) => m.owns(id),
+            Some(nk::shell::Held::Popover(p)) => p.owns(id),
             None => false,
         }
     }
     /// Something in it still moving (a menu's scroll bar fading, a press).
-    pub fn animating(&self, host: &nk::Host) -> bool {
-        host.held().is_some_and(nk::Held::animating)
+    pub fn animating(&self, host: &nk::shell::Host) -> bool {
+        host.held().is_some_and(nk::shell::Held::animating)
     }
     pub fn sync(
         &mut self,
-        host: &mut nk::Host,
+        host: &mut nk::shell::Host,
         w: &mut Surface,
         look: &mut Look,
     ) -> Result<bool, String> {

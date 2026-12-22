@@ -61,7 +61,7 @@ cell hierarchies, XML/nib files and layout algorithms are not a migration recipe
 | Scroll region **(proposal)** | [Gtk.ScrolledWindow]; includes scrolling infrastructure | [NSScrollView]; document/clip/scroller composition | `SCROLL_PANE`, `VIEWPORT`, `SCROLL_BAR` children as applicable | Inspect visible range: `none`; scroll/reveal item: `reversible` | no | 1 |
 | Scroll position control **(proposal)** | [Gtk.Scrollbar]; adjustment-backed position, not a domain slider | [NSScroller]; normally managed by a scroll view | `SCROLL_BAR` | Inspect range: `none`; set viewport position: `reversible` | no | 1 |
 | Material region **(proposal)** | No dedicated equivalent in this map; [Gtk.DrawingArea] can paint a client background, not Hyalo material | [NSVisualEffectView]; translucency/vibrancy concept, not our protocol or effect parameters | `PANEL` if meaningful, otherwise omitted | Inspect semantic children: `none`; no material-edit action | yes; phase-0 root specimen only | 0 |
-| `nk::ShellSurface` (desktop layer, VIEW.md §2b) | [Gtk.Window] with gtk4-layer-shell | [NSWindow] level is an analogy only. AppKit has no Wayland layer-shell role | Named `WINDOW` root with the panel’s controls | Inspection is `none`. Showing and hiding are `reversible`. Classify child actions individually. | yes, through a glass frame | later |
+| `nk::shell::ShellSurface` (desktop layer, VIEW.md §2b) | [Gtk.Window] with gtk4-layer-shell | [NSWindow] level is an analogy only. AppKit has no Wayland layer-shell role | Named `WINDOW` root with the panel’s controls | Inspection is `none`. Showing and hiding are `reversible`. Classify child actions individually. | yes, through a glass frame | later |
 
 ## Navigation
 
@@ -141,7 +141,7 @@ the reader tree through the common Reveal, as in the existing Settings implement
 | `nk::PopoverMenuBar` (`nk::menu::Model`, VIEW.md §41) | [Gtk.PopoverMenuBar] in an application window | [NSMenu] with [NSApplication] uses app-global placement on macOS | `MENU_BAR` with expandable `MENU` children and command, check or radio items | Inspecting is `none`. Opening and navigating are `reversible`. Each command keeps its own risk. | yes, host pane only | later |
 | Hover explanation **(proposal)** | [Gtk.Tooltip]; often configured through widget tooltip properties | [NSView.toolTip][view-tooltip]; property, not a standalone tooltip class | `TOOL_TIP`, relation to described control | Read explanation: `none`; show/dismiss: `reversible`; no hidden command activation | yes, tooltip pane | later |
 
-The command menu and its commands are in nk-view: `nk::PopupMenu` holding
+The command menu and its commands are in nk-view: `nk::shell::PopupMenu` holding
 `nk::MenuItem::{action, check, radio}` rows and `nk::MenuSeparator`s (VIEW.md §19, gallery
 page `menu`), which the dock's, the bar's and the tray's menus use. Submenus, row icons and
 accelerators, anchored content and the tooltip remain catalogue targets.

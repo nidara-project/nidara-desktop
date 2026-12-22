@@ -52,9 +52,9 @@ the tree with `.into()`. The setters every piece has (`grow`, `width`, `height`,
 | Rows of cells under columns, sorted from the headers; a tree of them (§25) | `nk::Table` (`nk::TableColumn`, `nk::TableRow`, `nk::TableSource`, `nk::TableSort`) |
 | Pages chosen from a strip of tabs that the app opens and closes (§26) | `nk::TabView` of `nk::Tab`s |
 | Every tab as a card with its page's picture, and the button that opens it (§30) | `nk::assemblies::TabOverview::over(tab_view)`, `nk::TabButton` |
-| An app's windows, each its picture over its title, to choose one (§31) | `nk::assemblies::WindowChooser` of `nk::assemblies::WindowEntry`s |
-| What a node says of itself when the pointer rests on it (§27) | `.tooltip(text)` on any node, `.pointing_tooltip(text)` with a pointer; `nk::Tooltip` and `nk::TooltipTiming` on a surface of its own |
-| A popup of controls the user acts on, opened by a button and pointing at it (§28) | `nk::PopoverButton`; `nk::Popover` on a surface of its own |
+| An app's windows, each its picture over its title, to choose one (§31) | `nk::shell::WindowChooser` of `nk::shell::WindowEntry`s |
+| What a node says of itself when the pointer rests on it (§27) | `.tooltip(text)` on any node, `.pointing_tooltip(text)` with a pointer; `nk::shell::Tooltip` and `nk::shell::TooltipTiming` on a surface of its own |
+| A popup of controls the user acts on, opened by a button and pointing at it (§28) | `nk::PopoverButton`; `nk::shell::Popover` on a surface of its own |
 | The keys of a shortcut on keycaps; an app's shortcuts in a dialog with a search (§29) | `nk::ShortcutHint`; `nk::assemblies::ShortcutsDialog` of `nk::assemblies::ShortcutsSection`s of `nk::assemblies::Shortcut`s |
 | File browser views | `nk::assemblies::PlacesSidebar`, `nk::assemblies::FileList`, `nk::assemblies::PathBar` over `nk::files` |
 | Font preview and modal chooser | `nk::FontButton`, `nk::assemblies::FontDialog` with `nk::assemblies::FontChoice` |
@@ -110,7 +110,14 @@ Two packages stand behind the one name `nk::`, as libadwaita stands over GTK:
 |---|---|---|
 | `crates/nk-view`, **the toolkit** | How each piece works: layout, input, focus, the reader, motion, the window and its dialogs | A piece GTK itself has, or one the others need |
 | `crates/nk-library`, **the library** | Nidara's own pieces and ready-made assemblies: `Badge`, `EmptyState`, `Toast`, `Section`, `Map`, `ImageCropper`, the sidebar, the tab overview, the file views, the tiles, the notification card | A piece GTK leaves to libadwaita or to the app |
-| `crates/nidara-kit`, **`nk::`** | Both, re-exported; the only one an app depends on | Nothing of its own |
+| `crates/nidara-kit`, **`nk::`** | Both, re-exported by name; the only one an app depends on | Nothing of its own |
+
+**What an app sees and what the desktop sees (#1187).** `nk::` and `nk::assemblies` are the app's, and
+they are promised: `STABILITY.md` says what and how it changes, and `API.txt` lists it
+(`node scripts/kit-api.mjs` writes it; run it and commit it with any change to the public API).
+`nk::shell` is for a program with surfaces of its own (the shell, the lock screen): the hosts and
+views, popups on a surface, each piece's measures, the tiles, the notification card, the icon grid
+and the window chooser. It is not promised, and an app does not use it.
 
 - **Mixing them does not compile.** The library depends on the toolkit, so the toolkit cannot
   name a library piece. When the toolkit needs something from one, the toolkit gains a general
@@ -207,7 +214,7 @@ What this table records:
 
 The public API follows the levels:
 - **The root of `nk::`**: level 2 widgets and the host.
-- **`nk::node`**: level 1.
+- **`nk::shell::node`**: level 1.
 - **A module of its own**: level 3.
 - **Level 0** is not re-exported.
 
@@ -242,7 +249,7 @@ its edit and detail pages, the notification centre, the banners and the launcher
 puts every panel on that surface.
 
 ### What the host is
-`nk::Host` runs **one or more views on one surface, whatever the surface's role**. A view is
+`nk::shell::Host` runs **one or more views on one surface, whatever the surface's role**. A view is
 a tree with its own model and rebuilds:
 - the bar row;
 - a panel;
@@ -264,7 +271,7 @@ activations it gives back, each tagged with the view it came from.
 rest. The host gives it a popup where the role has popups and a sublayer where it has none.
 ✅ `LayerMenu` has disappeared into `PopupMenu`: one menu, two places. ✅ So has the window's own list: a window's dropdown opens as `PopupMenu::open_list_popup`, an owner's list on a popup below the owner, its options under their owner in the reader's tree. ✅ And the window's tooltip: the host holds it (`Host::sync_tooltip`) for the view it is given, and it gives way while a list or a popover is open. Where the role has popups
 it opens on one (`PopupMenu::open`); where it has none it opens an owner's list on a layer of the
-surface (`PopupMenu::open_list`), placed by the host's rule (`nk::beside`). The rows, keys,
+surface (`PopupMenu::open_list`), placed by the host's rule (`nk::shell::beside`). The rows, keys,
 pointer, reader and glass are the same in both; the app routes the layer's events to it
 (`layer`, `event`) and the surface's keys while it is open (`key`), as it routes a popup's.
 
@@ -280,23 +287,23 @@ changes its language while open gives the assembly's own names (`SidebarLabels`)
 `Window::set_sidebar_labels`; the page shown and the history stay.
 
 ### API, in outline
-One view (`nk::HostView`, built):
+One view (`nk::shell::HostView`, built):
 ```rust
-let mut cards = nk::HostView::new(REGIONS);      // its region ids start here
+let mut cards = nk::shell::HostView::new(REGIONS);      // its region ids start here
 cards.set_style(tokens, types, reduced_motion);
 cards.show(&tree, rect, scale, text);              // lays the tree out in its rect
 cards.takes_pointer(p); cards.paint(c, icons, material)?; cards.glass(tone, shadow);
 cards.semantics(root, first_id); cards.request(id, activate);
 ```
-A surface's views together (`nk::Host`, step 2b, built in part):
+A surface's views together (`nk::shell::Host`, step 2b, built in part):
 ```rust
-let mut host = nk::Host::new();
-let centre = host.add(nk::HostView::new(60_000), nk::Takes::Bounds); // takes its whole rect
-let cards = host.add(nk::HostView::new(90_000), nk::Takes::Panes);   // only its panes; over the centre
+let mut host = nk::shell::Host::new();
+let centre = host.add(nk::shell::HostView::new(60_000), nk::shell::Takes::Bounds); // takes its whole rect
+let cards = host.add(nk::shell::HostView::new(90_000), nk::shell::Takes::Panes);   // only its panes; over the centre
 host.show(centre, open);                         // hidden: lets go of pointer, press and focus
 host.clip(grid, Some(viewport));                 // seen only there: takes no pointer outside
 host.view_mut(cards).show(&tree, rect, scale, text);
-host.event(&event, now);                         // pointer, button, wheel, keys, text: nk::Routed
+host.event(&event, now);                         // pointer, button, wheel, keys, text: nk::shell::Routed
 host.motion(p); host.leave();                    // to the view under p, or the one pressed
 host.press(p, now); host.release(now);           // Some((view, activated)): which view, what it asked
 host.press_with_modifiers(p, now, mods);         // the same, with Shift and the rest held (a window's)
@@ -306,9 +313,9 @@ host.tick(text); host.pointer_rects();           // every view's frame; the pane
 host.input_region();                             // those, in whole pixels: the surface's input region
 host.set_appear(cc, Some((appear.frame(now), pivot))); // a panel appearing, or going once hidden
 host.paint(c, |id, view, c| …);                  // every drawn view, bottom to top, moved as it appears
-host.glass(|id, view| Some(nk::ViewGlass { .. })); // their glass together, moved alike
+host.glass(|id, view| Some(nk::shell::ViewGlass { .. })); // their glass together, moved alike
 host.request(id, activate);                      // a reader's request, to the view whose node it is
-nk::splice(&mut tree, under, child);             // one view's reader tree under another's node
+nk::shell::splice(&mut tree, under, child);             // one view's reader tree under another's node
 ```
 A view that names pictures (`nk::Image::picture`) or application icons paints with
 `view.paint_with_glyphs(c, glyphs, material)`: the surface supplies them in an `nk::Glyphs`
@@ -319,14 +326,14 @@ their glass together in the same order, each moved by its appearing (`Host::set_
 panel's paint and its glass move as one and a panel still going after it was hidden is drawn
 though it takes nothing. Each view still says how it paints and what its glass is (the bar's
 Control Center its veils, the banners their first card's tone). The bar runs on it.
-✅ `host.event(&event, now)` routes a surface's events the way every surface did by hand: the pointer to the view under it (or the one a press is held in), the left button with its modifiers, the wheel, keys and typed text to the view with the keyboard; it returns `nk::Routed` (taken, changed, what was activated, whether typed text moved), and what it does not take is the app's. Apps runs on it.
+✅ `host.event(&event, now)` routes a surface's events the way every surface did by hand: the pointer to the view under it (or the one a press is held in), the left button with its modifiers, the wheel, keys and typed text to the view with the keyboard; it returns `nk::shell::Routed` (taken, changed, what was activated, whether typed text moved), and what it does not take is the app's. Apps runs on it.
 ✅ The screen reader's link is the host's (`Host::publish`, `reader_requests`, `answer`,
 `wake_on_reader`): the app builds its tree from its views' `semantics` and hands it over; the host
 makes the link on the first tree, brings it back after the reader's registry is lost, numbers the
 trees (`ReaderRevision::Every`, or `Shape` for a surface that publishes every frame) and gives back
 only the requests about the last one; `answer` sends one to the view whose control it names. The
 window and Apps use it; the lock screen, the bar and the dock still keep their own.
-✅ **`nk::ShellSurface`** is to a layer surface what `nk::Window` is to a window: the host and the
+✅ **`nk::shell::ShellSurface`** is to a layer surface what `nk::Window` is to a window: the host and the
 surface's view (laid out in its content, taking the pointer across the whole surface), its style,
 the events of the surface and of its lifted pane's layer routed to the view (`event`), the
 reader's requests answered and the motion advanced (`turn`, `Turned`), the reader's tree
@@ -334,20 +341,20 @@ reader's requests answered and the motion advanced (`turn`, `Turned`), the reade
 (`refresh`), and the paint kept from frame to frame with what the app draws over the view
 (`paint`). The app keeps its model, what an activation means, and anything of its own (Apps: the
 icons, dragging, launching, the grid's arrow keys, its blur layer). Apps runs on it.
-✅ **`nk::run_shell_surface`** is the loop over `ShellSurface`, as `run_window` is over `Window`:
+✅ **`nk::shell::run_shell_surface`** is the loop over `ShellSurface`, as `run_window` is over `Window`:
 the app gives `ShellSurfaceOptions` (the reader's name, the `ShellSurfaceSpec` saying where the surface goes,
 whether it stays dark) and a `ShellSurfaceModel` (its tree, laid across the whole surface; what an
 activation means; `poll` for background results; `done` to close). The kit loads the look and
 follows the appearance, routes the events, answers the reader, and paints. Glass is the model's,
 as anywhere: a glass `Frame` in its tree. The gallery's window page opens one ("Open a layer panel").
-Configure `ShellSurfaceOptions::layer` with `nk::layer::ShellSurfaceSpec`. Import
-`ShellSurfaceLevel`, `ShellSurfacePlacement`, `Edges` and `KeyboardMode` from `nk::layer`
+Configure `ShellSurfaceOptions::layer` with `nk::shell::layer::ShellSurfaceSpec`. Import
+`ShellSurfaceLevel`, `ShellSurfacePlacement`, `Edges` and `KeyboardMode` from `nk::shell::layer`
 as in [the gallery panel](gallery/src/layer_panel.rs). Leave `output` as `None` for the
-compositor to choose or use `nk::layer::outputs` and `OutputWatch::bind_output` to target a display.
+compositor to choose or use `nk::shell::layer::outputs` and `OutputWatch::bind_output` to target a display.
 
 The dock is the shell's, built from the kit's pieces (#1296 step 3; §34 has the pieces it uses).
 `nk::run_window` stays the way an app runs a window from a model. A layer surface gets the
-same helper, `nk::run_shell_surface`, so a panel or a widget board is written like an app.
+same helper, `nk::shell::run_shell_surface`, so a panel or a widget board is written like an app.
 
 ### The focus grab: the host holds it (owner, 2026-12-07)
 
@@ -391,7 +398,7 @@ How the host uses it:
 - **Out of the widgets.** Widgets never see the grab. A menu, a popover or a panel asks its
   host for room, and the host decides whether the grab covers it.
 
-✅ **In the kit (2026-12-08).** `nk::Host` holds it: the app marks a view open as a transient thing
+✅ **In the kit (2026-12-08).** `nk::shell::Host` holds it: the app marks a view open as a transient thing
 (`Host::set_transient`, its own word apart from `show`: a panel hidden under an editor is still
 open), `Host::sync_grab` holds the surface's grab while anything is (false without the
 compositor's grab, where the app takes the press outside by its whole surface), and on
@@ -411,9 +418,9 @@ which has the most behaviour to keep, moves once the host carries its menus and 
 
 | Step | What | Shows in the desktop |
 |---|---|---|
-| 2a | `nk_wayland::Toplevel` → `Surface`. **`nk::HostView`**: one view on a surface (layout in a rect, motion, input, panes that take the pointer, reader nodes and requests, glass, paint). The banners and the notification centre drop their glue onto it | Nothing changes. **Done** |
-| 2b | **`nk::Host`**: a surface's views together. It routes the pointer to the view whose pane is under it, moves the keyboard focus between views, splices the reader tree, merges the glass and derives the input region. The bar's surface runs on it, and the control centre with its pages, the launcher and the bar row move to `HostView` | Nothing should change; each view is checked in the harness. **In part:** `Host` is built; the bar's banners, notification centre and control centre take the pointer through it. The control centre is one view whose tree is the page that shows, the grid (clipped to the editor's viewport) or a detail page, swapped like a navigation stack. ✅ The launcher (Apps) runs on a `Host` too: its panel is a view that takes the surface's pointer through the host and answers the reader through `HostView`. ✅ The control centre's edit mode runs on a `Host` of its own: its panel and its size menu are two views, the menu lifted onto a layer over the tiles' in Hyalo, the host routing the layer's pointer to it (no pointer translated by hand). ✅ The bar row is a view too (`apps/shell/src/bar_row.rs`, `Takes::Panes`): one glass `Frame` per capsule placed by an `Overlay` at barmodel's points, each item a kit `Button` holding an `Image` (a glyph, or a picture through `HostView::paint_with_glyphs`), a `Label` or a painted `DrawingArea` (the battery, the workspace dots); the kit hit-tests, washes (Hyalo's state regions) and reads it, and an item acts on release. ✅ The bar's input region is its host's (`Host::input_region`: the row's capsules, the banners' cards, an open panel; plus the CC's panel, which is the editor's). ✅ Merged paint and glass: the bar paints its views and declares their glass through the host (`Host::paint`, `Host::glass`), each panel moved by its appearing (`Host::set_appear`). The run loop is left |
-| 2c | Menus, popovers and tooltips as widgets that ask their host for room; ✅ `LayerMenu` removed (one `PopupMenu`, on a popup or a layer). **The host holds the focus grab** (above; ✅ the bar holds it for its panels; ✅ it is `nk::Host`'s, `set_transient` / `sync_grab` / `grab_cleared`): the bar stops growing to the output (✅ it reaches its lowest glass, `Bar::reach`), and its panels, the launcher and its menus move to it. **In part:** a view asks for room under a point with `HostView::show_under` (its natural size, centred, kept inside a span), first used by the bar's volume panel (#1305), and the bar's Wi-Fi and battery panels are their own views too; ✅ a bar panel is a surface of its own: each floats on a layer of the bar's (`Host::float`), so the bar's surface stays its strip while one is open; a popup keeps inside a span with `PopoverPlacement::room` / `MenuPlacement::room` (the bar's menus keep the capsules' gap); ✅ one popup for all three: the tooltip stands on the `Shell` menus and popovers share (passive, its gap from the anchor), so placement, sizing, glass and the D5 ground are one code; ✅ the host holds an owner's list and popover, the window's tooltip (which gives way to any of them), and a popup the app opened itself with no owner in a view (`Host::hold`, `nk::Held`: the bar's system and tray menus), or one it opened for a control of a view (`Host::hold_for`: the dock's item menus and window chooser, §34). It works on a surface with no views. The dock's icons are kit pieces (`nk::ControlArea`, §34), and its menus and chooser belong to them | A click outside a panel also reaches the window under it; a panel takes the keyboard as it opens; a bar panel can be a surface of its own |
+| 2a | `nk_wayland::Toplevel` → `Surface`. **`nk::shell::HostView`**: one view on a surface (layout in a rect, motion, input, panes that take the pointer, reader nodes and requests, glass, paint). The banners and the notification centre drop their glue onto it | Nothing changes. **Done** |
+| 2b | **`nk::shell::Host`**: a surface's views together. It routes the pointer to the view whose pane is under it, moves the keyboard focus between views, splices the reader tree, merges the glass and derives the input region. The bar's surface runs on it, and the control centre with its pages, the launcher and the bar row move to `HostView` | Nothing should change; each view is checked in the harness. **In part:** `Host` is built; the bar's banners, notification centre and control centre take the pointer through it. The control centre is one view whose tree is the page that shows, the grid (clipped to the editor's viewport) or a detail page, swapped like a navigation stack. ✅ The launcher (Apps) runs on a `Host` too: its panel is a view that takes the surface's pointer through the host and answers the reader through `HostView`. ✅ The control centre's edit mode runs on a `Host` of its own: its panel and its size menu are two views, the menu lifted onto a layer over the tiles' in Hyalo, the host routing the layer's pointer to it (no pointer translated by hand). ✅ The bar row is a view too (`apps/shell/src/bar_row.rs`, `Takes::Panes`): one glass `Frame` per capsule placed by an `Overlay` at barmodel's points, each item a kit `Button` holding an `Image` (a glyph, or a picture through `HostView::paint_with_glyphs`), a `Label` or a painted `DrawingArea` (the battery, the workspace dots); the kit hit-tests, washes (Hyalo's state regions) and reads it, and an item acts on release. ✅ The bar's input region is its host's (`Host::input_region`: the row's capsules, the banners' cards, an open panel; plus the CC's panel, which is the editor's). ✅ Merged paint and glass: the bar paints its views and declares their glass through the host (`Host::paint`, `Host::glass`), each panel moved by its appearing (`Host::set_appear`). The run loop is left |
+| 2c | Menus, popovers and tooltips as widgets that ask their host for room; ✅ `LayerMenu` removed (one `PopupMenu`, on a popup or a layer). **The host holds the focus grab** (above; ✅ the bar holds it for its panels; ✅ it is `nk::shell::Host`'s, `set_transient` / `sync_grab` / `grab_cleared`): the bar stops growing to the output (✅ it reaches its lowest glass, `Bar::reach`), and its panels, the launcher and its menus move to it. **In part:** a view asks for room under a point with `HostView::show_under` (its natural size, centred, kept inside a span), first used by the bar's volume panel (#1305), and the bar's Wi-Fi and battery panels are their own views too; ✅ a bar panel is a surface of its own: each floats on a layer of the bar's (`Host::float`), so the bar's surface stays its strip while one is open; a popup keeps inside a span with `PopoverPlacement::room` / `MenuPlacement::room` (the bar's menus keep the capsules' gap); ✅ one popup for all three: the tooltip stands on the `Shell` menus and popovers share (passive, its gap from the anchor), so placement, sizing, glass and the D5 ground are one code; ✅ the host holds an owner's list and popover, the window's tooltip (which gives way to any of them), and a popup the app opened itself with no owner in a view (`Host::hold`, `nk::shell::Held`: the bar's system and tray menus), or one it opened for a control of a view (`Host::hold_for`: the dock's item menus and window chooser, §34). It works on a surface with no views. The dock's icons are kit pieces (`nk::ControlArea`, §34), and its menus and chooser belong to them | A click outside a panel also reaches the window under it; a panel takes the keyboard as it opens; a bar panel can be a surface of its own |
 | 2d | The lock screen on `Host`; `nk::Window` on `Host`, keeping only window controls, the title band and dialogs. **Done.** ✅ the lock screen is two views of a `Host`, the screen and its menu's list, lifted onto a layer. ✅ `nk::Window` runs on a `Host` of two views, the page and the title band: the host routes the window surface's pointer to the view under it (the band, while it is not on a layer), lifts the band onto its layer (`Host::lift`) and gives it that layer's pointer, and sends a reader's request to the view whose control it names (`Host::knows`). The window keeps its own rules over that: a press on the band where no button is moves the window, the wheel over the band scrolls the page. ✅ The sidebar's pane is lifted by the host too (`Host::lift_pane`, `sync_pane`): the layer follows where the pane is laid out, takes its glass and washes out of the view's frame, and its pointer reaches the view in the surface's coordinates. ✅ The keyboard goes through the host too: the window gives it to the page (`Host::focus`), and keys, the input method, the text field it serves and the loss of focus reach the view with it (`Host::key_event`, `ime`, `text_input`, `blur`); Escape and the history keys stay the window's rules over that. ✅ Its dropdowns' lists are `PopupMenu`'s (`open_list_popup`), no menu code of its own, and the host holds the open one (`Host::open_list`: on a popup where the surface has popups, on a layer where it has none; `close_list`, `choose`, `place_options`), as it does the lock screen's; and the open popover too (`Host::open_popover`, `close_popover`, `sync_popover`: pointing at its button, its content what the button holds now). Nothing of 2d is left in the window. Apps' search pane is lifted the same way (`sync_pane` with `shown` false while an icon is dragged). | Nothing changes |
 | 2e | The sidebar, its navigation and narrow mode live in the level 3 `SidebarLayout` assembly. **Done** (#1325): the window keeps an optional `SidebarLayout` and asks it | Nothing changes |
 
@@ -1164,7 +1171,7 @@ in an `Window`, in `nk::run_window` and on a shell surface, with no identifier t
 - **What the painter is given.** `paint(canvas, frame)` draws with `nk-render` in surface
   coordinates, from `DrawingAreaFrame::origin`, at `DrawingAreaFrame::size` as laid out (a slot that
   `.grow()`s, or sits in a column, is wider than asked). `scale` is there for lines that must
-  fall on whole device pixels; `ink` is the window's `nk::InkStyle` (its text inks, accent and
+  fall on whole device pixels; `ink` is the window's `nk::shell::InkStyle` (its text inks, accent and
   surface), so what the app draws follows the mode and the accent. The canvas is already cut to
   `clip`, what of the slot shows, and faded to `opacity`: never multiply it in again.
 - **Optional pointer input.** Attach `.on_input(callback)` to a painted area for local
@@ -2355,7 +2362,7 @@ case to the view state or components.
 
 ## 19. Menu of commands (#1103 8z, step d3)
 
-`nk::PopupMenu::open(window, title, rows, placement, first_id, look, text)` opens a menu of
+`nk::shell::PopupMenu::open(window, title, rows, placement, first_id, look, text)` opens a menu of
 commands on a popup of the host's window (`Gtk.PopoverMenu`, `NSMenu`; the TS kit's
 `GlassBubbleMenu`): the dock's, the bar's and the tray's menus. It is a popover whose content
 is a list of commands, on the popup a popover opens on (§28). A dropdown's list (§13.9) is
@@ -2373,7 +2380,7 @@ commands and the host owns it.
 - **Placement** (`MenuPlacement`): the anchor in the host surface's coordinates, the side,
   the grab serial, whether it was opened from the keyboard (its first command is lit at once;
   opened by the pointer, nothing is until it moves), `pointer` for a glass bubble pointing at
-  the anchor (`nk::bubble`, the dock's menus), `align_end` for a menu whose right edge is the
+  the anchor (`nk::shell::bubble`, the dock's menus), `align_end` for a menu whose right edge is the
   anchor's (the bar's right side), and the width bounds. Inside the bounds it is as wide as its
   widest row; the host gives them (the shell: 160 to 420).
 - **Hyalo paints its glass**: the window's panel glass by the popup's short side, one pane or
@@ -2652,9 +2659,9 @@ a property, not a piece in the tree, and an empty text is none.
 - **What a reader hears.** The tooltip is the node's description, as GTK's, unless the node
   has a description of its own or the tooltip says no more than its name.
 - **Other surfaces.** A surface that is not an app window opens one itself with the same
-  two pieces: `nk::Tooltip` (the popup: `open`, `follow`, `sync`, `close`; it stands on
+  two pieces: `nk::shell::Tooltip` (the popup: `open`, `follow`, `sync`, `close`; it stands on
   the popup menus and popovers share, passive) and
-  `nk::TooltipTiming` (when), choosing the look in `open`. The dock's items use them, pointing
+  `nk::shell::TooltipTiming` (when), choosing the look in `open`. The dock's items use them, pointing
   (`apps/shell/DOCK.md`).
 
 Not carried yet: tooltips on the buttons of a window's header (the frame's band), and on the
@@ -2698,9 +2705,9 @@ something and takes nothing (§27); a menu is a popover whose content is a list 
   So the dock's menus and an app's popovers look and close alike. Its corner, ground and
   border are a menu's (`dropdown.json` `menu`).
 - **Other surfaces.** A surface that is not an app window opens one itself:
-  `nk::Popover::open(window, name, content, placement, keys, first_id, look, text)`, then
+  `nk::shell::Popover::open(window, name, content, placement, keys, first_id, look, text)`, then
   `event`, `set_content`, `follow`, `sync`, `semantics`, `reader` and `close`, as
-  `nk::PopupMenu`. `PopoverPlacement::widest` raises `maxWidth` for content that is wide by
+  `nk::shell::PopupMenu`. `PopoverPlacement::widest` raises `maxWidth` for content that is wide by
   nature (the dock's window chooser, §31: as wide as its row of windows); `None` keeps it.
   `sync` takes the surface's `Glyphs`, so pictures set on them (`Glyphs::set_pictures`) paint
   inside the popover.
@@ -2793,13 +2800,13 @@ needs attention.
 
 ## 31. Window chooser (#1186)
 
-`nk::assemblies::WindowChooser::new(key, name, action, windows, icon)` shows an app's windows, each its
+`nk::shell::WindowChooser::new(key, name, action, windows, icon)` shows an app's windows, each its
 picture over its title, to choose one: what the dock opens on an app with two or more windows
 (App Exposé, GNOME Shell's window previews, the Windows taskbar's thumbnails), in a popover
 pointing at the app (§28). It is a component like any other: a page can hold it (the
 gallery's does).
 
-- **The windows are the app's.** `nk::assemblies::WindowEntry::new(title, picture)` names each window and
+- **The windows are the app's.** `nk::shell::WindowEntry::new(title, picture)` names each window and
   the identifier of its picture, set on the window (`Window::set_pictures`) or on the
   surface's glyphs (`Glyphs::set_pictures`). A window whose picture has not come yet has
   `None`, and shows the app's icon (`icon`, a picture identifier too) in the middle of its box
@@ -2834,7 +2841,7 @@ gallery's does).
   neighbouring lists share one viewport. The gallery's page shows one with a Share button.
 - **In the dock.** `apps/shell/src/chooser.rs` holds the windows, their pictures (taken once,
   when it opens: owner, 2026-11-19) and the app's icon, and hands the chooser to an
-  `nk::Popover`; a window chosen focuses it. It draws nothing of its own.
+  `nk::shell::Popover`; a window chosen focuses it. It draws nothing of its own.
 - **In the share dialog.** `apps/shell/src/portal/share.rs`: two marking choosers, the
   screens and the windows xdg-desktop-portal-wlr offers, one choice across both, taken by
   Share.
@@ -2847,7 +2854,7 @@ windows, not captures), and the chooser growing out of the app's icon.
 A card's `{id}/app` and `{id}/thumb` are slots its surface paints, unless the app gives them:
 `.icon(name)`, a themed icon, and `.thumbnail_picture(id)`, a picture of the host's.
 
-The banners are the notification centre's card, `nk::assemblies::NotificationCard`, with two setters for
+The banners are the notification centre's card, `nk::shell::NotificationCard`, with two setters for
 what a banner is that a listed card is not:
 
 - **`.actions_shown()`** shows the card's actions without opening it: a banner is the one place
@@ -2876,8 +2883,8 @@ The kit's window names say what each piece is, not who used it first (owner, 202
 | `Window::fit_size`, `fit_height` | A window fitted to its content | `single_page_size`, `single_page_height` |
 | `nk::run_window`, `WindowModel`, `WindowOptions` | The loop that runs a window from an app's model | `run_single_page`, `SinglePage…` |
 | `nk::ActivationRequest` | A request to hand focus to another app (an xdg-activation token) | `AppActivation` |
-| `nk::assemblies::WindowEntry` | Someone else's window as the dock's chooser shows it | `ChooserWindow` |
-| `nk::Shape`, `nk::ProgressBar`, `nk::CountBadge`, `nk::ControlArea` | Pieces over an app's own drawing (§34) | `nk::assemblies::DockMark`, `DockCount`, `DockItem` |
+| `nk::shell::WindowEntry` | Someone else's window as the dock's chooser shows it | `ChooserWindow` |
+| `nk::Shape`, `nk::ProgressBar`, `nk::shell::CountBadge`, `nk::ControlArea` | Pieces over an app's own drawing (§34) | `nk::assemblies::DockMark`, `DockCount`, `DockItem` |
 | `nk_wayland::Surface` | The Wayland surface under a window, a layer surface or a lock surface; not for apps | `nk_wayland::Window`, then `Toplevel` (#1295) |
 
 ## 34. Pieces over a drawing: shapes, progress, counts and control areas (#1296)
@@ -2891,10 +2898,10 @@ never controls, so a reader hears none of them; the control they belong to says 
 - `nk::Shape::Ring`: a ring just inside its rectangle (the focus, where the control under it
   draws none of its own).
 - `nk::Shape::Line`: one device pixel across its rectangle, handed from one pixel to the next
-  (`nk::hand_over`) as it moves rather than split across two, which reads as a blurred line.
+  (`nk::shell::hand_over`) as it moves rather than split across two, which reads as a blurred line.
 - `nk::ProgressBar::over_picture(ink)` (GTK's `.osd`): the progress bar of §35 drawn over a
   picture, with a dark rim and a faint track so it reads on anything.
-- `nk::CountBadge` (SwiftUI's `.badge(n)`): how many wait, a pill in `--nidara-danger`
+- `nk::shell::CountBadge` (SwiftUI's `.badge(n)`): how many wait, a pill in `--nidara-danger`
   (`Look::danger`) with the figure in the primary ink. Not `nk::Badge`, which states a fact.
 - `nk::ControlArea`: a control with no look, placed over what the drawing shows, so the keyboard
   and a reader reach it. A button heard by its name with its state as the description, or with a

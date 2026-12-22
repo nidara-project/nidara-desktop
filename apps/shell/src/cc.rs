@@ -21,8 +21,8 @@ pub mod edit;
 use crate::cclayout::{self as layout, Size, Tile};
 use crate::popup::Look;
 use crate::status::Status;
-use nk::HostView;
-use nk::prelude::*;
+use nk::shell::HostView;
+use nk::shell::prelude::*;
 use nk_render::{Canvas, Color, ImageFit, Raster};
 use nk_text::{Rect, TextBackend, TextStyle};
 use nk_wayland::{Group, MaterialRect, Pane, StateRegion, Veil};
@@ -117,7 +117,7 @@ pub struct Cc {
     /// The cover being shown and its picture.
     art: Option<(String, Option<Arc<Raster>>)>,
     /// Each edit layer's own view: a tile drawn alone, on its own surface.
-    layers: HashMap<&'static str, nk::ViewState>,
+    layers: HashMap<&'static str, nk::shell::ViewState>,
     /// What a toggle tile was last asked for, and when: shown, and acted on, until its
     /// service says so, a write fails or `detail::PENDING` passes. A click decided from a
     /// snapshot that has not caught up would only ask for the same thing again.
@@ -327,7 +327,7 @@ impl Cc {
         if let Some(d) = &mut self.detail {
             return d.key(view, key).map(Act::Detail);
         }
-        use nk::KeyInput as K;
+        use nk::shell::KeyInput as K;
         if [0xff09, 0xfe20].contains(&key.sym) {
             // The Tab order is the readers': the editor's button, then the tiles.
             let choices: Vec<_> = self
@@ -520,7 +520,7 @@ impl Cc {
             .placed()
             .iter()
             .rfind(|n| match &n.what {
-                nk::What::Control(c) => {
+                nk::shell::What::Control(c) => {
                     c.enabled && c.pointer && n.visible().is_some_and(|r| inside(r, p))
                 }
                 _ => false,
@@ -854,7 +854,7 @@ impl Cc {
         let base = look.base.clone();
         let tree = tile_view(&placed, status, Some(look), &base, &tokens.tile());
         let state = self.layers.entry(id).or_insert_with(|| {
-            let mut s = nk::ViewState::new(REGIONS);
+            let mut s = nk::shell::ViewState::new(REGIONS);
             s.set_slides(false);
             s
         });
@@ -1032,7 +1032,7 @@ fn grid_tree(
     status: &Status,
     look: Option<&Look>,
     base: &TextStyle,
-    style: &nk::TileStyle,
+    style: &nk::shell::TileStyle,
 ) -> nk::Node {
     let cells = tiles
         .iter()
@@ -1076,9 +1076,9 @@ fn tile_view(
     status: &Status,
     look: Option<&Look>,
     base: &TextStyle,
-    style: &nk::TileStyle,
+    style: &nk::shell::TileStyle,
 ) -> nk::Node {
-    use nk::assemblies::{TileContent, TileSize};
+    use nk::shell::{TileContent, TileSize};
     use nk::{Align, Ink, Justify, Node};
     let id = p.tile.id;
     let size = match p.tile.size {
@@ -1101,7 +1101,7 @@ fn tile_view(
     let open = format!("{} · {}", said(name_key(id)), said("cc.detail.open"));
     let description = sub.clone();
     let tile = |content: TileContent| {
-        nk::assemblies::Tile::new(id, size, content, style, base)
+        nk::shell::Tile::new(id, size, content, style, base)
             .full_corner(wide_radius())
             .description(description.clone())
     };
@@ -1226,7 +1226,7 @@ fn tile_view(
         }
         ("media", _) => {
             let media = status.media.clone().unwrap_or_default();
-            let action = |t: Target, icon: &str, primary: bool| nk::assemblies::TileAction {
+            let action = |t: Target, icon: &str, primary: bool| nk::shell::TileAction {
                 key: key_of(t).unwrap(),
                 action: String::new(),
                 icon: icon.into(),
@@ -1266,7 +1266,7 @@ fn tile_view(
             } else {
                 ("nd-audio-volume-low", 16., "nd-audio-volume-high")
             };
-            nk::assemblies::SliderTile::new(
+            nk::shell::SliderTile::new(
                 id,
                 size,
                 key_of(Target::Slider(id)).unwrap(),
@@ -1329,7 +1329,7 @@ fn tile_view(
 fn paint_slots(
     c: &mut Canvas,
     look: &mut Look,
-    state: &nk::ViewState,
+    state: &nk::shell::ViewState,
     status: &Status,
     cover: Option<&Raster>,
     glyph: &mut dyn FnMut(&str, f64) -> Option<Arc<nk_icons::Icon>>,
@@ -1340,7 +1340,7 @@ fn paint_slots(
         let (Some((id, part)), Some(visible)) = (n.key.0.split_once('/'), n.visible()) else {
             continue;
         };
-        if n.alpha <= 0. || !matches!(n.what, nk::What::Icon(ref i) if i.name.is_empty()) {
+        if n.alpha <= 0. || !matches!(n.what, nk::shell::What::Icon(ref i) if i.name.is_empty()) {
             continue;
         }
         let r = n.rect;
@@ -2190,8 +2190,8 @@ fn call<B: serde::Serialize + zbus::zvariant::DynamicType>(
 
 /// The grid's view, before it is laid out: the editor places the tiles' glass and scrolls it,
 /// and the content goes with it, so nothing slides on its own.
-pub fn grid_view() -> nk::HostView {
-    let mut v = nk::HostView::new(REGIONS);
+pub fn grid_view() -> nk::shell::HostView {
+    let mut v = nk::shell::HostView::new(REGIONS);
     v.state_mut().set_slides(false);
     v
 }
@@ -2203,8 +2203,8 @@ mod tests {
     /// The control centre with its grid on a host, its pointer routed as the bar routes it.
     struct Laid {
         m: Cc,
-        host: nk::Host,
-        id: nk::ViewId,
+        host: nk::shell::Host,
+        id: nk::shell::ViewId,
     }
     impl std::ops::Deref for Laid {
         type Target = Cc;
@@ -2219,8 +2219,8 @@ mod tests {
     }
     impl Laid {
         fn new() -> Self {
-            let mut host = nk::Host::new();
-            let id = host.add(grid_view(), nk::Takes::Bounds);
+            let mut host = nk::shell::Host::new();
+            let id = host.add(grid_view(), nk::shell::Takes::Bounds);
             Self {
                 m: Cc::new(),
                 host,

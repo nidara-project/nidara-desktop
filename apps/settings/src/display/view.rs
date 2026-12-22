@@ -1016,7 +1016,7 @@ mod tests {
     /// every titled group of Settings does, and the chosen display's settings are a section.
     #[test]
     fn the_arrangement_is_a_card_holding_its_diagram_and_presets() {
-        use nk::ViewState;
+        use nk::shell::ViewState;
         use nk_platform::portal::Appearance;
         use nk_text::{FontSet, ParleyBackend};
         use std::sync::Arc;

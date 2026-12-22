@@ -88,12 +88,12 @@ pub struct Dock {
     popup: Option<Overlay>,
     /// The last frame, kept so the next repaints only what changed.
     raster: nk_render::RetainedFrame,
-    /// Holds the open popup's widget, the kit's menu or popover (`nk::Host::hold`); the dock
+    /// Holds the open popup's widget, the kit's menu or popover (`nk::shell::Host::hold`); the dock
     /// draws itself and has no views of its own.
-    host: nk::Host,
+    host: nk::shell::Host,
     /// The strip's view in `host`: the icons and their marks, laid out where the dock's
     /// geometry puts them and painted by the kit (#1296 step 3a).
-    strip: nk::ViewId,
+    strip: nk::shell::ViewId,
     /// The strip's view has the look's style (false again when the look changes).
     strip_styled: bool,
     /// The scale the strip was last laid out at, for a tree built between frames.
@@ -228,8 +228,8 @@ impl Dock {
         waker: Waker,
     ) -> Self {
         let layout = Self::lay(&frame, output_size);
-        let mut host = nk::Host::new();
-        let strip = host.add(nk::HostView::new(1), nk::Takes::Bounds);
+        let mut host = nk::shell::Host::new();
+        let strip = host.add(nk::shell::HostView::new(1), nk::shell::Takes::Bounds);
         let hide = crate::autohide::Hide::new(frame.prefs.auto_hide);
         Self {
             locale_generation: crate::i18n::generation(),
@@ -916,7 +916,7 @@ impl Dock {
         );
         match opened {
             Ok((p, menu)) => {
-                let menu = nk::Held::Menu(menu);
+                let menu = nk::shell::Held::Menu(menu);
                 match owner {
                     Some(key) => self.host.hold_for(w, menu, self.strip, key, keyboard),
                     None => self.host.hold(w, menu),
@@ -980,8 +980,13 @@ impl Dock {
         match Chooser::open(w, look, request) {
             Ok((c, popover)) => {
                 let owner = nk::Key(item_control(&self.frame.view.items[slot].key));
-                self.host
-                    .hold_for(w, nk::Held::Popover(popover), self.strip, owner, keyboard);
+                self.host.hold_for(
+                    w,
+                    nk::shell::Held::Popover(popover),
+                    self.strip,
+                    owner,
+                    keyboard,
+                );
                 self.popup = Some(Overlay::Chooser(Box::new(c)));
             }
             Err(e) => eprintln!("nidara-shell: the chooser did not open: {e}"),
@@ -1143,7 +1148,7 @@ impl Dock {
                 if let Some(serial) = key.serial {
                     self.sync_focus();
                     let view = self.host.view_mut(self.strip);
-                    if view.key(nk::KeyInput::Activate).is_some() {
+                    if view.key(nk::shell::KeyInput::Activate).is_some() {
                         self.click(slot, Some(serial), w);
                     }
                     self.leave_keyboard(w)?;
@@ -1219,7 +1224,7 @@ impl Dock {
         // A request stays good while the tree keeps its shape (a popup opened or closed,
         // items came or went renews it), not on every repaint, so an action a reader took is
         // not lost to a frame drawn after.
-        self.host.publish(tree, nk::ReaderRevision::Shape);
+        self.host.publish(tree, nk::shell::ReaderRevision::Shape);
     }
 
     /// The kit holds the dock's roving focus: its item's control is the focused one.
@@ -2298,7 +2303,7 @@ impl Dock {
 
     /// The strip as the kit's view (#1296 step 3a): each item's art an `nk::Image` picture and
     /// its marks the kit's shapes, progress bar and count badge (`nk::Shape`, `nk::ProgressBar`,
-    /// `nk::CountBadge`), each placed exactly where the dock's geometry draws it, off the pixel grid, since magnification and slides move
+    /// `nk::shell::CountBadge`), each placed exactly where the dock's geometry draws it, off the pixel grid, since magnification and slides move
     /// them continuously; the counts last, over every icon. With it, the pictures its images
     /// name.
     fn strip(&mut self, now: Instant, scale: f64) -> (nk::Node, HashMap<String, Arc<Raster>>) {
@@ -2628,7 +2633,7 @@ impl Dock {
     /// Each count's item key, pill and figure: a pill in the icon's top-right corner, inside
     /// its square (a long figure grows it to the left), the danger colour with the figure in
     /// the primary ink, drawn after every icon, over its own icon's art.
-    fn count_figures(&mut self, now: Instant) -> Vec<(String, [f64; 4], nk::CountBadge)> {
+    fn count_figures(&mut self, now: Instant) -> Vec<(String, [f64; 4], nk::shell::CountBadge)> {
         let mut out = Vec::new();
         let frame = self.frame.clone();
         for (n, item) in frame.view.items.iter().enumerate() {
@@ -2672,7 +2677,7 @@ impl Dock {
             out.push((
                 item.key.clone(),
                 [bx, by, width, pill],
-                nk::CountBadge {
+                nk::shell::CountBadge {
                     text,
                     style: style.into(),
                     figure,
@@ -3449,7 +3454,7 @@ mod anchor_tests {
 
     #[test]
     fn the_separator_moves_whole_most_of_the_way() {
-        use nk::hand_over;
+        use nk::shell::hand_over;
         // On a pixel and up to just before the middle, all of it in one pixel.
         assert_eq!(hand_over(10.), (10., 0.));
         assert_eq!(hand_over(10.2), (10., 0.));
@@ -3476,7 +3481,7 @@ mod anchor_tests {
     #[test]
     fn a_separator_stopped_between_pixels_settles_onto_one() {
         use super::settle;
-        use nk::hand_over;
+        use nk::shell::hand_over;
         // Stopped mid hand-over: split between two pixels.
         let at = 10.5;
         assert_eq!(hand_over(at), (10., 0.5));
@@ -3770,7 +3775,7 @@ mod popup_presence_tests {
         let tokens: serde_json::Value =
             serde_json::from_str(include_str!("../../../toolkit/tokens/tooltip.json")).unwrap();
         dock.hover
-            .set_style(nk::TooltipStyle::from_tokens(&tokens["default"]).unwrap());
+            .set_style(nk::shell::TooltipStyle::from_tokens(&tokens["default"]).unwrap());
         dock.hover.over(Some("folder:0"), Instant::now());
         assert!(
             dock.hover

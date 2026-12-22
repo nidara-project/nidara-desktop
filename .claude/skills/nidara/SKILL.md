@@ -155,9 +155,10 @@ intent holds for the Rust desktop too.
     `Component::previews` (VIEW.md §30). The host captures the old source and
     validates the opening focus after layout. Keep widget types and private key
     conventions out of the window.
-    A level 3 assembly lives in `nk::assemblies` (the dialogs, the file views, the tiles, the
-    icon grid, the notification card, the choosers, `SidebarLayout`), never at the root of
-    `nk::` beside `Button`; the gallery's catalogue test reads that module.
+    A level 3 assembly lives in `nk::assemblies` (the dialogs, the file views, `SidebarLayout`),
+    never at the root of `nk::` beside `Button`. What only the desktop uses (hosts, tiles, the
+    icon grid, the notification card, the window chooser) is `nk::shell`, never offered to apps;
+    the rest of `nk::` is promised to them: `toolkit/STABILITY.md`, `node scripts/kit-api.mjs`.
     Use `Window::with_layout(SidebarLayout::new(labels))` for the split assembly. It
     owns navigation and the narrow overlay. The window hosts its content, title
     band and lifted pane (VIEW.md → "The sidebar assembly").

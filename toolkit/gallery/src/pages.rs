@@ -2,10 +2,11 @@
 //! The gallery's view (VIEW.md §13.3): a sidebar of pages and the current page, every piece
 //! of it a kit node. A page shows one component in each of its states side by side, with
 //! the catalogue entries it answers and their GTK and AppKit equivalents.
-use nk::prelude::*;
+use nk::shell::DropdownStyle;
+use nk::shell::prelude::*;
 use nk::{
-    Align, Cell, Corner, DropdownStyle, FixedState, Ink, Justify, Node, Padding, Radius, Role,
-    Space, Type, TypeScale, Weight,
+    Align, Cell, Corner, FixedState, Ink, Justify, Node, Padding, Radius, Role, Space, Type,
+    TypeScale, Weight,
 };
 use serde::Deserialize;
 
@@ -321,10 +322,10 @@ impl Default for Model {
 /// The kit's measures a page needs besides its type: the slider's.
 pub struct Measures<'a> {
     pub dropdown: &'a DropdownStyle,
-    pub tile: &'a nk::TileStyle,
-    pub notification: &'a nk::NotificationStyle,
-    pub icon_grid: &'a nk::IconGridStyle,
-    pub picture: &'a nk::PictureStyle,
+    pub tile: &'a nk::shell::TileStyle,
+    pub notification: &'a nk::shell::NotificationStyle,
+    pub icon_grid: &'a nk::shell::IconGridStyle,
+    pub picture: &'a nk::shell::PictureStyle,
     pub colors: &'a [(String, nk_render::Color)],
     pub content_width: f64,
     pub row_height: f64,
@@ -1020,7 +1021,7 @@ fn switch_row(
     f: &dyn Fn(nk::Switch) -> nk::Switch,
 ) -> Node {
     let switch: Node = f(nk::Switch::new(format!("{key}/switch"), label, action, on)).into();
-    let disabled = matches!(&switch.kind, nk::Kind::Control(c) if !c.enabled);
+    let disabled = matches!(&switch.kind, nk::shell::Kind::Control(c) if !c.enabled);
     setting(key, label, None)
         .trailing(switch)
         .enabled(!disabled)
@@ -1476,7 +1477,7 @@ fn dropdowns(m: &Model, t: &TypeScale, dd: &DropdownStyle) -> Vec<Node> {
             ))
             .into()
         };
-    let list = nk::PopupMenu::drawn(
+    let list = nk::shell::PopupMenu::drawn(
         "dd/menu",
         vec![
             row("rest", "Rest", false, &|n| n),
@@ -1614,10 +1615,10 @@ pub fn menu_bar(m: &Model) -> Option<nk::menu::Model> {
     })
 }
 
-/// A menu of commands (`nk::PopupMenu`): its rows as its popup shows them, on the same panel
+/// A menu of commands (`nk::shell::PopupMenu`): its rows as its popup shows them, on the same panel
 /// glass as a dropdown's list. The dock's and the bar's menus open it.
 fn menus(m: &Model, t: &TypeScale, dd: &DropdownStyle) -> Vec<Node> {
-    let rows = nk::PopupMenu::drawn(
+    let rows = nk::shell::PopupMenu::drawn(
         "mn/menu",
         vec![
             nk::MenuItem::action("mn/open", "Open", "noop").into(),
@@ -2898,7 +2899,7 @@ fn sample_pictures() -> Vec<(String, String)> {
 
 /// `nk::Picture` and `nk::PictureGrid` (#1146): a picture at a size, and pictures to choose
 /// one of, as Settings' Wallpaper shows them; the grid in every state, and one to try.
-fn pictures(m: &Model, t: &TypeScale, k: &nk::PictureStyle) -> Vec<Node> {
+fn pictures(m: &Model, t: &TypeScale, k: &nk::shell::PictureStyle) -> Vec<Node> {
     let grid = |key: &str, chosen, on: bool, shown: &[(usize, FixedState)], action: &str| {
         let name = if action == "noop" {
             "Sample pictures"
@@ -3468,7 +3469,7 @@ fn overlay() -> Vec<Node> {
     ]
 }
 
-fn grid(s: &nk::TileStyle) -> Vec<Node> {
+fn grid(s: &nk::shell::TileStyle) -> Vec<Node> {
     let tile = |k: &str, at: (usize, usize), span: (usize, usize)| Cell {
         at,
         span,
@@ -3503,11 +3504,11 @@ fn grid(s: &nk::TileStyle) -> Vec<Node> {
     ]
 }
 
-/// The kit's icon item (#1168): `nk::assemblies::IconItem` on `nk::Grid`, Apps' tile, with its tokens
+/// The kit's icon item (#1168): `nk::shell::IconItem` on `nk::Grid`, Apps' tile, with its tokens
 /// (`toolkit/tokens/icon-grid.json`): the icon, the name under it (one line, ended in an
 /// ellipsis), one marked new. Here the icons are themed glyphs; Apps paints app icons in the
 /// same slot.
-fn icon_items(m: &Model, t: &TypeScale, s: &nk::IconGridStyle) -> Vec<Node> {
+fn icon_items(m: &Model, t: &TypeScale, s: &nk::shell::IconGridStyle) -> Vec<Node> {
     let base = t.style(Type::Body, Weight::Regular);
     let items = [
         ("Files", "nd-folder"),
@@ -3525,8 +3526,8 @@ fn icon_items(m: &Model, t: &TypeScale, s: &nk::IconGridStyle) -> Vec<Node> {
         .iter()
         .enumerate()
         .map(|(n, (name, icon))| {
-            let item = nk::assemblies::IconItem::new(format!("ig-{n}"), *name, "press", s, &base)
-                .icon(*icon);
+            let item =
+                nk::shell::IconItem::new(format!("ig-{n}"), *name, "press", s, &base).icon(*icon);
             nk::Cell {
                 at: (n % columns, n / columns),
                 span: (1, 1),
@@ -3547,7 +3548,7 @@ fn icon_items(m: &Model, t: &TypeScale, s: &nk::IconGridStyle) -> Vec<Node> {
         nk::Label::new(
             "ig/note",
             format!(
-                "nk::assemblies::IconItem: an icon with its name under it, the whole of it one control in a square cell; a dot by the icon when new. nk::assemblies::icon_grid_layout places a panel of them under a floating search: at most {} × {}, the same panel on any larger output. Presses: {}.",
+                "nk::shell::IconItem: an icon with its name under it, the whole of it one control in a square cell; a dot by the icon when new. nk::shell::icon_grid_layout places a panel of them under a floating search: at most {} × {}, the same panel on any larger output. Presses: {}.",
                 s.columns, s.rows, m.presses
             )).style(Type::Small)
         .ink(Ink::Secondary)
@@ -3556,7 +3557,7 @@ fn icon_items(m: &Model, t: &TypeScale, s: &nk::IconGridStyle) -> Vec<Node> {
     ]
 }
 
-/// The kit's notification card (#1156 step 3, point 5): `nk::assemblies::NotificationCard` folded, open
+/// The kit's notification card (#1156 step 3, point 5): `nk::shell::NotificationCard` folded, open
 /// with its actions, fronting a group and with an error, at the notification centre's width
 /// (the tile grid's) with its tokens (`toolkit/tokens/notification.json`). Here the
 /// icons are themed glyphs and the thumbnail a sample picture; a surface can paint those slots
@@ -3566,7 +3567,7 @@ fn notifications(m: &Model, t: &TypeScale, k: &Measures) -> Vec<Node> {
     let s = k.notification;
     let width = 4. * k.tile.cell + 3. * k.tile.gap;
     let card = |id: &str, title: &str, age: &str, icon: &str| {
-        nk::assemblies::NotificationCard::new(format!("no-{id}"), title, age, s, &base)
+        nk::shell::NotificationCard::new(format!("no-{id}"), title, age, s, &base)
             .icon(icon)
             .open("press", title)
             .close("press", "Close notification")
@@ -3582,12 +3583,12 @@ fn notifications(m: &Model, t: &TypeScale, k: &Measures) -> Vec<Node> {
             .body("Are we still on for tomorrow at ten?")
             .more(true, "press")
             .actions(vec![
-                nk::assemblies::NotificationAction {
+                nk::shell::NotificationAction {
                     key: "no-open/act/reply".into(),
                     label: "Reply".into(),
                     action: "press".into(),
                 },
-                nk::assemblies::NotificationAction {
+                nk::shell::NotificationAction {
                     key: "no-open/act/mark".into(),
                     label: "Mark as read".into(),
                     action: "press".into(),
@@ -3605,12 +3606,12 @@ fn notifications(m: &Model, t: &TypeScale, k: &Measures) -> Vec<Node> {
         card("banner", "Incoming call", "now", "nd-hand")
             .body("Ana is calling.")
             .actions(vec![
-                nk::assemblies::NotificationAction {
+                nk::shell::NotificationAction {
                     key: "no-banner/act/answer".into(),
                     label: "Answer".into(),
                     action: "press".into(),
                 },
-                nk::assemblies::NotificationAction {
+                nk::shell::NotificationAction {
                     key: "no-banner/act/decline".into(),
                     label: "Decline".into(),
                     action: "press".into(),
@@ -3637,7 +3638,7 @@ fn notifications(m: &Model, t: &TypeScale, k: &Measures) -> Vec<Node> {
         nk::Label::new(
             "no/note",
             format!(
-                "nk::assemblies::NotificationCard: the app's icon, the title with its age (a chevron in its place on hover when it opens), the body, a thumbnail or a picture across the open card, its actions and its close on hover; the whole card one control, a swipe its close. As a banner its actions show unopened and a reader is told of it. Icons and pictures are slots the surface paints. Presses: {}.",
+                "nk::shell::NotificationCard: the app's icon, the title with its age (a chevron in its place on hover when it opens), the body, a thumbnail or a picture across the open card, its actions and its close on hover; the whole card one control, a swipe its close. As a banner its actions show unopened and a reader is told of it. Icons and pictures are slots the surface paints. Presses: {}.",
                 m.presses
             )).style(Type::Small)
         .ink(Ink::Secondary)
@@ -3646,16 +3647,16 @@ fn notifications(m: &Model, t: &TypeScale, k: &Measures) -> Vec<Node> {
     ]
 }
 
-/// The kit's tiles (#1156 step 4): `nk::assemblies::Tile` in each of its contents and `nk::assemblies::SliderTile`, on
+/// The kit's tiles (#1156 step 4): `nk::shell::Tile` in each of its contents and `nk::shell::SliderTile`, on
 /// the tile grid with its tokens (`toolkit/tokens/tile.json`) — the Control Center's tiles,
 /// usable by any surface. Pictures and values are slots its surface paints (here: empty).
 /// Room for `columns` × `rows` tiles and a margin around them.
-fn grid_size(s: &nk::TileStyle, columns: usize, rows: usize) -> (f64, f64) {
+fn grid_size(s: &nk::shell::TileStyle, columns: usize, rows: usize) -> (f64, f64) {
     let side = |n: usize| n as f64 * s.cell + (n - 1) as f64 * s.gap + 48.;
     (side(columns), side(rows))
 }
-fn tiles(m: &Model, t: &TypeScale, s: &nk::TileStyle) -> Vec<Node> {
-    use nk::assemblies::{TileAction, TileContent, TileSize};
+fn tiles(m: &Model, t: &TypeScale, s: &nk::shell::TileStyle) -> Vec<Node> {
+    use nk::shell::{TileAction, TileContent, TileSize};
     let base = t.style(Type::Body, Weight::Regular);
     let action = |k: &str, icon: &str, name: &str, primary: bool| TileAction {
         key: format!("ti/{k}").into(),
@@ -3692,7 +3693,7 @@ fn tiles(m: &Model, t: &TypeScale, s: &nk::TileStyle) -> Vec<Node> {
     };
     let cell = |at: (usize, usize), span: (usize, usize), child: Node| Cell { at, span, child };
     let tile = |id: &str, size: TileSize, content: TileContent| {
-        nk::assemblies::Tile::new(format!("ti-{id}"), size, content, s, &base)
+        nk::shell::Tile::new(format!("ti-{id}"), size, content, s, &base)
     };
     let grid = nk::Grid::new(
         "ti/grid",
@@ -3742,7 +3743,7 @@ fn tiles(m: &Model, t: &TypeScale, s: &nk::TileStyle) -> Vec<Node> {
             cell(
                 (0, 1),
                 (1, 2),
-                nk::assemblies::SliderTile::new(
+                nk::shell::SliderTile::new(
                     "ti-tall",
                     TileSize::Tall,
                     "ti/tall",
@@ -3776,7 +3777,7 @@ fn tiles(m: &Model, t: &TypeScale, s: &nk::TileStyle) -> Vec<Node> {
             cell(
                 (0, 3),
                 (4, 1),
-                nk::assemblies::SliderTile::new(
+                nk::shell::SliderTile::new(
                     "ti-full",
                     TileSize::Full,
                     "ti/full",
@@ -3823,7 +3824,7 @@ fn tiles(m: &Model, t: &TypeScale, s: &nk::TileStyle) -> Vec<Node> {
         nk::Label::new(
             "ti/note",
             format!(
-                "nk::assemblies::Tile: a glyph, a badge with its titles, a picture with up to three actions (a player, a download), or its surface's own content; the whole tile one control, a toggle or not. nk::assemblies::SliderTile: 4×1 and 1×2. Pictures and values are slots the surface paints. Presses: {}.",
+                "nk::shell::Tile: a glyph, a badge with its titles, a picture with up to three actions (a player, a download), or its surface's own content; the whole tile one control, a toggle or not. nk::shell::SliderTile: 4×1 and 1×2. Pictures and values are slots the surface paints. Presses: {}.",
                 m.presses
             )).style(Type::Small)
         .ink(Ink::Secondary)
@@ -4643,7 +4644,7 @@ mod tests {
     }
 
     /// The pictures' as `toolkit/tokens/picture.json` gives them, their colours any.
-    fn picture_style() -> nk::PictureStyle {
+    fn picture_style() -> nk::shell::PictureStyle {
         let file: serde_json::Value =
             serde_json::from_str(include_str!("../../tokens/picture.json")).unwrap();
         let grey = "#808080";
@@ -4652,11 +4653,11 @@ mod tests {
         let radii = nk::Radii::from_static(&serde_json::json!({"ts": {"RADIUS":
             {"xs": 4, "sm": 8, "md": 12, "lg": 16, "xl": 20}}}))
         .unwrap();
-        nk::PictureStyle::from_tokens(&file["default"], &set, &radii).unwrap()
+        nk::shell::PictureStyle::from_tokens(&file["default"], &set, &radii).unwrap()
     }
 
     /// The dropdown as `toolkit/tokens/dropdown.json` gives it, its colours any.
-    fn dropdown() -> nk::DropdownStyle {
+    fn dropdown() -> nk::shell::DropdownStyle {
         let file: serde_json::Value =
             serde_json::from_str(include_str!("../../tokens/dropdown.json")).unwrap();
         let grey = "#808080";
@@ -4679,7 +4680,7 @@ mod tests {
             "scss": {"space-1": "4px", "space-2": "8px", "space-3": "12px", "space-4": "16px",
                 "space-5": "20px", "space-6": "24px", "space-8": "32px", "space-10": "40px"},
             "ts": {"RADIUS": {"xs": 6, "sm": 10, "md": 16, "lg": 24, "xl": 32}}});
-        nk::DropdownStyle::from_tokens(
+        nk::shell::DropdownStyle::from_tokens(
             &file["default"],
             &set,
             &nk::Radii::from_static(&statics).unwrap(),
@@ -4736,21 +4737,21 @@ mod tests {
                 &Measures {
                     content_width: 800.,
                     dropdown: &dropdown(),
-                    tile: &nk::TileStyle::from_tokens(
+                    tile: &nk::shell::TileStyle::from_tokens(
                         &serde_json::from_str::<serde_json::Value>(include_str!(
                             "../../tokens/tile.json"
                         ))
                         .unwrap()["default"],
                     )
                     .unwrap(),
-                    icon_grid: &nk::IconGridStyle::from_tokens(
+                    icon_grid: &nk::shell::IconGridStyle::from_tokens(
                         &serde_json::from_str::<serde_json::Value>(include_str!(
                             "../../tokens/icon-grid.json"
                         ))
                         .unwrap()["default"],
                     )
                     .unwrap(),
-                    notification: &nk::NotificationStyle::from_tokens(
+                    notification: &nk::shell::NotificationStyle::from_tokens(
                         &serde_json::from_str::<serde_json::Value>(include_str!(
                             "../../tokens/notification.json"
                         ))
@@ -4952,7 +4953,7 @@ mod catalogue_tests {
             "TooltipTiming",
             "when a surface that is no app window (the dock) shows the tooltip it opens",
         ),
-        ("assemblies::WindowEntry", "a window a WindowChooser offers"),
+        ("WindowEntry", "a window a WindowChooser offers"),
         (
             "TabCover",
             "what an assembly lays over a TabView's pages (the TabOverview)",
@@ -5028,13 +5029,22 @@ mod catalogue_tests {
             .collect()
     }
 
+    /// The names of `nk::shell`, as `nidara-kit` lists them.
+    fn desktop() -> BTreeSet<String> {
+        let kit = include_str!("../../crates/nidara-kit/src/lib.rs");
+        assemblies(kit, "shell")
+            .into_iter()
+            .map(|n| n.trim_start_matches("assemblies::").to_owned())
+            .collect()
+    }
+
     #[test]
     fn shared_features_name_their_implementations_on_the_right_page() {
         let cat = Catalogue::load().unwrap();
         for (name, page, types) in [
             ("Window", "window", &["nk::Window"][..]),
             ("Auxiliary window", "window", &["nk::AuxiliaryWindow"]),
-            ("Desktop layer", "window", &["nk::ShellSurface"]),
+            ("Desktop layer", "window", &["nk::shell::ShellSurface"]),
             ("Title bar", "window", &["nk::Window"]),
             ("Back and forward", "window", &["nk::Window"]),
             ("Scroll bar", "scroll", &["nk::Scroll"]),
@@ -5092,12 +5102,11 @@ mod catalogue_tests {
             );
         }
         let made = ["Library", "Shell"];
-        let library: BTreeSet<String> = exported(
-            include_str!("../../crates/nk-library/src/lib.rs"),
-            "widgets",
-        )
-        .into_iter()
-        .collect();
+        let lib = include_str!("../../crates/nk-library/src/lib.rs");
+        let library: BTreeSet<String> = exported(lib, "widgets")
+            .into_iter()
+            .chain(assemblies(lib, "assemblies"))
+            .collect();
         let cat = Catalogue::load().unwrap();
         for item in cat.groups.iter().flat_map(|g| &g.items) {
             // The overview is a tab view's other face, and is only seen on its page.
@@ -5109,7 +5118,10 @@ mod catalogue_tests {
             assert_eq!(
                 item.nk.iter().any(|n| {
                     let bare = n.trim_start_matches("nk::");
-                    bare.starts_with("assemblies::") || library.contains(bare)
+                    let made = bare.trim_start_matches("shell::");
+                    bare.starts_with("assemblies::")
+                        || library.contains(made)
+                        || library.contains(&format!("assemblies::{made}"))
                 }),
                 made.contains(&layer),
                 "{}: on the page {page:?} of {layer:?}",
@@ -5136,6 +5148,18 @@ mod catalogue_tests {
         public.insert("PopoverMenuBar".into());
         public.insert("AuxiliaryWindow".into());
         public.extend(exported(lib, "shell_surface"));
+        // What only the desktop uses is reached through `nk::shell`, and the catalogue says so.
+        let desktop = desktop();
+        let public: BTreeSet<String> = public
+            .into_iter()
+            .map(|n| {
+                let bare = n.trim_start_matches("assemblies::");
+                match desktop.contains(bare) {
+                    true => format!("shell::{bare}"),
+                    false => n,
+                }
+            })
+            .collect();
         let cat = Catalogue::load().unwrap();
         let pages: BTreeSet<&str> = PAGES.iter().map(|(id, _, _)| *id).collect();
         let items: Vec<&Item> = cat.groups.iter().flat_map(|g| &g.items).collect();
@@ -5179,7 +5203,11 @@ mod catalogue_tests {
         let missing: Vec<&String> = public
             .iter()
             .filter(|n| !shown.contains(n.as_str()))
-            .filter(|n| !NOT_SHOWN.iter().any(|(x, _)| x == n))
+            .filter(|n| {
+                !NOT_SHOWN
+                    .iter()
+                    .any(|(x, _)| *x == n.trim_start_matches("shell::"))
+            })
             .collect();
         assert!(
             missing.is_empty(),

@@ -22,7 +22,7 @@ mod tabs_page;
 mod tooltip_page;
 
 use nk::assemblies::SidebarLayout;
-use nk::prelude::*;
+use nk::shell::prelude::*;
 use nk::{Activated, Glyphs, SidebarLabels, Window, WindowContent, WindowStyle};
 use nk_platform::{exports::Exports, portal::Portal};
 use nk_text::{FontSet, ParleyBackend};

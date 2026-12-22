@@ -112,9 +112,7 @@ pub fn page(m: &Chooser, t: &TypeScale) -> Vec<Node> {
     let windows = WINDOWS
         .iter()
         .enumerate()
-        .map(|(n, (title, tint))| {
-            nk::assemblies::WindowEntry::new(*title, tint.map(|_| picture_id(n)))
-        })
+        .map(|(n, (title, tint))| nk::shell::WindowEntry::new(*title, tint.map(|_| picture_id(n))))
         .collect();
     let chosen = m.chosen.map_or("No window chosen yet".to_owned(), |n| {
         format!("Chose {}", WINDOWS[n].0)
@@ -129,7 +127,7 @@ pub fn page(m: &Chooser, t: &TypeScale) -> Vec<Node> {
                 vec![
                     nk::Group::new(
                         "chooser/group",
-                        nk::assemblies::WindowChooser::new(
+                        nk::shell::WindowChooser::new(
                             "chooser/editor",
                             "Text Editor",
                             "chooser-window",
@@ -162,7 +160,7 @@ pub fn page(m: &Chooser, t: &TypeScale) -> Vec<Node> {
                 vec![
                     nk::Group::new(
                         "chooser/marking-group",
-                        nk::assemblies::WindowChooser::new(
+                        nk::shell::WindowChooser::new(
                             "chooser/marking",
                             "Windows",
                             "chooser-mark",
@@ -171,7 +169,7 @@ pub fn page(m: &Chooser, t: &TypeScale) -> Vec<Node> {
                                 .take(3)
                                 .enumerate()
                                 .map(|(n, (title, _))| {
-                                    nk::assemblies::WindowEntry::new(*title, Some(picture_id(n)))
+                                    nk::shell::WindowEntry::new(*title, Some(picture_id(n)))
                                 })
                                 .collect(),
                             None,
@@ -216,13 +214,13 @@ pub fn page(m: &Chooser, t: &TypeScale) -> Vec<Node> {
             t,
             nk::Group::new(
                 "chooser/bare-group",
-                nk::assemblies::WindowChooser::new(
+                nk::shell::WindowChooser::new(
                     "chooser/bare",
                     "Terminal",
                     "chooser-bare",
                     vec![
-                        nk::assemblies::WindowEntry::new("~/projects", None),
-                        nk::assemblies::WindowEntry::new("", None),
+                        nk::shell::WindowEntry::new("~/projects", None),
+                        nk::shell::WindowEntry::new("", None),
                     ],
                     None,
                 ),
@@ -250,7 +248,7 @@ pub fn marks_section(t: &TypeScale) -> Node {
                     "Pieces placed over a picture the app draws, as the dock does on its \
                      icons: a dot under it and a ring around it (nk::Shape), a progress bar \
                      along its foot (nk::ProgressBar::over_picture) and a count in its corner \
-                     (nk::CountBadge). Each is placed exactly where the app puts it, off \
+                     (nk::shell::CountBadge). Each is placed exactly where the app puts it, off \
                      the pixel grid if it must glide. nk::Shape::Line, a one-pixel line, is \
                      not shown: it is placed in pixels of the app's own surface. Each icon \
                      is an nk::ControlArea a reader hears by its name and state; it paints \
@@ -266,7 +264,8 @@ pub fn marks_section(t: &TypeScale) -> Node {
 /// Two of the editor's icons as the dock draws them, with every mark: the first focused, at
 /// work and with a count; the second running.
 fn marks(t: &TypeScale) -> Node {
-    use nk::{ControlArea, CountBadge};
+    use nk::ControlArea;
+    use nk::shell::CountBadge;
     let white = |a: u8| [255, 255, 255, a];
     let icon = |key: &str| nk::Image::new(format!("chooser/marks/{key}"), ICON_ID, 64.).picture();
     let mut figure = t.style(Type::Caption, Weight::Medium);

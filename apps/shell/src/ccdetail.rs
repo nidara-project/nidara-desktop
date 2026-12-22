@@ -2,8 +2,8 @@
 //! Same-surface detail views. Row identities follow backend paths, never list positions.
 use super::*;
 use crate::menu::Label;
-use nk::HostView;
 use nk::prelude::*;
+use nk::shell::HostView;
 use serde_json::Value;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -515,7 +515,7 @@ impl Detail {
         self.rows.iter().find(|r| r.id == id)
     }
     pub fn key(&mut self, view: &mut HostView, key: &nk_wayland::Key) -> Option<Action> {
-        use nk::KeyInput as K;
+        use nk::shell::KeyInput as K;
         let input = match key.sym {
             0xff09 if key.shift => K::ShiftTab,
             0xff09 | 0xff54 => K::Tab,
@@ -575,7 +575,7 @@ impl Detail {
         view.state_mut().tick(tokens.with_types(&types), text, now);
         true
     }
-    pub fn scroll(&mut self, view: &mut HostView, by: nk::ScrollBy) -> bool {
+    pub fn scroll(&mut self, view: &mut HostView, by: nk::shell::ScrollBy) -> bool {
         view.state_mut().scroll(by)
     }
     /// The list's offset into its rows.
@@ -588,7 +588,7 @@ impl Detail {
             .placed()
             .iter()
             .rev()
-            .filter(|pl| matches!(pl.what, nk::What::Control(_)) && pl.alpha > 0.)
+            .filter(|pl| matches!(pl.what, nk::shell::What::Control(_)) && pl.alpha > 0.)
             .find(|pl| pl.visible().is_some_and(|v| inside(v, p)))
             .and_then(|pl| row_of(&pl.key))
     }
@@ -1601,8 +1601,8 @@ fn write_to(
 }
 
 /// The control centre's view while a detail page shows: its region ids, under the grid's.
-pub fn view() -> nk::HostView {
-    nk::HostView::new(REGIONS)
+pub fn view() -> nk::shell::HostView {
+    nk::shell::HostView::new(REGIONS)
 }
 
 #[cfg(test)]
@@ -1613,8 +1613,8 @@ mod tests {
     /// A page on a host, its pointer routed as the bar routes it.
     struct Laid {
         m: Detail,
-        host: nk::Host,
-        id: nk::ViewId,
+        host: nk::shell::Host,
+        id: nk::shell::ViewId,
         /// Where the pointer last moved: where a press lands.
         at: (f64, f64),
     }
@@ -1631,8 +1631,8 @@ mod tests {
     }
     impl Laid {
         fn new(page: &'static str, generation: u64) -> Self {
-            let mut host = nk::Host::new();
-            let id = host.add(view(), nk::Takes::Bounds);
+            let mut host = nk::shell::Host::new();
+            let id = host.add(view(), nk::shell::Takes::Bounds);
             Self {
                 m: Detail::new(page, generation),
                 host,
@@ -1786,7 +1786,7 @@ mod tests {
                 assert!(d.m.focused(d.host.view(d.id)).is_some());
                 // The wheel scrolls the list under the pointer.
                 d.motion((100., 100.));
-                assert!(d.m.scroll(d.host.view_mut(d.id), nk::ScrollBy::Steps(1.)));
+                assert!(d.m.scroll(d.host.view_mut(d.id), nk::shell::ScrollBy::Steps(1.)));
                 assert!(d.m.offset(d.host.view(d.id)) > 0.);
             }
         }
@@ -1852,7 +1852,7 @@ mod tests {
                 .iter()
                 .find(|p| p.key == key)
             {
-                Some(p) if matches!(&p.what, nk::What::Drawing(part) if matches!(part.as_ref(),nk::Part::Switch(_))) => {
+                Some(p) if matches!(&p.what, nk::shell::What::Drawing(part) if matches!(part.as_ref(),nk::shell::Part::Switch(_))) => {
                     p.progress.unwrap()
                 }
                 w => panic!("no switch: {w:?}"),

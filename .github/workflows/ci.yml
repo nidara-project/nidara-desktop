@@ -911,6 +911,18 @@ jobs:
           NK_REQUIRE_EXPORT: "1"
           NK_SETTINGS_DATA: ${{ github.workspace }}/build/settings-data
         run: cargo test --manifest-path toolkit/Cargo.toml --locked --workspace -- --nocapture
+      # What the kit promises apps (toolkit/STABILITY.md) is written in toolkit/API.txt; a change
+      # nobody meant shows here. At night only: it documents six crates.
+      - name: The kit's public API is the one written down
+        if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+        run: |
+          node scripts/kit-api.mjs --check
+          sed -i '2d' toolkit/API.txt
+          if node scripts/kit-api.mjs --check; then
+            echo "::error::the check passed with a line gone from API.txt"
+            exit 1
+          fi
+          git checkout -q toolkit/API.txt
       - name: Case table, layout timing and isolated peak RSS
         if: ${{ !cancelled() }}
         shell: bash

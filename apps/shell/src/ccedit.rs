@@ -6,7 +6,8 @@
 //! hit-test, focus, wash and paint what the editor did by hand.
 use super::*;
 use nk::prelude::*;
-use nk::{Corner, Ink, Key, Node, Padding, Role, ScrollBy, Space, Wash};
+use nk::shell::ScrollBy;
+use nk::{Corner, Ink, Key, Node, Padding, Role, Space, Wash};
 
 const SEMANTIC_BASE: u64 = 1 << 48;
 /// Where the panel's and the menu's washes start: past the detail's, the grid's and the
@@ -67,17 +68,17 @@ pub struct Editor {
     /// The panel and the size menu, two views of one host: it routes the pointer to the one
     /// under it (to the one pressed while a press lasts), and lifts the menu onto a layer of
     /// its own in Hyalo, whose pointer it routes there.
-    host: nk::Host,
-    panel_view: nk::ViewId,
-    menu_view: nk::ViewId,
+    host: nk::shell::Host,
+    panel_view: nk::shell::ViewId,
+    menu_view: nk::shell::ViewId,
     /// The menu on the panel's surface; its view is laid out `menu_shift` up and left of it
     /// (its own layer's origin in Hyalo, nothing without layers).
     menu_rect: Option<[f64; 4]>,
     menu_shift: (f64, f64),
     tokens: Option<nk::Tokens>,
     types: Option<nk::TypeScale>,
-    last: nk::Declaration,
-    menu_last: nk::Declaration,
+    last: nk::shell::Declaration,
+    menu_last: nk::shell::Declaration,
     /// A focus asked for before its control was laid out, and whether it shows its ring.
     want: Option<(Target, bool)>,
     /// The button the pointer pressed, acting on release over itself.
@@ -85,14 +86,14 @@ pub struct Editor {
 }
 impl Default for Editor {
     fn default() -> Self {
-        let mut host = nk::Host::new();
-        let mut view = nk::HostView::new(VIEW_REGIONS);
+        let mut host = nk::shell::Host::new();
+        let mut view = nk::shell::HostView::new(VIEW_REGIONS);
         // The editor places the tiles' glass; the view's panes stay where they are laid.
         view.state_mut().set_slides(false);
-        let panel_view = host.add(view, nk::Takes::Bounds);
-        let mut menu = nk::HostView::new(MENU_REGIONS);
+        let panel_view = host.add(view, nk::shell::Takes::Bounds);
+        let mut menu = nk::shell::HostView::new(MENU_REGIONS);
         menu.state_mut().set_slides(false);
-        let menu_view = host.add(menu, nk::Takes::Bounds);
+        let menu_view = host.add(menu, nk::shell::Takes::Bounds);
         host.show(menu_view, false);
         Self {
             active: false,
@@ -162,16 +163,16 @@ fn target_of(key: &Key, menu: bool, open: Option<&'static str>) -> Option<Target
 }
 
 impl Editor {
-    fn view(&self) -> &nk::ViewState {
+    fn view(&self) -> &nk::shell::ViewState {
         self.host.view(self.panel_view).state()
     }
-    fn view_mut(&mut self) -> &mut nk::ViewState {
+    fn view_mut(&mut self) -> &mut nk::shell::ViewState {
         self.host.view_mut(self.panel_view).state_mut()
     }
-    fn mview(&self) -> &nk::ViewState {
+    fn mview(&self) -> &nk::shell::ViewState {
         self.host.view(self.menu_view).state()
     }
-    fn mview_mut(&mut self) -> &mut nk::ViewState {
+    fn mview_mut(&mut self) -> &mut nk::shell::ViewState {
         self.host.view_mut(self.menu_view).state_mut()
     }
     pub(super) fn sync(
@@ -496,7 +497,7 @@ impl Editor {
     pub(super) fn lay_out(
         &mut self,
         views: (Node, Option<Node>),
-        look: nk::ComponentContext<'_>,
+        look: nk::shell::ComponentContext<'_>,
         text: &mut dyn TextBackend,
         scale: f64,
     ) {
@@ -948,10 +949,10 @@ impl Editor {
     /// The controls laid out and enabled, in the order they are laid: the panel's, then the
     /// menu's.
     fn enabled(&self) -> Vec<Target> {
-        let of = |s: &nk::ViewState, menu: bool| -> Vec<Target> {
+        let of = |s: &nk::shell::ViewState, menu: bool| -> Vec<Target> {
             s.placed()
                 .iter()
-                .filter(|n| matches!(&n.what, nk::What::Control(c) if c.enabled))
+                .filter(|n| matches!(&n.what, nk::shell::What::Control(c) if c.enabled))
                 .filter_map(|n| target_of(&n.key, menu, self.menu))
                 .collect()
         };
@@ -1083,9 +1084,9 @@ impl Editor {
         }
         // Each control of either view, as laid out.
         let mut controls: Vec<(Target, bool, bool)> = vec![];
-        let mut collect = |s: &nk::ViewState, menu: bool| {
+        let mut collect = |s: &nk::shell::ViewState, menu: bool| {
             for n in s.placed() {
-                if let nk::What::Control(c) = &n.what
+                if let nk::shell::What::Control(c) = &n.what
                     && let Some(t) = target_of(&n.key, menu, self.menu)
                     && !matches!(t, Target::Tile(_))
                 {
@@ -1205,18 +1206,18 @@ fn intersects(a: [f64; 4], b: [f64; 4]) -> bool {
     a[0] < b[0] + b[2] && a[0] + a[2] > b[0] && a[1] < b[1] + b[3] && a[1] + a[3] > b[1]
 }
 /// The innermost enabled control a view has under `p`, as it hit-tests.
-fn hit(s: &nk::ViewState, p: (f64, f64)) -> Option<Key> {
+fn hit(s: &nk::shell::ViewState, p: (f64, f64)) -> Option<Key> {
     s.placed()
         .iter()
         .rfind(|n| match &n.what {
-            nk::What::Control(c) => {
+            nk::shell::What::Control(c) => {
                 c.enabled && c.pointer && n.visible().is_some_and(|r| inside(r, p))
             }
             _ => false,
         })
         .map(|n| n.key.clone())
 }
-fn base_rect(c: &mut Canvas, p: &nk::DeclaredPane, base: Color) {
+fn base_rect(c: &mut Canvas, p: &nk::shell::DeclaredPane, base: Color) {
     if let Some(clip) = p.clip {
         c.clip(rect(clip));
     }
@@ -1233,7 +1234,7 @@ impl Editor {
     /// A frame's panes as the CC's glass. In Hyalo the badges are on the tiles' own layers.
     fn groups(
         &self,
-        frame: &nk::Declaration,
+        frame: &nk::shell::Declaration,
         tokens: &serde_json::Value,
         reduce: bool,
     ) -> Vec<Group> {
@@ -1250,7 +1251,7 @@ impl Editor {
             .filter(|p| !(self.layered && p.key.0.starts_with("e:x:")))
             .cloned()
             .collect();
-        nk::Declaration {
+        nk::shell::Declaration {
             panes,
             states: vec![],
         }

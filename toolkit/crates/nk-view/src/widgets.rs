@@ -1622,6 +1622,7 @@ impl SearchEntry {
         self
     }
     /// Gallery fixture: its part `index` (0 the entry, 1 the clear button) shown in `shown`.
+    #[doc(hidden)]
     pub fn sample_state(mut self, index: usize, shown: FixedState) -> Self {
         self.search.shown = Some((index, shown));
         self

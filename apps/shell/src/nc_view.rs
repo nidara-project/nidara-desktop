@@ -11,11 +11,9 @@ use crate::{
     notifications::Banner,
     popup::Look,
 };
-use nk::prelude::*;
-use nk::{
-    Activated, Align, Corner, HostView, Ink, Key, KeyInput, Node, Padding, Radius, ScrollBy, Space,
-    Ticked, Tokens, ViewState, Wash,
-};
+use nk::shell::prelude::*;
+use nk::shell::{HostView, KeyInput, ScrollBy, Ticked, ViewState};
+use nk::{Activated, Align, Corner, Ink, Key, Node, Padding, Radius, Space, Tokens, Wash};
 use nk_render::{Canvas, ImageFit};
 use nk_text::{Rect, TextStyle};
 use nk_wayland::{Group, MaterialRect, Pane, Shadow, Tone};
@@ -676,7 +674,7 @@ impl View {
             return nk::Placeholder::new(format!("{lead}{i}/pane"), self.card_guess).into();
         };
         let style = tokens.notification();
-        let mut card = nk::assemblies::NotificationCard::new(
+        let mut card = nk::shell::NotificationCard::new(
             format!("{lead}{i}"),
             title.clone(),
             nc::age(b.notice.time, m.now),
@@ -711,7 +709,7 @@ impl View {
         .actions(
             actions
                 .iter()
-                .map(|a| nk::assemblies::NotificationAction {
+                .map(|a| nk::shell::NotificationAction {
                     key: format!("n{i}/act/{}", a.id).into(),
                     label: a.label.clone(),
                     action: format!("act:{i}:{c}:{}", a.id),
@@ -847,7 +845,7 @@ impl View {
         self.built = self.window(view);
         for p in view.state_mut().placed() {
             let k = &p.key.0;
-            if matches!(p.what, nk::What::Pane(_))
+            if matches!(p.what, nk::shell::What::Pane(_))
                 && (k.starts_with('n') || k.starts_with('f') || k.starts_with("g:"))
             {
                 self.heights.insert(k.clone(), p.rect[3]);
@@ -1124,7 +1122,7 @@ impl View {
 pub(crate) fn artwork<'a>(
     state: &'a ViewState,
     notices: &'a [Banner],
-) -> Vec<(&'a nk::Placed, &'a str, &'a Banner, nk::Rect)> {
+) -> Vec<(&'a nk::shell::Placed, &'a str, &'a Banner, nk::Rect)> {
     state
         .placed()
         .iter()
@@ -1297,7 +1295,7 @@ mod tests {
             &mut self.m
         }
     }
-    use nk::What;
+    use nk::shell::What;
 
     fn banner(instance: u64, app: &str, time: u64, extra: serde_json::Value) -> Banner {
         let mut notice = serde_json::json!({"id": instance, "app_name": app,

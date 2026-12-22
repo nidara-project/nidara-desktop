@@ -109,7 +109,7 @@ impl Panel {
     /// appearance changed.
     pub fn lay(
         &mut self,
-        view: &mut nk::HostView,
+        view: &mut nk::shell::HostView,
         status: &Status,
         look: &mut Look,
         room: (f64, f64),
@@ -140,7 +140,7 @@ impl Panel {
     }
 
     /// Where it is.
-    pub fn bounds(&self, view: &nk::HostView) -> [f64; 4] {
+    pub fn bounds(&self, view: &nk::shell::HostView) -> [f64; 4] {
         self.page
             .as_ref()
             .map_or_else(|| view.bounds(), |d| d.panel)
@@ -149,7 +149,7 @@ impl Panel {
     /// What the press the host gave it asks at once (a slider's value), if anything.
     pub fn pressed(
         &mut self,
-        view: &mut nk::HostView,
+        view: &mut nk::shell::HostView,
         a: Option<nk::Activated>,
         status: &Status,
     ) -> Option<Act> {
@@ -161,7 +161,7 @@ impl Panel {
     /// What the release asks: a button released over itself, a slider's last value.
     pub fn released(
         &mut self,
-        view: &mut nk::HostView,
+        view: &mut nk::shell::HostView,
         a: Option<nk::Activated>,
         status: &Status,
     ) -> Option<Act> {
@@ -171,7 +171,7 @@ impl Panel {
         }
     }
     /// What a held slider asks as the pointer moves it.
-    pub fn slid(&mut self, view: &mut nk::HostView, status: &Status) -> Option<Act> {
+    pub fn slid(&mut self, view: &mut nk::shell::HostView, status: &Status) -> Option<Act> {
         match &mut self.page {
             Some(d) => d.slid(view).map(Act::Page),
             None => {
@@ -183,14 +183,14 @@ impl Panel {
     /// A key: moving between its controls, using them. `None` when it was not the panel's.
     pub fn key(
         &mut self,
-        view: &mut nk::HostView,
+        view: &mut nk::shell::HostView,
         key: &nk_wayland::Key,
         status: &Status,
     ) -> Option<Option<Act>> {
         if let Some(d) = &mut self.page {
             return Some(d.key(view, key).map(Act::Page));
         }
-        use nk::KeyInput as K;
+        use nk::shell::KeyInput as K;
         let input = match key.sym {
             0xff09 if key.shift => K::ShiftTab,
             0xff09 => K::Tab,
@@ -204,18 +204,22 @@ impl Panel {
         Some(a.and_then(|a| self.activated(view, &a, status)))
     }
     /// A page scrolls its rows; volume has nothing to scroll.
-    pub fn scroll(&mut self, view: &mut nk::HostView, by: nk::ScrollBy) -> bool {
+    pub fn scroll(&mut self, view: &mut nk::shell::HostView, by: nk::shell::ScrollBy) -> bool {
         self.page.as_mut().is_some_and(|d| d.scroll(view, by))
     }
     /// Whether something in it still moves.
-    pub fn animating(&self, view: &nk::HostView) -> bool {
+    pub fn animating(&self, view: &nk::shell::HostView) -> bool {
         match &self.page {
             Some(d) => d.animating(view),
             None => view.animating(),
         }
     }
     /// A frame of its motion; true when it must be drawn again.
-    pub fn tick(&mut self, view: &mut nk::HostView, text: &mut dyn nk_text::TextBackend) -> bool {
+    pub fn tick(
+        &mut self,
+        view: &mut nk::shell::HostView,
+        text: &mut dyn nk_text::TextBackend,
+    ) -> bool {
         match &mut self.page {
             Some(d) => d.tick(view, text),
             None => view.tick(text).is_some(),
@@ -239,7 +243,7 @@ impl Panel {
     /// (`fallback`) and the washes (D5).
     pub fn paint(
         &mut self,
-        view: &mut nk::HostView,
+        view: &mut nk::shell::HostView,
         c: &mut Canvas,
         look: &mut Look,
         glyph: &mut dyn FnMut(&str, f64) -> Option<std::sync::Arc<nk_icons::Icon>>,
@@ -258,7 +262,7 @@ impl Panel {
     /// Its glass, a `controlCenter` piece, and the washes over it.
     pub fn glass(
         &self,
-        view: &nk::HostView,
+        view: &nk::shell::HostView,
         tokens: &serde_json::Value,
         reduce_transparency: bool,
     ) -> (Vec<Group>, Vec<StateRegion>) {
@@ -298,7 +302,7 @@ impl Panel {
     /// What an activation of volume's controls asks for.
     pub fn activated(
         &self,
-        view: &nk::HostView,
+        view: &nk::shell::HostView,
         a: &nk::Activated,
         status: &Status,
     ) -> Option<Act> {
@@ -314,7 +318,7 @@ impl Panel {
     }
 
     /// Its nodes for a reader, under a panel named for it; its ids start after `PANEL`.
-    pub fn semantics(&self, view: &mut nk::HostView, look: Option<&Look>) -> nk_a11y::Tree {
+    pub fn semantics(&self, view: &mut nk::shell::HostView, look: Option<&Look>) -> nk_a11y::Tree {
         let mut root = nk_a11y::Node::new(PANEL, Role::Panel, self.name());
         let b = self.bounds(view);
         root.bounds = nk_a11y::Bounds {
@@ -336,7 +340,7 @@ impl Panel {
     }
 
     /// Whether a reader's id is one of the panel's.
-    pub fn knows(&self, view: &nk::HostView, id: NodeId) -> bool {
+    pub fn knows(&self, view: &nk::shell::HostView, id: NodeId) -> bool {
         match &self.page {
             Some(d) => id
                 .checked_sub(PANEL + ROWS)
@@ -349,7 +353,7 @@ impl Panel {
     /// what it asks for, if anything.
     pub fn request(
         &mut self,
-        view: &mut nk::HostView,
+        view: &mut nk::shell::HostView,
         id: NodeId,
         ask: Ask<'_>,
         status: &Status,
@@ -422,11 +426,11 @@ mod tests {
 
     /// The panel on a host as the bar has it, laid out with the exported tokens; None
     /// (skipped) without them.
-    fn laid(p: &Panel, s: &Status) -> Option<(nk::Host, nk::ViewId)> {
+    fn laid(p: &Panel, s: &Status) -> Option<(nk::shell::Host, nk::shell::ViewId)> {
         let tokens = crate::nc_view::exported_tokens()?;
         let types = crate::nc_view::exported_types()?;
-        let mut host = nk::Host::new();
-        let id = host.add(nk::HostView::new(REGIONS), nk::Takes::Bounds);
+        let mut host = nk::shell::Host::new();
+        let id = host.add(nk::shell::HostView::new(REGIONS), nk::shell::Takes::Bounds);
         host.view_mut(id).set_style(tokens, types, false);
         let mut text =
             nk_text::ParleyBackend::new(Arc::new(nk_text::FontSet::discover_required().ok()?))
@@ -439,7 +443,7 @@ mod tests {
         Some((host, id))
     }
 
-    fn centre(host: &nk::Host, id: nk::ViewId, key: &str) -> (f64, f64) {
+    fn centre(host: &nk::shell::Host, id: nk::shell::ViewId, key: &str) -> (f64, f64) {
         let r = host
             .view(id)
             .state()
@@ -517,7 +521,7 @@ mod tests {
                     "strength": 90}]}]}),
         )));
         let mut p = Panel::new(Which::Wifi, (1500., 44.), 3);
-        let mut view = nk::HostView::new(REGIONS);
+        let mut view = nk::shell::HostView::new(REGIONS);
         let d = p.page.as_mut().expect("Wi-Fi holds its page");
         assert!(d.alone, "nothing to go back to");
         d.refresh(&mut view, &s, [1300., 44., 396., 0.], None);
