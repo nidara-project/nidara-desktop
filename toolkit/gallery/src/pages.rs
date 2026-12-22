@@ -639,11 +639,11 @@ fn window(m: &Model, t: &TypeScale, k: &Measures) -> Vec<Node> {
             .placeholder("Search"),
         )
         .entries([
-            entry("home", "Home", "nd-user-home", chosen == "home"),
+            entry("home", "Home", "nd-home", chosen == "home"),
             entry(
                 "recent",
                 "Recent",
-                "nd-document-open-recent",
+                "nd-preferences-system-time",
                 chosen == "recent",
             ),
         ])
@@ -651,19 +651,14 @@ fn window(m: &Model, t: &TypeScale, k: &Measures) -> Vec<Node> {
             "Folders",
             t.style(Type::Caption, Weight::Medium),
             [
-                entry(
-                    "documents",
-                    "Documents",
-                    "nd-folder-documents",
-                    chosen == "documents",
-                ),
+                entry("documents", "Documents", "nd-folder", chosen == "documents"),
                 entry(
                     "pictures",
                     "Pictures",
-                    "nd-folder-pictures",
+                    "nd-preferences-desktop-wallpaper",
                     chosen == "pictures",
                 ),
-                entry("music", "Music", "nd-folder-music", chosen == "music"),
+                entry("music", "Music", "nd-audio-x-generic", chosen == "music"),
             ],
         );
     vec![
@@ -5024,4 +5019,23 @@ fn arrangement(model: &Model, types: &TypeScale) -> Vec<Node> {
         items,
         types.style(Type::Body, Weight::Regular),
     )]
+}
+
+/// An icon asked for by a name the theme lacks draws nothing, and only the log says so.
+#[cfg(test)]
+#[test]
+fn every_icon_of_the_gallery_exists() {
+    let icons =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara/scalable");
+    let known: Vec<String> = std::fs::read_dir(icons)
+        .unwrap()
+        .flat_map(|d| std::fs::read_dir(d.unwrap().path()).unwrap())
+        .map(|f| f.unwrap().file_name().into_string().unwrap())
+        .collect();
+    for name in include_str!("pages.rs")
+        .split('"')
+        .filter(|s| s.len() > 3 && s.starts_with("nd-") && !s.contains(['{', ' ']))
+    {
+        assert!(known.contains(&format!("{name}-symbolic.svg")), "{name}");
+    }
 }

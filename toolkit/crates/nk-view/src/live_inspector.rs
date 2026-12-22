@@ -2,7 +2,8 @@
 //! The live inspector: points at a component inside a running window and writes down what it
 //! is (VIEW.md, "The live inspector"). Only in a build with the `visual-inspector` feature,
 //! and only while `NK_INSPECT_LIVE` names a directory. It writes geometry, keys and roles,
-//! never the text, value or name of a control.
+//! never the text, value or name of a control: only the note
+//! the person types for each mark.
 use super::ViewState;
 use crate::What;
 use nk_render::{Canvas, Color};
@@ -18,6 +19,8 @@ thread_local! {
     /// One switch and one count for every view of the program: its band, page and popovers.
     static PICKING: Cell<bool> = const { Cell::new(false) };
     static COUNT: Cell<u32> = const { Cell::new(0) };
+    /// The mark being noted, and what was typed for it so far.
+    static NOTE: RefCell<Option<(u32, String)>> = const { RefCell::new(None) };
 }
 
 fn directory() -> Option<&'static PathBuf> {
@@ -51,6 +54,10 @@ fn write(record: &Value) {
     }
 }
 
+fn end_note() {
+    NOTE.set(None);
+}
+
 impl ViewState {
     pub(super) fn inspecting(&self) -> bool {
         directory().is_some() && PICKING.get()
@@ -64,22 +71,68 @@ impl ViewState {
 
     /// Whether the key was the inspector's.
     pub(super) fn inspector_key(&mut self, key: &nk_wayland::Key) -> bool {
-        if directory().is_none() || key.sym != TOGGLE {
+        if directory().is_none() {
             return false;
         }
-        PICKING.set(!PICKING.get());
+        if key.sym == TOGGLE {
+            end_note();
+            PICKING.set(!PICKING.get());
+            return true;
+        }
+        // While pointing, the keyboard writes the last mark's note.
+        if !PICKING.get() {
+            return false;
+        }
+        match key.sym {
+            // Return, KP_Enter, Escape
+            0xff0d | 0xff8d | 0xff1b => end_note(),
+            0xff08 => self.inspector_note(|text| {
+                text.pop();
+            }),
+            _ if !key.ctrl && !key.alt => self.inspector_type(&key.text),
+            _ => {}
+        }
         true
+    }
+
+    /// Text for the note, typed or from the input method.
+    pub(super) fn inspector_type(&mut self, text: &str) {
+        let text: String = text.chars().filter(|c| !c.is_control()).collect();
+        self.inspector_note(|note| note.push_str(&text));
+    }
+
+    fn inspector_note(&mut self, edit: impl FnOnce(&mut String)) {
+        let Some((number, said)) = NOTE.with_borrow_mut(|note| {
+            let (number, text) = note.as_mut()?;
+            edit(text);
+            // Written as it is typed: the last one for a mark is what it says.
+            write(&json!({ "note": number, "text": text.trim() }));
+            Some((*number, format!("{number}: {text}")))
+        }) else {
+            return;
+        };
+        let label = self.inspector_label(&said);
+        let mark = self.inspector.marks.iter_mut().find(|m| m.number == number);
+        if let Some(mark) = mark {
+            mark.label = label;
+        }
     }
 
     /// The innermost thing shown under the pointer.
     fn pointed(&self) -> Option<usize> {
         let at = self.pointer?;
-        (0..self.placed.len()).rev().find(|&i| {
+        let i = (0..self.placed.len()).rev().find(|&i| {
             let p = &self.placed[i];
             !matches!(p.what, What::Spacer)
                 && p.alpha > 0.
                 && self.shown(i)
                 && p.visible().is_some_and(|r| super::inside(r, at))
+        })?;
+        // A control's own empty layout is the control.
+        let p = &self.placed[i];
+        Some(match (&p.what, p.control) {
+            (What::Stack, Some(owner)) => owner,
+            _ => i,
         })
     }
 
@@ -117,6 +170,7 @@ impl ViewState {
     /// Writes down what the pointer is on, and numbers it on the window.
     pub(super) fn inspector_mark(&mut self) {
         let Some(i) = self.pointed() else { return };
+        end_note();
         let number = COUNT.get() + 1;
         COUNT.set(number);
         let chain: Vec<Value> =
@@ -128,7 +182,8 @@ impl ViewState {
             "is": self.describe(i), "inside": chain, "geometry": self.inspection_geometry(),
         }));
         let key = self.placed[i].key.clone();
-        let label = self.inspector_label(&number.to_string());
+        NOTE.set(Some((number, String::new())));
+        let label = self.inspector_label(&format!("{number}: …"));
         self.inspector.marks.push(Mark { number, key, label });
     }
 
@@ -184,18 +239,6 @@ impl ViewState {
             let white = Color::new([1., 1., 1., 1.]);
             let _ = canvas.layout(label, (x as f32 + 6., y as f32 + 2.), white);
         };
-        let red = Color::new([0.85, 0.1, 0.2, 1.]);
-        for mark in &self.inspector.marks {
-            debug_assert!(mark.number > 0);
-            if let Some(i) = self.index(&mark.key).filter(|&i| part(i) && self.shown(i))
-                && let Some(r) = self.placed[i].visible()
-            {
-                canvas.rounded_ring(super::rect(&r), 2., 1., red);
-                if let Some(label) = &mark.label {
-                    tag(canvas, label, r, red);
-                }
-            }
-        }
         if self.inspecting()
             && let Some(i) = self.pointed().filter(|&i| part(i))
         {
@@ -205,6 +248,17 @@ impl ViewState {
             let said = format!("{} {:.0} × {:.0}", self.component_name(i), r[2], r[3]);
             if let Some(label) = self.inspector_label(&said) {
                 tag(canvas, &label, r, magenta);
+            }
+        }
+        let red = Color::new([0.85, 0.1, 0.2, 1.]);
+        for mark in &self.inspector.marks {
+            if let Some(i) = self.index(&mark.key).filter(|&i| part(i) && self.shown(i))
+                && let Some(r) = self.placed[i].visible()
+            {
+                canvas.rounded_ring(super::rect(&r), 2., 1., red);
+                if let Some(label) = &mark.label {
+                    tag(canvas, label, r, red);
+                }
             }
         }
     }

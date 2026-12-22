@@ -1375,6 +1375,11 @@ impl ViewState {
         }
     }
     pub fn ime(&mut self, batch: &nk_wayland::ImeBatch) -> Option<Activated> {
+        #[cfg(feature = "visual-inspector")]
+        if self.inspecting() {
+            self.inspector_type(batch.commit.as_deref().unwrap_or_default());
+            return None;
+        }
         self.wake_caret();
         let i = self
             .focus

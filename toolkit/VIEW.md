@@ -3218,10 +3218,12 @@ it says who. Text over a fill of its own uses `Ink::OnColor`, white in either mo
 A program built with `--features visual-inspector` and started through
 `scripts/dev/inspect-live [gallery|installer|settings]` can be inspected in the person's own
 session. F12 turns pointing on: the innermost thing under the pointer is outlined with its
-component and size, and a click numbers it instead of activating it. Each mark goes to
+component and size, and a click numbers it instead of activating it. What is typed next is that
+mark's note, until Enter or another mark. Each mark goes to
 `marks.jsonl` in the local directory the script prints, with its key, its rect, what holds it
 and the view's geometry. A press in a text field also writes where the pointer was and where
-the cursor landed. No text, value or name of a control is written. A build without the feature
+the cursor landed. No text, value or name of a control is written, only
+those notes. A build without the feature
 has none of it. `ViewState` does it, so a window, its band and its popovers all have it; an open
 menu, which takes the pointer itself, does not. The private inspector
 (`scripts/dev/visual-inspector/README.md`) stays the automatic one.
