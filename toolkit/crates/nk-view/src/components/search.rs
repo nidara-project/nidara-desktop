@@ -191,7 +191,8 @@ pub(super) fn round_wash_paint(cx: &mut Paint<'_>) {
         return;
     }
     let r = round_wash(&cx.read);
-    let fill = cx.ink(cx.look.tokens.button.hover);
+    let b = &cx.look.tokens.button;
+    let fill = cx.ink(if i.pressed { b.pressed } else { b.hover });
     cx.canvas.rounded_rect(rect(&r), r[3] / 2., fill);
 }
 /// Where the wash was placed.

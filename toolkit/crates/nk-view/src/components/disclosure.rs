@@ -51,6 +51,10 @@ impl Disclosure {
         cx.effects.value = Some(Value::Bool(expanded));
     }
 }
+/// How much ink its wash has: twice the hover's while pressed, as a tab's close button.
+fn wash_share(t: &crate::DisclosureStyle, i: Interaction) -> f64 {
+    t.hover_opacity * if i.pressed { 2. } else { 1. }
+}
 impl Component for Disclosure {
     fn press_behavior(&self) -> Option<Press> {
         Some(Press)
@@ -129,7 +133,7 @@ impl Component for Disclosure {
         }
         let t = &cx.look.tokens.disclosure;
         let ink = cx.look.tokens.look.primary;
-        super::menu_row::filled(1, ink.with_alpha(t.hover_opacity as f32))
+        super::menu_row::filled(1, ink.with_alpha(wash_share(t, i) as f32))
     }
     fn corner(&self) -> Corner {
         Corner::Token(crate::Radius::Sm)
@@ -153,7 +157,7 @@ impl Component for Disclosure {
             cx.canvas.rounded_rect(
                 rect(&r),
                 cx.look.tokens.radii.px(crate::Radius::Sm),
-                cx.ink(ink.with_alpha(t.hover_opacity as f32)),
+                cx.ink(ink.with_alpha(wash_share(t, cx.interaction) as f32)),
             );
         }
         let Some(slot) = cx.read.part("chevron") else {

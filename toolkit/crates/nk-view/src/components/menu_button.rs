@@ -66,6 +66,16 @@ impl Component for MenuButton {
     fn corner(&self) -> Corner {
         Corner::Pill
     }
+    /// The hover and press of any icon button: Hyalo's on glass, painted off it.
+    fn glass(&self, cx: &Read<'_>) -> Glass {
+        let washes = &cx.look.tokens.washes;
+        super::button::answer(cx, washes.hover, washes.press)
+    }
+    fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
+        if phase == PaintPhase::Under {
+            super::surface::paint_wash(cx);
+        }
+    }
     fn state(&self) -> Option<Box<dyn Any>> {
         Some(Box::<State>::default())
     }

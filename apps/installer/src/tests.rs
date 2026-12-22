@@ -420,9 +420,9 @@ fn the_language_answers_until_the_person_does() {
     assert_eq!(KEYBOARDS[m.keyboard].code, "pt");
 }
 
-/// The focus rules (`nk::audit`) on every control of every step, plain and encrypted.
+/// The focus and pointer rules (`nk::audit`) on every control of every step, plain and encrypted.
 #[test]
-fn every_control_of_every_step_keeps_the_focus_rules() {
+fn every_control_of_every_step_keeps_the_rules() {
     let root = std::env::var_os("NK_SETTINGS_DATA").map_or_else(
         || std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../build/settings-data"),
         std::path::PathBuf::from,
@@ -465,9 +465,11 @@ fn every_control_of_every_step_keeps_the_focus_rules() {
             }
         }
         let tree = super::pages::content(&look, &m, &mark);
-        let found = nk::audit::focus(&tree, 800., &look.tokens, &look.types, &mut text);
-        clicked += found.clicked;
-        broken.extend(found.broken.into_iter().map(|b| format!("{step:?}: {b}")));
+        for rules in [nk::audit::focus, nk::audit::pointer] {
+            let found = rules(&tree, 800., &look.tokens, &look.types, &mut text);
+            clicked += found.clicked;
+            broken.extend(found.broken.into_iter().map(|b| format!("{step:?}: {b}")));
+        }
         m.act("next", None, now);
     }
     assert!(clicked > 20, "{clicked} clicked");

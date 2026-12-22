@@ -117,6 +117,8 @@ impl From<nk_wayland::ScrollAmount> for ScrollBy {
 /// What of a page Page Up and Page Down move, and a wheel detent's step: the viewport's
 /// height to this power. Both are GTK's (`GtkViewport`, `GtkScrolledWindow`), which the TS
 /// shell scrolled with.
+/// The least side a control takes a click over, whatever it draws (VIEW.md §13.4).
+const TARGET: f64 = 24.;
 const PAGE: f64 = 0.9;
 const STEP_POWER: f64 = 2. / 3.;
 
@@ -1695,14 +1697,26 @@ impl ViewState {
         if self.on_bar(pt).is_some() {
             return None;
         }
-        self.controls()
-            .filter(|&i| {
-                self.enabled(i)
-                    && self.control(i).pointer
-                    && self.shown(i)
-                    && self.placed[i].visible().is_some_and(|r| inside(r, pt))
-            })
-            .last()
+        let live = |i: &usize| self.enabled(*i) && self.control(*i).pointer && self.shown(*i);
+        let drawn = |i: &usize| self.placed[*i].visible().is_some_and(|r| inside(r, pt));
+        let exact = self.controls().filter(live).filter(drawn).last();
+        // Smaller than `TARGET`, a control takes a click a little around it: what lies there
+        // and is no control, or the control it is in, gives way.
+        let off = |i: usize| {
+            let r = self.placed[i].visible()?;
+            let far = |p: f64, at: f64, size: f64| (p - at - size / 2.).abs();
+            let (x, y) = (far(pt.0, r[0], r[2]), far(pt.1, r[1], r[3]));
+            let near = x <= (r[2] / 2.).max(TARGET / 2.) && y <= (r[3] / 2.).max(TARGET / 2.);
+            let cut = self.placed[i].clip.is_some_and(|c| !inside(c, pt));
+            (near && !cut).then_some((x - r[2] / 2.).max(0.) + (y - r[3] / 2.).max(0.))
+        };
+        let around = self
+            .controls()
+            .filter(live)
+            .filter(|&i| exact.is_none_or(|e| i != e && self.under(i, e)))
+            .filter_map(|i| Some((i, off(i)?)))
+            .min_by(|a, b| a.1.total_cmp(&b.1));
+        around.map(|(i, _)| i).or(exact)
     }
 
     /// What `audit` clicks: every control the pointer reaches at its middle, and where. A
@@ -1714,6 +1728,35 @@ impl ViewState {
                 let r = self.placed[i].visible()?;
                 let at = (r[0] + r[2] / 2., r[1] + r[3] / 2.);
                 (self.hit(at) == Some(i)).then(|| (self.placed[i].key.clone(), at))
+            })
+            .collect()
+    }
+    /// Every live control the pointer would reach at its middle, disabled ones included.
+    pub(crate) fn audit_controls(&self) -> Vec<crate::audit::Tried> {
+        self.controls()
+            .filter(|&i| self.control(i).shown.is_none() && self.control(i).pointer)
+            .filter(|&i| self.control(i).revealed_with.is_none())
+            .filter_map(|i| {
+                let rect = self.placed[i].visible()?;
+                let at = (rect[0] + rect[2] / 2., rect[1] + rect[3] / 2.);
+                let enabled = self.enabled(i);
+                if enabled && self.hit(at) != Some(i) {
+                    return None;
+                }
+                let part = self.placed[i].part()?.component();
+                let reach = TARGET / 2. - 0.1;
+                let takes = |dx: f64, dy: f64| self.hit((at.0 + dx, at.1 + dy)).is_some();
+                let roomy = takes(-reach, 0.) && takes(reach, 0.) && takes(0., -reach);
+                Some(crate::audit::Tried {
+                    key: self.placed[i].key.clone(),
+                    rect,
+                    at,
+                    enabled,
+                    roomy: roomy && takes(0., reach),
+                    presses: part.press_behavior().is_some(),
+                    on_press: part.activates_on_press(),
+                    selected: part.selected(),
+                })
             })
             .collect()
     }

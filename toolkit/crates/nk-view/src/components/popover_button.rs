@@ -52,13 +52,18 @@ impl Component for PopoverButton {
     }
     fn glass(&self, cx: &Read<'_>) -> Glass {
         if self.label.is_none() {
-            return Glass::default();
+            let washes = &cx.look.tokens.washes;
+            return super::button::answer(cx, washes.hover, washes.press);
         }
         super::dropdown::trigger_glass(cx)
     }
     fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
-        if phase == PaintPhase::Under && self.label.is_some() {
-            super::dropdown::trigger_fill(cx);
+        if phase != PaintPhase::Under {
+            return;
+        }
+        match self.label {
+            Some(_) => super::dropdown::trigger_fill(cx),
+            None => super::surface::paint_wash(cx),
         }
     }
     fn corner(&self) -> Corner {

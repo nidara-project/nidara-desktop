@@ -1363,11 +1363,11 @@ fn the_search_shows_what_matches_here_and_a_result_opens_its_page() {
     assert_ne!(m.page(&host, &f.session, &e).unwrap().title, results);
 }
 
-/// The focus rules (`nk::audit`) on every control of the pages. `NK_SETTINGS_SCHEMA` names a
+/// The focus and pointer rules (`nk::audit`) on every control of the pages. `NK_SETTINGS_SCHEMA` names a
 /// saved `nidara-ipc describeConfig` to try every page of the manifest with it; without it, the
 /// fixture's page has one of each kind of control.
 #[test]
-fn every_control_of_every_page_keeps_the_focus_rules() {
+fn every_control_of_every_page_keeps_the_rules() {
     let (mut f, fixture_exports, mut m) = fixture(false);
     let mut e = fixture_exports;
     if let Some(path) = std::env::var_os("NK_SETTINGS_SCHEMA") {
@@ -1430,9 +1430,11 @@ fn every_control_of_every_page_keeps_the_focus_rules() {
                 continue;
             }
         };
-        let found = nk::audit::focus(&content, 800., &look.tokens, &look.types, &mut text);
-        clicked += found.clicked;
-        broken.extend(found.broken.into_iter().map(|b| format!("{id}: {b}")));
+        for rules in [nk::audit::focus, nk::audit::pointer] {
+            let found = rules(&content, 800., &look.tokens, &look.types, &mut text);
+            clicked += found.clicked;
+            broken.extend(found.broken.into_iter().map(|b| format!("{id}: {b}")));
+        }
     }
     eprintln!("{clicked} clicked; not shown here: {failed:?}");
     assert!(clicked > 4, "{clicked} clicked");

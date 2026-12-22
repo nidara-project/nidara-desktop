@@ -46,12 +46,16 @@ impl Surface {
         }
     }
     pub fn under(&self, cx: &mut Paint<'_>) {
-        if let Some((r, radius, w)) = cx.wash {
-            cx.canvas.clip(rect(&cx.visible));
-            cx.canvas
-                .rounded_rect(rect(&r), radius, cx.ink(Color::new(w.map(|v| v as f32))));
-            cx.canvas.pop_clip();
-        }
+        paint_wash(cx);
+    }
+}
+/// Off glass, the wash the control asked of it.
+pub(super) fn paint_wash(cx: &mut Paint<'_>) {
+    if let Some((r, radius, w)) = cx.wash {
+        cx.canvas.clip(rect(&cx.visible));
+        cx.canvas
+            .rounded_rect(rect(&r), radius, cx.ink(Color::new(w.map(|v| v as f32))));
+        cx.canvas.pop_clip();
     }
 }
 impl Component for Surface {

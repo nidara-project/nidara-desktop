@@ -4702,9 +4702,11 @@ mod tests {
         }
     }
 
-    /// The focus rules (`nk::audit`) on every control of every page, clicked and tabbed to.
-    #[test]
-    fn every_control_of_every_page_keeps_the_focus_rules() {
+    /// Every page, laid out in the kit's look, for `nk::audit` to try.
+    fn try_every_page(
+        rules: impl Fn(&Node, &nk::WindowStyle, &mut nk_text::ParleyBackend) -> nk::audit::Findings
+        + Sync,
+    ) -> (usize, usize) {
         let root = std::env::var_os("NK_SETTINGS_DATA").map_or_else(
             || {
                 std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -4728,11 +4730,8 @@ mod tests {
         )
         .unwrap();
         let cat = Catalogue::load().unwrap();
-        let fonts = nk_text::FontSet::discover_required().unwrap();
-        let mut text = nk_text::ParleyBackend::new(std::sync::Arc::new(fonts)).unwrap();
-        let mut broken = vec![];
-        let (mut clicked, mut tabbed) = (0, 0);
-        for (i, (id, _, _)) in PAGES.iter().enumerate() {
+        let fonts = std::sync::Arc::new(nk_text::FontSet::discover_required().unwrap());
+        let try_page = |i: usize, text: &mut nk_text::ParleyBackend| {
             let m = Model {
                 page: i,
                 open: true,
@@ -4759,24 +4758,53 @@ mod tests {
                     folders_window: Some((0., 400.)),
                 },
             );
-            let found = nk::audit::focus(&v.content, 800., &look.tokens, &look.types, &mut text);
-            clicked += found.clicked;
-            tabbed += found.tabbed;
-            // A control area draws nothing: what lies under it shows the focus, and this sample's
-            // drawing is fixed.
-            let fixed = |b: &String| b.starts_with("nothing shows") && b.contains("chooser/marks/");
-            let found = found.broken.into_iter().filter(|b| !fixed(b));
-            broken.extend(found.map(|b| format!("{id}: {b}")));
-        }
+            rules(&v.content, &look, text)
+        };
+        // The pages are independent: a few at a time.
+        let next = std::sync::atomic::AtomicUsize::new(0);
+        let work = || {
+            let mut text = nk_text::ParleyBackend::new(fonts.clone()).unwrap();
+            let (mut clicked, mut tabbed, mut broken) = (0, 0, vec![]);
+            loop {
+                let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                let Some((id, _, _)) = PAGES.get(i) else {
+                    return (clicked, tabbed, broken);
+                };
+                let found = try_page(i, &mut text);
+                clicked += found.clicked;
+                tabbed += found.tabbed;
+                // A control area draws nothing: what lies under it shows its states, and this
+                // sample's drawing is fixed.
+                let fixed = |b: &String| b.contains("chooser/marks/") && b.contains("show");
+                let found = found.broken.into_iter().filter(|b| !fixed(b));
+                broken.extend(found.map(|b| format!("{id}: {b}")));
+            }
+        };
+        let done: Vec<(usize, usize, Vec<String>)> = std::thread::scope(|scope| {
+            let threads: Vec<_> = (0..4).map(|_| scope.spawn(work)).collect();
+            threads.into_iter().map(|t| t.join().unwrap()).collect()
+        });
+        let broken: Vec<_> = done.iter().flat_map(|d| d.2.clone()).collect();
+        assert!(broken.is_empty(), "{}", broken.join("\n"));
+        (
+            done.iter().map(|d| d.0).sum(),
+            done.iter().map(|d| d.1).sum(),
+        )
+    }
+    #[test]
+    fn every_control_of_every_page_keeps_the_focus_rules() {
+        let (clicked, tabbed) =
+            try_every_page(|v, l, t| nk::audit::focus(v, 800., &l.tokens, &l.types, t));
         assert!(
             clicked > 200 && tabbed > 200,
             "{clicked} clicked, {tabbed} tabbed"
         );
-        assert!(
-            broken.is_empty(),
-            "{clicked} clicked, {tabbed} tabbed\n{}",
-            broken.join("\n")
-        );
+    }
+    #[test]
+    fn every_control_of_every_page_keeps_the_pointer_rules() {
+        let (clicked, _) =
+            try_every_page(|v, l, t| nk::audit::pointer(v, 800., &l.tokens, &l.types, t));
+        assert!(clicked > 300, "{clicked} clicked");
     }
 
     #[test]

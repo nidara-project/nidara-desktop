@@ -1404,10 +1404,14 @@ decides the rest. Each component has three layers, kept apart:
    gives it back to the field); a key never hides it; and every stop of Tab shows
    something: the ring, or the fill of a menu's row. Only a reader's request goes through
    `ViewState::request`; a component asks with `HostRequest::Focus`, which keeps the
-   indicator as it is. `nk::audit::focus` clicks, tabs to and presses Enter on every control
-   of a page and reports what breaks this. The gallery, the installer and Settings run it
-   in their tests (`every_control_of_every_*_keeps_the_focus_rules`); a new page is covered
-   by being in one of them. `NK_SETTINGS_SCHEMA` (a saved `nidara-ipc describeConfig`)
+   indicator as it is.
+
+   **These rules are tried, not eyed.** `nk::audit::focus` clicks, tabs to and presses Enter
+   on every control of a page; `nk::audit::pointer` tries rules 2, 3, 5 and 8: hover shows,
+   press shows and differs from it, release acts, leaving first does not, the control goes
+   back to rest, a disabled one answers nothing, and a click 12 px off the middle finds a
+   control. Both report what breaks. The gallery, the installer and Settings run them in
+   their tests (`every_control_of_every_*`); a new page is covered by being in one of them. `NK_SETTINGS_SCHEMA` (a saved `nidara-ipc describeConfig`)
    makes the Settings test try every page of the manifest.
 
    **One focus ring (#1103 step 5b).** The view paints it after all component content
@@ -1441,7 +1445,9 @@ decides the rest. Each component has three layers, kept apart:
    under the pointer in a menu (the exception already in force).
 7. **Cursor**: the arrow everywhere; the I-beam over editable text; resize arrows over dividers;
    the hand only over a link.
-8. **Target**: at least 24 × 24 px takes a click, whatever is drawn (WCAG 2.2, 2.5.8).
+8. **Target**: at least 24 × 24 px takes a click, whatever is drawn (WCAG 2.2, 2.5.8). The
+   view gives it (`ViewState::hit`): around a smaller control, what is no control, or the
+   control it lies in, gives way; a component never pads itself for it.
 9. **Keys**: Space activates the focused control; Enter the default button; Escape closes what
    lies on top (a menu, a popover, a dialog, a sidebar over the page) and gives focus back to
    what opened it.
