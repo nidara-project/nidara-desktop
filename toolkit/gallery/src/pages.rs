@@ -436,27 +436,24 @@ fn elsewhere(id: &str, cat: &Catalogue, t: &TypeScale) -> Option<Node> {
 
 /// One labelled section, as Settings' groups: the caption over a card on the window's
 /// background (not glass: glass is for what lies over content), holding what it shows.
-pub(crate) fn section(key: &str, caption: &str, t: &TypeScale, child: Node) -> Node {
-    nk::Column::new(
-        format!("s/{key}"),
-        vec![
-            nk::Label::new(
-                format!("s/{key}/cap"),
-                caption,
-                t.style(Type::Caption, Weight::Semibold),
-            )
-            .ink(Ink::Secondary)
+pub(crate) fn section(key: &str, caption: &str, _: &TypeScale, child: Node) -> Node {
+    rows_section(
+        key,
+        caption,
+        nk::Column::new(format!("s/{key}/col"), vec![child])
+            .padding(Padding::all(Space::S4))
             .into(),
-            nk::Group::new(
-                format!("s/{key}/card"),
-                nk::Column::new(format!("s/{key}/col"), vec![child])
-                    .padding(Padding::all(Space::S4)),
-            )
-            .into(),
-        ],
     )
-    .gap(Space::S2)
     .into()
+}
+
+/// A section whose rows reach the edges of its card, as an app's do.
+fn rows_section(key: &str, caption: &str, rows: Node) -> nk::Section {
+    nk::Section::new(
+        format!("s/{key}"),
+        caption,
+        nk::Group::new(format!("s/{key}/card"), rows),
+    )
 }
 
 /// A section holding samples one under the other.
@@ -1024,7 +1021,6 @@ fn setting(key: impl Into<nk::Key>, title: &str, subtitle: Option<&str>) -> nk::
 }
 
 fn rows(m: &Model, t: &TypeScale) -> Vec<Node> {
-    let chevron = |k: &str| nk::Image::new(format!("{k}/chevron"), "nd-pan-end", 16.);
     let plain = nk::Column::new(
         "rw/plain",
         vec![
@@ -1035,6 +1031,9 @@ fn rows(m: &Model, t: &TypeScale) -> Vec<Node> {
                 Some("What the setting does, in a word or two"),
             )
             .into(),
+            setting("rw/p/icon", "Starting with an icon", None)
+                .leading(nk::Image::new("rw/p/icon/glyph", "nd-globe", 20.))
+                .into(),
             setting(
                 "rw/p/switch",
                 "Ending in a switch",
@@ -1058,7 +1057,7 @@ fn rows(m: &Model, t: &TypeScale) -> Vec<Node> {
     );
     let activatable = |k: &str, label: &str, f: &dyn Fn(nk::ListRow) -> nk::ListRow| -> Node {
         f(setting(format!("rw/a/{k}"), label, None)
-            .trailing(chevron(&format!("rw/a/{k}")))
+            .chevron()
             .action("noop"))
         .into()
     };
@@ -1066,6 +1065,9 @@ fn rows(m: &Model, t: &TypeScale) -> Vec<Node> {
         "rw/act",
         vec![
             activatable("rest", "Rest", &|n| n),
+            activatable("value", "With what it holds now", &|n| {
+                n.trailing(nk::Badge::new("rw/a/value/badge", "Automatic"))
+            }),
             activatable("hover", "Hover", &|n| n.shown(FixedState::Hover)),
             activatable("press", "Pressed", &|n| n.shown(FixedState::Press)),
             activatable("focus", "Focus", &|n| n.shown(FixedState::Focus)),
@@ -1076,7 +1078,7 @@ fn rows(m: &Model, t: &TypeScale) -> Vec<Node> {
         "rw/live",
         vec![
             setting("rw/live/open", "Displays", Some("Opens its page"))
-                .trailing(chevron("rw/live/open"))
+                .chevron()
                 .action("row-open")
                 .into(),
             setting("rw/live/flip", "Bluetooth", Some("The whole row flips it"))
@@ -1085,65 +1087,96 @@ fn rows(m: &Model, t: &TypeScale) -> Vec<Node> {
                 .role(Role::Toggle)
                 .marked(m.row_on)
                 .into(),
-            nk::Label::new(
-                "rw/live/said",
-                format!(
-                    "Try it: opened {} times, Bluetooth {}",
-                    m.opened,
-                    if m.row_on { "on" } else { "off" }
-                ),
-                t.style(Type::Small, Weight::Regular),
-            )
-            .ink(Ink::Secondary)
-            .into(),
         ],
     );
-    let section = |key: &str, caption: &str, t: &TypeScale, child: Node| {
-        nk::Section::new(
-            format!("s/{key}"),
-            nk::Label::new(
-                format!("s/{key}/cap"),
-                caption,
-                t.style(Type::Caption, Weight::Semibold),
-            )
-            .ink(Ink::Secondary),
-            nk::Group::new(format!("s/{key}/card"), child),
+    let said = format!(
+        "Opened {} times, Bluetooth {}",
+        m.opened,
+        if m.row_on { "on" } else { "off" }
+    );
+    let profiles = |key: &str, action: &str, chosen: usize| {
+        nk::ListBox::new(
+            key,
+            "Power profile",
+            action,
+            vec![
+                nk::ListBoxOption::new("Performance")
+                    .icon("nd-power-profile-performance")
+                    .enabled(false),
+                nk::ListBoxOption::new("Balanced").icon("nd-power-profile-balanced"),
+                nk::ListBoxOption::new("Power Saver").icon("nd-power-profile-power-saver"),
+            ],
         )
-        .into()
+        .selected(Some(chosen))
     };
     vec![
-        section(
+        rows_section(
             "rw-plain",
             "Not activatable (the default): only its control responds",
-            t,
             plain.into(),
-        ),
-        section(
+        )
+        .into(),
+        rows_section(
             "rw-act",
-            "Activatable (the app's choice): the whole row responds, painted by the kit",
-            t,
+            "Activatable (the app's choice): the whole row responds",
             states.into(),
-        ),
-        section("rw-live", "Try it", t, live.into()),
-        section(
-            "rw-profiles",
-            "Power profile (an option this machine lacks is shown, and skipped)",
-            t,
-            nk::ListBox::new(
-                "rw/profiles",
-                "Power profile",
-                "profile-select",
-                vec![
-                    nk::ListBoxOption::new("Performance")
-                        .icon("nd-power-profile-performance")
-                        .enabled(false),
-                    nk::ListBoxOption::new("Balanced").icon("nd-power-profile-balanced"),
-                    nk::ListBoxOption::new("Power Saver").icon("nd-power-profile-power-saver"),
-                ],
-            )
-            .selected(Some(m.profile))
+        )
+        .into(),
+        rows_section("rw-live", "Try it", live.into())
+            .footer(said)
             .into(),
-        ),
+        rows_section(
+            "rw-profiles",
+            "A short list to choose one from",
+            profiles("rw/profiles", "profile-select", m.profile).into(),
+        )
+        .footer("An option this machine lacks is shown, and skipped.")
+        .into(),
+        rows_section(
+            "rw-profiles-off",
+            "The whole list disabled",
+            profiles("rw/profiles-off", "noop", 1).enabled(false).into(),
+        )
+        .footer_ink("A section's note can warn.", Ink::Warning)
+        .into(),
+        on_glass("rw", t, |key| {
+            vec![
+                nk::Column::new(
+                    key("rows"),
+                    vec![
+                        setting(key("open"), "Opens a page", None)
+                            .chevron()
+                            .action("noop")
+                            .into(),
+                        setting(key("hover"), "Hover", None)
+                            .chevron()
+                            .action("noop")
+                            .shown(FixedState::Hover)
+                            .into(),
+                    ],
+                )
+                .width(260.)
+                .into(),
+                nk::Column::new(
+                    key("choice"),
+                    vec![
+                        nk::ListBox::new(
+                            key("list"),
+                            "Size",
+                            "noop",
+                            vec![
+                                nk::ListBoxOption::new("Small"),
+                                nk::ListBoxOption::new("Large"),
+                            ],
+                        )
+                        .selected(Some(0))
+                        .into(),
+                    ],
+                )
+                .width(200.)
+                .into(),
+            ]
+        }),
     ]
 }
 
@@ -3823,6 +3856,29 @@ fn disclosures(m: &Model, t: &TypeScale) -> Vec<Node> {
             live.into(),
         ),
         section("d/state-section", "States", t, states.into()),
+        on_glass("d", t, |key| {
+            let sample = |id: &str, label: &str| {
+                nk::Column::new(
+                    key(&format!("{id}/room")),
+                    vec![sample(&key(id), label, id == "open").into()],
+                )
+                .width(200.)
+            };
+            vec![
+                sample("closed", "Closed").into(),
+                sample("open", "Expanded").into(),
+                nk::Column::new(
+                    key("hover/room"),
+                    vec![
+                        nk::Expander::new(key("hover"), "Hover", "noop", false)
+                            .shown(FixedState::Hover)
+                            .into(),
+                    ],
+                )
+                .width(200.)
+                .into(),
+            ]
+        }),
     ]
 }
 
@@ -4183,6 +4239,29 @@ fn long_list(m: &Model, t: &TypeScale, k: &Measures) -> Vec<Node> {
             .gap(Space::S2)
             .into(),
         ),
+        on_glass("ll", t, |key| {
+            vec![
+                nk::Column::new(
+                    key("room"),
+                    vec![
+                        nk::ListView::new(
+                            key("list"),
+                            "Records on glass",
+                            "noop",
+                            &source,
+                            2,
+                            0,
+                            k.row_height,
+                        )
+                        .window(Some((0., k.row_height * 2.)))
+                        .height(k.row_height * 2.)
+                        .into(),
+                    ],
+                )
+                .width(320.)
+                .into(),
+            ]
+        }),
     ]
 }
 

@@ -243,14 +243,27 @@ impl Section {
     pub const SPACING: Space = Space::S6;
     /// The gap between a section's heading, group and note.
     const INNER: Space = Space::S2;
-    pub fn new(key: impl Into<Key>, title: Label, group: Group) -> Self {
+    /// `title` over `group`, in the section's own type; its text is keyed `{key}/heading`.
+    pub fn new(key: impl Into<Key>, title: impl Into<String>, group: Group) -> Self {
+        let key = key.into();
+        let title = Label::new(
+            format!("{}/heading", key.0),
+            title,
+            (Type::Body, Weight::Medium),
+        );
         Self(Node::column(key, vec![section_text(title), group.into()]).gap(Self::INNER))
     }
-    /// A note under the group (a footer). It wraps to the section's width and lines up with
-    /// the heading, so a long note never widens the section.
-    pub fn footer(mut self, note: Label) -> Self {
+    /// A note under the group (a footer), small and dim, keyed `{key}/note`. It wraps to the
+    /// section's width and lines up with the heading, so a long note never widens the section.
+    pub fn footer(self, note: impl Into<String>) -> Self {
+        self.footer_ink(note, Ink::Dim)
+    }
+    /// A note that says something is wrong, or may be (`Ink::Danger`, `Ink::Warning`).
+    pub fn footer_ink(mut self, note: impl Into<String>, ink: Ink) -> Self {
+        let key = format!("{}/note", self.0.key.0);
         if let Kind::Stack(stack) = &mut self.0.kind {
-            stack.children.push(section_text(note.wrap()));
+            let note = Label::new(key, note, TypeStyle::SMALL).ink(ink).wrap();
+            stack.children.push(section_text(note));
         }
         self
     }

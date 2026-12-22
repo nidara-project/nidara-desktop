@@ -1234,13 +1234,13 @@ fn a_section_keeps_its_heading_and_note_close_and_sections_apart() {
     let section = |k: &str, note: &str| {
         Section::new(
             k,
-            Label::new(format!("{k}/heading"), "Group", style(14.)),
+            "Group",
             Group::new(
                 format!("{k}/card"),
                 ListRow::new(format!("{k}/item"), "Item"),
             ),
         )
-        .footer(Label::new(format!("{k}/note"), note, style(12.)))
+        .footer(note)
     };
     let long = "A note long enough to need more than one line in a narrow form, so that it \
                 must wrap rather than widen the section past the room it was given";
@@ -1279,7 +1279,7 @@ fn a_section_keeps_its_heading_and_note_close_and_sections_apart() {
 fn form_section_width_and_heading_follow_available_room_and_row_padding() {
     let section = Section::new(
         "section",
-        Label::new("heading", "Group", style(14.)),
+        "Group",
         Group::new("card", ListRow::new("item", "Item")),
     );
     let form = Column::new("form", vec![section.into()])
@@ -1303,6 +1303,6 @@ fn form_section_width_and_heading_follow_available_room_and_row_padding() {
         assert_eq!(rect("form")[0], (width - capped) / 2.);
         assert_eq!(rect("full")[2], width);
         assert_eq!(rect("card")[2], capped - 24.);
-        assert_eq!(rect("heading")[0], rect("item/title")[0]);
+        assert_eq!(rect("section/heading")[0], rect("item/title")[0]);
     }
 }

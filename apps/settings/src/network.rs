@@ -664,8 +664,8 @@ impl Network {
             rows.push(label("network/error", error, types, e)?);
         }
         self.wifi_rows(&mut rows, &cx, types, e)?;
-        self.wired_rows(&mut rows, &cx, types, e)?;
-        self.vpn_rows(&mut rows, &cx, types, e)?;
+        self.wired_rows(&mut rows, &cx, e)?;
+        self.vpn_rows(&mut rows, &cx, e)?;
         Ok(rows)
     }
 }
@@ -691,21 +691,10 @@ fn group(
     key: &str,
     title: &str,
     body: Vec<Node>,
-    types: &TypeScale,
     e: &Exports,
 ) -> Result<(), String> {
     if !body.is_empty() {
-        rows.push(
-            crate::section::section(
-                format!("{key}/title"),
-                e.text(title)?,
-                key,
-                format!("{key}/rows"),
-                body,
-                types,
-            )
-            .into(),
-        );
+        rows.push(crate::section::section(e.text(title)?, key, format!("{key}/rows"), body).into());
     }
     Ok(())
 }
@@ -821,7 +810,6 @@ impl Network {
             "network/wifi",
             "settings.network.group.wi-fi",
             wireless,
-            types,
             e,
         )?;
         if !enabled {
@@ -905,7 +893,6 @@ impl Network {
             "network/ap",
             "settings.network.group.access-points",
             nearby,
-            types,
             e,
         )?;
 
@@ -956,7 +943,6 @@ impl Network {
             "network/saved",
             "settings.network.native.saved",
             saved,
-            types,
             e,
         )
     }
@@ -965,7 +951,6 @@ impl Network {
         &self,
         rows: &mut Vec<Node>,
         cx: &ChoiceContext<'_>,
-        types: &TypeScale,
         e: &Exports,
     ) -> Result<(), String> {
         let mut wired = Vec::new();
@@ -1014,7 +999,6 @@ impl Network {
             "network/wired",
             "settings.network.group.ethernet",
             wired,
-            types,
             e,
         )
     }
@@ -1023,7 +1007,6 @@ impl Network {
         &self,
         rows: &mut Vec<Node>,
         cx: &ChoiceContext<'_>,
-        types: &TypeScale,
         e: &Exports,
     ) -> Result<(), String> {
         let data = &cx.0.data;
@@ -1054,13 +1037,6 @@ impl Network {
                 vec![button(&format!("{key}/action"), title, action, free, e)?],
             ));
         }
-        group(
-            rows,
-            "network/vpn",
-            "settings.network.group.vpn",
-            vpn,
-            types,
-            e,
-        )
+        group(rows, "network/vpn", "settings.network.group.vpn", vpn, e)
     }
 }

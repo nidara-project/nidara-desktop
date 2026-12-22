@@ -1101,30 +1101,26 @@ impl Applications {
             if app.origin == "flatpak" {
                 ends.push(isolation(&key, app, e)?);
             }
-            ends.push(
-                nk::Image::new(format!("{key}/more"), "nd-pan-end", 16.)
-                    .alpha(0.4)
-                    .into(),
-            );
-            body.push(
-                nk::ListRow::new(key.as_str(), &app.name)
-                    .subtitle(&app.id)
-                    .leading(
-                        nk::Image::new(
-                            format!("{key}/icon"),
-                            picture(&app.id, app.generation, ICON),
-                            ICON,
-                        )
-                        .picture(),
+            let mut row = nk::ListRow::new(key.as_str(), &app.name)
+                .subtitle(&app.id)
+                .leading(
+                    nk::Image::new(
+                        format!("{key}/icon"),
+                        picture(&app.id, app.generation, ICON),
+                        ICON,
                     )
-                    .trailing(
-                        nk::Row::new(format!("{key}/ends"), ends)
-                            .gap(Space::S4)
-                            .align(nk::Align::Center),
-                    )
-                    .action(format!("page:{}", app_page(&app.id)))
-                    .into(),
-            );
+                    .picture(),
+                )
+                .chevron()
+                .action(format!("page:{}", app_page(&app.id)));
+            if !ends.is_empty() {
+                row = row.trailing(
+                    nk::Row::new(format!("{key}/ends"), ends)
+                        .gap(Space::S4)
+                        .align(nk::Align::Center),
+                );
+            }
+            body.push(row.into());
         }
         if body.is_empty() {
             body.push(label(
@@ -1217,7 +1213,6 @@ impl Applications {
         .align(nk::Align::Center);
         rows.push(
             crate::section::section(
-                "apps/app/icon/title",
                 e.text("settings.apps.detail.group.icon")?,
                 "apps/app/icon/group",
                 "apps/app/icon/rows",
@@ -1230,7 +1225,6 @@ impl Applications {
                         .trailing(buttons)
                         .into(),
                 ],
-                types,
             )
             .into(),
         );
@@ -1317,12 +1311,10 @@ impl Applications {
             }
             rows.push(
                 crate::section::section(
-                    format!("apps/default/{short}/title"),
                     e.text(group)?,
                     format!("apps/default/{short}"),
                     format!("apps/default/{short}/rows"),
                     body,
-                    types,
                 )
                 .into(),
             );
@@ -1414,21 +1406,12 @@ impl Applications {
         }
         rows.push(
             crate::section::section(
-                "apps/startup/title",
                 e.text("settings.autostart.group.entries")?,
                 "apps/startup/group",
                 "apps/startup/rows",
                 body,
-                types,
             )
-            .footer(
-                nk::Label::new(
-                    "apps/startup/note",
-                    e.text("settings.autostart.next-login")?,
-                    types.style(Type::Small, Weight::Regular),
-                )
-                .ink(nk::Ink::Secondary),
-            )
+            .footer(e.text("settings.autostart.next-login")?)
             .into(),
         );
         rows.push(
@@ -1615,7 +1598,6 @@ fn permission_rows(
     let Some(shown) = p.shown() else {
         return Ok(Vec::new());
     };
-    let small = || types.style(Type::Small, Weight::Regular);
     let mut rows = Vec::new();
     if let Some(error) = p.error {
         rows.push(label("apps/app/permissions/error", error, types, e)?);
@@ -1651,18 +1633,12 @@ fn permission_rows(
         }
         rows.push(
             crate::section::section(
-                "apps/app/permissions/title",
                 e.text("settings.apps.permissions.group")?,
                 "apps/app/permissions/group",
                 "apps/app/permissions/rows",
                 body_rows,
-                types,
             )
-            .footer(crate::section::note(
-                "apps/app/permissions/footer",
-                e.text("settings.apps.permissions.footer")?,
-                small(),
-            ))
+            .footer(e.text("settings.apps.permissions.footer")?)
             .into(),
         );
     }
@@ -1710,18 +1686,12 @@ fn permission_rows(
         );
         rows.push(
             crate::section::section(
-                "apps/app/install/title",
                 e.text("settings.apps.install.group")?,
                 "apps/app/install/group",
                 "apps/app/install/rows",
                 body_rows,
-                types,
             )
-            .footer(crate::section::note(
-                "apps/app/install/footer",
-                e.text("settings.apps.install.footer")?,
-                small(),
-            ))
+            .footer(e.text("settings.apps.install.footer")?)
             .into(),
         );
     }
@@ -2501,9 +2471,15 @@ mod tests {
         assert!(enabled(&page, &action(&c, "portal-camera", id)));
         // In the order the page shows them, before the icon.
         let at = |key: &str| page.find(key).unwrap();
-        assert!(at("apps/app/header/group") < at("apps/app/permissions/title"));
-        assert!(at("apps/app/permissions/title") < at("apps/app/install/title"));
-        assert!(at("apps/app/install/title") < at("apps/app/icon/title"));
+        assert!(at("apps/app/header/group") < at("apps/app/permissions/group/section/heading"));
+        assert!(
+            at("apps/app/permissions/group/section/heading")
+                < at("apps/app/install/group/section/heading")
+        );
+        assert!(
+            at("apps/app/install/group/section/heading")
+                < at("apps/app/icon/group/section/heading")
+        );
         // Not a Flatpak: nothing of the kind.
         let firefox = format!(
             "{:?}",

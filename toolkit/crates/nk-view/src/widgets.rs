@@ -2098,6 +2098,12 @@ impl ListRow {
         self.row.trailing = Some(end.into());
         self
     }
+    /// The arrow of a row that opens something, a page or a dialog: at its very end, after
+    /// what it ends with, dimmer than its title.
+    pub fn chevron(mut self) -> Self {
+        self.row.chevron = true;
+        self
+    }
     /// The row responds as a whole and reports `action` (GNOME's activatable row).
     pub fn action(mut self, action: impl Into<String>) -> Self {
         self.row.action = Some(action.into());

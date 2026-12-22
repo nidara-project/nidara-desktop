@@ -430,7 +430,6 @@ impl Bluetooth {
             "bluetooth/paired",
             "settings.bluetooth.group.paired",
             body,
-            types,
             e,
         )?;
         // Only devices that say what they are: the rest of what a scan hears is addresses.
@@ -464,7 +463,6 @@ impl Bluetooth {
             "bluetooth/nearby",
             "settings.bluetooth.group.detected",
             body,
-            types,
             e,
         )?;
         Ok(rows)
@@ -610,21 +608,10 @@ fn group(
     key: &str,
     title: &str,
     body: Vec<Node>,
-    types: &TypeScale,
     e: &Exports,
 ) -> Result<(), String> {
     if !body.is_empty() {
-        rows.push(
-            crate::section::section(
-                format!("{key}/title"),
-                e.text(title)?,
-                key,
-                format!("{key}/rows"),
-                body,
-                types,
-            )
-            .into(),
-        );
+        rows.push(crate::section::section(e.text(title)?, key, format!("{key}/rows"), body).into());
     }
     Ok(())
 }

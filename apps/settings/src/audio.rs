@@ -230,12 +230,10 @@ impl Audio {
             if !nodes.is_empty() {
                 rows.push(
                     crate::section::section(
-                        format!("audio/group/{kind}"),
                         exports.text(title)?,
                         format!("audio/{kind}"),
                         format!("audio/{kind}/rows"),
                         nodes,
-                        types,
                     )
                     .into(),
                 );
@@ -258,12 +256,10 @@ impl Audio {
         if !profiles.is_empty() {
             rows.push(
                 crate::section::section(
-                    "audio/profiles/title",
                     exports.text("settings.audio.profiles")?,
                     "audio/profiles",
                     "audio/profiles/rows",
                     profiles,
-                    types,
                 )
                 .into(),
             );

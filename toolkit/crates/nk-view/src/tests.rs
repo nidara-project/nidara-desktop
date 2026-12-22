@@ -3932,6 +3932,7 @@ fn setting(
         subtitle_style: style(12.).into(),
         trailing,
         leading: None,
+        chevron: false,
         action: action.map(Into::into),
         disabled: false,
     }
@@ -5561,6 +5562,20 @@ fn a_disabled_fields_hint_is_in_the_disabled_ink() {
 }
 
 #[test]
+fn a_row_that_opens_something_ends_in_the_kits_arrow() {
+    let row: Node = crate::ListRow::new("r", "Displays")
+        .trailing(Node::text("value", "Auto", style(14.)))
+        .chevron()
+        .action("open")
+        .into();
+    let (s, _) = painted(&row, 300, 60);
+    let (value, arrow) = (rect(&s, "value"), rect(&s, "r/chevron"));
+    assert!(value[0] + value[2] < arrow[0], "after what the row holds");
+    let inset = 300. - (arrow[0] + arrow[2]);
+    assert_eq!(inset, rect(&s, "r/title")[0], "at the row's inset");
+}
+
+#[test]
 fn a_disabled_popover_button_is_in_the_disabled_ink() {
     let ink_of = |on: bool| {
         let b = crate::PopoverButton::new("t", "Date", "nd-pan-down", Node::spacer("c"))
@@ -5932,7 +5947,7 @@ fn disclosure_endpoints_match_settings_chevron_vectors_at_both_scales() {
                     width: 16.,
                     height: 16.,
                 },
-                t.look.primary,
+                t.look.dim,
             );
             assert_eq!(
                 actual.finish(),

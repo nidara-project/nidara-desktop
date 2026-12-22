@@ -212,12 +212,10 @@ impl About {
         ] {
             nodes.push(
                 crate::section::section(
-                    format!("about/{id}/title"),
                     t(title)?,
                     format!("about/{id}/group"),
                     format!("about/{id}/rows"),
                     rows,
-                    types,
                 )
                 .into(),
             );

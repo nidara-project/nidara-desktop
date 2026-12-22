@@ -379,7 +379,7 @@ impl Editor {
                     e,
                 )?);
             }
-            group(&mut rows, &key, title, fields, types, e)?;
+            group(&mut rows, &key, title, fields, e)?;
         }
         let live_values = |key: &str| {
             device
@@ -422,7 +422,6 @@ impl Editor {
                     e,
                 )?,
             ],
-            types,
             e,
         )?;
         rows.push(

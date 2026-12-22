@@ -771,22 +771,11 @@ impl Model {
                     if !m.subtitle.is_empty() {
                         row = row.subtitle(&m.subtitle);
                     }
-                    let mut end: Vec<Node> = Vec::new();
                     // A page's own result would only repeat its name.
                     if !m.is_page {
-                        end.push(nk::Badge::new(format!("{key}/page"), &m.page_label).into());
+                        row = row.trailing(nk::Badge::new(format!("{key}/page"), &m.page_label));
                     }
-                    end.push(
-                        nk::Image::new(format!("{key}/more"), "nd-pan-end", 16.)
-                            .alpha(0.4)
-                            .into(),
-                    );
-                    row.trailing(
-                        nk::Row::new(format!("{key}/end"), end)
-                            .gap(Space::S3)
-                            .align(nk::Align::Center),
-                    )
-                    .into()
+                    row.chevron().into()
                 })
                 .collect();
         Ok(vec![
@@ -914,17 +903,10 @@ impl Model {
                      title: &str,
                      rows: Vec<Node>,
                      footer: Option<&str>| {
-            let mut section = crate::section::section(
-                format!("{id}/title"),
-                title,
-                format!("{id}/group"),
-                format!("{id}/rows"),
-                rows,
-                types,
-            );
+            let mut section =
+                crate::section::section(title, format!("{id}/group"), format!("{id}/rows"), rows);
             if let Some(text) = footer {
-                section =
-                    section.footer(crate::section::note(format!("{id}/footer"), text, small()));
+                section = section.footer(text);
             }
             content.push(section.into());
         };
@@ -944,7 +926,7 @@ impl Model {
             }) {
                 let key = format!("apps/hub/{}", p.id);
                 let mut row = nk::ListRow::new(key.clone(), e.text(&p.label)?)
-                    .trailing(nk::Image::new(format!("{key}/more"), "nd-pan-end", 16.).alpha(0.4))
+                    .chevron()
                     .action(format!("page:{}", p.id));
                 if let Some(subtitle) = &p.subtitle {
                     row = row.subtitle(e.text(subtitle)?);
@@ -1293,14 +1275,8 @@ impl Model {
         .unwrap_or(e.text("settings.native.application")?)
         .to_owned();
         // Every top-level piece of a page is a block (a section, a card, a row of actions)
-        // and blocks stand apart like sections. Display still titles a diagram and its
-        // buttons with loose headings, which only the plain gap keeps near what they name.
-        let gap = if page.is_some_and(|p| p.id == crate::display::view::ID) {
-            Space::S3
-        } else {
-            nk::Section::SPACING
-        };
-        Ok((content, title, gap))
+        // and blocks stand apart like sections.
+        Ok((content, title, nk::Section::SPACING))
     }
     fn items(
         &self,

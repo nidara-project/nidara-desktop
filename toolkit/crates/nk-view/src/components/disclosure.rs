@@ -163,6 +163,12 @@ impl Component for Disclosure {
         let Some(slot) = cx.read.part("chevron") else {
             return;
         };
+        // Dimmer than the title, as the arrow of a row that opens something.
+        let arrow = if cx.interaction.enabled {
+            cx.look.tokens.look.dim
+        } else {
+            ink
+        };
         let side = t.icon_size.min(slot.rect[2]).min(slot.rect[3]);
         let center = (
             slot.rect[0] + slot.rect[2] / 2.,
@@ -180,7 +186,7 @@ impl Component for Disclosure {
             (center.0 + x * cos - y * sin, center.1 + x * sin + y * cos)
         });
         cx.canvas
-            .polyline(&points, t.stroke * side / t.view_box, cx.ink(ink));
+            .polyline(&points, t.stroke * side / t.view_box, cx.ink(arrow));
         cx.canvas.pop_clip();
     }
 }

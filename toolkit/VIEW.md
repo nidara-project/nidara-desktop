@@ -29,7 +29,7 @@ the tree with `.into()`. The setters every piece has (`grow`, `width`, `height`,
 | Over a base | `nk::Overlay` |
 | Sibling and parent anchors (§42) | `nk::ConstraintLayout` |
 | Tiles on cells; a scrolled region; open and close in place | `nk::Grid`, `nk::Scroll`, `nk::Revealer` |
-| A heading, a group of rows and an optional note under it | `nk::Section::new(key, label, group)`, `.footer(label)` |
+| A heading, a group of rows and an optional note under it | `nk::Section::new(key, title, group)`, `.footer(text)` |
 | Settings' card; a frame, painted or of glass | `nk::Group`, `nk::Frame` (`.glass()`) |
 | What a whole is divided into (§44) | `nk::CapacityBar`, `nk::CapacityPart`, `nk::CapacityInk` |
 | Areas of the world to choose from (§43) | `nk::Map`, `nk::MapShapes`, `nk::MapMarker` |
@@ -134,7 +134,8 @@ the same in every program:
 | Step | Pieces |
 |---|---|
 | Body | `Link`, `TimeField`, `Calendar` (today in Bold), `SliderEnd`'s value, `ListRow`'s title (so `ListBox` too), `SidebarEntry`, `PathBar`, `Toast`, `EmptyState`'s description, `Arrangement`, the back button of `NavigationStack::with_header` |
-| Small | `ListRow`'s second line, `InlineFeedback`; at Medium, `Button`, `DropDown` and `SegmentedControl`, from their tokens |
+| Body at Medium | `Section`'s heading |
+| Small | `ListRow`'s second line, `Section`'s note, `InlineFeedback`; at Medium, `Button`, `DropDown` and `SegmentedControl`, from their tokens |
 | Caption | `ShortcutHint`; at Medium, `Badge`, a `SidebarList` section's heading and `FileList`'s column titles |
 | Title2 at Bold | `EmptyState`'s title |
 | Title3 at Medium | the title of `NavigationStack::with_header` |
@@ -1634,6 +1635,9 @@ a piece is, not who used it first.
   `nk::Switch::drawn`, a mark): a control inside a control would be two things to press, and the
   builder refuses it in debug builds. A row that flips a setting it shows takes
   `Role::Toggle` and `marked(on)`, so a reader hears a toggle.
+- **A row that opens something ends in `.chevron()`**, a page or a dialog: the kit's arrow, dim,
+  after whatever else the row ends with, and in the disabled ink with its row. `nk::Expander`'s
+  is the same arrow, turned while open. An app never places one itself.
 - **The kit draws the line between rows** (#1156), as the old layer did: between two
   `nk::ListRow`s next to each other in one stack (a group's rows, an `nk::ListBox`), a hairline
   of `list.separator` (its physical pixels, its `--nidara-border`) midway between them, from where
@@ -1645,9 +1649,10 @@ a piece is, not who used it first.
 - **Form pages.** Use `nk::Column::centered_width(host.look().frame.content)`
   on a stretched column in a vertical stack, including the content of a
   window. The limit includes padding. Narrow windows use all available
-  space. Omit it for full-width views. Use `nk::Section::new(key, label, group)`
-  for a heading above a group of plain rows, and `.footer(label)` for a note
-  under it. Heading and note share the row inset, and the note wraps. A
+  space. Omit it for full-width views. Use `nk::Section::new(key, title, group)`
+  for a heading above a group of plain rows, and `.footer(text)` for a note
+  under it. Both are plain text: the section writes them in its own type, and
+  `.footer_ink` is for a note that warns. Heading and note share the row inset, and the note wraps. A
   leading icon still moves its own row's text. A section's parts stand
   `Space::S2` apart; stack sections `nk::Section::SPACING` (`Space::S6`) apart,
   so each heading and note reads with its own group.

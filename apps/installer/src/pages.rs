@@ -40,11 +40,7 @@ impl Page<'_> {
     fn section(&self, id: &str, title: &str, rows: Vec<Node>) -> nk::Section {
         nk::Section::new(
             format!("{id}/section"),
-            nk::Label::new(
-                format!("{id}/label"),
-                title,
-                self.look.types.style(Type::Small, Weight::Semibold),
-            ),
+            title,
             nk::Group::new(
                 format!("{id}/group"),
                 nk::Column::new(format!("{id}/rows"), rows),
@@ -213,9 +209,6 @@ impl Page<'_> {
         } else {
             nk::Column::new("region-intro", head).into()
         };
-        let note = |id: &str, text: &str, ink: Ink| {
-            nk::Label::new(id, text, self.style(Type::Small)).ink(ink)
-        };
         let keyboard = vec![
             choice(
                 "layout",
@@ -245,14 +238,14 @@ impl Page<'_> {
         ];
         let mut input = self.section("input", t("region.keyboard"), keyboard);
         if m.choice().is_some_and(|k| !k.latin) {
-            input = input.footer(note("switch", t("region.switch"), Ink::Secondary));
+            input = input.footer(t("region.switch"));
         }
         let (clock, ink) = if m.clock.failed {
             ("region.clock-failed", Ink::Danger)
         } else if m.clock.synced {
-            ("region.clock-synced", Ink::Secondary)
+            ("region.clock-synced", Ink::Dim)
         } else {
-            ("region.clock-manual", Ink::Secondary)
+            ("region.clock-manual", Ink::Dim)
         };
         let sections = vec![
             self.section(
@@ -278,7 +271,7 @@ impl Page<'_> {
                     row("clock", t("region.clock"), self.clock(zone, field)),
                 ],
             )
-            .footer(note("clock-note", t(clock), ink)),
+            .footer_ink(t(clock), ink),
             input,
         ];
         let gap = if m.room.large() { Space::S8 } else { Space::S5 };

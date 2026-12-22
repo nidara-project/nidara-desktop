@@ -171,12 +171,12 @@ that is on or off ends its row with one; a choice among several keeps its mark s
 state; the radios next to each other are one group, one Tab stop, the arrows moving the choice.
 For a form in WindowContent use `nk::Column::centered_width(host.look().frame.content)`
 with the default stretch alignment. This caps the page including padding.
-Leave full-width surfaces unconstrained. `nk::Section::new(key, label, group)`
-shares the horizontal inset with plain list rows; its `.footer(label)` note does too,
+Leave full-width surfaces unconstrained. `nk::Section::new(key, title, group)`
+shares the horizontal inset with plain list rows; its `.footer(text)` note does too,
 and wraps. Put a group's note in its section, never loose in the page, and stack
 sections `nk::Section::SPACING` apart. Avoid adding another inset inside the group.
-Settings builds every titled group with `section::section` and its note with
-`.footer(section::note(..))` (`apps/settings/src/section.rs`); each top-level piece of a
+Settings builds every titled group with `section::section`
+(`apps/settings/src/section.rs`); each top-level piece of a
 page (a section, a card, a row of actions) stands `Section::SPACING` from the next.
 Display's arrangement is one too: the diagram and its presets in a card under the heading.
 `scripts/ci/kit-usage-check.mjs` holds the apps to the kit: no surface loop of their own

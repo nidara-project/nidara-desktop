@@ -431,7 +431,6 @@ impl Users {
                         )
                         .into(),
                 ],
-                types,
                 e,
             )?;
             if let Some(error) = self.error_row(None, types, e)? {
@@ -454,7 +453,6 @@ impl Users {
                     ))
                     .into(),
                 ],
-                types,
                 e,
             )?;
         }
@@ -471,7 +469,7 @@ impl Users {
                 Ok(nk::ListRow::new(key.clone(), &p.name)
                     .subtitle(subtitle)
                     .leading(avatar(&format!("{key}/picture"), p, SMALL))
-                    .trailing(nk::Image::new(format!("{key}/more"), "nd-pan-end", 16.).alpha(0.4))
+                    .chevron()
                     .action(format!("page:{}", person_page(p.uid)))
                     .into())
             })
@@ -492,7 +490,6 @@ impl Users {
             "users/other",
             "settings.users.group.other",
             others,
-            types,
             e,
         )?;
         Ok(rows)
@@ -612,17 +609,14 @@ fn group(
     key: &str,
     title: &str,
     items: Vec<Node>,
-    types: &TypeScale,
     e: &Exports,
 ) -> Result<(), String> {
     rows.push(
         crate::section::section(
-            format!("{key}/title"),
             e.text(title)?,
             format!("{key}/group"),
             format!("{key}/rows"),
             items,
-            types,
         )
         .into(),
     );

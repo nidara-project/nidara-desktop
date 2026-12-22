@@ -537,7 +537,6 @@ impl Display {
     pub fn rows(&self, host: &Window, e: &Exports) -> Result<Vec<Node>, String> {
         let types = &host.look().types;
         let body = || types.style(Type::Body, Weight::Regular);
-        let title = |id, text| nk::Label::new(id, text, types.style(Type::Body, Weight::Medium));
         let button = |key: &str, text: &str, enabled: bool| {
             Ok::<_, String>(
                 nk::Button::new(
@@ -696,7 +695,7 @@ impl Display {
         rows.push(
             nk::Section::new(
                 "display/arrangement/section",
-                title("display/arrangement-title", label(e, "native.arrangement")?),
+                label(e, "native.arrangement")?,
                 nk::Group::new(
                     "display/arrangement",
                     nk::Column::new("display/arrangement/rows", arrangement)
@@ -705,11 +704,7 @@ impl Display {
                         .padding(nk::Padding::all(Space::S3)),
                 ),
             )
-            .footer(crate::section::note(
-                "display/arrangement-hint",
-                label(e, "native.arrangement-hint")?,
-                types.style(Type::Small, Weight::Regular),
-            ))
+            .footer(label(e, "native.arrangement-hint")?)
             .into(),
         );
 
@@ -864,12 +859,10 @@ impl Display {
             }
             rows.push(
                 crate::section::section(
-                    "display/output-title",
                     &output_title,
                     "display/output-settings/group",
                     "display/output-settings/rows",
                     settings,
-                    types,
                 )
                 .into(),
             );
@@ -1078,7 +1071,7 @@ mod tests {
                 && inner[1] + inner[3] < outer[1] + outer[3]
         };
         let card = rect("display/arrangement");
-        let heading = rect("display/arrangement-title");
+        let heading = rect("display/arrangement/section/heading");
         assert!(
             heading[1] + heading[3] <= card[1],
             "the heading is over the card"
@@ -1091,7 +1084,7 @@ mod tests {
             inside(card, rect("display/presets")),
             "the presets are in the card"
         );
-        let hint = rect("display/arrangement-hint");
+        let hint = rect("display/arrangement/section/note");
         assert!(
             card[1] + card[3] <= hint[1],
             "the hint is a note under the card"
@@ -1104,7 +1097,7 @@ mod tests {
         );
         assert_eq!(refresh[0] + refresh[2], 640.);
         let output = rect("display/output-settings/group");
-        assert!(rect("display/output-title")[1] < output[1]);
+        assert!(rect("display/output-settings/group/section/heading")[1] < output[1]);
         assert!(hint[1] + hint[3] < output[1]);
     }
 

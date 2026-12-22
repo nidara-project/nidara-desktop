@@ -284,14 +284,7 @@ impl Join {
             ));
         }
         let mut rows = Vec::new();
-        group(
-            &mut rows,
-            &key,
-            "settings.network.ap.other",
-            fields,
-            types,
-            e,
-        )?;
+        group(&mut rows, &key, "settings.network.ap.other", fields, e)?;
         if let Some(error) = error {
             rows.push(super::label(&format!("{key}/error"), error, types, e)?);
         }

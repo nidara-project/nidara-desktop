@@ -286,7 +286,6 @@ impl Region {
         };
         let mut nodes = vec![
             crate::section::section(
-                "region/tz/title",
                 e.text("settings.region.tz.group")?,
                 "region/tz/group",
                 "region/tz/rows",
@@ -299,7 +298,6 @@ impl Region {
                         )
                         .into(),
                 ],
-                types,
             )
             .into(),
         ];

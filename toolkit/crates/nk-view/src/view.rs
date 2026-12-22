@@ -152,6 +152,8 @@ pub struct ListRow {
     /// The row responds as a whole and reports this action (GNOME's activatable row). Off by
     /// default: the control in it responds, not the row.
     pub action: Option<String>,
+    /// It ends in the arrow of a row that opens something, after `trailing`.
+    pub chevron: bool,
     pub disabled: bool,
 }
 
@@ -165,6 +167,7 @@ impl Default for ListRow {
             trailing: None,
             leading: None,
             action: None,
+            chevron: false,
             disabled: false,
         }
     }
@@ -1123,6 +1126,11 @@ impl Node {
                 "an activatable row is the control: what it ends with is drawn only"
             );
             line.push(t);
+        }
+        if row.chevron {
+            line.push(
+                Self::icon(format!("{}/chevron", key.0), "nd-pan-end", 16.).ink(ink(Ink::Dim)),
+            );
         }
         let line_key = match row.action {
             Some(_) => Key(format!("{}/line", key.0)),
