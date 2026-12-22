@@ -39,7 +39,7 @@ pub use slider_end::SliderRow;
 mod slider;
 pub use slider::SliderControl;
 mod field;
-mod password;
+pub(crate) mod password;
 pub use field::DisplayField;
 pub(crate) use password::{PasswordEntry, PasswordSubmit, Peek, SubmitButton};
 mod time_field;

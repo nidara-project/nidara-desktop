@@ -362,7 +362,6 @@ impl LockView {
         let mut host = nk::Host::new();
         let mut screen = nk::HostView::new(1);
         screen.state_mut().set_reduced_motion(false);
-        screen.state_mut().set_caret_blink(true);
         let screen = host.add(screen, nk::Takes::Bounds);
         host.focus(Some(screen));
         // A reader's request wakes the surface, so it is answered at once.

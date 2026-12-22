@@ -863,7 +863,14 @@ impl Window {
                 .views
                 .tooltip_wait(Instant::now(), &self.look.tokens.tooltip)
                 .map_or(100, |d| d.as_millis().clamp(1, 100) as u32);
-            tip.min(100)
+            // And when a text cursor shows or hides.
+            let now = Instant::now();
+            let popover = self.views.popover().map(|(_, _, p)| p.view());
+            std::iter::once(page_ref!(self))
+                .chain(popover)
+                .filter_map(|view| view.caret_deadline(now))
+                .map(|at| at.saturating_duration_since(now).as_millis().clamp(1, 100) as u32)
+                .fold(tip.min(100), u32::min)
         }
     }
 
@@ -986,6 +993,7 @@ impl Window {
         for a in ticked.into_iter().flatten() {
             self.route(a, &mut out);
         }
+        self.paint_dirty |= page!(self).blink_caret(now);
         // A toast whose time is up reports its dismiss action (§23).
         for a in page!(self).due(now) {
             self.route(a, &mut out);

@@ -1,0 +1,24 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Opens a program of the kit on this session with the live inspector (toolkit/VIEW.md).
+#   scripts/dev/inspect-live [gallery|installer|settings]
+# F12 turns pointing on and off; while it is on, a click numbers what is under the pointer
+# instead of activating it. Everything stays in one local directory, printed at the start.
+set -euo pipefail
+root=$(cd "$(dirname "$0")/../.." && pwd)
+bin=${CARGO_TARGET_DIR:-$root/toolkit/target}/release
+case ${1:-gallery} in
+    gallery) program=$bin/nidara-kit-gallery ;;
+    installer) program=$bin/nidara-installer; export NIDARA_INSTALLER_DISKS=${NIDARA_INSTALLER_DISKS:-8} ;;
+    settings) program=$bin/nidara-settings-view ;;
+    *) echo "Usage: scripts/dev/inspect-live [gallery|installer|settings]" >&2; exit 2 ;;
+esac
+[[ -x $program ]] || { echo "Not built: $program (cargo build --release --features visual-inspector)" >&2; exit 1; }
+umask 077
+state=${XDG_STATE_HOME:-$HOME/.local/state}/nidara/inspect
+mkdir -p "$state"
+NK_INSPECT_LIVE=$(mktemp -d "$state/$(date +%m%d-%H%M)-${1:-gallery}.XXXX")
+export NK_INSPECT_LIVE NK_SETTINGS_DATA=${NK_SETTINGS_DATA:-$root/build/settings-data}
+ln -sfn "$NK_INSPECT_LIVE" "$state/last"
+echo "F12 to point, click to mark. Marks: $NK_INSPECT_LIVE/marks.jsonl"
+exec "$program"

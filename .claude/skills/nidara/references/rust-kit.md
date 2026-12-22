@@ -21,6 +21,10 @@ nested Hyalo running the check named by `NK_HARNESS_CHECK` against `NK_HARNESS_B
 `NK_HARNESS_LOG`. Builds, evidence and logs for this work belong in target/ or ~/Nidara/ChatGPT/,
 never /tmp.
 
+To inspect a program WITH the person, in their session, use `scripts/dev/inspect-live`
+(VIEW.md §46): they press F12 and click, and the marks are read from
+`~/.local/state/nidara/inspect/last/marks.jsonl`.
+
 For the #1445 visual inspector run `scripts/dev/inspect-gallery` with the same
 private harness prerequisites. It pairs synthetic Gallery frames and AT-SPI
 trees at 1× and 1.25×. Open the reported local `index.html`. Tree paths are

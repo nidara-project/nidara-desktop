@@ -137,7 +137,8 @@ impl HostView {
     /// A frame of motion; Some when anything moved.
     pub fn tick(&mut self, text: &mut dyn nk_text::TextBackend) -> Option<Ticked> {
         let (tokens, types) = self.style.as_ref()?;
-        self.state.animating().then(|| {
+        let blinked = self.state.blink_caret(Instant::now());
+        (blinked || self.state.animating()).then(|| {
             self.state
                 .tick(tokens.with_types(types), text, Instant::now())
         })
@@ -799,6 +800,15 @@ impl Host {
             }
         }
         out
+    }
+
+    /// When a shown view's text cursor next shows or hides: the surface's loop wakes then
+    /// and calls `tick`.
+    pub fn caret_deadline(&self, now: Instant) -> Option<Instant> {
+        let shown = self.views.iter().filter(|s| s.shown);
+        shown
+            .filter_map(|s| s.view.state().caret_deadline(now))
+            .min()
     }
 
     /// Whether a shown view still moves.

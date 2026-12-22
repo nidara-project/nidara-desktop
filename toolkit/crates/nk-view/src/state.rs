@@ -222,8 +222,8 @@ pub struct TooltipAt {
 }
 
 pub struct ViewState {
-    /// The text cursor blinks (`set_caret_blink`); off, it is drawn steady.
-    caret_blink: bool,
+    #[cfg(feature = "visual-inspector")]
+    inspector: live_inspector::Inspector,
     /// When the cursor last had to be seen: the last key, press or focus.
     caret_since: Instant,
     /// Whether this frame draws the cursor, from `frame`'s time.
@@ -319,7 +319,8 @@ impl ViewState {
     /// others on the same material.
     pub fn new(id_base: u32) -> Self {
         Self {
-            caret_blink: false,
+            #[cfg(feature = "visual-inspector")]
+            inspector: Default::default(),
             caret_since: Instant::now(),
             caret_on: true,
             epoch: Instant::now(),
@@ -648,6 +649,8 @@ impl ViewState {
     ) {
         let tokens = look.tokens;
         self.whole = false;
+        #[cfg(feature = "visual-inspector")]
+        self.inspector_text(text);
         let before: HashMap<Key, Rect> = self
             .laid
             .iter()
@@ -860,8 +863,7 @@ impl ViewState {
         // that keeps turning never settles, so under inspection the paint clock stands still.
         #[cfg(feature = "visual-inspector")]
         {
-            static STILL: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-            if *STILL.get_or_init(|| std::env::var("NK_INSPECT_KIT").as_deref() == Ok("1")) {
+            if still() {
                 self.clock = 0.;
                 return;
             }
@@ -1352,6 +1354,10 @@ impl ViewState {
         self.respond(&target.owner, request)
     }
     pub fn key_event(&mut self, key: &nk_wayland::Key) -> (bool, Option<Activated>) {
+        #[cfg(feature = "visual-inspector")]
+        if self.inspector_key(key) {
+            return (true, None);
+        }
         self.wake_caret();
         if let Some(i) = self
             .focus
@@ -1678,6 +1684,10 @@ impl ViewState {
     pub fn pointer_motion(&mut self, x: f64, y: f64) -> bool {
         let revealed = self.revealed();
         self.pointer = Some((x, y));
+        #[cfg(feature = "visual-inspector")]
+        if self.inspecting() {
+            return true;
+        }
         if self.bar_motion((x, y)) {
             self.rehover();
             return true;
@@ -1821,10 +1831,33 @@ impl ViewState {
     /// off past the dismiss distance or settles it back, and activates nothing then (`tick`
     /// reports the fling), except with reduced motion, where the fling lands at once.
     pub fn button(&mut self, pressed: bool, now: Instant) -> Option<Activated> {
-        self.wake_caret();
         self.button_with_modifiers(pressed, now, nk_wayland::PointerModifiers::default())
     }
     pub fn button_with_modifiers(
+        &mut self,
+        pressed: bool,
+        now: Instant,
+        modifiers: nk_wayland::PointerModifiers,
+    ) -> Option<Activated> {
+        self.wake_caret();
+        #[cfg(feature = "visual-inspector")]
+        {
+            if self.inspecting() {
+                if pressed {
+                    self.inspector_mark();
+                }
+                return None;
+            }
+            let activated = self.press_or_release(pressed, now, modifiers);
+            if pressed {
+                self.inspector_press();
+            }
+            activated
+        }
+        #[cfg(not(feature = "visual-inspector"))]
+        self.press_or_release(pressed, now, modifiers)
+    }
+    fn press_or_release(
         &mut self,
         pressed: bool,
         now: Instant,
@@ -1869,7 +1902,7 @@ impl ViewState {
                     && (pt.0 - at.0).abs() <= 4.
                     && (pt.1 - at.1).abs() <= 4.
             }) {
-                2
+                self.clicks.saturating_add(1)
             } else {
                 1
             };
@@ -2914,23 +2947,28 @@ impl ViewState {
     pub fn focus_visible(&self) -> bool {
         self.focus.is_some() && self.focus_visible
     }
-    /// The focus stays where it is without its ring, as when the pointer put it there.
-    /// Blink the text cursor, as GTK does: on for two thirds of `CARET_BLINK`, off for the
-    /// rest, and steady again `CARET_BLINK_FOR` after the last key. Only a host that wakes
-    /// at `caret_deadline` turns it on; one that does not would leave it hidden.
-    pub fn set_caret_blink(&mut self, on: bool) {
-        self.caret_blink = on;
-    }
-
-    /// When the cursor next shows or hides, while it blinks; a host wakes then and draws a
-    /// frame.
+    /// When the text cursor next shows or hides. It blinks in every view, as GTK's: on for two
+    /// thirds of `CARET_BLINK`, off for the rest, and steady `CARET_BLINK_FOR` after the last
+    /// key or press. A host wakes then and calls `blink_caret` (`Host::tick` does).
     pub fn caret_deadline(&self, now: Instant) -> Option<Instant> {
         self.caret_phase(now).1
+    }
+
+    /// What a password field draws: its dots, or its characters while revealed.
+    #[cfg(test)]
+    pub(crate) fn password_text(&self, key: &Key) -> Option<String> {
+        crate::components::password::drawn(self.components.get(key)?)
     }
 
     #[cfg(test)]
     pub(crate) fn caret_since_for_tests(&self) -> Instant {
         self.caret_since
+    }
+
+    /// Shows or hides the cursor when its time has come; whether that changed.
+    pub fn blink_caret(&mut self, now: Instant) -> bool {
+        let shown = self.caret_phase(now).0;
+        std::mem::replace(&mut self.caret_on, shown) != shown
     }
 
     pub(crate) fn wake_caret(&mut self) {
@@ -2939,7 +2977,7 @@ impl ViewState {
     }
 
     pub(crate) fn caret_phase(&self, now: Instant) -> (bool, Option<Instant>) {
-        if !self.caret_blink || !self.text_input().focused {
+        if still() || !self.text_input().focused {
             return (true, None);
         }
         let since = now.saturating_duration_since(self.caret_since);
@@ -3425,6 +3463,8 @@ impl ViewState {
                 );
             }
         }
+        #[cfg(feature = "visual-inspector")]
+        self.inspector_paint(canvas, &part);
         Ok(())
     }
 }
@@ -3482,6 +3522,16 @@ fn overlaps(a: Rect, b: Rect) -> bool {
 #[path = "focus_tests.rs"]
 mod focus_tests;
 
+/// The inspector's private captures must be the same twice: nothing turns or blinks.
+fn still() -> bool {
+    #[cfg(feature = "visual-inspector")]
+    {
+        static STILL: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        *STILL.get_or_init(|| std::env::var("NK_INSPECT_KIT").as_deref() == Ok("1"))
+    }
+    #[cfg(not(feature = "visual-inspector"))]
+    false
+}
 /// GTK's `gtk-cursor-blink-time`: one whole blink, shown then hidden.
 const CARET_BLINK: Duration = Duration::from_millis(1200);
 /// GTK's `gtk-cursor-blink-timeout`: after this long without a key the cursor stays.
@@ -3508,3 +3558,6 @@ fn avatar_mark(canvas: &mut Canvas, r: &Rect, ink: nk_render::Color, well: nk_re
 #[cfg(feature = "visual-inspector")]
 #[path = "inspection.rs"]
 mod inspection;
+#[cfg(feature = "visual-inspector")]
+#[path = "live_inspector.rs"]
+mod live_inspector;

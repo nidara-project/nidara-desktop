@@ -1064,11 +1064,14 @@ the CC does not rewrite them.
   `TextInput`.
 - **Look.** The caret is drawn while the field holds the focus, in the primary ink, 1 px wide and
   a line tall; the selection in the accent at 30 %, as the `search` component has it.
-- **Blinking.** A host that turns it on (`ViewState::set_caret_blink`) gets GTK's blink:
-  shown for two thirds of 1.2 s, hidden for the rest, steady again 10 s after the last key,
-  press or focus. It must wake at `ViewState::caret_deadline` and draw a frame; a host that
-  does not leaves it off, and the caret is drawn steady, never stuck hidden. The lock screen
-  has it on.
+- **Blinking.** The cursor of every field blinks as GTK's, on every surface, and no app turns
+  it on: shown for two thirds of 1.2 s, hidden for the rest, steady again 10 s after the last
+  key, press or focus. `Window` and `ShellSurface` wake for it. A surface with a loop of its
+  own wakes at `Host::caret_deadline` and calls `Host::tick`.
+- **Pointer.** In every field a press puts the cursor under the pointer, Shift extends the
+  selection and a drag carries it. Twice takes the word and three times the line. A password
+  is taken whole by the second press, since where its words end is not said. It draws every
+  character and scrolls, as `Entry` does.
 
 ### 12.3 Painted slot
 
@@ -3209,3 +3212,16 @@ the palette's accents, chosen by the name (the same in every program) and darken
 reads on it (`nk_platform::colors::under_white`). An empty name shows the default glyph on a
 neutral disc. `nk::Avatar` is the one with a picture. Decoration to a reader: the name beside
 it says who. Text over a fill of its own uses `Ink::OnColor`, white in either mode.
+
+## 46. The live inspector
+
+A program built with `--features visual-inspector` and started through
+`scripts/dev/inspect-live [gallery|installer|settings]` can be inspected in the person's own
+session. F12 turns pointing on: the innermost thing under the pointer is outlined with its
+component and size, and a click numbers it instead of activating it. Each mark goes to
+`marks.jsonl` in the local directory the script prints, with its key, its rect, what holds it
+and the view's geometry. A press in a text field also writes where the pointer was and where
+the cursor landed. No text, value or name of a control is written. A build without the feature
+has none of it. `ViewState` does it, so a window, its band and its popovers all have it; an open
+menu, which takes the pointer itself, does not. The private inspector
+(`scripts/dev/visual-inspector/README.md`) stays the automatic one.

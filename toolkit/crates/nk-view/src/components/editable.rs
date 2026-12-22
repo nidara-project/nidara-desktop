@@ -505,6 +505,16 @@ impl Component for EditableField {
         }
     }
     fn press(&self, cx: &mut Input<'_>, at: (f64, f64)) {
+        self.press_with_modifiers(cx, at, Default::default());
+    }
+    /// A press puts the cursor there, with Shift it carries the selection there, twice it
+    /// takes the word and three times the whole line, as GTK's entries.
+    fn press_with_modifiers(
+        &self,
+        cx: &mut Input<'_>,
+        at: (f64, f64),
+        modifiers: nk_wayland::PointerModifiers,
+    ) {
         let Some(read) = cx.context else { return };
         let Some(s) = cx.state.as_deref().and_then(|s| s.downcast_ref::<State>()) else {
             return;
@@ -514,16 +524,24 @@ impl Component for EditableField {
             x: at.0 as f32 - xy.0,
             y: at.1 as f32 - xy.1,
         };
-        let double = read.clicks == 2;
+        let clicks = read.clicks;
         self.edit(cx, |s| {
             let e = s.editor.as_mut().unwrap();
             s.dragging = true;
             s.finished_composition = false;
-            if double {
+            if clicks > 2 {
+                e.set_selection(
+                    Caret::default(),
+                    Caret {
+                        offset: e.text().len(),
+                        affinity: Affinity::Upstream,
+                    },
+                )
+            } else if clicks == 2 {
                 e.select_word_at(point)
             } else {
                 let c = e.layout().hit_test(point)?;
-                e.set_caret(c.offset, c.affinity, false)
+                e.set_caret(c.offset, c.affinity, modifiers.shift)
             }
         });
         cx.effects.capture = Capture::Take;
@@ -907,7 +925,8 @@ impl Component for EditableField {
                 let _ = cx.canvas.layout(e.layout(), xy, cx.ink(t.selection_text));
                 cx.canvas.pop_clip();
             }
-            if (!s.hide_preedit_caret || e.preedit().is_none())
+            if cx.caret
+                && (!s.hide_preedit_caret || e.preedit().is_none())
                 && let Ok(r) = e.caret_rect()
             {
                 cx.canvas.caret(nk_render::offset(r, xy), cx.ink(color));

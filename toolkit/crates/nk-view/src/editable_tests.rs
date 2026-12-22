@@ -785,17 +785,13 @@ fn editor_finishing_a_close_animation_retires_focus_and_cannot_take_hidden_input
 
 #[test]
 fn an_empty_password_shows_its_placeholder_and_the_first_key_replaces_it() {
-    let shown = |s: &ViewState| {
-        s.text()
-            .get(&"password/text".into())
-            .map(|t| t.shown.clone())
-    };
+    let shown = |s: &ViewState| s.password_text(&"password".into());
     let password: Node = crate::PasswordEntry::new("password", "Password", "changed")
         .placeholder("At least 8 characters")
         .into();
     let mut state = ViewState::new(100);
     lay(&mut state, &password, 260.);
-    assert_eq!(shown(&state).as_deref(), Some("At least 8 characters"));
+    assert_eq!(shown(&state).as_deref(), Some(""));
     let node = tree(&mut state)
         .nodes
         .into_values()
@@ -878,6 +874,151 @@ fn password_retains_only_bullets_in_the_view_and_keeps_the_secret_out_of_externa
         panic!("password payload")
     };
     assert_eq!(secret.as_str(), "entered");
+}
+
+fn type_in(s: &mut ViewState, text: &str) {
+    s.ime(&nk_wayland::ImeBatch {
+        commit: Some(text.into()),
+        ..Default::default()
+    });
+}
+
+/// The x of the cursor after a press at `x`, in the middle of the field's height.
+fn press_at(s: &mut ViewState, key: &Key, view: &Node, x: f64, width: f64) -> f64 {
+    let r = s.rect(key).unwrap();
+    s.pointer_motion(x, r[1] + r[3] / 2.);
+    // Far apart, so two presses are never a double click.
+    s.pointer_motion(x, r[1] + r[3] / 2.);
+    s.set_double_click_ms(0);
+    s.button(true, Instant::now());
+    s.button(false, Instant::now());
+    lay(s, view, width);
+    f64::from(s.text_input().rect[0])
+}
+
+#[test]
+fn a_press_anywhere_in_a_field_puts_the_cursor_under_the_pointer() {
+    let dots = "contraseña larga de verdad 1234";
+    for (view, key, typed) in [
+        (
+            crate::Entry::new("f", "Name", "edit", "Will it Wave, ill?").into(),
+            "f",
+            "",
+        ),
+        (
+            crate::PasswordEntry::new("f", "Key", "edit").into(),
+            "f",
+            dots,
+        ),
+        (
+            crate::PasswordEntry::new("f", "Key", "edit")
+                .peek("Show", "Hide", "eye")
+                .into(),
+            "f/input",
+            dots,
+        ),
+        (
+            crate::PasswordEntry::new("f", "Key", "edit")
+                .peek("Show", "Hide", "eye")
+                .revealed(true)
+                .into(),
+            "f/input",
+            dots,
+        ),
+    ] {
+        let view: Node = view;
+        let key = Key::from(key);
+        let mut s = ViewState::new(100);
+        lay(&mut s, &view, 520.);
+        s.request(&key, false);
+        if !typed.is_empty() {
+            type_in(&mut s, typed);
+            lay(&mut s, &view, 520.);
+        }
+        let r = s.rect(&key).unwrap();
+        let end = f64::from(s.text_input().rect[0]);
+        // Its start, by a press on its left edge.
+        let start = press_at(&mut s, &key, &view, r[0] + 1., 520.);
+        assert!(start < r[0] + 20., "{key:?} starts at {start}");
+        let mut x = start;
+        let mut places = std::collections::BTreeSet::new();
+        while x < r[0] + r[2] - 2. {
+            let at = press_at(&mut s, &key, &view, x, 520.);
+            places.insert(at as i64);
+            let wanted = x.min(if typed.is_empty() { f64::MAX } else { end });
+            // Within half a wide letter of the pointer, or at the text's end past it.
+            assert!(
+                (at - wanted).abs() <= 9. || (typed.is_empty() && at < x),
+                "{key:?}: a press at {x} left the cursor at {at}"
+            );
+            x += 13.;
+        }
+        assert!(places.len() > 8, "{key:?} reached {places:?}");
+    }
+}
+
+#[test]
+fn a_long_password_uses_the_whole_field_and_scrolls_at_its_end() {
+    let view: Node = crate::PasswordEntry::new("f", "Key", "edit").into();
+    let key = Key::from("f");
+    let mut s = ViewState::new(100);
+    lay(&mut s, &view, 520.);
+    s.request(&key, false);
+    type_in(&mut s, &"a".repeat(24));
+    lay(&mut s, &view, 520.);
+    assert_eq!(s.password_text(&key).unwrap().chars().count(), 24);
+    let first = s.text_input().rect[0];
+    type_in(&mut s, "b");
+    lay(&mut s, &view, 520.);
+    assert!(
+        s.text_input().rect[0] > first,
+        "each one moves the cursor on"
+    );
+    type_in(&mut s, &"c".repeat(200));
+    lay(&mut s, &view, 520.);
+    let r = s.rect(&key).unwrap();
+    let at = f64::from(s.text_input().rect[0]);
+    assert!(at < r[0] + r[2] && at > r[0] + r[2] - 24., "{at} in {r:?}");
+    // Dragging takes a selection, which typing replaces.
+    s.pointer_motion(r[0] + 40., r[1] + r[3] / 2.);
+    s.button(true, Instant::now());
+    s.pointer_motion(r[0] + 120., r[1] + r[3] / 2.);
+    s.button(false, Instant::now());
+    type_in(&mut s, "z");
+    lay(&mut s, &view, 520.);
+    assert!(s.password_text(&key).unwrap().chars().count() < 225);
+}
+
+#[test]
+fn shift_and_repeated_presses_select_as_gtks_entries() {
+    let view: Node = crate::Entry::new("f", "Name", "edit", "uno dos tres").into();
+    let mut s = ViewState::new(100);
+    lay(&mut s, &view, 400.);
+    let r = s.rect(&"f".into()).unwrap();
+    let y = r[1] + r[3] / 2.;
+    let shift = nk_wayland::PointerModifiers {
+        shift: true,
+        ctrl: false,
+    };
+    s.set_double_click_ms(400);
+    s.pointer_motion(r[0] + 1., y);
+    s.button(true, Instant::now());
+    s.button(false, Instant::now());
+    s.pointer_motion(r[0] + r[2] - 4., y);
+    s.button_with_modifiers(true, Instant::now(), shift);
+    s.button(false, Instant::now());
+    let i = s.text_input();
+    assert_eq!((i.anchor, i.cursor), (0, 12), "Shift carries the selection");
+    s.pointer_motion(r[0] + 20., y);
+    let spans: Vec<usize> = (0..3)
+        .map(|_| {
+            s.button(true, Instant::now());
+            s.button(false, Instant::now());
+            let i = s.text_input();
+            i.cursor.abs_diff(i.anchor)
+        })
+        .collect();
+    assert_eq!(spans, [0, 3, 12], "the place, the word, the line");
 }
 
 /// #1195: the lock screen's field. The button inside it reports the submit action; the field

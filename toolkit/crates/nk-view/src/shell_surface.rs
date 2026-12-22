@@ -234,9 +234,16 @@ impl ShellSurface {
         self.host.animating()
     }
 
-    /// How long the surface's loop may sleep: a frame while the view moves.
+    /// How long the surface's loop may sleep: a frame while the view moves, else until its
+    /// text cursor next shows or hides.
     pub fn poll_interval_ms(&self) -> u32 {
-        if self.animating() { 16 } else { 1000 }
+        if self.animating() {
+            return 16;
+        }
+        let now = Instant::now();
+        self.host.caret_deadline(now).map_or(1000, |at| {
+            at.saturating_duration_since(now).as_millis().clamp(1, 1000) as u32
+        })
     }
 
     /// Hands the reader the view's tree, under a window node with the surface's name.

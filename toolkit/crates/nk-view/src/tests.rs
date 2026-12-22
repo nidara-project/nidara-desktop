@@ -7749,9 +7749,7 @@ fn a_focused_cursor_blinks_as_gtks_and_stays_after_ten_seconds_without_a_key() {
     s.request(&Key::from("pw"), false);
     let t0 = s.caret_since_for_tests();
     let at = |ms: u64| t0 + Duration::from_millis(ms);
-    // Off, a host that never wakes for it keeps it steady.
-    assert_eq!(s.caret_phase(at(900)), (true, None));
-    s.set_caret_blink(true);
+    // With nothing to turn it on.
     assert_eq!(s.caret_phase(at(100)), (true, Some(at(800))));
     assert_eq!(s.caret_phase(at(900)), (false, Some(at(1200))));
     assert_eq!(s.caret_phase(at(1300)), (true, Some(at(2000))));

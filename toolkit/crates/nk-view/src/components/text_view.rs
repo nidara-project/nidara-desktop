@@ -92,7 +92,7 @@ impl Document {
         cx.effects.redraw = true;
         self.arrange(cx);
     }
-    fn point(&self, cx: &mut Input<'_>, at: (f64, f64), drag: bool) {
+    fn point(&self, cx: &mut Input<'_>, at: (f64, f64), drag: bool, extend: bool) {
         let Some(read) = cx.context else { return };
         let Some(s) = cx
             .state
@@ -117,7 +117,17 @@ impl Document {
                 return e.select_word_at(point);
             }
             let c = e.layout().hit_test(point)?;
-            e.set_caret(c.offset, c.affinity, drag)
+            if !drag && read.clicks > 2 {
+                // The whole paragraph.
+                let text = e.text();
+                let from = text[..c.offset].rfind('\n').map_or(0, |i| i + 1);
+                let to = text[c.offset..]
+                    .find('\n')
+                    .map_or(text.len(), |i| c.offset + i);
+                e.set_caret(from, Affinity::Downstream, false)?;
+                return e.set_caret(to, Affinity::Upstream, true);
+            }
+            e.set_caret(c.offset, c.affinity, extend)
         });
     }
     fn jump(&self, cx: &mut Input<'_>, sym: u32, extend: bool) {
@@ -287,12 +297,20 @@ impl Component for Document {
         self.cancel(state);
     }
     fn press(&self, cx: &mut Input<'_>, at: (f64, f64)) {
-        self.point(cx, at, false);
+        self.press_with_modifiers(cx, at, Default::default());
+    }
+    fn press_with_modifiers(
+        &self,
+        cx: &mut Input<'_>,
+        at: (f64, f64),
+        modifiers: nk_wayland::PointerModifiers,
+    ) {
+        self.point(cx, at, false, modifiers.shift);
         cx.effects.capture = Capture::Take;
         cx.effects.focus = true;
     }
     fn drag(&self, cx: &mut Input<'_>, at: (f64, f64)) {
-        self.point(cx, at, true);
+        self.point(cx, at, true, true);
     }
     fn release(&self, cx: &mut Input<'_>, _at: (f64, f64)) {
         if let Some(s) = cx
@@ -585,7 +603,8 @@ impl Component for Document {
                 }
                 cx.canvas.pop_clip();
             }
-            if (!s.hide_caret || e.preedit().is_none())
+            if cx.caret
+                && (!s.hide_caret || e.preedit().is_none())
                 && let Ok(c) = e.caret_rect()
             {
                 cx.canvas.caret(nk_render::offset(c, xy), ink);

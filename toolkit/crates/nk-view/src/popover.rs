@@ -555,6 +555,7 @@ impl Popover {
 
     /// A step of what moves in it; what that activates comes back.
     pub fn tick(&mut self, look: &WindowStyle, text: &mut dyn TextBackend) -> Vec<Activated> {
+        self.dirty |= self.view.blink_caret(Instant::now());
         if !self.view.animating() {
             return vec![];
         }
