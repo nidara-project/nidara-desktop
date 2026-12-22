@@ -58,7 +58,7 @@ the tree with `.into()`. The setters every piece has (`grow`, `width`, `height`,
 | The keys of a shortcut on keycaps; an app's shortcuts in a dialog with a search (§29) | `nk::ShortcutHint`; `nk::assemblies::ShortcutsDialog` of `nk::assemblies::ShortcutsSection`s of `nk::assemblies::Shortcut`s |
 | File browser views | `nk::assemblies::PlacesSidebar`, `nk::assemblies::FileList`, `nk::assemblies::PathBar` over `nk::files` |
 | Font preview and modal chooser | `nk::FontButton`, `nk::assemblies::FontDialog` with `nk::assemblies::FontChoice` |
-| A colour by hue, saturation and brightness; a modal chooser that previews as it goes | `nk::ColorEditor` of an `nk::Hsv` (an area and `SliderRange::hue`); `nk::assemblies::ColorDialog` |
+| A colour by hue, saturation and brightness; a modal chooser that previews as it goes | `nk::ColorEditor` of an `nk::Hsv` (an area and `SliderRange::hue`, each showing its whole range at any size); `nk::assemblies::ColorDialog` |
 | Single-selection list inside a group | `nk::ListBox`, `nk::ListBoxOption` |
 | A row of a list or a group of rows; a sidebar's page; a menu's row | `nk::ListRow`, `nk::SidebarEntry`, `nk::MenuItem` |
 
@@ -3076,7 +3076,8 @@ month buttons with `.heading(title, previous, next)` on each rebuild. The option
 The app supplies the day so that a change of time zone or midnight can update it.
 
 The month buttons are arrows named, and explained by a tooltip, with `previous` and `next`.
-A day is at least a square of a button's height, so the calendar fits a popover. Days are
+A day is a square of a button's height: the calendar is as wide as its days and starts at its
+place's leading edge, never stretched (a `TimeField` likewise), so it also fits a popover. Days are
 plain numbers: only the chosen one is filled, and another one while the pointer is on it.
 The month is a named group. Each valid day is a radio button named by its full
 date. Blank cells have no action. Tab visits the two month buttons and the selection.

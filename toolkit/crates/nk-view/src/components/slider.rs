@@ -259,7 +259,7 @@ impl Component for SliderControl {
                     cx.canvas.push_opacity(alpha);
                 }
                 cx.canvas
-                    .image(&hues, rect(&track), nk_render::ImageFit::Cover);
+                    .image(&hues, rect(&track), nk_render::ImageFit::Stretch);
                 if alpha < 1. {
                     cx.canvas.pop_opacity();
                 }
@@ -267,7 +267,15 @@ impl Component for SliderControl {
             cx.canvas.pop_clip();
             let hue = super::Hsv::new(self.current(cx.state) as f32, 1., 1.);
             let centre = (thumb[0] + thumb[2] / 2., thumb[1] + thumb[3] / 2.);
+            let ancestors = std::mem::replace(&mut cx.alpha, 1.);
+            if alpha < 1. {
+                cx.canvas.push_opacity(alpha);
+            }
             super::color_plane::paint_thumb(cx, centre, thumb[2], hue.color());
+            if alpha < 1. {
+                cx.canvas.pop_opacity();
+            }
+            cx.alpha = ancestors;
             cx.canvas.pop_clip();
             return;
         }

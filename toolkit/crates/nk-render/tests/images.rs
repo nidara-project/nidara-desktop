@@ -69,3 +69,26 @@ fn raster_fit_preserves_letterbox_cover_alpha_and_destination_at_both_scales() {
         );
     }
 }
+
+#[test]
+fn a_stretched_gradient_shows_both_its_ends() {
+    // Red, green, blue, white: across bounds far wider and lower than the picture.
+    let ends = [
+        [255, 0, 0, 255],
+        [0, 255, 0, 255],
+        [0, 0, 255, 255],
+        [255, 255, 255, 255],
+    ];
+    let image = Raster::from_rgba(4, 1, ends.concat()).unwrap();
+    let mut c = Canvas::new(80, 4, 1.);
+    let bounds = Rect {
+        x: 0.,
+        y: 0.,
+        width: 80.,
+        height: 4.,
+    };
+    c.image(&image, bounds, ImageFit::Stretch);
+    let p = c.finish();
+    assert_eq!(pixel(&p, 80, 1, 2), ends[0]);
+    assert_eq!(pixel(&p, 80, 78, 1), ends[3]);
+}

@@ -474,6 +474,16 @@ pub fn on_glass(
     t: &TypeScale,
     samples: impl Fn(&dyn Fn(&str) -> String) -> Vec<Node>,
 ) -> Node {
+    on_tall_glass(page, 120., t, samples)
+}
+
+/// `on_glass` with room behind for samples taller than a control.
+fn on_tall_glass(
+    page: &str,
+    height: f64,
+    t: &TypeScale,
+    samples: impl Fn(&dyn Fn(&str) -> String) -> Vec<Node>,
+) -> Node {
     let key = format!("{page}/glass");
     let content = samples(&|id| format!("{key}/{id}"));
     let row = nk::Row::new(format!("{key}/row"), content)
@@ -485,7 +495,7 @@ pub fn on_glass(
         &format!("{page}-glass"),
         "In a glass panel",
         t,
-        over_picture(&key, (760., 120.), panel.into()),
+        over_picture(&key, (760., height), panel.into()),
     )
 }
 
@@ -544,6 +554,12 @@ fn page(id: &str, m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> Ve
         "text" => {
             let mut nodes = text(t);
             nodes.push(crate::shortcut_page::hints(t));
+            nodes.push(on_glass("sc", t, |k| {
+                vec![
+                    nk::ShortcutHint::new(k("one"), "<Control>n").into(),
+                    nk::ShortcutHint::new(k("two"), "<Control>plus <Control>equal").into(),
+                ]
+            }));
             nodes
         }
         "icons" => icons(m, t),
@@ -951,6 +967,21 @@ fn buttons(m: &Model, t: &TypeScale) -> Vec<Node> {
             over_picture("b/g", (640., 260.), table(true)),
         ),
         section("b-links", "Links", t, links(t)),
+        on_glass("b-link", t, |k| {
+            let link = |id: &str, label: &str| {
+                nk::Link::new(
+                    k(id),
+                    label,
+                    "https://github.com/nidara-project/nidara-desktop",
+                )
+            };
+            vec![
+                link("rest", "At rest").action("noop").into(),
+                link("hover", "Hovered").shown(FixedState::Hover).into(),
+                link("focus", "Focused").shown(FixedState::Focus).into(),
+                link("off", "Unavailable").enabled(false).into(),
+            ]
+        }),
     ]
 }
 
@@ -1890,6 +1921,19 @@ fn status_page(m: &Model, t: &TypeScale) -> Vec<Node> {
             spinners.into(),
         ),
         section("st-levels", "Level bars", t, levels(t)),
+        on_glass("st", t, |k| {
+            vec![
+                nk::ProgressBar::new(k("progress"), 0.4)
+                    .name("Copying")
+                    .width(160.)
+                    .into(),
+                nk::LevelBar::new(k("level"), 0.18)
+                    .low(0.2, 0.1)
+                    .width(160.)
+                    .into(),
+                nk::Spinner::new(k("spinner"), 24.).into(),
+            ]
+        }),
         section("st-capacity", "Capacity bar", t, capacity()),
         section("st-empty", "Empty state", t, empty.into()),
         section(
@@ -2253,6 +2297,9 @@ fn swatches(m: &Model, t: &TypeScale, colors: &[(String, nk_render::Color)]) -> 
         "sw/any",
         vec![
             nk::ColorEditor::new("sw/any/editor", "color-edit", m.color).into(),
+            nk::ColorEditor::new("sw/any/off", "noop", m.color)
+                .enabled(false)
+                .into(),
             nk::Label::new(
                 "sw/any/said",
                 format!("The editor holds {}", m.color.hex()),
@@ -2277,6 +2324,9 @@ fn swatches(m: &Model, t: &TypeScale, colors: &[(String, nk_render::Color)]) -> 
             t,
             any.into(),
         ),
+        on_tall_glass("sw-any", 320., t, |k| {
+            vec![Node::from(nk::ColorEditor::new(k("editor"), "color-edit", m.color)).width(320.)]
+        }),
     ]
 }
 
@@ -4109,6 +4159,14 @@ fn time_field(m: &Model, t: &TypeScale) -> Vec<Node> {
             .gap(Space::S3)
             .into(),
         ),
+        on_tall_glass("time", 320., t, |k| {
+            vec![
+                specimen(&k("field"), "Time", "09:30").into(),
+                nk::Calendar::new(k("calendar"), "noop", m.date)
+                    .today(nk::calendar::Date::new(2024, 2, 14).unwrap(), "Today")
+                    .into(),
+            ]
+        }),
         section(
             "calendar",
             "Calendar · arrows move by day or week, Page Up and Page Down by month",
@@ -4120,6 +4178,9 @@ fn time_field(m: &Model, t: &TypeScale) -> Vec<Node> {
                         .today(nk::calendar::Date::new(2024, 2, 14).unwrap(), "Today")
                         .into(),
                     nk::Label::new("t/selected", format!("Selected: {}", m.date), body.clone())
+                        .into(),
+                    nk::Calendar::new("t/calendar-off", "noop", m.date)
+                        .enabled(false)
                         .into(),
                 ],
             )
@@ -4239,7 +4300,7 @@ fn long_list(m: &Model, t: &TypeScale, k: &Measures) -> Vec<Node> {
             .gap(Space::S2)
             .into(),
         ),
-        on_glass("ll", t, |key| {
+        on_tall_glass("ll", 160., t, |key| {
             vec![
                 nk::Column::new(
                     key("room"),

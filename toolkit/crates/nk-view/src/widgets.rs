@@ -1502,7 +1502,9 @@ impl TimeField {
                 minute,
                 style: TypeStyle::BODY,
             }
-            .node(key, name, changed),
+            .node(key, name, changed)
+            // As wide as its time, not as its parent is.
+            .across(Align::Start),
         )
     }
     control_setters!();
@@ -2804,15 +2806,8 @@ impl From<Calendar> for Node {
         // Arrows: the months' names are long in many languages, and a reader hears them.
         let month = |suffix: &str, label: &str, glyph: &str, by: i32| {
             let date = c.date.checked_add(by.months()).ok();
-            let arrow = Node::icon(key(&format!("{suffix}/arrow")), glyph, 16.);
-            let face = Node::row(key(&format!("{suffix}/face")), vec![arrow])
-                .align(Align::Center)
-                .justify(Justify::Center);
-            Node::control(key(suffix), label, &c.action, face)
-                .role(Role::Button)
+            Node::from(Button::icon(key(suffix), label, glyph, &c.action))
                 .tooltip(label)
-                .width(32.)
-                .height(32.)
                 .value(Value::Text(date.unwrap_or(c.date).to_string()))
                 .enabled(c.enabled && date.is_some())
         };
@@ -2906,6 +2901,8 @@ impl From<Calendar> for Node {
         }
         Node::column(c.key, rows)
             .gap(Space::S1)
+            // As wide as its days need, not as its parent is.
+            .across(Align::Start)
             .region(crate::view::RegionRole::Grouping, c.title)
     }
 }

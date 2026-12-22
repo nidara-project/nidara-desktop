@@ -209,10 +209,16 @@ impl ColorPlane {
             }
         }
     }
-    fn thumb_centre(&self, r: Rect, color: Hsv) -> (f64, f64) {
+    /// Where the colour is on the area, the thumb kept whole inside its edges.
+    fn thumb_centre(&self, r: Rect, color: Hsv, diameter: f64) -> (f64, f64) {
+        let inside = |start: f64, length: f64, share: f64| {
+            // The thumb's outline is one pixel wide, outside its diameter.
+            let room = (diameter / 2. + 1.).min(length / 2.);
+            start + (share * length).clamp(room, length - room)
+        };
         (
-            r[0] + f64::from(color.s) * r[2],
-            r[1] + (1. - f64::from(color.v)) * r[3],
+            inside(r[0], r[2], f64::from(color.s)),
+            inside(r[1], r[3], 1. - f64::from(color.v)),
         )
     }
 }
@@ -343,27 +349,50 @@ impl Component for ColorPlane {
         let r = cx.rect;
         let color = self.current(cx.state);
         let radius = Corner::Token(crate::Radius::Md).of(r[2], r[3], &cx.look.tokens.radii);
+        // Disabled, it fades with the hue slider under it.
+        let alpha = if cx.interaction.enabled {
+            cx.alpha
+        } else {
+            cx.alpha * cx.look.tokens.slider.disabled_opacity
+        };
         cx.canvas.clip(rect(&cx.visible));
+        if alpha < 1. {
+            cx.canvas.push_opacity(alpha);
+        }
         cx.canvas.clip_rounded_rect(rect(&r), radius);
         if let Some(area) = plane_raster(color.h) {
-            if cx.alpha < 1. {
-                cx.canvas.push_opacity(cx.alpha);
-            }
-            cx.canvas.image(&area, rect(&r), nk_render::ImageFit::Cover);
-            if cx.alpha < 1. {
-                cx.canvas.pop_opacity();
-            }
+            cx.canvas
+                .image(&area, rect(&r), nk_render::ImageFit::Stretch);
         }
         cx.canvas.pop_clip();
         let diameter = cx.look.tokens.color.thumb;
-        paint_thumb(cx, self.thumb_centre(r, color), diameter, color.color());
+        let centre = self.thumb_centre(r, color, diameter);
+        let ancestors = std::mem::replace(&mut cx.alpha, 1.);
+        paint_thumb(cx, centre, diameter, color.color());
+        cx.alpha = ancestors;
+        if alpha < 1. {
+            cx.canvas.pop_opacity();
+        }
         cx.canvas.pop_clip();
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::Hsv;
+    use super::{ColorPlane, Hsv};
+
+    #[test]
+    fn the_thumb_stays_whole_in_every_corner() {
+        let plane = ColorPlane {
+            color: Hsv::new(0., 1., 1.),
+            axes: Default::default(),
+        };
+        let r = [10., 20., 200., 100.];
+        let at = |s, v| plane.thumb_centre(r, Hsv::new(0., s, v), 16.);
+        assert_eq!(at(1., 1.), (201., 29.));
+        assert_eq!(at(0., 0.), (19., 111.));
+        assert_eq!(at(0.5, 0.5), (110., 70.));
+    }
 
     #[test]
     fn a_colour_goes_to_hsv_and_back() {

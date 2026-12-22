@@ -22,8 +22,12 @@ pub fn rgba(r: u8, g: u8, b: u8, a: u8) -> Color {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ImageFit {
+    /// Whole, in proportion.
     Contain,
+    /// Filling the bounds in proportion, cut where it is longer than they are.
     Cover,
+    /// Whole and filling the bounds, each side by its own scale: a gradient, never a picture.
+    Stretch,
 }
 #[derive(Clone, Debug)]
 pub struct Raster {
@@ -170,24 +174,25 @@ impl Canvas {
         }
         let sx = bounds.width as f64 / f64::from(image.width);
         let sy = bounds.height as f64 / f64::from(image.height);
-        let scale = match fit {
-            ImageFit::Contain => sx.min(sy),
-            ImageFit::Cover => sx.max(sy),
+        let (sx, sy) = match fit {
+            ImageFit::Contain => (sx.min(sy), sx.min(sy)),
+            ImageFit::Cover => (sx.max(sy), sx.max(sy)),
+            ImageFit::Stretch => (sx, sy),
         };
-        let x = bounds.x as f64 + (bounds.width as f64 - f64::from(image.width) * scale) / 2.;
-        let y = bounds.y as f64 + (bounds.height as f64 - f64::from(image.height) * scale) / 2.;
+        let x = bounds.x as f64 + (bounds.width as f64 - f64::from(image.width) * sx) / 2.;
+        let y = bounds.y as f64 + (bounds.height as f64 - f64::from(image.height) * sy) / 2.;
         self.clip(bounds);
         self.context.set_paint(vello_cpu::Image {
             image: vello_cpu::ImageSource::Pixmap(image.pixels.clone()),
             sampler: vello_cpu::peniko::ImageSampler::default(),
         });
         self.context
-            .set_paint_transform(Affine::translate((x, y)) * Affine::scale(scale));
+            .set_paint_transform(Affine::translate((x, y)) * Affine::scale_non_uniform(sx, sy));
         self.context.fill_rect(&BoxRect::new(
             x,
             y,
-            x + f64::from(image.width) * scale,
-            y + f64::from(image.height) * scale,
+            x + f64::from(image.width) * sx,
+            y + f64::from(image.height) * sy,
         ));
         self.context.reset_paint_transform();
         self.pop_clip();
