@@ -31,6 +31,7 @@ the tree with `.into()`. The setters every piece has (`grow`, `width`, `height`,
 | Tiles on cells; a scrolled region; open and close in place | `nk::Grid`, `nk::Scroll`, `nk::Revealer` |
 | A heading, a group of rows and an optional note under it | `nk::Section::new(key, label, group)`, `.footer(label)` |
 | Settings' card; a frame, painted or of glass | `nk::Group`, `nk::Frame` (`.glass()`) |
+| Areas of the world to choose from (§43) | `nk::Map`, `nk::MapShapes`, `nk::MapMarker` |
 | Room; a row not built; room a surface or an app paints (§12.3) | `nk::Spacer`, `nk::Placeholder`, `nk::DrawingArea` (`DrawingArea::painted`, `nk::DrawingAreaFrame`) |
 | Text; a glyph | `nk::Label`, `nk::Image` |
 | A picture at a size; pictures to choose one of | `nk::Picture`, `nk::PictureGrid` |
@@ -101,9 +102,9 @@ What this table records:
 
 | Level | Pieces | Today |
 |---|---|---|
-| 0 | `nk-wayland` (toplevel, layer shell, popups, `nidara-layers-v1` sublayers, session lock), `nk-render`, `nk-text` (`TextStyle`, `FontFace`), `nk-a11y`, `nk-icons`, `nk-platform` (portal appearance, token exports, materials), `nk-files` | In place. → `TextStyle` and `FontFace` are re-exported to apps; they should come through a host or a widget |
+| 0 | `nk-wayland` (toplevel, layer shell, popups, `nidara-layers-v1` sublayers, session lock), `nk-render`, `nk-text` (`TextStyle`, `FontFace`), `nk-a11y`, `nk-icons`, `nk-platform` (portal appearance, token exports, materials), `nk-files`, `nk-world` (the countries `nk::Map` draws, added by the apps that show one) | In place. → `TextStyle` and `FontFace` are re-exported to apps; they should come through a host or a widget |
 | 1 | Nodes `Stack` (`Row`, `Column`), `Grid`, `Constraints`, `Overlay` (with its `OverlayChild` items), `Scroll`, `Reveal`, `Text`, `Icon`, `Spacer`, `Frame` (glass or painted), `Drawing` and `DrawingArea` (`Painter`); `Align`, `Axis`, `Justify`, `Padding`, `Corner`, `Space`, `Ink`, `Wash`; `Key`, `Role`, `Notice`; `ViewState` with its input, focus and motion (`Activated`, `KeyInput`, `ScrollBy`, `Ticked`, `Transition`); `Tokens`, `Radii`, `Motion`, `Bezier` | `view.rs`, `state.rs`, `layout.rs`, `motion.rs`, `transition.rs`, `tokens.rs`. → `Kind::Group` ("Settings' card") is a widget: level 2, made from a level 1 box with a background. → `Kind::Control` grows with every widget: split into #1200's pieces. → `Kind::Placeholder` belongs to `ListView`. → Five ways to place: one (#1200, "The pieces a widget is made from") |
-| 2 | `Label`, `Image`, `Picture`, `Avatar`, `Spinner`, `Badge`, `ShortcutHint`, `Separator`, `LevelBar`, `InlineFeedback`; `Button`, `Link`, `CheckButton`, `Switch`, `Slider`, `SliderEnd`, `SegmentedControl`, `ColorSwatches`, `DropDown`, `ComboBox`, `MenuButton`, `PopoverButton`, `FontButton`, `TimeField`, `Calendar`, `NumberField`; `Entry`, `TextView`, `PasswordEntry`, `SearchEntry`, `EntryText`; `Expander`, `Revealer`; `Group`, `ListRow`, `ListBox`, `ListView`, `Table`, `PictureGrid`, `FlowBox`, `Paned`, `ActionBar`, `ImageCropper`, `ColorEditor`, `Arrangement`, `Adaptive`; `TabView`, `Tab`, `TabButton`, `PageDeck`, `NavigationStack`, `SidebarList`; `Popover`, `PopupMenu` and `MenuItem`, `Tooltip`, `Toast`, `ToastOverlay`, `EmptyState`; the scroll bar | Made three ways: builders in `widgets.rs`, retained components in `components/`, and modules of their own (`popover.rs`, `popup_menu.rs`, `tooltip.rs`). → One way: #1200's component base. → ✅ `LayerMenu` is `PopupMenu` again for surfaces without popups: one menu, placed by its host. ✅ The `*_from` style loaders (`button_from`…) left the public API: the host's `Tokens` carries every widget's measures, and the six a surface with no kit host reads itself (or a test) are `TooltipStyle::from_tokens`, `TileStyle`, `IconGridStyle`, `NotificationStyle`, `PictureStyle`, `DropdownStyle` alike. → A widget reading its style from its host itself, not passed in, comes with #1200's base |
+| 2 | `Label`, `Image`, `Picture`, `Avatar`, `Spinner`, `Badge`, `ShortcutHint`, `Separator`, `LevelBar`, `InlineFeedback`; `Button`, `Link`, `CheckButton`, `Switch`, `Slider`, `SliderEnd`, `SegmentedControl`, `ColorSwatches`, `DropDown`, `ComboBox`, `MenuButton`, `PopoverButton`, `FontButton`, `TimeField`, `Calendar`, `NumberField`; `Entry`, `TextView`, `PasswordEntry`, `SearchEntry`, `EntryText`; `Expander`, `Revealer`; `Group`, `ListRow`, `ListBox`, `ListView`, `Table`, `PictureGrid`, `FlowBox`, `Paned`, `ActionBar`, `ImageCropper`, `Map`, `ColorEditor`, `Arrangement`, `Adaptive`; `TabView`, `Tab`, `TabButton`, `PageDeck`, `NavigationStack`, `SidebarList`; `Popover`, `PopupMenu` and `MenuItem`, `Tooltip`, `Toast`, `ToastOverlay`, `EmptyState`; the scroll bar | Made three ways: builders in `widgets.rs`, retained components in `components/`, and modules of their own (`popover.rs`, `popup_menu.rs`, `tooltip.rs`). → One way: #1200's component base. → ✅ `LayerMenu` is `PopupMenu` again for surfaces without popups: one menu, placed by its host. ✅ The `*_from` style loaders (`button_from`…) left the public API: the host's `Tokens` carries every widget's measures, and the six a surface with no kit host reads itself (or a test) are `TooltipStyle::from_tokens`, `TileStyle`, `IconGridStyle`, `NotificationStyle`, `PictureStyle`, `DropdownStyle` alike. → A widget reading its style from its host itself, not passed in, comes with #1200's base |
 | 3 | The floating sidebar and navigation (`nk::assemblies::SidebarLayout`); `Dialog`, `Alert`, `FontDialog`, `ColorDialog`, `ShortcutsDialog`, `About`; `FileList`, `PathBar`, `PlacesSidebar`; `TabOverview`; `WindowChooser`; `NotificationCard`; `Tile`, `SliderTile`; `IconItem`, `IconGridLayout` | ✅ The sidebar assembly can be placed inside a window (`NavigationSplitView`'s role). ✅ All of them are in `nk::assemblies` (#1296 point 5), off the root beside `Button`, under today's names: #1294 decides the names (`IconGridLayout` is proposed as `IconGridLayout`) |
 | Host | The window (`AppWindow` with `run_single_page`; `nk::Window` and `run_window` from #1295); popups opened by a window | → Only a toplevel has one. Every other surface is hosted by hand: the shell's control centre (`cc.rs`, `ccedit.rs`, `ccdetail.rs`), launcher, notification centre and banners, and the lock screen. Each keeps its own `ViewState`, paint, reader tree, pointer and keys, and the catalogue's "Desktop layer" row says "hand". → One host for every surface kind |
 
@@ -3122,3 +3123,40 @@ The kit fits text at the resolved width before calculating height. The layout
 adds no reader stop. Paint, Tab and reader traversal follow declaration order.
 Run `NK_GALLERY_CONSTRAINTS=1 toolkit/gallery/check-headless.sh` for the
 interactive title example at both scales.
+
+## 43. Map
+
+`nk::Map::new(key, name, action, shapes, labels)` (level 2; `Shumate.SimpleMap`, `MKMapView`,
+SwiftUI's `Map`): areas drawn from their outlines, moved and zoomed in place, one of them chosen
+with a click. Offline and without tiles. The gallery's Map page shows it.
+
+- **The outlines are data.** `nk::MapShapes` holds them, shared: a rebuilt view never copies
+  them. A `MapShape` is one piece of land with its holes, in degrees, of an `area` the app knows
+  by an identifier. `nk-world` (`nk_world::countries()`) has the countries by ISO 3166 code, from
+  Natural Earth's public domain 1:50m. It is a crate of its own, which `nidara-kit` does not
+  re-export: the outlines are a megabyte, for the apps that show a map to add. An app can bring
+  other outlines (a building, a region).
+- **What the app says**, each time it builds the view: the areas' `.names()` in the person's
+  language, the `.selected()` one, the `.markers()`, and where to `.look_at(view, request)`.
+  `MapView` is a place and a zoom in times the whole world's size, so it does not depend on the
+  map's own size.
+- **What the map keeps**: where it looks once the person moves it. It glides to a new
+  `look_at`, and back to the same one when `request` changes. No timer or event queue in the app.
+- **Choosing** reports the action with `Value::Place(MapPlace)`: the area, and the longitude and
+  latitude of the click, for an app that tells apart two places of one area. The sea reports
+  nothing. An island smaller than ten pixels is taken from beside it.
+- **Pointer.** A drag past three pixels moves it; the wheel zooms round the pointer and, at
+  either end of the zoom, scrolls the page again.
+- **Keyboard.** One Tab stop. The arrows move it, + and − zoom, Home shows the whole world, and
+  Enter chooses what is under the cross, which shows at the middle while the keyboard has it.
+- **Readers** hear an image that takes the focus, described by the app's `.description()` and,
+  focused, by the name of the area under the cross; and the three buttons, named by
+  `MapLabels`. A map is not the only way to choose: give the same choice in a list too.
+- **Names** are written the largest area first, at the middle of the area's widest part (found
+  from the outline: the centre of the bounds can be at sea), only where they fit, meet no other
+  and do not lie over a neighbour. The pointed area is named in the corner.
+- **Colours and measures** are `toolkit/tokens/map.json`. The buttons and names lie on a plate
+  the map paints, not on glass: the map is the window's own content, and Hyalo's glass lies
+  under all of that.
+- A component that moves by itself uses `Input::now` and `Input::reduced` from `arrange`, and
+  asks for the next step with `effects.redraw`.

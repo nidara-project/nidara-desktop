@@ -1215,10 +1215,16 @@ impl ViewState {
             .as_ref()
             .filter(|capture| capture.key == key)
             .map(|capture| capture.origin);
-        self.components
-            .input_context(&key, &mut effects, read, capture_origin, |cx| {
+        self.components.input_context(
+            &key,
+            &mut effects,
+            read,
+            capture_origin,
+            (self.now, self.motion.reduced),
+            |cx| {
                 event(part.component(), cx);
-            });
+            },
+        );
         self.pending |= effects.redraw;
         match effects.capture {
             Capture::Take => {

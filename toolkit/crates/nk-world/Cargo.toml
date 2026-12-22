@@ -1,0 +1,11 @@
+[package]
+name = "nk-world"
+description = "The countries of the world as nk::Map draws them; an app that shows a map adds it"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+nidara-kit = { path = "../nidara-kit" }

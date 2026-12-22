@@ -58,7 +58,7 @@ fn status_text(s: &str) -> &'static str {
 }
 
 /// Each page: its id (what the check and `--page` name), its title and its glyph.
-pub const PAGES: [(&str, &str, &str); 48] = [
+pub const PAGES: [(&str, &str, &str); 49] = [
     ("status", "Status", "nd-emblem-default"),
     ("window", "Window", "nd-sidebar-show"),
     ("button", "Button", "nd-hand"),
@@ -106,6 +106,7 @@ pub const PAGES: [(&str, &str, &str); 48] = [
     ("hipstapaper", "Hipstapaper", "nd-clipboard-list"),
     ("table", "Table and tree", "nd-clipboard-list"),
     ("drawing", "Drawing area", "nd-preferences-desktop-theme"),
+    ("map", "Map", "nd-globe"),
     ("tabs", "Tabs", "nd-folder"),
     ("chooser", "Window chooser", "nd-view-grid"),
     ("tooltips", "Tooltips", "nd-dialog-information"),
@@ -155,6 +156,7 @@ pub struct Model {
     pub tables: crate::table_page::Tables,
     /// The drawing page's week: 0 this one, 1 the one before.
     pub drawing_week: usize,
+    pub map: crate::map_page::Maps,
     /// The tabs page's open folders.
     pub tabs: crate::tabs_page::Tabs,
     /// The window chooser page's last choice.
@@ -233,6 +235,7 @@ impl Default for Model {
             toast_note: String::new(),
             tables: Default::default(),
             drawing_week: 0,
+            map: Default::default(),
             tabs: Default::default(),
             chooser: Default::default(),
             popovers: Default::default(),
@@ -590,6 +593,7 @@ fn page(id: &str, m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> Ve
             k.row_height,
             (k.bookmarks_window, k.folders_window),
         ),
+        "map" => crate::map_page::page(&m.map, t),
         "drawing" => crate::drawing_page::page(m.drawing_week, t),
         "tabs" => crate::tabs_page::page(&m.tabs, t),
         "chooser" => crate::chooser_page::page(&m.chooser, t),

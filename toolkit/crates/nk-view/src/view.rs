@@ -1900,6 +1900,13 @@ impl Node {
         }
         self
     }
+    /// The component a control is.
+    pub(crate) fn part(mut self, part: crate::Part) -> Self {
+        if let Kind::Control(c) = &mut self.kind {
+            c.part = Some(Box::new(part));
+        }
+        self
+    }
     /// Tab and the arrows pass it by; the pointer and readers reach it.
     pub(crate) fn pointer_only(mut self) -> Self {
         if let Kind::Control(c) = &mut self.kind {

@@ -125,7 +125,7 @@ check your drawing in place; it is not part of the contract and may grow.
 | `nd-file` | A generic file | Files |
 | `nd-folder` | A folder | Files |
 | `nd-emblem-default` | Selected (a check mark) | Menus |
-| `nd-globe` | Where in the world you are (a globe) | Installer → Region |
+| `nd-globe` | Where in the world you are (a globe) | Installer → Region, the kit's map (whole world) |
 | `nd-hand` | Welcome (a waving hand) | Installer |
 | `nd-home` | The user’s home folder | Files |
 | `nd-input-gaming` | Games | Settings → Gaming |
@@ -186,8 +186,8 @@ check your drawing in place; it is not part of the contract and may grow.
 | `nd-window-close` | Close / dismiss | Windows, notifications |
 | `nd-window-floating` | Floating windows mode | Workspace mode control, Settings → Desktop |
 | `nd-window-tiling` | Tiling windows mode | Workspace mode control |
-| `nd-zoom-in` | Zoom in | Avatar cropper |
-| `nd-zoom-out` | Zoom out | Avatar cropper |
+| `nd-zoom-in` | Zoom in | Avatar cropper, map |
+| `nd-zoom-out` | Zoom out | Avatar cropper, map |
 
 ## Changes
 

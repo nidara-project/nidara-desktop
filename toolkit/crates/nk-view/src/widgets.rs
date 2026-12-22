@@ -14,6 +14,7 @@ use crate::components::{
     TableColumn, TableMode, TableSort, TableSource,
 };
 pub use crate::components::{ControlArea, ControlRange, CountBadge, ProgressBar, Shape, hand_over};
+use crate::components::{MapLabels, MapMarker, MapShapes, MapView};
 use crate::tokens::Space;
 use crate::view::{
     Align, Cell, Corner, FixedState, Ink, Justify, Key, Kind, Node, Padding, Role,
@@ -1323,6 +1324,91 @@ impl ImageCropper {
 impl From<ImageCropper> for Node {
     fn from(c: ImageCropper) -> Node {
         Node::cropper(c.0)
+    }
+}
+widget!(
+    /// Areas drawn from their outlines (SwiftUI's `Map`; VIEW.md §43): dragged and
+    /// zoomed in place, one area chosen with a click. The map keeps where it looks; the app
+    /// says what is selected, what is marked and where to look first. Choosing reports
+    /// `Value::Place` on `action`: the area, and the point in it. Give it its size with
+    /// `.grow()`, `.width()` or `.height()`.
+    Map
+);
+impl Map {
+    /// `name` is what a reader calls it; `shapes` are the outlines it draws (`nk_world` has
+    /// the countries of the world).
+    pub fn new(
+        key: impl Into<Key>,
+        name: impl Into<String>,
+        action: impl Into<String>,
+        shapes: MapShapes,
+        labels: MapLabels,
+    ) -> Self {
+        let owner = key.into();
+        Self(Node::drawing(
+            format!("{}/frame", owner.0),
+            Part::Map(crate::components::MapFrame {
+                owner,
+                name: name.into(),
+                description: String::new(),
+                action: action.into(),
+                disabled: false,
+                labels,
+                area: crate::components::MapArea {
+                    shapes,
+                    names: Default::default(),
+                    selected: None,
+                    markers: vec![],
+                    look: MapView::WORLD,
+                    request: 0,
+                },
+            }),
+        ))
+    }
+    fn edit(self, f: impl FnOnce(&mut crate::components::MapFrame)) -> Self {
+        self.map(|mut n| {
+            if let Kind::Drawing(d) = &mut n.kind
+                && let Part::Map(m) = d.part.as_mut()
+            {
+                f(m);
+            }
+            n
+        })
+    }
+    /// The areas' names as the person reads them, by identifier: written on the map where
+    /// they fit, and said of the area pointed at. An area without one can still be chosen.
+    pub fn names<I: Into<String>, N: Into<String>>(
+        self,
+        names: impl IntoIterator<Item = (I, N)>,
+    ) -> Self {
+        self.edit(|m| {
+            m.area.names = names
+                .into_iter()
+                .map(|(id, name)| (id.into(), name.into()))
+                .collect();
+        })
+    }
+    /// The chosen area, in the accent.
+    pub fn selected(self, area: Option<impl Into<String>>) -> Self {
+        self.edit(|m| m.area.selected = area.map(Into::into))
+    }
+    pub fn markers(self, markers: Vec<MapMarker>) -> Self {
+        self.edit(|m| m.area.markers = markers)
+    }
+    /// Where it looks first, and where it glides when this changes. The person moves it from
+    /// there; a new `request` brings it back though the place is the same.
+    pub fn look_at(self, view: MapView, request: u64) -> Self {
+        self.edit(|m| {
+            m.area.look = view;
+            m.area.request = request;
+        })
+    }
+    /// What a reader is told after its name: what is chosen, how it is moved.
+    pub fn description(self, text: impl Into<String>) -> Self {
+        self.edit(|m| m.description = text.into())
+    }
+    pub fn enabled(self, on: bool) -> Self {
+        self.edit(|m| m.disabled = !on)
     }
 }
 /// Localizable words of a colour editor: what a reader calls its area, the area's two axes

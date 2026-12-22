@@ -75,6 +75,8 @@ pub enum Value {
     Column(usize),
     /// A colour a colour editor holds (`nk::ColorEditor`).
     Color(super::Hsv),
+    /// What was chosen on a map (`nk::Map`).
+    Place(super::MapPlace),
 }
 impl Value {
     pub fn number(&self) -> Option<f64> {
@@ -104,6 +106,8 @@ pub enum Request {
     SetSelection(std::ops::Range<usize>),
     /// A number field's input moves this many steps (its − and + buttons).
     Step(i32),
+    /// A map moves (its buttons).
+    Map(super::MapMove),
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Configure {

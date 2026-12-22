@@ -1214,6 +1214,71 @@ pub fn cropper_from(component: &Value) -> Result<CropperStyle, String> {
     })
 }
 
+/// The map's (`components.json` `map`, from `toolkit/tokens/map.json`): `nk::Map`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MapStyle {
+    pub min_width: f64,
+    pub min_height: f64,
+    pub sea: Color,
+    pub land: Color,
+    pub hover: Color,
+    pub border: Color,
+    pub border_width: f64,
+    /// What a name or a button over the map lies on.
+    pub plate: Color,
+    pub plate_edge: Color,
+    pub plate_edge_width: f64,
+    pub marker: f64,
+    pub marker_ring: f64,
+    pub halo: f64,
+    pub halo_opacity: f64,
+    pub button: f64,
+    pub glyph: f64,
+    pub inset: f64,
+    /// Times closer, one press of a button or a key.
+    pub step: f64,
+    /// The share of the map an arrow moves it.
+    pub key_step: f64,
+    /// The closest it goes, in times the whole world's size.
+    pub max_zoom: f64,
+}
+pub fn map_from(component: &Value) -> Result<MapStyle, String> {
+    let n = |k: &str| {
+        component[k]
+            .as_f64()
+            .filter(|v| v.is_finite() && *v > 0.)
+            .ok_or_else(|| format!("map: no {k}"))
+    };
+    let colour = |k: &str| {
+        component[k]
+            .as_str()
+            .ok_or_else(|| format!("map: no {k}"))
+            .and_then(parse_color)
+    };
+    Ok(MapStyle {
+        min_width: n("minWidth")?,
+        min_height: n("minHeight")?,
+        sea: colour("sea")?,
+        land: colour("land")?,
+        hover: colour("hover")?,
+        border: colour("border")?,
+        border_width: n("borderWidth")?,
+        plate: colour("plate")?,
+        plate_edge: colour("plateEdge")?,
+        plate_edge_width: n("plateEdgeWidth")?,
+        marker: n("marker")?,
+        marker_ring: n("markerRing")?,
+        halo: n("halo")?,
+        halo_opacity: n("haloOpacity")?,
+        button: n("button")?,
+        glyph: n("glyph")?,
+        inset: n("inset")?,
+        step: n("step")?,
+        key_step: n("keyStep")?,
+        max_zoom: n("maxZoom")?,
+    })
+}
+
 /// The colour editor's (`components.json` `color`, from `toolkit/tokens/color.json`):
 /// `nk::ColorEditor` and `nk::assemblies::ColorDialog`, the area's height, its thumb and
 /// how far a key moves it, and the side of the chosen colour's sample.
@@ -1910,6 +1975,8 @@ pub struct Tokens {
     pub chooser: ChooserStyle,
     /// The image cropper's (`toolkit/tokens/cropper.json`).
     pub cropper: CropperStyle,
+    /// The map's (`toolkit/tokens/map.json`).
+    pub map: MapStyle,
     /// The colour editor's (`toolkit/tokens/color.json`).
     pub color: ColorStyle,
     pub check: CheckStyle,

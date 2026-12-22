@@ -1422,6 +1422,7 @@ dependencies = [
  "nk-render",
  "nk-text",
  "nk-wayland",
+ "nk-world",
  "serde",
  "serde_json",
  "zbus",
@@ -1517,6 +1518,13 @@ dependencies = [
  "wayland-scanner",
  "wayland-server",
  "xkbcommon",
+]
+
+[[package]]
+name = "nk-world"
+version = "0.1.0"
+dependencies = [
+ "nidara-kit",
 ]
 
 [[package]]
