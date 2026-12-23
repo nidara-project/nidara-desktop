@@ -144,6 +144,10 @@ The bar's menus have no pointer (the dock's do): they hang 12 below the strip
 system menu from the left capsule's left edge, the tray's from the right capsule's right
 edge (`popup::Request` `pointer: false`, `align_end`).
 
+A widget's own panel (`bar_panel.rs`: volume, Wi-Fi, battery) hangs at the same height with
+the same corner, the menus' (`dropdown.menu`, `Panel::radius`), so everything the bar opens
+under a capsule is one shape. Only the Control Center's own pages take a tile's corner.
+
 ## The system menu
 
 The TS system menu's rows and strings (`bar.system-menu.*`): About this computer (its own kit window with a short hardware and version summary),

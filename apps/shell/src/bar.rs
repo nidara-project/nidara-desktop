@@ -1045,7 +1045,8 @@ impl Bar {
         let Some(&(_, r)) = self.layout.items.iter().find(|(i, _)| *i == item) else {
             return;
         };
-        let under = (r[0] + r[2] / 2., m::TOP + m::CAPSULE_H + crate::cc::HANG);
+        // Where the bar's menus hang, with their corner: every panel of the bar's is one shape.
+        let under = (r[0] + r[2] / 2., m::MENU_TOP);
         // Another widget's panel goes at once: this one is new, not that one moving.
         *self.host.view_mut(self.panel_id) = nk::shell::HostView::new(crate::bar_panel::REGIONS);
         self.panel_generation += 1;

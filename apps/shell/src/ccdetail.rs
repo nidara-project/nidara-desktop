@@ -395,6 +395,8 @@ pub struct Detail {
     pub page: &'static str,
     /// FixedState alone, as a bar widget's own panel: no Back row, nothing to go back to.
     pub alone: bool,
+    /// Its panel's corner: a tile's in the Control Center, the bar's menus' on a panel of the bar.
+    pub radius: f64,
     pub rows: Vec<Row>,
     pub panel: [f64; 4],
     ids: HashMap<String, u64>,
@@ -441,6 +443,7 @@ impl Detail {
         Self {
             page,
             alone: false,
+            radius: SQUARE_RADIUS,
             rows: vec![],
             panel: [0.; 4],
             ids: HashMap::new(),
@@ -1262,7 +1265,7 @@ impl Detail {
             return;
         }
         if let Some(base) = fallback {
-            c.rounded_rect(rect(self.panel), SQUARE_RADIUS, base);
+            c.rounded_rect(rect(self.panel), self.radius, base);
         }
         if let Err(e) = view.paint_with_glyphs(c, glyphs, fallback.is_none()) {
             eprintln!("nidara-shell: the CC detail cannot be drawn: {e}");

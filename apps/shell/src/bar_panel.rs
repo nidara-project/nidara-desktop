@@ -61,6 +61,8 @@ pub struct Panel {
     pub under: (f64, f64),
     /// The output's height: a page scrolls past it.
     pub max_height: f64,
+    /// Its corner: the bar's menus' own (`dropdown.menu`), read as it is laid out.
+    radius: f64,
     appearance: Option<nk_platform::portal::Appearance>,
     page: Option<Detail>,
     /// The first reader id of its controls, clear of every panel's before it: an id a reader
@@ -75,6 +77,7 @@ impl Panel {
             which,
             under,
             max_height: 1080.,
+            radius: 0.,
             appearance: None,
             page: which.page().map(|page| {
                 let mut d = Detail::new(page, generation);
@@ -95,7 +98,7 @@ impl Panel {
 
     /// Volume's tree for this status.
     pub fn tree(&self, status: &Status) -> nk::Node {
-        volume(status.volume)
+        volume(status.volume, self.radius)
     }
 
     /// Laid out under its capsule, inside `room` (left, right): its style read again when the
@@ -108,7 +111,9 @@ impl Panel {
         room: (f64, f64),
         scale: f64,
     ) {
+        self.radius = look.window.tokens.dropdown.menu.radius;
         if let Some(d) = &mut self.page {
+            d.radius = self.radius;
             // The Control Center's width, under its own capsule.
             let w = crate::cclayout::GRID_WIDTH.min((room.1 - room.0).max(1.));
             let x = (self.under.0 - w / 2.).clamp(room.0, (room.1 - w).max(room.0));
@@ -268,7 +273,7 @@ impl Panel {
                     y: d.panel[1],
                     width: d.panel[2],
                     height: d.panel[3],
-                    radius: crate::cc::SQUARE_RADIUS,
+                    radius: self.radius,
                     exponent: 2.,
                     pointer: None,
                 };
@@ -324,7 +329,7 @@ impl Panel {
 }
 
 /// Volume: mute, the level and its value, one row on the panel's glass.
-fn volume(v: Option<Volume>) -> nk::Node {
+fn volume(v: Option<Volume>, radius: f64) -> nk::Node {
     let v = v.unwrap_or(Volume {
         level: 0.,
         muted: false,
@@ -346,7 +351,7 @@ fn volume(v: Option<Volume>) -> nk::Node {
     );
     nk::Frame::new(
         "volume",
-        nk::Corner::Token(nk::Radius::Lg),
+        nk::Corner::Fixed(radius.round() as u32),
         nk::Row::new("volume/row", vec![mute.into(), level.into()])
             .gap(nk::Space::S2)
             .padding(nk::Padding::all(nk::Space::S3))
@@ -477,6 +482,17 @@ mod tests {
         let d = p.page.as_mut().expect("Wi-Fi holds its page");
         assert!(d.alone, "nothing to go back to");
         d.lay_untranslated(host.view_mut(id), &s, [1300., 44., 396., 0.]);
+        // Its glass has the corner of the bar's menus, not a tile's.
+        p.radius = 16.;
+        let tone = serde_json::json!({"saturation": 1., "ceiling": 1., "lift": 0., "gain": 1.,
+            "wash": {"r": 0, "g": 0, "b": 0, "a": 0}, "ambient": 0, "ambientLift": 0,
+            "ambientGain": 1});
+        let glass = serde_json::json!({"variants": [{"dark": true, "reduceTransparency": false,
+            "glass": {"refraction": 40, "lensing": 0.15, "rim": 0.5},
+            "pieces": {"controlCenter":
+                [{"fromSide": 0, "tone": tone, "inkTone": tone, "shadow": null}]}}]});
+        let (groups, _) = p.glass(host.view(id), &glass, false);
+        assert_eq!(groups[0].shapes[0].radius, 16.);
         let tree = p.semantics(host.view_mut(id));
         let root = &tree.nodes[&tree.root];
         assert_eq!((root.id, root.role), (PANEL, Role::Panel));
