@@ -1,5 +1,7 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-//! Cancelable portal transport. The mounted builder alone validates and Applies a result.
+// SPDX-License-Identifier: LGPL-3.0-or-later
+//! Asking the person for a file: the `FileChooser` portal
+//! (`org.freedesktop.portal.FileChooser`), as `GtkFileDialog` does. The desktop shows the
+//! dialog in a process of its own; the app waits for the answer without stopping.
 use futures_lite::{StreamExt, future::race};
 use std::{
     collections::HashMap,
@@ -30,25 +32,147 @@ pub struct Operation {
     pub mount: u64,
     pub request: u64,
 }
-#[derive(Clone, Debug)]
-pub struct Open {
-    pub parent: String,
-    pub title: String,
-    pub images_label: String,
-    /// The image types offered under `images_label`.
-    pub mimes: &'static [&'static str],
-    pub current_folder: Option<PathBuf>,
-    /// A folder is chosen rather than a file (the portal's `directory`).
-    pub directory: bool,
+/// What a question about files is for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Ask {
+    Open {
+        multiple: bool,
+    },
+    Folder,
+    /// Where to save, under a name to propose. With a path, that file's folder and name.
+    Save {
+        name: String,
+        over: Option<PathBuf>,
+    },
 }
-/// The wallpaper's types.
-pub const WALLPAPER_IMAGES: &[&str] = &[
-    "image/jpeg",
-    "image/png",
-    "image/gif",
-    "image/webp",
-    "image/avif",
-];
+
+/// A question about files for the person: which to open, or where to save one. The desktop
+/// draws it and answers with paths the app may use, sandboxed or not.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[must_use]
+pub struct FileQuestion {
+    title: String,
+    ask: Ask,
+    accept: Option<String>,
+    types: Vec<(String, Vec<String>)>,
+    folder: Option<PathBuf>,
+}
+impl FileQuestion {
+    fn new(title: impl Into<String>, ask: Ask) -> Self {
+        Self {
+            title: title.into(),
+            ask,
+            accept: None,
+            types: vec![],
+            folder: None,
+        }
+    }
+    /// One file to open.
+    pub fn open(title: impl Into<String>) -> Self {
+        Self::new(title, Ask::Open { multiple: false })
+    }
+    /// One or more files to open.
+    pub fn open_many(title: impl Into<String>) -> Self {
+        Self::new(title, Ask::Open { multiple: true })
+    }
+    /// A folder.
+    pub fn folder(title: impl Into<String>) -> Self {
+        Self::new(title, Ask::Folder)
+    }
+    /// Where to save a new file, proposing `name`. The desktop asks before one is replaced.
+    pub fn save(title: impl Into<String>, name: impl Into<String>) -> Self {
+        let (name, over) = (name.into(), None);
+        Self::new(title, Ask::Save { name, over })
+    }
+    /// Where to save another copy of `path`: it opens in its folder, with its name.
+    pub fn save_as(title: impl Into<String>, path: impl Into<PathBuf>) -> Self {
+        let path = path.into();
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        let (name, over) = (name.into_owned(), Some(path));
+        Self::new(title, Ask::Save { name, over })
+    }
+    /// Files it offers, under a name for them: MIME types (`image/png`, `text/*`) or patterns
+    /// (`*.txt`). The first given is the one it opens with. It helps to choose, it does not
+    /// promise what is in the file.
+    pub fn types<T: Into<String>>(
+        mut self,
+        label: impl Into<String>,
+        types: impl IntoIterator<Item = T>,
+    ) -> Self {
+        let types = types.into_iter().map(Into::into).collect();
+        self.types.push((label.into(), types));
+        self
+    }
+    /// The words of the button that accepts, when "Open" or "Save" would not say it.
+    pub fn accept_label(mut self, label: impl Into<String>) -> Self {
+        self.accept = Some(label.into());
+        self
+    }
+    /// The folder it opens in. The desktop picks one unless given.
+    pub fn start_in(mut self, folder: impl Into<PathBuf>) -> Self {
+        self.folder = Some(folder.into());
+        self
+    }
+    fn method(&self) -> &'static str {
+        match self.ask {
+            Ask::Save { .. } => "SaveFile",
+            Ask::Open { .. } | Ask::Folder => "OpenFile",
+        }
+    }
+    fn multiple(&self) -> bool {
+        self.ask == Ask::Open { multiple: true }
+    }
+    /// The portal's options, `handle_token` apart.
+    fn options(&self) -> Result<HashMap<&'static str, Value<'static>>> {
+        if self.title.is_empty() || self.types.iter().any(|(l, t)| l.is_empty() || t.is_empty()) {
+            return Err("a file question needs a title, and a name for each kind of file".into());
+        }
+        let mut options = HashMap::from([("modal", Value::from(true))]);
+        if let Some(accept) = &self.accept {
+            options.insert("accept_label", Value::from(accept.clone()));
+        }
+        if !self.types.is_empty() {
+            let filters: Vec<(String, Vec<(u32, String)>)> = self
+                .types
+                .iter()
+                .map(|(label, types)| {
+                    let rule = |t: &String| (u32::from(t.contains('/')), t.clone());
+                    (label.clone(), types.iter().map(rule).collect())
+                })
+                .collect();
+            options.insert("filters", Value::from(filters));
+        }
+        if let Some(folder) = &self.folder {
+            options.insert("current_folder", Value::from(path_bytes(folder)?));
+        }
+        match &self.ask {
+            Ask::Open { multiple } => {
+                options.insert("multiple", Value::from(*multiple));
+            }
+            Ask::Folder => {
+                options.insert("multiple", Value::from(false));
+                options.insert("directory", Value::from(true));
+            }
+            Ask::Save { name, over } => {
+                options.insert("current_name", Value::from(name.clone()));
+                if let Some(path) = over {
+                    options.insert("current_file", Value::from(path_bytes(path)?));
+                }
+            }
+        }
+        Ok(options)
+    }
+}
+
+/// What the person answered to a `FileQuestion`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum FileAnswer {
+    /// One path, or more for `FileQuestion::open_many`. Never none.
+    Chosen(Vec<PathBuf>),
+    Cancelled,
+    /// The question could not be asked, and why.
+    Failed(String),
+}
 #[derive(Debug, PartialEq, Eq)]
 pub enum StartError {
     Busy,
@@ -57,7 +181,7 @@ pub enum StartError {
 struct Pending {
     operation: Operation,
     cancel: async_channel::Sender<()>,
-    reply: mpsc::Receiver<Result<Option<PathBuf>>>,
+    reply: mpsc::Receiver<Result<Option<Vec<PathBuf>>>>,
 }
 #[derive(Default)]
 pub struct Chooser {
@@ -68,24 +192,22 @@ impl Chooser {
         &mut self,
         connection: &zbus::blocking::Connection,
         operation: Operation,
-        open: Open,
+        parent: &str,
+        question: &FileQuestion,
     ) -> std::result::Result<(), StartError> {
         if operation.mount == 0
             || operation.request == 0
-            || open.title.is_empty()
-            || open.images_label.is_empty()
-            || open.mimes.is_empty()
-            || (!open.parent.is_empty()
-                && (!open.parent.starts_with("wayland:") || open.parent.len() == 8))
+            || (!parent.is_empty() && (!parent.starts_with("wayland:") || parent.len() == 8))
         {
             return Err(StartError::Failed("invalid file chooser request".into()));
         }
-        let folder = open
-            .current_folder
-            .as_deref()
-            .map(folder_bytes)
-            .transpose()
-            .map_err(StartError::Failed)?;
+        let call = Call {
+            method: question.method(),
+            parent: parent.to_owned(),
+            title: question.title.clone(),
+            options: question.options().map_err(StartError::Failed)?,
+            multiple: question.multiple(),
+        };
         if self.pending.is_some()
             || ACTIVE
                 .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
@@ -97,7 +219,7 @@ impl Chooser {
         let (cancel, receive) = async_channel::bounded(1);
         let (send, reply) = mpsc::channel();
         let spawned = std::thread::Builder::new()
-            .name("wallpaper-chooser".into())
+            .name("file-chooser".into())
             .spawn(move || {
                 struct Lease;
                 impl Drop for Lease {
@@ -106,7 +228,7 @@ impl Chooser {
                     }
                 }
                 let lease = Lease;
-                let result = async_io::block_on(run(connection, open, folder, receive));
+                let result = async_io::block_on(run(connection, call, receive));
                 drop(lease);
                 let _ = send.send(result);
             });
@@ -124,7 +246,7 @@ impl Chooser {
     pub fn pending(&self) -> bool {
         self.pending.is_some()
     }
-    pub fn poll(&mut self, current: Operation) -> Option<Result<Option<PathBuf>>> {
+    pub fn poll(&mut self, current: Operation) -> Option<Result<Option<Vec<PathBuf>>>> {
         let pending = self.pending.as_ref()?;
         if current != pending.operation {
             self.cancel();
@@ -168,12 +290,18 @@ async fn close(connection: &zbus::Connection, owner: &str, handle: &str) -> Resu
     })
     .await
 }
+struct Call {
+    method: &'static str,
+    parent: String,
+    title: String,
+    options: HashMap<&'static str, Value<'static>>,
+    multiple: bool,
+}
 async fn run(
     connection: zbus::Connection,
-    open: Open,
-    folder: Option<Vec<u8>>,
+    call: Call,
     cancel: async_channel::Receiver<()>,
-) -> Result<Option<PathBuf>> {
+) -> Result<Option<Vec<PathBuf>>> {
     let mut random = [0u8; 16];
     std::fs::File::open("/dev/urandom")
         .and_then(|mut f| f.read_exact(&mut random))
@@ -241,22 +369,8 @@ async fn run(
         .trim_start_matches(':')
         .replace('.', "_");
     let predicted = format!("{REQUESTS}/{sender}/{token}");
-    let filters = vec![(
-        open.images_label,
-        open.mimes.iter().map(|m| (1u32, *m)).collect::<Vec<_>>(),
-    )];
-    let mut options = HashMap::from([
-        ("handle_token", Value::from(token.as_str())),
-        ("modal", Value::from(true)),
-        ("multiple", Value::from(false)),
-        ("filters", Value::from(filters)),
-    ]);
-    if let Some(folder) = folder {
-        options.insert("current_folder", Value::from(folder));
-    }
-    if open.directory {
-        options.insert("directory", Value::from(true));
-    }
+    let mut options = call.options;
+    options.insert("handle_token", Value::from(token));
     let result = bounded(async {
         let p = Proxy::new(
             &connection,
@@ -266,7 +380,7 @@ async fn run(
         )
         .await
         .map_err(error)?;
-        p.call::<_, _, OwnedObjectPath>("OpenFile", &(open.parent, open.title, options))
+        p.call::<_, _, OwnedObjectPath>(call.method, &(call.parent, call.title, options))
             .await
             .map_err(error)
     })
@@ -345,12 +459,13 @@ async fn run(
                                     .map_err(error)?,
                             )
                             .map_err(error)?;
-                            if uris.len() != 1 {
+                            if uris.is_empty() || (uris.len() > 1 && !call.multiple) {
                                 return Err(
                                     "chooser success must contain exactly one file URI".into()
                                 );
                             }
-                            file_path(&uris[0]).map(Some)
+                            let paths = uris.iter().map(|uri| file_path(uri));
+                            paths.collect::<Result<_>>().map(Some)
                         }
                         _ => Err(format!("file chooser ended with response {response}")),
                     };
@@ -369,10 +484,11 @@ async fn run(
     result
 }
 
-fn folder_bytes(path: &Path) -> Result<Vec<u8>> {
+/// A path as the portal takes one: its own bytes, ended by a NUL.
+fn path_bytes(path: &Path) -> Result<Vec<u8>> {
     let bytes = path.as_os_str().as_bytes();
     if !path.is_absolute() || bytes.contains(&0) {
-        return Err("invalid file chooser current folder".into());
+        return Err("a file question takes absolute paths".into());
     }
     let mut bytes = bytes.to_vec();
     bytes.push(0);
@@ -435,19 +551,44 @@ fn file_path(uri: &str) -> Result<PathBuf> {
 mod tests {
     use super::*;
     #[test]
-    fn current_folder_uses_filesystem_bytes_and_a_single_terminator() {
+    fn a_path_uses_filesystem_bytes_and_a_single_terminator() {
         use std::os::unix::ffi::OsStringExt;
         let path = PathBuf::from(std::ffi::OsString::from_vec(
             b"/home/non-utf8-\xff".to_vec(),
         ));
-        assert_eq!(folder_bytes(&path).unwrap(), b"/home/non-utf8-\xff\0");
-        assert!(folder_bytes(Path::new("relative")).is_err());
-        assert!(folder_bytes(Path::new("/a\0b")).is_err());
+        assert_eq!(path_bytes(&path).unwrap(), b"/home/non-utf8-\xff\0");
+        assert!(path_bytes(Path::new("relative")).is_err());
+        assert!(path_bytes(Path::new("/a\0b")).is_err());
+    }
+    #[test]
+    fn a_question_says_only_what_it_was_given() {
+        let keys = |q: &FileQuestion| {
+            let mut keys: Vec<_> = q.options().unwrap().into_keys().collect();
+            keys.sort_unstable();
+            keys
+        };
+        let open = FileQuestion::open("Open");
+        assert_eq!(keys(&open), ["modal", "multiple"]);
+        let save =
+            FileQuestion::save_as("Save", "/home/a/b.txt").types("Text", ["text/plain", "*.md"]);
+        assert_eq!(save.method(), "SaveFile");
+        assert_eq!(
+            keys(&save),
+            ["current_file", "current_name", "filters", "modal"]
+        );
+        assert_eq!(
+            save.options().unwrap()["filters"],
+            Value::from(vec![("Text", vec![(1u32, "text/plain"), (0u32, "*.md")])])
+        );
+        assert!(FileQuestion::open("").options().is_err());
+        assert!(open.clone().types("Text", [""; 0]).options().is_err());
+        assert!(open.start_in("relative").options().is_err());
     }
     #[test]
     fn completed_result_cannot_cross_a_mount_and_cancel_retires_pending() {
         let (send, reply) = mpsc::channel();
-        send.send(Ok(Some(PathBuf::from("/selected.png")))).unwrap();
+        send.send(Ok(Some(vec![PathBuf::from("/selected.png")])))
+            .unwrap();
         let (cancel, _) = async_channel::bounded(1);
         let mut chooser = Chooser {
             pending: Some(Pending {

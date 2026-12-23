@@ -44,6 +44,7 @@ Look the class up in `catalogue.json` by its `gtk` field. libadwaita rows map by
 | `Adw.ToolbarView` + `Adw.HeaderBar`, `Adw.WindowTitle` | The Kit's frame: `Page { title, can_back, can_forward }`. Never build a title bar |
 | `Adw.Dialog`, `Adw.PreferencesDialog` | `nk::assemblies::Dialog` |
 | `Adw.AlertDialog`, `Adw.MessageDialog` | `nk::assemblies::Alert` |
+| `Gtk.FileDialog`, `Gtk.FileChooserNative` | `nk::FileQuestion` from the window's model; an app that edits files, `nk::assemblies::Document` (VIEW.md, "Files") |
 | `Adw.PreferencesPage` | `nk::Scroll` around a `nk::Column` |
 | `Adw.PreferencesGroup`, `Gtk.ListBox` (boxed) | `nk::Group` |
 | `Adw.ActionRow`, `Adw.PreferencesRow` | `nk::ListRow` (`subtitle`, `leading`, `trailing`) |

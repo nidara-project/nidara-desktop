@@ -107,7 +107,8 @@ written in. It gives the module `t("key")`, `tf("key", &[("name", value)])` for 
 macro adds a test that fails when a language lacks a text or fills other names.
 
 **A new app.** `nidara-new-app "My App"` creates one that runs: window, words in two languages,
-launcher, icon, Arch package and an `AGENTS.md`. `--shape sidebar` starts from a list of pages.
+launcher, icon, Arch package and an `AGENTS.md`. `--shape sidebar` starts from a list of pages,
+`--shape document` from an editor that opens and saves files.
 
 `Node` stays the tree's one value (what `Window` and `ViewState` take), but its constructors
 are the kit's own: the rest of this file names the public types.
@@ -1387,6 +1388,30 @@ within the compositor's bounds. The Kit routes both startup activation and
 activation requests from pointer, keyboard and assistive actions. See
 `apps/settings/src/bin/about.rs` for content fitting, a background result
 and a launch action using `ActivationRequest`.
+
+**Files (#1187).** Which file to open, or where to save one, is an `nk::FileQuestion` returned from
+`WindowModel::file_question`, as an alert is, and its `nk::FileAnswer` comes in `file_answered`:
+
+```rust,ignore
+FileQuestion::open("Open").types("Images", ["image/png", "*.svg"])
+FileQuestion::save("Save", "Notes.txt")
+```
+
+The desktop draws it, over this window and in a process of its own
+(`org.freedesktop.portal.FileChooser`), so it also works for a sandboxed app; the window goes on
+working meanwhile. A type is a MIME type or a pattern, and only helps to choose. The desktop asks
+before a file is replaced. Never build a file chooser as a page of the app.
+
+`nk::files::save` writes a whole file in one step where it can, so a full disk leaves the old one
+as it was, and `nk::files::Version` says whether something else has written to it since.
+
+**A document.** An app that edits files keeps an `nk::assemblies::Document` beside its contents
+(anything with `DocumentContent`; a `String` has it, for plain text) and hands it the window's
+questions and answers: `toolkit/gallery/src/document.rs`, or `nidara-new-app --shape document`. It
+gives the title, asks before changes are lost (on closing, on New and on Open), does not write over
+a file another app changed without asking, and keeps the changes when a save fails. Saving and
+reading are done at once, on the window's thread: for files of text or settings, not for video. It
+does not keep a draft for after a crash, and it is one document to a window (#1187).
 
 For sibling transient panels on one host, `TransientGroup` holds the active
 member. Switching members retires the previous panel before its controls can

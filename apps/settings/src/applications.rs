@@ -1006,7 +1006,7 @@ impl Applications {
         let Some(app) = c.apps.iter().find(|a| a.id == id).cloned() else {
             return false;
         };
-        let Some(uri) = crate::file_chooser::file_uri(path) else {
+        let Some(uri) = nk_platform::file_chooser::file_uri(path) else {
             self.icon_error = Some("settings.apps.icon.error");
             return true;
         };

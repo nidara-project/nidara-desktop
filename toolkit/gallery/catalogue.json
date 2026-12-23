@@ -115,6 +115,7 @@
         {"name": "Colour dialog", "nk": ["nk::assemblies::ColorDialog"], "gtk": "Gtk.ColorDialog", "appkit": "NSColorPanel", "swiftui": "ColorPicker", "status": "view", "users": "this gallery", "page": "dialog"},
         {"name": "Shortcuts", "nk": ["nk::assemblies::ShortcutsDialog"], "gtk": "Adw.ShortcutsDialog (Gtk.ShortcutsWindow)", "appkit": "no equivalent (a Help menu page)", "swiftui": "no equivalent", "status": "view", "users": "this gallery", "page": "shortcuts"},
         {"name": "Font", "nk": ["nk::FontButton", "nk::assemblies::FontDialog"], "gtk": "Gtk.FontDialog", "appkit": "NSFontPanel", "swiftui": "no equivalent (NSFontPanel)", "status": "view", "users": "Settings (old layer), this gallery", "page": "dialog"},
+        {"name": "Document", "nk": ["nk::assemblies::Document"], "gtk": "no equivalent (each app writes it)", "appkit": "NSDocument", "swiftui": "DocumentGroup", "status": "view", "users": "this gallery", "page": "dialog"},
         {"name": "About", "nk": ["nk::assemblies::About"], "gtk": "Gtk.AboutDialog", "appkit": "orderFrontStandardAboutPanel", "swiftui": "no equivalent (the AppKit About panel)", "status": "view", "users": "nidara-about (About Nidara), this gallery", "page": "dialog"}
       ]
     },

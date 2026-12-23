@@ -6,6 +6,7 @@
 //! the window gives back.
 mod chooser_page;
 mod dialogs;
+mod document;
 mod drawing_page;
 mod files;
 mod hipstapaper;
@@ -283,6 +284,10 @@ impl Gallery {
             }
             "one-page-open" => {
                 self.open_sample(action, one_page::run);
+                return;
+            }
+            "document-open" => {
+                self.open_sample(action, document::run);
                 return;
             }
             "layer-panel-open" => {

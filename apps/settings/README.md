@@ -45,9 +45,9 @@ results are dropped. PNG/JPEG/GIF(first frame)/WebP/AVIF decode here; AVIF links
 dav1d. Decoder-internal allocations are not a hard memory guarantee. Native
 wallpaper parity, colour-profile/HDR validation and startup/PSS remain pending.
 
-file_chooser::Chooser is the asynchronous OpenFile transport over Editor's existing
-connection. Supply nonzero Operation and translated Open labels plus the actual
-Window portal-parent identifier. It never Applies. Poll accepts only the current
+nk_platform::file_chooser::Chooser is the kit's asynchronous FileChooser transport, used here
+over Editor's existing connection. Supply nonzero Operation and a FileQuestion with
+translated labels plus the actual Window portal-parent identifier. It never Applies. Poll accepts only the current
 mount/request; cancel/Drop requests Close. One process worker, Busy retryable.
 Subscribes before OpenFile, pins the portal unique owner, checks the returned path
 and owner before acceptance, and rejects multiple/remote/malformed URIs. Local

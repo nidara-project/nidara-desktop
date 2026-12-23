@@ -8,7 +8,8 @@ usage() {
   cat <<'EOF'
 Usage: nidara-new-app "My App" [options]
 
-  --shape window|sidebar   one page (default), or a list of pages at its side
+  --shape SHAPE            window: one page (default); sidebar: a list of pages at its side;
+                           document: opens, edits and saves files
   --id my-app              its command, package and file name (default: from the name)
   --dir DIRECTORY          where to create it (default: ./<id>)
   --kit DIRECTORY          use the kit of a Nidara checkout instead of the installed release's
@@ -30,7 +31,7 @@ done
 [ -n "$name" ] || { usage >&2; exit 2; }
 
 case "$name" in *['"\{}@']*|*[[:cntrl:]]*) fail 'a name cannot hold " \ { } @ or line breaks' ;; esac
-case "$shape" in window|sidebar) ;; *) fail "no shape '$shape': window or sidebar" ;; esac
+case "$shape" in window|sidebar|document) ;; *) fail "no shape '$shape': window, sidebar or document" ;; esac
 if [ -z "$id" ]; then
   id="$(printf %s "$name" | LC_ALL=C tr 'A-Z' 'a-z' | LC_ALL=C sed 's/[^a-z0-9]\{1,\}/-/g; s/^-*//; s/-*$//')"
 fi

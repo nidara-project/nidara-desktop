@@ -8,6 +8,7 @@ mod widgets;
 
 mod about_dialog;
 mod color_dialog;
+mod document;
 mod file_views;
 mod font_dialog;
 mod icon_grid;
@@ -40,6 +41,7 @@ pub mod assemblies {
     pub use crate::about_dialog::{About, AboutLabels};
     pub use crate::color_dialog::{ColorDialog, ColorDialogLabels};
     pub use crate::components::WindowEntry;
+    pub use crate::document::{Document, DocumentContent, DocumentLabels};
     pub use crate::file_views::{FileList, PathBar, PlacesSidebar};
     pub use crate::font_dialog::{FontChoice, FontDialog, FontDialogLabels, FontSize};
     pub use crate::icon_grid::{IconGridLayout, IconItem, icon_grid_layout};

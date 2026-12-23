@@ -291,6 +291,19 @@ nk::Expander::fn child(self, impl Into<Node>) -> Self
 nk::Expander::fn enabled(self, bool) -> Self
 nk::Expander::fn new(impl Into<Key>, impl Into<String>, impl Into<String>, bool) -> Self
 nk::Expander::fn shown(self, FixedState) -> Self
+nk::FileAnswer (enum)
+nk::FileAnswer::Cancelled
+nk::FileAnswer::Chosen(Vec<PathBuf>)
+nk::FileAnswer::Failed(String)
+nk::FileQuestion (struct)
+nk::FileQuestion::fn accept_label(self, impl Into<String>) -> Self
+nk::FileQuestion::fn folder(impl Into<String>) -> Self
+nk::FileQuestion::fn open(impl Into<String>) -> Self
+nk::FileQuestion::fn open_many(impl Into<String>) -> Self
+nk::FileQuestion::fn save(impl Into<String>, impl Into<String>) -> Self
+nk::FileQuestion::fn save_as(impl Into<String>, impl Into<PathBuf>) -> Self
+nk::FileQuestion::fn start_in(self, impl Into<PathBuf>) -> Self
+nk::FileQuestion::fn types<T: Into<String>>(self, impl Into<String>, impl IntoIterator<Item = T>) -> Self
 nk::FixedState (enum)
 nk::FixedState::Focus
 nk::FixedState::Hover
@@ -1272,6 +1285,8 @@ nk::WindowModel::fn close_requested(&mut self, CloseRequest)
 nk::WindowModel::fn configure_window(&self, Window) -> Window
 nk::WindowModel::fn content(&self, &WindowStyle) -> Node (required)
 nk::WindowModel::fn decorate(&self, &WindowStyle, &mut WindowContent)
+nk::WindowModel::fn file_answered(&mut self, FileAnswer)
+nk::WindowModel::fn file_question(&self) -> Option<FileQuestion>
 nk::WindowModel::fn menu_bar(&self) -> Option<Model>
 nk::WindowModel::fn poll(&mut self) -> bool
 nk::WindowModel::fn poll_interval_ms(&self) -> u32
@@ -1381,6 +1396,52 @@ nk::assemblies::DialogUpdate.focus: Option<Key>
 nk::assemblies::DialogUpdate.message: Option<String>
 nk::assemblies::DialogUpdate.parent_changed: bool
 nk::assemblies::DialogUpdate.title: Option<String>
+nk::assemblies::Document (struct)
+nk::assemblies::Document: Default
+nk::assemblies::Document::fn alert(&self) -> Option<(Key, Alert)>
+nk::assemblies::Document::fn answered(&mut self, DialogAnswer, &mut impl DocumentContent)
+nk::assemblies::Document::fn close(&mut self, CloseRequest)
+nk::assemblies::Document::fn extension(self, impl Into<String>) -> Self
+nk::assemblies::Document::fn file_answered(&mut self, FileAnswer, &mut impl DocumentContent)
+nk::assemblies::Document::fn file_question(&self) -> Option<FileQuestion>
+nk::assemblies::Document::fn is_changed(&self) -> bool
+nk::assemblies::Document::fn key(&self, &str) -> Key
+nk::assemblies::Document::fn labels(self, DocumentLabels) -> Self
+nk::assemblies::Document::fn name(&self) -> String
+nk::assemblies::Document::fn new() -> Self
+nk::assemblies::Document::fn new_document(&mut self, &mut impl DocumentContent)
+nk::assemblies::Document::fn open(&mut self, &mut impl DocumentContent)
+nk::assemblies::Document::fn open_path(&mut self, impl Into<PathBuf>, &mut impl DocumentContent)
+nk::assemblies::Document::fn path(&self) -> Option<&Path>
+nk::assemblies::Document::fn save(&mut self, &mut impl DocumentContent)
+nk::assemblies::Document::fn save_as(&mut self)
+nk::assemblies::Document::fn title(&self) -> String
+nk::assemblies::Document::fn touch(&mut self)
+nk::assemblies::Document::fn types<T: Into<String>>(self, impl Into<String>, impl IntoIterator<Item = T>) -> Self
+nk::assemblies::DocumentContent (trait)
+nk::assemblies::DocumentContent::fn clear(&mut self) (required)
+nk::assemblies::DocumentContent::fn read(&mut self, Vec<u8>, &DocumentLabels) -> Result<(), String> (required)
+nk::assemblies::DocumentContent::fn to_bytes(&self) -> Vec<u8> (required)
+nk::assemblies::DocumentLabels (struct)
+nk::assemblies::DocumentLabels.cancel: String
+nk::assemblies::DocumentLabels.cannot_open: String
+nk::assemblies::DocumentLabels.cannot_save: String
+nk::assemblies::DocumentLabels.changed_message: String
+nk::assemblies::DocumentLabels.changed_title: String
+nk::assemblies::DocumentLabels.close: String
+nk::assemblies::DocumentLabels.discard: String
+nk::assemblies::DocumentLabels.disk_full: String
+nk::assemblies::DocumentLabels.no_permission: String
+nk::assemblies::DocumentLabels.not_found: String
+nk::assemblies::DocumentLabels.not_text: String
+nk::assemblies::DocumentLabels.open: String
+nk::assemblies::DocumentLabels.replace: String
+nk::assemblies::DocumentLabels.save: String
+nk::assemblies::DocumentLabels.save_as: String
+nk::assemblies::DocumentLabels.unsaved_message: String
+nk::assemblies::DocumentLabels.unsaved_title: String
+nk::assemblies::DocumentLabels.untitled: String
+nk::assemblies::DocumentLabels::fn system() -> Self
 nk::assemblies::FileList (struct)<'a>
 nk::assemblies::FileList: From<FileList<'_>>
 nk::assemblies::FileList::fn cursor(self, Option<usize>) -> Self
@@ -1555,7 +1616,12 @@ nk::files::Sources::fn recents(&self) -> Result<Vec<Recent>>
 nk::files::Sources::fn thumbnail(&self, &Path, bool) -> Option<PathBuf>
 nk::files::Sources::fn thumbnail_uri(&self, &str, bool) -> Option<PathBuf>
 nk::files::Sources::fn user() -> Result<Self>
+nk::files::Version (struct)
+nk::files::Version: From<&Metadata>
+nk::files::Version::fn of(&Path) -> Result<Option<Self>>
 nk::files::file_uri = fn file_uri(&Path) -> Option<String>
+nk::files::read = fn read(&Path) -> Result<(Vec<u8>, Version)>
+nk::files::save = fn save(&Path, &[u8]) -> Result<Version>
 nk::menu::Heading (struct)
 nk::menu::Heading.key: Key
 nk::menu::Heading.label: String

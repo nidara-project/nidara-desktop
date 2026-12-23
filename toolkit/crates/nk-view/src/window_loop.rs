@@ -4,11 +4,14 @@
 use crate::{
     Activated, Glyphs, Node, Space, Spacer, Window, WindowAppearance, WindowContent, WindowStyle,
 };
-use nk_platform::exports::Exports;
+use nk_platform::{
+    exports::Exports,
+    file_chooser::{Chooser, FileAnswer, FileQuestion, Operation, StartError},
+};
 use nk_text::{FontSet, ParleyBackend};
 use nk_wayland::{
-    Application, ControlsButtons, Event, Frame, Material, Options, Result, Surface, TokenRequest,
-    WindowBackground,
+    Application, ControlsButtons, Event, ForeignParent, Frame, Material, Options, Result, Surface,
+    TokenRequest, WindowBackground,
 };
 use std::{sync::Arc, time::Instant};
 use zbus::blocking::Connection;
@@ -172,6 +175,16 @@ pub trait WindowModel {
     /// The answer to `alert`. The page is rebuilt after it.
     fn answered(&mut self, _answer: crate::dialogs::DialogAnswer) {}
 
+    /// The files the person is being asked for (`nk::FileQuestion`), if any: which to open, or
+    /// where to save one. The desktop shows it over this window, which goes on working, then the
+    /// loop calls `file_answered`. Return it from the state that waits for the answer; None
+    /// before that withdraws it.
+    fn file_question(&self) -> Option<FileQuestion> {
+        None
+    }
+    /// The answer to `file_question`. The page is rebuilt after it.
+    fn file_answered(&mut self, _answer: FileAnswer) {}
+
     /// Read any ready background results without blocking.
     fn poll(&mut self) -> bool {
         false
@@ -274,6 +287,9 @@ pub(crate) fn run_page<Model: WindowModel>(
 
     let mut app = WindowLoop {
         inbox: None,
+        bus,
+        files: Chooser::default(),
+        files_asked: 0,
         host,
         exports,
         appearance,
@@ -320,6 +336,10 @@ fn page(title: &str, model: &impl WindowModel, look: &WindowStyle) -> WindowCont
 
 struct WindowLoop<'a, Model> {
     inbox: Option<crate::auxiliary::Inbox>,
+    bus: Connection,
+    files: Chooser,
+    /// How many file questions this window has asked: an answer is only the last one's.
+    files_asked: u64,
     host: Window,
     exports: Exports,
     appearance: WindowAppearance,
@@ -400,6 +420,49 @@ impl<Model: WindowModel> WindowLoop<'_, Model> {
             .commit(window, |host| page(title, model, host.look()))
     }
 
+    /// Shows the model's file question, or hands it the answer once there is one.
+    fn ask_files(&mut self, window: &mut Surface) -> Result<()> {
+        if !self.configured || window.is_closed() {
+            return Ok(());
+        }
+        let question = self.model.file_question();
+        let asked = |request| Operation { mount: 1, request };
+        let answer = match (question, self.files.pending()) {
+            (None, pending) => {
+                if pending {
+                    self.files.cancel();
+                }
+                return Ok(());
+            }
+            (Some(_), true) => match self.files.poll(asked(self.files_asked)) {
+                None => return Ok(()),
+                Some(Ok(Some(paths))) => FileAnswer::Chosen(paths),
+                Some(Ok(None)) => FileAnswer::Cancelled,
+                Some(Err(e)) => FileAnswer::Failed(e),
+            },
+            (Some(question), false) => {
+                let parent = match window.portal_parent()? {
+                    ForeignParent::Pending => return Ok(()),
+                    ForeignParent::Unsupported => "",
+                    ForeignParent::Ready(parent) => parent,
+                };
+                self.files_asked += 1;
+                let asked = asked(self.files_asked);
+                match self.files.start(&self.bus, asked, parent, &question) {
+                    // Busy: another window of the app is asking. This one waits its turn.
+                    Ok(()) | Err(StartError::Busy) => return Ok(()),
+                    Err(StartError::Failed(e)) => FileAnswer::Failed(e),
+                }
+            }
+        };
+        if let FileAnswer::Failed(error) = &answer {
+            crate::diagnostics::warning(format!("a file question failed: {error}"));
+        }
+        self.model.file_answered(answer);
+        self.dirty = true;
+        self.commit(window)
+    }
+
     fn ask(&mut self, window: &mut Surface) -> Result<()> {
         if !self.configured || window.is_closed() {
             return Ok(());
@@ -463,9 +526,14 @@ impl<Model: WindowModel> Application for WindowLoop<'_, Model> {
     }
 
     fn poll_interval_ms(&self) -> u32 {
+        let files = match self.model.file_question() {
+            Some(_) => 50,
+            None => u32::MAX,
+        };
         self.host
             .poll_interval_ms()
             .min(self.model.poll_interval_ms())
+            .min(files)
     }
 
     fn idle(&mut self, window: &mut Surface) -> Result<()> {
@@ -487,6 +555,7 @@ impl<Model: WindowModel> Application for WindowLoop<'_, Model> {
         let actions = self.host.idle()?;
         self.actions(actions, None, window);
         self.commit(window)?;
+        self.ask_files(window)?;
         self.ask(window)
     }
 
@@ -534,6 +603,7 @@ impl<Model: WindowModel> Application for WindowLoop<'_, Model> {
         }
         self.actions(actions, serial, window);
         self.commit(window)?;
+        self.ask_files(window)?;
         self.ask(window)
     }
 

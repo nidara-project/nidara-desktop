@@ -33,7 +33,10 @@ pub use nk_library::{
     MapShapes, MapView, NavigationPage, NavigationStack, Section, SidebarEntry, SidebarLabels,
     SidebarList, SidebarWindow, TabButton, Toast, ToastOverlay,
 };
-pub use nk_platform::strings;
+pub use nk_platform::{
+    file_chooser::{FileAnswer, FileQuestion},
+    strings,
+};
 pub use nk_text::TextStyle;
 pub use nk_view::{
     ActionBar, Activated, ActivationRequest, Adaptive, Align, AppAction, AppearanceRefresh,
@@ -89,9 +92,10 @@ pub mod shell {
 /// Ready-made assemblies, the library's, and the toolkit's dialogs.
 pub mod assemblies {
     pub use nk_library::assemblies::{
-        About, AboutLabels, ColorDialog, ColorDialogLabels, FileList, FontChoice, FontDialog,
-        FontDialogLabels, FontSize, PathBar, PlacesSidebar, Shortcut, ShortcutsDialog,
-        ShortcutsDialogLabels, ShortcutsSection, SidebarLayout, TabOverview,
+        About, AboutLabels, ColorDialog, ColorDialogLabels, Document, DocumentContent,
+        DocumentLabels, FileList, FontChoice, FontDialog, FontDialogLabels, FontSize, PathBar,
+        PlacesSidebar, Shortcut, ShortcutsDialog, ShortcutsDialogLabels, ShortcutsSection,
+        SidebarLayout, TabOverview,
     };
     pub use nk_view::dialogs::*;
 }

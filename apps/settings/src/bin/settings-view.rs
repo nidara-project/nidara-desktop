@@ -6,10 +6,11 @@ use nidara_settings::{
     client::Client,
     entry::{self, Asked},
     exports::Exports,
-    file_chooser::{Open, Operation, StartError, WALLPAPER_IMAGES},
     view_settings::{IconFor, Model, listed},
+    wallpaper_page::WALLPAPER_IMAGES,
 };
 use nk::{Glyphs, SidebarLabels, Window, WindowAppearance};
+use nk_platform::file_chooser::{Chooser, FileQuestion, Operation, StartError};
 use nk_text::{FontSet, ParleyBackend};
 use nk_wayland::{
     Activation, Application, Event, Frame, Material, Options, Result, Surface, WindowBackground,
@@ -40,7 +41,7 @@ struct Settings {
     shown: Option<String>,
     bus: zbus::blocking::Connection,
     /// An icon being chosen in the portal's file chooser: the system menu's, or an app's.
-    chooser: nidara_settings::file_chooser::Chooser,
+    chooser: Chooser,
     choosing: u64,
     /// Whose icon the chooser is open for.
     icon_for: Option<IconFor>,
@@ -434,7 +435,7 @@ impl Settings {
         self.dirty = true;
         Ok(())
     }
-    fn file_chooser_options(&self, whose: &IconFor) -> Result<Open> {
+    fn file_chooser_options(&self, whose: &IconFor) -> Result<FileQuestion> {
         let (title, images, mimes) = match whose {
             IconFor::Bar => (
                 "settings.bar.change-icon",
@@ -462,24 +463,23 @@ impl Settings {
                 WALLPAPER_IMAGES,
             ),
         };
-        let directory = matches!(whose, IconFor::WallpaperFolder);
-        Ok(Open {
-            parent: String::new(),
-            title: self.exports.text(title)?.to_owned(),
-            images_label: self.exports.text(images)?.to_owned(),
-            mimes,
-            // Start the folder choice in the configured folder while it still exists.
-            current_folder: if directory {
-                self.client
-                    .session()
-                    .shown("wallpaper.rotateFolder")
-                    .and_then(|v| v.as_text())
-                    .map(PathBuf::from)
-                    .filter(|p| p.is_absolute() && p.is_dir())
-            } else {
-                None
-            },
-            directory,
+        let title = self.exports.text(title)?;
+        let images = self.exports.text(images)?;
+        if !matches!(whose, IconFor::WallpaperFolder) {
+            return Ok(FileQuestion::open(title).types(images, mimes.iter().copied()));
+        }
+        let question = FileQuestion::folder(title).types(images, mimes.iter().copied());
+        // Start the folder choice in the configured folder while it still exists.
+        let now = self
+            .client
+            .session()
+            .shown("wallpaper.rotateFolder")
+            .and_then(|v| v.as_text())
+            .map(PathBuf::from)
+            .filter(|p| p.is_absolute() && p.is_dir());
+        Ok(match now {
+            Some(folder) => question.start_in(folder),
+            None => question,
         })
     }
 
@@ -488,7 +488,8 @@ impl Settings {
         if self.chooser.pending() {
             return;
         }
-        let Some(open) = dialog_options("file chooser", self.file_chooser_options(&whose)) else {
+        let Some(question) = dialog_options("file chooser", self.file_chooser_options(&whose))
+        else {
             return;
         };
         self.choosing += 1;
@@ -498,7 +499,8 @@ impl Settings {
                 mount: 1,
                 request: self.choosing,
             },
-            open,
+            "",
+            &question,
         ) {
             Ok(()) => self.icon_for = Some(whose),
             Err(StartError::Busy) => {}
@@ -513,10 +515,10 @@ impl Settings {
             request: self.choosing,
         };
         match self.chooser.poll(current) {
-            Some(Ok(Some(path))) => {
-                if let Some(whose) = self.icon_for.take() {
+            Some(Ok(Some(paths))) => {
+                if let (Some(whose), Some(path)) = (self.icon_for.take(), paths.first()) {
                     self.model
-                        .icon_chosen(&whose, &path, &mut self.client, &self.exports);
+                        .icon_chosen(&whose, path, &mut self.client, &self.exports);
                     self.dirty = true;
                 }
             }

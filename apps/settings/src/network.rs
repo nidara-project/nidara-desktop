@@ -3,13 +3,11 @@
 mod ip;
 mod join;
 
-use crate::{
-    exports::Exports,
-    file_chooser::{Chooser, Open, Operation, StartError},
-};
+use crate::exports::Exports;
 use ip::{Editor, Form, Target};
 use join::{Join, Profile};
 use nk::{Activated, Node, Space, TypeScale, Value};
+use nk_platform::file_chooser::{Chooser, FileQuestion, Operation, StartError};
 use nk_platform::network::{self, IFACE, PATH, Snapshot, items, text as item_text};
 use serde_json::Value as Json;
 use std::{
@@ -376,7 +374,7 @@ impl Network {
             self.certificate_pick = None;
             if let Some(join) = self.join.as_mut().filter(|join| join.id == operation.mount) {
                 match result {
-                    Ok(Some(path)) => join.certificate = Some(path),
+                    Ok(Some(paths)) => join.certificate = paths.into_iter().next(),
                     Ok(None) => {}
                     Err(_) => self.error = Some("settings.network.native.error"),
                 }
@@ -440,15 +438,8 @@ impl Network {
             mount: join.id,
             request: self.sequence,
         };
-        let open = Open {
-            parent: String::new(),
-            title: title.into(),
-            images_label: title.into(),
-            mimes: join::CERTIFICATES,
-            current_folder: None,
-            directory: false,
-        };
-        match self.chooser.start(&client.conn, operation, open) {
+        let question = FileQuestion::open(title).types(title, join::CERTIFICATES.iter().copied());
+        match self.chooser.start(&client.conn, operation, "", &question) {
             Ok(()) => self.certificate_pick = Some(operation),
             Err(StartError::Busy) => {}
             Err(StartError::Failed(_)) => self.error = Some("settings.network.native.error"),
