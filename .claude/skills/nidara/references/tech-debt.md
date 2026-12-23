@@ -3368,7 +3368,7 @@ has open — it is the same surface twice.
 
 ### 89. ⚠️ OPEN — three portal backends grant without asking, and are unrouted until they do (2026-08-24)
 
-> **Queue entry: #321.** Reorder it, schedule it and close it there; what stays here is the rule and the measurements.
+> **Queue entry: #535** (joined from #321). Reorder it, schedule it and close it there; what stays here is the rule and the measurements.
 
 ⚠️ **2026-09-13: `Access` is routed to nidara and ASKS** — the prompt is drawn by the shell and every
 path that is not the user pressing Allow answers denied (architecture.md, "Consent prompts"). It is
