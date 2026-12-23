@@ -149,6 +149,7 @@ fn main() -> Result<()> {
         reduce_transparency: true,
         window_background: "opaque".into(),
         font: "Noto Sans 11".into(),
+        fixed_width_font: "monospace 11".into(),
         text_scale: 1.,
     };
     let mut host = Window::new(

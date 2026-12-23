@@ -6,7 +6,7 @@
 //! `accent-color`/`color-scheme` and `org.nidara.appearance`
 //! `reduce-transparency`/`window-background` — plus `reduced-motion`, honoured on its own
 //! (D5), and the interface font with the text scale (`org.gnome.desktop.interface`
-//! `font-name`/`text-scaling-factor`): run-time inputs of layout, never exported [A8].
+//! `font-name`/`monospace-font-name`/`text-scaling-factor`): run-time inputs of layout, never exported [A8].
 //! Subscribed to `SettingChanged` before `ReadAll`; on any change the whole namespace is
 //! read again, so a change and the read that already holds it can arrive in either order.
 
@@ -32,6 +32,8 @@ pub struct Appearance {
     pub reduced_motion: bool,
     /// A Pango description, `Family [Style] Size` in points.
     pub font: String,
+    /// The fixed-width font, described the same way (`monospace-font-name`).
+    pub fixed_width_font: String,
     /// The text scale (`text-scaling-factor`), > 0.
     pub text_scale: f64,
 }
@@ -85,6 +87,9 @@ impl Appearance {
             window_background: text(NAMESPACES[1], "window-background")?,
             reduced_motion,
             font: text(NAMESPACES[2], "font-name")?,
+            // A desktop that names none has the system's own.
+            fixed_width_font: text(NAMESPACES[2], "monospace-font-name")
+                .unwrap_or_else(|_| "monospace 11".into()),
             text_scale,
         })
     }
@@ -210,6 +215,17 @@ mod tests {
         assert_eq!(a.window_background, "tinted");
         assert_eq!((a.font.as_str(), a.text_scale), ("Inter Variable 11", 1.25));
         assert!(!Appearance::from_portal(&portal(2)).unwrap().dark);
+        // A portal without a fixed-width font is not a broken one.
+        assert_eq!(a.fixed_width_font, "monospace 11");
+        let mut p = portal(1);
+        p.get_mut(NAMESPACES[2]).unwrap().insert(
+            "monospace-font-name".into(),
+            owned(Variant::from("Hack 10")),
+        );
+        assert_eq!(
+            Appearance::from_portal(&p).unwrap().fixed_width_font,
+            "Hack 10"
+        );
     }
 
     #[test]

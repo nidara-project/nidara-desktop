@@ -197,14 +197,16 @@ impl Canvas {
         self.context.reset_paint_transform();
         self.pop_clip();
     }
-    pub fn rect(&mut self, r: Rect, color: Color) {
+    pub fn rect(&mut self, r: impl Into<Rect>, color: Color) {
+        let r = r.into();
         if self.record(Some(r), || Command::Rect(r, color)) {
             return;
         }
         self.context.set_paint(color);
         self.context.fill_rect(&rect(r));
     }
-    pub fn rounded_rect(&mut self, r: Rect, radius: f64, color: Color) {
+    pub fn rounded_rect(&mut self, r: impl Into<Rect>, radius: f64, color: Color) {
+        let r = r.into();
         if self.record(Some(r), || Command::Round(r, radius, color)) {
             return;
         }
@@ -232,7 +234,8 @@ impl Canvas {
         self.context.set_fill_rule(Fill::NonZero);
     }
     /// An inward stroke follows the element silhouette without changing hit geometry.
-    pub fn rounded_ring(&mut self, r: Rect, radius: f64, width: f64, color: Color) {
+    pub fn rounded_ring(&mut self, r: impl Into<Rect>, radius: f64, width: f64, color: Color) {
+        let r = r.into();
         if self.record(None, || Command::Ring(r, radius, width, color)) {
             return;
         }

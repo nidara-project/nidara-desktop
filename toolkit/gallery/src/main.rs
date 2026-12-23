@@ -5,9 +5,11 @@
 //! the kit's (`Window`); the app keeps its model, builds its page from it, and acts on what
 //! the window gives back.
 mod chooser_page;
+mod code;
 mod dialogs;
 mod document;
 mod drawing_page;
+mod examples;
 mod files;
 mod hipstapaper;
 mod inspector;
@@ -243,6 +245,17 @@ impl Gallery {
             return;
         }
         match action {
+            "code-open" => {
+                self.model.code_open = !self.model.code_open;
+                self.model.code_copied = false;
+            }
+            "code-copy" => {
+                let code = code::example(pages::PAGES[self.model.page].0).unwrap_or_default();
+                match window.try_copy(code) {
+                    Ok(()) => self.model.code_copied = true,
+                    Err(error) => eprintln!("nk-gallery: copy: {error}"),
+                }
+            }
             "picture" => {
                 if let Some(nk::Value::Index(index)) = a.value {
                     self.model.picture = Some(index);
@@ -494,6 +507,7 @@ impl Gallery {
 
     fn show(&mut self, page: usize) {
         self.model.page = page;
+        self.model.code_copied = false;
         self.inspected_page
             .store(page, std::sync::atomic::Ordering::Relaxed);
         if PAGES[page].0 == "files" {

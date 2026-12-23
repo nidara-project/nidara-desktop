@@ -33,6 +33,7 @@ The version is `nidara-kit`'s (`toolkit/Cargo.toml`), apart from the desktop's.
   desktop release, with what to write instead in the note, and still works meanwhile.
 - **1.0 waits** until apps made outside this repository have used it. Before it, the table's
   middle column is the promise.
+- **An argument's name** is in `API.txt` to be read. Changing one breaks no app.
 
 ## How it is kept
 

@@ -437,6 +437,7 @@ fn every_control_of_every_step_keeps_the_rules() {
             window_background: "opaque".into(),
             reduced_motion: true,
             font: "Inter 11".into(),
+            fixed_width_font: "monospace 11".into(),
             text_scale: 1.,
         },
     )

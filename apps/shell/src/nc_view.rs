@@ -1267,6 +1267,7 @@ fn exported_look() -> Option<(Tokens, nk::TypeScale)> {
         window_background: "opaque".into(),
         reduced_motion: false,
         font: "Sans 11".into(),
+        fixed_width_font: "monospace 11".into(),
         text_scale: 1.,
     };
     Some((

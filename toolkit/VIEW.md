@@ -747,6 +747,11 @@ An EMPTY reserved text still takes its lines (the style's size × line height), 
 that comes and goes moves nothing around it (#1195's lock screen). `TypeScale::display()` is the
 one size above Title1: `$fs-display`/`$fw-display`, for a clock that is the whole surface.
 
+**Fixed-width text (#1187).** `look.types.fixed_width(Type::Body, Weight::Regular)` is a step of the
+scale in the font the person chose for it (Settings → Appearance; `monospace-font-name` in the
+portal, the system's `monospace` when it names none): `nk::text(code).style(…)`. Only the family is
+taken; the size follows the text beside it.
+
 **Pixel snapping.** Every placed edge is rounded to the output's device-pixel grid once, at
 placement. A size is the difference between two snapped edges. Sums of rounded sizes are never
 used, so two cards with the same content start and end on the same pixel at scale 1.25 too.
@@ -1185,6 +1190,8 @@ in an `Window`, in `nk::run_window` and on a shell surface, with no identifier t
   fall on whole device pixels; `ink` is the window's `nk::shell::InkStyle` (its text inks, accent and
   surface), so what the app draws follows the mode and the accent. The canvas is already cut to
   `clip`, what of the slot shows, and faded to `opacity`: never multiply it in again.
+- **Boxes** are `[x, y, width, height]`, as `frame.rect()` gives the slot: an app names no crate but
+  `nk` to draw.
 - **Optional pointer input.** Attach `.on_input(callback)` to a painted area for local
   `DrawingInput` hover, leave, press, captured drag, release and wheel events in logical
   pixels. Queue changes for `WindowModel::update_window`. Hover can repeat on layout.

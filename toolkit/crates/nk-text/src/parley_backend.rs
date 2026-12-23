@@ -186,7 +186,11 @@ impl ParleyBackend {
         let families = self.fonts.families(&style.family);
         let names: Vec<_> = families
             .iter()
-            .map(|name| parley::FontFamilyName::Named(Cow::Borrowed(name)))
+            .map(|name| match name.as_str() {
+                // Not a font's name: whichever one the system has for it.
+                "monospace" => parley::FontFamilyName::Generic(parley::GenericFamily::Monospace),
+                name => parley::FontFamilyName::Named(Cow::Borrowed(name)),
+            })
             .collect();
         let variations: Vec<_> = style
             .variations

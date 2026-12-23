@@ -778,6 +778,12 @@ the screenshots, not only the PASS lines. Content that forms (a `Revealer`'s, a 
 the reader tree only past half its opening (`transition::formation`, alpha 0 before): an oracle
 that looks for it waits, never samples once after the press.
 
+**Its page shows its code.** `toolkit/gallery/src/examples.rs` has a module named as each page: the
+shortest working code of its pieces, compiled with the gallery, shown folded at the top of the page
+with a Copy button, followed by what each piece takes (read from `API.txt`, with `code.rs`). A new
+piece adds its few lines there: `every_page_shows_the_code_of_its_pieces` fails without them. It
+ships as `/usr/share/doc/nidara-kit/examples.rs`; read it first to learn how a piece is written.
+
 ### Calendar (VIEW.md §38)
 
 Use `nk::Calendar` for a single civil date. Rebuild with the returned ISO

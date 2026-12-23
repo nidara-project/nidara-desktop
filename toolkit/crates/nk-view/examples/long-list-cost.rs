@@ -38,6 +38,7 @@ fn main() -> Result<(), String> {
         window_background: "translucent".into(),
         reduced_motion: true,
         font: "Noto Sans 11".into(),
+        fixed_width_font: "monospace 11".into(),
         text_scale: 1.,
     };
     let look = WindowStyle::load(&exports, &appearance)?;

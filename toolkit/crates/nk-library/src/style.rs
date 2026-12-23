@@ -741,6 +741,7 @@ mod tests {
                         window_background: "opaque".into(),
                         reduced_motion: false,
                         font: "Inter 11".into(),
+                        fixed_width_font: "monospace 11".into(),
                         text_scale: 1.,
                     },
                 )
