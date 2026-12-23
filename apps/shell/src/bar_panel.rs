@@ -32,7 +32,7 @@ pub enum Which {
 
 impl Which {
     /// The page it holds, when it holds one.
-    fn page(self) -> Option<&'static str> {
+    pub fn page(self) -> Option<&'static str> {
         match self {
             Which::Volume => None,
             Which::Wifi => Some("wifi"),
@@ -238,13 +238,13 @@ impl Panel {
         &mut self,
         view: &mut nk::shell::HostView,
         c: &mut Canvas,
-        glyph: &mut dyn FnMut(&str, f64) -> Option<std::sync::Arc<nk_icons::Icon>>,
+        glyphs: &mut nk::Glyphs,
         fallback: Option<Color>,
     ) {
         match &mut self.page {
-            Some(d) => d.paint(view, c, glyph, fallback),
+            Some(d) => d.paint(view, c, glyphs, fallback),
             None => {
-                if let Err(e) = view.paint(c, glyph, fallback.is_none()) {
+                if let Err(e) = view.paint_with_glyphs(c, glyphs, fallback.is_none()) {
                     eprintln!("nidara-shell: the bar's panel cannot be drawn: {e}");
                 }
             }
@@ -488,12 +488,12 @@ mod tests {
                 .any(|r| r.action == Some(detail::Action::Back)),
             "no Back row"
         );
-        // A network's row, asked for by a reader, connects through the panel.
+        // A network's button, asked for by a reader, connects through the panel.
         let home = tree
             .nodes
             .values()
-            .find(|n| n.name.starts_with("Home"))
-            .expect("Home's row")
+            .find(|n| n.role == Role::Button && n.description == "Home")
+            .expect("Home's button")
             .id;
         let (_, a) = host.answer(nk_a11y::Request::Activate(home)).unwrap();
         let act = p.released(host.view_mut(id), a, &s);

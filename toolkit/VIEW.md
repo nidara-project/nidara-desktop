@@ -1820,6 +1820,9 @@ A list row (§13.6) that ends in `nk::SliderEnd::new(key, name, action, range)`
   and, when it has them, a glyph either side of it (`icons`: the lesser end's, the greater
   end's, as Brightness has) at `iconSize`, `iconGap` away, its ink at `iconOpacity`
   (`nk::Image::alpha`). All of it from the exported `range.slider`, read into `SliderStyle`.
+- **`.full_width()`** gives the slider all the room its line leaves: a line of its own in a
+  panel (the Control Center's volume), with no title beside it. Glyphs, gaps and value are the
+  same.
 - **The value is in Body**, the row's own step, everywhere.
 - **The value never moves the slider.** Its text is laid out as wide as the widest of the
   range's ends (`nk::Label::room`), so 5 % and 100 % take the same room.

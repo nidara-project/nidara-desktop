@@ -11,6 +11,8 @@ pub struct Choice {
     pub path: String,
     pub owner: String,
     pub name: String,
+    /// The application's icon, when it has one.
+    pub icon: String,
     pub kind: String,
     pub bus: String,
     pub capabilities: Vec<String>,
@@ -87,6 +89,7 @@ pub fn objects(
             path: path.to_string(),
             owner: owner.to_owned(),
             name,
+            icon: text("AppIcon"),
             kind: text("Kind"),
             bus: text("BusName"),
             track_revision: p

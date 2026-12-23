@@ -4159,6 +4159,7 @@ fn slider_row(value: f64, icons: bool, disabled: bool) -> Node {
             ]
         }),
         disabled,
+        full_width: false,
     };
     Node::column(
         "c",

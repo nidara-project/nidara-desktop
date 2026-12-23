@@ -859,7 +859,6 @@
     "share.share": "共享",
     "cc.grid.add": "添加",
     "cc.grid.mode": "编辑模式",
-    "cc.detail.refresh": "刷新",
     "cc.grid.write-read-only": "控制中心布局为只读",
     "cc.grid.write-changed": "控制中心布局已更改，请重试",
     "cc.grid.write-failed": "无法保存控制中心布局",

@@ -871,9 +871,7 @@ impl Bar {
                 ..base
             })
         });
-        let (Some(look), panel, icons) =
-            (self.look.as_mut(), &mut self.widget_panel, &mut self.icons)
-        else {
+        let (Some(look), panel) = (self.look.as_mut(), &mut self.widget_panel) else {
             return;
         };
         // No compositor glass: an opaque base of its own (D5).
@@ -881,14 +879,8 @@ impl Bar {
         let painted = self
             .host
             .sync_float(w, self.panel_id, rect, &input, glass, |view, c| {
-                let mut glyph = |name: &str, size: f64| {
-                    if name.is_empty() {
-                        return None;
-                    }
-                    icons.as_mut()?.get(name, size.round() as u32).ok()
-                };
                 if let Some(p) = panel.as_mut() {
-                    p.paint(view, c, &mut glyph, fallback);
+                    p.paint(view, c, &mut look.glyphs, fallback);
                 }
                 Ok(())
             });
@@ -1071,6 +1063,14 @@ impl Bar {
             .is_some_and(|l| l.appearance.reduced_motion);
         self.panel_appear
             .set(true, std::time::Instant::now(), reduced);
+        if let Some(page) = which.page() {
+            for asked in crate::cc::detail::on_open(page, &self.frame.status) {
+                self.widget_write(
+                    WIDGET_WRITES | self.panel_generation,
+                    crate::cc::Act::Detail(asked),
+                );
+            }
+        }
         self.refresh(w);
     }
 
@@ -1092,10 +1092,9 @@ impl Bar {
             P::Volume(v) => crate::cc::Act::Volume(v),
             P::Mute(on) => crate::cc::Act::Mute(on),
             P::Page(action) => {
-                if action.connects()
+                if let Some(app) = action.raises()
                     && let Some(serial) = serial
-                    && let Ok(request) =
-                        w.request_activation_token(serial, Some(nk_platform::SESSION_PROMPT_APP_ID))
+                    && let Ok(request) = w.request_activation_token(serial, Some(app))
                 {
                     self.cc_tokens.insert(request, (version, action));
                     return;
@@ -1103,7 +1102,12 @@ impl Bar {
                 crate::cc::Act::Detail(action)
             }
         };
+        let leaves = matches!(&act, crate::cc::Act::Detail(a) if a.opens_settings());
         self.widget_write(version, act);
+        if leaves {
+            self.dismiss_panel(BarPanel::Widget, w);
+            return;
+        }
         // A switch shows what was asked for until its service says so.
         self.refresh(w);
     }
@@ -1716,10 +1720,9 @@ impl Bar {
     }
     fn cc_act_from_input(&mut self, act: crate::cc::Act, serial: Option<u32>, w: &mut Surface) {
         if let crate::cc::Act::Detail(action) = &act
-            && action.connects()
+            && let Some(app) = action.raises()
             && let Some(serial) = serial
-            && let Ok(request) =
-                w.request_activation_token(serial, Some(nk_platform::SESSION_PROMPT_APP_ID))
+            && let Ok(request) = w.request_activation_token(serial, Some(app))
         {
             self.cc_tokens
                 .insert(request, (self.cc.view_id(), action.clone()));
@@ -1746,8 +1749,13 @@ impl Bar {
                 },
                 None => action,
             };
+            let leaves = action.opens_settings();
             self.widget_write(view, crate::cc::Act::Detail(action));
-            self.refresh(w);
+            if leaves {
+                self.dismiss_panel(BarPanel::Widget, w);
+            } else {
+                self.refresh(w);
+            }
             return true;
         }
         if self.cc_open() && view == self.cc.view_id() && !self.frame.locked {
@@ -1776,19 +1784,8 @@ impl Bar {
                     &self.frame.status,
                     self.look.as_mut(),
                 );
-                if page == "clipboard" {
-                    if self.cc_writer.is_none() {
-                        self.cc_writer = self
-                            .bus
-                            .clone()
-                            .map(|conn| crate::cc::Writer::new(conn, self.waker.clone()));
-                    }
-                    if let Some(writer) = &self.cc_writer {
-                        writer.send(
-                            self.cc.view_id(),
-                            crate::cc::Act::Detail(crate::cc::detail::Action::ClipboardList),
-                        );
-                    }
+                for asked in crate::cc::detail::on_open(page, &self.frame.status) {
+                    self.widget_write(self.cc.view_id(), crate::cc::Act::Detail(asked));
                 }
                 return;
             }
@@ -1840,6 +1837,7 @@ impl Bar {
             _ => {}
         }
 
+        let leaves = matches!(&act, crate::cc::Act::Detail(a) if a.opens_settings());
         if self.cc_writer.is_none() {
             self.cc_writer = self
                 .bus
@@ -1856,6 +1854,9 @@ impl Bar {
                 act,
             ),
             None => eprintln!("nidara-shell: no session bus for the Control Center's {act:?}"),
+        }
+        if leaves && self.cc_open() {
+            self.toggle_cc(w);
         }
     }
 
@@ -3151,7 +3152,12 @@ impl Application for Bar {
             self.refresh(w);
         }
         if self.cc_open()
-            && (self.cc.detail.as_ref().is_some_and(|d| d.pending_due()) || self.cc.pending_due())
+            && (self
+                .cc
+                .detail
+                .as_ref()
+                .is_some_and(|d| d.pending_due() || d.running(&self.frame.status))
+                || self.cc.pending_due())
         {
             // A switch or tile the service never confirmed goes back to what it says.
             self.refresh(w);
@@ -3253,6 +3259,8 @@ impl Application for Bar {
             namespace: name,
             scale: f.scale,
         };
+        // A program that plays shows its own icon in the volume and media pages.
+        look.glyphs.set_app_icon_theme(&frame.notification_theme);
         let host = &mut self.host;
         let mut failed = vec![];
         // Kept from frame to frame: a change repaints only what it changed (#1200 point 3).
@@ -3286,7 +3294,7 @@ impl Application for Bar {
                             Ok(())
                         } else if id == panel_id {
                             if let Some(p) = widget_panel.as_mut() {
-                                p.paint(view, c, &mut glyph, fallback);
+                                p.paint(view, c, &mut look.glyphs, fallback);
                             }
                             Ok(())
                         } else if id == nc_id {

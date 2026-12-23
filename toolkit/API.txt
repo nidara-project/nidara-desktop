@@ -918,6 +918,7 @@ nk::Slider::fn wash(self, w: Wash) -> Self
 nk::SliderEnd (struct)
 nk::SliderEnd: From<SliderEnd>
 nk::SliderEnd::fn enabled(self, on: bool) -> Self
+nk::SliderEnd::fn full_width(self) -> Self
 nk::SliderEnd::fn icons(self, icons: [String; 2]) -> Self
 nk::SliderEnd::fn new(key: impl Into<Key>, name: impl Into<String>, action: impl Into<String>, range: SliderRange) -> Self
 nk::SliderRange (struct)

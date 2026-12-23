@@ -1044,8 +1044,16 @@ try:
                 time.sleep(.3)
                 pipe.write(f'click {x} {y}\n')
                 panel = until('the Wi-Fi capsule\'s own panel', lambda: own_panel('Wi-Fi'))
+                def join(verb, network):
+                    # A network's button, described by the network it joins or leaves.
+                    return next((n for n in descend(own_panel('Wi-Fi') or panel)
+                                 if n.get_name() == verb and n.get_description() == network), None)
                 rows = [n.get_name() for n in descend(panel)]
-                assert any('Home' in r for r in rows), rows
+                assert any('Secure test' in r for r in rows), rows
+                if not join('Connect', 'Home'):
+                    others = next(n for n in descend(panel)
+                                  if n.get_name() == 'Other Networks' and n.get_action_iface())
+                    assert others.get_action_iface().do_action(0)
                 assert not any(r == 'Back' or r.endswith(' · Back') for r in rows), rows
                 assert not cc_tiles(), 'the Control Center stays closed'
                 time.sleep(1.5)
@@ -1055,7 +1063,8 @@ try:
                 # connect to it.
                 assert bar_layer()['height'] <= 96, bar_layer()
                 from cc_check import network_actions
-                home = next(n for n in descend(panel) if n.get_name() == 'Home' and n.get_action_iface())
+                home = until('the other networks unfold', lambda: join('Connect', 'Home'))
+                time.sleep(.5)
                 e = home.get_component_iface().get_extents(Atspi.CoordType.WINDOW)
                 hx, hy = layer['x'] + e.x + e.width // 2, layer['y'] + e.y + e.height // 2
                 pipe.write(f'move {hx} {hy}\nmove {hx + 1} {hy}\n')
@@ -1063,8 +1072,7 @@ try:
                 pipe.write(f'click {hx} {hy}\n')
                 until('a press on the panel reaches it', lambda: any(
                     m.startswith('Connect') and '/ap/1' in json.dumps(a) for m, a in network_actions(LOG)))
-                until('the panel says it is connected', lambda: (p := own_panel('Wi-Fi')) and any(
-                    n.get_name() == 'Home' and 'Connected' in n.get_description() for n in descend(p)))
+                until('the panel says it is connected', lambda: join('Disconnect', 'Home'))
                 time.sleep(1.5)
                 shot(LOG / 'bar-wifi-home.png')
                 pipe.write(f'click {x} {y}\n')

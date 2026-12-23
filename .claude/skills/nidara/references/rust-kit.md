@@ -233,6 +233,11 @@ grid sits inside the search's rounded ends. Measures in `toolkit/tokens/icon-gri
 (`Tokens::icon_grid`). Apps lifts the search pane onto a layer of its own (`Host::lift_pane`, as a window's sidebar)
 with a graded blur layer under it, so rows scroll under the glass and leave through the panel's
 top blurred; `nk::Scroll::floating_top` starts the scroll bar and keyboard reveals below it.
+On a panel that is glass already a button is a well in the panel's face
+(`nk::Button::with_child(..).surface()`), never `.glass()`: glass on glass merges. What a line
+of such a panel does is a button at its end, its master switch sits on the title's line
+(`apps/shell/CC.md`), and a level as wide as the line is `nk::SliderEnd::full_width`. A surface
+that shows applications' icons paints with `HostView::paint_with_glyphs`.
 A slider row is a list row ending in `nk::SliderEnd`
 (§13.7): measures from `range.slider`, its value in room for its widest text (`nk::Label::room`).
 For a full-width introduction in a split window, call

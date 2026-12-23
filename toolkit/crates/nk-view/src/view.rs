@@ -185,6 +185,9 @@ pub struct SliderEnd {
     /// The glyphs at its lesser and greater ends (`nd-` names), as Brightness has.
     pub icons: Option<[String; 2]>,
     pub disabled: bool,
+    /// The slider takes the room its line leaves, instead of its own width.
+    #[serde(default)]
+    pub full_width: bool,
 }
 
 /// Something that opens and closes in place, unrolling downward (VIEW.md §6).

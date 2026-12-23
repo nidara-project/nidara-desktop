@@ -63,6 +63,10 @@ pub enum Action {
     Pref(&'static str, crate::menu::PrefValue),
     SetMode(&'static str),
     ToggleAudio,
+    /// The page's own: a part of it unfolded or folded.
+    Fold(&'static str),
+    /// One of Settings' pages, by its id.
+    Settings(&'static str),
     Capture {
         mode: &'static str,
         copy: bool,
@@ -109,6 +113,63 @@ impl Action {
             _ => false,
         }
     }
+    /// Whether it opens Settings: the panel it was asked from closes.
+    pub fn opens_settings(&self) -> bool {
+        match self {
+            Self::Settings(_) => true,
+            Self::Call { action, .. } | Self::WithActivation { action, .. } => {
+                action.opens_settings()
+            }
+            _ => false,
+        }
+    }
+    /// The application whose window this brings up, which needs an activation token made from
+    /// the input that asked for it.
+    pub fn raises(&self) -> Option<&'static str> {
+        if self.connects() {
+            Some(nk_platform::SESSION_PROMPT_APP_ID)
+        } else if self.opens_settings() {
+            Some("nidara-settings")
+        } else {
+            None
+        }
+    }
+}
+
+/// What a page asks for as it opens: the networks in range, the clipboard's entries.
+pub fn on_open(page: &str, s: &Status) -> Vec<Action> {
+    match (page, &s.details.network) {
+        ("clipboard", _) => vec![Action::ClipboardList],
+        ("wifi", Some(n)) if n["wirelessEnabled"] == true => array(n, "devices")
+            .filter(|d| d["kind"] == 2)
+            .map(|d| Action::Scan(text(d, "path")))
+            .collect(),
+        _ => vec![],
+    }
+}
+
+/// Where a row's control stands in its page.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Place {
+    /// A line of its own.
+    Line,
+    /// At the end of the title's line: the page's master switch.
+    Title,
+    /// At the end of the line above it.
+    End,
+    /// Beside the tools next to it, centred: a player's transport, a page's last buttons.
+    Tool,
+    /// The name of the lines under it.
+    Heading,
+}
+/// What a line draws that is neither text nor a glyph.
+#[derive(Clone, Debug)]
+enum Art {
+    /// The player's cover, over its track.
+    Cover,
+    Battery(crate::status::Battery),
+    /// How long a recording has run, large.
+    Clock,
 }
 
 #[derive(Clone, Debug)]
@@ -122,6 +183,23 @@ pub struct Row {
     /// Whether `checked` is shown as a switch at the row's end (VIEW.md §12.6) rather than as
     /// a choice's mark at its start.
     switch: bool,
+    place: Place,
+    /// The glyph it starts with; an `End` or a `Tool` that has one is only it.
+    glyph: Option<String>,
+    /// `glyph` is an application's icon.
+    app: bool,
+    /// A lock before what it ends with: joining asks for a secret.
+    locked: bool,
+    /// What the button at its end says: the line acts through it.
+    verb: Option<&'static str>,
+    look: nk::ButtonAppearance,
+    /// Whether what it unfolds is shown.
+    open: Option<bool>,
+    /// The glyphs at its slider's ends.
+    ends: Option<[&'static str; 2]>,
+    /// A line between it and what stands before it.
+    ruled: bool,
+    art: Option<Art>,
     /// Whether `checked` is one choice of several, a radio mark, and not a check of its own.
     exclusive: bool,
     /// A fact, not a control: what stands at the end of the row, beside its name.
@@ -147,6 +225,16 @@ impl Row {
             value: None,
             checked: None,
             switch: false,
+            place: Place::Line,
+            glyph: None,
+            app: false,
+            locked: false,
+            verb: None,
+            look: nk::ButtonAppearance::Normal,
+            open: None,
+            ends: None,
+            ruled: false,
+            art: None,
             exclusive: false,
             fact: None,
             note: false,
@@ -186,6 +274,57 @@ impl Row {
         row.note = true;
         row
     }
+    fn heading(key: &'static str) -> Self {
+        Self::new(key, Label::Key(key), None).at(Place::Heading)
+    }
+    /// Unfolds what follows it, `name`.
+    fn fold(key: &'static str, name: &'static str, open: &[&'static str]) -> Self {
+        let mut row = Self::key(key, Action::Fold(name));
+        row.open = Some(open.contains(&name));
+        row
+    }
+    /// The last line of a page that has more to set in Settings.
+    fn settings(key: &'static str, page: &'static str) -> Self {
+        Self::key(key, Action::Settings(page)).ruled()
+    }
+    fn at(mut self, place: Place) -> Self {
+        self.place = place;
+        self
+    }
+    fn glyph(mut self, name: &str) -> Self {
+        self.glyph = Some(name.to_owned());
+        self
+    }
+    /// An application's icon, by the name its service gave.
+    fn app(mut self, name: &str) -> Self {
+        self.app = !name.is_empty();
+        let shown = if self.app { name } else { "nd-audio-x-generic" };
+        self.glyph(shown)
+    }
+    fn verb(mut self, key: &'static str) -> Self {
+        self.verb = Some(key);
+        self
+    }
+    fn look(mut self, look: nk::ButtonAppearance) -> Self {
+        self.look = look;
+        self
+    }
+    fn ruled(mut self) -> Self {
+        self.ruled = true;
+        self
+    }
+    fn ends(mut self, lesser: &'static str, greater: &'static str) -> Self {
+        self.ends = Some([lesser, greater]);
+        self
+    }
+    fn art(mut self, art: Art) -> Self {
+        self.art = Some(art);
+        self
+    }
+    fn said(mut self, state: &'static str) -> Self {
+        self.state = Some(state);
+        self
+    }
     /// What it is called, and the second line under it.
     fn words(&self, look: Option<&Look>) -> Words {
         let text = |label: &Label| {
@@ -206,6 +345,7 @@ impl Row {
                 _ => title.clone(),
             },
             title,
+            verb: self.verb.map(|key| text(&Label::Key(key))),
             under: under
                 .into_iter()
                 .flatten()
@@ -214,7 +354,7 @@ impl Row {
                 .join(" · "),
         }
     }
-    /// Something connected or not, which a click turns: a check at the row's start.
+    /// Something that is on or off, which a click turns.
     fn toggle(mut self, checked: bool) -> Self {
         self.checked = Some(checked);
         self
@@ -246,6 +386,8 @@ struct Words {
     title: String,
     /// What a reader calls its control: with what it acts on, when a page has several alike.
     said: String,
+    /// What the button at its end says.
+    verb: Option<String>,
     under: String,
 }
 
@@ -259,6 +401,10 @@ pub struct Detail {
     next_id: u64,
     pub mode: &'static str,
     pub audio: bool,
+    /// The parts of the page the user unfolded.
+    open: Vec<&'static str>,
+    /// The selected player's cover.
+    pub cover: Option<Arc<Raster>>,
     pub clipboard_confirm: bool,
     pub error: String,
     pub max_height: f64,
@@ -305,6 +451,8 @@ impl Detail {
                 "screen"
             },
             audio: false,
+            open: vec![],
+            cover: None,
             clipboard_confirm: false,
             error: String::new(),
             max_height: 1080.,
@@ -346,14 +494,28 @@ impl Detail {
         self.lay(view, &mut look.text, &words, &named, panel);
     }
     fn model(&mut self, status: &Status) {
-        let mut rows = rows(self.page, status, self.mode, self.audio);
+        // With nothing known above them, the other networks are what the page is for.
+        if self.page == "wifi"
+            && self.rows.len() < 2
+            && status.details.network.is_some()
+            && !rows("wifi", status, self.mode, self.audio, &[])
+                .iter()
+                .any(|r| r.key.contains("wifi:") || r.key.contains("hidden:"))
+        {
+            self.open.push("others");
+        }
+        let mut rows = rows(self.page, status, self.mode, self.audio, &self.open);
         if self.page == "clipboard" && self.clipboard_confirm {
             rows.retain(|r| !matches!(r.action, Some(Action::ClipboardConfirm(_))));
-            rows.push(Row::key(
-                "widget.clipboard.clear.cancel",
-                Action::ClipboardConfirm(false),
-            ));
-            rows.push(Row::key(
+            rows.push(
+                Row::key(
+                    "widget.clipboard.clear.cancel",
+                    Action::ClipboardConfirm(false),
+                )
+                .at(Place::Tool)
+                .ruled(),
+            );
+            let confirm = Row::key(
                 "widget.clipboard.clear.confirm",
                 Action::Clipboard {
                     id: None,
@@ -361,7 +523,12 @@ impl Detail {
                     remove: false,
                     wipe: true,
                 },
-            ));
+            );
+            rows.push(
+                confirm
+                    .at(Place::Tool)
+                    .look(nk::ButtonAppearance::Destructive),
+            );
         }
         if !self.error.is_empty() {
             rows.insert(0, Row::note("error", Label::Key("shell.cc.action-failed")));
@@ -405,93 +572,301 @@ impl Detail {
         self.pending.clear();
     }
 
-    /// The view: the page's name with the way back, then its rows in the kit's groups, in a
+    /// The page tells a time that runs, a track's or a recording's: built again every second.
+    pub fn running(&self, status: &Status) -> bool {
+        match self.page {
+            "media" => status.media.as_ref().is_some_and(|m| m.playing),
+            "screenrecord" => status.capture.running,
+            _ => false,
+        }
+    }
+
+    /// The view: the page's name with the way back and its master switch, then its rows, in a
     /// region that scrolls when the output is short.
     fn tree(&self, words: &[Words], named: &Named) -> nk::Node {
-        use nk::{Node, Padding, Space, Type};
-        let mut parts: Vec<Node> = vec![];
-        // A section's title, unless its first row is already it (an output, chosen there).
-        let mut groups: Vec<(Option<&str>, bool, u64, Vec<Node>)> = vec![];
-        for (row, words) in self.rows.iter().zip(words) {
+        use nk::{Align, Node, Padding, Space, Type};
+        let (mut back, mut master): (Option<Node>, Option<Node>) = (None, None);
+        let mut lines: Vec<Node> = vec![];
+        let mut n = 0;
+        while let Some(row) = self.rows.get(n) {
+            let said = &words[n];
+            let id = row.id;
+            // The rows after it that stand in the same line.
+            let run = |same: &dyn Fn(&Row) -> bool| {
+                self.rows[n + 1..].iter().take_while(|r| same(r)).count()
+            };
+            if row.ruled && !lines.is_empty() {
+                lines.push(nk::Separator::new(format!("r{id}/rule")).into());
+            }
             if row.action == Some(Action::Back) {
-                parts.push(
-                    nk::Row::new(
-                        "header",
-                        vec![
-                            nk::Button::icon(row_key(row.id), &words.title, "nd-pan-start", "row")
-                                .into(),
-                            nk::Label::new("header/title", &named.page)
-                                .style(Type::Subtitle)
-                                .lines(1)
-                                .grow()
-                                .into(),
-                        ],
-                    )
-                    .gap(Space::S2)
-                    .align(nk::Align::Center)
-                    .into(),
+                back = Some(round(row, said, "nd-pan-start", 14., true));
+            } else if row.place == Place::Title {
+                master = Some(self.switch(row, said).into());
+            } else if row.place == Place::Tool {
+                let more = run(&|r| r.place == Place::Tool);
+                lines.push(tools(&self.rows[n..=n + more], &words[n..=n + more]));
+                n += more;
+            } else if matches!(row.action, Some(Action::SetMode(_))) {
+                let more = run(&|r| matches!(r.action, Some(Action::SetMode(_))));
+                let chosen = self.rows[n..=n + more]
+                    .iter()
+                    .position(|r| r.checked == Some(true))
+                    .unwrap_or(0);
+                let options = words[n..=n + more].iter().map(|w| w.title.clone());
+                let modes = nk::SegmentedControl::new(
+                    row_key(id),
+                    &named.page,
+                    "mode",
+                    options.collect(),
+                    chosen,
                 );
-                continue;
+                lines.push(
+                    nk::Row::new(format!("r{id}/line"), vec![modes.into()])
+                        .justify(nk::Justify::Center)
+                        .padding(Padding::symmetric(Space::S3, nk::ListRow::INSET))
+                        .into(),
+                );
+                n += more;
+            } else {
+                let more = run(&|r| r.place == Place::End);
+                let ends = self.rows[n + 1..=n + more]
+                    .iter()
+                    .zip(&words[n + 1..=n + more])
+                    .map(|(r, w)| self.end(r, w))
+                    .collect();
+                lines.push(self.row_node(row, said, named, ends));
+                n += more;
             }
-            let section = row.section.as_deref();
-            let node = self.row_node(row, words, named);
-            match groups.last_mut() {
-                Some((s, _, _, rows)) if *s == section => rows.push(node),
-                _ => {
-                    let titled = section.is_some_and(|s| s != words.title);
-                    groups.push((section, titled, row.id, vec![node]));
-                }
-            }
+            n += 1;
         }
-        for (section, titled, id, rows) in groups {
-            let group = nk::Group::new(
-                format!("group/{id}"),
-                nk::Column::new(format!("group/{id}/rows"), rows),
-            );
-            parts.push(match section.filter(|_| titled) {
-                Some(title) => nk::Section::new(format!("section/{id}"), title, group).into(),
-                None => group.into(),
-            });
-        }
-        nk::Scroll::new(
+        let list = nk::Scroll::new(
             LIST,
-            nk::Column::new("rows", parts)
-                .gap(Space::S4)
-                .padding(Padding::all(Space::S4)),
+            nk::Column::new("rows", lines).padding(Padding::symmetric(Space::S2, Space::S2)),
+        );
+        // Alone and with nothing to turn, the capsule it hangs from has said its name.
+        if back.is_none() && master.is_none() {
+            return list.into();
+        }
+        let mut head: Vec<Node> = vec![];
+        head.extend(back);
+        head.push(
+            nk::Label::new("header/title", &named.page)
+                .style(Type::Subtitle)
+                .lines(1)
+                .grow()
+                .into(),
+        );
+        head.extend(master);
+        nk::Column::new(
+            "page",
+            vec![
+                nk::Row::new("header", head)
+                    .gap(Space::S3)
+                    .align(Align::Center)
+                    // Its end is where the lines' controls end, and a title with no way back
+                    // before it starts where the lines do.
+                    .padding(Padding {
+                        right: Some(Space::S5),
+                        left: Some(if self.alone { Space::S5 } else { Space::S4 }),
+                        ..Padding::symmetric(Space::S3, Space::S4)
+                    })
+                    .into(),
+                nk::Separator::new("header/rule").into(),
+                Node::from(list).grow(),
+            ],
         )
         .into()
     }
-    /// One row, the kit's: its control bears the row's key.
-    fn row_node(&self, row: &Row, words: &Words, named: &Named) -> nk::Node {
-        use nk::{Ink, Role, Space};
+    fn switch(&self, row: &Row, words: &Words) -> nk::Switch {
+        nk::Switch::new(
+            row_key(row.id),
+            &words.said,
+            "row",
+            row.checked.unwrap_or(false),
+        )
+        .enabled(row.action.is_some())
+        .description(&words.under)
+    }
+    /// A second control of a line, at its end.
+    fn end(&self, row: &Row, words: &Words) -> nk::Node {
+        if row.switch {
+            return self.switch(row, words).into();
+        }
+        match (&row.glyph, row.open) {
+            // What it unfolds, by the picture of what is chosen in it.
+            (Some(glyph), Some(open)) => {
+                let k = |part: &str| format!("r{}/{part}", row.id);
+                let arrow = if open { "nd-pan-up" } else { "nd-pan-down" };
+                let icon = nk::Image::new(k("glyph"), glyph, 20.);
+                nk::Button::with_child(
+                    row_key(row.id),
+                    &words.said,
+                    "row",
+                    nk::Row::new(
+                        k("face"),
+                        vec![
+                            if row.app {
+                                icon.app_theme("nd-audio-x-generic")
+                            } else {
+                                icon
+                            }
+                            .into(),
+                            nk::Image::new(k("arrow"), arrow, 12.)
+                                .ink(nk::Ink::Secondary)
+                                .into(),
+                        ],
+                    )
+                    .gap(nk::Space::S1)
+                    .align(nk::Align::Center)
+                    .padding(nk::Padding::symmetric(nk::Space::S1, nk::Space::S2)),
+                )
+                .corner(nk::Corner::Pill)
+                .role(nk::Role::Toggle)
+                .marked(open)
+                .description(&words.under)
+                .into()
+            }
+            (Some(glyph), None) => round(row, words, glyph, 16., false),
+            (None, _) => button(row, &words.title, &words.under),
+        }
+    }
+    /// One line of the page: its control bears the row's key. `ends` are the controls that
+    /// stand at its end.
+    fn row_node(
+        &self,
+        row: &Row,
+        words: &Words,
+        named: &Named,
+        mut ends: Vec<nk::Node>,
+    ) -> nk::Node {
+        use nk::{Align, Ink, Justify, Padding, Role, Space, Type};
         let key = row_key(row.id);
         let id = row.id;
         let k = move |part: &str| format!("r{id}/{part}");
         let enabled = row.action.is_some();
-        let titled = |r: nk::ListRow| {
-            if words.under.is_empty() {
+        let inset = Padding::symmetric(Space::S2, nk::ListRow::INSET);
+        let centred = |part: &str, node: nk::Node| -> nk::Node {
+            nk::Row::new(k(part), vec![node])
+                .justify(Justify::Center)
+                .into()
+        };
+        let dressed = |r: nk::ListRow| {
+            let r = if words.under.is_empty() {
                 r
             } else {
                 r.subtitle(&words.under)
+            };
+            match &row.glyph {
+                Some(name) if row.app => {
+                    r.leading(nk::Image::new(k("icon"), name, 20.).app_theme("nd-audio-x-generic"))
+                }
+                Some(name) => r.icon(name),
+                None => r,
             }
         };
+        if row.place == Place::Heading {
+            return nk::Row::new(
+                k("line"),
+                vec![
+                    nk::Label::new(key, &words.title)
+                        .style(Type::Caption)
+                        .ink(Ink::Secondary)
+                        .into(),
+                ],
+            )
+            .padding(inset)
+            .into();
+        }
+        match &row.art {
+            Some(Art::Cover) => {
+                // The player as its large tile has it: the cover, the track, whose it is.
+                let mut texts = vec![
+                    nk::Label::new(key, &words.title)
+                        .style(Type::Subtitle)
+                        .lines(2)
+                        .into(),
+                ];
+                if !words.under.is_empty() {
+                    texts.push(
+                        nk::Label::new(k("under"), &words.under)
+                            .lines(1)
+                            .ink(Ink::Secondary)
+                            .into(),
+                    );
+                }
+                let mut line = vec![
+                    cover(k("cover"), self.cover.clone()),
+                    nk::Column::new(k("texts"), texts).grow().into(),
+                ];
+                line.append(&mut ends);
+                return nk::Row::new(k("line"), line)
+                    .gap(Space::S3)
+                    .align(Align::Center)
+                    .padding(inset)
+                    .into();
+            }
+            Some(Art::Battery(battery)) => {
+                let battery = *battery;
+                let glyph =
+                    nk::DrawingArea::painted(k("glyph"), "", (BATTERY, BATTERY), move |c, f| {
+                        crate::bar::paint_battery(c, rect(f.rect()), battery, &f.ink)
+                    });
+                return nk::Column::new(
+                    k("stack"),
+                    vec![
+                        centred("glyph-line", glyph.into()),
+                        centred(
+                            "value-line",
+                            nk::Label::new(key, &words.title).style(Type::Title2).into(),
+                        ),
+                        centred(
+                            "state-line",
+                            nk::Label::new(k("under"), &words.under)
+                                .ink(Ink::Secondary)
+                                .into(),
+                        ),
+                    ],
+                )
+                .gap(Space::S1)
+                .padding(inset)
+                .into();
+            }
+            Some(Art::Clock) => {
+                return nk::Row::new(
+                    k("line"),
+                    vec![nk::Label::new(key, &words.title).style(Type::Title1).into()],
+                )
+                .justify(Justify::Center)
+                .padding(Padding::symmetric(Space::S4, nk::ListRow::INSET))
+                .into();
+            }
+            None => {}
+        }
+        if row.open.is_some() {
+            return nk::Expander::new(key, &words.title, "row", row.open == Some(true)).into();
+        }
         // What it ends with responds; the row around it does not (VIEW.md §13.6).
-        let holds = |end: nk::Node| {
-            titled(nk::ListRow::new(k("row"), &words.title))
-                .enabled(enabled)
-                .trailing(end)
-                .into()
+        let holds = |mut end: Vec<nk::Node>| -> nk::Node {
+            let line = dressed(nk::ListRow::new(k("row"), &words.title));
+            let end = if end.len() == 1 {
+                end.remove(0)
+            } else {
+                nk::Row::new(k("ends"), end)
+                    .gap(Space::S2)
+                    .align(Align::Center)
+                    .into()
+            };
+            line.trailing(end).into()
         };
         if let Some(value) = &row.fact {
-            return nk::ListRow::new(key, &words.title)
-                .trailing(nk::Label::new(k("value"), value).ink(Ink::Secondary))
-                .into();
-        }
-        if row.note {
-            return titled(nk::ListRow::new(key, &words.title)).into();
+            let mut end = vec![nk::Label::new(k("value"), value).ink(Ink::Secondary).into()];
+            end.append(&mut ends);
+            return holds(end);
         }
         if let Some(Action::Time(_, at)) = row.action {
-            return holds(nk::TimeField::new(key, &words.said, "time", &clock(at)).into());
+            return holds(vec![
+                nk::TimeField::new(key, &words.said, "time", &clock(at)).into(),
+            ]);
         }
         if let Some((min, max, current)) = row.value {
             let (step, unit) = match row.action {
@@ -500,21 +875,68 @@ impl Detail {
                 _ => (1., ""),
             };
             let range = nk::SliderRange::new(min, max, step, current).unit(unit);
-            return holds(
-                nk::SliderEnd::new(key, &words.said, "row", range)
-                    .enabled(enabled)
-                    .into(),
-            );
+            if let Some(Action::Seek { .. }) = row.action {
+                // The track's times under its ends.
+                let time = |part: &str, seconds: f64| {
+                    nk::Label::new(k(part), track_time(seconds))
+                        .style(Type::Caption)
+                        .ink(Ink::Secondary)
+                };
+                return nk::Column::new(
+                    k("line"),
+                    vec![
+                        nk::Slider::new(key, &words.said, "row", range)
+                            .description(track_time(current))
+                            .into(),
+                        nk::Row::new(
+                            k("times"),
+                            vec![
+                                time("now", current).grow().into(),
+                                time("length", max).into(),
+                            ],
+                        )
+                        .into(),
+                    ],
+                )
+                .gap(Space::S1)
+                .padding(inset)
+                .into();
+            }
+            let mut slider = nk::SliderEnd::new(key, &words.said, "row", range)
+                .full_width()
+                .enabled(enabled);
+            if let Some([lesser, greater]) = row.ends {
+                slider = slider.icons([lesser.into(), greater.into()]);
+            }
+            return nk::Row::new(k("line"), vec![slider.into()])
+                .align(Align::Center)
+                .padding(inset)
+                .into();
         }
-        if let (true, Some(on)) = (row.switch, row.checked) {
-            return holds(
-                nk::Switch::new(key, &words.said, "row", on)
-                    .enabled(enabled)
-                    .description(&words.under)
-                    .into(),
-            );
+        if row.switch {
+            return holds(vec![self.switch(row, words).into()]);
         }
-        let mut control = titled(nk::ListRow::new(key, &words.title))
+        if let Some(verb) = &words.verb {
+            let mut end: Vec<nk::Node> = vec![];
+            if row.locked {
+                end.push(
+                    nk::Image::new(k("lock"), "nd-system-lock-screen", 12.)
+                        .ink(Ink::Dim)
+                        .into(),
+                );
+            }
+            end.push(button(row, verb, &words.title));
+            end.append(&mut ends);
+            return holds(end);
+        }
+        if row.note {
+            return if ends.is_empty() {
+                dressed(nk::ListRow::new(key, &words.title)).into()
+            } else {
+                holds(ends)
+            };
+        }
+        let mut control = dressed(nk::ListRow::new(key, &words.title))
             .action("row")
             .enabled(enabled);
         if let Some(on) = row.checked {
@@ -553,12 +975,10 @@ impl Detail {
                 k("line"),
                 vec![
                     nk::Node::from(control).grow(),
-                    nk::Button::icon(k("remove"), &named.remove, "nd-window-close", "remove")
-                        .into(),
+                    disc(k("remove"), &named.remove, "remove", "nd-window-close", 12.).into(),
                 ],
             )
-            .gap(Space::S2)
-            .align(nk::Align::Center)
+            .align(Align::Center)
             .into();
         }
         control.into()
@@ -595,7 +1015,15 @@ impl Detail {
         let room = (self.max_height - panel[1]).max(ROW_MIN);
         let mut bounds = [panel[0], panel[1], panel[2], room];
         view.show(&tree, bounds, self.scale, text);
-        let content = view.state_mut().rect(&"rows".into()).map_or(room, |r| r[3]);
+        // The title's line stays; what is under it scrolls.
+        let above = view
+            .state_mut()
+            .rect(&LIST.into())
+            .map_or(0., |r| r[1] - panel[1]);
+        let content = view
+            .state_mut()
+            .rect(&"rows".into())
+            .map_or(room, |r| above + r[3]);
         if content < room {
             bounds[3] = content;
             view.show(&tree, bounds, self.scale, text);
@@ -712,6 +1140,13 @@ impl Detail {
                 Some(nk::Value::Text(t)) => self.action(id, minutes(t).map(f64::from)),
                 _ => None,
             },
+            // The page's modes are one control, under the first one's key.
+            mode if mode.starts_with("mode:") => {
+                let nth: usize = mode["mode:".len()..].parse().ok()?;
+                let first = self.rows.iter().position(|r| r.id == id)?;
+                let id = self.rows.get(first + nth)?.id;
+                self.action(id, None)
+            }
             _ => {
                 let value = view.state_mut().value(&row_key(id));
                 self.action(id, value)
@@ -763,6 +1198,10 @@ impl Detail {
                 other => other,
             };
         }
+        if matches!(a, Action::Player(_)) {
+            // Chosen, as from a menu: the list folds.
+            self.open.retain(|open| *open != "players");
+        }
         match a {
             Action::ClipboardConfirm(on) => {
                 self.clipboard_confirm = on;
@@ -778,6 +1217,14 @@ impl Detail {
             }
             Action::ToggleAudio => {
                 self.audio = !self.audio;
+                None
+            }
+            Action::Fold(name) => {
+                if let Some(at) = self.open.iter().position(|open| *open == name) {
+                    self.open.remove(at);
+                } else {
+                    self.open.push(name);
+                }
                 None
             }
             other => Some(if owner.is_empty() {
@@ -803,11 +1250,12 @@ impl Detail {
         }
     }
     /// The page as the kit draws it, over its own base where the compositor draws no glass.
+    /// `glyphs` finds an application's icon too, in the theme its surface gave it.
     pub fn paint(
         &mut self,
         view: &mut HostView,
         c: &mut Canvas,
-        glyph: &mut dyn FnMut(&str, f64) -> Option<Arc<nk_icons::Icon>>,
+        glyphs: &mut nk::Glyphs,
         fallback: Option<Color>,
     ) {
         if view.tokens().is_none() {
@@ -816,7 +1264,7 @@ impl Detail {
         if let Some(base) = fallback {
             c.rounded_rect(rect(self.panel), SQUARE_RADIUS, base);
         }
-        if let Err(e) = view.paint(c, glyph, fallback.is_none()) {
+        if let Err(e) = view.paint_with_glyphs(c, glyphs, fallback.is_none()) {
             eprintln!("nidara-shell: the CC detail cannot be drawn: {e}");
         }
     }
@@ -825,6 +1273,101 @@ impl Detail {
         view.frame().states.clone()
     }
 }
+/// A round button that is only its glyph.
+fn disc(key: impl Into<nk::Key>, name: &str, action: &str, glyph: &str, size: f64) -> nk::Button {
+    let key = key.into();
+    let face = nk::Column::new(
+        format!("{}/face", key.0),
+        vec![nk::Image::new(format!("{}/glyph", key.0), glyph, size).into()],
+    )
+    .align(nk::Align::Center)
+    .justify(nk::Justify::Center)
+    .width(DISC)
+    .height(DISC);
+    nk::Button::with_child(key, name, action, face).corner(nk::Corner::Pill)
+}
+/// A row's round button; `well`: with the glass's own face at rest, not only under the pointer.
+fn round(row: &Row, words: &Words, glyph: &str, size: f64, well: bool) -> nk::Node {
+    let mut b = disc(row_key(row.id), &words.said, "row", glyph, size)
+        .enabled(row.action.is_some())
+        .description(&words.under);
+    if well {
+        b = b.surface();
+    }
+    if let Some(on) = row.checked {
+        b = b.role(nk::Role::Toggle).marked(on);
+    }
+    b.into()
+}
+/// A row's button with words on it.
+fn button(row: &Row, label: &str, about: &str) -> nk::Node {
+    nk::Button::new(row_key(row.id), label, "row")
+        .appearance(row.look)
+        .corner(nk::Corner::Pill)
+        .enabled(row.action.is_some())
+        .description(about)
+        .into()
+}
+/// Tools side by side: a player's round, in the middle; a page's own buttons, in equal parts.
+fn tools(rows: &[Row], words: &[Words]) -> nk::Node {
+    use nk::{Align, Justify, Padding, Space};
+    let pictures = rows.iter().all(|r| r.glyph.is_some());
+    let each = rows.iter().zip(words).map(|(r, w)| match &r.glyph {
+        Some(glyph) => {
+            let main = matches!(r.action, Some(Action::Media("SelectedPlayPause")));
+            round(r, w, glyph, if main { 20. } else { 16. }, main)
+        }
+        None => button(r, &w.title, &w.under).grow(),
+    });
+    let line = nk::Row::new(format!("r{}/tools", rows[0].id), each.collect())
+        .align(Align::Center)
+        .padding(Padding::symmetric(Space::S2, nk::ListRow::INSET));
+    if pictures {
+        line.gap(Space::S4).justify(Justify::Center).into()
+    } else {
+        line.gap(Space::S2).into()
+    }
+}
+/// The player's cover in its corner; without one, its place with a note on it.
+fn cover(key: String, art: Option<Arc<Raster>>) -> nk::Node {
+    match art {
+        Some(art) => nk::DrawingArea::painted(key, "", (COVER, COVER), move |c, f| {
+            c.clip_rounded_rect(rect(f.rect()), COVER_RADIUS);
+            c.image(&art, rect(f.rect()), ImageFit::Cover);
+            c.pop_clip();
+        })
+        .into(),
+        None => {
+            let face = nk::Column::new(
+                format!("{key}/face"),
+                vec![nk::Image::new(format!("{key}/glyph"), "nd-audio-x-generic", 24.).into()],
+            )
+            .align(nk::Align::Center)
+            .justify(nk::Justify::Center)
+            .width(COVER)
+            .height(COVER);
+            nk::Button::with_child(key, "", "", face)
+                .corner(nk::Corner::Fixed(COVER_RADIUS as u32))
+                .enabled(false)
+                .presentational()
+                .surface()
+                .into()
+        }
+    }
+}
+/// A moment of a track or of a recording: 3:07, 1:02:45.
+fn track_time(seconds: f64) -> String {
+    let s = seconds.max(0.) as u64;
+    match s / 3600 {
+        0 => format!("{}:{:02}", s / 60, s % 60),
+        h => format!("{h}:{:02}:{:02}", s / 60 % 60, s % 60),
+    }
+}
+/// A round button's side.
+const DISC: f64 = 32.;
+const COVER: f64 = 72.;
+const COVER_RADIUS: f64 = 15.;
+const BATTERY: f64 = 48.;
 /// A clipboard picture beside its entry.
 const THUMB: f64 = 32.;
 /// The least room a detail gets, on an output too short for it.
@@ -835,23 +1378,245 @@ fn text(v: &Value, k: &str) -> String {
 fn array<'a>(v: &'a Value, k: &str) -> impl Iterator<Item = &'a Value> {
     v[k].as_array().into_iter().flatten()
 }
-fn rows(page: &str, s: &Status, mode: &'static str, audio: bool) -> Vec<Row> {
+/// The address and the way out of a device on a network.
+fn addresses(d: &Value) -> Vec<Row> {
+    [
+        ("shell.cc.network-ip", &d["ip4"]["addresses"][0]["address"]),
+        ("shell.cc.network-gateway", &d["ip4"]["gateway"]),
+    ]
+    .into_iter()
+    .map(|(key, value)| Row::fact(key, Label::Key(key), value.as_str().unwrap_or("—")))
+    .collect()
+}
+/// A paired device's glyph, from the kind its service reports.
+fn device_glyph(kind: &str) -> &'static str {
+    match kind {
+        k if k.starts_with("audio-") => "nd-audio-speakers",
+        "input-keyboard" => "nd-input-keyboard",
+        "input-gaming" => "nd-input-gaming",
+        _ => "nd-bluetooth-active",
+    }
+}
+/// The networks in range: the one it is on with its details, the saved ones, and the others
+/// folded under their name. Each is joined, or left, with the button at its end.
+fn networks(n: &Value, open: &[&'static str]) -> Vec<Row> {
+    use nk_platform::network::{self, Security, Wifi};
+    let (mut current, mut known, mut others) = (vec![], vec![], vec![]);
+    for (d, ap) in network::access_points(n).into_iter().take(128) {
+        let joined = d["activeAp"] == ap["path"];
+        let connected = joined && d["state"] == 100;
+        let saved = network::saved_ap(n, d, ap);
+        let action = if joined {
+            Some(Action::Disconnect(text(d, "path")))
+        } else if ap["needsEnterprise"] == true && saved.is_none() {
+            None
+        } else {
+            Some(Action::Connect {
+                device: text(d, "path"),
+                ap: text(ap, "path"),
+                uuid: saved.map(|p| text(p, "uuid")).unwrap_or_default(),
+            })
+        };
+        let level = network::signal_level(ap["strength"].as_u64().unwrap_or(0));
+        let mut row = Row::new(
+            format!(
+                "wifi:{}:{}:{}",
+                text(d, "path"),
+                ap["ssid"],
+                saved.map(|p| text(p, "uuid")).unwrap_or_default()
+            ),
+            Label::Text(text(ap, "label")),
+            action,
+        )
+        .glyph(crate::status::wifi_icon(Wifi::Connected(level)))
+        .verb(if joined {
+            "settings.network.ap.disconnect"
+        } else {
+            "settings.network.ap.connect"
+        });
+        row.locked = network::secured(ap);
+        if !joined {
+            if saved.is_some() {
+                known.push(row);
+            } else {
+                others.push(row);
+            }
+            continue;
+        }
+        current.push(row.said(if connected {
+            "settings.network.status.connected"
+        } else {
+            "settings.network.ap.connecting"
+        }));
+        if !connected {
+            continue;
+        }
+        current.push(Row::fold("settings.network.ap.details", "details", open));
+        if open.contains(&"details") {
+            current.extend(addresses(d));
+            let fact = |key: &'static str, value: String| Row::fact(key, Label::Key(key), value);
+            if let Some((band, channel)) = network::channel(ap["frequency"].as_u64().unwrap_or(0)) {
+                current.push(fact("settings.network.detail.band", band.into()));
+                current.push(fact("settings.network.detail.channel", channel.to_string()));
+            }
+            current.push(fact(
+                "settings.network.detail.security",
+                match network::security(ap) {
+                    Security::Said(key) => crate::i18n::text(key),
+                    Security::Named(name) => name,
+                },
+            ));
+        }
+    }
+    for p in array(n, "profiles")
+        .filter(|p| p["hidden"] == true)
+        .take(32)
+    {
+        let mut row = Row::button(
+            format!("hidden:{}", text(p, "uuid")),
+            text(p, "name"),
+            Action::Activate(text(p, "uuid")),
+        )
+        .glyph("nd-network-wireless")
+        .verb("settings.network.ap.connect");
+        row.locked = p["secured"] == true;
+        known.push(row);
+    }
+    let mut out = current;
+    if !known.is_empty() {
+        let mut heading = Row::heading("widget.wifi.known");
+        heading.ruled = !out.is_empty();
+        out.push(heading);
+        out.append(&mut known);
+    }
+    if others.is_empty() {
+        if out.is_empty() {
+            out.push(Row::note(
+                "no-networks",
+                Label::Key("widget.wifi.no-networks"),
+            ));
+        }
+        return out;
+    }
+    let mut fold = Row::fold("widget.wifi.others", "others", open);
+    fold.ruled = !out.is_empty();
+    let unfolded = fold.open == Some(true);
+    out.push(fold);
+    if unfolded {
+        out.append(&mut others);
+    }
+    out
+}
+/// The player: its cover, track and artist with where the sound comes from at their end, how
+/// far it is, and its transport.
+fn player(out: &mut Vec<Row>, s: &Status, m: &crate::status::Media, open: &[&'static str]) {
+    let players = &s.details.players;
+    let selected = players.iter().find(|p| p.path == s.details.selected);
+    let mut track = Row::note(
+        "track",
+        if m.title.is_empty() {
+            Label::Key("cc.media.no-media")
+        } else {
+            Label::Text(m.title.clone())
+        },
+    )
+    .art(Art::Cover);
+    track.description = m.artist.clone();
+    out.push(track);
+    if !players.is_empty() {
+        let mut source = Row::fold("cc.media.source", "players", open)
+            .app(selected.map_or("", |p| p.icon.as_str()))
+            .at(Place::End);
+        source.description = selected.map(|p| p.name.clone()).unwrap_or_default();
+        out.push(source);
+    }
+    if open.contains(&"players") {
+        let mut auto = Row::key("cc.media.source.auto", Action::Player(String::new()))
+            .choice(s.details.pinned.is_empty());
+        auto.ruled = true;
+        out.push(auto);
+        for p in players.iter().take(128) {
+            out.push(
+                Row::button(
+                    format!("player:{}", p.path),
+                    p.name.clone(),
+                    Action::Player(p.bus.clone()),
+                )
+                .choice(!s.details.pinned.is_empty() && p.bus == s.details.pinned),
+            );
+        }
+    }
+    if let Some(p) = selected.filter(|p| p.seek && p.length > 0) {
+        let now = glib::monotonic_time().max(0) as u64;
+        let elapsed = if p.playing {
+            now.saturating_sub(p.anchor) as f64 * p.rate
+        } else {
+            0.
+        };
+        let seconds = (p.position as f64 + elapsed) / 1e6;
+        let mut position = Row::key(
+            "cc.detail.position",
+            Action::Seek {
+                player: p.path.clone(),
+                revision: p.track_revision,
+                seconds,
+            },
+        )
+        .slider(0., p.length as f64 / 1e6, seconds);
+        position.ruled = open.contains(&"players");
+        out.push(position);
+    }
+    for (key, glyph, call, can) in [
+        (
+            "cc.detail.previous",
+            "nd-media-skip-backward",
+            "SelectedPrevious",
+            m.can_previous,
+        ),
+        (
+            "cc.detail.play-pause",
+            if m.playing {
+                "nd-media-playback-pause"
+            } else {
+                "nd-media-playback-start"
+            },
+            "SelectedPlayPause",
+            m.can_control,
+        ),
+        (
+            "cc.detail.next",
+            "nd-media-skip-forward",
+            "SelectedNext",
+            m.can_next,
+        ),
+    ] {
+        out.push(
+            Row::new(key, Label::Key(key), can.then_some(Action::Media(call)))
+                .glyph(glyph)
+                .at(Place::Tool),
+        );
+    }
+}
+fn rows(
+    page: &str,
+    s: &Status,
+    mode: &'static str,
+    audio: bool,
+    open: &[&'static str],
+) -> Vec<Row> {
+    use nk::ButtonAppearance as Look;
     let mut out = vec![];
     match page {
         "battery" => {
             if let Some(b) = s.battery {
-                out.push(Row::note(
-                    "battery-value",
-                    Label::Text(format!("{:.0}%", b.fraction * 100.)),
-                ));
-                out.push(Row::note(
-                    "battery-state",
-                    Label::Text(super::battery_text(s, None)),
-                ));
+                let mut row =
+                    Row::note("battery", Label::Text(format!("{:.0}%", b.fraction * 100.)))
+                        .art(Art::Battery(b));
+                row.description = super::battery_text(s, None);
+                out.push(row);
             }
         }
         "clipboard" => {
-            out.push(Row::key("cc.detail.refresh", Action::ClipboardList));
             for entry in s.aux.clips.iter() {
                 let mut row = Row::button(
                     format!("clip:{}:{}", s.aux.clip_revision, entry.id),
@@ -878,10 +1643,12 @@ fn rows(page: &str, s: &Status, mode: &'static str, audio: bool) -> Vec<Row> {
                     Label::Key("widget.clipboard.empty"),
                 ));
             } else {
-                out.push(Row::key(
-                    "widget.clipboard.clear",
-                    Action::ClipboardConfirm(true),
-                ));
+                out.push(
+                    Row::key("widget.clipboard.clear", Action::ClipboardConfirm(true))
+                        .at(Place::Tool)
+                        .look(Look::Destructive)
+                        .ruled(),
+                );
             }
         }
         "ethernet" => {
@@ -891,114 +1658,69 @@ fn rows(page: &str, s: &Status, mode: &'static str, audio: bool) -> Vec<Row> {
                         "cc.ethernet.name",
                         Action::WiredPower(text(d, "path"), d["wiredEnabled"] != true),
                     )
-                    .switch(d["wiredEnabled"] == true),
+                    .switch(d["wiredEnabled"] == true)
+                    .at(Place::Title),
                 );
-                for (key, value) in [
-                    (
-                        "shell.cc.network-status",
-                        if d["state"] == 100 {
-                            crate::i18n::text("settings.network.status.connected")
-                        } else {
-                            crate::i18n::text("settings.network.status.disconnected")
-                        },
-                    ),
-                    ("shell.cc.network-interface", text(d, "interface")),
-                    (
-                        "shell.cc.network-ip",
-                        d["ip4"]["addresses"][0]["address"]
-                            .as_str()
-                            .unwrap_or("—")
-                            .into(),
-                    ),
-                    (
-                        "shell.cc.network-gateway",
-                        d["ip4"]["gateway"].as_str().unwrap_or("—").into(),
-                    ),
-                ] {
-                    out.push(Row::fact(key, Label::Key(key), value));
-                }
+                let status = if d["state"] == 100 {
+                    "settings.network.status.connected"
+                } else {
+                    "settings.network.status.disconnected"
+                };
+                out.push(Row::fact(
+                    "shell.cc.network-status",
+                    Label::Key("shell.cc.network-status"),
+                    crate::i18n::text(status),
+                ));
+                out.extend(addresses(d));
+                out.push(Row::fact(
+                    "shell.cc.network-interface",
+                    Label::Key("shell.cc.network-interface"),
+                    text(d, "interface"),
+                ));
+                out.push(Row::settings("widget.wifi.settings", "network"));
             }
         }
         "vpn" => {
             for p in vpn_profiles(s) {
                 let uuid = text(p, "uuid");
                 let active = vpn_active(s).find(|a| a["uuid"] == uuid);
-                let action = active.map_or_else(
-                    || Action::Activate(uuid.clone()),
-                    |a| Action::Deactivate(text(a, "path")),
-                );
-                out.push(
-                    Row::button(format!("vpn:{uuid}"), text(p, "name"), action)
-                        .toggle(active.is_some()),
-                );
+                let key = format!("vpn:{uuid}");
+                let mut row = match active {
+                    Some(a) => {
+                        Row::button(key, text(p, "name"), Action::Deactivate(text(a, "path")))
+                            .verb("settings.network.vpn.btn.disconnect")
+                            .said("settings.network.status.connected")
+                    }
+                    None => Row::button(key, text(p, "name"), Action::Activate(uuid))
+                        .verb("settings.network.vpn.btn.connect"),
+                }
+                .glyph("nd-network-vpn");
+                row.description = if p["type"] == "wireguard" {
+                    "WireGuard".into()
+                } else {
+                    "VPN".into()
+                };
+                out.push(row);
+            }
+            if out.is_empty() && s.details.network.is_some() {
+                out.push(Row::note(
+                    "vpn-empty",
+                    Label::Key("settings.network.vpn.no-profiles"),
+                ));
             }
         }
         "wifi" => {
             if let Some(n) = &s.details.network {
+                let on = n["wirelessEnabled"] == true;
                 out.push(
-                    Row::key(
-                        "cc.wifi.name",
-                        Action::WifiPower(!n["wirelessEnabled"].as_bool().unwrap_or(false)),
-                    )
-                    .switch(n["wirelessEnabled"] == true),
+                    Row::key("cc.wifi.name", Action::WifiPower(!on))
+                        .switch(on)
+                        .at(Place::Title),
                 );
-                let profiles: Vec<_> = array(n, "profiles").collect();
-                for d in array(n, "devices").filter(|d| d["kind"] == 2) {
-                    out.push(Row::key(
-                        "settings.network.ap.scan",
-                        Action::Scan(text(d, "path")),
-                    ));
+                if on {
+                    out.extend(networks(n, open));
                 }
-                let networks = nk_platform::network::access_points(n);
-                for (d, ap) in networks.into_iter().take(128) {
-                    let current = d["activeAp"] == ap["path"];
-                    let connected = current && d["state"] == 100;
-                    let saved = nk_platform::network::saved_ap(n, d, ap);
-                    let action = if !n["wirelessEnabled"].as_bool().unwrap_or(false) {
-                        None
-                    } else if current {
-                        Some(Action::Disconnect(text(d, "path")))
-                    } else if ap["needsEnterprise"] == true && saved.is_none() {
-                        None
-                    } else {
-                        Some(Action::Connect {
-                            device: text(d, "path"),
-                            ap: text(ap, "path"),
-                            uuid: saved.map(|p| text(p, "uuid")).unwrap_or_default(),
-                        })
-                    };
-                    let mut row = Row::new(
-                        format!(
-                            "wifi:{}:{}:{}",
-                            text(d, "path"),
-                            ap["ssid"],
-                            saved.map(|p| text(p, "uuid")).unwrap_or_default()
-                        ),
-                        Label::Text(text(ap, "label")),
-                        action,
-                    )
-                    .toggle(connected);
-                    row.description = format!("{}%", ap["strength"].as_u64().unwrap_or(0));
-                    if current {
-                        row.state = Some(if connected {
-                            "settings.network.status.connected"
-                        } else {
-                            "settings.network.ap.connecting"
-                        });
-                    }
-                    out.push(row);
-                }
-                for p in profiles
-                    .into_iter()
-                    .filter(|p| p["hidden"] == true)
-                    .take(32)
-                {
-                    out.push(Row::button(
-                        format!("hidden:{}", text(p, "uuid")),
-                        text(p, "name"),
-                        Action::Activate(text(p, "uuid")),
-                    ));
-                }
+                out.push(Row::settings("widget.wifi.settings", "network"));
             }
         }
         "bt" => {
@@ -1008,149 +1730,125 @@ fn rows(page: &str, s: &Status, mode: &'static str, audio: bool) -> Vec<Row> {
                         "widget.bluetooth.name",
                         Action::BluetoothPower(b.adapter.clone(), !b.powered),
                     )
-                    .switch(b.powered),
+                    .switch(b.powered)
+                    .at(Place::Title),
                 );
-                if let Some(snapshot) = &s.details.bluetooth {
+                let before = out.len();
+                if let (Some(snapshot), true) = (&s.details.bluetooth, b.powered) {
                     for d in array(snapshot, "devices")
-                        .filter(|d| d["adapter"] == b.adapter && d["paired"] == true && b.powered)
+                        .filter(|d| d["adapter"] == b.adapter && d["paired"] == true)
                         .take(128)
                     {
                         let connected = d["connected"] == true;
-                        out.push(
-                            Row::button(
-                                format!("bt:{}", text(d, "path")),
-                                text(d, "alias"),
-                                Action::Bluetooth {
-                                    device: text(d, "path"),
-                                    connect: !connected,
-                                },
-                            )
-                            .toggle(connected),
-                        );
+                        let mut row = Row::button(
+                            format!("bt:{}", text(d, "path")),
+                            text(d, "alias"),
+                            Action::Bluetooth {
+                                device: text(d, "path"),
+                                connect: !connected,
+                            },
+                        )
+                        .glyph(device_glyph(d["icon"].as_str().unwrap_or("")))
+                        .verb(if connected {
+                            "settings.bluetooth.disconnect"
+                        } else {
+                            "settings.bluetooth.connect"
+                        });
+                        if connected {
+                            row = row.said("settings.network.status.connected");
+                            if let Some(charge) = d["batteryPercent"].as_u64() {
+                                row.description = format!("{charge}%");
+                            }
+                        }
+                        out.push(row);
+                    }
+                    if out.len() == before {
+                        out.push(Row::note(
+                            "bt-empty",
+                            Label::Key("settings.bluetooth.no-devices"),
+                        ));
                     }
                 }
             }
         }
         "volume" => {
-            for n in s
-                .details
-                .audio
-                .iter()
-                .filter(|n| matches!(n.kind.as_str(), "output" | "playback"))
-                .take(128)
-            {
-                if n.kind == "output" {
-                    out.push(
-                        Row::button(
-                            format!("default:{}", n.path),
-                            n.name.clone(),
-                            Action::AudioDefault(n.path.clone()),
-                        )
-                        .owner(&n.owner)
-                        .section(&n.name)
-                        .choice(n.path == s.details.default_output),
-                    );
-                }
-                if n.capabilities.iter().any(|c| c == "volume") {
-                    out.push(
-                        Row::new(
-                            format!("volume:{}", n.path),
-                            Label::Key("cc.volume.name"),
-                            Some(Action::AudioVolume(n.path.clone(), n.volume)),
-                        )
-                        .owner(&n.owner)
-                        .section(&n.name)
-                        .max_write(n.volume_limit * 100.)
-                        .slider(
-                            0.,
-                            n.volume_limit.max(n.volume) * 100.,
-                            n.volume * 100.,
-                        ),
-                    );
-                }
-                if n.capabilities.iter().any(|c| c == "mute") {
-                    out.push(
-                        Row::new(
-                            format!("mute:{}", n.path),
-                            Label::Key("cc.detail.mute"),
-                            Some(Action::AudioMute(n.path.clone(), !n.muted)),
-                        )
-                        .owner(&n.owner)
-                        .section(&n.name)
-                        .switch(n.muted),
-                    );
-                }
-            }
-        }
-        "media" => {
-            if s.media.is_none() {
-                return vec![Row::note(
-                    "unavailable",
-                    Label::Key("cc.detail.unavailable"),
-                )];
-            }
-            out.push(
-                Row::key("cc.media.source.auto", Action::Player(String::new()))
-                    .choice(s.details.pinned.is_empty()),
-            );
-            for p in s.details.players.iter().take(128) {
-                out.push(
-                    Row::button(
-                        format!("player:{}", p.path),
-                        p.name.clone(),
-                        Action::Player(p.bus.clone()),
-                    )
-                    .choice(p.path == s.details.selected),
-                );
-            }
-            if let Some(m) = &s.media {
-                if !m.title.is_empty() {
-                    let mut track = Row::note("track", Label::Text(m.title.clone()));
-                    track.description = m.artist.clone();
-                    out.push(track);
-                }
-                if m.can_previous {
-                    out.push(Row::key(
-                        "cc.detail.previous",
-                        Action::Media("SelectedPrevious"),
-                    ));
-                }
-                if m.can_control {
-                    out.push(Row::key(
-                        "cc.detail.play-pause",
-                        Action::Media("SelectedPlayPause"),
-                    ));
-                }
-                if m.can_next {
-                    out.push(Row::key("cc.detail.next", Action::Media("SelectedNext")));
-                }
-                if let Some(p) = s
-                    .details
-                    .players
-                    .iter()
-                    .find(|p| p.path == s.details.selected && p.seek && p.length > 0)
-                {
-                    let now = glib::monotonic_time().max(0) as u64;
-                    let elapsed = if p.playing {
-                        now.saturating_sub(p.anchor) as f64 * p.rate
+            let of = |kind: &'static str| {
+                let nodes = s.details.audio.iter();
+                nodes.filter(move |n| n.kind == kind).take(64)
+            };
+            for (kind, title) in [
+                ("output", "settings.audio.group.output"),
+                ("playback", "settings.audio.group.apps"),
+            ] {
+                let before = out.len();
+                for n in of(kind) {
+                    let default = n.path == s.details.default_output;
+                    let name = Label::Text(n.name.clone());
+                    let line = if kind == "playback" {
+                        Row::note(format!("app:{}", n.path), name).app(&n.icon)
+                    } else if default {
+                        let said = crate::i18n::text("settings.audio.default");
+                        Row::fact(format!("default:{}", n.path), name, said)
+                            .glyph("nd-audio-speakers")
                     } else {
-                        0.
+                        let action = Action::AudioDefault(n.path.clone());
+                        Row::button(format!("default:{}", n.path), n.name.clone(), action)
+                            .verb("settings.audio.btn.set-default")
+                            .glyph("nd-audio-speakers")
                     };
-                    let seconds = (p.position as f64 + elapsed) / 1e6;
-                    out.push(
-                        Row::key(
-                            "cc.detail.position",
-                            Action::Seek {
-                                player: p.path.clone(),
-                                revision: p.track_revision,
-                                seconds,
-                            },
-                        )
-                        .slider(0., p.length as f64 / 1e6, seconds),
-                    );
+                    out.push(line.owner(&n.owner));
+                    if n.capabilities.iter().any(|c| c == "mute") {
+                        out.push(
+                            Row::new(
+                                format!("mute:{}", n.path),
+                                Label::Key("cc.detail.mute"),
+                                Some(Action::AudioMute(n.path.clone(), !n.muted)),
+                            )
+                            .owner(&n.owner)
+                            .section(&n.name)
+                            .toggle(n.muted)
+                            .glyph(if n.muted {
+                                "nd-audio-volume-muted"
+                            } else {
+                                "nd-audio-volume-high"
+                            })
+                            .at(Place::End),
+                        );
+                    }
+                    if n.capabilities.iter().any(|c| c == "volume") {
+                        out.push(
+                            Row::new(
+                                format!("volume:{}", n.path),
+                                Label::Key("cc.volume.name"),
+                                Some(Action::AudioVolume(n.path.clone(), n.volume)),
+                            )
+                            .owner(&n.owner)
+                            .section(&n.name)
+                            .max_write(n.volume_limit * 100.)
+                            .slider(0., n.volume_limit.max(n.volume) * 100., n.volume * 100.)
+                            .ends("nd-audio-volume-low", "nd-audio-volume-high"),
+                        );
+                    }
+                }
+                if out.len() == before {
+                    if kind == "output" {
+                        continue;
+                    }
+                    if before > 0 {
+                        out.push(Row::note("no-apps", Label::Key("settings.audio.no-apps")));
+                    }
+                }
+                if out.len() > before {
+                    let mut heading = Row::heading(title);
+                    heading.ruled = before > 0;
+                    out.insert(before, heading);
                 }
             }
         }
+        "media" => match &s.media {
+            Some(m) => player(&mut out, s, m, open),
+            None => out.push(Row::note("no-media", Label::Key("cc.media.no-media"))),
+        },
         "brightness" => {
             if let Some(b) = &s.brightness {
                 out.push(
@@ -1164,12 +1862,15 @@ fn rows(page: &str, s: &Status, mode: &'static str, audio: bool) -> Vec<Row> {
                             percent: b.fraction() * 100.,
                         },
                     )
-                    .slider(0., 100., b.fraction() * 100.),
+                    .slider(0., 100., b.fraction() * 100.)
+                    .ends("nd-display-brightness-low", "nd-display-brightness"),
                 );
             }
         }
         "night_light" => {
             if let Some(n) = s.night {
+                // The schedule acts only when it crosses a boundary, so the switch stays
+                // usable while it is on: a change by hand lasts until the next one (#957).
                 out.push(
                     Row::key(
                         "settings.appearance.night-light",
@@ -1178,16 +1879,16 @@ fn rows(page: &str, s: &Status, mode: &'static str, audio: bool) -> Vec<Row> {
                             crate::menu::PrefValue::Bool(!n.enabled),
                         ),
                     )
-                    .switch(n.enabled),
+                    .switch(n.enabled)
+                    .at(Place::Title),
                 );
-                // The schedule acts only when it crosses a boundary, so the switch stays
-                // usable while it is on: a change by hand lasts until the next one (#957).
                 out.push(
                     Row::key(
                         "settings.appearance.night-light-temp",
                         Action::Number("nightlight.temperature", n.temperature),
                     )
-                    .slider(2700., 6500., n.temperature as f64),
+                    .slider(2700., 6500., n.temperature as f64)
+                    .ends("nd-value-decrease", "nd-value-increase"),
                 );
                 out.push(
                     Row::key(
@@ -1197,7 +1898,8 @@ fn rows(page: &str, s: &Status, mode: &'static str, audio: bool) -> Vec<Row> {
                             crate::menu::PrefValue::Bool(!s.night_schedule.0),
                         ),
                     )
-                    .switch(s.night_schedule.0),
+                    .switch(s.night_schedule.0)
+                    .ruled(),
                 );
                 if s.night_schedule.0 {
                     for (value, key, pref) in [
@@ -1245,14 +1947,16 @@ fn rows(page: &str, s: &Status, mode: &'static str, audio: bool) -> Vec<Row> {
             ] {
                 out.push(Row::key(key, Action::SetMode(m)).choice(mode == m));
             }
-            out.push(Row::key(
-                "widget.screenshot.action.copy",
-                Action::Capture { mode, copy: true },
-            ));
-            out.push(Row::key(
-                "widget.screenshot.action.save",
-                Action::Capture { mode, copy: false },
-            ));
+            for (key, copy, look) in [
+                ("widget.screenshot.action.copy", true, Look::Normal),
+                ("widget.screenshot.action.save", false, Look::Default),
+            ] {
+                let mut tool = Row::key(key, Action::Capture { mode, copy })
+                    .at(Place::Tool)
+                    .look(look);
+                tool.ruled = copy;
+                out.push(tool);
+            }
         }
         "screenrecord" => {
             if let Some(key) = s.capture.notice {
@@ -1272,7 +1976,19 @@ fn rows(page: &str, s: &Status, mode: &'static str, audio: bool) -> Vec<Row> {
                 ));
             }
             if s.capture.running {
-                out.push(Row::key("widget.screenrecord.stop", Action::StopRecording));
+                let ran = s
+                    .capture
+                    .since
+                    .map_or(0., |since| since.elapsed().as_secs_f64());
+                out.push(
+                    Row::note("recording-clock", Label::Text(track_time(ran))).art(Art::Clock),
+                );
+                out.push(
+                    Row::key("widget.screenrecord.stop", Action::StopRecording)
+                        .at(Place::Tool)
+                        .look(Look::Default)
+                        .ruled(),
+                );
                 return out;
             }
             for (m, key) in [
@@ -1281,11 +1997,17 @@ fn rows(page: &str, s: &Status, mode: &'static str, audio: bool) -> Vec<Row> {
             ] {
                 out.push(Row::key(key, Action::SetMode(m)).choice(mode == m));
             }
-            out.push(Row::key("widget.screenrecord.audio", Action::ToggleAudio).switch(audio));
-            out.push(Row::key(
-                "widget.screenrecord.start",
-                Action::Record { mode, audio },
-            ));
+            out.push(
+                Row::key("widget.screenrecord.audio", Action::ToggleAudio)
+                    .switch(audio)
+                    .ruled(),
+            );
+            out.push(
+                Row::key("widget.screenrecord.start", Action::Record { mode, audio })
+                    .at(Place::Tool)
+                    .look(Look::Default)
+                    .ruled(),
+            );
         }
         _ => {}
     }
@@ -1393,6 +2115,20 @@ fn write_to(
             "SetWifiEnabled",
             on,
         ),
+        Action::Settings(page) => {
+            let mut args = vec!["page".to_owned(), (*page).to_owned()];
+            if !token.is_empty() {
+                args.extend(["--xdg-activation-token".to_owned(), token.to_owned()]);
+            }
+            call(
+                conn,
+                "org.nidara.Settings",
+                "/org/nidara/Settings",
+                "org.nidara.Settings",
+                "Request",
+                &(args,),
+            )
+        }
         Action::Scan(device) => call(
             conn,
             dest("org.nidara.Network"),
@@ -1561,9 +2297,11 @@ fn write_to(
         Action::Capture { .. } | Action::Record { .. } | Action::StopRecording => {
             Err("capture requires its current bar surface".into())
         }
-        Action::Back | Action::ClipboardConfirm(_) | Action::SetMode(_) | Action::ToggleAudio => {
-            Ok(())
-        }
+        Action::Back
+        | Action::ClipboardConfirm(_)
+        | Action::SetMode(_)
+        | Action::ToggleAudio
+        | Action::Fold(_) => Ok(()),
     }
 }
 
@@ -1644,7 +2382,7 @@ mod tests {
     }
     #[test]
     fn network_rows_keep_the_strongest_ap_and_never_invent_enterprise_credentials() {
-        let rows = rows("wifi", &status(), "screen", false);
+        let rows = rows("wifi", &status(), "screen", false, &["others"]);
         let home: Vec<_> = rows
             .iter()
             .filter(|r| matches!(&r.label,Label::Text(t) if t=="Home"))
@@ -1662,24 +2400,24 @@ mod tests {
         network["devices"][0]["activeAp"] = json!("/ap/strong");
         network["devices"][0]["state"] = json!(50);
         state.apply(crate::status::Update::Network(Arc::new(network.clone())));
-        let pending = rows("wifi", &state, "screen", false);
+        let pending = rows("wifi", &state, "screen", false, &["others"]);
         let row = pending
             .iter()
             .find(|r| matches!(&r.label, Label::Text(t) if t=="Home"))
             .unwrap();
-        assert_eq!(row.checked, Some(false));
         assert_eq!(row.state, Some("settings.network.ap.connecting"));
+        assert_eq!(row.verb, Some("settings.network.ap.disconnect"));
         assert!(matches!(row.action, Some(Action::Disconnect(_))));
         network["devices"][0]["state"] = json!(100);
         state.apply(crate::status::Update::Network(Arc::new(network)));
-        let connected = rows("wifi", &state, "screen", false);
+        let connected = rows("wifi", &state, "screen", false, &["others"]);
         assert_eq!(
             connected
                 .iter()
                 .find(|r| matches!(&r.label, Label::Text(t) if t=="Home"))
                 .unwrap()
-                .checked,
-            Some(true)
+                .state,
+            Some("settings.network.status.connected")
         );
     }
     #[test]
@@ -1733,7 +2471,7 @@ mod tests {
             assert!(d.panel[1] + d.panel[3] <= 230.);
             let back = d.rows[0].id;
             assert_eq!(d.action(back, None), Some(Action::Back));
-            if page == "screenshot" {
+            if page == "wifi" {
                 d.m.key(
                     d.host.view_mut(d.id),
                     &nk_wayland::Key {
@@ -1747,7 +2485,7 @@ mod tests {
                 );
                 assert!(d.m.focused(d.host.view(d.id)).is_some());
                 // The wheel scrolls the list under the pointer.
-                d.motion((100., 100.));
+                d.motion((100., 150.));
                 assert!(d.m.scroll(d.host.view_mut(d.id), nk::shell::ScrollBy::Steps(1.)));
                 assert!(d.m.offset(d.host.view(d.id)) > 0.);
             }
@@ -1764,7 +2502,12 @@ mod tests {
         if !laid(&mut d, &s, [0., 50., 396., 400.]) {
             return;
         }
-        let id = d.rows[1].id;
+        let id = d
+            .rows
+            .iter()
+            .find(|r| r.switch && r.place == Place::Line)
+            .unwrap()
+            .id;
         let line = d
             .host
             .view(d.id)
@@ -1926,7 +2669,7 @@ mod tests {
             temperature: 4000,
         });
         s.night_schedule = (true, "22:00".into(), "07:00".into());
-        let rows = rows("night_light", &s, "screen", false);
+        let rows = rows("night_light", &s, "screen", false, &["others"]);
         let master = rows
             .iter()
             .find(|r| matches!(r.label, Label::Key("settings.appearance.night-light")))
@@ -1967,7 +2710,7 @@ mod tests {
         assert_eq!(d.mode, "window");
     }
     #[test]
-    fn a_setting_that_is_on_or_off_ends_with_a_switch_and_a_choice_keeps_its_mark() {
+    fn a_setting_that_is_on_or_off_ends_with_a_switch() {
         let mut d = Laid::new("screenrecord", 1);
         if !laid(&mut d, &status(), [0., 50., 396., 400.]) {
             return;
@@ -1979,7 +2722,7 @@ mod tests {
                 .unwrap()
                 .id
         };
-        let (audio, region) = (id(Action::ToggleAudio), id(Action::SetMode("region")));
+        let audio = id(Action::ToggleAudio);
         let at = |key: String| d.host.view(d.id).state().rect(&key.into());
         // The switch is the row's control; the row around it is only its line.
         let row = at(format!("r{audio}/row")).expect("the audio row's line");
@@ -1998,11 +2741,6 @@ mod tests {
             switch[2] < row[2] / 4.,
             "the switch, not the row: {switch:?}"
         );
-        assert!(
-            at(format!("r{region}/check")).is_some(),
-            "a mode keeps its mark"
-        );
-        assert!(at(format!("r{region}/track")).is_none());
         // Said once, by the kit: the switch, bearing the row's name.
         let id = d.id;
         let tree = d
@@ -2063,14 +2801,11 @@ mod tests {
             said(nk_a11y::Role::Slider),
             ["Speakers", "Headphones", "Music"].map(|n| format!("{level} · {n}"))
         );
-        // An output is chosen in the row that names it; a program's group needs a title.
-        let titles: Vec<_> = tree
-            .nodes
-            .values()
-            .filter(|n| n.role != nk_a11y::Role::Label && n.name == "Speakers")
-            .collect();
-        assert_eq!(titles.len(), 1, "{titles:?}");
-        assert!(titles[0].states.checked);
+        // One mute each, and one output left to choose: the default one says it is.
+        let named = |name: &str| tree.nodes.values().filter(|n| n.name == name).count();
+        assert_eq!(named("cc.detail.mute · Speakers"), 1);
+        assert_eq!(named("settings.audio.btn.set-default"), 1);
+        assert_eq!(named("Speakers"), 1);
     }
     #[test]
     fn a_page_never_reuses_a_reader_id_of_the_one_before() {
@@ -2132,21 +2867,26 @@ mod tests {
         if !laid(&mut d, &status(), [0., 50., 396., 400.]) {
             return;
         }
-        let window = d
+        let screen = d
             .rows
             .iter()
-            .find(|r| matches!(r.action, Some(Action::SetMode("window"))))
+            .find(|r| matches!(r.action, Some(Action::SetMode("screen"))))
             .unwrap()
             .id;
-        let r = d.host.view(d.id).state().rect(&row_key(window)).unwrap();
+        // The three modes are one control, under the first one's key.
+        let first = d
+            .rows
+            .iter()
+            .find(|r| matches!(r.action, Some(Action::SetMode(_))))
+            .unwrap()
+            .id;
+        assert_ne!(first, screen);
+        let key = nk::Key::from(format!("r{first}/1"));
+        let r = d.host.view(d.id).state().rect(&key).unwrap();
         d.motion((r[0] + 20., r[1] + r[3] / 2.));
-        assert_eq!(
-            d.m.target(d.host.view(d.id), (r[0] + 20., r[1] + r[3] / 2.)),
-            Some(window)
-        );
         assert_eq!(d.press(), None, "a press alone does nothing");
         assert_eq!(d.release(), None, "the mode is the view's own");
-        assert_eq!(d.mode, "window");
+        assert_eq!(d.mode, "screen");
         // Pressed, then released off the row: nothing.
         let back = d.rows[0].id;
         let b = d.host.view(d.id).state().rect(&row_key(back)).unwrap();
@@ -2200,5 +2940,101 @@ mod tests {
             d.m.key(d.host.view_mut(d.id), &left),
             Some(Action::Number("nightlight.temperature", max as i32 - 100))
         );
+    }
+    #[test]
+    fn the_title_s_line_holds_the_way_back_and_the_page_s_switch() {
+        let mut d = Laid::new("wifi", 1);
+        if !laid(&mut d, &status(), [0., 50., 396., 400.]) {
+            return;
+        }
+        let power = d.rows.iter().find(|r| r.place == Place::Title).unwrap().id;
+        let at = |key: nk::Key| d.host.view(d.id).state().rect(&key).unwrap();
+        let (back, title, switch) = (
+            at(row_key(d.rows[0].id)),
+            at("header/title".into()),
+            at(row_key(power)),
+        );
+        let middle = |r: [f64; 4]| r[1] + r[3] / 2.;
+        assert_eq!((back[2], back[3]), (DISC, DISC), "a round button");
+        assert!((middle(back) - middle(switch)).abs() < 1.);
+        assert!((middle(back) - middle(title)).abs() < 1.);
+        assert!(back[0] < title[0] && title[0] < switch[0]);
+        let switches = d.rows.iter().filter(|r| r.switch).count();
+        assert_eq!(switches, 1, "never a second time under the title");
+    }
+    #[test]
+    fn a_network_is_joined_with_the_button_at_its_end() {
+        let mut d = Laid::new("wifi", 1);
+        d.max_height = 1000.;
+        if !laid(&mut d, &status(), [0., 50., 396., 400.]) {
+            return;
+        }
+        let home = d
+            .rows
+            .iter()
+            .find(|r| matches!(&r.label, Label::Text(t) if t == "Home"))
+            .unwrap()
+            .id;
+        let line = d
+            .host
+            .view(d.id)
+            .state()
+            .rect(&format!("r{home}/row").into());
+        let (line, b) = (
+            line.unwrap(),
+            d.host.view(d.id).state().rect(&row_key(home)).unwrap(),
+        );
+        assert!(
+            (line[0] + line[2]) - (b[0] + b[2]) < 20.,
+            "at its end: {b:?} in {line:?}"
+        );
+        d.motion((line[0] + 60., line[1] + line[3] / 2.));
+        d.press();
+        assert_eq!(d.release(), None, "its name joins nothing");
+        d.motion((b[0] + b[2] / 2., b[1] + b[3] / 2.));
+        d.press();
+        assert!(matches!(d.release(), Some(Action::Connect { .. })));
+    }
+    #[test]
+    fn the_player_s_source_folds_once_chosen() {
+        let mut s = status();
+        s.media = Some(Arc::new(crate::status::Media {
+            title: "Song".into(),
+            artist: "Artist".into(),
+            can_control: true,
+            ..Default::default()
+        }));
+        s.details.players = Arc::new(vec![crate::ccdata::Choice {
+            path: "/player/1".into(),
+            bus: "org.mpris.MediaPlayer2.one".into(),
+            name: "One".into(),
+            seek: true,
+            length: 187_000_000,
+            ..Default::default()
+        }]);
+        s.details.selected = "/player/1".into();
+        let mut d = Laid::new("media", 1);
+        let find = |d: &Laid, a: Action| {
+            d.rows
+                .iter()
+                .find(|r| r.action == Some(a.clone()))
+                .map(|r| r.id)
+        };
+        d.m.refresh(d.host.view_mut(d.id), &s, [0., 50., 396., 400.], None);
+        let one = Action::Player("org.mpris.MediaPlayer2.one".into());
+        assert_eq!(find(&d, one.clone()), None, "folded");
+        let source = find(&d, Action::Fold("players")).unwrap();
+        assert_eq!(d.action(source, None), None);
+        d.m.refresh(d.host.view_mut(d.id), &s, d.m.panel, None);
+        let chosen = find(&d, one.clone()).unwrap();
+        assert_eq!(d.action(chosen, None), Some(one.clone()));
+        d.m.refresh(d.host.view_mut(d.id), &s, d.m.panel, None);
+        assert_eq!(find(&d, one), None, "folded again");
+        // The transport is always there; what the player cannot do is only off.
+        let tools: Vec<_> = d.rows.iter().filter(|r| r.place == Place::Tool).collect();
+        assert_eq!(tools.len(), 3);
+        assert!(tools[0].action.is_none() && tools[1].action.is_some());
+        assert_eq!(track_time(187.), "3:07");
+        assert_eq!(track_time(3_765.), "1:02:45");
     }
 }

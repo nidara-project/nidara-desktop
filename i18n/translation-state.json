@@ -1125,7 +1125,6 @@
     "dev.log.critical.hint": "8fbf5bdf",
     "cc.grid.add": "61cc55aa",
     "cc.grid.mode": "26926bf5",
-    "cc.detail.refresh": "56e3badc",
     "cc.grid.write-read-only": "695e5551",
     "cc.grid.write-changed": "4bfce6d9",
     "cc.grid.write-failed": "4e388036",

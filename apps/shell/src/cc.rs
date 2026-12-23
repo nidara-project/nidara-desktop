@@ -175,7 +175,14 @@ impl Cc {
             .editor
             .sync(stored, status, right, top, self.detail_height);
         self.panel = self.editor.panel;
+        let cover = self
+            .detail
+            .as_ref()
+            .is_some_and(|d| d.page == "media")
+            .then(|| self.cover(status))
+            .flatten();
         if let Some(detail) = &mut self.detail {
+            detail.cover = cover;
             detail.max_height = self.detail_height;
             detail.scale = self.detail_scale;
             detail.refresh(view, status, self.panel, look);
@@ -255,6 +262,9 @@ impl Cc {
         // The panel's view shows the page now, from nothing: its own regions, no hover, no
         // focus and no scroll carried over from the grid.
         *view = detail::view();
+        if page == "media" {
+            detail.cover = self.cover(status);
+        }
         detail.refresh(view, status, self.panel, look);
         self.panel = detail.panel;
         self.detail = Some(detail);
@@ -796,9 +806,7 @@ impl Cc {
         fallback: Option<Color>,
     ) {
         if let Some(d) = &mut self.detail {
-            let (icons, glyphs) = (&mut self.icons, &mut self.glyphs);
-            let mut glyph = |name: &str, size: f64| glyph(icons, glyphs, name, size);
-            d.paint(view, c, &mut glyph, fallback);
+            d.paint(view, c, &mut look.glyphs, fallback);
             return;
         }
         self.editor.paint_under(c, fallback);

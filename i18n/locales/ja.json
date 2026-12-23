@@ -859,7 +859,6 @@
     "share.share": "共有",
     "cc.grid.add": "追加",
     "cc.grid.mode": "編集モード",
-    "cc.detail.refresh": "更新",
     "cc.grid.write-read-only": "コントロールセンターの配置は読み取り専用です",
     "cc.grid.write-changed": "コントロールセンターの配置が変更されました。もう一度お試しください",
     "cc.grid.write-failed": "コントロールセンターの配置を保存できませんでした",

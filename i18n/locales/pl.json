@@ -859,7 +859,6 @@
     "share.share": "Udostępnij",
     "cc.grid.add": "Dodaj",
     "cc.grid.mode": "Tryb edycji",
-    "cc.detail.refresh": "Odśwież",
     "cc.grid.write-read-only": "Układ centrum sterowania jest tylko do odczytu",
     "cc.grid.write-changed": "Układ centrum sterowania uległ zmianie; spróbuj ponownie",
     "cc.grid.write-failed": "Nie udało się zapisać układu centrum sterowania",
